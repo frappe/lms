@@ -40,6 +40,7 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from frappe.utils.response import Response
 from pypika import functions as fn
 
+<<<<<<< HEAD
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	can_record_payments,
@@ -52,6 +53,13 @@ from lms.lms.bulk_enrollment import (
 	require_user,
 	resolve_payment,
 	search_users,
+=======
+from lms.lms.code_runner import code_to_store, run_test_cases
+from lms.lms.course_import_export import export_course_zip, import_course_zip, validate_archive
+from lms.lms.doctype.course_lesson.course_lesson import (
+	cleanup_lesson_backreferences,
+	save_progress,
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 )
 from lms.lms.course_import_export import (
 	export_course_zip,
@@ -3132,7 +3140,10 @@ def evaluate_programming_exercise(exercise: str, outputs: list) -> list[dict]:
 
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
 	doc.check_permission("read")
+	return _score_outputs(doc, outputs)
 
+
+def _score_outputs(doc, outputs: list) -> list[dict]:
 	if len(outputs) != len(doc.test_cases):
 		frappe.throw(_("Expected {0} outputs, got {1}").format(len(doc.test_cases), len(outputs)))
 
@@ -3155,21 +3166,55 @@ def _score_test_case(case, produced, author: bool) -> dict:
 	}
 
 
+<<<<<<< HEAD
 @frappe.whitelist(methods=["POST"])
 def create_programming_exercise_submission(exercise: str, submission: str, code: str, test_cases: list):
 	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+=======
+@frappe.whitelist()
+def create_programming_exercise_submission(exercise: str, submission: str, code: str):
+	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	if submission == "new":
-		return make_new_exercise_submission(exercise, code, test_cases)
-	else:
-		update_exercise_submission(submission, code, test_cases)
+		return make_new_exercise_submission(exercise, code)
+	update_exercise_submission(submission, code)
+	# The page takes the reply as the submission's name for its next save.
+	return submission
 
 
-def make_new_exercise_submission(exercise: str, code: str, test_cases: list):
+def run_submitted_code(exercise: str, code: str) -> tuple[list[dict], str]:
+	"""Run `code`, as the page ran it, against every test case on the code runner
+	and score it. Nothing the browser reports about a run is trusted, so a learner
+	cannot save a pass it did not earn, nor store a hidden case's answer in a row
+	it can read back. Returns the scored rows and the code to store."""
+	doc = frappe.get_doc("LMS Programming Exercise", exercise)
+	doc.check_permission("read")
+
+	outputs = run_test_cases(doc.language, code, doc.test_cases)
+	scored = _score_outputs(doc, outputs)
+	rows = [
+		{
+			"input": case.input,
+			"output": row["output"],
+			"expected_output": row["expected_output"],
+			"status": row["status"],
+		}
+		for case, row in zip(doc.test_cases, scored, strict=True)
+	]
+	return rows, code_to_store(doc.language, doc.starter_code, code)
+
+
+def make_new_exercise_submission(exercise: str, code: str):
+	rows, stored_code = run_submitted_code(exercise, code)
+
 	submission = frappe.new_doc("LMS Programming Exercise Submission")
 	submission.exercise = exercise
 	submission.member = frappe.session.user
-	submission.code = code
+	submission.code = stored_code
+	for row in rows:
+		submission.append("test_cases", row)
 
+<<<<<<< HEAD
 	for test_case in test_cases:
 		submission.append(
 			"test_cases",
@@ -3183,18 +3228,27 @@ def make_new_exercise_submission(exercise: str, code: str, test_cases: list):
 
 	submission.status = get_exercise_status(test_cases)
 	submission.flags.graded_on_server = True
+=======
+	submission.status = get_exercise_status(rows)
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	submission.insert()
 	return submission.name
 
 
-def update_exercise_submission(submission: str, code: str, test_cases: list):
-	member = frappe.db.get_value("LMS Programming Exercise Submission", submission, "member")
+def update_exercise_submission(submission: str, code: str):
+	member, exercise = frappe.db.get_value(
+		"LMS Programming Exercise Submission", submission, ["member", "exercise"]
+	) or (None, None)
 	if member != frappe.session.user:
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
 
-	update_test_cases(test_cases, submission)
-	status = get_exercise_status(test_cases)
-	frappe.db.set_value("LMS Programming Exercise Submission", submission, {"status": status, "code": code})
+	# Run against the submission's own exercise, never one named in the request.
+	rows, stored_code = run_submitted_code(exercise, code)
+	update_test_cases(rows, submission)
+	status = get_exercise_status(rows)
+	frappe.db.set_value(
+		"LMS Programming Exercise Submission", submission, {"status": status, "code": stored_code}
+	)
 
 
 def get_exercise_status(test_cases: list):

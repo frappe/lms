@@ -8,10 +8,15 @@ import { defineComponent, h, reactive } from 'vue'
 const {
 	call,
 	routerPush,
+<<<<<<< HEAD
+=======
+	pageMeta,
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	collectOutputs,
 	runner,
 	documentCache,
 	saved,
+<<<<<<< HEAD
 	markLessonProgress,
 } = vi.hoisted(() => ({
 	markLessonProgress: vi.fn(),
@@ -20,6 +25,18 @@ const {
 	runner: { url: '' },
 	call: vi.fn(),
 	routerPush: vi.fn(),
+=======
+	toast,
+} = vi.hoisted(() => ({
+	documentCache: new Map<string, { reload: () => void }>(),
+	// The rows the server's own run stored, which reload() hands back.
+	saved: { rows: [] as Record<string, unknown>[] },
+	toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+	runner: { url: '' },
+	call: vi.fn(),
+	routerPush: vi.fn(),
+	pageMeta: vi.fn(),
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	collectOutputs: vi.fn(async () => ({ outputs: ['5'], elapsed: [0.1] })),
 }))
 
@@ -52,16 +69,25 @@ vi.mock('frappe-ui', () => ({
 				owner: 'learner@example.com',
 				status: 'Passed',
 				code: 'print(1)',
+<<<<<<< HEAD
 				test_cases: [],
 				...saved.doc,
+=======
+				test_cases: saved.rows,
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 			}
 		}
 		documentCache.set(options.name, resource)
 		return resource
 	},
 	Skeleton: defineComponent({ render: () => h('div') }),
+<<<<<<< HEAD
 	toast: { error: vi.fn(), success: vi.fn() },
 	usePageMeta: vi.fn(),
+=======
+	toast,
+	usePageMeta: pageMeta,
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 }))
 
 vi.mock('@/router', () => ({
@@ -72,12 +98,19 @@ vi.mock('@/router', () => ({
 }))
 vi.mock('@/components/ProgrammingExercises/ExerciseWorkspace.vue', () => ({
 	default: defineComponent({
-		props: { submissionStatus: String },
+		props: { submissionStatus: String, results: Array },
 		emits: ['run'],
 		setup: (props, { emit, slots }) => {
 			return () => [
 				h('button', { 'data-testid': 'workspace', onClick: () => emit('run') }),
 				props.submissionStatus,
+				h(
+					'span',
+					{ 'data-testid': 'result-statuses' },
+					(props.results as { status: string }[] | undefined)
+						?.map((row) => row.status)
+						.join(',')
+				),
 				slots.editor?.(),
 			]
 		},
@@ -170,7 +203,13 @@ const runCode = async (wrapper: VueWrapper) => {
 
 beforeEach(() => {
 	documentCache.clear()
+<<<<<<< HEAD
 	saved.doc = {}
+=======
+	saved.rows = []
+	toast.success.mockClear()
+	toast.warning.mockClear()
+>>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	call.mockReset()
 	call.mockImplementation((method: string) => {
 		if (method === 'lms.lms.api.get_programming_exercise')
@@ -214,6 +253,46 @@ describe('the programming exercise mounted inline in a lesson', () => {
 	// Guards unsaved blocks sharing frappe-ui's cached 'new' resource, so a run
 	// in one showed in the others. Broke with this branch's inline exercise.
 	// Added on feat/assessment-visual-redesign when a lesson could hold several.
+	// Guards the screen showing the browser's run while the saved verdict is the
+	// server's own run of the code. Came with the server running a save itself.
+	// Added on fix-1 so the two can never disagree on screen.
+	it("replaces this run's results with the saved ones and says so when they differ", async () => {
+		saved.rows = [
+			{
+				idx: 1,
+				input: '2 3',
+				output: '7',
+				expected_output: '5',
+				status: 'Failed',
+			},
+		]
+		const wrapper = await mountEmbedded()
+
+		await runCode(wrapper)
+
+		expect(wrapper.get('[data-testid="result-statuses"]').text()).toBe('Failed')
+		expect(toast.warning).toHaveBeenCalled()
+		expect(toast.success).not.toHaveBeenCalled()
+	})
+
+	it('confirms the save when the saved results match this run', async () => {
+		saved.rows = [
+			{
+				idx: 1,
+				input: '2 3',
+				output: '5',
+				expected_output: '5',
+				status: 'Passed',
+			},
+		]
+		const wrapper = await mountEmbedded()
+
+		await runCode(wrapper)
+
+		expect(wrapper.get('[data-testid="result-statuses"]').text()).toBe('Passed')
+		expect(toast.success).toHaveBeenCalled()
+	})
+
 	it("keeps one block's submission out of another unsubmitted block", async () => {
 		const first = await mountEmbedded()
 		const second = await mountEmbedded()
