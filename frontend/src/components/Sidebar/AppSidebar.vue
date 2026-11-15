@@ -153,6 +153,7 @@
 			/>
 
 			<div
+<<<<<<< HEAD
 				class="flex items-center mt-4"
 				:class="
 					sidebarStore.isSidebarCollapsed ? 'flex-col space-y-3' : 'flex-row'
@@ -220,6 +221,33 @@
 					/>
 				</Tooltip>
 			</div>
+=======
+				v-if="readOnlyMode && sidebarStore.isSidebarCollapsed"
+				class="mt-4 flex ps-2"
+			>
+				<Tooltip>
+					<span
+						class="lucide-circle-alert size-4 text-ink-gray-7 cursor-pointer"
+						aria-hidden="true"
+					/>
+					<template #content>
+						<div class="max-w-[30ch] text-center text-p-xs">
+							{{ readOnlyNotice }}
+						</div>
+					</template>
+				</Tooltip>
+				<span class="sr-only">{{ readOnlyNotice }}</span>
+			</div>
+			<SidebarItem
+				v-if="showOnboarding"
+				class="mt-2"
+				:label="__('Help')"
+				icon="lucide-circle-help"
+				:active="false"
+				:onClick="toggleHelp"
+			/>
+			<SidebarCollapseButton class="mt-1" />
+>>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English)
 		</div>
 		<HelpModal
 			class="getting-started"
@@ -255,8 +283,21 @@ import { usersStore } from '@/stores/user'
 import { seesOnboarding } from '@/utils/onboarding'
 import { useSidebar } from '@/stores/sidebar'
 import { useSettings } from '@/stores/settings'
+<<<<<<< HEAD
 import { Button, call, ScrollArea, Tooltip, toast } from 'frappe-ui'
 import PageModal from '@/components/Modals/PageModal.vue'
+=======
+import {
+	call,
+	ScrollArea,
+	Sidebar,
+	SidebarCard,
+	SidebarItem,
+	SidebarSection,
+	Tooltip,
+} from 'frappe-ui'
+import { buildSidebarRows } from '@/utils/sidebarRows'
+>>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English)
 import LMSLogo from '@/components/Icons/LMSLogo.vue'
 import { useRouter } from 'vue-router'
 import { openFormRoute } from '@/composables/useFormRoute'
@@ -290,6 +331,7 @@ import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import { pushSettingsHash } from '@/composables/useSettingsHash'
 import CollapseSidebar from '@/components/Icons/CollapseSidebar.vue'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
+import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import {
 	loadUnreadCount,

@@ -317,12 +317,19 @@ const skeletonVariant = computed(() =>
 // that case gets no "Loading…" — an announcement with nothing on screen to
 // pair it with is the opposite of the parity a status message is for.
 const loadedMessage = () => {
+<<<<<<< HEAD:frontend/src/components/Layouts/ListPage.vue
 	// Says the same thing as the empty state it stands beside, deliberately:
 	// wording that diverged would read as a second, different event. Note that a
 	// failed first fetch also lands here, since the resource leaves `rows` empty
 	// and only records the failure on `error` — a signal this component is not
 	// given.
 	if (!props.rows.length) return __('No {0} Found').format(props.emptyName)
+=======
+	// Matches the empty state's wording deliberately, so it doesn't read as a
+	// second, different event. A failed first fetch also lands here: the
+	// resource leaves `rows` empty and reports failure only via `error`.
+	if (!props.rows.length) return __('No {0} Found').format(__(props.emptyName))
+>>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English):frontend/src/components/Layouts/pages/ListPage.vue
 	// Counted rather than named. `emptyName` is a plural noun passed untranslated
 	// ("Courses"), so a translated frame around it reads half-English, and there
 	// is no singular of it to reach for when the count is one.
