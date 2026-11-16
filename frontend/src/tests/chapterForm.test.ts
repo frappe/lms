@@ -344,6 +344,7 @@ describe('ChapterForm as a route', () => {
 	})
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 	it('replaces rather than pushes on save, so Back leaves the form behind', async () => {
 		const router = makeRouter()
 		await router.push({
@@ -421,6 +422,8 @@ describe('ChapterForm as a route', () => {
 >>>>>>> 7e1f210 (fix(courses): let course creators upload course and SCORM archives)
 	})
 
+=======
+>>>>>>> 24c5fed (test: keep only the tests that guard behaviour)
 	// A rejected SCORM zip (validation or a 413) showed nothing: the custom slot
 	// hides FileUploader's own error and nothing handled @failure (428d364db).
 	it.each([
