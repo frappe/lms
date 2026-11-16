@@ -12,7 +12,7 @@
 			class="flex items-center w-full duration-300 ease-in-out group"
 			:class="isCollapsed ? 'p-1 relative' : 'px-2 py-1'"
 		>
-			<Tooltip :text="__(link.label)" side="right" :disabled="!isCollapsed">
+			<Tooltip :text="__(link.label)" :side="inlineEndSide()" :disabled="!isCollapsed">
 				<slot name="icon">
 					<span class="grid size-4 flex-shrink-0 place-items-center">
 						<component
@@ -24,7 +24,7 @@
 			</Tooltip>
 			<Tooltip
 				:text="__(link.label)"
-				side="right"
+				:side="inlineEndSide()"
 				:disabled="isCollapsed"
 				:hoverDelay="1500"
 			>
@@ -77,6 +77,7 @@
 </template>
 <script setup lang="ts">
 import { KeyboardShortcut, Tooltip } from 'frappe-ui'
+import { inlineEndSide } from '@/utils/textDirection'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ContactUsEmail from '@/components/ContactUsEmail.vue'
