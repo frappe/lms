@@ -132,8 +132,8 @@ test.describe("Batch Creation", () => {
 		// Back to the batch list to create the batch.
 		await page.goto("/lms/batches");
 
-		// Create batch
-		await button(page, "New Batch").click();
+		// Create batch. The header's: an empty list offers its own New Batch.
+		await page.locator("header").getByRole("button", { name: "New Batch" }).click();
 
 		const field = (label: string) =>
 			page.locator("label").filter({ hasText: label }).locator("xpath=..");
