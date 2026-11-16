@@ -115,12 +115,17 @@ test.describe("Batch Creation", () => {
 		await page.goto("/lms/batches");
 		await closeOnboardingModal(page);
 
+<<<<<<< HEAD
 		// Create batch. Scoped to the page header: with no batches yet, the
 		// empty state offers its own New Batch button below it.
 		await page
 			.locator("header")
 			.getByRole("button", { name: "New Batch" })
 			.click();
+=======
+		// Create batch. The header's: an empty list offers its own New Batch.
+		await page.locator("header").getByRole("button", { name: "New Batch" }).click();
+>>>>>>> 897d945 (test(e2e): enroll through the empty dashboard's Enroll students)
 
 		const field = (label: string) =>
 			page.locator("label").filter({ hasText: label }).locator("xpath=..");
@@ -242,9 +247,15 @@ test.describe("Batch Creation", () => {
 			.or(page.getByRole("tab"))
 			.filter({ hasText: "Dashboard" })
 			.click();
+<<<<<<< HEAD
 		await closeOnboardingModal(page);
 		// Exact: the empty dashboard also offers "Enroll Students".
 		await button(page, /^Enroll$/).click();
+=======
+		// A batch with no students shows only the empty state's Enroll students;
+		// the header's Enroll appears once the dashboard has data.
+		await button(page, /^Enroll students$/i).click();
+>>>>>>> 897d945 (test(e2e): enroll through the empty dashboard's Enroll students)
 		// The Enroll Students dialog picks students with a MultiSelect, the same
 		// trigger + content-body search as the Instructors field above. Typing
 		// the unique email narrows the results to the student made above.
