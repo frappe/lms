@@ -30,6 +30,7 @@
 			:aria-hidden="isFullscreenLocked || undefined"
 			data-testid="quiz-content-wrapper"
 			class="space-y-4"
+			:class="{ 'select-none': proctoringRunning }"
 		>
 			<AssessmentCard>
 				<AssessmentCardHeader
@@ -209,7 +210,7 @@
 						</template>
 						<div
 							v-if="
-								quiz.data.enable_proctoring &&
+								isProctoringEligible &&
 								attemptsReady &&
 								!attemptsExhausted &&
 								!scheduleBlocked
@@ -321,7 +322,7 @@
 						/>
 						<Alert
 							v-else-if="
-								!quiz.data.enable_proctoring &&
+								!isProctoringEligible &&
 								isFullscreenEnforced &&
 								attemptsReady &&
 								!attemptsExhausted &&
@@ -349,7 +350,7 @@
 							class="flex flex-wrap items-center justify-between gap-3"
 						>
 							<span class="text-sm text-ink-gray-6">
-								<template v-if="quiz.data.enable_proctoring && !cameraReady">
+								<template v-if="isProctoringEligible && !cameraReady">
 									{{
 										__(
 											'Position your face in the camera to enable the start button.'
@@ -364,7 +365,7 @@
 									:loading="quiz.loading"
 									:disabled="
 										quiz.loading ||
-										(!!quiz.data.enable_proctoring && !cameraReady) ||
+										(isProctoringEligible && !cameraReady) ||
 										(isFullscreenEnforced && !isDeviceFullscreenSupported)
 									"
 									@click="startQuiz"
@@ -376,242 +377,294 @@
 					</div>
 				</div>
 
-				<div v-else-if="!quizSubmission.data">
-					<template v-for="(question, qtidx) in questions" :key="question.name">
-						<div v-if="qtidx == activeQuestion - 1 && questionDetails.data">
-							<div
-								class="flex h-11 items-center gap-3 border-b border-outline-gray-1 bg-surface-gray-1 px-3.5"
-							>
-								<span class="shrink-0 text-sm text-ink-gray-6">
-									{{
-										__('Question {0} of {1}').format(
-											activeQuestion,
-											questions.length
-										)
-									}}
-								</span>
-								<div
-									role="progressbar"
-									class="min-w-0 flex-1"
-									:aria-label="__('Quiz progress')"
-									aria-valuemin="0"
-									:aria-valuemax="questions.length"
-									:aria-valuenow="activeQuestion"
-									:aria-valuetext="
-										__('Question {0} of {1}').format(
-											activeQuestion,
-											questions.length
-										)
-									"
-								>
-									<Progress
-										size="sm"
-										aria-hidden="true"
-										:value="(activeQuestion / questions.length) * 100"
-									/>
-								</div>
-								<span class="shrink-0 text-sm text-ink-gray-6">
-									{{
-										question.marks == 1
-											? __('1 mark')
-											: __('{0} marks').format(question.marks)
-									}}
-								</span>
-							</div>
+				<div v-else-if="!quizSubmission.data" class="relative">
+					<!-- Overlay when defocused during proctored quiz -->
+					<div
+						v-if="examLocked"
+						data-testid="exam-focus-locked-overlay"
+						class="absolute inset-0 z-40 flex flex-col items-center justify-center rounded-6 bg-surface-base/90 p-6 text-center shadow-lg backdrop-blur-md"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="quiz-focus-lost-title"
+						@click="handleRefocus"
+					>
+						<div
+							class="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-surface-amber-2 text-ink-amber-5"
+						>
+							<span class="lucide-alert-circle size-6" />
+						</div>
+						<h3
+							id="quiz-focus-lost-title"
+							class="text-base-semibold text-ink-gray-9"
+						>
+							{{ __('Exam paused — window focus lost') }}
+						</h3>
+						<p class="mt-1 max-w-sm text-sm text-ink-gray-6">
+							{{
+								__(
+									'Click here to return focus to the exam. Leaving the exam window is recorded as a violation.'
+								)
+							}}
+						</p>
+						<Button
+							ref="examReturnButton"
+							class="mt-4"
+							variant="solid"
+							size="sm"
+							@click="handleRefocus"
+						>
+							{{ __('Return to exam') }}
+						</Button>
+					</div>
 
-							<div class="space-y-3 p-3.5">
-								<div class="space-y-1">
-									<div class="text-sm text-ink-gray-6">
+					<div
+						data-testid="quiz-attempt"
+						:inert="examLocked || undefined"
+						:class="{
+							'pointer-events-none select-none blur-lg': examLocked,
+						}"
+					>
+						<template
+							v-for="(question, qtidx) in questions"
+							:key="question.name"
+						>
+							<div v-if="qtidx == activeQuestion - 1 && questionDetails.data">
+								<div
+									class="flex h-11 items-center gap-3 border-b border-outline-gray-1 bg-surface-gray-1 px-3.5"
+								>
+									<span class="shrink-0 text-sm text-ink-gray-6">
 										{{
-											questionDetails.data.type == 'Open Ended'
-												? __('Written response')
-												: getInstructions(questionDetails.data)
+											__('Question {0} of {1}').format(
+												activeQuestion,
+												questions.length
+											)
 										}}
+									</span>
+									<div
+										role="progressbar"
+										class="min-w-0 flex-1"
+										:aria-label="__('Quiz progress')"
+										aria-valuemin="0"
+										:aria-valuemax="questions.length"
+										:aria-valuenow="activeQuestion"
+										:aria-valuetext="
+											__('Question {0} of {1}').format(
+												activeQuestion,
+												questions.length
+											)
+										"
+									>
+										<Progress
+											size="sm"
+											aria-hidden="true"
+											:value="(activeQuestion / questions.length) * 100"
+										/>
+									</div>
+									<span class="shrink-0 text-sm text-ink-gray-6">
+										{{
+											question.marks == 1
+												? __('1 mark')
+												: __('{0} marks').format(question.marks)
+										}}
+									</span>
+								</div>
+
+								<div class="space-y-3 p-3.5">
+									<div class="space-y-1">
+										<div class="text-sm text-ink-gray-6">
+											{{
+												questionDetails.data.type == 'Open Ended'
+													? __('Written response')
+													: getInstructions(questionDetails.data)
+											}}
+										</div>
+										<div
+											:id="questionTextId"
+											class="text-p-base font-semibold text-ink-gray-9 break-words [&_img]:h-auto [&_img]:max-w-full"
+											v-safe-html:rich="questionDetails.data.question"
+										></div>
+									</div>
+
+									<div
+										v-if="questionDetails.data.type == 'Choices'"
+										:role="
+											questionDetails.data.multiple ? 'group' : 'radiogroup'
+										"
+										:aria-labelledby="questionTextId"
+										class="flex flex-col gap-1.5"
+									>
+										<template v-for="index in MAX_OPTIONS" :key="index">
+											<template v-if="questionDetails.data[`option_${index}`]">
+												<OptionRow>
+													<template #control>
+														<input
+															:type="
+																questionDetails.data.multiple
+																	? 'checkbox'
+																	: 'radio'
+															"
+															:name="`${optionGroup}-${activeQuestion}`"
+															class="size-3.5 shrink-0 text-ink-gray-9 focus:ring-outline-elevation-2"
+															:class="
+																questionDetails.data.multiple
+																	? 'rounded-1'
+																	: 'border-outline-gray-4 bg-surface-base checked:border-4 checked:border-[color:var(--ink-gray-9)] checked:bg-surface-base checked:bg-none'
+															"
+															:disabled="!!showAnswers.length"
+															:checked="!!selectedOptions[index - 1]"
+															@change="markAnswer(index)"
+														/>
+													</template>
+													<span
+														v-safe-html:rich="
+															questionDetails.data[`option_${index}`]
+														"
+													></span>
+													<template
+														v-if="showAnswers.length && quiz.data.show_answers"
+														#end
+													>
+														<template v-if="showAnswers[index - 1] == 1">
+															<span
+																class="lucide-check-circle size-4 shrink-0 text-ink-green-4"
+																aria-hidden="true"
+															/>
+															<span class="sr-only">
+																{{ __('Your answer, correct') }}
+															</span>
+														</template>
+														<template v-else-if="showAnswers[index - 1] == 2">
+															<span
+																class="lucide-minus-circle size-4 shrink-0 text-ink-green-4"
+																aria-hidden="true"
+															/>
+															<span class="sr-only">{{
+																__('Correct answer')
+															}}</span>
+														</template>
+														<template v-else-if="showAnswers[index - 1] == 0">
+															<span
+																class="lucide-x-circle size-4 shrink-0 text-ink-red-5"
+																aria-hidden="true"
+															/>
+															<span class="sr-only">
+																{{ __('Your answer, incorrect') }}
+															</span>
+														</template>
+													</template>
+												</OptionRow>
+												<div
+													v-if="questionDetails.data[`explanation_${index}`]"
+													v-show="showAnswers.length"
+													class="break-words px-3 text-p-base text-ink-gray-7"
+												>
+													{{ questionDetails.data[`explanation_${index}`] }}
+												</div>
+											</template>
+										</template>
+										<div role="status" class="empty:absolute">
+											<FeedbackBanner
+												v-if="showAnswers.length && quiz.data.show_answers"
+												data-testid="quiz-feedback"
+												:correct="choiceCorrect"
+											>
+												{{ choiceCorrect ? __('Correct') : __('Incorrect') }}
+											</FeedbackBanner>
+										</div>
 									</div>
 									<div
-										:id="questionTextId"
-										class="text-p-base font-semibold text-ink-gray-9 break-words [&_img]:h-auto [&_img]:max-w-full"
-										v-safe-html:rich="questionDetails.data.question"
-									></div>
-								</div>
-
-								<div
-									v-if="questionDetails.data.type == 'Choices'"
-									:role="questionDetails.data.multiple ? 'group' : 'radiogroup'"
-									:aria-labelledby="questionTextId"
-									class="flex flex-col gap-1.5"
-								>
-									<template v-for="index in MAX_OPTIONS" :key="index">
-										<template v-if="questionDetails.data[`option_${index}`]">
-											<OptionRow>
-												<template #control>
-													<input
-														:type="
-															questionDetails.data.multiple
-																? 'checkbox'
-																: 'radio'
-														"
-														:name="`${optionGroup}-${activeQuestion}`"
-														class="size-3.5 shrink-0 text-ink-gray-9 focus:ring-outline-elevation-2"
-														:class="
-															questionDetails.data.multiple
-																? 'rounded-1'
-																: 'border-outline-gray-4 bg-surface-base checked:border-4 checked:border-[color:var(--ink-gray-9)] checked:bg-surface-base checked:bg-none'
-														"
-														:disabled="!!showAnswers.length"
-														:checked="!!selectedOptions[index - 1]"
-														@change="markAnswer(index)"
-													/>
-												</template>
-												<span
-													v-safe-html:rich="
-														questionDetails.data[`option_${index}`]
-													"
-												></span>
-												<template
-													v-if="showAnswers.length && quiz.data.show_answers"
-													#end
-												>
-													<template v-if="showAnswers[index - 1] == 1">
-														<span
-															class="lucide-check-circle size-4 shrink-0 text-ink-green-4"
-															aria-hidden="true"
-														/>
-														<span class="sr-only">
-															{{ __('Your answer, correct') }}
-														</span>
-													</template>
-													<template v-else-if="showAnswers[index - 1] == 2">
-														<span
-															class="lucide-minus-circle size-4 shrink-0 text-ink-green-4"
-															aria-hidden="true"
-														/>
-														<span class="sr-only">{{
-															__('Correct answer')
-														}}</span>
-													</template>
-													<template v-else-if="showAnswers[index - 1] == 0">
-														<span
-															class="lucide-x-circle size-4 shrink-0 text-ink-red-5"
-															aria-hidden="true"
-														/>
-														<span class="sr-only">
-															{{ __('Your answer, incorrect') }}
-														</span>
-													</template>
-												</template>
-											</OptionRow>
-											<div
-												v-if="questionDetails.data[`explanation_${index}`]"
-												v-show="showAnswers.length"
-												class="break-words px-3 text-p-base text-ink-gray-7"
-											>
-												{{ questionDetails.data[`explanation_${index}`] }}
-											</div>
-										</template>
-									</template>
-									<div role="status" class="empty:absolute">
-										<FeedbackBanner
-											v-if="showAnswers.length && quiz.data.show_answers"
-											data-testid="quiz-feedback"
-											:correct="choiceCorrect"
-										>
-											{{ choiceCorrect ? __('Correct') : __('Incorrect') }}
-										</FeedbackBanner>
-									</div>
-								</div>
-								<div
-									v-else-if="questionDetails.data.type == 'User Input'"
-									class="space-y-3"
-								>
-									<FormControl
-										v-model="possibleAnswer"
-										type="textarea"
-										:aria-labelledby="questionTextId"
-										:disabled="showAnswers.length ? true : false"
-									/>
-									<div role="status" class="empty:absolute">
-										<FeedbackBanner
-											v-if="showAnswers.length"
-											data-testid="quiz-feedback"
-											:correct="!!showAnswers[0]"
-										>
-											{{ showAnswers[0] ? __('Correct') : __('Incorrect') }}
-										</FeedbackBanner>
-									</div>
-								</div>
-								<div v-else>
-									<RichTextEditor
-										:content="possibleAnswer"
-										@change="(val) => (possibleAnswer = val)"
-										:editable="true"
-										:fixedMenu="true"
-										minHeight="7rem"
-										:ariaLabelledby="questionTextId"
-									/>
-								</div>
-
-								<div class="flex flex-wrap items-center gap-4 pt-2">
-									<div class="flex-1">
-										<Checkbox
-											v-if="!quiz.data.show_answers"
-											:label="__('Mark for review')"
-											:model-value="reviewQuestions.includes(activeQuestion)"
-											@update:model-value="
-												(checked) => markForReview(!!checked, activeQuestion)
-											"
+										v-else-if="questionDetails.data.type == 'User Input'"
+										class="space-y-3"
+									>
+										<FormControl
+											v-model="possibleAnswer"
+											type="textarea"
+											:aria-labelledby="questionTextId"
+											:disabled="showAnswers.length ? true : false"
 										/>
-										<span
-											v-else-if="questionDetails.data.type == 'Open Ended'"
-											class="text-sm text-ink-gray-6"
-										>
-											{{ __('Marked by your instructor') }}
-										</span>
+										<div role="status" class="empty:absolute">
+											<FeedbackBanner
+												v-if="showAnswers.length"
+												data-testid="quiz-feedback"
+												:correct="!!showAnswers[0]"
+											>
+												{{ showAnswers[0] ? __('Correct') : __('Incorrect') }}
+											</FeedbackBanner>
+										</div>
 									</div>
-									<div class="flex flex-1 justify-end gap-2">
-										<Button
-											v-if="!quiz.data.show_answers && activeQuestion > 1"
-											@click="switchQuestion(activeQuestion - 1)"
-										>
-											<span>{{ __('Previous') }}</span>
-										</Button>
-										<Button
-											v-if="
-												quiz.data.show_answers &&
-												!showAnswers.length &&
-												questionDetails.data.type != 'Open Ended'
-											"
-											variant="solid"
-											:loading="answerCheck.loading"
-											@click="checkAnswer()"
-										>
-											<span>{{ __('Check') }}</span>
-										</Button>
-										<Button
-											v-else-if="activeQuestion != questions.length"
-											:variant="quiz.data.show_answers ? 'solid' : 'subtle'"
-											@click="
-												quiz.data.show_answers
-													? nextQuestion()
-													: switchQuestion(activeQuestion + 1)
-											"
-										>
-											<span>{{ __('Next') }}</span>
-										</Button>
-										<Button
-											v-else-if="!preview"
-											variant="solid"
-											:loading="isSubmitting"
-											:disabled="isSubmitting"
-											@click="handleSubmitClick()"
-										>
-											<span>{{ __('Submit') }}</span>
-										</Button>
+									<div v-else>
+										<RichTextEditor
+											:content="possibleAnswer"
+											@change="(val) => (possibleAnswer = val)"
+											:editable="true"
+											:fixedMenu="true"
+											minHeight="7rem"
+											:ariaLabelledby="questionTextId"
+										/>
+									</div>
+
+									<div class="flex flex-wrap items-center gap-4 pt-2">
+										<div class="flex-1">
+											<Checkbox
+												v-if="!quiz.data.show_answers"
+												:label="__('Mark for review')"
+												:model-value="reviewQuestions.includes(activeQuestion)"
+												@update:model-value="
+													(checked) => markForReview(!!checked, activeQuestion)
+												"
+											/>
+											<span
+												v-else-if="questionDetails.data.type == 'Open Ended'"
+												class="text-sm text-ink-gray-6"
+											>
+												{{ __('Marked by your instructor') }}
+											</span>
+										</div>
+										<div class="flex flex-1 justify-end gap-2">
+											<Button
+												v-if="!quiz.data.show_answers && activeQuestion > 1"
+												@click="switchQuestion(activeQuestion - 1)"
+											>
+												<span>{{ __('Previous') }}</span>
+											</Button>
+											<Button
+												v-if="
+													quiz.data.show_answers &&
+													!showAnswers.length &&
+													questionDetails.data.type != 'Open Ended'
+												"
+												variant="solid"
+												:loading="answerCheck.loading"
+												@click="checkAnswer()"
+											>
+												<span>{{ __('Check') }}</span>
+											</Button>
+											<Button
+												v-else-if="activeQuestion != questions.length"
+												:variant="quiz.data.show_answers ? 'solid' : 'subtle'"
+												@click="
+													quiz.data.show_answers
+														? nextQuestion()
+														: switchQuestion(activeQuestion + 1)
+												"
+											>
+												<span>{{ __('Next') }}</span>
+											</Button>
+											<Button
+												v-else-if="!preview"
+												variant="solid"
+												:loading="isSubmitting"
+												:disabled="isSubmitting"
+												@click="handleSubmitClick()"
+											>
+												<span>{{ __('Submit') }}</span>
+											</Button>
+										</div>
 									</div>
 								</div>
 							</div>
-						</div>
-					</template>
+						</template>
+					</div>
 				</div>
 
 				<div v-else>
@@ -691,7 +744,7 @@
 						</div>
 					</div>
 					<div
-						v-if="quiz.data.enable_proctoring && summaryLog.length"
+						v-if="isProctoringEligible && summaryLog.length"
 						class="border-t border-outline-gray-1 p-3.5"
 					>
 						<QuizActivityLog :entries="summaryLog" />
@@ -703,10 +756,14 @@
 				v-if="
 					activeQuestion > 0 &&
 					!quizSubmission.data &&
-					quiz.data.enable_proctoring &&
+					isProctoringEligible &&
 					summaryLog.length
 				"
 				class="rounded-6 border border-outline-gray-2 p-3.5"
+				:inert="examLocked || undefined"
+				:class="{
+					'pointer-events-none select-none blur-lg': examLocked,
+				}"
 			>
 				<QuizActivityLog :entries="summaryLog" />
 			</div>
@@ -716,6 +773,10 @@
 					activeQuestion > 0 && !quizSubmission.data && !quiz.data.show_answers
 				"
 				class="rounded-6 border border-outline-gray-2 p-3.5"
+				:inert="examLocked || undefined"
+				:class="{
+					'pointer-events-none select-none blur-lg': examLocked,
+				}"
 			>
 				<div class="text-sm-semibold text-ink-gray-9">
 					{{ __('Questions') }}
@@ -761,6 +822,10 @@
 					activeQuestion > 0 && !quizSubmission.data && reviewQuestions.length
 				"
 				class="rounded-6 border border-outline-gray-2 p-3.5"
+				:inert="examLocked || undefined"
+				:class="{
+					'pointer-events-none select-none blur-lg': examLocked,
+				}"
 			>
 				<div class="text-sm-semibold text-ink-gray-9">
 					{{ __('Questions marked for review') }}
@@ -796,6 +861,41 @@
 			</div>
 		</div>
 
+		<!-- Instant submitting on max violations overlay -->
+		<Teleport :to="fullscreenTeleportTarget">
+			<div
+				v-if="!quizSubmission.data && isSubmittingMaxViolations"
+				data-testid="max-violations-submitting-overlay"
+				class="fixed inset-0 z-[110] flex flex-col items-center justify-center bg-black-overlay-700 p-4 text-center backdrop-blur-md"
+				role="alertdialog"
+				aria-modal="true"
+				aria-labelledby="quiz-max-violations-title"
+			>
+				<div
+					class="w-full max-w-md rounded-7 border border-outline-gray-2 bg-surface-base p-6 text-center text-ink-gray-9 shadow-2xl"
+				>
+					<div
+						class="mx-auto mb-4 flex size-12 animate-pulse items-center justify-center rounded-full bg-surface-red-2 text-ink-red-5"
+					>
+						<span class="lucide-alert-octagon size-6" />
+					</div>
+					<h3
+						id="quiz-max-violations-title"
+						class="text-lg font-semibold text-ink-gray-9"
+					>
+						{{ __('Maximum violations limit reached') }}
+					</h3>
+					<p class="mt-2 text-sm text-ink-gray-6">
+						{{
+							__(
+								'The maximum permitted proctoring violations have been reached. Your exam is being automatically submitted now.'
+							)
+						}}
+					</p>
+				</div>
+			</div>
+		</Teleport>
+
 		<!-- Full-screen requirement modal -->
 		<Teleport :to="fullscreenTeleportTarget">
 			<div
@@ -822,7 +922,7 @@
 					</h3>
 					<p class="mt-2 text-sm text-ink-gray-6">
 						{{
-							quiz.data?.enable_proctoring
+							isProctoringEligible
 								? __(
 										'This exam has to stay in full-screen. Return to full screen to continue.'
 								  )
@@ -1035,7 +1135,13 @@ import {
 	watch,
 } from 'vue'
 import { timeAgo } from '@/utils/format'
-import { isFullscreenSupported, violationLabel } from '@/utils/proctoring'
+import {
+	isFullscreenSupported,
+	isProctoringAllowed,
+	serialiseViolationLog as serialiseProctoringLog,
+	violationLabel,
+} from '@/utils/proctoring'
+import { useQuizAntiCheating } from '@/composables/useQuizAntiCheating'
 import { useQuizFullscreen } from '@/composables/useQuizFullscreen'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
@@ -1092,12 +1198,23 @@ const timer = ref(0)
 let timerInterval: ReturnType<typeof setInterval> | undefined
 const violationCount = ref(0)
 const proctoringActive = ref(false)
+const isSubmittingMaxViolations = ref(false)
+const isProctoringEligible = computed<boolean>(() =>
+	isProctoringAllowed({
+		enableProctoring: Boolean(quiz.data?.enable_proctoring),
+		preview: props.preview,
+		inVideo: props.inVideo,
+		isEmbeddedInLesson: props.isEmbeddedInLesson,
+		routeName: router.currentRoute?.value?.name as string | undefined,
+		routePath: router.currentRoute?.value?.path,
+	})
+)
 // A proctored attempt in progress: the monitor is watching and the count shows.
 const proctoringRunning = computed(
 	() =>
 		activeQuestion.value > 0 &&
 		!quizSubmission.data &&
-		!!quiz.data?.enable_proctoring
+		isProctoringEligible.value
 )
 const cameraReady = ref(false)
 const violationLog = ref<ViolationEvent[]>([])
@@ -1126,6 +1243,7 @@ const quizContainer = ref<HTMLElement | null>(null)
 const fullscreenReturnButton = ref<{ $el?: HTMLElement } | HTMLElement | null>(
 	null
 )
+const examReturnButton = ref<{ $el?: HTMLElement } | HTMLElement | null>(null)
 const showFullscreenLeaveConfirmation = ref(false)
 const isDeviceFullscreenSupported = computed(() => isFullscreenSupported())
 
@@ -1145,8 +1263,24 @@ const isQuizInProgress = computed<boolean>(
 )
 
 const isProctoringActive = computed<boolean>(() =>
-	Boolean(quiz.data?.enable_proctoring && proctoringActive.value)
+	Boolean(isProctoringEligible.value && proctoringActive.value)
 )
+
+const { examLocked, handleRefocus, resetAntiCheating } = useQuizAntiCheating({
+	isProctoringEligible,
+	proctoringRunning,
+	proctoringActive,
+	isSubmitting: () => Boolean(submitting),
+	hasSubmissionReason: () => Boolean(submissionReason.value),
+})
+
+watch(examLocked, async (locked) => {
+	if (!locked) return
+	await nextTick()
+	const target = examReturnButton.value
+	const el = target && '$el' in target ? target.$el : target
+	el?.focus?.()
+})
 
 const {
 	isFullscreenActive,
@@ -1202,7 +1336,7 @@ const confirmFullscreenExitLeave = (): void => {
 	showFullscreenWarning.value = false
 	clearGraceTimer()
 	recordCurrentAttempt()
-	if (quiz.data?.enable_proctoring) {
+	if (isProctoringEligible.value) {
 		submissionReason.value = 'left_page'
 		submitQuiz('left_page')
 	} else {
@@ -1280,11 +1414,7 @@ onUnmounted(() => {
 // ~64KB, and a handful of base64 stills would push it over and drop the
 // submission entirely. The events matter more there than the pictures of them.
 const serialiseViolationLog = (withFrames = true): string =>
-	JSON.stringify(
-		[...violationLog.value]
-			.reverse()
-			.map(({ frame, ...event }) => (withFrames ? { ...event, frame } : event))
-	)
+	serialiseProctoringLog(violationLog.value, { withFrames })
 
 const handlePageHide = (): void => {
 	sendSubmitBeacon('browser_closed')
@@ -1499,7 +1629,7 @@ interface Tip {
 
 const introTips = computed<Tip[]>(() => {
 	if (!quiz.data) return []
-	const proctored = quiz.data.enable_proctoring
+	const proctored = isProctoringEligible.value
 	const tips: Tip[] = []
 	if (props.inVideo)
 		tips.push({
@@ -1812,7 +1942,7 @@ const startQuiz = async (): Promise<void> => {
 	// with it, and a violation cap would do the same.
 	if (props.preview) return
 	if (quiz.data.duration) startTimer()
-	if (quiz.data.enable_proctoring) proctoringActive.value = true
+	if (isProctoringEligible.value) proctoringActive.value = true
 }
 
 // The stored log, read back after submitting. It is the same rows an instructor
@@ -1891,8 +2021,7 @@ const answerCounts = computed(() => {
 // Ending on the violation cap is the instructor's call to undo, not a retry.
 const endedOnViolations = computed(
 	() =>
-		!!quiz.data?.enable_proctoring &&
-		submissionReason.value === 'max_violations'
+		isProctoringEligible.value && submissionReason.value === 'max_violations'
 )
 
 const endedNote = computed(() => {
@@ -1930,7 +2059,12 @@ const handleViolation = (
 	eventType: string,
 	frame: string | null = null
 ): void => {
-	if (submissionReason.value || quizSubmission.loading || quizSubmission.data)
+	if (
+		!isProctoringEligible.value ||
+		submissionReason.value ||
+		quizSubmission.loading ||
+		quizSubmission.data
+	)
 		return
 	violationCount.value++
 	violationLog.value.unshift({
@@ -1942,6 +2076,7 @@ const handleViolation = (
 	})
 	const remaining = (quiz.data?.max_violations ?? 0) - violationCount.value
 	if (remaining <= 0) {
+		toast.error(__('Maximum violations reached. Submitting your quiz.'))
 		submitQuiz('max_violations')
 	} else {
 		const label = violationLabel(eventType) || __('Proctoring violation')
@@ -1953,6 +2088,7 @@ const handleWarning = (
 	eventType: string,
 	frame: string | null = null
 ): void => {
+	if (!isProctoringEligible.value) return
 	// Deduplicate consecutive warnings of the same type
 	if (
 		violationLog.value[0]?.eventType === eventType &&
@@ -2112,8 +2248,16 @@ const submitQuiz = (reason: SubmissionReason = 'manual'): void => {
 	showFullscreenWarning.value = false
 	clearGraceTimer()
 	void exitFullscreenSafe()
+	proctoringActive.value = false
+	if (reason === 'max_violations') {
+		isSubmittingMaxViolations.value = true
+	}
 	beginSubmitting()
 	submissionReason.value = reason
+	if (reason === 'max_violations') {
+		createSubmission(reason)
+		return
+	}
 	if (!quiz.data?.show_answers) {
 		if (questionDetails.data?.type == 'Open Ended' || getAnswers().length) {
 			addToLocalStorage()
@@ -2144,6 +2288,7 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 			onSuccess() {
 				endSubmitting(true)
 				proctoringActive.value = false
+				isSubmittingMaxViolations.value = false
 				void exitFullscreenSafe()
 				if (props.quizName !== submittedQuiz) return
 				markLessonProgress()
@@ -2151,6 +2296,9 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 				stopTimer()
 			},
 			onError(err: FrappeResourceError) {
+				isSubmittingMaxViolations.value = false
+				submissionReason.value = ''
+				if (isProctoringEligible.value) proctoringActive.value = true
 				endSubmitting(false)
 				restoreLockIfNeeded()
 				const errorTitle = err?.message || ''
@@ -2198,6 +2346,8 @@ const resetQuiz = () => {
 	attemptStartedAt = null
 	endSubmitting(false)
 	submissionReason.value = ''
+	isSubmittingMaxViolations.value = false
+	resetAntiCheating()
 	showFullscreenLeaveConfirmation.value = false
 	resetFullscreenState()
 	void exitFullscreenSafe()
