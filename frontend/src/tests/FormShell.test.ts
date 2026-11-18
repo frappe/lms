@@ -68,6 +68,32 @@ describe('FormShell', () => {
 		expect(wrapper.emitted('close')).toHaveLength(1)
 	})
 
+<<<<<<< HEAD
+=======
+	it('reserves the desktop footer while a custom loading state is visible', async () => {
+		const wrapper = mountShell(1024, { loading: '<div class="skeleton" />' })
+		await wrapper.setProps({ loading: true })
+
+		expect(wrapper.find('.skeleton').exists()).toBe(true)
+		expect(wrapper.find('.fields').exists()).toBe(false)
+		expect(wrapper.find('.save').exists()).toBe(false)
+		expect(wrapper.find('.h-7[aria-hidden="true"]').exists()).toBe(true)
+
+		await wrapper.setProps({ loading: false })
+
+		expect(wrapper.find('.skeleton').exists()).toBe(false)
+		expect(wrapper.find('.fields').exists()).toBe(true)
+		expect(wrapper.find('.save').exists()).toBe(true)
+	})
+
+	it('emits close when the desktop Dialog is dismissed', async () => {
+		const wrapper = mountShell(1024)
+		wrapper.findComponent(Dialog).vm.$emit('update:open', false)
+		await nextTick()
+		expect(wrapper.emitted('close')).toHaveLength(1)
+	})
+
+>>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 	it('keeps Tab inside the mobile page instead of leaking to the list behind', async () => {
 		// aria-modal hides the list page from a screen reader; nothing hid it
 		// from Tab. While the actions sat in a footer they were the last stop,

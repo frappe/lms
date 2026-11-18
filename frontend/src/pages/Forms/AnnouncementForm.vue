@@ -2,12 +2,23 @@
 	<FormShell
 		:title="__('New Announcement')"
 		size="xl"
-		:loading="loadingBatch"
+		:loading="loadingBatch || failedBatch"
 		:message="refusal"
 		@close="close"
 	>
+<<<<<<< HEAD
+=======
+		<template #loading>
+			<FormLoadState
+				kind="announcement"
+				:failed="failedBatch && !loadingBatch"
+				class="min-h-[27.75rem]"
+				@retry="batch.reload().catch(() => {})"
+			/>
+		</template>
+>>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 		<template #default>
-			<div data-testid="announcement-fields">
+			<div data-testid="announcement-fields" class="min-h-[27.75rem]">
 				<FormLayout v-model:doc="doc" :layout="layout" />
 			</div>
 		</template>
@@ -28,6 +39,10 @@ import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
 import { computed, inject, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FormShell from '@/components/FormShell.vue'
+<<<<<<< HEAD
+=======
+import FormLoadState from '@/components/FormLoadState.vue'
+>>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 import HeaderButton from '@/components/HeaderButton.vue'
 import RichTextEditorField from '@/components/FormLayout/RichTextEditorField.vue'
 import {
@@ -71,6 +86,10 @@ const { close } = useFormRoute(
 const batch = useBatchDetails(() => props.batchName)
 
 const loadingBatch = computed(() => !batch.data && batch.loading)
+<<<<<<< HEAD
+=======
+const failedBatch = computed(() => !batch.data && Boolean(batch.error))
+>>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 
 const isAdmin = computed(() =>
 	Boolean(
