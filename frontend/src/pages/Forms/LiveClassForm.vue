@@ -21,7 +21,10 @@
 			/>
 		</template>
 		<template #default>
-			<div data-testid="live-class-fields" class="min-h-[22rem] flex flex-col gap-4">
+			<div
+				data-testid="live-class-fields"
+				class="min-h-[22rem] flex flex-col gap-4"
+			>
 				<div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
 >>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 					<div class="space-y-4">
