@@ -48,9 +48,22 @@
 </template>
 <script setup>
 import { call, createResource, toast } from 'frappe-ui'
+<<<<<<< HEAD
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
+=======
+import { reactive, watch } from 'vue'
+import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
+import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
+import {
+	ROLE_ROWS,
+	noRoles,
+	type MemberRoleKey,
+} from '@/components/Settings/Members/members'
+import { resourceErrorMessage } from '@/utils/resource'
+>>>>>>> 924ccbc (fix: validate the target user in save_role)
 
 const moderator = ref(false)
 const course_creator = ref(false)
@@ -95,6 +108,7 @@ watch(
 	{ immediate: true }
 )
 
+<<<<<<< HEAD
 const saveRole = async (role) => {
 	const roleName =
 		role == 'lms_student'
@@ -107,6 +121,23 @@ const saveRole = async (role) => {
 		role: roleName,
 		value: value,
 	})
+=======
+const onToggle = async (key: MemberRoleKey, value: boolean) => {
+	const row = ROLE_ROWS.find((r) => r.key === key)
+	if (!row) return
+	roles[key] = value
+	try {
+		await call('lms.lms.api.save_role', {
+			user: props.profile.data?.name,
+			role: row.role,
+			value,
+		})
+	} catch (error) {
+		roles[key] = !value
+		toast.error(resourceErrorMessage(error, __('Could not update the role')))
+		return
+	}
+>>>>>>> 924ccbc (fix: validate the target user in save_role)
 	toast.success(__('Role updated successfully'))
 }
 </script>
