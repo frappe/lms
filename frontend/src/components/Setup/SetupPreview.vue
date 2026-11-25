@@ -16,6 +16,155 @@
 						:key="dot"
 						class="size-3 rounded-full bg-surface-gray-3"
 					/>
+<<<<<<< HEAD
+=======
+				</template>
+			</div>
+			<div class="mt-auto flex flex-col gap-1 px-2 pb-2">
+				<SidebarCollapseButton />
+			</div>
+		</Sidebar>
+		<div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+			<SetupPreviewSwap>
+				<div
+					:key="view + usage + Boolean(landing)"
+					class="flex min-h-0 flex-1 flex-col"
+					:class="[
+						ACTIVE_TAB_ON_ITSELF,
+						!handingOver && 'app-columns',
+						staffUpdated && 'staff-updated',
+					]"
+				>
+					<ListPage
+						v-if="view === 'Courses'"
+						:breadcrumbs="[{ label: __('Courses') }]"
+						:title="__('All Courses')"
+						:rows="landing?.rows || courses"
+						:total-count="(landing?.rows || courses).length"
+						:loading="false"
+						:empty-name="__('Courses')"
+						empty-icon="lucide-book-open"
+					>
+						<template #actions>
+							<Popover
+								:open="menuShown"
+								trigger="manual"
+								align="end"
+								:portal-to="root || undefined"
+								:auto-focus="false"
+								:dismissible="false"
+							>
+								<template #trigger>
+									<Button
+										variant="subtle"
+										class="ring-outline-gray-4 transition-[box-shadow,transform,background-color] duration-150"
+										:class="[
+											importOpen && 'ring-2',
+											pressing && 'scale-95 !bg-surface-gray-4',
+										]"
+									>
+										{{ __('Import') }}
+									</Button>
+								</template>
+								<div class="flex flex-col gap-0.5 p-1.5">
+									<ItemListRow
+										v-for="option in importOptions"
+										:key="option.label"
+										:active="option.active"
+										class="transition-colors duration-500"
+									>
+										<template #prefix>
+											<span
+												:class="option.icon"
+												class="size-4 shrink-0 text-ink-gray-6"
+											/>
+										</template>
+										{{ option.label }}
+									</ItemListRow>
+								</div>
+							</Popover>
+							<Button
+								variant="solid"
+								class="ring-outline-gray-4 transition-shadow duration-300"
+								:class="fromScratch && 'ring-2'"
+							>
+								<template #prefix>
+									<span class="lucide-plus size-4" />
+								</template>
+								{{ __('New Course') }}
+							</Button>
+						</template>
+						<template #filters>
+							<TabButtons
+								:options="courseTabs"
+								:model-value="'live'"
+								class="!w-fit shrink-0"
+							/>
+							<FormControl
+								:placeholder="__('Search')"
+								:aria-label="__('Search')"
+								type="text"
+							>
+								<template #prefix>
+									<span class="lucide-search size-4 text-ink-gray-5" />
+								</template>
+							</FormControl>
+							<ToggleFilter
+								:modelValue="goal === CERTIFICATE && !landing"
+								:label="__('Certification')"
+								:mobileLabel="__('Certification available')"
+							/>
+						</template>
+						<template #card="{ row }">
+							<div class="relative h-full" data-preview-cursor="card">
+								<CourseCard :course="row" />
+								<Badge v-if="examples" v-bind="EXAMPLE_BADGE" />
+							</div>
+						</template>
+					</ListPage>
+					<ListPage
+						v-else
+						:breadcrumbs="[{ label: __('Batches') }]"
+						:title="__('Active Batches')"
+						:rows="landing?.rows || [batch]"
+						:total-count="(landing?.rows || [batch]).length"
+						:loading="false"
+						:empty-name="__('Batches')"
+						empty-icon="lucide-users"
+					>
+						<template #actions>
+							<Button variant="subtle">{{ __('Import') }}</Button>
+							<Button variant="solid">
+								<template #prefix>
+									<span class="lucide-plus size-4" />
+								</template>
+								{{ __('New Batch') }}
+							</Button>
+						</template>
+						<template #filters>
+							<TabButtons
+								:options="batchTabs"
+								:model-value="'active'"
+								class="!w-fit shrink-0"
+							/>
+							<FormControl
+								:placeholder="__('Search')"
+								:aria-label="__('Search')"
+								type="text"
+							>
+								<template #prefix>
+									<span class="lucide-search size-4 text-ink-gray-5" />
+								</template>
+							</FormControl>
+						</template>
+						<template #card="{ row }">
+							<div class="relative h-full" data-preview-cursor="card">
+								<BatchCard :batch="row" />
+								<Badge v-if="examples" v-bind="EXAMPLE_BADGE" />
+							</div>
+						</template>
+					</ListPage>
+>>>>>>> 7588429 (fix(setup): preview cards match the app's width and the page size pill sits on its tab)
 				</div>
 				<div
 					class="mx-auto w-80 truncate rounded-6 border border-outline-gray-1 bg-surface-base px-3 py-1 text-center text-sm text-ink-gray-6"
@@ -238,3 +387,97 @@ const items = [
 	},
 ]
 </script>
+<<<<<<< HEAD
+=======
+
+<style scoped>
+/* The list's columns follow the browser width, which is the whole screen here, not the
+   preview. Cards take the width the app gives them on this screen: the screen less the
+   224px sidebar and the list's padding and gaps, over the app's three or four columns. */
+.app-columns :deep(.grid.gap-5) {
+	grid-template-columns: repeat(auto-fill, calc((100vw - 304px) / 3));
+}
+@media (min-width: 1536px) {
+	.app-columns :deep(.grid.gap-5) {
+		grid-template-columns: repeat(auto-fill, calc((100vw - 324px) / 4));
+	}
+}
+
+/* The app's menus open in one quick fade. The preview's Import menu opens slower, growing
+   from the button it drops from, so it reads as a click beside the question. */
+@media (prefers-reduced-motion: no-preference) {
+	.preview-app :deep([data-slot='content'][data-state='open']) {
+		transform-origin: var(--reka-popover-content-transform-origin);
+		animation: preview-menu-open 380ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	/* A price shows up on the card when the goal is a paid course: it pops in inside a gray
+	   border that fades, so the change is seen. The card's price is its only bold line in the
+	   footer. An outline, not a border, so nothing around it moves. */
+	.preview-app :deep(.gap-x-2 > .font-semibold) {
+		border-radius: 0.375rem;
+		outline: 1px solid transparent;
+		outline-offset: 0.25rem;
+		animation: preview-price-in 1800ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* An outline, not margin, padding or a border: the batch card spaces this row with its own
+	   margin, and changing it made the row jump while lit. */
+	.staff-updated :deep(.flex.avatar-group) {
+		border-radius: 0.375rem;
+		outline: 1px solid transparent;
+		outline-offset: 0.25rem;
+		animation: preview-staff-in 1800ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+}
+
+@keyframes preview-staff-in {
+	0% {
+		transform: scale(0.94);
+		outline-color: var(--outline-gray-4);
+	}
+	25% {
+		transform: scale(1.05);
+	}
+	40% {
+		transform: scale(1);
+	}
+	70% {
+		outline-color: var(--outline-gray-4);
+	}
+	100% {
+		outline-color: transparent;
+	}
+}
+
+@keyframes preview-menu-open {
+	from {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.94);
+	}
+}
+
+@keyframes preview-price-in {
+	0% {
+		opacity: 0;
+		transform: scale(0.6);
+		outline-color: var(--outline-gray-4);
+	}
+	25% {
+		opacity: 1;
+		transform: scale(1.12);
+	}
+	40% {
+		transform: scale(1);
+	}
+	70% {
+		outline-color: var(--outline-gray-4);
+	}
+	100% {
+		outline-color: transparent;
+	}
+}
+</style>
+>>>>>>> 7588429 (fix(setup): preview cards match the app's width and the page size pill sits on its tab)
