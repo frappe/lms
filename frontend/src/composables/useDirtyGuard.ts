@@ -1,5 +1,12 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import type { Router } from 'vue-router'
+import { onScopeDispose, reactive, watch, type Ref } from 'vue'
+import {
+	onBeforeRouteLeave,
+	onBeforeRouteUpdate,
+	type RouteLocationNormalized,
+	type Router,
+} from 'vue-router'
+import { createDialog } from '@/utils/dialogs'
+import { MODAL_FORM_ROUTES } from '@/components/CommandPalette/paletteTypes'
 
 // Confirm before a navigation discards an unsaved settings form.
 // A set, not one slot: Settings.vue renders every panel in a `v-for`, so
@@ -28,6 +35,10 @@ export function useDirtyGuard(isDirty: DirtyCheck, discard?: () => void) {
 		registered.delete(entry)
 		suppressed.delete(entry)
 	})
+}
+
+export function hasDirtyForms(): boolean {
+	return [...registered].some((entry) => entry.isDirty())
 }
 
 // Install the guard on the router (Settings.vue does this once). Must abort
@@ -124,28 +135,127 @@ export function useDirtyDoc(doc: Ref<any>) {
 	}
 }
 
-// The confirm dialog's state, kept here (not a component) so the guard can
-// await an answer from inside a navigation. Alias `show` in <script setup>,
-// since Vue only unwraps top-level refs.
-export const discardPrompt = { show: ref(false) }
+export interface UnsavedChangesSource {
+	isDirty: () => boolean
+	isSaving: () => boolean
+	/** Resolves true once the edits are saved; false leaves the user on the page. */
+	save: () => Promise<boolean>
+	/** The route param whose change remounts the form, such as `courseName`. */
+	param?: string
+}
 
-let resolver: ((ok: boolean) => void) | null = null
+export interface DiscardableChanges extends UnsavedChangesSource {
+	/** Puts the stored values back, for a switch that keeps the page mounted. */
+	discard: () => void
+}
 
-export function confirmDiscard(): Promise<boolean> {
-	// A second prompt can open mid-flight (browser-Back twice); settle the
-	// one being superseded as FALSE rather than leak its promise.
-	answerDiscard(false)
-	discardPrompt.show.value = true
-	return new Promise<boolean>((resolve) => {
-		resolver = resolve
+interface DialogContext {
+	close: () => void
+}
+
+/**
+ * Asks whether to save (when the form can), discard or keep unsaved edits.
+ * Resolves true to leave, false to stay; dismissing the dialog stays.
+ */
+export function confirmLeave(
+	save?: () => Promise<boolean>,
+	onDiscard?: () => void
+): Promise<boolean> {
+	return new Promise((resolve) => {
+		const saveAction = save && {
+			label: __('Save and leave'),
+			variant: 'solid',
+			onClick: async ({ close }: DialogContext) => {
+				resolve(await save())
+				close()
+			},
+		}
+		const dialog = reactive({
+			title: __('Discard unsaved changes?'),
+			message: __('You have unsaved changes. Leaving now discards them.'),
+			size: 'sm',
+			show: false,
+			actions: [
+				...(saveAction ? [saveAction] : []),
+				{
+					label: __('Discard'),
+					theme: 'red',
+					variant: 'subtle',
+					onClick: ({ close }: DialogContext) => {
+						onDiscard?.()
+						resolve(true)
+						close()
+					},
+				},
+				{
+					label: __('Stay'),
+					onClick: ({ close }: DialogContext) => close(),
+				},
+			],
+		})
+		// createDialog keeps this same proxy, so Escape and the backdrop are seen here.
+		const stop = watch(
+			() => dialog.show,
+			(open) => {
+				if (open) return
+				stop()
+				resolve(false)
+			}
+		)
+		createDialog(dialog)
 	})
 }
 
-// Safe against watch(show)'s dismissal-as-cancel: nulls `resolver` synchronously,
-// so its re-entrant call finds nothing to resolve.
-export function answerDiscard(ok: boolean) {
-	discardPrompt.show.value = false
-	const resolve = resolver
-	resolver = null
-	resolve?.(ok)
+// A modal form route keeps the page mounted behind it, edits included.
+const keepsPage = (to: RouteLocationNormalized): boolean =>
+	MODAL_FORM_ROUTES.has(to.name as string)
+
+const guardedPages = new Set<() => boolean>()
+
+/** Whether a mounted page or settings form holds edits a navigation would drop. */
+export function hasUnsavedEdits(): boolean {
+	return [...guardedPages].some((check) => check()) || hasDirtyForms()
+}
+
+/**
+ * Confirms before a navigation or a reload drops the form's unsaved edits.
+ * Tab and student view switches keep the page mounted, so they pass.
+ */
+export function useUnsavedChangesGuard(source: UnsavedChangesSource): void {
+	const hasUnsavedEdits = (): boolean => source.isDirty() && !source.isSaving()
+	guardedPages.add(hasUnsavedEdits)
+	onScopeDispose(() => guardedPages.delete(hasUnsavedEdits))
+
+	const guard = (to: RouteLocationNormalized): true | Promise<boolean> => {
+		if (!hasUnsavedEdits() || keepsPage(to)) return true
+		return confirmLeave(source.save)
+	}
+
+	onBeforeRouteLeave(guard)
+	onBeforeRouteUpdate((to, from) => {
+		const { param } = source
+		if (!param || to.params[param] === from.params[param]) return true
+		return guard(to)
+	})
+
+	// The browser writes the text; both calls are needed for its prompt.
+	const warnOnUnload = (event: BeforeUnloadEvent): void => {
+		if (!hasUnsavedEdits()) return
+		event.preventDefault()
+		event.returnValue = ''
+	}
+	window.addEventListener('beforeunload', warnOnUnload)
+	onScopeDispose(() => window.removeEventListener('beforeunload', warnOnUnload))
+}
+
+/**
+ * Asks about unsaved edits before a switch that keeps the page mounted, such as
+ * student view, which shows the stored course or batch. Discard reverts the form.
+ * Resolves true to go ahead.
+ */
+export function confirmUnsavedChanges(
+	source: DiscardableChanges
+): Promise<boolean> {
+	if (!source.isDirty() || source.isSaving()) return Promise.resolve(true)
+	return confirmLeave(source.save, source.discard)
 }
