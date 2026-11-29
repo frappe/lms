@@ -1,76 +1,58 @@
 <template>
 	<div class="p-3 h-full">
-		<div
-			v-if="!hideHeader && title && (outline.data?.length || allowEdit)"
-			class="flex items-center justify-between gap-x-2 mb-4 px-2"
-			:class="{
-				'sticky top-0 z-10 bg-surface-base border-b px-3 py-2.5 sm:px-5':
-					allowEdit,
-			}"
+		<ListSkeleton
+			v-if="outline.loading && !outline.data"
+			icon
+			:rows="skeletonRows"
+		/>
+		<Draggable
+			v-else
+			:list="outline.data"
+			:disabled="!allowEdit || chapterRenaming"
+			item-key="name"
+			group="chapters"
+			v-bind="outlineDragOptions"
+			@end="updateChapterOrder"
 		>
-			<div
-				class="text-lg-semibold leading-5 text-ink-gray-9"
-				:class="{ 'font-medium text-p-base': allowEdit }"
-			>
-				{{ __(title) }}
-			</div>
-			<Button size="sm" v-if="allowEdit" @click="openChapterForm()">
-				<template #prefix>
-					<span class="lucide-plus size-4" />
-				</template>
-				{{ __('Add') }}
-			</Button>
-		</div>
-		<div
-			:class="{
-				'border-2 rounded-5 py-2 px-2': showOutline && outline.data?.length,
-			}"
-		>
-			<Draggable
-				:list="outline.data"
-				:disabled="!allowEdit || chapterRenaming"
-				item-key="name"
-				group="chapters"
-				v-bind="outlineDragOptions"
-				@end="updateChapterOrder"
-			>
-				<template #item="{ element: chapter }">
-					<div class="chapter-item">
-						<ChapterRow
-							:chapter="chapter"
-							:courseName="courseName"
-							:allowEdit="allowEdit"
-							:inlineSelect="inlineSelect"
-							:editorLinks="editorLinks"
-							:selectedLessonNumber="selectedLessonNumber"
-							@select-lesson="(payload) => emit('select-lesson', payload)"
-							@edit-chapter="openChapterForm"
-							@rename-chapter="renameChapter"
-							@renaming-change="(v) => (chapterRenaming = v)"
-							@delete-chapter="trashChapter"
-							@delete-lesson="
-								({ lesson, chapter: chapterName }) =>
-									trashLesson(lesson, chapterName)
-							"
-							@move-lesson="updateOutline"
-							@create-lesson="({ chapter }) => emit('add-lesson', { chapter })"
-						/>
-					</div>
-				</template>
-			</Draggable>
-		</div>
+			<template #item="{ element: chapter }">
+				<div class="chapter-item">
+					<ChapterRow
+						:chapter="chapter"
+						:courseName="courseName"
+						:allowEdit="allowEdit"
+						:inlineSelect="inlineSelect"
+						:editorLinks="editorLinks"
+						:selectedLessonNumber="selectedLessonNumber"
+						:withProgress="getProgress"
+						@select-lesson="(payload) => emit('select-lesson', payload)"
+						@edit-chapter="openChapterForm"
+						@rename-chapter="renameChapter"
+						@renaming-change="(v) => (chapterRenaming = v)"
+						@delete-chapter="trashChapter"
+						@delete-lesson="
+							({ lesson, chapter: chapterName }) =>
+								trashLesson(lesson, chapterName)
+						"
+						@move-lesson="updateOutline"
+						@create-lesson="({ chapter }) => emit('add-lesson', { chapter })"
+					/>
+				</div>
+			</template>
+		</Draggable>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { Button, createResource, toast } from 'frappe-ui'
+import { createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
 
 import ChapterRow from '@/components/ChapterRow.vue'
+import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
+import { studentViewMode } from '@/composables/useStudentView'
 import { openFormRoute } from '@/composables/useFormRoute'
 import type { OutlineChapter, OutlineLesson, Resource } from '@/types'
 import { outlineDragOptions } from '@/utils/courseOutline'
@@ -118,60 +100,47 @@ const emit = defineEmits<{
 const props = withDefaults(
 	defineProps<{
 		courseName: string
-		showOutline?: boolean
-		title?: string
 		allowEdit?: boolean
 		getProgress?: boolean
-		completedLesson?: string | null
 		inlineSelect?: boolean
 		editorLinks?: boolean
 		selectedLessonNumber?: string
-		hideHeader?: boolean
+		/** Rows to hold while the outline loads: chapters plus the open one's lessons. */
+		skeletonRows?: number
 	}>(),
 	{
-		showOutline: false,
-		title: '',
 		allowEdit: false,
 		getProgress: false,
 		inlineSelect: false,
 		editorLinks: false,
 		selectedLessonNumber: '',
-		completedLesson: null,
-		hideHeader: false,
+		skeletonRows: 8,
 	}
 )
 
 defineExpose({ openChapterForm })
 
+const studentView = computed(() => studentViewMode(route.query.studentView))
+
 const outline = createResource({
 	url: 'lms.lms.utils.get_course_outline',
-	cache: ['course_outline', props.courseName],
+	// The editors reload ['course_outline', name]; only a student view gets its own.
+	cache: studentView.value
+		? ['course_outline', props.courseName, studentView.value]
+		: ['course_outline', props.courseName],
 	makeParams() {
-		return { course: props.courseName, progress: props.getProgress }
+		return {
+			course: props.courseName,
+			progress: props.getProgress,
+			student_view: studentView.value,
+		}
 	},
 	auto: Boolean(props.courseName),
 }) as Resource<OutlineChapter[] | null>
 
-watch(
-	() => props.courseName,
-	() => {
-		if (props.courseName) outline.reload()
-	}
-)
-
-watch(
-	() => props.completedLesson,
-	(lessonName) => {
-		if (!lessonName || !outline.data) return
-		for (const chapter of outline.data) {
-			const found = chapter.lessons?.find((l) => l.name === lessonName)
-			if (found) {
-				found.is_complete = true
-				break
-			}
-		}
-	}
-)
+watch([() => props.courseName, () => props.getProgress, studentView], () => {
+	if (props.courseName) outline.reload()
+})
 
 const deleteLesson = createResource({
 	url: 'lms.lms.api.delete_lesson',

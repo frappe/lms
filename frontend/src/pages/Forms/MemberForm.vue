@@ -36,10 +36,15 @@
 					<div class="text-p-sm-medium text-ink-gray-7">
 						{{ __('Roles') }}
 					</div>
-					<RoleSwitches
-						:model-value="roles"
-						@toggle="(key, value) => (roles[key] = value)"
-					/>
+					<SkeletonOverlay :active="memberFetch.loading && !memberFetch.data">
+						<template #skeleton>
+							<FormSkeleton :fields="0" :switches="4" :columns="2" />
+						</template>
+						<RoleSwitches
+							:model-value="roles"
+							@toggle="(key, value) => (roles[key] = value)"
+						/>
+					</SkeletonOverlay>
 				</div>
 			</div>
 		</template>
@@ -63,6 +68,8 @@ import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import { seesOnboarding } from '@/utils/onboarding'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
+import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
+import SkeletonOverlay from '@/components/Skeletons/SkeletonOverlay.vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'

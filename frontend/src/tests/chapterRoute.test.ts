@@ -138,7 +138,6 @@ const mountOutlineAndOutlet = async (router: Router) => {
 			render: () => [
 				h(CourseOutline, {
 					courseName: 'COURSE-1',
-					title: 'Chapters',
 					allowEdit: true,
 				}),
 				h(RouterView),
@@ -175,12 +174,12 @@ const clickAdd = async (
 	wrapper: ReturnType<typeof mount>,
 	router: Router
 ): Promise<void> => {
-	const add = wrapper
-		.findAll('button')
-		.find((button) => button.text() === 'Add')
-	expect(add).toBeDefined()
 	const navigated = nextNavigation(router)
-	await add!.trigger('click')
+	;(
+		wrapper.findComponent(CourseOutline).vm as unknown as {
+			openChapterForm: () => void
+		}
+	).openChapterForm()
 	await navigated
 	await flushPromises()
 }
