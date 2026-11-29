@@ -219,10 +219,11 @@ const emit = defineEmits<{ next: []; refresh: []; live: [live: boolean] }>()
 const socket = inject<Socket>('$socket')
 
 const { canListen } = useVoice()
-const mode = ref<VoiceMode>(preferredMode() || 'speak')
+// Typing is the first choice and the one a learner starts on; Speak stays a tap away.
+const mode = ref<VoiceMode>(preferredMode() || 'type')
 const modes = [
-	{ value: 'speak' as const, label: __('Speak'), icon: 'lucide-mic' },
 	{ value: 'type' as const, label: __('Type'), icon: 'lucide-keyboard' },
+	{ value: 'speak' as const, label: __('Speak'), icon: 'lucide-mic' },
 ]
 
 const starting = ref(false)
