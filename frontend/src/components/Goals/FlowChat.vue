@@ -214,11 +214,13 @@
 					v-if="mode !== 'speak' && quickReplies.length && !running && !draft"
 					class="flex flex-wrap gap-2 pb-2"
 				>
+					<!-- A long suggestion wraps inside the panel instead of pushing it sideways. -->
 					<Button
 						v-for="reply in quickReplies"
 						:key="reply"
 						variant="outline"
 						size="sm"
+						class="h-auto min-h-7 max-w-full py-1 text-start [&>span]:whitespace-normal"
 						:label="reply"
 						:disabled="disabled"
 						@click="send(reply)"

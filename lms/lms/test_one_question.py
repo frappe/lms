@@ -51,6 +51,22 @@ class TestOneQuestion(IntegrationTestCase):
 		self.assertIn("Where is it logged?", sent)
 		self.assertEqual(one_question.with_what_they_saw("one-q-session", "Next."), "Next.")
 
+	def test_a_line_that_only_hands_an_exercise_over_is_dropped(self):
+		# Lines from a real session (29 Nov 2026): the exercise already says what to do.
+		for line in (
+			"Here's the first one.",
+			"I've put the exercise on screen for you.",
+			"Over to you on the matching.",
+			"The exercise is on your screen now.",
+			"Take your time with that one, Ashley.",
+		):
+			self.assertEqual(one_question.without_narration(f"Good thinking. {line}"), "Good thinking.")
+		teaching = (
+			"Here's the one thing to remember: people ignore a request that is unclear, not one they dislike."
+		)
+		self.assertEqual(one_question.without_narration(teaching), teaching)
+		self.assertEqual(one_question.without_narration("Your turn to try?"), "Your turn to try?")
+
 	def test_a_sentence_that_only_announces_a_tool_call_is_dropped(self):
 		self.assertEqual(
 			one_question.without_narration("Good, you went straight to the deadline. I'll confirm that one."),

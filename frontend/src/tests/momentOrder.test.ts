@@ -61,9 +61,9 @@ describe('choose moment', () => {
 
 describe('turn pause', () => {
 	it('waits longer when the words stop mid-thought or only a few have come', () => {
-		expect(turnPause('I usually log it in the tracker and')).toBe(3000)
-		expect(turnPause('yes so')).toBe(3000)
-		expect(turnPause('I log every complaint in the tracker.')).toBe(1600)
+		expect(turnPause('I usually log it in the tracker and')).toBe(3600)
+		expect(turnPause('yes so')).toBe(3600)
+		expect(turnPause('I log every complaint in the tracker.')).toBe(2400)
 	})
 })
 

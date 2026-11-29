@@ -64,6 +64,22 @@ describe('one question per turn', () => {
 		})
 	})
 
+	it('drops a line that only hands an exercise over', () => {
+		// Lines from a real session (29 Nov 2026): the exercise already says what to do.
+		for (const line of [
+			"Here's the first one.",
+			"I've put the exercise on screen for you.",
+			'Over to you on the matching.',
+			'The exercise is on your screen now.',
+			'Take your time with that one, Ashley.',
+		])
+			expect(withoutNarration(`Good thinking. ${line}`)).toBe('Good thinking.')
+		const teaching =
+			"Here's the one thing to remember: people ignore a request that is unclear, not one they dislike."
+		expect(withoutNarration(teaching)).toBe(teaching)
+		expect(withoutNarration('Your turn to try?')).toBe('Your turn to try?')
+	})
+
 	it('drops a sentence that only announces a tool call', () => {
 		expect(withoutNarration("Good, you went straight to the deadline. I'll confirm that one.")).toBe(
 			'Good, you went straight to the deadline.'

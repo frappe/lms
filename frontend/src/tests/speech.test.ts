@@ -73,15 +73,19 @@ describe('splitSentences', () => {
 		])
 	})
 
-	it('cuts a long opening sentence at its first pause, so the voice starts sooner', () => {
+	it('cuts a long opening sentence at a colon or semicolon, never at a comma', () => {
 		expect(
 			splitSentences(
-				'That is exactly the habit that matters, because a fix that skips the root cause comes back. Next one.',
+				'Here is the habit that matters: a fix that skips the root cause comes back. Next one.',
 			),
 		).toEqual([
-			'That is exactly the habit that matters,',
-			'because a fix that skips the root cause comes back. Next one.',
+			'Here is the habit that matters:',
+			'a fix that skips the root cause comes back. Next one.',
 		])
+		// A comma is a short breath, not a gap between two clips.
+		const withComma =
+			'That is exactly the habit that matters, because a fix that skips the root cause comes back.'
+		expect(splitSentences(withComma)).toEqual([withComma])
 		// A pause too early, or none at all, leaves the sentence whole.
 		const plain =
 			'Choosing the root cause before changing anything keeps the fix from coming back.'
@@ -100,6 +104,16 @@ describe('splitSentences', () => {
 			'Frappay makes Frappay Learning.',
 		)
 		expect(pronounce('A frappe is a drink.')).toBe('A frappe is a drink.')
+	})
+
+	it('says dashes and quotes the way people do, for the voice only', () => {
+		const caption = 'A short, plain thank-you copied to their manager.'
+		expect(pronounce(caption)).toBe('A short, plain thank you copied to their manager.')
+		expect(speechText(caption)).toBe(caption)
+		expect(pronounce('Ask early — before the date.')).toBe('Ask early, before the date.')
+		expect(pronounce('That turns "obstacle" into “possible ally”.')).toBe(
+			'That turns obstacle into possible ally.'
+		)
 	})
 
 	it('returns nothing for an empty reply', () => {

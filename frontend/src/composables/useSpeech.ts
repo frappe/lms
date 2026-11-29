@@ -92,10 +92,11 @@ export const splitSentences = (text: string): string[] => {
 	return chunks
 }
 
-/** A long opening sentence split at its first comma or semicolon past a few words, so the
- * first request is short. A sentence with no such pause stays whole. */
+/** A long opening sentence split at its first semicolon or colon past a few words, so the
+ * first request is short. A comma is not split on: each part is its own clip, and the gap
+ * between them sounds like a pause the sentence never had. */
 const atPause = (sentence: string): string[] => {
-	const match = /^(.{20,}?[,;:])\s+(.+)$/.exec(sentence)
+	const match = /^(.{20,}?[;:])\s+(.+)$/.exec(sentence)
 	return match && match[1].length <= FIRST_CHUNK
 		? [match[1], match[2]]
 		: [sentence]
@@ -105,6 +106,11 @@ const atPause = (sentence: string): string[] => {
 const SAY_AS: [RegExp, string][] = [[/\bFrappe\b/g, 'Frappay']]
 export const pronounce = (sentence: string): string =>
 	SAY_AS.reduce((text, [word, said]) => text.replace(word, said), sentence)
+		// The voice reads a dash or a quote mark as a pause: "thank-you" is said as two
+		// words, a spaced dash as a comma, and quotes are dropped.
+		.replace(/\s[—–-]\s/g, ', ')
+		.replace(/(\p{L})-(?=\p{L})/gu, '$1 ')
+		.replace(/["“”]/g, '')
 
 /** One chunk's audio from the hosted voice, or null when the browser voice speaks. */
 const requestAudio = async (

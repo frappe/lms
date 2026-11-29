@@ -26,6 +26,14 @@ NARRATION = re.compile(
 	r"(?:now\s+)?(?:confirm|tick|mark)\b",
 	re.I,
 )
+# A short line that only hands an exercise over, such as "Over to you." or "Here's the first
+# one.": the exercise says what to do, so the line adds nothing and the voice reads it out.
+HANDOVER = re.compile(
+	r"^(?:\w+,\s*)?(?:over to you|your turn|here['’]?s (?:the|your|another|one|a)\b|"
+	r"(?:i['’]?ve|i have) put|the exercise is|(?:take|have) a (?:look|go)|take your time with|"
+	r"go ahead and|pick (?:the|whichever|one)|give (?:it|this|that) a go)",
+	re.I,
+)
 # Longer than this, a sentence is teaching something, whatever it starts with.
 NARRATION_WORDS = 8
 # What the learner saw stays known for this long, for the next message to carry.
@@ -88,9 +96,10 @@ def without_narration(text: str) -> str:
 
 
 def _narrates(sentence: str) -> bool:
-	"""A short statement, never a question, that only says what the tutor is about to tick."""
+	"""A short statement, never a question, that only says what the tutor is about to tick or
+	only hands an exercise over."""
 	return (
-		bool(NARRATION.search(sentence))
+		bool(NARRATION.search(sentence) or HANDOVER.search(sentence))
 		and not sentence.endswith("?")
 		and len(sentence.split()) <= NARRATION_WORDS
 	)

@@ -33,8 +33,10 @@ const OPEN_ENDINGS =
  * or when only a few have come, and answer sooner after a finished one. */
 export const turnPause = (text: string): number => {
 	const words = text.trim().replace(/[.,!?]+$/, '')
-	if (OPEN_ENDINGS.test(words) || words.split(/\s+/).length < 4) return 3000
-	return 1600
+	// A learner who argued and thought aloud was cut off mid-thought at 1.6 s (29 Nov 2026),
+	// so a finished sentence now waits 2.4 s before the turn ends.
+	if (OPEN_ENDINGS.test(words) || words.split(/\s+/).length < 4) return 3600
+	return 2400
 }
 
 const MODE_KEY = 'lms.goals.voice-mode'
@@ -123,7 +125,7 @@ export function useVoice() {
 	// A pause this long after real words ends the learner's turn: long enough to think
 	// mid-answer, short enough that the reply does not feel slow. This recorder cannot see
 	// the words until the turn ends, so it always waits the full pause.
-	const SILENCE_MS = 2000
+	const SILENCE_MS = 2600
 
 	let endTurn: ((send: boolean) => void) | null = null
 

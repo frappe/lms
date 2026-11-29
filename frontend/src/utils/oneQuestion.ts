@@ -14,12 +14,18 @@ const JOINED_ASK =
 const NARRATION =
 	/^(?:\w+,\s*(?:and\s+)?)?(?:I['’]?ll|I will|let me|I['’]?m going to|I am going to)\s+(?:now\s+)?(?:confirm|tick|mark)\b/i
 
+// A short line that only hands an exercise over, such as "Over to you." or "Here's the first
+// one.": the exercise says what to do, so the line adds nothing and the voice reads it out.
+const HANDOVER =
+	/^(?:\w+,\s*)?(?:over to you|your turn|here['’]?s (?:the|your|another|one|a)\b|(?:i['’]?ve|i have) put|the exercise is|(?:take|have) a (?:look|go)|take your time with|go ahead and|pick (?:the|whichever|one)|give (?:it|this|that) a go)/i
+
 // Longer than this, a sentence is teaching something, whatever it starts with.
 const NARRATION_WORDS = 8
 
-/** A short statement, never a question, that only says what the tutor is about to tick. */
+/** A short statement, never a question, that only says what the tutor is about to tick or
+ * only hands an exercise over. */
 const narrates = (sentence: string): boolean =>
-	NARRATION.test(sentence) &&
+	(NARRATION.test(sentence) || HANDOVER.test(sentence)) &&
 	!sentence.endsWith('?') &&
 	sentence.split(/\s+/).length <= NARRATION_WORDS
 
