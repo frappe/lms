@@ -72,10 +72,7 @@ const expectIdsDeclared = (file: string, labelledby: string) => {
 const EDITOR_FILES = [
 	'components/Notes/Notes.vue',
 	'components/DiscussionReplies.vue',
-	'pages/Forms/NewCourseForm.vue',
-	'pages/Forms/NewBatchForm.vue',
-	'pages/Batches/BatchForm.vue',
-	'components/Courses/CourseOverviewSection.vue',
+	'components/InlineEdit/AboutSection.vue',
 	'pages/Forms/JobForm.vue',
 	'pages/Forms/EmailTemplateForm.vue',
 	'components/ContactUsEmail.vue',
@@ -87,7 +84,9 @@ describe('rich text editors', () => {
 	// Guards: unnamed rich text editors with no focus ring. Introduced in #2565
 	// and #2662; test added with the a11y audit remediation.
 	it.each(EDITOR_FILES)('%s names every editor', (file) => {
-		const editors = elements(file).filter((el) => el.tag === 'RichTextEditor')
+		const editors = elements(file).filter((el) =>
+			['RichTextEditor', 'RichTextField'].includes(el.tag ?? '')
+		)
 		expect(editors.length).toBeGreaterThan(0)
 		for (const el of editors) {
 			const label = attr(el, 'ariaLabel')
@@ -131,8 +130,6 @@ const FILTERS: Array<[string, string, string]> = [
 	['pages/QuizSubmissions.vue', 'Link', 'Filter by Course'],
 	['pages/ProgrammingExercises/ProgrammingExercises.vue', 'Select', 'Type'],
 	['components/Programs/ProgramProgressSummary.vue', 'FormControl', 'Search'],
-	['pages/Courses/Courses.vue', 'ClearableCombobox', 'Category'],
-	['pages/Batches/Batches.vue', 'ClearableCombobox', 'Category'],
 	['pages/CertifiedParticipants.vue', 'ClearableCombobox', 'Category'],
 ]
 
@@ -180,9 +177,11 @@ describe('named controls and focus outlines', () => {
 			(e) => e.tag === 'FormControl' && attr(e, 'type') === 'number'
 		)!
 		expect(attr(marks, 'aria-label')).toContain("__('Marks for question {0}')")
-		const file = 'components/Courses/CourseDetailsSection.vue'
-		const tags = elements(file).find((el) => el.tag === 'button')!
-		expectIdsDeclared(file, attr(tags, 'aria-labelledby') ?? '')
+		const tagButtons = elements('components/Courses/CourseTagsField.vue')
+			.filter((el) => el.tag === 'button')
+			.map((el) => attr(el, 'aria-label') ?? '')
+		// "Add tag" beside "Tag"; with no tags the visible "Add tags" names it.
+		expect(tagButtons).toContain("tags.length ? __('Add tag') : undefined")
 		const h1 = elements('pages/Forms/JobForm.vue').find((e) => e.tag === 'h1')!
 		expect(attr(h1, 'class')).toContain('sr-only')
 	})
