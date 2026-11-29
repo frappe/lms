@@ -17,9 +17,13 @@
 				"
 				@click="choose(i)"
 			>
-				<span class="flex-1 text-ink-gray-9">{{ pair.left }}</span>
+				<span class="min-w-0 flex-1 basis-0 text-ink-gray-9">{{
+					pair.left
+				}}</span>
 				<span class="size-3.5 shrink-0 lucide-arrow-right text-ink-gray-5" />
-				<span class="flex w-32 shrink-0 flex-col items-end text-end sm:w-48">
+				<span
+					class="flex min-w-0 flex-1 basis-0 flex-col items-start text-start"
+				>
 					<span v-if="matched[i]" class="font-medium text-ink-gray-9">{{
 						matched[i]
 					}}</span>

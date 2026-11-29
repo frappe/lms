@@ -105,7 +105,7 @@
 							:moment="item.moment"
 							:result="results[item.id]"
 							:active="item.id === currentMoment?.id"
-							class="max-w-[560px]"
+							class="max-w-[720px]"
 							@answer="answerMoment"
 						/>
 					</div>
@@ -194,6 +194,13 @@
 				</span>
 				{{ waitingLabel }}
 			</div>
+			<p
+				v-if="queued && mode !== 'speak'"
+				class="truncate px-1 pb-2 text-p-xs text-ink-gray-6"
+				role="status"
+			>
+				{{ __('Sends when {0} finishes: {1}').format(assistantName, queued) }}
+			</p>
 			<!-- An exercise is answered by tapping, so the mic and its controls step aside. -->
 			<div
 				v-if="mode === 'speak' && awaitingAnswer"
@@ -303,7 +310,7 @@
 									variant="solid"
 									icon="lucide-send"
 									:aria-label="__('Send')"
-									:disabled="disabled || !draft.trim() || running"
+									:disabled="disabled || !draft.trim() || !!queued"
 									@click="submit"
 								/>
 								<Button
@@ -311,7 +318,7 @@
 									variant="solid"
 									:label="__('Send')"
 									icon-right="lucide-send"
-									:disabled="disabled || !draft.trim() || running"
+									:disabled="disabled || !draft.trim() || !!queued"
 									@click="submit"
 								/>
 							</template>
@@ -324,7 +331,7 @@
 								variant="solid"
 								:label="__('Send')"
 								icon-right="lucide-send"
-								:disabled="disabled || !draft.trim() || running"
+								:disabled="disabled || !draft.trim() || !!queued"
 								@click="submit"
 							/>
 						</div>
@@ -599,12 +606,15 @@ const user = inject<{ data?: { full_name?: string; user_image?: string } }>(
 const userName = computed(() => user.data?.full_name || __('You'))
 const userImage = computed(() => user.data?.user_image)
 
+// A page that names its wait keeps that name whatever tool runs, so the learner reads one
+// steady line instead of the tool of the moment.
 const waitingLabel = computed(() =>
 	holdingNext.value && !(running.value && !partial.value)
 		? __('Your next exercise is on its way')
-		: activeTool.value
-		? toolLabel.value
-		: props.waitingText || __('{0} is typing', [props.assistantName])
+		: props.waitingText ||
+		  (activeTool.value
+				? toolLabel.value
+				: __('{0} is typing', [props.assistantName]))
 )
 // A phone has room for the short prompt only; the "/" hint would wrap onto a second line.
 const narrow = useMediaQuery('(max-width: 639px)')
@@ -969,12 +979,21 @@ const sourceOf = (message: ChatMessage): string | undefined => {
 	return (cited && sourceLink(cited[1])) || undefined
 }
 
+// A reply typed while the tutor is still answering waits, and goes as soon as the turn ends.
+const queued = ref('')
 const submit = () => {
 	const text = draft.value.trim()
-	if (!text || running.value || props.disabled) return
+	if (!text || props.disabled) return
 	draft.value = ''
-	send(text)
+	if (running.value) queued.value = text
+	else send(text)
 }
+watch(running, (busy) => {
+	if (busy || !queued.value) return
+	const text = queued.value
+	queued.value = ''
+	send(text)
+})
 
 watch(
 	() => [messages.value.length, partial.value, running.value, props.done],

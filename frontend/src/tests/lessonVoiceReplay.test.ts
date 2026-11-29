@@ -52,7 +52,18 @@ vi.mock('frappe-ui', () => {
 		}),
 		ErrorMessage: stub('ErrorMessage'),
 		TabButtons: stub('TabButtons'),
-		Textarea: stub('Textarea'),
+		Textarea: defineComponent({
+			name: 'Textarea',
+			props: ['modelValue'],
+			emits: ['update:modelValue', 'keydown'],
+			setup: (props, { emit }) => () =>
+				h('textarea', {
+					class: 'composer',
+					value: props.modelValue,
+					onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLTextAreaElement).value),
+					onKeydown: (e: KeyboardEvent) => emit('keydown', e),
+				}),
+		}),
 		call: vi.fn(async (method: string, args: Record<string, any>) => {
 			if (method === 'frappe.flow.api.api.entries')
 				return {
@@ -311,6 +322,32 @@ describe('a typed lesson', () => {
 		await flushPromises()
 		expect(wrapper.find('[data-block="m2"]').exists()).toBe(true)
 		expect(wrapper.text()).not.toContain('Your next exercise is on its way')
+	})
+})
+
+describe('replying while the tutor answers', () => {
+	it('holds a reply typed mid-turn and sends it as soon as the turn ends', async () => {
+		voice.mode = 'type'
+		Element.prototype.scrollTo = () => {}
+		const wrapper = await openLesson('Where do you work?')
+		await wrapper.find('textarea.composer').setValue('On the warehouse floor')
+		await wrapper.find('textarea.composer').trigger('keydown', { key: 'Enter' })
+		await flushPromises()
+		emit({ type: 'run_started' })
+		await flushPromises()
+
+		await wrapper.find('textarea.composer').setValue('And I lift boxes')
+		await wrapper.find('textarea.composer').trigger('keydown', { key: 'Enter' })
+		await flushPromises()
+		expect(flow.sent).toEqual(['On the warehouse floor'])
+		expect(wrapper.text()).toContain('Sends when Lumi finishes: And I lift boxes')
+
+		emit(row({ type: 'assistant_message', content: [{ type: 'text', text: 'Good. What do you lift?' }] }))
+		flow.running = false
+		emit({ type: 'run_ended' })
+		await flushPromises()
+		expect(flow.sent).toEqual(['On the warehouse floor', 'And I lift boxes'])
+		expect(wrapper.text()).not.toContain('Sends when Lumi finishes')
 	})
 })
 
