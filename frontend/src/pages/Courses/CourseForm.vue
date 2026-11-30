@@ -1,4 +1,5 @@
 <template>
+<<<<<<< HEAD
 	<SkeletonLoader
 		v-if="!courseResource.doc"
 		variant="form"
@@ -11,6 +12,69 @@
 		</div>
 		<aside
 			class="border-t md:overflow-y-auto md:border-s md:border-t-0 md:px-3"
+=======
+	<SkeletonLoader v-if="!form.resource.doc" variant="form" class="flex-1" />
+	<SettingsPage v-else>
+		<SettingsGroup :title="__('Thumbnail')" icon="lucide-image">
+			<CourseThumbnailPicker
+				:image="form.resource.doc.image"
+				:tint="form.resource.doc.card_gradient"
+				:icon="form.resource.doc.icon"
+				@update:image="(value) => setField('image', value)"
+				@update:tint="(value) => setField('card_gradient', value)"
+				@update:icon="(value) => setField('icon', value)"
+			/>
+		</SettingsGroup>
+
+		<CoursePublishSettings />
+
+		<PeopleGroup
+			:modelValue="form.resource.doc.people ?? []"
+			doctype="LMS Course"
+			:name="form.resource.doc.name"
+			:owner="form.resource.doc.owner"
+			@update:modelValue="(rows) => setField('people', rows)"
+		/>
+
+		<SettingsGroup :title="__('Search and sharing')" icon="lucide-search">
+			<SettingField
+				v-model="form.meta.description"
+				type="textarea"
+				:label="__('Meta description')"
+				:summary="
+					__('About 150 characters. Leave empty to use the short introduction.')
+				"
+				@update:modelValue="form.markDirty()"
+			/>
+			<SettingField
+				type="textarea"
+				v-model="form.meta.keywords"
+				:label="__('Meta keywords')"
+				:summary="__('Comma separated keywords for search engines.')"
+				@update:modelValue="form.markDirty()"
+			/>
+			<SettingRow
+				:label="__('Meta preview')"
+				:summary="
+					__('Edit the meta description and course thumbnail to change this.')
+				"
+			>
+				<SearchPreview
+					:url="courseUrl"
+					:title="form.resource.doc.title"
+					:description="
+						form.meta.description || form.resource.doc.short_introduction
+					"
+					:image="form.resource.doc.image"
+				/>
+			</SettingRow>
+		</SettingsGroup>
+
+		<SettingsGroup
+			v-if="actions"
+			:title="__('Manage')"
+			icon="lucide-sliders-horizontal"
+>>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 		>
 			<CoursePublishSettings />
 		</aside>
@@ -42,8 +106,19 @@ import {
 } from '@/composables/useKeyboardShortcuts'
 import { exportCourseAsZip } from '@/utils/exportCourse'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
+<<<<<<< HEAD
 import CourseDetailsSection from '@/components/Courses/CourseDetailsSection.vue'
 import CourseOverviewSection from '@/components/Courses/CourseOverviewSection.vue'
+=======
+import CourseThumbnailPicker from '@/components/InlineEdit/CourseThumbnailPicker.vue'
+import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
+import SettingAction from '@/components/InlineEdit/SettingAction.vue'
+import SettingField from '@/components/InlineEdit/SettingField.vue'
+import SettingsPage from '@/components/InlineEdit/SettingsPage.vue'
+import SearchPreview from '@/components/InlineEdit/SearchPreview.vue'
+import SettingRow from '@/components/InlineEdit/SettingRow.vue'
+import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
+>>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 import CoursePublishSettings from '@/pages/Courses/CoursePublishSettings.vue'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type { CourseInstructor } from '@/types/lms/CourseInstructor'

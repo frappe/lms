@@ -76,6 +76,7 @@
 						@update:modelValue="markDirty()"
 					/>
 				</template>
+<<<<<<< HEAD
 
 				<template v-else>
 					<div class="border-t -mx-5" />
@@ -209,10 +210,58 @@ import type { CourseFormContext, Resource } from '@/types'
 import { openExternal } from '@/utils/openExternal'
 import { hasCloudSettings } from '@/composables/cloudSettings'
 import { openSettings } from '@/utils'
+=======
+			</SettingRow>
+		</template>
+		<template v-if="certificate !== 'none'">
+			<SettingAction
+				:label="__('Certificate template')"
+				:summary="__('Certificates render from a Print Format.')"
+				:action="__('Manage templates')"
+				@click="openPrintFormats"
+			/>
+			<SettingRow
+				v-if="certificate === 'paid'"
+				:label="__('Evaluators')"
+				:summary="gradersSummary(doc.people)"
+			/>
+			<SettingField
+				v-if="certificate === 'paid'"
+				v-model="doc.timezone"
+				type="combobox"
+				:label="__('Timezone')"
+				:summary="__('Evaluation slots are shown in this timezone.')"
+				:options="timezoneOptions"
+				:placeholder="__('Select timezone')"
+				@update:modelValue="markDirty()"
+			/>
+		</template>
+	</SettingsGroup>
+
+	<PaymentsAppDialog v-model="needsPaymentsApp" />
+</template>
+
+<script setup lang="ts">
+import { createResource } from 'frappe-ui'
+import { computed } from 'vue'
+import SettingAction from '@/components/InlineEdit/SettingAction.vue'
+import SettingField from '@/components/InlineEdit/SettingField.vue'
+import SettingRow from '@/components/InlineEdit/SettingRow.vue'
+import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
+import PriceInput from '@/components/InlineEdit/PriceInput.vue'
+import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
+import { useCourseOffer } from '@/composables/useCourseOffer'
+import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
+import type { Resource } from '@/types'
+import type { LMSCourse } from '@/types/lms/LMSCourse'
+import { openExternal } from '@/utils/openExternal'
+import { gradersSummary } from '@/utils/people'
+>>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 
 const { resource, markDirty } = inject<CourseFormContext>('courseForm')!
 const dayjs = inject('$dayjs') as typeof import('dayjs')
 
+<<<<<<< HEAD
 const settingsStore = useSettings()
 // Only block when we positively know the app is missing; if settings haven't
 // loaded yet, let it through (the backend validation is the hard guard).
@@ -226,6 +275,9 @@ const doc = computed(() => resource.doc)
 const evaluatorLinkRef = ref<{ reload: () => void } | null>(null)
 const showMemberModal = ref<boolean>(false)
 const showPaymentsAppModal = ref<boolean>(false)
+=======
+const doc = computed(() => resource.doc!)
+>>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 
 const publishedOnLabel = computed<string>(() =>
 	doc.value?.published_on
@@ -280,6 +332,7 @@ const timezoneOptions = computed<{ label: string; value: string }[]>(() =>
 	(timezoneResource.data || []).map((tz) => ({ label: tz, value: tz }))
 )
 
+<<<<<<< HEAD
 function openEvaluatorModal() {
 	showMemberModal.value = true
 }
@@ -294,4 +347,9 @@ function onEvaluatorCreated(created: { name: string }) {
 	evaluatorLinkRef.value?.reload()
 	markDirty()
 }
+=======
+function openPrintFormats(): void {
+	openExternal('/app/print-format?doc_type=LMS Certificate')
+}
+>>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 </script>
