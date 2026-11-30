@@ -8,10 +8,8 @@ interface CachedTrial {
 	fetchedAt: number
 }
 
-const CACHE_MS = 6 * 60 * 60 * 1000
-const DISMISS_MS = 24 * 60 * 60 * 1000
+const CACHE_MS = 3 * 60 * 60 * 1000
 const CACHE_KEY = 'lms-trial-card'
-const DISMISS_KEY = 'lms-trial-card-dismissed-at'
 
 function readCache(): CachedTrial | null {
 	try {
@@ -42,16 +40,6 @@ function fetchTrial(): Promise<BillingTrial | null> {
 	return pending
 }
 
-function isDismissed(): boolean {
-	try {
-		return (
-			Date.now() - Number(localStorage.getItem(DISMISS_KEY) ?? 0) < DISMISS_MS
-		)
-	} catch {
-		return false
-	}
-}
-
 // Shared, so Settings can refresh it while no card is mounted
 const trial = ref<BillingTrial | null>(null)
 // Once billing has answered, the cache can only be as new, or older
@@ -68,15 +56,14 @@ export function refreshTrial(): Promise<void> {
 		.catch(() => {})
 }
 
+// The card cannot be closed: a trial site sees it until the site is on a paid plan
 export function useTrialCard(): {
 	trial: ComputedRef<BillingTrial | null>
-	dismiss: () => void
 } {
 	// The user info that carries this loads after the sidebar mounts
 	const enabled = computed(hasCloudSettings)
 	const cached = readCache()
 	if (cached && !fetched) trial.value = cached.trial
-	const dismissed = ref(isDismissed())
 
 	watch(
 		enabled,
@@ -86,21 +73,7 @@ export function useTrialCard(): {
 		{ immediate: true }
 	)
 
-	function dismiss(): void {
-		try {
-			localStorage.setItem(DISMISS_KEY, String(Date.now()))
-		} catch {
-			// storage blocked, the card stays hidden until the next load
-		}
-		dismissed.value = true
-	}
+	const visibleTrial = computed(() => (enabled.value ? trial.value : null))
 
-	// An ended trial cannot be dismissed
-	const visibleTrial = computed(() => {
-		if (!enabled.value || !trial.value) return null
-		if (dismissed.value && trial.value.state !== 'Ended') return null
-		return trial.value
-	})
-
-	return { trial: visibleTrial, dismiss }
+	return { trial: visibleTrial }
 }
