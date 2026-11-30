@@ -9,6 +9,7 @@
 					:description="__('Not yet open for enrollment.')"
 					@update:modelValue="markDirty()"
 				/>
+<<<<<<< HEAD
 				<BooleanSwitch
 					size="sm"
 					v-model="doc.featured"
@@ -33,6 +34,20 @@
 				/>
 			</div>
 		</CollapsibleSection>
+=======
+			</template>
+		</SettingRow>
+		<CountryPrices
+			v-if="doc.paid_course || doc.paid_certificate"
+			:prices="doc.prices"
+			:enabled="doc.enable_country_prices"
+			:amount="doc.course_price"
+			:currency="doc.currency"
+			@update:prices="(rows) => setField('prices', rows)"
+			@update:enabled="(on) => setField('enable_country_prices', on)"
+		/>
+	</SettingsGroup>
+>>>>>>> 2a1573f (feat(pricing): edit country prices in course and batch settings and start new ones in the primary currency)
 
 		<CollapsibleSection :label="__('Pricing and certification')">
 			<div class="flex flex-col gap-y-4">
@@ -249,6 +264,7 @@ import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
+import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'

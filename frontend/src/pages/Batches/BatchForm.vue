@@ -307,6 +307,13 @@
 =======
 				</template>
 			</SettingRow>
+			<CountryPrices
+				v-if="doc.paid_batch"
+				v-model:prices="doc.prices"
+				v-model:enabled="doc.enable_country_prices"
+				:amount="doc.amount"
+				:currency="doc.currency"
+			/>
 			<PaymentsAppDialog v-model="needsPaymentsApp" />
 		</SettingsGroup>
 
@@ -485,6 +492,7 @@ import SettingsPage from '@/components/InlineEdit/SettingsPage.vue'
 import SearchPreview from '@/components/InlineEdit/SearchPreview.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
+import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
 import BatchManageGroup from '@/pages/Batches/components/BatchManageGroup.vue'
