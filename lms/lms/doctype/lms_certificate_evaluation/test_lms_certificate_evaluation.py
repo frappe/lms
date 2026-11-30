@@ -290,7 +290,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 
 	def test_course_evaluator_is_not_self_assignable(self):
 		"""Inserting a Course Evaluator row *grants* its subject the Batch Evaluator
-		role (CourseEvaluator.validate_evaluator_role writes the Has Role with
+		role (CourseEvaluator.on_update writes the Has Role with
 		ignore_permissions), so create on that doctype is a role grant. The shipped
 		permissions are the fix; tabDocPerm only catches up at `bench migrate`, so
 		apply them here rather than assert against whatever this site last synced.

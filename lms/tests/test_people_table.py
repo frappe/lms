@@ -5,7 +5,7 @@ fields follow it, and the default evaluator is the first Grader who can still gr
 
 import frappe
 
-from lms.lms.api import save_evaluator_role
+from lms.lms.api import set_course_evaluator
 from lms.lms.people import EDITOR, GRADER
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0 import derive_default_evaluators
@@ -92,7 +92,7 @@ class TestPeopleTable(BaseTestUtils):
 		docs = [self.set_people(doc, people) for doc in (self.course, self.batch)]
 		self.assertEqual(default_evaluators(docs[0]), {revoked.name})
 
-		save_evaluator_role(revoked.name, 0)
+		set_course_evaluator(revoked.name, False)
 		for doc in docs:
 			doc.reload()
 			self.assertEqual(default_evaluators(doc), {self.first.name}, doc.doctype)

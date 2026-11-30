@@ -121,7 +121,7 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 	def test_a_refused_insert_grants_the_outsider_no_role(self):
 		"""The escalation itself: inserting a row for an unrelated user used to hand
 		that user the `Batch Evaluator` role, because every save runs
-		`validate_evaluator_role`."""
+		`CourseEvaluator.on_update`."""
 		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
 		self._as("batch_evaluator")
 		with self.assertRaises(frappe.PermissionError):

@@ -8,7 +8,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
 
-from lms.lms.people import can_grade, forget_evaluator, get_graders
+from lms.lms.people import forget_evaluator, get_graders
+from lms.lms.roles import Member, Role
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
@@ -38,40 +39,16 @@ class CourseEvaluator(Document):
 	# end: auto-generated types
 
 	def validate(self):
-		self.validate_evaluator_role()
 		self.validate_time_slots()
 		self.validate_unavailability()
 
+	def on_update(self):
+		"""Being a Course Evaluator is holding the Batch Evaluator role."""
+		Member(self.evaluator).grant(Role.EVALUATOR)
+
 	def on_trash(self):
-		# Direct row delete, not User.remove_roles: see validate_evaluator_role.
-		frappe.db.delete("Has Role", {"parent": self.evaluator, "role": "Batch Evaluator"})
+		Member(self.evaluator).revoke(Role.EVALUATOR)
 		forget_evaluator(self.evaluator)
-		frappe.clear_cache(user=self.evaluator)
-
-	def validate_evaluator_role(self):
-		"""Being a Course Evaluator *is* holding the Batch Evaluator role.
-
-		Written as a Has Role row rather than `User.add_roles`, which saves the
-		whole User document: whenever the session user cannot write User docs
-		(every portal Moderator, since LMS only grants them list access), the save
-		is dropped and the role silently never lands, leaving an evaluator who
-		cannot open their own schedule. lms.lms.api.save_evaluator_role writes
-		the row directly for the same reason.
-		"""
-		if frappe.db.exists("Has Role", {"parent": self.evaluator, "role": "Batch Evaluator"}):
-			return
-
-		role = frappe.new_doc("Has Role")
-		role.update(
-			{
-				"parent": self.evaluator,
-				"parenttype": "User",
-				"parentfield": "roles",
-				"role": "Batch Evaluator",
-			}
-		)
-		role.insert(ignore_permissions=True)
-		frappe.clear_cache(user=self.evaluator)
 
 	def validate_unavailability(self):
 		if (

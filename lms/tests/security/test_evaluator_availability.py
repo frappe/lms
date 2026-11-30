@@ -299,7 +299,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		)
 
 	def test_reading_details_does_not_grant_the_target_the_evaluator_role(self):
-		"""Saving a Course Evaluator runs validate_evaluator_role, which adds
+		"""Saving a Course Evaluator runs CourseEvaluator.on_update, which adds
 		`Batch Evaluator` to the target. The grant only lands when the *caller*
 		may write User docs (a portal Moderator's role write is silently
 		dropped), so an admin-level reader is what made this an escalation."""

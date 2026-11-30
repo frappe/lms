@@ -1,8 +1,10 @@
 from collections.abc import Iterable
 from enum import StrEnum
 from functools import cached_property
+from typing import cast
 
 import frappe
+from frappe.core.doctype.user.user import User
 
 
 class Role(StrEnum):
@@ -60,6 +62,30 @@ class Member:
 	@property
 	def lms_roles(self) -> list[str]:
 		return [role for role in LMS_ROLES if role in self.roles]
+
+	def grant(self, *roles: Role) -> None:
+		"""Give the user `roles` by saving their User, so Frappe resets the user type and caches.
+
+		Callers decide who may grant. The User save itself skips permissions, because
+		Moderators manage LMS roles without being allowed to edit User documents.
+		"""
+		missing = [role for role in roles if role not in self.roles]
+		if missing:
+			self.get_user_document().add_roles(*missing)
+			self.__dict__.pop("roles", None)
+
+	def revoke(self, *roles: Role) -> None:
+		"""Take `roles` away by saving the User. Callers decide who may revoke."""
+		held = [role for role in roles if role in self.roles]
+		if held:
+			self.get_user_document().remove_roles(*held)
+			self.__dict__.pop("roles", None)
+
+	def get_user_document(self) -> User:
+		user = cast(User, frappe.get_doc("User", self.user))
+		# nosemgrep: lms-unjustified-ignore-permissions - only role rows change, and grant/revoke callers check who may change them
+		user.flags.ignore_permissions = True
+		return user
 
 
 def moderators_among(users: Iterable[str | None] | None) -> set[str]:

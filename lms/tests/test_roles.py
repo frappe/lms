@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from lms.lms.api import save_role
 from lms.lms.roles import Member, Role, moderators_among
 from lms.lms.utils import has_moderator_role
 
@@ -47,3 +50,61 @@ class TestMember(IntegrationTestCase):
 		self.assertTrue(administrator.is_moderator)
 		self.assertTrue(administrator.is_site_administrator)
 		self.assertEqual(moderators_among({"Administrator"}), {"Administrator"})
+
+
+SYSTEM_MANAGER = "roles-sysmanager@example.com"
+LEARNER = "roles-learner@example.com"
+
+
+class TestRoleGrants(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		for email, roles in (
+			(MODERATOR, [Role.MODERATOR]),
+			(SYSTEM_MANAGER, [Role.SYSTEM_MANAGER, Role.COURSE_CREATOR]),
+			(LEARNER, [Role.STUDENT]),
+		):
+			if frappe.db.exists("User", email):
+				continue
+			user = frappe.new_doc("User")
+			user.update({"email": email, "first_name": email.split("@")[0], "send_welcome_email": False})
+			for role in roles:
+				user.append("roles", {"role": role})
+			user.insert(ignore_permissions=True)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_a_grant_is_seen_at_once(self):
+		"""The grant saves the User, whose on_update clears the cached roles."""
+		self.assertFalse(Member(LEARNER).is_course_creator)
+		frappe.set_user(MODERATOR)
+		save_role(LEARNER, Role.COURSE_CREATOR, 1)
+		self.assertIn(Role.COURSE_CREATOR, frappe.get_roles(LEARNER))
+
+		save_role(LEARNER, Role.COURSE_CREATOR, 0)
+		self.assertNotIn(Role.COURSE_CREATOR, frappe.get_roles(LEARNER))
+
+	def test_a_moderator_cannot_change_a_system_manager(self):
+		frappe.set_user(MODERATOR)
+		with self.assertRaises(frappe.PermissionError):
+			save_role(SYSTEM_MANAGER, Role.COURSE_CREATOR, 0)
+		self.assertIn(Role.COURSE_CREATOR, frappe.get_roles(SYSTEM_MANAGER))
+
+	def test_no_role_for_an_account_that_does_not_exist(self):
+		"""A role row for a missing user would make whoever signs up with that email a Moderator."""
+		frappe.set_user(MODERATOR)
+		with self.assertRaises(frappe.DoesNotExistError):
+			save_role("roles-nobody@example.com", Role.MODERATOR, 1)
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": "roles-nobody@example.com"}))
+
+	def test_removing_an_evaluator_with_history_keeps_the_record(self):
+		"""A course still names them, so the record stays; only the role goes."""
+		frappe.set_user(MODERATOR)
+		save_role(LEARNER, Role.EVALUATOR, 1)
+		self.assertTrue(Member(LEARNER).is_evaluator)
+		with patch("frappe.delete_doc", side_effect=frappe.LinkExistsError):
+			save_role(LEARNER, Role.EVALUATOR, 0)
+		self.assertFalse(Member(LEARNER).is_evaluator)
+		self.assertTrue(frappe.db.exists("Course Evaluator", LEARNER))

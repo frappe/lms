@@ -86,7 +86,7 @@ from lms.lms.permissions import (
 	stored_authors,
 )
 from lms.lms.pricing import get_primary_currency
-from lms.lms.roles import LMS_ROLES
+from lms.lms.roles import LMS_ROLES, Member, Role
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
@@ -684,7 +684,7 @@ def get_evaluator_details(evaluator: str):
 	evaluator = enforce_evaluator_access(evaluator)
 
 	# Reading must not write. Saving a Course Evaluator runs
-	# CourseEvaluator.validate_evaluator_role, which *grants* the target the
+	# CourseEvaluator.on_update, which *grants* the target the
 	# Batch Evaluator role. This endpoint is reached with whatever user the
 	# profile page is showing. The record is created on the first write instead
 	# (see get_owned_evaluator_doc), where it is a deliberate act.
@@ -3055,7 +3055,8 @@ def check_can_manage_member(member: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_role(user: str, role: str, value: int):
+def save_role(user: str, role: str, value: int) -> bool:
+	"""Give (value=1) or take away (value=0) an LMS role. Moderators only; a System Manager's roles only by a System Manager."""
 	frappe.only_for("Moderator")
 	if not isinstance(user, str) or user in ("Administrator", "Guest") or not frappe.db.exists("User", user):
 		frappe.throw(_("Member {0} does not exist.").format(user), frappe.DoesNotExistError)
@@ -3063,50 +3064,38 @@ def save_role(user: str, role: str, value: int):
 	if role not in LMS_ROLES:
 		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
 
-	if role == "Batch Evaluator":
-		return save_evaluator_role(user, value)
-
-	if cint(value):
-		if not frappe.db.exists("Has Role", {"parent": user, "role": role}):
-			doc = frappe.new_doc("Has Role")
-			doc.parent = user
-			doc.parenttype = "User"
-			doc.parentfield = "roles"
-			doc.role = role
-			doc.save(ignore_permissions=True)
+	if role == Role.EVALUATOR:
+		set_course_evaluator(user, bool(cint(value)))
+	elif cint(value):
+		Member(user).grant(Role(role))
 	else:
-		frappe.db.delete("Has Role", {"parent": user, "role": role})
-	frappe.clear_cache(user=user)
+		Member(user).revoke(Role(role))
 	return True
 
 
-def save_evaluator_role(user: str, value: int):
-	frappe.only_for("Moderator")
-	if cint(value):
-		if not frappe.db.exists("Has Role", {"parent": user, "role": "Batch Evaluator"}):
-			doc = frappe.new_doc("Has Role")
-			doc.parent = user
-			doc.parenttype = "User"
-			doc.parentfield = "roles"
-			doc.role = "Batch Evaluator"
-			doc.save(ignore_permissions=True)
-		if not frappe.db.exists("Course Evaluator", {"evaluator": user}):
-			doc = frappe.new_doc("Course Evaluator")
-			doc.evaluator = user
-			frappe.db.savepoint("save_evaluator")
-			try:
-				# nosemgrep: lms-unjustified-ignore-permissions - Moderator-only (only_for above), and Moderators may create Course Evaluator
-				doc.save(ignore_permissions=True)
-			except frappe.DuplicateEntryError:
-				# A concurrent request already created this evaluator; the primary key (autoname field:evaluator) guarantees uniqueness, so the row exists. Nothing more to do.
-				frappe.db.rollback(save_point="save_evaluator")
-	else:
-		frappe.db.delete("Has Role", {"parent": user, "role": "Batch Evaluator"})
-		if frappe.db.exists("Course Evaluator", {"evaluator": user}):
-			frappe.db.delete("Course Evaluator", {"evaluator": user})
-			forget_evaluator(user)
-	frappe.clear_cache(user=user)
-	return True
+def set_course_evaluator(user: str, enabled: bool) -> None:
+	"""Being an evaluator is having a Course Evaluator record, which grants and revokes the role."""
+	if not enabled:
+		frappe.db.savepoint("remove_evaluator")
+		try:
+			frappe.delete_doc("Course Evaluator", user)
+		except (frappe.DoesNotExistError, frappe.LinkExistsError):
+			# Courses, batches or certificates still name them: keep the record as history.
+			frappe.db.rollback(save_point="remove_evaluator")
+		Member(user).revoke(Role.EVALUATOR)
+		# The rollback undid on_trash's move of the default evaluator fields.
+		forget_evaluator(user)
+		return
+
+	evaluator = frappe.new_doc("Course Evaluator")
+	evaluator.evaluator = user
+	frappe.db.savepoint("save_evaluator")
+	try:
+		evaluator.insert()
+	except frappe.DuplicateEntryError:
+		# The record exists (its name is the evaluator); make sure the role does too.
+		frappe.db.rollback(save_point="save_evaluator")
+		Member(user).grant(Role.EVALUATOR)
 
 
 @frappe.whitelist(methods=["POST"])
