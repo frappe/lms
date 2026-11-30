@@ -12,6 +12,7 @@
   "tags",
   "column_break_3",
   "instructors",
+  "people",
   "category",
   "status",
   "column_break_htgn",
@@ -304,6 +305,13 @@
    "fieldtype": "Check",
    "label": "Notification Sent",
    "read_only": 1
+  },
+  {
+   "description": "Who edits, grades and runs live classes. Editors are mirrored into Instructors, Graders into the evaluator fields.",
+   "fieldname": "people",
+   "fieldtype": "Table",
+   "label": "People",
+   "options": "LMS Role Assignment"
   }
  ],
  "is_published_field": "published",

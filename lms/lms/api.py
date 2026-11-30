@@ -67,7 +67,18 @@ from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
+<<<<<<< HEAD
 from lms.lms.permissions import is_site_administrator
+=======
+from lms.lms.people import is_grader
+from lms.lms.permissions import (
+	ASSESSMENT_DOCTYPES,
+	can_administer_assessment,
+	can_author_assessment,
+	is_site_administrator,
+	stored_authors,
+)
+>>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.utils import (
 	LMS_ROLES,
@@ -1905,7 +1916,9 @@ def save_certificate_details(
 			_("You are not the assigned evaluator for this course and batch."),
 			frappe.PermissionError,
 		)
-	evaluator = get_evaluator(course, batch_name) or frappe.session.user
+	# A Grader issues under their own name; a Moderator under the course's evaluator.
+	user = frappe.session.user
+	evaluator = user if is_grader(user, course, batch_name) else get_evaluator(course, batch_name) or user
 
 	frappe.db.get_value("User", member, "name", for_update=True)
 	certificate = frappe.db.get_value(

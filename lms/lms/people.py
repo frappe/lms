@@ -1,0 +1,238 @@
+# Copyright (c) 2026, Frappe and Contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe import _
+
+EDITOR = "Editor"
+GRADER = "Grader"
+LIVE_CLASS_CONDUCTOR = "Live class conductor"
+
+ROLES_BY_DOCTYPE = {
+	"LMS Course": (EDITOR, GRADER),
+	"LMS Batch": (EDITOR, LIVE_CLASS_CONDUCTOR, GRADER),
+}
+
+# The site roles a user needs to hold each People role. A Moderator may hold any.
+ELIGIBLE_SITE_ROLES = {
+	EDITOR: {"Course Creator"},
+	GRADER: {"Batch Evaluator"},
+	LIVE_CLASS_CONDUCTOR: {"Course Creator", "Batch Evaluator"},
+}
+
+OWNER_SITE_ROLE = {"LMS Course": "Course Creator", "LMS Batch": "Batch Evaluator"}
+
+STAFF_SITE_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
+
+# May hold any People role and own anything.
+ADMIN_SITE_ROLES = {"Moderator", "System Manager"}
+
+
+def is_eligible(user: str, role: str) -> bool:
+	site_roles = set(frappe.get_roles(user))
+	return bool((ADMIN_SITE_ROLES | ELIGIBLE_SITE_ROLES[role]) & site_roles)
+
+
+def can_own(doctype: str, user: str) -> bool:
+	site_roles = set(frappe.get_roles(user))
+	return bool((ADMIN_SITE_ROLES | {OWNER_SITE_ROLE[doctype]}) & site_roles)
+
+
+def owner_message(doctype: str) -> str:
+	if doctype == "LMS Batch":
+		return _("Only a Batch Evaluator or a Moderator can own a batch.")
+	return _("Only a Course Creator or a Moderator can own a course.")
+
+
+def has_role(doctype: str, name: str | None, role: str, user: str) -> bool:
+	if not isinstance(name, str) or not name or not user:
+		return False
+	return bool(
+		frappe.db.exists(
+			"LMS Role Assignment",
+			{"parenttype": doctype, "parent": name, "parentfield": "people", "role": role, "member": user},
+		)
+	)
+
+
+def get_graders(course: str, batch: str | None = None) -> list[str]:
+	"""The batch's Graders when the course is taken in a batch, else the course's."""
+	doctype, name = ("LMS Batch", batch) if batch else ("LMS Course", course)
+	return frappe.get_all(
+		"LMS Role Assignment",
+		filters={"parenttype": doctype, "parent": name, "parentfield": "people", "role": GRADER},
+		pluck="member",
+		order_by="idx asc",
+	)
+
+
+def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
+	"""A Grader row held by a Batch Evaluator, so a revoked site role ends grading."""
+	if not user or "Batch Evaluator" not in frappe.get_roles(user):
+		return False
+	if not batch:
+		return has_role("LMS Course", course, GRADER, user)
+	if course and not frappe.db.exists(
+		"Batch Course", {"parent": batch, "parenttype": "LMS Batch", "course": course}
+	):
+		return False
+	return has_role("LMS Batch", batch, GRADER, user)
+
+
+class PeopleTable:
+	"""Keeps a course's or batch's `people` valid and derives the legacy instructor and
+	evaluator fields from it."""
+
+	def __init__(self, doc):
+		self.doc = doc
+		self.stored = None if doc.is_new() else doc.get_doc_before_save()
+
+	def sync(self):
+		if self.rows(self.stored) == self.rows(self.doc):
+			self.adopt_legacy_fields()
+		self.validate_added_rows()
+		self.validate_rows()
+		self.derive_legacy_fields()
+
+	@staticmethod
+	def rows(doc) -> list[tuple[str, str]]:
+		return [(row.member, row.role) for row in doc.get("people") or []] if doc else []
+
+	def members(self, role: str) -> list[str]:
+		return [member for member, row_role in self.rows(self.doc) if row_role == role]
+
+	def adopt_legacy_fields(self):
+		"""A writer that only sets the old fields (an import, a test) still lands in People."""
+		instructors = [row.instructor for row in self.doc.get("instructors") or [] if row.instructor]
+		stored_instructors = [row.instructor for row in self.stored.get("instructors")] if self.stored else []
+		if instructors != stored_instructors:
+			self.replace_members(EDITOR, instructors)
+		if self.doc.doctype == "LMS Course":
+			previous = self.stored.evaluator if self.stored else None
+			if self.doc.evaluator != previous:
+				graders = [grader for grader in self.members(GRADER) if grader != previous]
+				self.replace_members(
+					GRADER, list(dict.fromkeys(filter(None, [self.doc.evaluator, *graders])))
+				)
+			return
+		stored = {row.evaluator for row in self.stored.get("courses")} if self.stored else set()
+		for row in self.doc.get("courses") or []:
+			if row.evaluator and row.evaluator not in stored | set(self.members(GRADER)):
+				self.doc.append("people", {"member": row.evaluator, "role": GRADER})
+
+	def replace_members(self, role: str, members: list[str]):
+		rows = {other: self.members(other) for other in ROLES_BY_DOCTYPE[self.doc.doctype]}
+		rows[role] = members
+		self.doc.set("people", [{"member": m, "role": r} for r, ms in rows.items() for m in ms])
+
+	def validate_rows(self):
+		seen = set()
+		for member, role in self.rows(self.doc):
+			if role not in ROLES_BY_DOCTYPE[self.doc.doctype]:
+				frappe.throw(_("{0} is not a role on a {1}.").format(role, _(self.doc.doctype)))
+			if (member, role) in seen:
+				frappe.throw(
+					_("{0} is already listed as {1}.").format(frappe.bold(member_name(member)), _(role))
+				)
+			seen.add((member, role))
+
+	def validate_added_rows(self):
+		for member, role in set(self.rows(self.doc)) - set(self.rows(self.stored)):
+			if not is_eligible(member, role):
+				frappe.throw(eligibility_message(member, role), title=_("Not allowed"))
+
+	def derive_legacy_fields(self):
+		self.doc.set("instructors", [{"instructor": editor} for editor in self.members(EDITOR)])
+		graders = self.members(GRADER)
+		if self.doc.doctype == "LMS Course":
+			self.doc.evaluator = pick_evaluator(self.doc.evaluator, graders)
+			return
+		for row in self.doc.get("courses") or []:
+			row.evaluator = pick_evaluator(row.evaluator, graders)
+
+
+def pick_evaluator(current: str | None, graders: list[str]) -> str | None:
+	"""Keeps a current evaluator who is still a Grader, else the first Grader."""
+	if not graders:
+		return None
+	if current in graders:
+		return current
+	if not frappe.db.exists("Course Evaluator", graders[0]):
+		# The legacy evaluator fields link Course Evaluator, so a Grader needs one.
+		evaluator = frappe.new_doc("Course Evaluator")
+		evaluator.evaluator = graders[0]
+		# nosemgrep: lms-unjustified-ignore-permissions - an eligible Grader's empty schedule; the People edit was authorised
+		evaluator.insert(ignore_permissions=True)
+	return graders[0]
+
+
+def member_name(user: str) -> str:
+	return frappe.db.get_value("User", user, "full_name") or user
+
+
+def eligibility_message(user: str, role: str) -> str:
+	name = frappe.bold(member_name(user))
+	if role == GRADER:
+		return _("{0} can't grade: only users with the Batch Evaluator role can.").format(name)
+	if role == EDITOR:
+		return _("{0} can't be an editor: they need the Course Creator role.").format(name)
+	return _("{0} can't run live classes: they need the Course Creator or Batch Evaluator role.").format(name)
+
+
+@frappe.whitelist(methods=["POST"])
+def change_owner(doctype: str, name: str, owner: str):
+	"""Hands a course to another Course Creator, or a batch to another Batch Evaluator."""
+	from lms.lms.permissions import owns
+
+	if doctype not in ROLES_BY_DOCTYPE or not frappe.db.exists(doctype, name):
+		frappe.throw(_("Not found."), frappe.DoesNotExistError)
+	if not owns(doctype, name):
+		frappe.throw(_("Only the owner or a Moderator can change the owner."), frappe.PermissionError)
+	if not frappe.db.exists("User", {"name": owner, "enabled": 1}) or not can_own(doctype, owner):
+		frappe.throw(owner_message(doctype))
+	frappe.db.set_value(doctype, name, "owner", owner)
+	return owner
+
+
+@frappe.whitelist()
+def get_people_details(users: str | list) -> list[dict]:
+	"""Name, avatar and staff site roles of each user, for the People settings."""
+	frappe.only_for(list(STAFF_SITE_ROLES))
+	users = [user for user in frappe.parse_json(users) or [] if isinstance(user, str)][:100]
+	if not users:
+		return []
+	details = frappe.get_all(
+		"User", filters={"name": ("in", users)}, fields=["name", "full_name", "user_image"]
+	)
+	for user in details:
+		user.roles = [role for role in frappe.get_roles(user.name) if role in STAFF_SITE_ROLES]
+	return details
+
+
+def add_missing_rows(doctype: str, name: str, rows: list[tuple[str, str]]):
+	"""Writes People rows straight to the table, skipping ones already there, for a
+	patch that must not re-run the parent's validation."""
+	present = {
+		(row.member, row.role)
+		for row in frappe.get_all(
+			"LMS Role Assignment",
+			filters={"parent": name, "parenttype": doctype, "parentfield": "people"},
+			fields=["member", "role"],
+		)
+	}
+	idx = len(present)
+	for member, role in dict.fromkeys(rows):
+		if (member, role) in present or not frappe.db.exists("User", member):
+			continue
+		idx += 1
+		frappe.get_doc(
+			{
+				"doctype": "LMS Role Assignment",
+				"parent": name,
+				"parenttype": doctype,
+				"parentfield": "people",
+				"idx": idx,
+				"member": member,
+				"role": role,
+			}
+		).db_insert()

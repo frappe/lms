@@ -336,9 +336,28 @@ class TestBatchPlacementGrantsUseOnly(BaseTestUtils):
 		self.evaluator = self._create_user(
 			f"apb-e-{suffix}@example.com", "Eve", "Evaluator", ["Batch Evaluator"]
 		)
+<<<<<<< HEAD
 		self.batch_student = self._create_user(f"apb-sb-{suffix}@example.com", "Bo", "Batch", ["LMS Student"])
 		self.course_student = self._create_user(
 			f"apb-sc-{suffix}@example.com", "Cy", "Course", ["LMS Student"]
+=======
+		cls.batch_student = cls._create_user(f"apb-sb-{suffix}@example.com", "Bo", "Batch", ["LMS Student"])
+		cls.course_student = cls._create_user(f"apb-sc-{suffix}@example.com", "Cy", "Course", ["LMS Student"])
+
+		course_a = cls._create_course(f"APB Author Course {suffix}", instructor=cls.author.name)
+		cls._create_enrollment(cls.course_student.name, course_a.name)
+		cls.assignment = cls._create_assignment(title=f"APB Assignment {suffix}").name
+		cls._set_authors("LMS Assignment", cls.assignment, [cls.author.name])
+		cls._place_in_lesson(course_a.name, "LMS Assignment", cls.assignment)
+
+		batch_course = cls._create_course(f"APB Batch Course {suffix}", instructor=cls.author.name)
+		cls._create_evaluator(cls.evaluator.name)
+		batch = cls._create_batch(
+			batch_course.name,
+			instructor="Administrator",
+			title=f"APB Batch {suffix}",
+			evaluator=cls.evaluator.name,
+>>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
 		)
 
 		course_a = self._create_course(f"APB Author Course {suffix}", instructor=self.author.name)

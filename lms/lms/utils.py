@@ -2307,15 +2307,24 @@ def can_view_batch(batch: str) -> bool:
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @rate_limit(limit=500, seconds=60 * 60)
+<<<<<<< HEAD
 def get_batch_details(batch: str):
 	if not guest_access_allowed():
 		return {}
 
 	from lms.lms.permissions import can_instruct_batch, evaluates_batch
+=======
+@guest_access_required(dict)
+@answers_as_student("LMS Batch")
+def get_batch_details(batch: str, student_view: str | None = None):
+	from lms.lms.permissions import can_author_batch, can_instruct_batch, can_run_live_classes
+	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
+>>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
 
 	if not can_view_batch(batch):
 		return {}
 
+<<<<<<< HEAD
 	batch_students = frappe.get_all("LMS Batch Enrollment", {"batch": batch}, pluck="member")
 	# can_modify_batch only recognises the Course Instructor tag; can_manage, like
 	# can_author_batch, also recognises a Batch Course evaluator tag, which a Course
@@ -2323,6 +2332,15 @@ def get_batch_details(batch: str):
 	instructs = can_instruct_batch(batch)
 	can_manage = instructs or evaluates_batch(batch)
 	is_student_enrolled = frappe.session.user in batch_students
+=======
+	# Anyone in the batch's People manages it; only editors change it.
+	as_staff = not is_viewing_as_student("LMS Batch", batch)
+	instructs = as_staff and can_instruct_batch(batch)
+	can_manage = as_staff and can_author_batch(batch)
+	is_student_enrolled = bool(
+		frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user})
+	) and not hides_enrollment("LMS Batch", batch)
+>>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
 
 	batch_details = frappe.db.get_value(
 		"LMS Batch",
@@ -2359,11 +2377,10 @@ def get_batch_details(batch: str):
 
 	batch_details.instructors = get_public_instructors("LMS Batch", batch)
 	batch_details.can_manage = can_manage
-	# The rule LMSBatch.validate_instructor_changes applies.
 	batch_details.can_change_instructors = instructs
 	# The rule check_can_schedule_live_class applies.
 	can_create_classes = frappe.has_permission("LMS Live Class", "create")
-	batch_details.can_schedule_classes = instructs and can_create_classes
+	batch_details.can_schedule_classes = as_staff and can_run_live_classes(batch) and can_create_classes
 	batch_details.accept_enrollments = batch_details.start_date > getdate()
 
 	if (
@@ -4144,13 +4161,14 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 
 
 def can_modify_course(course: str) -> bool:
+	"""A Moderator, the owner, or an Editor (mirrored into Course Instructor)."""
 	is_instructor = frappe.db.exists(
 		"Course Instructor",
 		{"instructor": frappe.session.user, "parent": course, "parenttype": "LMS Course"},
 	)
-	if not (has_moderator_role() or is_instructor):
-		return False
-	return True
+	from lms.lms.permissions import is_record_owner
+
+	return bool(has_moderator_role() or is_instructor or is_record_owner("LMS Course", course))
 
 
 def can_modify_batch(batch: str) -> bool:
@@ -4162,9 +4180,9 @@ def can_modify_batch(batch: str) -> bool:
 			"parenttype": "LMS Batch",
 		},
 	)
-	if not (has_moderator_role() or is_instructor):
-		return False
-	return True
+	from lms.lms.permissions import is_record_owner
+
+	return bool(has_moderator_role() or is_instructor or is_record_owner("LMS Batch", batch))
 
 
 def has_lms_role():
