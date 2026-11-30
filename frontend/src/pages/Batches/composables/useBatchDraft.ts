@@ -19,7 +19,7 @@ export interface BatchDraft extends BatchForm {
 	created: Ref<string | null>
 }
 
-function blankBatch(): Partial<LMSBatch> {
+function blankBatch(currency?: string): Partial<LMSBatch> {
 	return {
 		title: '',
 		description: '',
@@ -37,6 +37,7 @@ function blankBatch(): Partial<LMSBatch> {
 		allow_self_enrollment: 0,
 		certification: 0,
 		evaluation: 0,
+		currency,
 	}
 }
 
@@ -65,8 +66,12 @@ export function batchInsertDoc(
  * A batch that exists only on the page until its first save. It offers the
  * same form the batch overview edits, so the overview renders it unchanged.
  */
-export function useBatchDraft(onCreated: (name: string) => void): BatchDraft {
-	const doc = reactive(blankBatch()) as LMSBatch
+/** `currency` is the primary currency a new batch is priced in. */
+export function useBatchDraft(
+	onCreated: (name: string) => void,
+	currency?: string
+): BatchDraft {
+	const doc = reactive(blankBatch(currency)) as LMSBatch
 	const instructors = ref<string[]>([])
 	const meta = reactive<BatchMeta>({ description: '', keywords: '' })
 	const courses = ref<string[]>([])
