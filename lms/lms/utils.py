@@ -36,7 +36,7 @@ from frappe.utils import (
 	to_timedelta,
 	validate_email_address,
 )
-from frappe.utils.caching import site_cache
+from frappe.utils.caching import request_cache, site_cache
 from frappe.utils.dateutils import get_period_ending
 from frappe.utils.html_utils import sanitize_html
 from pypika import Case
@@ -51,6 +51,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
+from lms.lms.pricing import get_price
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 LMS_ROLES = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
@@ -1316,41 +1317,6 @@ def attach_file_to_doc(file_url: str, doctype: str, docname: str) -> None:
 	file.insert(ignore_permissions=True)
 
 
-def check_multicurrency(amount: float, currency: str, country: str = None, amount_usd: float = None):
-	settings = frappe.get_single("LMS Settings")
-	show_usd_equivalent = settings.show_usd_equivalent
-
-	# Countries for which currency should not be converted
-	exception_country = settings.exception_country
-	exception_country = [country.country for country in exception_country]
-
-	country = get_billing_country(country)
-
-	# If the country is the one for which conversion is not needed then return as is
-	if not country or (exception_country and country in exception_country):
-		return amount, currency
-
-	# If conversion is disabled from settings or the currency is already USD then return as is
-	if not show_usd_equivalent or currency == "USD":
-		return amount, currency
-
-	# If Explicit USD price is given then return that without conversion
-	if amount_usd and country and country not in exception_country:
-		return amount_usd, "USD"
-
-	# Conversion logic starts here. Exchange rate is fetched and amount is converted.
-	exchange_rate = get_current_exchange_rate(currency, "USD")
-	amount = flt(amount * exchange_rate, 2)
-	currency = "USD"
-
-	# Check if the amount should be rounded and then apply rounding
-	apply_rounding = settings.apply_rounding
-	if apply_rounding and amount % 100 != 0:
-		amount = amount + 100 - amount % 100
-
-	return rounded(amount), currency
-
-
 def get_billing_country(country: str | None = None) -> str | None:
 	"""The country a price and its tax are both worked out for: the one given, else
 	the buyer's latest billing address, else their profile, else their location."""
@@ -1384,6 +1350,7 @@ def apply_gst(amount: float, country: str = None) -> tuple:
 	return amount, gst_applied
 
 
+<<<<<<< HEAD
 def get_current_exchange_rate(source: str, target: str = "USD") -> float:
 	url = f"https://api.frankfurter.app/latest?from={source}&to={target}"
 
@@ -1399,6 +1366,8 @@ def guest_access_allowed():
 	return True
 
 
+=======
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
 SELF_SCOPED_FILTERS = ("created", "enrolled")
 
 
@@ -1640,8 +1609,8 @@ def get_course_card_details(courses: list) -> list:
 		course.instructors = get_public_instructors("LMS Course", course.name)
 
 		if course.paid_course and course.published == 1:
-			course.amount, course.currency = check_multicurrency(
-				course.course_price, course.currency, None, course.amount_usd
+			course.amount, course.currency = get_price(
+				"LMS Course", course.name, course.course_price, course.currency, course.enable_country_prices
 			)
 			course.price = fmt_money(course.amount, 0, course.currency)
 
@@ -1759,7 +1728,7 @@ def get_course_fields():
 		"paid_certificate",
 		"course_price",
 		"currency",
-		"amount_usd",
+		"enable_country_prices",
 		"enable_certification",
 		"lessons",
 		"enrollments",
@@ -1796,10 +1765,14 @@ def get_course_details(course: str):
 	course_details.update(get_course_content_stats(course))
 	# course_details.is_instructor = is_instructor(course_details.name)
 	if course_details.paid_course or course_details.paid_certificate:
-		"""course_details.course_price, course_details.currency = check_multicurrency(
-				course_details.course_price, course_details.currency, None, course_details.amount_usd
-		)"""
-		course_details.price = fmt_money(course_details.course_price, 0, course_details.currency)
+		amount, currency = get_price(
+			"LMS Course",
+			course_details.name,
+			course_details.course_price,
+			course_details.currency,
+			course_details.enable_country_prices,
+		)
+		course_details.price = fmt_money(amount, 0, currency)
 
 	if frappe.session.user == "Guest":
 		course_details.is_instructor = False
@@ -2358,8 +2331,8 @@ def get_batch_details(batch: str, student_view: str | None = None):
 			"seat_count",
 			"published",
 			"amount",
-			"amount_usd",
 			"currency",
+			"enable_country_prices",
 			"paid_batch",
 			"evaluation_end_date",
 			"allow_self_enrollment",
@@ -2403,9 +2376,21 @@ def get_batch_details(batch: str, student_view: str | None = None):
 	batch_details.is_student = is_student_enrolled
 	batch_details.student_count = len(batch_students)
 
+<<<<<<< HEAD
 	if batch_details.paid_batch and batch_details.start_date >= getdate():
 		batch_details.amount, batch_details.currency = check_multicurrency(
 			batch_details.amount, batch_details.currency, None, batch_details.amount_usd
+=======
+	if batch_details.paid_batch and (
+		batch_details.start_date >= getdate() or batch_details.accept_enrollments
+	):
+		batch_details.amount, batch_details.currency = get_price(
+			"LMS Batch",
+			batch_details.name,
+			batch_details.amount,
+			batch_details.currency,
+			batch_details.enable_country_prices,
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
 		)
 		batch_details.price = fmt_money(batch_details.amount, 0, batch_details.currency)
 
@@ -2445,6 +2430,7 @@ def categorize_batches(batches: list) -> dict:
 	}
 
 
+@request_cache
 def get_country_code():
 	ip = frappe.local.request_ip
 
@@ -3093,14 +3079,15 @@ def get_order_summary(doctype: str, docname: str, coupon: str | None = None, cou
 	# Resolved once, so the currency and the GST cannot follow different countries.
 	country = get_billing_country(country)
 
-	details.amount, details.currency = check_multicurrency(
-		details.amount, details.currency, country, details.amount_usd
+	regular_currency = details.currency
+	details.amount, details.currency = get_price(
+		doctype, docname, details.amount, details.currency, details.enable_country_prices, country
 	)
 
 	details.original_amount = details.amount
 	details.original_amount_formatted = fmt_money(details.amount, 0, details.currency)
 
-	adjust_amount_for_coupon(details, coupon, doctype, docname)
+	adjust_amount_for_coupon(details, coupon, doctype, docname, details.currency != regular_currency)
 	get_gst_details(details, country)
 
 	details.total_amount = details.amount
@@ -3120,7 +3107,7 @@ def get_paid_course_details(docname: str) -> dict:
 			"paid_certificate",
 			"course_price as amount",
 			"currency",
-			"amount_usd",
+			"enable_country_prices",
 		],
 		as_dict=True,
 	)
@@ -3138,7 +3125,7 @@ def get_paid_batch_details(docname: str) -> dict:
 	details = frappe.db.get_value(
 		"LMS Batch",
 		docname,
-		["title", "name", "paid_batch", "amount", "currency", "amount_usd"],
+		["title", "name", "paid_batch", "amount", "currency", "enable_country_prices"],
 		as_dict=True,
 	)
 
@@ -3151,10 +3138,14 @@ def get_paid_batch_details(docname: str) -> dict:
 	return details
 
 
-def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: str):
+def adjust_amount_for_coupon(
+	details: dict, coupon: str, doctype: str, docname: str, in_other_currency: bool = False
+):
 	if not coupon:
 		return
-	discount_amount, subtotal, coupon_name = apply_coupon(doctype, docname, coupon, details.amount)
+	discount_amount, subtotal, coupon_name = apply_coupon(
+		doctype, docname, coupon, details.amount, in_other_currency
+	)
 	details.amount = subtotal
 	details.discount_amount = discount_amount
 	details.discount_amount_formatted = fmt_money(discount_amount, 0, details.currency)
@@ -3169,7 +3160,7 @@ def get_gst_details(details: dict, country: str):
 	details.gst_amount_formatted = fmt_money(details.gst_applied, 0, details.currency)
 
 
-def apply_coupon(doctype: str, docname: str, code: str, base_amount: float):
+def apply_coupon(doctype: str, docname: str, code: str, base_amount: float, in_other_currency: bool = False):
 	coupon_name = frappe.db.exists("LMS Coupon", {"code": code, "enabled": 1})
 	if not coupon_name:
 		frappe.throw(_("The coupon code '{0}' is invalid.").format(code))
@@ -3192,6 +3183,9 @@ def apply_coupon(doctype: str, docname: str, code: str, base_amount: float):
 
 	validate_coupon(code, coupon)
 	validate_coupon_applicability(doctype, docname, coupon_name)
+	# A fixed amount is in the regular price's currency, so it cannot come off another one.
+	if in_other_currency and coupon.discount_type == "Fixed Amount":
+		frappe.throw(_("This coupon cannot be used with the price for your country."))
 
 	discount_amount = calculate_discount_amount(base_amount, coupon)
 	subtotal = max(flt(base_amount) - flt(discount_amount), 0)
@@ -3922,8 +3916,8 @@ def get_batches(
 			"seat_count",
 			"paid_batch",
 			"amount",
-			"amount_usd",
 			"currency",
+			"enable_country_prices",
 			"start_date",
 			"end_date",
 			"start_time",
@@ -4043,9 +4037,16 @@ def get_batch_card_details(batches: list) -> list:
 		if batch.seat_count:
 			batch.seats_left = batch.seat_count - students_count
 
+<<<<<<< HEAD
 		if batch.paid_batch and batch.start_date >= getdate():
 			batch.amount, batch.currency = check_multicurrency(
 				batch.amount, batch.currency, None, batch.amount_usd
+=======
+		set_late_enrollment(batch)
+		if batch.paid_batch and (batch.start_date >= getdate() or batch.get("enrollment_closes_on")):
+			batch.amount, batch.currency = get_price(
+				"LMS Batch", batch.name, batch.amount, batch.currency, batch.enable_country_prices
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
 			)
 			batch.price = fmt_money(batch.amount, 0, batch.currency)
 

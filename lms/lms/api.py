@@ -78,7 +78,11 @@ from lms.lms.permissions import (
 	is_site_administrator,
 	stored_authors,
 )
+<<<<<<< HEAD
 >>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
+=======
+from lms.lms.pricing import get_primary_currency
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.utils import (
 	LMS_ROLES,
@@ -2741,6 +2745,7 @@ def get_lms_settings():
 		settings[field] = frappe.get_cached_value("LMS Settings", None, field)
 
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
+	settings["primary_currency"] = get_primary_currency()
 
 	return settings
 

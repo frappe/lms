@@ -11,6 +11,7 @@ from frappe.utils import cint, comma_and, escape_html, flt, today
 
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.people import PeopleTable
+from lms.lms.pricing import get_primary_currency, validate_prices
 
 from ...utils import (
 	generate_slug,
@@ -40,6 +41,11 @@ COURSE_OWNED_DOCTYPES = (
 
 
 class LMSCourse(Document):
+	def before_insert(self):
+		# Frappe fills an unset currency with the system default; a free one starts in the primary.
+		if not (self.paid_course or self.paid_certificate):
+			self.currency = get_primary_currency()
+
 	def validate(self):
 		self.validate_published()
 		self.warn_quizzes_without_questions()
@@ -50,6 +56,7 @@ class LMSCourse(Document):
 		self.validate_payments_app()
 		self.validate_certification()
 		self.validate_amount_and_currency()
+		validate_prices(self, self.course_price, self.currency)
 		validate_attachable_file(self, "image")
 		self.image = validate_image(self.image)
 		self.validate_card_gradient()

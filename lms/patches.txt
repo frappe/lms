@@ -154,4 +154,8 @@ lms.patches.v2_0.mark_batch_announcements
 lms.patches.v2_0.seed_sidebar_items #02-09-2026
 =======
 lms.patches.v2_0.move_instructors_and_evaluators_to_people
+<<<<<<< HEAD
 >>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
+=======
+lms.patches.v2_0.move_usd_amounts_to_country_prices
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)

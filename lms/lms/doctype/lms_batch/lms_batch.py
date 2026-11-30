@@ -28,6 +28,11 @@ from lms.lms.permissions import (
 	is_site_administrator,
 	owns,
 )
+<<<<<<< HEAD
+=======
+from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.student_view import batch_learners
+>>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
 from lms.lms.utils import (
 	delete_discussions,
 	format_timezone,
@@ -49,6 +54,11 @@ ZOOM_REQUEST_TIMEOUT_SECONDS = 30
 
 
 class LMSBatch(Document):
+	def before_insert(self):
+		# Frappe fills an unset currency with the system default; a free one starts in the primary.
+		if not self.paid_batch:
+			self.currency = get_primary_currency()
+
 	def validate(self):
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
@@ -59,6 +69,7 @@ class LMSBatch(Document):
 		PeopleTable(self).sync()
 		self.validate_payments_app()
 		self.validate_amount_and_currency()
+		validate_prices(self, self.amount, self.currency)
 		self.validate_duplicate_assessments()
 		self.validate_timetable()
 		self.validate_evaluation_end_date()
