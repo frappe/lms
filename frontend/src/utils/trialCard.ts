@@ -6,7 +6,6 @@ export interface TrialCardContent {
 	title: string
 	description: string
 	action: string
-	dismissible: boolean
 }
 
 const URGENT_DAYS = 3
@@ -28,7 +27,6 @@ export function trialCardContent(trial: BillingTrial): TrialCardContent {
 				  ).format(dayjs(trial.deletes_on).format('D MMM'))
 				: __('Choose a plan to keep using your site.'),
 			action: __('Choose a plan'),
-			dismissible: false,
 		}
 	}
 	if (trial.held) {
@@ -39,7 +37,6 @@ export function trialCardContent(trial: BillingTrial): TrialCardContent {
 				'Raise the limit or choose a smaller plan to end your trial.'
 			),
 			action: __('Manage billing'),
-			dismissible: true,
 		}
 	}
 	return {
@@ -47,6 +44,5 @@ export function trialCardContent(trial: BillingTrial): TrialCardContent {
 		title: endsInTitle(trial.days_left),
 		description: __('Choose a plan to keep your site after the trial.'),
 		action: __('Choose a plan'),
-		dismissible: true,
 	}
 }
