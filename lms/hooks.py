@@ -71,7 +71,10 @@ web_include_js = []
 # ------------
 
 # before_install = "lms.install.before_install"
-after_install = "lms.install.after_install"
+after_install = [
+	"lms.install.after_install",
+	"lms.lms.connector.ensure_gateway_client",
+]
 after_sync = "lms.install.after_sync"
 before_uninstall = "lms.install.before_uninstall"
 # On Frappe Cloud, the owner's first login finishes the desk wizard from the region saved at
