@@ -20,6 +20,8 @@ ALLOWED_PATHS = [
 	# rate-limits it, so allowing the path here adds nothing a site has not turned on.
 	"/api/method/frappe.integrations.oauth2.register_client",
 	"/api/method/frappe.integrations.oauth2.revoke_token",
+	# ChatGPT and Claude reach the site's MCP server through the gateway, as the signed-in user.
+	"/api/v2/mcp",
 	"/api/method/frappe.www.login.login_via_google",
 	"/api/method/frappe.www.login.login_via_github",
 	"/api/method/frappe.www.login.login_via_facebook",
