@@ -144,8 +144,9 @@
 			<TrialBanner
 				v-if="isV1CloudAdmin()"
 				:isSidebarCollapsed="sidebarStore.isSidebarCollapsed"
+				:afterUpgrade="() => capture('upgrade_plan_from_trial_banner')"
 			/>
-			<TrialCard v-if="!sidebarStore.isSidebarCollapsed" />
+			<TrialCard :collapsed="sidebarStore.isSidebarCollapsed" />
 			<GettingStartedBanner
 				v-if="showOnboarding && !isOnboardingStepsCompleted"
 				:isSidebarCollapsed="sidebarStore.isSidebarCollapsed"
@@ -290,6 +291,7 @@ import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import { pushSettingsHash } from '@/composables/useSettingsHash'
 import CollapseSidebar from '@/components/Icons/CollapseSidebar.vue'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
+import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import {
 	loadUnreadCount,
