@@ -92,8 +92,11 @@ class LMSCertificate(Document):
 					_("Certification cannot be issued as the member is not enrolled in this course.")
 				)
 
-			completion_certificate = frappe.db.get_value("LMS Course", self.course, "enable_certification")
-			if completion_certificate:
+			# An evaluator issues an evaluated course's certificate whatever the progress.
+			course = frappe.db.get_value(
+				"LMS Course", self.course, ["enable_certification", "evaluation"], as_dict=True
+			)
+			if course.enable_certification and not course.evaluation:
 				progress = frappe.db.get_value(
 					"LMS Enrollment", {"course": self.course, "member": self.member}, "progress"
 				)
@@ -255,16 +258,28 @@ def get_default_certificate_template():
 
 
 def validate_certification_eligibility(course):
-	if not frappe.db.exists("LMS Enrollment", {"course": course, "member": frappe.session.user}):
+	enrollment = frappe.db.get_value(
+		"LMS Enrollment",
+		{"course": course, "member": frappe.session.user},
+		["progress", "purchased_certificate"],
+		as_dict=True,
+	)
+	if not enrollment:
 		frappe.throw(_("You are not enrolled in this course."))
 
-	if not frappe.db.get_value("LMS Course", course, "enable_certification"):
+	settings = frappe.db.get_value(
+		"LMS Course", course, ["enable_certification", "evaluation", "paid_certificate"], as_dict=True
+	)
+	if not settings.enable_certification:
 		frappe.throw(_("Certification is not enabled for this course."))
 
-	progress = frappe.db.get_value(
-		"LMS Enrollment", {"course": course, "member": frappe.session.user}, "progress"
-	)
-	if progress < 100:
+	if settings.evaluation:
+		frappe.throw(_("An evaluator issues this certificate after your 1-on-1 evaluation."))
+
+	if settings.paid_certificate and not enrollment.purchased_certificate:
+		frappe.throw(_("Buy the certificate before you get it."))
+
+	if enrollment.progress < 100:
 		frappe.throw(_("You have not completed the course yet."))
 
 

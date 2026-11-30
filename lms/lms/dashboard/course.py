@@ -576,10 +576,7 @@ def _course_lesson_names(course: str) -> list[str]:
 
 
 def _course_has_evaluation(course: str) -> bool:
-	paid_certificate, evaluator = frappe.db.get_value(
-		"LMS Course", course, ["paid_certificate", "evaluator"]
-	) or (0, None)
-	return bool(paid_certificate or evaluator)
+	return bool(frappe.db.get_value("LMS Course", course, "evaluation"))
 
 
 def _certificate_requests_by_member(course: str):

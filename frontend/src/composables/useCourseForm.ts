@@ -28,6 +28,7 @@ const CHECKBOXES: (keyof LMSCourse)[] = [
 	'featured',
 	'enable_certification',
 	'paid_certificate',
+	'evaluation',
 ]
 
 export interface CourseForm extends CourseFormContext, RecordForm {

@@ -1080,7 +1080,7 @@ def get_evaluation_display_timezone(course: str = None, batch: str = None) -> st
 	comparisons and the naive datetime handed to Google Calendar all depend on
 	that. The batch declares the zone its cohort works in, so that is what a
 	learner books against; a direct-evaluation course has no batch, and falls
-	back to its own timezone, which is mandatory for a paid certificate.
+	back to its own timezone, which is mandatory for a 1-on-1 evaluation.
 	"""
 	if batch:
 		timezone = frappe.db.get_value("LMS Batch", batch, "timezone")
@@ -1088,10 +1088,10 @@ def get_evaluation_display_timezone(course: str = None, batch: str = None) -> st
 			return timezone
 
 	if course:
-		# Only when paid_certificate is set: the field `depends_on` it, so an
+		# Only when evaluation is set: the field `depends_on` it, so an
 		# unset course can be carrying a stale value from a toggle.
-		settings = frappe.db.get_value("LMS Course", course, ["paid_certificate", "timezone"], as_dict=True)
-		if settings and settings.paid_certificate and settings.timezone:
+		settings = frappe.db.get_value("LMS Course", course, ["evaluation", "timezone"], as_dict=True)
+		if settings and settings.evaluation and settings.timezone:
 			return settings.timezone
 
 	return get_system_timezone()
@@ -1654,8 +1654,15 @@ def update_course_filters(filters: dict) -> tuple:
 		del filters["live"]
 
 	if filters.get("certification"):
+<<<<<<< HEAD
 		or_filters.update({"enable_certification": 1})
 		or_filters.update({"paid_certificate": 1})
+=======
+		certified = frappe.get_all("LMS Course", {"enable_certification": 1}, pluck="name")
+		if name := filters.get("name"):
+			certified = [course for course in certified if course in name[1]]
+		filters.update({"name": ["in", certified]})
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
 		del filters["certification"]
 
 	return filters, or_filters, show_featured
@@ -1730,6 +1737,7 @@ def get_course_fields():
 		"currency",
 		"enable_country_prices",
 		"enable_certification",
+		"evaluation",
 		"lessons",
 		"enrollments",
 		"rating",

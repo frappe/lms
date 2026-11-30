@@ -55,3 +55,11 @@ export function validateCourse(input: CourseValidationInput): string | null {
 	}
 	return null
 }
+
+/** The certificate a course offers, as its enrol card names it. */
+export function certificateOffer(
+	course?: { enable_certification?: unknown; paid_certificate?: unknown } | null
+): 'free' | 'paid' | null {
+	if (!course?.enable_certification) return null
+	return course.paid_certificate ? 'paid' : 'free'
+}

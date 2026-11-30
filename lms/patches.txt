@@ -158,4 +158,8 @@ lms.patches.v2_0.move_instructors_and_evaluators_to_people
 >>>>>>> 5228b5c (feat(people): grant course and batch access from People roles, migrating instructors and evaluators into them)
 =======
 lms.patches.v2_0.move_usd_amounts_to_country_prices
+<<<<<<< HEAD
 >>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
+=======
+lms.patches.v2_0.unbundle_course_certificate
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)

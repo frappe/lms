@@ -158,7 +158,11 @@ class TestTodaysSlots(BaseTestUtils):
 		)
 		cls.course = cls._create_course()
 		cls.evaluator = cls._create_evaluator_working_today()
-		frappe.db.set_value("LMS Course", cls.course.name, "evaluator", cls.evaluator.name)
+		frappe.db.set_value(
+			"LMS Course",
+			cls.course.name,
+			{"evaluator": cls.evaluator.name, "enable_certification": 1, "evaluation": 1},
+		)
 
 	@classmethod
 	def _create_evaluator_working_today(cls):

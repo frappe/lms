@@ -97,6 +97,7 @@
 					{{ __('Get Certificate') }}
 				</Button>
 			</div>
+<<<<<<< HEAD
 			<section v-if="hasCourseStats" class="space-y-3">
 				<div class="text-base text-ink-gray-9 mb-1">
 					{{ __('This course includes:') }}
@@ -149,6 +150,16 @@
 					<span>{{ __('Certificate of completion') }}</span>
 				</div>
 			</section>
+=======
+			<CourseIncludes
+				:enrollments="course.data?.enrollments"
+				:lessons="course.data?.lessons"
+				:quizzes="course.data?.quiz_count"
+				:hasVideo="Boolean(course.data?.video_link)"
+				:certificate="certificateKind"
+				:evaluated="Boolean(course.data?.evaluation)"
+			/>
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
 		</div>
 	</div>
 </template>
@@ -165,6 +176,7 @@ import { openExternal } from '@/utils/openExternal'
 import { redirectToLogin } from '@/utils/login'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
+import { certificateOffer } from '@/utils/courseForm'
 
 const router = useRouter()
 const user = inject<SessionUser>('$user')!
@@ -229,6 +241,7 @@ const priceLabel = computed<string>(() => {
 	return __('Free')
 })
 
+<<<<<<< HEAD
 const enrolledLabel = computed<string>(() => {
 	const n = props.course.data?.enrollments ?? 0
 	if (!n) return ''
@@ -236,6 +249,9 @@ const enrolledLabel = computed<string>(() => {
 	const tier = n < 1000 ? 50 : 100
 	return `${Math.floor(n / tier) * tier}+`
 })
+=======
+const certificateKind = computed(() => certificateOffer(props.course.data))
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
 
 const hasCourseStats = computed<boolean>(() =>
 	Boolean(
@@ -283,10 +299,15 @@ const lessonsCompletedLabel = computed<string>(() =>
 	)
 )
 
+// An evaluated certificate is booked from CertificationLinks instead.
 const canGetCertificate = computed<boolean>(() => {
+	const course = props.course.data
+	const membership = course?.membership
 	return Boolean(
-		props.course.data?.enable_certification &&
-			(props.course.data?.membership?.progress ?? 0) >= 100
+		course?.enable_certification &&
+			!course.evaluation &&
+			(!course.paid_certificate || membership?.purchased_certificate) &&
+			(membership?.progress ?? 0) >= 100
 	)
 })
 

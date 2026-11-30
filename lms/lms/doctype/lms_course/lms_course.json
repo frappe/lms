@@ -39,6 +39,7 @@
   "paid_certificate",
   "column_break_acoj",
   "enable_certification",
+  "evaluation",
   "section_break_vqbh",
   "course_price",
   "currency",
@@ -145,7 +146,15 @@
    "default": "0",
    "fieldname": "enable_certification",
    "fieldtype": "Check",
-   "label": "Completion Certificate"
+   "label": "Certificate"
+  },
+  {
+   "default": "0",
+   "depends_on": "enable_certification",
+   "description": "Learners book a 1-on-1 evaluation; an evaluator passing them issues the certificate.",
+   "fieldname": "evaluation",
+   "fieldtype": "Check",
+   "label": "1-on-1 Evaluation"
   },
   {
    "fieldname": "related_courses",
@@ -278,12 +287,13 @@
   },
   {
    "default": "0",
+   "depends_on": "eval: doc.enable_certification && !doc.paid_course",
    "fieldname": "paid_certificate",
    "fieldtype": "Check",
    "label": "Paid Certificate"
   },
   {
-   "depends_on": "paid_certificate",
+   "depends_on": "evaluation",
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
@@ -304,7 +314,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "depends_on": "paid_certificate",
+   "depends_on": "evaluation",
    "fieldname": "timezone",
    "fieldtype": "Data",
    "label": "Timezone"
@@ -341,10 +351,14 @@
  ],
  "make_attachments_public": 1,
 <<<<<<< HEAD
+<<<<<<< HEAD
  "modified": "2026-02-19 11:41:57.038869",
 =======
  "modified": "2026-11-30 10:00:00.000000",
 >>>>>>> 087fb63 (feat(pricing): charge per-country subsidized prices behind a switch and drop the USD conversion)
+=======
+ "modified": "2026-11-30 12:00:00.000000",
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",

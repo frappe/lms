@@ -49,6 +49,7 @@
 	</SettingsGroup>
 >>>>>>> 2a1573f (feat(pricing): edit country prices in course and batch settings and start new ones in the primary currency)
 
+<<<<<<< HEAD
 		<CollapsibleSection :label="__('Pricing and certification')">
 			<div class="flex flex-col gap-y-4">
 				<BooleanSwitch
@@ -229,26 +230,64 @@ import { openSettings } from '@/utils'
 			</SettingRow>
 		</template>
 		<template v-if="certificate !== 'none'">
+=======
+	<SettingsGroup :title="__('Certificate')" icon="lucide-award">
+		<SettingSwitch
+			:label="__('Certificate')"
+			:summary="certificateSummary"
+			:modelValue="Boolean(doc.enable_certification)"
+			@update:modelValue="setCertificate"
+		/>
+		<template v-if="doc.enable_certification">
+			<template v-if="!doc.paid_course">
+				<SettingSwitch
+					:label="__('Paid certificate')"
+					:summary="__('Learners buy the certificate. The course stays free.')"
+					:modelValue="Boolean(doc.paid_certificate)"
+					@update:modelValue="setPaidCertificate"
+				/>
+				<SettingRow
+					v-if="doc.paid_certificate"
+					:label="__('Certificate price')"
+				>
+					<template #control>
+						<PriceInput
+							:currency="doc.currency"
+							:amount="doc.course_price"
+							:missing="isMissing?.('price')"
+							@update:currency="(value) => setField('currency', value)"
+							@update:amount="(value) => setField('course_price', value)"
+						/>
+					</template>
+				</SettingRow>
+			</template>
+			<SettingSwitch
+				:label="__('1-on-1 evaluation')"
+				:summary="__('An evaluator meets each learner before the certificate.')"
+				:modelValue="Boolean(doc.evaluation)"
+				@update:modelValue="(on) => setField('evaluation', on ? 1 : 0)"
+			/>
+			<template v-if="doc.evaluation">
+				<SettingRow
+					:label="__('Evaluators')"
+					:summary="gradersSummary(doc.people)"
+				/>
+				<SettingField
+					v-model="doc.timezone"
+					type="combobox"
+					:label="__('Timezone')"
+					:summary="__('Evaluation slots are shown in this timezone.')"
+					:options="timezoneOptions"
+					:placeholder="__('Select timezone')"
+					@update:modelValue="markDirty()"
+				/>
+			</template>
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
 			<SettingAction
 				:label="__('Certificate template')"
 				:summary="__('Certificates render from a Print Format.')"
 				:action="__('Manage templates')"
 				@click="openPrintFormats"
-			/>
-			<SettingRow
-				v-if="certificate === 'paid'"
-				:label="__('Evaluators')"
-				:summary="gradersSummary(doc.people)"
-			/>
-			<SettingField
-				v-if="certificate === 'paid'"
-				v-model="doc.timezone"
-				type="combobox"
-				:label="__('Timezone')"
-				:summary="__('Evaluation slots are shown in this timezone.')"
-				:options="timezoneOptions"
-				:placeholder="__('Select timezone')"
-				@update:modelValue="markDirty()"
 			/>
 		</template>
 	</SettingsGroup>
@@ -274,8 +313,22 @@ import { openExternal } from '@/utils/openExternal'
 import { gradersSummary } from '@/utils/people'
 >>>>>>> 2b6c0bd (feat(people): manage owner and People roles in course and batch settings)
 
+<<<<<<< HEAD
 const { resource, markDirty } = inject<CourseFormContext>('courseForm')!
 const dayjs = inject('$dayjs') as typeof import('dayjs')
+=======
+/** The Access, Pricing and Certificate sections of the Settings tab. */
+const {
+	resource,
+	markDirty,
+	isMissing,
+	needsPaymentsApp,
+	setField,
+	setPaidCourse,
+	setCertificate,
+	setPaidCertificate,
+} = useCourseOffer()
+>>>>>>> b4696e9 (feat(certificates): award a course certificate with or without a 1-on-1 evaluation, free or paid)
 
 <<<<<<< HEAD
 const settingsStore = useSettings()
@@ -337,6 +390,15 @@ function openPaymentsApp() {
 	if (hasCloudSettings()) openSettings('cloud-marketplace')
 	else openExternal('https://frappecloud.com/marketplace/apps/payments')
 }
+
+const certificateSummary = computed<string>(() => {
+	if (!doc.value.enable_certification) return __('No certificate.')
+	return doc.value.evaluation
+		? __(
+				'Learners book a 1-on-1 evaluation; an evaluator passing them issues it.'
+		  )
+		: __('Learners get it when they complete the course.')
+})
 
 const timezoneResource = createResource({
 	url: 'frappe.geo.country_info.get_country_timezone_info',
