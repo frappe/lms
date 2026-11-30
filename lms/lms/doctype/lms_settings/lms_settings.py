@@ -14,6 +14,79 @@ from lms.lms.sidebar import validate_sidebar_items
 
 
 class LMSSettings(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_sidebar_item.lms_sidebar_item import LMSSidebarItem
+		from lms.lms.doctype.payment_country.payment_country import PaymentCountry
+
+		allow_guest_access: DF.Check
+		allow_job_posting: DF.Check
+		apply_gst: DF.Check
+		apply_rounding: DF.Check
+		batch_confirmation_template: DF.Link | None
+		batches: DF.Check
+		certification_template: DF.Link | None
+		certifications: DF.Check
+		certified_members: DF.Check
+		contact_us_email: DF.Data | None
+		contact_us_url: DF.Data | None
+		courses: DF.Check
+		custom_signup_content: DF.HTMLEditor | None
+		default_currency: DF.Link | None
+		default_home: DF.Check
+		demo_data_present: DF.Check
+		disable_pwa: DF.Check
+		disable_signup: DF.Check
+		enforce_assignment_completion: DF.Check
+		enforce_assignment_passing: DF.Check
+		enforce_open_ended_quiz_passing: DF.Check
+		enforce_programming_exercise_completion: DF.Check
+		enforce_programming_exercise_passing: DF.Check
+		enforce_quiz_completion: DF.Check
+		enforce_quiz_passing: DF.Check
+		enforce_video_completion: DF.Check
+		exception_country: DF.TableMultiSelect[PaymentCountry]
+		jobs: DF.Check
+		lesson_dwell_time: DF.Int
+		livecode_url: DF.Data | None
+		mentor_request_creation: DF.Link | None
+		mentor_request_status_update: DF.Link | None
+		meta_description: DF.SmallText | None
+		meta_image: DF.AttachImage | None
+		meta_keywords: DF.SmallText | None
+		notifications: DF.Check
+		payment_gateway: DF.Data | None
+		payment_reminder_template: DF.Link | None
+		persona_captured: DF.Check
+		prevent_skipping_videos: DF.Check
+		programming_exercises: DF.Check
+		send_calendar_invite_for_evaluations: DF.Check
+		send_notification_for_published_batches: DF.Literal["", "Email", "In-app"]
+		send_notification_for_published_courses: DF.Literal["", "Email", "In-app"]
+		send_payment_reminders_for_batch: DF.Check
+		send_payment_reminders_for_course: DF.Check
+		show_assessments: DF.Check
+		show_courses: DF.Check
+		show_dashboard: DF.Check
+		show_day_view: DF.Check
+		show_discussions: DF.Check
+		show_emails: DF.Check
+		show_live_class: DF.Check
+		show_students: DF.Check
+		show_usd_equivalent: DF.Check
+		sidebar_items: DF.Table[LMSSidebarItem]
+		statistics: DF.Check
+		text_direction: DF.Literal["Auto", "Left to Right", "Right to Left"]
+		unsplash_access_key: DF.Data | None
+		user_category: DF.Check
+	# end: auto-generated types
+
 	def validate(self):
 		self.validate_google_settings()
 		self.validate_signup()

@@ -11,6 +11,21 @@ from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attacha
 
 
 class LMSJobApplication(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		company: DF.Data | None
+		job: DF.Link
+		job_title: DF.Data | None
+		resume: DF.Attach
+		user: DF.Link
+	# end: auto-generated types
+
 	def validate(self):
 		validate_filed_for_self(self, "user")
 		self.validate_duplicate()

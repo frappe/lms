@@ -10,6 +10,29 @@ from lms.lms.utils import generate_slug
 
 
 class LMSAssignment(RenamableAssessment, AuthoredDocument, Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_content_author.lms_content_author import LMSContentAuthor
+
+		answer: DF.TextEditor | None
+		authors: DF.TableMultiSelect[LMSContentAuthor]
+		course: DF.Link | None
+		enable_scheduling: DF.Check
+		grade_assignment: DF.Check
+		question: DF.TextEditor
+		schedule_end: DF.Datetime | None
+		schedule_start: DF.Datetime | None
+		show_answer: DF.Check
+		title: DF.Data
+		type: DF.Literal["Document", "PDF", "URL", "Image", "Text", "Audio"]
+	# end: auto-generated types
+
 	def autoname(self):
 		# Insert only, so ASG-##### names and live URLs survive a retitle. "new" is
 		# the form's create route, so a title slugging to it takes "new-2".

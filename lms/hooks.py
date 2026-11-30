@@ -408,6 +408,7 @@ add_to_apps_screen = [
 sqlite_search = ["lms.sqlite.LearningSearch"]
 auth_hooks = ["lms.auth.authenticate"]
 require_type_annotated_api_methods = True
+export_python_type_annotations = True
 
 # === Raven membership provider ===
 # Hook contract + admin setup: ../raven-membership-provider.md

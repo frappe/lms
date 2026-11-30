@@ -15,6 +15,24 @@ RATING_FIELDS = ("content", "instructors", "value")
 
 
 class LMSBatchFeedback(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		batch: DF.Link
+		content: DF.Rating
+		feedback: DF.SmallText
+		instructors: DF.Rating
+		member: DF.Link
+		member_image: DF.AttachImage | None
+		member_name: DF.Data | None
+		value: DF.Rating
+	# end: auto-generated types
+
 	def validate(self):
 		validate_filed_for_self(self, "member")
 		self.validate_member_is_enrolled()

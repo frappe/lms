@@ -12,6 +12,30 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 
 
 class LMSQuizSubmission(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_quiz_result.lms_quiz_result import LMSQuizResult
+
+		course: DF.Link | None
+		member: DF.Link | None
+		member_name: DF.Data | None
+		passing_percentage: DF.Int
+		percentage: DF.Int
+		quiz: DF.Link | None
+		quiz_title: DF.Data | None
+		result: DF.Table[LMSQuizResult]
+		score: DF.Int
+		score_out_of: DF.Int
+		submission_reason: DF.Data | None
+		violation_count: DF.Int
+	# end: auto-generated types
+
 	def before_insert(self):
 		self.lock_member_attempts()
 

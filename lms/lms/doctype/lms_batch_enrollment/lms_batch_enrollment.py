@@ -27,6 +27,25 @@ UNSCOPED_ROLES = ("Moderator", "Batch Evaluator")
 
 
 class LMSBatchEnrollment(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		batch: DF.Link
+		confirmation_email_sent: DF.Check
+		member: DF.Link
+		member_image: DF.AttachImage | None
+		member_name: DF.Data | None
+		member_type: DF.Literal["", "Staff"]
+		member_username: DF.Data | None
+		payment: DF.Link | None
+		source: DF.Link | None
+	# end: auto-generated types
+
 	def after_insert(self):
 		self.validate_against_committed_rows()
 		# An instructor walking through their own batch needs no welcome or invites.

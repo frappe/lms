@@ -79,6 +79,39 @@ MAX_VIOLATION_FRAMES = 40
 
 
 class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_content_author.lms_content_author import LMSContentAuthor
+		from lms.lms.doctype.lms_quiz_question.lms_quiz_question import LMSQuizQuestion
+
+		authors: DF.TableMultiSelect[LMSContentAuthor]
+		course: DF.Link | None
+		duration: DF.Data | None
+		enable_negative_marking: DF.Check
+		enable_proctoring: DF.Check
+		enable_scheduling: DF.Check
+		lesson: DF.Link | None
+		limit_questions_to: DF.Int
+		marks_to_cut: DF.Int
+		max_attempts: DF.Int
+		max_violations: DF.Int
+		passing_percentage: DF.Int
+		questions: DF.Table[LMSQuizQuestion]
+		schedule_end: DF.Datetime | None
+		schedule_start: DF.Datetime | None
+		show_answers: DF.Check
+		show_submission_history: DF.Check
+		shuffle_questions: DF.Check
+		title: DF.Data
+		total_marks: DF.Int
+	# end: auto-generated types
+
 	def throw_length_exceeded_error(self, df, max_length, value):
 		if df.fieldname == "title":
 			frappe.throw(

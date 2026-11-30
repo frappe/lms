@@ -13,6 +13,19 @@ from lms.lms.html_sanitizer import to_plain_text
 
 
 class LMSCourseReview(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		course: DF.Link
+		rating: DF.Rating
+		review: DF.SmallText | None
+	# end: auto-generated types
+
 	def validate(self):
 		# A review is plain text: the app shows it as text, and the testimonials web
 		# template prints it into a page.

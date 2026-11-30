@@ -28,6 +28,63 @@ QUESTION_MEDIA_FIELDS = (*STUDENT_QUESTION_FIELDS, *QUESTION_EXPLANATION_FIELDS)
 
 
 class LMSQuestion(AuthoredDocument, Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_content_author.lms_content_author import LMSContentAuthor
+
+		authors: DF.TableMultiSelect[LMSContentAuthor]
+		explanation_10: DF.SmallText | None
+		explanation_1: DF.SmallText | None
+		explanation_2: DF.SmallText | None
+		explanation_3: DF.SmallText | None
+		explanation_4: DF.SmallText | None
+		explanation_5: DF.SmallText | None
+		explanation_6: DF.SmallText | None
+		explanation_7: DF.SmallText | None
+		explanation_8: DF.SmallText | None
+		explanation_9: DF.SmallText | None
+		is_correct_10: DF.Check
+		is_correct_1: DF.Check
+		is_correct_2: DF.Check
+		is_correct_3: DF.Check
+		is_correct_4: DF.Check
+		is_correct_5: DF.Check
+		is_correct_6: DF.Check
+		is_correct_7: DF.Check
+		is_correct_8: DF.Check
+		is_correct_9: DF.Check
+		marks: DF.Int
+		multiple: DF.Check
+		option_10: DF.SmallText | None
+		option_1: DF.SmallText | None
+		option_2: DF.SmallText | None
+		option_3: DF.SmallText | None
+		option_4: DF.SmallText | None
+		option_5: DF.SmallText | None
+		option_6: DF.SmallText | None
+		option_7: DF.SmallText | None
+		option_8: DF.SmallText | None
+		option_9: DF.SmallText | None
+		possibility_10: DF.SmallText | None
+		possibility_1: DF.SmallText | None
+		possibility_2: DF.SmallText | None
+		possibility_3: DF.SmallText | None
+		possibility_4: DF.SmallText | None
+		possibility_5: DF.SmallText | None
+		possibility_6: DF.SmallText | None
+		possibility_7: DF.SmallText | None
+		possibility_8: DF.SmallText | None
+		possibility_9: DF.SmallText | None
+		question: DF.TextEditor | None
+		type: DF.Literal["Choices", "User Input", "Open Ended"]
+	# end: auto-generated types
+
 	def validate(self):
 		validate_correct_answers(self)
 		update_question_title(self)
