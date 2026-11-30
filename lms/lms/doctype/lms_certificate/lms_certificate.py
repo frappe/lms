@@ -9,8 +9,8 @@ from frappe.model.naming import make_autoname
 from frappe.utils import nowdate
 from pypika import Case
 
-from lms.lms.permissions import can_author_batch, can_author_course, is_site_administrator
-from lms.lms.utils import get_evaluator
+from lms.lms.people import is_grader
+from lms.lms.permissions import is_site_administrator, staffs_without_owning
 
 
 class LMSCertificate(Document):
@@ -299,13 +299,14 @@ def is_course_or_batch_author(doc, ptype, user):
 
 
 def authors_certificate(course, batch_name, user):
-	"""A certificate belongs to the authors of its course and, when issued from a
-	batch, to that batch's authors too, but only for the batch's own courses."""
-	if can_author_course(course, user=user):
+	"""A certificate belongs to the staff of its course and, when issued from a
+	batch, to that batch's staff too, but only for the batch's own courses.
+	Owning the course or batch alone certifies no one."""
+	if staffs_without_owning("LMS Course", course, user=user):
 		return True
 	if course and not batch_offers_course(batch_name, course):
 		return False
-	return can_author_batch(batch_name, user=user)
+	return staffs_without_owning("LMS Batch", batch_name, user=user)
 
 
 def batch_offers_course(batch_name, course):
@@ -335,16 +336,15 @@ def is_assigned_evaluator(doc, ptype, user):
 
 
 def evaluates_certificate(course, batch_name, member, user):
-	"""A course certificate belongs to that course's evaluator in the batch. A batch
-	certificate (no course, issued from Generate Certificates) belongs to any evaluator
-	tagged on the batch, and only for a student enrolled in it."""
+	"""A course certificate belongs to the Graders of that course, or of the batch
+	that runs it. A batch certificate (no course, issued from Generate Certificates)
+	belongs to the batch's Graders, and only for a student enrolled in it."""
 	if course:
-		return get_evaluator(course, batch_name) == user
+		return is_grader(user, course, batch_name)
 	if not batch_name:
 		return False
-	tagged = {"parent": batch_name, "parenttype": "LMS Batch"}
 	return bool(
-		frappe.db.exists("Batch Course", {**tagged, "evaluator": user})
+		is_grader(user, None, batch_name)
 		and frappe.db.exists("LMS Batch Enrollment", {"batch": batch_name, "member": member})
 	)
 

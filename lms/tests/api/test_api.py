@@ -292,7 +292,7 @@ class TestUpdateMetaInfo(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.evaluator = cls._create_user(
-			"meta-evaluator@example.com", "Meta", "Evaluator", ["Batch Evaluator"]
+			"meta-evaluator@example.com", "Meta", "Evaluator", ["Batch Evaluator", "Course Creator"]
 		)
 		cls.outsider = cls._create_user(
 			"meta-outsider@example.com", "Meta", "Outsider", ["Batch Evaluator", "Course Creator"]
