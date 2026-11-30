@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from enum import StrEnum
 from functools import cached_property
 
@@ -25,11 +26,12 @@ class Member:
 	"""
 
 	def __init__(self, user: str | None = None):
-		self.user = user or frappe.session.user
+		self.user: str = user or frappe.session.user or "Guest"
 
 	@cached_property
 	def roles(self) -> frozenset[str]:
-		return frozenset(frappe.get_roles(self.user))
+		roles: list[str] = frappe.get_roles(self.user)
+		return frozenset(roles)
 
 	def has_role(self, *roles: str) -> bool:
 		"""Whether the user holds any of `roles`."""
@@ -60,15 +62,15 @@ class Member:
 		return [role for role in LMS_ROLES if role in self.roles]
 
 
-def moderators_among(users) -> set[str]:
+def moderators_among(users: Iterable[str | None] | None) -> set[str]:
 	"""The users in `users` who hold Moderator, in one query."""
-	users = {user for user in users or [] if user}
-	if not users:
+	candidates = {user for user in users or [] if user}
+	if not candidates:
 		return set()
 
-	moderators = frappe.get_all(
+	moderators: list[str] = frappe.get_all(
 		"Has Role",
-		filters={"parent": ("in", list(users)), "parenttype": "User", "role": Role.MODERATOR},
+		filters={"parent": ("in", list(candidates)), "parenttype": "User", "role": Role.MODERATOR},
 		pluck="parent",
 	)
-	return set(moderators) | (users & {"Administrator"})
+	return set(moderators) | (candidates & {"Administrator"})

@@ -87,3 +87,16 @@ Homepage = "https://frappe.io/learning"
 Repository = "https://github.com/frappe/lms.git"
 "Bug Reports" = "https://github.com/frappe/lms/issues"
 
+
+[tool.basedpyright]
+include = ["lms"]
+exclude = ["lms/tests", "**/test_*.py", "lms/patches", "**/node_modules", "lms/public"]
+pythonVersion = "3.14"
+typeCheckingMode = "standard"
+# Every parameter must be typed. Legacy code is covered by .basedpyright/baseline.json,
+# which may only shrink: fixing a baselined error removes it from the file.
+reportMissingParameterType = "error"
+reportUnknownParameterType = "error"
+reportMissingModuleSource = false
+# Frappe ships no stubs; its untyped calls are typed at our boundary instead.
+reportMissingTypeStubs = false

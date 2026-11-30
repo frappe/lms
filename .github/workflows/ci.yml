@@ -119,6 +119,17 @@ jobs:
           pilot get-app "${GITHUB_WORKSPACE}" --branch "${GITHUB_SHA}" --skip-assets
           pilot install-app frappe.local lms
 
+      - name: Type check (quality gate)
+        # Counts basedpyright errors per file against .github/quality-baseline.json.
+        # Report-only until the baseline is regenerated from this job's Frappe
+        # (it was first written against a local develop checkout).
+        continue-on-error: true
+        working-directory: /home/runner/pilot/benches/frappe-bench
+        run: |
+          uv pip install --python env/bin/python basedpyright ruff
+          PATH="$PWD/env/bin:$PATH" env/bin/python "${GITHUB_WORKSPACE}/.github/helper/quality_gate.py" \
+            --types-only --python "$PWD/env/bin/python"
+
       - name: Run tests
         if: steps.select.outputs.mode != 'subset'
         working-directory: /home/runner/pilot/benches/frappe-bench
