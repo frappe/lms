@@ -21,20 +21,10 @@ class TestLoginUserCase(BaseTestUtils):
 		self._create_lesson_reference(chapter.name, self.lesson.name)
 		self._create_enrollment(self.student.name, self.course.name)
 
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		super().tearDown()
-
-	def test_login_uses_the_stored_user_name(self):
-		login_manager = frappe._dict(user=self.student.name.capitalize())
-
-		on_login(login_manager)
-
-		self.assertEqual(login_manager.user, self.student.name)
-
 	def test_progress_saves_after_logging_in_with_a_capitalised_email(self):
 		login_manager = frappe._dict(user=self.student.name.capitalize())
 		on_login(login_manager)
+		self.assertEqual(login_manager.user, self.student.name)
 		frappe.set_user(login_manager.user)
 
 		save_progress(self.lesson.name, self.course.name)
