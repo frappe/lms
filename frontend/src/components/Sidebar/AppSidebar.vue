@@ -146,7 +146,7 @@
 				:isSidebarCollapsed="sidebarStore.isSidebarCollapsed"
 				:afterUpgrade="() => capture('upgrade_plan_from_trial_banner')"
 			/>
-			<TrialCard v-if="!sidebarStore.isSidebarCollapsed" />
+			<TrialCard :collapsed="sidebarStore.isSidebarCollapsed" />
 			<GettingStartedBanner
 				v-if="showOnboarding && !isOnboardingStepsCompleted"
 				:isSidebarCollapsed="sidebarStore.isSidebarCollapsed"
