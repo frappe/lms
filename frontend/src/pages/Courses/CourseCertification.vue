@@ -78,7 +78,7 @@ const certification = createResource({
 	},
 	auto: false,
 	onSuccess(data: CertificationInfo | null) {
-		if (!data?.membership?.purchased_certificate) {
+		if (!data?.can_book_evaluation) {
 			router.push({
 				name: 'CourseDetail',
 				params: { courseName: props.courseName },

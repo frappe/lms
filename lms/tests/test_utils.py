@@ -807,21 +807,21 @@ class TestEvaluationDisplayTimezone(BaseTestUtils):
 		frappe.db.set_value("LMS Batch", batch.name, "timezone", "Europe/Berlin")
 		self.assertEqual(get_evaluation_display_timezone(self.course.name, batch.name), "Europe/Berlin")
 
-	def test_paid_certificate_course_timezone_when_there_is_no_batch(self):
+	def test_evaluated_course_timezone_when_there_is_no_batch(self):
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"paid_certificate": 1, "timezone": "Europe/Berlin"},
+			{"evaluation": 1, "timezone": "Europe/Berlin"},
 		)
 		self.assertEqual(get_evaluation_display_timezone(self.course.name), "Europe/Berlin")
 
-	def test_course_timezone_ignored_without_a_paid_certificate(self):
-		# The field `depends_on` paid_certificate, so an unset course can be holding
+	def test_course_timezone_ignored_without_an_evaluation(self):
+		# The field `depends_on` evaluation, so an unset course can be holding
 		# a stale value from a toggle.
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"paid_certificate": 0, "timezone": "Europe/Berlin"},
+			{"evaluation": 0, "timezone": "Europe/Berlin"},
 		)
 		self.assertEqual(get_evaluation_display_timezone(self.course.name), get_system_timezone())
 

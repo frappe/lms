@@ -41,8 +41,10 @@ export interface LMSCourse {
 	instructors: CourseInstructor[]
 	/**	People : Table - LMS Role Assignment	*/
 	people?: LMSRoleAssignment[]
-	/**	Completion Certificate : Check	*/
+	/**	Certificate : Check	*/
 	enable_certification?: 0 | 1
+	/**	1-on-1 Evaluation : Check	*/
+	evaluation?: 0 | 1
 	/**	Related Courses : Table - Related Courses	*/
 	related_courses?: RelatedCourses[]
 	/**	Status : Select	*/

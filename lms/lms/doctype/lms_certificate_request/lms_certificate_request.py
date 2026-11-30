@@ -60,8 +60,18 @@ class LMSCertificateRequest(Document):
 		"""A learner books an evaluation only for a course they are enrolled in."""
 		if PRIVILEGED_ROLES & set(frappe.get_roles()):
 			return
-		if not get_membership(self.course, self.member):
+		membership = get_membership(self.course, self.member)
+		if not membership:
 			frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
+		if self.batch_name:
+			return
+		course = frappe.db.get_value(
+			"LMS Course", self.course, ["evaluation", "paid_certificate"], as_dict=True
+		)
+		if not course.evaluation:
+			frappe.throw(_("This course has no 1-on-1 evaluation."), frappe.PermissionError)
+		if course.paid_certificate and not membership.purchased_certificate:
+			frappe.throw(_("Buy the certificate before you book its evaluation."), frappe.PermissionError)
 
 	def after_insert(self):
 		self.validate_slot_against_committed_rows()

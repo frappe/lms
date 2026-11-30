@@ -61,3 +61,11 @@ export function joinLabels(labels: string[]): string {
 		labels[labels.length - 1]
 	)
 }
+
+/** The certificate a course offers, as its enrol card names it. */
+export function certificateOffer(
+	course?: { enable_certification?: unknown; paid_certificate?: unknown } | null
+): 'free' | 'paid' | null {
+	if (!course?.enable_certification) return null
+	return course.paid_certificate ? 'paid' : 'free'
+}

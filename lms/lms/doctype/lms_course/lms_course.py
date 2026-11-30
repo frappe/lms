@@ -116,14 +116,17 @@ class LMSCourse(Document):
 				)
 
 	def validate_certification(self):
-		if self.enable_certification and self.paid_certificate:
-			frappe.throw(_("A course cannot have both paid certificate and certificate of completion."))
+		if (self.paid_certificate or self.evaluation) and not self.enable_certification:
+			frappe.throw(_("Turn on the certificate to sell it or to evaluate learners for it."))
 
-		if self.paid_certificate and not self.evaluator:
-			frappe.throw(_("Evaluator is required for paid certificates."))
+		if self.paid_certificate and self.paid_course:
+			frappe.throw(_("A paid course includes its certificate, so it cannot be sold separately."))
 
-		if self.paid_certificate and not self.timezone:
-			frappe.throw(_("Timezone is required for paid certificates."))
+		if self.evaluation and not self.evaluator:
+			frappe.throw(_("Evaluator is required for 1-on-1 evaluations."))
+
+		if self.evaluation and not self.timezone:
+			frappe.throw(_("Timezone is required for 1-on-1 evaluations."))
 
 	def validate_amount_and_currency(self):
 		if self.paid_course and (cint(self.course_price) <= 0 or not self.currency):

@@ -2886,20 +2886,25 @@ def get_certification_details(course: str) -> dict:
 		frappe.db.get_value(
 			"LMS Course",
 			course,
-			["title", "paid_certificate", "evaluator"],
+			["title", "paid_certificate", "evaluation", "evaluator"],
 			as_dict=1,
 		)
 		or frappe._dict()
 	)
 	certificate = get_latest_certificate(frappe.session.user, course)
-	# The page only needs to know an evaluator exists once the certificate has
-	# been paid for, so that is the gate rather than bare enrollment.
-	evaluator = details.evaluator if membership and membership.purchased_certificate else None
+	# A learner books once enrolled in an evaluated course, after buying the certificate if it is sold.
+	can_book_evaluation = bool(
+		membership
+		and details.evaluation
+		and (not details.paid_certificate or membership.purchased_certificate)
+	)
+	evaluator = details.evaluator if can_book_evaluation else None
 
 	return {
 		"title": details.title,
 		"membership": membership,
 		"paid_certificate": details.paid_certificate,
+		"can_book_evaluation": can_book_evaluation,
 		"has_evaluator": bool(evaluator),
 		"evaluator": evaluator if evaluator == frappe.session.user else None,
 		"certificate": certificate,

@@ -687,6 +687,7 @@ def get_course_fields():
 		"currency",
 		"enable_country_prices",
 		"enable_certification",
+		"evaluation",
 	]
 
 
@@ -694,6 +695,9 @@ def add_data_to_course(course_doc, course_data):
 	for field in get_course_fields():
 		if field in course_data:
 			course_doc.set(field, course_data[field])
+	# An export from before evaluation was its own switch sold only evaluated certificates.
+	if course_data.get("paid_certificate") and "evaluation" not in course_data:
+		course_doc.update({"enable_certification": 1, "evaluation": 1})
 	for row in course_data.get("prices") or []:
 		course_doc.append("prices", {field: row.get(field) for field in PRICE_FIELDS})
 

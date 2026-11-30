@@ -142,6 +142,7 @@ export interface CertificationInfo {
 		certificate?: string
 	} | null
 	paid_certificate?: 0 | 1
+	can_book_evaluation?: boolean
 }
 
 export interface ChapterDetailInput {
