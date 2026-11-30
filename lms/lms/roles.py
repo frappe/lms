@@ -1,0 +1,74 @@
+from enum import StrEnum
+from functools import cached_property
+
+import frappe
+
+
+class Role(StrEnum):
+	"""Roles LMS grants. System Manager is Frappe's, listed because LMS checks it."""
+
+	MODERATOR = "Moderator"
+	COURSE_CREATOR = "Course Creator"
+	EVALUATOR = "Batch Evaluator"
+	STUDENT = "LMS Student"
+	SYSTEM_MANAGER = "System Manager"
+
+
+LMS_ROLES = (Role.MODERATOR, Role.COURSE_CREATOR, Role.EVALUATOR, Role.STUDENT)
+
+
+class Member:
+	"""A site user as LMS sees them.
+
+	Roles come from `frappe.get_roles`, so only rows on the User count, the result
+	is cached per user, and Administrator holds every role, as in DocPerm checks.
+	"""
+
+	def __init__(self, user: str | None = None):
+		self.user = user or frappe.session.user
+
+	@cached_property
+	def roles(self) -> frozenset[str]:
+		return frozenset(frappe.get_roles(self.user))
+
+	def has_role(self, *roles: str) -> bool:
+		"""Whether the user holds any of `roles`."""
+		return not self.roles.isdisjoint(roles)
+
+	@property
+	def is_moderator(self) -> bool:
+		return self.has_role(Role.MODERATOR)
+
+	@property
+	def is_course_creator(self) -> bool:
+		return self.has_role(Role.COURSE_CREATOR)
+
+	@property
+	def is_evaluator(self) -> bool:
+		return self.has_role(Role.EVALUATOR)
+
+	@property
+	def is_student(self) -> bool:
+		return self.has_role(Role.STUDENT)
+
+	@property
+	def is_site_administrator(self) -> bool:
+		return self.has_role(Role.SYSTEM_MANAGER)
+
+	@property
+	def lms_roles(self) -> list[str]:
+		return [role for role in LMS_ROLES if role in self.roles]
+
+
+def moderators_among(users) -> set[str]:
+	"""The users in `users` who hold Moderator, in one query."""
+	users = {user for user in users or [] if user}
+	if not users:
+		return set()
+
+	moderators = frappe.get_all(
+		"Has Role",
+		filters={"parent": ("in", list(users)), "parenttype": "User", "role": Role.MODERATOR},
+		pluck="parent",
+	)
+	return set(moderators) | (users & {"Administrator"})

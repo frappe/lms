@@ -57,9 +57,9 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
+from lms.lms.roles import LMS_ROLES, Member
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
-LMS_ROLES = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
 PRIVILEGED_ROLES = {"Moderator", "Course Creator", "Batch Evaluator", "System Manager"}
 
@@ -638,55 +638,24 @@ def is_instructor(course: str) -> bool:
 	return False
 
 
-def has_course_instructor_role(member: str = None):
-	return frappe.db.get_value(
-		"Has Role",
-		{"parent": member or frappe.session.user, "role": "Course Creator"},
-		"name",
-	)
+def has_course_instructor_role(member: str | None = None) -> bool:
+	"""Legacy code: used by api.py, course_import_export.py, command_palette.py and DocType controllers."""
+	return Member(member).is_course_creator
 
 
-def has_moderator_role(member: str = None):
-	return frappe.db.get_value(
-		"Has Role",
-		{"parent": member or frappe.session.user, "role": "Moderator"},
-		"name",
-	)
+def has_moderator_role(member: str | None = None) -> bool:
+	"""Legacy code: used by api.py, permissions.py, command_palette.py and DocType controllers."""
+	return Member(member).is_moderator
 
 
-def moderators_among(members) -> set[str]:
-	"""has_moderator_role for a whole set of accounts, in one query.
-
-	Callers that judge a list of third parties (serve_resource weighs one per File row
-	sharing a url) would otherwise put a query inside their loop.
-	"""
-	members = {member for member in members or [] if member}
-	if not members:
-		return set()
-
-	return set(
-		frappe.db.get_all(
-			"Has Role",
-			filters={"parent": ("in", list(members)), "role": "Moderator"},
-			pluck="parent",
-		)
-	)
+def has_evaluator_role(member: str | None = None) -> bool:
+	"""Legacy code: used by api.py and utils.get_roles."""
+	return Member(member).is_evaluator
 
 
-def has_evaluator_role(member: str = None):
-	return frappe.db.get_value(
-		"Has Role",
-		{"parent": member or frappe.session.user, "role": "Batch Evaluator"},
-		"name",
-	)
-
-
-def has_student_role(member: str = None):
-	return frappe.db.get_value(
-		"Has Role",
-		{"parent": member or frappe.session.user, "role": "LMS Student"},
-		"name",
-	)
+def has_student_role(member: str | None = None) -> bool:
+	"""Legacy code: used by utils.get_roles."""
+	return Member(member).is_student
 
 
 def get_courses_under_review():

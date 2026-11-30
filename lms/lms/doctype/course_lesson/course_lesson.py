@@ -31,6 +31,7 @@ from lms.lms.permissions import (
 	get_locked_lessons,
 	unplaceable_assessments,
 )
+from lms.lms.roles import moderators_among
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,
@@ -40,7 +41,6 @@ from lms.lms.utils import (
 	get_ordered_lesson_rows,
 	guest_access_allowed,
 	is_demo_course,
-	moderators_among,
 	recalculate_course_progress,
 	sanitize_editorjs,
 )

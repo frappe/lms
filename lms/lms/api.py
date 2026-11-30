@@ -86,11 +86,11 @@ from lms.lms.permissions import (
 	stored_authors,
 )
 from lms.lms.pricing import get_primary_currency
+from lms.lms.roles import LMS_ROLES
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
 from lms.lms.utils import (
-	LMS_ROLES,
 	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,

@@ -18,11 +18,11 @@ from pypika import functions as fn
 from pypika.terms import LiteralValue
 
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
+from lms.lms.roles import moderators_among
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
 	has_moderator_role,
-	moderators_among,
 	views_as_author,
 )
 
@@ -632,7 +632,7 @@ def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
 		return {}
 
 	# A moderator authors every course; so does Administrator (courses_authored_by).
-	authors_everything = moderators_among(users) | (users & {"Administrator"})
+	authors_everything = moderators_among(users)
 	authored = {user: set(courses) for user in authors_everything}
 
 	rest = users - authors_everything

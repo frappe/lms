@@ -178,9 +178,9 @@ class TestLMSUtils(BaseTestUtils):
 		for case, checker, holders, non_holders in cases:
 			with self.subTest(case=case):
 				for holder in holders:
-					self.assertIsNotNone(checker(holder))
+					self.assertTrue(checker(holder))
 				for non_holder in non_holders:
-					self.assertIsNone(checker(non_holder))
+					self.assertFalse(checker(non_holder))
 
 	def test_is_certified(self):
 		frappe.session.user = self.student1.email
