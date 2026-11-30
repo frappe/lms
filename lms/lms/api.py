@@ -76,6 +76,7 @@ from lms.lms.permissions import (
 	is_site_administrator,
 	stored_authors,
 )
+from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
@@ -2741,6 +2742,7 @@ def get_lms_settings():
 		settings[field] = frappe.get_cached_value("LMS Settings", None, field)
 
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
+	settings["primary_currency"] = get_primary_currency()
 
 	return settings
 
