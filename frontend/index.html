@@ -271,7 +271,7 @@
 			   keyed by the translations version, so the browser caches it, as
 			   frappe/www/desk.html does. src/translation.js waits for it. */
 			window.lmsTranslations = fetch(
-				'/api/method/frappe.translate.get_boot_translations?v={{ boot.translations_version }}&lang={{ boot.lang }}',
+				'{{ boot.translations_url }}?v={{ boot.translations_version }}&lang={{ boot.lang }}',
 				{ credentials: 'same-origin', headers: { Accept: 'application/json' } }
 			)
 				.then(function (response) {
