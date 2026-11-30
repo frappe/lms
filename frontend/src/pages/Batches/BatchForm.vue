@@ -85,6 +85,11 @@
 			/>
 			<SettingRow
 				v-if="doc.evaluation"
+				:label="__('Evaluators')"
+				:summary="gradersSummary(doc.people)"
+			/>
+			<SettingRow
+				v-if="doc.evaluation"
 				:label="__('Evaluation end date')"
 				:summary="__('Learners can book until this date.')"
 			>
@@ -101,6 +106,14 @@
 				</template>
 			</SettingRow>
 		</SettingsGroup>
+
+		<PeopleGroup
+			:modelValue="doc.people ?? []"
+			doctype="LMS Batch"
+			:name="doc.name"
+			:owner="doc.owner"
+			@update:modelValue="(rows) => (doc!.people = rows)"
+		/>
 
 		<SettingsGroup :title="__('Live classes')" icon="lucide-video">
 			<SettingField
@@ -174,6 +187,7 @@
 import { DatePicker } from 'frappe-ui'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingImage from '@/components/InlineEdit/SettingImage.vue'
 import SettingLink from '@/components/InlineEdit/SettingLink.vue'
@@ -189,6 +203,7 @@ import BatchManageGroup from '@/pages/Batches/components/BatchManageGroup.vue'
 import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'
+import { gradersSummary } from '@/utils/people'
 import type { BatchDetails, Resource } from '@/types'
 
 /** Batch settings: what is not edited in place on the overview. */

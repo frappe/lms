@@ -70,15 +70,10 @@
 				:action="__('Manage templates')"
 				@click="openPrintFormats"
 			/>
-			<SettingLink
+			<SettingRow
 				v-if="certificate === 'paid'"
-				v-model="doc.evaluator"
-				:label="__('Evaluator')"
-				:summary="__('Learners book a session with them after finishing.')"
-				doctype="Course Evaluator"
-				:placeholder="__('Select evaluator')"
-				:onCreate="openEvaluatorModal"
-				@update:modelValue="markDirty()"
+				:label="__('Evaluators')"
+				:summary="gradersSummary(doc.people)"
 			/>
 			<SettingField
 				v-if="certificate === 'paid'"
@@ -94,30 +89,23 @@
 	</SettingsGroup>
 
 	<PaymentsAppDialog v-model="needsPaymentsApp" />
-
-	<NewMemberModal
-		v-model="showMemberModal"
-		:defaultRoles="['batch_evaluator']"
-		@created="onEvaluatorCreated"
-	/>
 </template>
 
 <script setup lang="ts">
 import { createResource } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
-import SettingLink from '@/components/InlineEdit/SettingLink.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
 import type { Resource } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
+import { gradersSummary } from '@/utils/people'
 
 /** The Access, Pricing and Certificate sections of the Settings tab. */
 const {
@@ -132,7 +120,6 @@ const {
 } = useCourseOffer()
 
 const doc = computed(() => resource.doc!)
-const showMemberModal = ref<boolean>(false)
 
 type Flag = 'upcoming' | 'featured' | 'enforce_lesson_completion'
 
@@ -186,14 +173,5 @@ const timezoneOptions = computed<{ label: string; value: string }[]>(() =>
 
 function openPrintFormats(): void {
 	openExternal('/app/print-format?doc_type=LMS Certificate')
-}
-
-function openEvaluatorModal(): void {
-	showMemberModal.value = true
-}
-
-function onEvaluatorCreated(created: { name: string }): void {
-	doc.value.evaluator = created.name
-	markDirty()
 }
 </script>

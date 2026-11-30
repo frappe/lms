@@ -1,5 +1,6 @@
 import { BatchCourse } from './BatchCourse'
 import { CourseInstructor } from './CourseInstructor'
+import { LMSRoleAssignment } from './LMSRoleAssignment'
 import { LMSAssessment } from './LMSAssessment'
 import { LMSBatchTimetable } from './LMSBatchTimetable'
 import { LMSTimetableLegend } from './LMSTimetableLegend'
@@ -75,6 +76,8 @@ export interface LMSBatch {
 	timezone: string
 	/**	Instructors : Table MultiSelect - Course Instructor	*/
 	instructors: CourseInstructor[]
+	/**	People : Table - LMS Role Assignment	*/
+	people?: LMSRoleAssignment[]
 	/**	Confirmation Email Template : Link - Email Template	*/
 	confirmation_email_template?: string
 	/**	Certification : Check	*/

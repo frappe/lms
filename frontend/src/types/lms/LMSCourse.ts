@@ -1,5 +1,6 @@
 import { ChapterReference } from './ChapterReference'
 import { CourseInstructor } from './CourseInstructor'
+import { LMSRoleAssignment } from './LMSRoleAssignment'
 import { RelatedCourses } from './RelatedCourses'
 
 export interface LMSCourse {
@@ -37,6 +38,8 @@ export interface LMSCourse {
 	chapters?: ChapterReference[]
 	/**	Instructors : Table MultiSelect - Course Instructor	*/
 	instructors: CourseInstructor[]
+	/**	People : Table - LMS Role Assignment	*/
+	people?: LMSRoleAssignment[]
 	/**	Completion Certificate : Check	*/
 	enable_certification?: 0 | 1
 	/**	Related Courses : Table - Related Courses	*/

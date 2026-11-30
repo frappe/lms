@@ -4,7 +4,7 @@
 		v-model="instructors"
 		doctype="User"
 		url="lms.lms.api.search_users_by_role"
-		:searchParams="{ roles: JSON.stringify(roles) }"
+		:searchParams="{ roles: JSON.stringify(EDITOR_SITE_ROLES) }"
 		:transform="toOptions"
 		:extraOptions="knownSelected"
 		:placeholder="__('Add instructors')"
@@ -47,7 +47,7 @@
 	</MultiLink>
 	<NewMemberModal
 		v-model="showMemberModal"
-		:defaultRoles="[memberRole]"
+		:defaultRoles="['course_creator']"
 		@created="onMemberCreated"
 	/>
 </template>
@@ -59,6 +59,7 @@ import MultiLink from '@/components/Controls/MultiLink.vue'
 import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
 import { missingRing } from '@/components/InlineEdit/fieldClasses'
 import { summarisePeople } from '@/utils/peopleSummary'
+import { EDITOR_SITE_ROLES } from '@/utils/people'
 
 interface PersonOption {
 	label: string
@@ -73,19 +74,9 @@ interface UserHit {
 	description?: string
 }
 
-/**
- * Instructors as avatars and a name summary, picked in place. `memberRole`
- * is the role a member created from the picker starts with.
- */
+/** Instructors as avatars and a name summary, picked in place. */
 defineOptions({ inheritAttrs: false })
-const props = withDefaults(
-	defineProps<{
-		memberRole: 'course_creator' | 'batch_evaluator'
-		missing?: boolean
-		roles?: string[]
-	}>(),
-	{ roles: () => ['Course Creator', 'Batch Evaluator'] }
-)
+defineProps<{ missing?: boolean }>()
 const instructors = defineModel<string[]>({ required: true })
 
 const MAX_VISIBLE_AVATARS = 3
@@ -107,7 +98,7 @@ const lookup = createResource({
 	url: 'lms.lms.api.search_users_by_role',
 	method: 'POST',
 	makeParams: () => ({
-		roles: JSON.stringify(props.roles),
+		roles: JSON.stringify(EDITOR_SITE_ROLES),
 		names: JSON.stringify(instructors.value),
 	}),
 	onSuccess(rows: UserHit[]) {
