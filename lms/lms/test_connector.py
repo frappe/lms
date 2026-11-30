@@ -55,7 +55,7 @@ class TestConnector(IntegrationTestCase):
 	def test_learners_reach_the_mcp_server_when_endpoints_are_blocked(self):
 		learner = frappe.get_doc(
 			{"doctype": "User", "email": "mcp-learner@example.test", "first_name": "Learner"}
-		).insert(ignore_permissions=True)
+		).insert()
 		self.assertEqual(learner.user_type, "Website User")
 		frappe.local.form_dict = frappe._dict()
 
