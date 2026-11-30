@@ -220,7 +220,7 @@
    "link_fieldname": "live_class"
   }
  ],
- "modified": "2026-11-13 18:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Live Class",
@@ -241,7 +241,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -252,7 +251,6 @@
    "write": 1
   },
   {
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -263,7 +261,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -276,7 +273,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,

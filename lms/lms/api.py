@@ -490,7 +490,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 	row = frappe.db.get_value("LMS Job Application", application, ["job", "user"], as_dict=True)
 	if not row or not posted_job(row.job):
 		frappe.throw(_("Only the job's poster can email an applicant."), frappe.PermissionError)
-	frappe.has_permission("LMS Job Application", "email", doc=application, throw=True)
+	frappe.has_permission("LMS Job Application", "read", doc=application, throw=True)
 	return _make(
 		doctype="LMS Job Application",
 		name=application,
@@ -2177,7 +2177,7 @@ def send_batch_announcement(batch: str, subject: str, content: str, reply_to: st
 		if not isinstance(value, str):
 			frappe.throw(_("Batch, subject, content and reply-to must be strings."))
 
-	frappe.has_permission("LMS Batch", "email", doc=batch, throw=True)
+	frappe.has_permission("LMS Batch", "write", doc=batch, throw=True)
 	if not get_batch_members(batch):
 		frappe.throw(_("No students in this batch"))
 
@@ -2866,8 +2866,6 @@ def send_contact_us_email(subject: str, content: str) -> str:
 
 	The recipient is read here rather than taken from the request, which is what
 	the browser's old call to frappe.core.doctype.communication.email.make did.
-	That method is still whitelisted and still listed in lms.auth.ALLOWED_PATHS,
-	so this closes the path the LMS UI takes, not the method itself.
 	"""
 	if not isinstance(subject, str) or not isinstance(content, str):
 		frappe.throw(_("Subject and message must both be text."))
