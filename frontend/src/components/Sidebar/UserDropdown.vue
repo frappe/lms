@@ -42,7 +42,7 @@
 							>
 								{{ branding.data?.app_name }}
 							</span>
-							<span v-else> Learning </span>
+							<span v-else>{{ __('Learning') }}</span>
 						</div>
 						<div
 							v-if="userResource.data"
@@ -95,20 +95,12 @@ let { isLoggedIn } = sessionStore()
 const frappeCloudBaseEndpoint = 'https://frappecloud.com'
 const $dialog = createDialog
 
-<<<<<<< HEAD
 const props = defineProps({
 	isCollapsed: {
 		type: Boolean,
 		default: false,
 	},
 })
-=======
-const appName = computed(() =>
-	branding.data?.app_name && branding.data.app_name != 'Frappe'
-		? branding.data.app_name
-		: __('Learning')
-)
->>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English)
 
 const apps = createResource({
 	url: 'frappe.apps.get_apps',

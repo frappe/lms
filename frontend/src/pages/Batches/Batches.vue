@@ -334,29 +334,10 @@ watch(currentTab, () => {
 const batchTabs = computed(() => {
 	if (isAdmin.value) {
 		return [
-<<<<<<< HEAD
 			{ label: __('All'), value: 'all' },
 			{ label: __('Upcoming'), value: 'upcoming' },
 			{ label: __('Archived'), value: 'archived' },
 			{ label: __('Unpublished'), value: 'unpublished' },
-=======
-			{ label: __('Active'), title: __('Active Batches'), value: 'active' },
-			{
-				label: __('Upcoming'),
-				title: __('Upcoming Batches'),
-				value: 'upcoming',
-			},
-			{
-				label: __('Archived'),
-				title: __('Archived Batches'),
-				value: 'archived',
-			},
-			{
-				label: __('Unpublished'),
-				title: __('Unpublished Batches'),
-				value: 'unpublished',
-			},
->>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English)
 		]
 	}
 	const tabs = [

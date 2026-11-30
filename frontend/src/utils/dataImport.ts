@@ -29,13 +29,8 @@ const TARGETS: Record<string, ImportTarget> = {
 	},
 	// Categories have no page of their own; they are managed in Settings.
 	'LMS Category': {
-<<<<<<< HEAD
-		title: 'Categories',
-		openList: () => openSettings('categories'),
-=======
 		title: __('Categories'),
-		openList: (router) => pushSettingsHash(router, 'categories'),
->>>>>>> 492ebbc (fix(i18n): translate every string the Arabic UI still showed in English)
+		openList: () => openSettings('categories'),
 		listInSettings: true,
 	},
 }
