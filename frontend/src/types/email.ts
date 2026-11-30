@@ -9,6 +9,8 @@ export interface RenderField {
 
 export interface EmailService {
 	name: string
+	/** Shown in place of `name` when the name is a word, not a brand. */
+	label?: string
 	icon: string
 	info: string
 	link: string

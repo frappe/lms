@@ -7,7 +7,7 @@
 		:total-count="batchCount"
 		:has-next-page="batches.hasNextPage"
 		v-model:page-length="pageLength"
-		empty-name="Batches"
+		:empty-name="__('Batches')"
 		empty-icon="lucide-users"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
@@ -340,16 +340,22 @@ const batchTabs = computed(() => {
 			{ label: __('Unpublished'), value: 'unpublished' },
 		]
 	}
-	const tabs = [{ label: __('Upcoming'), value: 'upcoming' }]
+	const tabs = [
+		{ label: __('Upcoming'), title: __('Upcoming Batches'), value: 'upcoming' },
+	]
 	if (user.data) {
-		tabs.push({ label: __('Enrolled'), value: 'enrolled' })
+		tabs.push({
+			label: __('Enrolled'),
+			title: __('Enrolled Batches'),
+			value: 'enrolled',
+		})
 	}
 	return tabs
 })
 
 const pageTitle = computed(() => {
 	const tab = batchTabs.value.find((t) => t.value === currentTab.value)
-	return __('{0} Batches').format(tab?.label)
+	return tab?.title
 })
 
 const canCreateBatch = () => {

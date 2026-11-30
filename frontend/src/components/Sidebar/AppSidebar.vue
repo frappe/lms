@@ -291,6 +291,7 @@ import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import { pushSettingsHash } from '@/composables/useSettingsHash'
 import CollapseSidebar from '@/components/Icons/CollapseSidebar.vue'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
+import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import {
 	loadUnreadCount,
