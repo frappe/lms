@@ -127,35 +127,21 @@
 							<h2 class="text-lg-semibold text-ink-gray-9">
 								{{ __('Material') }}
 							</h2>
-							<FileUploader
-								:fileTypes="MATERIAL_TYPES"
-								:private="true"
-								@success="(file: { file_url: string }) => materialList?.add(file.file_url)"
-							>
-								<template #default="{ openFileSelector, uploading }">
-									<Button
-										variant="subtle"
-										:label="__('Add')"
-										:loading="uploading"
-										@click="openFileSelector"
-									>
-										<template #prefix>
-											<span class="lucide-plus size-4" aria-hidden="true" />
-										</template>
-									</Button>
-								</template>
-							</FileUploader>
+							<AddMaterialMenu
+								:ensureCourse="() => Promise.resolve(ai!.name)"
+								@changed="(sources) => (ai!.sources = sources)"
+							/>
 						</div>
 						<p
 							v-if="!ai.sources.length"
 							class="mt-2 text-p-base text-ink-gray-6"
 						>
-							{{ __('Add a policy or guide for Lumi to teach from.') }}
+							{{ __('Add a file, a web page or a course to teach from.') }}
 						</p>
 						<MaterialList
-							ref="materialList"
 							class="mt-2"
 							:showAdd="false"
+							:files="ai.files"
 							:sources="ai.sources"
 							:ensureCourse="() => Promise.resolve(ai!.name)"
 							@changed="(sources) => (ai!.sources = sources)"
@@ -204,18 +190,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import {
-	Button,
-	call,
-	FileUploader,
-	FormControl,
-	LoadingIndicator,
-	toast,
-} from 'frappe-ui'
+import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
+import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
-import { MATERIAL_TYPES } from '@/utils/aiCourse'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
@@ -293,8 +272,6 @@ const subtitleOf = (lesson: Record<string, any>): string => {
 		)
 	return __('How it went, and what is left')
 }
-
-const materialList = ref<InstanceType<typeof MaterialList> | null>(null)
 
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {

@@ -180,6 +180,19 @@ class TestAICourseAccess(BaseTestUtils):
 		api.source_file("notes", course)
 		self.assertEqual(frappe.local.response.display_content_as, "attachment")
 
+	def test_a_course_is_material_only_for_someone_who_builds_it(self):
+		course = self._course()
+		frappe.set_user("Administrator")
+		theirs = self._create_course("Someone Else's Draft", instructor=self.other.name)
+		theirs.db_set("published", 0)
+		self.addCleanup(frappe.delete_doc, "LMS Course", theirs.name, force=True)
+		frappe.set_user(self.creator.name)
+		# Another instructor's unpublished course would reach learners through Lumi.
+		with self.assertRaises(frappe.PermissionError):
+			api.add_course(course, theirs.name)
+		with self.assertRaises(frappe.ValidationError):
+			api.add_course(course, course)
+
 	def test_a_course_written_by_hand_is_never_drafted_over(self):
 		frappe.set_user("Administrator")
 		written = self._create_course("Written By Hand Course", instructor=self.creator.name).name

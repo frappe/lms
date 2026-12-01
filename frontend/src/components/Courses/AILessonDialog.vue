@@ -37,7 +37,7 @@
 								<Button
 									variant="ghost"
 									:aria-label="__('Remove key idea {0}').format(i + 1)"
-									:disabled="points.length <= 1"
+									:disabled="points.length <= MIN_KEY_IDEAS"
 									@click="points.splice(i, 1)"
 								>
 									<template #icon
@@ -56,6 +56,9 @@
 								><span class="lucide-plus size-4 text-ink-gray-7"
 							/></template>
 						</Button>
+						<p v-if="tooFewIdeas" class="mt-2 text-p-sm text-ink-gray-6">
+							{{ __('A lesson needs at least 3 key ideas.') }}
+						</p>
 					</div>
 				</template>
 
@@ -126,7 +129,7 @@
 				:label="__('Save')"
 				variant="solid"
 				:loading="saving"
-				:disabled="!title.trim()"
+				:disabled="!title.trim() || tooFewIdeas"
 				@click="save"
 			/>
 		</template>
@@ -134,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Button, call, FormControl, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -155,6 +158,14 @@ const data = reactive<Record<string, any>>(
 )
 const points = reactive<Point[]>(data.points || [])
 const saving = ref(false)
+
+// A lesson with Lumi teaches at least three key ideas, as the server holds it to.
+const MIN_KEY_IDEAS = 3
+const tooFewIdeas = computed(
+	() =>
+		props.lesson.kind === 'lumi' &&
+		points.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
+)
 
 const save = async () => {
 	saving.value = true

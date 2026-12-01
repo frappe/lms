@@ -12,6 +12,9 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AboutSection: typeof import('./src/components/InlineEdit/AboutSection.vue')['default']
+    AddCourseDialog: typeof import('./src/components/Courses/AddCourseDialog.vue')['default']
+    AddLinkDialog: typeof import('./src/components/Courses/AddLinkDialog.vue')['default']
+    AddMaterialMenu: typeof import('./src/components/Courses/AddMaterialMenu.vue')['default']
     AddressModal: typeof import('./src/components/Settings/Transactions/AddressModal.vue')['default']
     AiConnect: typeof import('./src/components/AI/AiConnect.vue')['default']
     AICoursePlan: typeof import('./src/components/Courses/AICoursePlan.vue')['default']
@@ -120,6 +123,7 @@ declare module 'vue' {
     FeedbackScore: typeof import('./src/components/FeedbackScore.vue')['default']
     FillMoment: typeof import('./src/components/AI/moments/FillMoment.vue')['default']
     FilterSelect: typeof import('./src/components/Controls/FilterSelect.vue')['default']
+    FindMaterialDialog: typeof import('./src/components/Courses/FindMaterialDialog.vue')['default']
     FlowChat: typeof import('./src/components/AI/FlowChat.vue')['default']
     FlowIcon: typeof import('./src/components/Icons/FlowIcon.vue')['default']
     FormSaveButton: typeof import('./src/components/InlineEdit/FormSaveButton.vue')['default']

@@ -1,5 +1,6 @@
 """Endpoints for courses built with AI: building them, and learners taking their lessons."""
 
+import json
 import os
 
 import frappe
@@ -13,6 +14,7 @@ from lms.lms.ai import (
 	course_learning,
 	course_material,
 	course_plan,
+	find_material,
 	ideas,
 	material,
 	outcome,
@@ -92,6 +94,46 @@ def add_source(course: str, file_url: str) -> list[dict]:
 		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
 	material.add_sources(course, [file_url])
 	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_url(course: str, url: str) -> list[dict]:
+	"""Teach the course from a web page, such as a page of the product docs."""
+	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	material.add_url(course, url)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_course(course: str, source_course: str) -> list[dict]:
+	"""Teach the course from another course's lessons, published or still a draft."""
+	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	course_material.add_course(course, source_course)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def reread_course(course: str, source_course: str) -> list[dict]:
+	"""Read a linked course again, for lessons that failed the first time."""
+	_require_builder(course)
+	course_material.enqueue_sync(course, source_course)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60)
+def find_material_for(course: str, query: str | None = None) -> dict:
+	"""Search the web for pages to teach the course from. Returns the session to follow and the search."""
+	_require_builder(course)
+	return find_material.search(course, query)
+
+
+@frappe.whitelist()
+def found_material(session: str) -> dict:
+	_require_session_owner(session)
+	return find_material.state(session)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -301,6 +343,8 @@ def get_ai_course(course: str) -> dict:
 			"audience": [row.user for row in doc.audience],
 			"sources": material.course_sources(course),
 			"documents": material.documents(doc),
+			# Each uploaded file's address by its name, so the author can open it or read it again.
+			"files": json.loads(doc.source_files or "{}"),
 			"lessons": course_learning.plan_lessons(course),
 			"knowledge_base": doc.knowledge_base,
 			"built_with_ai": doc.built_with_ai,

@@ -15,11 +15,19 @@ from pydantic import BaseModel, Field, model_validator
 from lms.lms.ai.characters import CastKey
 
 SEARCH_LIMIT = 6
+# A lesson with Lumi teaches at least this many key ideas; fewer is not a lesson.
+MIN_KEY_IDEAS = 3
 
 
 class OutcomeOption(BaseModel):
 	label: str = Field(description="Two to four words naming its angle, such as Focus on what to do first")
 	outcome: str = Field(description="What people should be able to do, two to four short sentences")
+
+
+class FoundPage(BaseModel):
+	title: str
+	url: str = Field(description="The address exactly as web_search returned it")
+	why: str = Field(description="Why it fits, in three to eight words")
 
 
 class Point(BaseModel):
@@ -56,7 +64,9 @@ class _ActivityBase(BaseModel):
 
 class LessonActivity(_ActivityBase):
 	activity_type: Literal["Lesson"]
-	points: list[Point] = Field(description="Exactly as many key ideas as the request asks for")
+	points: list[Point] = Field(
+		description="Exactly as many key ideas as the request asks for", min_length=MIN_KEY_IDEAS
+	)
 
 
 class ScenarioActivity(_ActivityBase):
@@ -312,6 +322,21 @@ def save_suggested_outcome(
 
 	offer(goal, ctx.session_id, [option.model_dump() for option in options])
 	return _("Suggested.")
+
+
+@tool
+def offer_material(
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
+	pages: Annotated[list[FoundPage], "Five to eight pages from web_search, or none when nothing fits"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Offer the author web pages to pick from; nothing is added until they choose."""
+	_require_builder(goal, ctx.user)
+	from lms.lms.ai.find_material import offer
+
+	offer(goal, ctx.session_id, [page.model_dump() for page in pages])
+	return _("Offered.")
 
 
 @tool

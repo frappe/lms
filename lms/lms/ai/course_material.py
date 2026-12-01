@@ -16,6 +16,31 @@ LESSON_TITLE = "{course} · {lesson}"
 SOURCE_TABLE = "LMS Course Source"
 
 
+def add_course(goal: str, course: str) -> None:
+	"""Teach from another course's lessons, read in the background and kept in step with it. Draft
+	courses count too, but only one the author may build: its lessons become this course's
+	material, which Lumi quotes to learners."""
+	from lms.lms.permissions import can_author_course
+
+	if course == goal:
+		frappe.throw(_("A course can't teach from itself."))
+	if not can_author_course(course):
+		frappe.throw(_("Add a course you build."), frappe.PermissionError)
+	doc = frappe.get_doc("LMS Course", goal)
+	if any(row.course == course for row in doc.source_courses):
+		frappe.throw(_("This course is already part of the material."))
+	document = frappe.db.get_value("LMS Course", course, "title")
+	if not document:
+		frappe.throw(_("This course no longer exists."), frappe.DoesNotExistError)
+	if document in material.documents(doc):
+		frappe.throw(_("The material already has a document called {0}.").format(document))
+	doc.append("source_courses", {"course": course, "document": document, "lessons": "{}"})
+	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint checked the caller builds both courses; the source table is written through the course
+	doc.save(ignore_permissions=True)
+	material.set_reading(goal, document, 0, 0)
+	enqueue_sync(goal, course)
+
+
 def remove_course(goal: str, document: str) -> bool:
 	"""Forget a linked course and every lesson read from it. False when the document is not a course."""
 	doc = frappe.get_doc("LMS Course", goal)

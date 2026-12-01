@@ -331,3 +331,12 @@ class TestCourseLearning(BaseTestUtils):
 		frappe.db.set_value("Course Lesson", others[-1], "content", None)
 		save_progress(others[-1], self.course)
 		self.assertTrue(self._completed(self.lessons["finish"]))
+
+	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
+		lesson = self.lessons["lumi"]
+		two = {"points": [{"heading": "Know two ways out"}, {"heading": "Stairs, never the lift"}]}
+		with self.assertRaises(frappe.ValidationError):
+			course_learning.save_lesson_block(lesson, None, two)
+		three = {"points": [*two["points"], {"heading": "Meet at the point"}, {"heading": "  "}]}
+		course_learning.save_lesson_block(lesson, None, three)
+		self.assertEqual(len(learner.ai_block(lesson, "lumi")["points"]), 3)

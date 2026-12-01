@@ -5,6 +5,7 @@
 			class="mt-8"
 			:sources="sources"
 			:ensureCourse="ensureCourse"
+			:files="files"
 			:showAdd="true"
 			@changed="onSources"
 		/>
@@ -143,6 +144,7 @@ const suggesting = ref(false)
 const options = ref<Option[]>([])
 const suggestError = ref('')
 const materialList = ref<InstanceType<typeof MaterialList> | null>(null)
+const files = ref<Record<string, string>>({})
 
 const reading = computed(() => isReading(sources.value))
 const rows = computed(() =>
@@ -176,6 +178,7 @@ const load = async () => {
 		course: name.value,
 	})
 	sources.value = course.sources
+	files.value = course.files || {}
 	if (!title.value && course.title !== 'Untitled course')
 		title.value = course.title
 	if (course.ai_goal && !goal.value) {
