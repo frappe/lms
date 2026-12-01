@@ -231,9 +231,13 @@ const badgeOf = (row: Record<string, any>) => {
 }
 
 const load = async () => {
-	summary.value = await call('lms.lms.ai.api.course_learner_summary', {
-		enrollment: props.enrollment,
-	})
+	try {
+		summary.value = await call('lms.lms.ai.api.course_learner_summary', {
+			enrollment: props.enrollment,
+		})
+	} catch (err) {
+		toast.error((err as Error).message)
+	}
 }
 
 const signOff = async () => {
@@ -264,9 +268,14 @@ const resetAll = () =>
 				theme: 'red',
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
-					await call('lms.lms.ai.api.reset_enrollment', {
-						enrollment: props.enrollment,
-					})
+					try {
+						await call('lms.lms.ai.api.reset_enrollment', {
+							enrollment: props.enrollment,
+						})
+					} catch (err) {
+						toast.error((err as Error).message)
+						return
+					}
 					close()
 					await load()
 					emit('changed')

@@ -1,9 +1,9 @@
 <template>
 	<div class="flex flex-col gap-4">
 		<div v-if="stage !== 'result'" class="flex min-h-0 flex-1 flex-col">
-			<!-- In a course lesson the page already names the step, so the brief stands alone. -->
+			<!-- The lesson page already names the step, so the brief stands alone. -->
 			<div
-				v-if="!(inLesson && stage === 'brief')"
+				v-if="stage !== 'brief'"
 				class="flex flex-wrap items-center gap-3 border-b border-outline-gray-1 px-4 py-3 sm:px-6"
 			>
 				<span class="relative shrink-0">
@@ -27,11 +27,9 @@
 						{{
 							[
 								content.character_role || __('role-play'),
-								stage !== 'chat'
-									? stepLabel
-									: points.length
-									? ''
-									: __('{0} of {1} replies', [turns, exchanges]),
+								stage === 'chat' && !points.length
+									? __('{0} of {1} replies', [turns, exchanges])
+									: '',
 							]
 								.filter(Boolean)
 								.join(' · ')
@@ -68,10 +66,7 @@
 					v-if="stage === 'brief'"
 					class="flex min-w-0 flex-1 flex-col overflow-y-auto"
 				>
-					<div
-						class="flex w-full max-w-[820px] flex-col gap-5"
-						:class="inLesson ? 'py-1' : 'mx-auto px-4 py-5 sm:px-6'"
-					>
+					<div class="flex w-full max-w-[820px] flex-col gap-5 py-1">
 						<div class="flex items-center gap-3">
 							<CharacterAvatar
 								v-if="isCastKey(content.cast)"
@@ -92,11 +87,7 @@
 						<p v-if="content.setting" class="text-p-base text-ink-gray-8">
 							{{ content.setting }}
 						</p>
-						<!-- On wide screens the side panel shows these, as it does during the chat. -->
-						<div
-							v-if="content.learner_task"
-							:class="{ 'lg:hidden': !inLesson }"
-						>
+						<div v-if="content.learner_task">
 							<div class="text-p-xs text-ink-gray-6">{{ __('Your task') }}</div>
 							<p class="mt-1 text-p-sm text-ink-gray-8">
 								{{ content.learner_task }}
@@ -198,7 +189,7 @@
 					</div>
 				</div>
 				<aside
-					v-if="!(inLesson && stage === 'brief')"
+					v-if="stage !== 'brief'"
 					:aria-label="__('About this role-play')"
 					class="hidden w-80 shrink-0 flex-col gap-5 overflow-y-auto border-s border-outline-gray-1 px-5 py-6 lg:flex"
 				>
@@ -452,17 +443,12 @@ const props = withDefaults(
 	defineProps<{
 		activity: Record<string, any>
 		lesson: string
-		/** "step 2 of 4", for the header strip before the chat starts. */
-		stepLabel?: string
-		/** Inside a course lesson, whose page names the step already. */
-		inLesson?: boolean
 	}>(),
-	{ stepLabel: '', inLesson: false }
+	{}
 )
 const emit = defineEmits<{
 	next: []
 	refresh: []
-	live: [live: boolean]
 	stage: [stage: string]
 }>()
 const socket = inject<Socket>('$socket')
@@ -548,13 +534,6 @@ const plainQuote = (text: string) =>
 	`"${text.trim().replace(/^["“]+|["”]+$/g, '')}"`
 
 watch(stage, (value) => emit('stage', value), { immediate: true })
-
-// The brief and the conversation share one full-width page, so starting doesn't jump.
-watch(
-	() => stage.value !== 'result',
-	(live) => emit('live', live),
-	{ immediate: true }
-)
 
 // The setting opens with where they are; it can go on to say who the learner is.
 const sceneLine = computed(() => {

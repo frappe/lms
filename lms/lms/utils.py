@@ -2335,6 +2335,10 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 	if not is_instructor:
 		lesson_details.instructor_content = None
 		lesson_details.instructor_notes = None
+		# A scenario's right answer and a role-play's rubric stay on the server.
+		from lms.lms.ai.course_learning import learner_content
+
+		lesson_details.content = learner_content(lesson_details.content)
 
 	if frappe.session.user == "Guest":
 		progress = 0

@@ -125,7 +125,7 @@ const valueFor = (row: any): string => {
 	if (row.grading) return __('Grading')
 	if (!row.done) return row.started ? __('In progress') : __('Not done yet')
 	if (row.kind === 'lumi')
-		return row.detail.replace(/key ideas$/, __('understood'))
+		return __('{0} of {1} understood').format(row.confirmed, row.total)
 	return row.score !== null && row.score !== undefined
 		? `${row.score}%`
 		: __('Done')

@@ -14,7 +14,6 @@ export const AI_BLOCK_KINDS: AIBlockKind[] = [
 interface Config {
 	lesson?: string
 	course?: string
-	studentView?: boolean
 }
 
 /**

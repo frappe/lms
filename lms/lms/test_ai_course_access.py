@@ -79,8 +79,11 @@ class TestAICourseAccess(BaseTestUtils):
 	def test_a_preview_is_not_an_enrollment(self):
 		course = self._course()
 		course_plan.apply_plan(course, _plan())
+		from lms.lms.student_view import enroll_in_course
+
 		frappe.set_user(self.creator.name)
-		enrollment = api.try_course_as_learner(course)
+		enroll_in_course(course)  # what Student view's Enrolled does
+		enrollment = frappe.db.get_value("LMS Enrollment", {"course": course, "member": self.creator.name})
 
 		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "member_type"), "Staff")
 		self.assertEqual(course_learning.course_summary(course)["enrolled"], 0)
@@ -144,6 +147,59 @@ class TestAICourseAccess(BaseTestUtils):
 			}
 		)
 		self.assertRaisesRegex(frappe.ValidationError, "this attempt showed you", submission.insert)
+
+	def test_material_is_only_a_file_the_author_uploaded(self):
+		course = self._course()
+		frappe.set_user("Administrator")
+		private = frappe.get_doc(
+			{"doctype": "File", "file_name": "salaries.txt", "content": "secret", "is_private": 1}
+		).insert()
+		self.addCleanup(frappe.delete_doc, "File", private.name, force=True)
+		frappe.set_user(self.creator.name)
+		with self.assertRaises(frappe.PermissionError):
+			api.add_source(course, private.file_url)
+
+	def test_a_course_written_by_hand_is_never_drafted_over(self):
+		frappe.set_user("Administrator")
+		written = self._create_course("Written By Hand Course", instructor=self.creator.name).name
+		self.addCleanup(frappe.delete_doc, "LMS Course", written, force=True)
+		frappe.set_user(self.creator.name)
+		with self.assertRaises(frappe.ValidationError):
+			api.draft_plan(written)
+		with self.assertRaises(frappe.ValidationError):
+			course_plan.apply_plan(written, _plan())
+
+	def test_a_learner_never_receives_the_answers_in_the_lesson(self):
+		from lms.lms.test_course_learning import _plan_with_scenario
+		from lms.lms.utils import get_lesson
+
+		course = self._course()
+		course_plan.apply_plan(course, _plan_with_scenario())
+		frappe.db.set_value("LMS Course", course, "published", 1)
+		self._create_enrollment(self.learner.name, course)
+		frappe.set_user(self.learner.name)
+		for number in (2, 3):  # the scenario, then the role-play
+			content = get_lesson(course, 1, number)["content"]
+			data = json.loads(content)["blocks"][0]["data"]
+			self.assertNotIn("rubric", data)
+			for choice in data.get("choices") or []:
+				self.assertEqual(set(choice), {"text"})
+		frappe.set_user(self.creator.name)
+		author_view = json.loads(get_lesson(course, 1, 2)["content"])["blocks"][0]["data"]
+		self.assertIn("correct", author_view["choices"][0])
+
+	def test_the_grader_grades_only_the_role_play_it_was_opened_for(self):
+		from frappe.flow.lib.tool import ToolContext
+
+		from lms.lms.ai import tools
+
+		ctx = ToolContext(
+			session_id="not-a-grading-session", agent="lms/Learning Grader", user="Administrator"
+		)
+		with self.assertRaises(frappe.PermissionError):
+			tools.submit_grade.func(
+				evidence="someone-else", score=0, passed=False, criteria=[], feedback="", ctx=ctx
+			)
 
 
 def _rows(quiz: str) -> list[dict]:

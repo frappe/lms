@@ -17,7 +17,6 @@
 		>
 			<TeachStep
 				class="min-h-0 flex-1"
-				in-lesson
 				:activity="activity"
 				:lesson="lesson"
 				:ideas="state.data.ideas || []"
@@ -36,7 +35,6 @@
 		>
 			<RolePlayStep
 				class="min-h-0 flex-1"
-				in-lesson
 				:activity="activity"
 				:lesson="lesson"
 				@stage="(stage: string) => (roleplayStage = stage)"

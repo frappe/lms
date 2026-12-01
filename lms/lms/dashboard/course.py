@@ -76,11 +76,14 @@ def _ai_course_scores(course: str) -> dict:
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	rows = (
 		frappe.qb.from_(Enrollment)
-		.select(Enrollment.score, Enrollment.passed_on, Enrollment.started_on)
+		.select(Enrollment.member, Enrollment.score, Enrollment.passed_on)
 		.where((Enrollment.course == course) & learner_condition(Enrollment))
 		.run(as_dict=True)
 	)
-	scored = [flt(row.score) for row in rows if row.started_on and row.score]
+	from lms.lms.ai.course_learning import scored_members
+
+	members = scored_members(course)
+	scored = [flt(row.score) for row in rows if row.member in members]
 	return {
 		"average_score": round(sum(scored) / len(scored)) if scored else None,
 		"passed": sum(1 for row in rows if row.passed_on),

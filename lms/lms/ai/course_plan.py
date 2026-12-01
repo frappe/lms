@@ -60,6 +60,7 @@ def draft(course_name: str) -> str:
 	from frappe.flow.lib.session import new_session
 
 	course = frappe.get_doc("LMS Course", course_name)
+	require_built_with_ai(course)
 	if material.is_reading(course.name):
 		frappe.throw(
 			_("Still reading your material. Build the plan once it's done."), title=_("Still Reading")
@@ -90,6 +91,13 @@ def draft(course_name: str) -> str:
 		)
 	)
 	return session.name
+
+
+def require_built_with_ai(course) -> None:
+	"""A plan replaces the whole outline, so only a course built with AI is drafted. A course
+	written by hand keeps its chapters, whoever asks."""
+	if not course.built_with_ai or not course.knowledge_base:
+		frappe.throw(_("Only a course built with AI can be drafted."), title=_("Not an AI Course"))
 
 
 def drafting_state(course_name: str) -> frappe._dict:
@@ -172,6 +180,7 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	"""Write the plan into the course, replacing an earlier draft. A course that learners have
 	started keeps its lessons: rebuilding would take away what they did."""
 	course = frappe.get_doc("LMS Course", course_name)
+	require_built_with_ai(course)
 	refuse_if_started(course.name)
 	clear_outline(course.name)
 	course.reload()

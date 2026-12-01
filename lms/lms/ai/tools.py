@@ -550,7 +550,11 @@ def submit_grade(
 	"""Record the grade for a role-play."""
 	if "System Manager" not in frappe.get_roles(ctx.user):
 		frappe.throw(_("Only the grading service can record grades."), frappe.PermissionError)
-	from lms.lms.ai.course_learning import record_grade
+	from lms.lms.ai.course_learning import GRADER_TITLE, record_grade
+
+	# The transcript is the learner's words: it must not steer the grader to someone else's result.
+	if frappe.db.get_value("Flow Session", ctx.session_id, "title") != GRADER_TITLE.format(evidence):
+		frappe.throw(_("This grading session is for another role-play."), frappe.PermissionError)
 
 	record_grade(evidence, score, [c.model_dump() for c in criteria], feedback)
 	return _("Grade recorded.")

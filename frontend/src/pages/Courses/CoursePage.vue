@@ -428,6 +428,8 @@ async function publishAI(): Promise<void> {
 				? __('Published. {0} people were enrolled.').format(enrolled)
 				: __('Published. Learners can find it in Courses.')
 		)
+		// The settings form saves the whole course; its copy must not unpublish it again.
+		if (form.resource.doc) form.resource.doc.published = 1
 		course.reload()
 	} catch (err) {
 		toast.error((err as Error).message)

@@ -163,13 +163,15 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
 
-	kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
-	files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
+	files = []
 	try:
+		kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
+		files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
 		for file in files:
 			Reader(goal, kb, file).read()
 	finally:
-		clear_reading(goal, [_document_name(file) for file in files])
+		# Clear every file the job was given, even one that failed to load before reading.
+		clear_reading(goal, [_document_name(file) for file in files] or list(reading_progress(goal)))
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},

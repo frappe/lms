@@ -70,7 +70,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
 	next: []
-	answered: [state: Record<string, unknown>]
+	answered: []
 }>()
 
 interface Result {
@@ -101,9 +101,9 @@ const check = async () => {
 		const response = (await lessonApi.submitScenario(
 			props.lesson,
 			picked.value
-		)) as Result & { course: Record<string, unknown> }
+		)) as Result
 		result.value = response
-		emit('answered', response.course)
+		emit('answered')
 	} catch (err) {
 		toast.error((err as Error).message)
 	} finally {

@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -226,3 +227,75 @@ class TestCourseLearning(BaseTestUtils):
 		frappe.db.set_value("LMS Enrollment", self.enrollment, "member_type", STAFF_MEMBER_TYPE)
 		self._lumi_evidence()
 		self.assertEqual(fetch_activity_dates(self.learner.name), [])
+
+	def test_the_first_answer_to_a_scenario_is_the_one_that_counts(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		again = course_learning.submit_scenario(self.lessons["scenario"], 1)
+		self.assertEqual(again["score"], 100)
+		self.assertEqual(
+			frappe.db.get_value(
+				"LMS Lesson Evidence", {"lesson": self.lessons["scenario"]}, ["score", "passed"]
+			),
+			(0, 0),
+		)
+
+	def test_starting_a_graded_role_play_again_keeps_its_grade(self):
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		evidence = course_learning._save_evidence(
+			enrollment, self.lessons["roleplay"], "roleplay", status="Grading", passed=0
+		)
+		frappe.set_user("Administrator")
+		course_learning.record_grade(evidence.name, 20, [], "Name the stairs.")
+		# A second attempt opens a new conversation; the test stands one in for it.
+		session = frappe.new_doc("Flow Session")
+		session.name = f"roleplay-again-{self.enrollment}"
+		session.db_insert()
+		self.addCleanup(frappe.db.delete, "Flow Session", session.name)
+		self._as_learner()
+		with patch.object(course_learning.openings, "take", return_value=session.name):
+			course_learning.start_roleplay(self.lessons["roleplay"])
+		self.assertEqual(course_learning._scores(enrollment), [20])
+
+	def test_one_result_per_lesson_even_when_saved_twice(self):
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		course_learning._save_evidence(enrollment, self.lessons["roleplay"], "roleplay", status="Recorded")
+		course_learning._save_evidence(enrollment, self.lessons["roleplay"], "roleplay", status="Recorded")
+		self.assertEqual(
+			frappe.db.count(
+				"LMS Lesson Evidence", {"enrollment": self.enrollment, "lesson": self.lessons["roleplay"]}
+			),
+			1,
+		)
+
+	def test_starting_over_clears_quiz_attempts_too(self):
+		quiz = learner.ai_block(self.lessons["quiz"], "quiz")["quiz"]
+		frappe.get_doc(
+			{
+				"doctype": "LMS Quiz Submission",
+				"quiz": quiz,
+				"course": self.course,
+				"member": self.learner.name,
+				"passing_percentage": 80,
+			}
+		).insert()
+		course_learning.reset(self.enrollment)
+		self.assertFalse(frappe.db.exists("LMS Quiz Submission", {"quiz": quiz, "member": self.learner.name}))
+
+	def test_a_real_score_of_zero_counts_in_the_average(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		frappe.set_user("Administrator")
+		self.assertEqual(course_learning.course_summary(self.course)["average_score"], 0)
+
+	def test_a_learner_cannot_make_their_enrollment_a_staff_one(self):
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		enrollment.member_type = STAFF_MEMBER_TYPE
+		enrollment.save()
+		self.assertNotEqual(
+			frappe.db.get_value("LMS Enrollment", self.enrollment, "member_type"), STAFF_MEMBER_TYPE
+		)

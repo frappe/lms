@@ -155,11 +155,18 @@ const ensureCourse = (): Promise<string> => {
 	if (name.value) return Promise.resolve(name.value)
 	creating ||= call('lms.lms.ai.api.create_ai_course', {
 		title: title.value.trim() || null,
-	}).then((created: string) => {
-		name.value = created
-		emit('created', created)
-		return created
-	})
+	}).then(
+		(created: string) => {
+			name.value = created
+			emit('created', created)
+			return created
+		},
+		(err: unknown) => {
+			// The next file or Draft tries again instead of repeating this failure.
+			creating = null
+			throw err
+		}
+	)
 	return creating
 }
 
@@ -185,6 +192,7 @@ const onSources = (next: MaterialSource[]) => {
 
 // While the material is read, look again every two seconds.
 let poll: ReturnType<typeof setTimeout> | null = null
+let unmounted = false
 watch(reading, (now) => {
 	if (now) watchReading()
 	else maybeSuggest()
@@ -192,8 +200,8 @@ watch(reading, (now) => {
 const watchReading = () => {
 	if (poll) clearTimeout(poll)
 	poll = setTimeout(async () => {
-		await load()
-		if (reading.value) watchReading()
+		await load().catch(() => null)
+		if (!unmounted && reading.value) watchReading()
 	}, 2000)
 }
 
@@ -208,7 +216,7 @@ const maybeSuggest = async () => {
 			course: await ensureCourse(),
 		})
 		let state = { running: true, options: [] as Option[], error: '' }
-		while (state.running) {
+		while (state.running && !unmounted) {
 			await new Promise((resolve) => setTimeout(resolve, 1500))
 			state = await call('lms.lms.ai.api.outcome_state', { session })
 		}
@@ -269,6 +277,7 @@ onMounted(async () => {
 	else maybeSuggest()
 })
 onBeforeUnmount(() => {
+	unmounted = true
 	if (poll) clearTimeout(poll)
 	if (titleTimer) clearTimeout(titleTimer)
 })

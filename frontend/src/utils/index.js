@@ -146,7 +146,7 @@ export function getEditorTools(
 ) {
 	const aiBlock = (kind) => ({
 		class: aiLessonTool(kind),
-		config: { studentView, lesson, course },
+		config: { lesson, course },
 	})
 	return {
 		...Object.fromEntries(

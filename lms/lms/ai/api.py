@@ -72,6 +72,12 @@ def connect_ai(provider: str, api_key: str, embedding_only: int = 0) -> dict:
 @frappe.whitelist(methods=["POST"])
 def add_source(course: str, file_url: str) -> list[dict]:
 	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	# Material is read into the course and cited to its learners, so it is only a file the
+	# author uploaded themselves, never another file on the site found by its address.
+	file = frappe.get_doc("File", {"file_url": file_url})
+	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
+		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
 	material.add_sources(course, [file_url])
 	return material.course_sources(course)
 
@@ -308,12 +314,6 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 def publish_ai_course(course: str) -> int:
 	_require_builder(course)
 	return course_learning.publish(course)
-
-
-@frappe.whitelist(methods=["POST"])
-def try_course_as_learner(course: str) -> str:
-	_require_builder(course)
-	return course_learning.start_preview(course)
 
 
 @frappe.whitelist()

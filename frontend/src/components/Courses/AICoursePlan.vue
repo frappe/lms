@@ -271,11 +271,13 @@ watch(drafting, (now) => {
 	if (now) watchDrafting()
 	else props.course.reload()
 })
+let unmounted = false
 const watchDrafting = () => {
 	if (poll) clearTimeout(poll)
 	poll = setTimeout(async () => {
-		await load()
-		if (drafting.value) watchDrafting()
+		// A failed look is tried again, so the page never waits on a draft forever.
+		await load().catch(() => null)
+		if (!unmounted && drafting.value) watchDrafting()
 	}, 3000)
 }
 
@@ -310,6 +312,7 @@ onMounted(async () => {
 	if (drafting.value) watchDrafting()
 })
 onBeforeUnmount(() => {
+	unmounted = true
 	if (poll) clearTimeout(poll)
 })
 </script>

@@ -11,19 +11,8 @@
 				/>
 			</span>
 			<div class="min-w-0 flex-1">
-				<!-- On a phone the step picker above already names the step, so only
-				     who is teaching stays here. -->
-				<div
-					v-if="!inLesson"
-					class="hidden truncate text-p-base font-semibold text-ink-gray-9 md:block"
-				>
-					{{ activity.title }}
-				</div>
 				<div class="truncate text-p-xs text-ink-gray-6">
 					{{ __('Lesson with {0}', [TUTOR_NAME]) }}
-					<template v-if="stepLabel"
-						><span class="hidden md:inline"> · {{ stepLabel }}</span></template
-					>
 				</div>
 			</div>
 			<!-- Key ideas stay one glance away: a small progress strip that opens
@@ -212,14 +201,10 @@ const props = withDefaults(
 		activity: Record<string, any>
 		lesson: string
 		ideas?: KeyIdea[]
-		/** "Step 2 of 4", for the header strip. */
-		stepLabel?: string
-		/** Inside a course lesson, whose page shows the title already. */
-		inLesson?: boolean
 	}>(),
-	{ ideas: () => [], stepLabel: '', inLesson: false }
+	{ ideas: () => [] }
 )
-const emit = defineEmits<{ next: []; refresh: []; live: [live: boolean] }>()
+const emit = defineEmits<{ next: []; refresh: [] }>()
 const socket = inject<Socket>('$socket')
 
 const { canListen } = useVoice()
@@ -239,9 +224,6 @@ const ready = computed(() => props.activity.evidence?.status === 'Graded')
 const confirmed = computed(
 	() => props.ideas.filter((idea) => idea.confirmed).length
 )
-
-// The intro and the conversation share one full-width page, so starting doesn't jump.
-emit('live', true)
 
 // Lumi writes her opening while the learner reads this screen. A finished lesson is rarely
 // taken again, so it waits for the click.

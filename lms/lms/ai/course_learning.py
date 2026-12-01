@@ -27,6 +27,8 @@ from lms.lms.ai import (
 EVIDENCE = learner.LESSON_EVIDENCE
 SCORED_KINDS = ("scenario", "roleplay")
 DEFAULT_PASS_MARK = 70
+# The grader's session is named for the one role-play result it may grade.
+GRADER_TITLE = "Grade {0}"
 
 
 # Enrollment
@@ -100,6 +102,19 @@ def learner_view(kind: str, data: dict) -> dict:
 	return data
 
 
+def learner_content(content: str | None) -> str | None:
+	"""A lesson's Editor.js content as a learner may read it: each AI block without its answers."""
+	try:
+		data = json.loads(content or "")
+	except (TypeError, ValueError):
+		return content
+	blocks = data.get("blocks") if isinstance(data, dict) else None
+	hidden = [b for b in blocks or [] if isinstance(b, dict) and b.get("type") in SCORED_KINDS]
+	for block in hidden:
+		block["data"] = learner_view(block["type"], block.get("data") or {})
+	return json.dumps(data, ensure_ascii=False) if hidden else content
+
+
 def _checklist(doc, key_ideas: list[dict]) -> list[dict]:
 	state = ideas.progress(doc)
 	return [
@@ -143,6 +158,10 @@ def submit_scenario(lesson: str, choice: int) -> dict:
 		"feedback": choices[choice].get("explanation"),
 		"correct_choice": next((i for i, c in enumerate(choices) if c.get("correct")), None),
 	}
+	# The first answer counts. Trying again afterwards is practice: the right choice is shown
+	# with the first result, so a second answer proves nothing.
+	if (evidence := _evidence(enrollment.name, lesson)) and evidence.status == "Graded":
+		return result | {"course": refresh_enrollment(enrollment.name)}
 	evidence = _save_evidence(
 		enrollment,
 		lesson,
@@ -190,7 +209,13 @@ def start_roleplay(lesson: str) -> str:
 	_require_kind(kind, "roleplay")
 	enrollment = get_enrollment(course)
 	session = openings.take(enrollment.name, lesson) or _open_roleplay(enrollment, lesson, data).name
-	_save_evidence(enrollment, lesson, kind, status="Recorded", flow_session=session, passed=0)
+	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
+	# over and walking away cannot take a low score out of the course score.
+	evidence = _evidence(enrollment.name, lesson)
+	if evidence and evidence.status == "Graded":
+		_save_evidence(enrollment, lesson, kind, flow_session=session)
+	else:
+		_save_evidence(enrollment, lesson, kind, status="Recorded", flow_session=session, passed=0)
 	return session
 
 
@@ -278,7 +303,9 @@ def finish_roleplay(lesson: str) -> None:
 	try:
 		if not frappe.db.exists("Flow Agent", setup.GRADER):
 			setup.ensure_agents()
-		grader = new_session(setup.GRADER, title=f"Grade {evidence.name}", approval_mode="Auto-approve")
+		grader = new_session(
+			setup.GRADER, title=GRADER_TITLE.format(evidence.name), approval_mode="Auto-approve"
+		)
 		grader.chat(
 			json.dumps(
 				{
@@ -400,6 +427,26 @@ def _scores(enrollment) -> list[float]:
 	return scores
 
 
+def scored_members(course: str) -> set[str]:
+	"""Who has something scored in the course: a graded scenario or role-play, or a quiz attempt.
+	A learner who only talked with Lumi has a score of 0 that is no score at all."""
+	members = set(
+		frappe.get_all(
+			EVIDENCE,
+			filters={"course": course, "kind": ("in", SCORED_KINDS), "status": "Graded"},
+			pluck="member",
+			distinct=True,
+		)
+	)
+	if quizzes := _course_quizzes(course):
+		members.update(
+			frappe.get_all(
+				"LMS Quiz Submission", filters={"quiz": ("in", quizzes)}, pluck="member", distinct=True
+			)
+		)
+	return members
+
+
 def _course_quizzes(course: str) -> list[str]:
 	quizzes = []
 	for lesson, _kind in learner.course_ai_lessons(course):
@@ -436,29 +483,13 @@ def sign_off(enrollment_name: str) -> dict:
 # Instructors
 
 
-def start_preview(course: str) -> str:
-	"""A fresh run through the course as a learner, on the author's student view enrollment, which
-	every count and dashboard leaves out."""
-	from lms.lms.student_view import STAFF_MEMBER_TYPE, enroll_in_course
-
-	user = frappe.session.user
-	existing = frappe.db.get_value(
-		"LMS Enrollment", {"course": course, "member": user}, ["name", "member_type"]
-	)
-	if existing and existing[1] != STAFF_MEMBER_TYPE:
-		frappe.throw(_("You are already a learner in this course."), title=_("Already Enrolled"))
-	if existing:
-		reset(existing[0])
-		return existing[0]
-	enroll_in_course(course)
-	return frappe.db.get_value("LMS Enrollment", {"course": course, "member": user})
-
-
 def reset(enrollment_name: str) -> None:
 	"""Start an enrollment over: its lesson results, progress and opening conversations."""
 	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
 	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name})
 	frappe.db.delete("LMS Course Progress", {"course": enrollment.course, "member": enrollment.member})
+	if quizzes := _course_quizzes(enrollment.course):
+		frappe.db.delete("LMS Quiz Submission", {"quiz": ("in", quizzes), "member": enrollment.member})
 	openings.forget(enrollment.name)
 	frappe.db.set_value(
 		"LMS Enrollment",
@@ -529,10 +560,11 @@ def course_summary(course: str) -> dict:
 	rows = frappe.get_all(
 		"LMS Enrollment",
 		filters={"course": course, "member_type": ("!=", STAFF_MEMBER_TYPE)},
-		fields=["name", "progress", "score", "passed_on", "started_on", "due_date"],
+		fields=["name", "member", "progress", "score", "passed_on", "started_on", "due_date"],
 	)
 	today = getdate()
-	scored = [flt(row.score) for row in rows if row.started_on and row.score]
+	members = scored_members(course)
+	scored = [flt(row.score) for row in rows if row.member in members]
 	return {
 		"course": course,
 		"enrolled": len(rows),
@@ -559,6 +591,9 @@ def _is_done(evidence) -> bool:
 
 
 def _save_evidence(enrollment, lesson: str, kind: str, **values):
+	# Two requests at once (a double click on Start) wait here for each other, so the second
+	# finds the row the first made instead of making another.
+	frappe.db.get_value("LMS Enrollment", enrollment.name, "name", for_update=True)
 	doc = _evidence(enrollment.name, lesson) or frappe.new_doc(EVIDENCE)
 	doc.update(
 		{
@@ -648,6 +683,7 @@ def _lesson_result(enrollment, lesson: dict) -> dict | None:
 		known = ideas.progress(evidence) if evidence else {}
 		confirmed = sum(1 for idea in ideas_all if known.get(idea["idea"], {}).get("confirmed"))
 		row["detail"] = _("{0} of {1} key ideas").format(confirmed, len(ideas_all))
+		row["confirmed"], row["total"] = confirmed, len(ideas_all)
 	elif kind == "roleplay" and evidence:
 		criteria = json.loads(evidence.criteria or "[]")
 		met = sum(1 for c in criteria if cint(c.get("score")) >= DEFAULT_PASS_MARK)

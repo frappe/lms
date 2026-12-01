@@ -25,11 +25,19 @@ def _courses(user: str) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Enrollment",
 		filters={"member": user, "member_type": ["!=", STAFF_MEMBER_TYPE]},
-		fields=["course", "progress", "due_date", "passed_on", "modified", "owner"],
+		fields=["course", "progress", "due_date", "passed_on", "modified"],
+	)
+	# A course that names the learner in its audience was assigned to them by its author.
+	assigned = set(
+		frappe.get_all(
+			"LMS Course Audience", filters={"parenttype": "LMS Course", "user": user}, pluck="parent"
+		)
 	)
 	items = []
 	for row in rows:
-		course = frappe.db.get_value("LMS Course", row.course, ["title", "estimated_minutes"], as_dict=True)
+		course = frappe.db.get_value(
+			"LMS Course", row.course, ["title", "estimated_minutes", "owner"], as_dict=True
+		)
 		if not course:
 			continue
 		lessons = frappe.db.count("Course Lesson", {"course": row.course})
@@ -43,8 +51,7 @@ def _courses(user: str) -> list[dict]:
 			meta = _("{0} of {1} lessons").format(done, lessons)
 		if not finished and row.due_date:
 			meta += " · " + _("due {0}").format(_when(row.due_date))
-		# Someone else enrolled them: the course was assigned, so its card says who asks for it.
-		assigned_by = row.owner if row.owner != user else None
+		assigned_by = course.owner if row.course in assigned and course.owner != user else None
 		items.append(
 			_item(
 				"Course",

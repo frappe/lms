@@ -42,7 +42,8 @@ class LMSEnrollment(Document):
 			return
 
 		previous = None if self.is_new() else self.get_doc_before_save()
-		defaults = {"progress": 0, "purchased_certificate": 0, **AI_COURSE_DEFAULTS}
+		# Staff rows are the authors' own student view, which counts as no learner anywhere.
+		defaults = {"progress": 0, "purchased_certificate": 0, "member_type": "Student", **AI_COURSE_DEFAULTS}
 		for field, default in defaults.items():
 			setattr(self, field, previous.get(field) if previous else default)
 
