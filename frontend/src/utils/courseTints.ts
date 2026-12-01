@@ -33,3 +33,9 @@ export const COURSE_SWATCHES: Record<string, string> = {
 export function courseTint(color?: string | null): string {
 	return COURSE_TINTS[(color || '').toLowerCase()] || COURSE_TINTS.blue
 }
+
+/** The grainy wash a course with a colour and no icon shows. */
+export function courseGradient(color?: string | null): string {
+	const tint = (color || '').toLowerCase()
+	return `course-gradient course-gradient-${tint in COURSE_TINTS ? tint : 'blue'}`
+}
