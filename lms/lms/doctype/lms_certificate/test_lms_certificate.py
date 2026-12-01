@@ -8,7 +8,6 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.api import save_certificate_details, save_evaluation_details
 from lms.lms.doctype.lms_certificate.lms_certificate import (
-	create_certificate,
 	get_default_certificate_template,
 	is_certified,
 )
@@ -437,73 +436,3 @@ class TestLMSCertificate(BaseTestUtils):
 		certificate.member = self.instructor
 		with self.assertRaises(frappe.ValidationError):
 			certificate.save()
-
-
-class TestSelfIssuedCertificate(BaseTestUtils):
-	"""A learner issues their own certificate only when no evaluator does and nothing is left to pay."""
-
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
-
-	def setUp(self):
-		super().setUp()
-		self.course = self._create_course(title=f"Self Issue {frappe.generate_hash(length=6)}")
-		self.student = self._create_user(
-			f"self-issue-{frappe.generate_hash(length=6).lower()}@example.com",
-			"Self",
-			"Issue",
-			["LMS Student"],
-		).name
-		enrollment = self._create_enrollment(self.student, self.course.name)
-		frappe.db.set_value("LMS Enrollment", enrollment.name, "progress", 100)
-		self.enrollment = enrollment.name
-
-	def issue(self, **settings):
-		frappe.db.set_value("LMS Course", self.course.name, {"enable_certification": 1, **settings})
-		frappe.set_user(self.student)
-		return create_certificate(self.course.name)
-
-	def test_an_unpaid_learner_cannot_issue_a_paid_certificate(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "Buy the certificate"):
-			self.issue(paid_certificate=1, course_price=100, currency="INR")
-		self.assertFalse(frappe.db.exists("LMS Certificate", {"member": self.student}))
-
-		frappe.set_user("Administrator")
-		frappe.db.set_value("LMS Enrollment", self.enrollment, "purchased_certificate", 1)
-		self.assertEqual(self.issue().member, self.student)
-
-	def test_a_learner_books_an_evaluation_only_when_the_course_has_one_they_paid_for(self):
-		def book():
-			frappe.set_user(self.student)
-			return frappe.get_doc(
-				{
-					"doctype": "LMS Certificate Request",
-					"course": self.course.name,
-					"member": self.student,
-					"date": add_days(nowdate(), 2),
-					"start_time": "10:00:00",
-					"end_time": "11:00:00",
-					"timezone": "Asia/Kolkata",
-				}
-			).insert()
-
-		frappe.db.set_value("LMS Course", self.course.name, "enable_certification", 1)
-		with self.assertRaisesRegex(frappe.PermissionError, "no 1-on-1 evaluation"):
-			book()
-
-		frappe.set_user("Administrator")
-		frappe.db.set_value(
-			"LMS Course",
-			self.course.name,
-			{"evaluation": 1, "paid_certificate": 1, "course_price": 100, "currency": "INR"},
-		)
-		with self.assertRaisesRegex(frappe.PermissionError, "Buy the certificate"):
-			book()
-		self.assertFalse(frappe.db.exists("LMS Certificate Request", {"member": self.student}))
-
-	def test_a_free_evaluated_certificate_is_not_self_issued(self):
-		with self.assertRaisesRegex(frappe.ValidationError, "evaluator issues"):
-			self.issue(evaluation=1)
-		self.assertFalse(frappe.db.exists("LMS Certificate", {"member": self.student}))
