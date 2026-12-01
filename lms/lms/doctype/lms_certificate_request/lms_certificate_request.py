@@ -95,7 +95,7 @@ class LMSCertificateRequest(Document):
 		self.status = stored.status if stored else "Upcoming"
 
 	def get_free_grader(self):
-		return get_free_grader(self.course, self.batch_name, self.date, self.start_time)
+		return get_free_grader(self.course, self.batch_name, self.date, self.start_time, self.end_time)
 
 	def set_evaluator(self):
 		if not self.evaluator:

@@ -9,10 +9,12 @@ from frappe.utils import add_days, format_time, getdate, to_timedelta
 
 from lms.lms.api import save_role
 from lms.lms.doctype.course_evaluator.course_evaluator import (
+	get_free_grader,
 	get_schedule,
 	get_schedule_range_end_date,
 	group_slots_by_display_date,
 )
+from lms.lms.people import GRADER
 from lms.lms.test_helpers import BaseTestUtils
 
 EVALUATOR_NOWTIME = "lms.lms.doctype.course_evaluator.course_evaluator.nowtime"
@@ -129,6 +131,35 @@ class TestCourseEvaluator(BaseTestUtils):
 		for slot in self._slots(schedule):
 			schedule_date = getdate(slot.get("date"))
 			self.assertFalse(unavailable_from < schedule_date < unavailable_to)
+
+
+class TestFreeGrader(BaseTestUtils):
+	def test_a_slot_goes_to_the_grader_whose_slot_ends_when_it_does(self):
+		suffix = frappe.generate_hash(length=6)
+		date = add_days(getdate(), 1)
+		graders = []
+		for name, end_time in (("Short", "10:30:00"), ("Long", "11:00:00")):
+			grader = self._create_user(
+				f"free-{name.lower()}-{suffix}@example.com", name, "Grader", ["Batch Evaluator"]
+			)
+			frappe.get_doc(
+				{
+					"doctype": "Course Evaluator",
+					"evaluator": grader.name,
+					"schedule": [
+						{"day": date.strftime("%A"), "start_time": "10:00:00", "end_time": end_time}
+					],
+				}
+			).insert()
+			graders.append(grader.name)
+		author = self._create_user(f"free-author-{suffix}@example.com", "Free", "Author", ["Course Creator"])
+		course = self._create_course(f"Free Grader {suffix}", author.name)
+		for grader in graders:
+			course.append("people", {"member": grader, "role": GRADER})
+		course.save()
+
+		self.assertEqual(get_free_grader(course.name, None, date, "10:00:00", "10:30:00"), graders[0])
+		self.assertEqual(get_free_grader(course.name, None, date, "10:00:00", "11:00:00"), graders[1])
 
 
 class TestTodaysSlots(BaseTestUtils):
