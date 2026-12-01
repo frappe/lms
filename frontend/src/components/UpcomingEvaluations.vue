@@ -38,7 +38,7 @@
 			<div
 				class="grid gap-4"
 				:class="
-					forHome && !stacked ? 'grid-cols-1 md:grid-cols-4' : 'grid-cols-1'
+					forHome && !stacked ? 'grid-cols-1 @2xl:grid-cols-4' : 'grid-cols-1'
 				"
 			>
 				<div v-for="evl in upcoming_evals.data" :key="evl.name">
