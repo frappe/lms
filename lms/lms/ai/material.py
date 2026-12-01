@@ -64,6 +64,10 @@ def read_url(goal: str, url: str, title: str) -> None:
 	"""Worker: fetch the page and index it. Flow keeps a failed page with its reason."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
+	# A job: nobody to put back. Flow's knowledge records are written as the system.
+	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
+	frappe.set_user("Administrator")
+
 	try:
 		kb = Knowledge(owner.get_value(goal, "knowledge_base"))
 		_drop_title(kb.name, title)
@@ -158,6 +162,10 @@ def _unique_document(goal: str, title: str) -> str:
 def read_sources(goal: str, file_urls: list[str]) -> None:
 	"""Worker: index each file, a PDF one page per source so answers can cite the page."""
 	from frappe.flow.knowledge.knowledge import Knowledge
+
+	# A job: nobody to put back. Flow's knowledge records are written as the system.
+	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
+	frappe.set_user("Administrator")
 
 	kb = Knowledge(owner.get_value(goal, "knowledge_base"))
 	files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]

@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import frappe
 from frappe import _
 
-from lms.lms.ai import material, setup
+from lms.lms.ai import material, owner, setup
 
 FOUND = "lms_goal_found_material:{session}"
 MAX_PAGES = 8
@@ -19,7 +19,6 @@ def search(goal_name: str, query: str | None = None) -> dict:
 	"""Ask the finder for pages. Returns the Flow Session it works in and what it searches for."""
 	from frappe.flow.lib.session import new_session
 
-	from lms.lms.ai import owner
 	from lms.lms.ai.goals import UNTITLED_TITLES
 
 	goal = owner.get_doc(goal_name)
@@ -30,7 +29,8 @@ def search(goal_name: str, query: str | None = None) -> dict:
 			_("Say what people should be able to do first, so the search knows what to look for."),
 			title=_("Nothing to Search For"),
 		)
-	setup.ensure_agents()
+	with owner.as_system():
+		setup.ensure_agents()
 	session = new_session(
 		setup.MATERIAL_FINDER,
 		title=_("Material for {0}").format(title or goal.name),

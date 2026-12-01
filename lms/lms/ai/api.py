@@ -26,11 +26,29 @@ from lms.lms.ai import (
 )
 from lms.lms.ai import learner as learner_module
 from lms.lms.ai.skill_dashboard import SkillDashboard
-from lms.lms.permissions import require_learning_admin
+from lms.lms.permissions import is_learning_admin, require_learning_admin
 
 
 def _require_admin() -> None:
 	require_learning_admin()
+
+
+def _require_builder(goal: str) -> None:
+	"""A course's own authors build it with AI; a skill is still built by Learning admins."""
+	owner.require_builder(goal)
+
+
+def _require_course_creator() -> None:
+	from lms.lms.utils import has_course_instructor_role, has_moderator_role
+
+	if not (has_course_instructor_role() or has_moderator_role() or is_learning_admin()):
+		frappe.throw(_("Only course creators can build courses."), frappe.PermissionError)
+
+
+def _require_session_owner(session: str) -> None:
+	"""Someone following a suggestion or search they started, or a Learning admin."""
+	if frappe.db.get_value("Flow Session", session, "owner") != frappe.session.user:
+		_require_admin()
 
 
 # Setup
@@ -222,7 +240,7 @@ def delete_goal(goal: str) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def add_source(goal: str, file_url: str) -> list[dict]:
-	_require_admin()
+	_require_builder(goal)
 	material.add_sources(goal, [file_url])
 	return material.goal_sources(goal)
 
@@ -230,7 +248,7 @@ def add_source(goal: str, file_url: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def add_url(goal: str, url: str) -> list[dict]:
 	"""Teach the skill from a web page, such as a page of the product docs."""
-	_require_admin()
+	_require_builder(goal)
 	material.add_url(goal, url)
 	return material.goal_sources(goal)
 
@@ -238,7 +256,7 @@ def add_url(goal: str, url: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def add_course(goal: str, course: str) -> list[dict]:
 	"""Teach the skill from a course's lessons, published or still a draft."""
-	_require_admin()
+	_require_builder(goal)
 	course_material.add_course(goal, course)
 	return material.goal_sources(goal)
 
@@ -246,7 +264,7 @@ def add_course(goal: str, course: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def reread_course(goal: str, course: str) -> list[dict]:
 	"""Read a linked course again, for lessons that failed the first time."""
-	_require_admin()
+	_require_builder(goal)
 	course_material.enqueue_sync(goal, course)
 	return material.goal_sources(goal)
 
@@ -254,13 +272,13 @@ def reread_course(goal: str, course: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def suggest_outcome(goal: str) -> str:
 	"""Draft what people should be able to do from the goal's material. Returns the session to follow."""
-	_require_admin()
+	_require_builder(goal)
 	return outcome.suggest(goal)
 
 
 @frappe.whitelist()
 def outcome_state(session: str) -> dict:
-	_require_admin()
+	_require_session_owner(session)
 	return outcome.state(session)
 
 
@@ -268,19 +286,19 @@ def outcome_state(session: str) -> dict:
 @rate_limit(limit=20, seconds=60 * 60)
 def find_material_for(goal: str, query: str | None = None) -> dict:
 	"""Search the web for pages to teach the goal from. Returns the session to follow and the search."""
-	_require_admin()
+	_require_builder(goal)
 	return find_material.search(goal, query)
 
 
 @frappe.whitelist()
 def found_material(session: str) -> dict:
-	_require_admin()
+	_require_session_owner(session)
 	return find_material.state(session)
 
 
 @frappe.whitelist(methods=["POST"])
 def remove_source(goal: str, document: str) -> list[dict]:
-	_require_admin()
+	_require_builder(goal)
 	material.remove_source(goal, document)
 	return material.goal_sources(goal)
 
@@ -300,7 +318,7 @@ def revision_state(session: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def draft_plan(goal: str) -> str:
-	_require_admin()
+	_require_builder(goal)
 	return goals.draft(goal)
 
 
@@ -615,7 +633,7 @@ def _cited_goal(assignment: str | None, goal: str | None, course: str | None = N
 		return course_learning.get_enrollment(course).course
 	if not goal:
 		frappe.throw(_("Say which goal the document belongs to."), title=_("Missing Goal"))
-	_require_admin()
+	_require_builder(goal)
 	return goal
 
 
@@ -710,7 +728,7 @@ def acknowledge(assignment: str) -> dict:
 def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course the AI builds from material. Material, suggestions and drafting then go
 	through the same endpoints as a skill, with the course's name."""
-	_require_admin()
+	_require_course_creator()
 	return course_plan.create(title, goal)
 
 
@@ -735,7 +753,7 @@ AI_COURSE_FIELDS = (
 @frappe.whitelist()
 def get_ai_course(course: str) -> dict:
 	"""What the course page's Plan and Settings tabs show for a course built with AI."""
-	_require_admin()
+	_require_builder(course)
 	doc = frappe.get_doc("LMS Course", course)
 	state = goals.drafting_state(course)
 	data = {field: doc.get(field) for field in AI_COURSE_FIELDS}
@@ -760,7 +778,7 @@ def get_ai_course(course: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_ai_course(course: str, values: dict | str) -> dict:
-	_require_admin()
+	_require_builder(course)
 	values = frappe.parse_json(values)
 	doc = frappe.get_doc("LMS Course", course)
 	if "title" in values:
@@ -776,31 +794,31 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def publish_ai_course(course: str) -> int:
-	_require_admin()
+	_require_builder(course)
 	return course_learning.publish(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def try_course_as_learner(course: str) -> str:
-	_require_admin()
+	_require_builder(course)
 	return course_learning.start_preview(course)
 
 
 @frappe.whitelist()
 def ai_course_summary(course: str) -> dict:
-	_require_admin()
+	_require_builder(course)
 	return course_learning.course_summary(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def sign_off_enrollment(enrollment: str) -> dict:
-	_require_admin()
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	return course_learning.sign_off(enrollment)
 
 
 @frappe.whitelist(methods=["POST"])
 def reset_enrollment(enrollment: str) -> None:
-	_require_admin()
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	course_learning.reset(enrollment)
 
 

@@ -57,7 +57,8 @@ def draft(goal_name: str) -> str:
 			_("Say what people should be able to do, or add your material, then build the plan."),
 			title=_("Nothing to Build From"),
 		)
-	setup.ensure_agents()
+	with owner.as_system():
+		setup.ensure_agents()
 	session = new_session(setup.PLAN_DRAFTER, title=goal.title, approval_mode="Auto-approve")
 	goal.db_set({"status": "Drafting", "drafting_session": session.name, "draft_error": None})
 	session.chat(

@@ -9,6 +9,8 @@ from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
 LEARNER_ROLE = "LMS Student"
+# Anyone who builds courses drafts them with AI; Learning checks each course is theirs.
+BUILDER_ROLE = "Course Creator"
 from lms.lms.permissions import (
 	LEARNING_ADMIN_ROLES as ADMIN_ROLES,  # noqa: E402 - one definition of who runs Learning
 )
@@ -63,7 +65,7 @@ def ensure_agents() -> None:
 				max_iterations=30,
 				auto_approve=True,
 			),
-			ADMIN_ROLES,
+			(BUILDER_ROLE, *ADMIN_ROLES),
 		),
 		(
 			Agent(
@@ -143,7 +145,7 @@ def ensure_agents() -> None:
 				max_iterations=4,
 				auto_approve=True,
 			),
-			ADMIN_ROLES,
+			(BUILDER_ROLE, *ADMIN_ROLES),
 		),
 		(
 			Agent(
@@ -155,7 +157,7 @@ def ensure_agents() -> None:
 				max_iterations=6,
 				auto_approve=True,
 			),
-			ADMIN_ROLES,
+			(BUILDER_ROLE, *ADMIN_ROLES),
 		),
 	]
 	for agent, roles in definitions:

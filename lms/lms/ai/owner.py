@@ -3,7 +3,10 @@ moved into courses. Both keep material in a knowledge base under the same field 
 material and drafting code takes either by name; the few fields a course names differently are
 mapped here."""
 
+from contextlib import contextmanager
+
 import frappe
+from frappe import _
 
 COURSE = "LMS Course"
 GOAL = "LMS Goal"
@@ -38,6 +41,34 @@ def is_course(name: str) -> bool:
 def field(name: str, key: str) -> str:
 	"""The column that holds a skill's `key` on whatever `name` is."""
 	return COURSE_FIELDS.get(key, key) if is_course(name) else key
+
+
+def can_build(name: str, user: str | None = None) -> bool:
+	"""Whether the user may build this: any author of a course, or a Learning admin for a skill."""
+	from lms.lms.permissions import can_author_course, is_learning_admin
+
+	if is_course(name):
+		return can_author_course(name, user=user or frappe.session.user)
+	return is_learning_admin(user)
+
+
+def require_builder(name: str, user: str | None = None) -> None:
+	if not can_build(name, user):
+		frappe.throw(_("Only the people who build this can change it."), frappe.PermissionError)
+
+
+@contextmanager
+def as_system():
+	"""Run Flow's own setup and indexing as the system. Flow keeps its agents and knowledge bases
+	for System Managers; course creators reach them only through Learning's checks."""
+	user = frappe.session.user
+	# nosemgrep: frappe-setuser - Flow records are written as the system; the caller is put back in finally
+	frappe.set_user("Administrator")
+	try:
+		yield
+	finally:
+		# nosemgrep: frappe-setuser - restores the caller after a system step
+		frappe.set_user(user)
 
 
 def source_table(name: str) -> str:

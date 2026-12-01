@@ -31,7 +31,6 @@
   "ai_column",
   "acknowledged_on",
   "signed_off_by",
-  "is_preview",
   "tutor_session",
   "tutor_persona",
   "learner_situations"
@@ -199,13 +198,6 @@
    "read_only": 1
   },
   {
-   "default": "0",
-   "description": "The instructor trying the course as a learner; left out of every count.",
-   "fieldname": "is_preview",
-   "fieldtype": "Check",
-   "label": "Preview"
-  },
-  {
    "fieldname": "tutor_session",
    "fieldtype": "Link",
    "label": "Tutor Session",
@@ -229,7 +221,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 14:30:00.000000",
+ "modified": "2026-12-01 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",

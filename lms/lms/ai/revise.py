@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from lms.lms.ai import characters, setup
+from lms.lms.ai import characters, owner, setup
 
 SAVED = "lms_goal_revision_saved:{session}"
 
@@ -24,7 +24,8 @@ def revise(goal_name: str, index: int, request: str) -> str:
 		)
 	goal = frappe.get_doc("LMS Goal", goal_name)
 	row = _row(goal, index)
-	setup.ensure_agents()
+	with owner.as_system():
+		setup.ensure_agents()
 	session = new_session(
 		setup.PLAN_DRAFTER, title=_("Change {0}").format(row.title), approval_mode="Auto-approve"
 	)

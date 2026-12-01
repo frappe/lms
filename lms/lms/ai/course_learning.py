@@ -420,21 +420,21 @@ def sign_off(enrollment_name: str) -> dict:
 
 
 def start_preview(course: str) -> str:
-	"""A fresh enrollment for the instructor to take the course as a learner, left out of counts."""
+	"""A fresh run through the course as a learner, on the author's student view enrollment, which
+	every count and dashboard leaves out."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE, enroll_in_course
+
 	user = frappe.session.user
 	existing = frappe.db.get_value(
-		"LMS Enrollment", {"course": course, "member": user}, ["name", "is_preview"]
+		"LMS Enrollment", {"course": course, "member": user}, ["name", "member_type"]
 	)
-	if existing and not existing[1]:
+	if existing and existing[1] != STAFF_MEMBER_TYPE:
 		frappe.throw(_("You are already a learner in this course."), title=_("Already Enrolled"))
 	if existing:
 		reset(existing[0])
 		return existing[0]
-	doc = frappe.get_doc({"doctype": "LMS Enrollment", "course": course, "member": user})
-	# Authors of the course may enroll before it is published; the enrollment checks that itself.
-	doc.insert()
-	frappe.db.set_value("LMS Enrollment", doc.name, "is_preview", 1)
-	return doc.name
+	enroll_in_course(course)
+	return frappe.db.get_value("LMS Enrollment", {"course": course, "member": user})
 
 
 def reset(enrollment_name: str) -> None:
@@ -507,9 +507,11 @@ def _notify(course, member: str) -> None:
 
 def course_summary(course: str) -> dict:
 	"""How far the course's learners are: the course dashboard's numbers."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
 	rows = frappe.get_all(
 		"LMS Enrollment",
-		filters={"course": course, "is_preview": 0},
+		filters={"course": course, "member_type": ("!=", STAFF_MEMBER_TYPE)},
 		fields=["name", "progress", "score", "passed_on", "started_on", "due_date"],
 	)
 	today = getdate()

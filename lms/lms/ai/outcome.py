@@ -21,7 +21,8 @@ def suggest(goal_name: str) -> str:
 		frappe.throw(
 			_("Add your material first, so the suggestion comes from it."), title=_("No Material Yet")
 		)
-	setup.ensure_agents()
+	with owner.as_system():
+		setup.ensure_agents()
 	session = new_session(
 		setup.OUTCOME_WRITER, title=_("Outcome for {0}").format(goal.title), approval_mode="Auto-approve"
 	)

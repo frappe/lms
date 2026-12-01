@@ -272,7 +272,7 @@ def search_goal_sources(
 	ctx: ToolContext,
 ) -> list[dict]:
 	"""Search the documents uploaded for a learning goal. Returns matching passages with their source."""
-	_require_admin(ctx.user)
+	_require_builder(goal, ctx.user)
 	return _search(_goal_knowledge_base(goal), query)
 
 
@@ -284,7 +284,7 @@ def save_goal_plan(
 	ctx: ToolContext,
 ) -> str:
 	"""Save the drafted activities for a learning goal, replacing any earlier draft."""
-	_require_admin(ctx.user)
+	_require_builder(goal, ctx.user)
 	from lms.lms.ai.goals import apply_plan
 
 	# A retry resends the whole conversation, which free model tiers cap per minute, so drop
@@ -315,7 +315,7 @@ def save_activity(
 	ctx: ToolContext,
 ) -> str:
 	"""Save one reworked activity in place, for a REVISE ONE ACTIVITY request."""
-	_require_admin(ctx.user)
+	_require_builder(goal, ctx.user)
 	from lms.lms.ai.revise import save
 
 	if _missing_parts(activity):
@@ -332,7 +332,7 @@ def save_suggested_outcome(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the admin outcome options to pick from; nothing is saved until they choose one."""
-	_require_admin(ctx.user)
+	_require_builder(goal, ctx.user)
 	from lms.lms.ai.outcome import offer
 
 	offer(goal, ctx.session_id, [option.model_dump() for option in options])
@@ -347,7 +347,7 @@ def offer_material(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the admin web pages to pick from; nothing is added until they choose."""
-	_require_admin(ctx.user)
+	_require_builder(goal, ctx.user)
 	from lms.lms.ai.find_material import offer
 
 	offer(goal, ctx.session_id, [page.model_dump() for page in pages])
@@ -672,6 +672,13 @@ def _goal_knowledge_base(goal: str) -> str | None:
 	from lms.lms.ai import owner
 
 	return owner.get_value(goal, "knowledge_base")
+
+
+def _require_builder(goal: str, user: str) -> None:
+	"""A course's authors draft it; a skill is still built by Learning admins."""
+	from lms.lms.ai import owner
+
+	owner.require_builder(goal, user)
 
 
 def _require_admin(user: str) -> None:

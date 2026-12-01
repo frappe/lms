@@ -61,6 +61,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
+from lms.lms.student_view import learner_condition
 from lms.lms.utils import (
 	can_modify_course,
 )
@@ -441,7 +442,7 @@ def _enrollment_facts(course: str, lessons: list[str]):
 		.on(activity.member == Enrollment.member)
 		.left_join(requests)
 		.on(requests.member == Enrollment.member)
-		.where(Enrollment.course == course)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
 	)
 	lessons_completed = ValueWrapper(0)
 	# When the student finished: the certificate's issue date, else when the last lesson was completed.
@@ -708,7 +709,9 @@ def _review_backlog(course: str, checkpoints: list) -> list[int]:
 def _enrolled_only(query, Submission):
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	return query.join(Enrollment).on(
-		(Enrollment.member == Submission.member) & (Enrollment.course == Submission.course)
+		(Enrollment.member == Submission.member)
+		& (Enrollment.course == Submission.course)
+		& learner_condition(Enrollment)
 	)
 
 
@@ -725,7 +728,11 @@ def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 		completions = (
 			frappe.qb.from_(Progress)
 			.join(Enrollment)
-			.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
+			.on(
+				(Enrollment.member == Progress.member)
+				& (Enrollment.course == Progress.course)
+				& learner_condition(Enrollment)
+			)
 			.where(
 				(Progress.course == course) & (Progress.status == "Complete") & Progress.lesson.isin(lessons)
 			)
@@ -736,13 +743,15 @@ def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 		frappe.qb.from_(events)
 		.join(Enrollment)
 		.on(Enrollment.member == events.member)
-		.where(Enrollment.course == course)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
 	)
 	certificates = frappe.qb.from_(Certificate).where(Certificate.course == course)
 	return {
 		"weeks": [str(week) for week in weeks],
 		"enrollments": _weekly_counts(
-			frappe.qb.from_(Enrollment).where(Enrollment.course == course), Enrollment.creation, weeks
+			frappe.qb.from_(Enrollment).where((Enrollment.course == course) & learner_condition(Enrollment)),
+			Enrollment.creation,
+			weeks,
 		),
 		"lessons_completed": lessons_completed,
 		"certificates": _weekly_counts(certificates, Certificate.issue_date, weeks),

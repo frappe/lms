@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
-from lms.lms.ai import characters
+from lms.lms.ai import characters, owner
 
 UNTITLED = "Untitled course"
 
@@ -43,7 +43,9 @@ def create(title: str | None = None, goal: str | None = None) -> str:
 			"instructors": [{"instructor": frappe.session.user}],
 		}
 	).insert()
-	course.db_set("knowledge_base", Knowledge(f"Course {course.name}").name)
+	with owner.as_system():
+		knowledge_base = Knowledge(f"Course {course.name}").name
+	course.db_set("knowledge_base", knowledge_base)
 	return course.name
 
 
@@ -75,8 +77,15 @@ def apply_plan(course_name: str, plan: dict) -> None:
 
 
 def refuse_if_started(course: str) -> None:
-	started = frappe.db.exists("LMS Course Progress", {"course": course}) or frappe.db.exists(
-		"LMS Enrollment", {"course": course, "is_preview": 0, "progress": [">", 0]}
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	# The authors' own student view runs do not count: they rebuild while trying it out.
+	staff = frappe.get_all(
+		"LMS Enrollment", {"course": course, "member_type": STAFF_MEMBER_TYPE}, pluck="member"
+	)
+	learners = {"course": course, "member": ("not in", staff or [""])}
+	started = frappe.db.exists("LMS Course Progress", learners) or frappe.db.exists(
+		"LMS Lesson Evidence", learners
 	)
 	if started:
 		frappe.throw(

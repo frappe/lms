@@ -67,6 +67,10 @@ def sync_course(goal: str, course: str) -> None:
 	read again, and lessons that left the course leave the material."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
+	# A job: nobody to put back. Flow's knowledge records are written as the system.
+	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
+	frappe.set_user("Administrator")
+
 	row = _row(goal, course)
 	if not row:
 		return

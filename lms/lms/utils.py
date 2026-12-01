@@ -2635,8 +2635,24 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 					child["question_detail"] = rewrite_private_media(
 						child["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
 					)
+		if not privileged:
+			_keep_personal_questions(quiz_doc, questions_by_name)
 
 	return {"quiz": quiz_doc, "questions_by_name": questions_by_name}
+
+
+def _keep_personal_questions(quiz_doc: dict, questions_by_name: dict) -> None:
+	"""An AI course's check shows each learner the questions picked for them; the browser's own
+	shuffle and limit then keep exactly that set."""
+	from lms.lms.ai.quiz_pick import personal_questions
+
+	picked = personal_questions(quiz_doc, frappe.session.user)
+	if picked is None:
+		return
+	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]
+	for name in list(questions_by_name):
+		if name not in picked:
+			questions_by_name.pop(name)
 
 
 def _rewrite_question_private_media(row: dict) -> dict:
