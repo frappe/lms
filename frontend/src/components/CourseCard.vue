@@ -19,9 +19,19 @@
 		</CourseThumbnail>
 
 		<div class="flex flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-3">
-			<h3 class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9">
-				<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
-			</h3>
+			<!-- Without a category, the title moves up and the instructors sit beside it. -->
+			<div class="flex items-start justify-between gap-2">
+				<h3
+					class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9"
+				>
+					<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
+				</h3>
+				<CardInstructors
+					v-if="!course.category"
+					class="shrink-0"
+					:instructors="course.instructors"
+				/>
+			</div>
 			<p
 				v-if="course.short_introduction"
 				class="line-clamp-2 text-p-sm text-ink-gray-6"
@@ -30,13 +40,14 @@
 			</p>
 
 			<!-- First visually, after the title in reading and tab order. -->
-			<div class="order-first flex min-h-6 items-center justify-between gap-2">
+			<div
+				v-if="course.category"
+				class="order-first flex min-h-6 items-center justify-between gap-2"
+			>
 				<span
-					class="flex min-w-0 items-center gap-1.5 text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
+					class="truncate text-2xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
-					<span v-if="course.category" class="truncate">
-						{{ course.category }}
-					</span>
+					{{ course.category }}
 				</span>
 				<CardInstructors :instructors="course.instructors" />
 			</div>
