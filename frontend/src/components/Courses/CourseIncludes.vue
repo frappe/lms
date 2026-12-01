@@ -3,8 +3,8 @@
 		<div class="text-p-sm-medium text-ink-gray-9">
 			{{ __('This course includes:') }}
 		</div>
-		<div v-for="fact in facts" :key="fact.icon" class="flex items-center gap-2">
-			<span class="size-4 shrink-0" :class="fact.icon" />
+		<div v-for="fact in facts" :key="fact.icon" class="flex items-start gap-2">
+			<span class="h-[1lh] w-4 shrink-0" :class="fact.icon" />
 			<span>{{ fact.label }}</span>
 		</div>
 	</section>

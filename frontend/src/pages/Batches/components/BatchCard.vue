@@ -20,33 +20,39 @@
 		</div>
 
 		<ul class="mt-3 space-y-2 text-p-sm text-ink-gray-7">
-			<li class="flex items-center gap-2">
+			<li class="flex items-start gap-2">
 				<span
-					class="lucide-calendar size-4 text-ink-gray-5"
+					class="lucide-calendar h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ getFormattedDateRange(batch.start_date, batch.end_date) }}
 			</li>
-			<li v-if="batch.start_time" class="flex items-center gap-2">
-				<span class="lucide-clock size-4 text-ink-gray-5" aria-hidden="true" />
+			<li v-if="batch.start_time" class="flex items-start gap-2">
+				<span
+					class="lucide-clock h-[1lh] w-4 shrink-0 text-ink-gray-5"
+					aria-hidden="true"
+				/>
 				<span dir="auto">
 					{{ formatTime(batch.start_time) }} – {{ formatTime(batch.end_time) }}
 				</span>
 			</li>
-			<li v-if="batch.timezone" class="flex items-center gap-2">
-				<span class="lucide-globe size-4 text-ink-gray-5" aria-hidden="true" />
+			<li v-if="batch.timezone" class="flex items-start gap-2">
+				<span
+					class="lucide-globe h-[1lh] w-4 shrink-0 text-ink-gray-5"
+					aria-hidden="true"
+				/>
 				{{ timezone }}
 			</li>
-			<li v-if="closesLabel" class="flex items-center gap-2">
+			<li v-if="closesLabel" class="flex items-start gap-2">
 				<span
-					class="lucide-calendar-clock size-4 text-ink-gray-5"
+					class="lucide-calendar-clock h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ closesLabel }}
 			</li>
-			<li v-if="batch.certification" class="flex items-center gap-2">
+			<li v-if="batch.certification" class="flex items-start gap-2">
 				<span
-					class="lucide-circle-check size-4 text-ink-gray-5"
+					class="lucide-circle-check h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ __('Certificate') }}

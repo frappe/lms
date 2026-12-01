@@ -1,6 +1,6 @@
 <template>
 	<div
-		class="flex items-center gap-3 rounded-5 border border-dashed border-outline-gray-2 p-4"
+		class="flex items-start gap-3 rounded-5 border border-dashed border-outline-gray-2 p-4"
 	>
 		<span
 			class="size-5 shrink-0 text-ink-gray-5"

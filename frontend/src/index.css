@@ -317,3 +317,14 @@ html:is([data-flow-docked], [data-flow-open]) flow-launcher {
 .course-gradient-gray {
 	--course-tint: var(--surface-gray-3);
 }
+
+/* frappe-ui centres a banner Alert's icon on its title, so a wrapped title left it
+   floating between the lines; keep it on the first line. */
+[data-layout='banner'] > :first-child {
+	align-items: flex-start;
+}
+
+[data-layout='banner'] > :first-child > [data-slot='prefix'] {
+	@apply text-base-medium;
+	height: 1lh;
+}
