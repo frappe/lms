@@ -36,8 +36,12 @@ def get_price(
 		return amount, currency
 	if row.price_type == FIXED:
 		return flt(row.amount), row.currency or currency
-	# Whole units, rounded half up as the Settings preview does, so the charge matches what was shown.
-	return rounded(flt(amount) * (100 - flt(row.percent_off)) / 100, 0, "Commercial Rounding"), currency
+	return get_percent_price(amount, row.percent_off), currency
+
+
+def get_percent_price(amount: float, percent_off: float) -> float:
+	"""Whole units, rounded half up as the Settings preview does, so the charge matches what was shown."""
+	return rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
 
 
 def validate_prices(doc, amount: float, currency: str | None) -> None:
@@ -65,3 +69,10 @@ def validate_prices(doc, amount: float, currency: str | None) -> None:
 			row.currency = None
 			if not 0 <= flt(row.percent_off) < 100:
 				frappe.throw(_("Row {0}: the percent off must be from 0 to less than 100.").format(row.idx))
+			# A charge of zero would skip the payment gateway and grant access for free.
+			if flt(amount) > 0 and get_percent_price(amount, row.percent_off) <= 0:
+				frappe.throw(
+					_("Row {0}: the price for {1} rounds to zero. Lower the percent off.").format(
+						row.idx, row.country
+					)
+				)

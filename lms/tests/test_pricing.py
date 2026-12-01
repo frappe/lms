@@ -100,6 +100,15 @@ class TestCountryPrices(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			self.set_prices({"country": "India", "price_type": "Percent Off", "percent_off": 100})
 
+	def test_a_percent_off_must_leave_something_to_pay(self):
+		# 99.6% off 100 is 0.4, which rounds to a free checkout.
+		with self.assertRaisesRegex(frappe.ValidationError, "rounds to zero"):
+			self.set_prices({"country": "India", "price_type": "Percent Off", "percent_off": 99.6})
+		course = self.set_prices({"country": "India", "price_type": "Percent Off", "percent_off": 90})
+		course.course_price = 4
+		with self.assertRaisesRegex(frappe.ValidationError, "rounds to zero"):
+			course.save()
+
 	def test_checkout_charges_the_shown_country_price_and_refuses_a_fixed_coupon(self):
 		self.set_prices({"country": "India", "price_type": "Fixed", "amount": 4999, "currency": "INR"})
 
