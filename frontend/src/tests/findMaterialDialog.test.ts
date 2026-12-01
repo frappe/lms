@@ -67,7 +67,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Find material', () => {
-	it('searches as it opens, from what the skill says, and ticks the first three readable pages', async () => {
+	it('searches as it opens, from what the course says, and ticks nothing until the author picks', async () => {
 		const wrapper = await openDialog()
 		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.find_material_for', { course: 'fire-safety', query: '' })
 		expect((wrapper.find('input.query').element as HTMLInputElement).value).toBe(
@@ -77,17 +77,22 @@ describe('Find material', () => {
 		await flushPromises()
 
 		const boxes = wrapper.findAll('input[type="checkbox"]').map((box) => box.element as HTMLInputElement)
-		expect(boxes.map((box) => box.checked)).toEqual([true, true, true, false, false])
+		expect(boxes.map((box) => box.checked)).toEqual([false, false, false, false, false])
 		expect(boxes[4].disabled).toBe(true)
 		expect(wrapper.text()).toContain("e.org · Needs a login, so it can't be read")
-		expect(wrapper.find('button.add').text()).toBe('Add 3')
+		// Every page opens in a new tab, to be judged before it is ticked.
+		expect(wrapper.findAll('a[href^="https://"]').map((a) => a.attributes('href'))).toEqual(
+			PAGES.map((page: { url: string }) => page.url)
+		)
 	})
 
 	it('adds each ticked page the way Add a link does, then closes', async () => {
 		const wrapper = await openDialog()
 		vi.advanceTimersByTime(1000)
 		await flushPromises()
-		await wrapper.findAll('input[type="checkbox"]')[1].setValue(false)
+		const boxes = wrapper.findAll('input[type="checkbox"]')
+		await boxes[0].setValue(true)
+		await boxes[2].setValue(true)
 		await wrapper.find('button.add').trigger('click')
 		await flushPromises()
 
@@ -107,6 +112,9 @@ describe('Find material', () => {
 		const wrapper = await openDialog()
 		vi.advanceTimersByTime(1000)
 		await flushPromises()
+		const boxes = wrapper.findAll('input[type="checkbox"]')
+		await boxes[0].setValue(true)
+		await boxes[1].setValue(true)
 		await wrapper.find('button.add').trigger('click')
 		await flushPromises()
 

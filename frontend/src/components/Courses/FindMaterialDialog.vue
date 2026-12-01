@@ -86,6 +86,17 @@
 									}}
 								</span>
 							</span>
+							<!-- Open the page to judge it before ticking it; opening never ticks it. -->
+							<a
+								:href="safeUrl(page.url)"
+								v-external
+								class="flex size-7 shrink-0 items-center justify-center rounded-4 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
+								:aria-label="__('Open {0} in a new tab', [page.title])"
+								:title="__('Open in a new tab')"
+								@click.stop
+							>
+								<span class="lucide-external-link size-4" aria-hidden="true" />
+							</a>
 						</label>
 					</li>
 				</ul>
@@ -116,6 +127,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button, call, Checkbox, ErrorMessage, FormControl } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import { safeUrl } from '@/utils/safeUrl'
 
 type Page = {
 	title: string
@@ -182,13 +194,8 @@ const search = async () => {
 			searching.value = false
 			pages.value = result.pages || []
 			error.value = result.error
-			// The pages that can be read start ticked, up to three, so Add works straight away.
-			picked.value = new Set(
-				pages.value
-					.filter((page) => page.readable)
-					.slice(0, 3)
-					.map((page) => page.url)
-			)
+			// Nothing starts ticked: the author opens a page and decides before it is added.
+			picked.value = new Set()
 		}, 1000)
 	} catch (err) {
 		searching.value = false

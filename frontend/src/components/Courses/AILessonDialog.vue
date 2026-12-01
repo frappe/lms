@@ -6,36 +6,30 @@
 
 				<template v-if="lesson.kind === 'lumi'">
 					<div>
-						<div class="mb-1.5 text-p-sm text-ink-gray-7">
-							{{ __('Key ideas') }}
-						</div>
 						<div class="divide-y divide-outline-gray-1">
 							<div
 								v-for="(point, i) in points"
 								:key="i"
-								class="flex gap-3 py-3"
+								class="flex gap-3 py-4 first:pt-0"
 							>
-								<span
-									class="mt-1.5 w-4 shrink-0 text-p-sm tabular-nums text-ink-gray-6"
-									>{{ i + 1 }}</span
-								>
-								<div class="flex min-w-0 flex-1 flex-col gap-2">
+								<div class="flex min-w-0 flex-1 flex-col gap-3">
 									<FormControl
 										v-model="point.heading"
 										variant="outline"
-										:aria-label="__('Key idea {0}').format(i + 1)"
+										:label="__('Key idea {0}').format(i + 1)"
 									/>
+									<!-- Grows with its text, so nothing is cut off mid-line. -->
 									<FormControl
 										v-model="point.body"
 										type="textarea"
 										variant="outline"
-										class="[&_textarea]:!resize-none"
-										:rows="2"
-										:aria-label="__('What Lumi teaches for it')"
+										:rows="rowsFor(point.body)"
+										:label="__('What Lumi teaches')"
 									/>
 								</div>
 								<Button
 									variant="ghost"
+									class="mt-6"
 									:aria-label="__('Remove key idea {0}').format(i + 1)"
 									:disabled="points.length <= MIN_KEY_IDEAS"
 									@click="points.splice(i, 1)"
@@ -158,6 +152,10 @@ const data = reactive<Record<string, any>>(
 )
 const points = reactive<Point[]>(data.points || [])
 const saving = ref(false)
+
+// A textarea is as tall as its text, about 70 characters a line, so none is cut off.
+const rowsFor = (text?: string) =>
+	Math.min(10, Math.max(2, Math.ceil((text || '').length / 70) + 1))
 
 // A lesson with Lumi teaches at least three key ideas, as the server holds it to.
 const MIN_KEY_IDEAS = 3
