@@ -17,7 +17,7 @@ from pypika import Case
 from pypika import functions as fn
 from pypika.terms import LiteralValue
 
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
@@ -172,7 +172,7 @@ def can_author_batch(batch: str | None, *, user: str | None = None) -> bool:
 	"""Batch staff: its owner or anyone in its People. Reaches staff views, not edits."""
 	return (
 		owns("LMS Batch", batch, user=user)
-		or staffs_without_owning("LMS Batch", batch, user=user)
+		or certifies("LMS Batch", batch, user=user)
 		or conducts_live_classes(batch, user=user)
 	)
 
@@ -194,17 +194,15 @@ def can_run_live_classes(batch: str | None, *, user: str | None = None) -> bool:
 	return can_instruct_batch(batch, user=user) or conducts_live_classes(batch, user=user)
 
 
-def staffs_without_owning(doctype: str, name: str | None, *, user: str | None = None) -> bool:
-	"""A Moderator, or an Editor or Grader of the course or batch: who certifies. Not
-	its owner as such, who edits and deletes, nor a live class conductor."""
+def certifies(doctype: str, name: str | None, *, user: str | None = None) -> bool:
+	"""Who issues the course's or batch's certificates: a Moderator, an Editor or a
+	Grader. Not its owner as such, nor a live class conductor."""
 	user = user or frappe.session.user
 	if is_site_administrator(user) or has_moderator_role(user):
 		return True
 	if doctype == "LMS Course":
-		return _is_course_editor(name, user)
-	return _exists_batch(name) and (
-		has_role(doctype, name, EDITOR, user) or has_role(doctype, name, GRADER, user)
-	)
+		return _is_course_editor(name, user) or is_grader(user, name)
+	return _exists_batch(name) and (has_role(doctype, name, EDITOR, user) or is_grader(user, None, name))
 
 
 def owns(doctype: str, name: str | None, *, user: str | None = None) -> bool:
@@ -549,7 +547,7 @@ def resolve_lesson_access(lesson: str, *, user: str | None = None) -> tuple[bool
 	original_user = frappe.session.user
 	user = user or original_user
 	try:
-		# can_modify_course / get_membership / guest_access_allowed read session.user.
+		# views_as_author / get_membership / guest_access_allowed read session.user.
 		frappe.session.user = user
 		if views_as_author(lesson_row.course):
 			return True, True
@@ -573,7 +571,7 @@ def resolve_lesson_access(lesson: str, *, user: str | None = None) -> tuple[bool
 def can_access_lesson(lesson: str, *, instructor_only: bool = False, user: str | None = None) -> bool:
 	"""Single source of truth for who may read a lesson's resources.
 
-	- instructors / moderators (can_modify_course) → all media (incl. instructor files)
+	- instructors / moderators (can_author_course) → all media (incl. instructor files)
 	- instructor_only=True → only the above; enrolled students denied
 	- else (student media): enrolled member OR (published course AND include_in_preview
 	  AND guest access allowed)
@@ -585,7 +583,7 @@ def can_access_lesson(lesson: str, *, instructor_only: bool = False, user: str |
 def courses_authored_by(user: str, courses) -> set[str]:
 	"""The subset of `courses` that `user` may author (a moderator authors every one).
 
-	can_modify_course only answers for frappe.session.user; this judges a third party --
+	can_author_course judges one course; this judges a third party --
 	a file's owner -- from the tables, for a whole set in one query."""
 	courses = {course for course in courses or [] if course}
 	if not courses or not user:
@@ -1006,7 +1004,7 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 	original_user = frappe.session.user
 	user = user or original_user
 	try:
-		# The can_modify_* / get_membership helpers read session.user.
+		# The helpers below read session.user.
 		frappe.session.user = user
 		if is_site_administrator(user) or has_moderator_role(user) or is_content_author(doctype, name, user):
 			return True

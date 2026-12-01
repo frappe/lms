@@ -89,7 +89,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 
 	@GUEST_ACCESS_ON
 	def test_the_courses_own_instructor_still_reads_them(self) -> None:
-		"""CONTROL. can_modify_course is the same predicate its three siblings ask, and
+		"""CONTROL. can_author_course is the same predicate its three siblings ask, and
 		it passes for being listed on the course, not for the Course Creator role."""
 		self._as(self.instructor)
 		self.assertIn(self.secret, self._payload(self.draft))

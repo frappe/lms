@@ -73,6 +73,8 @@ from lms.lms.permissions import (
 	ASSESSMENT_DOCTYPES,
 	can_administer_assessment,
 	can_author_assessment,
+	can_author_course,
+	can_instruct_batch,
 	is_site_administrator,
 	stored_authors,
 )
@@ -85,8 +87,6 @@ from lms.lms.utils import (
 	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,
-	can_modify_batch,
-	can_modify_course,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
@@ -1564,7 +1564,7 @@ def delete_sidebar_item(webpage: str):
 @frappe.whitelist(methods=["POST"])
 def delete_lesson(lesson: str, chapter: str):
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this lesson."), frappe.PermissionError)
 
 	lessons = frappe.get_all(
@@ -1594,7 +1594,7 @@ def create_lesson(chapter: str, title: str | None = None, content: str | dict | 
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
 	if not course:
 		frappe.throw(_("Invalid chapter."))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to add a lesson."), frappe.PermissionError)
 
 	idx = frappe.db.count("Lesson Reference", {"parent": chapter}) + 1
@@ -1632,21 +1632,21 @@ def _new_lesson_title_max_length() -> int:
 @frappe.whitelist(methods=["POST"])
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_modify_course(source_course):
+	if not can_author_course(source_course):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	if sourceChapter != targetChapter:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
 		if not target_course:
 			frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	hasMoved = sourceChapter == targetChapter
 	target_course = source_course
 	if not hasMoved:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	update_source_chapter(lesson, sourceChapter, idx, hasMoved)
@@ -1711,7 +1711,7 @@ def update_index(lessons: list, chapter: str):
 def update_chapter_index(chapter: str, course: str, idx: int):
 	"""Update the index of a chapter within a course"""
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	chapters = frappe.get_all(
@@ -2183,7 +2183,7 @@ def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | No
 @frappe.whitelist(methods=["POST"])
 def delete_course(course: str):
 	_validate_name_type(course, _("Course"))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
 	_require_existing("LMS Course", course)
 	frappe.delete_doc("LMS Course", course)
@@ -2203,10 +2203,10 @@ def _require_existing(doctype: str, name: str):
 @frappe.whitelist(methods=["POST"])
 def delete_batch(batch: str):
 	_validate_name_type(batch, _("Batch"))
-	if not can_modify_batch(batch):
+	if not can_instruct_batch(batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
 	_require_existing("LMS Batch", batch)
-	# nosemgrep: lms-unjustified-ignore-permissions - can_modify_batch is the gate; a tagged Course Creator holds no delete DocPerm
+	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
@@ -2244,7 +2244,7 @@ def upsert_chapter(
 	if name is not None and not isinstance(name, str):
 		frappe.throw(_("name must be a string"))
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	values = frappe._dict({"title": title, "course": course, "is_scorm_package": is_scorm_package})
@@ -2496,7 +2496,7 @@ def add_lesson(title: str, chapter: str, course: str, idx: int):
 def delete_chapter(chapter: str):
 	_validate_name_type(chapter, _("Chapter"))
 	_require_existing("Course Chapter", chapter)
-	if not can_modify_course(frappe.db.get_value("Course Chapter", chapter, "course")):
+	if not can_author_course(frappe.db.get_value("Course Chapter", chapter, "course")):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
 	frappe.delete_doc("Course Chapter", chapter)
 
@@ -2880,7 +2880,7 @@ def get_certification_details(course: str) -> dict:
 	# meant to be visible. A course that doesn't exist isn't gated here.
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	course_exists = is_course_published is not None
-	if course_exists and not is_course_published and not can_modify_course(course) and not membership:
+	if course_exists and not is_course_published and not can_author_course(course) and not membership:
 		frappe.throw(_("You do not have permission to view this course."), frappe.PermissionError)
 
 	details = (
@@ -3148,9 +3148,9 @@ def create_meta_tag(tag_properties: dict):
 
 def validate_meta_data_permissions(meta_type: str, route: str):
 	if meta_type == "courses":
-		allowed = can_modify_course(route)
+		allowed = can_author_course(route)
 	elif meta_type == "batches":
-		allowed = can_modify_batch(route)
+		allowed = can_instruct_batch(route)
 	else:
 		allowed = False
 
@@ -3380,7 +3380,7 @@ def track_new_watch_time(lesson: str, video: dict):
 
 @frappe.whitelist()
 def get_course_progress_distribution(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access this course's progress data."), frappe.PermissionError
 		)
@@ -4375,7 +4375,7 @@ def delete_programming_exercise(exercise: str):
 
 @frappe.whitelist()
 def get_lesson_completion_stats(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access lesson completion stats."), frappe.PermissionError
 		)
@@ -4445,7 +4445,7 @@ def _average_watch_seconds(course: str) -> dict:
 def get_course_assessment_progress(course: str, member: str):
 	# The member must be this course's student: the course's assessments may be
 	# placed in other courses too, and their students' work is not this course's.
-	if not can_modify_course(course) or not frappe.db.exists(
+	if not can_author_course(course) or not frappe.db.exists(
 		"LMS Enrollment", {"course": course, "member": member}
 	):
 		frappe.throw(
@@ -4713,7 +4713,7 @@ def _author_rows(authors: list[str]) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def export_course_as_zip(course_name: str):
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	export_course_zip(course_name)
@@ -4724,7 +4724,7 @@ def export_course_as_zip(course_name: str):
 def export_course_as_file(course_name: str) -> str:
 	"""Export the course as a ZIP kept as a private File, and return its file_url, for a caller that
 	cannot take a download. The File is attached to nothing, so only the exporter can open it."""
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	return export_course_zip(course_name, as_file=True)

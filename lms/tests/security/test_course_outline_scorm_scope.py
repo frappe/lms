@@ -20,7 +20,7 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 	"""The outline is the route the permlevel does not reach: get_course_outline allows
 	guests and builds rows with frappe.qb, which consults no permission layer. Its old lock
 	rule never covered them. launch_file is no longer selected at all; scorm_package is
-	gated on can_modify_course, the predicate its only readers' own save is refused on."""
+	gated on can_author_course, the predicate its only readers' own save is refused on."""
 
 	def setUp(self):
 		super().setUp()
@@ -144,7 +144,7 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 
 	def test_an_author_is_never_locked_so_the_lock_rule_could_not_have_covered_this(self):
 		"""Why the old all(locked) branch is gone rather than kept alongside:
-		enforces_lesson_completion returns False for anyone can_modify_course admits, so it
+		enforces_lesson_completion returns False for anyone can_author_course admits, so it
 		could never fire for the only caller that still receives the field."""
 		frappe.db.set_value("LMS Course", self.course.name, "enforce_lesson_completion", 1)
 

@@ -67,7 +67,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 			evaluator=cls.evaluator.name,
 		).name
 		# A separate user: tagged as a Batch Course *evaluator* only, no Course
-		# Instructor row -- the path can_modify_batch() cannot see but
+		# Instructor row -- the path can_instruct_batch() cannot see but
 		# can_author_batch() can. A distinct user from course_author, because
 		# _create_evaluator grants the global Batch Evaluator role as a side
 		# effect and would otherwise stop testing a *scoped* Course Creator.

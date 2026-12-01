@@ -1,7 +1,7 @@
 # Copyright (c) 2026, FOSS United and Contributors
 # See license.txt
 
-"""`LMS Course` must enforce `can_modify_course` on the generic doors, not only the
+"""`LMS Course` must enforce `can_author_course` on the generic doors, not only the
 eleven `lms/lms/api.py` endpoints that call it directly. Assertions use `get_list`,
 since `get_all` sets `ignore_permissions=True` and would pass with no hook at all.
 """

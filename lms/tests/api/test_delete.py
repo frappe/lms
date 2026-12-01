@@ -458,7 +458,7 @@ class TestCourseDeletion(DeletionTestBase):
 		course_name = self.course.name
 		delete_course(course_name)
 
-		# A moderator can_modify any course, so the published/membership early-return
+		# A moderator can author any course, so the published/membership early-return
 		# is skipped; the function must still not crash on the now-missing course.
 		self.assertEqual(get_course_details(course_name), {})
 
@@ -699,7 +699,7 @@ class TestBatchDeletion(EmptyOrUnknownNameMixin, DeletionTestBase):
 		)
 
 	def test_a_student_cannot_delete(self):
-		"""Guards can_modify_batch now that delete_doc skips DocPerms (#1631). Audit finding #60."""
+		"""Guards can_instruct_batch now that delete_doc skips DocPerms (#1631). Audit finding #60."""
 		frappe.set_user(self.student.name)
 		with self.assertRaises(frappe.PermissionError):
 			delete_batch(self.batch.name)
