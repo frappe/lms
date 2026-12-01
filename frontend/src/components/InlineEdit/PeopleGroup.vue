@@ -52,8 +52,9 @@
 			<MultiLink
 				:modelValue="members"
 				doctype="User"
-				url="lms.lms.api.search_users_by_role"
-				:searchParams="{ roles: JSON.stringify(STAFF_SITE_ROLES) }"
+				:url="SEARCH_PEOPLE"
+				:searchParams="{ doctype }"
+				:transform="toOptions"
 				:placeholder="__('Search people')"
 				:aria-label="__('Add someone')"
 				class="w-fit"
@@ -86,13 +87,13 @@ import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import { createDialog } from '@/utils/dialogs'
 import {
-	OWNER_SITE_ROLE,
 	roleDescription,
 	roleLabel,
 	ROLES,
-	STAFF_SITE_ROLES,
+	SEARCH_PEOPLE,
 	withRoles,
 	type PeopleDoctype,
+	type PersonHit,
 	type PersonRow,
 } from '@/utils/people'
 import type { PeopleRole } from '@/types/lms/LMSRoleAssignment'
@@ -180,13 +181,21 @@ async function setMembers(next: string[]): Promise<void> {
 	people.value = rows
 }
 
+const toOptions = (rows: Record<string, unknown>[]) =>
+	(rows as unknown as PersonHit[]).map((row) => ({
+		label: row.full_name || row.name,
+		value: row.name,
+	}))
+
 const ownerQuery = ref('')
 const ownerSearch = createResource({
-	url: 'lms.lms.api.search_users_by_role',
+	url: SEARCH_PEOPLE,
 	makeParams: () => ({
+		doctype: props.doctype,
+		role: 'owner',
 		txt: ownerQuery.value,
-		roles: JSON.stringify([OWNER_SITE_ROLE[props.doctype], 'Moderator']),
 	}),
+	transform: toOptions,
 }) as Resource<{ value: string; label: string }[] | null>
 watch(ownerQuery, useDebounceFn(ownerSearch.reload, 300))
 

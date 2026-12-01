@@ -3,6 +3,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 EDITOR = "Editor"
 GRADER = "Grader"
@@ -214,6 +215,55 @@ def get_people_details(users: str | list) -> list[dict]:
 	for user in details:
 		user.eligible_roles = [role for role in ELIGIBLE_SITE_ROLES if is_eligible(user.name, role)]
 	return details
+
+
+def get_eligible_site_roles(doctype: str, role: str | None = None) -> set[str]:
+	"""The site roles that may hold `role` on `doctype`: a People role, "owner", or
+	any People role when blank."""
+	if doctype not in ROLES_BY_DOCTYPE:
+		frappe.throw(_("Invalid doctype."))
+	if role == "owner":
+		return ADMIN_SITE_ROLES | {OWNER_SITE_ROLE[doctype]}
+	roles = ROLES_BY_DOCTYPE[doctype] if role is None else (role,)
+	if not set(roles) <= set(ROLES_BY_DOCTYPE[doctype]):
+		frappe.throw(_("Invalid role."))
+	return ADMIN_SITE_ROLES.union(*(ELIGIBLE_SITE_ROLES[each] for each in roles))
+
+
+@frappe.whitelist()
+def search_people(
+	doctype: str,
+	role: str | None = None,
+	txt: str = "",
+	start: int = 0,
+	page_len: int = 20,
+	names: str | list | None = None,
+) -> list[dict]:
+	"""Enabled users the People pickers offer for `role` on `doctype`. `names` looks
+	those users up instead of matching `txt`."""
+	frappe.only_for([*STAFF_SITE_ROLES, *ADMIN_SITE_ROLES])
+	if not isinstance(txt, str):
+		frappe.throw(_("Search text must be text."))
+	filters = [
+		["Has Role", "role", "in", get_eligible_site_roles(doctype, role)],
+		["enabled", "=", 1],
+		["name", "not in", ("Administrator", "Guest")],
+	]
+	or_filters = [["full_name", "like", f"%{txt}%"], ["name", "like", f"%{txt}%"]]
+	if names:
+		names = [name for name in frappe.parse_json(names) if isinstance(name, str)]
+		filters.append(["name", "in", names or [""]])
+		or_filters, start, page_len = None, 0, len(names)
+	return frappe.get_all(
+		"User",
+		filters=filters,
+		or_filters=or_filters,
+		fields=["name", "full_name", "user_image"],
+		distinct=True,
+		order_by="full_name asc",
+		limit_start=cint(start),
+		limit=min(cint(page_len), 20),
+	)
 
 
 def add_missing_rows(doctype: str, name: str, rows: list[tuple[str, str]]):
