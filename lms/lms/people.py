@@ -23,6 +23,9 @@ ELIGIBLE_SITE_ROLES = {
 	LIVE_CLASS_CONDUCTOR: {"Course Creator", "Batch Evaluator"},
 }
 
+# A batch's Editors are its instructors, which a Batch Evaluator could always be.
+BATCH_EDITOR_SITE_ROLES = {"Course Creator", "Batch Evaluator"}
+
 OWNER_SITE_ROLE = {"LMS Course": "Course Creator", "LMS Batch": "Batch Evaluator"}
 
 STAFF_SITE_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
@@ -31,9 +34,16 @@ STAFF_SITE_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
 ADMIN_SITE_ROLES = {"Moderator", "System Manager"}
 
 
-def is_eligible(user: str, role: str) -> bool:
-	site_roles = set(frappe.get_roles(user))
-	return bool((ADMIN_SITE_ROLES | ELIGIBLE_SITE_ROLES[role]) & site_roles)
+def role_site_roles(doctype: str, role: str) -> set[str]:
+	"""The site roles that may hold the People `role` on `doctype`."""
+	needed = (
+		BATCH_EDITOR_SITE_ROLES if (doctype, role) == ("LMS Batch", EDITOR) else ELIGIBLE_SITE_ROLES[role]
+	)
+	return ADMIN_SITE_ROLES | needed
+
+
+def is_eligible(user: str, role: str, doctype: str) -> bool:
+	return bool(role_site_roles(doctype, role) & set(frappe.get_roles(user)))
 
 
 def can_own(doctype: str, user: str) -> bool:
@@ -146,8 +156,8 @@ class PeopleTable:
 
 	def validate_added_rows(self):
 		for member, role in set(self.rows(self.doc)) - set(self.rows(self.stored)):
-			if not is_eligible(member, role):
-				frappe.throw(eligibility_message(member, role), title=_("Not allowed"))
+			if not is_eligible(member, role, self.doc.doctype):
+				frappe.throw(eligibility_message(member, role, self.doc.doctype), title=_("Not allowed"))
 
 	def derive_legacy_fields(self):
 		self.doc.set("instructors", [{"instructor": editor} for editor in self.members(EDITOR)])
@@ -179,10 +189,12 @@ def member_name(user: str) -> str:
 	return frappe.db.get_value("User", user, "full_name") or user
 
 
-def eligibility_message(user: str, role: str) -> str:
+def eligibility_message(user: str, role: str, doctype: str) -> str:
 	name = frappe.bold(member_name(user))
 	if role == GRADER:
 		return _("{0} can't grade: only users with the Batch Evaluator role can.").format(name)
+	if role == EDITOR and doctype == "LMS Batch":
+		return _("{0} can't be an editor: they need the Course Creator or Batch Evaluator role.").format(name)
 	if role == EDITOR:
 		return _("{0} can't be an editor: they need the Course Creator role.").format(name)
 	return _("{0} can't run live classes: they need the Course Creator or Batch Evaluator role.").format(name)
@@ -204,9 +216,11 @@ def change_owner(doctype: str, name: str, owner: str):
 
 
 @frappe.whitelist()
-def get_people_details(users: str | list) -> list[dict]:
-	"""Name, avatar and the People roles each user may hold, for the People settings."""
+def get_people_details(users: str | list, doctype: str) -> list[dict]:
+	"""Name, avatar and the People roles each user may hold on `doctype`, for the People settings."""
 	frappe.only_for([*STAFF_SITE_ROLES, *ADMIN_SITE_ROLES])
+	if doctype not in ROLES_BY_DOCTYPE:
+		frappe.throw(_("Invalid doctype."))
 	users = [user for user in frappe.parse_json(users) or [] if isinstance(user, str)][:100]
 	if not users:
 		return []
@@ -214,7 +228,9 @@ def get_people_details(users: str | list) -> list[dict]:
 		"User", filters={"name": ("in", users)}, fields=["name", "full_name", "user_image"]
 	)
 	for user in details:
-		user.eligible_roles = [role for role in ELIGIBLE_SITE_ROLES if is_eligible(user.name, role)]
+		user.eligible_roles = [
+			role for role in ROLES_BY_DOCTYPE[doctype] if is_eligible(user.name, role, doctype)
+		]
 	return details
 
 
@@ -228,7 +244,7 @@ def get_eligible_site_roles(doctype: str, role: str | None = None) -> set[str]:
 	roles = ROLES_BY_DOCTYPE[doctype] if role is None else (role,)
 	if not set(roles) <= set(ROLES_BY_DOCTYPE[doctype]):
 		frappe.throw(_("Invalid role."))
-	return ADMIN_SITE_ROLES.union(*(ELIGIBLE_SITE_ROLES[each] for each in roles))
+	return set().union(*(role_site_roles(doctype, each) for each in roles))
 
 
 @frappe.whitelist()

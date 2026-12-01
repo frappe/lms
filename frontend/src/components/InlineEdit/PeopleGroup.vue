@@ -135,7 +135,7 @@ async function load(users: string[]): Promise<void> {
 	if (!missing.length) return
 	const rows: PersonDetails[] = await call(
 		'lms.lms.people.get_people_details',
-		{ users: missing }
+		{ users: missing, doctype: props.doctype }
 	)
 	details.value = {
 		...details.value,
