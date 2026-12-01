@@ -299,3 +299,15 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertNotEqual(
 			frappe.db.get_value("LMS Enrollment", self.enrollment, "member_type"), STAFF_MEMBER_TYPE
 		)
+
+	def test_the_outline_numbers_lessons_as_the_lesson_page_does(self):
+		from lms.lms.utils import get_lesson_index
+
+		outline = learner.Outline(self.course)
+		self.assertEqual(
+			[lesson.number for lesson in outline.lessons],
+			[get_lesson_index(lesson.name) for lesson in outline.lessons],
+		)
+		self.assertEqual(outline.kind(self.lessons["scenario"]), "scenario")
+		self.assertTrue(outline.quizzes())
+		self.assertEqual(outline.key_ideas(self.lessons["roleplay"])[0]["heading"], "Know two ways out")

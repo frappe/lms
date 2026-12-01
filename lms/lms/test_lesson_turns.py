@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.flow.lib.tool import ToolContext
@@ -155,3 +156,33 @@ class TestRolePlayEnding(IntegrationTestCase):
 		self.assertNotIn("Records it", note)
 		self.assertEqual(conversation.points_note(self.content, [0, 1]), conversation.ALL_COVERED_NOTE)
 		self.assertEqual(conversation.points_note({"exchanges": 4}, []), "")
+
+
+class TestOneIdeaPerReply(IntegrationTestCase):
+	"""A reply that asks Lumi to tick everything off confirms one idea at most."""
+
+	def setUp(self):
+		self.ctx = ToolContext(session_id="confirm-test-session", agent="lms/Learning Tutor", user="Guest")
+		frappe.cache.delete_value(tools._confirmed_key(self.ctx.session_id))
+		self.addCleanup(frappe.cache.delete_value, tools._confirmed_key(self.ctx.session_id))
+
+	def _confirm(self, idea: int, turn: int) -> str:
+		with (
+			patch.object(tools, "_teaching_evidence", return_value="evidence"),
+			patch.object(tools, "_learner_turns", return_value=turn),
+			patch("lms.lms.ai.ideas.confirm", return_value=[1, 2]) as confirm,
+		):
+			reply = tools.confirm_idea.func(idea=idea, needed_teaching=False, ctx=self.ctx)
+		return reply, confirm.called
+
+	def test_a_second_idea_on_the_same_reply_is_refused(self):
+		_reply, confirmed = self._confirm(0, turn=3)
+		self.assertTrue(confirmed)
+		reply, confirmed = self._confirm(1, turn=3)
+		self.assertFalse(confirmed)
+		self.assertTrue(reply.startswith("Not confirmed"))
+
+	def test_the_next_reply_can_confirm_the_next_idea(self):
+		self._confirm(0, turn=3)
+		_reply, confirmed = self._confirm(1, turn=4)
+		self.assertTrue(confirmed)

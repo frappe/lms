@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 import frappe
 from frappe import _
 from frappe.flow.lib.tool import ToolContext, tool
+from frappe.utils import cint
 from pydantic import BaseModel, Field, model_validator
 
 from lms.lms.ai.characters import CastKey
@@ -496,7 +497,17 @@ def confirm_idea(
 	"""Tick off a key idea once the learner has shown they understand it, so their checklist updates."""
 	from lms.lms.ai.ideas import confirm
 
-	left = confirm(_teaching_evidence(ctx), idea, needed_teaching)
+	evidence = _teaching_evidence(ctx)
+	# One idea per reply of the learner's: a reply that asks for everything to be ticked off
+	# shows nothing, so it cannot confirm the whole lesson at once.
+	turn = _learner_turns(ctx.session_id)
+	if cint(frappe.cache.get_value(_confirmed_key(ctx.session_id))) == turn:
+		return _(
+			"Not confirmed: you already confirmed an idea on this reply. Check the next idea with a "
+			"question or a moment, and confirm it once their answer shows it."
+		)
+	frappe.cache.set_value(_confirmed_key(ctx.session_id), turn, expires_in_sec=AGREED_TTL)
+	left = confirm(evidence, idea, needed_teaching)
 	# The checklist on the page ticks itself; saying "I'll tick that off" only interrupts.
 	if left:
 		return _("Confirmed. Never mention ticking, marking or confirming it. Still to confirm: {0}.").format(
@@ -615,6 +626,11 @@ def _teaching_evidence(ctx: ToolContext) -> str:
 	if not conversation:
 		frappe.throw(_("This conversation is not a lesson."), frappe.PermissionError)
 	return conversation.evidence
+
+
+def _confirmed_key(session: str) -> str:
+	"""The learner reply on which the tutor last confirmed a key idea."""
+	return f"lms:idea-confirmed-turn:{session}"
 
 
 def _agreed_key(session: str) -> str:

@@ -242,13 +242,11 @@ def _open_roleplay(enrollment, lesson: str, data: dict):
 
 def _practice_tests(course: str) -> dict:
 	"""What the course's role-plays and checks ask, so Lumi teaches it first."""
-	roleplays, questions = [], []
-	for lesson, kind in learner.course_ai_lessons(course):
-		if kind == "roleplay":
-			roleplays.append(learner.ai_block(lesson, "roleplay"))
-		quiz = learner.ai_block(lesson, "quiz").get("quiz")
-		if quiz:
-			questions += _quiz_questions(quiz)
+	outline = learner.Outline(course)
+	roleplays = [
+		outline.block(lesson, "roleplay")[1] for lesson, kind in outline.ai_lessons() if kind == "roleplay"
+	]
+	questions = [question for quiz in outline.quizzes() for question in _quiz_questions(quiz)]
 	return conversation.practice_tests(roleplays, questions)
 
 
@@ -448,11 +446,7 @@ def scored_members(course: str) -> set[str]:
 
 
 def _course_quizzes(course: str) -> list[str]:
-	quizzes = []
-	for lesson, _kind in learner.course_ai_lessons(course):
-		if quiz := learner.ai_block(lesson, "quiz").get("quiz"):
-			quizzes.append(quiz)
-	return quizzes
+	return learner.Outline(course).quizzes()
 
 
 def tutor_session(course: str) -> str:
@@ -637,7 +631,16 @@ def learner_summary(enrollment_name: str) -> dict:
 	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
 	state = refresh_enrollment(enrollment.name)
 	course = frappe.get_doc("LMS Course", enrollment.course)
-	lessons = [_lesson_result(enrollment, row) for row in _outline(enrollment.course)]
+	outline = learner.Outline(enrollment.course)
+	results = {
+		row.lesson: row
+		for row in frappe.get_all(
+			EVIDENCE,
+			filters={"enrollment": enrollment.name},
+			fields=["lesson", "status", "score", "passed", "feedback", "criteria", "response", "idea_state"],
+		)
+	}
+	lessons = [_lesson_result(enrollment, outline, row, results.get(row.name)) for row in outline.lessons]
 	lessons = [row for row in lessons if row]
 	return {
 		"enrollment": enrollment.name,
@@ -659,27 +662,26 @@ def learner_summary(enrollment_name: str) -> dict:
 	}
 
 
-def _outline(course: str) -> list[dict]:
-	from lms.lms.utils import get_lesson_index, get_lessons
-
-	return [
-		{"name": lesson.name, "title": lesson.title, "number": get_lesson_index(lesson.name)}
-		for lesson in get_lessons(course)
-	]
-
-
-def _lesson_result(enrollment, lesson: dict) -> dict | None:
+def _lesson_result(enrollment, outline, lesson, evidence) -> dict | None:
 	"""One lesson's line: its kind, whether it is done, its score and a short detail."""
-	kind = learner.lesson_kind(lesson["name"])
-	quiz = None if kind else learner.ai_block(lesson["name"], "quiz").get("quiz")
+	kind = outline.kind(lesson.name)
+	quiz = None if kind else outline.quiz(lesson.name)
 	if not kind and not quiz:
 		return None
-	row = {**lesson, "kind": kind or "quiz", "done": False, "score": None, "passed": None, "detail": ""}
+	row = {
+		"name": lesson.name,
+		"title": lesson.title,
+		"number": lesson.number,
+		"kind": kind or "quiz",
+		"done": False,
+		"score": None,
+		"passed": None,
+		"detail": "",
+	}
 	if quiz:
 		return row | _quiz_result(quiz, enrollment.member)
-	evidence = _evidence(enrollment.name, lesson["name"])
 	if kind == "lumi":
-		ideas_all = learner.lesson_key_ideas(lesson["name"], enrollment.course)
+		ideas_all = outline.key_ideas(lesson.name)
 		known = ideas.progress(evidence) if evidence else {}
 		confirmed = sum(1 for idea in ideas_all if known.get(idea["idea"], {}).get("confirmed"))
 		row["detail"] = _("{0} of {1} key ideas").format(confirmed, len(ideas_all))
@@ -778,17 +780,20 @@ def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
 def plan_lessons(course: str) -> list[dict]:
 	"""The Plan tab's lessons: each with its kind, its block and, for a check, its quiz's numbers."""
 	rows = []
-	for lesson in _outline(course):
-		kind = learner.lesson_kind(lesson["name"])
-		quiz = None if kind else learner.ai_block(lesson["name"], "quiz").get("quiz")
-		finish = not kind and not quiz and "finish" in _block_types(lesson["name"])
+	outline = learner.Outline(course)
+	for lesson in outline.lessons:
+		kind = outline.kind(lesson.name)
+		quiz = None if kind else outline.quiz(lesson.name)
+		finish = not kind and not quiz and outline.block(lesson.name, "finish")[0] == "finish"
 		row = {
-			**lesson,
+			"name": lesson.name,
+			"title": lesson.title,
+			"number": lesson.number,
 			"course": course,
 			"kind": kind or ("quiz" if quiz else ("finish" if finish else "lesson")),
 		}
 		if kind:
-			row["data"] = learner.ai_block(lesson["name"], kind)
+			row["data"] = outline.block(lesson.name, kind)[1]
 		if quiz:
 			details = frappe.db.get_value(
 				"LMS Quiz", quiz, ["title", "passing_percentage", "limit_questions_to"], as_dict=True
@@ -802,11 +807,3 @@ def plan_lessons(course: str) -> list[dict]:
 			}
 		rows.append(row)
 	return rows
-
-
-def _block_types(lesson: str) -> list[str]:
-	from lms.lms.utils import get_editorjs_blocks
-
-	return [
-		b.get("type") for b in get_editorjs_blocks(frappe.db.get_value("Course Lesson", lesson, "content"))
-	]

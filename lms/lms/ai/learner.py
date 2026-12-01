@@ -74,21 +74,31 @@ def situations_record(name: str):
 
 def ai_block(lesson: str, kind: str | None = None) -> dict:
 	"""The data of the lesson's first AI block, or of its first block of `kind`."""
-	return _ai_block(lesson, kind)[1]
+	return _find_block(_content(lesson), kind)[1]
 
 
 def lesson_kind(lesson: str) -> str | None:
-	return _ai_block(lesson)[0]
+	return _find_block(_content(lesson))[0]
 
 
-def _ai_block(lesson: str, kind: str | None = None) -> tuple[str | None, dict]:
+def _content(lesson: str) -> str | None:
+	return frappe.db.get_value("Course Lesson", lesson, "content")
+
+
+def _find_block(content: str | None, kind: str | None = None) -> tuple[str | None, dict]:
 	from lms.lms.utils import get_editorjs_blocks
 
-	content = frappe.db.get_value("Course Lesson", lesson, "content")
 	for block in get_editorjs_blocks(content):
 		if block.get("type") == kind or (not kind and block.get("type") in AI_KINDS):
 			return block["type"], characters.name_cast(dict(block.get("data") or {}))
 	return None, {}
+
+
+def _key_ideas(points: list | None) -> list[dict]:
+	return [
+		{"idea": i, "heading": point.get("heading"), "body": point.get("body")}
+		for i, point in enumerate(points or [])
+	]
 
 
 def lesson_key_ideas(lesson: str, course: str) -> list[dict]:
@@ -96,16 +106,72 @@ def lesson_key_ideas(lesson: str, course: str) -> list[dict]:
 	for a role-play, which practises what that lesson taught."""
 	points = ai_block(lesson, "lumi").get("points")
 	if points is None:
-		first = next((name for name, kind in course_ai_lessons(course) if kind == "lumi"), None)
-		points = ai_block(first, "lumi").get("points") if first else []
-	return [
-		{"idea": i, "heading": point.get("heading"), "body": point.get("body")}
-		for i, point in enumerate(points or [])
-	]
+		return Outline(course).first_key_ideas()
+	return _key_ideas(points)
 
 
 def course_ai_lessons(course: str) -> list[tuple[str, str | None]]:
 	"""Each lesson of the course in outline order, with the kind of its AI block or None."""
-	from lms.lms.utils import get_lessons
+	return Outline(course).ai_lessons()
 
-	return [(lesson.name, lesson_kind(lesson.name)) for lesson in get_lessons(course)]
+
+class Outline:
+	"""A course's lessons in outline order with their content, read in three queries however many
+	lessons there are. Pages that look at every lesson read the course through one of these."""
+
+	def __init__(self, course: str) -> None:
+		self.course = course
+		chapters = frappe.get_all(
+			"Chapter Reference", {"parent": course}, ["chapter", "idx"], order_by="idx asc"
+		)
+		chapter_number = {row.chapter: row.idx for row in chapters}
+		references = frappe.get_all(
+			"Lesson Reference",
+			{"parent": ("in", list(chapter_number) or [""]), "parenttype": "Course Chapter"},
+			["parent", "lesson", "idx"],
+		)
+		references.sort(key=lambda row: (chapter_number[row.parent], row.idx))
+		lessons = {
+			row.name: row
+			for row in frappe.get_all(
+				"Course Lesson",
+				{"name": ("in", [row.lesson for row in references] or [""])},
+				["name", "title", "content"],
+			)
+		}
+		self.lessons = [
+			frappe._dict(
+				name=ref.lesson,
+				title=lessons[ref.lesson].title,
+				number=f"{chapter_number[ref.parent]}-{ref.idx}",
+				content=lessons[ref.lesson].content,
+			)
+			for ref in references
+			if ref.lesson in lessons
+		]
+		self._by_name = {lesson.name: lesson for lesson in self.lessons}
+
+	def block(self, lesson: str, kind: str | None = None) -> tuple[str | None, dict]:
+		"""The lesson's first AI block, or its first block of `kind`: its type and data."""
+		return _find_block(self._by_name[lesson].content if lesson in self._by_name else None, kind)
+
+	def kind(self, lesson: str) -> str | None:
+		return self.block(lesson)[0]
+
+	def quiz(self, lesson: str) -> str | None:
+		return self.block(lesson, "quiz")[1].get("quiz")
+
+	def ai_lessons(self) -> list[tuple[str, str | None]]:
+		return [(lesson.name, self.kind(lesson.name)) for lesson in self.lessons]
+
+	def quizzes(self) -> list[str]:
+		return [quiz for lesson in self.lessons if (quiz := self.quiz(lesson.name))]
+
+	def first_key_ideas(self) -> list[dict]:
+		"""The key ideas of the course's first lesson with Lumi."""
+		first = next((name for name, kind in self.ai_lessons() if kind == "lumi"), None)
+		return _key_ideas(self.block(first, "lumi")[1].get("points")) if first else []
+
+	def key_ideas(self, lesson: str) -> list[dict]:
+		points = self.block(lesson, "lumi")[1].get("points")
+		return self.first_key_ideas() if points is None else _key_ideas(points)

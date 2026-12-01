@@ -33,14 +33,37 @@ def _courses(user: str) -> list[dict]:
 			"LMS Course Audience", filters={"parenttype": "LMS Course", "user": user}, pluck="parent"
 		)
 	)
+	# Each course's title, length and lesson count, and the authors' names, in one query each.
+	names = [row.course for row in rows] or [""]
+	courses = {
+		course.name: course
+		for course in frappe.get_all(
+			"LMS Course", {"name": ("in", names)}, ["name", "title", "estimated_minutes", "owner"]
+		)
+	}
+	lesson_counts = dict(
+		frappe.get_all(
+			"Course Lesson",
+			filters={"course": ("in", names)},
+			fields=["course", {"COUNT": "*", "as": "count"}],
+			group_by="course",
+			as_list=True,
+		)
+	)
+	authors = dict(
+		frappe.get_all(
+			"User",
+			{"name": ("in", [course.owner for course in courses.values()] or [""])},
+			["name", "full_name"],
+			as_list=True,
+		)
+	)
 	items = []
 	for row in rows:
-		course = frappe.db.get_value(
-			"LMS Course", row.course, ["title", "estimated_minutes", "owner"], as_dict=True
-		)
+		course = courses.get(row.course)
 		if not course:
 			continue
-		lessons = frappe.db.count("Course Lesson", {"course": row.course})
+		lessons = cint(lesson_counts.get(row.course))
 		done = round(flt(row.progress) * lessons / 100) if lessons else 0
 		finished = flt(row.progress) >= 100
 		if finished:
@@ -65,7 +88,7 @@ def _courses(user: str) -> list[dict]:
 				start_line=_start_line(
 					cint(course.estimated_minutes),
 					lessons,
-					assigned_by and frappe.db.get_value("User", assigned_by, "full_name"),
+					assigned_by and authors.get(assigned_by),
 					row.due_date,
 				),
 				route=_next_lesson_route(row.course, user),
