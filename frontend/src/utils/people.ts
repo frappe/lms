@@ -9,17 +9,14 @@ export const ROLES: Record<PeopleDoctype, PeopleRole[]> = {
 	'LMS Course': ['Editor', 'Grader'],
 	'LMS Batch': ['Editor', 'Live class conductor', 'Grader'],
 }
-/** Who the instructor pickers search: instructors are People's Editors. */
-export const EDITOR_SITE_ROLES = ['Course Creator', 'Moderator']
-export const OWNER_SITE_ROLE: Record<PeopleDoctype, string> = {
-	'LMS Course': 'Course Creator',
-	'LMS Batch': 'Batch Evaluator',
+/** Who each People picker offers, decided by the server. */
+export const SEARCH_PEOPLE = 'lms.lms.people.search_people'
+
+export interface PersonHit {
+	name: string
+	full_name?: string
+	user_image?: string
 }
-export const STAFF_SITE_ROLES = [
-	'Course Creator',
-	'Batch Evaluator',
-	'Moderator',
-]
 
 export const membersWith = (rows: PersonRow[] = [], role: PeopleRole) =>
 	rows.filter((row) => row.role === role).map((row) => row.member)

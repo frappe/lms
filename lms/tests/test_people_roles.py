@@ -14,6 +14,7 @@ from lms.lms.people import (
 	change_owner,
 	get_people_details,
 	is_grader,
+	search_people,
 )
 from lms.lms.permissions import can_author_course
 from lms.lms.test_helpers import BaseTestUtils
@@ -168,6 +169,23 @@ class TestPeopleRoles(BaseTestUtils):
 		self.assertEqual(details[self.editor], [EDITOR, LIVE_CLASS_CONDUCTOR])
 		self.assertEqual(details[self.grader], [GRADER, LIVE_CLASS_CONDUCTOR])
 		self.assertEqual(details[manager], [EDITOR, GRADER, LIVE_CLASS_CONDUCTOR])
+
+	def test_the_pickers_find_system_managers_and_refuse_learners(self):
+		manager = self._create_user(
+			f"ppl-sm-{frappe.generate_hash(length=6)}@example.com", "Sys", "Man", ["System Manager"]
+		).name
+		frappe.set_user(self.editor)
+		for doctype, role in (("LMS Course", EDITOR), ("LMS Course", GRADER), ("LMS Batch", "owner")):
+			with self.subTest(doctype=doctype, role=role):
+				self.assertEqual([row.name for row in search_people(doctype, role, txt=manager)], [manager])
+				self.assertEqual(search_people(doctype, role, txt=self.student), [])
+		self.assertEqual(search_people("LMS Course", EDITOR, txt=self.grader), [])
+		found = search_people("LMS Course", GRADER, names=[self.grader, self.student, self.editor])
+		self.assertEqual([row.name for row in found], [self.grader])
+
+		frappe.set_user(self.student)
+		with self.assertRaises(frappe.PermissionError):
+			search_people("LMS Course", EDITOR, txt=manager)
 
 	def test_editors_and_conductors_run_live_classes_and_graders_do_not(self):
 		batch = self.make_batch(published=1)

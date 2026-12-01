@@ -3,8 +3,8 @@
 		ref="picker"
 		v-model="instructors"
 		doctype="User"
-		url="lms.lms.api.search_users_by_role"
-		:searchParams="{ roles: JSON.stringify(EDITOR_SITE_ROLES) }"
+		:url="SEARCH_PEOPLE"
+		:searchParams="{ doctype, role: 'Editor' }"
 		:transform="toOptions"
 		:extraOptions="knownSelected"
 		:placeholder="__('Add instructors')"
@@ -59,24 +59,21 @@ import MultiLink from '@/components/Controls/MultiLink.vue'
 import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
 import { missingRing } from '@/components/InlineEdit/fieldClasses'
 import { summarisePeople } from '@/utils/peopleSummary'
-import { EDITOR_SITE_ROLES } from '@/utils/people'
+import {
+	SEARCH_PEOPLE,
+	type PeopleDoctype,
+	type PersonHit,
+} from '@/utils/people'
 
 interface PersonOption {
 	label: string
 	value: string
 	image: string
 }
-interface UserHit {
-	label?: string
-	value?: string
-	name?: string
-	user_image?: string
-	description?: string
-}
 
 /** Instructors as avatars and a name summary, picked in place. */
 defineOptions({ inheritAttrs: false })
-defineProps<{ missing?: boolean }>()
+const props = defineProps<{ doctype: PeopleDoctype; missing?: boolean }>()
 const instructors = defineModel<string[]>({ required: true })
 
 const MAX_VISIBLE_AVATARS = 3
@@ -86,24 +83,25 @@ const showMemberModal = ref(false)
 const known = ref(new Map<string, PersonOption>())
 
 function toOptions(rows: Record<string, unknown>[]): PersonOption[] {
-	return (rows as UserHit[]).map((row) => ({
-		label: row.label || row.description || row.value || row.name || '',
-		value: row.value || row.name || '',
+	return (rows as unknown as PersonHit[]).map((row) => ({
+		label: row.full_name || row.name,
+		value: row.name,
 		image: row.user_image || '',
 	}))
 }
 
 // Saved instructors arrive as bare user ids; look up their names and avatars.
 const lookup = createResource({
-	url: 'lms.lms.api.search_users_by_role',
+	url: SEARCH_PEOPLE,
 	method: 'POST',
 	makeParams: () => ({
-		roles: JSON.stringify(EDITOR_SITE_ROLES),
+		doctype: props.doctype,
+		role: 'Editor',
 		names: JSON.stringify(instructors.value),
 	}),
-	onSuccess(rows: UserHit[]) {
+	onSuccess(rows: Record<string, unknown>[]) {
 		const next = new Map(known.value)
-		for (const option of toOptions(rows as Record<string, unknown>[])) {
+		for (const option of toOptions(rows)) {
 			if (option.value) next.set(option.value, option)
 		}
 		known.value = next
