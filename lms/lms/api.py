@@ -1,6 +1,7 @@
 """API methods for the LMS."""
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -21,7 +22,7 @@ from frappe.integrations.frappe_providers.frappecloud_billing import (
 )
 from frappe.query_builder.functions import Cast_
 from frappe.rate_limiter import rate_limit
-from frappe.translate import get_all_translations
+from frappe.translate import get_all_translations, get_user_lang
 from frappe.utils import (
 	add_days,
 	cint,
@@ -55,6 +56,7 @@ from lms.lms.bulk_enrollment import (
 	resolve_payment,
 	search_users,
 )
+from lms.lms.code_runner import code_to_store, run_test_cases
 from lms.lms.course_import_export import (
 	export_course_zip,
 	get_uploaded_zip_path,
@@ -207,13 +209,11 @@ def _doctype_permissions():
 	return out
 
 
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
 @frappe.whitelist(allow_guest=True)
 def get_translations():
-	if frappe.session.user != "Guest":
-		language = frappe.db.get_value("User", frappe.session.user, "language")
-	else:
-		language = frappe.db.get_single_value("System Settings", "language")
-	return get_all_translations(language)
+	# The user's language, else the system's, as Desk resolves it.
+	return get_all_translations(get_user_lang())
 
 
 @frappe.whitelist()
@@ -2014,6 +2014,8 @@ def get_announcements(batch: str):
 			"communication_type": "Communication",
 			"communication_medium": "Email",
 			"sent_or_received": "Sent",
+			# Staff mail one colleague from the batch too; only a broadcast is an announcement.
+			"lms_batch_announcement": 1,
 		},
 		fields=[
 			"subject",
@@ -2073,7 +2075,7 @@ def send_batch_announcement(batch: str, subject: str, content: str, reply_to: st
 def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
 	from frappe.core.doctype.communication.email import _make
 
-	_make(
+	communication = _make(
 		doctype="LMS Batch",
 		name=batch,
 		recipients=reply_to,
@@ -2082,6 +2084,9 @@ def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: s
 		content=content,
 		send_email=1,
 		add_signature=False,
+	)
+	frappe.db.set_value(
+		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
 	)
 
 
@@ -3143,7 +3148,10 @@ def evaluate_programming_exercise(exercise: str, outputs: list) -> list[dict]:
 
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
 	doc.check_permission("read")
+	return _score_outputs(doc, outputs)
 
+
+def _score_outputs(doc, outputs: list) -> list[dict]:
 	if len(outputs) != len(doc.test_cases):
 		frappe.throw(_("Expected {0} outputs, got {1}").format(len(doc.test_cases), len(outputs)))
 
@@ -3167,45 +3175,71 @@ def _score_test_case(case, produced, author: bool) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def create_programming_exercise_submission(exercise: str, submission: str, code: str, test_cases: list):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+def create_programming_exercise_submission(exercise: str, submission: str, code: str):
+	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
 	if submission == "new":
-		return make_new_exercise_submission(exercise, code, test_cases)
-	else:
-		update_exercise_submission(submission, code, test_cases)
+		return make_new_exercise_submission(exercise, code)
+	update_exercise_submission(submission, code)
+	# The page takes the reply as the submission's name for its next save.
+	return submission
 
 
-def make_new_exercise_submission(exercise: str, code: str, test_cases: list):
+def run_submitted_code(exercise: str, code: str) -> tuple[list[dict], str]:
+	"""Run `code`, as the page ran it, against every test case on the code runner
+	and score it. Nothing the browser reports about a run is trusted, so a learner
+	cannot save a pass it did not earn, nor store a hidden case's answer in a row
+	it can read back. Returns the scored rows and the code to store."""
+	doc = frappe.get_doc("LMS Programming Exercise", exercise)
+	doc.check_permission("read")
+
+	outputs = run_test_cases(doc.language, code, doc.test_cases)
+	scored = _score_outputs(doc, outputs)
+	rows = [
+		{
+			"input": case.input,
+			"output": row["output"],
+			"expected_output": row["expected_output"],
+			"status": row["status"],
+		}
+		for case, row in zip(doc.test_cases, scored, strict=True)
+	]
+	return rows, code_to_store(doc.language, doc.starter_code, code)
+
+
+def make_new_exercise_submission(exercise: str, code: str):
+	rows, stored_code = run_submitted_code(exercise, code)
+
 	submission = frappe.new_doc("LMS Programming Exercise Submission")
 	submission.exercise = exercise
 	submission.member = frappe.session.user
-	submission.code = code
+	submission.code = stored_code
+	# Nothing stripped: tells the page not to add the boilerplate back on load.
+	submission.full_code = stored_code == code
+	for row in rows:
+		submission.append("test_cases", row)
 
-	for test_case in test_cases:
-		submission.append(
-			"test_cases",
-			{
-				"input": test_case.get("input"),
-				"output": test_case.get("output"),
-				"expected_output": test_case.get("expected_output"),
-				"status": test_case.get("status", test_case.get("status", "Failed")),
-			},
-		)
-
-	submission.status = get_exercise_status(test_cases)
+	submission.status = get_exercise_status(rows)
 	submission.flags.graded_on_server = True
 	submission.insert()
 	return submission.name
 
 
-def update_exercise_submission(submission: str, code: str, test_cases: list):
-	member = frappe.db.get_value("LMS Programming Exercise Submission", submission, "member")
+def update_exercise_submission(submission: str, code: str):
+	member, exercise = frappe.db.get_value(
+		"LMS Programming Exercise Submission", submission, ["member", "exercise"]
+	) or (None, None)
 	if member != frappe.session.user:
 		frappe.throw(_("You do not have permission to update this submission."), frappe.PermissionError)
 
-	update_test_cases(test_cases, submission)
-	status = get_exercise_status(test_cases)
-	frappe.db.set_value("LMS Programming Exercise Submission", submission, {"status": status, "code": code})
+	# Run against the submission's own exercise, never one named in the request.
+	rows, stored_code = run_submitted_code(exercise, code)
+	update_test_cases(rows, submission)
+	status = get_exercise_status(rows)
+	frappe.db.set_value(
+		"LMS Programming Exercise Submission",
+		submission,
+		{"status": status, "code": stored_code, "full_code": stored_code == code},
+	)
 
 
 def get_exercise_status(test_cases: list):
@@ -4603,6 +4637,28 @@ def export_course_as_file(course_name: str) -> str:
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	return export_course_zip(course_name, as_file=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_zip():
+	"""Save a course archive or a SCORM package as a private File of the caller's.
+
+	upload_file refuses a ZIP from anyone without desk access, which is every LMS
+	role, so the people who build courses could not upload either."""
+	frappe.only_for(["Moderator", "Course Creator"])
+	upload = frappe.request.files.get("file")
+	if not upload or not (upload.filename or "").lower().endswith(".zip"):
+		frappe.throw(_("Please upload a ZIP file."))
+
+	content = upload.stream.read()
+	if not zipfile.is_zipfile(io.BytesIO(content)):
+		frappe.throw(_("This file is not a valid ZIP archive."))
+
+	# Inserted under the caller's own File permissions; File applies the size limit.
+	file = frappe.get_doc(
+		{"doctype": "File", "file_name": upload.filename, "is_private": 1, "content": content}
+	).insert()
+	return file.as_dict()
 
 
 @frappe.whitelist(methods=["POST"])

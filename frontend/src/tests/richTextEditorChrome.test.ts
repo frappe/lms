@@ -65,7 +65,11 @@ describe('RichTextEditor class map', () => {
 	it('gives ghost no chrome at all', () => {
 		expect(tokens(boxClass('ghost', false, false))).toEqual([])
 		expect(tokens(boxClass('ghost', true, false))).toEqual([])
-		expect(tokens(contentClass('ghost', null, null, false))).toEqual([])
+		// No box, so the content carries the focus ring.
+		expect(tokens(contentClass('ghost', null, null, false))).toEqual([
+			'focus-visible:ring-2',
+			'focus-visible:ring-outline-gray-5',
+		])
 		expect(toolbarClass('ghost')).not.toMatch(/\bborder/)
 	})
 

@@ -1,6 +1,8 @@
+from unittest.mock import patch
+
 import frappe
 
-from lms.lms.api import make_new_exercise_submission
+from lms.lms.api import create_programming_exercise_submission
 from lms.lms.test_helpers import BaseTestUtils
 
 SUBMISSION = "LMS Programming Exercise Submission"
@@ -47,22 +49,11 @@ class TestProgrammingExerciseSubmissionIntegrity(BaseTestUtils):
 		return frappe.new_doc(SUBMISSION, **data).insert()
 
 	def _save_through_endpoint(self, output):
-		"""What the exercise page sends after it runs the code: each test case with its status.
-		create_programming_exercise_submission is closed to LMS Student on this branch, so call
-		the function it saves new rows with."""
-		test_cases = [
-			{
-				"input": case.input,
-				"output": output,
-				"expected_output": case.expected_output,
-				"status": "Passed" if output == case.expected_output else "Failed",
-			}
-			for case in self.exercise.test_cases
-		]
-		return self._as(
-			self.student,
-			lambda: make_new_exercise_submission(self.exercise.name, "print(input())", test_cases),
-		)
+		with patch("lms.lms.api.run_test_cases", return_value=[output]):
+			return self._as(
+				self.student,
+				lambda: create_programming_exercise_submission(self.exercise.name, "new", "print(input())"),
+			)
 
 	def test_a_learner_cannot_post_a_result_directly(self):
 		for member in ("student", "victim"):
