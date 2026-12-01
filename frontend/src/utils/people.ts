@@ -18,6 +18,22 @@ export interface PersonHit {
 	user_image?: string
 }
 
+export interface PersonOption {
+	label: string
+	value: string
+	image: string
+}
+
+/** search_people rows as picker options. */
+export const toPersonOptions = (
+	rows: Record<string, unknown>[]
+): PersonOption[] =>
+	(rows as unknown as PersonHit[]).map((row) => ({
+		label: row.full_name || row.name,
+		value: row.name,
+		image: row.user_image || '',
+	}))
+
 export const membersWith = (rows: PersonRow[] = [], role: PeopleRole) =>
 	rows.filter((row) => row.role === role).map((row) => row.member)
 

@@ -3247,8 +3247,8 @@ def apply_coupon(
 	docname: str,
 	code: str,
 	base_amount: float,
-	currency: str | None = None,
-	regular_currency: str | None = None,
+	currency: str,
+	regular_currency: str,
 ):
 	coupon_name = frappe.db.exists("LMS Coupon", {"code": code, "enabled": 1})
 	if not coupon_name:

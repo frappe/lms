@@ -170,7 +170,7 @@ const { close, saveAndReplace } = useFormRoute(parent)
 // UX gate only, lifted off CourseOutline.vue:79, which gated the modal's very
 // existence on a signed-in user. A URL does not go through that v-if. The
 // authorization boundary is server-side: upsert_chapter calls
-// can_author_course() and throws PermissionError (lms/lms/api.py:1369-1370).
+// can_author_course() and throws PermissionError.
 const canManageChapters = computed(() => Boolean(user.data))
 
 const refusal = computed(() =>
