@@ -88,7 +88,7 @@
 		<BatchSwitchFact
 			v-model="doc.evaluation"
 			icon="lucide-user-check"
-			:on="__('1-on-1 evaluation')"
+			:on="__('Evaluation')"
 			:off="__('No evaluation')"
 		/>
 	</div>

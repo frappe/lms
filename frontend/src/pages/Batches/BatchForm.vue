@@ -87,13 +87,13 @@
 			/>
 			<SettingSwitch
 				v-model="doc.evaluation"
-				:label="__('1-on-1 evaluation')"
-				:summary="__('Learners book an evaluation with an evaluator.')"
-			/>
-			<SettingRow
-				v-if="doc.evaluation"
-				:label="__('Evaluators')"
-				:summary="gradersSummary(doc.people)"
+				:label="__('Evaluation')"
+				:info="__('Evaluators are the Graders you add in People.')"
+				:summary="
+					doc.evaluation && !hasGrader
+						? __('Add a Grader under People so learners can book.')
+						: __('Learners book an evaluation with an evaluator.')
+				"
 			/>
 			<SettingRow
 				v-if="doc.evaluation"
@@ -211,7 +211,7 @@ import BatchManageGroup from '@/pages/Batches/components/BatchManageGroup.vue'
 import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'
-import { gradersSummary } from '@/utils/people'
+import { membersWith } from '@/utils/people'
 import type { BatchDetails, Resource } from '@/types'
 
 /** Batch settings: what is not edited in place on the overview. */
@@ -221,6 +221,9 @@ const router = useRouter()
 const route = useRoute()
 const form = injectBatchForm()
 const doc = computed(() => form?.doc.value ?? null)
+const hasGrader = computed(
+	() => membersWith(doc.value?.people ?? [], 'Grader').length > 0
+)
 const { needsPaymentsApp, canSell } = usePaymentsApp()
 
 const setPaidBatch = (paid: boolean | number | null | undefined): void => {

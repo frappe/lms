@@ -43,7 +43,7 @@ export interface LMSCourse {
 	people?: LMSRoleAssignment[]
 	/**	Certificate : Check	*/
 	enable_certification?: 0 | 1
-	/**	1-on-1 Evaluation : Check	*/
+	/**	Evaluation : Check	*/
 	evaluation?: 0 | 1
 	/**	Related Courses : Table - Related Courses	*/
 	related_courses?: RelatedCourses[]

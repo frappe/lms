@@ -66,7 +66,7 @@ const extras = (batch: Record<string, any>): Fact[] => [
 	},
 	{
 		icon: 'lucide-user-check',
-		text: batch.evaluation ? __('1-on-1 evaluation') : '',
+		text: batch.evaluation ? __('Evaluation') : '',
 	},
 ]
 

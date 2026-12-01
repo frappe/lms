@@ -123,10 +123,10 @@ class LMSCourse(Document):
 			frappe.throw(_("A paid course includes its certificate, so it cannot be sold separately."))
 
 		if self.evaluation and not self.evaluator:
-			frappe.throw(_("Evaluator is required for 1-on-1 evaluations."))
+			frappe.throw(_("Add a Grader under People to turn on evaluation."))
 
 		if self.evaluation and not self.timezone:
-			frappe.throw(_("Timezone is required for 1-on-1 evaluations."))
+			frappe.throw(_("Timezone is required for evaluations."))
 
 	def validate_amount_and_currency(self):
 		if self.paid_course and (cint(self.course_price) <= 0 or not self.currency):

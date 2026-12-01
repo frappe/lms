@@ -152,10 +152,10 @@
   {
    "default": "0",
    "depends_on": "enable_certification",
-   "description": "Learners book a 1-on-1 evaluation; an evaluator passing them issues the certificate.",
+   "description": "Learners book an evaluation; an evaluator passing them issues the certificate.",
    "fieldname": "evaluation",
    "fieldtype": "Check",
-   "label": "1-on-1 Evaluation"
+   "label": "Evaluation"
   },
   {
    "fieldname": "related_courses",

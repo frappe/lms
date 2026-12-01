@@ -18,6 +18,7 @@
 					<slot name="label">{{ label }}</slot>
 				</label>
 				<CautionIcon v-if="caution" :text="caution" />
+				<CautionIcon v-if="info" :text="info" icon="lucide-info" />
 			</div>
 			<label
 				v-if="hasDescription"
@@ -57,6 +58,8 @@ const props = withDefaults(
 		description?: string
 		/** Shown behind an alert icon, outside the label so a click on it does not toggle. */
 		caution?: string
+		/** Shown behind an info icon, like `caution`. */
+		info?: string
 		disabled?: boolean
 		/** `inline` bleeds its hover past the content; `row` fills a settings list row, padded by the caller; `compact` is a card fact line. */
 		variant?: 'inline' | 'row' | 'compact'
