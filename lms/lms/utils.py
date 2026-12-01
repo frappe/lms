@@ -444,11 +444,15 @@ def get_average_rating(course: str):
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 def get_reviews(course: str):
+<<<<<<< HEAD
 	if not guest_access_allowed():
 		return []
+=======
+	from lms.lms.permissions import can_author_course
+>>>>>>> 5798408 (feat(coupons): give a fixed-amount coupon its currency so migrated country prices keep honouring it)
 
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
-	if not is_course_published and not can_modify_course(course) and not get_membership(course):
+	if not is_course_published and not can_author_course(course) and not get_membership(course):
 		return []
 
 	return hide_user_emails(_course_reviews(course), "owner")
@@ -1750,9 +1754,16 @@ def get_course_details(course: str):
 	if not guest_access_allowed():
 		return {}
 
+<<<<<<< HEAD
+=======
+
+def build_course_details(course: str) -> dict:
+	from lms.lms.permissions import can_author_course
+
+>>>>>>> 5798408 (feat(coupons): give a fixed-amount coupon its currency so migrated country prices keep honouring it)
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	membership = get_membership(course)
-	if not is_course_published and not can_modify_course(course) and not membership:
+	if not is_course_published and not can_author_course(course) and not membership:
 		return {}
 
 	fields = get_course_fields()
@@ -1762,7 +1773,7 @@ def get_course_details(course: str):
 		fields,
 		as_dict=1,
 	)
-	# A moderator can_modify any course, so the early return above is skipped even
+	# A moderator can author any course, so the early return above is skipped even
 	# for a course that no longer exists (e.g. just deleted). Bail before deref.
 	if not course_details:
 		return {}
@@ -1851,8 +1862,13 @@ def get_course_outline(course: str, progress: bool = False) -> list:
 
 	# get_outline_chapter reads through frappe.qb, which consults no permission layer at
 	# all — not the DocPerm rows, not the permlevel — and this endpoint answers guests.
+<<<<<<< HEAD
 	# can_modify_course is the predicate the only reader's own save is refused on.
 	if any(c.is_scorm_package and c.scorm_package for c in chapters) and not can_modify_course(course):
+=======
+	# can_author_course is the predicate the only reader's own save is refused on.
+	if any(c.is_scorm_package and c.scorm_package for c in chapters) and not views_as_author(course):
+>>>>>>> 5798408 (feat(coupons): give a fixed-amount coupon its currency so migrated country prices keep honouring it)
 		for chapter in chapters:
 			chapter.scorm_package = None
 
@@ -1875,6 +1891,8 @@ def can_view_course(course: str) -> bool:
 	must not lock out the people who were already inside, which is the stance
 	`resolve_lesson_access` takes for lessons.
 	"""
+	from lms.lms.permissions import can_author_course
+
 	published = frappe.db.get_value("LMS Course", course, "published")
 	if published is None:
 		return False
@@ -1882,7 +1900,7 @@ def can_view_course(course: str) -> bool:
 		return True
 	if frappe.session.user == "Guest":
 		return False
-	return bool(can_modify_course(course) or get_membership(course))
+	return bool(can_author_course(course) or get_membership(course))
 
 
 def get_outline_chapter(course: str) -> list:
@@ -2973,11 +2991,13 @@ def get_assessment_attempt_details(
 
 
 def can_access_topic(doctype: str, docname: str) -> bool:
+	from lms.lms.permissions import can_author_course
+
 	is_student = False
 	if doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", docname, "course")
 		is_student = frappe.db.exists("LMS Enrollment", {"course": course, "member": frappe.session.user})
-		if not is_student and not can_modify_course(course):
+		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
 		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
@@ -3095,7 +3115,7 @@ def get_order_summary(doctype: str, docname: str, coupon: str | None = None, cou
 	details.original_amount = details.amount
 	details.original_amount_formatted = fmt_money(details.amount, 0, details.currency)
 
-	adjust_amount_for_coupon(details, coupon, doctype, docname, details.currency != regular_currency)
+	adjust_amount_for_coupon(details, coupon, doctype, docname, regular_currency)
 	get_gst_details(details, country)
 
 	details.total_amount = details.amount
@@ -3146,13 +3166,11 @@ def get_paid_batch_details(docname: str) -> dict:
 	return details
 
 
-def adjust_amount_for_coupon(
-	details: dict, coupon: str, doctype: str, docname: str, in_other_currency: bool = False
-):
+def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: str, regular_currency: str):
 	if not coupon:
 		return
 	discount_amount, subtotal, coupon_name = apply_coupon(
-		doctype, docname, coupon, details.amount, in_other_currency
+		doctype, docname, coupon, details.amount, details.currency, regular_currency
 	)
 	details.amount = subtotal
 	details.discount_amount = discount_amount
@@ -3168,7 +3186,14 @@ def get_gst_details(details: dict, country: str):
 	details.gst_amount_formatted = fmt_money(details.gst_applied, 0, details.currency)
 
 
-def apply_coupon(doctype: str, docname: str, code: str, base_amount: float, in_other_currency: bool = False):
+def apply_coupon(
+	doctype: str,
+	docname: str,
+	code: str,
+	base_amount: float,
+	currency: str | None = None,
+	regular_currency: str | None = None,
+):
 	coupon_name = frappe.db.exists("LMS Coupon", {"code": code, "enabled": 1})
 	if not coupon_name:
 		frappe.throw(_("The coupon code '{0}' is invalid.").format(code))
@@ -3183,6 +3208,7 @@ def apply_coupon(doctype: str, docname: str, code: str, base_amount: float, in_o
 			"discount_type",
 			"percentage_discount",
 			"fixed_amount_discount",
+			"currency",
 			"name",
 			"code",
 		],
@@ -3191,8 +3217,8 @@ def apply_coupon(doctype: str, docname: str, code: str, base_amount: float, in_o
 
 	validate_coupon(code, coupon)
 	validate_coupon_applicability(doctype, docname, coupon_name)
-	# A fixed amount is in the regular price's currency, so it cannot come off another one.
-	if in_other_currency and coupon.discount_type == "Fixed Amount":
+	# A fixed amount is in its own currency, or the regular price's, so it cannot come off another one.
+	if coupon.discount_type == "Fixed Amount" and (coupon.currency or regular_currency) != currency:
 		frappe.throw(_("This coupon cannot be used with the price for your country."))
 
 	discount_amount = calculate_discount_amount(base_amount, coupon)
@@ -3234,7 +3260,9 @@ def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
 
 @frappe.whitelist()
 def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
-	if not can_modify_course(course):
+	from lms.lms.permissions import can_author_course
+
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to edit this course."), frappe.PermissionError)
 	chapter_name = frappe.db.get_value("Chapter Reference", {"parent": course, "idx": chapter}, "chapter")
 	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
@@ -4169,6 +4197,7 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 		frappe.db.delete("Discussion Topic", {"name": ("in", topics)})
 
 
+<<<<<<< HEAD
 def can_modify_course(course: str) -> bool:
 	"""permissions.can_author_course for the session user."""
 	from lms.lms.permissions import can_author_course
@@ -4181,6 +4210,21 @@ def can_modify_batch(batch: str) -> bool:
 	from lms.lms.permissions import can_instruct_batch
 
 	return can_instruct_batch(batch)
+=======
+def views_as_author(course: str) -> bool:
+	"""can_author_course, except where student view answers the course as a student."""
+	from lms.lms.permissions import can_author_course
+	from lms.lms.student_view import is_viewing_as_student
+
+	return can_author_course(course) and not is_viewing_as_student("LMS Course", course)
+
+
+def hides_own_enrollment(course: str, member: str | None = None) -> bool:
+	"""A not-enrolled student view hides the caller's own enrollment and progress."""
+	from lms.lms.student_view import hides_enrollment
+
+	return (member or frappe.session.user) == frappe.session.user and hides_enrollment("LMS Course", course)
+>>>>>>> 5798408 (feat(coupons): give a fixed-amount coupon its currency so migrated country prices keep honouring it)
 
 
 def has_lms_role():
