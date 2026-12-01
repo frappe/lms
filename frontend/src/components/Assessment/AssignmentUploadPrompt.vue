@@ -10,10 +10,15 @@
 		<slot />
 		<span class="text-xs text-ink-gray-6">
 			{{ __('You can only upload {0} files').format(type) }}
+			<span v-if="type === 'Audio'" class="block">
+				({{ audioUploadExtensions.join(', ').toUpperCase() }})
+			</span>
 		</span>
 	</div>
 </template>
 
 <script setup lang="ts">
+import { audioUploadExtensions } from '@/utils/audio'
+
 defineProps<{ type: string }>()
 </script>
