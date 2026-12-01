@@ -12,7 +12,11 @@
 			class="flex items-center w-full duration-300 ease-in-out group"
 			:class="isCollapsed ? 'p-1 relative' : 'px-2 py-1'"
 		>
-			<Tooltip :text="__(link.label)" :side="inlineEndSide()" :disabled="!isCollapsed">
+			<Tooltip
+				:text="__(link.label)"
+				:side="inlineEndSide()"
+				:disabled="!isCollapsed"
+			>
 				<slot name="icon">
 					<span class="grid size-4 flex-shrink-0 place-items-center">
 						<component
