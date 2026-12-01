@@ -1,6 +1,6 @@
 <template>
 	<template v-if="content">
-		<Tooltip v-if="collapsed" :text="content.title" side="right">
+		<Tooltip v-if="collapsed" :text="content.title" :side="inlineEndSide()">
 			<Button
 				:theme="content.theme === 'red' ? 'red' : 'gray'"
 				:aria-label="content.action"
@@ -30,6 +30,7 @@ import { computed } from 'vue'
 import { useTrialCard } from '@/composables/useTrialCard'
 import { trialCardContent } from '@/utils/trialCard'
 import { openSettings } from '@/utils'
+import { inlineEndSide } from '@/utils/textDirection'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 
 defineProps<{ collapsed?: boolean }>()

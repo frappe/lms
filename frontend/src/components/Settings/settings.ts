@@ -4,6 +4,7 @@ import Categories from '@/components/Settings/Categories.vue'
 import { membersSettingsPage } from '@/components/Settings/Members/members'
 import { emailAccountsPage } from '@/components/Settings/EmailAccount/emailAccounts'
 import { emailTemplateSettingsPage } from '@/components/Settings/EmailTemplate/emailTemplate'
+import { sidebarSettingsPage } from '@/components/Settings/Sidebar/sidebar'
 // BrandSettings.vue is still `<script setup>` with no `lang="ts"`, so a TS
 // importer gets TS7016; only settingsStructure.js reached it before. Clears
 // itself once the component is converted.
@@ -489,6 +490,7 @@ export const settingsTree: SettingsGroup[] = [
 				icon: 'lucide-palette',
 				page: { kind: 'custom', component: markRaw(BrandSettings) },
 			},
+			sidebarSettingsPage,
 			{
 				label: 'Sidebar',
 				slug: 'sidebar',

@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, get_url_to_list, validate_email_address, validate_url
 
 from lms.lms.doctype.course_lesson.course_lesson import COMPLETION_ITEMS
+from lms.lms.sidebar import validate_sidebar_items
 
 
 class LMSSettings(Document):
@@ -16,6 +17,7 @@ class LMSSettings(Document):
 		self.validate_contact_us_details()
 		self.validate_lesson_dwell_time()
 		self.validate_passing_needs_completion()
+		validate_sidebar_items(self)
 
 	def validate_lesson_dwell_time(self):
 		if cint(self.lesson_dwell_time) < 1:
