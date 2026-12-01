@@ -492,65 +492,6 @@ export const settingsTree: SettingsGroup[] = [
 			},
 			sidebarSettingsPage,
 			{
-				label: 'Sidebar',
-				slug: 'sidebar',
-				icon: 'lucide-panel-left',
-				page: {
-					kind: 'fields',
-					source: { doc: 'LMS Settings' },
-					save: 'auto',
-					sections: [
-						{
-							label: 'Choose the items you want to show in the sidebar',
-							fields: [
-								{
-									label: 'Courses',
-									name: 'courses',
-									type: 'checkbox',
-									description: 'Show the Courses link in the sidebar.',
-								},
-								{
-									label: 'Batches',
-									name: 'batches',
-									type: 'checkbox',
-									description: 'Show the Batches link in the sidebar.',
-								},
-								{
-									label: 'Programming Exercises',
-									name: 'programming_exercises',
-									type: 'checkbox',
-									description: 'Show the Programming Exercises link in the sidebar.',
-								},
-								{
-									label: 'Certifications',
-									name: 'certifications',
-									type: 'checkbox',
-									description: 'Show the Certifications link in the sidebar.',
-								},
-								{
-									label: 'Jobs',
-									name: 'jobs',
-									type: 'checkbox',
-									description: 'Show the Jobs link in the sidebar.',
-								},
-								{
-									label: 'Statistics',
-									name: 'statistics',
-									type: 'checkbox',
-									description: 'Show the Statistics link in the sidebar.',
-								},
-								{
-									label: 'Notifications',
-									name: 'notifications',
-									type: 'checkbox',
-									description: 'Show the Notifications link in the sidebar.',
-								},
-							],
-						},
-					],
-				},
-			},
-			{
 				label: __('SEO'),
 				slug: 'seo',
 				icon: 'lucide-search',
