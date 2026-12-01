@@ -61,16 +61,24 @@
 							: __("Hi, I'm {0}").format(TUTOR_NAME)
 					}}
 				</h2>
-				<p class="mt-2 max-w-md text-p-base text-ink-gray-7">
+				<p
+					v-if="ready"
+					class="mt-2 max-w-md text-balance text-p-base text-ink-gray-7"
+				>
 					{{
-						ready
-							? __(
-									'Move on to the next step whenever you like, or go through it with {0} again.'
-							  ).format(TUTOR_NAME)
-							: __(
-									"I'll be your tutor for this session. Nothing here is graded, so think out loud."
-							  )
+						__(
+							'Move on to the next step whenever you like, or go through it with {0} again.'
+						).format(TUTOR_NAME)
 					}}
+				</p>
+				<!-- One sentence a line, so neither breaks unevenly. -->
+				<p v-else class="mt-2 text-p-base text-ink-gray-7">
+					<span class="block">{{
+						__("I'll be your tutor for this session.")
+					}}</span>
+					<span class="block">{{
+						__('Nothing here is graded, so think out loud.')
+					}}</span>
 				</p>
 				<Button
 					v-if="ready"

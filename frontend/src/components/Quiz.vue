@@ -93,7 +93,7 @@
 					}"
 				>
 					<!-- One card: what it is, then what taking it involves. -->
-					<div class="flex items-center gap-4">
+					<div data-quiz-heading class="flex items-center gap-4">
 						<span
 							class="flex size-11 shrink-0 items-center justify-center rounded-7 bg-surface-gray-2"
 							aria-hidden="true"

@@ -10,7 +10,7 @@
 		/>
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
-				<template v-if="isLumiLesson && !isMobile">
+				<template v-if="isAILesson && !isMobile">
 					<Button v-if="canGoZen()" @click="goFullScreen()">
 						<template #prefix>
 							<span class="lucide-maximize-2 size-4" aria-hidden="true" />
@@ -146,16 +146,16 @@
 					class="sm:border-e pt-5 pb-10 h-full"
 					:class="{
 						'w-full md:w-3/5 mx-auto border-none !pt-10': zenModeEnabled,
-						'!pt-0': isLumiLesson && !zenModeEnabled,
+						'!pt-0': fillsPage && !zenModeEnabled,
 					}"
 				>
 					<div class="mx-auto max-w-6xl px-5">
-						<!-- A lesson with Lumi names itself in its own header strip, as skills did. -->
+						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
-							v-if="!isLumiLesson || zenModeEnabled"
+							v-if="!fillsPage || zenModeEnabled"
 							class="flex flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end justify-between"
 						>
-							<div v-if="!isLumiLesson" class="flex min-w-0 flex-col">
+							<div v-if="!fillsPage" class="flex min-w-0 flex-col">
 								<LessonTitle
 									:title="lesson.data.title"
 									:icon="lessonIcon"
@@ -183,8 +183,9 @@
 								</div>
 							</div>
 
+							<!-- An AI course's lessons have Zen mode in the page header, as skills had. -->
 							<div
-								v-if="!zenModeEnabled && !isMobile"
+								v-if="!zenModeEnabled && !isMobile && !isAILesson"
 								class="flex items-center gap-x-2 mt-2 md:mt-0"
 							>
 								<Tooltip v-if="canGoZen()" :text="__('Zen Mode')">
@@ -210,7 +211,7 @@
 							<div
 								v-if="zenModeEnabled"
 								class="flex items-center gap-x-2 mt-2 md:mt-0"
-								:class="{ 'ms-auto pb-3': isLumiLesson }"
+								:class="{ 'ms-auto pb-3': fillsPage }"
 							>
 								<Button
 									v-if="canUseDiscussions"
@@ -282,7 +283,10 @@
 							v-else-if="lesson.data.content"
 							@mouseup="toggleInlineMenu"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
-							:class="{ 'lumi-lesson': isLumiLesson && !zenModeEnabled }"
+							:class="{
+								'lumi-lesson': fillsPage && !zenModeEnabled,
+								'ai-lesson': isAILesson,
+							}"
 						>
 							<div id="editor"></div>
 						</div>
@@ -965,8 +969,12 @@ const currentIndex = computed(() =>
 )
 const lessonTotal = computed(() => lessonNumbers.value.length)
 
-// A lesson with Lumi is laid out like a skill was: its chat fills the page under its own strip.
-const isLumiLesson = computed(() => lesson.data?.icon === 'icon-lumi')
+// A lesson of an AI course is laid out as a skill's step was: Zen mode in the page header, and a
+// lesson with Lumi or a role-play fills the page under its own strip.
+const isAILesson = computed(() => completesByItsWork(lesson.data?.icon))
+const fillsPage = computed(() =>
+	['icon-lumi', 'icon-roleplay'].includes(lesson.data?.icon)
+)
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
 )
@@ -1641,5 +1649,9 @@ usePageMeta(() => {
 }
 .lumi-lesson .not-prose {
 	margin-block: 0 !important;
+}
+/* The check of an AI course: the lesson's title already names the quiz. */
+.ai-lesson [data-quiz-heading] {
+	display: none;
 }
 </style>

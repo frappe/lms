@@ -1,9 +1,8 @@
 <template>
 	<div class="flex flex-col gap-4">
 		<div v-if="stage !== 'result'" class="flex min-h-0 flex-1 flex-col">
-			<!-- The lesson page already names the step, so the brief stands alone. -->
+			<!-- The strip names who they talk to and where the lesson sits, from the brief on. -->
 			<div
-				v-if="stage !== 'brief'"
 				class="flex flex-wrap items-center gap-3 border-b border-outline-gray-1 px-4 py-3 sm:px-6"
 			>
 				<span class="relative shrink-0">
@@ -27,9 +26,11 @@
 						{{
 							[
 								content.character_role || __('role-play'),
-								stage === 'chat' && !points.length
-									? __('{0} of {1} replies', [turns, exchanges])
-									: '',
+								stage !== 'chat'
+									? stepLabel
+									: points.length
+									? ''
+									: __('{0} of {1} replies', [turns, exchanges]),
 							]
 								.filter(Boolean)
 								.join(' · ')
@@ -66,28 +67,15 @@
 					v-if="stage === 'brief'"
 					class="flex min-w-0 flex-1 flex-col overflow-y-auto"
 				>
-					<div class="flex w-full max-w-[820px] flex-col gap-5 py-1">
-						<div class="flex items-center gap-3">
-							<CharacterAvatar
-								v-if="isCastKey(content.cast)"
-								:who="content.cast"
-								:label="characterName"
-								class="size-14 shrink-0"
-							/>
-							<Avatar v-else :label="characterName" size="xl" />
-							<div class="min-w-0">
-								<div class="text-p-base font-semibold text-ink-gray-9">
-									{{ characterName }}
-								</div>
-								<div class="text-p-sm text-ink-gray-6">
-									{{ content.character_role }}
-								</div>
-							</div>
-						</div>
+					<!-- The strip above and the side panel name the character; the brief is the scene. -->
+					<div
+						class="flex w-full max-w-[820px] flex-col gap-5 px-4 py-6 sm:px-6"
+					>
 						<p v-if="content.setting" class="text-p-base text-ink-gray-8">
 							{{ content.setting }}
 						</p>
-						<div v-if="content.learner_task">
+						<!-- On wide screens the side panel shows these, as it does during the chat. -->
+						<div v-if="content.learner_task" class="lg:hidden">
 							<div class="text-p-xs text-ink-gray-6">{{ __('Your task') }}</div>
 							<p class="mt-1 text-p-sm text-ink-gray-8">
 								{{ content.learner_task }}
@@ -189,7 +177,6 @@
 					</div>
 				</div>
 				<aside
-					v-if="stage !== 'brief'"
 					:aria-label="__('About this role-play')"
 					class="hidden w-80 shrink-0 flex-col gap-5 overflow-y-auto border-s border-outline-gray-1 px-5 py-6 lg:flex"
 				>
@@ -443,8 +430,10 @@ const props = withDefaults(
 	defineProps<{
 		activity: Record<string, any>
 		lesson: string
+		/** "Lesson 2 of 4", for the strip before the chat starts. */
+		stepLabel?: string
 	}>(),
-	{}
+	{ stepLabel: '' }
 )
 const emit = defineEmits<{
 	next: []
