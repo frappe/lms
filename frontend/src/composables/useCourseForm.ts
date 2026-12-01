@@ -10,6 +10,7 @@ import {
 	type RecordForm,
 } from '@/composables/useRecordForm'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { editorsOf } from '@/utils/people'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type {
 	CourseDetails,
@@ -27,6 +28,7 @@ const CHECKBOXES: (keyof LMSCourse)[] = [
 	'featured',
 	'enable_certification',
 	'paid_certificate',
+	'evaluation',
 ]
 
 export interface CourseForm extends CourseFormContext, RecordForm {
@@ -51,7 +53,7 @@ export function useCourseForm(
 	}) as Resource<LMSCourse | null>
 
 	const isDirty = ref<boolean>(false)
-	const instructors = ref<string[]>([])
+	const instructors = editorsOf(() => resource.doc)
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })
 	// Set while server data is applied, so it does not arm autosave.
@@ -84,9 +86,6 @@ export function useCourseForm(
 	)
 
 	function applyServerData(doc: LMSCourse): void {
-		instructors.value = (doc.instructors || [])
-			.map((row) => row.instructor)
-			.filter(Boolean) as string[]
 		relatedCourses.value = (doc.related_courses || [])
 			.map((row) => row.course)
 			.filter(Boolean) as string[]
@@ -117,7 +116,6 @@ export function useCourseForm(
 			resource.setValue,
 			{
 				...fields,
-				instructors: instructors.value.map((i) => ({ instructor: i })),
 				related_courses: relatedCourses.value.map((c) => ({ course: c })),
 			},
 			{

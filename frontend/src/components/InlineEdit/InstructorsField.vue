@@ -3,9 +3,9 @@
 		ref="picker"
 		v-model="instructors"
 		doctype="User"
-		url="lms.lms.api.search_users_by_role"
-		:searchParams="{ roles: JSON.stringify(roles) }"
-		:transform="toOptions"
+		:url="SEARCH_PEOPLE"
+		:searchParams="{ doctype, role: 'Editor' }"
+		:transform="toPersonOptions"
 		:extraOptions="knownSelected"
 		:placeholder="__('Add instructors')"
 		:aria-label="__('Instructors')"
@@ -47,7 +47,7 @@
 	</MultiLink>
 	<NewMemberModal
 		v-model="showMemberModal"
-		:defaultRoles="[memberRole]"
+		:defaultRoles="['course_creator']"
 		@created="onMemberCreated"
 	/>
 </template>
@@ -59,33 +59,16 @@ import MultiLink from '@/components/Controls/MultiLink.vue'
 import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
 import { missingRing } from '@/components/InlineEdit/fieldClasses'
 import { summarisePeople } from '@/utils/peopleSummary'
+import {
+	SEARCH_PEOPLE,
+	toPersonOptions,
+	type PeopleDoctype,
+	type PersonOption,
+} from '@/utils/people'
 
-interface PersonOption {
-	label: string
-	value: string
-	image: string
-}
-interface UserHit {
-	label?: string
-	value?: string
-	name?: string
-	user_image?: string
-	description?: string
-}
-
-/**
- * Instructors as avatars and a name summary, picked in place. `memberRole`
- * is the role a member created from the picker starts with.
- */
+/** Instructors as avatars and a name summary, picked in place. */
 defineOptions({ inheritAttrs: false })
-const props = withDefaults(
-	defineProps<{
-		memberRole: 'course_creator' | 'batch_evaluator'
-		missing?: boolean
-		roles?: string[]
-	}>(),
-	{ roles: () => ['Course Creator', 'Batch Evaluator'] }
-)
+const props = defineProps<{ doctype: PeopleDoctype; missing?: boolean }>()
 const instructors = defineModel<string[]>({ required: true })
 
 const MAX_VISIBLE_AVATARS = 3
@@ -94,25 +77,18 @@ const picker = useTemplateRef<{ reload: () => void }>('picker')
 const showMemberModal = ref(false)
 const known = ref(new Map<string, PersonOption>())
 
-function toOptions(rows: Record<string, unknown>[]): PersonOption[] {
-	return (rows as UserHit[]).map((row) => ({
-		label: row.label || row.description || row.value || row.name || '',
-		value: row.value || row.name || '',
-		image: row.user_image || '',
-	}))
-}
-
 // Saved instructors arrive as bare user ids; look up their names and avatars.
 const lookup = createResource({
-	url: 'lms.lms.api.search_users_by_role',
+	url: SEARCH_PEOPLE,
 	method: 'POST',
 	makeParams: () => ({
-		roles: JSON.stringify(props.roles),
+		doctype: props.doctype,
+		role: 'Editor',
 		names: JSON.stringify(instructors.value),
 	}),
-	onSuccess(rows: UserHit[]) {
+	onSuccess(rows: Record<string, unknown>[]) {
 		const next = new Map(known.value)
-		for (const option of toOptions(rows as Record<string, unknown>[])) {
+		for (const option of toPersonOptions(rows)) {
 			if (option.value) next.set(option.value, option)
 		}
 		known.value = next

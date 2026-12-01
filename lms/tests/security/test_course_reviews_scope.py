@@ -35,7 +35,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 			f"rev-author-{suffix}@example.com", "Rev", "Author", ["LMS Student"]
 		).name
 		cls.instructor = cls._create_user(
-			f"rev-instructor-{suffix}@example.com", "Rev", "Instructor", ["LMS Student"]
+			f"rev-instructor-{suffix}@example.com", "Rev", "Instructor", ["Course Creator"]
 		).name
 
 		cls.secret = f"SECRET REVIEW BODY {suffix}"
@@ -47,6 +47,9 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 			"guest": "Guest",
 			"student": cls.outsider,
 			"batch_evaluator": cls.evaluator,
+			"unlisted_course_creator": cls._create_user(
+				f"rev-creator-{suffix}@example.com", "Rev", "Creator", ["Course Creator"]
+			).name,
 		}
 
 	@classmethod
@@ -86,8 +89,8 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 
 	@GUEST_ACCESS_ON
 	def test_the_courses_own_instructor_still_reads_them(self) -> None:
-		"""CONTROL. can_modify_course is the same predicate its three siblings ask,
-		and an author carrying no LMS staff role passes it."""
+		"""CONTROL. can_author_course is the same predicate its three siblings ask, and
+		it passes for being listed on the course, not for the Course Creator role."""
 		self._as(self.instructor)
 		self.assertIn(self.secret, self._payload(self.draft))
 

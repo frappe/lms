@@ -20,6 +20,8 @@ const props = defineProps<{
 	quizzes?: number
 	hasVideo?: boolean
 	certificate?: 'free' | 'paid' | null
+	/** The certificate is issued after a 1-on-1 evaluation, not on completion. */
+	evaluated?: boolean
 }>()
 
 interface Fact {
@@ -66,10 +68,13 @@ const facts = computed<Fact[]>(() => {
 	if (props.certificate) {
 		list.push({
 			icon: 'lucide-award',
-			label:
-				props.certificate === 'paid'
-					? __('Paid certificate')
-					: __('Certificate of completion'),
+			label: props.evaluated
+				? props.certificate === 'paid'
+					? __('Paid certificate after a 1-on-1 evaluation')
+					: __('Certificate after a 1-on-1 evaluation')
+				: props.certificate === 'paid'
+				? __('Paid certificate')
+				: __('Certificate of completion'),
 		})
 	}
 	return list

@@ -34,7 +34,7 @@ export function chaptersToCreate(chapters: DraftChapter[]): DraftChapter[] {
 		.filter((chapter) => chapter.title || chapter.lessons.length)
 }
 
-function blankCourse(): Partial<LMSCourse> {
+function blankCourse(currency?: string): Partial<LMSCourse> {
 	const thumbnail = shuffleThumbnail()
 	return {
 		title: '',
@@ -48,6 +48,7 @@ function blankCourse(): Partial<LMSCourse> {
 		paid_course: 0,
 		enable_certification: 0,
 		paid_certificate: 0,
+		currency,
 	}
 }
 
@@ -72,9 +73,11 @@ async function createOutline(
  */
 export function useCourseDraft(
 	instructor: string | null,
-	onCreated: (name: string) => void
+	onCreated: (name: string) => void,
+	/** The primary currency a new course is priced in. */
+	currency?: string
 ): CourseDraft {
-	const doc = reactive(blankCourse())
+	const doc = reactive(blankCourse(currency))
 	const instructors = ref<string[]>(instructor ? [instructor] : [])
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })

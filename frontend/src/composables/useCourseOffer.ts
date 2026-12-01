@@ -1,9 +1,6 @@
 import { injectCourseForm } from '@/composables/useRecordForm'
-import { computed } from 'vue'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
-
-export type CertificateKind = 'none' | 'free' | 'paid'
 
 /**
  * What a course sells: its price and its certificate. One owner for the rules,
@@ -12,12 +9,6 @@ export type CertificateKind = 'none' | 'free' | 'paid'
 export function useCourseOffer() {
 	const { resource, markDirty, isMissing } = injectCourseForm()!
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
-
-	const certificate = computed<CertificateKind>(() => {
-		const doc = resource.doc
-		if (doc?.paid_certificate) return 'paid'
-		return doc?.enable_certification ? 'free' : 'none'
-	})
 
 	function setField(field: keyof LMSCourse, value: unknown): void {
 		if (!resource.doc) return
@@ -30,28 +21,36 @@ export function useCourseOffer() {
 		if (!doc) return
 		if (paid && !canSell()) return
 		doc.paid_course = paid ? 1 : 0
-		// The paid-certificate flow applies only to free courses.
+		// A paid course already charges, so its certificate is free.
 		if (paid) doc.paid_certificate = 0
 		markDirty()
 	}
 
-	function setCertificate(kind: CertificateKind): void {
+	/** Selling and evaluating are parts of the certificate, so they go with it. */
+	function setCertificate(on: boolean): void {
 		const doc = resource.doc
 		if (!doc) return
-		if (kind === 'paid' && !canSell()) return
-		doc.enable_certification = kind === 'free' ? 1 : 0
-		doc.paid_certificate = kind === 'paid' ? 1 : 0
+		doc.enable_certification = on ? 1 : 0
+		if (!on) {
+			doc.paid_certificate = 0
+			doc.evaluation = 0
+		}
 		markDirty()
+	}
+
+	function setPaidCertificate(paid: boolean): void {
+		if (paid && !canSell()) return
+		setField('paid_certificate', paid ? 1 : 0)
 	}
 
 	return {
 		resource,
 		markDirty,
 		isMissing,
-		certificate,
 		needsPaymentsApp,
 		setField,
 		setPaidCourse,
 		setCertificate,
+		setPaidCertificate,
 	}
 }

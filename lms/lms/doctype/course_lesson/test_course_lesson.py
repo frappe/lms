@@ -15,8 +15,8 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 	get_quiz_progress,
 	rename_settled_untitled_lessons,
 )
+from lms.lms.permissions import can_author_course
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import can_modify_course
 
 IGNORE_TEST_RECORD_DEPENDENCIES = ["Course Chapter", "LMS Course"]
 
@@ -776,7 +776,7 @@ class TestServeResourceAfterInstructorChange(BaseTestUtils):
 		)
 		frappe.set_user(user)
 		try:
-			self.assertFalse(can_modify_course(self.course), msg="fixture: the drop must have landed")
+			self.assertFalse(can_author_course(self.course), msg="fixture: the drop must have landed")
 		finally:
 			frappe.set_user("Administrator")
 
@@ -1245,7 +1245,7 @@ class TestServeResourceCoInstructorUpload(BaseTestUtils):
 		)
 		frappe.set_user(user)
 		try:
-			self.assertFalse(can_modify_course(self.course), msg="fixture: the drop must have landed")
+			self.assertFalse(can_author_course(self.course), msg="fixture: the drop must have landed")
 		finally:
 			frappe.set_user("Administrator")
 

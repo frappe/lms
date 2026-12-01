@@ -63,7 +63,7 @@
 				/>
 				<InstructorsField
 					v-model="form.instructors.value"
-					memberRole="course_creator"
+					doctype="LMS Course"
 					class="-mx-2"
 					:missing="isMissing?.('instructors')"
 					@update:modelValue="markDirty?.()"

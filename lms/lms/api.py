@@ -68,13 +68,17 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.people import is_grader
 from lms.lms.permissions import (
 	ASSESSMENT_DOCTYPES,
 	can_administer_assessment,
 	can_author_assessment,
+	can_author_course,
+	can_instruct_batch,
 	is_site_administrator,
 	stored_authors,
 )
+from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
@@ -83,8 +87,6 @@ from lms.lms.utils import (
 	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,
-	can_modify_batch,
-	can_modify_course,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
@@ -1562,7 +1564,7 @@ def delete_sidebar_item(webpage: str):
 @frappe.whitelist(methods=["POST"])
 def delete_lesson(lesson: str, chapter: str):
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this lesson."), frappe.PermissionError)
 
 	lessons = frappe.get_all(
@@ -1592,7 +1594,7 @@ def create_lesson(chapter: str, title: str | None = None, content: str | dict | 
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
 	if not course:
 		frappe.throw(_("Invalid chapter."))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to add a lesson."), frappe.PermissionError)
 
 	idx = frappe.db.count("Lesson Reference", {"parent": chapter}) + 1
@@ -1630,21 +1632,21 @@ def _new_lesson_title_max_length() -> int:
 @frappe.whitelist(methods=["POST"])
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_modify_course(source_course):
+	if not can_author_course(source_course):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	if sourceChapter != targetChapter:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
 		if not target_course:
 			frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	hasMoved = sourceChapter == targetChapter
 	target_course = source_course
 	if not hasMoved:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	update_source_chapter(lesson, sourceChapter, idx, hasMoved)
@@ -1709,7 +1711,7 @@ def update_index(lessons: list, chapter: str):
 def update_chapter_index(chapter: str, course: str, idx: int):
 	"""Update the index of a chapter within a course"""
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	chapters = frappe.get_all(
@@ -1915,7 +1917,9 @@ def save_certificate_details(
 			_("You are not the assigned evaluator for this course and batch."),
 			frappe.PermissionError,
 		)
-	evaluator = get_evaluator(course, batch_name) or frappe.session.user
+	# A Grader issues under their own name; a Moderator under the course's evaluator.
+	user = frappe.session.user
+	evaluator = user if is_grader(user, course, batch_name) else get_evaluator(course, batch_name) or user
 
 	frappe.db.get_value("User", member, "name", for_update=True)
 	certificate = frappe.db.get_value(
@@ -2179,7 +2183,7 @@ def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | No
 @frappe.whitelist(methods=["POST"])
 def delete_course(course: str):
 	_validate_name_type(course, _("Course"))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
 	_require_existing("LMS Course", course)
 	frappe.delete_doc("LMS Course", course)
@@ -2199,10 +2203,10 @@ def _require_existing(doctype: str, name: str):
 @frappe.whitelist(methods=["POST"])
 def delete_batch(batch: str):
 	_validate_name_type(batch, _("Batch"))
-	if not can_modify_batch(batch):
+	if not can_instruct_batch(batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
 	_require_existing("LMS Batch", batch)
-	# nosemgrep: lms-unjustified-ignore-permissions - can_modify_batch is the gate; a tagged Course Creator holds no delete DocPerm
+	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
@@ -2240,7 +2244,7 @@ def upsert_chapter(
 	if name is not None and not isinstance(name, str):
 		frappe.throw(_("name must be a string"))
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	values = frappe._dict({"title": title, "course": course, "is_scorm_package": is_scorm_package})
@@ -2492,7 +2496,7 @@ def add_lesson(title: str, chapter: str, course: str, idx: int):
 def delete_chapter(chapter: str):
 	_validate_name_type(chapter, _("Chapter"))
 	_require_existing("Course Chapter", chapter)
-	if not can_modify_course(frappe.db.get_value("Course Chapter", chapter, "course")):
+	if not can_author_course(frappe.db.get_value("Course Chapter", chapter, "course")):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
 	frappe.delete_doc("Course Chapter", chapter)
 
@@ -2716,6 +2720,7 @@ def get_notifications(filters: dict = None):
 	return hide_user_emails(notifications, "from_user")
 
 
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True)
 def get_lms_settings():
 	allowed_fields = [
@@ -2738,6 +2743,7 @@ def get_lms_settings():
 		settings[field] = frappe.get_cached_value("LMS Settings", None, field)
 
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
+	settings["primary_currency"] = get_primary_currency()
 
 	return settings
 
@@ -2874,27 +2880,32 @@ def get_certification_details(course: str) -> dict:
 	# meant to be visible. A course that doesn't exist isn't gated here.
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	course_exists = is_course_published is not None
-	if course_exists and not is_course_published and not can_modify_course(course) and not membership:
+	if course_exists and not is_course_published and not can_author_course(course) and not membership:
 		frappe.throw(_("You do not have permission to view this course."), frappe.PermissionError)
 
 	details = (
 		frappe.db.get_value(
 			"LMS Course",
 			course,
-			["title", "paid_certificate", "evaluator"],
+			["title", "paid_certificate", "evaluation", "evaluator"],
 			as_dict=1,
 		)
 		or frappe._dict()
 	)
 	certificate = get_latest_certificate(frappe.session.user, course)
-	# The page only needs to know an evaluator exists once the certificate has
-	# been paid for, so that is the gate rather than bare enrollment.
-	evaluator = details.evaluator if membership and membership.purchased_certificate else None
+	# A learner books once enrolled in an evaluated course, after buying the certificate if it is sold.
+	can_book_evaluation = bool(
+		membership
+		and details.evaluation
+		and (not details.paid_certificate or membership.purchased_certificate)
+	)
+	evaluator = details.evaluator if can_book_evaluation else None
 
 	return {
 		"title": details.title,
 		"membership": membership,
 		"paid_certificate": details.paid_certificate,
+		"can_book_evaluation": can_book_evaluation,
 		"has_evaluator": bool(evaluator),
 		"evaluator": evaluator if evaluator == frappe.session.user else None,
 		"certificate": certificate,
@@ -3137,9 +3148,9 @@ def create_meta_tag(tag_properties: dict):
 
 def validate_meta_data_permissions(meta_type: str, route: str):
 	if meta_type == "courses":
-		allowed = can_modify_course(route)
+		allowed = can_author_course(route)
 	elif meta_type == "batches":
-		allowed = can_modify_batch(route)
+		allowed = can_instruct_batch(route)
 	else:
 		allowed = False
 
@@ -3369,7 +3380,7 @@ def track_new_watch_time(lesson: str, video: dict):
 
 @frappe.whitelist()
 def get_course_progress_distribution(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access this course's progress data."), frappe.PermissionError
 		)
@@ -4364,7 +4375,7 @@ def delete_programming_exercise(exercise: str):
 
 @frappe.whitelist()
 def get_lesson_completion_stats(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access lesson completion stats."), frappe.PermissionError
 		)
@@ -4434,7 +4445,7 @@ def _average_watch_seconds(course: str) -> dict:
 def get_course_assessment_progress(course: str, member: str):
 	# The member must be this course's student: the course's assessments may be
 	# placed in other courses too, and their students' work is not this course's.
-	if not can_modify_course(course) or not frappe.db.exists(
+	if not can_author_course(course) or not frappe.db.exists(
 		"LMS Enrollment", {"course": course, "member": member}
 	):
 		frappe.throw(
@@ -4702,7 +4713,7 @@ def _author_rows(authors: list[str]) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def export_course_as_zip(course_name: str):
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	export_course_zip(course_name)
@@ -4713,7 +4724,7 @@ def export_course_as_zip(course_name: str):
 def export_course_as_file(course_name: str) -> str:
 	"""Export the course as a ZIP kept as a private File, and return its file_url, for a caller that
 	cannot take a download. The File is attached to nothing, so only the exporter can open it."""
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	return export_course_zip(course_name, as_file=True)
