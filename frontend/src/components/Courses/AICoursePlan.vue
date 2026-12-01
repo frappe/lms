@@ -128,7 +128,7 @@
 								{{ __('Material') }}
 							</h2>
 							<AddMaterialMenu
-								:ensureCourse="() => Promise.resolve(ai!.name)"
+								:ensureCourse="ensureCourse"
 								@changed="(sources) => (ai!.sources = sources)"
 							/>
 						</div>
@@ -143,7 +143,7 @@
 							:showAdd="false"
 							:files="ai.files"
 							:sources="ai.sources"
-							:ensureCourse="() => Promise.resolve(ai!.name)"
+							:ensureCourse="ensureCourse"
 							@changed="(sources) => (ai!.sources = sources)"
 						/>
 					</section>
@@ -272,6 +272,10 @@ const subtitleOf = (lesson: Record<string, any>): string => {
 		)
 	return __('How it went, and what is left')
 }
+
+// The course exists already; the material components take a getter because the new course
+// page makes its course on the first thing added. Defined here: templates have no Promise.
+const ensureCourse = () => Promise.resolve(ai.value!.name)
 
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {
