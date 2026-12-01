@@ -5,6 +5,7 @@ from frappe.search.sqlite_search import build_index_in_background
 
 from lms.lms.api import give_discussions_permission
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
+from lms.lms.sidebar import seed_sidebar_items
 
 LEGACY_USER_FIELDS = ["profile_complete"]
 
@@ -43,6 +44,7 @@ def ensure_course_progress_unique_constraint():
 
 
 def after_sync():
+	seed_sidebar_items()
 	create_lms_roles()
 	set_default_certificate_print_format()
 	give_lms_roles_to_admin()
