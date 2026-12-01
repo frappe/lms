@@ -30,12 +30,8 @@
 		</SettingRow>
 		<CountryPrices
 			v-if="doc.paid_course"
-			:prices="doc.prices"
-			:enabled="doc.enable_country_prices"
-			:amount="doc.course_price"
-			:currency="doc.currency"
-			@update:prices="(rows) => setField('prices', rows)"
-			@update:enabled="(on) => setField('enable_country_prices', on)"
+			v-bind="countryPrices"
+			v-on="countryPriceEvents"
 		/>
 	</SettingsGroup>
 
@@ -70,12 +66,8 @@
 				</SettingRow>
 				<CountryPrices
 					v-if="doc.paid_certificate"
-					:prices="doc.prices"
-					:enabled="doc.enable_country_prices"
-					:amount="doc.course_price"
-					:currency="doc.currency"
-					@update:prices="(rows) => setField('prices', rows)"
-					@update:enabled="(on) => setField('enable_country_prices', on)"
+					v-bind="countryPrices"
+					v-on="countryPriceEvents"
 				/>
 			</template>
 			<SettingSwitch
@@ -142,7 +134,21 @@ const {
 } = useCourseOffer()
 
 const doc = computed(() => resource.doc!)
-const hasGrader = computed(() => membersWith(doc.value.people, 'Grader').length > 0)
+// A course sells either itself or its certificate, both at course_price.
+const countryPrices = computed(() => ({
+	prices: doc.value.prices,
+	enabled: doc.value.enable_country_prices,
+	amount: doc.value.course_price,
+	currency: doc.value.currency,
+}))
+const countryPriceEvents = {
+	'update:prices': (rows: LMSCourse['prices']) => setField('prices', rows),
+	'update:enabled': (on: number | boolean | undefined) =>
+		setField('enable_country_prices', on),
+}
+const hasGrader = computed(
+	() => membersWith(doc.value.people, 'Grader').length > 0
+)
 
 type Flag = 'upcoming' | 'featured' | 'enforce_lesson_completion'
 

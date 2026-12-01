@@ -1,35 +1,60 @@
 <template>
 	<div class="flex flex-col gap-4 py-3 @lg:flex-row @lg:items-center @lg:gap-5">
-		<div class="relative w-full max-w-xs shrink-0 @lg:w-48">
-			<CourseThumbnail
-				class="grid aspect-video w-full place-items-center rounded-4"
-				:image="image"
-				:color="tint"
-				:icon="icon"
-				data-testid="thumbnail-preview"
-			/>
-			<Tooltip
-				v-if="image"
-				:text="
-					__(
-						'Without an image, or if it does not load, the card shows the colour and icon.'
-					)
-				"
-			>
-				<span
-					class="lucide-info absolute end-2 top-2 size-4 text-ink-gray-5"
-					:aria-label="__('How the thumbnail falls back')"
-					data-testid="thumbnail-info"
-					role="img"
-					tabindex="0"
+		<div class="flex w-full max-w-xs shrink-0 flex-col gap-2 @lg:w-48">
+			<div class="relative">
+				<CourseThumbnail
+					class="grid aspect-video w-full place-items-center rounded-4"
+					:image="image"
+					:color="tint"
+					:icon="icon"
+					data-testid="thumbnail-preview"
 				/>
-			</Tooltip>
+				<Tooltip
+					v-if="image"
+					:text="
+						__(
+							'Without an image, or if it does not load, the card shows the colour and icon.'
+						)
+					"
+				>
+					<span
+						class="lucide-info absolute end-2 top-2 size-4 text-ink-gray-5"
+						:aria-label="__('How the thumbnail falls back')"
+						data-testid="thumbnail-info"
+						role="img"
+						tabindex="0"
+					/>
+				</Tooltip>
+			</div>
+			<Button
+				class="w-full"
+				icon-left="lucide-upload"
+				:loading="uploading"
+				:label="image ? __('Replace image') : __('Upload image')"
+				data-testid="upload-image"
+				@click="input?.click()"
+			/>
+			<input
+				ref="input"
+				type="file"
+				:accept="IMAGE_ACCEPT"
+				class="hidden"
+				@change="onPick"
+			/>
+			<Button
+				v-if="image"
+				class="w-full"
+				variant="ghost"
+				icon-left="lucide-trash-2"
+				:label="__('Remove image')"
+				@click="image = ''"
+			/>
 		</div>
 
 		<div class="flex min-w-0 flex-1 flex-col gap-2">
-			<div ref="colourRow" class="flex items-center gap-2">
+			<div ref="colourRow" class="flex items-center gap-1">
 				<div
-					class="flex min-w-0 flex-1 items-center gap-1"
+					class="flex min-w-0 items-center gap-1"
 					role="group"
 					:aria-label="__('Thumbnail colour')"
 				>
@@ -46,7 +71,7 @@
 								variant="ghost"
 								:label="`+${moreColours.length}`"
 								icon-right="lucide-chevron-down"
-								:aria-label="__('More colours')"
+								:aria-label="__('{0} more colours').format(moreColours.length)"
 							/>
 						</template>
 						<template #default>
@@ -66,38 +91,14 @@
 						</template>
 					</Popover>
 				</div>
-				<div ref="actions" class="flex shrink-0 items-center gap-2">
-					<Tooltip :text="__('Shuffle')">
-						<Button
-							icon="lucide-shuffle"
-							:aria-label="__('Shuffle')"
-							@click="shuffle"
-						/>
-					</Tooltip>
-					<Tooltip :text="image ? __('Replace image') : __('Upload image')">
-						<Button
-							icon="lucide-image-plus"
-							:loading="uploading"
-							:aria-label="image ? __('Replace image') : __('Upload image')"
-							data-testid="upload-image"
-							@click="input?.click()"
-						/>
-					</Tooltip>
-					<Tooltip v-if="image" :text="__('Remove image')">
-						<Button
-							icon="lucide-trash-2"
-							:aria-label="__('Remove image')"
-							@click="image = ''"
-						/>
-					</Tooltip>
-					<input
-						ref="input"
-						type="file"
-						:accept="IMAGE_ACCEPT"
-						class="hidden"
-						@change="onPick"
+				<Tooltip :text="__('Shuffle')">
+					<Button
+						class="shrink-0"
+						icon="lucide-shuffle"
+						:aria-label="__('Shuffle')"
+						@click="shuffle"
 					/>
-				</div>
+				</Tooltip>
 			</div>
 
 			<div ref="row" class="flex min-w-0 items-center gap-1">
@@ -195,19 +196,19 @@ const isPicked = (color: string): boolean =>
 	(tint.value || '').toLowerCase() === color
 
 const COLOURS = Object.keys(COURSE_SWATCHES)
-const SWATCH = 36
-const MORE = 68
+// Widths include the gap-1 after each item.
+const SWATCH_GAP = 4
+const SWATCH = 32 + SWATCH_GAP // size-8 swatch button
+const MORE = 68 // the "+N ⌄" button
+const SHUFFLE = 28 // the shuffle button, after the last colour's gap
 
 const { width: colourRowWidth } = useElementSize(
 	useTemplateRef<HTMLElement>('colourRow')
 )
-const { width: actionsWidth } = useElementSize(
-	useTemplateRef<HTMLElement>('actions')
-)
 
-/** As many colours as fit beside the actions; the rest go in a +N menu, the picked one always shown. */
+/** As many colours as fit before the shuffle button; the rest go in a +N menu, the picked one always shown. */
 const quickColours = computed<string[]>(() => {
-	const room = colourRowWidth.value - actionsWidth.value - 8 + 4
+	const room = colourRowWidth.value - SHUFFLE
 	if (!colourRowWidth.value || room >= COLOURS.length * SWATCH) return COLOURS
 	const count = Math.max(Math.floor((room - MORE) / SWATCH), 1)
 	const first = COLOURS.slice(0, count)
