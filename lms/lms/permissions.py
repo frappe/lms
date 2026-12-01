@@ -19,8 +19,6 @@ from pypika.terms import LiteralValue
 
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role
 from lms.lms.utils import (
-	can_modify_batch,
-	can_modify_course,
 	get_membership,
 	guest_access_allowed,
 	has_moderator_role,
@@ -48,20 +46,17 @@ COURSE_RECORD_MEMBER_FIELDS = {
 
 
 def can_author_course(course: str, *, user: str | None = None) -> bool:
-	"""``can_modify_course`` for an explicit user: a site administrator, a Moderator, or a
-	Course Instructor row."""
-	if not isinstance(course, str) or not course:
-		return False
-	if is_site_administrator(user):
-		return True
-
-	original_user = frappe.session.user
-	try:
-		# can_modify_course reads session.user and takes no user argument.
-		frappe.session.user = user or original_user
-		return bool(can_modify_course(course))
-	finally:
-		frappe.session.user = original_user
+	"""Who edits a course: a site administrator, a Moderator, its owner or an Editor
+	(mirrored into Course Instructor)."""
+	user = user or frappe.session.user
+	return owns("LMS Course", course, user=user) or (
+		isinstance(course, str)
+		and bool(
+			frappe.db.exists(
+				"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
+			)
+		)
+	)
 
 
 def can_access_course(course: str, *, user: str | None = None) -> bool:
@@ -189,6 +184,11 @@ def can_author_batch(batch: str | None, *, user: str | None = None) -> bool:
 	)
 
 
+def can_grade(user: str | None = None) -> bool:
+	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
+	return "Batch Evaluator" in frappe.get_roles(user or frappe.session.user)
+
+
 def can_instruct_batch(batch: str | None, *, user: str | None = None) -> bool:
 	"""Who edits the batch: its owner or an Editor (mirrored into Course Instructor)."""
 	user = user or frappe.session.user
@@ -216,14 +216,9 @@ def staffs_without_owning(doctype: str, name: str | None, *, user: str | None = 
 		return isinstance(name, str) and bool(
 			frappe.db.exists("Course Instructor", {"parent": name, "parenttype": doctype, "instructor": user})
 		)
-	if not _exists_batch(name):
-		return False
-	roles = frappe.get_all(
-		"LMS Role Assignment",
-		filters={"parenttype": doctype, "parent": name, "parentfield": "people", "member": user},
-		pluck="role",
+	return _exists_batch(name) and (
+		has_role(doctype, name, EDITOR, user) or has_role(doctype, name, GRADER, user)
 	)
-	return EDITOR in roles or GRADER in roles
 
 
 def owns(doctype: str, name: str | None, *, user: str | None = None) -> bool:
@@ -275,7 +270,7 @@ def authored_batch_condition(field, user: str):
 	)
 	return (
 		field.isin(_taught("LMS Batch", user))
-		| field.isin(_evaluator_batches(user))
+		| field.isin(_role_parents("LMS Batch", GRADER, user))
 		| field.isin(_role_parents("LMS Batch", LIVE_CLASS_CONDUCTOR, user))
 		| field.isin(owned)
 	)
@@ -1079,7 +1074,10 @@ def _evaluated_courses(user: str):
 		.join(batch)
 		.on(batch.name == batch_course.parent)
 		.select(batch_course.course)
-		.where(batch_course.parent.isin(_evaluator_batches(user)) & (batch_course.parenttype == "LMS Batch"))
+		.where(
+			batch_course.parent.isin(_role_parents("LMS Batch", GRADER, user))
+			& (batch_course.parenttype == "LMS Batch")
+		)
 	)
 
 
@@ -1103,11 +1101,7 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 	instructor = frappe.qb.DocType("Course Instructor")
 	if _taught("LMS Batch", user).where(instructor.parent.isin(batches)).run(pluck=True):
 		return True
-	if frappe.get_all(
-		"LMS Role Assignment",
-		filters={"member": user, "role": GRADER, "parenttype": "LMS Batch", "parent": ("in", batches)},
-		limit=1,
-	):
+	if set(batches) & set(_role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True
 	if not include_members:
 		return False
@@ -1342,7 +1336,7 @@ def _evaluated_batch_course_submissions(doctype: str, user: str):
 		.on(
 			(batch_course.parent == enrollment.batch)
 			& (batch_course.parenttype == "LMS Batch")
-			& batch_course.parent.isin(_evaluator_batches(user))
+			& batch_course.parent.isin(_role_parents("LMS Batch", GRADER, user))
 		)
 		.join(batch)
 		.on(batch.name == batch_course.parent)
@@ -1447,7 +1441,7 @@ def _through_a_batch(doctype: str, assessment_doctype: str, field: str, user: st
 		.select(reviewed.name)
 		.where(
 			enrollment.batch.isin(_taught("LMS Batch", user))
-			| enrollment.batch.isin(_evaluator_batches(user))
+			| enrollment.batch.isin(_role_parents("LMS Batch", GRADER, user))
 		)
 	)
 
@@ -1522,7 +1516,7 @@ def _member_in_a_staffed_batch(member: str, user: str, batches: list | None = No
 		return False
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	staffed = enrollment.batch.isin(_taught("LMS Batch", user)) | enrollment.batch.isin(
-		_evaluator_batches(user)
+		_role_parents("LMS Batch", GRADER, user)
 	)
 	query = (
 		frappe.qb.from_(enrollment)
@@ -1597,18 +1591,7 @@ def _graded_courses(user: str, courses: set) -> set:
 	"""Which of `courses` `user` is a Grader of."""
 	if not courses:
 		return set()
-	return set(
-		frappe.get_all(
-			"LMS Role Assignment",
-			filters={
-				"parent": ("in", list(courses)),
-				"parenttype": "LMS Course",
-				"role": GRADER,
-				"member": user,
-			},
-			pluck="parent",
-		)
-	)
+	return set(courses) & set(_role_parents("LMS Course", GRADER, user).run(pluck=True))
 
 
 def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_members: bool) -> Bracket:
@@ -1758,7 +1741,9 @@ def _batch_condition(doctype: str, assessment, user: str, *, include_members: bo
 	nothing here either."""
 	la = frappe.qb.DocType("LMS Assessment")
 	batch = frappe.qb.DocType("LMS Batch")
-	reach = la.parent.isin(_taught("LMS Batch", user)) | la.parent.isin(_evaluator_batches(user))
+	reach = la.parent.isin(_taught("LMS Batch", user)) | la.parent.isin(
+		_role_parents("LMS Batch", GRADER, user)
+	)
 	if include_members:
 		enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 		member_batches = (
@@ -1776,11 +1761,6 @@ def _batch_condition(doctype: str, assessment, user: str, *, include_members: bo
 		.where((la.assessment_type == LiteralValue(frappe.db.escape(doctype))) & reach)
 	)
 	return assessment.name.isin(subquery)
-
-
-def _evaluator_batches(user: str):
-	"""Batches `user` is a Grader of, as a subquery."""
-	return _role_parents("LMS Batch", GRADER, user)
 
 
 def _role_parents(doctype: str, role: str, user: str):

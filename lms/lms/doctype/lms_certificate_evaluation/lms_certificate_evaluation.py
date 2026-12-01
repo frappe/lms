@@ -9,6 +9,7 @@ from frappe.query_builder import Bracket
 from pypika.terms import LiteralValue
 
 from lms.lms.people import is_grader
+from lms.lms.permissions import can_grade
 from lms.lms.utils import has_moderator_role
 
 
@@ -89,7 +90,7 @@ def can_evaluate(user: str, member: str, course: str, batch_name: str | None = N
 	request. Either way only a Batch Evaluator grades."""
 	if is_grader(user, course, batch_name):
 		return True
-	if not (member and course) or "Batch Evaluator" not in frappe.get_roles(user):
+	if not (member and course) or not can_grade(user):
 		return False
 	return bool(
 		frappe.db.exists(

@@ -11,7 +11,7 @@ from lms.tests.security.test_chapter_scorm_field_scope import (
 )
 
 AUTHORING_ACTORS = ("creator", "moderator")
-WITHHELD_ACTORS = ("guest", "outsider", "learner", "manager")
+WITHHELD_ACTORS = ("guest", "outsider", "learner")
 
 ABSENT = "<absent>"
 
@@ -115,11 +115,10 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 		self.assertNotIn("launch_file", row)
 
 	def test_a_system_manager_keeps_every_read_it_already_held(self):
-		"""can_modify_course is False for a System Manager who is neither a Moderator nor
-		listed on the course, so the outline withholds — and costs them nothing: their
-		permlevel-1 row still carries the field on the document and list reads."""
+		"""A System Manager authors every course (can_author_course), so the outline
+		serves them the package record their document and list reads already carry."""
 		for row in self._scorm_rows("manager"):
-			self.assertIsNone(row.scorm_package)
+			self.assertEqual(row.scorm_package.get("name"), self.package)
 
 		frappe.set_user(self.manager.name)
 		try:

@@ -8,12 +8,10 @@ from frappe.model.document import Document
 from frappe.utils import validate_url
 
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.permissions import can_access_assessment
+from lms.lms.people import ADMIN_SITE_ROLES
+from lms.lms.permissions import can_access_assessment, can_grade
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
-
-# Only evaluators grade; a Course Creator reads and manages submissions but grades none.
-GRADING_ROLES = {"Moderator", "System Manager", "Batch Evaluator"}
 
 # The files an Audio assignment's player can play, as frontend/src/utils/audio.ts lists them.
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".m4a", ".aac")
@@ -89,7 +87,7 @@ class LMSAssignmentSubmission(Document):
 		are reset to their defaults; on update they are reverted to the stored values.
 		"""
 		roles = set(frappe.get_roles())
-		if GRADING_ROLES & roles:
+		if can_grade() or ADMIN_SITE_ROLES & roles:
 			return
 
 		# Revert grading fields to their stored values on update, or to safe defaults on

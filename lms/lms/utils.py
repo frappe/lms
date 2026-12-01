@@ -4270,14 +4270,10 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 
 
 def can_modify_course(course: str) -> bool:
-	"""A Moderator, the owner, or an Editor (mirrored into Course Instructor)."""
-	is_instructor = frappe.db.exists(
-		"Course Instructor",
-		{"instructor": frappe.session.user, "parent": course, "parenttype": "LMS Course"},
-	)
-	from lms.lms.permissions import is_record_owner
+	"""permissions.can_author_course for the session user."""
+	from lms.lms.permissions import can_author_course
 
-	return bool(has_moderator_role() or is_instructor or is_record_owner("LMS Course", course))
+	return can_author_course(course)
 
 
 def views_as_author(course: str) -> bool:
@@ -4295,17 +4291,10 @@ def hides_own_enrollment(course: str, member: str | None = None) -> bool:
 
 
 def can_modify_batch(batch: str) -> bool:
-	is_instructor = frappe.db.exists(
-		"Course Instructor",
-		{
-			"instructor": frappe.session.user,
-			"parent": batch,
-			"parenttype": "LMS Batch",
-		},
-	)
-	from lms.lms.permissions import is_record_owner
+	"""permissions.can_instruct_batch for the session user."""
+	from lms.lms.permissions import can_instruct_batch
 
-	return bool(has_moderator_role() or is_instructor or is_record_owner("LMS Batch", batch))
+	return can_instruct_batch(batch)
 
 
 def has_lms_role():
