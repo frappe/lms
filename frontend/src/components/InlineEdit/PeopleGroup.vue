@@ -54,7 +54,7 @@
 				doctype="User"
 				:url="SEARCH_PEOPLE"
 				:searchParams="{ doctype }"
-				:transform="toOptions"
+				:transform="toPersonOptions"
 				:placeholder="__('Search people')"
 				:aria-label="__('Add someone')"
 				class="w-fit"
@@ -92,8 +92,8 @@ import {
 	ROLES,
 	SEARCH_PEOPLE,
 	withRoles,
+	toPersonOptions,
 	type PeopleDoctype,
-	type PersonHit,
 	type PersonRow,
 } from '@/utils/people'
 import type { PeopleRole } from '@/types/lms/LMSRoleAssignment'
@@ -181,12 +181,6 @@ async function setMembers(next: string[]): Promise<void> {
 	people.value = rows
 }
 
-const toOptions = (rows: Record<string, unknown>[]) =>
-	(rows as unknown as PersonHit[]).map((row) => ({
-		label: row.full_name || row.name,
-		value: row.name,
-	}))
-
 const ownerQuery = ref('')
 const ownerSearch = createResource({
 	url: SEARCH_PEOPLE,
@@ -195,7 +189,7 @@ const ownerSearch = createResource({
 		role: 'owner',
 		txt: ownerQuery.value,
 	}),
-	transform: toOptions,
+	transform: toPersonOptions,
 }) as Resource<{ value: string; label: string }[] | null>
 watch(ownerQuery, useDebounceFn(ownerSearch.reload, 300))
 

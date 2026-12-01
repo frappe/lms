@@ -5,7 +5,7 @@
 		doctype="User"
 		:url="SEARCH_PEOPLE"
 		:searchParams="{ doctype, role: 'Editor' }"
-		:transform="toOptions"
+		:transform="toPersonOptions"
 		:extraOptions="knownSelected"
 		:placeholder="__('Add instructors')"
 		:aria-label="__('Instructors')"
@@ -61,15 +61,10 @@ import { missingRing } from '@/components/InlineEdit/fieldClasses'
 import { summarisePeople } from '@/utils/peopleSummary'
 import {
 	SEARCH_PEOPLE,
+	toPersonOptions,
 	type PeopleDoctype,
-	type PersonHit,
+	type PersonOption,
 } from '@/utils/people'
-
-interface PersonOption {
-	label: string
-	value: string
-	image: string
-}
 
 /** Instructors as avatars and a name summary, picked in place. */
 defineOptions({ inheritAttrs: false })
@@ -82,14 +77,6 @@ const picker = useTemplateRef<{ reload: () => void }>('picker')
 const showMemberModal = ref(false)
 const known = ref(new Map<string, PersonOption>())
 
-function toOptions(rows: Record<string, unknown>[]): PersonOption[] {
-	return (rows as unknown as PersonHit[]).map((row) => ({
-		label: row.full_name || row.name,
-		value: row.name,
-		image: row.user_image || '',
-	}))
-}
-
 // Saved instructors arrive as bare user ids; look up their names and avatars.
 const lookup = createResource({
 	url: SEARCH_PEOPLE,
@@ -101,7 +88,7 @@ const lookup = createResource({
 	}),
 	onSuccess(rows: Record<string, unknown>[]) {
 		const next = new Map(known.value)
-		for (const option of toOptions(rows)) {
+		for (const option of toPersonOptions(rows)) {
 			if (option.value) next.set(option.value, option)
 		}
 		known.value = next
