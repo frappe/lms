@@ -10,7 +10,7 @@ import {
 	type RecordForm,
 } from '@/composables/useRecordForm'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
-import { membersWith, withMembers } from '@/utils/people'
+import { editorsOf } from '@/utils/people'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type {
 	CourseDetails,
@@ -53,18 +53,7 @@ export function useCourseForm(
 	}) as Resource<LMSCourse | null>
 
 	const isDirty = ref<boolean>(false)
-	// The instructors learners see are the Editors in People, which owns them.
-	const instructors = computed<string[]>({
-		get: () => membersWith(resource.doc?.people, 'Editor'),
-		set: (editors) => {
-			if (resource.doc)
-				resource.doc.people = withMembers(
-					resource.doc.people,
-					'Editor',
-					editors
-				)
-		},
-	})
+	const instructors = editorsOf(() => resource.doc)
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })
 	// Set while server data is applied, so it does not arm autosave.

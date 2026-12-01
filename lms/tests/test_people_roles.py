@@ -7,7 +7,14 @@ from frappe.utils import add_days, nowdate
 from lms.lms.doctype.lms_batch.lms_batch import check_can_schedule_live_class
 from lms.lms.doctype.lms_certificate.lms_certificate import authors_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, change_owner, is_grader
+from lms.lms.people import (
+	EDITOR,
+	GRADER,
+	LIVE_CLASS_CONDUCTOR,
+	change_owner,
+	get_people_details,
+	is_grader,
+)
 from lms.lms.permissions import can_author_course
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0.move_instructors_and_evaluators_to_people import execute as migrate_people
@@ -150,6 +157,17 @@ class TestPeopleRoles(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			change_owner("LMS Batch", batch.name, self.editor)
 		change_owner("LMS Batch", batch.name, self.grader)
+
+	def test_people_details_list_the_roles_each_person_may_hold(self):
+		manager = self._create_user(
+			f"ppl-sm-{frappe.generate_hash(length=6)}@example.com", "Sys", "Man", ["System Manager"]
+		).name
+		details = {
+			row.name: row.eligible_roles for row in get_people_details([self.editor, self.grader, manager])
+		}
+		self.assertEqual(details[self.editor], [EDITOR, LIVE_CLASS_CONDUCTOR])
+		self.assertEqual(details[self.grader], [GRADER, LIVE_CLASS_CONDUCTOR])
+		self.assertEqual(details[manager], [EDITOR, GRADER, LIVE_CLASS_CONDUCTOR])
 
 	def test_editors_and_conductors_run_live_classes_and_graders_do_not(self):
 		batch = self.make_batch(published=1)
