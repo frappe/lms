@@ -117,7 +117,7 @@
 										(file) =>
 											validateFile(
 												file,
-												true,
+												false,
 												assignment.data?.type === 'Video'
 													? 'assignment-video'
 													: (assignment.data?.type ?? '').toLowerCase()
@@ -126,7 +126,7 @@
 									@success="(file) => saveSubmission(file)"
 								>
 									<template
-										#default="{ uploading, progress, openFileSelector }"
+										#default="{ uploading, progress, openFileSelector, error }"
 									>
 										<Button
 											variant="outline"
@@ -140,6 +140,7 @@
 													: __('Upload File')
 											}}
 										</Button>
+										<ErrorMessage :message="error ?? undefined" class="mt-2" />
 									</template>
 								</FileUploader>
 							</AssignmentUploadPrompt>
@@ -295,6 +296,7 @@ import {
 	call,
 	createResource,
 	createDocumentResource,
+	ErrorMessage,
 	FileUploader,
 	FormControl,
 	Skeleton,
