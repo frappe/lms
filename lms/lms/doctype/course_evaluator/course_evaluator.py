@@ -112,12 +112,15 @@ def get_open_slots(evaluator: str, start_date, end_date) -> list:
 	return remove_booked_slots(all_slots, get_booked_slots(evaluator, start_date, end_date))
 
 
-def get_free_grader(course: str, batch: str | None, date, start_time) -> str | None:
+def get_free_grader(course: str, batch: str | None, date, start_time, end_time) -> str | None:
 	"""The first Grader free at this slot, else the default evaluator so the slot
 	checks name who is busy."""
 	for evaluator in get_schedulable_graders(course, batch):
 		for slot in get_open_slots(evaluator, date, date):
-			if get_time(slot.start_time) == get_time(start_time):
+			if (get_time(slot.start_time), get_time(slot.end_time)) == (
+				get_time(start_time),
+				get_time(end_time),
+			):
 				return evaluator
 	return get_evaluator(course, batch)
 
