@@ -42,7 +42,7 @@ class LMSEnrollment(Document):
 			return
 
 		previous = None if self.is_new() else self.get_doc_before_save()
-		defaults = {"progress": 0, "purchased_certificate": 0}
+		defaults = {"progress": 0, "purchased_certificate": 0, **AI_COURSE_DEFAULTS}
 		for field, default in defaults.items():
 			setattr(self, field, previous.get(field) if previous else default)
 
@@ -139,6 +139,21 @@ class LMSEnrollment(Document):
 
 			if not payment:
 				frappe.throw(_("You need to complete the payment for this course before enrolling."))
+
+
+# What an AI course records about a learner: written by the server as they learn, never by them.
+AI_COURSE_DEFAULTS = {
+	"due_date": None,
+	"score": 0,
+	"started_on": None,
+	"passed_on": None,
+	"acknowledged_on": None,
+	"signed_off_by": None,
+	"is_preview": 0,
+	"tutor_session": None,
+	"tutor_persona": None,
+	"learner_situations": None,
+}
 
 
 class AlreadyEnrolledError(frappe.ValidationError):

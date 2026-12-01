@@ -7,7 +7,17 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, today
 
-from lms.lms.ai import characters, ideas, material, one_question, openings, owner, setup, situations
+from lms.lms.ai import (
+	characters,
+	ideas,
+	learner,
+	material,
+	one_question,
+	openings,
+	owner,
+	setup,
+	situations,
+)
 
 PRACTICE_TYPES = ("Scenario", "Check", "Role-play")
 
@@ -523,6 +533,22 @@ def start_teaching(assignment_name: str, index: int) -> str:
 
 
 def _open_lesson(assignment, activity, content: dict):
+	goal = frappe.get_doc("LMS Goal", assignment.goal)
+	return open_tutor(
+		goal,
+		assignment.member,
+		activity.title,
+		ideas.key_ideas(goal),
+		_practice_tests(goal),
+		situations.recall(assignment),
+	)
+
+
+def open_tutor(
+	goal, member: str, title: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
+):
+	"""Open Lumi's teaching session with its brief. `goal` is a skill, or a course read through
+	owner.View, so both answer to the same field names."""
 	from frappe.flow.lib.session import new_session
 
 	if not frappe.db.exists("Flow Agent", setup.TUTOR):
@@ -532,22 +558,19 @@ def _open_lesson(assignment, activity, content: dict):
 			setup.ensure_agents()
 		finally:
 			# nosemgrep: frappe-setuser - restores the learner after a system step
-			frappe.set_user(assignment.member)
-	goal = frappe.get_doc("LMS Goal", assignment.goal)
-	passages = _idea_passages(goal)
-	session = new_session(setup.TUTOR, title=activity.title, approval_mode="Auto-approve")
+			frappe.set_user(member)
+	passages = _idea_passages(goal, key_ideas)
+	session = new_session(setup.TUTOR, title=title, approval_mode="Auto-approve")
 	session.chat(
 		"BRIEF\n"
 		+ json.dumps(
 			{
 				"your_name": characters.TUTOR_NAME,
-				"learner_first_name": (
-					frappe.db.get_value("User", assignment.member, "first_name") or ""
-				).strip(),
+				"learner_first_name": (frappe.db.get_value("User", member, "first_name") or "").strip(),
 				"they_need_to_be_able_to": goal.learner_outcome or goal.title,
 				"has_material": has_material(goal.name),
 				"cite_sources": cites_sources(goal),
-				"their_situations": situations.recall(assignment),
+				"their_situations": their_situations,
 				"key_ideas": [
 					{
 						"idea": idea["idea"],
@@ -555,9 +578,9 @@ def _open_lesson(assignment, activity, content: dict):
 						"body": idea["body"],
 						"from_the_material": passages.get(idea["idea"], []),
 					}
-					for idea in ideas.key_ideas(goal)
+					for idea in key_ideas
 				],
-				"what_the_practice_after_this_tests": _practice_tests(goal),
+				"what_the_practice_after_this_tests": practice,
 			}
 		)
 	)
@@ -569,18 +592,19 @@ PASSAGE_CHARS = 900
 PASSAGES_PER_IDEA = 2
 
 
-def _idea_passages(goal) -> dict[int, list[str]]:
+def _idea_passages(goal, key_ideas: list[dict]) -> dict[int, list[str]]:
 	"""What the material says for each key idea. Lumi searched for it mid-lesson, and every
 	search made the learner wait, so it is found once per plan, before the lesson, and kept."""
 	if not has_material(goal.name):
 		return {}
-	key = f"lms:idea-passages:{goal.name}:{goal.modified}"
+	headings = "|".join(idea["heading"] or "" for idea in key_ideas)
+	key = f"lms:idea-passages:{goal.name}:{goal.modified}:{frappe.generate_hash(headings, 10)}"
 	found = frappe.cache.get_value(key)
 	if found is None:
 		from lms.lms.ai.tools import _search
 
 		found = {}
-		for idea in ideas.key_ideas(goal):
+		for idea in key_ideas:
 			hits = _search(goal.knowledge_base, f"{idea['heading']}. {idea['body']}")[:PASSAGES_PER_IDEA]
 			found[idea["idea"]] = [f"[{hit['source']}] {hit['content'][:PASSAGE_CHARS]}" for hit in hits]
 		frappe.cache.set_value(key, found, expires_in_sec=7 * 24 * 60 * 60)
@@ -590,28 +614,42 @@ def _idea_passages(goal) -> dict[int, list[str]]:
 def _practice_tests(goal) -> dict:
 	"""What the role-play and the check after the lesson ask of the learner, so the lesson
 	teaches it first."""
-	tests: dict = {}
+	roleplays, questions = [], []
 	for row in goal.activities:
 		content = json.loads(row.content or "{}")
 		if row.activity_type == "Role-play":
-			tests.setdefault("role_plays", []).append(
-				{
-					"task": content.get("learner_task"),
-					"graded_on": [
-						f"{c.get('criterion')}: {c.get('good')}" for c in content.get("rubric") or []
-					],
-				}
-			)
+			roleplays.append(content)
 		elif row.activity_type == "Check":
-			tests.setdefault("check_questions", []).extend(
-				f"{q.get('question')} Answer: {q['options'][q['answer_index']]}"
-				for q in content.get("questions") or []
-				if q.get("options") and 0 <= cint(q.get("answer_index")) < len(q["options"])
-			)
+			questions += content.get("questions") or []
+	return practice_tests(roleplays, questions)
+
+
+def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
+	"""The role-plays' tasks and rubrics, and each check question with its answer."""
+	tests: dict = {}
+	if roleplays:
+		tests["role_plays"] = [
+			{
+				"task": content.get("learner_task"),
+				"graded_on": [f"{c.get('criterion')}: {c.get('good')}" for c in content.get("rubric") or []],
+			}
+			for content in roleplays
+		]
+	answered = [
+		f"{q.get('question')} Answer: {q['options'][q['answer_index']]}"
+		for q in questions
+		if q.get("options") and 0 <= cint(q.get("answer_index")) < len(q["options"])
+	]
+	if answered:
+		tests["check_questions"] = answered
 	return tests
 
 
 def finish_teaching(session_name: str, user: str, summary: str) -> None:
+	if name := frappe.db.get_value("LMS Lesson Evidence", {"flow_session": session_name, "member": user}):
+		from lms.lms.ai import course_learning
+
+		return course_learning.finish_teaching(name, summary)
 	name = frappe.db.get_value("LMS Goal Evidence", {"flow_session": session_name, "member": user})
 	if not name:
 		frappe.throw(_("This conversation is not a lesson."), frappe.PermissionError)
@@ -664,6 +702,10 @@ def finish_roleplay(assignment_name: str, index: int) -> None:
 
 
 def record_grade(evidence_name: str, score: int, passed: bool, criteria: list, feedback: str) -> None:
+	if frappe.db.exists("LMS Lesson Evidence", evidence_name):
+		from lms.lms.ai import course_learning
+
+		return course_learning.record_grade(evidence_name, score, criteria, feedback)
 	evidence = frappe.get_doc("LMS Goal Evidence", evidence_name)
 	score = max(0, min(100, cint(score)))
 	_row, content = _activity(evidence.goal, evidence.activity_index)
@@ -1030,16 +1072,10 @@ def roleplay_reply(session: str, message: str) -> dict:
 	"""Send the learner's reply to a role-play, marking their last one so the character closes."""
 	from frappe.flow.api.api import run
 
-	row = frappe.db.get_value(
-		"LMS Goal Evidence",
-		{"flow_session": session, "member": frappe.session.user},
-		["goal", "activity_index"],
-		as_dict=True,
-	)
-	if not row or row.activity_index < 0:
+	conversation = learner.for_session(session, frappe.session.user, kind="roleplay")
+	if not conversation:
 		frappe.throw(_("This conversation is not one of your role-plays."), frappe.PermissionError)
-	activities = frappe.get_doc("LMS Goal", row.goal).activities
-	content = json.loads(activities[row.activity_index].content or "{}")
+	content = conversation.content
 	said = [turn["text"] for turn in _transcript(session) if turn["speaker"] == "Learner"]
 	replies = sum(1 for text in said if counts_as_reply(text))
 	limit = roleplay_reply_cap(content)
@@ -1084,7 +1120,7 @@ def lesson_reply(session: str, message: str) -> dict:
 
 	from lms.lms.ai.tools import free_turn_moment
 
-	if not frappe.db.exists("LMS Goal Evidence", {"flow_session": session, "member": frappe.session.user}):
+	if not learner.for_session(session, frappe.session.user):
 		frappe.throw(_("This conversation is not one of your lessons."), frappe.PermissionError)
 	free_turn_moment(session)
 	if message.strip() == KEEP_GOING:
@@ -1103,12 +1139,8 @@ def checked_turn(session: str) -> dict:
 
 def _stalled(session: str, shown: dict[str, str]) -> bool:
 	"""Whether the latest turn of a lesson still being taught left the learner nothing to answer."""
-	evidence = frappe.db.get_value(
-		"LMS Goal Evidence",
-		{"flow_session": session, "activity_type": "Lesson"},
-		"status",
-	)
-	if evidence is None or evidence == "Graded":
+	conversation = learner.for_session(session, kind="lumi")
+	if not conversation or conversation.status == "Graded":
 		return False
 	rows = frappe.get_all(
 		"Flow Session Message",
@@ -1159,27 +1191,17 @@ def spoken_names(session: str, user: str) -> list[str]:
 
 
 def _conversation_words(session: str, user: str, names_only: bool = False) -> list[str]:
-	row = frappe.db.get_value(
-		"LMS Goal Evidence",
-		{"flow_session": session, "member": user},
-		["goal", "activity_index"],
-		as_dict=True,
-	)
-	if not row:
+	conversation = learner.for_session(session, user)
+	if not conversation:
 		return []
-	goal = frappe.get_doc("LMS Goal", row.goal)
-	key_ideas = ideas.key_ideas(goal)
+	key_ideas = conversation.key_ideas
 	# The names the material uses come first: without them Whisper hears "Frappe" as "Flappy".
 	words = proper_names([f"{idea['heading']}. {idea['body'] or ''}" for idea in key_ideas])
 	if not names_only:
-		words += [goal.title]
+		words += [owner.get_value(conversation.owner, "title")]
 		words += [idea["heading"] for idea in key_ideas]
-	activities = goal.activities or []
-	if 0 <= (row.activity_index or 0) < len(activities):
-		content = characters.name_cast(json.loads(activities[row.activity_index].content or "{}"))
-		words += (
-			[content.get("character")] if names_only else [content.get("character"), content.get("setting")]
-		)
+	content = conversation.content
+	words += [content.get("character")] if names_only else [content.get("character"), content.get("setting")]
 	words += [member.get("name") for member in characters.CAST.values()]
 	return list(dict.fromkeys(word.strip().rstrip(".") for word in words if word))
 

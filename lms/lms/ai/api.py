@@ -9,18 +9,22 @@ from frappe.utils import cint, flt
 
 from lms.lms.ai import (
 	connect,
+	course_learning,
 	course_material,
+	course_plan,
 	find_material,
 	goals,
 	ideas,
 	material,
 	outcome,
+	owner,
 	reset,
 	revise,
 	setup,
 	transcripts,
 	tts,
 )
+from lms.lms.ai import learner as learner_module
 from lms.lms.ai.skill_dashboard import SkillDashboard
 from lms.lms.permissions import require_learning_admin
 
@@ -561,9 +565,11 @@ def start_teaching(assignment: str, index: int) -> str:
 
 
 @frappe.whitelist()
-def source_file(document: str, assignment: str | None = None, goal: str | None = None) -> None:
-	"""Open a cited document, for a learner assigned the goal or an admin building it."""
-	goal = _cited_goal(assignment, goal)
+def source_file(
+	document: str, assignment: str | None = None, goal: str | None = None, course: str | None = None
+) -> None:
+	"""Open a cited document, for a learner of the skill or course, or an admin building it."""
+	goal = _cited_goal(assignment, goal, course)
 	file_url = material.source_file_url(goal, document)
 	elsewhere = (
 		None
@@ -593,15 +599,20 @@ def source_excerpt(
 	near: str = "",
 	assignment: str | None = None,
 	goal: str | None = None,
+	course: str | None = None,
 ) -> str | None:
 	"""The passage a citation points to, shown when someone hovers it."""
-	return material.excerpt(_cited_goal(assignment, goal), document, int(page) if page else None, near[:500])
+	return material.excerpt(
+		_cited_goal(assignment, goal, course), document, int(page) if page else None, near[:500]
+	)
 
 
-def _cited_goal(assignment: str | None, goal: str | None) -> str:
-	"""The goal a citation belongs to, for a learner assigned it or an admin building it."""
+def _cited_goal(assignment: str | None, goal: str | None, course: str | None = None) -> str:
+	"""The skill or course a citation belongs to, for its learner or an admin building it."""
 	if assignment:
 		return goals.get_assignment(assignment).goal
+	if course:
+		return course_learning.get_enrollment(course).course
 	if not goal:
 		frappe.throw(_("Say which goal the document belongs to."), title=_("Missing Goal"))
 	_require_admin()
@@ -690,3 +701,159 @@ def tutor_session(assignment: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def acknowledge(assignment: str) -> dict:
 	return goals.acknowledge(assignment)
+
+
+# AI courses: building
+
+
+@frappe.whitelist(methods=["POST"])
+def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
+	"""A draft course the AI builds from material. Material, suggestions and drafting then go
+	through the same endpoints as a skill, with the course's name."""
+	_require_admin()
+	return course_plan.create(title, goal)
+
+
+AI_COURSE_FIELDS = (
+	"title",
+	"ai_goal",
+	"ai_notes",
+	"tutor_first",
+	"key_ideas",
+	"check_questions",
+	"require_passing_score",
+	"passing_score",
+	"require_acknowledgement",
+	"acknowledgement_text",
+	"require_sign_off",
+	"assign_everyone",
+	"due_date",
+	"recurrence",
+)
+
+
+@frappe.whitelist()
+def get_ai_course(course: str) -> dict:
+	"""What the course page's Plan and Settings tabs show for a course built with AI."""
+	_require_admin()
+	doc = frappe.get_doc("LMS Course", course)
+	state = goals.drafting_state(course)
+	data = {field: doc.get(field) for field in AI_COURSE_FIELDS}
+	data.update(
+		{
+			"name": doc.name,
+			"published": doc.published,
+			"short_introduction": doc.short_introduction,
+			"estimated_minutes": doc.estimated_minutes,
+			"status": state.status,
+			"draft_error": state.draft_error,
+			"audience": [row.user for row in doc.audience],
+			"sources": material.goal_sources(course),
+			"documents": goals.documents(owner.get_doc(course)),
+			"lessons": [
+				{"lesson": lesson, "kind": kind} for lesson, kind in learner_module.course_ai_lessons(course)
+			],
+		}
+	)
+	return data
+
+
+@frappe.whitelist(methods=["POST"])
+def save_ai_course(course: str, values: dict | str) -> dict:
+	_require_admin()
+	values = frappe.parse_json(values)
+	doc = frappe.get_doc("LMS Course", course)
+	if "title" in values:
+		values["title"] = (values["title"] or "").strip() or course_plan.UNTITLED
+	for field in AI_COURSE_FIELDS:
+		if field in values:
+			doc.set(field, values[field])
+	if "audience" in values:
+		doc.set("audience", [{"user": user} for user in values["audience"]])
+	doc.save()
+	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def publish_ai_course(course: str) -> int:
+	_require_admin()
+	return course_learning.publish(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def try_course_as_learner(course: str) -> str:
+	_require_admin()
+	return course_learning.start_preview(course)
+
+
+@frappe.whitelist()
+def ai_course_summary(course: str) -> dict:
+	_require_admin()
+	return course_learning.course_summary(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def sign_off_enrollment(enrollment: str) -> dict:
+	_require_admin()
+	return course_learning.sign_off(enrollment)
+
+
+@frappe.whitelist(methods=["POST"])
+def reset_enrollment(enrollment: str) -> None:
+	_require_admin()
+	course_learning.reset(enrollment)
+
+
+# AI courses: learning
+
+
+@frappe.whitelist()
+def ai_lesson_state(lesson: str) -> dict:
+	return course_learning.lesson_state(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_scenario(lesson: str, choice: int) -> dict:
+	return course_learning.submit_scenario(lesson, int(choice))
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_lesson_conversation(lesson: str) -> dict:
+	return course_learning.prepare_conversation(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def start_lesson_teaching(lesson: str) -> str:
+	return course_learning.start_teaching(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def start_lesson_roleplay(lesson: str) -> str:
+	return course_learning.start_roleplay(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def finish_lesson_roleplay(lesson: str) -> None:
+	course_learning.finish_roleplay(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def record_lesson_moment(
+	evidence: str, idea: int | None = None, correct: bool = False, confidence: str | None = None
+) -> None:
+	"""Count a moment the learner answered in a lesson with Lumi against its key idea."""
+	if frappe.db.get_value("LMS Lesson Evidence", evidence, "member") != frappe.session.user:
+		frappe.throw(_("This lesson belongs to someone else's learning."), frappe.PermissionError)
+	ideas.record_moment(
+		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def course_tutor_session(course: str) -> str:
+	return course_learning.tutor_session(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def acknowledge_course(course: str) -> dict:
+	return course_learning.acknowledge(course)

@@ -230,7 +230,12 @@ doc_events = {
 	},
 	"LMS Batch": {"on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
-	"LMS Enrollment": {"after_insert": "lms.lms.telemetry.enrolled_in_course"},
+	# An AI course's score and pass date follow the learner's progress and quiz results.
+	"LMS Enrollment": {
+		"after_insert": "lms.lms.telemetry.enrolled_in_course",
+		"on_update": "lms.lms.ai.course_learning.learner_activity",
+	},
+	"LMS Quiz Submission": {"after_insert": "lms.lms.ai.course_learning.learner_activity"},
 	"LMS Batch Enrollment": {"after_insert": "lms.lms.telemetry.enrolled_in_batch"},
 	"LMS Certificate": {"after_insert": "lms.lms.telemetry.certificate_issued"},
 	"LMS Settings": {"on_update": "lms.lms.telemetry.payment_gateway_saved"},

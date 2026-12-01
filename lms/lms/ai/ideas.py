@@ -48,9 +48,8 @@ def learner_ideas(assignment, goal) -> list[dict]:
 
 def confirm(assignment_name: str, idea: int, needed_teaching: bool) -> list[int]:
 	"""Mark an idea as understood. Returns the ideas still to confirm."""
-	assignment = frappe.get_doc("LMS Goal Assignment", assignment_name)
-	goal = frappe.get_doc("LMS Goal", assignment.goal)
-	ideas = [i["idea"] for i in key_ideas(goal)]
+	assignment, all_ideas = _record(assignment_name)
+	ideas = [i["idea"] for i in all_ideas]
 	if idea not in ideas:
 		frappe.throw(_("There is no key idea {0}.").format(idea), title=_("Unknown Key Idea"))
 	_update(assignment, idea, confirmed=True, taught=needed_teaching)
@@ -59,21 +58,17 @@ def confirm(assignment_name: str, idea: int, needed_teaching: bool) -> list[int]
 
 
 def unconfirmed(assignment_name: str) -> list[dict]:
-	assignment = frappe.get_doc("LMS Goal Assignment", assignment_name)
+	assignment, all_ideas = _record(assignment_name)
 	state = progress(assignment)
-	return [
-		idea
-		for idea in key_ideas(frappe.get_doc("LMS Goal", assignment.goal))
-		if not state.get(idea["idea"], {}).get("confirmed")
-	]
+	return [idea for idea in all_ideas if not state.get(idea["idea"], {}).get("confirmed")]
 
 
 def record_moment(assignment_name: str, idea: int | None, correct: bool, confidence: str | None) -> None:
 	"""Count a missed moment against its idea; a confident miss counts as a misconception."""
 	if idea is None or correct:
 		return
-	assignment = frappe.get_doc("LMS Goal Assignment", assignment_name)
-	if not 0 <= cint(idea) < len(key_ideas(frappe.get_doc("LMS Goal", assignment.goal))):
+	assignment, all_ideas = _record(assignment_name)
+	if not 0 <= cint(idea) < len(all_ideas):
 		return
 	entry = progress(assignment).get(cint(idea), {})
 	sure = confidence in ("fairly sure", "certain")
@@ -203,12 +198,19 @@ def _extra_allowed(idea: int, picked: list[int], questions: list[dict], weak: di
 def forget_confirmations(assignment_name: str) -> None:
 	"""Untick every key idea for a lesson started again from the beginning. What the learner
 	missed stays, so the final check can still come back to it."""
-	assignment = frappe.get_doc("LMS Goal Assignment", assignment_name)
+	assignment, _ideas = _record(assignment_name)
 	state = json.loads(assignment.idea_state or "{}")
 	for entry in state.values():
 		entry.pop("confirmed", None)
 		entry.pop("taught", None)
 	assignment.db_set("idea_state", json.dumps(state), update_modified=False)
+
+
+def _record(name: str):
+	"""A course lesson's evidence or a skill's assignment, with its key ideas."""
+	from lms.lms.ai.learner import idea_record
+
+	return idea_record(name)
 
 
 def _update(assignment, idea: int, **values) -> None:

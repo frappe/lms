@@ -22,7 +22,9 @@ def recall(assignment: Document) -> list[str]:
 def remember(assignment_name: str, situation: str) -> list[str]:
 	"""Add one situation, once, and keep only the newest few."""
 	text = " ".join((situation or "").split())[:MAX_LENGTH]
-	assignment = frappe.get_doc("LMS Goal Assignment", assignment_name)
+	from lms.lms.ai.learner import situations_record
+
+	assignment = situations_record(assignment_name)
 	kept = recall(assignment)
 	if text and text.casefold() not in (s.casefold() for s in kept):
 		kept = (kept + [text])[-MAX_SITUATIONS:]

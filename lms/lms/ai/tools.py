@@ -361,10 +361,17 @@ def search_my_goal_sources(
 	ctx: ToolContext,
 ) -> list[dict]:
 	"""Search the material for the skill this learner is working on."""
-	goal = frappe.db.get_value(
-		"LMS Goal Assignment", {"tutor_session": ctx.session_id, "member": ctx.user}, "goal"
-	) or frappe.db.get_value(
-		"LMS Goal Evidence", {"flow_session": ctx.session_id, "member": ctx.user}, "goal"
+	from lms.lms.ai import learner
+
+	conversation = learner.for_session(ctx.session_id, ctx.user)
+	goal = (
+		frappe.db.get_value(
+			"LMS Goal Assignment", {"tutor_session": ctx.session_id, "member": ctx.user}, "goal"
+		)
+		or frappe.db.get_value(
+			"LMS Enrollment", {"tutor_session": ctx.session_id, "member": ctx.user}, "course"
+		)
+		or (conversation and conversation.owner)
 	)
 	if not goal:
 		frappe.throw(_("This conversation is not linked to a learning goal."), frappe.PermissionError)
@@ -520,18 +527,12 @@ def cover_point(
 
 def _roleplay_content(ctx: ToolContext) -> dict:
 	"""The role-play this session belongs to, for its learner only."""
-	row = frappe.db.get_value(
-		"LMS Goal Evidence",
-		{"flow_session": ctx.session_id, "member": ctx.user, "activity_type": "Role-play"},
-		["goal", "activity_index"],
-		as_dict=True,
-	)
-	if not row:
+	from lms.lms.ai import learner
+
+	conversation = learner.for_session(ctx.session_id, ctx.user, kind="roleplay")
+	if not conversation:
 		frappe.throw(_("This conversation is not a role-play."), frappe.PermissionError)
-	activities = frappe.get_doc("LMS Goal", row.goal).activities or []
-	if not 0 <= (row.activity_index or 0) < len(activities):
-		return {}
-	return json.loads(activities[row.activity_index].content or "{}")
+	return conversation.content
 
 
 @tool
@@ -586,7 +587,7 @@ def finish_teaching(
 
 @tool
 def submit_grade(
-	evidence: Annotated[str, "The LMS Goal Evidence name from the grading request"],
+	evidence: Annotated[str, "The evidence name from the grading request"],
 	score: Annotated[int, "Overall score from 0 to 100"],
 	passed: bool,
 	criteria: list[CriterionScore],
@@ -694,15 +695,14 @@ def _learner_turns(session: str) -> int:
 
 
 def _teaching_assignment(ctx: ToolContext) -> str:
-	"""The assignment whose lesson this teaching session belongs to."""
-	assignment = frappe.db.get_value(
-		"LMS Goal Evidence",
-		{"flow_session": ctx.session_id, "member": ctx.user, "activity_type": "Lesson"},
-		"assignment",
-	)
-	if not assignment:
+	"""Where this teaching session keeps the learner's key ideas: a skill's assignment, or the
+	course lesson's own evidence."""
+	from lms.lms.ai import learner
+
+	conversation = learner.for_session(ctx.session_id, ctx.user, kind="lumi")
+	if not conversation:
 		frappe.throw(_("This conversation is not a lesson."), frappe.PermissionError)
-	return assignment
+	return conversation.record
 
 
 def _agreed_key(session: str) -> str:

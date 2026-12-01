@@ -17,7 +17,8 @@
   "details_section",
   "response",
   "feedback",
-  "criteria"
+  "criteria",
+  "idea_state"
  ],
  "fields": [
   {
@@ -106,11 +107,18 @@
    "fieldname": "criteria",
    "fieldtype": "JSON",
    "label": "Criteria"
+  },
+  {
+   "description": "Per key idea of a lesson with Lumi: confirmed, taught, and misses in exercises",
+   "fieldname": "idea_state",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Key Idea State"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 14:30:00.000000",
+ "modified": "2026-12-01 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Lesson Evidence",
