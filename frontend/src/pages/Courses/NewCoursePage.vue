@@ -41,7 +41,7 @@
 								? 'border-dashed border-outline-gray-4 bg-surface-gray-1'
 								: 'border-outline-gray-2'
 						"
-						@click="mode = 'ai'"
+						@click="choose('ai')"
 						@dragover.prevent="dragging = true"
 						@dragleave="dragging = false"
 						@drop.prevent="onDrop"
@@ -126,7 +126,15 @@ const { updateOnboardingStep } = useOnboarding('learning')
 // A title first, then a choice: the AI drafts it from material, or the author writes it.
 // An AI course exists from its first file, and its name stays in the URL so a reload
 // comes back to it.
-const mode = ref<'choose' | 'ai' | 'write'>(route.query.ai ? 'ai' : 'choose')
+// The choice lives in the address and each choice is a step in history, so Back returns to
+// the two cards instead of leaving the page.
+type Mode = 'choose' | 'ai' | 'write'
+const mode = computed<Mode>(() => {
+	if (route.query.ai || route.query.build === 'ai') return 'ai'
+	return route.query.build === 'write' ? 'write' : 'choose'
+})
+const choose = (build: 'ai' | 'write') =>
+	router.push({ query: { ...route.query, build } })
 const title = ref<string>((route.query.title as string) || '')
 const aiCourse = computed(() => (route.query.ai as string) || null)
 const pendingFile = ref<string | null>(null)
@@ -141,7 +149,7 @@ usePageMeta(() => ({ title: __('New course') }))
 
 const startWithAI = (file: { file_url: string }) => {
 	pendingFile.value = file.file_url
-	mode.value = 'ai'
+	choose('ai')
 }
 
 // A dropped file uploads the same way a browsed one does.
@@ -167,7 +175,7 @@ const onDrop = async (event: DragEvent) => {
 }
 
 const onAICourseCreated = (name: string) =>
-	router.replace({ query: { ai: name } })
+	router.replace({ query: { ...route.query, ai: name } })
 
 // Whoever creates the course usually teaches it. Administrator is a system
 // account, never an instructor.
@@ -179,7 +187,7 @@ const form = useCourseDraft(
 
 const writeItYourself = () => {
 	if (form.resource.doc) form.resource.doc.title = title.value
-	mode.value = 'write'
+	choose('write')
 }
 watch(title, (value) => {
 	if (mode.value !== 'write' && form.resource.doc)
