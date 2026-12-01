@@ -24,12 +24,18 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		cls.learner = cls._create_user(f"cas-learn-{hash}@example.com", "Le", "Arner", ["LMS Student"]).name
 		evaluator = cls._create_user(f"cas-eval-{hash}@example.com", "Ev", "Al", ["Batch Evaluator"]).name
 		cls._create_evaluator(evaluator)
+		cls.course_grader = cls._create_user(
+			f"cas-grader-{hash}@example.com", "Gr", "Ader", ["Batch Evaluator"]
+		).name
 		cls.batch_author = cls._create_user(
 			f"cas-batch-{hash}@example.com", "Ba", "Tch", ["Course Creator"]
 		).name
 		cls._require_no_moderators(cls.author, cls.other_creator, cls.batch_author)
 
-		cls.course = cls._create_course(title=f"Cert Scope {hash}", instructor=cls.author).name
+		course = cls._create_course(title=f"Cert Scope {hash}", instructor=cls.author)
+		course.append("people", {"member": cls.course_grader, "role": "Grader"})
+		course.save()
+		cls.course = course.name
 		cls.other_course = cls._create_course(
 			title=f"Other Cert Scope {hash}", instructor=cls.other_creator
 		).name
@@ -106,3 +112,10 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		self.assertTrue(self._can(self.batch_author, "create", in_batch))
 		self.assertFalse(self._can(self.batch_author, "create", outside))
 		self.assertFalse(self._can(self.author, "create", outside))
+
+	def test_a_course_grader_issues_one_for_the_course(self):
+		own = self._certificate(course=self.course)
+		other = self._certificate(course=self.other_course)
+		self.assertTrue(self._can(self.course_grader, "create", own))
+		self.assertFalse(self._can(self.course_grader, "create", other))
+		self.assertFalse(self._can(self.learner, "create", own))
