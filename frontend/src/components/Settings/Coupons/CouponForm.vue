@@ -45,6 +45,14 @@
 					required
 					autocomplete="off"
 				/>
+				<Link
+					v-if="doc.discount_type === 'Fixed Amount'"
+					v-model="doc.currency"
+					doctype="Currency"
+					query="lms.lms.api.search_currencies"
+					:label="__('Currency')"
+					:description="__('Leave blank to use the regular price currency')"
+				/>
 				<FormControl
 					v-model="doc.expires_on"
 					:label="__('Expires On')"
