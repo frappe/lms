@@ -114,7 +114,7 @@ class PeopleTable:
 			if self.doc.evaluator != previous:
 				graders = [grader for grader in self.members(GRADER) if grader != previous]
 				self.replace_members(
-					GRADER, list(dict.fromkeys(filter(None, [self.doc.evaluator, *graders])))
+					GRADER, list(dict.fromkeys(grader for grader in [self.doc.evaluator, *graders] if grader))
 				)
 			return
 		stored = {row.evaluator for row in self.stored.get("courses")} if self.stored else set()
