@@ -18,7 +18,12 @@
 			class="flex flex-wrap items-center gap-x-3 gap-y-2 text-ink-gray-7"
 			:class="doc && '-my-0.5'"
 		>
-			<CategoryField v-if="doc" v-model="doc.category" class="-mx-2" />
+			<CategoryField
+				v-if="doc"
+				v-model="doc.category"
+				class="-mx-2"
+				:missing="form?.isMissing('category')"
+			/>
 			<span
 				v-else-if="batch.category"
 				class="flex items-center gap-1.5 font-medium"
