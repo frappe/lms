@@ -1,14 +1,28 @@
 <template>
 	<div>
-		<MaterialList
-			ref="materialList"
-			class="mt-8"
-			:sources="sources"
-			:ensureCourse="ensureCourse"
-			:files="files"
-			:showAdd="true"
-			@changed="onSources"
-		/>
+		<section class="mt-10">
+			<div class="flex items-center justify-between gap-3">
+				<h2 class="text-base-semibold text-ink-gray-9">
+					{{ __('Material') }}
+				</h2>
+				<AddMaterialMenu
+					ref="materialMenu"
+					:ensureCourse="ensureCourse"
+					@changed="onSources"
+				/>
+			</div>
+			<p v-if="!sources.length" class="mt-2 text-p-base text-ink-gray-6">
+				{{ __('Add a file, a web page or a course to teach from.') }}
+			</p>
+			<MaterialList
+				class="mt-2"
+				:sources="sources"
+				:ensureCourse="ensureCourse"
+				:files="files"
+				:showAdd="false"
+				@changed="onSources"
+			/>
+		</section>
 
 		<section class="mt-10">
 			<h2 class="text-base-semibold text-ink-gray-9">
@@ -119,6 +133,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import { isReading, type MaterialSource } from '@/utils/aiCourse'
 
@@ -143,7 +158,7 @@ const drafting = ref(false)
 const suggesting = ref(false)
 const options = ref<Option[]>([])
 const suggestError = ref('')
-const materialList = ref<InstanceType<typeof MaterialList> | null>(null)
+const materialMenu = ref<InstanceType<typeof AddMaterialMenu> | null>(null)
 const files = ref<Record<string, string>>({})
 
 const reading = computed(() => isReading(sources.value))
@@ -273,7 +288,7 @@ watch(title, (value) => {
 })
 
 onMounted(async () => {
-	if (props.pendingFile) await materialList.value?.add(props.pendingFile)
+	if (props.pendingFile) await materialMenu.value?.addFile(props.pendingFile)
 	else if (name.value) await load()
 	if (!props.pendingFile && !name.value) writing.value = true
 	if (reading.value) watchReading()
