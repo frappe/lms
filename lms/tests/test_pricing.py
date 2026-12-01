@@ -110,15 +110,24 @@ class TestCountryPrices(BaseTestUtils):
 		self.assertEqual((charged["amount"], charged["currency"]), (shown.total_amount, "INR"))
 		self.assertEqual(shown.discount_amount, 499.9)
 
-	def test_the_patch_keeps_usd_amounts_for_usd_countries_once(self):
+	def test_the_patch_makes_the_usd_amount_regular_and_the_local_price_subsidized(self):
 		frappe.db.delete("Singles", {"doctype": "LMS Settings", "field": "show_usd_equivalent"})
 		frappe.db.sql(
 			"insert into tabSingles (doctype, field, value) values ('LMS Settings', 'show_usd_equivalent', '1')"
 		)
-		has_usd_amounts = frappe.db.has_column("LMS Course", "amount_usd")
-		if has_usd_amounts:
-			self.course.db_set("currency", "INR", update_modified=False)
-			frappe.db.set_value("LMS Course", self.course.name, "amount_usd", 30, update_modified=False)
+		upgraded = frappe.db.has_column("LMS Course", "amount_usd") and frappe.db.table_exists(
+			"Payment Country"
+		)
+		if upgraded:
+			self.set_prices(enabled=0)
+			self.course.db_set({"course_price": 5000, "currency": "INR"}, update_modified=False)
+			frappe.db.set_value("LMS Course", self.course.name, "amount_usd", 100, update_modified=False)
+			frappe.db.delete("Payment Country", {"parenttype": "LMS Settings"})
+			frappe.db.sql(
+				"""insert into `tabPayment Country` (name, parent, parenttype, parentfield, idx, country)
+				values (%s, 'LMS Settings', 'LMS Settings', 'exception_country', 1, 'India')""",
+				frappe.generate_hash(length=10),
+			)
 
 		execute()
 		execute()
@@ -126,11 +135,18 @@ class TestCountryPrices(BaseTestUtils):
 		self.assertFalse(
 			frappe.db.exists("Singles", {"doctype": "LMS Settings", "field": "show_usd_equivalent"})
 		)
-		if not has_usd_amounts:
+		if not upgraded:
 			return
-		prices = frappe.get_all(
-			"LMS Price", {"parent": self.course.name}, ["country", "amount", "currency"], order_by="idx"
+		course = frappe.db.get_value(
+			"LMS Course",
+			self.course.name,
+			["course_price", "currency", "enable_country_prices"],
+			as_dict=True,
 		)
-		self.assertIn(frappe._dict(country="United States", amount=30, currency="USD"), prices)
-		self.assertEqual(len(prices), len({row.country for row in prices}))
-		self.assertTrue(frappe.db.get_value("LMS Course", self.course.name, "enable_country_prices"))
+		self.assertEqual(
+			(course.course_price, course.currency, course.enable_country_prices), (100, "USD", 1)
+		)
+		prices = frappe.get_all("LMS Price", {"parent": self.course.name}, ["country", "amount", "currency"])
+		self.assertEqual(prices, [frappe._dict(country="India", amount=5000, currency="INR")])
+		self.assertEqual(self.charged("India", "India"), (5000, "INR"))
+		self.assertEqual(self.charged("Germany", "Germany"), (100, "USD"))
