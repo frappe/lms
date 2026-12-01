@@ -33,45 +33,44 @@
 					{{ __('How do you want to build it?') }}
 				</h2>
 				<div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<FileUploader
-						:fileTypes="MATERIAL_TYPES"
-						:private="true"
-						@success="startWithAI"
+					<button
+						type="button"
+						class="flex min-h-[168px] sm:min-h-[236px] w-full flex-col rounded-7 border p-5 text-start transition-colors hover:bg-surface-gray-1"
+						:class="
+							dragging
+								? 'border-dashed border-outline-gray-4 bg-surface-gray-1'
+								: 'border-outline-gray-2'
+						"
+						@click="mode = 'ai'"
+						@dragover.prevent="dragging = true"
+						@dragleave="dragging = false"
+						@drop.prevent="onDrop"
 					>
-						<template #default="{ openFileSelector, uploading, progress }">
-							<button
-								type="button"
-								class="flex h-full min-h-[168px] sm:min-h-[236px] w-full flex-col rounded-7 border border-dashed border-outline-gray-3 bg-surface-gray-1 p-5 text-start transition-colors hover:bg-surface-gray-2"
-								:class="{ 'bg-surface-gray-2': dragging }"
-								@click="openFileSelector"
-								@dragover.prevent="dragging = true"
-								@dragleave="dragging = false"
-								@drop.prevent="onDrop"
-							>
-								<span
-									class="flex size-9 items-center justify-center rounded-full bg-surface-gray-3"
-								>
-									<span class="lucide-sparkles size-4 text-ink-gray-7" />
-								</span>
-								<span class="mt-4 text-base-semibold text-ink-gray-9">
-									{{ __('Draft it with AI') }}
-								</span>
-								<span class="mt-1 text-p-base text-ink-gray-6">
-									{{ __('Our AI tutor writes it for you') }}
-								</span>
-								<span
-									class="mt-auto flex items-center gap-2 pt-6 text-p-base text-ink-gray-8"
-								>
-									<span class="lucide-upload size-4" aria-hidden="true" />
-									{{
-										uploading
-											? __('Uploading {0}%').format(progress)
-											: __('Drop files here, or browse')
-									}}
-								</span>
-							</button>
-						</template>
-					</FileUploader>
+						<span
+							class="flex size-9 items-center justify-center rounded-full bg-surface-gray-2"
+						>
+							<span class="lucide-sparkles size-4 text-ink-gray-7" />
+						</span>
+						<span class="mt-4 text-base-semibold text-ink-gray-9">
+							{{ __('Draft it with AI') }}
+						</span>
+						<span class="mt-1 text-p-base text-ink-gray-6">
+							{{ __('Our AI tutor writes it for you') }}
+						</span>
+						<span
+							class="mt-auto flex items-center gap-2 pt-6 text-p-base text-ink-gray-8"
+						>
+							<span
+								class="lucide-arrow-right size-4 rtl:rotate-180"
+								aria-hidden="true"
+							/>
+							{{
+								uploading
+									? __('Uploading your file')
+									: __('Add material or describe it')
+							}}
+						</span>
+					</button>
 					<button
 						type="button"
 						class="flex min-h-[168px] sm:min-h-[236px] flex-col rounded-7 border border-outline-gray-2 p-5 text-start transition-colors hover:bg-surface-gray-1"
@@ -99,13 +98,6 @@
 						</span>
 					</button>
 				</div>
-				<button
-					type="button"
-					class="mt-4 text-p-sm text-ink-gray-6 underline decoration-[var(--outline-gray-3)] underline-offset-4 hover:text-ink-gray-8"
-					@click="mode = 'ai'"
-				>
-					{{ __('No material? Describe the course and let the AI draft it') }}
-				</button>
 			</template>
 		</div>
 	</div>
@@ -114,7 +106,7 @@
 <script setup lang="ts">
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { FileUploader, FileUploadHandler, toast, usePageMeta } from 'frappe-ui'
+import { FileUploadHandler, toast, usePageMeta } from 'frappe-ui'
 import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -153,10 +145,15 @@ const startWithAI = (file: { file_url: string }) => {
 }
 
 // A dropped file uploads the same way a browsed one does.
+const uploading = ref(false)
 const onDrop = async (event: DragEvent) => {
 	dragging.value = false
 	const file = event.dataTransfer?.files?.[0]
 	if (!file) return
+	const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
+	if (!MATERIAL_TYPES.includes(extension))
+		return toast.error(__('Add a PDF, Word, text or Markdown file.'))
+	uploading.value = true
 	try {
 		const uploaded = await new FileUploadHandler().upload(file, {
 			private: true,
@@ -164,6 +161,8 @@ const onDrop = async (event: DragEvent) => {
 		startWithAI(uploaded)
 	} catch (err) {
 		toast.error((err as Error).message)
+	} finally {
+		uploading.value = false
 	}
 }
 
