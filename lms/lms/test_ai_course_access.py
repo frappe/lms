@@ -159,6 +159,27 @@ class TestAICourseAccess(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			api.add_source(course, private.file_url)
 
+	def test_material_never_opens_as_a_web_page(self):
+		course = self._course()
+		frappe.set_user(self.creator.name)
+		page = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "notes.html",
+				"content": "<script>alert(1)</script>",
+				"is_private": 1,
+			}
+		).insert()
+		self.addCleanup(frappe.db.delete, "File", page.name)
+		with self.assertRaises(frappe.ValidationError):
+			api.add_source(course, page.file_url)
+
+		# A file that is already material, of whatever type, downloads instead of opening.
+		frappe.db.set_value("LMS Course", course, "source_files", json.dumps({"notes": page.file_url}))
+		frappe.local.response = frappe._dict()
+		api.source_file("notes", course)
+		self.assertEqual(frappe.local.response.display_content_as, "attachment")
+
 	def test_a_course_written_by_hand_is_never_drafted_over(self):
 		frappe.set_user("Administrator")
 		written = self._create_course("Written By Hand Course", instructor=self.creator.name).name

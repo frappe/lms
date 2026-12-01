@@ -1,5 +1,7 @@
 """Endpoints for courses built with AI: building them, and learners taking their lessons."""
 
+import os
+
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
@@ -19,6 +21,14 @@ from lms.lms.ai import (
 	tts,
 )
 from lms.lms.permissions import is_learning_admin, require_learning_admin
+
+# What an author can teach from, as the upload button offers it.
+MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
+INLINE_TYPES = (".pdf", ".txt")
+
+
+def _extension(file_name: str | None) -> str:
+	return os.path.splitext(file_name or "")[1].lower()
 
 
 def _require_admin() -> None:
@@ -78,6 +88,8 @@ def add_source(course: str, file_url: str) -> list[dict]:
 	file = frappe.get_doc("File", {"file_url": file_url})
 	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
 		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
+	if _extension(file.file_name) not in MATERIAL_TYPES:
+		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
 	material.add_sources(course, [file_url])
 	return material.course_sources(course)
 
@@ -143,12 +155,15 @@ def source_file(document: str, course: str) -> None:
 	if not file_url:
 		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
 	file = frappe.get_doc("File", {"file_url": file_url})
+	# Only a PDF or plain text opens in the browser; anything else is saved, never rendered on the
+	# site, so a file can never run script in the reader's session.
+	inline = _extension(file.file_name) in INLINE_TYPES
 	frappe.local.response.update(
 		{
 			"type": "download",
 			"filename": file.file_name,
 			"filecontent": file.get_content(),
-			"display_content_as": "inline",
+			"display_content_as": "inline" if inline else "attachment",
 		}
 	)
 
@@ -337,7 +352,8 @@ def reset_enrollment(enrollment: str) -> None:
 # AI courses: learning
 
 
-@frappe.whitelist()
+# It brings the learner's course result up to date, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def ai_lesson_state(lesson: str) -> dict:
 	return course_learning.lesson_state(lesson)
 
