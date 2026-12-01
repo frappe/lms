@@ -182,7 +182,7 @@ class TestCouponScope(BaseTestUtils):
 		)
 
 	def test_an_author_cannot_repoint_a_batch_coupon_at_a_batch_they_do_not_instruct(self):
-		"""Batch authorship is can_modify_batch, checked STORED+submitted the same way
+		"""Batch authorship is can_instruct_batch, checked STORED+submitted the same way
 		as course authorship."""
 		self._as(self.author.name)
 		coupon = frappe.get_doc("LMS Coupon", self.own_coupon.name)

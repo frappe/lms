@@ -407,7 +407,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 
 	def test_outline_still_withholds_the_package_once_the_chapter_is_unlocked(self):
 		"""The lock no longer withholds it, so finishing the course no longer opens it:
-		get_course_outline gates the package on can_modify_course, which this student fails
+		get_course_outline gates the package on can_author_course, which this student fails
 		whatever their progress. The bytes still swing on the lock, measured above."""
 		self._enable()
 		chapter, _lesson = self._add_scorm_chapter()
