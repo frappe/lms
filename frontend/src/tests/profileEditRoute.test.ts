@@ -60,10 +60,6 @@ const { stub } = vi.hoisted(() => ({
 }))
 vi.mock('@/components/Controls/Link.vue', stub)
 vi.mock('@/components/Controls/Uploader.vue', stub)
-<<<<<<< HEAD
-vi.mock('@/components/RichTextEditor.vue', stub)
-vi.mock('@/components/Layouts/PageHeader.vue', stub)
-=======
 // Named so a test can stand in for the editor and send what it sends: the
 // content arrives through `change`, not v-model.
 vi.mock('@/components/RichTextEditor.vue', () => ({
@@ -74,8 +70,7 @@ vi.mock('@/components/RichTextEditor.vue', () => ({
 		render: () => null,
 	},
 }))
-vi.mock('@/components/Layouts/pages/PageHeader.vue', stub)
->>>>>>> daad56c (fix(profile): treat an emptied Bio as empty, not as editor markup)
+vi.mock('@/components/Layouts/PageHeader.vue', stub)
 // Rendered rather than nulled: the form's Save carries its data-testid on this
 // component, so a null stub takes the button out of the DOM entirely.
 vi.mock('@/components/HeaderButton.vue', () => ({
