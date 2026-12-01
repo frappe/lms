@@ -81,6 +81,11 @@ def lesson_kind(lesson: str) -> str | None:
 	return _find_block(_content(lesson))[0]
 
 
+def is_finish(lesson: str) -> bool:
+	"""Whether the lesson is the course's Finish: how it went, after every other lesson."""
+	return _find_block(_content(lesson), "finish")[0] == "finish"
+
+
 def _content(lesson: str) -> str | None:
 	return frappe.db.get_value("Course Lesson", lesson, "content")
 
@@ -157,6 +162,10 @@ class Outline:
 
 	def kind(self, lesson: str) -> str | None:
 		return self.block(lesson)[0]
+
+	def finish(self) -> str | None:
+		"""The course's Finish lesson."""
+		return next((l.name for l in self.lessons if self.block(l.name, "finish")[0] == "finish"), None)
 
 	def quiz(self, lesson: str) -> str | None:
 		return self.block(lesson, "quiz")[1].get("quiz")

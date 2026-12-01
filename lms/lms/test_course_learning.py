@@ -311,3 +311,23 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(outline.kind(self.lessons["scenario"]), "scenario")
 		self.assertTrue(outline.quizzes())
 		self.assertEqual(outline.key_ideas(self.lessons["roleplay"])[0]["heading"], "Know two ways out")
+
+	def test_finish_waits_for_every_other_lesson_and_then_completes_itself(self):
+		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+
+		self._as_learner()
+		# Opening Finish early, and the page's timer after it, completes nothing.
+		save_progress(self.lessons["finish"], self.course)
+		self.assertFalse(self._completed(self.lessons["finish"]))
+
+		frappe.set_user("Administrator")
+		others = [name for kind, name in self.lessons.items() if kind != "finish"]
+		for lesson in others[:-1]:
+			self._create_progress(self.learner.name, self.course, lesson)
+		self.assertFalse(self._completed(self.lessons["finish"]))
+		# The last lesson completing completes Finish with it.
+		self._as_learner()
+		# The last one is the quiz; emptied here so it completes without a quiz attempt.
+		frappe.db.set_value("Course Lesson", others[-1], "content", None)
+		save_progress(others[-1], self.course)
+		self.assertTrue(self._completed(self.lessons["finish"]))

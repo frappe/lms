@@ -30,3 +30,17 @@ const KIND_ICONS: Record<string, string> = {
 
 export const lessonKindIcon = (icon?: string | null): string | null =>
 	(icon && KIND_ICONS[icon]) || null
+
+// A lesson of a course built with AI completes through what the learner does in it: Lumi
+// finishing, an answer, a graded role-play, a passed check, or every other lesson for Finish.
+// Time spent on the page never completes it.
+const COMPLETES_BY_ITS_WORK = new Set([
+	'icon-lumi',
+	'icon-roleplay',
+	'icon-scenario',
+	'icon-check',
+	'icon-finish',
+])
+
+export const completesByItsWork = (icon?: string | null): boolean =>
+	Boolean(icon && COMPLETES_BY_ITS_WORK.has(icon))

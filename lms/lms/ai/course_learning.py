@@ -607,9 +607,45 @@ def _save_evidence(enrollment, lesson: str, kind: str, **values):
 def ai_lesson_done(lesson: str, member: str) -> bool:
 	"""Whether the lesson's AI part has its result, which completing the lesson waits for. A lesson
 	without one has nothing to wait for."""
+	if learner.is_finish(lesson):
+		course = frappe.db.get_value("Course Lesson", lesson, "course")
+		return _rest_complete(learner.Outline(course), lesson, member)
 	if not learner.lesson_kind(lesson):
 		return True
 	return bool(frappe.db.exists(EVIDENCE, {"lesson": lesson, "member": member, "status": "Graded"}))
+
+
+def _rest_complete(outline, finish: str, member: str) -> bool:
+	"""Whether the learner completed every lesson of the course but its Finish."""
+	others = [lesson.name for lesson in outline.lessons if lesson.name != finish]
+	done = frappe.db.count(
+		"LMS Course Progress",
+		{"lesson": ("in", others or [""]), "member": member, "status": "Complete"},
+	)
+	return done >= len(others)
+
+
+def _complete_finish(course: str, member: str) -> None:
+	"""The Finish lesson completes the moment every other lesson is, never on a timer: it sums up
+	the course, so it is only done once there is nothing left to do."""
+	outline = learner.Outline(course)
+	finish = outline.finish()
+	if not finish or not _rest_complete(outline, finish, member):
+		return
+	if frappe.db.exists("LMS Course Progress", {"lesson": finish, "member": member, "status": "Complete"}):
+		return
+	from lms.lms.doctype.course_lesson.course_lesson import save_progress
+
+	current = frappe.session.user
+	if current != member:
+		# nosemgrep: frappe-setuser - progress is recorded as the learner it belongs to; put back in finally
+		frappe.set_user(member)
+	try:
+		save_progress(finish, course)
+	finally:
+		if current != member:
+			# nosemgrep: frappe-setuser - restores the caller after recording the learner's progress
+			frappe.set_user(current)
 
 
 def learner_activity(doc, method=None) -> None:
@@ -620,6 +656,7 @@ def learner_activity(doc, method=None) -> None:
 		return
 	if enrollment := frappe.db.get_value("LMS Enrollment", {"course": course, "member": doc.member}):
 		refresh_enrollment(enrollment)
+		_complete_finish(course, doc.member)
 
 
 # How a learner is doing, lesson by lesson

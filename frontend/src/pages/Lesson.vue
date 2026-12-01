@@ -386,6 +386,7 @@
 	/>
 </template>
 <script setup lang="ts">
+import { completesByItsWork } from '@/utils/lessonKind'
 import {
 	Button,
 	call,
@@ -1335,6 +1336,7 @@ const startTimer = () => {
 	// and the orphan ignores the video hold.
 	clearInterval(timerInterval)
 	if (!lesson.data?.membership) return
+	if (completesByItsWork(lesson.data?.icon)) return
 	const dwell = resolveDwellSeconds(
 		settingsStore.settings?.data?.lesson_dwell_time
 	)
