@@ -51,6 +51,7 @@ import { call, createResource, toast } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const moderator = ref(false)
 const course_creator = ref(false)
@@ -95,18 +96,36 @@ watch(
 	{ immediate: true }
 )
 
+// Roles with a save in flight. A toggle made meanwhile is undone, so a failed
+// save always reverts to the value the server still holds.
+const savingRoles = new Set()
+
 const saveRole = async (role) => {
+	const field = eval(role)
+	const value = field.value
+	if (savingRoles.has(role)) {
+		field.value = !value
+		return
+	}
 	const roleName =
 		role == 'lms_student'
 			? 'LMS Student'
 			: convertToTitleCase(role.split('_').join(' '))
-	const value = eval(role).value
 
-	await call('lms.lms.api.save_role', {
-		user: props.profile.data?.name,
-		role: roleName,
-		value: value,
-	})
+	savingRoles.add(role)
+	try {
+		await call('lms.lms.api.save_role', {
+			user: props.profile.data?.name,
+			role: roleName,
+			value: value,
+		})
+	} catch (error) {
+		field.value = !value
+		toast.error(resourceErrorMessage(error, __('Could not update the role')))
+		return
+	} finally {
+		savingRoles.delete(role)
+	}
 	toast.success(__('Role updated successfully'))
 }
 </script>
