@@ -10,7 +10,7 @@ from frappe.utils import nowdate
 from pypika import Case
 
 from lms.lms.people import is_grader
-from lms.lms.permissions import is_site_administrator, staffs_without_owning
+from lms.lms.permissions import certifies, is_site_administrator
 
 
 class LMSCertificate(Document):
@@ -317,11 +317,11 @@ def authors_certificate(course, batch_name, user):
 	"""A certificate belongs to the staff of its course and, when issued from a
 	batch, to that batch's staff too, but only for the batch's own courses.
 	Owning the course or batch alone certifies no one."""
-	if staffs_without_owning("LMS Course", course, user=user):
+	if certifies("LMS Course", course, user=user):
 		return True
 	if course and not batch_offers_course(batch_name, course):
 		return False
-	return staffs_without_owning("LMS Batch", batch_name, user=user)
+	return certifies("LMS Batch", batch_name, user=user)
 
 
 def batch_offers_course(batch_name, course):
