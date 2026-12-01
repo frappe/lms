@@ -13,13 +13,15 @@
 		/>
 		<div
 			v-else-if="kind === 'lumi'"
-			class="flex h-[72vh] min-h-[520px] flex-col overflow-hidden rounded-7 border border-outline-gray-1"
+			class="-mx-5 flex h-[calc(100dvh-var(--sticky-stack-h))] min-h-[520px] flex-col overflow-hidden border-b border-outline-gray-1"
 		>
 			<TeachStep
 				class="min-h-0 flex-1"
 				:activity="activity"
 				:lesson="lesson"
 				:ideas="state.data.ideas || []"
+				:title="state.data.title"
+				:stepLabel="stepLabel?.() || ''"
 				@refresh="load"
 				@next="next"
 			/>
@@ -66,6 +68,7 @@ const props = defineProps<{
 	kind: AIBlockKind
 	lesson: string
 	course: string
+	stepLabel?: () => string
 }>()
 
 const ACTIVITY_TYPES: Record<string, string> = {

@@ -302,6 +302,7 @@ const MANIFEST: Record<string, Privacy[]> = {
 	'components/Assignment.vue': ['private', 'private', 'private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
 	// An AI course's material, which only its builders and the AI read.
+	'components/Courses/AICoursePlan.vue': ['private'],
 	'components/Courses/MaterialList.vue': ['private'],
 	'pages/Courses/NewCoursePage.vue': ['private'],
 	'pages/Forms/ChapterForm.vue': ['private'],

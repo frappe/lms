@@ -142,11 +142,11 @@ const frameTitle = (label) => `title="${escapeHTML(label)}"`
 export function getEditorTools(
 	isInstructorEditor = false,
 	uploadContext = {},
-	{ studentView = false, lesson = null, course = null } = {}
+	{ studentView = false, lesson = null, course = null, stepLabel = null } = {}
 ) {
 	const aiBlock = (kind) => ({
 		class: aiLessonTool(kind),
-		config: { lesson, course },
+		config: { lesson, course, stepLabel },
 	})
 	return {
 		...Object.fromEntries(

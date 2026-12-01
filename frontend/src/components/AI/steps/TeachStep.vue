@@ -11,8 +11,15 @@
 				/>
 			</span>
 			<div class="min-w-0 flex-1">
+				<div
+					v-if="title"
+					class="truncate text-p-base font-semibold text-ink-gray-9"
+				>
+					{{ title }}
+				</div>
 				<div class="truncate text-p-xs text-ink-gray-6">
 					{{ __('Lesson with {0}', [TUTOR_NAME]) }}
+					<template v-if="stepLabel">· {{ stepLabel }}</template>
 				</div>
 			</div>
 			<!-- Key ideas stay one glance away: a small progress strip that opens
@@ -61,7 +68,7 @@
 									'Move on to the next step whenever you like, or go through it with {0} again.'
 							  ).format(TUTOR_NAME)
 							: __(
-									"I'll be your tutor for this session. We'll start from what you already know and spend our time on what's new to you. Nothing here is graded, so think out loud."
+									"I'll be your tutor for this session. Nothing here is graded, so think out loud."
 							  )
 					}}
 				</p>
@@ -201,8 +208,11 @@ const props = withDefaults(
 		activity: Record<string, any>
 		lesson: string
 		ideas?: KeyIdea[]
+		/** The lesson's title, and "Lesson 1 of 5", for the header strip. */
+		title?: string
+		stepLabel?: string
 	}>(),
-	{ ideas: () => [] }
+	{ ideas: () => [], title: '', stepLabel: '' }
 )
 const emit = defineEmits<{ next: []; refresh: [] }>()
 const socket = inject<Socket>('$socket')

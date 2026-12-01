@@ -10,6 +10,24 @@
 		/>
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
+				<template v-if="isLumiLesson && !isMobile">
+					<Button v-if="canGoZen()" @click="goFullScreen()">
+						<template #prefix>
+							<span class="lucide-maximize-2 size-4" aria-hidden="true" />
+						</template>
+						{{ __('Zen mode') }}
+					</Button>
+					<Button
+						v-if="!chaptersOpen && !isCompact"
+						variant="subtle"
+						@click="openChapters()"
+					>
+						<template #prefix>
+							<span class="lucide-panel-right-open size-4" />
+						</template>
+						{{ __('Chapters') }}
+					</Button>
+				</template>
 				<CertificationLinks :courseName="courseName" />
 			</template>
 		</PageHeader>
@@ -128,13 +146,16 @@
 					class="sm:border-e pt-5 pb-10 h-full"
 					:class="{
 						'w-full md:w-3/5 mx-auto border-none !pt-10': zenModeEnabled,
+						'!pt-0': isLumiLesson && !zenModeEnabled,
 					}"
 				>
 					<div class="mx-auto max-w-6xl px-5">
+						<!-- A lesson with Lumi names itself in its own header strip, as skills did. -->
 						<div
+							v-if="!isLumiLesson || zenModeEnabled"
 							class="flex flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end justify-between"
 						>
-							<div class="flex min-w-0 flex-col">
+							<div v-if="!isLumiLesson" class="flex min-w-0 flex-col">
 								<LessonTitle
 									:title="lesson.data.title"
 									:icon="lessonIcon"
@@ -189,6 +210,7 @@
 							<div
 								v-if="zenModeEnabled"
 								class="flex items-center gap-x-2 mt-2 md:mt-0"
+								:class="{ 'ms-auto pb-3': isLumiLesson }"
 							>
 								<Button
 									v-if="canUseDiscussions"
@@ -260,6 +282,7 @@
 							v-else-if="lesson.data.content"
 							@mouseup="toggleInlineMenu"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
+							:class="{ 'lumi-lesson': isLumiLesson && !zenModeEnabled }"
 						>
 							<div id="editor"></div>
 						</div>
@@ -770,6 +793,14 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 				studentView: isStudentView.value,
 				lesson: lesson.data?.name,
 				course: props.courseName,
+				// A getter: the outline that numbers the lesson loads after the editor.
+				stepLabel: () =>
+					lessonTotal.value
+						? __('Lesson {0} of {1}').format(
+								lessonIndex.value,
+								lessonTotal.value
+						  )
+						: '',
 			}
 		),
 		data: sanitizeEditorJs(data),
@@ -933,6 +964,9 @@ const currentIndex = computed(() =>
 	lessonNumbers.value.indexOf(`${props.chapterNumber}-${props.lessonNumber}`)
 )
 const lessonTotal = computed(() => lessonNumbers.value.length)
+
+// A lesson with Lumi is laid out like a skill was: its chat fills the page under its own strip.
+const isLumiLesson = computed(() => lesson.data?.icon === 'icon-lumi')
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
 )
@@ -1598,5 +1632,14 @@ usePageMeta(() => {
 
 .codeBoxSelectedItem {
 	background-color: lightblue !important;
+}
+
+/* A lesson with Lumi starts right under the page header, as a skill did: no margin above
+   the content, none around its block. */
+.lumi-lesson {
+	margin-top: 0 !important;
+}
+.lumi-lesson .not-prose {
+	margin-block: 0 !important;
 }
 </style>

@@ -14,6 +14,8 @@ export const AI_BLOCK_KINDS: AIBlockKind[] = [
 interface Config {
 	lesson?: string
 	course?: string
+	/** "Lesson 1 of 5", for a lesson with Lumi's own header strip; read when it shows. */
+	stepLabel?: () => string
 }
 
 /**
@@ -54,6 +56,7 @@ export function aiLessonTool(kind: AIBlockKind) {
 						kind,
 						lesson: this.config.lesson,
 						course: this.config.course,
+						stepLabel: this.config.stepLabel,
 				  })
 				: mountBlock(
 						this.wrapper,
