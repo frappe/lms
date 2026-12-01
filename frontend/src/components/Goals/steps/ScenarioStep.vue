@@ -60,8 +60,9 @@
 </template>
 
 <script setup lang="ts">
+import { useLearnerApi } from '@/composables/useLearnerApi'
 import { ref, watch } from 'vue'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 
 const props = defineProps<{
 	activity: Record<string, any>
@@ -78,6 +79,7 @@ interface Result {
 	correct_choice: number | null
 }
 
+const api = useLearnerApi()
 const picked = ref<number | null>(null)
 const result = ref<Result | null>(null)
 const checking = ref(false)
@@ -97,11 +99,11 @@ const check = async () => {
 	if (picked.value === null) return
 	checking.value = true
 	try {
-		const response = (await call('lms.lms.ai.api.submit_activity', {
-			assignment: props.assignment,
-			index: props.activity.index,
-			response: { choice: picked.value },
-		})) as Result & { state: Record<string, unknown> }
+		const response = (await api.submitScenario(
+			props.assignment,
+			props.activity.index,
+			picked.value
+		)) as Result & { state: Record<string, unknown> }
 		result.value = response
 		emit('answered', response.state)
 	} catch (err) {

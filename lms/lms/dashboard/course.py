@@ -69,6 +69,24 @@ from lms.lms.utils import (
 ACTIVE_WINDOW_DAYS = 7
 
 
+def _ai_course_scores(course: str) -> dict:
+	"""A course built with AI: its learners' average score and how many passed."""
+	if not frappe.db.get_value("LMS Course", course, "built_with_ai"):
+		return {}
+	Enrollment = frappe.qb.DocType("LMS Enrollment")
+	rows = (
+		frappe.qb.from_(Enrollment)
+		.select(Enrollment.score, Enrollment.passed_on, Enrollment.started_on)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
+		.run(as_dict=True)
+	)
+	scored = [flt(row.score) for row in rows if row.started_on and row.score]
+	return {
+		"average_score": round(sum(scored) / len(scored)) if scored else None,
+		"passed": sum(1 for row in rows if row.passed_on),
+	}
+
+
 @frappe.whitelist()
 def get_course_dashboard_stats(course: str) -> dict:
 	"""Enrollment, stage, funnel, activity and content counts for the course dashboard."""
@@ -96,6 +114,7 @@ def get_course_dashboard_stats(course: str) -> dict:
 	certificate_windows = weekly.pop("certificate_windows")
 
 	return {
+		**_ai_course_scores(course),
 		"enrolled": enrolled,
 		"started": cint(summary.started),
 		"completed": cint(summary.finished),
@@ -504,6 +523,9 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 		Payment.amount,
 		Payment.currency,
 		Enrollment.creation.as_("enrolled_on"),
+		# A course built with AI scores each learner and records when they passed.
+		Enrollment.score,
+		Enrollment.passed_on,
 	)
 	return query, fields, Enrollment
 
@@ -861,6 +883,8 @@ def _student_row(row: frappe._dict, total_lessons: int) -> dict:
 		"currency": row.currency if has_payment else None,
 		"last_active": row.last_active,
 		"enrolled_on": row.enrolled_on,
+		"score": cint(row.score) if row.score is not None else None,
+		"passed_on": row.passed_on,
 	}
 
 

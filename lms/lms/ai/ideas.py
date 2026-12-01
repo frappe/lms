@@ -53,7 +53,9 @@ def confirm(assignment_name: str, idea: int, needed_teaching: bool) -> list[int]
 	if idea not in ideas:
 		frappe.throw(_("There is no key idea {0}.").format(idea), title=_("Unknown Key Idea"))
 	_update(assignment, idea, confirmed=True, taught=needed_teaching)
-	frappe.publish_realtime("lms_goal_ideas", {"assignment": assignment.name}, user=assignment.member)
+	# A course lesson's steps know their lesson, not the evidence row that keeps its ideas.
+	key = assignment.get("lesson") or assignment.name
+	frappe.publish_realtime("lms_goal_ideas", {"assignment": key}, user=assignment.member)
 	return [i for i in ideas if not progress(assignment).get(i, {}).get("confirmed")]
 
 

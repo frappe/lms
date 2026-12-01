@@ -48,6 +48,9 @@
 			</SettingRow>
 		</SettingsGroup>
 
+		<!-- A course built with AI adds who it is for, how it teaches and what passing means. -->
+		<slot />
+
 		<SettingsGroup
 			v-if="actions"
 			:title="__('Manage')"

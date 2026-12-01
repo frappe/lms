@@ -58,6 +58,7 @@ def lesson_state(lesson: str) -> dict:
 	evidence = _evidence(enrollment.name, lesson)
 	state = {
 		"lesson": lesson,
+		"title": frappe.db.get_value("Course Lesson", lesson, "title"),
 		"kind": kind,
 		"content": learner_view(kind, data),
 		"evidence": evidence and _evidence_view(evidence),
@@ -236,11 +237,7 @@ def finish_teaching(evidence_name: str, summary: str) -> None:
 	# nosemgrep: lms-unjustified-ignore-permissions - the tutor's tool call records the learner's own lesson as done
 	evidence.save(ignore_permissions=True)
 	_lesson_finished(evidence)
-	frappe.publish_realtime(
-		"lms_lesson_evidence_graded",
-		{"lesson": evidence.lesson, "course": evidence.course},
-		user=evidence.member,
-	)
+	_announce_graded(evidence)
 
 
 def finish_roleplay(lesson: str) -> None:
@@ -303,10 +300,17 @@ def record_grade(evidence_name: str, score: int, criteria: list, feedback: str) 
 	# nosemgrep: lms-unjustified-ignore-permissions - the grader runs as the system and writes the learner's own evidence
 	evidence.save(ignore_permissions=True)
 	_lesson_finished(evidence)
+	_announce_graded(evidence)
+
+
+def _announce_graded(evidence) -> None:
+	"""The lesson page's steps were built for skills and listen for an assignment's grade; for a
+	course lesson the lesson stands in that place."""
 	frappe.publish_realtime(
-		"lms_lesson_evidence_graded",
-		{"lesson": evidence.lesson, "course": evidence.course, "evidence": evidence.name},
+		"lms_goal_evidence_graded",
+		{"assignment": evidence.lesson, "course": evidence.course, "evidence": evidence.name},
 		user=evidence.member,
+		after_commit=True,
 	)
 
 
@@ -574,3 +578,186 @@ def learner_activity(doc, method=None) -> None:
 		return
 	if enrollment := frappe.db.get_value("LMS Enrollment", {"course": course, "member": doc.member}):
 		refresh_enrollment(enrollment)
+
+
+# How a learner is doing, lesson by lesson
+
+
+def learner_summary(enrollment_name: str) -> dict:
+	"""What the Finish lesson and the progress dialog show: each lesson's result, the score, what to
+	work on, and which of the course's rules are met."""
+	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
+	state = refresh_enrollment(enrollment.name)
+	course = frappe.get_doc("LMS Course", enrollment.course)
+	lessons = [_lesson_result(enrollment, row) for row in _outline(enrollment.course)]
+	lessons = [row for row in lessons if row]
+	return {
+		"enrollment": enrollment.name,
+		"course": course.name,
+		"course_title": course.title,
+		"member": enrollment.member,
+		"member_name": frappe.db.get_value("User", enrollment.member, "full_name"),
+		**state,
+		"passing_score": cint(course.passing_score) if course.require_passing_score else None,
+		"require_acknowledgement": course.require_acknowledgement,
+		"require_sign_off": course.require_sign_off,
+		"acknowledged_on": enrollment.acknowledged_on,
+		"signed_off_by": enrollment.signed_off_by,
+		"done": sum(1 for row in lessons if row["done"]),
+		"total": len(lessons),
+		"last_active": _last_active(enrollment),
+		"work_on": _work_on(enrollment),
+		"lessons": lessons,
+	}
+
+
+def _outline(course: str) -> list[dict]:
+	from lms.lms.utils import get_lesson_index, get_lessons
+
+	return [
+		{"name": lesson.name, "title": lesson.title, "number": get_lesson_index(lesson.name)}
+		for lesson in get_lessons(course)
+	]
+
+
+def _lesson_result(enrollment, lesson: dict) -> dict | None:
+	"""One lesson's line: its kind, whether it is done, its score and a short detail."""
+	kind = learner.lesson_kind(lesson["name"])
+	quiz = None if kind else learner.ai_block(lesson["name"], "quiz").get("quiz")
+	if not kind and not quiz:
+		return None
+	row = {**lesson, "kind": kind or "quiz", "done": False, "score": None, "passed": None, "detail": ""}
+	if quiz:
+		return row | _quiz_result(quiz, enrollment.member)
+	evidence = _evidence(enrollment.name, lesson["name"])
+	if kind == "lumi":
+		ideas_all = learner.lesson_key_ideas(lesson["name"], enrollment.course)
+		known = ideas.progress(evidence) if evidence else {}
+		confirmed = sum(1 for idea in ideas_all if known.get(idea["idea"], {}).get("confirmed"))
+		row["detail"] = _("{0} of {1} key ideas").format(confirmed, len(ideas_all))
+	elif kind == "roleplay" and evidence:
+		criteria = json.loads(evidence.criteria or "[]")
+		met = sum(1 for c in criteria if cint(c.get("score")) >= DEFAULT_PASS_MARK)
+		row["detail"] = _("{0} of {1} points").format(met, len(criteria)) if criteria else ""
+		row["transcript"] = json.loads(evidence.response or "{}").get("transcript") or []
+	if evidence:
+		row.update(
+			{
+				"done": evidence.status == "Graded",
+				"grading": evidence.status == "Grading",
+				"started": True,
+				"score": evidence.score if kind in SCORED_KINDS else None,
+				"passed": evidence.passed,
+				"feedback": evidence.feedback,
+			}
+		)
+	return row
+
+
+def _quiz_result(quiz: str, member: str) -> dict:
+	attempts = frappe.get_all(
+		"LMS Quiz Submission",
+		filters={"quiz": quiz, "member": member},
+		fields=["score", "score_out_of", "percentage", "passing_percentage"],
+		order_by="percentage desc",
+		limit=1,
+	)
+	if not attempts:
+		return {"quiz": quiz}
+	best = attempts[0]
+	return {
+		"quiz": quiz,
+		"done": True,
+		"started": True,
+		"score": round(flt(best.percentage)),
+		"passed": int(flt(best.percentage) >= flt(best.passing_percentage)),
+		"detail": _("{0} of {1} right").format(cint(best.score), cint(best.score_out_of)),
+	}
+
+
+def _last_active(enrollment):
+	def newest(doctype: str, filters: dict):
+		rows = frappe.get_all(doctype, filters=filters, pluck="modified", order_by="modified desc", limit=1)
+		return rows[0] if rows else None
+
+	mine = {"course": enrollment.course, "member": enrollment.member}
+	times = [
+		newest(EVIDENCE, {"enrollment": enrollment.name}),
+		newest("LMS Course Progress", mine),
+		newest("LMS Quiz Submission", mine),
+	]
+	return max((t for t in times if t), default=None)
+
+
+def _work_on(enrollment) -> str | None:
+	"""The change the grader asked for in the learner's weakest role-play: the last sentence of
+	its feedback, which is written as one thing to change."""
+	rows = frappe.get_all(
+		EVIDENCE,
+		filters={"enrollment": enrollment.name, "kind": "roleplay", "status": "Graded"},
+		fields=["score", "feedback"],
+		order_by="score asc",
+		limit=1,
+	)
+	if not rows or not rows[0].feedback or cint(rows[0].score) >= 100:
+		return None
+	sentences = [s.strip() for s in rows[0].feedback.replace("\n", " ").split(". ") if s.strip()]
+	return sentences[-1].rstrip(".") + "." if sentences else None
+
+
+def my_enrollment(course: str) -> str:
+	return get_enrollment(course).name
+
+
+def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
+	"""An instructor's change to a lesson's AI part, from the Plan tab: its title and block data."""
+	kind = learner.lesson_kind(lesson)
+	if not kind:
+		frappe.throw(_("This lesson has no AI part."), title=_("Not an AI Lesson"))
+	doc = frappe.get_doc("Course Lesson", lesson)
+	content = json.loads(doc.content or "{}")
+	for block in content.get("blocks") or []:
+		if block.get("type") == kind:
+			block["data"] = data
+			break
+	doc.content = json.dumps(content, ensure_ascii=False)
+	if title and title.strip():
+		doc.title = title.strip()
+	doc.save()
+
+
+def plan_lessons(course: str) -> list[dict]:
+	"""The Plan tab's lessons: each with its kind, its block and, for a check, its quiz's numbers."""
+	rows = []
+	for lesson in _outline(course):
+		kind = learner.lesson_kind(lesson["name"])
+		quiz = None if kind else learner.ai_block(lesson["name"], "quiz").get("quiz")
+		finish = not kind and not quiz and "finish" in _block_types(lesson["name"])
+		row = {
+			**lesson,
+			"course": course,
+			"kind": kind or ("quiz" if quiz else ("finish" if finish else "lesson")),
+		}
+		if kind:
+			row["data"] = learner.ai_block(lesson["name"], kind)
+		if quiz:
+			details = frappe.db.get_value(
+				"LMS Quiz", quiz, ["title", "passing_percentage", "limit_questions_to"], as_dict=True
+			)
+			total = frappe.db.count("LMS Quiz Question", {"parent": quiz})
+			row["quiz"] = {
+				"name": quiz,
+				"questions": cint(details.limit_questions_to) or total,
+				"bank": total,
+				"passing_percentage": details.passing_percentage,
+			}
+		rows.append(row)
+	return rows
+
+
+def _block_types(lesson: str) -> list[str]:
+	from lms.lms.utils import get_editorjs_blocks
+
+	return [
+		b.get("type") for b in get_editorjs_blocks(frappe.db.get_value("Course Lesson", lesson, "content"))
+	]

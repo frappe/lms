@@ -768,9 +768,9 @@ def get_ai_course(course: str) -> dict:
 			"audience": [row.user for row in doc.audience],
 			"sources": material.goal_sources(course),
 			"documents": goals.documents(owner.get_doc(course)),
-			"lessons": [
-				{"lesson": lesson, "kind": kind} for lesson, kind in learner_module.course_ai_lessons(course)
-			],
+			"lessons": course_learning.plan_lessons(course),
+			"knowledge_base": doc.knowledge_base,
+			"built_with_ai": doc.built_with_ai,
 		}
 	)
 	return data
@@ -857,11 +857,14 @@ def finish_lesson_roleplay(lesson: str) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def record_lesson_moment(
-	evidence: str, idea: int | None = None, correct: bool = False, confidence: str | None = None
+	lesson: str, idea: int | None = None, correct: bool = False, confidence: str | None = None
 ) -> None:
 	"""Count a moment the learner answered in a lesson with Lumi against its key idea."""
-	if frappe.db.get_value("LMS Lesson Evidence", evidence, "member") != frappe.session.user:
-		frappe.throw(_("This lesson belongs to someone else's learning."), frappe.PermissionError)
+	evidence = frappe.db.get_value(
+		"LMS Lesson Evidence", {"lesson": lesson, "member": frappe.session.user}, "name"
+	)
+	if not evidence:
+		frappe.throw(_("Start the lesson first."), frappe.PermissionError)
 	ideas.record_moment(
 		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
 	)
@@ -875,3 +878,25 @@ def course_tutor_session(course: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def acknowledge_course(course: str) -> dict:
 	return course_learning.acknowledge(course)
+
+
+@frappe.whitelist()
+def my_course_summary(course: str) -> dict:
+	"""The learner's own results in the course, for its Finish lesson."""
+	return course_learning.learner_summary(course_learning.my_enrollment(course))
+
+
+@frappe.whitelist()
+def course_learner_summary(enrollment: str) -> dict:
+	"""A learner's results, for the people who build the course."""
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	return course_learning.learner_summary(enrollment)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> dict:
+	"""Change a lesson's AI part from the Plan tab."""
+	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
+	_require_builder(course)
+	course_learning.save_lesson_block(lesson, title, frappe.parse_json(data))
+	return get_ai_course(course)

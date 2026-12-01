@@ -14,6 +14,7 @@
 				<!-- On a phone the step picker above already names the step, so only
 				     who is teaching stays here. -->
 				<div
+					v-if="!inLesson"
 					class="hidden truncate text-p-base font-semibold text-ink-gray-9 md:block"
 				>
 					{{ activity.title }}
@@ -188,8 +189,9 @@
 </template>
 
 <script setup lang="ts">
+import { useLearnerApi } from '@/composables/useLearnerApi'
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/Goals/FlowChat.vue'
 import CharacterAvatar from '@/components/Goals/CharacterAvatar.vue'
@@ -212,11 +214,14 @@ const props = withDefaults(
 		ideas?: KeyIdea[]
 		/** "Step 2 of 4", for the header strip. */
 		stepLabel?: string
+		/** Inside a course lesson, whose page shows the title already. */
+		inLesson?: boolean
 	}>(),
-	{ ideas: () => [], stepLabel: '' }
+	{ ideas: () => [], stepLabel: '', inLesson: false }
 )
 const emit = defineEmits<{ next: []; refresh: []; live: [live: boolean] }>()
 const socket = inject<Socket>('$socket')
+const api = useLearnerApi()
 
 const { canListen } = useVoice()
 // Typing is the first choice and the one a learner starts on; Speak stays a tap away.
@@ -276,10 +281,10 @@ const start = async () => {
 	starting.value = true
 	try {
 		await opening.ready()
-		session.value = await call('lms.lms.ai.api.start_teaching', {
-			assignment: props.assignment,
-			index: props.activity.index,
-		})
+		session.value = await api.startTeaching(
+			props.assignment,
+			props.activity.index
+		)
 		emit('refresh')
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -292,12 +297,13 @@ const start = async () => {
 const recordMoment = (payload: Record<string, unknown>) => {
 	// A reply has no verdict yet; the tutor's confirm_idea call is what counts it.
 	if (payload.correct === null) return
-	call('lms.lms.ai.api.record_moment', {
-		assignment: props.assignment,
-		idea: payload.idea ?? null,
-		correct: Boolean(payload.correct),
-		confidence: (payload.confidence as string) || null,
-	}).catch(() => null)
+	api
+		.recordMoment(props.assignment, {
+			idea: (payload.idea as number | null) ?? null,
+			correct: Boolean(payload.correct),
+			confidence: (payload.confidence as string) || null,
+		})
+		.catch(() => null)
 }
 
 // The chat reports every streamed word. The page only needs the state once a reply has

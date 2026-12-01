@@ -1,7 +1,9 @@
 <template>
 	<div class="flex flex-col gap-4">
 		<div v-if="stage !== 'result'" class="flex min-h-0 flex-1 flex-col">
+			<!-- In a course lesson the page already names the step, so the brief stands alone. -->
 			<div
+				v-if="!(inLesson && stage === 'brief')"
 				class="flex flex-wrap items-center gap-3 border-b border-outline-gray-1 px-4 py-3 sm:px-6"
 			>
 				<span class="relative shrink-0">
@@ -67,7 +69,8 @@
 					class="flex min-w-0 flex-1 flex-col overflow-y-auto"
 				>
 					<div
-						class="mx-auto flex w-full max-w-[820px] flex-col gap-5 px-4 py-5 sm:px-6"
+						class="flex w-full max-w-[820px] flex-col gap-5"
+						:class="inLesson ? 'py-1' : 'mx-auto px-4 py-5 sm:px-6'"
 					>
 						<div class="flex items-center gap-3">
 							<CharacterAvatar
@@ -90,7 +93,10 @@
 							{{ content.setting }}
 						</p>
 						<!-- On wide screens the side panel shows these, as it does during the chat. -->
-						<div v-if="content.learner_task" class="lg:hidden">
+						<div
+							v-if="content.learner_task"
+							:class="{ 'lg:hidden': !inLesson }"
+						>
 							<div class="text-p-xs text-ink-gray-6">{{ __('Your task') }}</div>
 							<p class="mt-1 text-p-sm text-ink-gray-8">
 								{{ content.learner_task }}
@@ -192,6 +198,7 @@
 					</div>
 				</div>
 				<aside
+					v-if="!(inLesson && stage === 'brief')"
 					:aria-label="__('About this role-play')"
 					class="hidden w-80 shrink-0 flex-col gap-5 overflow-y-auto border-s border-outline-gray-1 px-5 py-6 lg:flex"
 				>
@@ -422,6 +429,7 @@
 </template>
 
 <script setup lang="ts">
+import { useLearnerApi } from '@/composables/useLearnerApi'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import {
 	Avatar,
@@ -446,11 +454,19 @@ const props = withDefaults(
 		assignment: string
 		/** "step 2 of 4", for the header strip before the chat starts. */
 		stepLabel?: string
+		/** Inside a course lesson, whose page names the step already. */
+		inLesson?: boolean
 	}>(),
-	{ stepLabel: '' }
+	{ stepLabel: '', inLesson: false }
 )
-const emit = defineEmits<{ next: []; refresh: []; live: [live: boolean] }>()
+const emit = defineEmits<{
+	next: []
+	refresh: []
+	live: [live: boolean]
+	stage: [stage: string]
+}>()
 const socket = inject<Socket>('$socket')
+const api = useLearnerApi()
 
 const content = computed(() => props.activity.content)
 
@@ -532,6 +548,8 @@ const feedbackParts = computed(() => {
 const plainQuote = (text: string) =>
 	`"${text.trim().replace(/^["“]+|["”]+$/g, '')}"`
 
+watch(stage, (value) => emit('stage', value), { immediate: true })
+
 // The brief and the conversation share one full-width page, so starting doesn't jump.
 watch(
 	() => stage.value !== 'result',
@@ -582,10 +600,10 @@ const start = async () => {
 	starting.value = true
 	try {
 		await opening.ready()
-		session.value = await call('lms.lms.ai.api.start_roleplay', {
-			assignment: props.assignment,
-			index: props.activity.index,
-		})
+		session.value = await api.startRoleplay(
+			props.assignment,
+			props.activity.index
+		)
 		turns.value = 0
 		stage.value = 'chat'
 	} catch (err) {
@@ -603,10 +621,7 @@ const restart = () => {
 const finish = async () => {
 	finishing.value = true
 	try {
-		await call('lms.lms.ai.api.finish_roleplay', {
-			assignment: props.assignment,
-			index: props.activity.index,
-		})
+		await api.finishRoleplay(props.assignment, props.activity.index)
 		stage.value = 'result'
 		emit('refresh')
 	} catch (err) {

@@ -3,6 +3,7 @@ import json
 import frappe
 
 from lms.lms.ai import api, course_learning, course_plan, learner, quiz_pick
+from lms.lms.ai.course_learning import plan_lessons
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_quiz_with_questions
@@ -95,7 +96,7 @@ class TestAICourseAccess(BaseTestUtils):
 		course = self._course()
 		course_plan.apply_plan(course, _plan_with_a_bank())
 		frappe.db.set_value("LMS Course", course, "published", 1)
-		lessons = {kind or "quiz": name for name, kind in learner.course_ai_lessons(course)}
+		lessons = {row["kind"]: row["name"] for row in plan_lessons(course)}
 		quiz = learner.ai_block(lessons["quiz"], "quiz")["quiz"]
 		frappe.db.set_value("LMS Quiz", quiz, "limit_questions_to", 4)
 		enrollment = self._create_enrollment(self.learner.name, course)

@@ -20,6 +20,9 @@ const props = defineProps<{
 	quizzes?: number
 	hasVideo?: boolean
 	certificate?: 'free' | 'paid' | null
+	/** A course built with AI: how many of each AI part it has. */
+	aiParts?: Record<string, number> | null
+	passAt?: number | null
 }>()
 
 interface Fact {
@@ -39,6 +42,31 @@ function plural(count: number, one: string, many: string): string {
 
 const facts = computed<Fact[]>(() => {
 	const list: Fact[] = []
+	const parts = props.aiParts || {}
+	if (parts.lumi)
+		list.push({
+			icon: 'lucide-sparkles',
+			label: plural(
+				parts.lumi,
+				__('1 lesson with Lumi'),
+				__('{0} lessons with Lumi')
+			),
+		})
+	if (parts.roleplay)
+		list.push({
+			icon: 'lucide-messages-square',
+			label: plural(parts.roleplay, __('1 role-play'), __('{0} role-plays')),
+		})
+	if (parts.scenario)
+		list.push({
+			icon: 'lucide-signpost',
+			label: plural(parts.scenario, __('1 scenario'), __('{0} scenarios')),
+		})
+	if (props.passAt)
+		list.push({
+			icon: 'lucide-target',
+			label: __('Pass at {0}%').format(props.passAt),
+		})
 	if (props.enrollments) {
 		list.push({
 			icon: 'lucide-users-round',

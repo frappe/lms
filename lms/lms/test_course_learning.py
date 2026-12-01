@@ -3,6 +3,7 @@ import json
 import frappe
 
 from lms.lms.ai import course_learning, course_plan, ideas, learner
+from lms.lms.ai.course_learning import plan_lessons
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -34,9 +35,7 @@ class TestCourseLearning(BaseTestUtils):
 		self.course = course_plan.create(goal="Leave the building safely")
 		course_plan.apply_plan(self.course, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", self.course, {"published": 1, "passing_score": 80})
-		self.lessons = dict(
-			(kind or "quiz", lesson) for lesson, kind in learner.course_ai_lessons(self.course)
-		)
+		self.lessons = {row["kind"]: row["name"] for row in plan_lessons(self.course)}
 		self.learner = self._create_user(
 			"course.learner@example.com", "Course", "Learner", roles=["LMS Student"]
 		)
@@ -137,6 +136,8 @@ class TestCourseLearning(BaseTestUtils):
 
 		self._as_learner()
 		save_progress(self.lessons["quiz"], self.course)
+		# The Finish lesson completes when it is opened, like any lesson without a task.
+		save_progress(self.lessons["finish"], self.course)
 
 		state = course_learning.refresh_enrollment(self.enrollment)
 		self.assertEqual(state["status"], "Passed", state)
@@ -165,3 +166,18 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(
 			json.loads(frappe.db.get_value("LMS Lesson Evidence", evidence, "idea_state") or "{}"), {}
 		)
+
+	def test_the_summary_shows_each_part_and_what_is_left(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		summary = course_learning.learner_summary(self.enrollment)
+
+		kinds = [row["kind"] for row in summary["lessons"]]
+		self.assertEqual(kinds, ["lumi", "scenario", "roleplay", "quiz"])
+		self.assertEqual(summary["done"], 1)
+		self.assertEqual(summary["total"], 4)
+		scenario = summary["lessons"][1]
+		self.assertTrue(scenario["done"])
+		self.assertEqual(scenario["score"], 0)
+		self.assertEqual(summary["lessons"][0]["detail"], "0 of 1 key ideas")
+		self.assertEqual(summary["status"], "In Progress")

@@ -1,5 +1,5 @@
 import { onBeforeUnmount } from 'vue'
-import { call } from 'frappe-ui'
+import { useLearnerApi } from '@/composables/useLearnerApi'
 import { warmSpeech } from '@/composables/useSpeech'
 import type { CharacterKey } from '@/utils/characters'
 
@@ -21,13 +21,14 @@ export function useOpening(
 	character: () => CharacterKey,
 	listens: () => boolean
 ) {
+	const api = useLearnerApi()
 	let asked: Promise<Prepared | null> | null = null
 	let stopped = false
 
 	const ask = () =>
-		call('lms.lms.ai.api.prepare_conversation', target()).catch(
-			() => null
-		) as Promise<Prepared | null>
+		api
+			.prepare(target().assignment, target().index)
+			.catch(() => null) as Promise<Prepared | null>
 
 	const prepare = () => {
 		stopped = false

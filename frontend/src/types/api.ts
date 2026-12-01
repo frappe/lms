@@ -75,6 +75,8 @@ export interface CourseDetails
 	current_lesson?: string
 	instructors: CourseInstructorInfo[]
 	membership?: Membership | null
+	/** A course built with AI: how many of each AI part it has. */
+	ai_parts?: Record<string, number>
 	rating?: string
 	rating_count?: number
 	quiz_count?: number

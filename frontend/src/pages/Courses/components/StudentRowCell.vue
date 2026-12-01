@@ -16,6 +16,12 @@
 		{{ progressLabel }}
 	</span>
 	<span
+		v-else-if="columnKey === 'score'"
+		class="text-sm tabular-nums text-ink-gray-7"
+	>
+		{{ student.score ? `${student.score}%` : __('Not yet') }}
+	</span>
+	<span
 		v-else-if="columnKey === 'payment_status'"
 		class="flex items-center gap-1.5"
 	>

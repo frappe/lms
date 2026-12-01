@@ -315,6 +315,15 @@ def get_lesson_details(chapter: dict, progress: bool = False):
 	return lessons
 
 
+# The parts of an AI course's lessons, by their block type.
+AI_LESSON_ICONS = {
+	"lumi": "icon-lumi",
+	"roleplay": "icon-roleplay",
+	"scenario": "icon-scenario",
+	"finish": "icon-finish",
+}
+
+
 def get_lesson_icon(body: str, content: str):
 	if content:
 		for block in get_editorjs_blocks(content):
@@ -336,7 +345,13 @@ def get_lesson_icon(body: str, content: str):
 				return "icon-youtube"
 
 			if block.get("type") == "quiz":
-				return "icon-quiz"
+				# An AI course's check is a quiz drafted with the course.
+				drafted = data.get("quiz") and frappe.db.get_value(
+					"LMS Quiz", data["quiz"], "drafted_for_course"
+				)
+				return "icon-check" if drafted else "icon-quiz"
+			if block.get("type") in AI_LESSON_ICONS:
+				return AI_LESSON_ICONS[block["type"]]
 			if block.get("type") == "assignment":
 				return "icon-assignment"
 			if block.get("type") == "program":
@@ -1848,6 +1863,11 @@ def get_course_fields():
 		"lessons",
 		"enrollments",
 		"rating",
+		# A course built with AI: its page shows a Plan tab, and its card what passing takes.
+		"built_with_ai",
+		"estimated_minutes",
+		"require_passing_score",
+		"passing_score",
 	]
 
 
@@ -1881,6 +1901,11 @@ def build_course_details(course: str) -> dict:
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
 	course_details.update(get_course_content_stats(course))
+	if course_details.built_with_ai:
+		from lms.lms.ai.learner import course_ai_lessons
+
+		kinds = [kind for _lesson, kind in course_ai_lessons(course) if kind]
+		course_details.ai_parts = {kind: kinds.count(kind) for kind in set(kinds)}
 	# course_details.is_instructor = is_instructor(course_details.name)
 	if course_details.paid_course or course_details.paid_certificate:
 		"""course_details.course_price, course_details.currency = check_multicurrency(

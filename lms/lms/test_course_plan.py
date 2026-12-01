@@ -94,10 +94,11 @@ class TestCoursePlan(BaseTestUtils):
 
 		lessons = self._lessons()
 		self.assertEqual(
-			[lesson.title for lesson in lessons], ["Why exits matter", "Calm a visitor", "Exit check"]
+			[lesson.title for lesson in lessons],
+			["Why exits matter", "Calm a visitor", "Exit check", "Finish"],
 		)
 		blocks = [get_editorjs_blocks(lesson.content)[0] for lesson in lessons]
-		self.assertEqual([block["type"] for block in blocks], ["lumi", "roleplay", "quiz"])
+		self.assertEqual([block["type"] for block in blocks], ["lumi", "roleplay", "quiz", "finish"])
 		self.assertEqual(blocks[0]["data"]["points"][0]["heading"], "Know two ways out")
 		self.assertEqual(blocks[1]["data"]["opening_line"], "Which way do I go?")
 
@@ -112,7 +113,7 @@ class TestCoursePlan(BaseTestUtils):
 		course_plan.apply_plan(self.course, _plan())
 		course_plan.apply_plan(self.course, _plan("Fire exits again"))
 
-		self.assertEqual(len(self._lessons()), 3)
+		self.assertEqual(len(self._lessons()), 4)
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
 
@@ -132,7 +133,7 @@ class TestCoursePlan(BaseTestUtils):
 		).insert()
 
 		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
-		self.assertEqual(len(self._lessons()), 3)
+		self.assertEqual(len(self._lessons()), 4)
 
 	def test_drafting_reads_a_course_through_skill_names(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")

@@ -762,7 +762,15 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 	nextTick(() => document.getElementById(holder)?.replaceChildren(host))
 	return new EditorJS({
 		holder: host,
-		tools: getEditorTools(false, {}, { studentView: isStudentView.value }),
+		tools: getEditorTools(
+			false,
+			{},
+			{
+				studentView: isStudentView.value,
+				lesson: lesson.data?.name,
+				course: props.courseName,
+			}
+		),
 		data: sanitizeEditorJs(data),
 		readOnly: true,
 		defaultBlock: 'embed',
@@ -989,6 +997,22 @@ const goPrev = () => {
 	if (hasPrev.value)
 		goToLessonNumber(lessonNumbers.value[currentIndex.value - 1])
 }
+
+// An AI lesson's block is an app of its own: it asks for the next lesson, or a lesson by its
+// number from the Finish summary, through window events.
+const onBlockNext = () => goNext()
+const onBlockOpen = (event: Event) => {
+	const number = (event as CustomEvent<string>).detail
+	if (number) goToLessonNumber(number)
+}
+onMounted(() => {
+	window.addEventListener('lms:lesson-next', onBlockNext)
+	window.addEventListener('lms:lesson-open', onBlockOpen)
+})
+onBeforeUnmount(() => {
+	window.removeEventListener('lms:lesson-next', onBlockNext)
+	window.removeEventListener('lms:lesson-open', onBlockOpen)
+})
 
 const goNext = () => {
 	// The mobile pager is driven by the outline, so it needs the outline-derived

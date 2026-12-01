@@ -26,7 +26,26 @@
 			</Badge>
 		</template>
 		<template #actions="{ tab }">
-			<template v-if="isFormTab(tab?.key)">
+			<template v-if="builtWithAI">
+				<HeaderButton
+					:label="__('Student view')"
+					icon="lucide-eye"
+					@click="openStudentView"
+				/>
+				<Button
+					v-if="!course.data?.published"
+					variant="solid"
+					:loading="publishing"
+					@click="publishAI"
+				>
+					{{ __('Publish') }}
+				</Button>
+				<FormSaveButton
+					v-if="isMobile && tab?.key === 'settings'"
+					:form="form"
+				/>
+			</template>
+			<template v-else-if="isFormTab(tab?.key)">
 				<CourseHeaderActions
 					:course="course"
 					:actions="actions"
@@ -224,7 +243,15 @@ import { computed, inject, markRaw, provide, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
-import { Badge, Button, createResource, Tooltip, usePageMeta } from 'frappe-ui'
+import {
+	Badge,
+	Button,
+	call,
+	createResource,
+	toast,
+	Tooltip,
+	usePageMeta,
+} from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import { useScreenSize } from '@/utils/composables'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
@@ -240,6 +267,9 @@ import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import CourseDashboard from '@/pages/Courses/CourseDashboard.vue'
 import CourseEditor from '@/pages/Courses/CourseEditor.vue'
 import CourseForm from '@/pages/Courses/CourseForm.vue'
+import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
+import AICourseSettings from '@/components/Courses/AICourseSettings.vue'
+import HeaderButton from '@/components/HeaderButton.vue'
 import LessonHelp from '@/components/LessonHelp.vue'
 import ExportAnalyticsDialog from '@/components/Dashboard/ExportAnalyticsDialog.vue'
 import DashboardTabActions from '@/components/Dashboard/DashboardTabActions.vue'
@@ -358,39 +388,91 @@ const course = createResource({
 	auto: true,
 }) as Resource<CourseDetails | null>
 
-const tabs = computed<DetailTab[]>(() => [
+// A course built with AI: its plan, its dashboard and its settings, as the AI drafted them.
+const builtWithAI = computed<boolean>(() =>
+	Boolean(course.data?.built_with_ai && isAdmin.value)
+)
+
+const aiTabs = (): DetailTab[] => [
 	{
-		key: 'overview',
-		label: __('Overview'),
-		component: markRaw(CourseOverview),
-		icon: 'lucide-list',
-		when: isAdmin.value,
+		key: 'plan',
+		label: __('Plan'),
+		component: markRaw(AICoursePlan),
+		icon: 'lucide-sparkles',
 		flow: true,
-		rendersHeading: true,
-	},
-	{
-		key: 'editor',
-		label: __('Content'),
-		component: markRaw(CourseEditor),
-		icon: 'lucide-book-open',
-		when: isAdmin.value,
 	},
 	{
 		key: 'dashboard',
 		label: __('Dashboard'),
 		component: markRaw(CourseDashboard),
 		icon: 'lucide-trending-up',
-		when: isAdmin.value,
 	},
 	{
 		key: 'settings',
 		label: __('Settings'),
-		component: markRaw(CourseForm),
-		icon: 'lucide-sliders-horizontal',
-		when: isAdmin.value,
+		component: markRaw(AICourseSettings),
+		icon: 'lucide-settings',
 		flow: true,
 	},
-])
+]
+
+const publishing = ref(false)
+async function publishAI(): Promise<void> {
+	publishing.value = true
+	try {
+		const enrolled = await call('lms.lms.ai.api.publish_ai_course', {
+			course: props.courseName,
+		})
+		toast.success(
+			enrolled
+				? __('Published. {0} people were enrolled.').format(enrolled)
+				: __('Published. Learners can find it in Courses.')
+		)
+		course.reload()
+	} catch (err) {
+		toast.error((err as Error).message)
+	} finally {
+		publishing.value = false
+	}
+}
+
+const tabs = computed<DetailTab[]>(() =>
+	builtWithAI.value
+		? aiTabs()
+		: [
+				{
+					key: 'overview',
+					label: __('Overview'),
+					component: markRaw(CourseOverview),
+					icon: 'lucide-list',
+					when: isAdmin.value,
+					flow: true,
+					rendersHeading: true,
+				},
+				{
+					key: 'editor',
+					label: __('Content'),
+					component: markRaw(CourseEditor),
+					icon: 'lucide-book-open',
+					when: isAdmin.value,
+				},
+				{
+					key: 'dashboard',
+					label: __('Dashboard'),
+					component: markRaw(CourseDashboard),
+					icon: 'lucide-trending-up',
+					when: isAdmin.value,
+				},
+				{
+					key: 'settings',
+					label: __('Settings'),
+					component: markRaw(CourseForm),
+					icon: 'lucide-sliders-horizontal',
+					when: isAdmin.value,
+					flow: true,
+				},
+		  ]
+)
 
 watch(course, () => {
 	if (
@@ -440,7 +522,9 @@ async function openStudentView(): Promise<void> {
 watch(studentView, () => course.reload())
 
 const isFormTab = (key?: string): boolean =>
-	isAdmin.value && (key === 'overview' || key === 'settings')
+	isAdmin.value &&
+	(key === 'overview' || key === 'settings') &&
+	!(builtWithAI.value && key === 'overview')
 
 useKeyboardShortcuts({
 	active: () =>
