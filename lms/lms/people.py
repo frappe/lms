@@ -165,6 +165,7 @@ def pick_evaluator(current: str | None, graders: list[str]) -> str | None:
 		return None
 	if current in graders:
 		return current
+	# nosemgrep: lms-exists-then-insert - Course Evaluator autonames from `evaluator`, so a duplicate insert fails on the PK
 	if not frappe.db.exists("Course Evaluator", graders[0]):
 		# The legacy evaluator fields link Course Evaluator, so a Grader needs one.
 		evaluator = frappe.new_doc("Course Evaluator")
