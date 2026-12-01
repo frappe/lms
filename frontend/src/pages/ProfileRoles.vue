@@ -37,6 +37,9 @@ import {
 import { resourceErrorMessage } from '@/utils/resource'
 
 const roles = reactive(noRoles())
+// Roles with a save in flight. A second toggle waits for the first save, so a
+// failed save always reverts to the value the server still holds.
+const savingRoles = new Set<MemberRoleKey>()
 const readOnlyMode = window.read_only_mode
 
 const props = defineProps<{
@@ -72,7 +75,8 @@ watch(
 
 const onToggle = async (key: MemberRoleKey, value: boolean) => {
 	const row = ROLE_ROWS.find((r) => r.key === key)
-	if (!row) return
+	if (!row || savingRoles.has(key)) return
+	savingRoles.add(key)
 	roles[key] = value
 	try {
 		await call('lms.lms.api.save_role', {
@@ -84,6 +88,8 @@ const onToggle = async (key: MemberRoleKey, value: boolean) => {
 		roles[key] = !value
 		toast.error(resourceErrorMessage(error, __('Could not update the role')))
 		return
+	} finally {
+		savingRoles.delete(key)
 	}
 	toast.success(__('Role updated successfully'))
 }
