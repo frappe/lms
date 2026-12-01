@@ -103,7 +103,9 @@ def get_schedule(course: str, batch: str = None):
 
 def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
 	"""Graders with a Course Evaluator schedule, the default evaluator first."""
-	graders = dict.fromkeys(filter(None, [get_evaluator(course, batch), *get_graders(course, batch)]))
+	graders = dict.fromkeys(
+		grader for grader in [get_evaluator(course, batch), *get_graders(course, batch)] if grader
+	)
 	return [grader for grader in graders if frappe.db.exists("Course Evaluator", grader)]
 
 
