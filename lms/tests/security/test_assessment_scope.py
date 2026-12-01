@@ -306,10 +306,14 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 		# validate_instructor_roles requires the Batch Evaluator role of a batch
 <<<<<<< HEAD
+<<<<<<< HEAD
 		# instructor. The tag, not the role, is what can_modify_batch reads.
 		self.instructor = self._create_user(
 =======
 		# instructor. The tag, not the role, is what can_instruct_batch reads.
+=======
+		# instructor. The tag, not the role, is what can_modify_batch reads.
+>>>>>>> c392573 (test: drop the tests this branch added and its comment-only test edits)
 		cls.instructor = cls._create_user(
 >>>>>>> 7f02940 (refactor(permissions): call can_author_course and can_instruct_batch directly and drop the utils shims)
 			f"abs-instr-{suffix}@example.com", "Ivo", "Instructor", ["Course Creator", "Batch Evaluator"]
@@ -359,7 +363,7 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		return batch
 
 	def test_the_evaluator_is_tagged_on_the_batch_and_holds_no_moderator_role(self):
-		"""The control. can_instruct_batch grants the tag, not the role, and a Moderator
+		"""The control. can_modify_batch grants the tag, not the role, and a Moderator
 		would be granted by a branch this suite is not about."""
 		self.assertNotIn("Moderator", frappe.get_roles(self.evaluator.name))
 		self.assertTrue(
@@ -836,7 +840,7 @@ class TestAssessmentAdministerScope(BaseTestUtils):
 		self.assertFalse(administers_in_sql("LMS Quiz", self.quiz.name, self.outsider.name))
 
 	def test_a_batch_instructor_and_its_tagged_evaluator_administer_it(self):
-		"""can_instruct_batch answers the instructor list; the evaluator tag is a separate
+		"""can_modify_batch answers the instructor list; the evaluator tag is a separate
 		probe because develop's can_modify_batch has no evaluator branch."""
 		evaluator = self._create_user(
 			f"aad-eval-{self.suffix}@example.com", "Eve", "Evaluator", ["Batch Evaluator"]

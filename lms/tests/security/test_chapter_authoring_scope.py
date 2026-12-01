@@ -278,7 +278,7 @@ class TestChapterAuthoringScope(BaseTestUtils):
 	def test_an_unresolvable_course_does_not_block_a_moderator(self):
 		"""The control for the test above: the denial is the course rule, not a crash.
 
-		A Moderator's answer is role-shaped on both sides -- can_author_course is true
+		A Moderator's answer is role-shaped on both sides -- can_modify_course is true
 		for them whatever the course is, and the query condition short-circuits to no
 		restriction -- so an orphan row stays reachable to the one actor who has to be
 		able to clean it up.
