@@ -1,7 +1,7 @@
 <template>
 	<div
 		v-if="variant === 'cards'"
-		class="grid grid-cols-1 gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4"
+		class="grid grid-cols-1 gap-5 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 	>
 		<CardSkeleton v-for="i in count" :key="i" :lines="3" footer />
 	</div>

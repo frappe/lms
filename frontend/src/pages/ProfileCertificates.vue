@@ -9,11 +9,11 @@
 			image
 			:lines="1"
 			footer
-			columns="@2xl:grid-cols-2 @4xl:grid-cols-3"
+			columns="@2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 		/>
 		<div
 			v-else-if="certificates.data?.length"
-			class="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3"
+			class="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 		>
 			<a
 				v-for="certificate in certificates.data"
