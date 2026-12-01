@@ -22,7 +22,19 @@
   "section_break_8",
   "column_break_12",
   "member_type",
-  "role"
+  "role",
+  "ai_section",
+  "due_date",
+  "score",
+  "started_on",
+  "passed_on",
+  "ai_column",
+  "acknowledged_on",
+  "signed_off_by",
+  "is_preview",
+  "tutor_session",
+  "tutor_persona",
+  "learner_situations"
  ],
  "fields": [
   {
@@ -139,12 +151,85 @@
    "label": "Enrollment from Batch",
    "options": "LMS Batch",
    "set_only_once": 1
+  },
+  {
+   "fieldname": "ai_section",
+   "fieldtype": "Section Break",
+   "label": "AI Course"
+  },
+  {
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date"
+  },
+  {
+   "fieldname": "score",
+   "fieldtype": "Percent",
+   "label": "Score",
+   "read_only": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "description": "When every passing rule the course sets was met",
+   "fieldname": "passed_on",
+   "fieldtype": "Datetime",
+   "label": "Passed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "acknowledged_on",
+   "fieldtype": "Datetime",
+   "label": "Acknowledged On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_off_by",
+   "fieldtype": "Link",
+   "label": "Signed Off By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "The instructor trying the course as a learner; left out of every count.",
+   "fieldname": "is_preview",
+   "fieldtype": "Check",
+   "label": "Preview"
+  },
+  {
+   "fieldname": "tutor_session",
+   "fieldtype": "Link",
+   "label": "Tutor Session",
+   "options": "Flow Session",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tutor_persona",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Tutor Persona"
+  },
+  {
+   "description": "Situations from the learner's own work, used to tailor role-plays",
+   "fieldname": "learner_situations",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Learner Situations"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-29 12:00:00.000000",
+ "modified": "2026-12-01 14:30:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",
