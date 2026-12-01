@@ -49,14 +49,7 @@ def can_author_course(course: str, *, user: str | None = None) -> bool:
 	"""Who edits a course: a site administrator, a Moderator, its owner or an Editor
 	(mirrored into Course Instructor)."""
 	user = user or frappe.session.user
-	return owns("LMS Course", course, user=user) or (
-		isinstance(course, str)
-		and bool(
-			frappe.db.exists(
-				"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
-			)
-		)
-	)
+	return owns("LMS Course", course, user=user) or _is_course_editor(course, user)
 
 
 def can_access_course(course: str, *, user: str | None = None) -> bool:
@@ -184,11 +177,6 @@ def can_author_batch(batch: str | None, *, user: str | None = None) -> bool:
 	)
 
 
-def can_grade(user: str | None = None) -> bool:
-	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
-	return "Batch Evaluator" in frappe.get_roles(user or frappe.session.user)
-
-
 def can_instruct_batch(batch: str | None, *, user: str | None = None) -> bool:
 	"""Who edits the batch: its owner or an Editor (mirrored into Course Instructor)."""
 	user = user or frappe.session.user
@@ -213,9 +201,7 @@ def staffs_without_owning(doctype: str, name: str | None, *, user: str | None = 
 	if is_site_administrator(user) or has_moderator_role(user):
 		return True
 	if doctype == "LMS Course":
-		return isinstance(name, str) and bool(
-			frappe.db.exists("Course Instructor", {"parent": name, "parenttype": doctype, "instructor": user})
-		)
+		return _is_course_editor(name, user)
 	return _exists_batch(name) and (
 		has_role(doctype, name, EDITOR, user) or has_role(doctype, name, GRADER, user)
 	)
@@ -252,6 +238,15 @@ def evaluator_role_reads_batch(batch: str | None, *, user: str | None = None) ->
 	if "Batch Evaluator" not in frappe.get_roles(user):
 		return False
 	return bool(frappe.db.get_value("LMS Batch", batch, "published"))
+
+
+def _is_course_editor(course: str | None, user: str) -> bool:
+	"""An Editor of the course, mirrored into Course Instructor."""
+	return isinstance(course, str) and bool(
+		frappe.db.exists(
+			"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
+		)
+	)
 
 
 def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) -> bool:
