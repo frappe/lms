@@ -68,7 +68,9 @@ def get_graders(course: str, batch: str | None = None) -> list[str]:
 
 def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
 	"""A Grader row held by a Batch Evaluator, so a revoked site role ends grading."""
-	if not user or "Batch Evaluator" not in frappe.get_roles(user):
+	from lms.lms.permissions import can_grade
+
+	if not user or not can_grade(user):
 		return False
 	if not batch:
 		return has_role("LMS Course", course, GRADER, user)
@@ -196,8 +198,8 @@ def change_owner(doctype: str, name: str, owner: str):
 
 @frappe.whitelist()
 def get_people_details(users: str | list) -> list[dict]:
-	"""Name, avatar and staff site roles of each user, for the People settings."""
-	frappe.only_for(list(STAFF_SITE_ROLES))
+	"""Name, avatar and the People roles each user may hold, for the People settings."""
+	frappe.only_for([*STAFF_SITE_ROLES, *ADMIN_SITE_ROLES])
 	users = [user for user in frappe.parse_json(users) or [] if isinstance(user, str)][:100]
 	if not users:
 		return []
@@ -205,7 +207,7 @@ def get_people_details(users: str | list) -> list[dict]:
 		"User", filters={"name": ("in", users)}, fields=["name", "full_name", "user_image"]
 	)
 	for user in details:
-		user.roles = [role for role in frappe.get_roles(user.name) if role in STAFF_SITE_ROLES]
+		user.eligible_roles = [role for role in ELIGIBLE_SITE_ROLES if is_eligible(user.name, role)]
 	return details
 
 

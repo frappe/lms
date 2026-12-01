@@ -86,7 +86,6 @@ import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import { createDialog } from '@/utils/dialogs'
 import {
-	eligibleRoles,
 	OWNER_SITE_ROLE,
 	roleDescription,
 	roleLabel,
@@ -102,8 +101,8 @@ import type { Resource, SessionUser } from '@/types'
 interface PersonDetails {
 	name: string
 	full_name?: string
-	/** Staff site roles, which decide the People roles a person may hold. */
-	roles: string[]
+	/** The People roles the server lets this person hold. */
+	eligible_roles: PeopleRole[]
 }
 
 /** Who works on a course or batch: its owner, then each person and their roles. */
@@ -146,7 +145,9 @@ watch(() => [owner.value, ...members.value], load, { immediate: true })
 
 const nameOf = (member: string) => details.value[member]?.full_name || member
 const eligible = (member: string) =>
-	eligibleRoles(props.doctype, details.value[member]?.roles ?? [])
+	ROLES[props.doctype].filter((role) =>
+		details.value[member]?.eligible_roles.includes(role)
+	)
 const rolesOf = (member: string) =>
 	ROLES[props.doctype].filter((role) =>
 		people.value.some((row) => row.member === member && row.role === role)

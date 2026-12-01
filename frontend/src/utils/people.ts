@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import type { PeopleRole } from '@/types/lms/LMSRoleAssignment'
 
 export type PeopleDoctype = 'LMS Course' | 'LMS Batch'
@@ -8,13 +9,8 @@ export const ROLES: Record<PeopleDoctype, PeopleRole[]> = {
 	'LMS Course': ['Editor', 'Grader'],
 	'LMS Batch': ['Editor', 'Live class conductor', 'Grader'],
 }
-const ELIGIBLE_SITE_ROLES: Record<PeopleRole, string[]> = {
-	Editor: ['Course Creator'],
-	Grader: ['Batch Evaluator'],
-	'Live class conductor': ['Course Creator', 'Batch Evaluator'],
-}
 /** Who the instructor pickers search: instructors are People's Editors. */
-export const EDITOR_SITE_ROLES = [...ELIGIBLE_SITE_ROLES.Editor, 'Moderator']
+export const EDITOR_SITE_ROLES = ['Course Creator', 'Moderator']
 export const OWNER_SITE_ROLE: Record<PeopleDoctype, string> = {
 	'LMS Course': 'Course Creator',
 	'LMS Batch': 'Batch Evaluator',
@@ -25,19 +21,21 @@ export const STAFF_SITE_ROLES = [
 	'Moderator',
 ]
 
-export function eligibleRoles(
-	doctype: PeopleDoctype,
-	siteRoles: string[]
-): PeopleRole[] {
-	return ROLES[doctype].filter(
-		(role) =>
-			siteRoles.includes('Moderator') ||
-			ELIGIBLE_SITE_ROLES[role].some((siteRole) => siteRoles.includes(siteRole))
-	)
-}
-
 export const membersWith = (rows: PersonRow[] = [], role: PeopleRole) =>
 	rows.filter((row) => row.role === role).map((row) => row.member)
+
+/** The instructors learners see: the Editors in People, which owns them. */
+export const editorsOf = (
+	doc: () => { people?: PersonRow[] } | null | undefined
+) =>
+	computed<string[]>({
+		get: () => membersWith(doc()?.people, 'Editor'),
+		set: (editors) => {
+			const current = doc()
+			if (current)
+				current.people = withMembers(current.people, 'Editor', editors)
+		},
+	})
 
 /** Replaces the rows `inScope` picks with `wanted`, keeping the ones that stay. */
 function replaceRows(
