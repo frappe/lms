@@ -8,6 +8,8 @@ EDITOR = "Editor"
 GRADER = "Grader"
 LIVE_CLASS_CONDUCTOR = "Live class conductor"
 
+GRADER_SITE_ROLE = "Batch Evaluator"
+
 ROLES_BY_DOCTYPE = {
 	"LMS Course": (EDITOR, GRADER),
 	"LMS Batch": (EDITOR, LIVE_CLASS_CONDUCTOR, GRADER),
@@ -16,7 +18,7 @@ ROLES_BY_DOCTYPE = {
 # The site roles a user needs to hold each People role. A Moderator may hold any.
 ELIGIBLE_SITE_ROLES = {
 	EDITOR: {"Course Creator"},
-	GRADER: {"Batch Evaluator"},
+	GRADER: {GRADER_SITE_ROLE},
 	LIVE_CLASS_CONDUCTOR: {"Course Creator", "Batch Evaluator"},
 }
 
@@ -36,6 +38,11 @@ def is_eligible(user: str, role: str) -> bool:
 def can_own(doctype: str, user: str) -> bool:
 	site_roles = set(frappe.get_roles(user))
 	return bool((ADMIN_SITE_ROLES | {OWNER_SITE_ROLE[doctype]}) & site_roles)
+
+
+def can_grade(user: str | None = None) -> bool:
+	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
+	return GRADER_SITE_ROLE in frappe.get_roles(user or frappe.session.user)
 
 
 def owner_message(doctype: str) -> str:
@@ -68,8 +75,6 @@ def get_graders(course: str, batch: str | None = None) -> list[str]:
 
 def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
 	"""A Grader row held by a Batch Evaluator, so a revoked site role ends grading."""
-	from lms.lms.permissions import can_grade
-
 	if not user or not can_grade(user):
 		return False
 	if not batch:

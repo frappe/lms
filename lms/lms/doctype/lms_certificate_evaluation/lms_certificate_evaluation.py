@@ -8,8 +8,7 @@ from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder import Bracket
 from pypika.terms import LiteralValue
 
-from lms.lms.people import is_grader
-from lms.lms.permissions import can_grade
+from lms.lms.people import can_grade, is_grader
 from lms.lms.utils import has_moderator_role
 
 
