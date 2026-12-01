@@ -7,7 +7,7 @@
 		:inlineCreate="true"
 		:inlineCreatePlaceholder="__('Category name')"
 		:onCreate="onCreate"
-		variant="ghost"
+		variant="outline"
 		trigger="button"
 		icon="lucide-tag"
 		@update:modelValue="(value: string) => emit('update:modelValue', value)"

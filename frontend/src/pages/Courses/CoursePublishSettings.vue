@@ -29,7 +29,7 @@
 			</template>
 		</SettingRow>
 		<CountryPrices
-			v-if="doc.paid_course || doc.paid_certificate"
+			v-if="doc.paid_course"
 			:prices="doc.prices"
 			:enabled="doc.enable_country_prices"
 			:amount="doc.course_price"
@@ -68,6 +68,15 @@
 						/>
 					</template>
 				</SettingRow>
+				<CountryPrices
+					v-if="doc.paid_certificate"
+					:prices="doc.prices"
+					:enabled="doc.enable_country_prices"
+					:amount="doc.course_price"
+					:currency="doc.currency"
+					@update:prices="(rows) => setField('prices', rows)"
+					@update:enabled="(on) => setField('enable_country_prices', on)"
+				/>
 			</template>
 			<SettingSwitch
 				:label="__('1-on-1 evaluation')"

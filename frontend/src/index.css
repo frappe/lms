@@ -328,3 +328,15 @@ html:is([data-flow-docked], [data-flow-open]) flow-launcher {
 	@apply text-base-medium;
 	height: 1lh;
 }
+
+/* A settings row's remove button shows while the row is hovered or holds focus. Hidden,
+   it leaves the flow so the control sits fully at the end, yet stays in the tab order:
+   focusing it shows it. Touch screens have no hover, so there it always shows. */
+@media (hover: hover) {
+	.setting-row:not(:hover):not(:focus-within) .row-remove {
+		position: absolute;
+		inset-inline-end: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+}

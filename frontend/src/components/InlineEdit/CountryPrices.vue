@@ -15,66 +15,58 @@
 			:key="row.country"
 			:label="row.country"
 			:summary="percentResult(row)"
+			:removeLabel="__('Remove {0}').format(row.country)"
+			@remove="prices = prices.filter((other) => other !== row)"
 		>
 			<template #control>
 				<div
 					role="group"
 					:aria-label="row.country"
-					class="flex items-start gap-2"
+					class="flex min-w-0 flex-wrap items-center justify-end gap-2"
 				>
-					<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+					<div class="w-28 shrink-0">
 						<FormControl
 							type="select"
 							:modelValue="row.price_type"
 							:options="PRICE_TYPES"
 							variant="outline"
-							class="w-28"
 							:aria-label="__('Price type')"
 							@update:modelValue="
-							(price_type: LMSPrice['price_type']) =>
-								update(row, { price_type, amount: 0, percent_off: 0 })
-						"
+								(price_type: LMSPrice['price_type']) =>
+									update(row, { price_type, amount: 0, percent_off: 0 })
+							"
 						/>
-						<PriceInput
-							v-if="row.price_type === 'Fixed'"
-							:amount="row.amount"
-							:currency="row.currency || currency"
-							@update:amount="(amount) => update(row, { amount })"
-							@update:currency="(value) => update(row, { currency: value })"
-						/>
-						<FormControl
-							v-else
-							type="number"
-							min="0"
-							max="99"
-							:modelValue="row.percent_off || ''"
-							variant="outline"
-							class="w-24"
-							:aria-label="__('Percent off')"
-							@update:modelValue="
+					</div>
+					<PriceInput
+						v-if="row.price_type === 'Fixed'"
+						:amount="row.amount"
+						:currency="row.currency || currency"
+						@update:amount="(amount) => update(row, { amount })"
+						@update:currency="(value) => update(row, { currency: value })"
+					/>
+					<FormControl
+						v-else
+						type="number"
+						min="0"
+						max="99"
+						:modelValue="row.percent_off || ''"
+						variant="outline"
+						class="w-24"
+						:aria-label="__('Percent off')"
+						@update:modelValue="
 							(value: string) => update(row, { percent_off: Number(value) || 0 })
 						"
-						>
-							<template #suffix>
-								<span class="text-p-sm text-ink-gray-6" aria-hidden="true"
-									>%</span
-								>
-							</template>
-						</FormControl>
-					</div>
-					<Button
-						variant="ghost"
-						:aria-label="__('Remove {0}').format(row.country)"
-						@click="prices = prices.filter((other) => other !== row)"
 					>
-						<template #icon>
-							<span class="lucide-x size-4" aria-hidden="true" />
+						<template #suffix>
+							<span class="text-p-sm text-ink-gray-6" aria-hidden="true"
+								>%</span
+							>
 						</template>
-					</Button>
+					</FormControl>
 				</div>
 			</template>
 		</SettingRow>
-		<div class="py-3.5">
+		<div class="flex justify-end py-3.5">
 			<Link
 				:modelValue="''"
 				doctype="Country"
@@ -91,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { Button, FormControl } from 'frappe-ui'
+import { FormControl } from 'frappe-ui'
 import Link from '@/components/Controls/Link.vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'

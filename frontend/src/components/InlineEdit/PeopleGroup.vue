@@ -21,31 +21,26 @@
 				/>
 			</template>
 		</SettingRow>
-		<SettingRow v-for="member in members" :key="member" :label="nameOf(member)">
+		<SettingRow
+			v-for="member in members"
+			:key="member"
+			:label="nameOf(member)"
+			:removeLabel="__('Remove {0}').format(nameOf(member))"
+			@remove="setRoles(member, [])"
+		>
 			<template #control>
-				<div class="flex items-center gap-1">
-					<MultiSelect
-						:modelValue="rolesOf(member)"
-						:options="roleOptions(member)"
-						:hideSearch="true"
-						variant="outline"
-						class="w-60"
-						:aria-label="__('Roles of {0}').format(nameOf(member))"
-						@update:modelValue="(roles) => setRoles(member, roles as PeopleRole[])"
-					>
-						<!-- Not MultiSelect's Clear All and Select All. -->
-						<template #footer />
-					</MultiSelect>
-					<Button
-						variant="ghost"
-						:aria-label="__('Remove {0}').format(nameOf(member))"
-						@click="setRoles(member, [])"
-					>
-						<template #icon>
-							<span class="lucide-x size-4" aria-hidden="true" />
-						</template>
-					</Button>
-				</div>
+				<MultiSelect
+					:modelValue="rolesOf(member)"
+					:options="roleOptions(member)"
+					:hideSearch="true"
+					variant="outline"
+					class="w-60"
+					:aria-label="__('Roles of {0}').format(nameOf(member))"
+					@update:modelValue="(roles) => setRoles(member, roles as PeopleRole[])"
+				>
+					<!-- Not MultiSelect's Clear All and Select All. -->
+					<template #footer />
+				</MultiSelect>
 			</template>
 		</SettingRow>
 		<div class="py-3.5">
@@ -72,14 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Button,
-	call,
-	Combobox,
-	createResource,
-	MultiSelect,
-	toast,
-} from 'frappe-ui'
+import { call, Combobox, createResource, MultiSelect, toast } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, inject, ref, watch } from 'vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
