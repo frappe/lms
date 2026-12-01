@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, strip_html_tags
 
-from lms.lms.ai import material, transcripts
+from lms.lms.ai import material, owner, transcripts
 from lms.lms.utils import get_editorjs_blocks, get_lesson_index, get_lesson_url, get_lessons
 
 LESSON_TITLE = "{course} · {lesson}"
@@ -18,7 +18,7 @@ LESSON_TITLE = "{course} · {lesson}"
 def add_course(goal: str, course: str) -> None:
 	"""Link a course to the skill and read its lessons in the background. Draft courses count too:
 	an admin can teach from a course before learners see it."""
-	doc = frappe.get_doc("LMS Goal", goal)
+	doc = owner.get_doc(goal)
 	if any(row.course == course for row in doc.courses):
 		frappe.throw(_("This course is already part of the material."))
 	document = frappe.db.get_value("LMS Course", course, "title")
@@ -37,7 +37,7 @@ def add_course(goal: str, course: str) -> None:
 
 def remove_course(goal: str, document: str) -> bool:
 	"""Forget a linked course and every lesson read from it. False when the document is not a course."""
-	doc = frappe.get_doc("LMS Goal", goal)
+	doc = owner.get_doc(goal)
 	row = next((row for row in doc.courses if row.document == document), None)
 	if not row:
 		return False
@@ -70,7 +70,7 @@ def sync_course(goal: str, course: str) -> None:
 	row = _row(goal, course)
 	if not row:
 		return
-	kb = Knowledge(frappe.db.get_value("LMS Goal", goal, "knowledge_base"))
+	kb = Knowledge(owner.get_value(goal, "knowledge_base"))
 	try:
 		# A lesson saved while this runs is deduplicated against this job, so look again once
 		# done and go round until nothing changed under us.
@@ -82,7 +82,7 @@ def sync_course(goal: str, course: str) -> None:
 		frappe.publish_realtime(
 			"lms_goal_material",
 			{"goal": goal},
-			user=frappe.db.get_value("LMS Goal", goal, "owner"),
+			user=owner.get_value(goal, "owner"),
 			after_commit=True,
 		)
 
@@ -111,7 +111,7 @@ def _sync_pass(goal: str, row, kb, lessons: list[tuple[str, str, str]]) -> bool:
 	_drop(kb.name, [title for title in before if title not in current])
 	row.lessons = json.dumps(after)
 	frappe.db.set_value(
-		"LMS Goal Course",
+		row.doctype,
 		row.name,
 		{
 			"lessons": row.lessons,
@@ -172,7 +172,9 @@ def unread_videos(lesson: str) -> int:
 def lesson_link(goal: str, citation: str) -> str | None:
 	"""Where a citation like "Fire Safety · Fire exits" opens: the lesson it came from."""
 	for row in frappe.get_all(
-		"LMS Goal Course", filters={"parent": goal, "parenttype": "LMS Goal"}, fields=["course", "lessons"]
+		owner.source_table(goal),
+		filters={"parent": goal, "parenttype": owner.doctype(goal)},
+		fields=["course", "lessons"],
 	):
 		lesson = (json.loads(row.lessons or "{}").get(citation) or {}).get("lesson")
 		if lesson:
@@ -185,8 +187,8 @@ def course_documents(goal: str) -> dict[str, dict]:
 	return {
 		row.document: {"course": row.course, "videos_unread": cint(row.videos_unread)}
 		for row in frappe.get_all(
-			"LMS Goal Course",
-			filters={"parent": goal, "parenttype": "LMS Goal"},
+			owner.source_table(goal),
+			filters={"parent": goal, "parenttype": owner.doctype(goal)},
 			fields=["document", "course", "videos_unread"],
 			order_by="idx asc",
 		)
@@ -196,12 +198,15 @@ def course_documents(goal: str) -> dict[str, dict]:
 def lesson_changed(doc, method=None) -> None:
 	"""doc_event on Course Lesson: every skill teaching from its course reads the change."""
 	course = doc.course or frappe.db.get_value("Course Chapter", doc.chapter, "course")
-	if not course or not frappe.db.table_exists("LMS Goal Course"):
+	if not course:
 		return
-	for goal in frappe.get_all(
-		"LMS Goal Course", filters={"course": course, "parenttype": "LMS Goal"}, pluck="parent"
-	):
-		enqueue_sync(goal, course)
+	for table, parenttype in (("LMS Course Source", "LMS Course"), ("LMS Goal Course", "LMS Goal")):
+		if not frappe.db.table_exists(table):
+			continue
+		for goal in frappe.get_all(
+			table, filters={"course": course, "parenttype": parenttype}, pluck="parent"
+		):
+			enqueue_sync(goal, course)
 
 
 def _block_text(block: dict) -> str:
@@ -243,8 +248,8 @@ def _plain(html) -> str:
 
 def _row(goal: str, course: str):
 	return frappe.db.get_value(
-		"LMS Goal Course",
-		{"parent": goal, "parenttype": "LMS Goal", "course": course},
+		owner.source_table(goal),
+		{"parent": goal, "parenttype": owner.doctype(goal), "course": course},
 		["name", "course", "document", "lessons"],
 		as_dict=True,
 	)

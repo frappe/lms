@@ -300,7 +300,9 @@ def save_goal_plan(
 			title=_("Incomplete Plan"),
 		)
 	plan.activities = complete
-	apply_plan(goal, plan.model_dump())
+	from lms.lms.ai import course_plan, owner
+
+	(course_plan.apply_plan if owner.is_course(goal) else apply_plan)(goal, plan.model_dump())
 	return _("Saved {0} activities.").format(len(complete))
 
 
@@ -666,7 +668,9 @@ def _search(knowledge_base: str | None, query: str) -> list[dict]:
 
 
 def _goal_knowledge_base(goal: str) -> str | None:
-	return frappe.db.get_value("LMS Goal", goal, "knowledge_base")
+	from lms.lms.ai import owner
+
+	return owner.get_value(goal, "knowledge_base")
 
 
 def _require_admin(user: str) -> None:

@@ -54,6 +54,7 @@
   "notification_sent",
   "ai_tab",
   "built_with_ai",
+  "ai_status",
   "ai_goal",
   "ai_notes",
   "ai_column",
@@ -350,6 +351,15 @@
    "fieldname": "built_with_ai",
    "fieldtype": "Check",
    "label": "Built With AI"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "ai_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "AI Status",
+   "options": "Draft\nDrafting\nReady",
+   "read_only": 1
   },
   {
    "description": "What learners should be able to do. The instructor's own words; the plan and the description are drafted from it.",

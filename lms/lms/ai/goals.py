@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, today
 
-from lms.lms.ai import characters, ideas, material, one_question, openings, setup, situations
+from lms.lms.ai import characters, ideas, material, one_question, openings, owner, setup, situations
 
 PRACTICE_TYPES = ("Scenario", "Check", "Role-play")
 
@@ -16,6 +16,8 @@ PRACTICE_TYPES = ("Scenario", "Check", "Role-play")
 
 
 UNTITLED = "Untitled skill"
+# A course's placeholder title; the drafter names either one.
+UNTITLED_TITLES = (UNTITLED, "Untitled course")
 # Up to this many people are sent a skill inline; more go to a background job.
 FAN_OUT_INLINE = 25
 
@@ -34,7 +36,7 @@ def draft(goal_name: str) -> str:
 	"""Ask the plan drafter for this goal's activities. Returns the Flow Session it works in."""
 	from frappe.flow.lib.session import new_session
 
-	goal = frappe.get_doc("LMS Goal", goal_name)
+	goal = owner.get_doc(goal_name)
 	if material.is_reading(goal.name):
 		frappe.throw(
 			_("Still reading your material. Build the plan once it's done."), title=_("Still Reading")
@@ -52,7 +54,7 @@ def draft(goal_name: str) -> str:
 		"\n".join(
 			[
 				f"Goal: {goal.name}",
-				f"Title: {goal.title if goal.title != UNTITLED else 'Not set; give it a short title.'}",
+				f"Title: {goal.title if goal.title not in UNTITLED_TITLES else 'Not set; give it a short title.'}",
 				f"The admin's request, in their words: {goal.outcome or 'Not given; infer it from the material.'}",
 				f"Admin notes: {goal.instructions or 'None'}",
 				"Plan for: the people who will take this, practising the situations they will face.",
@@ -89,7 +91,7 @@ def cites_sources(goal) -> bool:
 
 
 def has_material(goal_name: str) -> bool:
-	knowledge_base = frappe.db.get_value("LMS Goal", goal_name, "knowledge_base")
+	knowledge_base = owner.get_value(goal_name, "knowledge_base")
 	return bool(
 		knowledge_base
 		and frappe.db.exists(
@@ -164,12 +166,14 @@ def drafting_state(goal_name: str) -> dict:
 	"""Whether the drafter is still working, and its error if it stopped without saving a plan."""
 	from frappe.flow.lib.session import sync_with_retry
 
-	goal = frappe.db.get_value(
-		"LMS Goal", goal_name, ["status", "drafting_session", "draft_error"], as_dict=True
+	goal = frappe._dict(
+		status=owner.get_value(goal_name, "status"),
+		drafting_session=owner.get_value(goal_name, "drafting_session"),
+		draft_error=owner.get_value(goal_name, "draft_error"),
 	)
 	if goal.status == "Drafting" and goal.drafting_session:
 		sync_with_retry(frappe.get_doc("Flow Session", goal.drafting_session))
-		goal.status = frappe.db.get_value("LMS Goal", goal_name, "status")
+		goal.status = owner.get_value(goal_name, "status")
 	if goal.status == "Drafting" and goal.drafting_session:
 		run = frappe.db.get_value(
 			"Flow Run",
@@ -180,7 +184,8 @@ def drafting_state(goal_name: str) -> dict:
 		)
 		if run and run.status in ("Completed", "Failed", "Denied"):
 			error = friendly_error(run.error) or _("The plan did not come through. Press Build again.")
-			frappe.db.set_value("LMS Goal", goal_name, {"status": "Draft", "draft_error": error})
+			owner.set_value(goal_name, "status", "Draft")
+			owner.set_value(goal_name, "draft_error", error)
 			goal.status, goal.draft_error = "Draft", error
 	return goal
 

@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from lms.lms.ai import material, setup
+from lms.lms.ai import material, owner, setup
 
 SUGGESTED = "lms_goal_outcome:{session}"
 
@@ -12,9 +12,9 @@ def suggest(goal_name: str) -> str:
 	"""Ask the outcome writer for a draft. Returns the Flow Session it works in."""
 	from frappe.flow.lib.session import new_session
 
-	from lms.lms.ai.goals import UNTITLED, _material_for
+	from lms.lms.ai.goals import UNTITLED_TITLES, _material_for
 
-	goal = frappe.get_doc("LMS Goal", goal_name)
+	goal = owner.get_doc(goal_name)
 	if material.is_reading(goal.name):
 		frappe.throw(_("Still reading your material. Try again once it's done."), title=_("Still Reading"))
 	if not material.goal_sources(goal.name):
@@ -29,7 +29,7 @@ def suggest(goal_name: str) -> str:
 		"\n".join(
 			[
 				f"Goal: {goal.name}",
-				f"Title: {goal.title if goal.title != UNTITLED else 'Not set'}",
+				f"Title: {goal.title if goal.title not in UNTITLED_TITLES else 'Not set'}",
 				f"What the admin wrote so far: {(goal.outcome or '').strip() or 'Nothing yet'}",
 				"",
 				"Material:",

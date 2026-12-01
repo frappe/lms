@@ -1,0 +1,142 @@
+import json
+
+import frappe
+
+from lms.lms.ai import course_plan, goals, owner
+from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import get_editorjs_blocks
+
+
+def _plan(title: str = "Fire exits") -> dict:
+	return {
+		"title": title,
+		"outcome": "Leave the building safely when the alarm sounds.",
+		"acknowledgement_text": "I know my nearest exit.",
+		"activities": [
+			{
+				"activity_type": "Lesson",
+				"title": "Why exits matter",
+				"summary": "The rules behind every exit.",
+				"minutes": 6,
+				"points": [{"heading": "Know two ways out", "body": "Every floor has two.", "source": ""}],
+			},
+			{
+				"activity_type": "Role-play",
+				"title": "Calm a visitor",
+				"summary": "Guide a nervous visitor out.",
+				"minutes": 5,
+				"cast": "maya",
+				"character_role": "Visitor",
+				"learner_task": "Lead them to the stairs",
+				"opening_line": "Which way do I go?",
+				"rubric": [{"criterion": "Stays calm", "good": "Short, clear directions"}],
+			},
+			{
+				"activity_type": "Check",
+				"title": "Exit check",
+				"summary": "Five questions.",
+				"minutes": 4,
+				"questions": [
+					{
+						"idea": 0,
+						"question": "How many ways out does each floor have?",
+						"options": ["One", "Two", "Three"],
+						"answer_index": 1,
+						"explanation": "Every floor has two.",
+					},
+					{
+						"idea": 0,
+						"question": "Do you use the lift in a fire?",
+						"options": ["Yes", "No"],
+						"answer_index": 1,
+						"explanation": "Use the stairs.",
+					},
+				],
+			},
+		],
+	}
+
+
+class TestCoursePlan(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		self.course = course_plan.create(goal="Leave the building safely")
+		self.addCleanup(self._remove_course)
+
+	def _remove_course(self):
+		frappe.set_user("Administrator")
+		course_plan.clear_outline(self.course)
+		frappe.delete_doc("LMS Course", self.course, force=True)
+
+	def _lessons(self) -> list[dict]:
+		chapters = frappe.get_all("Course Chapter", filters={"course": self.course}, pluck="name")
+		self.assertEqual(len(chapters), 1)
+		rows = frappe.get_all(
+			"Lesson Reference", filters={"parent": chapters[0]}, fields=["lesson"], order_by="idx asc"
+		)
+		return [frappe.get_doc("Course Lesson", row.lesson) for row in rows]
+
+	def test_a_new_ai_course_has_its_own_knowledge_base(self):
+		self.assertTrue(owner.is_course(self.course))
+		self.assertTrue(owner.get_value(self.course, "knowledge_base"))
+		self.assertEqual(owner.get_value(self.course, "outcome"), "Leave the building safely")
+		self.assertTrue(frappe.db.get_value("LMS Course", self.course, "built_with_ai"))
+
+	def test_the_plan_becomes_lessons_and_a_quiz(self):
+		course_plan.apply_plan(self.course, _plan())
+
+		course = frappe.get_doc("LMS Course", self.course)
+		self.assertEqual(course.title, "Fire exits")
+		self.assertEqual(course.short_introduction, "Leave the building safely when the alarm sounds.")
+		self.assertEqual(course.ai_status, "Ready")
+		self.assertEqual(course.estimated_minutes, 15)
+
+		lessons = self._lessons()
+		self.assertEqual(
+			[lesson.title for lesson in lessons], ["Why exits matter", "Calm a visitor", "Exit check"]
+		)
+		blocks = [get_editorjs_blocks(lesson.content)[0] for lesson in lessons]
+		self.assertEqual([block["type"] for block in blocks], ["lumi", "roleplay", "quiz"])
+		self.assertEqual(blocks[0]["data"]["points"][0]["heading"], "Know two ways out")
+		self.assertEqual(blocks[1]["data"]["opening_line"], "Which way do I go?")
+
+		quiz = frappe.get_doc("LMS Quiz", blocks[2]["data"]["quiz"])
+		self.assertEqual(quiz.drafted_for_course, self.course)
+		self.assertEqual(len(quiz.questions), 2)
+		right = frappe.get_doc("LMS Question", quiz.questions[0].question)
+		self.assertTrue(right.is_correct_2)
+		self.assertFalse(right.is_correct_1)
+
+	def test_rebuilding_replaces_the_draft(self):
+		course_plan.apply_plan(self.course, _plan())
+		course_plan.apply_plan(self.course, _plan("Fire exits again"))
+
+		self.assertEqual(len(self._lessons()), 3)
+		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
+
+	def test_a_started_course_is_not_rebuilt(self):
+		course_plan.apply_plan(self.course, _plan())
+		lesson = self._lessons()[0]
+		learner = self._create_user("plan.learner@example.com", "Plan", "Learner", roles=["LMS Student"])
+		frappe.get_doc(
+			{
+				"doctype": "LMS Course Progress",
+				"course": self.course,
+				"chapter": lesson.chapter,
+				"lesson": lesson.name,
+				"member": learner.name,
+				"status": "Complete",
+			}
+		).insert()
+
+		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
+		self.assertEqual(len(self._lessons()), 3)
+
+	def test_drafting_reads_a_course_through_skill_names(self):
+		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
+		self.assertEqual(goals.drafting_state(self.course).status, "Drafting")
+		view = owner.get_doc(self.course)
+		self.assertEqual(view.outcome, "Leave the building safely")
+		self.assertEqual(json.loads(view.source_files or "{}"), {})

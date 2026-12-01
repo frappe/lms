@@ -1,0 +1,219 @@
+"""A drafted plan, written into a course: one chapter of lessons in plan order. A lesson with Lumi,
+a scenario and a role-play are each a lesson whose content is one block of that kind, holding what
+the plan drafted for it. A check is an LMS Quiz drawn from the plan's question bank, placed in its
+own lesson as a quiz block."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import cint, now_datetime
+
+from lms.lms.ai import characters
+
+UNTITLED = "Untitled course"
+
+# A plan's activity type, by the block a lesson carries for it. A check becomes a quiz block.
+BLOCK_TYPES = {"Lesson": "lumi", "Scenario": "scenario", "Role-play": "roleplay"}
+AI_BLOCKS = set(BLOCK_TYPES.values())
+
+# What a plan activity carries besides its content, kept beside it in the block.
+ACTIVITY_KEYS = ("activity_type", "title", "summary", "minutes")
+
+DEFAULT_PASSING_SCORE = 80
+
+
+def create(title: str | None = None, goal: str | None = None) -> str:
+	"""A draft course built with AI, owned by the person creating it, with its own knowledge base
+	for the material they add."""
+	from frappe.flow.knowledge.knowledge import Knowledge
+
+	title = (title or "").strip() or UNTITLED
+	# Both are required; the plan rewrites them from the goal once it is drafted.
+	placeholder = (goal or "").strip() or title
+	course = frappe.get_doc(
+		{
+			"doctype": "LMS Course",
+			"title": title,
+			"short_introduction": placeholder,
+			"description": f"<p>{frappe.utils.escape_html(placeholder)}</p>",
+			"built_with_ai": 1,
+			"ai_goal": goal,
+			"published": 0,
+			"instructors": [{"instructor": frappe.session.user}],
+		}
+	).insert()
+	course.db_set("knowledge_base", Knowledge(f"Course {course.name}").name)
+	return course.name
+
+
+def apply_plan(course_name: str, plan: dict) -> None:
+	"""Write the plan into the course, replacing an earlier draft. A course that learners have
+	started keeps its lessons: rebuilding would take away what they did."""
+	course = frappe.get_doc("LMS Course", course_name)
+	refuse_if_started(course.name)
+	clear_outline(course.name)
+	course.reload()
+
+	if course.title == UNTITLED and plan.get("title"):
+		course.title = plan["title"]
+	# The goal is the instructor's own words; what learners read on the course is drafted from it.
+	course.short_introduction = plan["outcome"]
+	course.description = f"<p>{frappe.utils.escape_html(plan['outcome'])}</p>"
+	course.acknowledgement_text = course.acknowledgement_text or plan.get("acknowledgement_text")
+	course.estimated_minutes = sum(cint(a.get("minutes")) for a in plan["activities"])
+	course.ai_status = "Ready"
+	course.draft_error = None
+	# nosemgrep: lms-unjustified-ignore-permissions - the plan comes back from the Flow worker, which has no admin session; the admin asked for it
+	course.save(ignore_permissions=True)
+
+	chapter = _add_chapter(course)
+	for index, activity in enumerate(plan["activities"], 1):
+		_add_lesson(course, chapter, index, activity)
+
+	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
+
+
+def refuse_if_started(course: str) -> None:
+	started = frappe.db.exists("LMS Course Progress", {"course": course}) or frappe.db.exists(
+		"LMS Enrollment", {"course": course, "is_preview": 0, "progress": [">", 0]}
+	)
+	if started:
+		frappe.throw(
+			_(
+				"Learners have started this course, so its plan can't be rebuilt. Change its lessons one at a time instead."
+			),
+			title=_("Learners Have Started"),
+		)
+
+
+def clear_outline(course: str) -> None:
+	"""Remove the drafted chapters, their lessons, and the quizzes the plan made for them."""
+	quizzes = drafted_quizzes(course)
+	for chapter in frappe.get_all("Course Chapter", filters={"course": course}, pluck="name"):
+		# nosemgrep: lms-unjustified-ignore-permissions - replacing the AI's own draft for the admin who asked
+		frappe.delete_doc("Course Chapter", chapter, ignore_permissions=True, force=True)
+	for quiz in quizzes:
+		_delete_quiz(quiz)
+
+
+def drafted_quizzes(course: str) -> list[str]:
+	"""Quizzes placed in this course's lessons that were drafted for it and that nobody has taken."""
+	from lms.lms.utils import get_editorjs_blocks
+
+	names = []
+	for content in frappe.get_all("Course Lesson", filters={"course": course}, pluck="content"):
+		for block in get_editorjs_blocks(content):
+			quiz = (block.get("data") or {}).get("quiz") if block.get("type") == "quiz" else None
+			if quiz and frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course") == course:
+				names.append(quiz)
+	return [q for q in names if not frappe.db.exists("LMS Quiz Submission", {"quiz": q})]
+
+
+def _delete_quiz(quiz: str) -> None:
+	questions = frappe.get_all("LMS Quiz Question", filters={"parent": quiz}, pluck="question")
+	# nosemgrep: lms-unjustified-ignore-permissions - the quiz was drafted for this course and nobody took it
+	frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)
+	for question in questions:
+		if not frappe.db.exists("LMS Quiz Question", {"question": question}):
+			# nosemgrep: lms-unjustified-ignore-permissions - the question belonged only to the deleted quiz
+			frappe.delete_doc("LMS Question", question, ignore_permissions=True, force=True)
+
+
+def _add_chapter(course) -> str:
+	chapter = frappe.get_doc({"doctype": "Course Chapter", "title": course.title, "course": course.name})
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	chapter.insert(ignore_permissions=True)
+	course.reload()
+	course.append("chapters", {"chapter": chapter.name})
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	course.save(ignore_permissions=True)
+	return chapter.name
+
+
+def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
+	block = _block_for(course, activity)
+	lesson = frappe.get_doc(
+		{
+			"doctype": "Course Lesson",
+			"title": activity["title"],
+			"chapter": chapter,
+			"course": course.name,
+			"content": json.dumps(
+				{"time": int(now_datetime().timestamp() * 1000), "blocks": [block], "version": "2.29.0"},
+				ensure_ascii=False,
+			),
+		}
+	)
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	lesson.insert(ignore_permissions=True)
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	frappe.get_doc(
+		{
+			"doctype": "Lesson Reference",
+			"lesson": lesson.name,
+			"idx": index,
+			"parent": chapter,
+			"parenttype": "Course Chapter",
+			"parentfield": "lessons",
+		}
+	).insert(ignore_permissions=True)
+
+
+def _block_for(course, activity: dict) -> dict:
+	block_id = frappe.generate_hash(length=10)
+	if activity["activity_type"] == "Check":
+		return {"id": block_id, "type": "quiz", "data": {"quiz": _make_quiz(course, activity)}}
+	content = {
+		key: value for key, value in activity.items() if key not in ACTIVITY_KEYS and value is not None
+	}
+	characters.name_cast(content)
+	return {
+		"id": block_id,
+		"type": BLOCK_TYPES[activity["activity_type"]],
+		"data": {"summary": activity.get("summary"), "minutes": cint(activity.get("minutes")), **content},
+	}
+
+
+def _make_quiz(course, activity: dict) -> str:
+	"""The check as a quiz: the whole question bank, of which each learner gets `check_questions`."""
+	questions = activity.get("questions") or []
+	quiz = frappe.get_doc(
+		{
+			"doctype": "LMS Quiz",
+			"title": activity["title"],
+			"course": course.name,
+			"drafted_for_course": course.name,
+			"passing_percentage": cint(course.passing_score) or DEFAULT_PASSING_SCORE,
+			"shuffle_questions": 1,
+			# A limit must be below the bank's size; at or above it everyone gets every question.
+			"limit_questions_to": limit
+			if 0 < (limit := cint(course.check_questions)) < len(questions)
+			else 0,
+			"max_attempts": 0,
+			"show_answers": 1,
+			"questions": [{"question": _make_question(q), "marks": 1} for q in questions],
+		}
+	)
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	quiz.insert(ignore_permissions=True)
+	return quiz.name
+
+
+def _make_question(question: dict) -> str:
+	doc = frappe.get_doc(
+		{
+			"doctype": "LMS Question",
+			"question": frappe.utils.escape_html(question["question"]),
+			"type": "Choices",
+			"key_idea": cint(question.get("idea")),
+		}
+	)
+	for i, option in enumerate(question["options"][:10], 1):
+		doc.set(f"option_{i}", option)
+		doc.set(f"is_correct_{i}", int(i - 1 == cint(question["answer_index"])))
+		if i - 1 == cint(question["answer_index"]):
+			doc.set(f"explanation_{i}", question.get("explanation"))
+	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
+	doc.insert(ignore_permissions=True)
+	return doc.name

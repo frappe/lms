@@ -19,10 +19,11 @@ def search(goal_name: str, query: str | None = None) -> dict:
 	"""Ask the finder for pages. Returns the Flow Session it works in and what it searches for."""
 	from frappe.flow.lib.session import new_session
 
-	from lms.lms.ai.goals import UNTITLED
+	from lms.lms.ai import owner
+	from lms.lms.ai.goals import UNTITLED_TITLES
 
-	goal = frappe.get_doc("LMS Goal", goal_name)
-	title = goal.title if goal.title != UNTITLED else ""
+	goal = owner.get_doc(goal_name)
+	title = goal.title if goal.title not in UNTITLED_TITLES else ""
 	query = (query or "").strip() or default_query(goal)
 	if not query:
 		frappe.throw(
@@ -52,12 +53,12 @@ def search(goal_name: str, query: str | None = None) -> dict:
 
 def default_query(goal) -> str:
 	"""What to search for when the admin has not said: the outcome's first sentence, else the title."""
-	from lms.lms.ai.goals import UNTITLED
+	from lms.lms.ai.goals import UNTITLED_TITLES
 
 	outcome = (goal.outcome or "").strip()
 	if outcome:
 		return outcome.split(".")[0].strip()[:160]
-	return "" if goal.title == UNTITLED else (goal.title or "")
+	return "" if goal.title in UNTITLED_TITLES else (goal.title or "")
 
 
 def offer(goal_name: str, session: str, pages: list[dict]) -> None:

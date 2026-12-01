@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from lms.lms.ai import owner
+
 PAGE_TITLE = "{file} · p.{page}"
 SOURCE_DOCTYPE = "Flow Knowledge Source"
 READING_CACHE = "lms_goal_reading"
@@ -45,7 +47,7 @@ def add_url(goal: str, url: str) -> None:
 		goal, _page_title(url)
 	)
 	urls[title] = url
-	frappe.db.set_value("LMS Goal", goal, "source_urls", json.dumps(urls))
+	owner.set_value(goal, "source_urls", json.dumps(urls))
 	set_reading(goal, title, 0, 0)
 	frappe.enqueue(
 		"lms.lms.ai.material.read_url",
@@ -63,7 +65,7 @@ def read_url(goal: str, url: str, title: str) -> None:
 	from frappe.flow.knowledge.knowledge import Knowledge
 
 	try:
-		kb = Knowledge(frappe.db.get_value("LMS Goal", goal, "knowledge_base"))
+		kb = Knowledge(owner.get_value(goal, "knowledge_base"))
 		_drop_title(kb.name, title)
 		kb.add_url(url, title=title)
 	except Exception:
@@ -73,13 +75,13 @@ def read_url(goal: str, url: str, title: str) -> None:
 		frappe.publish_realtime(
 			"lms_goal_material",
 			{"goal": goal},
-			user=frappe.db.get_value("LMS Goal", goal, "owner"),
+			user=owner.get_value(goal, "owner"),
 			after_commit=True,
 		)
 
 
 def source_urls(goal: str) -> dict[str, str]:
-	return json.loads(frappe.db.get_value("LMS Goal", goal, "source_urls") or "{}")
+	return json.loads(owner.get_value(goal, "source_urls") or "{}")
 
 
 def _public_url(url: str) -> str:
@@ -146,7 +148,7 @@ def _unique_document(goal: str, title: str) -> str:
 	"""Citations find a document by its title, so two sources never share one."""
 	from lms.lms.ai.goals import documents
 
-	taken = set(documents(frappe.get_doc("LMS Goal", goal)))
+	taken = set(documents(owner.get_doc(goal)))
 	candidate, n = title, 2
 	while candidate in taken:
 		candidate, n = f"{title} ({n})", n + 1
@@ -157,7 +159,7 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	"""Worker: index each file, a PDF one page per source so answers can cite the page."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
-	kb = Knowledge(frappe.db.get_value("LMS Goal", goal, "knowledge_base"))
+	kb = Knowledge(owner.get_value(goal, "knowledge_base"))
 	files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
 	try:
 		for file in files:
@@ -167,7 +169,7 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 		frappe.publish_realtime(
 			"lms_goal_material",
 			{"goal": goal},
-			user=frappe.db.get_value("LMS Goal", goal, "owner"),
+			user=owner.get_value(goal, "owner"),
 			after_commit=True,
 		)
 
@@ -241,7 +243,7 @@ def remove_source(goal: str, document: str) -> None:
 
 	if remove_course(goal, document):
 		return
-	kb = frappe.db.get_value("LMS Goal", goal, "knowledge_base")
+	kb = owner.get_value(goal, "knowledge_base")
 	if kb:
 		page_prefix = PAGE_TITLE.format(file=document, page="")
 		for name, title in frappe.get_all(
@@ -250,19 +252,19 @@ def remove_source(goal: str, document: str) -> None:
 			if title == document or title.startswith(page_prefix):
 				# nosemgrep: lms-unjustified-ignore-permissions - knowledge sources belong to the skill's own knowledge base, not to a user
 				frappe.delete_doc(SOURCE_DOCTYPE, name, force=True, ignore_permissions=True)
-	files = json.loads(frappe.db.get_value("LMS Goal", goal, "source_files") or "{}")
+	files = json.loads(owner.get_value(goal, "source_files") or "{}")
 	if files.pop(document, None) is not None:
-		frappe.db.set_value("LMS Goal", goal, "source_files", json.dumps(files))
+		owner.set_value(goal, "source_files", json.dumps(files))
 	urls = source_urls(goal)
 	if urls.pop(document, None) is not None:
-		frappe.db.set_value("LMS Goal", goal, "source_urls", json.dumps(urls))
+		owner.set_value(goal, "source_urls", json.dumps(urls))
 
 
 def goal_sources(goal: str) -> list[dict]:
 	"""One entry per uploaded document, with its pages, status and reading progress."""
 	from lms.lms.ai.goals import friendly_error
 
-	kb = frappe.db.get_value("LMS Goal", goal, "knowledge_base")
+	kb = owner.get_value(goal, "knowledge_base")
 	if not kb:
 		return []
 	rows = frappe.get_all(
@@ -309,7 +311,7 @@ def reading_progress(goal: str) -> dict[str, dict]:
 
 def excerpt(goal: str, document: str, page: int | None, near: str = "", length: int = 420) -> str | None:
 	"""The passage of a cited page closest to the sentence that cited it."""
-	kb = frappe.db.get_value("LMS Goal", goal, "knowledge_base")
+	kb = owner.get_value(goal, "knowledge_base")
 	title = PAGE_TITLE.format(file=document, page=page) if page else document
 	source = frappe.db.get_value(SOURCE_DOCTYPE, {"knowledge_base": kb, "title": title})
 	if not source:
@@ -336,7 +338,7 @@ def source_url(goal: str, document: str) -> str | None:
 
 def source_file_url(goal: str, document: str) -> str | None:
 	"""The uploaded file a citation's document title came from."""
-	return json.loads(frappe.db.get_value("LMS Goal", goal, "source_files") or "{}").get(document)
+	return json.loads(owner.get_value(goal, "source_files") or "{}").get(document)
 
 
 def _entry(documents: dict[str, dict], document: str) -> dict:
@@ -362,9 +364,9 @@ def clear_reading(goal: str, documents: list[str]) -> None:
 
 
 def _remember_source_file(goal: str, title: str, file_url: str) -> None:
-	files = json.loads(frappe.db.get_value("LMS Goal", goal, "source_files") or "{}")
+	files = json.loads(owner.get_value(goal, "source_files") or "{}")
 	files[title] = file_url
-	frappe.db.set_value("LMS Goal", goal, "source_files", json.dumps(files))
+	owner.set_value(goal, "source_files", json.dumps(files))
 
 
 def _document_name(file) -> str:
