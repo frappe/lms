@@ -146,10 +146,6 @@ def get_user_info():
 	user.is_student = not user.is_instructor and not user.is_moderator and not user.is_evaluator
 	user.is_fc_site = is_fc_site()
 	user.is_system_manager = "System Manager" in user.roles
-	if frappe.db.table_exists("LMS Goal"):
-		from lms.lms.ai.api import has_learner_skills
-
-		user.has_skills = has_learner_skills(user.name)
 	# Someone signed in without an LMS role is treated as a guest.
 	user.has_lms_role = has_lms_role() or user.is_system_manager
 	user.sitename = frappe.local.site
@@ -3603,22 +3599,22 @@ def fetch_activity_dates(user: str):
 	all_dates = []
 	for dt in doctypes:
 		all_dates.extend(frappe.get_all(dt, {"member": user}, pluck="creation"))
-	all_dates.extend(_skill_activity_dates(user))
+	all_dates.extend(_ai_lesson_activity_dates(user))
 
 	return sorted({d.date() if hasattr(d, "date") else d for d in all_dates})
 
 
-def _skill_activity_dates(user: str) -> list:
-	"""A lesson, role-play or check in a skill is a day of learning too. One row stands for an
-	activity and is reused on a retry, so its last touch is the day that counts; an admin's own
-	preview of a draft is not learning."""
-	if not frappe.db.table_exists("LMS Goal Evidence"):
-		return []
-	previews = frappe.get_all("LMS Goal Assignment", {"member": user, "is_preview": 1}, pluck="name")
+def _ai_lesson_activity_dates(user: str) -> list:
+	"""A lesson with Lumi or a role-play is a day of learning before the lesson is complete. One row
+	stands for a lesson and is reused on a retry, so its last touch is the day that counts; the
+	course authors' own student view is not learning."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	staff = frappe.get_all("LMS Enrollment", {"member": user, "member_type": STAFF_MEMBER_TYPE}, pluck="name")
 	filters = {"member": user}
-	if previews:
-		filters["assignment"] = ["not in", previews]
-	return frappe.get_all("LMS Goal Evidence", filters, pluck="modified")
+	if staff:
+		filters["enrollment"] = ["not in", staff]
+	return frappe.get_all("LMS Lesson Evidence", filters, pluck="modified")
 
 
 def calculate_streaks(all_dates: list):

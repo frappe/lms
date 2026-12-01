@@ -97,10 +97,10 @@ const removing = ref<string | null>(null)
 const add = async (fileUrl: string) => {
 	adding.value = true
 	try {
-		const goal = await props.ensureCourse()
+		const course = await props.ensureCourse()
 		emit(
 			'changed',
-			await call('lms.lms.ai.api.add_source', { goal, file_url: fileUrl })
+			await call('lms.lms.ai.api.add_source', { course, file_url: fileUrl })
 		)
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -112,10 +112,10 @@ const add = async (fileUrl: string) => {
 const remove = async (document: string) => {
 	removing.value = document
 	try {
-		const goal = await props.ensureCourse()
+		const course = await props.ensureCourse()
 		emit(
 			'changed',
-			await call('lms.lms.ai.api.remove_source', { goal, document })
+			await call('lms.lms.ai.api.remove_source', { course, document })
 		)
 	} catch (err) {
 		toast.error((err as Error).message)

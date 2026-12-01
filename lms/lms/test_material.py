@@ -15,11 +15,11 @@ class TestWebPages(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		frappe.set_user("Administrator")
-		self.goal = frappe.get_doc({"doctype": "LMS Goal", "title": "Web Page Skill"}).insert().name
-		kb = frappe.get_doc({"doctype": "Flow Knowledge Base", "title": f"Goal {self.goal}"})
+		self.goal = self._create_course("Web Page Course", instructor="Administrator").name
+		kb = frappe.get_doc({"doctype": "Flow Knowledge Base", "title": f"Course {self.goal}"})
 		kb.name = kb.title
 		kb.db_insert()
-		frappe.db.set_value("LMS Goal", self.goal, "knowledge_base", kb.name)
+		frappe.db.set_value("LMS Course", self.goal, "knowledge_base", kb.name)
 
 	def _add(self, url=PAGE, title="Sales Invoice · ERPNext Docs"):
 		with (
@@ -35,7 +35,7 @@ class TestWebPages(BaseTestUtils):
 		enqueue.assert_called_once()
 		self.assertEqual(enqueue.call_args.kwargs["title"], "Sales Invoice · ERPNext Docs")
 		self.assertEqual(material.source_url(self.goal, "Sales Invoice · ERPNext Docs"), PAGE)
-		source = material.goal_sources(self.goal)[0]
+		source = material.course_sources(self.goal)[0]
 		self.assertEqual(
 			(source["title"], source["url"], source["status"]),
 			("Sales Invoice · ERPNext Docs", PAGE, "Reading"),
@@ -57,7 +57,7 @@ class TestWebPages(BaseTestUtils):
 	def test_the_worker_hands_the_page_to_the_knowledge_base(self):
 		self._add()
 		knowledge = MagicMock()
-		knowledge.name = f"Goal {self.goal}"
+		knowledge.name = f"Course {self.goal}"
 		with patch("frappe.flow.knowledge.knowledge.Knowledge", return_value=knowledge):
 			material.read_url(self.goal, PAGE, "Sales Invoice · ERPNext Docs")
 		knowledge.add_url.assert_called_once_with(PAGE, title="Sales Invoice · ERPNext Docs")
@@ -68,7 +68,7 @@ class TestWebPages(BaseTestUtils):
 		material.clear_reading(self.goal, ["Sales Invoice · ERPNext Docs"])
 		material.remove_source(self.goal, "Sales Invoice · ERPNext Docs")
 		self.assertEqual(material.source_urls(self.goal), {})
-		self.assertEqual(material.goal_sources(self.goal), [])
+		self.assertEqual(material.course_sources(self.goal), [])
 
 	def test_a_redirecting_address_is_followed_to_the_page_itself(self):
 		hops = {

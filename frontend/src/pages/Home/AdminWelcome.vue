@@ -22,11 +22,10 @@
 			class="rounded-8 border border-outline-gray-2 bg-surface-base transition-shadow focus-within:shadow-md"
 			:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
 		>
-			<div class="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+			<div class="px-5 pt-4">
 				<h2 id="teach" class="text-lg-semibold text-ink-gray-9">
 					{{ __('What do you want to teach?') }}
 				</h2>
-				<TabButtons v-model="kind" :options="kinds" />
 			</div>
 			<div class="px-2 pt-2" @focusin="focused = true">
 				<Textarea
@@ -38,51 +37,37 @@
 					:rows="2"
 					:aria-label="__('What do you want to teach?')"
 					:placeholder="
-						kind === 'skill'
-							? __(
-									'Stay calm and get everyone out safely when the fire alarm rings'
-							  )
-							: __('Working with Frappe Books')
+						__(
+							'Stay calm and get everyone out safely when the fire alarm rings'
+						)
 					"
 				/>
 			</div>
 			<div class="flex flex-wrap items-center gap-2 px-5 pb-4 pt-2">
 				<Button
-					v-if="kind === 'skill'"
 					:label="__('Add a PDF, slides or documentation')"
-					@click="openBuilder"
+					:loading="busy === 'material'"
+					@click="addMaterial"
 				>
 					<template #prefix>
 						<span class="lucide-paperclip size-4" aria-hidden="true" />
 					</template>
 				</Button>
 				<span class="text-p-sm text-ink-gray-6">
-					{{
-						kind === 'skill'
-							? __('Lumi sticks to your material when you add it.')
-							: __('Add chapters, videos and quizzes next.')
-					}}
+					{{ __('Lumi sticks to your material when you add it.') }}
 				</span>
 				<Button
-					v-if="kind === 'skill'"
 					class="w-full sm:ms-auto sm:w-auto"
 					variant="solid"
 					:label="__('Build it with Lumi')"
 					:loading="busy === 'build'"
 					:disabled="!text.trim()"
-					@click="buildSkill"
+					@click="buildWithLumi"
 				>
 					<template #prefix>
 						<span class="lucide-sparkles size-4" aria-hidden="true" />
 					</template>
 				</Button>
-				<Button
-					v-else
-					class="w-full sm:ms-auto sm:w-auto"
-					variant="solid"
-					:label="__('Create course')"
-					@click="buildCourse"
-				/>
 			</div>
 			<!-- Ideas wait until the person is in the box, so the page opens quiet. -->
 			<div
@@ -111,7 +96,12 @@
 				<article
 					class="flex flex-col gap-3 rounded-7 border border-outline-gray-2 p-5"
 				>
-					<KindBadge class="self-start" icon kind="skill" />
+					<span
+						class="flex size-8 items-center justify-center rounded-full bg-surface-gray-2"
+						aria-hidden="true"
+					>
+						<span class="lucide-sparkles size-4 text-ink-gray-7" />
+					</span>
 					<div>
 						<h3 class="text-lg-semibold text-ink-gray-9">
 							{{ __('One thing people must be able to do') }}
@@ -123,15 +113,20 @@
 					<Button
 						class="mt-auto self-start"
 						variant="subtle"
-						:label="__('Build a skill')"
-						@click="pick('skill')"
+						:label="__('Start with Lumi')"
+						@click="pick"
 					/>
 				</article>
 
 				<article
 					class="flex flex-col gap-3 rounded-7 border border-outline-gray-2 p-5"
 				>
-					<KindBadge class="self-start" icon kind="course" />
+					<span
+						class="flex size-8 items-center justify-center rounded-full bg-surface-gray-2"
+						aria-hidden="true"
+					>
+						<span class="lucide-book-open size-4 text-ink-gray-7" />
+					</span>
 					<div>
 						<h3 class="text-lg-semibold text-ink-gray-9">
 							{{ __('A topic that needs depth') }}
@@ -145,8 +140,8 @@
 					<div class="mt-auto flex flex-wrap items-center gap-2">
 						<Button
 							variant="subtle"
-							:label="__('Build a course')"
-							@click="pick('course')"
+							:label="__('Write it yourself')"
+							@click="writeCourse"
 						/>
 						<Button
 							v-if="example"
@@ -193,28 +188,11 @@
 	</div>
 </template>
 <script setup lang="ts">
-import {
-	computed,
-	inject,
-	nextTick,
-	onBeforeUnmount,
-	onMounted,
-	ref,
-} from 'vue'
+import { inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-	Badge,
-	Button,
-	call,
-	createResource,
-	TabButtons,
-	Textarea,
-	toast,
-} from 'frappe-ui'
+import { Button, call, createResource, Textarea, toast } from 'frappe-ui'
 import { greeting } from '@/pages/Home/greeting'
-import { NEW } from '@/utils/goals'
-import AiConnect from '@/components/Goals/AiConnect.vue'
-import KindBadge from '@/components/Home/KindBadge.vue'
+import AiConnect from '@/components/AI/AiConnect.vue'
 
 type Example = {
 	name: string
@@ -231,75 +209,57 @@ const props = defineProps<{ example?: Example | null }>()
 const user = inject<any>('$user')
 const router = useRouter()
 
-const kind = ref<'skill' | 'course'>('skill')
-const kinds = [
-	{ label: __('A skill'), value: 'skill' },
-	{ label: __('A course'), value: 'course' },
-]
 const text = ref('')
 const focused = ref(false)
-const busy = ref<'' | 'build'>('')
+const busy = ref<'' | 'build' | 'material'>('')
 const field = ref<any>(null)
 
-const ideas = computed(() =>
-	kind.value === 'skill'
-		? [
-				__('Calm an angry customer on a call'),
-				__('Spot and report harassment at work'),
-				__('Run a safety check before using a forklift'),
-				__('Explain our product in two minutes'),
-		  ]
-		: [
-				__('Product training for new joiners'),
-				__('Excel basics'),
-				__('Sales basics for new reps'),
-		  ]
-)
+const ideas = [
+	__('Calm an angry customer on a call'),
+	__('Spot and report harassment at work'),
+	__('Run a safety check before using a forklift'),
+	__('Explain our product in two minutes'),
+]
 
-// Build is the one action here that makes a skill: it needs an outcome to draft from.
-const buildSkill = async () => {
-	const outcome = text.value.trim()
-	if (!outcome || busy.value) return
-	busy.value = 'build'
+// A course built with AI, made from what was typed. Build drafts its plan straight away and
+// opens it; Add material opens the new course page on it, where files are dropped first.
+const startCourse = async (draft: boolean) => {
+	const goal = text.value.trim()
+	if (busy.value || (draft && !goal)) return
+	busy.value = draft ? 'build' : 'material'
 	try {
-		const goal = await call('lms.lms.ai.api.create_goal', { outcome })
-		await call('lms.lms.ai.api.draft_plan', { goal })
-		await router.push({ name: 'GoalBuilder', params: { goal } })
+		const course = await call('lms.lms.ai.api.create_ai_course', {
+			goal: goal || null,
+		})
+		if (!draft)
+			return await router.push({ name: 'NewCourse', query: { ai: course } })
+		await call('lms.lms.ai.api.draft_plan', { course })
+		await router.push({
+			name: 'CourseDetail',
+			params: { courseName: course },
+			hash: '#plan',
+		})
 	} catch (error: any) {
 		toast.error(
-			error?.messages?.[0] || __('Could not start the skill. Try again.')
+			error?.messages?.[0] || __('Could not start the course. Try again.')
 		)
 	} finally {
 		busy.value = ''
 	}
 }
+const buildWithLumi = () => startCourse(true)
+const addMaterial = () => startCourse(false)
 
-// Material is added in the builder; the skill is created there on the first thing done.
-const openBuilder = () => {
-	const outcome = text.value.trim()
-	router.push({
-		name: 'GoalBuilder',
-		params: { goal: NEW },
-		query: outcome ? { outcome } : {},
-	})
-}
-
-const buildCourse = () => {
-	const title = text.value.trim()
-	router.push({ name: 'NewCourse', query: title ? { title } : {} })
-}
+const writeCourse = () => router.push({ name: 'NewCourse' })
 
 const composer = ref<HTMLElement | null>(null)
 const setupCard = ref<{ $el: HTMLElement } | null>(null)
 const flash = ref(false)
 
-// The cards' buttons set the composer up; when it already is, the only honest answer is to
-// take the person to it: scroll there, light it up for a moment, put the cursor in the box.
-// Without a model yet, they lead to the card that connects one instead.
-const pick = (value: 'skill' | 'course') => {
-	if (value === 'course' && kind.value === 'course' && text.value.trim())
-		return buildCourse()
-	kind.value = value
+// Build it with Lumi on its card takes the person to the composer: scroll there, light it up
+// for a moment, put the cursor in the box. Without a model yet, it leads to the card that
+// connects one instead.
+const pick = () => {
 	const target = aiStatus.data?.ready ? composer.value : setupCard.value?.$el
 	target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 	flash.value = true
@@ -329,7 +289,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', recheck))
 const steps = [
 	{
 		title: __('Build it'),
-		text: __('A skill in minutes, or a course with chapters.'),
+		text: __('Lumi drafts it in minutes, or you write it.'),
 	},
 	{
 		title: __('Share it'),

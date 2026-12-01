@@ -1,5 +1,5 @@
-"""A course as a skill's material: each lesson read into the skill's knowledge base, kept in step
-with the course as its lessons change, and cited by lesson so a citation opens that lesson."""
+"""A course as another course's material: each lesson read into the knowledge base of the course
+built with AI, kept in step as its lessons change, and cited by lesson so a citation opens it."""
 
 import hashlib
 import json
@@ -9,42 +9,23 @@ import frappe
 from frappe import _
 from frappe.utils import cint, strip_html_tags
 
-from lms.lms.ai import material, owner, transcripts
+from lms.lms.ai import material, transcripts
 from lms.lms.utils import get_editorjs_blocks, get_lesson_index, get_lesson_url, get_lessons
 
 LESSON_TITLE = "{course} · {lesson}"
-
-
-def add_course(goal: str, course: str) -> None:
-	"""Link a course to the skill and read its lessons in the background. Draft courses count too:
-	an admin can teach from a course before learners see it."""
-	doc = owner.get_doc(goal)
-	if any(row.course == course for row in doc.courses):
-		frappe.throw(_("This course is already part of the material."))
-	document = frappe.db.get_value("LMS Course", course, "title")
-	if not document:
-		frappe.throw(_("This course no longer exists."), frappe.DoesNotExistError)
-	from lms.lms.ai.goals import documents
-
-	if document in documents(doc):
-		frappe.throw(_("The material already has a document called {0}.").format(document))
-	doc.append("courses", {"course": course, "document": document, "lessons": "{}"})
-	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint checked for a Learning admin; the course table is written through the goal
-	doc.save(ignore_permissions=True)
-	material.set_reading(goal, document, 0, 0)
-	enqueue_sync(goal, course)
+SOURCE_TABLE = "LMS Course Source"
 
 
 def remove_course(goal: str, document: str) -> bool:
 	"""Forget a linked course and every lesson read from it. False when the document is not a course."""
-	doc = owner.get_doc(goal)
-	row = next((row for row in doc.courses if row.document == document), None)
+	doc = frappe.get_doc("LMS Course", goal)
+	row = next((row for row in doc.source_courses if row.document == document), None)
 	if not row:
 		return False
 	if doc.knowledge_base:
 		_drop(doc.knowledge_base, list(_read_lessons(row)))
 	doc.remove(row)
-	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint checked for a Learning admin; the course table is written through the goal
+	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint checked the course's builder; the source table is written through the course
 	doc.save(ignore_permissions=True)
 	return True
 
@@ -55,7 +36,7 @@ def enqueue_sync(goal: str, course: str) -> None:
 		queue="long",
 		timeout=4 * 60 * 60,
 		enqueue_after_commit=True,
-		job_id=f"lms_goal_course:{goal}:{course}",
+		job_id=f"lms_course_source:{goal}:{course}",
 		deduplicate=True,
 		goal=goal,
 		course=course,
@@ -63,7 +44,7 @@ def enqueue_sync(goal: str, course: str) -> None:
 
 
 def sync_course(goal: str, course: str) -> None:
-	"""Worker: bring the skill's copy of the course up to date. Only lessons whose text changed are
+	"""Worker: bring the course's copy of its source course up to date. Only lessons whose text changed are
 	read again, and lessons that left the course leave the material."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
@@ -74,7 +55,7 @@ def sync_course(goal: str, course: str) -> None:
 	row = _row(goal, course)
 	if not row:
 		return
-	kb = Knowledge(owner.get_value(goal, "knowledge_base"))
+	kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
 	try:
 		# A lesson saved while this runs is deduplicated against this job, so look again once
 		# done and go round until nothing changed under us.
@@ -84,9 +65,9 @@ def sync_course(goal: str, course: str) -> None:
 	finally:
 		material.clear_reading(goal, [row.document])
 		frappe.publish_realtime(
-			"lms_goal_material",
-			{"goal": goal},
-			user=owner.get_value(goal, "owner"),
+			"lms_course_material",
+			{"course": goal},
+			user=frappe.db.get_value("LMS Course", goal, "owner"),
 			after_commit=True,
 		)
 
@@ -176,8 +157,8 @@ def unread_videos(lesson: str) -> int:
 def lesson_link(goal: str, citation: str) -> str | None:
 	"""Where a citation like "Fire Safety · Fire exits" opens: the lesson it came from."""
 	for row in frappe.get_all(
-		owner.source_table(goal),
-		filters={"parent": goal, "parenttype": owner.doctype(goal)},
+		SOURCE_TABLE,
+		filters={"parent": goal, "parenttype": "LMS Course"},
 		fields=["course", "lessons"],
 	):
 		lesson = (json.loads(row.lessons or "{}").get(citation) or {}).get("lesson")
@@ -191,8 +172,8 @@ def course_documents(goal: str) -> dict[str, dict]:
 	return {
 		row.document: {"course": row.course, "videos_unread": cint(row.videos_unread)}
 		for row in frappe.get_all(
-			owner.source_table(goal),
-			filters={"parent": goal, "parenttype": owner.doctype(goal)},
+			SOURCE_TABLE,
+			filters={"parent": goal, "parenttype": "LMS Course"},
 			fields=["document", "course", "videos_unread"],
 			order_by="idx asc",
 		)
@@ -200,17 +181,14 @@ def course_documents(goal: str) -> dict[str, dict]:
 
 
 def lesson_changed(doc, method=None) -> None:
-	"""doc_event on Course Lesson: every skill teaching from its course reads the change."""
+	"""doc_event on Course Lesson: every course teaching from this lesson's course reads the change."""
 	course = doc.course or frappe.db.get_value("Course Chapter", doc.chapter, "course")
 	if not course:
 		return
-	for table, parenttype in (("LMS Course Source", "LMS Course"), ("LMS Goal Course", "LMS Goal")):
-		if not frappe.db.table_exists(table):
-			continue
-		for goal in frappe.get_all(
-			table, filters={"course": course, "parenttype": parenttype}, pluck="parent"
-		):
-			enqueue_sync(goal, course)
+	for parent in frappe.get_all(
+		SOURCE_TABLE, filters={"course": course, "parenttype": "LMS Course"}, pluck="parent"
+	):
+		enqueue_sync(parent, course)
 
 
 def _block_text(block: dict) -> str:
@@ -252,8 +230,8 @@ def _plain(html) -> str:
 
 def _row(goal: str, course: str):
 	return frappe.db.get_value(
-		owner.source_table(goal),
-		{"parent": goal, "parenttype": owner.doctype(goal), "course": course},
+		SOURCE_TABLE,
+		{"parent": goal, "parenttype": "LMS Course", "course": course},
 		["name", "course", "document", "lessons"],
 		as_dict=True,
 	)
@@ -277,5 +255,5 @@ def _drop(kb: str, titles: list[str]) -> None:
 	for name in frappe.get_all(
 		material.SOURCE_DOCTYPE, filters={"knowledge_base": kb, "title": ("in", titles)}, pluck="name"
 	):
-		# nosemgrep: lms-unjustified-ignore-permissions - knowledge sources belong to the skill's own knowledge base, not to a user
+		# nosemgrep: lms-unjustified-ignore-permissions - knowledge sources belong to the course's own knowledge base, not to a user
 		frappe.delete_doc(material.SOURCE_DOCTYPE, name, force=True, ignore_permissions=True)

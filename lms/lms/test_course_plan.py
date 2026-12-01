@@ -2,7 +2,7 @@ import json
 
 import frappe
 
-from lms.lms.ai import course_plan, goals, owner
+from lms.lms.ai import course_plan
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_editorjs_blocks
 
@@ -78,9 +78,9 @@ class TestCoursePlan(BaseTestUtils):
 		return [frappe.get_doc("Course Lesson", row.lesson) for row in rows]
 
 	def test_a_new_ai_course_has_its_own_knowledge_base(self):
-		self.assertTrue(owner.is_course(self.course))
-		self.assertTrue(owner.get_value(self.course, "knowledge_base"))
-		self.assertEqual(owner.get_value(self.course, "outcome"), "Leave the building safely")
+		course = frappe.db.get_value("LMS Course", self.course, ["knowledge_base", "ai_goal"], as_dict=True)
+		self.assertTrue(course.knowledge_base)
+		self.assertEqual(course.ai_goal, "Leave the building safely")
 		self.assertTrue(frappe.db.get_value("LMS Course", self.course, "built_with_ai"))
 
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
@@ -135,9 +135,6 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
 		self.assertEqual(len(self._lessons()), 4)
 
-	def test_drafting_reads_a_course_through_skill_names(self):
+	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
-		self.assertEqual(goals.drafting_state(self.course).status, "Drafting")
-		view = owner.get_doc(self.course)
-		self.assertEqual(view.outcome, "Leave the building safely")
-		self.assertEqual(json.loads(view.source_files or "{}"), {})
+		self.assertEqual(course_plan.drafting_state(self.course).status, "Drafting")

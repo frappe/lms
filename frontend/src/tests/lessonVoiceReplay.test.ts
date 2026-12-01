@@ -237,7 +237,7 @@ async function openLesson(opening = OPENING, shown: Record<string, string> = {})
 	row({ type: 'user_message', content: 'BRIEF {}' })
 	row({ type: 'assistant_message', content: [{ type: 'text', text: opening }] })
 	flow.shown = shown
-	const { default: FlowChat } = await import('@/components/Goals/FlowChat.vue')
+	const { default: FlowChat } = await import('@/components/AI/FlowChat.vue')
 	const wrapper = mount(FlowChat, {
 		props: {
 			session: 'S1',
@@ -447,7 +447,7 @@ describe('a spoken lesson, replayed', () => {
 		})
 		row({ type: 'tool_result', tool_call_id: 'm9', content: 'Shown to the learner.' })
 		row({ type: 'assistant_message', content: [] })
-		const { default: FlowChat } = await import('@/components/Goals/FlowChat.vue')
+		const { default: FlowChat } = await import('@/components/AI/FlowChat.vue')
 		const wrapper = mount(FlowChat, {
 			props: { session: 'S1', voice: true, character: 'lumi', oneQuestion: true, hideFirstMessage: true, runMethod: 'lms.lms.ai.api.lesson_reply' },
 			global: { stubs: { VoiceStage }, mocks: { __: (globalThis as any).__ }, provide: { $socket: socket } },

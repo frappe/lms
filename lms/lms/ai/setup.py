@@ -20,15 +20,27 @@ PLAN_DRAFTER = "lms/Learning Plan Drafter"
 QUERIES = "lms/Learning Queries"
 ROLE_PLAY = "lms/Learning Role-play"
 GRADER = "lms/Learning Grader"
-READINESS = "lms/Learning Readiness Assistant"
 TUTOR = "lms/Learning Tutor"
 OUTCOME_WRITER = "lms/Learning Outcome Writer"
-MATERIAL_FINDER = "lms/Learning Material Finder"
 
 
 def _title(agent: str) -> str:
 	"""The title an agent is defined with; Flow adds the `lms/` itself."""
 	return agent.split("/", 1)[-1]
+
+
+def friendly_error(error: str | None) -> str | None:
+	"""Model provider errors are long and technical; the ones people hit get a plain sentence."""
+	if not error:
+		return None
+	text = error.lower()
+	if "rate limit" in text or "429" in text:
+		return _(
+			"The AI is busy right now, because the free plan allows only so much each minute. Wait a minute, then try again."
+		)
+	if "401" in text or "api key" in text or "authentication" in text:
+		return _("The AI provider rejected the key. Check the key in Flow Provider, then try again.")
+	return _("The AI could not finish this time. Try again in a moment.")
 
 
 def chat_model() -> str:
@@ -59,9 +71,9 @@ def ensure_agents() -> None:
 			Agent(
 				name=_title(PLAN_DRAFTER),
 				model=model,
-				description="Drafts a learning goal's activities from its sources.",
+				description="Drafts a course's lessons from its goal and material.",
 				instructions=prompts.PLAN_DRAFTER,
-				tools=[tools.search_goal_sources, tools.save_goal_plan, tools.save_activity],
+				tools=[tools.search_goal_sources, tools.save_goal_plan],
 				max_iterations=30,
 				auto_approve=True,
 			),
@@ -71,7 +83,7 @@ def ensure_agents() -> None:
 			Agent(
 				name=_title(QUERIES),
 				model=model,
-				description="Answers a learner's questions from their goal's sources.",
+				description="Answers a learner's questions from their course's material.",
 				instructions=prompts.QUERIES,
 				tools=[tools.search_my_goal_sources],
 				max_iterations=12,
@@ -125,36 +137,12 @@ def ensure_agents() -> None:
 		),
 		(
 			Agent(
-				name=_title(READINESS),
-				model=model,
-				description="Answers questions about who is ready for which learning goal.",
-				instructions=prompts.READINESS,
-				tools=[tools.readiness_summary, tools.list_assignments],
-				max_iterations=12,
-				auto_approve=True,
-			),
-			ADMIN_ROLES,
-		),
-		(
-			Agent(
 				name=_title(OUTCOME_WRITER),
 				model=model,
-				description="Suggests what a skill's learners should be able to do, from its material.",
+				description="Suggests what a course's learners should be able to do, from its material.",
 				instructions=prompts.OUTCOME_WRITER,
 				tools=[tools.save_suggested_outcome],
 				max_iterations=4,
-				auto_approve=True,
-			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
-				name=_title(MATERIAL_FINDER),
-				model=model,
-				description="Finds web pages to teach a skill from, for the admin to pick.",
-				instructions=prompts.MATERIAL_FINDER,
-				tools=[tools.offer_material],
-				max_iterations=6,
 				auto_approve=True,
 			),
 			(BUILDER_ROLE, *ADMIN_ROLES),
@@ -164,20 +152,8 @@ def ensure_agents() -> None:
 		agent.sync()
 		doc = frappe.get_doc("Flow Agent", agent.name)
 		doc.set("roles", [{"role": role} for role in roles])
-		if agent.name == MATERIAL_FINDER:
-			_allow_web_search(doc)
 		# nosemgrep: lms-unjustified-ignore-permissions - agents are set up by the system at migrate and on first use
 		doc.save(ignore_permissions=True)
-
-
-def _allow_web_search(doc) -> None:
-	"""Flow's own web search runs on the Flow server, so it is attached by name, not as an app tool.
-	The agent's sync resets its tools, so this runs after every sync."""
-	from frappe.flow.tools.builtins import builtin_name
-
-	search = builtin_name("web_search")
-	if frappe.db.exists("Flow Tool", search) and not any(row.tool == search for row in doc.tools):
-		doc.append("tools", {"tool": search})
 
 
 def ensure_learner_access() -> None:

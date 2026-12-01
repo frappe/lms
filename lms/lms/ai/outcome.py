@@ -1,23 +1,23 @@
-"""Suggesting what a skill's learners should be able to do, from its material, for the admin to edit."""
+"""Suggesting what a course's learners should be able to do, from its material, for its author to edit."""
 
 import frappe
 from frappe import _
 
 from lms.lms.ai import material, owner, setup
 
-SUGGESTED = "lms_goal_outcome:{session}"
+SUGGESTED = "lms_course_outcome:{session}"
 
 
 def suggest(goal_name: str) -> str:
 	"""Ask the outcome writer for a draft. Returns the Flow Session it works in."""
 	from frappe.flow.lib.session import new_session
 
-	from lms.lms.ai.goals import UNTITLED_TITLES, _material_for
+	from lms.lms.ai.course_plan import UNTITLED, material_for
 
-	goal = owner.get_doc(goal_name)
+	goal = frappe.get_doc("LMS Course", goal_name)
 	if material.is_reading(goal.name):
 		frappe.throw(_("Still reading your material. Try again once it's done."), title=_("Still Reading"))
-	if not material.goal_sources(goal.name):
+	if not material.course_sources(goal.name):
 		frappe.throw(
 			_("Add your material first, so the suggestion comes from it."), title=_("No Material Yet")
 		)
@@ -30,11 +30,11 @@ def suggest(goal_name: str) -> str:
 		"\n".join(
 			[
 				f"Goal: {goal.name}",
-				f"Title: {goal.title if goal.title not in UNTITLED_TITLES else 'Not set'}",
-				f"What the admin wrote so far: {(goal.outcome or '').strip() or 'Nothing yet'}",
+				f"Title: {goal.title if goal.title != UNTITLED else 'Not set'}",
+				f"What the admin wrote so far: {(goal.ai_goal or '').strip() or 'Nothing yet'}",
 				"",
 				"Material:",
-				_material_for(goal),
+				material_for(goal),
 			]
 		)
 	)
@@ -59,7 +59,7 @@ def state(session: str) -> dict:
 	"""Whether the suggestion is still being written, and the text or a plain error once it ends."""
 	from frappe.flow.lib.session import sync_with_retry
 
-	from lms.lms.ai.goals import friendly_error
+	from lms.lms.ai.setup import friendly_error
 
 	suggestion = frappe.cache.get_value(SUGGESTED.format(session=session))
 	if suggestion:
@@ -74,7 +74,7 @@ def state(session: str) -> dict:
 	)
 	if not run or run.status not in ("Completed", "Failed", "Denied"):
 		return {"running": True, "options": [], "error": None}
-	# A writer that declines says why, such as material that doesn't cover the skill, and that
+	# A writer that declines says why, such as material that doesn't cover the course, and that
 	# reason is the most useful thing the admin can read.
 	reason = (run.output or "").strip() if run.status == "Completed" else ""
 	return {

@@ -67,9 +67,7 @@
 					{{
 						tab === 'done'
 							? __('Nothing finished yet. What you complete shows up here.')
-							: __(
-									'Nothing in progress. New skills and courses you join show up here.'
-							  )
+							: __('Nothing in progress. New courses you join show up here.')
 					}}
 				</p>
 			</section>
@@ -121,12 +119,12 @@ import ResumeCard from '@/pages/Home/ResumeCard.vue'
 import { greeting as greet } from '@/pages/Home/greeting'
 
 type HomeItem = {
-	type: 'Skill' | 'Course' | 'Batch'
+	type: 'Course' | 'Batch'
 	title: string
 	meta: string
 	done: boolean
 	progress?: number
-	/** What an untouched skill asks of the learner, and who asks it. */
+	/** What an assigned course asks of the learner, and who asks it. */
 	start_line?: string
 	route: Record<string, unknown>
 }
@@ -155,7 +153,7 @@ const items = computed<HomeItem[]>(() => learning.data || [])
 const shown = computed(() =>
 	items.value.filter((item) => item.done === (tab.value === 'done'))
 )
-// Never open on an empty list while the other tab has rows: someone whose every skill is
+// Never open on an empty list while the other tab has rows: someone whose every course is
 // finished lands on what they did, not on a line saying nothing is here. Decided once, from
 // the first load, whether the data is already there or arrives later.
 let tabDecided = false
@@ -168,7 +166,7 @@ watch(
 	},
 	{ immediate: true }
 )
-// Batches have no progress of their own, so the card picks up a skill or course: the one
+// Batches have no progress of their own, so the card picks up a course: the one
 // in progress, or else the first one still waiting, so the page always leads with a next step.
 const next = computed(() => {
 	const open = items.value.filter((item) => !item.done && item.type !== 'Batch')

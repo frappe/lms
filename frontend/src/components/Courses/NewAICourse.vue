@@ -205,7 +205,7 @@ const maybeSuggest = async () => {
 	suggestError.value = ''
 	try {
 		const session = await call('lms.lms.ai.api.suggest_outcome', {
-			goal: await ensureCourse(),
+			course: await ensureCourse(),
 		})
 		let state = { running: true, options: [] as Option[], error: '' }
 		while (state.running) {
@@ -234,7 +234,7 @@ const draftPlan = async () => {
 			course,
 			values: { title: title.value, ai_goal: goal.value },
 		})
-		await call('lms.lms.ai.api.draft_plan', { goal: course })
+		await call('lms.lms.ai.api.draft_plan', { course })
 		router.push({
 			name: 'CourseDetail',
 			params: { courseName: course },

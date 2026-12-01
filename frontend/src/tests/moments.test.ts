@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import SortMoment from '@/components/Goals/moments/SortMoment.vue'
-import MatchMoment from '@/components/Goals/moments/MatchMoment.vue'
-import FillMoment from '@/components/Goals/moments/FillMoment.vue'
-import ReplyMoment from '@/components/Goals/moments/ReplyMoment.vue'
-import MomentBlock from '@/components/Goals/moments/MomentBlock.vue'
+import SortMoment from '@/components/AI/moments/SortMoment.vue'
+import MatchMoment from '@/components/AI/moments/MatchMoment.vue'
+import FillMoment from '@/components/AI/moments/FillMoment.vue'
+import ReplyMoment from '@/components/AI/moments/ReplyMoment.vue'
+import MomentBlock from '@/components/AI/moments/MomentBlock.vue'
 
 const mountWith = (component: any, moment: Record<string, unknown>) =>
 	mount(component, {

@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from lms.lms.ai import goals, one_question
+from lms.lms.ai import conversation, one_question
 
 
 class TestOneQuestion(IntegrationTestCase):
@@ -47,7 +47,7 @@ class TestOneQuestion(IntegrationTestCase):
 	def test_the_next_message_says_what_the_learner_saw(self):
 		self._check(["Right. Where is it logged? Who signed it off?"])
 		sent = one_question.with_what_they_saw("one-q-session", "In the Helpdesk.")
-		self.assertTrue(sent.startswith("In the Helpdesk." + goals.SYSTEM_NOTE))
+		self.assertTrue(sent.startswith("In the Helpdesk." + conversation.SYSTEM_NOTE))
 		self.assertIn("Where is it logged?", sent)
 		self.assertEqual(one_question.with_what_they_saw("one-q-session", "Next."), "Next.")
 

@@ -3,7 +3,6 @@ import json
 import frappe
 from pydantic import TypeAdapter, ValidationError
 
-from lms.lms.ai import goals, situations
 from lms.lms.ai.tools import Moment
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -64,39 +63,3 @@ class TestMomentKinds(BaseTestUtils):
 	def test_an_unknown_kind_is_refused(self):
 		with self.assertRaises(ValidationError):
 			TypeAdapter(Moment).validate_python({"kind": "dance", "idea": 0, "prompt": "x"})
-
-
-class TestLearnerSituations(BaseTestUtils):
-	"""What the learner told the tutor about their own work stays with the assignment."""
-
-	def setUp(self):
-		super().setUp()
-		frappe.set_user("Administrator")
-		goal = goals.create_goal("Situations skill", "Handle a worried visitor")
-		self.assignment = frappe.get_doc(
-			{"doctype": "LMS Goal Assignment", "goal": goal, "member": "Administrator"}
-		).insert()
-
-	def test_remember_keeps_each_situation_once_and_only_the_newest_few(self):
-		name = self.assignment.name
-		situations.remember(name, "  A visitor shouted at me   at the front desk. ")
-		situations.remember(name, "a visitor shouted at me at the front desk.")
-		for n in range(situations.MAX_SITUATIONS):
-			situations.remember(name, f"Situation {n}")
-
-		kept = situations.recall(frappe.get_doc("LMS Goal Assignment", name))
-		self.assertEqual(len(kept), situations.MAX_SITUATIONS)
-		self.assertEqual(kept[-1], f"Situation {situations.MAX_SITUATIONS - 1}")
-		self.assertNotIn("A visitor shouted at me at the front desk.", kept)
-
-	def test_the_role_play_brief_carries_their_situations(self):
-		brief = json.loads(
-			goals._roleplay_brief({"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."])[
-				len("BRIEF\n") :
-			]
-		)
-		self.assertEqual(brief["the_learners_own_situations"], ["My desk faces the door."])
-
-	def test_recall_survives_bad_data(self):
-		self.assignment.learner_situations = "not json"
-		self.assertEqual(situations.recall(self.assignment), [])

@@ -177,7 +177,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
-import CharacterAvatar from '@/components/Goals/CharacterAvatar.vue'
+import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
@@ -286,7 +286,7 @@ const rebuild = async () => {
 			course: ai.value!.name,
 			values: { ai_goal: goal.value },
 		})
-		await call('lms.lms.ai.api.draft_plan', { goal: ai.value!.name })
+		await call('lms.lms.ai.api.draft_plan', { course: ai.value!.name })
 		await load()
 	} catch (err) {
 		toast.error((err as Error).message)

@@ -177,14 +177,14 @@ import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
 import { profileRoute } from '@/utils/routes'
 import AdminWelcome from '@/pages/Home/AdminWelcome.vue'
-import AISetupNotice from '@/components/Goals/AISetupNotice.vue'
-import AiConnect from '@/components/Goals/AiConnect.vue'
+import AISetupNotice from '@/components/AI/AISetupNotice.vue'
+import AiConnect from '@/components/AI/AiConnect.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
 import ResumeCard from '@/pages/Home/ResumeCard.vue'
 import { greeting } from '@/pages/Home/greeting'
 import { useRoute } from 'vue-router'
 
-type Kind = 'Skill' | 'Course' | 'Batch'
+type Kind = 'Course' | 'Batch'
 type MadeItem = {
 	type: Kind
 	name: string

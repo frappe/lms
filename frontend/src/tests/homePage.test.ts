@@ -21,7 +21,7 @@ vi.mock('frappe-ui', async (importOriginal) => {
 	return {
 		...(await importOriginal<Record<string, unknown>>()),
 		createResource: resource,
-		call: vi.fn(() => Promise.resolve('new-skill')),
+		call: vi.fn(() => Promise.resolve('new-course')),
 		toast: { success: vi.fn(), error: vi.fn() },
 	}
 })
@@ -38,10 +38,9 @@ vi.mock('@/utils/routes', () => ({ profileRoute: () => ({ name: 'Profile' }) }))
 
 import { greeting, welcome } from '@/pages/Home/greeting'
 import ResumeCard from '@/pages/Home/ResumeCard.vue'
-import SkillCard from '@/components/Goals/SkillCard.vue'
 import AdminHome from '@/pages/Home/AdminHome.vue'
 import AdminWelcome from '@/pages/Home/AdminWelcome.vue'
-import AiConnect from '@/components/Goals/AiConnect.vue'
+import AiConnect from '@/components/AI/AiConnect.vue'
 import StudentHome from '@/pages/Home/StudentHome.vue'
 
 const user = reactive({ data: { full_name: 'Meera Rao', username: 'meera' } })
@@ -94,9 +93,9 @@ describe('greeting', () => {
 describe('ResumeCard', () => {
 	const props = {
 		title: 'Fire Safety',
-		meta: '2 of 5 parts',
+		meta: '2 of 5 lessons',
 		action: 'Continue',
-		route: { name: 'GoalSession', params: { goal: 'fire-safety' } },
+		route: { name: 'Lesson', params: { courseName: 'fire-safety' } },
 	}
 
 	it('makes the whole card one link through its button', () => {
@@ -115,26 +114,6 @@ describe('ResumeCard', () => {
 		})
 		expect(wrapper.text()).toContain('Finish your draft')
 		expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
-	})
-})
-
-describe('SkillCard', () => {
-	it('links to its route when it has one', () => {
-		const wrapper = mountWith(SkillCard, {
-			title: 'Fire Safety',
-			to: { name: 'GoalBuilder', params: { goal: 'fire-safety' } },
-		})
-		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(true)
-	})
-
-	it('is a button that asks to open the skill when it has no route', async () => {
-		const wrapper = mountWith(SkillCard, {
-			title: 'Fire Safety',
-			meta: 'About 8 minutes',
-		})
-		await wrapper.find('button').trigger('click')
-		expect(wrapper.emitted('open')).toHaveLength(1)
-		expect(wrapper.text()).toContain('About 8 minutes')
 	})
 })
 
@@ -222,7 +201,7 @@ describe('StudentHome', () => {
 	it('opens on Done when everything is finished', async () => {
 		seeds['lms.lms.home.my_learning_home'] = [
 			{
-				type: 'Skill',
+				type: 'Course',
 				title: 'Fire Alarm Response',
 				meta: 'Finished today',
 				done: true,
@@ -240,13 +219,6 @@ describe('StudentHome', () => {
 
 	it('badges every kind of item, courses included', async () => {
 		seeds['lms.lms.home.my_learning_home'] = [
-			{
-				type: 'Skill',
-				title: 'Fire Safety',
-				meta: 'Not started',
-				done: false,
-				route: {},
-			},
 			{
 				type: 'Course',
 				title: 'Frappe Books',
@@ -268,20 +240,20 @@ describe('StudentHome', () => {
 		const text = wrapper
 			.find('#your-learning')
 			.element.closest('section')!.textContent
-		for (const label of ['Skill', 'Course', 'Batch'])
+		for (const label of ['Course', 'Batch'])
 			expect(text).toContain(label)
 	})
 
 	it('leads with the first untouched item as Ready when you are', async () => {
 		seeds['lms.lms.home.my_learning_home'] = [
 			{
-				type: 'Skill',
+				type: 'Course',
 				title: 'POSH Policy',
-				meta: 'Not started · about 17 minutes',
+				meta: 'Not started · 5 lessons',
 				done: false,
 				progress: 0,
-				start_line: 'About 17 minutes · 5 parts · assigned by Jannat Patel',
-				route: { name: 'GoalSession', params: { goal: 'posh' } },
+				start_line: 'About 17 minutes · 5 lessons · assigned by Jannat Patel',
+				route: { name: 'Lesson', params: { courseName: 'posh' } },
 			},
 		]
 		const wrapper = mountWith(StudentHome, props)
@@ -290,7 +262,7 @@ describe('StudentHome', () => {
 		expect(card.props('label')).toBe('Ready when you are')
 		expect(card.props('action')).toBe('Start')
 		expect(card.props('meta')).toBe(
-			'About 17 minutes · 5 parts · assigned by Jannat Patel',
+			'About 17 minutes · 5 lessons · assigned by Jannat Patel',
 		)
 		expect(card.find('[role="progressbar"]').exists()).toBe(false)
 	})
@@ -298,7 +270,7 @@ describe('StudentHome', () => {
 	it('keeps Continue for an item already in progress', async () => {
 		seeds['lms.lms.home.my_learning_home'] = [
 			{
-				type: 'Skill',
+				type: 'Course',
 				title: 'POSH Policy',
 				meta: 'Not started',
 				done: false,
@@ -356,7 +328,7 @@ describe('AdminWelcome', () => {
 		expect(wrapper.text()).toContain('A topic that needs depth')
 	})
 
-	it('opens the builder for material without creating a skill', async () => {
+	it('makes the course first when material is added, then opens it', async () => {
 		seeds['lms.lms.ai.api.ai_status'] = ready
 		const { call } = await import('frappe-ui')
 		vi.mocked(call).mockClear()
@@ -367,16 +339,22 @@ describe('AdminWelcome', () => {
 			.findAll('button')
 			.find((b) => b.text().includes('Add a PDF, slides or documentation'))!
 		await material.trigger('click')
+		await flushPromises()
 
-		expect(call).not.toHaveBeenCalled()
+		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.create_ai_course', {
+			goal: 'Calm an angry customer',
+		})
+		expect(call).not.toHaveBeenCalledWith(
+			'lms.lms.ai.api.draft_plan',
+			expect.anything()
+		)
 		expect(pushMock).toHaveBeenCalledWith({
-			name: 'GoalBuilder',
-			params: { goal: 'new' },
-			query: { outcome: 'Calm an angry customer' },
+			name: 'NewCourse',
+			query: { ai: 'new-course' },
 		})
 	})
 
-	it('builds only once there is an outcome, and drafts it at once', async () => {
+	it('builds only once there is a goal, and drafts it at once', async () => {
 		seeds['lms.lms.ai.api.ai_status'] = ready
 		const { call } = await import('frappe-ui')
 		vi.mocked(call).mockClear()
@@ -392,15 +370,16 @@ describe('AdminWelcome', () => {
 		await build.trigger('click')
 		await flushPromises()
 
-		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.create_goal', {
-			outcome: 'Calm an angry customer',
+		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.create_ai_course', {
+			goal: 'Calm an angry customer',
 		})
 		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.draft_plan', {
-			goal: 'new-skill',
+			course: 'new-course',
 		})
 		expect(pushMock).toHaveBeenCalledWith({
-			name: 'GoalBuilder',
-			params: { goal: 'new-skill' },
+			name: 'CourseDetail',
+			params: { courseName: 'new-course' },
+			hash: '#plan',
 		})
 	})
 

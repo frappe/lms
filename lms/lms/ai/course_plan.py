@@ -9,7 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
-from lms.lms.ai import characters, owner
+from lms.lms.ai import characters, material, owner, setup
 
 UNTITLED = "Untitled course"
 
@@ -50,6 +50,122 @@ def create(title: str | None = None, goal: str | None = None) -> str:
 		knowledge_base = Knowledge(f"Course {course.name}").name
 	course.db_set("knowledge_base", knowledge_base)
 	return course.name
+
+
+# Drafting
+
+
+def draft(course_name: str) -> str:
+	"""Ask the plan drafter for this course's lessons. Returns the Flow Session it works in."""
+	from frappe.flow.lib.session import new_session
+
+	course = frappe.get_doc("LMS Course", course_name)
+	if material.is_reading(course.name):
+		frappe.throw(
+			_("Still reading your material. Build the plan once it's done."), title=_("Still Reading")
+		)
+	sources = material_for(course)
+	if not sources and not (course.ai_goal or "").strip():
+		frappe.throw(
+			_("Say what people should be able to do, or add your material, then build the plan."),
+			title=_("Nothing to Build From"),
+		)
+	with owner.as_system():
+		setup.ensure_agents()
+	session = new_session(setup.PLAN_DRAFTER, title=course.title, approval_mode="Auto-approve")
+	course.db_set({"ai_status": "Drafting", "drafting_session": session.name, "draft_error": None})
+	session.chat(
+		"\n".join(
+			[
+				f"Goal: {course.name}",
+				f"Title: {course.title if course.title != UNTITLED else 'Not set; give it a short title.'}",
+				f"The admin's request, in their words: {course.ai_goal or 'Not given; infer it from the material.'}",
+				f"Admin notes: {course.ai_notes or 'None'}",
+				"Plan for: the people who will take this, practising the situations they will face.",
+				f"Starts with the Lumi tutor: {'Yes' if course.tutor_first else 'No'}",
+				f"Key ideas in the Lesson: {key_idea_count(course)}",
+				"",
+				*material_lines(sources),
+			]
+		)
+	)
+	return session.name
+
+
+def drafting_state(course_name: str) -> frappe._dict:
+	"""Whether the drafter is still working, and its error if it stopped without saving a plan."""
+	from frappe.flow.lib.session import sync_with_retry
+
+	fields = ["ai_status", "drafting_session", "draft_error"]
+	course = frappe.db.get_value("LMS Course", course_name, fields, as_dict=True)
+	if course.ai_status == "Drafting" and course.drafting_session:
+		sync_with_retry(frappe.get_doc("Flow Session", course.drafting_session))
+		course.ai_status = frappe.db.get_value("LMS Course", course_name, "ai_status")
+	if course.ai_status == "Drafting" and course.drafting_session:
+		run = frappe.db.get_value(
+			"Flow Run",
+			{"session": course.drafting_session},
+			["status", "error"],
+			as_dict=True,
+			order_by="creation desc",
+		)
+		if run and run.status in ("Completed", "Failed", "Denied"):
+			error = setup.friendly_error(run.error) or _("The plan did not come through. Press Build again.")
+			frappe.db.set_value("LMS Course", course_name, {"ai_status": "Draft", "draft_error": error})
+			course.ai_status, course.draft_error = "Draft", error
+	return frappe._dict(status=course.ai_status, draft_error=course.draft_error)
+
+
+# PLAN_DRAFTER looks for "Material: None" and builds from the goal alone.
+NO_MATERIAL = "None. Build from the admin's request alone."
+
+
+def material_lines(sources: str) -> list[str]:
+	return ["Material:", sources] if sources else [f"Material: {NO_MATERIAL}"]
+
+
+DEFAULT_KEY_IDEAS = 7
+
+
+def key_idea_count(course) -> int:
+	"""How many key ideas the author wants the lesson to cover, kept to what one lesson can hold."""
+	return min(max(cint(course.key_ideas) or DEFAULT_KEY_IDEAS, 3), 12)
+
+
+def cites_sources(course) -> bool:
+	"""A compliance course asks people to follow a written policy, so Lumi names the source of
+	each rule. Anywhere else a citation is noise: the learner knows Lumi, not the documents."""
+	return bool(course.require_acknowledgement or course.require_sign_off or course.recurrence == "Yearly")
+
+
+# Each search round resends the whole conversation, which free model tiers cap per minute, so
+# the drafter gets the material up front.
+MATERIAL_LIMIT = 9000
+
+
+def material_for(course) -> str:
+	"""A fair share of every source, in reading order, so long material is covered end to end."""
+	sources = frappe.get_all(
+		"Flow Knowledge Source",
+		filters={"knowledge_base": course.knowledge_base, "status": "Completed"},
+		fields=["name", "title"],
+		order_by="creation asc",
+	)
+	if not sources:
+		return ""
+	share = MATERIAL_LIMIT // len(sources)
+	parts = []
+	for source in sources:
+		text = " ".join(
+			frappe.get_all(
+				"Flow Knowledge Chunk",
+				filters={"source": source.name},
+				pluck="content",
+				order_by="chunk_index asc",
+			)
+		)
+		parts.append(f"[{source.title}]\n{' '.join(text.split())[:share]}")
+	return "\n\n".join(parts)
 
 
 def apply_plan(course_name: str, plan: dict) -> None:

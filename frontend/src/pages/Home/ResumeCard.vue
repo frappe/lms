@@ -42,6 +42,6 @@ defineProps<{
 	/** The line above the title. "Pick up where you left off" unless the item is untouched. */
 	label?: string
 	progress?: number
-	kind?: 'Skill' | 'Course' | 'Batch'
+	kind?: 'Course' | 'Batch'
 }>()
 </script>

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 
-import ChooseMoment from '@/components/Goals/moments/ChooseMoment.vue'
+import ChooseMoment from '@/components/AI/moments/ChooseMoment.vue'
 import { seededOrder } from '@/utils/shuffle'
-import { countsAsReply } from '@/utils/goals'
+import { countsAsReply } from '@/utils/lessonChat'
 import { turnPause } from '@/composables/useVoice'
 
 describe('seeded order', () => {

@@ -12,7 +12,17 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime
 
-from lms.lms.ai import characters, goals, ideas, learner, openings, owner, setup, situations
+from lms.lms.ai import (
+	characters,
+	conversation,
+	course_plan,
+	ideas,
+	learner,
+	material,
+	openings,
+	setup,
+	situations,
+)
 
 EVIDENCE = learner.LESSON_EVIDENCE
 SCORED_KINDS = ("scenario", "roleplay")
@@ -68,6 +78,10 @@ def lesson_state(lesson: str) -> dict:
 	if kind == "lumi":
 		doc = frappe.get_doc(EVIDENCE, evidence.name) if evidence else frappe._dict(idea_state=None)
 		state["ideas"] = _checklist(doc, learner.lesson_key_ideas(lesson, course))
+		# What Lumi may cite, so the page links each citation to its document.
+		course_doc = frappe.get_doc("LMS Course", course)
+		state["cite_sources"] = course_plan.cites_sources(course_doc)
+		state["documents"] = material.documents(course_doc)
 	return state
 
 
@@ -81,7 +95,7 @@ def learner_view(kind: str, data: dict) -> dict:
 			for key in ("cast", "character", "character_role", "setting", "learner_task", "pass_mark")
 		} | {
 			"criteria": [c.get("criterion") for c in data.get("rubric") or []],
-			"exchanges": goals.roleplay_reply_cap(data),
+			"exchanges": conversation.roleplay_reply_cap(data),
 		}
 	return data
 
@@ -151,7 +165,7 @@ def prepare_conversation(lesson: str) -> dict:
 	enrollment = get_enrollment(course)
 	opener = _open_tutor if kind == "lumi" else _open_roleplay
 	name = openings.prepared(enrollment.name, lesson, lambda: opener(enrollment, lesson, data))
-	return {"opening": goals._opening(name)}
+	return {"opening": conversation.opening(name)}
 
 
 def start_teaching(lesson: str) -> str:
@@ -181,8 +195,8 @@ def start_roleplay(lesson: str) -> str:
 
 
 def _open_tutor(enrollment, lesson: str, data: dict):
-	course = owner.get_doc(enrollment.course)
-	return goals.open_tutor(
+	course = frappe.get_doc("LMS Course", enrollment.course)
+	return conversation.open_tutor(
 		course,
 		enrollment.member,
 		frappe.db.get_value("Course Lesson", lesson, "title"),
@@ -197,7 +211,7 @@ def _open_roleplay(enrollment, lesson: str, data: dict):
 
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	session = new_session(setup.ROLE_PLAY, title=title, approval_mode="Auto-approve")
-	session.chat(goals._roleplay_brief(data, situations.recall(enrollment)))
+	session.chat(conversation.roleplay_brief(data, situations.recall(enrollment)))
 	return session
 
 
@@ -210,7 +224,7 @@ def _practice_tests(course: str) -> dict:
 		quiz = learner.ai_block(lesson, "quiz").get("quiz")
 		if quiz:
 			questions += _quiz_questions(quiz)
-	return goals.practice_tests(roleplays, questions)
+	return conversation.practice_tests(roleplays, questions)
 
 
 def _quiz_questions(quiz: str) -> list[dict]:
@@ -250,7 +264,7 @@ def finish_roleplay(lesson: str) -> None:
 	evidence = _evidence(enrollment.name, lesson)
 	if not evidence or not evidence.flow_session:
 		frappe.throw(_("Start the role-play first."), title=_("Not Started"))
-	transcript = goals._transcript(evidence.flow_session)
+	transcript = conversation.transcript(evidence.flow_session)
 	if not any(turn["speaker"] == "Learner" for turn in transcript):
 		frappe.throw(
 			_("Reply to the character at least once, then finish."), title=_("Nothing to Review Yet")
@@ -304,11 +318,10 @@ def record_grade(evidence_name: str, score: int, criteria: list, feedback: str) 
 
 
 def _announce_graded(evidence) -> None:
-	"""The lesson page's steps were built for skills and listen for an assignment's grade; for a
-	course lesson the lesson stands in that place."""
+	"""Tell the learner's page the lesson has its result, so its steps and Finish catch up."""
 	frappe.publish_realtime(
-		"lms_goal_evidence_graded",
-		{"assignment": evidence.lesson, "course": evidence.course, "evidence": evidence.name},
+		"lms_lesson_graded",
+		{"lesson": evidence.lesson, "course": evidence.course, "evidence": evidence.name},
 		user=evidence.member,
 		after_commit=True,
 	)

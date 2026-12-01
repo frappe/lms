@@ -2,7 +2,7 @@ import json
 
 import frappe
 
-from lms.lms.ai import course_learning, course_plan, ideas, learner
+from lms.lms.ai import conversation, course_learning, course_plan, ideas, learner, situations
 from lms.lms.ai.course_learning import plan_lessons
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
@@ -158,10 +158,10 @@ class TestCourseLearning(BaseTestUtils):
 	def test_the_tutor_finds_a_course_lesson_by_its_session(self):
 		evidence = self._lumi_evidence()
 		frappe.db.set_value("LMS Lesson Evidence", evidence, "flow_session", "flow-test-session")
-		conversation = learner.for_session("flow-test-session", self.learner.name, kind="lumi")
-		self.assertEqual(conversation.record, evidence)
-		self.assertEqual(conversation.owner, self.course)
-		self.assertEqual(conversation.key_ideas[0]["heading"], "Know two ways out")
+		found = learner.for_session("flow-test-session", self.learner.name, kind="lumi")
+		self.assertEqual(found.evidence, evidence)
+		self.assertEqual(found.course, self.course)
+		self.assertEqual(found.key_ideas[0]["heading"], "Know two ways out")
 		self.assertIsNone(learner.for_session("flow-test-session", self.learner.name, kind="roleplay"))
 		self.assertEqual(
 			json.loads(frappe.db.get_value("LMS Lesson Evidence", evidence, "idea_state") or "{}"), {}
@@ -181,3 +181,48 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(scenario["score"], 0)
 		self.assertEqual(summary["lessons"][0]["detail"], "0 of 1 key ideas")
 		self.assertEqual(summary["status"], "In Progress")
+
+	def test_a_role_play_partner_an_older_plan_left_nameless_gets_its_name(self):
+		lesson = self.lessons["roleplay"]
+		content = json.loads(frappe.db.get_value("Course Lesson", lesson, "content"))
+		content["blocks"][0]["data"] = {"cast": "brannoc", "character_role": "Visitor", "rubric": []}
+		frappe.db.set_value("Course Lesson", lesson, "content", json.dumps(content))
+		self.assertEqual(learner.ai_block(lesson, "roleplay")["character"], "Brannoc")
+
+	def test_what_the_learner_tells_lumi_stays_with_their_enrollment(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "  A visitor shouted at me   at the front desk. ")
+		situations.remember(evidence, "a visitor shouted at me at the front desk.")
+		for n in range(situations.MAX_SITUATIONS):
+			situations.remember(evidence, f"Situation {n}")
+
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), situations.MAX_SITUATIONS)
+		self.assertEqual(kept[-1], f"Situation {situations.MAX_SITUATIONS - 1}")
+		self.assertNotIn("A visitor shouted at me at the front desk.", kept)
+
+	def test_the_role_play_brief_carries_their_situations(self):
+		brief = conversation.roleplay_brief(
+			{"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."]
+		)
+		self.assertEqual(
+			json.loads(brief[len("BRIEF\n") :])["the_learners_own_situations"], ["My desk faces the door."]
+		)
+
+	def test_recall_survives_bad_data(self):
+		self.assertEqual(situations.recall(frappe._dict(learner_situations="not json")), [])
+
+	def test_a_lesson_with_lumi_keeps_the_streak_before_it_is_complete(self):
+		from lms.lms.api import fetch_activity_dates
+
+		self._lumi_evidence()
+		today = frappe.utils.getdate()
+		self.assertIn(today, [frappe.utils.getdate(d) for d in fetch_activity_dates(self.learner.name)])
+
+	def test_the_authors_student_view_is_not_learning(self):
+		from lms.lms.api import fetch_activity_dates
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		frappe.db.set_value("LMS Enrollment", self.enrollment, "member_type", STAFF_MEMBER_TYPE)
+		self._lumi_evidence()
+		self.assertEqual(fetch_activity_dates(self.learner.name), [])

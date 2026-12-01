@@ -19,7 +19,7 @@
 				class="min-h-0 flex-1"
 				in-lesson
 				:activity="activity"
-				:assignment="lesson"
+				:lesson="lesson"
 				:ideas="state.data.ideas || []"
 				@refresh="load"
 				@next="next"
@@ -38,7 +38,7 @@
 				class="min-h-0 flex-1"
 				in-lesson
 				:activity="activity"
-				:assignment="lesson"
+				:lesson="lesson"
 				@stage="(stage: string) => (roleplayStage = stage)"
 				@refresh="load"
 				@next="next"
@@ -47,7 +47,7 @@
 		<ScenarioStep
 			v-else-if="kind === 'scenario'"
 			:activity="activity"
-			:assignment="lesson"
+			:lesson="lesson"
 			@answered="load"
 			@next="next"
 		/>
@@ -55,23 +55,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, provide, reactive, ref } from 'vue'
 import { call } from 'frappe-ui'
-import TeachStep from '@/components/Goals/steps/TeachStep.vue'
-import RolePlayStep from '@/components/Goals/steps/RolePlayStep.vue'
-import ScenarioStep from '@/components/Goals/steps/ScenarioStep.vue'
+import TeachStep from '@/components/AI/steps/TeachStep.vue'
+import RolePlayStep from '@/components/AI/steps/RolePlayStep.vue'
+import ScenarioStep from '@/components/AI/steps/ScenarioStep.vue'
 import CourseFinish from '@/components/Courses/CourseFinish.vue'
-import { courseLessonApi, provideLearnerApi } from '@/composables/useLearnerApi'
 import type { AIBlockKind } from '@/utils/aiLessonBlock'
+import { sourceLinkFor } from '@/utils/lessonChat'
 
 const props = defineProps<{
 	kind: AIBlockKind
 	lesson: string
 	course: string
 }>()
-
-// The steps were written for skills; here the lesson stands where the assignment did.
-provideLearnerApi(courseLessonApi)
 
 const ACTIVITY_TYPES: Record<string, string> = {
 	lumi: 'Lesson',
@@ -101,7 +98,7 @@ const load = async () => {
 	}
 }
 
-// The shape a skill step reads: one activity, first and only of its lesson.
+// What a step reads: the lesson's one activity.
 const activity = computed(() => ({
 	index: 0,
 	activity_type: ACTIVITY_TYPES[props.kind],
@@ -110,6 +107,15 @@ const activity = computed(() => ({
 	evidence: state.data?.evidence,
 	done: state.data?.done,
 }))
+
+// A citation in Lumi's reply opens the course's document it names, on a compliance course only.
+provide('sourceLink', (source: string) =>
+	sourceLinkFor(props.course, state.data?.documents || [])(source)
+)
+provide(
+	'showCitations',
+	computed(() => Boolean(state.data?.cite_sources))
+)
 
 const next = () => window.dispatchEvent(new CustomEvent('lms:lesson-next'))
 

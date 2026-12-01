@@ -86,12 +86,11 @@ class TestHome(BaseTestUtils):
 		self.assertEqual(result["example"]["route"]["params"]["courseName"], demo)
 
 	def test_the_last_edited_draft_is_offered_to_continue(self):
-		goal = frappe.get_doc({"doctype": "LMS Goal", "title": "Home Draft Skill"}).insert()
-		# Skills are made by admins; the owner is who "Created by you" follows.
-		goal.db_set("owner", self.instructor)
+		draft = self._create_course("Home Draft Course", instructor=self.instructor)
+		draft.db_set("published", 0)
 		frappe.set_user(self.instructor)
 		resume = home.admin_home()["resume"]
-		self.assertEqual(resume["name"], goal.name)
+		self.assertEqual(resume["name"], draft.name)
 		self.assertFalse(resume["published"])
 
 	def test_a_new_learner_sees_popular_courses_in_card_shape(self):
@@ -103,114 +102,24 @@ class TestHome(BaseTestUtils):
 		for key in ("title", "lessons", "enrollments", "instructors"):
 			self.assertIn(key, card)
 
-	def test_a_skill_open_to_everyone_can_be_joined(self):
-		goal = self._open_skill(assign_everyone=1)
-		frappe.set_user(self.newcomer)
-		self.assertIn(goal, [skill["name"] for skill in home.discover_home()["skills"]])
-		home.join_skill(goal)
-		self.assertTrue(
-			frappe.db.exists("LMS Goal Assignment", {"goal": goal, "member": self.newcomer, "is_preview": 0})
+	def test_an_assigned_course_says_what_it_asks_and_who_asks(self):
+		frappe.db.set_value("LMS Course", self.course, "estimated_minutes", 17)
+		enrollment = self._create_enrollment(self.learner, self.course)
+		# Publishing enrolls each learner as the author who published.
+		enrollment.db_set(
+			{"due_date": frappe.utils.add_days(frappe.utils.nowdate(), 30), "owner": self.instructor}
 		)
-		# Joined once, it leaves the list and a second join adds nothing.
-		self.assertNotIn(goal, [skill["name"] for skill in home.discover_home()["skills"]])
-		home.join_skill(goal)
-		self.assertEqual(frappe.db.count("LMS Goal Assignment", {"goal": goal, "member": self.newcomer}), 1)
-
-	def test_a_skill_for_named_people_cannot_be_joined(self):
-		goal = self._open_skill(assign_everyone=0)
-		frappe.set_user(self.newcomer)
-		with self.assertRaises(frappe.PermissionError):
-			home.join_skill(goal)
-
-	def _open_skill(self, assign_everyone: int) -> str:
-		frappe.set_user("Administrator")
-		goal = frappe.get_doc(
-			{
-				"doctype": "LMS Goal",
-				"title": f"Home Skill {assign_everyone}",
-				"assign_everyone": assign_everyone,
-			}
-		).insert()
-		goal.db_set("status", "Published")
-		return goal.name
-
-
-class TestLearnerSkills(BaseTestUtils):
-	"""The learner's Skills list: open skills and their own, never another person's."""
-
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.learner = cls._create_user(
-			"skills-learner@example.com", "Skills", "Learner", ["LMS Student"]
-		).name
-		cls.other = cls._create_user("skills-other@example.com", "Skills", "Other", ["LMS Student"]).name
-
-	def _skill(self, title, assign_everyone=0, status="Published"):
-		frappe.set_user("Administrator")
-		goal = frappe.get_doc(
-			{"doctype": "LMS Goal", "title": title, "assign_everyone": assign_everyone}
-		).insert()
-		goal.db_set("status", status)
-		return goal.name
-
-	def _give(self, goal, member):
-		# nosemgrep: lms-unjustified-ignore-permissions - test setup
-		frappe.get_doc({"doctype": "LMS Goal Assignment", "goal": goal, "member": member}).insert(
-			ignore_permissions=True
+		frappe.set_user(self.learner)
+		row = next(item for item in home.my_learning_home() if item["title"] == "Home Test Course")
+		self.assertRegex(
+			row["start_line"], r"^About 17 minutes · 2 lessons · assigned by Home Instructor · due "
 		)
+		self.assertIn("due", row["meta"])
 
-	def test_lists_open_and_own_skills_only(self):
-		from lms.lms.ai.api import learner_skills
+	def test_the_authors_own_student_view_is_not_on_their_home(self):
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
 
-		open_skill = self._skill("Skills Open", assign_everyone=1)
-		mine = self._skill("Skills Mine")
-		theirs = self._skill("Skills Theirs")
-		draft = self._skill("Skills Draft", assign_everyone=1, status="Draft")
-		self._give(mine, self.learner)
-		self._give(theirs, self.other)
-
-		frappe.set_user(self.learner)
-		rows = {row["name"]: row for row in learner_skills()}
-		self.assertIn(open_skill, rows)
-		self.assertIn(mine, rows)
-		self.assertNotIn(theirs, rows)
-		self.assertNotIn(draft, rows)
-		self.assertTrue(rows[mine]["enrolled"])
-		self.assertFalse(rows[open_skill]["enrolled"])
-		self.assertEqual(rows[mine]["enrolled_count"], 1)
-
-	def test_an_unstarted_skill_on_home_says_what_it_asks_and_who_asks(self):
-		skill = self._skill("Skills Unstarted")
-		frappe.db.set_value("LMS Goal", skill, "minutes", 17)
-		self._give(skill, self.learner)
-
-		frappe.set_user(self.learner)
-		row = next(item for item in home.my_learning_home() if item["title"] == "Skills Unstarted")
-		self.assertEqual(row["start_line"], "About 17 minutes · assigned by Administrator")
-
-	def test_the_sidebar_shows_skills_only_when_there_are_some(self):
-		from lms.lms.ai.api import has_learner_skills
-
-		frappe.db.set_value("LMS Goal", {"assign_everyone": 1}, "assign_everyone", 0)
-		self.assertFalse(has_learner_skills(self.learner))
-		self._give(self._skill("Skills Given"), self.learner)
-		self.assertTrue(has_learner_skills(self.learner))
-
-	def test_an_open_skill_can_be_looked_at_before_starting(self):
-		from lms.lms.ai.api import skill_overview
-
-		open_skill = self._skill("Skills Overview Open", assign_everyone=1)
-		theirs = self._skill("Skills Overview Theirs")
-		self._give(theirs, self.other)
-
-		frappe.set_user(self.learner)
-		overview = skill_overview(open_skill)
-		self.assertEqual(overview["name"], open_skill)
-		self.assertFalse(overview["enrolled"])
-		# Looking does not enrol.
-		self.assertFalse(
-			frappe.db.exists("LMS Goal Assignment", {"goal": open_skill, "member": self.learner})
-		)
-		with self.assertRaises(frappe.PermissionError):
-			skill_overview(theirs)
+		enrollment = self._create_enrollment(self.instructor, self.course)
+		enrollment.db_set("member_type", STAFF_MEMBER_TYPE)
+		frappe.set_user(self.instructor)
+		self.assertNotIn("Home Test Course", [item["title"] for item in home.my_learning_home()])

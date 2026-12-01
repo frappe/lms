@@ -222,7 +222,7 @@ doc_events = {
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
 	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
-	# A skill teaching from a course reads each lesson edit, so Lumi never teaches a stale copy.
+	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
 		"after_insert": "lms.lms.telemetry.lesson_created",
 		"on_update": "lms.lms.ai.course_material.lesson_changed",
@@ -417,7 +417,6 @@ standard_sidebar_items = [
 	{"name1": "home", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "search", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "notifications", "is_standard": 1, "item_type": "Built-in"},
-	{"name1": "skills", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "courses", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "programs", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "batches", "is_standard": 1, "item_type": "Built-in"},

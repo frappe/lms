@@ -59,7 +59,7 @@ def check_turn(session_name: str) -> dict[str, str]:
 
 def with_what_they_saw(session_name: str, message: str) -> str:
 	"""The learner's next message, with a note on what they saw of a reply that was shortened."""
-	from lms.lms.ai.goals import SYSTEM_NOTE
+	from lms.lms.ai.conversation import SYSTEM_NOTE
 
 	seen = frappe.cache.get_value(_seen_key(session_name))
 	if not seen:

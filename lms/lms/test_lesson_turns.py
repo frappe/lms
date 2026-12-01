@@ -4,7 +4,7 @@ import frappe
 from frappe.flow.lib.tool import ToolContext
 from frappe.tests import IntegrationTestCase
 
-from lms.lms.ai import goals, tools
+from lms.lms.ai import conversation, tools
 
 
 def _row(role: str, content: str | None = None, tool_calls=None, tool_call_id=None) -> dict:
@@ -71,13 +71,13 @@ class TestStalledTurn(IntegrationTestCase):
 			_row("user", 'MOMENT_RESULT {"id": "m4"}'),
 			_row("assistant", "You got the first two steps down. Verifying comes last."),
 		]
-		self.assertTrue(goals.turn_stalled(rows, {}))
+		self.assertTrue(conversation.turn_stalled(rows, {}))
 
 	def test_a_question_or_a_shown_exercise_settles_the_turn(self):
 		asked = [_row("user", "hi"), _row("assistant", "Good. Ready for an exercise?")]
-		self.assertFalse(goals.turn_stalled(asked, {}))
+		self.assertFalse(conversation.turn_stalled(asked, {}))
 		showed = [_row("user", "yes"), _row("assistant", "Spot on."), *_shown_exercise("m1")]
-		self.assertFalse(goals.turn_stalled(showed, {}))
+		self.assertFalse(conversation.turn_stalled(showed, {}))
 
 	def test_a_refused_exercise_does_not_settle_the_turn(self):
 		rows = [
@@ -85,21 +85,21 @@ class TestStalledTurn(IntegrationTestCase):
 			_row("assistant", "Here it comes."),
 			*_shown_exercise("m1", tools.NOT_SHOWN + "An exercise is already on screen."),
 		]
-		self.assertTrue(goals.turn_stalled(rows, {}))
+		self.assertTrue(conversation.turn_stalled(rows, {}))
 
 	def test_a_question_the_check_cut_still_counts(self):
 		text = "Good. What do you do first, and who do you tell?"
 		rows = [_row("user", "ok"), _row("assistant", text)]
-		self.assertFalse(goals.turn_stalled(rows, {text: "Good. What do you do first?"}))
+		self.assertFalse(conversation.turn_stalled(rows, {text: "Good. What do you do first?"}))
 
 	def test_the_turn_after_a_nudge_never_asks_for_another(self):
 		rows = [
 			_row("user", "MOMENT_RESULT {}"),
 			_row("assistant", "That's the order."),
-			_row("user", goals.KEEP_GOING + goals.SYSTEM_NOTE + goals.KEEP_GOING_NOTE),
+			_row("user", conversation.KEEP_GOING + conversation.SYSTEM_NOTE + conversation.KEEP_GOING_NOTE),
 			_row("assistant", "And that wraps it up."),
 		]
-		self.assertFalse(goals.turn_stalled(rows, {}))
+		self.assertFalse(conversation.turn_stalled(rows, {}))
 
 
 class TestRolePlayPoints(IntegrationTestCase):
@@ -107,27 +107,27 @@ class TestRolePlayPoints(IntegrationTestCase):
 
 	def setUp(self):
 		self.session = "points-test-session"
-		frappe.cache.delete_value(goals._points_key(self.session))
+		frappe.cache.delete_value(conversation._points_key(self.session))
 
 	def tearDown(self):
-		frappe.cache.delete_value(goals._points_key(self.session))
+		frappe.cache.delete_value(conversation._points_key(self.session))
 
 	def test_points_add_up_once_each_in_order(self):
-		goals.cover_point(self.session, "Guest", 2)
-		goals.cover_point(self.session, "Guest", 0)
-		self.assertEqual(goals.cover_point(self.session, "Guest", 2), [0, 2])
-		self.assertEqual(goals.covered_points(self.session), [0, 2])
+		conversation.cover_point(self.session, "Guest", 2)
+		conversation.cover_point(self.session, "Guest", 0)
+		self.assertEqual(conversation.cover_point(self.session, "Guest", 2), [0, 2])
+		self.assertEqual(conversation.covered_points(self.session), [0, 2])
 
 	def test_only_the_learner_who_owns_the_session_can_read_them(self):
 		with self.assertRaises(frappe.PermissionError):
-			goals.roleplay_points(self.session)
+			conversation.roleplay_points(self.session)
 
 
 class TestTranscriptionHint(IntegrationTestCase):
 	"""Whisper is told the names the material uses, so it writes them right."""
 
 	def test_the_names_the_material_uses_come_first(self):
-		names = goals.proper_names(
+		names = conversation.proper_names(
 			[
 				"Your part in the Frappe QMS. The Quality Manual FRA-QM-01 is kept on Frappe's drive.",
 				"QMS audits: every team at Frappe reports incidents to the Quality Team.",
@@ -145,13 +145,13 @@ class TestRolePlayEnding(IntegrationTestCase):
 	content = {"exchanges": 4, "rubric": [{"criterion": "Records it"}, {"criterion": "Plans the fix"}]}
 
 	def test_points_double_the_replies_it_can_take(self):
-		self.assertEqual(goals.roleplay_reply_cap(self.content), 8)
-		self.assertEqual(goals.roleplay_reply_cap({"exchanges": 8, "rubric": [{}]}), 12)
-		self.assertEqual(goals.roleplay_reply_cap({"exchanges": 4}), 4)
+		self.assertEqual(conversation.roleplay_reply_cap(self.content), 8)
+		self.assertEqual(conversation.roleplay_reply_cap({"exchanges": 8, "rubric": [{}]}), 12)
+		self.assertEqual(conversation.roleplay_reply_cap({"exchanges": 4}), 4)
 
 	def test_each_reply_names_the_points_still_open(self):
-		note = goals.points_note(self.content, [0])
+		note = conversation.points_note(self.content, [0])
 		self.assertIn("1. Plans the fix", note)
 		self.assertNotIn("Records it", note)
-		self.assertEqual(goals.points_note(self.content, [0, 1]), goals.ALL_COVERED_NOTE)
-		self.assertEqual(goals.points_note({"exchanges": 4}, []), "")
+		self.assertEqual(conversation.points_note(self.content, [0, 1]), conversation.ALL_COVERED_NOTE)
+		self.assertEqual(conversation.points_note({"exchanges": 4}, []), "")

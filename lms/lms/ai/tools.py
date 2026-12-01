@@ -12,7 +12,6 @@ from frappe.flow.lib.tool import ToolContext, tool
 from pydantic import BaseModel, Field, model_validator
 
 from lms.lms.ai.characters import CastKey
-from lms.lms.permissions import require_learning_admin
 
 SEARCH_LIMIT = 6
 
@@ -20,12 +19,6 @@ SEARCH_LIMIT = 6
 class OutcomeOption(BaseModel):
 	label: str = Field(description="Two to four words naming its angle, such as Focus on what to do first")
 	outcome: str = Field(description="What people should be able to do, two to four short sentences")
-
-
-class FoundPage(BaseModel):
-	title: str
-	url: str = Field(description="The address exactly as web_search returned it")
-	why: str = Field(description="Why it fits, in three to eight words")
 
 
 class Point(BaseModel):
@@ -266,26 +259,25 @@ class CriterionScore(BaseModel):
 
 @tool
 def search_goal_sources(
-	goal: Annotated[str, "The LMS Goal name"],
-	query: Annotated[str, "What to look for in the goal's sources"],
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
+	query: Annotated[str, "What to look for in the course's material"],
 	*,
 	ctx: ToolContext,
 ) -> list[dict]:
-	"""Search the documents uploaded for a learning goal. Returns matching passages with their source."""
+	"""Search the material uploaded for a course. Returns matching passages with their source."""
 	_require_builder(goal, ctx.user)
 	return _search(_goal_knowledge_base(goal), query)
 
 
 @tool
 def save_goal_plan(
-	goal: Annotated[str, "The LMS Goal name"],
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
 	plan: GoalPlan,
 	*,
 	ctx: ToolContext,
 ) -> str:
-	"""Save the drafted activities for a learning goal, replacing any earlier draft."""
+	"""Save the drafted activities as the course's lessons, replacing any earlier draft."""
 	_require_builder(goal, ctx.user)
-	from lms.lms.ai.goals import apply_plan
 
 	# A retry resends the whole conversation, which free model tiers cap per minute, so drop
 	# an incomplete activity instead of rejecting the plan, unless too little would be left.
@@ -300,33 +292,15 @@ def save_goal_plan(
 			title=_("Incomplete Plan"),
 		)
 	plan.activities = complete
-	from lms.lms.ai import course_plan, owner
+	from lms.lms.ai import course_plan
 
-	(course_plan.apply_plan if owner.is_course(goal) else apply_plan)(goal, plan.model_dump())
+	course_plan.apply_plan(goal, plan.model_dump())
 	return _("Saved {0} activities.").format(len(complete))
 
 
 @tool
-def save_activity(
-	goal: Annotated[str, "The LMS Goal name"],
-	index: Annotated[int, "The activity index from the request"],
-	activity: Activity,
-	*,
-	ctx: ToolContext,
-) -> str:
-	"""Save one reworked activity in place, for a REVISE ONE ACTIVITY request."""
-	_require_builder(goal, ctx.user)
-	from lms.lms.ai.revise import save
-
-	if _missing_parts(activity):
-		frappe.throw(_("The activity is incomplete: {0}").format(", ".join(_missing_parts(activity))))
-	save(goal, index, activity.model_dump(), session=ctx.session_id)
-	return _("Saved.")
-
-
-@tool
 def save_suggested_outcome(
-	goal: Annotated[str, "The LMS Goal name"],
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
 	options: Annotated[list[OutcomeOption], "Three options, each from a different angle"],
 	*,
 	ctx: ToolContext,
@@ -340,51 +314,28 @@ def save_suggested_outcome(
 
 
 @tool
-def offer_material(
-	goal: Annotated[str, "The LMS Goal name"],
-	pages: Annotated[list[FoundPage], "Five to eight pages from web_search, or none when nothing fits"],
-	*,
-	ctx: ToolContext,
-) -> str:
-	"""Offer the admin web pages to pick from; nothing is added until they choose."""
-	_require_builder(goal, ctx.user)
-	from lms.lms.ai.find_material import offer
-
-	offer(goal, ctx.session_id, [page.model_dump() for page in pages])
-	return _("Offered.")
-
-
-@tool
 def search_my_goal_sources(
 	query: Annotated[str, "What the learner asked about"],
 	*,
 	ctx: ToolContext,
 ) -> list[dict]:
-	"""Search the material for the skill this learner is working on."""
-	from lms.lms.ai import learner
+	"""Search the material of the course this learner is taking."""
+	from lms.lms.ai import learner, material
 
 	conversation = learner.for_session(ctx.session_id, ctx.user)
-	goal = (
-		frappe.db.get_value(
-			"LMS Goal Assignment", {"tutor_session": ctx.session_id, "member": ctx.user}, "goal"
-		)
-		or frappe.db.get_value(
-			"LMS Enrollment", {"tutor_session": ctx.session_id, "member": ctx.user}, "course"
-		)
-		or (conversation and conversation.owner)
-	)
-	if not goal:
-		frappe.throw(_("This conversation is not linked to a learning goal."), frappe.PermissionError)
-	from lms.lms.ai.goals import has_material
-
-	if not has_material(goal):
+	course = frappe.db.get_value(
+		"LMS Enrollment", {"tutor_session": ctx.session_id, "member": ctx.user}, "course"
+	) or (conversation and conversation.course)
+	if not course:
+		frappe.throw(_("This conversation is not linked to a course."), frappe.PermissionError)
+	if not material.has_material(course):
 		return [{"source": "", "content": NO_MATERIAL_HIT}]
-	return _search(_goal_knowledge_base(goal), query)
+	return _search(_goal_knowledge_base(course), query)
 
 
 # QUERIES has no brief, so the search itself tells it there is nothing to cite.
 NO_MATERIAL_HIT = (
-	"This skill has no material, so there is nothing to cite. Answer from widely accepted practice, "
+	"This course has no material, so there is nothing to cite. Answer from widely accepted practice, "
 	"say it is general guidance, and send them to their manager for anything specific to their organisation."
 )
 
@@ -474,7 +425,7 @@ def remember_situation(
 	note that", no "I've saved". Call it alongside your reply and carry on talking."""
 	from lms.lms.ai import situations
 
-	kept = situations.remember(_teaching_assignment(ctx), situation)
+	kept = situations.remember(_teaching_evidence(ctx), situation)
 	# The reply may or may not have asked yet; telling the model it had made it start the
 	# reply again in a second message, saying the same thing twice.
 	return _(
@@ -496,7 +447,7 @@ def judge_reply(
 	missed tap does and the final check comes back to it."""
 	from lms.lms.ai.ideas import record_moment
 
-	record_moment(_teaching_assignment(ctx), idea, met, None)
+	record_moment(_teaching_evidence(ctx), idea, met, None)
 	return _("Recorded.")
 
 
@@ -508,12 +459,12 @@ def cover_point(
 ) -> str:
 	"""In a role-play: record that the learner's last reply covered one point of what_counts,
 	specifically and soundly, so their page shows it. Call it silently, alongside your reply."""
-	from lms.lms.ai.goals import cover_point as record
+	from lms.lms.ai.conversation import ALL_COVERED_NOTE
+	from lms.lms.ai.conversation import cover_point as record
 
 	content = _roleplay_content(ctx)
 	if not 0 <= point < len(content.get("rubric") or []):
 		return _("There is no point {0}. Use a number from what_counts.").format(point)
-	from lms.lms.ai.goals import ALL_COVERED_NOTE
 
 	covered = record(ctx.session_id, ctx.user, point)
 	open_points = [i for i in range(len(content.get("rubric") or [])) if i not in covered]
@@ -545,7 +496,7 @@ def confirm_idea(
 	"""Tick off a key idea once the learner has shown they understand it, so their checklist updates."""
 	from lms.lms.ai.ideas import confirm
 
-	left = confirm(_teaching_assignment(ctx), idea, needed_teaching)
+	left = confirm(_teaching_evidence(ctx), idea, needed_teaching)
 	# The checklist on the page ticks itself; saying "I'll tick that off" only interrupts.
 	if left:
 		return _("Confirmed. Never mention ticking, marking or confirming it. Still to confirm: {0}.").format(
@@ -564,7 +515,7 @@ def finish_teaching(
 	ctx: ToolContext,
 ) -> str:
 	"""Mark the teaching done once the learner understands every key idea, so they can practise."""
-	from lms.lms.ai.goals import finish_teaching as finish
+	from lms.lms.ai.course_learning import finish_teaching as finish
 	from lms.lms.ai.ideas import unconfirmed
 
 	answered = _learner_turns(ctx.session_id)
@@ -572,12 +523,13 @@ def finish_teaching(
 		return _(
 			"Too early: the learner has answered only {0} times. Keep checking and teaching each key idea first."
 		).format(answered)
-	missing = unconfirmed(_teaching_assignment(ctx))
+	evidence = _teaching_evidence(ctx)
+	missing = unconfirmed(evidence)
 	if missing:
 		return _("Not yet. These key ideas are not confirmed: {0}. Check them first.").format(
 			"; ".join(f"{idea['idea']}: {idea['heading']}" for idea in missing)
 		)
-	finish(ctx.session_id, ctx.user, summary)
+	finish(evidence, summary)
 	# The page shows its own "You're ready to practise" card under the last reply.
 	return _(
 		"Teaching marked as done. The page now shows them a card that says they are ready to "
@@ -598,53 +550,10 @@ def submit_grade(
 	"""Record the grade for a role-play."""
 	if "System Manager" not in frappe.get_roles(ctx.user):
 		frappe.throw(_("Only the grading service can record grades."), frappe.PermissionError)
-	from lms.lms.ai.goals import record_grade
+	from lms.lms.ai.course_learning import record_grade
 
-	record_grade(evidence, score, passed, [c.model_dump() for c in criteria], feedback)
+	record_grade(evidence, score, [c.model_dump() for c in criteria], feedback)
 	return _("Grade recorded.")
-
-
-@tool
-def readiness_summary(*, ctx: ToolContext) -> list[dict]:
-	"""For every published learning goal: how many people are assigned, in progress, ready and overdue."""
-	_require_admin(ctx.user)
-	from lms.lms.ai.goals import goal_readiness
-
-	return [
-		{
-			key: row[key]
-			for key in ("goal", "title", "assigned", "in_progress", "ready", "overdue", "due_date")
-		}
-		for row in goal_readiness()
-	]
-
-
-@tool
-def list_assignments(
-	goal: Annotated[str | None, "An LMS Goal name or title, to narrow the list"] = None,
-	status: Annotated[
-		Literal["Assigned", "In Progress", "Ready", "Overdue"] | None, "Filter by status"
-	] = None,
-	*,
-	ctx: ToolContext,
-) -> list[dict]:
-	"""People assigned to learning goals with their status, due date and mastery score."""
-	_require_admin(ctx.user)
-	filters = {"is_preview": 0}
-	if goal:
-		filters["goal"] = frappe.db.get_value("LMS Goal", {"title": goal}, "name") or goal
-	if status == "Overdue":
-		filters["status"] = ("!=", "Ready")
-		filters["due_date"] = ("<", frappe.utils.today())
-	elif status:
-		filters["status"] = status
-	return frappe.get_all(
-		"LMS Goal Assignment",
-		filters=filters,
-		fields=["member_name", "member", "goal_title", "status", "due_date", "score", "ready_on"],
-		order_by="goal_title, member_name",
-		limit=200,
-	)
 
 
 MIN_ACTIVITIES = 3
@@ -668,21 +577,14 @@ def _search(knowledge_base: str | None, query: str) -> list[dict]:
 	]
 
 
-def _goal_knowledge_base(goal: str) -> str | None:
+def _goal_knowledge_base(course: str) -> str | None:
+	return frappe.db.get_value("LMS Course", course, "knowledge_base")
+
+
+def _require_builder(course: str, user: str) -> None:
 	from lms.lms.ai import owner
 
-	return owner.get_value(goal, "knowledge_base")
-
-
-def _require_builder(goal: str, user: str) -> None:
-	"""A course's authors draft it; a skill is still built by Learning admins."""
-	from lms.lms.ai import owner
-
-	owner.require_builder(goal, user)
-
-
-def _require_admin(user: str) -> None:
-	require_learning_admin(user)
+	owner.require_builder(course, user)
 
 
 # Models sometimes declare a lesson done after the first reply; a lesson needs some real back-and-forth.
@@ -701,15 +603,14 @@ def _learner_turns(session: str) -> int:
 	return max(frappe.db.count("Flow Session Message", {"parent": session, "role": "user"}) - 1, 0)
 
 
-def _teaching_assignment(ctx: ToolContext) -> str:
-	"""Where this teaching session keeps the learner's key ideas: a skill's assignment, or the
-	course lesson's own evidence."""
+def _teaching_evidence(ctx: ToolContext) -> str:
+	"""The lesson evidence where this teaching session keeps the learner's key ideas."""
 	from lms.lms.ai import learner
 
 	conversation = learner.for_session(ctx.session_id, ctx.user, kind="lumi")
 	if not conversation:
 		frappe.throw(_("This conversation is not a lesson."), frappe.PermissionError)
-	return conversation.record
+	return conversation.evidence
 
 
 def _agreed_key(session: str) -> str:

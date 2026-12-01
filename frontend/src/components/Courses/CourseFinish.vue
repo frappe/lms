@@ -160,11 +160,11 @@ const acknowledge = async () => {
 const refresh = () => load()
 onMounted(() => {
 	load()
-	socket?.on('lms_goal_evidence_graded', refresh)
+	socket?.on('lms_lesson_graded', refresh)
 	socket?.on('update_lesson_progress', refresh)
 })
 onBeforeUnmount(() => {
-	socket?.off('lms_goal_evidence_graded', refresh)
+	socket?.off('lms_lesson_graded', refresh)
 	socket?.off('update_lesson_progress', refresh)
 })
 </script>

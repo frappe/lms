@@ -43,7 +43,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import CharacterAvatar from '@/components/Goals/CharacterAvatar.vue'
+import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { AIBlockKind } from '@/utils/aiLessonBlock'

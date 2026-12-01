@@ -1,34 +1,24 @@
-"""Where a learner's AI conversation is filed, for skills and for courses alike.
+"""Where a learner's AI conversation in a course is filed. Each attempt is LMS Lesson Evidence by
+lesson, and what they know is kept on that same row: key ideas belong to one lesson with Lumi.
+The tutor, the grader and the key idea checklist work from a Conversation or an idea record."""
 
-A skill files each attempt as LMS Goal Evidence by step, and keeps what the learner knows on their
-LMS Goal Assignment. A course built with AI files it as LMS Lesson Evidence by lesson, and keeps
-what they know on that same row: key ideas belong to one lesson with Lumi. The tutor, the grader
-and the key idea checklist work from a Conversation or an idea record, whichever filed it."""
-
-import json
 from dataclasses import dataclass, field
 
 import frappe
-from frappe.utils import cint
 
 from lms.lms.ai import characters
 
-GOAL_EVIDENCE = "LMS Goal Evidence"
 LESSON_EVIDENCE = "LMS Lesson Evidence"
 
-# A skill step's type, by the block kind a course lesson uses for it.
-KINDS = {"Lesson": "lumi", "Role-play": "roleplay", "Scenario": "scenario", "Check": "check"}
 AI_KINDS = ("lumi", "roleplay", "scenario")
 
 
 @dataclass
 class Conversation:
-	"""One learner's Lumi lesson or role-play, wherever it is filed."""
+	"""One learner's lesson with Lumi, or role-play."""
 
-	doctype: str  # the evidence doctype
-	evidence: str
-	record: str  # where key ideas are kept: the assignment, or the lesson evidence itself
-	owner: str  # the skill or course whose material it teaches from
+	evidence: str  # the LMS Lesson Evidence, which also keeps the key ideas
+	course: str
 	kind: str
 	content: dict
 	member: str
@@ -36,34 +26,26 @@ class Conversation:
 	title: str
 	key_ideas: list[dict] = field(default_factory=list)
 
-	@property
-	def is_course(self) -> bool:
-		return self.doctype == LESSON_EVIDENCE
-
 
 def for_session(session: str, user: str | None = None, kind: str | None = None) -> Conversation | None:
 	"""The conversation a Flow session belongs to, for `user` when given."""
 	filters = {"flow_session": session}
 	if user:
 		filters["member"] = user
-	if name := frappe.db.get_value(LESSON_EVIDENCE, filters):
-		found = _course_conversation(name)
-	elif name := frappe.db.get_value(GOAL_EVIDENCE, filters):
-		found = _goal_conversation(name)
-	else:
+	name = frappe.db.get_value(LESSON_EVIDENCE, filters)
+	if not name:
 		return None
-	return found if found and (not kind or found.kind == kind) else None
+	found = _conversation(name)
+	return found if not kind or found.kind == kind else None
 
 
-def _course_conversation(name: str) -> Conversation:
+def _conversation(name: str) -> Conversation:
 	row = frappe.db.get_value(
 		LESSON_EVIDENCE, name, ["course", "lesson", "kind", "member", "status"], as_dict=True
 	)
 	return Conversation(
-		doctype=LESSON_EVIDENCE,
 		evidence=name,
-		record=name,
-		owner=row.course,
+		course=row.course,
 		kind=row.kind,
 		content=ai_block(row.lesson, row.kind),
 		member=row.member,
@@ -73,55 +55,18 @@ def _course_conversation(name: str) -> Conversation:
 	)
 
 
-def _goal_conversation(name: str) -> Conversation | None:
-	from lms.lms.ai import ideas
-
-	row = frappe.db.get_value(
-		GOAL_EVIDENCE,
-		name,
-		["goal", "assignment", "activity_index", "activity_type", "member", "status", "activity_title"],
-		as_dict=True,
-	)
-	goal = frappe.get_doc("LMS Goal", row.goal)
-	index = cint(row.activity_index)
-	if not 0 <= index < len(goal.activities):
-		return None
-	activity = goal.activities[index]
-	return Conversation(
-		doctype=GOAL_EVIDENCE,
-		evidence=name,
-		record=row.assignment,
-		owner=row.goal,
-		kind=KINDS.get(activity.activity_type, ""),
-		content=characters.name_cast(json.loads(activity.content or "{}")),
-		member=row.member,
-		status=row.status,
-		title=row.activity_title,
-		key_ideas=ideas.key_ideas(goal),
-	)
-
-
 # Idea records
 
 
 def idea_record(name: str):
-	"""The document that keeps a learner's key ideas, and those ideas: the lesson evidence of a
-	course lesson with Lumi, or a skill's assignment."""
-	from lms.lms.ai import ideas
-
-	if frappe.db.exists(LESSON_EVIDENCE, name):
-		doc = frappe.get_doc(LESSON_EVIDENCE, name)
-		return doc, lesson_key_ideas(doc.lesson, doc.course)
-	doc = frappe.get_doc("LMS Goal Assignment", name)
-	return doc, ideas.key_ideas(frappe.get_doc("LMS Goal", doc.goal))
+	"""The lesson evidence that keeps a learner's key ideas, and those ideas."""
+	doc = frappe.get_doc(LESSON_EVIDENCE, name)
+	return doc, lesson_key_ideas(doc.lesson, doc.course)
 
 
 def situations_record(name: str):
-	"""The document that keeps the learner's own situations: a course's enrollment, so every lesson
-	builds on them, or a skill's assignment."""
-	if frappe.db.exists(LESSON_EVIDENCE, name):
-		return frappe.get_doc("LMS Enrollment", frappe.db.get_value(LESSON_EVIDENCE, name, "enrollment"))
-	return frappe.get_doc("LMS Goal Assignment", name)
+	"""The enrollment that keeps the learner's own situations, so every lesson builds on them."""
+	return frappe.get_doc("LMS Enrollment", frappe.db.get_value(LESSON_EVIDENCE, name, "enrollment"))
 
 
 # Course lessons

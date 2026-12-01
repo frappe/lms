@@ -9,7 +9,7 @@
 					hasAny
 						? __('Pick something to start with.')
 						: __(
-								'Nothing to start yet. When someone shares a skill or course with you, it shows up here.'
+								'Nothing to start yet. When someone shares a course with you, it shows up here.'
 						  )
 				}}
 			</p>
@@ -29,31 +29,6 @@
 					:key="course.name"
 					:course="course"
 					:to="{ name: 'CourseDetail', params: { courseName: course.name } }"
-				/>
-			</div>
-		</section>
-
-		<section
-			v-if="skills.length"
-			aria-labelledby="discover-skills"
-			class="flex flex-col gap-3"
-		>
-			<h2 id="discover-skills" class="text-lg-semibold text-ink-gray-9">
-				{{ __('Popular skills') }}
-			</h2>
-			<div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-				<SkillCard
-					v-for="skill in skills"
-					:key="skill.name"
-					:title="skill.title"
-					:description="skill.learner_outcome || skill.outcome"
-					:instructor="skill.instructor"
-					:meta="
-						skill.enrolled_count
-							? __('{0} enrolled').format(skill.enrolled_count)
-							: ''
-					"
-					:to="{ name: 'GoalSession', params: { goal: skill.name } }"
 				/>
 			</div>
 		</section>
@@ -82,18 +57,7 @@ import { computed, inject } from 'vue'
 import { createResource } from 'frappe-ui'
 import CourseCard from '@/components/CourseCard.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
-import SkillCard from '@/components/Goals/SkillCard.vue'
 import { welcome } from '@/pages/Home/greeting'
-
-type Skill = {
-	name: string
-	title: string
-	minutes?: number
-	outcome?: string
-	learner_outcome?: string
-	instructor?: { full_name: string; image?: string }
-	enrolled_count?: number
-}
 
 const user = inject<any>('$user')
 
@@ -103,12 +67,9 @@ const discover = createResource({
 })
 
 const courses = computed<any[]>(() => discover.data?.courses || [])
-const skills = computed<Skill[]>(() => discover.data?.skills || [])
 const batches = computed<any[]>(() => discover.data?.batches || [])
 
 const hasAny = computed(
-	() =>
-		!discover.fetched ||
-		courses.value.length + skills.value.length + batches.value.length > 0
+	() => !discover.fetched || courses.value.length + batches.value.length > 0
 )
 </script>

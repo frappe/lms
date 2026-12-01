@@ -1,7 +1,7 @@
 import { onBeforeUnmount } from 'vue'
-import { useLearnerApi } from '@/composables/useLearnerApi'
 import { warmSpeech } from '@/composables/useSpeech'
 import type { CharacterKey } from '@/utils/characters'
+import { lessonApi } from '@/utils/lessonApi'
 
 const POLL_MS = 1000
 // The opening takes a few seconds to write; past this the screen stops asking.
@@ -17,18 +17,15 @@ interface Prepared {
  * opening's first lines ahead too, and they play the moment the conversation opens.
  */
 export function useOpening(
-	target: () => { assignment: string; index: number },
+	lesson: () => string,
 	character: () => CharacterKey,
 	listens: () => boolean
 ) {
-	const api = useLearnerApi()
 	let asked: Promise<Prepared | null> | null = null
 	let stopped = false
 
 	const ask = () =>
-		api
-			.prepare(target().assignment, target().index)
-			.catch(() => null) as Promise<Prepared | null>
+		lessonApi.prepare(lesson()).catch(() => null) as Promise<Prepared | null>
 
 	const prepare = () => {
 		stopped = false
