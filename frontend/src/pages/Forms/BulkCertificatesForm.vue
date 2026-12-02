@@ -6,8 +6,6 @@
 		:message="refusal"
 		@close="close"
 	>
-<<<<<<< HEAD
-=======
 		<template #loading>
 			<FormLoadState
 				kind="certificates"
@@ -16,7 +14,6 @@
 				@retry="batch.reload().catch(() => {})"
 			/>
 		</template>
->>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 		<template #default>
 			<div
 				data-testid="bulk-certificates-fields"
@@ -82,10 +79,7 @@ import { createResource, FormControl, toast } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import FormShell from '@/components/FormShell.vue'
-<<<<<<< HEAD
-=======
 import FormLoadState from '@/components/FormLoadState.vue'
->>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 import HeaderButton from '@/components/HeaderButton.vue'
 import Link from '@/components/Controls/Link.vue'
 import {
@@ -121,10 +115,7 @@ const { close } = useFormRoute(
 const batch = useBatchDetails(() => props.batchName)
 
 const loadingBatch = computed(() => !batch.data && batch.loading)
-<<<<<<< HEAD
-=======
 const failedBatch = computed(() => !batch.data && Boolean(batch.error))
->>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 
 const isAdmin = computed(() =>
 	Boolean(

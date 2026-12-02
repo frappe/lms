@@ -68,8 +68,6 @@ describe('FormShell', () => {
 		expect(wrapper.emitted('close')).toHaveLength(1)
 	})
 
-<<<<<<< HEAD
-=======
 	it('reserves the desktop footer while a custom loading state is visible', async () => {
 		const wrapper = mountShell(1024, { loading: '<div class="skeleton" />' })
 		await wrapper.setProps({ loading: true })
@@ -93,7 +91,6 @@ describe('FormShell', () => {
 		expect(wrapper.emitted('close')).toHaveLength(1)
 	})
 
->>>>>>> 6aa48f0 (fix: show skeletons while dialog forms load)
 	it('keeps Tab inside the mobile page instead of leaking to the list behind', async () => {
 		// aria-modal hides the list page from a screen reader; nothing hid it
 		// from Tab. While the actions sat in a footer they were the last stop,
