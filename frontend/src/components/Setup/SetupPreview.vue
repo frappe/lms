@@ -219,7 +219,7 @@ import ToggleFilter from '@/components/Controls/ToggleFilter.vue'
 import CourseCard from '@/components/CourseCard.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import LMSLogo from '@/components/Icons/LMSLogo.vue'
-import ListPage from '@/components/Layouts/pages/ListPage.vue'
+import ListPage from '@/components/Layouts/ListPage.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import { convertToTitleCase, getSidebarLinks } from '@/utils'
 import {

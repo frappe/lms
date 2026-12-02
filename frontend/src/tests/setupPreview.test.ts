@@ -50,7 +50,7 @@ vi.mock('@framework/ui/components/SetupFlow/index', () => ({
 	]),
 	SetupPreviewSwap: passthrough('SetupPreviewSwap'),
 }))
-vi.mock('@/components/Layouts/pages/ListPage.vue', () => ({
+vi.mock('@/components/Layouts/ListPage.vue', () => ({
 	default: defineComponent({
 		name: 'ListPage',
 		props: [
