@@ -11,16 +11,66 @@
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
 				<template v-if="isAILesson && !isMobile">
+					<!-- A lesson with Lumi or a role-play fills the page, so moving between lessons
+					     sits up here instead of under it. -->
+					<div v-if="lessonTotal" class="flex items-center gap-1">
+						<Tooltip :text="prevTooltip">
+							<span class="inline-flex" tabindex="-1">
+								<Button
+									variant="subtle"
+									:label="__('Previous lesson')"
+									:disabled="!hasPrev"
+									@click="goPrev()"
+								>
+									<template #icon>
+										<span
+											class="lucide-chevron-left size-4 rtl:rotate-180"
+											aria-hidden="true"
+										/>
+									</template>
+								</Button>
+							</span>
+						</Tooltip>
+						<Tooltip :text="nextTooltip">
+							<span class="inline-flex" tabindex="-1">
+								<Button
+									variant="subtle"
+									:label="
+										isNextLocked
+											? __('Complete this lesson to move to the next')
+											: __('Next lesson')
+									"
+									:disabled="!canGoNext || !hasNext"
+									@click="goNext()"
+								>
+									<template #icon>
+										<span
+											v-if="isNextLocked"
+											class="lucide-lock size-4"
+											aria-hidden="true"
+										/>
+										<span
+											v-else
+											class="lucide-chevron-right size-4 rtl:rotate-180"
+											aria-hidden="true"
+										/>
+									</template>
+								</Button>
+							</span>
+						</Tooltip>
+					</div>
 					<Button v-if="canGoZen()" @click="goFullScreen()">
 						<template #prefix>
 							<span class="lucide-maximize-2 size-4" aria-hidden="true" />
 						</template>
 						{{ __('Zen mode') }}
 					</Button>
+					<!-- On a narrow screen the chapters open as a sheet, so no floating button sits
+					     over the chat's message box. -->
 					<Button
-						v-if="!chaptersOpen && !isCompact"
+						v-if="isCompact || !chaptersOpen"
 						variant="subtle"
-						@click="openChapters()"
+						@click="isCompact ? (showChapters = true) : openChapters()"
 					>
 						<template #prefix>
 							<span class="lucide-panel-right-open size-4" />
@@ -47,7 +97,21 @@
 					<span class="lucide-chevron-left size-4 rtl:rotate-180" />
 				</template>
 			</Button>
+			<!-- An AI lesson fills the screen, so its chapters open from here, not a floating button. -->
+			<button
+				v-if="isAILesson"
+				type="button"
+				class="mx-auto flex min-w-0 items-center gap-1.5 rounded-5 px-2 py-1 text-p-xs font-medium tabular-nums text-ink-gray-6 hover:bg-surface-gray-2"
+				:aria-label="
+					__('Chapters, lesson {0} of {1}').format(lessonIndex, lessonTotal)
+				"
+				@click="showChapters = true"
+			>
+				<span class="lucide-layers size-3.5" aria-hidden="true" />
+				{{ lessonIndex }} / {{ lessonTotal }}
+			</button>
 			<div
+				v-else
 				class="min-w-0 flex-1 text-center text-p-xs font-medium tabular-nums text-ink-gray-6"
 			>
 				{{ lessonIndex }} / {{ lessonTotal }}
@@ -146,7 +210,7 @@
 					class="sm:border-e pt-5 pb-10 h-full"
 					:class="{
 						'w-full md:w-3/5 mx-auto border-none !pt-10': zenModeEnabled,
-						'!pt-0': fillsPage && !zenModeEnabled,
+						'!pb-0 !pt-0': fillsPage && !zenModeEnabled,
 					}"
 				>
 					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
@@ -308,7 +372,7 @@
 							/>
 						</div>
 						<div
-							v-if="!zenModeEnabled"
+							v-if="!zenModeEnabled && !(isAILesson && lessonTotal)"
 							class="mt-10 flex items-center"
 							data-testid="lesson-nav"
 						>
@@ -376,7 +440,7 @@
 		</div>
 
 		<div
-			v-if="isCompact"
+			v-if="isCompact && !isAILesson"
 			class="pointer-events-none sticky bottom-4 z-10 mt-auto flex justify-end px-4 pt-4"
 		>
 			<Button
@@ -528,7 +592,7 @@ interface LessonPayload {
 }
 
 interface OutlineChapter {
-	lessons?: { number: string; locked?: boolean }[]
+	lessons?: { number: string; title?: string; locked?: boolean }[]
 }
 
 interface PlayerEvent {
@@ -594,8 +658,10 @@ const showDiscussions = computed(
 	() => allowDiscussions.value && canUseDiscussions.value
 )
 // Notes belong to an enrolment: a learner previewing a lesson has none to keep.
+// A lesson of an AI course fills the page with its conversation or exercise: no notes under it.
 const canReadNotes = computed(
 	() =>
+		!completesByItsWork(lesson.data?.icon) &&
 		Boolean(lesson.data?.membership) &&
 		hasDoctypePermission(user, 'LMS Lesson Note')
 )
@@ -1017,6 +1083,22 @@ const nextLessonLocked = computed(
 	() => !!outlineLessons.value[currentIndex.value + 1]?.locked
 )
 const outlineReady = computed(() => Array.isArray(outline.data))
+// The header arrows of an AI lesson name the lesson they lead to.
+const prevTooltip = computed(() =>
+	hasPrev.value
+		? __('Previous: {0}').format(
+				outlineLessons.value[currentIndex.value - 1]?.title || ''
+		  )
+		: __('This is the first lesson')
+)
+const nextTooltip = computed(() => {
+	if (isNextLocked.value) return __('Complete this lesson to move to the next')
+	return hasNext.value
+		? __('Next: {0}').format(
+				outlineLessons.value[currentIndex.value + 1]?.title || ''
+		  )
+		: __('This is the last lesson')
+})
 // Next used to be outline-independent (v-if="lesson.data.next"). Keep that
 // behaviour until the outline resolves, and if it never does: an unresolved,
 // errored or rate-limited outline would otherwise hide Next AND the Back to

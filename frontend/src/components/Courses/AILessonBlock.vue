@@ -13,7 +13,7 @@
 		/>
 		<div
 			v-else-if="kind === 'lumi'"
-			class="-mx-5 flex h-[calc(100dvh-var(--sticky-stack-h))] min-h-[520px] flex-col overflow-hidden border-b border-outline-gray-1"
+			class="-mx-5 flex h-[calc(100dvh-var(--sticky-stack-h))] min-h-[360px] flex-col overflow-hidden"
 		>
 			<TeachStep
 				class="min-h-0 flex-1"
@@ -28,7 +28,7 @@
 		</div>
 		<div
 			v-else-if="kind === 'roleplay'"
-			class="-mx-5 flex h-[calc(100dvh-var(--sticky-stack-h))] min-h-[520px] flex-col overflow-hidden border-b border-outline-gray-1"
+			class="-mx-5 flex h-[calc(100dvh-var(--sticky-stack-h))] min-h-[360px] flex-col overflow-hidden"
 		>
 			<RolePlayStep
 				class="min-h-0 flex-1"
