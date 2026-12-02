@@ -144,10 +144,14 @@ export function useFlowChat(
 		// exercise answer is a new message, never the end of the turn before it.
 		let mergeable = false
 		let turn = 0
+		// An exercise on screen ends the turn: words written after it, before the learner
+		// answers, react to an answer they have not given, so they are never shown.
+		let exerciseShown = false
 		for (const row of rows.value) {
 			if (row.subagent_id) continue
 			if (row.type === 'user_message') {
 				mergeable = false
+				exerciseShown = false
 				turn += 1
 				if (!firstUserSkipped) {
 					firstUserSkipped = true
@@ -165,7 +169,8 @@ export function useFlowChat(
 					ts: row.ts,
 				})
 			} else if (row.type === 'assistant_message') {
-				const text = textOf(row.content)
+				const text = exerciseShown ? '' : textOf(row.content)
+				exerciseShown ||= momentsOf(row.content).some(shown)
 				const last = out[out.length - 1]
 				if (mergeable && last?.role === 'assistant' && !last.text) {
 					last.text = text
@@ -215,6 +220,14 @@ export function useFlowChat(
 		return found
 	})
 
+	// Whether this turn already shows an exercise, so the words streaming after it stay hidden.
+	const exerciseOnScreen = computed(() => {
+		const last = messages.value[messages.value.length - 1]
+		return Boolean(
+			last?.role === 'assistant' && last.turn === turn.value && last.moments.length,
+		)
+	})
+
 	const apply = (row: FlowRow) => {
 		lastEventAt = Date.now()
 		if (row.subagent_id) return
@@ -229,7 +242,7 @@ export function useFlowChat(
 				error.value = null
 				break
 			case 'text_delta':
-				partial.value += row.text ?? ''
+				if (!exerciseOnScreen.value) partial.value += row.text ?? ''
 				activeTool.value = null
 				break
 			case 'tool_call_started':
