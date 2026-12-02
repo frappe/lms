@@ -101,10 +101,13 @@
 				__('Short introduction: one line on what learners get out of it')
 			"
 			:missing="isMissing?.('short_introduction')"
-			class="leading-6 text-ink-gray-7"
+			class="text-p-base leading-6 text-ink-gray-7"
 			@update:modelValue="markDirty?.()"
 		/>
-		<p v-else-if="course.short_introduction" class="text-ink-gray-7 leading-6">
+		<p
+			v-else-if="course.short_introduction"
+			class="text-p-base leading-6 text-ink-gray-7"
+		>
 			{{ course.short_introduction }}
 		</p>
 		<!-- Last: an earlier sibling would take the section's spacing above the title. -->
