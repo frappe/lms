@@ -149,13 +149,18 @@
 						'!pt-0': fillsPage && !zenModeEnabled,
 					}"
 				>
-					<div class="mx-auto max-w-6xl px-5">
+					<!-- A check, a scenario or the Finish of an AI course reads in one narrow column, as
+					     a skill's step did; a lesson with Lumi or a role-play fills the page. -->
+					<div
+						class="mx-auto px-5"
+						:class="narrowColumn ? 'max-w-2xl pt-3' : 'max-w-6xl'"
+					>
 						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
-							v-if="!fillsPage || zenModeEnabled"
+							v-if="!hidesTitle || zenModeEnabled"
 							class="flex flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end justify-between"
 						>
-							<div v-if="!fillsPage" class="flex min-w-0 flex-col">
+							<div v-if="!hidesTitle" class="flex min-w-0 flex-col">
 								<LessonTitle
 									:title="lesson.data.title"
 									:icon="lessonIcon"
@@ -320,6 +325,7 @@
 					<div
 						v-if="lesson.data && tabs.length"
 						class="mt-10 pb-20 pt-5 border-t px-5"
+						:class="{ 'narrow-column': narrowColumn }"
 						ref="discussionsContainer"
 					>
 						<TabButtons
@@ -974,6 +980,14 @@ const lessonTotal = computed(() => lessonNumbers.value.length)
 const isAILesson = computed(() => completesByItsWork(lesson.data?.icon))
 const fillsPage = computed(() =>
 	['icon-lumi', 'icon-roleplay'].includes(lesson.data?.icon)
+)
+// Finish says how it went in its own heading, as a skill's last step did.
+const hidesTitle = computed(
+	() => fillsPage.value || lesson.data?.icon === 'icon-finish'
+)
+// A check, a scenario or the Finish reads in one narrow column, as a skill's step did.
+const narrowColumn = computed(
+	() => isAILesson.value && !fillsPage.value && !zenModeEnabled.value
 )
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
@@ -1653,5 +1667,12 @@ usePageMeta(() => {
 /* The check of an AI course: the lesson's title already names the quiz. */
 .ai-lesson [data-quiz-heading] {
 	display: none;
+}
+.ai-lesson [data-quiz-heading] + * {
+	margin-top: 0 !important;
+}
+/* Notes under a narrow column line up with it: 42rem wide, its text 1.25rem in. */
+.narrow-column {
+	padding-inline: max(1.25rem, calc((100% - 42rem) / 2 + 1.25rem));
 }
 </style>
