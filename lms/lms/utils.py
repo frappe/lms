@@ -1901,11 +1901,6 @@ def build_course_details(course: str) -> dict:
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
 	course_details.update(get_course_content_stats(course))
-	if course_details.built_with_ai:
-		from lms.lms.ai.learner import course_ai_lessons
-
-		kinds = [kind for _lesson, kind in course_ai_lessons(course) if kind]
-		course_details.ai_parts = {kind: kinds.count(kind) for kind in set(kinds)}
 	# course_details.is_instructor = is_instructor(course_details.name)
 	if course_details.paid_course or course_details.paid_certificate:
 		"""course_details.course_price, course_details.currency = check_multicurrency(
