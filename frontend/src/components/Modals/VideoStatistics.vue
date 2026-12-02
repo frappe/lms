@@ -148,6 +148,8 @@ const statistics = createListResource({
 		'source',
 		'watch_time',
 	],
+	// Every watcher, or the average below covers only the first page.
+	pageLength: 10000,
 	onSuccess() {
 		currentTab.value = Object.keys(statisticsData.value)[0]
 	},
