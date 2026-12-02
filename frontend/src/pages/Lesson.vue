@@ -583,8 +583,10 @@ const allowDiscussions = ref(false)
 // The learners of this course and the people who run it, as can_access_topic
 // allows: previewing a lesson is not joining its community. Shared by the
 // Community tab and the zen-mode toggle.
+// A lesson of an AI course is a conversation or an exercise in itself: it has no discussions.
 const canUseDiscussions = computed(
 	() =>
+		!completesByItsWork(lesson.data?.icon) &&
 		canReadDiscussions(user) &&
 		Boolean(lesson.data?.membership || isAdmin.value)
 )
