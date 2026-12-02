@@ -429,7 +429,10 @@ const articles = ref([
 		subArticles: [
 			{ name: 'create-a-course', title: __('Create a course') },
 			{ name: 'add-a-chapter', title: __('Add a chapter') },
-			{ name: 'add-a-lesson', title: __('Add a lesson') },
+			{
+				name: 'course-creation/adding-a-lesson/adding-simple-content',
+				title: __('Add a lesson'),
+			},
 		],
 	},
 	{
