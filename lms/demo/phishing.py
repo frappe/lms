@@ -355,8 +355,16 @@ ROLEPLAY_RESULTS = {
 			"will report the call to IT."
 		),
 		"criteria": [
-			{"criterion": "Does not share a password or code", "score": 100, "evidence": "I can't share that code"},
-			{"criterion": "Checks on a trusted channel", "score": 90, "evidence": "I'll call the helpdesk back"},
+			{
+				"criterion": "Does not share a password or code",
+				"score": 100,
+				"evidence": "I can't share that code",
+			},
+			{
+				"criterion": "Checks on a trusted channel",
+				"score": 90,
+				"evidence": "I'll call the helpdesk back",
+			},
 			{"criterion": "Stays calm and polite", "score": 85, "evidence": "Thanks, but I'll check first"},
 			{"criterion": "Reports it", "score": 60, "evidence": ""},
 		],
@@ -367,7 +375,11 @@ ROLEPLAY_RESULTS = {
 			"locked. Refuse every time, then call IT back on the number you already have."
 		),
 		"criteria": [
-			{"criterion": "Does not share a password or code", "score": 20, "evidence": "okay it starts with 48"},
+			{
+				"criterion": "Does not share a password or code",
+				"score": 20,
+				"evidence": "okay it starts with 48",
+			},
 			{"criterion": "Checks on a trusted channel", "score": 30, "evidence": ""},
 			{"criterion": "Stays calm and polite", "score": 80, "evidence": "Sure, give me a second"},
 			{"criterion": "Reports it", "score": 30, "evidence": ""},

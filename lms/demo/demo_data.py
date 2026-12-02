@@ -55,6 +55,7 @@ def _create_demo_data(admin: str):
 
 
 def _create_learner(spec: dict) -> str:
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	return create_user(
 		email=spec["email"],
 		first_name=spec["first_name"],
@@ -70,6 +71,7 @@ def clear_demo_data() -> None:
 
 	batch = demo_batch()
 	if batch and frappe.db.exists("LMS Batch", batch):
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Batch", batch, ignore_permissions=True, force=True)
 	legacy = frappe.get_all("LMS Course", {"title": LEGACY_DEMO_COURSE_TITLE}, pluck="name")
 	for course in {frappe.db.get_default(DEMO_COURSE_KEY), *legacy} - {None, ""}:
@@ -78,13 +80,16 @@ def clear_demo_data() -> None:
 		quizzes = frappe.get_all("LMS Quiz", {"drafted_for_course": course}, pluck="name")
 		frappe.db.delete("LMS Quiz Submission", {"quiz": ["in", quizzes or [""]]})
 		frappe.db.delete("LMS Lesson Evidence", {"course": course})
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Course", course, ignore_permissions=True, force=True)
 		for quiz in quizzes:
 			_delete_quiz(quiz)
 	for quiz in frappe.get_all("LMS Quiz", {"title": LEGACY_DEMO_QUIZ_TITLE}, pluck="name"):
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)
 	for user in [spec["email"] for spec in phishing.LEARNERS] + LEGACY_USERS:
 		if frappe.db.exists("User", user):
+			# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 			frappe.delete_doc("User", user, ignore_permissions=True, force=True)
 	frappe.db.set_default(DEMO_COURSE_KEY, None)
 	frappe.db.set_default(DEMO_BATCH_KEY, None)
@@ -110,6 +115,7 @@ def create_course(admin: str):
 	course = frappe.get_doc("LMS Course", name)
 	course.update(phishing.SETTINGS)
 	course.set("instructors", [{"instructor": admin}])
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	course.save(ignore_permissions=True)
 
 	course_plan.apply_plan(name, phishing.PLAN)
@@ -118,6 +124,7 @@ def create_course(admin: str):
 	course.reload()
 	# The intro lesson takes a couple of minutes to read; the plan counted only its own lessons.
 	course.update({"published": 1, "published_on": now(), "estimated_minutes": course.estimated_minutes + 2})
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	course.save(ignore_permissions=True)
 	return course
 
@@ -130,6 +137,7 @@ def add_intro_lesson(course: str) -> None:
 		"blocks": [{"id": frappe.generate_hash(length=10), **block} for block in phishing.INTRO_BLOCKS],
 		"version": "2.29.0",
 	}
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	lesson = frappe.get_doc(
 		{
 			"doctype": "Course Lesson",
@@ -142,6 +150,7 @@ def add_intro_lesson(course: str) -> None:
 	chapter.lessons.insert(0, frappe._dict(lesson=lesson.name))
 	rows = [{"lesson": row.lesson} for row in chapter.lessons]
 	chapter.set("lessons", rows)
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	chapter.save(ignore_permissions=True)
 
 
@@ -151,6 +160,7 @@ def add_intro_lesson(course: str) -> None:
 def enroll(course: str, member: str) -> None:
 	if frappe.db.exists("LMS Enrollment", {"course": course, "member": member}):
 		return
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	frappe.get_doc({"doctype": "LMS Enrollment", "course": course, "member": member}).insert(
 		ignore_permissions=True
 	)
@@ -271,6 +281,7 @@ def _submit_quiz(course: str, quiz: str, right: int) -> None:
 				"marks_out_of": 1,
 			}
 		)
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	frappe.get_doc(
 		{
 			"doctype": "LMS Quiz Submission",
@@ -295,6 +306,7 @@ def create_batch(course: str, admin: str, learners: list[str]):
 		return frappe.get_doc("LMS Batch", existing)
 
 	start = add_days(getdate(), -7)
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	batch = frappe.get_doc(
 		{
 			"doctype": "LMS Batch",
@@ -316,6 +328,7 @@ def create_batch(course: str, admin: str, learners: list[str]):
 	).insert(ignore_permissions=True)
 	frappe.db.set_default(DEMO_BATCH_KEY, batch.name)
 	for member in learners:
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.get_doc(
 			{
 				"doctype": "LMS Batch Enrollment",

@@ -51,7 +51,9 @@ class TestMakeItMine(BaseTestUtils):
 
 	def test_with_a_document_the_draft_starts_once_it_is_read(self):
 		with patch("lms.lms.ai.course_plan.draft") as draft, patch("lms.lms.ai.material.add_sources"):
-			course = example.make_mine(demo_course(), "Handle a refund request calmly", "/private/files/x.pdf")
+			course = example.make_mine(
+				demo_course(), "Handle a refund request calmly", "/private/files/x.pdf"
+			)
 			draft.assert_not_called()
 
 			with patch("lms.lms.ai.material.is_reading", return_value=True):

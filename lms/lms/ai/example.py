@@ -46,7 +46,7 @@ def shape_note(example: str) -> str:
 			kinds.append(ACTIVITY_TYPES[kind])
 		elif outline.quiz(lesson.name):
 			kinds.append("Check")
-	return "Plan exactly these activities, in this order: {0}.".format(", ".join(kinds))
+	return f"Plan exactly these activities, in this order: {', '.join(kinds)}."
 
 
 def state(course: str) -> dict:
