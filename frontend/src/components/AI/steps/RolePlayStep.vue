@@ -35,23 +35,88 @@
 								.filter(Boolean)
 								.join(' · ')
 						}}<!-- Wide screens show the trait in the side panel; a phone has no panel. -->
-						<span v-if="temperament" class="lg:hidden">
+						<span v-if="temperament && stage === 'chat'">
 							· {{ temperament }}</span
 						>
 					</div>
 				</div>
-				<ProgressTiles
-					v-if="stage === 'chat' && points.length"
-					class="rounded-4 border border-outline-gray-2 px-2.5 py-1.5 text-p-xs text-ink-gray-8"
-					:done="covered.length"
-					:total="points.length"
-					:label="
-						__('{0} of {1} points covered').format(
-							covered.length,
-							points.length
-						)
-					"
-				/>
+				<!-- The brief folds into this during the chat: the task and what counts open from
+				     here, so the conversation keeps the page's width. -->
+				<Popover v-if="stage === 'chat'" side="bottom" align="end">
+					<template #trigger="{ open }">
+						<button
+							type="button"
+							class="flex items-center gap-2 rounded-4 border border-outline-gray-2 px-2.5 py-1.5 text-p-xs text-ink-gray-8 hover:bg-surface-gray-1"
+							:aria-expanded="open"
+						>
+							<ProgressTiles
+								v-if="points.length"
+								:done="covered.length"
+								:total="points.length"
+								:label="
+									__('{0} of {1} points covered').format(
+										covered.length,
+										points.length
+									)
+								"
+							/>
+							<span v-else>{{ __('Your task') }}</span>
+							<span
+								class="size-3.5"
+								:class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+								aria-hidden="true"
+							/>
+						</button>
+					</template>
+					<template #default>
+						<div
+							class="flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-5 p-4"
+						>
+							<div v-if="youAre">
+								<div class="text-p-xs text-ink-gray-6">{{ __('You are') }}</div>
+								<p class="mt-1 text-p-sm text-ink-gray-8">{{ youAre }}</p>
+							</div>
+							<div v-if="content.learner_task">
+								<div class="text-p-xs text-ink-gray-6">
+									{{ __('Your task') }}
+								</div>
+								<p class="mt-1 text-p-sm text-ink-gray-8">
+									{{ content.learner_task }}
+								</p>
+							</div>
+							<div v-if="content.criteria?.length">
+								<div class="text-p-xs text-ink-gray-6">
+									{{ __('What counts') }}
+								</div>
+								<ul class="mt-1.5 space-y-1.5">
+									<li
+										v-for="(criterion, i) in content.criteria"
+										:key="criterion"
+										class="flex items-start gap-2 text-p-sm"
+										:class="
+											covered.includes(i)
+												? 'text-ink-gray-9'
+												: 'text-ink-gray-8'
+										"
+									>
+										<span
+											class="mt-0.5 size-4 shrink-0"
+											:class="
+												covered.includes(i)
+													? 'lucide-circle-check text-ink-green-6'
+													: 'lucide-circle text-ink-gray-5'
+											"
+											:aria-label="
+												covered.includes(i) ? __('Covered') : undefined
+											"
+										/>
+										{{ criterion }}
+									</li>
+								</ul>
+							</div>
+						</div>
+					</template>
+				</Popover>
 				<Button
 					v-if="
 						stage === 'chat' && !points.length && !ended && turns >= MIN_REPLIES
@@ -67,21 +132,20 @@
 					v-if="stage === 'brief'"
 					class="flex min-w-0 flex-1 flex-col overflow-y-auto"
 				>
-					<!-- The strip above and the side panel name the character; the brief is the scene. -->
+					<!-- One column before the chat: the scene, the task, what counts and the character. -->
 					<div
 						class="flex w-full max-w-[820px] flex-col gap-5 px-4 py-6 sm:px-6"
 					>
 						<p v-if="content.setting" class="text-p-base text-ink-gray-8">
 							{{ content.setting }}
 						</p>
-						<!-- On wide screens the side panel shows these, as it does during the chat. -->
-						<div v-if="content.learner_task" class="lg:hidden">
+						<div v-if="content.learner_task">
 							<div class="text-p-xs text-ink-gray-6">{{ __('Your task') }}</div>
 							<p class="mt-1 text-p-sm text-ink-gray-8">
 								{{ content.learner_task }}
 							</p>
 						</div>
-						<div v-if="content.criteria?.length" class="lg:hidden">
+						<div v-if="content.criteria?.length">
 							<div class="text-p-xs text-ink-gray-6">
 								{{ __('What counts') }}
 							</div>
@@ -95,7 +159,7 @@
 								</li>
 							</ul>
 						</div>
-						<div v-if="temperament" class="lg:hidden">
+						<div v-if="temperament">
 							<div class="text-p-xs text-ink-gray-6">
 								{{ __('What {0} is like').format(characterName) }}
 							</div>
@@ -176,54 +240,6 @@
 						</div>
 					</div>
 				</div>
-				<aside
-					:aria-label="__('About this role-play')"
-					class="hidden w-80 shrink-0 flex-col gap-5 overflow-y-auto border-s border-outline-gray-1 px-5 py-6 lg:flex"
-				>
-					<div class="flex flex-col items-center gap-1.5 text-center">
-						<CharacterAvatar
-							v-if="isCastKey(content.cast)"
-							:who="content.cast"
-							:label="characterName"
-							class="size-16"
-						/>
-						<Avatar v-else :label="characterName" size="3xl" />
-						<div class="text-p-base font-semibold text-ink-gray-9">
-							{{ characterName }}
-						</div>
-						<p v-if="content.personality" class="text-p-sm text-ink-gray-6">
-							{{ content.personality }}
-						</p>
-					</div>
-					<div v-if="youAre">
-						<div class="text-p-xs text-ink-gray-6">{{ __('You are') }}</div>
-						<p class="mt-1 text-p-sm text-ink-gray-8">{{ youAre }}</p>
-					</div>
-					<div v-if="content.learner_task">
-						<div class="text-p-xs text-ink-gray-6">{{ __('Your task') }}</div>
-						<p class="mt-1 text-p-sm text-ink-gray-8">
-							{{ content.learner_task }}
-						</p>
-					</div>
-					<div v-if="content.criteria?.length">
-						<div class="text-p-xs text-ink-gray-6">{{ __('What counts') }}</div>
-						<ul class="mt-1.5 space-y-1.5">
-							<li
-								v-for="criterion in content.criteria"
-								:key="criterion"
-								class="text-p-sm text-ink-gray-8"
-							>
-								{{ criterion }}
-							</li>
-						</ul>
-					</div>
-					<div v-if="temperament">
-						<div class="text-p-xs text-ink-gray-6">
-							{{ __('What {0} is like').format(characterName) }}
-						</div>
-						<p class="mt-1 text-p-sm text-ink-gray-8">{{ temperament }}</p>
-					</div>
-				</aside>
 			</div>
 		</div>
 
@@ -414,6 +430,7 @@ import {
 	Button,
 	call,
 	LoadingIndicator,
+	Popover,
 	Progress,
 	toast,
 } from 'frappe-ui'
