@@ -1536,6 +1536,9 @@ def get_courses(
 	filters = check_list_filters(filters, COURSE_LIST_FILTERS)
 	if order_by not in COURSE_LIST_ORDERS:
 		order_by = "enrollments desc"
+	# Every sort ties (no enrollments, no rating); without a tie-breaker the order,
+	# and so what each page holds, changes between requests.
+	order_by = f"{order_by}, name asc"
 
 	self_scoped = is_self_scoped(filters)
 	filters, or_filters, show_featured = update_course_filters(filters)
@@ -3995,10 +3998,13 @@ def get_batches(
 	self_scoped = is_self_scoped(filters)
 	update_batch_filters(filters)
 	restrict_to_published(filters, self_scoped)
+	# Batches share start dates; the name keeps the order, and so each page, stable.
+	direction = "desc" if order_by.endswith("desc") else "asc"
+	order_by = f"start_date {direction}, name {direction}"
 
 	batches = frappe.get_all(
 		"LMS Batch",
-		filters=filters,
+		filters=exclude_batches_the_clock_decides(filters),
 		fields=[
 			"name",
 			"title",
@@ -4025,7 +4031,6 @@ def get_batches(
 		page_length=resolve_page_length(limit_page_length),
 	)
 
-	batches = filter_batches_based_on_start_time(batches, filters)
 	batches = get_batch_card_details(batches)
 	return batches
 
@@ -4047,8 +4052,7 @@ def get_batch_count(filters: dict = None) -> int:
 	"""How many batches the same filters `get_batches` takes actually match.
 
 	The list footer cannot ask `frappe.client.get_count` for this: Active,
-	Upcoming and Archived turn on the time of day, and the query only settles
-	the date, so `filter_batches_based_on_start_time` decides the rest in Python.
+	Upcoming and Archived turn on the time of day, which `filters` cannot say.
 
 	Counted as two COUNTs rather than by fetching the rows and repeating that
 	pass over them: the endpoint is open to guests, so the work it does must not
@@ -4063,13 +4067,28 @@ def get_batch_count(filters: dict = None) -> int:
 
 	batch_type = get_batch_type(filters)
 	if batch_type:
-		total -= count_batches_the_clock_decides(filters, batch_type)
+		total -= count_matching("LMS Batch", clock_decided_conditions(filters, batch_type))
 
 	return total
 
 
-def count_batches_the_clock_decides(filters: dict, batch_type: str) -> int:
-	"""How many matching batches `filter_batches_based_on_start_time` drops.
+def exclude_batches_the_clock_decides(filters: dict) -> dict | list:
+	"""`filters` without the batches today's clock drops from the tab.
+
+	Excluded in the query, not after it: dropping rows from a page the database
+	already cut made the page short, which reads as the last page.
+	"""
+	batch_type = get_batch_type(filters)
+	if not batch_type:
+		return filters
+	dropped = frappe.get_all("LMS Batch", clock_decided_conditions(filters, batch_type), pluck="name")
+	if not dropped:
+		return filters
+	return [*as_filter_conditions(filters), ["name", "not in", dropped]]
+
+
+def clock_decided_conditions(filters: dict, batch_type: str) -> list:
+	"""The matching batches the time of day drops from a tab.
 
 	Only today's are ever in question. Every other date the query has already
 	settled. Upcoming drops the ones already under way; Archived, the ones still
@@ -4078,18 +4097,16 @@ def count_batches_the_clock_decides(filters: dict, batch_type: str) -> int:
 	still counts nothing today.
 	"""
 	if batch_type == "active":
-		already_ended = as_filter_conditions(filters) + [
+		return as_filter_conditions(filters) + [
 			["end_date", "=", getdate()],
 			["end_time", "<", nowtime()],
 		]
-		return count_matching("LMS Batch", already_ended)
 
 	started = "<" if batch_type == "upcoming" else ">="
-	conditions = as_filter_conditions(filters) + [
+	return as_filter_conditions(filters) + [
 		["start_date", "=", getdate()],
 		["start_time", started, nowtime()],
 	]
-	return count_matching("LMS Batch", conditions)
 
 
 def has_started_today(batch) -> bool:
@@ -4103,27 +4120,6 @@ def has_started_today(batch) -> bool:
 	if getdate(batch.start_date) != getdate():
 		return False
 	return to_timedelta(str(batch.start_time)) < to_timedelta(nowtime())
-
-
-def has_ended_today(batch) -> bool:
-	"""Whether a batch that ends today has already finished. Compared as times,
-	like `has_started_today`."""
-	if getdate(batch.end_date) != getdate():
-		return False
-	return to_timedelta(str(batch.end_time)) < to_timedelta(nowtime())
-
-
-def filter_batches_based_on_start_time(batches: list, filters: dict) -> list:
-	batchType = get_batch_type(filters)
-	if batchType == "upcoming":
-		batches = [batch for batch in batches if not has_started_today(batch)]
-	elif batchType == "archived":
-		batches = [
-			batch for batch in batches if getdate(batch.start_date) != getdate() or has_started_today(batch)
-		]
-	elif batchType == "active":
-		batches = [batch for batch in batches if not has_ended_today(batch)]
-	return batches
 
 
 def get_batch_type(filters: dict) -> str:
