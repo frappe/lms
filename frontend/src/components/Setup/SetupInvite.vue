@@ -17,7 +17,6 @@
 import { toast } from 'frappe-ui'
 import { InviteStep } from '@framework/ui/components/SetupFlow/index'
 import { useInviteUser } from '@framework/ui/components/InviteUser/index'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import { getLmsBasePath } from '@/utils/basePath'
 
 defineProps({
@@ -56,7 +55,6 @@ const labels = {
 }
 
 // The checklist is set up when the app's sidebar mounts after setup; the step waits for it.
-const onboarding = useOnboarding('learning')
 const { invite } = useInviteUser({
 	appName: 'lms',
 	redirectPath: `/${getLmsBasePath()}`,
@@ -73,7 +71,6 @@ async function send(role, emails) {
 function finish(result) {
 	if (result.invited) {
 		toast.success(__('{0} invited', [result.invited]))
-		onboarding?.updateOnboardingStep('invite_students')
 	}
 	emit('done', result)
 }

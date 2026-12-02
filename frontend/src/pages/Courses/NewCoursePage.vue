@@ -107,21 +107,18 @@
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { FileUploadHandler, toast, usePageMeta } from 'frappe-ui'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import NewAICourse from '@/components/Courses/NewAICourse.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
-import { chaptersToCreate, useCourseDraft } from '@/composables/useCourseDraft'
+import { useCourseDraft } from '@/composables/useCourseDraft'
 import { canCreateCourse } from '@/utils'
-import { seesOnboarding } from '@/utils/onboarding'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 
 const user = inject<SessionUser>('$user')!
 const route = useRoute()
 const router = useRouter()
-const { updateOnboardingStep } = useOnboarding('learning')
 
 // A title first, then a choice: the AI drafts it from material, or the author writes it.
 // An AI course exists from its first file, and its name stays in the URL so a reload
@@ -181,8 +178,7 @@ const onAICourseCreated = (name: string) =>
 // account, never an instructor.
 const creator = user.data?.name
 const form = useCourseDraft(
-	creator && creator !== 'Administrator' ? creator : null,
-	onCreated
+	creator && creator !== 'Administrator' ? creator : null
 )
 
 const writeItYourself = () => {
@@ -193,18 +189,6 @@ watch(title, (value) => {
 	if (mode.value !== 'write' && form.resource.doc)
 		form.resource.doc.title = value
 })
-
-function onCreated(name: string): void {
-	if (!seesOnboarding(user.data)) return
-	updateOnboardingStep('create_first_course', true, false, () => {
-		localStorage.setItem('firstCourse', name)
-	})
-	const outline = chaptersToCreate(form.draftChapters.value)
-	if (outline.length) updateOnboardingStep('create_first_chapter')
-	if (outline.some((chapter) => chapter.lessons.length)) {
-		updateOnboardingStep('create_first_lesson')
-	}
-}
 
 const course = reactive({
 	data: computed(

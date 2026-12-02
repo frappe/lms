@@ -42,8 +42,7 @@ import NotificationPanel from '@/components/Notifications/NotificationPanel.vue'
 import ContinueCoursePanel from '@/components/ContinueCoursePanel.vue'
 import MakeItMinePanel from '@/components/MakeItMinePanel.vue'
 import { useExamples } from '@/composables/useExamples'
-import { showHelpModal } from '@framework/ui/components/Onboarding/index'
-import { seesOnboarding } from '@/utils/onboarding'
+import { helpOpen } from '@/utils/help'
 import { usersStore } from '@/stores/user'
 
 const { isMobile } = useScreenSize()
@@ -62,15 +61,10 @@ const canHaveDraft = computed(() => {
 const { onExample } = useExamples(() => canHaveDraft.value)
 const makeItMineShown = ref(false)
 
-// The Getting started help panel is the sidebar's: it opens for the users who
-// see onboarding, and is gone with the sidebar on the layouts without one even
-// though its open flag outlives the sidebar.
+// The Help panel is the sidebar's, and is gone with the sidebar on the layouts
+// without one even though its open flag outlives the sidebar.
 const helpPanelOpen = computed(
-	() =>
-		!isMobile.value &&
-		!noSidebar.value &&
-		seesOnboarding(userResource.data) &&
-		showHelpModal.value
+	() => !isMobile.value && !noSidebar.value && helpOpen.value
 )
 
 // Settings is mounted with the sidebar at app start, so its teleport anchor is

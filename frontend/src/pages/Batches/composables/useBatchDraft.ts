@@ -65,7 +65,7 @@ export function batchInsertDoc(
  * A batch that exists only on the page until its first save. It offers the
  * same form the batch overview edits, so the overview renders it unchanged.
  */
-export function useBatchDraft(onCreated: (name: string) => void): BatchDraft {
+export function useBatchDraft(onCreated?: (name: string) => void): BatchDraft {
 	const doc = reactive(blankBatch()) as LMSBatch
 	const instructors = ref<string[]>([])
 	const meta = reactive<BatchMeta>({ description: '', keywords: '' })

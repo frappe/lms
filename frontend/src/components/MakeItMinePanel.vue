@@ -8,7 +8,11 @@
 		:class="corner"
 		@click="expand"
 	>
-		<CharacterAvatar who="lumi" :mood="working ? 'think' : 'happy'" class="size-7" />
+		<CharacterAvatar
+			who="lumi"
+			:mood="working ? 'think' : 'happy'"
+			class="size-7"
+		/>
 		{{ pillLabel }}
 	</button>
 	<aside
@@ -74,9 +78,15 @@
 							:title="__('Remove')"
 							@click="document = null"
 						>
-							<span class="lucide-file-text size-4 shrink-0" aria-hidden="true" />
+							<span
+								class="lucide-file-text size-4 shrink-0"
+								aria-hidden="true"
+							/>
 							<span class="truncate">{{ document.file_name }}</span>
-							<span class="lucide-x size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
+							<span
+								class="lucide-x size-3.5 shrink-0 text-ink-gray-5"
+								aria-hidden="true"
+							/>
 						</button>
 						<Button
 							v-else
@@ -102,7 +112,9 @@
 		</form>
 
 		<div v-else class="flex flex-col gap-3 px-4 pb-4 pt-4">
-			<div class="rounded-7 bg-surface-gray-2 px-3 py-2 text-p-sm text-ink-gray-8">
+			<div
+				class="rounded-7 bg-surface-gray-2 px-3 py-2 text-p-sm text-ink-gray-8"
+			>
 				{{ copy.goal }}
 			</div>
 			<template v-if="status === 'Ready'">
@@ -122,7 +134,11 @@
 						class="lucide-loader-circle size-4 shrink-0 animate-spin text-ink-gray-6"
 						aria-hidden="true"
 					/>
-					{{ status === 'Reading' ? __('Reading your document') : __('Writing your lessons') }}
+					{{
+						status === 'Reading'
+							? __('Reading your document')
+							: __('Writing your lessons')
+					}}
 				</div>
 				<p class="text-p-sm text-ink-gray-6">
 					{{ __('Keep exploring. It opens when ready.') }}
@@ -140,6 +156,7 @@ import { useTelemetry } from '@framework/ui/telemetry/index'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import { useScreenSize } from '@/utils/composables'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
+import { helpOpen } from '@/utils/help'
 
 /** On the example course, its lessons and the example batch: one sentence turns the example into
  * the admin's own course, drafted by Lumi in the background while they keep exploring. */
@@ -205,8 +222,9 @@ function expand() {
 }
 
 // The phone keeps a tab bar at the bottom; a lesson keeps its composer and buttons there.
+// Help sits in the same corner on desktop; the panel moves beside it.
 const corner = computed(() => [
-	'end-3 sm:end-5',
+	helpOpen.value && !isMobile.value ? 'end-[22.25rem]' : 'end-3 sm:end-5',
 	isMobile.value ? 'bottom-20' : inLesson.value ? 'bottom-24' : 'bottom-5',
 ])
 
@@ -228,7 +246,9 @@ async function start() {
 		status.value = document.value ? 'Reading' : 'Drafting'
 		poll()
 	} catch (e: any) {
-		toast.error(e?.messages?.[0] || e?.message || __('Could not start your course'))
+		toast.error(
+			e?.messages?.[0] || e?.message || __('Could not start your course')
+		)
 	} finally {
 		starting.value = false
 	}
@@ -260,7 +280,9 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 const visible = computed(() => props.onExample || Boolean(copy.value))
 watch(visible, (now) => (shown.value = now), { immediate: true })
 
-const working = computed(() => Boolean(copy.value) && status.value !== 'Ready' && !error.value)
+const working = computed(
+	() => Boolean(copy.value) && status.value !== 'Ready' && !error.value
+)
 
 // Ready while they were elsewhere: bring the panel back to say so.
 watch(

@@ -72,7 +72,7 @@ async function createOutline(
  */
 export function useCourseDraft(
 	instructor: string | null,
-	onCreated: (name: string) => void
+	onCreated?: (name: string) => void
 ): CourseDraft {
 	const doc = reactive(blankCourse())
 	const instructors = ref<string[]>(instructor ? [instructor] : [])

@@ -132,6 +132,7 @@ declare module 'vue' {
     FrappeCloudIcon: typeof import('./src/components/Icons/FrappeCloudIcon.vue')['default']
     GoogleCalendarDetail: typeof import('./src/components/Settings/GoogleCalendar/GoogleCalendarDetail.vue')['default']
     HeaderButton: typeof import('./src/components/HeaderButton.vue')['default']
+    HelpPanel: typeof import('./src/components/Sidebar/HelpPanel.vue')['default']
     IconPicker: typeof import('./src/components/Controls/IconPicker.vue')['default']
     ImageUploader: typeof import('./src/components/Controls/ImageUploader.vue')['default']
     ImageUploadField: typeof import('./src/components/Controls/ImageUploadField.vue')['default']
