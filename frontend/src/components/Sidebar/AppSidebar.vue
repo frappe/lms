@@ -43,8 +43,10 @@
 					:active="false"
 					:onClick="() => redirectToLogin()"
 				/>
+				<!-- Raised like the Getting started card below it. -->
 				<SidebarCard
 					v-else
+					class="!border-transparent !bg-surface-elevation-2 shadow-sm"
 					data-testid="sidebar-log-in"
 					:title="__('Log in')"
 					:description="
@@ -66,7 +68,11 @@
 					:route="profileRoute"
 					:active="false"
 				/>
-				<SidebarCard v-else icon="lucide-user">
+				<SidebarCard
+					v-else
+					class="!border-transparent !bg-surface-elevation-2 shadow-sm"
+					icon="lucide-user"
+				>
 					<template #title>
 						<span class="block pe-7">{{ __('Fill in your profile') }}</span>
 						<div class="absolute end-1.5 top-1.5">
