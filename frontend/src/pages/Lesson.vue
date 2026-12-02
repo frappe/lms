@@ -13,21 +13,17 @@
 				<template v-if="isAILesson && !isMobile">
 					<!-- A lesson with Lumi or a role-play fills the page, so moving between lessons
 					     sits up here instead of under it. -->
-					<div v-if="lessonTotal" class="flex items-center gap-1">
+					<div v-if="lessonTotal" class="flex items-center gap-2">
 						<Tooltip :text="prevTooltip">
 							<span class="inline-flex" tabindex="-1">
-								<Button
-									variant="subtle"
-									:label="__('Previous lesson')"
-									:disabled="!hasPrev"
-									@click="goPrev()"
-								>
-									<template #icon>
+								<Button variant="subtle" :disabled="!hasPrev" @click="goPrev()">
+									<template #prefix>
 										<span
 											class="lucide-chevron-left size-4 rtl:rotate-180"
 											aria-hidden="true"
 										/>
 									</template>
+									{{ __('Previous') }}
 								</Button>
 							</span>
 						</Tooltip>
@@ -35,15 +31,16 @@
 							<span class="inline-flex" tabindex="-1">
 								<Button
 									variant="subtle"
-									:label="
+									:aria-label="
 										isNextLocked
 											? __('Complete this lesson to move to the next')
-											: __('Next lesson')
+											: undefined
 									"
 									:disabled="!canGoNext || !hasNext"
 									@click="goNext()"
 								>
-									<template #icon>
+									{{ __('Next') }}
+									<template #suffix>
 										<span
 											v-if="isNextLocked"
 											class="lucide-lock size-4"
