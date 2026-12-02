@@ -25,7 +25,6 @@ from lms.lms.lesson_assessments import lesson_assessment_rows
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
-	can_author_assessment,
 	can_author_course,
 	courses_authored_by_each,
 	get_locked_lessons,
@@ -176,10 +175,7 @@ def recalculate_progress(course: str, members: list[str]):
 
 
 def may_restamp_quiz(quiz: str, lesson: str) -> bool:
-	"""Placing a quiz grants use only, so a lesson moves another author's quiz stamp
-	only when that stamp no longer names a lesson placing it."""
-	if can_author_assessment("LMS Quiz", quiz):
-		return True
+	"""Keep the existing quiz stamp while its lesson still places the quiz."""
 	stamped = frappe.db.get_value("LMS Quiz", quiz, "lesson")
 	if not stamped or stamped == lesson:
 		return True
