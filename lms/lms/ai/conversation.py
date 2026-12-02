@@ -166,8 +166,9 @@ def points_note(content: dict, covered: list[int]) -> str:
 KEEP_GOING = "KEEP_GOING"
 KEEP_GOING_NOTE = (
 	"Your last turn ended without a question or an exercise, so the learner has nothing to answer. "
-	"Carry on from where you stopped: ask your next question, or show the next exercise. Do not "
-	"repeat what you already said."
+	"This note is from the learning system: the learner has said nothing new, so do not thank "
+	"them or react as if they had. Carry on from where you stopped: ask your next question, or "
+	"show the next exercise. Do not repeat what you already said."
 )
 
 
