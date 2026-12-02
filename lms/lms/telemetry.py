@@ -29,6 +29,12 @@ def demo_batch() -> str | None:
 	return frappe.db.get_default(DEMO_BATCH_KEY) or None
 
 
+def forget_demo_batch(batch: str) -> None:
+	"""A deleted sample batch frees its name, and a real batch that takes it is not the sample."""
+	if batch == demo_batch():
+		frappe.db.set_default(DEMO_BATCH_KEY, None)
+
+
 def tracking() -> bool:
 	if frappe.flags.in_lms_demo or frappe.flags.in_install or frappe.flags.in_migrate:
 		return False
@@ -151,9 +157,10 @@ def assignment_created(doc, method=None):
 
 @tracked
 def batch_saved(doc, method=None):
-	if doc.title == DEMO_BATCH_TITLE:
+	demo = demo_batch()
+	if doc.name == demo:
 		return
-	own_batches = {"title": ["!=", DEMO_BATCH_TITLE]}
+	own_batches = {"name": ["!=", demo]} if demo else {}
 	if doc.get_doc_before_save() is None:
 		send("batch_created", doc, own_batches)
 	if turned_on(doc, "published"):
@@ -177,7 +184,7 @@ def enrolled_in_course(doc, method=None):
 
 @tracked
 def enrolled_in_batch(doc, method=None):
-	demo = frappe.db.get_value("LMS Batch", {"title": DEMO_BATCH_TITLE}, "name")
+	demo = demo_batch()
 	if doc.batch == demo:
 		return
 	send("enrolled_in_batch", doc, {"batch": ["!=", demo]} if demo else {})
