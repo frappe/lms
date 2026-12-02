@@ -8,7 +8,7 @@ import frappe
 from lms.demo import phishing
 from lms.demo.demo_data import clear_demo_data, create_demo_data
 from lms.lms.ai import example
-from lms.lms.ai.api import make_example_mine
+from lms.lms.ai.api import example_content, make_example_mine
 from lms.lms.telemetry import demo_course
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -44,6 +44,13 @@ class TestMakeItMine(BaseTestUtils):
 			frappe.get_all("Course Instructor", {"parent": course}, pluck="instructor"), [self.admin.name]
 		)
 		self.assertEqual(frappe.db.get_value("LMS Course", demo_course(), "title"), phishing.TITLE)
+
+	def test_the_offer_stops_once_the_admin_teaches_a_course_of_their_own(self):
+		self.assertFalse(example_content()["has_own_course"])
+		frappe.set_user("Administrator")
+		self._create_course("Mine Own Course", instructor=self.admin.name)
+		frappe.set_user(self.admin.name)
+		self.assertTrue(example_content()["has_own_course"])
 
 	def test_it_needs_a_goal(self):
 		with self.assertRaises(frappe.ValidationError):

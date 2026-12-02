@@ -314,14 +314,19 @@ def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
 
 @frappe.whitelist()
 def example_content() -> dict:
-	"""The example course and batch setup made, so their pages can offer to make them the admin's own."""
+	"""The example course and batch setup made, so their pages can offer to make them the admin's
+	own, and whether the caller already teaches a course of their own, when the offer stops."""
 	from lms.lms.telemetry import demo_batch, demo_course
 
 	_require_course_creator()
-	course, batch = demo_course(), demo_batch()
+	course = demo_course()
+	own = {"instructor": frappe.session.user, "parenttype": "LMS Course"}
+	if course:
+		own["parent"] = ["!=", course]
 	return {
-		"course": course if course and frappe.db.exists("LMS Course", course) else None,
-		"batch": batch if batch and frappe.db.exists("LMS Batch", batch) else None,
+		"course": course,
+		"batch": demo_batch(),
+		"has_own_course": bool(frappe.db.exists("Course Instructor", own)),
 	}
 
 

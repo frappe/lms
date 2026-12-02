@@ -1,8 +1,12 @@
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { createResource } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 
-type Examples = { course: string | null; batch: string | null }
+type Examples = {
+	course: string | null
+	batch: string | null
+	has_own_course: boolean
+}
 
 // One call per page load, shared by every page that marks the examples.
 let examples: {
@@ -33,8 +37,11 @@ export function useExamples(canBuild: () => boolean) {
 			Boolean(course.value && route.params.courseName === course.value) ||
 			Boolean(batch.value && route.params.batchName === batch.value)
 	)
+	// Making a course of their own happens elsewhere, so ask again on each visit to an example.
+	watch(onExample, (now) => now && resource.fetched && resource.fetch())
+	const hasOwnCourse = computed(() => Boolean(resource.data?.has_own_course))
 	const isExampleCourse = (name?: string) =>
 		Boolean(name && course.value === name)
 	const isExampleBatch = (name?: string) => Boolean(name && batch.value === name)
-	return { course, batch, onExample, isExampleCourse, isExampleBatch }
+	return { course, batch, onExample, hasOwnCourse, isExampleCourse, isExampleBatch }
 }

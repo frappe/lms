@@ -162,7 +162,8 @@ import { helpOpen } from '@/utils/help'
  * the admin's own course, drafted by Lumi in the background while they keep exploring. */
 const props = defineProps<{
 	user: string
-	/** The page on screen is the example course, one of its lessons, or the example batch. */
+	/** The page on screen is the example course, one of its lessons, or the example batch, and the
+	 * admin has no course of their own yet. */
 	onExample: boolean
 }>()
 // Whether the panel is on screen, so the other panel for that corner can make way.
