@@ -149,8 +149,8 @@
 						'!pt-0': fillsPage && !zenModeEnabled,
 					}"
 				>
-					<!-- A check, a scenario or the Finish of an AI course reads in one narrow column, as
-					     a skill's step did; a lesson with Lumi or a role-play fills the page. -->
+					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
+					     step did; a check is as wide as any lesson, Lumi and role-play fill the page. -->
 					<div
 						class="mx-auto px-5"
 						:class="narrowColumn ? 'max-w-2xl pt-3' : 'max-w-6xl'"
@@ -985,9 +985,14 @@ const fillsPage = computed(() =>
 const hidesTitle = computed(
 	() => fillsPage.value || lesson.data?.icon === 'icon-finish'
 )
-// A check, a scenario or the Finish reads in one narrow column, as a skill's step did.
+// A scenario or the Finish reads in one narrow column, as a skill's step did. A check is a quiz,
+// as wide as a quiz in any other lesson.
 const narrowColumn = computed(
-	() => isAILesson.value && !fillsPage.value && !zenModeEnabled.value
+	() =>
+		isAILesson.value &&
+		!fillsPage.value &&
+		lesson.data?.icon !== 'icon-check' &&
+		!zenModeEnabled.value
 )
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
