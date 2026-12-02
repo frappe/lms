@@ -109,6 +109,18 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertTrue(right.is_correct_2)
 		self.assertFalse(right.is_correct_1)
 
+	def test_the_about_text_says_more_than_the_outcome(self):
+		about = "Fire alarms go off when you least expect them. This course walks you through it."
+		course_plan.apply_plan(self.course, {**_plan(), "about": about})
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "description"), f"<p>{about}</p>")
+
+	def test_a_plan_without_about_text_shows_its_outcome(self):
+		course_plan.apply_plan(self.course, _plan())
+		self.assertEqual(
+			frappe.db.get_value("LMS Course", self.course, "description"),
+			"<p>Leave the building safely when the alarm sounds.</p>",
+		)
+
 	def test_rebuilding_replaces_the_draft(self):
 		course_plan.apply_plan(self.course, _plan())
 		course_plan.apply_plan(self.course, _plan("Fire exits again"))

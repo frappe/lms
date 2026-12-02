@@ -254,6 +254,9 @@ Moment = Annotated[
 class GoalPlan(BaseModel):
 	title: str = Field(description="A short title for the goal, 2 to 5 words")
 	outcome: str = Field(description="What people will be able to do, in one sentence")
+	about: str = Field(
+		"", description="The course page's About text: three or four sentences, 50 to 90 words"
+	)
 	acknowledgement_text: str = Field(
 		description="A sentence the learner can agree to, based on the material"
 	)

@@ -189,7 +189,9 @@ def apply_plan(course_name: str, plan: dict) -> None:
 		course.title = plan["title"]
 	# The goal is the instructor's own words; what learners read on the course is drafted from it.
 	course.short_introduction = plan["outcome"]
-	course.description = f"<p>{frappe.utils.escape_html(plan['outcome'])}</p>"
+	# The About section says more than the outcome above it; an older plan has only the outcome.
+	about = (plan.get("about") or "").strip() or plan["outcome"]
+	course.description = f"<p>{frappe.utils.escape_html(about)}</p>"
 	course.acknowledgement_text = course.acknowledgement_text or plan.get("acknowledgement_text")
 	course.estimated_minutes = sum(cint(a.get("minutes")) for a in plan["activities"])
 	course.ai_status = "Ready"

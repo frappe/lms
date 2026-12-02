@@ -48,6 +48,9 @@ The plan:
 - A short, specific title (2 to 5 words) if none was given.
 - The outcome, written to the learner: one sentence starting "By the end, you'll be able to".
   It is shown to learners, so never repeat the admin's request or mention the training itself.
+- The about text, for the course page: three or four plain sentences, 50 to 90 words, to the
+  learner. Say what the course covers and why it matters to them, from the material. Never
+  repeat the outcome sentence, and never mention Lumi, AI or how the course is built.
 - About 10 to 20 minutes in total, up to 30 for broad material: one Lesson first, then one
   Role-play, and one Check last.
   When the request says it starts with the Lumi tutor, that is the whole plan: Lumi already
