@@ -52,6 +52,7 @@ export default defineConfig(async ({ mode }) => {
 				},
 			}),
 			vue(),
+			dropFrappeUIEsbuildTwin(),
 			VitePWA({
 				registerType: 'autoUpdate',
 				devOptions: {
@@ -109,7 +110,8 @@ export default defineConfig(async ({ mode }) => {
 			},
 			host: '0.0.0.0', // Accept connections from any network interface
 			allowedHosts: true,
-			// SCORM packages are served by Frappe's SCORMRenderer at /scorm/... .
+			// SCORM packages are served by Frappe's SCORMRenderer at /scorm/... and, behind
+			// a play token, /scorm-play/... (this prefix matches both).
 			// frappeProxy only forwards ^/(desk|app|login|api|assets|files|private),
 			// so without this the iframe's /scorm URL hits the SPA fallback and renders
 			// blank. The `router` mirrors frappeProxy: Frappe resolves the site from the
@@ -201,4 +203,24 @@ export default defineConfig(async ({ mode }) => {
 async function importFrappeUIPlugin() {
 	const module = await import('frappe-ui/vite')
 	return module.default
+}
+
+// frappe-ui's code-languages plugin hands Vite an esbuild plugin for dependency
+// pre-bundling. Vite 8 pre-bundles with Rolldown, whose esbuild shim does not
+// implement it, so the dev server exits with "Error during dependency
+// optimization ... Not implemented". It only stubs frappe-ui's own language
+// imports, and dev excludes frappe-ui from pre-bundling, so dropping it costs
+// nothing. Remove once frappe-ui supports Vite 8 (frappe/frappe-ui#1297).
+function dropFrappeUIEsbuildTwin() {
+	return {
+		name: 'lms-drop-frappe-ui-esbuild-twin',
+		enforce: 'post',
+		config(config) {
+			const plugins = config.optimizeDeps?.esbuildOptions?.plugins
+			if (!plugins) return
+			config.optimizeDeps.esbuildOptions.plugins = plugins.filter(
+				(plugin) => plugin.name !== 'frappeui-code-languages'
+			)
+		},
+	}
 }

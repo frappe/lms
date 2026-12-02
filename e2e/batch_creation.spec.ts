@@ -20,12 +20,11 @@ const fillMemberField = async (page: Page, label: string, value: string) => {
 };
 
 const openUsersSettings = async (page: Page) => {
-	// version-16's sidebar is not frappe-ui's Sidebar, so it has no slot
-	// markers; match the header's title exactly. An unanchored match also hits
-	// an empty state's "...fresh learning experiences are on the way!".
+	// The header's title is the site's app name when one is set, so locate
+	// it by frappe-ui's slot marker instead.
 	await page
-		.locator("span")
-		.filter({ hasText: /^\s*Learning\s*$/ })
+		.getByRole("navigation", { name: "Main" })
+		.locator('[data-slot="sidebar-header"] button')
 		.click();
 	await page.getByRole("menuitem", { name: "Settings" }).click();
 	await page
@@ -132,8 +131,8 @@ test.describe("Batch Creation", () => {
 		// Back to the batch list to create the batch.
 		await page.goto("/lms/batches");
 
-		// Create batch
-		await button(page, "New Batch").click();
+		// Create batch. The header's: an empty list offers its own New Batch.
+		await page.locator("header").getByRole("button", { name: "New Batch" }).click();
 
 		const field = (label: string) =>
 			page.locator("label").filter({ hasText: label }).locator("xpath=..");
@@ -205,7 +204,9 @@ test.describe("Batch Creation", () => {
 		// The card's title is its link, stretched over the card; the rest of the
 		// card's text sits beside the link, not inside it.
 		const batchLink = page.locator(`a[href='/lms/batches/${batchName}']`);
-		const batchCard = page.locator("div.isolate", { has: batchLink });
+		// The app's own wrapper is a div.isolate that holds the link too, and with it the
+		// sample batch's card, which runs at the same hours. The last match is the card.
+		const batchCard = page.locator("div.isolate", { has: batchLink }).last();
 		await expect(batchLink).toBeVisible({ timeout: 10000 });
 		await expect(batchLink).toHaveText("Test Batch");
 		await expect(

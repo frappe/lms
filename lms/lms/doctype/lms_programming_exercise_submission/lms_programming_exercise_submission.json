@@ -14,6 +14,7 @@
   "member_image",
   "section_break_onmz",
   "code",
+  "full_code",
   "section_break_idyi",
   "test_cases"
  ],
@@ -71,6 +72,15 @@
    "fieldtype": "Code",
    "label": "Code",
    "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "Set when the code was stored with its stdin boilerplate, so the exercise page does not add it again.",
+   "fieldname": "full_code",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Full Code",
+   "read_only": 1
   },
   {
    "fetch_from": "exercise.title",
