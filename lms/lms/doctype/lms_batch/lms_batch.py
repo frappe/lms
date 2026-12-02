@@ -25,6 +25,7 @@ from lms.lms.permissions import (
 	evaluator_role_reads_batch,
 	is_site_administrator,
 )
+from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
 	delete_discussions,
 	format_timezone,
@@ -79,6 +80,9 @@ class LMSBatch(Document):
 		# A coupon outlives one of the items it applies to.
 		frappe.db.delete("LMS Coupon Item", {"reference_doctype": "LMS Batch", "reference_name": self.name})
 		self._unlink_learner_records()
+
+	def after_delete(self):
+		forget_demo_batch(self.name)
 
 	def validate_no_payments(self):
 		"""Payments are money records, so a batch that has them is kept. Checked before
