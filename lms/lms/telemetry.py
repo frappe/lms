@@ -18,15 +18,21 @@ import frappe
 from frappe.utils.telemetry import capture
 from frappe.utils.telemetry.pulse.client import is_enabled as pulse_enabled
 
-DEMO_COURSE_TITLE = "A guide to Frappe Learning"
-DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
-DEMO_BATCH_TITLE = "Course Builders Cohort"
+# Sites set up before the example became an AI course have this one, found by its title.
+LEGACY_DEMO_COURSE_TITLE = "A guide to Frappe Learning"
+LEGACY_DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
+DEMO_COURSE_KEY = "lms_demo_course"
 DEMO_BATCH_KEY = "lms_demo_batch"
 
 
 def demo_batch() -> str | None:
 	"""The batch the demo created, kept by name: a real batch may have the same title."""
-	return frappe.db.get_default(DEMO_BATCH_KEY) or None
+	return _existing("LMS Batch", frappe.db.get_default(DEMO_BATCH_KEY))
+
+
+def _existing(doctype: str, name: str | None) -> str | None:
+	"""A saved name, unless its record is gone: defaults are cached past a rolled back setup."""
+	return name if name and frappe.db.exists(doctype, name) else None
 
 
 def tracking() -> bool:
@@ -86,7 +92,10 @@ def turned_off(doc, fieldname: str) -> bool:
 
 
 def demo_course() -> str | None:
-	return frappe.db.get_value("LMS Course", {"title": DEMO_COURSE_TITLE}, "name")
+	"""The example course setup made, kept by name: a real course may have the same title."""
+	return _existing("LMS Course", frappe.db.get_default(DEMO_COURSE_KEY)) or frappe.db.get_value(
+		"LMS Course", {"title": LEGACY_DEMO_COURSE_TITLE}, "name"
+	)
 
 
 def outside_demo(demo: str | None) -> dict:
@@ -94,28 +103,34 @@ def outside_demo(demo: str | None) -> dict:
 	return {"course": ["!=", demo]} if demo else {}
 
 
+def own_courses() -> dict:
+	"""Every course but the demo."""
+	demo = demo_course()
+	return {"name": ["!=", demo]} if demo else {}
+
+
 # Building a course
 
 
 @tracked
 def course_saved(doc, method=None):
-	if doc.title == DEMO_COURSE_TITLE:
+	if doc.name == demo_course():
 		return
-	own_courses = {"title": ["!=", DEMO_COURSE_TITLE]}
+	own = own_courses()
 	if doc.get_doc_before_save() is None:
-		send("course_created", doc, own_courses)
+		send("course_created", doc, own)
 	if turned_on(doc, "published"):
 		# published_on stays set after an unpublish, so publishing any course
 		# again, this one included, is not a second first.
 		previous = doc.get_doc_before_save()
 		published_before = bool(previous and previous.published_on) or has_earlier(
-			doc, {**own_courses, "published_on": ["is", "set"]}
+			doc, {**own, "published_on": ["is", "set"]}
 		)
 		send("course_published", doc, milestone=True, is_first=not published_before)
 	elif turned_off(doc, "published"):
 		send("course_unpublished")
 	if turned_on(doc, "paid_course"):
-		send("paid_course_created", doc, {**own_courses, "paid_course": 1})
+		send("paid_course_created", doc, {**own, "paid_course": 1})
 
 
 @tracked
@@ -136,9 +151,10 @@ def lesson_created(doc, method=None):
 
 @tracked
 def quiz_created(doc, method=None):
-	if doc.title == DEMO_QUIZ_TITLE:
+	demo = demo_course()
+	if doc.title == LEGACY_DEMO_QUIZ_TITLE or (demo and doc.course == demo):
 		return
-	send("quiz_created", doc, {"title": ["!=", DEMO_QUIZ_TITLE]})
+	send("quiz_created", doc, {"title": ["!=", LEGACY_DEMO_QUIZ_TITLE], **outside_demo(demo)})
 
 
 @tracked
@@ -151,9 +167,10 @@ def assignment_created(doc, method=None):
 
 @tracked
 def batch_saved(doc, method=None):
-	if doc.title == DEMO_BATCH_TITLE:
+	demo = demo_batch()
+	if doc.name == demo:
 		return
-	own_batches = {"title": ["!=", DEMO_BATCH_TITLE]}
+	own_batches = {"name": ["!=", demo]} if demo else {}
 	if doc.get_doc_before_save() is None:
 		send("batch_created", doc, own_batches)
 	if turned_on(doc, "published"):
@@ -177,7 +194,7 @@ def enrolled_in_course(doc, method=None):
 
 @tracked
 def enrolled_in_batch(doc, method=None):
-	demo = frappe.db.get_value("LMS Batch", {"title": DEMO_BATCH_TITLE}, "name")
+	demo = demo_batch()
 	if doc.batch == demo:
 		return
 	send("enrolled_in_batch", doc, {"batch": ["!=", demo]} if demo else {})

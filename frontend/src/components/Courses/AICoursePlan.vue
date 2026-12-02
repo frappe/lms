@@ -270,6 +270,7 @@ const subtitleOf = (lesson: Record<string, any>): string => {
 			lesson.quiz?.questions,
 			lesson.quiz?.passing_percentage
 		)
+	if (lesson.kind === 'lesson') return __('Text lesson')
 	return __('How it went, and what is left')
 }
 

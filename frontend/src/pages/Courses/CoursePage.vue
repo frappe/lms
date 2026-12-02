@@ -20,6 +20,9 @@
 				<Badge :theme="course.data?.published ? 'green' : 'amber'">
 					{{ course.data?.published ? __('Published') : __('Draft') }}
 				</Badge>
+				<Badge v-if="isExampleCourse(courseName)" theme="gray">
+					{{ __('Example') }}
+				</Badge>
 			</template>
 			<Badge v-else-if="course.data?.published" theme="green">
 				{{ __('Published') }}
@@ -239,6 +242,7 @@
 	/>
 </template>
 <script setup lang="ts">
+import { useExamples } from '@/composables/useExamples'
 import { computed, inject, markRaw, provide, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -497,6 +501,7 @@ const isAdmin = computed<boolean>(() => {
 })
 
 const form = useCourseForm(props.courseName, course, () => isAdmin.value)
+const { isExampleCourse } = useExamples(() => isAdmin.value)
 useUnsavedChangesGuard({ ...unsavedChangesOf(form), param: 'courseName' })
 const actions = useCourseActions(course)
 provide(COURSE_ACTIONS, actions)

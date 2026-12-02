@@ -70,20 +70,21 @@ class TestHome(BaseTestUtils):
 		self.assertEqual(made[self.course]["type"], "Course")
 		self.assertTrue(made[self.course]["published"])
 
-	def test_the_demo_course_is_an_example_not_the_admins_work(self):
-		from lms.lms.telemetry import DEMO_COURSE_TITLE
+	def test_the_demo_course_is_listed_as_an_example_after_the_admins_work(self):
+		from lms.lms.telemetry import DEMO_COURSE_KEY
 
 		demo_admin = self._create_user(
 			"home-demo-admin@example.com", "Home", "Demo Admin", ["Course Creator"]
 		).name
-		demo = self._create_course(DEMO_COURSE_TITLE, instructor=demo_admin).name
+		demo = self._create_course("Home Demo Course", instructor=demo_admin).name
+		frappe.db.set_default(DEMO_COURSE_KEY, demo)
+		own = self._create_course("Home Own Course", instructor=demo_admin).name
+		frappe.db.set_value("LMS Course", own, "modified", frappe.utils.add_days(frappe.utils.now(), -3))
 		frappe.set_user(demo_admin)
 		result = home.admin_home()
-		# Teaching only the demo course still leaves them on the first-time home.
-		self.assertEqual(result["items"], [])
-		self.assertIsNone(result["resume"])
+		self.assertEqual([item["name"] for item in result["items"]], [own, demo])
+		self.assertEqual([item["example"] for item in result["items"]], [False, True])
 		self.assertEqual(result["example"]["name"], demo)
-		self.assertEqual(result["example"]["route"]["params"]["courseName"], demo)
 
 	def test_the_last_edited_draft_is_offered_to_continue(self):
 		draft = self._create_course("Home Draft Course", instructor=self.instructor)

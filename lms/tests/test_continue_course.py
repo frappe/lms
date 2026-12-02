@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import add_to_date, now_datetime
 
 from lms.lms.api import get_course_to_continue
-from lms.lms.telemetry import DEMO_COURSE_TITLE
+from lms.lms.telemetry import DEMO_COURSE_KEY
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -125,7 +125,8 @@ class TestCourseToContinue(BaseTestUtils):
 	def test_the_demo_course_does_not_count_as_published(self):
 		course = self._draft("Continue Draft")
 		frappe.set_user("Administrator")
-		self._create_course(title=DEMO_COURSE_TITLE, instructor=self.other.email)
+		demo = self._create_course(title="Continue Demo Course", instructor=self.other.email)
+		frappe.db.set_default(DEMO_COURSE_KEY, demo.name)
 		frappe.set_user(self.author.email)
 		self.assertEqual(get_course_to_continue()["course"], course)
 

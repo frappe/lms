@@ -41,6 +41,30 @@ class TestTelemetry(BaseTestUtils):
 			c.kwargs["properties"].get("is_first") for c in self.capture.call_args_list if c.args[0] == event
 		]
 
+	def _demo_course(self):
+		"""The example course, made the way setup makes it: nothing sent, then kept by name."""
+		frappe.flags.in_lms_demo = True
+		try:
+			course = self._course(published=1)
+		finally:
+			frappe.flags.in_lms_demo = False
+		frappe.db.set_default(telemetry.DEMO_COURSE_KEY, course.name)
+		return course
+
+	def _demo_batch(self, course):
+		frappe.flags.in_lms_demo = True
+		try:
+			batch = self._create_batch(
+				course.name,
+				instructor=self.instructor.name,
+				title=f"Telemetry Demo Batch {frappe.generate_hash(length=8)}",
+				evaluator=self.instructor.name,
+			)
+		finally:
+			frappe.flags.in_lms_demo = False
+		frappe.db.set_default(telemetry.DEMO_BATCH_KEY, batch.name)
+		return batch
+
 	def _course(self, title=None, published=0):
 		course = frappe.new_doc("LMS Course")
 		course.update(
@@ -84,7 +108,7 @@ class TestTelemetry(BaseTestUtils):
 		)
 
 	def test_the_demo_course_and_its_content_are_not_sent(self):
-		course = self._course(title=telemetry.DEMO_COURSE_TITLE, published=1)
+		course = self._demo_course()
 		chapter = self._create_chapter(None, course.name)
 		self._create_lesson(f"Lesson {frappe.generate_hash(length=6)}", chapter.name, course.name)
 		self._create_enrollment(self.learner.name, course.name)
@@ -92,13 +116,7 @@ class TestTelemetry(BaseTestUtils):
 		self.assertEqual(self._events(), [])
 
 	def test_the_demo_batch_and_its_learners_are_not_sent(self):
-		course = self._course(title=telemetry.DEMO_COURSE_TITLE, published=1)
-		batch = self._create_batch(
-			course.name,
-			instructor=self.instructor.name,
-			title=telemetry.DEMO_BATCH_TITLE,
-			evaluator=self.instructor.name,
-		)
+		batch = self._demo_batch(self._demo_course())
 		self._create_batch_enrollment(self.learner.name, batch.name)
 
 		self.assertEqual(self._events(), [])
@@ -108,12 +126,7 @@ class TestTelemetry(BaseTestUtils):
 		frappe.db.delete("LMS Batch Enrollment")
 		frappe.db.delete("LMS Batch")
 		course = self._course(published=1)
-		demo = self._create_batch(
-			course.name,
-			instructor=self.instructor.name,
-			title=telemetry.DEMO_BATCH_TITLE,
-			evaluator=self.instructor.name,
-		)
+		demo = self._demo_batch(course)
 		self._create_batch_enrollment(self.learner.name, demo.name)
 		frappe.db.delete(
 			"DefaultValue",

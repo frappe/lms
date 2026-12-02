@@ -31,7 +31,9 @@
 			>
 				<div class="mb-2 flex items-center justify-between gap-3">
 					<h2 id="created-by-you" class="text-lg-semibold text-ink-gray-9">
-						{{ __('Created by you') }}
+						{{
+							ownItems.length ? __('Created by you') : __('Examples to explore')
+						}}
 					</h2>
 					<TabButtons v-model="tab" :options="tabs" />
 				</div>
@@ -52,7 +54,15 @@
 									{{ item.meta }}
 								</div>
 							</div>
-							<KindBadge class="shrink-0" :kind="item.type" size="sm" />
+							<div class="flex shrink-0 items-center gap-1.5">
+								<Badge
+									v-if="item.example"
+									theme="gray"
+									size="sm"
+									:label="__('Example')"
+								/>
+								<KindBadge :kind="item.type" size="sm" />
+							</div>
 						</router-link>
 					</div>
 				</div>
@@ -171,7 +181,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
-import { createResource, TabButtons } from 'frappe-ui'
+import { Badge, createResource, TabButtons } from 'frappe-ui'
 import KindBadge from '@/components/Home/KindBadge.vue'
 import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
@@ -191,6 +201,8 @@ type MadeItem = {
 	title: string
 	meta: string
 	published: boolean
+	/** The course or batch setup made, which the admin teaches but did not make. */
+	example: boolean
 	route: Record<string, unknown>
 }
 
@@ -224,7 +236,8 @@ const home = createResource({
 
 const items = computed<MadeItem[]>(() => home.data?.items || [])
 const resume = computed<MadeItem | null>(() => home.data?.resume || null)
-const drafts = computed(() => items.value.filter((item) => !item.published))
+const ownItems = computed(() => items.value.filter((item) => !item.example))
+const drafts = computed(() => ownItems.value.filter((item) => !item.published))
 
 const tab = ref<'published' | 'drafts'>('published')
 const tabs = [
@@ -276,8 +289,9 @@ const subtitle = computed(() => {
 						drafts.value.length
 				  )
 		)
-	return parts.length
-		? parts.join(' ')
-		: __('Everything you made is published. Share it and watch people learn.')
+	if (parts.length) return parts.join(' ')
+	return ownItems.value.length
+		? __('Everything you made is published. Share it and watch people learn.')
+		: __('Open one to explore, then make it your own.')
 })
 </script>

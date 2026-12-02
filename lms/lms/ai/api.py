@@ -14,6 +14,7 @@ from lms.lms.ai import (
 	course_learning,
 	course_material,
 	course_plan,
+	example,
 	find_material,
 	ideas,
 	material,
@@ -46,6 +47,16 @@ def _require_course_creator() -> None:
 
 	if not (has_course_instructor_role() or has_moderator_role() or is_learning_admin()):
 		frappe.throw(_("Only course creators can build courses."), frappe.PermissionError)
+
+
+def _require_own_material(file_url: str) -> None:
+	"""Material is read into the course and cited to its learners, so it is only a file the
+	author uploaded themselves, never another file on the site found by its address."""
+	file = frappe.get_doc("File", {"file_url": file_url})
+	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
+		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
+	if _extension(file.file_name) not in MATERIAL_TYPES:
+		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
 
 
 def _require_session_owner(session: str) -> None:
@@ -85,13 +96,7 @@ def connect_ai(provider: str, api_key: str, embedding_only: int = 0) -> dict:
 def add_source(course: str, file_url: str) -> list[dict]:
 	_require_builder(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
-	# Material is read into the course and cited to its learners, so it is only a file the
-	# author uploaded themselves, never another file on the site found by its address.
-	file = frappe.get_doc("File", {"file_url": file_url})
-	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
-		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
-	if _extension(file.file_name) not in MATERIAL_TYPES:
-		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
+	_require_own_material(file_url)
 	material.add_sources(course, [file_url])
 	return material.course_sources(course)
 
@@ -305,6 +310,37 @@ def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course the AI builds from material and a goal."""
 	_require_course_creator()
 	return course_plan.create(title, goal)
+
+
+@frappe.whitelist()
+def example_content() -> dict:
+	"""The example course and batch setup made, so their pages can offer to make them the admin's own."""
+	from lms.lms.telemetry import demo_batch, demo_course
+
+	_require_course_creator()
+	course, batch = demo_course(), demo_batch()
+	return {
+		"course": course if course and frappe.db.exists("LMS Course", course) else None,
+		"batch": batch if batch and frappe.db.exists("LMS Batch", batch) else None,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def make_example_mine(goal: str, file_url: str | None = None) -> str:
+	"""A new course like the example, about the caller's own topic."""
+	_require_course_creator()
+	if file_url:
+		_require_own_material(file_url)
+	course = example_content()["course"]
+	if not course:
+		frappe.throw(_("The example course is gone. Start a new course instead."), title=_("No Example"))
+	return example.make_mine(course, goal, file_url)
+
+
+@frappe.whitelist(methods=["POST"])
+def example_copy_state(course: str) -> dict:
+	_require_builder(course)
+	return example.state(course)
 
 
 AI_COURSE_FIELDS = (

@@ -4426,8 +4426,9 @@ def get_field_meta(doctype, fieldnames):
 
 
 def is_demo_course(course: str) -> bool:
-	title = frappe.db.get_value("LMS Course", course, "title")
-	return title == "A guide to Frappe Learning"
+	from lms.lms.telemetry import demo_course
+
+	return bool(course) and course == demo_course()
 
 
 def sanitize_editorjs(raw):

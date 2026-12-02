@@ -7,8 +7,14 @@
 			</Layout>
 			<router-view v-if="background" />
 			<NotificationPanel />
-			<ContinueCoursePanel
+			<MakeItMinePanel
 				v-if="canHaveDraft"
+				v-model:shown="makeItMineShown"
+				:user="userResource.data.name"
+				:onExample="onExample"
+			/>
+			<ContinueCoursePanel
+				v-if="canHaveDraft && !makeItMineShown"
 				:user="userResource.data.name"
 				:besideHelp="helpPanelOpen"
 			/>
@@ -22,7 +28,7 @@ import { FrappeUIProvider } from 'frappe-ui'
 import { ConfigProvider } from 'reka-ui'
 import { textDirection } from '@/utils/textDirection'
 import { Dialogs } from '@/utils/dialogs'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useScreenSize } from './utils/composables'
 import { useSettings } from '@/stores/settings'
 import { useRoute, useRouter } from 'vue-router'
@@ -34,6 +40,8 @@ import NoSidebarLayout from './components/Layouts/pages/desktop/NoSidebarLayout.
 import InstallPrompt from './components/InstallPrompt.vue'
 import NotificationPanel from '@/components/Notifications/NotificationPanel.vue'
 import ContinueCoursePanel from '@/components/ContinueCoursePanel.vue'
+import MakeItMinePanel from '@/components/MakeItMinePanel.vue'
+import { useExamples } from '@/composables/useExamples'
 import { showHelpModal } from '@framework/ui/components/Onboarding/index'
 import { seesOnboarding } from '@/utils/onboarding'
 import { usersStore } from '@/stores/user'
@@ -49,6 +57,10 @@ const canHaveDraft = computed(() => {
 	const user = userResource.data
 	return Boolean(user?.name && (user.is_instructor || user.is_moderator))
 })
+
+// The example course and batch offer to become the admin's own, in ContinueCoursePanel's corner.
+const { onExample } = useExamples(() => canHaveDraft.value)
+const makeItMineShown = ref(false)
 
 // The Getting started help panel is the sidebar's: it opens for the users who
 // see onboarding, and is gone with the sidebar on the layouts without one even

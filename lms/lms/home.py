@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, formatdate, getdate, nowdate, pretty_date
 
-from lms.lms.telemetry import demo_course
+from lms.lms.telemetry import demo_batch, demo_course
 
 
 @frappe.whitelist()
@@ -277,8 +277,10 @@ def admin_home() -> dict:
 	if user == "Guest":
 		return {"items": [], "resume": None}
 	items = [*_made_courses(user), *_made_batches(user)]
+	# Their own work first, newest change first; the examples setup made come after it.
 	items.sort(key=lambda item: item["modified"], reverse=True)
-	drafts = [item for item in items if not item["published"]]
+	items.sort(key=lambda item: item["example"])
+	drafts = [item for item in items if not item["published"] and not item["example"]]
 	return {
 		"items": items,
 		"resume": drafts[0] if drafts else None,
@@ -288,9 +290,6 @@ def admin_home() -> dict:
 
 def _made_courses(user: str) -> list[dict]:
 	names = _taught_by(user, "LMS Course")
-	# The demo course is set up with the first admin as its instructor; it is an example,
-	# not their work, so it never stops them seeing the first-time home.
-	names.discard(demo_course())
 	if not names:
 		return []
 	rows = frappe.get_all(
@@ -299,6 +298,7 @@ def _made_courses(user: str) -> list[dict]:
 		fields=["name", "title", "published", "modified"],
 	)
 	week_ago = add_days(nowdate(), -7)
+	demo = demo_course()
 	items = []
 	for row in rows:
 		if row.published:
@@ -323,6 +323,7 @@ def _made_courses(user: str) -> list[dict]:
 				bool(row.published),
 				meta,
 				{"name": "CourseDetail", "params": {"courseName": row.name}},
+				example=row.name == demo,
 			)
 		)
 	return items
@@ -338,6 +339,7 @@ def _made_batches(user: str) -> list[dict]:
 		fields=["name", "title", "published", "modified", "start_date", "end_date"],
 	)
 	today = getdate(nowdate())
+	demo = demo_batch()
 	items = []
 	for row in rows:
 		people = frappe.db.count("LMS Batch Enrollment", {"batch": row.name})
@@ -366,6 +368,7 @@ def _made_batches(user: str) -> list[dict]:
 				bool(row.published),
 				meta,
 				{"name": "BatchDetail", "params": {"batchName": row.name}},
+				example=row.name == demo,
 			)
 		)
 	return items
@@ -414,7 +417,8 @@ def _example_course(lessons: int = 3) -> dict | None:
 	}
 
 
-def _made(kind, row, published, meta, route) -> dict:
+def _made(kind, row, published, meta, route, example=False) -> dict:
+	"""`example` marks the course and batch setup made, which the admin teaches but did not make."""
 	return {
 		"type": kind,
 		"name": row.name,
@@ -423,4 +427,5 @@ def _made(kind, row, published, meta, route) -> dict:
 		"published": published,
 		"modified": row.modified,
 		"route": route,
+		"example": example,
 	}

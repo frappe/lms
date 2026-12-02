@@ -161,6 +161,7 @@ declare module 'vue' {
     LoadError: typeof import('./src/components/LoadError.vue')['default']
     LockedLessonNotice: typeof import('./src/components/LockedLessonNotice.vue')['default']
     LucideStar: typeof import('~icons/lucide/star')['default']
+    MakeItMinePanel: typeof import('./src/components/MakeItMinePanel.vue')['default']
     MassRemovalConfirmDialog: typeof import('./src/components/Settings/Raven/MassRemovalConfirmDialog.vue')['default']
     MatchMoment: typeof import('./src/components/AI/moments/MatchMoment.vue')['default']
     MaterialList: typeof import('./src/components/Courses/MaterialList.vue')['default']
