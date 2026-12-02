@@ -274,7 +274,7 @@ def validate_certification_eligibility(course):
 		frappe.throw(_("Certification is not enabled for this course."))
 
 	if settings.evaluation:
-		frappe.throw(_("An evaluator issues this certificate after your 1-on-1 evaluation."))
+		frappe.throw(_("An evaluator issues this certificate after your evaluation."))
 
 	if settings.paid_certificate and not enrollment.purchased_certificate:
 		frappe.throw(_("Buy the certificate before you get it."))

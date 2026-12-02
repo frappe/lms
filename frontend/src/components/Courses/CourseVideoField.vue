@@ -6,25 +6,14 @@
 			:fallback-image="image"
 			class="overflow-hidden rounded-5"
 		/>
-		<div
+		<CourseThumbnail
 			v-else
-			class="grid aspect-video w-full place-items-center overflow-hidden rounded-5 border border-outline-gray-2"
-			:class="image ? 'bg-surface-gray-2' : courseTint(tint)"
+			class="grid aspect-video w-full place-items-center rounded-5 border border-outline-gray-2"
+			:image="image"
+			:color="tint"
+			:icon="icon"
 			data-testid="course-thumbnail"
-		>
-			<img
-				v-if="image"
-				:src="safeUrl(image)"
-				alt=""
-				class="size-full object-cover"
-			/>
-			<span
-				v-else
-				class="size-10 stroke-[1.5]"
-				:class="courseIcon(icon)"
-				aria-hidden="true"
-			/>
-		</div>
+		/>
 		<!-- Icons only, so they sit over the video without covering it; shown on
 		     hover or focus. -->
 		<div
@@ -56,9 +45,7 @@ import { computed, ref } from 'vue'
 import { Button } from 'frappe-ui'
 import VideoPreview from '@/components/VideoPreview.vue'
 import VideoLinkDialog from '@/components/InlineEdit/VideoLinkDialog.vue'
-import { courseIcon } from '@/utils/courseIcons'
-import { courseTint } from '@/utils/courseTints'
-import { safeUrl } from '@/utils/safeUrl'
+import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 
 /**
  * The top of the course card while editing: the preview video, or the

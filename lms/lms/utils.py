@@ -1131,7 +1131,7 @@ def get_evaluation_display_timezone(course: str = None, batch: str = None) -> st
 	comparisons and the naive datetime handed to Google Calendar all depend on
 	that. The batch declares the zone its cohort works in, so that is what a
 	learner books against; a direct-evaluation course has no batch, and falls
-	back to its own timezone, which is mandatory for a 1-on-1 evaluation.
+	back to its own timezone, which is mandatory for an evaluation.
 	"""
 	if batch:
 		timezone = frappe.db.get_value("LMS Batch", batch, "timezone")

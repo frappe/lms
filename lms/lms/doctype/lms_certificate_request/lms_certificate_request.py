@@ -69,7 +69,7 @@ class LMSCertificateRequest(Document):
 			"LMS Course", self.course, ["evaluation", "paid_certificate"], as_dict=True
 		)
 		if not course.evaluation:
-			frappe.throw(_("This course has no 1-on-1 evaluation."), frappe.PermissionError)
+			frappe.throw(_("This course has no evaluation."), frappe.PermissionError)
 		if course.paid_certificate and not membership.purchased_certificate:
 			frappe.throw(_("Buy the certificate before you book its evaluation."), frappe.PermissionError)
 

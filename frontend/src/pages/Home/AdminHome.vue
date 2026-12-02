@@ -103,7 +103,9 @@
 					</span>
 				</router-link>
 			</div>
-			<div class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 gap-5">
+			<div
+				class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
+			>
 				<CourseCard
 					v-for="course in createdCourses.data"
 					:key="course.name"
@@ -119,7 +121,6 @@
 			:count="4"
 			:lines="7"
 			footer
-			columns="@lg:grid-cols-2 @4xl:grid-cols-4"
 			class="mt-10"
 		/>
 		<div v-else-if="createdBatches.data?.length" class="mt-10">
@@ -140,7 +141,9 @@
 					</span>
 				</router-link>
 			</div>
-			<div class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-5">
+			<div
+				class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
+			>
 				<BatchCard
 					v-for="batch in createdBatches.data"
 					:key="batch.name"

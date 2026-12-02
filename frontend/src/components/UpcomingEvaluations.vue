@@ -12,17 +12,11 @@
 			v-if="endDate && !endDateHasPassed"
 			theme="amber"
 			class="mb-4"
-			:description="
-				__('Please make sure to schedule your evaluation before this date.')
+			:title="
+				__('Schedule by {0}').format(dayjs(endDate).format('DD MMM YYYY'))
 			"
-		>
-			<template #title>
-				{{ __('The last day to schedule your evaluations is ') }}
-				<span class="font-medium">
-					{{ dayjs(endDate).format('DD MMMM YYYY') }} </span
-				>.
-			</template>
-		</Alert>
+			:description="__('Evaluations can\'t be scheduled after this date.')"
+		/>
 		<Alert
 			v-else-if="endDateHasPassed"
 			theme="red"

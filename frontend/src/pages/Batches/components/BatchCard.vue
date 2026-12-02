@@ -2,17 +2,28 @@
 	<article
 		class="relative isolate flex h-full flex-col gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-base p-4 transition hover:border-outline-gray-3 hover:shadow-sm"
 	>
-		<h3 class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9">
-			<CardLink :to="to">{{ batch.title }}</CardLink>
-		</h3>
+		<!-- Without a category, the title moves up and the instructors sit beside it. -->
+		<div class="flex items-start justify-between gap-2">
+			<h3 class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9">
+				<CardLink :to="to">{{ batch.title }}</CardLink>
+			</h3>
+			<CardInstructors
+				v-if="!batch.category"
+				class="shrink-0"
+				:instructors="batch.instructors"
+			/>
+		</div>
 		<p v-if="batch.description" class="line-clamp-2 text-p-sm text-ink-gray-6">
 			{{ batch.description }}
 		</p>
 
 		<!-- First visually, after the title in reading and tab order. -->
-		<div class="order-first flex min-h-6 items-center justify-between gap-2">
+		<div
+			v-if="batch.category"
+			class="order-first flex min-h-6 items-center justify-between gap-2"
+		>
 			<span
-				class="truncate text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
+				class="truncate text-2xs-medium uppercase tracking-wide text-ink-gray-6"
 			>
 				{{ batch.category }}
 			</span>
@@ -20,33 +31,39 @@
 		</div>
 
 		<ul class="mt-3 space-y-2 text-p-sm text-ink-gray-7">
-			<li class="flex items-center gap-2">
+			<li class="flex items-start gap-2">
 				<span
-					class="lucide-calendar size-4 text-ink-gray-5"
+					class="lucide-calendar h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ getFormattedDateRange(batch.start_date, batch.end_date) }}
 			</li>
-			<li v-if="batch.start_time" class="flex items-center gap-2">
-				<span class="lucide-clock size-4 text-ink-gray-5" aria-hidden="true" />
+			<li v-if="batch.start_time" class="flex items-start gap-2">
+				<span
+					class="lucide-clock h-[1lh] w-4 shrink-0 text-ink-gray-5"
+					aria-hidden="true"
+				/>
 				<span dir="auto">
 					{{ formatTime(batch.start_time) }} – {{ formatTime(batch.end_time) }}
 				</span>
 			</li>
-			<li v-if="batch.timezone" class="flex items-center gap-2">
-				<span class="lucide-globe size-4 text-ink-gray-5" aria-hidden="true" />
+			<li v-if="batch.timezone" class="flex items-start gap-2">
+				<span
+					class="lucide-globe h-[1lh] w-4 shrink-0 text-ink-gray-5"
+					aria-hidden="true"
+				/>
 				{{ timezone }}
 			</li>
-			<li v-if="closesLabel" class="flex items-center gap-2">
+			<li v-if="closesLabel" class="flex items-start gap-2">
 				<span
-					class="lucide-calendar-clock size-4 text-ink-gray-5"
+					class="lucide-calendar-clock h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ closesLabel }}
 			</li>
-			<li v-if="batch.certification" class="flex items-center gap-2">
+			<li v-if="batch.certification" class="flex items-start gap-2">
 				<span
-					class="lucide-circle-check size-4 text-ink-gray-5"
+					class="lucide-circle-check h-[1lh] w-4 shrink-0 text-ink-gray-5"
 					aria-hidden="true"
 				/>
 				{{ __('Certificate') }}

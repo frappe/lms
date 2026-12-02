@@ -29,13 +29,9 @@
 			</template>
 		</SettingRow>
 		<CountryPrices
-			v-if="doc.paid_course || doc.paid_certificate"
-			:prices="doc.prices"
-			:enabled="doc.enable_country_prices"
-			:amount="doc.course_price"
-			:currency="doc.currency"
-			@update:prices="(rows) => setField('prices', rows)"
-			@update:enabled="(on) => setField('enable_country_prices', on)"
+			v-if="doc.paid_course"
+			v-bind="countryPrices"
+			v-on="countryPriceEvents"
 		/>
 	</SettingsGroup>
 
@@ -68,18 +64,24 @@
 						/>
 					</template>
 				</SettingRow>
+				<CountryPrices
+					v-if="doc.paid_certificate"
+					v-bind="countryPrices"
+					v-on="countryPriceEvents"
+				/>
 			</template>
 			<SettingSwitch
-				:label="__('1-on-1 evaluation')"
-				:summary="__('An evaluator meets each learner before the certificate.')"
+				:label="__('Evaluation')"
+				:info="__('Evaluators are the Graders you add in People.')"
+				:summary="
+					doc.evaluation && !hasGrader
+						? __('Add a Grader under People so learners can book.')
+						: __('An evaluator meets each learner before the certificate.')
+				"
 				:modelValue="Boolean(doc.evaluation)"
 				@update:modelValue="(on) => setField('evaluation', on ? 1 : 0)"
 			/>
 			<template v-if="doc.evaluation">
-				<SettingRow
-					:label="__('Evaluators')"
-					:summary="gradersSummary(doc.people)"
-				/>
 				<SettingField
 					v-model="doc.timezone"
 					type="combobox"
@@ -117,7 +119,7 @@ import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import type { Resource } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
-import { gradersSummary } from '@/utils/people'
+import { membersWith } from '@/utils/people'
 
 /** The Access, Pricing and Certificate sections of the Settings tab. */
 const {
@@ -132,6 +134,21 @@ const {
 } = useCourseOffer()
 
 const doc = computed(() => resource.doc!)
+// A course sells either itself or its certificate, both at course_price.
+const countryPrices = computed(() => ({
+	prices: doc.value.prices,
+	enabled: doc.value.enable_country_prices,
+	amount: doc.value.course_price,
+	currency: doc.value.currency,
+}))
+const countryPriceEvents = {
+	'update:prices': (rows: LMSCourse['prices']) => setField('prices', rows),
+	'update:enabled': (on: number | boolean | undefined) =>
+		setField('enable_country_prices', on),
+}
+const hasGrader = computed(
+	() => membersWith(doc.value.people, 'Grader').length > 0
+)
 
 type Flag = 'upcoming' | 'featured' | 'enforce_lesson_completion'
 
@@ -176,9 +193,7 @@ const accessRows = computed(() => [
 const certificateSummary = computed<string>(() => {
 	if (!doc.value.enable_certification) return __('No certificate.')
 	return doc.value.evaluation
-		? __(
-				'Learners book a 1-on-1 evaluation; an evaluator passing them issues it.'
-		  )
+		? __('Learners book an evaluation; an evaluator passing them issues it.')
 		: __('Learners get it when they complete the course.')
 })
 

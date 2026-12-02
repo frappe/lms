@@ -20,6 +20,7 @@
 				v-if="doc"
 				class="-mx-2"
 				v-model="doc.category"
+				:missing="isMissing?.('category')"
 				@update:modelValue="markDirty?.()"
 			/>
 			<router-link

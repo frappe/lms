@@ -34,26 +34,13 @@
 				:to="{ name: 'CourseDetail', params: { courseName: course.name } }"
 				class="group/row flex items-center gap-3 rounded-3 px-2 py-2 hover:bg-surface-gray-1"
 			>
-				<div
-					class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-3"
-					:class="
-						course.image
-							? 'bg-surface-gray-2'
-							: courseTint(course.card_gradient)
-					"
-				>
-					<img
-						v-if="course.image"
-						:src="safeUrl(course.image)"
-						alt=""
-						class="size-full object-cover"
-					/>
-					<span
-						v-else
-						:class="[courseIcon(course.icon), 'size-4']"
-						aria-hidden="true"
-					/>
-				</div>
+				<CourseThumbnail
+					class="grid size-10 shrink-0 place-items-center rounded-3"
+					:image="course.image"
+					:color="course.card_gradient"
+					:icon="course.icon"
+					icon-class="size-4"
+				/>
 				<div class="min-w-0 flex-1">
 					<div class="truncate text-p-base-medium text-ink-gray-9">
 						{{ course.title }}
@@ -113,9 +100,7 @@ import ProgressBar from '@/components/ProgressBar.vue'
 import OverviewEmptyTile from '@/pages/Batches/components/overview/OverviewEmptyTile.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
-import { courseIcon } from '@/utils/courseIcons'
-import { courseTint } from '@/utils/courseTints'
-import { safeUrl } from '@/utils/safeUrl'
+import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 import type { StudentViewMode } from '@/composables/useStudentView'
 
 interface BatchCourseCard {
