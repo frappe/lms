@@ -4163,7 +4163,7 @@ def get_admin_evals(start: int = 0, limit_page_length: int | str = None):
 		],
 		start=cint(start),
 		limit=resolve_page_length(limit_page_length, default=4),
-		order_by="date asc, name asc",
+		order_by="date asc, start_time asc, name asc",
 	)
 
 	for evaluation in evals:

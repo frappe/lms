@@ -177,7 +177,7 @@ const upcoming_evals = createListResource({
 		'member_name',
 		'google_meet_link',
 	],
-	orderBy: 'date',
+	orderBy: 'date asc, start_time asc, name asc',
 	auto: true,
 })
 
