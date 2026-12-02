@@ -353,6 +353,8 @@ describe('replying while the tutor answers', () => {
 
 describe('a spoken lesson, replayed', () => {
 	it('says every sentence of each turn once, shows only the newest exercise and nudges a dead end', async () => {
+		// Time runs as usual; the test only jumps ahead to the nudge.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
 		const wrapper = await openLesson(OPENING, {
 			[OPENING]: "Hello Asha, lovely to meet you. I'm Lumi, your tutor. Where does safety show up in your work?",
 		})
@@ -387,10 +389,14 @@ describe('a spoken lesson, replayed', () => {
 			'm3',
 			'm4',
 		])
-		// The last turn asked nothing and showed nothing: the tutor is nudged once to carry on.
+		// The last turn asked nothing and showed nothing: the tutor is nudged once to carry on,
+		// after a few quiet seconds in which the learner could still have answered.
+		// The answered exercise leaves the stage once the turn has ended, so the learner reads
+		// the reaction; the nudge comes only if they stay quiet.
+		expect(flow.sent.filter((text) => text === 'KEEP_GOING')).toHaveLength(0)
+		vi.advanceTimersByTime(6000)
+		await flushPromises()
 		expect(flow.sent.filter((text) => text === 'KEEP_GOING')).toHaveLength(1)
-		// The answered exercise stays up, marked, while the nudged turn is still being written.
-		expect(stageMoment(wrapper)).toBe('m4')
 		// Hidden messages stay hidden.
 		expect(wrapper.text()).not.toContain('MOMENT_RESULT')
 		expect(wrapper.text()).not.toContain('KEEP_GOING')

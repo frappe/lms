@@ -296,7 +296,7 @@
 							<Textarea
 								v-model="draft"
 								variant="ghost"
-								class="flex-1 resize-none"
+								class="flex-1 resize-none !text-p-lg sm:!text-p-base"
 								:rows="2"
 								:placeholder="composerPlaceholder"
 								:disabled="disabled"
@@ -587,7 +587,7 @@ const checkTurn = async () => {
 		checked.value = { ...checked.value, ...(turn?.shown || {}) }
 		// A lesson turn that left nothing to answer would leave the learner waiting: the tutor
 		// is nudged once to carry on. The server never flags the turn after a nudge.
-		if (turn?.stalled) void sendRaw(KEEP_GOING)
+		if (turn?.stalled) nudgeSoon()
 	} catch {
 		// Without the check the turn shows as written: better than holding it back.
 	} finally {
@@ -795,6 +795,7 @@ watch(mode, (value) => {
 // Every message from the learner starts a turn; what was said before it is never said again.
 // A keep-going nudge continues the same turn, so it goes straight out.
 const send = (text: string) => {
+	cancelNudge()
 	afterAnswer = text.startsWith(MOMENT_RESULT)
 	feed.newTurn(messages.value.map((message) => message.key))
 	timing.start()
@@ -876,6 +877,33 @@ watch(
 const awaitingAnswer = computed(
 	() => !!shownMoment.value && !results.value[shownMoment.value.id]
 )
+
+// A turn without a question mark can still invite an answer ("tell me, I'm listening"), so
+// the nudge waits: once the voice has finished, the learner has a few quiet seconds, and
+// anything they type, say or send in that time means they are answering.
+const NUDGE_AFTER_MS = 6000
+let nudgeTimer: ReturnType<typeof setTimeout> | null = null
+const cancelNudge = () => {
+	if (nudgeTimer) clearTimeout(nudgeTimer)
+	nudgeTimer = null
+}
+const nudgeSoon = () => {
+	cancelNudge()
+	nudgeTimer = setTimeout(() => {
+		nudgeTimer = null
+		if (speech.speaking.value) return nudgeSoon()
+		const answering =
+			draft.value.trim() ||
+			voiceTools.transcribing.value ||
+			running.value ||
+			awaitingAnswer.value
+		if (answering) return
+		if (voiceTools.listening.value) voiceTools.stopListening()
+		void sendRaw(KEEP_GOING)
+	}, NUDGE_AFTER_MS)
+}
+watch(draft, (text) => text.trim() && cancelNudge())
+onBeforeUnmount(cancelNudge)
 watch(awaitingAnswer, (waiting) => {
 	if (!waiting) return
 	if (voiceTools.listening.value) voiceTools.stopListening()
