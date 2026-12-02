@@ -1,11 +1,5 @@
 import { call, toast } from 'frappe-ui'
-<<<<<<< HEAD
-import { AUDIO_EXTENSIONS } from '@/utils/audio'
-=======
 import { audioUploadExtensions } from '@/utils/audio'
-import { markRaw } from 'vue'
-import FlowIcon from '@/components/Icons/FlowIcon.vue'
->>>>>>> b9a52b3 (fix: align audio assignment uploads with website MIME types)
 import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 import { Quiz } from '@/utils/quiz'
 import { Program } from '@/utils/program'
