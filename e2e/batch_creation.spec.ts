@@ -204,7 +204,9 @@ test.describe("Batch Creation", () => {
 		// The card's title is its link, stretched over the card; the rest of the
 		// card's text sits beside the link, not inside it.
 		const batchLink = page.locator(`a[href='/lms/batches/${batchName}']`);
-		const batchCard = page.locator("div.isolate", { has: batchLink });
+		// The app's own wrapper is a div.isolate that holds the link too, and with it the
+		// sample batch's card, which runs at the same hours. The last match is the card.
+		const batchCard = page.locator("div.isolate", { has: batchLink }).last();
 		await expect(batchLink).toBeVisible({ timeout: 10000 });
 		await expect(batchLink).toHaveText("Test Batch");
 		await expect(
