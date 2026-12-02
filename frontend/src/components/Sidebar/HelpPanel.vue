@@ -42,7 +42,9 @@
 					@click="toggle(article)"
 				>
 					<span
-						:class="isOpen(article) ? 'lucide-chevron-down' : 'lucide-chevron-right'"
+						:class="
+							isOpen(article) ? 'lucide-chevron-down' : 'lucide-chevron-right'
+						"
 						class="size-4 shrink-0 text-ink-gray-5"
 						aria-hidden="true"
 					/>
