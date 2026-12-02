@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.cache_manager import clear_defaults_cache
 
 from lms.lms import telemetry
 from lms.lms.test_helpers import BaseTestUtils
@@ -26,6 +27,8 @@ class TestTelemetry(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
+		# A test rolled back leaves the sample batch's name in the defaults cache.
+		clear_defaults_cache("__default")
 		capture = patch("lms.lms.telemetry.capture")
 		self.capture = capture.start()
 		self.addCleanup(capture.stop)
@@ -53,6 +56,37 @@ class TestTelemetry(BaseTestUtils):
 			}
 		)
 		return course.insert()
+
+	def _batch(self, course, title=None):
+		"""Always a new batch: the shared helper returns an existing one with the same title."""
+		batch = frappe.new_doc("LMS Batch")
+		batch.update(
+			{
+				"title": title or f"Telemetry Batch {frappe.generate_hash(length=8)}",
+				"start_date": frappe.utils.add_days(frappe.utils.today(), 7),
+				"end_date": frappe.utils.add_days(frappe.utils.today(), 37),
+				"start_time": "10:00:00",
+				"end_time": "11:00:00",
+				"timezone": "Asia/Kolkata",
+				"published": 1,
+				"description": "A batch for telemetry tests",
+				"batch_details": "A batch for telemetry tests",
+				"evaluation_end_date": frappe.utils.add_days(frappe.utils.today(), 120),
+				"instructors": [{"instructor": self.instructor.name}],
+				"courses": [{"course": course.name, "evaluator": self.instructor.name}],
+			}
+		)
+		return batch.insert()
+
+	def _demo_batch(self, course):
+		"""The sample batch as setup leaves it: made with nothing sent, then kept by name."""
+		frappe.flags.in_lms_demo = True
+		try:
+			batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
+		finally:
+			frappe.flags.in_lms_demo = False
+		frappe.db.set_default(telemetry.DEMO_BATCH_KEY, batch.name)
+		return batch
 
 	def test_a_course_is_followed_from_draft_to_unpublished(self):
 		course = self._course()
@@ -93,39 +127,42 @@ class TestTelemetry(BaseTestUtils):
 
 	def test_the_demo_batch_and_its_learners_are_not_sent(self):
 		course = self._course(title=telemetry.DEMO_COURSE_TITLE, published=1)
-		batch = self._create_batch(
-			course.name,
-			instructor=self.instructor.name,
-			title=telemetry.DEMO_BATCH_TITLE,
-			evaluator=self.instructor.name,
-		)
+		batch = self._demo_batch(course)
 		self._create_batch_enrollment(self.learner.name, batch.name)
+		# Published again by its owner: still the sample.
+		batch.reload()
+		batch.published = 0
+		batch.save()
+		batch.published = 1
+		batch.save()
 
 		self.assertEqual(self._events(), [])
+
+	def test_a_real_batch_with_the_demo_title_is_sent(self):
+		"""The sample is known by its saved name, so a batch that only shares its title counts."""
+		course = self._course(published=1)
+		self._demo_batch(course)
+		self.capture.reset_mock()
+
+		batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
+		self._create_batch_enrollment(self.learner.name, batch.name)
+
+		batch_events = [event for event in self._events() if "batch" in event]
+		self.assertEqual(batch_events, ["batch_created", "batch_published", "enrolled_in_batch"])
 
 	def test_the_demo_batch_does_not_make_the_first_real_batch_a_second(self):
 		# A site whose only batch is the demo one; the test's rollback brings the rest back.
 		frappe.db.delete("LMS Batch Enrollment")
 		frappe.db.delete("LMS Batch")
 		course = self._course(published=1)
-		demo = self._create_batch(
-			course.name,
-			instructor=self.instructor.name,
-			title=telemetry.DEMO_BATCH_TITLE,
-			evaluator=self.instructor.name,
-		)
+		demo = self._demo_batch(course)
 		self._create_batch_enrollment(self.learner.name, demo.name)
 		frappe.db.delete(
 			"DefaultValue",
 			{"defkey": ["in", [f"lms_telemetry_sent:{e}" for e in ("batch_created", "enrolled_in_batch")]]},
 		)
 
-		batch = self._create_batch(
-			course.name,
-			instructor=self.instructor.name,
-			title=f"Telemetry Batch {frappe.generate_hash(length=8)}",
-			evaluator=self.instructor.name,
-		)
+		batch = self._batch(course)
 		self._create_batch_enrollment(self.learner.name, batch.name)
 
 		self.assertEqual(self._first("batch_created"), [True])
