@@ -19,6 +19,17 @@
 				:class="courseIcon(course.icon)"
 				aria-hidden="true"
 			/>
+			<!-- Learners meet Lumi in it: say so on the card, as for a featured course. -->
+			<span
+				v-if="course.built_with_ai"
+				class="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
+			>
+				<span
+					class="lucide-sparkles size-3 text-ink-gray-6"
+					aria-hidden="true"
+				/>
+				{{ __('With Lumi') }}
+			</span>
 			<span
 				v-if="course.featured"
 				class="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
@@ -44,12 +55,6 @@
 				<span
 					class="flex min-w-0 items-center gap-1.5 text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
-					<KindBadge
-						v-if="course.kind"
-						kind="course"
-						size="sm"
-						class="normal-case tracking-normal"
-					/>
 					<Badge
 						v-if="course.example"
 						theme="gray"
@@ -114,7 +119,6 @@ import { safeUrl } from '@/utils/safeUrl'
 import CardLink from '@/components/CardLink.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import CardInstructors from '@/components/CardInstructors.vue'
-import KindBadge from '@/components/Home/KindBadge.vue'
 
 const { user } = sessionStore()
 

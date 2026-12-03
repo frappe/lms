@@ -51,27 +51,24 @@
 					v-if="shown.length"
 					class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
 				>
-					<!-- Courses first, then batches; each card names its kind. -->
-					<template v-for="item in ordered" :key="item.type + item.name">
+					<template v-for="item in shown" :key="item.type + item.name">
 						<CourseCard
 							v-if="item.type === 'Course' && item.card"
-							:course="{ ...item.card, example: item.example, kind: 'course' }"
+							:course="{ ...item.card, example: item.example }"
 							:to="item.route"
 						/>
 						<BatchCard
 							v-else-if="item.type === 'Batch' && item.card"
-							:batch="{ ...item.card, example: item.example, kind: 'batch' }"
+							:batch="{ ...item.card, example: item.example }"
 							:to="item.route"
 						/>
 					</template>
 				</div>
 				<p v-else-if="home.fetched" class="text-p-base text-ink-gray-6">
 					{{
-						tab === 'drafts'
-							? __('No drafts. Everything you made is published.')
-							: __(
-									'Nothing published yet. Publish a draft and it shows up here.'
-							  )
+						tab === 'Batch'
+							? __('No batches yet. Run a course with a group on a schedule.')
+							: __('No courses yet. Make one and it shows up here.')
 					}}
 				</p>
 			</section>
@@ -168,7 +165,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { createResource, TabButtons } from 'frappe-ui'
 import CourseCard from '@/components/CourseCard.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
@@ -214,18 +211,23 @@ const resume = computed<MadeItem | null>(() => home.data?.resume || null)
 const ownItems = computed(() => items.value.filter((item) => !item.example))
 const drafts = computed(() => ownItems.value.filter((item) => !item.published))
 
-const tab = ref<'published' | 'drafts'>('published')
+// Courses and batches are different things, so each has its own tab. Drafts sit among them,
+// marked on their cards.
+const tab = ref<Kind>('Course')
 const tabs = [
-	{ label: __('Published'), value: 'published' },
-	{ label: __('Drafts'), value: 'drafts' },
+	{ label: __('Courses'), value: 'Course' },
+	{ label: __('Batches'), value: 'Batch' },
 ]
 const shown = computed(() =>
-	items.value.filter((item) => item.published === (tab.value === 'published'))
+	items.value.filter((item) => item.type === tab.value)
 )
-const ordered = computed(() =>
-	['Course', 'Batch'].flatMap((kind) =>
-		shown.value.filter((item) => item.type === kind)
-	)
+// Someone who has only batches lands on them.
+watch(
+	() => home.fetched,
+	() => {
+		const kinds = new Set(items.value.map((item) => item.type))
+		if (!kinds.has('Course') && kinds.has('Batch')) tab.value = 'Batch'
+	}
 )
 
 const withinWeek = (date: string) =>

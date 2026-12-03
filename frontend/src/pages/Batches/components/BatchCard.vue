@@ -12,7 +12,6 @@
 		<!-- First visually, after the title in reading and tab order. -->
 		<div class="order-first flex min-h-6 items-center justify-between gap-2">
 			<span class="flex min-w-0 items-center gap-1.5">
-				<KindBadge v-if="batch.kind" kind="batch" size="sm" />
 				<Badge
 					v-if="batch.example"
 					theme="gray"
@@ -114,7 +113,6 @@
 <script setup>
 import { computed } from 'vue'
 import { Badge, Tooltip } from 'frappe-ui'
-import KindBadge from '@/components/Home/KindBadge.vue'
 import { formatTime, getFormattedDateRange } from '@/utils'
 import { formatTimezone, nextOccurrence } from '@/utils/timezone'
 import CardLink from '@/components/CardLink.vue'
