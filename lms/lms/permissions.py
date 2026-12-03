@@ -96,7 +96,7 @@ def course_has_permission(doc, ptype="read", user=None) -> bool:
 def course_query_conditions(user=None) -> str:
 	"""List-read counterpart of :func:`course_has_permission`'s read branch, as SQL."""
 	condition = _course_read_condition(user)
-	return _render(condition) if condition else ""
+	return render_condition(condition) if condition else ""
 
 
 def _course_read_condition(user=None):
@@ -122,7 +122,7 @@ def _course_read_condition(user=None):
 	)
 
 
-def _render(condition) -> str:
+def render_condition(condition) -> str:
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
 
 
@@ -165,7 +165,7 @@ def chapter_query_conditions(user=None) -> str:
 	chapter = frappe.qb.DocType("Course Chapter")
 	course = frappe.qb.DocType("LMS Course")
 	readable = frappe.qb.from_(course).select(course.name).where(condition)
-	return _render(chapter.course.isin(readable))
+	return render_condition(chapter.course.isin(readable))
 
 
 def can_author_batch(batch: str | None, *, user: str | None = None) -> bool:
@@ -236,6 +236,13 @@ def evaluator_role_reads_batch(batch: str | None, *, user: str | None = None) ->
 	if "Batch Evaluator" not in frappe.get_roles(user):
 		return False
 	return bool(frappe.db.get_value("LMS Batch", batch, "published"))
+
+
+def can_read_all_live_class_attendance(user: str | None = None) -> bool:
+	"""Site administrators, Moderators and Batch Evaluators read every class's attendance."""
+	user = user or frappe.session.user
+	roles = frappe.get_roles(user)
+	return is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles
 
 
 def _is_course_editor(course: str | None, user: str) -> bool:
@@ -369,7 +376,7 @@ def course_record_query_conditions(user=None, doctype=None) -> str:
 		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
 	)
 	condition = Bracket((getattr(record, member_field) == member) | record.course.isin(taught))
-	return _render(condition)
+	return render_condition(condition)
 
 
 def enrollment_has_permission(doc, ptype="read", user=None) -> bool:
@@ -396,7 +403,7 @@ def enrollment_query_conditions(user=None, doctype=None) -> str:
 	if not course_scope:
 		return ""
 	enrollment = frappe.qb.DocType("LMS Enrollment")
-	batch_scope = _render(Bracket(authored_batch_condition(enrollment.enrollment_from_batch, user)))
+	batch_scope = render_condition(Bracket(authored_batch_condition(enrollment.enrollment_from_batch, user)))
 	return f"({course_scope} or {batch_scope})"
 
 
@@ -417,7 +424,7 @@ def lesson_note_query_conditions(user=None, doctype=None) -> str:
 	if _course_read_condition(user) is None:
 		return ""
 	note = frappe.qb.DocType("LMS Lesson Note")
-	return _render(note.member == LiteralValue(frappe.db.escape(user)))
+	return render_condition(note.member == LiteralValue(frappe.db.escape(user)))
 
 
 def _unrestricted_coupon_access(user: str) -> bool:
@@ -523,7 +530,7 @@ def coupon_query_conditions(user=None) -> str:
 		.select(item.parent)
 	)
 	coupon = frappe.qb.DocType("LMS Coupon")
-	return _render(coupon.name.isin(authored_coupons))
+	return render_condition(coupon.name.isin(authored_coupons))
 
 
 def resolve_lesson_access(lesson: str, *, user: str | None = None) -> tuple[bool, bool]:
@@ -1212,7 +1219,7 @@ def _assessment_query_conditions(doctype: str, user: str | None = None) -> str:
 		return ""
 	assessment = frappe.qb.DocType(doctype)
 	condition = _assessment_reach_condition(doctype, assessment, user, include_members=True)
-	return _render(condition)
+	return render_condition(condition)
 
 
 def administrable_assessment_names(doctype: str, user: str | None = None) -> str:
@@ -1274,7 +1281,7 @@ def _assessment_submission_query_conditions(doctype: str, user: str | None = Non
 	)
 	for reviewable in _reviewable_submissions(doctype, assessment_doctype, field, user):
 		condition = condition | submission.name.isin(reviewable)
-	return _render(Bracket(condition))
+	return render_condition(Bracket(condition))
 
 
 def _reviewable_submissions(doctype: str, assessment_doctype: str, field: str, user: str) -> list:

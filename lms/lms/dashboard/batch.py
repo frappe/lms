@@ -241,23 +241,9 @@ def get_batch_students(
 	total = query.select(fn.Count(Enrollment.name)).run()[0][0]
 	rows = _newest_first(query.select(*fields), Enrollment).limit(page_length).offset(start).run(as_dict=True)
 	progress = _course_progress_by_member(context, [row.member for row in rows])
-	certificate_courses = dict(
-		frappe.get_all(
-			"LMS Certificate",
-			{"name": ["in", [row.certificate for row in rows if row.certificate] or [""]]},
-			["name", "course"],
-			as_list=True,
-		)
-	)
 	return {
 		"total": cint(total),
-		"rows": [
-			{
-				**_batch_student_row(row, context, progress),
-				"certificate_course": certificate_courses.get(row.certificate),
-			}
-			for row in rows
-		],
+		"rows": [_batch_student_row(row, context, progress) for row in rows],
 	}
 
 

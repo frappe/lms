@@ -1304,7 +1304,11 @@ def get_certified_participants(
 	if limit_start is not None:
 		start = cint(limit_start)
 	query = get_certification_query(filters)
-	query = query.orderby("issue_date", order=frappe.qb.desc).offset(start).limit(page_length)
+	# Many members share an issue date; ordering by member too keeps the order, and
+	# so each page, the same on every load.
+	query = (
+		query.orderby("issue_date", order=frappe.qb.desc).orderby("member").offset(start).limit(page_length)
+	)
 	participants = query.run(as_dict=True)
 	for participant in participants:
 		details = get_certified_participant_details(participant.member)
@@ -1315,7 +1319,8 @@ def get_certified_participants(
 
 
 def get_certified_participant_details(member: str):
-	count = frappe.db.count("LMS Certificate", {"member": member})
+	# Only what the list itself shows: an unpublished certificate is not public.
+	count = frappe.db.count("LMS Certificate", {"member": member, "published": 1})
 	details = frappe.db.get_value(
 		"User",
 		member,
@@ -4158,7 +4163,7 @@ def get_admin_evals(start: int = 0, limit_page_length: int | str = None):
 		],
 		start=cint(start),
 		limit=resolve_page_length(limit_page_length, default=4),
-		order_by="date asc, name asc",
+		order_by="date asc, start_time asc, name asc",
 	)
 
 	for evaluation in evals:

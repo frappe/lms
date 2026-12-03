@@ -65,7 +65,7 @@
 </template>
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
-import { createResource, Button, Badge } from 'frappe-ui'
+import { call, createResource, Button, Badge } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
@@ -125,13 +125,12 @@ const openAssessmentForm = () => {
 	openBatchForm(router, 'NewAssessment', props.batch, route.hash)
 }
 
+// Batch rows: removing one needs write on the batch, as adding it does. One at
+// a time, since each removal saves the same batch.
 const deleteAssessments = createResource({
-	url: 'lms.lms.api.delete_documents',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Assessment',
-			documents: values.assessments,
-		}
+	async resourceFetcher({ params }) {
+		for (const name of params.assessments)
+			await call('frappe.client.delete', { doctype: 'LMS Assessment', name })
 	},
 })
 

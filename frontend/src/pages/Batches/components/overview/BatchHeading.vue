@@ -69,9 +69,12 @@
 				)
 			"
 			:missing="form?.isMissing('description')"
-			class="-my-[7px] text-base leading-6 text-ink-gray-7"
+			class="-my-[7px] text-p-base leading-6 text-ink-gray-7"
 		/>
-		<p v-else-if="batch.description" class="leading-6 text-ink-gray-7">
+		<p
+			v-else-if="batch.description"
+			class="text-p-base leading-6 text-ink-gray-7"
+		>
 			{{ batch.description }}
 		</p>
 	</section>

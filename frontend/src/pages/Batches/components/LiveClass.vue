@@ -233,7 +233,9 @@ const liveClasses = createListResource({
 		'batch_name',
 		'invite_status',
 	],
-	orderBy: 'date',
+	// Every class, in time order: nothing pages this list.
+	orderBy: 'date asc, time asc',
+	pageLength: 500,
 	auto: true,
 })
 

@@ -387,6 +387,7 @@ const updateCourses = () => {
 	courses.list.abort()
 	courses.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: sortOptions.find((option) => option.value === sort.value).orderBy,
 	})
 	reloadCourses()
