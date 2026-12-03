@@ -17,7 +17,6 @@
 		<AiConnect
 			v-if="aiStatus.data && !aiStatus.data.ready"
 			id="connect-ai"
-			class="sm:-mx-5"
 			foldable
 			:embedding-only="aiStatus.data.embedding_needs_other_key"
 			:chat-provider="aiStatus.data.chat_provider"
@@ -45,13 +44,21 @@
 							ownItems.length ? __('Created by you') : __('Examples to explore')
 						}}
 					</h2>
-					<TabButtons v-model="tab" :options="tabs" />
+					<div class="flex items-center gap-2">
+						<Button
+							v-if="shown.length > SHOWN_ON_HOME"
+							variant="ghost"
+							:label="__('View all {0}').format(shown.length)"
+							:route="{ name: tab === 'Batch' ? 'Batches' : 'Courses' }"
+						/>
+						<TabButtons v-model="tab" :options="tabs" />
+					</div>
 				</div>
 				<div
 					v-if="shown.length"
 					class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
 				>
-					<template v-for="item in shown" :key="item.type + item.name">
+					<template v-for="item in onHome" :key="item.type + item.name">
 						<CourseCard
 							v-if="item.type === 'Course' && item.card"
 							:course="{ ...item.card, example: item.example }"
@@ -166,7 +173,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
-import { createResource, TabButtons } from 'frappe-ui'
+import { Button, createResource, TabButtons } from 'frappe-ui'
 import CourseCard from '@/components/CourseCard.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import { formatTime } from '@/utils'
@@ -221,6 +228,9 @@ const tabs = [
 const shown = computed(() =>
 	items.value.filter((item) => item.type === tab.value)
 )
+// One row: the ones touched last. The list pages hold the rest, so home never grows into a list.
+const SHOWN_ON_HOME = 3
+const onHome = computed(() => shown.value.slice(0, SHOWN_ON_HOME))
 // Someone who has only batches lands on them.
 watch(
 	() => home.fetched,
