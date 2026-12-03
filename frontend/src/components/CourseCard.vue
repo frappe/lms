@@ -77,6 +77,7 @@
 			</div>
 
 			<div
+				v-if="hasFooter"
 				class="mt-auto flex items-center gap-4 pt-3 text-p-sm text-ink-gray-6"
 			>
 				<template v-if="progress !== null">
@@ -150,6 +151,14 @@ const hasRating = computed(() => Number(props.course.rating) > 0)
 
 const hasCertificate = computed(() =>
 	Boolean(props.course.enable_certification || props.course.paid_certificate)
+)
+// Nothing to show at the foot of a free course with no rating or certificate: no empty row.
+const hasFooter = computed(
+	() =>
+		progress.value !== null ||
+		hasRating.value ||
+		hasCertificate.value ||
+		Boolean(props.course.paid_course)
 )
 
 const isDraft = computed(

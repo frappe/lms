@@ -95,7 +95,10 @@
 			</template>
 		</Tooltip>
 
-		<div class="mt-auto flex items-center gap-2 pt-4">
+		<div
+			v-if="status || batch.paid_batch"
+			class="mt-auto flex items-center gap-2 pt-4"
+		>
 			<Badge v-if="status" :theme="status.theme" :label="status.label" />
 			<!-- Only a price is worth showing; a batch with none is free. -->
 			<span
