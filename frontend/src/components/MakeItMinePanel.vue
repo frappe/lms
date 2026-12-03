@@ -52,16 +52,6 @@
 					@keydown.enter.exact.prevent="start"
 				/>
 			</div>
-			<div class="flex flex-wrap gap-1.5 px-4 pt-3">
-				<span
-					v-for="kind in kinds"
-					:key="kind.label"
-					class="flex items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-7"
-				>
-					<span :class="kind.icon" class="size-3" aria-hidden="true" />
-					{{ kind.label }}
-				</span>
-			</div>
 			<div
 				class="mt-4 flex items-center justify-between gap-3 border-t px-4 py-3"
 			>
@@ -173,13 +163,6 @@ const route = useRoute()
 const router = useRouter()
 const { isMobile } = useScreenSize()
 const { capture } = useTelemetry()
-
-const kinds = [
-	{ icon: 'lucide-sparkles', label: __('Lumi') },
-	{ icon: 'lucide-git-branch', label: __('Scenario') },
-	{ icon: 'lucide-users-round', label: __('Role-play') },
-	{ icon: 'lucide-circle-check', label: __('Quiz') },
-]
 
 // The course being made outlives the page: it is kept per user, so a reload or another tab
 // picks up the same draft.
