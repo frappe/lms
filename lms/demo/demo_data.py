@@ -46,11 +46,11 @@ def _create_demo_data(admin: str):
 	"""An example AI course and a batch around it, both taught by the admin so they can open,
 	change and run them, with sample learners at every stage."""
 	learners = [_create_learner(spec) for spec in phishing.LEARNERS]
-	if not frappe.db.exists("LMS Category", phishing.CATEGORY):
-		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
-		frappe.get_doc({"doctype": "LMS Category", "category": phishing.CATEGORY}).insert(
-			ignore_permissions=True
-		)
+	# The category's name is its key, so a second setup finds it there and moves on.
+	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
+	frappe.get_doc({"doctype": "LMS Category", "category": phishing.CATEGORY}).insert(
+		ignore_permissions=True, ignore_if_duplicate=True
+	)
 	course = create_course(admin)
 	for spec, member in zip(phishing.LEARNERS, learners, strict=True):
 		enroll(course.name, member)
