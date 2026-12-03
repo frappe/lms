@@ -56,6 +56,7 @@
 				class="mt-4 flex items-center justify-between gap-3 border-t px-4 py-3"
 			>
 				<FileUploader
+					class="min-w-0"
 					:fileTypes="MATERIAL_TYPES"
 					:private="true"
 					@success="(file: { file_url: string; file_name: string }) => (document = file)"
@@ -64,7 +65,7 @@
 						<button
 							v-if="document"
 							type="button"
-							class="flex min-w-0 items-center gap-1.5 text-p-sm text-ink-gray-8"
+							class="flex min-w-0 max-w-full items-center gap-1.5 text-p-sm text-ink-gray-8"
 							:title="__('Remove')"
 							@click="document = null"
 						>
@@ -81,6 +82,7 @@
 						<Button
 							v-else
 							variant="ghost"
+							class="-ms-2"
 							:loading="uploading"
 							:label="__('Add a document')"
 							@click="openFileSelector"
@@ -94,6 +96,7 @@
 				<Button
 					type="submit"
 					variant="solid"
+					class="shrink-0"
 					:label="__('Make it mine')"
 					:disabled="!goal.trim()"
 					:loading="starting"

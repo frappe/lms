@@ -1533,7 +1533,9 @@ const checkIfDiscussionsAllowed = () => {
 	}
 }
 
+// Student view answers as a learner, even on a course the author teaches.
 const isAdmin = computed(() => {
+	if (isStudentView.value) return false
 	const isInstructor = isInstructorOf(
 		lesson.data?.instructors,
 		user.data?.username
