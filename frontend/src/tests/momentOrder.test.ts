@@ -74,5 +74,11 @@ describe('role-play replies', () => {
 		expect(
 			countsAsReply('I log the complaint and fix the root cause myself')
 		).toBe(true)
+		expect(countsAsReply('ok')).toBe(false)
+	})
+
+	it('counts a short answer to the character', () => {
+		expect(countsAsReply('yes')).toBe(true)
+		expect(countsAsReply('it should be in writing')).toBe(true)
 	})
 })

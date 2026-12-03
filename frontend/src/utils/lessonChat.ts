@@ -2,9 +2,15 @@
 // reply. Matches counts_as_reply on the server, which enforces the limit.
 const REPEAT_REQUEST =
 	/\b(repeat|say (that|it) again|pardon|didn'?t (catch|hear)|come again)\b/i
-export const countsAsReply = (text: string): boolean =>
-	(text || '').trim().split(/\s+/).filter(Boolean).length >= 6 &&
-	!REPEAT_REQUEST.test(text || '')
+// A short turn that opens with one of these is small talk; any other short answer counts.
+const SMALL_TALK = /^\W*(hi|hello|hey|thanks|thank you|ok|okay|hmm+|um+|uh+)\b/i
+const SMALL_TALK_WORDS = 4
+export const countsAsReply = (text: string): boolean => {
+	const said = (text || '').trim()
+	if (!said || REPEAT_REQUEST.test(said)) return false
+	const words = said.split(/\s+/).filter(Boolean).length
+	return !(words <= SMALL_TALK_WORDS && SMALL_TALK.test(said))
+}
 
 export const toolLabels = (): Record<string, string> => ({
 	search_goal_sources: __('Reading your material…'),

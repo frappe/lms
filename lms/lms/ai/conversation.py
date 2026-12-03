@@ -280,12 +280,18 @@ def proper_names(texts: list[str], limit: int = 15) -> list[str]:
 
 # A greeting or "can you repeat that?" is not an answer, so it does not use up a reply.
 REPEAT_REQUEST = re.compile(r"\b(repeat|say (that|it) again|pardon|didn'?t (catch|hear)|come again)\b", re.I)
-SHORTEST_REPLY = 6
+# A short turn that opens with one of these is small talk, not an answer: "thanks for making time".
+SMALL_TALK = re.compile(r"^\W*(hi|hello|hey|thanks|thank you|ok|okay|hmm+|um+|uh+)\b", re.I)
+SMALL_TALK_WORDS = 4
 
 
 def counts_as_reply(text: str) -> bool:
-	"""Whether a learner's turn counts towards their replies. The page counts the same way."""
-	return len((text or "").split()) >= SHORTEST_REPLY and not REPEAT_REQUEST.search(text or "")
+	"""Whether a learner's turn counts towards their replies. The page counts the same way. A short
+	answer counts: "yes" or "in writing" answers the character's question as fully as a sentence."""
+	text = (text or "").strip()
+	if not text or REPEAT_REQUEST.search(text):
+		return False
+	return not (len(text.split()) <= SMALL_TALK_WORDS and SMALL_TALK.search(text))
 
 
 def roleplay_exchanges(content: dict) -> int:
