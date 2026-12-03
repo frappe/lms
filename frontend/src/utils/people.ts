@@ -15,12 +15,14 @@ export const SEARCH_PEOPLE = 'lms.lms.people.search_people'
 export interface PersonHit {
 	name: string
 	full_name?: string
+	email?: string
 	user_image?: string
 }
 
 export interface PersonOption {
 	label: string
 	value: string
+	description?: string
 	image: string
 }
 
@@ -31,6 +33,7 @@ export const toPersonOptions = (
 	(rows as unknown as PersonHit[]).map((row) => ({
 		label: row.full_name || row.name,
 		value: row.name,
+		description: row.email,
 		image: row.user_image || '',
 	}))
 
