@@ -97,15 +97,12 @@
 
 		<div class="mt-auto flex items-center gap-2 pt-4">
 			<Badge v-if="status" :theme="status.theme" :label="status.label" />
+			<!-- Only a price is worth showing; a batch with none is free. -->
 			<span
-				class="ms-auto shrink-0"
-				:class="
-					batch.paid_batch
-						? 'text-sm-semibold text-ink-gray-9'
-						: 'text-p-sm text-ink-gray-7'
-				"
+				v-if="batch.paid_batch"
+				class="ms-auto shrink-0 text-sm-semibold text-ink-gray-9"
 			>
-				{{ batch.paid_batch ? batch.price : __('Free') }}
+				{{ batch.price }}
 			</span>
 		</div>
 	</article>

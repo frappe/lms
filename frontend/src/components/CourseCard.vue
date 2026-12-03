@@ -93,15 +93,12 @@
 						<span class="truncate">{{ __('Certificate') }}</span>
 					</span>
 					<Badge v-if="isDraft" theme="amber" :label="__('Draft')" />
+					<!-- Only a price is worth showing; a course with none is free. -->
 					<span
-						class="ms-auto shrink-0"
-						:class="
-							course.paid_course
-								? 'text-sm-semibold text-ink-gray-9'
-								: 'text-ink-gray-7'
-						"
+						v-if="course.paid_course"
+						class="ms-auto shrink-0 text-sm-semibold text-ink-gray-9"
 					>
-						{{ priceLabel }}
+						{{ course.price }}
 					</span>
 				</template>
 			</div>
@@ -151,9 +148,5 @@ const hasCertificate = computed(() =>
 
 const isDraft = computed(
 	() => 'published' in props.course && !props.course.published
-)
-
-const priceLabel = computed(() =>
-	props.course.paid_course ? props.course.price : __('Free')
 )
 </script>
