@@ -8,6 +8,7 @@ from lms.lms.permissions import (
 	authored_batch_condition,
 	can_author_batch,
 	can_read_all_live_class_attendance,
+	render_condition,
 )
 
 
@@ -38,6 +39,4 @@ def get_permission_query_conditions(user=None):
 		.select(live_class.name)
 		.where(authored_batch_condition(live_class.batch_name, user))
 	)
-	return participant.live_class.isin(classes).get_sql(
-		with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"'
-	)
+	return render_condition(participant.live_class.isin(classes))
