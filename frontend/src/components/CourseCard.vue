@@ -56,6 +56,13 @@
 					class="flex min-w-0 items-center gap-1.5 text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
 					<Badge
+						v-if="isDraft"
+						theme="amber"
+						size="sm"
+						:label="__('Draft')"
+						class="normal-case tracking-normal"
+					/>
+					<Badge
 						v-if="course.example"
 						theme="gray"
 						size="sm"
@@ -92,7 +99,6 @@
 						<span class="lucide-circle-check size-4" aria-hidden="true" />
 						<span class="truncate">{{ __('Certificate') }}</span>
 					</span>
-					<Badge v-if="isDraft" theme="amber" :label="__('Draft')" />
 					<!-- Only a price is worth showing; a course with none is free. -->
 					<span
 						v-if="course.paid_course"
