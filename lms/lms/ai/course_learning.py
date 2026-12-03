@@ -501,6 +501,29 @@ def reset(enrollment_name: str) -> None:
 	)
 
 
+def reset_lesson(enrollment_name: str, lesson: str) -> None:
+	"""Start one lesson over for a learner: its result, its progress and, for a check, its quiz
+	attempts. The Finish lesson goes with it, since the course is no longer complete."""
+	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
+	if frappe.db.get_value("Course Lesson", lesson, "course") != enrollment.course:
+		frappe.throw(_("This lesson is not part of the course."), title=_("Wrong Lesson"))
+	outline = learner.Outline(enrollment.course)
+	lessons = [lesson, *([finish] if (finish := outline.finish()) else [])]
+	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name, "lesson": lesson})
+	frappe.db.delete("LMS Course Progress", {"member": enrollment.member, "lesson": ("in", lessons)})
+	if quiz := outline.quiz(lesson):
+		frappe.db.delete("LMS Quiz Submission", {"quiz": quiz, "member": enrollment.member})
+	openings.forget(enrollment.name)
+	from lms.lms.utils import get_course_progress
+
+	progress = get_course_progress(enrollment.course, enrollment.member)
+	# Cleared first, so the recount decides afresh whether they still pass.
+	frappe.db.set_value(
+		"LMS Enrollment", enrollment.name, {"progress": progress, "passed_on": None, "current_lesson": lesson}
+	)
+	refresh_enrollment(enrollment.name)
+
+
 def publish(course: str) -> int:
 	"""Publish the course and enroll the people named for it. Returns how many were enrolled; a
 	course open to everyone enrolls nobody and waits in each learner's list instead."""

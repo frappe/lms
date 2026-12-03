@@ -113,24 +113,48 @@
 							<Badge :theme="badgeOf(row).theme">{{
 								badgeOf(row).label
 							}}</Badge>
-							<Button
-								v-if="row.feedback || row.transcript?.length"
-								variant="ghost"
-								:aria-label="__('Show details')"
-								:aria-expanded="Boolean(expanded[row.name])"
-								@click="expanded[row.name] = !expanded[row.name]"
-							>
-								<template #icon>
-									<span
-										class="size-4 text-ink-gray-6"
-										:class="
-											expanded[row.name]
-												? 'lucide-chevron-up'
-												: 'lucide-chevron-down'
-										"
-									/>
-								</template>
-							</Button>
+							<!-- Fixed slots, so the badges line up whatever each row offers. -->
+							<div class="flex shrink-0 items-center gap-1">
+								<div class="flex w-7 justify-center">
+									<Tooltip
+										v-if="row.started || row.done"
+										:text="__('Reset this lesson')"
+									>
+										<Button
+											variant="ghost"
+											:aria-label="__('Reset this lesson')"
+											@click="resetLesson(row)"
+										>
+											<template #icon>
+												<span
+													class="lucide-rotate-ccw size-4 text-ink-gray-6"
+													aria-hidden="true"
+												/>
+											</template>
+										</Button>
+									</Tooltip>
+								</div>
+								<div class="flex w-7 justify-center">
+									<Button
+										v-if="row.feedback || row.transcript?.length"
+										variant="ghost"
+										:aria-label="__('Show details')"
+										:aria-expanded="Boolean(expanded[row.name])"
+										@click="expanded[row.name] = !expanded[row.name]"
+									>
+										<template #icon>
+											<span
+												class="size-4 text-ink-gray-6"
+												:class="
+													expanded[row.name]
+														? 'lucide-chevron-up'
+														: 'lucide-chevron-down'
+												"
+											/>
+										</template>
+									</Button>
+								</div>
+							</div>
 						</div>
 						<div v-if="expanded[row.name]" class="ms-11 mt-2 space-y-2">
 							<p v-if="row.feedback" class="text-p-sm text-ink-gray-7">
@@ -161,7 +185,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, toast } from 'frappe-ui'
+import { Badge, Button, call, Dialog, toast, Tooltip } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
@@ -211,7 +235,7 @@ const statusTheme = computed(() =>
 	summary.value?.status === 'Passed'
 		? 'green'
 		: summary.value?.status === 'In Progress'
-		? 'orange'
+		? 'amber'
 		: 'gray'
 )
 
@@ -220,11 +244,11 @@ const badgeOf = (row: Record<string, any>) => {
 	if (!row.done)
 		return {
 			label: row.started ? __('In progress') : __('Not started'),
-			theme: 'gray',
+			theme: row.started ? 'amber' : 'gray',
 		}
 	if (row.score === null || row.score === undefined)
 		return { label: __('Done'), theme: 'green' }
-	return { label: `${row.score}%`, theme: row.passed ? 'green' : 'orange' }
+	return { label: `${row.score}%`, theme: row.passed ? 'green' : 'red' }
 }
 
 const load = async () => {
@@ -268,6 +292,36 @@ const resetAll = () =>
 					try {
 						await call('lms.lms.ai.api.reset_enrollment', {
 							enrollment: props.enrollment,
+						})
+					} catch (err) {
+						toast.error((err as Error).message)
+						return
+					}
+					close()
+					await load()
+					emit('changed')
+				},
+			},
+		],
+	})
+
+// One lesson over: its result and progress go, the rest of the course stays.
+const resetLesson = (row: Record<string, any>) =>
+	createDialog({
+		title: __('Reset {0}?').format(row.title),
+		message: __(
+			'Their result in this lesson is cleared, and they take it again. Their other lessons stay as they are.'
+		),
+		actions: [
+			{
+				label: __('Reset'),
+				theme: 'red',
+				variant: 'solid',
+				onClick: async ({ close }: { close: () => void }) => {
+					try {
+						await call('lms.lms.ai.api.reset_enrollment_lesson', {
+							enrollment: props.enrollment,
+							lesson: row.name,
 						})
 					} catch (err) {
 						toast.error((err as Error).message)

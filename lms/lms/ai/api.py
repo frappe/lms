@@ -450,6 +450,12 @@ def reset_enrollment(enrollment: str) -> None:
 	course_learning.reset(enrollment)
 
 
+@frappe.whitelist(methods=["POST"])
+def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	course_learning.reset_lesson(enrollment, lesson)
+
+
 # AI courses: learning
 
 
