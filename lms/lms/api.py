@@ -1105,7 +1105,7 @@ def check_evaluator_access(evaluator: str) -> str:
 	if "Batch Evaluator" not in frappe.get_roles(evaluator):
 		frappe.throw(
 			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
-				evaluator
+				get_fullname(evaluator)
 			),
 			frappe.PermissionError,
 			title=_("Not an evaluator"),
@@ -1128,7 +1128,9 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 		return frappe.get_doc("Course Evaluator", evaluator)
 
 	if not create:
-		frappe.throw(_("{0} has no availability set up yet.").format(evaluator), frappe.DoesNotExistError)
+		frappe.throw(
+			_("{0} has no availability set up yet.").format(get_fullname(evaluator)), frappe.DoesNotExistError
+		)
 
 	doc = frappe.new_doc("Course Evaluator")
 	doc.evaluator = evaluator

@@ -50,11 +50,12 @@
 
 <script setup lang="ts">
 import { Select } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import { certificateOffer } from '@/utils/courseForm'
+import { getFullNames } from '@/utils/userNames'
 
 type Kind = 'none' | 'free' | 'paid'
 
@@ -91,11 +92,24 @@ const options = computed(() => {
 	return kinds.map((value) => ({ label: labels[value], value }))
 })
 
+const evaluatorName = ref<string>('')
+watch(
+	() => resource.doc?.evaluator,
+	async (evaluator) => {
+		evaluatorName.value = ''
+		if (!evaluator) return
+		const names = await getFullNames([evaluator])
+		if (resource.doc?.evaluator === evaluator)
+			evaluatorName.value = names[evaluator]
+	},
+	{ immediate: true }
+)
+
 const evaluatorLabel = computed<string>(() => {
-	const evaluator = resource.doc?.evaluator
 	if (!resource.doc?.evaluation) return ''
-	return evaluator
-		? __('Evaluated by {0}').format(evaluator)
-		: __('No evaluator yet')
+	if (!resource.doc.evaluator) return __('No evaluator yet')
+	return evaluatorName.value
+		? __('Evaluated by {0}').format(evaluatorName.value)
+		: ''
 })
 </script>

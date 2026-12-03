@@ -278,6 +278,7 @@ import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
+import { getFullNames } from '@/utils/userNames'
 
 const showFormDialog = ref(false)
 const currentForm = ref<'course' | 'member'>('course')
@@ -544,18 +545,21 @@ const addCourse = (close: () => void) => {
 	}
 }
 
-const addMember = (close: () => void) => {
-	if (!member.value) {
+const addMember = async (close: () => void) => {
+	const picked = member.value
+	if (!picked) {
 		toast.warning(__('Please select a member'))
 		return
 	}
 
 	const existingMember = program.value.program_members.find(
-		(m: ProgramMember) => m.member === member.value
+		(m: ProgramMember) => m.member === picked
 	)
 	if (!existingMember) {
+		const names = await getFullNames([picked])
 		program.value.program_members.push({
-			member: member.value,
+			member: picked,
+			full_name: names[picked],
 		} as ProgramMember)
 		if (!isNew.value) {
 			dirty.value = true
@@ -642,12 +646,6 @@ const courseColumns = computed(() => {
 
 const memberColumns = computed(() => {
 	return [
-		{
-			label: __('Member'),
-			key: 'member',
-			width: 3,
-			align: 'left',
-		},
 		{
 			label: __('Full Name'),
 			key: 'full_name',
