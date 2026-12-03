@@ -49,7 +49,10 @@
 							v-if="shown.length > SHOWN_ON_HOME"
 							variant="ghost"
 							:label="__('View all {0}').format(shown.length)"
-							:route="{ name: tab === 'Batch' ? 'Batches' : 'Courses' }"
+							:route="{
+								name: tab === 'Batch' ? 'Batches' : 'Courses',
+								query: { tab: 'created' },
+							}"
 						/>
 						<TabButtons v-model="tab" :options="tabs" />
 					</div>

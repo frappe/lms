@@ -505,6 +505,7 @@ const courseTabs = computed(() => {
 		user.data?.is_evaluator
 	) {
 		tabs.push({ label: __('Drafts'), value: 'unpublished' })
+		tabs.push({ label: __('Created by you'), value: 'created' })
 	} else if (user.data) {
 		tabs.push({ label: __('Enrolled'), value: 'enrolled' })
 	}

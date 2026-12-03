@@ -1515,6 +1515,7 @@ BATCH_LIST_FILTERS = frozenset(
 		"category",
 		"certification",
 		"enrolled",
+		"created",
 		"start_date",
 		"end_date",
 		"published",
@@ -4091,6 +4092,15 @@ def update_batch_filters(filters: dict) -> None:
 		)
 		filters.update({"name": ["in", enrolled_batches]})
 		del filters["enrolled"]
+
+	if filters.get("created"):
+		created_batches = frappe.get_all(
+			"Course Instructor",
+			{"instructor": frappe.session.user, "parenttype": "LMS Batch"},
+			pluck="parent",
+		)
+		filters.update({"name": ["in", created_batches or [""]]})
+		del filters["created"]
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

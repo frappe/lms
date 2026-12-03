@@ -180,6 +180,9 @@ const setFiltersFromQuery = () => {
 	medium.value = ['Online', 'Offline'].includes(queries.get('mode'))
 		? queries.get('mode')
 		: ''
+	const tab = queries.get('tab')
+	if (tab && batchTabs.value.some((option) => option.value === tab))
+		currentTab.value = tab
 }
 
 const activeFilterCount = computed(
@@ -318,6 +321,7 @@ const staffTabFilters = () => {
 		},
 		completed: { filters: { end_date: ['<', today] } },
 		unpublished: { filters: { published: 0 } },
+		created: { filters: { created: 1 } },
 	}
 }
 
@@ -334,6 +338,7 @@ const updateTabFilter = () => {
 		orderBy.value = 'start_date desc'
 	} else if (isAdmin.value) {
 		delete filters.value['enrolled']
+		delete filters.value['created']
 		delete filters.value['start_date']
 		delete filters.value['end_date']
 		delete filters.value['published']
@@ -392,6 +397,7 @@ const batchTabs = computed(() => {
 			{ label: __('In progress'), value: 'active' },
 			{ label: __('Completed'), value: 'completed' },
 			{ label: __('Drafts'), value: 'unpublished' },
+			{ label: __('Created by you'), value: 'created' },
 		]
 	}
 	const tabs = [
