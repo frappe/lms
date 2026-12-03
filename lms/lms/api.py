@@ -1053,7 +1053,7 @@ def ensure_evaluator_calendar():
 		return existing
 
 	calendar = frappe.new_doc("Google Calendar")
-	calendar.update({"user": user, "calendar_name": user})
+	calendar.update({"user": user, "calendar_name": get_email_address(user)})
 	frappe.db.savepoint("create_calendar")
 	try:
 		calendar.insert(ignore_permissions=True)
