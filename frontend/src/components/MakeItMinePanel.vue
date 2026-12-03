@@ -21,17 +21,23 @@
 		class="fixed z-[1] rounded-[14px] border bg-surface-base text-base text-ink-gray-9 shadow-xl"
 		:class="[corner, isMobile ? 'start-3' : 'w-[360px]']"
 	>
-		<div class="flex items-start gap-3 px-4 pt-4">
+		<!-- The × sits over the corner, so only the title makes room for it. -->
+		<div class="relative flex items-start gap-3 px-4 pt-4">
 			<CharacterAvatar
 				who="lumi"
 				:mood="working ? 'think' : 'happy'"
 				class="size-9 shrink-0"
 			/>
 			<div class="flex min-w-0 flex-1 flex-col gap-1">
-				<div class="font-semibold">{{ heading }}</div>
+				<div class="pe-8 font-semibold">{{ heading }}</div>
 				<div class="text-p-sm text-ink-gray-6">{{ subheading }}</div>
 			</div>
-			<Button variant="ghost" :aria-label="__('Hide')" @click="collapse">
+			<Button
+				variant="ghost"
+				class="!absolute end-3 top-3"
+				:aria-label="__('Hide')"
+				@click="collapse"
+			>
 				<template #icon>
 					<span class="lucide-x size-4" aria-hidden="true" />
 				</template>
@@ -55,7 +61,9 @@
 			<div
 				class="mt-4 flex items-center justify-between gap-3 border-t px-4 py-3"
 			>
+				<!-- A batch runs courses; the material belongs to the course, made from the course pages. -->
 				<FileUploader
+					v-if="!isBatch"
 					class="min-w-0"
 					:fileTypes="MATERIAL_TYPES"
 					:private="true"
@@ -96,7 +104,7 @@
 				<Button
 					type="submit"
 					variant="solid"
-					class="shrink-0"
+					class="ms-auto shrink-0"
 					:label="__('Make it mine')"
 					:disabled="!goal.trim()"
 					:loading="starting"
@@ -318,7 +326,7 @@ const heading = computed(() =>
 )
 const subheading = computed(() => {
 	const same = isBatch.value
-		? __('Same schedule and lessons, your topic')
+		? __('Same schedule and courses, your topic')
 		: __('Same lessons, your topic')
 	if (!copy.value || status.value === 'Ready') return same
 	if (error.value) return __('Lumi could not finish it')
