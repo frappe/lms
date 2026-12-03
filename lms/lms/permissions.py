@@ -238,6 +238,13 @@ def evaluator_role_reads_batch(batch: str | None, *, user: str | None = None) ->
 	return bool(frappe.db.get_value("LMS Batch", batch, "published"))
 
 
+def can_read_all_live_class_attendance(user: str | None = None) -> bool:
+	"""Site administrators, Moderators and Batch Evaluators read every class's attendance."""
+	user = user or frappe.session.user
+	roles = frappe.get_roles(user)
+	return is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles
+
+
 def _is_course_editor(course: str | None, user: str) -> bool:
 	"""An Editor of the course, mirrored into Course Instructor."""
 	return isinstance(course, str) and bool(
