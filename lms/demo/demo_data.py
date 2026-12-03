@@ -46,6 +46,11 @@ def _create_demo_data(admin: str):
 	"""An example AI course and a batch around it, both taught by the admin so they can open,
 	change and run them, with sample learners at every stage."""
 	learners = [_create_learner(spec) for spec in phishing.LEARNERS]
+	if not frappe.db.exists("LMS Category", phishing.CATEGORY):
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
+		frappe.get_doc({"doctype": "LMS Category", "category": phishing.CATEGORY}).insert(
+			ignore_permissions=True
+		)
 	course = create_course(admin)
 	for spec, member in zip(phishing.LEARNERS, learners, strict=True):
 		enroll(course.name, member)
@@ -91,6 +96,12 @@ def clear_demo_data() -> None:
 		if frappe.db.exists("User", user):
 			# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 			frappe.delete_doc("User", user, ignore_permissions=True, force=True)
+	used = frappe.db.exists("LMS Course", {"category": phishing.CATEGORY}) or frappe.db.exists(
+		"LMS Batch", {"category": phishing.CATEGORY}
+	)
+	if not used and frappe.db.exists("LMS Category", phishing.CATEGORY):
+		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
+		frappe.delete_doc("LMS Category", phishing.CATEGORY, ignore_permissions=True, force=True)
 	frappe.db.set_default(DEMO_COURSE_KEY, None)
 	frappe.db.set_default(DEMO_BATCH_KEY, None)
 	frappe.db.set_single_value("LMS Settings", "demo_data_present", 0)
@@ -113,7 +124,7 @@ def create_course(admin: str):
 	name = course_plan.create(phishing.TITLE, "Help people spot phishing emails and calls, and report them.")
 	frappe.db.set_default(DEMO_COURSE_KEY, name)
 	course = frappe.get_doc("LMS Course", name)
-	course.update(phishing.SETTINGS)
+	course.update({**phishing.SETTINGS, "category": phishing.CATEGORY})
 	course.set("instructors", [{"instructor": admin}])
 	# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 	course.save(ignore_permissions=True)
@@ -311,6 +322,7 @@ def create_batch(course: str, admin: str, learners: list[str]):
 		{
 			"doctype": "LMS Batch",
 			"title": phishing.BATCH_TITLE,
+			"category": phishing.CATEGORY,
 			"description": phishing.BATCH_DESCRIPTION,
 			"batch_details": f"<p>{phishing.BATCH_DESCRIPTION}</p>",
 			"start_date": start,

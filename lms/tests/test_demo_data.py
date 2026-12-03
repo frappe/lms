@@ -37,6 +37,7 @@ class TestDemoData(BaseTestUtils):
 		batch = frappe.get_doc("LMS Batch", demo_batch())
 		self.assertEqual([row.instructor for row in batch.instructors], [self.admin.name])
 		self.assertEqual([row.course for row in batch.courses], [course.name])
+		self.assertEqual((course.category, batch.category), (phishing.CATEGORY, phishing.CATEGORY))
 
 	def test_the_example_course_has_every_kind_of_lesson(self):
 		self._create()

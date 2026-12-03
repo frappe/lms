@@ -2,6 +2,8 @@
 the same shape the plan drafter saves, so it is built the way an admin's own AI course is."""
 
 TITLE = "Spot a phishing email"
+# Shown on the course and batch cards, as an admin's own category would be.
+CATEGORY = "Security"
 
 PLAN = {
 	"title": TITLE,
