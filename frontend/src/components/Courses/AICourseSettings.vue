@@ -1,52 +1,6 @@
 <template>
 	<CourseForm :course="course">
 		<template v-if="ai">
-			<SettingsGroup :title="__('Who it is for')" icon="lucide-users">
-				<SettingRow
-					:label="__('Who can join')"
-					:summary="__('Or only the people you add')"
-				>
-					<template #control>
-						<FormControl
-							type="select"
-							variant="outline"
-							class="w-full sm:w-52"
-							:aria-label="__('Who can join')"
-							:options="[
-								{ label: __('Everyone signed in'), value: 1 },
-								{ label: __('Only people you add'), value: 0 },
-							]"
-							:modelValue="ai.assign_everyone ? 1 : 0"
-							@update:modelValue="(v: string | number) => save({ assign_everyone: Number(v) })"
-						/>
-					</template>
-					<MultiLink
-						v-if="!ai.assign_everyone"
-						v-model="audience"
-						doctype="User"
-						variant="outline"
-						class="w-full"
-						:placeholder="__('Add people')"
-						@change="save({ audience })"
-					/>
-				</SettingRow>
-				<SettingRow
-					:label="__('Due date')"
-					:summary="__('When they should finish by')"
-				>
-					<template #control>
-						<FormControl
-							type="date"
-							variant="outline"
-							class="w-full sm:w-52"
-							:aria-label="__('Due date')"
-							:modelValue="ai.due_date"
-							@update:modelValue="(v: string) => save({ due_date: v || null })"
-						/>
-					</template>
-				</SettingRow>
-			</SettingsGroup>
-
 			<SettingsGroup :title="__('Teaching')" icon="lucide-sparkles">
 				<SettingSwitch
 					:label="__('Start with the AI tutor')"
@@ -122,14 +76,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { call, FormControl, toast } from 'frappe-ui'
 import CourseForm from '@/pages/Courses/CourseForm.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
-import MultiLink from '@/components/Controls/MultiLink.vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import type { CourseDetails, Resource } from '@/types'
 
@@ -142,13 +95,6 @@ const keyIdeaOptions = Array.from({ length: 10 }, (_, i) => ({
 	label: String(i + 3),
 	value: i + 3,
 }))
-
-const audience = computed<string[]>({
-	get: () => ai.value?.audience || [],
-	set: (users) => {
-		if (ai.value) ai.value.audience = users
-	},
-})
 
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {
@@ -178,11 +124,7 @@ const form = injectCourseForm()
 const keepFormInStep = (values: Record<string, unknown>) => {
 	const doc = form?.resource.doc as Record<string, unknown> | null | undefined
 	if (!doc) return
-	for (const [field, value] of Object.entries(values))
-		doc[field] =
-			field === 'audience'
-				? (value as string[]).map((user) => ({ user }))
-				: value
+	for (const [field, value] of Object.entries(values)) doc[field] = value
 }
 
 onMounted(load)

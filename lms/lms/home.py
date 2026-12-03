@@ -25,20 +25,14 @@ def _courses(user: str) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Enrollment",
 		filters={"member": user, "member_type": ["!=", STAFF_MEMBER_TYPE]},
-		fields=["course", "progress", "due_date", "passed_on", "modified"],
-	)
-	# A course that names the learner in its audience was assigned to them by its author.
-	assigned = set(
-		frappe.get_all(
-			"LMS Course Audience", filters={"parenttype": "LMS Course", "user": user}, pluck="parent"
-		)
+		fields=["course", "progress", "due_date", "passed_on", "modified", "owner"],
 	)
 	# Each course's title, length and lesson count, and the authors' names, in one query each.
 	names = [row.course for row in rows] or [""]
 	courses = {
 		course.name: course
 		for course in frappe.get_all(
-			"LMS Course", {"name": ("in", names)}, ["name", "title", "estimated_minutes", "owner"]
+			"LMS Course", {"name": ("in", names)}, ["name", "title", "estimated_minutes"]
 		)
 	}
 	lesson_counts = dict(
@@ -53,7 +47,7 @@ def _courses(user: str) -> list[dict]:
 	authors = dict(
 		frappe.get_all(
 			"User",
-			{"name": ("in", [course.owner for course in courses.values()] or [""])},
+			{"name": ("in", [row.owner for row in rows] or [""])},
 			["name", "full_name"],
 			as_list=True,
 		)
@@ -74,7 +68,8 @@ def _courses(user: str) -> list[dict]:
 			meta = _("{0} of {1} lessons").format(done, lessons)
 		if not finished and row.due_date:
 			meta += " · " + _("due {0}").format(_when(row.due_date))
-		assigned_by = course.owner if row.course in assigned and course.owner != user else None
+		# Enrolled by someone else, from the course's Dashboard: they assigned it.
+		assigned_by = row.owner if row.owner != user else None
 		items.append(
 			_item(
 				"Course",

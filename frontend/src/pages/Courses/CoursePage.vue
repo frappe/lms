@@ -424,12 +424,12 @@ const publishing = ref(false)
 async function publishAI(): Promise<void> {
 	publishing.value = true
 	try {
-		const enrolled = await call('lms.lms.ai.api.publish_ai_course', {
+		await call('lms.lms.ai.api.publish_ai_course', {
 			course: props.courseName,
 		})
 		toast.success(
-			enrolled
-				? __('Published. {0} people were enrolled.').format(enrolled)
+			course.data?.disable_self_learning
+				? __('Published. Enroll learners from the Dashboard.')
 				: __('Published. Learners can find it in Courses.')
 		)
 		// The settings form saves the whole course; its copy must not unpublish it again.

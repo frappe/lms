@@ -529,50 +529,14 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	refresh_enrollment(enrollment.name)
 
 
-def publish(course: str) -> int:
-	"""Publish the course and enroll the people named for it. Returns how many were enrolled; a
-	course open to everyone enrolls nobody and waits in each learner's list instead."""
+def publish(course: str) -> None:
+	"""Publish the course. Who may join is the course's own Self enrollment setting."""
 	doc = frappe.get_doc("LMS Course", course)
 	if not learner.course_ai_lessons(course):
 		frappe.throw(_("Build the plan before you publish it."), title=_("No Plan Yet"))
 	doc.published = 1
 	doc.published_on = doc.published_on or getdate()
 	doc.save()
-	if doc.assign_everyone:
-		return 0
-	enrolled = set(frappe.get_all("LMS Enrollment", {"course": course}, pluck="member"))
-	pending = [row.user for row in doc.audience if row.user not in enrolled]
-	for member in pending:
-		enrollment = frappe.get_doc({"doctype": "LMS Enrollment", "course": course, "member": member})
-		enrollment.insert()
-		if doc.due_date:
-			frappe.db.set_value("LMS Enrollment", enrollment.name, "due_date", doc.due_date)
-		_notify(doc, member)
-	return len(pending)
-
-
-def _notify(course, member: str) -> None:
-	link = f"/lms/courses/{course.name}"
-	due = (
-		(" " + _("Finish it by {0}.").format(frappe.format(course.due_date, "Date")))
-		if course.due_date
-		else ""
-	)
-	# nosemgrep: lms-unjustified-ignore-permissions - a notification for another user is always written by the system
-	frappe.get_doc(
-		{
-			"doctype": "Notification Log",
-			"for_user": member,
-			"type": "Alert",
-			"subject": _("Ready for you: {0}").format(course.title),
-			"email_content": _(
-				"{0} takes about {1} minutes, and you can stop and pick up any time.{2}"
-			).format(course.title, course.estimated_minutes or 10, due),
-			"document_type": "LMS Course",
-			"document_name": course.name,
-			"link": link,
-		}
-	).insert(ignore_permissions=True)
 
 
 def course_summary(course: str) -> dict:

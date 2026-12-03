@@ -107,11 +107,8 @@ class TestHome(BaseTestUtils):
 		frappe.db.set_value("LMS Course", self.course, "estimated_minutes", 17)
 		enrollment = self._create_enrollment(self.learner, self.course)
 		enrollment.db_set("due_date", frappe.utils.add_days(frappe.utils.nowdate(), 30))
-		# The author named the learner in the course's audience, then published it.
-		course = frappe.get_doc("LMS Course", self.course)
-		course.append("audience", {"user": self.learner})
-		course.save()
-		course.db_set("owner", self.instructor)
+		# The instructor enrolled the learner from the course's Dashboard.
+		enrollment.db_set("owner", self.instructor)
 		frappe.set_user(self.learner)
 		row = next(item for item in home.my_learning_home() if item["title"] == "Home Test Course")
 		self.assertRegex(

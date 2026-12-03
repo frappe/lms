@@ -377,8 +377,6 @@ AI_COURSE_FIELDS = (
 	"require_acknowledgement",
 	"acknowledgement_text",
 	"require_sign_off",
-	"assign_everyone",
-	"due_date",
 	"recurrence",
 )
 
@@ -397,7 +395,6 @@ def get_ai_course(course: str) -> dict:
 			"estimated_minutes": doc.estimated_minutes,
 			"status": state.status,
 			"draft_error": state.draft_error,
-			"audience": [row.user for row in doc.audience],
 			"sources": material.course_sources(course),
 			"documents": material.documents(doc),
 			# Each uploaded file's address by its name, so the author can open it or read it again.
@@ -420,16 +417,14 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 	for field in AI_COURSE_FIELDS:
 		if field in values:
 			doc.set(field, values[field])
-	if "audience" in values:
-		doc.set("audience", [{"user": user} for user in values["audience"]])
 	doc.save()
 	return get_ai_course(course)
 
 
 @frappe.whitelist(methods=["POST"])
-def publish_ai_course(course: str) -> int:
+def publish_ai_course(course: str) -> None:
 	_require_builder(course)
-	return course_learning.publish(course)
+	course_learning.publish(course)
 
 
 @frappe.whitelist()
