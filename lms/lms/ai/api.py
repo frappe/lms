@@ -366,6 +366,7 @@ def example_copy_state(course: str, batch: str | None = None) -> dict:
 
 AI_COURSE_FIELDS = (
 	"title",
+	"short_introduction",
 	"ai_goal",
 	"ai_notes",
 	"tutor_first",
@@ -393,7 +394,6 @@ def get_ai_course(course: str) -> dict:
 		{
 			"name": doc.name,
 			"published": doc.published,
-			"short_introduction": doc.short_introduction,
 			"estimated_minutes": doc.estimated_minutes,
 			"status": state.status,
 			"draft_error": state.draft_error,

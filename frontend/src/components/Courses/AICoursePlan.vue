@@ -2,15 +2,29 @@
 	<div class="w-full p-5 sm:py-8">
 		<div v-if="!ai" class="h-64 animate-pulse rounded-7 bg-surface-gray-1" />
 		<template v-else>
-			<h1 class="text-3xl-semibold text-ink-gray-9">
-				{{ course.data?.title }}
-			</h1>
-			<p
-				v-if="ai.short_introduction && !drafting"
-				class="mt-3 max-w-[680px] text-p-lg text-ink-gray-7"
-			>
-				{{ ai.short_introduction }}
-			</p>
+			<!-- Edited in place, saved when the field is left, like a course's own heading. -->
+			<InlineText
+				v-model="heading.title"
+				bleed
+				:placeholder="__('Course title')"
+				:label="__('Course title')"
+				class="!py-0.5 text-3xl-semibold !leading-[1.2] text-ink-gray-9"
+				@focus="focused = 'title'"
+				@blur="saveHeading('title')"
+				@enter="introField?.focus()"
+			/>
+			<!-- The drafter writes the description, so it waits until the draft lands. -->
+			<InlineText
+				v-if="!drafting"
+				ref="introField"
+				v-model="heading.short_introduction"
+				bleed
+				:placeholder="__('One line on what learners get out of it')"
+				:label="__('Course description')"
+				class="mt-2 max-w-[680px] text-p-lg text-ink-gray-7"
+				@focus="focused = 'short_introduction'"
+				@blur="saveHeading('short_introduction')"
+			/>
 
 			<div
 				class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14"
@@ -189,12 +203,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	reactive,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
+import InlineText from '@/components/InlineEdit/InlineText.vue'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
@@ -278,10 +301,43 @@ const subtitleOf = (lesson: Record<string, any>): string => {
 // page makes its course on the first thing added. Defined here: templates have no Promise.
 const ensureCourse = () => Promise.resolve(ai.value!.name)
 
+type HeadingField = 'title' | 'short_introduction'
+const heading = reactive<Record<HeadingField, string>>({
+	title: '',
+	short_introduction: '',
+})
+const focused = ref<HeadingField | null>(null)
+const introField = useTemplateRef<{ focus: () => void }>('introField')
+
+// A field being typed in keeps its text while the draft's polling brings new values.
+const fillHeading = () => {
+	for (const field of ['title', 'short_introduction'] as HeadingField[])
+		if (focused.value !== field) heading[field] = ai.value?.[field] || ''
+}
+
+const saveHeading = async (field: HeadingField) => {
+	focused.value = null
+	const value = heading[field].trim()
+	if (value === (ai.value?.[field] || '')) return
+	try {
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { [field]: value },
+		})
+		fillHeading()
+		// The page header and breadcrumb show the title too.
+		if (field === 'title') props.course.reload()
+	} catch (err) {
+		toast.error((err as Error).message)
+		heading[field] = ai.value?.[field] || ''
+	}
+}
+
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {
 		course: props.course.data?.name,
 	})
+	fillHeading()
 	if (!goal.value) goal.value = ai.value?.ai_goal || ''
 }
 
@@ -323,6 +379,7 @@ const change = (lesson: Record<string, any>) => {
 
 const onSaved = (next: Record<string, any>) => {
 	ai.value = next
+	fillHeading()
 	editing.value = null
 	props.course.reload()
 }

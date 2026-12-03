@@ -58,3 +58,12 @@ class TestAICourseGuards(BaseTestUtils):
 		):
 			setup.refresh_agents()
 		ensure.assert_not_called()
+
+	def test_the_plan_tab_saves_the_title_and_description(self):
+		from lms.lms.ai.api import save_ai_course
+
+		frappe.set_user(self.admin.email)
+		saved = save_ai_course(
+			self.course, {"title": "Spot a fake invoice", "short_introduction": "Catch it."}
+		)
+		self.assertEqual((saved["title"], saved["short_introduction"]), ("Spot a fake invoice", "Catch it."))
