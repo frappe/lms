@@ -265,7 +265,7 @@ describe('CourseEnrollmentForm as a route', () => {
 		form(wrapper).vm.$emit('enrolled', {
 			added: [],
 			upgraded: ['a@x.com'],
-			errors: [{ member: 'b@x.com', error: 'x' }],
+			errors: [{ member: 'b@x.com', member_name: 'B', error: 'x' }],
 		})
 		await flushPromises()
 		expect(reloadCourseDetails).not.toHaveBeenCalled()

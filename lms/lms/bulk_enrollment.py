@@ -272,6 +272,13 @@ def enroll_each(
 		else:
 			frappe.db.release_savepoint(SAVEPOINT)
 			outcomes.setdefault(outcome, []).append(member)
+	if errors:
+		users = frappe.get_all(
+			"User", {"name": ("in", [error["member"] for error in errors])}, ["name", "full_name"]
+		)
+		names = {user.name.lower(): user.full_name for user in users}
+		for error in errors:
+			error["member_name"] = names.get(error["member"].lower()) or _("Unknown")
 	return outcomes, errors
 
 
@@ -280,7 +287,7 @@ def require_user(member: str) -> frappe._dict:
 	if not user:
 		frappe.throw(_("No user found with the email {0}.").format(member), frappe.ValidationError)
 	if not user.enabled:
-		frappe.throw(_("User {0} is disabled.").format(user.name), frappe.ValidationError)
+		frappe.throw(_("User {0} is disabled.").format(user.full_name), frappe.ValidationError)
 	return user
 
 
@@ -298,7 +305,7 @@ def resolve_payment(
 	if payment is None:
 		payment = next((p for m, p in linked.items() if m.lower() == member.lower()), None)
 	if payment is not None:
-		validate_linked_payment(payment, member, doctype, docname, for_certificate)
+		validate_linked_payment(payment, user, doctype, docname, for_certificate)
 		return payment
 	if details is not None:
 		override = (member_details or {}).get(member.lower())
@@ -358,7 +365,7 @@ def create_billing_address(member: str, billing_name: str, address: dict[str, st
 
 
 def validate_linked_payment(
-	payment: str, member: str, doctype: str, docname: str, for_certificate: bool
+	payment: str, user: frappe._dict, doctype: str, docname: str, for_certificate: bool
 ) -> None:
 	row = frappe.db.get_value(
 		"LMS Payment",
@@ -374,7 +381,7 @@ def validate_linked_payment(
 	)
 	matches = (
 		row
-		and row.member == member
+		and row.member == user.name
 		and row.payment_for_document_type == doctype
 		and row.payment_for_document == docname
 		and bool(row.payment_for_certificate) == bool(for_certificate)
@@ -384,7 +391,7 @@ def validate_linked_payment(
 		frappe.throw(
 			_(
 				"Payment {0} cannot be linked to {1} for {2}. Link a received payment made by this user for this {3}."
-			).format(payment, member, docname, _(doctype)),
+			).format(payment, user.full_name, docname, _(doctype)),
 			frappe.ValidationError,
 		)
 	for enrollment_doctype in ("LMS Enrollment", "LMS Batch Enrollment"):

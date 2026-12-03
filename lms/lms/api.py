@@ -3712,7 +3712,9 @@ def add_students_to_batch(
 		member = user.name
 		payment = resolve_payment(user, "LMS Batch", batch, False, details, linked, member_details)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 		frappe.get_doc(
 			{"doctype": "LMS Batch Enrollment", "batch": batch, "member": member, "payment": payment}
 		).insert()
@@ -3782,13 +3784,15 @@ def enroll_students_in_course(
 			for_update=purchased_certificate,
 		)
 		if existing and purchased_certificate and existing.purchased_certificate:
-			frappe.throw(_("Certificate already purchased by {0}.").format(member))
+			frappe.throw(_("Certificate already purchased by {0}.").format(user.full_name))
 
 		payment = resolve_payment(
 			user, "LMS Course", course, for_certificate, details, linked, member_details
 		)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 
 		if existing and purchased_certificate:
 			enrollment = frappe.get_doc("LMS Enrollment", existing.name)

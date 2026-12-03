@@ -100,6 +100,7 @@ export type PaymentChoice =
 
 export interface BulkEnrollError {
 	member: string
+	member_name: string
 	error: string
 }
 

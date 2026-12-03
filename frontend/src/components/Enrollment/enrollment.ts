@@ -146,8 +146,8 @@ export const enrollOutcome = (result: BulkEnrollResult): EnrollOutcome => {
 	}
 	const failed = failedLabel(result.errors.length)
 	const reason = rest.length
-		? __('{0}: {1}, and {2} more', [first.member, first.error, rest.length])
-		: __('{0}: {1}', [first.member, first.error])
+		? __('{0}: {1}, and {2} more', [first.member_name, first.error, rest.length])
+		: __('{0}: {1}', [first.member_name, first.error])
 	return {
 		type: done.length ? 'warning' : 'error',
 		message: [...done, failed].join(', '),
