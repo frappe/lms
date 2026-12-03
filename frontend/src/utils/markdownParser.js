@@ -95,6 +95,9 @@ export class Markdown {
 				this._togglePlaceholder()
 			)
 			this.wrapper.addEventListener('keydown', (e) => this._onKeyDown(e))
+			this.wrapper.addEventListener('input', (e) =>
+				this._formatTypedMarkdown(e)
+			)
 			this.wrapper.addEventListener(
 				'paste',
 				(e) => this._onNativePaste(e),
@@ -145,6 +148,7 @@ export class Markdown {
 	_looksLikeMarkdown(text) {
 		const markdownPatterns = [
 			/^#{1,6}\s+/m,
+			/<sub>[^<\n]+<\/sub>|(?<![\\~])~~[^~\n]+~~(?!~)|(?<![\\~])~[^~\s]+~(?!~)/i,
 			/^[\-\*]\s+/m,
 			/^\d+\.\s+/m,
 			/```[\s\S]*```/,
@@ -368,7 +372,10 @@ export class Markdown {
 
 		let html = escapeHTML(text)
 
-		html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
+		html = html.replace(
+			/&#x60;(.+?)&#x60;/g,
+			'<code class="inline-code">$1</code>'
+		)
 
 		html = html.replace(/\*\*([^\*\n]+?)\*\*/g, '<b>$1</b>')
 		html = html.replace(/__([^_\n]+?)__/g, '<b>$1</b>')
@@ -377,6 +384,17 @@ export class Markdown {
 		html = html.replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, '<i>$1</i>')
 
 		html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+
+		// Skip code spans and generated tags, including link attributes.
+		html = html.replace(
+			/<code\b[^>]*>.*?<\/code>|<[^>]+>|&lt;sub&gt;([^<\n]+?)&lt;\/sub&gt;|(?<![\\~])~~([^~<>\n]+?)~~(?!~)|(?<![\\~])~([^~<>\s]+?)~(?!~)/gi,
+			(match, htmlSubscript, strike, tildeSubscript) => {
+				if (htmlSubscript) return `<sub>${htmlSubscript}</sub>`
+				if (strike) return `<s>${strike}</s>`
+				if (tildeSubscript) return `<sub>${tildeSubscript}</sub>`
+				return match
+			}
+		)
 
 		return html
 	}
@@ -394,6 +412,104 @@ export class Markdown {
 		} else {
 			delete this.wrapper.dataset.placeholder
 		}
+	}
+
+	_formatTypedMarkdown(event) {
+		this._clearMarkdownCaret()
+		if (
+			event.isComposing ||
+			event.inputType !== 'insertText' ||
+			!/^[*_~^>`]$/.test(event.data)
+		) {
+			return
+		}
+
+		const selection = window.getSelection()
+		const node = selection?.anchorNode
+		if (
+			!selection?.isCollapsed ||
+			node?.nodeType !== Node.TEXT_NODE ||
+			!this.wrapper.contains(node) ||
+			node.parentElement.closest('code')
+		) {
+			return
+		}
+
+		const end = selection.anchorOffset
+		const format = this._matchTypedInline(
+			node.data.slice(0, end),
+			event.data
+		)
+		if (!format || (format.href && node.parentElement.closest('a'))) return
+
+		const formatted = document.createElement(format.tag)
+		if (format.tag === 'code') formatted.className = 'inline-code'
+		if (format.href) formatted.setAttribute('href', format.href)
+		formatted.textContent = format.text
+
+		node.splitText(end)
+		node.deleteData(format.start, end - format.start)
+		// At the end of a block Chromium can continue typing inside the last
+		// inline element. Give the caret an unformatted text node to land in.
+		const boundary = document.createElement('span')
+		boundary.setAttribute('data-markdown-caret', '')
+		boundary.textContent = '\u200B'
+		node.after(formatted, boundary)
+		this.markdownCaret = boundary
+		selection.collapse(boundary.firstChild, 1)
+	}
+
+	_matchTypedInline(text, closing) {
+		if (closing === '>') {
+			const inlineTag = text.match(
+				/(?<!\\)<(b|strong|i|em|u|s|strike|del|sub|sup)>([^<\n]+)<\/\1>$/i
+			)
+			if (inlineTag) {
+				return {
+					start: inlineTag.index,
+					tag: INLINE_TAG_MAP[inlineTag[1].toUpperCase()],
+					text: inlineTag[2],
+				}
+			}
+
+			const link = text.match(
+				/(?<!\\)<a\s+href\s*=\s*(?:"([^"<>\n]+)"|'([^'<>\n]+)')>([^<\n]+)<\/a>$/i
+			)
+			const href = link && this._safeHref(link[1] ?? link[2])
+			if (!href) return null
+			return { start: link.index, tag: 'a', text: link[3], href }
+		}
+
+		const rules = [
+			[/(?<![\\*])\*\*([^*\n]+)\*\*$/, 'b'],
+			[/(?<![\\*])\*([^*\n]+)\*$/, 'i'],
+			[/(?<![\\\w_])_([^_\n]+)_$/, 'i'],
+			[/(?<![\\~])~~([^~\n]+)~~$/, 's'],
+			[/(?<![\\~])~([^~\s]+)~$/, 'sub'],
+			[/(?<![\\^])\^([^\s^]+)\^$/, 'sup'],
+			[/(?<![\\`])`([^`\n]+)`$/, 'code'],
+		]
+		for (const [pattern, tag] of rules) {
+			const match = text.match(pattern)
+			if (match) return { start: match.index, tag, text: match[1] }
+		}
+		return null
+	}
+
+	_clearMarkdownCaret() {
+		const boundary = this.markdownCaret
+		if (!boundary?.isConnected) return
+
+		const selection = window.getSelection()
+		const offset = boundary.contains(selection?.anchorNode)
+			? Math.max(0, selection.anchorOffset - 1)
+			: null
+		const text = document.createTextNode(
+			boundary.textContent.replace(/^\u200B/, '')
+		)
+		boundary.replaceWith(text)
+		this.markdownCaret = null
+		if (offset !== null) selection.collapse(text, offset)
 	}
 
 	_onKeyDown(event) {
@@ -486,7 +602,12 @@ export class Markdown {
 	}
 
 	save(blockContent) {
-		return { text: blockContent.innerHTML }
+		return {
+			text: blockContent.innerHTML.replace(
+				'<span data-markdown-caret="">\u200B</span>',
+				''
+			),
+		}
 	}
 
 	_isImage(text) {

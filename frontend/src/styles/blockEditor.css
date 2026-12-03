@@ -372,9 +372,48 @@ iframe {
 	transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.ce-inline-tool svg {
-	width: 17px;
-	height: 17px;
+/* Keep native editor actions and replace their glyphs with Lucide icons. */
+.ce-inline-tool svg,
+.ce-inline-tool::before,
+.ce-inline-toolbar__dropdown-content::before,
+.ce-inline-toolbar__dropdown-arrow::before {
+	width: 18px;
+	height: 18px;
+}
+
+.ce-inline-tool:is([data-tool='italic'], [data-tool='link']) svg,
+.ce-inline-toolbar__dropdown svg {
+	display: none;
+}
+
+.ce-inline-tool:is([data-tool='italic'], [data-tool='link'])::before,
+.ce-inline-toolbar__dropdown-content::before,
+.ce-inline-toolbar__dropdown-arrow::before {
+	content: '';
+	display: block;
+	background: currentColor;
+	mask: var(--inline-tool-icon) center / contain no-repeat;
+}
+
+.ce-inline-tool[data-tool='italic'] {
+	--inline-tool-icon: url('lucide-static/icons/italic.svg');
+}
+
+.ce-inline-tool[data-tool='link'] {
+	--inline-tool-icon: url('lucide-static/icons/link.svg');
+}
+
+.ce-inline-tool[data-tool='link'].ce-inline-tool--unlink {
+	--inline-tool-icon: url('lucide-static/icons/unlink.svg');
+}
+
+.ce-inline-toolbar__dropdown-content {
+	--inline-tool-icon: url('lucide-static/icons/type.svg');
+	font-size: 0;
+}
+
+.ce-inline-toolbar__dropdown-arrow {
+	--inline-tool-icon: url('lucide-static/icons/chevron-down.svg');
 }
 
 .ce-inline-tool:hover,
@@ -388,18 +427,6 @@ iframe {
 	color: var(--ink-gray-9);
 }
 
-/* Divider between the text-align group and the formatting tools (bold is the
-   first formatting tool after the three align buttons). */
-.ce-inline-tool--bold {
-	margin-inline-start: 6px;
-	border-inline-start: 1px solid var(--outline-gray-2);
-	border-start-start-radius: 0;
-	border-end-start-radius: 0;
-	padding-inline-start: 6px;
-	width: 36px;
-}
-
-/* Convert-to dropdown toggle + conversion popover. */
 .ce-inline-toolbar__dropdown {
 	border-inline-end: 1px solid var(--outline-gray-2);
 	color: var(--ink-gray-7);
