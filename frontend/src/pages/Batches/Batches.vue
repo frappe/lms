@@ -64,7 +64,7 @@
 					/>
 				</template>
 				<SkeletonText
-					v-if="categories.list.loading && !categories.data"
+					v-if="categories.loading && !categories.data"
 					text="text-p-sm py-1.5"
 					width="w-2/3"
 					class="motion-safe:animate-pulse"
@@ -104,6 +104,7 @@
 </template>
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
+import { useTabCategories } from '@/composables/useTabCategories'
 import {
 	Button,
 	createListResource,
@@ -189,15 +190,9 @@ const activeFilterCount = computed(
 	() => [price.value, medium.value, certification.value].filter(Boolean).length
 )
 
-const categories = createListResource({
-	doctype: 'LMS Category',
-	url: 'lms.lms.utils.get_batch_categories',
-	cache: ['batch_categories'],
-	auto: true,
-})
-
-const categoryOptions = computed(() =>
-	(categories.data || []).filter((category) => category.value)
+const { categories, categoryOptions, loadCategories } = useTabCategories(
+	'lms.lms.utils.get_batch_categories',
+	currentCategory
 )
 
 const batches = createListResource({
@@ -250,6 +245,7 @@ const clearFilters = () => {
 
 const updateBatches = () => {
 	updateFilters()
+	loadCategories(filters.value)
 	batches.update({
 		filters: filters.value,
 		orderBy: orderBy.value,

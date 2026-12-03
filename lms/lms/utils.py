@@ -1687,18 +1687,62 @@ def as_filter_conditions(filters: dict) -> list:
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_course_categories() -> list:
-	"""Returns the full, unfiltered list of categories used by published courses."""
-	return get_published_categories("LMS Course")
+def get_course_categories(filters: dict | None = None) -> list:
+	"""The categories of the courses a list tab holds, from the filters `get_courses` takes.
+	Without filters, every category used by published courses."""
+	if filters is None:
+		return get_published_categories("LMS Course")
+	filters = _without_category(check_list_filters(filters, COURSE_LIST_FILTERS))
+	self_scoped = is_self_scoped(filters)
+	filters, or_filters, show_featured = update_course_filters(filters)
+	if show_featured:
+		filters.pop("featured", None)  # the live tab leads with its featured courses
+	restrict_to_published(filters, self_scoped)
+	return category_options(
+		frappe.get_all(
+			"LMS Course",
+			filters={**filters, "category": ["is", "set"]},
+			or_filters=or_filters,
+			pluck="category",
+			distinct=True,
+			limit_page_length=0,
+		)
+	)
+
+
+def _without_category(filters: dict) -> dict:
+	"""A list's filters without the chosen category or the search, which the chips do not follow."""
+	return {key: value for key, value in filters.items() if key not in ("category", "title")}
+
+
+def category_options(categories: list[str]) -> list:
+	"""Categories as chip options, sorted, after a clear option."""
+	return [{"label": "", "value": None}] + [
+		{"label": category, "value": category} for category in sorted(set(categories))
+	]
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_batch_categories() -> list:
-	"""Returns the full, unfiltered list of categories used by published batches."""
-	return get_published_categories("LMS Batch")
+def get_batch_categories(filters: dict | None = None) -> list:
+	"""The categories of the batches a list tab holds, from the filters `get_batches` takes.
+	Without filters, every category used by published batches."""
+	if filters is None:
+		return get_published_categories("LMS Batch")
+	filters = _without_category(check_list_filters(filters, BATCH_LIST_FILTERS))
+	self_scoped = is_self_scoped(filters)
+	update_batch_filters(filters)
+	restrict_to_published(filters, self_scoped)
+	# Today's batches fall in a tab by the time of day, as the list settles them.
+	rows = frappe.get_all(
+		"LMS Batch",
+		filters={**filters, "category": ["is", "set"]},
+		fields=["category", "start_date", "start_time", "end_date", "end_time"],
+		limit_page_length=0,
+	)
+	return category_options([row.category for row in filter_batches_based_on_start_time(rows, filters)])
 
 
 def get_published_categories(doctype: str) -> list:

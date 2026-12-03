@@ -89,7 +89,7 @@
 					/>
 				</template>
 				<SkeletonText
-					v-if="categories.list.loading && !categories.data"
+					v-if="categories.loading && !categories.data"
 					text="text-p-sm py-1.5"
 					width="w-2/3"
 					class="motion-safe:animate-pulse"
@@ -163,6 +163,7 @@
 </template>
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
+import { useTabCategories } from '@/composables/useTabCategories'
 import {
 	Button,
 	createListResource,
@@ -342,15 +343,9 @@ const pageLength = computed({
 	},
 })
 
-const categories = createListResource({
-	doctype: 'LMS Category',
-	url: 'lms.lms.utils.get_course_categories',
-	cache: ['course_categories'],
-	auto: true,
-})
-
-const categoryOptions = computed(() =>
-	(categories.data || []).filter((category) => category.value)
+const { categories, categoryOptions, loadCategories } = useTabCategories(
+	'lms.lms.utils.get_course_categories',
+	currentCategory
 )
 
 const activeFilterCount = computed(
@@ -380,6 +375,7 @@ const clearFilters = () => {
 
 const updateCourses = () => {
 	updateFilters()
+	loadCategories(filters.value)
 	// createResource keeps no request sequence: every response assigns
 	// `data`, so a slow fetch for filters the user has already left repaints
 	// the list with the wrong courses seconds later. Cancel it first: an
