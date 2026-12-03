@@ -180,8 +180,7 @@ const rowActions = (student: BatchStudentRow): DropdownOption[] => [
 	{
 		label: __('Send reminder'),
 		icon: 'lucide-send',
-		// Completed covers certified: nothing to nudge someone who has finished.
-		condition: () => student.track !== 'completed',
+		condition: () => !student.certificate,
 		onClick: () =>
 			sendReminder({ batch: props.batchName, enrollment: student.enrollment }),
 	},
