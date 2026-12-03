@@ -120,6 +120,22 @@ describe('fill moment', () => {
 		expect(result.correct).toBe(true)
 		expect(result.filled).toEqual(['three months', 'writing'])
 	})
+
+	it('offers an answer twice when two blanks share it', async () => {
+		const wrapper = mountWith(FillMoment, {
+			...moment,
+			text: 'Check the ___ and then the ___ again.',
+			answers: ['sender', 'sender'],
+			extra_pieces: ['sender', 'link'],
+		})
+		expect(buttons(wrapper, 'sender')).toHaveLength(2)
+		await buttons(wrapper, 'sender')[0].trigger('click')
+		// The filled blank reads 'sender' too; the tray's second piece is the last one.
+		await buttons(wrapper, 'sender').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+
+		expect(answer(wrapper).correct).toBe(true)
+	})
 })
 
 describe('reply moment', () => {

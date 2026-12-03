@@ -19,7 +19,7 @@
 		v-else-if="columnKey === 'score'"
 		class="text-sm tabular-nums text-ink-gray-7"
 	>
-		{{ student.score ? `${student.score}%` : __('Not yet') }}
+		{{ student.score != null ? `${student.score}%` : __('Not yet') }}
 	</span>
 	<span
 		v-else-if="columnKey === 'payment_status'"

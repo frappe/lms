@@ -119,7 +119,7 @@ def _sync_pass(goal: str, row, kb, lessons: list[tuple[str, str, str]]) -> bool:
 	_drop(kb.name, [title for title in before if title not in current])
 	row.lessons = json.dumps(after)
 	frappe.db.set_value(
-		row.doctype,
+		SOURCE_TABLE,
 		row.name,
 		{
 			"lessons": row.lessons,

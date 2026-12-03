@@ -277,14 +277,17 @@ def course_sources(goal: str) -> list[dict]:
 	"""One entry per uploaded document, with its pages, status and reading progress."""
 	from lms.lms.ai.setup import friendly_error
 
+	# The knowledge base is made by the first read, so material still waiting for it is listed too.
 	kb = frappe.db.get_value("LMS Course", goal, "knowledge_base")
-	if not kb:
-		return []
-	rows = frappe.get_all(
-		SOURCE_DOCTYPE,
-		filters={"knowledge_base": kb},
-		fields=["title", "status", "chunk_count", "error_log"],
-		order_by="creation asc",
+	rows = (
+		frappe.get_all(
+			SOURCE_DOCTYPE,
+			filters={"knowledge_base": kb},
+			fields=["title", "status", "chunk_count", "error_log"],
+			order_by="creation asc",
+		)
+		if kb
+		else []
 	)
 	from lms.lms.ai.course_material import course_documents
 

@@ -59,6 +59,17 @@ def chat_model() -> str:
 	return model
 
 
+def refresh_agents() -> None:
+	"""After a migrate: roll out the agents' prompts and tools. A site that has not connected AI
+	has no model for them yet; its first AI step makes them, so its migrate goes on without."""
+	if not frappe.db.exists("Flow Agent", TUTOR):
+		try:
+			chat_model()
+		except frappe.ValidationError:
+			return
+	ensure_agents()
+
+
 def ensure_agents() -> None:
 	"""Create or refresh Learning's Flow agents, then limit each to the roles that may use it."""
 	from frappe.flow.lib.agent import Agent
