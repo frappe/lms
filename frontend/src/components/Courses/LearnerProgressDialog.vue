@@ -116,23 +116,21 @@
 							<!-- Fixed slots, so the badges line up whatever each row offers. -->
 							<div class="flex shrink-0 items-center gap-1">
 								<div class="flex w-7 justify-center">
-									<Tooltip
+									<Dropdown
 										v-if="row.started || row.done"
-										:text="__('Reset this lesson')"
-									>
-										<Button
-											variant="ghost"
-											:aria-label="__('Reset this lesson')"
-											@click="resetLesson(row)"
-										>
-											<template #icon>
-												<span
-													class="lucide-rotate-ccw size-4 text-ink-gray-6"
-													aria-hidden="true"
-												/>
-											</template>
-										</Button>
-									</Tooltip>
+										:options="[
+											{
+												label: __('Reset this lesson'),
+												icon: 'lucide-rotate-ccw',
+												onClick: () => resetLesson(row),
+											},
+										]"
+										:button="{
+											icon: 'lucide-ellipsis',
+											variant: 'ghost',
+											label: __('More options'),
+										}"
+									/>
 								</div>
 								<div class="flex w-7 justify-center">
 									<Button
@@ -185,7 +183,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, toast, Tooltip } from 'frappe-ui'
+import { Badge, Button, call, Dialog, Dropdown, toast } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
