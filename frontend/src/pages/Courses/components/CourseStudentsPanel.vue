@@ -185,7 +185,7 @@ const rowActions = (student: CourseStudentRow): DropdownOption[] => [
 		label: __('View certificate'),
 		icon: 'lucide-award',
 		condition: () => Boolean(student.certificate),
-		onClick: () => openExternal(certificateUrl(student.certificate ?? '')),
+		onClick: () => openExternal(certificateUrl(student.certificate!)),
 	},
 	{
 		label: __('Send reminder'),
