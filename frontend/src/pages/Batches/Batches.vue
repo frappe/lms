@@ -397,7 +397,7 @@ const batchTabs = computed(() => {
 			{ label: __('In progress'), value: 'active' },
 			{ label: __('Completed'), value: 'completed' },
 			{ label: __('Drafts'), value: 'unpublished' },
-			{ label: __('Created by you'), value: 'created' },
+			{ label: __('Created'), value: 'created' },
 		]
 	}
 	const tabs = [
