@@ -101,21 +101,6 @@
 							<Badge :theme="badgeOf(row).theme">{{
 								badgeOf(row).label
 							}}</Badge>
-							<Dropdown
-								v-if="row.kind === 'lumi' && row.started"
-								:options="[
-									{
-										label: __('Start this lesson over'),
-										icon: 'lucide-rotate-ccw',
-										onClick: () => resetAll(),
-									},
-								]"
-								:button="{
-									icon: 'lucide-ellipsis',
-									variant: 'ghost',
-									label: __('More options'),
-								}"
-							/>
 							<Button
 								v-if="row.feedback || row.transcript?.length"
 								variant="ghost"
@@ -157,6 +142,23 @@
 						</div>
 					</li>
 				</ul>
+
+				<!-- Clears everything they did in the course; quiet here, and it asks first. -->
+				<div
+					v-if="summary.status !== 'Not Started'"
+					class="flex border-t border-outline-gray-1 pt-3"
+				>
+					<Button
+						variant="ghost"
+						class="-ms-2"
+						:label="__('Start the course over')"
+						@click="resetAll"
+					>
+						<template #prefix>
+							<span class="lucide-rotate-ccw size-4" aria-hidden="true" />
+						</template>
+					</Button>
+				</div>
 			</div>
 		</div>
 	</Dialog>
@@ -164,7 +166,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, Dropdown, toast } from 'frappe-ui'
+import { Badge, Button, call, Dialog, toast } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
