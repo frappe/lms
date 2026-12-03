@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import SortMoment from '@/components/AI/moments/SortMoment.vue'
 import MatchMoment from '@/components/AI/moments/MatchMoment.vue'
 import FillMoment from '@/components/AI/moments/FillMoment.vue'
+import BuildMoment from '@/components/AI/moments/BuildMoment.vue'
 import ReplyMoment from '@/components/AI/moments/ReplyMoment.vue'
 import MomentBlock from '@/components/AI/moments/MomentBlock.vue'
 
@@ -132,6 +133,30 @@ describe('fill moment', () => {
 		await buttons(wrapper, 'sender')[0].trigger('click')
 		// The filled blank reads 'sender' too; the tray's second piece is the last one.
 		await buttons(wrapper, 'sender').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+
+		expect(answer(wrapper).correct).toBe(true)
+	})
+})
+
+describe('build moment', () => {
+	it('offers an answer twice when two steps share it', async () => {
+		const wrapper = mountWith(BuildMoment, {
+			kind: 'build',
+			idea: 1,
+			prompt: 'Build the reply',
+			slots: [
+				{ label: 'First', answer: 'Check the sender' },
+				{ label: 'Then', answer: 'Report it' },
+				{ label: 'Last', answer: 'Check the sender' },
+			],
+			extra_pieces: ['Click the link', 'Report it'],
+		})
+		expect(buttons(wrapper, 'Check the sender')).toHaveLength(2)
+		expect(buttons(wrapper, 'Report it')).toHaveLength(1)
+		await buttons(wrapper, 'Check the sender')[0].trigger('click')
+		await buttons(wrapper, 'Report it')[0].trigger('click')
+		await buttons(wrapper, 'Check the sender')[1].trigger('click')
 		await buttons(wrapper, 'Check')[0].trigger('click')
 
 		expect(answer(wrapper).correct).toBe(true)

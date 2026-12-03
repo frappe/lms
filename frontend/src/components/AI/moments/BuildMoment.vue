@@ -59,11 +59,11 @@
 		</div>
 		<div v-if="!result" class="mt-3 flex flex-wrap gap-2">
 			<Button
-				v-for="piece in pieces"
-				:key="piece"
+				v-for="(piece, i) in pieces"
+				:key="i"
 				size="sm"
 				class="h-auto min-h-7 max-w-full py-1 [&>span]:whitespace-normal [&>span]:text-start"
-				:disabled="filled.includes(piece)"
+				:disabled="used(i)"
 				@click="place(piece)"
 			>
 				{{ piece }}
@@ -93,10 +93,21 @@ const props = defineProps<{
 const emit = defineEmits<{ answer: [result: Record<string, unknown>] }>()
 
 const slots: { label: string; answer: string }[] = props.moment.slots || []
-const pieces = [
-	...slots.map((slot) => slot.answer),
-	...(props.moment.extra_pieces || []),
-].sort(() => Math.random() - 0.5)
+// One piece per step, so an answer two steps share is offered twice; a distractor only once.
+const answers = slots.map((slot) => slot.answer)
+const extras = (props.moment.extra_pieces || []).filter(
+	(piece: string, i: number, all: string[]) =>
+		piece && !answers.includes(piece) && all.indexOf(piece) === i
+)
+const pieces = [...answers.filter(Boolean), ...extras].sort(
+	() => Math.random() - 0.5
+)
+// A piece is used up once the steps hold as many of its text as come up to it in the tray.
+const used = (i: number) => {
+	const text = pieces[i]
+	const upTo = pieces.slice(0, i + 1).filter((p) => p === text).length
+	return filled.value.filter((p) => p === text).length >= upTo
+}
 const filled = ref<(string | null)[]>(
 	props.result?.filled || slots.map(() => null)
 )
