@@ -18,6 +18,7 @@
 			v-if="aiStatus.data && !aiStatus.data.ready"
 			id="connect-ai"
 			class="sm:-mx-5"
+			foldable
 			:embedding-only="aiStatus.data.embedding_needs_other_key"
 			:chat-provider="aiStatus.data.chat_provider"
 			@connected="aiStatus.reload()"
@@ -46,40 +47,23 @@
 					</h2>
 					<TabButtons v-model="tab" :options="tabs" />
 				</div>
-				<div v-if="shown.length" class="flex flex-col gap-6">
-					<!-- Courses and batches apart: the cards alone do not say they are different things. -->
-					<section
-						v-for="group in groups"
-						:key="group.kind"
-						:aria-label="group.label"
-						class="flex flex-col gap-3"
-					>
-						<h3
-							class="flex items-center gap-2 text-base font-medium text-ink-gray-8"
-						>
-							<span
-								:class="group.icon"
-								class="size-4 text-ink-gray-6"
-								aria-hidden="true"
-							/>
-							{{ group.label }}
-							<span class="text-ink-gray-6">{{ group.items.length }}</span>
-						</h3>
-						<div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-							<template v-for="item in group.items" :key="item.name">
-								<CourseCard
-									v-if="item.type === 'Course' && item.card"
-									:course="{ ...item.card, example: item.example }"
-									:to="item.route"
-								/>
-								<BatchCard
-									v-else-if="item.type === 'Batch' && item.card"
-									:batch="{ ...item.card, example: item.example }"
-									:to="item.route"
-								/>
-							</template>
-						</div>
-					</section>
+				<div
+					v-if="shown.length"
+					class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+				>
+					<!-- Courses first, then batches; each card names its kind. -->
+					<template v-for="item in ordered" :key="item.type + item.name">
+						<CourseCard
+							v-if="item.type === 'Course' && item.card"
+							:course="{ ...item.card, example: item.example, kind: 'course' }"
+							:to="item.route"
+						/>
+						<BatchCard
+							v-else-if="item.type === 'Batch' && item.card"
+							:batch="{ ...item.card, example: item.example, kind: 'batch' }"
+							:to="item.route"
+						/>
+					</template>
 				</div>
 				<p v-else-if="home.fetched" class="text-p-base text-ink-gray-6">
 					{{
@@ -238,16 +222,10 @@ const tabs = [
 const shown = computed(() =>
 	items.value.filter((item) => item.published === (tab.value === 'published'))
 )
-const groups = computed(() =>
-	[
-		{ kind: 'Course', label: __('Courses'), icon: 'lucide-book-open' },
-		{ kind: 'Batch', label: __('Batches'), icon: 'lucide-users' },
-	]
-		.map((group) => ({
-			...group,
-			items: shown.value.filter((item) => item.type === group.kind),
-		}))
-		.filter((group) => group.items.length)
+const ordered = computed(() =>
+	['Course', 'Batch'].flatMap((kind) =>
+		shown.value.filter((item) => item.type === kind)
+	)
 )
 
 const withinWeek = (date: string) =>

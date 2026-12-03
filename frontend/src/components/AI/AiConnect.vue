@@ -4,25 +4,38 @@
 		class="rounded-6 bg-surface-gray-1 px-5 py-4"
 		:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
 	>
-		<h2 :id="headingId" class="text-lg-semibold text-ink-gray-9">
-			{{
-				embeddingOnly
-					? __('One more key, for search')
-					: __('Connect an AI provider')
-			}}
-		</h2>
-		<p class="mt-1 text-p-base text-ink-gray-6">
-			{{
-				embeddingOnly
-					? __(
-							'{0} has no embedding model, which Lumi needs to search your material. A Gemini, OpenAI or OpenRouter key covers that part.'
-					  ).format(chatProviderLabel)
-					: __(
-							'One key is enough. Lumi uses it to draft your plans, tutor your learners and search your material.'
-					  )
-			}}
-		</p>
+		<!-- Folded, the card is one line; the button opens the form in place. -->
+		<div v-if="folded" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<span
+				class="lucide-sparkles size-4 shrink-0 text-ink-gray-6"
+				aria-hidden="true"
+			/>
+			<h2 :id="headingId" class="text-base font-medium text-ink-gray-9">
+				{{ heading }}
+			</h2>
+			<span class="min-w-0 flex-1 text-p-base text-ink-gray-6">
+				{{ __('Lumi needs one key to draft and tutor.') }}
+			</span>
+			<Button :label="__('Connect')" @click="opened = true" />
+		</div>
+		<template v-else>
+			<h2 :id="headingId" class="text-lg-semibold text-ink-gray-9">
+				{{ heading }}
+			</h2>
+			<p class="mt-1 text-p-base text-ink-gray-6">
+				{{
+					embeddingOnly
+						? __(
+								'{0} has no embedding model, which Lumi needs to search your material. A Gemini, OpenAI or OpenRouter key covers that part.'
+						  ).format(chatProviderLabel)
+						: __(
+								'One key is enough. Lumi uses it to draft your plans, tutor your learners and search your material.'
+						  )
+				}}
+			</p>
+		</template>
 		<form
+			v-if="!folded"
 			class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
 			@submit.prevent="submit"
 		>
@@ -51,7 +64,7 @@
 				:disabled="!apiKey.trim() || !provider"
 			/>
 		</form>
-		<p v-if="connecting" class="mt-2 text-p-sm text-ink-gray-6">
+		<p v-if="connecting && !folded" class="mt-2 text-p-sm text-ink-gray-6">
 			{{ __('Checking the key and picking the models. About half a minute.') }}
 		</p>
 		<ErrorMessage class="mt-2" :message="error" />
@@ -76,10 +89,19 @@ const props = defineProps<{
 	chatProvider?: string | null
 	flash?: boolean
 	headingId?: string
+	/** Starts as one line with a Connect button, for pages where the form would crowd the rest. */
+	foldable?: boolean
 }>()
 const emit = defineEmits<{ connected: [] }>()
 
 const headingId = computed(() => props.headingId || 'connect-ai')
+const heading = computed(() =>
+	props.embeddingOnly
+		? __('One more key, for search')
+		: __('Connect an AI provider')
+)
+const opened = ref(false)
+const folded = computed(() => Boolean(props.foldable) && !opened.value)
 const providers = createResource({
 	url: 'lms.lms.ai.api.ai_providers',
 	auto: true,

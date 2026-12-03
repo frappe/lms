@@ -44,13 +44,20 @@
 				<span
 					class="flex min-w-0 items-center gap-1.5 text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
+					<KindBadge
+						v-if="course.kind"
+						kind="course"
+						size="sm"
+						class="normal-case tracking-normal"
+					/>
 					<Badge
 						v-if="course.example"
 						theme="gray"
+						size="sm"
 						:label="__('Example')"
 						class="normal-case tracking-normal"
 					/>
-					<span v-else-if="course.category" class="truncate">
+					<span v-if="course.category" class="truncate">
 						{{ course.category }}
 					</span>
 				</span>
@@ -107,6 +114,7 @@ import { safeUrl } from '@/utils/safeUrl'
 import CardLink from '@/components/CardLink.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import CardInstructors from '@/components/CardInstructors.vue'
+import KindBadge from '@/components/Home/KindBadge.vue'
 
 const { user } = sessionStore()
 
