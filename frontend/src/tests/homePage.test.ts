@@ -48,7 +48,6 @@ const dayjs = (await import('dayjs')).default
 
 const stubs = {
 	RouterLink: RouterLinkStub,
-	AISetupNotice: { template: '<div />' },
 	AdminWelcome: {
 		name: 'AdminWelcome',
 		template: '<div data-test="admin-welcome" />',

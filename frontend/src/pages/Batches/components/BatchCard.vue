@@ -11,7 +11,9 @@
 
 		<!-- First visually, after the title in reading and tab order. -->
 		<div class="order-first flex min-h-6 items-center justify-between gap-2">
+			<Badge v-if="batch.example" theme="gray" :label="__('Example')" />
 			<span
+				v-else
 				class="truncate text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
 			>
 				{{ batch.category }}

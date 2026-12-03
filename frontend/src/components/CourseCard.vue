@@ -44,7 +44,13 @@
 				<span
 					class="flex min-w-0 items-center gap-1.5 text-p-xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
-					<span v-if="course.category" class="truncate">
+					<Badge
+						v-if="course.example"
+						theme="gray"
+						:label="__('Example')"
+						class="normal-case tracking-normal"
+					/>
+					<span v-else-if="course.category" class="truncate">
 						{{ course.category }}
 					</span>
 				</span>

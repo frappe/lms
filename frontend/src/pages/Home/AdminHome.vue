@@ -4,7 +4,14 @@
 		:example="home.data?.example"
 	/>
 	<div v-else class="mx-auto flex max-w-[1080px] flex-col gap-8">
-		<AISetupNotice class="!mb-0" />
+		<!-- Lumi needs a model for every AI lesson, the examples' included, so this comes first. -->
+		<AiConnect
+			v-if="aiStatus.data && !aiStatus.data.ready"
+			id="connect-ai"
+			:embedding-only="aiStatus.data.embedding_needs_other_key"
+			:chat-provider="aiStatus.data.chat_provider"
+			@connected="aiStatus.reload()"
+		/>
 		<header>
 			<h1 class="text-2xl-semibold text-ink-gray-9">
 				{{ greeting(user.data?.full_name) }}
@@ -29,7 +36,7 @@
 				aria-labelledby="created-by-you"
 				class="min-w-0 flex-[999_1_520px]"
 			>
-				<div class="mb-2 flex items-center justify-between gap-3">
+				<div class="mb-3 flex items-center justify-between gap-3">
 					<h2 id="created-by-you" class="text-lg-semibold text-ink-gray-9">
 						{{
 							ownItems.length ? __('Created by you') : __('Examples to explore')
@@ -39,37 +46,22 @@
 				</div>
 				<div
 					v-if="shown.length"
-					class="divide-y divide-outline-gray-2 border-t border-outline-gray-2"
+					class="grid grid-cols-1 gap-5 pt-1 md:grid-cols-2 lg:grid-cols-3"
 				>
-					<div v-for="item in shown" :key="item.type + item.name">
-						<router-link
+					<template v-for="item in shown" :key="item.type + item.name">
+						<CourseCard
+							v-if="item.type === 'Course' && item.card"
+							:course="{ ...item.card, example: item.example }"
 							:to="item.route"
-							class="-mx-2.5 flex items-center gap-3.5 rounded-5 px-2.5 py-3.5 hover:bg-surface-gray-1"
-						>
-							<div class="flex min-w-0 flex-1 flex-col gap-1">
-								<div class="truncate text-base font-medium text-ink-gray-9">
-									{{ item.title }}
-								</div>
-								<div class="truncate text-p-sm text-ink-gray-6">
-									{{ item.meta }}
-								</div>
-							</div>
-							<div class="flex shrink-0 items-center gap-1.5">
-								<Badge
-									v-if="item.example"
-									theme="gray"
-									size="sm"
-									:label="__('Example')"
-								/>
-								<KindBadge :kind="item.type" size="sm" />
-							</div>
-						</router-link>
-					</div>
+						/>
+						<BatchCard
+							v-else-if="item.type === 'Batch' && item.card"
+							:batch="{ ...item.card, example: item.example }"
+							:to="item.route"
+						/>
+					</template>
 				</div>
-				<p
-					v-else-if="home.fetched"
-					class="border-t border-outline-gray-2 pt-4 text-p-base text-ink-gray-6"
-				>
+				<p v-else-if="home.fetched" class="text-p-base text-ink-gray-6">
 					{{
 						tab === 'drafts'
 							? __('No drafts. Everything you made is published.')
@@ -169,30 +161,21 @@
 				</section>
 			</aside>
 		</div>
-
-		<AiConnect
-			v-if="aiStatus.data && !aiStatus.data.ready"
-			id="connect-ai"
-			:embedding-only="aiStatus.data.embedding_needs_other_key"
-			:chat-provider="aiStatus.data.chat_provider"
-			@connected="aiStatus.reload()"
-		/>
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue'
-import { Badge, createResource, TabButtons } from 'frappe-ui'
-import KindBadge from '@/components/Home/KindBadge.vue'
+import { computed, inject, ref } from 'vue'
+import { createResource, TabButtons } from 'frappe-ui'
+import CourseCard from '@/components/CourseCard.vue'
+import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
 import { profileRoute } from '@/utils/routes'
 import AdminWelcome from '@/pages/Home/AdminWelcome.vue'
-import AISetupNotice from '@/components/AI/AISetupNotice.vue'
 import AiConnect from '@/components/AI/AiConnect.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
 import ResumeCard from '@/pages/Home/ResumeCard.vue'
 import { greeting } from '@/pages/Home/greeting'
-import { useRoute } from 'vue-router'
 
 type Kind = 'Course' | 'Batch'
 type MadeItem = {
@@ -203,6 +186,8 @@ type MadeItem = {
 	published: boolean
 	/** The course or batch setup made, which the admin teaches but did not make. */
 	example: boolean
+	/** The item as its list page's card reads it. */
+	card: Record<string, any> | null
 	route: Record<string, unknown>
 }
 
@@ -212,20 +197,6 @@ const props = defineProps<{
 }>()
 
 const aiStatus = createResource({ url: 'lms.lms.ai.api.ai_status', auto: true })
-// The notice's Connect button points at the card further down this same page.
-const route = useRoute()
-const scrollToConnect = () => {
-	if (route.hash === '#connect-ai')
-		setTimeout(
-			() =>
-				document
-					.getElementById('connect-ai')
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-			300
-		)
-}
-watch(() => route.hash, scrollToConnect)
-onMounted(scrollToConnect)
 const user = inject<any>('$user')
 const dayjs = inject<any>('$dayjs')
 

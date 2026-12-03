@@ -237,6 +237,26 @@ def _popular_courses(limit: int = 3) -> list[dict]:
 	return [details for details in (get_course_details(name) for name in names) if details]
 
 
+# What the batch list card shows.
+BATCH_CARD_FIELDS = [
+	"name",
+	"title",
+	"description",
+	"seat_count",
+	"paid_batch",
+	"amount",
+	"amount_usd",
+	"currency",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"timezone",
+	"published",
+	"category",
+]
+
+
 def _upcoming_batches(limit: int = 3) -> list[dict]:
 	"""Published batches that have not started, in the same shape the batch list cards use."""
 	from lms.lms.utils import get_batch_card_details
@@ -244,23 +264,7 @@ def _upcoming_batches(limit: int = 3) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Batch",
 		filters={"published": 1, "start_date": [">=", nowdate()]},
-		fields=[
-			"name",
-			"title",
-			"description",
-			"seat_count",
-			"paid_batch",
-			"amount",
-			"amount_usd",
-			"currency",
-			"start_date",
-			"end_date",
-			"start_time",
-			"end_time",
-			"timezone",
-			"published",
-			"category",
-		],
+		fields=BATCH_CARD_FIELDS,
 		order_by="start_date asc",
 		limit=limit,
 	)
@@ -289,6 +293,8 @@ def admin_home() -> dict:
 
 
 def _made_courses(user: str) -> list[dict]:
+	from lms.lms.utils import build_course_details
+
 	names = _taught_by(user, "LMS Course")
 	if not names:
 		return []
@@ -324,6 +330,8 @@ def _made_courses(user: str) -> list[dict]:
 				meta,
 				{"name": "CourseDetail", "params": {"courseName": row.name}},
 				example=row.name == demo,
+				# The author's own run through it, from Student view, is not progress to show here.
+				card=build_course_details(row.name) | {"membership": None},
 			)
 		)
 	return items
@@ -336,8 +344,11 @@ def _made_batches(user: str) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Batch",
 		filters={"name": ["in", list(names)]},
-		fields=["name", "title", "published", "modified", "start_date", "end_date"],
+		fields=[*BATCH_CARD_FIELDS, "modified"],
 	)
+	from lms.lms.utils import get_batch_card_details
+
+	cards = {card.name: card for card in get_batch_card_details(rows)}
 	today = getdate(nowdate())
 	demo = demo_batch()
 	items = []
@@ -369,6 +380,7 @@ def _made_batches(user: str) -> list[dict]:
 				meta,
 				{"name": "BatchDetail", "params": {"batchName": row.name}},
 				example=row.name == demo,
+				card=cards.get(row.name),
 			)
 		)
 	return items
@@ -417,8 +429,9 @@ def _example_course(lessons: int = 3) -> dict | None:
 	}
 
 
-def _made(kind, row, published, meta, route, example=False) -> dict:
-	"""`example` marks the course and batch setup made, which the admin teaches but did not make."""
+def _made(kind, row, published, meta, route, example=False, card=None) -> dict:
+	"""`example` marks the course and batch setup made, which the admin teaches but did not make.
+	`card` is the item in the shape its list page's card reads."""
 	return {
 		"type": kind,
 		"name": row.name,
@@ -428,4 +441,5 @@ def _made(kind, row, published, meta, route, example=False) -> dict:
 		"modified": row.modified,
 		"route": route,
 		"example": example,
+		"card": card,
 	}
