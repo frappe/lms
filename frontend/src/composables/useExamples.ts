@@ -39,9 +39,20 @@ export function useExamples(canBuild: () => boolean) {
 	)
 	// Making a course of their own happens elsewhere, so ask again on each visit to an example.
 	watch(onExample, (now) => now && resource.fetched && resource.fetch())
+	const onExampleBatch = computed(() =>
+		Boolean(batch.value && route.params.batchName === batch.value)
+	)
 	const hasOwnCourse = computed(() => Boolean(resource.data?.has_own_course))
 	const isExampleCourse = (name?: string) =>
 		Boolean(name && course.value === name)
 	const isExampleBatch = (name?: string) => Boolean(name && batch.value === name)
-	return { course, batch, onExample, hasOwnCourse, isExampleCourse, isExampleBatch }
+	return {
+		course,
+		batch,
+		onExample,
+		onExampleBatch,
+		hasOwnCourse,
+		isExampleCourse,
+		isExampleBatch,
+	}
 }

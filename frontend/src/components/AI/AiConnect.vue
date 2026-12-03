@@ -1,7 +1,7 @@
 <template>
 	<section
 		:aria-labelledby="headingId"
-		class="rounded-8 border border-outline-gray-2 bg-surface-base p-5 shadow-sm transition-shadow"
+		class="rounded-6 bg-surface-gray-1 px-5 py-4"
 		:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
 	>
 		<h2 :id="headingId" class="text-lg-semibold text-ink-gray-9">

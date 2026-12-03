@@ -12,6 +12,7 @@
 				v-model:shown="makeItMineShown"
 				:user="userResource.data.name"
 				:onExample="onExample && !hasOwnCourse"
+				:onBatch="onExampleBatch"
 			/>
 			<ContinueCoursePanel
 				v-if="canHaveDraft && !makeItMineShown"
@@ -58,7 +59,9 @@ const canHaveDraft = computed(() => {
 })
 
 // The example course and batch offer to become the admin's own, in ContinueCoursePanel's corner.
-const { onExample, hasOwnCourse } = useExamples(() => canHaveDraft.value)
+const { onExample, onExampleBatch, hasOwnCourse } = useExamples(
+	() => canHaveDraft.value
+)
 const makeItMineShown = ref(false)
 
 // The Help panel is the sidebar's, and is gone with the sidebar on the layouts
