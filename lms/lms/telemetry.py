@@ -37,7 +37,8 @@ def _existing(doctype: str, name: str | None) -> str | None:
 
 def forget_demo_batch(batch: str) -> None:
 	"""A deleted sample batch frees its name, and a real batch that takes it is not the sample."""
-	if batch == demo_batch():
+	# Read as saved: this runs after the delete, when `demo_batch` already finds no record.
+	if batch == frappe.db.get_default(DEMO_BATCH_KEY):
 		frappe.db.set_default(DEMO_BATCH_KEY, None)
 
 

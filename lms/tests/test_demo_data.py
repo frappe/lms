@@ -99,6 +99,27 @@ class TestDemoData(BaseTestUtils):
 		self.assertTrue(frappe.db.exists("User", self.real_user.name))
 		self.assertIsNone(demo_course())
 
+	def _real_batch_with_the_demo_title(self):
+		instructor = self._create_user(
+			"cohort.lead@example.com", "Cohort", "Lead", ["Moderator"], "System User"
+		)
+		course = self._create_course(title="Real Cohort Course", instructor=instructor.name)
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Batch",
+				"title": phishing.BATCH_TITLE,
+				"description": "A cohort of our own.",
+				"batch_details": "<p>A cohort of our own.</p>",
+				"start_date": frappe.utils.add_days(frappe.utils.today(), 7),
+				"end_date": frappe.utils.add_days(frappe.utils.today(), 37),
+				"start_time": "10:00:00",
+				"end_time": "11:00:00",
+				"timezone": "Asia/Kolkata",
+				"instructors": [{"instructor": instructor.name}],
+				"courses": [{"course": course.name}],
+			}
+		).insert()
+
 	def test_clear_demo_data_keeps_a_real_batch_with_the_demo_title(self):
 		"""A real batch may share the demo batch's title, say a copy of it; only the demo goes."""
 		course = self._create_course(title="Real Cohort Course", instructor=self.admin.name)
@@ -112,7 +133,7 @@ class TestDemoData(BaseTestUtils):
 		self.assertTrue(frappe.db.exists("LMS Batch", real.name))
 
 	def test_deleting_the_demo_batch_forgets_it(self):
-		create_demo_data()
+		self._create()
 		frappe.delete_doc("LMS Batch", demo_batch())
 
 		self.assertIsNone(demo_batch())
@@ -120,7 +141,7 @@ class TestDemoData(BaseTestUtils):
 	def test_clear_demo_data_keeps_a_real_batch_that_took_the_demo_batch_name(self):
 		"""A batch is named after its title, so a real one made after the sample was deleted
 		gets the sample's name."""
-		create_demo_data()
+		self._create()
 		name = demo_batch()
 		frappe.delete_doc("LMS Batch", name)
 		real = self._real_batch_with_the_demo_title()

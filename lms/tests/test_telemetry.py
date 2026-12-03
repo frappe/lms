@@ -3,6 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.cache_manager import clear_defaults_cache
 
+from lms.demo import phishing
 from lms.lms import telemetry
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -102,16 +103,6 @@ class TestTelemetry(BaseTestUtils):
 		)
 		return batch.insert()
 
-	def _demo_batch(self, course):
-		"""The sample batch as setup leaves it: made with nothing sent, then kept by name."""
-		frappe.flags.in_lms_demo = True
-		try:
-			batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
-		finally:
-			frappe.flags.in_lms_demo = False
-		frappe.db.set_default(telemetry.DEMO_BATCH_KEY, batch.name)
-		return batch
-
 	def test_a_course_is_followed_from_draft_to_unpublished(self):
 		course = self._course()
 		self.assertEqual(self._events(), ["course_created"])
@@ -167,7 +158,7 @@ class TestTelemetry(BaseTestUtils):
 		self._demo_batch(course)
 		self.capture.reset_mock()
 
-		batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
+		batch = self._batch(course, phishing.BATCH_TITLE)
 		self._create_batch_enrollment(self.learner.name, batch.name)
 
 		batch_events = [event for event in self._events() if "batch" in event]

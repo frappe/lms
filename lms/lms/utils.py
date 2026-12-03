@@ -1699,13 +1699,18 @@ def get_batch_categories(filters: dict | None = None) -> list:
 	update_batch_filters(filters)
 	restrict_to_published(filters, self_scoped)
 	# Today's batches fall in a tab by the time of day, as the list settles them.
-	rows = frappe.get_all(
-		"LMS Batch",
-		filters={**filters, "category": ["is", "set"]},
-		fields=["category", "start_date", "start_time", "end_date", "end_time"],
-		limit_page_length=0,
+	conditions = exclude_batches_the_clock_decides(filters)
+	if isinstance(conditions, dict):
+		conditions = as_filter_conditions(conditions)
+	return category_options(
+		frappe.get_all(
+			"LMS Batch",
+			filters=[*conditions, ["category", "is", "set"]],
+			pluck="category",
+			distinct=True,
+			limit_page_length=0,
+		)
 	)
-	return category_options([row.category for row in filter_batches_based_on_start_time(rows, filters)])
 
 
 def get_published_categories(doctype: str) -> list:
