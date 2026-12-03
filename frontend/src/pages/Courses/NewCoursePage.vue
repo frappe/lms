@@ -112,6 +112,7 @@ import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import NewAICourse from '@/components/Courses/NewAICourse.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
 import { useCourseDraft } from '@/composables/useCourseDraft'
+import { useSettings } from '@/stores/settings'
 import { canCreateCourse } from '@/utils'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
@@ -178,7 +179,9 @@ const onAICourseCreated = (name: string) =>
 // account, never an instructor.
 const creator = user.data?.name
 const form = useCourseDraft(
-	creator && creator !== 'Administrator' ? creator : null
+	creator && creator !== 'Administrator' ? creator : null,
+	undefined,
+	useSettings().settings.data?.primary_currency
 )
 
 const writeItYourself = () => {

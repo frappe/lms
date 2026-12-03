@@ -6,7 +6,7 @@
 			heading
 			:count="4"
 			:lines="3"
-			columns="@lg:grid-cols-2 @4xl:grid-cols-4"
+			columns="@lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 			:empty="needsProvider"
 		/>
 		<template v-if="liveClasses.data?.length">
@@ -42,7 +42,7 @@
 		</template>
 		<div
 			v-if="liveClasses.data?.length"
-			class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-5 mt-5"
+			class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5 mt-5"
 		>
 			<div
 				v-for="cls in liveClasses.data"
@@ -233,7 +233,9 @@ const liveClasses = createListResource({
 		'batch_name',
 		'invite_status',
 	],
-	orderBy: 'date',
+	// Every class, in time order: nothing pages this list.
+	orderBy: 'date asc, time asc',
+	pageLength: 500,
 	auto: true,
 })
 

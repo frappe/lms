@@ -11,6 +11,8 @@ from frappe.model.document import Document
 from frappe.utils import cint, comma_and, escape_html, flt, today
 
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
+from lms.lms.people import PeopleTable
+from lms.lms.pricing import get_primary_currency, validate_prices
 
 from ...utils import (
 	generate_slug,
@@ -43,16 +45,22 @@ ICON_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 class LMSCourse(Document):
+	def before_insert(self):
+		# Frappe fills an unset currency with the system default; a free one starts in the primary.
+		if not (self.paid_course or self.paid_certificate):
+			self.currency = get_primary_currency()
+
 	def validate(self):
 		self.validate_published()
 		self.warn_quizzes_without_questions()
 		self.validate_instructors()
-		self.validate_duplicate_instructors()
+		PeopleTable(self).sync()
 		self.validate_video_link()
 		self.validate_status()
 		self.validate_payments_app()
 		self.validate_certification()
 		self.validate_amount_and_currency()
+		validate_prices(self, self.course_price, self.currency)
 		validate_attachable_file(self, "image")
 		self.image = validate_image(self.image)
 		self.validate_card_gradient()
@@ -84,15 +92,6 @@ class LMSCourse(Document):
 		if self.is_new() and not self.instructors:
 			self.append("instructors", {"instructor": self.owner})
 
-	def validate_duplicate_instructors(self):
-		instructors = [row.instructor for row in self.instructors]
-		duplicates = {instructor for instructor in instructors if instructors.count(instructor) > 1}
-		if len(duplicates):
-			full_name = frappe.db.get_value("User", next(iter(duplicates)), "full_name")
-			frappe.throw(
-				_("Instructor {0} has already been added to this course.").format(frappe.bold(full_name))
-			)
-
 	def validate_video_link(self):
 		# Store video_link exactly as entered: a YouTube/Vimeo link or an uploaded
 		# file path. The frontend normalizes links for rendering (it handles full
@@ -117,14 +116,17 @@ class LMSCourse(Document):
 				)
 
 	def validate_certification(self):
-		if self.enable_certification and self.paid_certificate:
-			frappe.throw(_("A course cannot have both paid certificate and certificate of completion."))
+		if (self.paid_certificate or self.evaluation) and not self.enable_certification:
+			frappe.throw(_("Turn on the certificate to sell it or to evaluate learners for it."))
 
-		if self.paid_certificate and not self.evaluator:
-			frappe.throw(_("Evaluator is required for paid certificates."))
+		if self.paid_certificate and self.paid_course:
+			frappe.throw(_("A paid course includes its certificate, so it cannot be sold separately."))
 
-		if self.paid_certificate and not self.timezone:
-			frappe.throw(_("Timezone is required for paid certificates."))
+		if self.evaluation and not self.evaluator:
+			frappe.throw(_("Add a Grader under People to turn on evaluation."))
+
+		if self.evaluation and not self.timezone:
+			frappe.throw(_("Timezone is required for evaluations."))
 
 	def validate_amount_and_currency(self):
 		if self.paid_course and (cint(self.course_price) <= 0 or not self.currency):

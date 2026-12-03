@@ -35,6 +35,12 @@ def _existing(doctype: str, name: str | None) -> str | None:
 	return name if name and frappe.db.exists(doctype, name) else None
 
 
+def forget_demo_batch(batch: str) -> None:
+	"""A deleted sample batch frees its name, and a real batch that takes it is not the sample."""
+	if batch == demo_batch():
+		frappe.db.set_default(DEMO_BATCH_KEY, None)
+
+
 def tracking() -> bool:
 	if frappe.flags.in_lms_demo or frappe.flags.in_install or frappe.flags.in_migrate:
 		return False

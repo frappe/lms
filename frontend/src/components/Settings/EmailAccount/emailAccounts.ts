@@ -38,14 +38,17 @@ import type {
 
 declare global {
 	interface Window {
-		__?: (text: string) => string
+		__?: (text: string, replacements?: string[]) => string
 	}
 }
 
 // The field arrays below are built at import time, which can run before the
 // translation plugin installs `__`. Resolve lazily and fall back to the raw
 // string so importing this module never throws.
-const __ = (txt: string): string => (window.__ ? window.__(txt) : txt)
+const __ = (txt: string, replacements: string[] = []): string =>
+	window.__
+		? window.__(txt, replacements)
+		: txt.replace(/{(\d+)}/g, (match, index) => replacements[index] ?? match)
 
 export const DOCTYPE = 'Email Account'
 

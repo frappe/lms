@@ -1,7 +1,12 @@
 import { test, expect } from "./fixtures";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { button, deleteLeftovers, waitForApiCall } from "./helpers";
+import {
+	addCategory,
+	button,
+	deleteLeftovers,
+	waitForApiCall,
+} from "./helpers";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -56,6 +61,7 @@ test.describe("Course Creation", () => {
 		// edited in place, saved once with Save.
 		const main = page.getByRole("main");
 		await main.getByRole("textbox", { name: "Course title" }).fill(courseTitle);
+		await addCategory(page);
 
 		// The page pre-fills the signed-in user as instructor; the course does
 		// not save without one.

@@ -132,7 +132,7 @@
 					strong
 				/>
 				<div
-					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4 gap-5"
+					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<CardSkeleton v-for="i in 4" :key="i" image :lines="4" footer />
 				</div>
@@ -146,7 +146,7 @@
 					{{ __('Coming soon') }}
 				</h2>
 				<div
-					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4 gap-5"
+					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<CourseCard
 						v-for="course in upcomingCourses.data"
@@ -383,6 +383,7 @@ const updateCourses = () => {
 	courses.list.abort()
 	courses.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: sortOptions.find((option) => option.value === sort.value).orderBy,
 	})
 	reloadCourses()

@@ -567,8 +567,9 @@ class TestStaffRule(FrappeTestCase):
 		cls.users["disabled"].add_roles("Moderator")
 		frappe.db.set_value("User", cls.users["disabled"].name, "enabled", 0)
 
-		cls.course_doc = frappe.get_doc("LMS Course", cls.course)
-		cls.course_doc.append("instructors", {"instructor": cls.users["instructor"].name})
+		# Tagged the way older data is: People now refuses a role-less instructor, but
+		# such rows survive the migration, and these cases are about exactly them.
+		_tag_legacy_instructor("LMS Course", cls.course, cls.users["instructor"].name)
 		# The other per-record tagging: LMS Course.evaluator links Course Evaluator.
 		# A different user from the platform-role evaluator, so a test naming one
 		# cannot pass by accident on the other.
@@ -576,9 +577,9 @@ class TestStaffRule(FrappeTestCase):
 		frappe.get_doc(
 			{"doctype": "Course Evaluator", "evaluator": cls.users["assigned_evaluator"].name}
 		).insert(ignore_permissions=True)
-		cls.course_doc.evaluator = cls.users["assigned_evaluator"].name
-		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
-		cls.course_doc.save(ignore_permissions=True)
+		frappe.db.set_value(
+			"LMS Course", cls.course, "evaluator", cls.users["assigned_evaluator"].name, update_modified=False
+		)
 
 	def _rule(self, **kwargs) -> dict:
 		base = {
@@ -822,10 +823,14 @@ class TestStaffScopedToABatch(FrappeTestCase):
 				"start_time": "09:00:00",
 				"end_time": "10:00:00",
 				"timezone": "Asia/Kolkata",
-				"instructors": [{"instructor": cls.instructor.name}],
-				"courses": [{"course": cls.course, "evaluator": cls.evaluator.name}],
+				"instructors": [{"instructor": "Administrator"}],
+				"courses": [{"course": cls.course}],
 			}
 		).insert()
+		# Tagged the way older data is, as in TestStaffRule: both users hold no LMS role.
+		frappe.db.delete("Course Instructor", {"parent": cls.batch.name, "parenttype": "LMS Batch"})
+		_tag_legacy_instructor("LMS Batch", cls.batch.name, cls.instructor.name)
+		frappe.db.set_value("Batch Course", cls.batch.courses[0].name, "evaluator", cls.evaluator.name)
 		cls.elsewhere = frappe.get_doc(
 			{
 				"doctype": "LMS Batch",
@@ -1002,3 +1007,15 @@ class TestGetRavenSetup(UnitTestCase):
 			frappe.get_hooks = real_get_hooks
 
 		self.assertEqual(seen, [["System Manager", "Moderator"]])
+
+
+def _tag_legacy_instructor(doctype: str, name: str, user: str) -> None:
+	frappe.get_doc(
+		{
+			"doctype": "Course Instructor",
+			"parent": name,
+			"parenttype": doctype,
+			"parentfield": "instructors",
+			"instructor": user,
+		}
+	).db_insert()

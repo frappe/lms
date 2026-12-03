@@ -9,7 +9,7 @@
 			</span>
 		</div>
 		<div
-			class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4 gap-5"
+			class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 		>
 			<div
 				v-for="name in modelValue"

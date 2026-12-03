@@ -14,6 +14,7 @@ import { computed, inject, reactive } from 'vue'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import BatchOverview from '@/pages/Batches/BatchOverview.vue'
 import { useBatchDraft } from '@/pages/Batches/composables/useBatchDraft'
+import { useSettings } from '@/stores/settings'
 import type { BatchDetails, Resource, SessionUser } from '@/types'
 
 const user = inject<SessionUser>('$user')!
@@ -29,7 +30,10 @@ const canCreate = computed<boolean>(() => {
 	)
 })
 
-const form = useBatchDraft()
+const form = useBatchDraft(
+	undefined,
+	useSettings().settings.data?.primary_currency
+)
 
 const batch = reactive({
 	data: computed(

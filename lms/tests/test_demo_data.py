@@ -111,6 +111,25 @@ class TestDemoData(BaseTestUtils):
 
 		self.assertTrue(frappe.db.exists("LMS Batch", real.name))
 
+	def test_deleting_the_demo_batch_forgets_it(self):
+		create_demo_data()
+		frappe.delete_doc("LMS Batch", demo_batch())
+
+		self.assertIsNone(demo_batch())
+
+	def test_clear_demo_data_keeps_a_real_batch_that_took_the_demo_batch_name(self):
+		"""A batch is named after its title, so a real one made after the sample was deleted
+		gets the sample's name."""
+		create_demo_data()
+		name = demo_batch()
+		frappe.delete_doc("LMS Batch", name)
+		real = self._real_batch_with_the_demo_title()
+		self.assertEqual(real.name, name)
+
+		clear_demo_data()
+
+		self.assertTrue(frappe.db.exists("LMS Batch", real.name))
+
 	def test_setup_can_run_again_on_a_site_that_kept_its_sample_course(self):
 		self._create()
 		user, course = frappe.session.user, demo_course()

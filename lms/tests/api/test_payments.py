@@ -131,10 +131,9 @@ class TestPaymentLink(BaseTestUtils):
 		)
 
 	def _buy_course_billed_to(self, billing_country, country):
-		for field, value in (("apply_gst", 1), ("show_usd_equivalent", 0)):
-			original = frappe.db.get_single_value("LMS Settings", field)
-			frappe.db.set_single_value("LMS Settings", field, value)
-			self.addCleanup(frappe.db.set_single_value, "LMS Settings", field, original)
+		original = frappe.db.get_single_value("LMS Settings", "apply_gst")
+		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
+		self.addCleanup(frappe.db.set_single_value, "LMS Settings", "apply_gst", original)
 
 		frappe.call(
 			payments_module.get_payment_link,
@@ -180,10 +179,9 @@ class TestPaymentLink(BaseTestUtils):
 	def test_the_summary_takes_currency_and_gst_from_one_country(self):
 		"""A buyer billed in India whose profile says Nepal is charged INR, so GST
 		applies too. GST used to read the profile while the currency read the address."""
-		for field, value in (("apply_gst", 1), ("show_usd_equivalent", 0)):
-			original = frappe.db.get_single_value("LMS Settings", field)
-			frappe.db.set_single_value("LMS Settings", field, value)
-			self.addCleanup(frappe.db.set_single_value, "LMS Settings", field, original)
+		original = frappe.db.get_single_value("LMS Settings", "apply_gst")
+		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
+		self.addCleanup(frappe.db.set_single_value, "LMS Settings", "apply_gst", original)
 		buyer = self._create_user(
 			f"gst-buyer-{frappe.generate_hash(length=6)}@example.com", "Gst", "Buyer", ["LMS Student"]
 		)

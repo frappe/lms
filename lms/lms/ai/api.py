@@ -356,10 +356,10 @@ def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def example_copy_state(course: str, batch: str | None = None) -> dict:
-	from lms.lms.utils import can_modify_batch
+	from lms.lms.permissions import can_instruct_batch
 
 	_require_builder(course)
-	if batch and not can_modify_batch(batch):
+	if batch and not can_instruct_batch(batch):
 		frappe.throw(_("Only the people who run this batch can change it."), frappe.PermissionError)
 	return example.state(course, batch)
 

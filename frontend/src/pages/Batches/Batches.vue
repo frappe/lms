@@ -248,6 +248,7 @@ const updateBatches = () => {
 	loadCategories(filters.value)
 	batches.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: orderBy.value,
 	})
 	batches.reload()

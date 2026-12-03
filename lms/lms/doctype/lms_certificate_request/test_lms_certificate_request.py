@@ -34,7 +34,11 @@ class TestLMSCertificateRequest(MemberOwnershipTestMixin, BaseTestUtils):
 		)
 		cls.course = cls._create_course()
 		# A learner's request takes the course's evaluator; naming another is refused.
-		frappe.db.set_value("LMS Course", cls.course.name, "evaluator", cls.evaluator_user.name)
+		frappe.db.set_value(
+			"LMS Course",
+			cls.course.name,
+			{"evaluator": cls.evaluator_user.name, "enable_certification": 1, "evaluation": 1},
+		)
 		# A learner books an evaluation only for a course they are enrolled in.
 		cls._create_enrollment(cls.student_a.name, cls.course.name)
 		cls._create_enrollment(cls.student_b.name, cls.course.name)
@@ -75,7 +79,11 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 		cls._create_evaluator(cls.evaluator_user.name)
 		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
 		cls.course = cls._create_course(title="Calendar Event Course")
-		frappe.db.set_value("LMS Course", cls.course.name, "evaluator", cls.evaluator_user.name)
+		frappe.db.set_value(
+			"LMS Course",
+			cls.course.name,
+			{"evaluator": cls.evaluator_user.name, "enable_certification": 1, "evaluation": 1},
+		)
 
 		google_settings = frappe.get_doc("Google Settings")
 		google_settings.update({"enable": 1, "client_id": "test-client-id", "client_secret": "test-secret"})

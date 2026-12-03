@@ -78,30 +78,30 @@ class IntegrationTestLMSCoupon(IntegrationTestCase):
 
 	def test_apply_fixed_amount_coupon(self):
 		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=200)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000)
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
 		self.assertEqual(discount, 200)
 		self.assertEqual(subtotal, 800)
 
 	def test_apply_fixed_amount_coupon_covering_full_price(self):
 		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=1000)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000)
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
 		self.assertEqual(discount, 1000)
 		self.assertEqual(subtotal, 0)
 
 	def test_apply_fixed_amount_coupon_larger_than_price(self):
 		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=1500)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000)
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
 		self.assertEqual(discount, 1000)
 		self.assertEqual(subtotal, 0)
 
 	def test_apply_negative_fixed_amount_coupon(self):
 		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=-200)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000)
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
 		self.assertEqual(discount, 0)
 		self.assertEqual(subtotal, 1000)
 
 	def test_apply_percentage_coupon(self):
 		coupon = self._make_coupon("Percentage", percentage_discount=25)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000)
+		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
 		self.assertEqual(discount, 250)
 		self.assertEqual(subtotal, 750)

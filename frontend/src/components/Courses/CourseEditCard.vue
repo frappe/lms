@@ -74,6 +74,7 @@
 							? course.data?.passing_score
 							: null
 					"
+					:evaluated="Boolean(doc.evaluation)"
 				/>
 			</div>
 		</div>
@@ -93,23 +94,16 @@ import PriceField from '@/components/InlineEdit/PriceField.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import type { CourseDetails, Resource } from '@/types'
+import { certificateOffer } from '@/utils/courseForm'
 
 /** The enrol card as instructors edit it: learners see the same card. */
 defineProps<{ course: Resource<CourseDetails | null> }>()
 
-const {
-	resource,
-	isMissing,
-	certificate: kind,
-	needsPaymentsApp,
-	setField,
-	setPaidCourse,
-} = useCourseOffer()
+const { resource, isMissing, needsPaymentsApp, setField, setPaidCourse } =
+	useCourseOffer()
 
 const doc = computed(() => resource.doc!)
 const thumbnailOpen = ref<boolean>(false)
 
-const certificate = computed<'free' | 'paid' | null>(() =>
-	kind.value === 'none' ? null : kind.value
-)
+const certificate = computed(() => certificateOffer(doc.value))
 </script>

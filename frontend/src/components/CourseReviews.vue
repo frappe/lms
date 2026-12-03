@@ -22,7 +22,7 @@
 		<CardGridSkeleton
 			v-if="isReviewsPending"
 			:count="3"
-			columns="@2xl:grid-cols-2"
+			columns="@2xl:grid-cols-2 @4xl:grid-cols-3"
 		/>
 		<CourseReviewSummary
 			v-else-if="ratings.length"
@@ -46,7 +46,7 @@
 
 		<div
 			v-if="visibleReviews.length"
-			class="grid grid-cols-1 gap-4 @2xl:grid-cols-2"
+			class="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3"
 		>
 			<article
 				v-for="review in visibleReviews"
