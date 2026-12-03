@@ -45,25 +45,6 @@
 						/>
 					</template>
 				</SettingRow>
-				<SettingRow
-					:label="__('Repeats')"
-					:summary="__('Ask them to take it again')"
-				>
-					<template #control>
-						<FormControl
-							type="select"
-							variant="outline"
-							class="w-full sm:w-52"
-							:aria-label="__('Repeats')"
-							:options="[
-								{ label: __('Never'), value: 'Once' },
-								{ label: __('Every year'), value: 'Yearly' },
-							]"
-							:modelValue="ai.recurrence"
-							@update:modelValue="(v: string) => save({ recurrence: v })"
-						/>
-					</template>
-				</SettingRow>
 			</SettingsGroup>
 
 			<SettingsGroup :title="__('Teaching')" icon="lucide-sparkles">
