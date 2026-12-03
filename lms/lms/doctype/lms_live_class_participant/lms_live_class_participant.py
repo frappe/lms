@@ -18,11 +18,12 @@ def has_full_read(user: str) -> bool:
 
 
 def has_permission(doc, ptype="read", user=None):
-	"""Anyone else reads the attendance of classes in batches they author, and changes none."""
+	"""Anyone else reads the attendance of classes in batches they author, and changes none.
+	ptype None is Frappe's full permission map; DocPerm still limits it to read."""
 	user = user or frappe.session.user
 	if has_full_read(user):
 		return True
-	if ptype not in ("read", "select"):
+	if ptype not in ("read", "select", None):
 		return False
 	return can_author_batch(frappe.db.get_value("LMS Live Class", doc.live_class, "batch_name"), user=user)
 
