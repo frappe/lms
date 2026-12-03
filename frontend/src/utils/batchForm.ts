@@ -1,10 +1,12 @@
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import { hasText, type MissingField } from '@/utils/courseForm'
 
-// Client-side mirror of LMS Batch's mandatory fields (lms_batch.json `reqd`).
+// Client-side mirror of LMS Batch's mandatory fields (lms_batch.json `reqd`), and the category
+// the forms require without the doctype doing so, so batches saved without one still load.
 type BatchFields = Pick<
 	LMSBatch,
 	| 'title'
+	| 'category'
 	| 'start_date'
 	| 'end_date'
 	| 'start_time'
@@ -31,6 +33,7 @@ export function missingBatchFields(
 	if (!doc) return []
 	const required: [string, string, unknown][] = [
 		['title', __('title'), doc.title],
+		['category', __('category'), doc.category],
 		['instructors', __('instructors'), instructors.length ? 'set' : ''],
 		['description', __('short description'), doc.description],
 		['dates', __('dates'), doc.start_date && doc.end_date],

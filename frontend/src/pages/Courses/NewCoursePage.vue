@@ -15,6 +15,7 @@ import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
 import { chaptersToCreate, useCourseDraft } from '@/composables/useCourseDraft'
+import { useSettings } from '@/stores/settings'
 import { canCreateCourse } from '@/utils'
 import { seesOnboarding } from '@/utils/onboarding'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
@@ -27,7 +28,8 @@ const { updateOnboardingStep } = useOnboarding('learning')
 const creator = user.data?.name
 const form = useCourseDraft(
 	creator && creator !== 'Administrator' ? creator : null,
-	onCreated
+	onCreated,
+	useSettings().settings.data?.primary_currency
 )
 
 function onCreated(name: string): void {

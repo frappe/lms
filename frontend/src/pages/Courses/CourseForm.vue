@@ -14,6 +14,14 @@
 
 		<CoursePublishSettings />
 
+		<PeopleGroup
+			:modelValue="form.resource.doc.people ?? []"
+			doctype="LMS Course"
+			:name="form.resource.doc.name"
+			:owner="form.resource.doc.owner"
+			@update:modelValue="(rows) => setField('people', rows)"
+		/>
+
 		<SettingsGroup :title="__('Search and sharing')" icon="lucide-search">
 			<SettingField
 				v-model="form.meta.description"
@@ -93,6 +101,7 @@ import { injectCourseForm } from '@/composables/useRecordForm'
 import { computed, inject } from 'vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import CourseThumbnailPicker from '@/components/InlineEdit/CourseThumbnailPicker.vue'
+import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingsPage from '@/components/InlineEdit/SettingsPage.vue'

@@ -18,7 +18,12 @@
 			class="flex flex-wrap items-center gap-x-3 gap-y-2 text-ink-gray-7"
 			:class="doc && '-my-0.5'"
 		>
-			<CategoryField v-if="doc" v-model="doc.category" class="-mx-2" />
+			<CategoryField
+				v-if="doc"
+				v-model="doc.category"
+				class="-mx-2"
+				:missing="form?.isMissing('category')"
+			/>
 			<span
 				v-else-if="batch.category"
 				class="flex items-center gap-1.5 font-medium"
@@ -27,14 +32,13 @@
 				{{ batch.category }}
 			</span>
 			<span
-				v-if="doc || batch.category || batch.instructors?.length"
+				v-if="hasCategory && hasInstructors"
 				class="lucide-dot hidden @xl:block size-5"
 			/>
 			<InstructorsField
-				v-if="doc && form && batch.can_change_instructors"
+				v-if="editsInstructors"
 				v-model="form.instructors.value"
-				memberRole="batch_evaluator"
-				:roles="['Moderator', 'Course Creator', 'Batch Evaluator']"
+				doctype="LMS Batch"
 				class="-mx-2"
 				:missing="form.isMissing('instructors')"
 			/>
@@ -43,7 +47,10 @@
 				:instructors="batch.instructors"
 			/>
 			<template v-if="batch.student_count">
-				<span class="lucide-dot hidden @xl:block size-5" />
+				<span
+					v-if="hasCategory || hasInstructors"
+					class="lucide-dot hidden @xl:block size-5"
+				/>
 				<span class="flex items-center gap-1.5">
 					<span class="lucide-users-round size-4" />
 					{{ __('{0} enrolled').format(batch.student_count) }}
@@ -71,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import CourseInstructors from '@/components/CourseInstructors.vue'
 import CategoryField from '@/components/InlineEdit/CategoryField.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
@@ -80,11 +87,20 @@ import type { BatchForm } from '@/pages/Batches/composables/useBatchForm'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 
 /** Title, meta row and short description: inline fields when `doc` is set. */
-defineProps<{
+const props = defineProps<{
 	batch: Record<string, any>
 	doc: LMSBatch | null
 	form: BatchForm | null
 }>()
+
+// A dot goes only between two facts, never first.
+const hasCategory = computed(() => Boolean(props.doc || props.batch.category))
+const editsInstructors = computed(() =>
+	Boolean(props.doc && props.form && props.batch.can_change_instructors)
+)
+const hasInstructors = computed(
+	() => editsInstructors.value || Boolean(props.batch.instructors?.length)
+)
 
 const descriptionField = useTemplateRef<{ focus: () => void }>(
 	'descriptionField'

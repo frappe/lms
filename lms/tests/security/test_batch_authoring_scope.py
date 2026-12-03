@@ -30,9 +30,13 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		hash = frappe.generate_hash(length=6)
-		cls.instructor = cls._create_user(f"bas-inst-{hash}@example.com", "Ina", "Instr", ["Batch Evaluator"])
+		cls.instructor = cls._create_user(
+			f"bas-inst-{hash}@example.com", "Ina", "Instr", ["Batch Evaluator", "Course Creator"]
+		)
 		cls.evaluator = cls._create_user(f"bas-eval-{hash}@example.com", "Eva", "Eval", ["Batch Evaluator"])
-		cls.outsider = cls._create_user(f"bas-out-{hash}@example.com", "Otto", "Out", ["Batch Evaluator"])
+		cls.outsider = cls._create_user(
+			f"bas-out-{hash}@example.com", "Otto", "Out", ["Batch Evaluator", "Course Creator"]
+		)
 		cls.moderator = cls._create_user(f"bas-mod-{hash}@example.com", "Mia", "Mod", ["Moderator"])
 		cls.student = cls._create_user(f"bas-stu-{hash}@example.com", "Sam", "Stu", ["LMS Student"])
 		cls.course_author = cls._create_user(
@@ -63,7 +67,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 			evaluator=cls.evaluator.name,
 		).name
 		# A separate user: tagged as a Batch Course *evaluator* only, no Course
-		# Instructor row -- the path can_modify_batch() cannot see but
+		# Instructor row -- the path can_instruct_batch() cannot see but
 		# can_author_batch() can. A distinct user from course_author, because
 		# _create_evaluator grants the global Batch Evaluator role as a side
 		# effect and would otherwise stop testing a *scoped* Course Creator.
@@ -146,11 +150,19 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			batch.save()
 
-	def test_tagged_users_and_moderators_can_author_a_batch(self):
-		for user in (self.instructor.name, self.evaluator.name, self.moderator.name):
-			for ptype in AUTHORING:
-				with self.subTest(user=user, ptype=ptype):
-					self.assertTrue(self._can(user, "LMS Batch", self.batch, ptype))
+	def test_editors_and_moderators_can_author_a_batch(self):
+		"""A Grader reads the batch but edits nothing; deleting is the owner's or a Moderator's."""
+		expected = {
+			(self.instructor.name, "write"): True,
+			(self.instructor.name, "delete"): False,
+			(self.evaluator.name, "write"): False,
+			(self.evaluator.name, "delete"): False,
+			(self.moderator.name, "write"): True,
+			(self.moderator.name, "delete"): True,
+		}
+		for (user, ptype), allowed in expected.items():
+			with self.subTest(user=user, ptype=ptype):
+				self.assertEqual(self._can(user, "LMS Batch", self.batch, ptype), allowed)
 
 	def test_an_untagged_evaluator_reads_the_batch_only_while_published(self):
 		frappe.db.set_value("LMS Batch", self.batch, "published", 1)
@@ -184,7 +196,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 	def test_a_tagged_evaluator_cannot_schedule_a_zoom_class(self):
 		frappe.db.set_value("LMS Batch", self.batch, "zoom_account", self.zoom_account)
 		frappe.set_user(self.evaluator.name)
-		with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's instructors"):
+		with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's editors"):
 			self._book_zoom_class(self.batch)
 		self.zoom_requests.request.assert_not_called()
 		self.zoom_requests.post.assert_not_called()
@@ -192,7 +204,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 	def test_a_tagged_evaluator_cannot_schedule_a_google_meet_class(self):
 		frappe.set_user(self.evaluator.name)
 		with patch.object(LMSLiveClass, "create_calendar_event") as calendar_call:
-			with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's instructors"):
+			with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's editors"):
 				lms_batch.create_google_meet_live_class(
 					batch_name=self.batch,
 					google_meet_account="does-not-matter",
@@ -230,13 +242,23 @@ class TestBatchAuthoringScope(BaseTestUtils):
 				self.assertEqual(self._book_zoom_class(self.batch).batch_name, self.batch)
 
 	def test_an_instructor_without_the_create_permission_cannot_schedule_a_class(self):
-		# Listed on the batch, but no role that may create an LMS Live Class.
+		# Listed on the batch, but no role that may create an LMS Live Class: a row from
+		# before People checked eligibility.
 		batch = self._create_batch(
 			course=self.other_course,
-			instructor=self.student.name,
+			instructor=self.instructor.name,
 			title=f"BAS Student Instructor Batch {frappe.generate_hash(length=6)}",
 			evaluator=self.evaluator.name,
 		).name
+		frappe.get_doc(
+			{
+				"doctype": "Course Instructor",
+				"parent": batch,
+				"parenttype": "LMS Batch",
+				"parentfield": "instructors",
+				"instructor": self.student.name,
+			}
+		).db_insert()
 		frappe.db.set_value("LMS Batch", batch, "zoom_account", self.zoom_account)
 		frappe.set_user(self.student.name)
 		self.assertFalse(get_batch_details(batch).get("can_schedule_classes"))
@@ -264,7 +286,8 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		frappe.set_user(self.evaluator.name)
 		batch = frappe.get_doc("LMS Batch", self.batch)
 		batch.append("instructors", {"instructor": self.evaluator.name})
-		with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's instructors"):
+		# A Grader may not write the batch at all, let alone its People.
+		with self.assertRaises(frappe.PermissionError):
 			batch.save()
 
 		frappe.set_user("Administrator")

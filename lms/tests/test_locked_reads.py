@@ -153,7 +153,9 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		Added for audit finding #45."""
 		course = self._course()
 		evaluator = self._evaluator()
-		frappe.db.set_value("LMS Course", course.name, "evaluator", evaluator)
+		frappe.db.set_value(
+			"LMS Course", course.name, {"evaluator": evaluator, "enable_certification": 1, "evaluation": 1}
+		)
 		members = [self._member(), self._member()]
 		for member in members:
 			self._create_enrollment(member, course.name)

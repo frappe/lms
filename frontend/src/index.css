@@ -260,3 +260,83 @@ html:is([data-flow-docked], [data-flow-open]) flow-launcher {
 	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3H14.84A6.16 6.16 0 0 1 21 9.16V14.84A6.16 6.16 0 0 1 14.84 21H9.16A6.16 6.16 0 0 1 3 14.84V8.1'/%3E%3Ccircle fill='black' stroke='none' cx='8.57' cy='11.35' r='1.4'/%3E%3Ccircle fill='black' stroke='none' cx='14.96' cy='11.35' r='1.4'/%3E%3C/svg%3E")
 		no-repeat center / 100% 100%;
 }
+
+/* A course with a colour but no icon: washes of its colour over a fine grain. */
+.course-gradient {
+	position: relative;
+	isolation: isolate;
+	background:
+		radial-gradient(80% 100% at 0% 10%, var(--course-tint) 10%, transparent),
+		radial-gradient(70% 85% at 100% 100%, var(--course-tint) 5%, transparent),
+		var(--surface-gray-1);
+}
+
+.course-gradient::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	opacity: 0.3;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	pointer-events: none;
+}
+
+.course-gradient-red {
+	--course-tint: var(--surface-red-3);
+}
+.course-gradient-blue {
+	--course-tint: var(--surface-blue-3);
+}
+.course-gradient-green {
+	--course-tint: var(--surface-green-3);
+}
+.course-gradient-amber {
+	--course-tint: var(--surface-amber-3);
+}
+.course-gradient-cyan {
+	--course-tint: var(--surface-cyan-3);
+}
+.course-gradient-orange {
+	--course-tint: var(--surface-orange-3);
+}
+.course-gradient-pink {
+	--course-tint: var(--surface-pink-3);
+}
+.course-gradient-purple {
+	--course-tint: var(--surface-purple-3);
+}
+.course-gradient-teal {
+	--course-tint: var(--surface-teal-3);
+}
+.course-gradient-violet {
+	--course-tint: var(--surface-violet-3);
+}
+.course-gradient-yellow {
+	--course-tint: var(--surface-yellow-3);
+}
+.course-gradient-gray {
+	--course-tint: var(--surface-gray-3);
+}
+
+/* frappe-ui centres a banner Alert's icon on its title, so a wrapped title left it
+   floating between the lines; keep it on the first line. */
+[data-layout='banner'] > :first-child {
+	align-items: flex-start;
+}
+
+[data-layout='banner'] > :first-child > [data-slot='prefix'] {
+	@apply text-base-medium;
+	height: 1lh;
+}
+
+/* A settings row's remove button shows while the row is hovered or holds focus. Hidden,
+   it leaves the flow so the control sits fully at the end, yet stays in the tab order:
+   focusing it shows it. Touch screens have no hover, so there it always shows. */
+@media (hover: hover) {
+	.setting-row:not(:hover):not(:focus-within) .row-remove {
+		position: absolute;
+		inset-inline-end: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+}

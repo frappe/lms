@@ -352,7 +352,7 @@ class TestBatchPlacementGrantsUseOnly(BaseTestUtils):
 		cls._create_evaluator(cls.evaluator.name)
 		batch = cls._create_batch(
 			batch_course.name,
-			instructor=cls.evaluator.name,
+			instructor="Administrator",
 			title=f"APB Batch {suffix}",
 			evaluator=cls.evaluator.name,
 		)

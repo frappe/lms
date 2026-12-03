@@ -61,9 +61,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.utils import (
-	can_modify_course,
-)
+from lms.lms.permissions import can_author_course
 
 ACTIVE_WINDOW_DAYS = 7
 
@@ -553,7 +551,7 @@ def _course_sheet_row(row: dict, total_lessons: int) -> list:
 def _check_dashboard_access(course) -> None:
 	if not isinstance(course, str) or not course:
 		frappe.throw(_("Pass the course name as text."), title=_("Invalid course"))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("Only this course's instructors and Moderators can see its dashboard."),
 			frappe.PermissionError,
@@ -576,10 +574,7 @@ def _course_lesson_names(course: str) -> list[str]:
 
 
 def _course_has_evaluation(course: str) -> bool:
-	paid_certificate, evaluator = frappe.db.get_value(
-		"LMS Course", course, ["paid_certificate", "evaluator"]
-	) or (0, None)
-	return bool(paid_certificate or evaluator)
+	return bool(frappe.db.get_value("LMS Course", course, "evaluation"))
 
 
 def _certificate_requests_by_member(course: str):

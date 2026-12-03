@@ -1,5 +1,7 @@
 import { ChapterReference } from './ChapterReference'
 import { CourseInstructor } from './CourseInstructor'
+import { LMSPrice } from './LMSPrice'
+import { LMSRoleAssignment } from './LMSRoleAssignment'
 import { RelatedCourses } from './RelatedCourses'
 
 export interface LMSCourse {
@@ -37,8 +39,12 @@ export interface LMSCourse {
 	chapters?: ChapterReference[]
 	/**	Instructors : Table MultiSelect - Course Instructor	*/
 	instructors: CourseInstructor[]
-	/**	Completion Certificate : Check	*/
+	/**	People : Table - LMS Role Assignment	*/
+	people?: LMSRoleAssignment[]
+	/**	Certificate : Check	*/
 	enable_certification?: 0 | 1
+	/**	Evaluation : Check	*/
+	evaluation?: 0 | 1
 	/**	Related Courses : Table - Related Courses	*/
 	related_courses?: RelatedCourses[]
 	/**	Status : Select	*/
@@ -49,8 +55,10 @@ export interface LMSCourse {
 	paid_course?: 0 | 1
 	/**	Amount : Currency	*/
 	course_price?: number
-	/**	Amount (USD) : Currency - If you set an amount here, then the USD equivalent setting will not get applied.	*/
-	amount_usd?: number
+	/**	Subsidized Pricing : Check	*/
+	enable_country_prices?: 0 | 1
+	/**	Country Prices : Table - LMS Price	*/
+	prices?: LMSPrice[]
 	/**	Published On : Date	*/
 	published_on?: string
 	/**	Featured : Check	*/

@@ -140,32 +140,32 @@
 							"
 							@click="onLessonClick(lesson)"
 						>
-							<div class="flex items-center text-sm leading-5">
+							<div class="flex items-start text-sm leading-5">
 								<span
 									v-if="lesson.icon === 'icon-youtube'"
-									class="lucide-monitor-play h-4 w-4 me-2"
+									class="lucide-monitor-play h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-quiz'"
-									class="lucide-help-circle h-4 w-4 me-2"
+									class="lucide-help-circle h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-assignment'"
-									class="lucide-notebook-pen h-4 w-4 me-2"
+									class="lucide-notebook-pen h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-code'"
-									class="lucide-square-code h-4 w-4 me-2"
+									class="lucide-square-code h-5 w-4 me-2"
 								/>
 								<span
 									v-else-if="lesson.icon === 'icon-list'"
-									class="lucide-file-text h-4 w-4 text-ink-gray-9 me-2"
+									class="lucide-file-text h-5 w-4 text-ink-gray-9 me-2"
 								/>
 								{{ lesson.title }}
 								<template v-if="lesson.locked">
 									<Tooltip :text="lockReason">
 										<span
-											class="lucide-lock-keyhole h-4 w-4 text-ink-gray-4 ms-2"
+											class="lucide-lock-keyhole h-5 w-4 text-ink-gray-4 ms-2"
 											aria-hidden="true"
 										/>
 									</Tooltip>
@@ -174,7 +174,7 @@
 								</template>
 								<template v-else-if="withProgress && lesson.is_complete">
 									<span
-										class="lucide-check h-4 w-4 text-ink-green-8 ms-2"
+										class="lucide-check h-5 w-4 text-ink-green-8 ms-2"
 										aria-hidden="true"
 									/>
 									<span class="sr-only">{{ __('Completed') }}</span>
