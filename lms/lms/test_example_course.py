@@ -8,8 +8,8 @@ import frappe
 from lms.demo import phishing
 from lms.demo.demo_data import clear_demo_data, create_demo_data
 from lms.lms.ai import example
-from lms.lms.ai.api import example_content, make_example_mine
-from lms.lms.telemetry import demo_course
+from lms.lms.ai.api import example_content, make_example_batch_mine, make_example_mine
+from lms.lms.telemetry import demo_batch, demo_course
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -51,6 +51,32 @@ class TestMakeItMine(BaseTestUtils):
 		self._create_course("Mine Own Course", instructor=self.admin.name)
 		frappe.set_user(self.admin.name)
 		self.assertTrue(example_content()["has_own_course"])
+
+	def test_a_batch_made_mine_runs_the_new_course_on_the_examples_schedule(self):
+		with patch("lms.lms.ai.course_plan.draft"):
+			made = make_example_batch_mine("Handle a refund request calmly")
+
+		batch = frappe.get_doc("LMS Batch", made["batch"])
+		example_batch = frappe.get_doc("LMS Batch", demo_batch())
+		self.assertEqual([row.course for row in batch.courses], [made["course"]])
+		self.assertEqual([row.instructor for row in batch.instructors], [self.admin.name])
+		self.assertFalse(batch.published)
+		self.assertEqual(frappe.utils.getdate(batch.start_date).weekday(), 0)
+		self.assertEqual(str(batch.start_time), str(example_batch.start_time))
+		self.assertEqual(batch.title, example.UNTITLED_BATCH)
+
+		# Once the course is drafted, the batch takes its title.
+		frappe.db.set_value(
+			"LMS Course",
+			made["course"],
+			{"title": "Calm Refunds", "ai_status": "Ready", "drafting_session": "x"},
+		)
+		with patch(
+			"lms.lms.ai.course_plan.drafting_state",
+			return_value=frappe._dict(status="Ready", draft_error=None),
+		):
+			example.state(made["course"], made["batch"])
+		self.assertEqual(frappe.db.get_value("LMS Batch", made["batch"], "title"), "Calm Refunds")
 
 	def test_it_needs_a_goal(self):
 		with self.assertRaises(frappe.ValidationError):

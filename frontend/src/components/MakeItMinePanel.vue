@@ -17,7 +17,7 @@
 	</button>
 	<aside
 		v-else
-		:aria-label="__('Make this course yours')"
+		:aria-label="offer"
 		class="fixed z-[1] rounded-[14px] border bg-surface-base text-base text-ink-gray-9 shadow-xl"
 		:class="[corner, isMobile ? 'start-3' : 'w-[360px]']"
 	>
@@ -113,7 +113,7 @@
 			<template v-if="status === 'Ready'">
 				<Button
 					variant="solid"
-					:label="__('Open your course')"
+					:label="isBatch ? __('Open your batch') : __('Open your course')"
 					@click="openCopy"
 				/>
 			</template>
@@ -158,6 +158,8 @@ const props = defineProps<{
 	/** The page on screen is the example course, one of its lessons, or the example batch, and the
 	 * admin has no course of their own yet. */
 	onExample: boolean
+	/** The page on screen is the example batch: the offer makes a batch, with its own course. */
+	onBatch: boolean
 }>()
 // Whether the panel is on screen, so the other panel for that corner can make way.
 const shown = defineModel<boolean>('shown', { default: false })
@@ -169,7 +171,7 @@ const { capture } = useTelemetry()
 
 // The course being made outlives the page: it is kept per user, so a reload or another tab
 // picks up the same draft.
-type Copy = { course: string; goal: string }
+type Copy = { course: string; batch?: string; goal: string }
 const copyKey = `lms-example-copy:${props.user}`
 const collapsedKey = `lms-example-panel-collapsed:${props.user}`
 // Storage can be refused outright, so each is reached inside the try.
@@ -223,11 +225,11 @@ async function start() {
 	if (!goal.value.trim() || starting.value) return
 	starting.value = true
 	try {
-		const course = await call('lms.lms.ai.api.make_example_mine', {
-			goal: goal.value.trim(),
-			file_url: document.value?.file_url,
-		})
-		copy.value = { course, goal: goal.value.trim() }
+		const args = { goal: goal.value.trim(), file_url: document.value?.file_url }
+		const made = props.onBatch
+			? await call('lms.lms.ai.api.make_example_batch_mine', args)
+			: { course: await call('lms.lms.ai.api.make_example_mine', args) }
+		copy.value = { ...made, goal: goal.value.trim() }
 		write(copyKey, copy.value, local)
 		capture('example_made_mine', { with_document: Boolean(document.value) })
 		status.value = document.value ? 'Reading' : 'Drafting'
@@ -250,6 +252,7 @@ async function poll() {
 	try {
 		const state = await call('lms.lms.ai.api.example_copy_state', {
 			course: copy.value.course,
+			batch: copy.value.batch,
 		})
 		status.value = state.status
 		error.value = state.error || null
@@ -288,26 +291,45 @@ function forget() {
 }
 
 function openCopy() {
-	const course = copy.value?.course
-	if (!course) return
+	const made = copy.value
+	if (!made) return
 	forget()
-	router.push({ name: 'CourseDetail', params: { courseName: course } })
+	router.push(
+		made.batch
+			? { name: 'BatchDetail', params: { batchName: made.batch } }
+			: { name: 'CourseDetail', params: { courseName: made.course } }
+	)
 }
+
+// A batch being made keeps saying so on every page; before that, the page on screen decides.
+const isBatch = computed(() =>
+	copy.value ? Boolean(copy.value.batch) : props.onBatch
+)
+const offer = computed(() =>
+	isBatch.value ? __('Make this batch yours') : __('Make this course yours')
+)
 
 const heading = computed(() =>
 	status.value === 'Ready' && copy.value
-		? __('Your course is ready')
-		: __('Make this course yours')
+		? isBatch.value
+			? __('Your batch is ready')
+			: __('Your course is ready')
+		: offer.value
 )
 const subheading = computed(() => {
-	if (!copy.value) return __('Same lessons, your topic')
-	if (status.value === 'Ready') return __('Same lessons, your topic')
+	const same = isBatch.value
+		? __('Same schedule and lessons, your topic')
+		: __('Same lessons, your topic')
+	if (!copy.value || status.value === 'Ready') return same
 	if (error.value) return __('Lumi could not finish it')
 	return __('Lumi is writing it')
 })
 const pillLabel = computed(() => {
-	if (status.value === 'Ready' && copy.value) return __('Your course is ready')
+	if (status.value === 'Ready' && copy.value)
+		return isBatch.value
+			? __('Your batch is ready')
+			: __('Your course is ready')
 	if (working.value) return __('Lumi is writing your course')
-	return __('Make this course yours')
+	return offer.value
 })
 </script>

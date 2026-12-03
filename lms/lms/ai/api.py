@@ -343,9 +343,25 @@ def make_example_mine(goal: str, file_url: str | None = None) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def example_copy_state(course: str) -> dict:
+def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
+	"""A new course like the example's, about the caller's own topic, and a draft batch that runs it."""
+	_require_course_creator()
+	if file_url:
+		_require_own_material(file_url)
+	found = example_content()
+	if not found["course"] or not found["batch"]:
+		frappe.throw(_("The example batch is gone. Start a new batch instead."), title=_("No Example"))
+	return example.make_batch_mine(found["batch"], found["course"], goal, file_url)
+
+
+@frappe.whitelist(methods=["POST"])
+def example_copy_state(course: str, batch: str | None = None) -> dict:
+	from lms.lms.utils import can_modify_batch
+
 	_require_builder(course)
-	return example.state(course)
+	if batch and not can_modify_batch(batch):
+		frappe.throw(_("Only the people who run this batch can change it."), frappe.PermissionError)
+	return example.state(course, batch)
 
 
 AI_COURSE_FIELDS = (
