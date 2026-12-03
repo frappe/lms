@@ -77,11 +77,20 @@ class TestCoursePlan(BaseTestUtils):
 		)
 		return [frappe.get_doc("Course Lesson", row.lesson) for row in rows]
 
-	def test_a_new_ai_course_has_its_own_knowledge_base(self):
+	def test_a_new_ai_course_gets_its_knowledge_base_with_its_first_material(self):
+		"""A site with no embedding model refused the knowledge base, so making any AI course failed,
+		the example course setup makes among them."""
+		from lms.lms.ai import material
+
 		course = frappe.db.get_value("LMS Course", self.course, ["knowledge_base", "ai_goal"], as_dict=True)
-		self.assertTrue(course.knowledge_base)
+		self.assertFalse(course.knowledge_base)
 		self.assertEqual(course.ai_goal, "Leave the building safely")
 		self.assertTrue(frappe.db.get_value("LMS Course", self.course, "built_with_ai"))
+
+		frappe.set_user("Administrator")
+		first = material.knowledge_base(self.course).name
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "knowledge_base"), first)
+		self.assertEqual(material.knowledge_base(self.course).name, first)
 
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
 		course_plan.apply_plan(self.course, _plan())

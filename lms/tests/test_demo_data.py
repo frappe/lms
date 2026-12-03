@@ -101,6 +101,7 @@ class TestDemoData(BaseTestUtils):
 	def test_clear_demo_data_keeps_a_real_batch_with_the_demo_title(self):
 		"""A real batch may share the demo batch's title, say a copy of it; only the demo goes."""
 		course = self._create_course(title="Real Cohort Course", instructor=self.admin.name)
+		self._create_evaluator(self.admin.name)
 		real = self._create_batch(
 			course.name, instructor=self.admin.name, title=phishing.BATCH_TITLE, evaluator=self.admin.name
 		)

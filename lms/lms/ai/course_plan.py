@@ -27,10 +27,8 @@ FINISH = {"activity_type": "Finish", "title": "Finish"}
 
 
 def create(title: str | None = None, goal: str | None = None) -> str:
-	"""A draft course built with AI, owned by the person creating it, with its own knowledge base
-	for the material they add."""
-	from frappe.flow.knowledge.knowledge import Knowledge
-
+	"""A draft course built with AI, owned by the person creating it. Its knowledge base is made
+	when material is first read into it, so a site with no embedding model can still build one."""
 	title = (title or "").strip() or UNTITLED
 	# Both are required; the plan rewrites them from the goal once it is drafted.
 	placeholder = (goal or "").strip() or title
@@ -46,9 +44,6 @@ def create(title: str | None = None, goal: str | None = None) -> str:
 			"instructors": [{"instructor": frappe.session.user}],
 		}
 	).insert()
-	with owner.as_system():
-		knowledge_base = Knowledge(f"Course {course.name}").name
-	course.db_set("knowledge_base", knowledge_base)
 	return course.name
 
 
@@ -96,7 +91,7 @@ def draft(course_name: str) -> str:
 def require_built_with_ai(course) -> None:
 	"""A plan replaces the whole outline, so only a course built with AI is drafted. A course
 	written by hand keeps its chapters, whoever asks."""
-	if not course.built_with_ai or not course.knowledge_base:
+	if not course.built_with_ai:
 		frappe.throw(_("Only a course built with AI can be drafted."), title=_("Not an AI Course"))
 
 

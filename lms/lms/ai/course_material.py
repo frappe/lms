@@ -71,8 +71,6 @@ def enqueue_sync(goal: str, course: str) -> None:
 def sync_course(goal: str, course: str) -> None:
 	"""Worker: bring the course's copy of its source course up to date. Only lessons whose text changed are
 	read again, and lessons that left the course leave the material."""
-	from frappe.flow.knowledge.knowledge import Knowledge
-
 	# A job: nobody to put back. Flow's knowledge records are written as the system.
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
@@ -80,8 +78,8 @@ def sync_course(goal: str, course: str) -> None:
 	row = _row(goal, course)
 	if not row:
 		return
-	kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
 	try:
+		kb = material.knowledge_base(goal)
 		# A lesson saved while this runs is deduplicated against this job, so look again once
 		# done and go round until nothing changed under us.
 		for _round in range(3):

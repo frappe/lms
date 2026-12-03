@@ -64,7 +64,7 @@ class TestAICourseAccess(BaseTestUtils):
 		frappe.set_user(self.creator.name)
 		data = api.get_ai_course(course)
 		self.assertEqual(data["ai_goal"], "Leave the building safely")
-		self.assertTrue(frappe.db.get_value("LMS Course", course, "knowledge_base"))
+		self.assertTrue(data["built_with_ai"])
 
 	def test_another_creator_cannot_build_it(self):
 		course = self._course()

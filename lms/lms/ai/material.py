@@ -36,6 +36,17 @@ def add_sources(goal: str, file_urls: list[str]) -> None:
 	)
 
 
+def knowledge_base(goal: str):
+	"""The course's knowledge base, made the first time material is read into it. Run as the system."""
+	from frappe.flow.knowledge.knowledge import Knowledge
+
+	name = frappe.db.get_value("LMS Course", goal, "knowledge_base")
+	kb = Knowledge(name or f"Course {goal}")
+	if not name:
+		frappe.db.set_value("LMS Course", goal, "knowledge_base", kb.name)
+	return kb
+
+
 def add_url(goal: str, url: str) -> None:
 	"""Read a web page in the background: one page, cited by its title, opened at its address."""
 	given, url = url.strip(), _final_address(url)
@@ -60,14 +71,12 @@ def add_url(goal: str, url: str) -> None:
 
 def read_url(goal: str, url: str, title: str) -> None:
 	"""Worker: fetch the page and index it. Flow keeps a failed page with its reason."""
-	from frappe.flow.knowledge.knowledge import Knowledge
-
 	# A job: nobody to put back. Flow's knowledge records are written as the system.
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
 
 	try:
-		kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
+		kb = knowledge_base(goal)
 		_drop_title(kb.name, title)
 		kb.add_url(url, title=title)
 	except Exception:
@@ -157,15 +166,13 @@ def _unique_document(goal: str, title: str) -> str:
 
 def read_sources(goal: str, file_urls: list[str]) -> None:
 	"""Worker: index each file, a PDF one page per source so answers can cite the page."""
-	from frappe.flow.knowledge.knowledge import Knowledge
-
 	# A job: nobody to put back. Flow's knowledge records are written as the system.
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
 
 	files = []
 	try:
-		kb = Knowledge(frappe.db.get_value("LMS Course", goal, "knowledge_base"))
+		kb = knowledge_base(goal)
 		files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
 		for file in files:
 			Reader(goal, kb, file).read()
