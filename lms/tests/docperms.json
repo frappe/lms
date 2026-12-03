@@ -681,6 +681,9 @@
 			"report",
 			"export"
 		],
+		"Course Creator#0": [
+			"read"
+		],
 		"Moderator#0": [
 			"read",
 			"write",
