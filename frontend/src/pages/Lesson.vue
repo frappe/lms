@@ -839,7 +839,7 @@ const notes = createListResource({
 		member: user.data?.name,
 	},
 	fields: ['name', 'color', 'highlighted_text', 'note'],
-	// Every highlight: the default page of 20 left the rest undrawn.
+	// Every highlight, not the default page of 20.
 	pageLength: 10000,
 	onSuccess(data: Note[]) {
 		data.forEach((note) => {

@@ -95,7 +95,7 @@ const participants = createListResource({
 		'left_at',
 		'duration',
 	],
-	// Everyone who attended: the default page of 20 cut the list short.
+	// Everyone who attended, not the default page of 20.
 	pageLength: 10000,
 	auto: true,
 })
