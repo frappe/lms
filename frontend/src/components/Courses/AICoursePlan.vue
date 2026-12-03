@@ -218,6 +218,7 @@ import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
+import { injectCourseForm } from '@/composables/useRecordForm'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
@@ -309,10 +310,21 @@ const heading = reactive<Record<HeadingField, string>>({
 const focused = ref<HeadingField | null>(null)
 const introField = useTemplateRef<{ focus: () => void }>('introField')
 
+// The Settings tab saves the whole course as its form loaded it. What this tab saved, or the
+// drafter wrote, goes into the form's copy too, so that save does not put the old text back.
+const form = injectCourseForm()
+const keepFormInStep = () => {
+	const doc = form?.resource.doc as Record<string, unknown> | null | undefined
+	if (!doc || !ai.value) return
+	for (const field of ['title', 'short_introduction', 'ai_goal'])
+		doc[field] = ai.value[field]
+}
+
 // A field being typed in keeps its text while the draft's polling brings new values.
 const fillHeading = () => {
 	for (const field of ['title', 'short_introduction'] as HeadingField[])
 		if (focused.value !== field) heading[field] = ai.value?.[field] || ''
+	keepFormInStep()
 }
 
 const saveHeading = async (field: HeadingField) => {
