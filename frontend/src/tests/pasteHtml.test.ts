@@ -29,6 +29,53 @@ function parse(html: string): Block[] {
 	return newBlock()._parsePastedHTMLToBlocks(html)
 }
 
+describe('inline Markdown formatting', () => {
+	it.each([
+		['H<sub>2</sub>O', 'H<sub>2</sub>O'],
+		['CO~2~', 'CO<sub>2</sub>'],
+		['~~outdated wording~~', '<s>outdated wording</s>'],
+	])('recognizes %s as Markdown and formats it', (input, expected) => {
+		const block = newBlock()
+		expect(block._looksLikeMarkdown(input)).toBe(true)
+		expect(block._parseMarkdownToBlocks(input)[0].data.text).toBe(expected)
+	})
+
+	it('keeps code spans and link destinations literal', () => {
+		const block = newBlock()
+		expect(block._parseInlineMarkdown('`~2~` [link](/~a~/~~b~~)')).toBe(
+			'<code class="inline-code">~2~</code> <a href="/~a~/~~b~~">link</a>'
+		)
+	})
+
+	it.each([
+		['~~hello~~', '<s>hello</s>'],
+		['H~2~', 'H<sub>2</sub>'],
+		['<a href="/courses">Courses</a>', '<a href="/courses">Courses</a>'],
+		[
+			'<a href="//example.com">Example</a>',
+			'&lt;a href="//example.com"&gt;Example&lt;/a&gt;',
+		],
+		['`hello`', '<code class="inline-code">hello</code>'],
+		['H<sub>2</sub>', 'H<sub>2</sub>'],
+		[String.raw`\~~hello~~`, String.raw`\~~hello~~`],
+	])('saves %s after typing the closing character', (input, expected) => {
+		const block = newBlock()
+		const wrapper = block.render()
+		document.body.append(wrapper)
+		try {
+			wrapper.textContent = input
+			window.getSelection()!.collapse(wrapper.firstChild, input.length)
+			wrapper.dispatchEvent(
+				new InputEvent('input', { inputType: 'insertText', data: input.at(-1) })
+			)
+			expect(block.save(wrapper).text).toBe(expected)
+		} finally {
+			window.getSelection()!.removeAllRanges()
+			wrapper.remove()
+		}
+	})
+})
+
 describe('_parsePastedHTMLToBlocks: inline formatting', () => {
 	it('preserves bold, italic and inline code inside a paragraph', () => {
 		const blocks = parse(
@@ -357,7 +404,10 @@ describe('_replaceWithImage', () => {
 	it('replaces the block that holds the markdown, not the current block', () => {
 		const block = newBlock()
 		block.wrapper = document.createElement('div')
-		const holders = [document.createElement('div'), document.createElement('div')]
+		const holders = [
+			document.createElement('div'),
+			document.createElement('div'),
+		]
 		holders[0].appendChild(block.wrapper)
 		const insert = vi.fn()
 		block.api = {

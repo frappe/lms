@@ -18,10 +18,11 @@ import { UnknownBlock } from '@/utils/unknownBlock'
 import Paragraph from '@editorjs/paragraph'
 import { CodeBox } from '@/utils/code'
 import NestedList from '@editorjs/nested-list'
-import InlineCode from '@editorjs/inline-code'
+import { InlineCode } from '@/utils/inline/InlineCode'
 import { Bold } from '@/utils/inline/Bold'
 import { Underline } from '@/utils/inline/Underline'
 import { Strikethrough } from '@/utils/inline/Strikethrough'
+import { Subscript, Superscript } from '@/utils/inline/ScriptFormat'
 import { AlignLeft, AlignCenter, AlignRight } from '@/utils/inline/TextAlign'
 import {
 	clipboardTunes,
@@ -122,18 +123,18 @@ export function getImgDimensions(imgSrc) {
 	})
 }
 
-// Visual order of the inline toolbar (automad layout). References registered
-// inline-tool names: EditorJS built-ins (bold/italic/link) + our custom tools.
 const INLINE_TOOLBAR_ORDER = [
 	'alignLeft',
 	'alignCenter',
 	'alignRight',
 	'bold',
 	'italic',
-	'link',
-	'inlineCode',
 	'underline',
 	'strikeThrough',
+	'superscript',
+	'subscript',
+	'link',
+	'inlineCode',
 ]
 
 export function getEditorTools(
@@ -219,11 +220,34 @@ export function getEditorTools(
 		bold: {
 			class: Bold,
 		},
-		underline: Underline,
-		strikeThrough: Strikethrough,
-		alignLeft: AlignLeft,
-		alignCenter: AlignCenter,
-		alignRight: AlignRight,
+		underline: {
+			class: Underline,
+			shortcut: 'CMD+U',
+		},
+		strikeThrough: {
+			class: Strikethrough,
+			shortcut: 'CMD+SHIFT+X',
+		},
+		superscript: {
+			class: Superscript,
+			shortcut: 'CMD+ALT+P',
+		},
+		subscript: {
+			class: Subscript,
+			shortcut: 'CMD+ALT+B',
+		},
+		alignLeft: {
+			class: AlignLeft,
+			shortcut: 'CMD+ALT+L',
+		},
+		alignCenter: {
+			class: AlignCenter,
+			shortcut: 'CMD+ALT+E',
+		},
+		alignRight: {
+			class: AlignRight,
+			shortcut: 'CMD+ALT+R',
+		},
 		copyBlock: clipboardTunes.copyBlock,
 		cutBlock: clipboardTunes.cutBlock,
 		pasteBlock: clipboardTunes.pasteBlock,
