@@ -1,18 +1,30 @@
 <template>
 	<Dialog v-model:open="open" size="2xl">
 		<template #title>
-			<div class="min-w-0">
-				<h3 class="truncate text-xl-semibold text-ink-gray-9">
-					{{ summary?.member_name || __('Learner') }}
-				</h3>
-				<div
-					v-if="summary"
-					class="mt-1 flex items-center gap-2 text-p-sm text-ink-gray-6"
-				>
-					<span class="truncate">{{ summary.course_title }}</span>
-					<span aria-hidden="true">·</span>
-					<Badge :theme="statusTheme">{{ statusLabel }}</Badge>
+			<div class="flex items-center justify-between gap-3 pe-2">
+				<div class="min-w-0">
+					<h3 class="truncate text-xl-semibold text-ink-gray-9">
+						{{ summary?.member_name || __('Learner') }}
+					</h3>
+					<div
+						v-if="summary"
+						class="mt-1 flex items-center gap-2 text-p-sm text-ink-gray-6"
+					>
+						<span class="truncate">{{ summary.course_title }}</span>
+						<span aria-hidden="true">·</span>
+						<Badge :theme="statusTheme">{{ statusLabel }}</Badge>
+					</div>
 				</div>
+				<!-- Clears everything they did in the course; it asks first. -->
+				<Button
+					v-if="summary && summary.status !== 'Not Started'"
+					:label="__('Reset progress')"
+					@click="resetAll"
+				>
+					<template #prefix>
+						<span class="lucide-rotate-ccw size-4" aria-hidden="true" />
+					</template>
+				</Button>
 			</div>
 		</template>
 		<div>
@@ -142,23 +154,6 @@
 						</div>
 					</li>
 				</ul>
-
-				<!-- Clears everything they did in the course; quiet here, and it asks first. -->
-				<div
-					v-if="summary.status !== 'Not Started'"
-					class="flex border-t border-outline-gray-1 pt-3"
-				>
-					<Button
-						variant="ghost"
-						class="-ms-2"
-						:label="__('Start the course over')"
-						@click="resetAll"
-					>
-						<template #prefix>
-							<span class="lucide-rotate-ccw size-4" aria-hidden="true" />
-						</template>
-					</Button>
-				</div>
 			</div>
 		</div>
 	</Dialog>
@@ -260,13 +255,13 @@ const signOff = async () => {
 // Starting over clears every result they have in the course, so it asks first.
 const resetAll = () =>
 	createDialog({
-		title: __('Start {0} over?').format(summary.value?.member_name),
+		title: __("Reset {0}'s progress?").format(summary.value?.member_name),
 		message: __(
 			'Their lessons, role-plays and score in this course are cleared. They can start again from the first lesson.'
 		),
 		actions: [
 			{
-				label: __('Start over'),
+				label: __('Reset'),
 				theme: 'red',
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
