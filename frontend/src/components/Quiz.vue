@@ -286,9 +286,14 @@
 							</template>
 						</span>
 						<div class="flex items-center gap-2">
+							<!-- A personal retake reloads for its new questions; it starts once they are in. -->
 							<Button
 								variant="solid"
-								:disabled="!!quiz.data.enable_proctoring && !cameraReady"
+								:loading="quiz.loading"
+								:disabled="
+									quiz.loading ||
+									(!!quiz.data.enable_proctoring && !cameraReady)
+								"
 								@click="startQuiz"
 							>
 								{{ __('Start Quiz') }}
@@ -1530,7 +1535,7 @@ watch(
 
 const startQuiz = () => {
 	if (scheduleBlocked.value) return
-	if (!quiz.data || !questions.value.length) return
+	if (!quiz.data || !questions.value.length || quiz.loading) return
 	activeQuestion.value = 1
 	attemptStartedAt = Date.now()
 	localStorage.removeItem(answerStorageKey.value)
