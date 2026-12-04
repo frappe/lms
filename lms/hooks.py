@@ -232,7 +232,11 @@ doc_events = {
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
 		"validate": "lms.lms.user.validate_username_duplicates",
-		"before_insert": "lms.lms.user.add_lms_student_role",
+		"before_insert": [
+			"lms.lms.user.add_lms_student_role",
+			"lms.lms.learner_access.set_learner_defaults",
+		],
+		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
@@ -290,6 +294,8 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
+	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
 	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
@@ -408,7 +414,6 @@ add_to_apps_screen = [
 ]
 
 sqlite_search = ["lms.sqlite.LearningSearch"]
-auth_hooks = ["lms.auth.authenticate"]
 require_type_annotated_api_methods = True
 export_python_type_annotations = True
 

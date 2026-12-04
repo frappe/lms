@@ -12,6 +12,7 @@ from frappe.utils import cint, flt, get_email_address
 from pypika.terms import ExistsCriterion
 
 from lms.lms.permissions import can_author_batch, can_author_course
+from lms.lms.roles import LMS_ROLES, holds_only
 from lms.lms.student_view import batch_learners
 
 MAX_BULK_ENROLL_MEMBERS: int = 50
@@ -536,7 +537,7 @@ def search_users(
 		.where(User.name.notin(("Administrator", "Guest")))
 	)
 	if not {"Moderator", "System Manager"} & set(frappe.get_roles()):
-		query = query.where(User.user_type != "System User")
+		query = query.where(holds_only(User.name, LMS_ROLES))
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:
 		query = query.where(User.name.isin(names) | User.email.isin(names)).orderby(User.name)

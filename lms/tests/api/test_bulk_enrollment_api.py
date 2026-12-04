@@ -1274,11 +1274,11 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 		self._as(self.instructor)
 		self.assertEqual(self._search(names="[]"), [])
 
-	def test_system_users_are_listed_only_for_moderators_and_system_managers(self):
+	def test_desk_staff_are_listed_only_for_moderators_and_system_managers(self):
+		"""Everyone is a System User now; a role outside LMS is what marks desk staff."""
 		staff = self._create_user(
-			f"bulk-qsys-{self.hash}@example.com", "Bulk", "SysStaff", ["Course Creator"]
+			f"bulk-qsys-{self.hash}@example.com", "Bulk", "SysStaff", ["Course Creator", "Website Manager"]
 		).name
-		frappe.db.set_value("User", staff, "user_type", "System User")
 		for kwargs in ({"txt": "SysStaff"}, {"names": json.dumps([staff])}):
 			with self.subTest(**kwargs):
 				self._as(self.instructor)

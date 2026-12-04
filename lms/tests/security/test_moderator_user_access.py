@@ -6,12 +6,13 @@ from frappe.core.doctype.user.user import change_password
 
 from lms.install import give_user_list_permission
 from lms.lms.api import add_member, delete_member, update_member
+from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
 
 
 class TestModeratorUserAccess(BaseTestUtils):
-	"""Moderators run the LMS: they see members, add website users through
+	"""Moderators run the LMS: they see members, add learners through
 	add_member and assign LMS roles. They do not edit user accounts."""
 
 	@classmethod
@@ -77,13 +78,14 @@ class TestModeratorUserAccess(BaseTestUtils):
 				{"doctype": "User", "email": f"muadirect-{self.hash}@example.com", "first_name": "Di"}
 			).insert()
 
-	def test_a_moderator_adds_a_website_user(self):
+	def test_a_moderator_adds_a_learner(self):
 		frappe.set_user(self.moderator.name)
 		email = f"muanew-{self.hash}@example.com"
 		member = add_member(email, "Nia", "New")
 
 		self.assertEqual(member["name"], email)
-		self.assertEqual(frappe.db.get_value("User", email, "user_type"), "Website User")
+		self.assertEqual(Member(email).lms_roles, [Role.STUDENT])
+		self.assertTrue(Member(email).is_learner_only)
 
 	def test_a_member_is_added_with_its_profile(self):
 		frappe.set_user(self.moderator.name)
@@ -91,13 +93,13 @@ class TestModeratorUserAccess(BaseTestUtils):
 		add_member(
 			email,
 			"Pia",
-			profile={"phone": "123", "bio": "<p>Hi</p><form>x</form>", "user_type": "System User"},
+			profile={"phone": "123", "bio": "<p>Hi</p><form>x</form>", "user_type": "Website User"},
 		)
 
 		row = frappe.db.get_value("User", email, ["phone", "bio", "user_type"], as_dict=True)
 		self.assertEqual(row.phone, "123")
 		self.assertNotIn("<form", row.bio)
-		self.assertEqual(row.user_type, "Website User")
+		self.assertEqual(row.user_type, "System User")
 
 	def test_adding_an_existing_member_is_refused(self):
 		frappe.set_user(self.moderator.name)
@@ -125,11 +127,11 @@ class TestModeratorUserAccess(BaseTestUtils):
 	def test_editing_a_member_leaves_the_account_fields_alone(self):
 		frappe.set_user(self.moderator.name)
 		update_member(
-			self.creator.name, {"email": "taken@example.com", "enabled": 0, "user_type": "System User"}
+			self.creator.name, {"email": "taken@example.com", "enabled": 0, "user_type": "Website User"}
 		)
 
 		row = frappe.db.get_value("User", self.creator.name, ["email", "enabled", "user_type"], as_dict=True)
-		self.assertEqual(row, {"email": self.creator.name, "enabled": 1, "user_type": "Website User"})
+		self.assertEqual(row, {"email": self.creator.name, "enabled": 1, "user_type": "System User"})
 
 	def test_a_moderator_cannot_edit_a_system_managers_profile(self):
 		frappe.set_user(self.moderator.name)

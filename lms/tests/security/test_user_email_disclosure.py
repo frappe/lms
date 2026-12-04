@@ -393,9 +393,8 @@ class TestUserEmailDisclosure(BaseTestUtils):
 					self._as(caller, lambda: api.send_job_application_email(self.application, "Hi", "Body"))
 				make.assert_not_called()
 
-	def test_a_poster_without_desk_access_emails_the_applicant(self):
-		"""Not mocked: frappe's make refuses every caller who is not a System User."""
-		self.assertEqual(frappe.db.get_value("User", self.other, "user_type"), "Website User")
+	def test_a_learner_poster_emails_the_applicant(self):
+		"""Not mocked: learners can't call frappe's make; LMS sends this one for them."""
 		with patch.dict(frappe.local.flags, {"mute_emails": True}):
 			sent = self._as(
 				self.other, lambda: api.send_job_application_email(self.application, "Hi", "Body")

@@ -10,10 +10,10 @@ from lms.lms.test_helpers import BaseTestUtils
 # add_lms_student_role is registered on User.before_insert and appends it
 # unconditionally. The hash suffix is what keeps _create_user from reusing a stale User.
 ACTOR_ROLES = {
-	"outsider": {"All", "Guest", "LMS Student"},
-	"learner": {"All", "Guest", "LMS Student"},
-	"creator": {"All", "Course Creator", "Guest", "LMS Student"},
-	"moderator": {"All", "Guest", "LMS Student", "Moderator"},
+	"outsider": {"All", "Desk User", "Guest", "LMS Student"},
+	"learner": {"All", "Desk User", "Guest", "LMS Student"},
+	"creator": {"All", "Desk User", "Course Creator", "Guest", "LMS Student"},
+	"moderator": {"All", "Desk User", "Guest", "LMS Student", "Moderator"},
 }
 
 AUTHORING_ACTORS = ("creator", "moderator", "manager")

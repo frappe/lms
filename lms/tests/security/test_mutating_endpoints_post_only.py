@@ -15,6 +15,7 @@ from lms.lms.test_helpers import BaseTestUtils
 # that accepts it runs from a cross-site link. Every whitelisted lms method must
 # accept POST only, unless it is listed here as one that only reads.
 READ_ONLY_ENDPOINTS = (
+	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
 	# Scores outputs, stores nothing.
 	"lms.lms.api.evaluate_programming_exercise",

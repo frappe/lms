@@ -118,9 +118,9 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 
 		self.assertIn("Sent through the form", self._subjects_as(self.student))
 
-	def test_an_instructor_without_desk_access_sends_an_announcement(self):
-		"""Not mocked: frappe's make refuses every caller who is not a System User."""
-		self.assertEqual(frappe.db.get_value("User", self.instructor, "user_type"), "Website User")
+	def test_an_instructor_without_the_email_permission_sends_an_announcement(self):
+		"""Not mocked: LMS roles hold no `email`, so frappe's make would refuse the instructor."""
+		self.assertFalse(frappe.has_permission("LMS Batch", "email", self.batch, user=self.instructor))
 		frappe.set_user(self.instructor)
 		try:
 			with patch.dict(frappe.local.flags, {"mute_emails": True}):

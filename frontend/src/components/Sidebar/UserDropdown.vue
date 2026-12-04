@@ -73,8 +73,7 @@ function isSystemUser() {
 	return cookies.get('system_user') === 'yes'
 }
 
-// Only system users see the Apps menu, and with `block_endpoints` on a website
-// user gets a 403 from this endpoint, so don't fetch it for them at all.
+// Website users get a 403 from this endpoint, so don't fetch it for them at all.
 const apps = createResource({
 	url: 'frappe.apps.get_apps',
 	cache: 'apps',
@@ -168,7 +167,8 @@ const userDropdownOptions = computed(() => {
 					icon: 'lucide-layout-grid',
 					label: __('Apps'),
 					submenu: appMenuItems.value,
-					condition: isSystemUser,
+					// Learners are System Users too, but Desk has nothing for them.
+					condition: () => isSystemUser() && !userResource.data?.is_learner_only,
 				},
 				{
 					icon: 'lucide-settings',

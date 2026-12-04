@@ -6,6 +6,7 @@ from typing import cast
 import frappe
 from frappe.core.doctype.user.user import User
 from frappe.permissions import AUTOMATIC_ROLES
+from pypika.terms import Criterion, ExistsCriterion, Field
 
 
 class Role(StrEnum):
@@ -66,6 +67,11 @@ class Member:
 		return self.roles - set(AUTOMATIC_ROLES) <= {Role.STUDENT}
 
 	@property
+	def has_only_lms_roles(self) -> bool:
+		"""Holds no role outside LMS: a learner or LMS staff, not someone who works in Desk."""
+		return self.roles - set(AUTOMATIC_ROLES) <= set(LMS_ROLES)
+
+	@property
 	def lms_roles(self) -> list[str]:
 		return [role for role in LMS_ROLES if role in self.roles]
 
@@ -106,3 +112,16 @@ def moderators_among(users: Iterable[str | None] | None) -> set[str]:
 		pluck="parent",
 	)
 	return set(moderators) | (candidates & {"Administrator"})
+
+
+def holds_only(user: Field, roles: Iterable[str]) -> Criterion:
+	"""Query condition: `user` holds no role outside `roles`, as `has_only_lms_roles` and `is_learner_only` ask."""
+	HasRole = frappe.qb.DocType("Has Role")
+	other_roles = (
+		frappe.qb.from_(HasRole)
+		.select(HasRole.name)
+		.where(HasRole.parenttype == "User")
+		.where(HasRole.parent == user)
+		.where(HasRole.role.notin([*roles, *AUTOMATIC_ROLES]))
+	)
+	return ExistsCriterion(other_roles).negate() & user.notin(["Administrator", "Guest"])

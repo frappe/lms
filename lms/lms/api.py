@@ -126,35 +126,39 @@ def hide_profile_nudge():
 
 
 @frappe.whitelist()
-def get_user_info():
+def get_user_info() -> frappe._dict | None:
+	"""The signed-in user's profile and what LMS lets them do; None for guests."""
 	if frappe.session.user == "Guest":
 		return None
 
-	user = frappe.db.get_value(
-		"User",
-		frappe.session.user,
-		[
-			"name",
-			"email",
-			"enabled",
-			"user_image",
-			"full_name",
-			"user_type",
-			"username",
-			"bio",
-			"headline",
-			"last_login",
-		],
-		as_dict=1,
+	user = frappe._dict(
+		frappe.db.get_value(
+			"User",
+			frappe.session.user,
+			[
+				"name",
+				"email",
+				"enabled",
+				"user_image",
+				"full_name",
+				"username",
+				"bio",
+				"headline",
+				"last_login",
+			],
+			as_dict=True,
+		)
 	)
-	user["roles"] = frappe.get_roles(user.name)
+	member = Member(user.name)
+	user.roles = sorted(member.roles)
+	user.is_instructor = member.is_course_creator
+	user.is_moderator = member.is_moderator
+	user.is_evaluator = member.is_evaluator
+	user.is_student = not (member.is_course_creator or member.is_moderator or member.is_evaluator)
+	user.is_system_manager = member.is_site_administrator
+	user.is_learner_only = member.is_learner_only
 	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
-	user.is_instructor = "Course Creator" in user.roles
-	user.is_moderator = "Moderator" in user.roles
-	user.is_evaluator = "Batch Evaluator" in user.roles
-	user.is_student = not user.is_instructor and not user.is_moderator and not user.is_evaluator
 	user.is_fc_site = is_fc_site()
-	user.is_system_manager = "System Manager" in user.roles
 	# Someone signed in without an LMS role is treated as a guest.
 	user.has_lms_role = has_lms_role() or user.is_system_manager
 	user.sitename = frappe.local.site
@@ -943,11 +947,10 @@ def google_calendar_callback(code: str | None = None, state: str | None = None):
 	# A wrong or missing state is not this sign-in: the pending one is kept, so a
 	# forged link neither connects someone else's Google account nor cancels it.
 	if not (pending and state and secrets.compare_digest(state, pending["state"])):
-		# Portal users reach this path only for the Slots tab sign-in (auth.py lets
-		# them through for it). Frappe's own callback saves the code onto whichever
-		# calendar a desk user last started authorising, and only then checks
-		# permission, so it must never run for them.
-		if frappe.get_cached_value("User", user, "user_type") != "System User":
+		# Frappe's own callback saves the code onto whichever calendar a desk user
+		# last started authorising, and only then checks permission, so it runs only
+		# for people who work in Desk, never for LMS-only accounts.
+		if Member(user).has_only_lms_roles:
 			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
 		return frappe_google_calendar.google_callback(code)
 
@@ -2990,9 +2993,9 @@ def add_member(
 	last_name: str | None = None,
 	profile: dict | str | None = None,
 ) -> dict:
-	"""Add a website user from the members screens. Moderators have no create on
-	User, so this is the one way in, and it only ever makes a website user. The
-	profile is saved in the same request, so a failed save adds nobody."""
+	"""Add a learner from the members screens. Moderators have no create on User,
+	so this is the one way in, and it gives no role but LMS Student. The profile is
+	saved in the same request, so a failed save adds nobody."""
 	frappe.only_for("Moderator")
 	# Lowercased as User emails are, so the duplicate check below matches them.
 	email = (email or "").strip().lower()
@@ -3009,11 +3012,10 @@ def add_member(
 			"email": email,
 			"first_name": (first_name or "").strip() or None,
 			"last_name": (last_name or "").strip() or None,
-			"user_type": "Website User",
 		}
 	)
 	set_member_profile(user, profile)
-	# nosemgrep: lms-unjustified-ignore-permissions - Moderators add members here only; the user is always a website user
+	# nosemgrep: lms-unjustified-ignore-permissions - Moderators add members here only; the user gets only LMS Student
 	user.insert(ignore_permissions=True)
 	return {"name": user.name, "email": user.email, "full_name": user.full_name}
 

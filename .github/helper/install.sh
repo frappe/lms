@@ -52,7 +52,7 @@ import json, os
 path = os.path.join("sites", os.environ["SITE_NAME"], "site_config.json")
 with open(path) as f:
     config = json.load(f)
-config.update({"allow_tests": True, "block_endpoints": 1})
+config.update({"allow_tests": True})
 with open(path, "w") as f:
     json.dump(config, f, indent=1)
 EOF

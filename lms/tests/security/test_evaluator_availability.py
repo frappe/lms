@@ -946,10 +946,10 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 			google_calendar_callback(code="desk-code")
 		frappe_callback.assert_called_once_with("desk-code")
 
-	def test_a_portal_user_never_reaches_frappes_callback(self):
+	def test_an_lms_only_user_never_reaches_frappes_callback(self):
 		"""Frappe's callback saves the code onto whichever calendar a desk user last
-		started authorising, before it checks permission. auth.py lets portal users
-		reach this URL for the Slots tab sign-in only."""
+		started authorising, before it checks permission. LMS-only accounts reach this
+		URL for the Slots tab sign-in only."""
 		frappe.session.user = self.EVALUATOR
 		with patch(
 			"frappe.integrations.doctype.google_calendar.google_calendar.google_callback"

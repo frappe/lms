@@ -5,6 +5,7 @@ from frappe.search.sqlite_search import build_index_in_background
 
 from lms.lms.api import give_discussions_permission
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
+from lms.lms.roles import Role
 from lms.lms.sidebar import seed_sidebar_items
 
 LEGACY_USER_FIELDS = ["profile_complete"]
@@ -63,63 +64,27 @@ def create_lms_roles():
 
 
 def create_course_creator_role():
-	if frappe.db.exists("Role", "Course Creator"):
-		frappe.db.set_value("Role", "Course Creator", "desk_access", 0)
-	else:
-		role = frappe.get_doc(
-			{
-				"doctype": "Role",
-				"role_name": "Course Creator",
-				"home_page": "",
-				"desk_access": 0,
-			}
-		)
-		role.save()
+	create_lms_role(Role.COURSE_CREATOR)
 
 
 def create_moderator_role():
-	if frappe.db.exists("Role", "Moderator"):
-		frappe.db.set_value("Role", "Moderator", "desk_access", 0)
-	else:
-		role = frappe.get_doc(
-			{
-				"doctype": "Role",
-				"role_name": "Moderator",
-				"home_page": "",
-				"desk_access": 0,
-			}
-		)
-		role.save()
+	create_lms_role(Role.MODERATOR)
 
 
 def create_evaluator_role():
-	if frappe.db.exists("Role", "Batch Evaluator"):
-		frappe.db.set_value("Role", "Batch Evaluator", "desk_access", 0)
-	else:
-		role = frappe.new_doc("Role")
-		role.update(
-			{
-				"role_name": "Batch Evaluator",
-				"home_page": "",
-				"desk_access": 0,
-			}
-		)
-		role.save()
+	create_lms_role(Role.EVALUATOR)
 
 
 def create_lms_student_role():
-	if frappe.db.exists("Role", "LMS Student"):
-		frappe.db.set_value("Role", "LMS Student", "desk_access", 0)
+	create_lms_role(Role.STUDENT)
+
+
+def create_lms_role(role: Role) -> None:
+	"""With desk access: LMS users are System Users, so roles and DocPerms decide what they reach."""
+	if frappe.db.exists("Role", role):
+		frappe.db.set_value("Role", role, "desk_access", 1)
 	else:
-		role = frappe.new_doc("Role")
-		role.update(
-			{
-				"role_name": "LMS Student",
-				"home_page": "",
-				"desk_access": 0,
-			}
-		)
-		role.save()
+		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
 
 
 def set_default_certificate_print_format():

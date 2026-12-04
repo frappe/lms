@@ -17,10 +17,10 @@ from lms.patches.v2_0 import reconcile_custom_docperm_permlevels
 # every email below is what makes the declaration true and the assertion is what
 # proves it.
 ACTOR_ROLES = {
-	"student": {"All", "Guest", "LMS Student"},
-	"creator": {"All", "Course Creator", "Guest", "LMS Student"},
-	"evaluator": {"All", "Batch Evaluator", "Guest", "LMS Student"},
-	"moderator": {"All", "Guest", "LMS Student", "Moderator"},
+	"student": {"All", "Desk User", "Guest", "LMS Student"},
+	"creator": {"All", "Desk User", "Course Creator", "Guest", "LMS Student"},
+	"evaluator": {"All", "Desk User", "Batch Evaluator", "Guest", "LMS Student"},
+	"moderator": {"All", "Desk User", "Guest", "LMS Student", "Moderator"},
 	"sysmanager": {"All", "Desk User", "Guest", "LMS Student", "System Manager"},
 }
 

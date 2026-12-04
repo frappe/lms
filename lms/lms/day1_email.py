@@ -136,7 +136,6 @@ def first_admin():
 			["Has Role", "role", "=", "System Manager"],
 			["name", "not in", ["Administrator", "Guest"]],
 			["enabled", "=", 1],
-			["user_type", "=", "System User"],
 		],
 		fields=["name", "email", "first_name", "creation", "last_active"],
 		order_by="`tabUser`.`creation` asc",

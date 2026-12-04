@@ -50,6 +50,19 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			self.new_event().insert()
 
+	def test_a_document_shared_with_a_learner_does_not_let_them_mail_from_it(self):
+		"""Frappe grants `email` on a shared document without asking permission hooks."""
+		from lms.lms.learner_access import make_communication
+
+		note = frappe.get_doc({"doctype": "Note", "title": "shared"}).insert()
+		frappe.share.add("Note", note.name, LEARNER, read=1, notify=0)
+		frappe.set_user(LEARNER)
+		self.assertTrue(frappe.has_permission("Note", "email", note))
+		with self.assertRaises(frappe.PermissionError):
+			make_communication(
+				doctype="Note", name=note.name, recipients="someone@example.org", content="x", send_email=1
+			)
+
 	def test_a_learner_finds_only_themselves_among_users(self):
 		frappe.set_user(LEARNER)
 		self.assertEqual(frappe.get_list("User", pluck="name"), [LEARNER])
@@ -60,3 +73,52 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 		self.assertIn(LEARNER, frappe.get_list("User", pluck="name", limit=0))
 		event = self.new_event().insert()
 		self.assertTrue(frappe.has_permission("Event", "email", event))
+
+
+class TestLearnersAreSystemUsers(IntegrationTestCase):
+	def new_user(self, email: str, *roles: str):
+		user = frappe.new_doc("User")
+		user.update({"email": email, "first_name": "New", "send_welcome_email": False})
+		for role in roles:
+			user.append("roles", {"role": role})
+		return user.insert(ignore_permissions=True)
+
+	def test_a_new_learner_is_a_system_user_sent_to_lms(self):
+		"""No daily digest of other people's Public events."""
+		user = self.new_user(f"{frappe.generate_hash(length=8)}@example.com")
+		self.assertEqual(user.user_type, "System User")
+		self.assertEqual(user.default_app, "lms")
+		self.assertEqual(
+			frappe.db.get_value("Notification Settings", user.name, "enable_email_event_reminders"), 0
+		)
+
+	def test_someone_who_works_in_desk_keeps_desk_defaults(self):
+		user = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", "Website Manager")
+		self.assertFalse(user.default_app)
+
+	def test_the_patch_moves_existing_learners_and_leaves_staff_defaults(self):
+		from lms.patches.v2_0.make_lms_users_system_users import execute
+
+		learner = self.new_user(f"{frappe.generate_hash(length=8)}@example.com")
+		staff = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", "Website Manager")
+		for user in (learner, staff):
+			frappe.db.set_value(
+				"User",
+				user.name,
+				{"user_type": "Website User", "default_app": None},
+			)
+			frappe.db.set_value("Notification Settings", user.name, "enable_email_event_reminders", 1)
+		frappe.db.set_value("Role", Role.STUDENT, "desk_access", 0)
+
+		execute()
+
+		self.assertEqual(frappe.db.get_value("Role", Role.STUDENT, "desk_access"), 1)
+		rows = {
+			user.name: frappe.db.get_value("User", user.name, ["user_type", "default_app"], as_dict=True)
+			for user in (learner, staff)
+		}
+		self.assertEqual(rows[learner.name], {"user_type": "System User", "default_app": "lms"})
+		self.assertEqual(rows[staff.name], {"user_type": "System User", "default_app": None})
+		self.assertEqual(
+			frappe.db.get_value("Notification Settings", learner.name, "enable_email_event_reminders"), 0
+		)

@@ -70,7 +70,6 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 					"country": "",
 					"enabled": 1,
 					"new_password": random_string(10),
-					"user_type": "Website User",
 				}
 			)
 			user.flags.ignore_permissions = True

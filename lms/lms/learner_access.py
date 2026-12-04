@@ -1,17 +1,27 @@
-"""Take back from learners what Frappe's Desk User role gives every System User.
+"""Take back from learners what Frappe gives every System User.
 
 Learners are System Users, so they hold Desk User and its DocPerms on core doctypes
-(Event, Note, User, Dashboard...). Those suit staff; here anyone who signs up gets them.
+(Event, Note, User, Dashboard...), land in Desk, can search Frappe's @mention list
+and get the daily event digest. That suits staff; here anyone who signs up gets it.
 Only accounts whose sole role is LMS Student lose anything.
 """
 
+from functools import wraps
+from typing import Any
+
 import frappe
+from frappe import _
+from frappe.core.doctype.communication import email
+from frappe.core.doctype.user.user import User
+from frappe.desk import search
 from frappe.model.document import Document
+from frappe.permissions import AUTOMATIC_ROLES
 
-from lms.lms.roles import Member
+from lms.lms.roles import Member, Role
 
-# Event: Desk User may write any Public event, and create events in other users' calendars.
-READ_ONLY_FOR_LEARNERS = frozenset({"Event"})
+# Event: Desk User may write any Public event and add events to other users' calendars.
+# Google Calendar and Contacts: syncs a learner has no use for.
+READ_ONLY_FOR_LEARNERS = frozenset({"Event", "Google Calendar", "Google Contacts"})
 
 
 def has_permission(
@@ -31,3 +41,33 @@ def get_user_query_conditions(user: str | None = None) -> str:
 	if not Member(user).is_learner_only:
 		return ""
 	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_names_for_mentions(search_term: str, page_length: int = 10) -> list[dict[str, Any]]:
+	"""Frappe's @mention search, which lists staff with their emails; nothing for learners."""
+	if Member().is_learner_only:
+		return []
+	return search.get_names_for_mentions(search_term, page_length)
+
+
+@frappe.whitelist(methods=["POST"])
+@wraps(email.make)
+def make_communication(*args: Any, **kwargs: Any) -> dict[str, str]:
+	"""Frappe's email.make, refused to learners. A share grants `email` past every
+	permission hook, so a document shared with a learner would let them mail anyone."""
+	if Member().is_learner_only:
+		frappe.throw(_("Learners cannot send email from records."), frappe.PermissionError)
+	return email.make(*args, **kwargs)
+
+
+def set_learner_defaults(doc: User, method: str | None = None) -> None:
+	"""User before_insert: a new learner logs in to LMS, not Desk."""
+	if {row.role for row in doc.roles} - set(AUTOMATIC_ROLES) <= {Role.STUDENT}:
+		doc.set("default_app", doc.get("default_app") or "lms")
+
+
+def turn_off_event_digest(doc: User, method: str | None = None) -> None:
+	"""User after_insert: Frappe mails every System User the day's Public events, staff ones too."""
+	if doc.name and Member(doc.name).is_learner_only:
+		frappe.db.set_value("Notification Settings", doc.name, "enable_email_event_reminders", 0)
