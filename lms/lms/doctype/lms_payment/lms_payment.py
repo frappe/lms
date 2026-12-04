@@ -146,15 +146,8 @@ def has_paid_later(payment):
 
 def is_batch_sold_out(payment):
 	if payment.payment_for_document_type == "LMS Batch":
-<<<<<<< HEAD
-		seat_count = frappe.get_cached_value("LMS Batch", payment.payment_for_document, "seat_count")
-		number_of_students = frappe.db.count("LMS Batch Enrollment", {"batch": payment.payment_for_document})
-=======
 		seat_count = cint(frappe.get_cached_value("LMS Batch", payment.payment_for_document, "seat_count"))
-		number_of_students = frappe.db.count(
-			"LMS Batch Enrollment", batch_learners(payment.payment_for_document)
-		)
->>>>>>> c9b8f26 (fix: treat zero seat count as unlimited seats)
+		number_of_students = frappe.db.count("LMS Batch Enrollment", {"batch": payment.payment_for_document})
 
 		if seat_count and seat_count <= number_of_students:
 			return True

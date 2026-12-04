@@ -1,14 +1,3 @@
-<<<<<<< HEAD
-# Copyright (c) 2023, Frappe and Contributors
-# See license.txt
-
-# import frappe
-from frappe.tests import UnitTestCase
-
-
-class TestLMSPayment(UnitTestCase):
-	pass
-=======
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
@@ -129,4 +118,3 @@ class TestBatchSoldOut(BaseTestUtils):
 		payment = self.pending_payment(batch)
 		self.run_reminders()
 		self.assertEqual(self.reminders_to(payment.member), 0)
->>>>>>> a522cc0 (test: cover seat limits in payment reminders)
