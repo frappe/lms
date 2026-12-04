@@ -12,11 +12,11 @@ These calls need the Moderator role, except `search_users_by_role`, which a Cour
 | Change a profile | `method call lms.lms.api.update_member -F member=<user> -F 'profile:={"bio": "..."}'` |
 | Remove a member | `method call lms.lms.api.delete_member -F user=<user>` |
 
-A new member gets the LMS Student role and nothing else. Give other roles with `save_role`. Ask the human before you remove a member, because it deletes their user.
+A new member gets the LMS Student role and nothing else. Give other roles with `set_member_roles`. Ask the human before you remove a member, because it deletes their user.
 
 ## Roles
 
-Learning has four roles. A Moderator or Batch Evaluator can read a user's roles with `method call lms.lms.utils.get_roles -F name=<user>`. Change one with `method call lms.lms.api.save_role -F user=<user> -F role=<role> -F value:=1` (or `value:=0` to remove it).
+Learning has four roles. A Moderator or Batch Evaluator can read a user's roles with `method call lms.lms.utils.get_roles -F name=<user>`. Set them with `method call lms.lms.api.set_member_roles -F member=<user> -F 'roles:=["LMS Student", "Moderator"]'`. It returns the roles they now hold. Send the full list: any Learning role left out is taken away. It changes all of them or none.
 
 | Role | What it allows |
 |---|---|

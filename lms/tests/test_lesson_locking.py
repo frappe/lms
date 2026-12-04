@@ -464,10 +464,10 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		# and whoever may author that course still reaches it. A non-Moderator actor,
 		# so the assertion can only pass via the stamp and not the Moderator bypass.
 		from lms.lms.permissions import can_access_quiz
-		from lms.lms.utils import has_moderator_role
+		from lms.lms.roles import Member
 
 		self.assertFalse(
-			has_moderator_role(self.non_moderator_author.email),
+			Member(self.non_moderator_author.email).is_moderator,
 			"a moderator would pass on the bypass and prove nothing",
 		)
 

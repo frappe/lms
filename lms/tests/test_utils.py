@@ -44,10 +44,6 @@ from lms.lms.utils import (
 	get_lms_route,
 	get_membership,
 	get_reviews,
-	has_course_instructor_role,
-	has_evaluator_role,
-	has_moderator_role,
-	has_student_role,
 	is_instructor,
 	resolve_page_length,
 	sanitize_editorjs,
@@ -162,25 +158,6 @@ class TestLMSUtils(BaseTestUtils):
 		self.assertTrue(is_instructor(self.course.name))
 		frappe.session.user = "Administrator"
 		self.assertFalse(is_instructor(self.course.name))
-
-	def test_has_role_checks_by_role(self):
-		cases = [
-			(
-				"course_instructor",
-				has_course_instructor_role,
-				["frappe@example.com"],
-				["student1@example.com"],
-			),
-			("moderator", has_moderator_role, ["frappe@example.com"], ["student2@example.com"]),
-			("evaluator", has_evaluator_role, ["frappe@example.com"], ["student2@example.com"]),
-			("student", has_student_role, ["student1@example.com", "student2@example.com"], []),
-		]
-		for case, checker, holders, non_holders in cases:
-			with self.subTest(case=case):
-				for holder in holders:
-					self.assertTrue(checker(holder))
-				for non_holder in non_holders:
-					self.assertFalse(checker(non_holder))
 
 	def test_is_certified(self):
 		frappe.session.user = self.student1.email

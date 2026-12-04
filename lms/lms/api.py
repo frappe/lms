@@ -105,11 +105,7 @@ from lms.lms.utils import (
 	get_lms_route,
 	guest_access_allowed,
 	guest_access_required,
-	has_course_instructor_role,
-	has_evaluator_role,
-	has_lms_role,
 	has_message,
-	has_moderator_role,
 	hide_user_emails,
 	prepare_inline_images,
 	resolve_page_length,
@@ -160,7 +156,7 @@ def get_user_info() -> frappe._dict | None:
 	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_fc_site = is_fc_site()
 	# Someone signed in without an LMS role is treated as a guest.
-	user.has_lms_role = has_lms_role() or user.is_system_manager
+	user.has_lms_role = Member().has_lms_role or user.is_system_manager
 	user.sitename = frappe.local.site
 	user.developer_mode = frappe.conf.developer_mode
 	if user.is_fc_site and user.is_system_manager:
@@ -509,7 +505,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 
 def posted_job(job: str) -> bool:
 	"""Whether the caller posted `job`, or moderates the site."""
-	if has_moderator_role():
+	if Member().is_moderator:
 		return True
 	return bool(job) and frappe.db.get_value("Job Opportunity", job, "owner") == frappe.session.user
 
@@ -1861,7 +1857,7 @@ def check_app_permission():
 	if frappe.session.user == "Administrator":
 		return True
 
-	return has_lms_role()
+	return Member().has_lms_role
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1881,7 +1877,7 @@ def save_evaluation_details(
 	"""
 	frappe.only_for(["Batch Evaluator", "Moderator"])
 	user = frappe.session.user
-	if has_moderator_role():
+	if Member().is_moderator:
 		evaluator = get_evaluator(course, batch_name)
 	elif can_evaluate(user, member, course, batch_name):
 		evaluator = user
@@ -1981,7 +1977,7 @@ def save_certificate_details(
 	Save certificate details for a member against a course.
 	"""
 	frappe.only_for(["Batch Evaluator", "Moderator"])
-	if not has_moderator_role() and not evaluates_certificate(
+	if not Member().is_moderator and not evaluates_certificate(
 		course, batch_name, member, frappe.session.user
 	):
 		frappe.throw(
@@ -3054,22 +3050,31 @@ def check_can_manage_member(member: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_role(user: str, role: str, value: int) -> bool:
-	"""Give (value=1) or take away (value=0) an LMS role. Moderators only; a System Manager's roles only by a System Manager."""
-	frappe.only_for("Moderator")
-	if not isinstance(user, str) or user in ("Administrator", "Guest") or not frappe.db.exists("User", user):
-		frappe.throw(_("Member {0} does not exist.").format(user), frappe.DoesNotExistError)
-	check_can_manage_member(user)
-	if role not in LMS_ROLES:
-		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
+def set_member_roles(member: str, roles: list[str]) -> list[str]:
+	"""Make `member`'s LMS roles exactly `roles` and return the roles they now hold.
 
-	if role == Role.EVALUATOR:
-		set_course_evaluator(user, bool(cint(value)))
-	elif cint(value):
-		Member(user).grant(Role(role))
-	else:
-		Member(user).revoke(Role(role))
-	return True
+	Moderators only; a System Manager's roles only by a System Manager. All or nothing:
+	one request, one transaction.
+	"""
+	frappe.only_for("Moderator")
+	if (
+		not isinstance(member, str)
+		or member in ("Administrator", "Guest")
+		or not frappe.db.exists("User", member)
+	):
+		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
+	wanted = set(roles)
+	if not wanted <= set(LMS_ROLES):
+		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
+	check_can_manage_member(member)
+
+	held = set(Member(member).lms_roles)
+	if (Role.EVALUATOR in wanted) != (Role.EVALUATOR in held):
+		set_course_evaluator(member, Role.EVALUATOR in wanted)
+	others = [Role(role) for role in LMS_ROLES if role != Role.EVALUATOR]
+	Member(member).grant(*[role for role in others if role in wanted])
+	Member(member).revoke(*[role for role in others if role not in wanted])
+	return Member(member).lms_roles
 
 
 def set_course_evaluator(user: str, enabled: bool) -> None:
@@ -3614,7 +3619,7 @@ def get_profile_details(username: str):
 	# the not-found check so a caller without one can't use the difference
 	# between the two errors to enumerate usernames.
 	is_own_profile = bool(details) and details.name == frappe.session.user
-	if not is_own_profile and not has_lms_role():
+	if not is_own_profile and not Member().has_lms_role:
 		frappe.throw(
 			_("User does not have permission to access this user's profile details."), frappe.PermissionError
 		)
@@ -3623,7 +3628,7 @@ def get_profile_details(username: str):
 		frappe.throw(_("User {0} not found").format(username), frappe.DoesNotExistError)
 
 	roles = frappe.get_roles(details.name)
-	if not is_own_profile and not has_moderator_role():
+	if not is_own_profile and not Member().is_moderator:
 		roles = [role for role in roles if role in LMS_ROLES]
 	details.roles = roles
 	hide_user_emails([details], "name")
@@ -4641,7 +4646,7 @@ def get_assessment_from_lesson(course: str, assessment_type: str):
 @frappe.whitelist()
 def get_badges(member: str):
 	"""`member` is a User name or a username: profile pages only know the username."""
-	if not has_lms_role():
+	if not Member().has_lms_role:
 		frappe.throw(_("You do not have permission to access badges."), frappe.PermissionError)
 	if not isinstance(member, str):
 		frappe.throw(_("Member must be a string."))

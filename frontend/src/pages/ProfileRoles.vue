@@ -24,7 +24,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { call, createResource, toast } from 'frappe-ui'
+import { createResource, toast } from 'frappe-ui'
 import { reactive, watch } from 'vue'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
@@ -32,6 +32,7 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import {
 	ROLE_ROWS,
 	noRoles,
+	setMemberRoles,
 	type MemberRoleKey,
 } from '@/components/Settings/Members/members'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -74,16 +75,12 @@ watch(
 )
 
 const onToggle = async (key: MemberRoleKey, value: boolean) => {
-	const row = ROLE_ROWS.find((r) => r.key === key)
-	if (!row || savingRoles.has(key)) return
+	const name = props.profile.data?.name
+	if (!name || savingRoles.has(key)) return
 	savingRoles.add(key)
 	roles[key] = value
 	try {
-		await call('lms.lms.api.save_role', {
-			user: props.profile.data?.name,
-			role: row.role,
-			value,
-		})
+		await setMemberRoles(name, roles)
 	} catch (error) {
 		roles[key] = !value
 		toast.error(resourceErrorMessage(error, __('Could not update the role')))

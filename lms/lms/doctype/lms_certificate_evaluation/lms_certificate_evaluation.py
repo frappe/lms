@@ -9,7 +9,8 @@ from frappe.query_builder import Bracket
 from pypika.terms import LiteralValue
 
 from lms.lms.people import can_grade, is_grader
-from lms.lms.utils import has_moderator_role
+from lms.lms.roles import Member
+from lms.lms.utils import get_evaluator
 
 
 class LMSCertificateEvaluation(Document):
@@ -44,14 +45,14 @@ class LMSCertificateEvaluation(Document):
 
 
 def has_website_permission(doc, ptype, user, verbose=False):
-	if has_moderator_role() or doc.member == frappe.session.user:
+	if Member().is_moderator or doc.member == frappe.session.user:
 		return True
 	return False
 
 
 def is_evaluation_admin(user=None):
 	user = user or frappe.session.user
-	return bool(has_moderator_role(user)) or "System Manager" in frappe.get_roles(user)
+	return bool(Member(user).is_moderator) or "System Manager" in frappe.get_roles(user)
 
 
 def has_permission(doc, ptype="read", user=None):

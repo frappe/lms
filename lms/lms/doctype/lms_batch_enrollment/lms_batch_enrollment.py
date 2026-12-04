@@ -19,8 +19,8 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.locking import locked_count
 from lms.lms.permissions import authored_batch_condition, can_author_batch, is_site_administrator
+from lms.lms.roles import Member
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
-from lms.lms.utils import has_moderator_role
 
 # Roles that keep today's blanket access: every row, every ptype.
 UNSCOPED_ROLES = ("Moderator", "Batch Evaluator")
@@ -159,7 +159,7 @@ class LMSBatchEnrollment(Document):
 			return can_author_batch(self.batch)
 		if self.owner != self.member:
 			return can_author_batch(self.batch)
-		return is_site_administrator() or bool(has_moderator_role())
+		return is_site_administrator() or bool(Member().is_moderator)
 
 	def validate_duplicate_members(self):
 		# Enrolments into one batch run one after the other from here. The check below

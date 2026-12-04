@@ -329,10 +329,9 @@ describe('the member form route', () => {
 				first_name: undefined,
 				last_name: undefined,
 			})
-			expect(callMock).toHaveBeenCalledWith('lms.lms.api.save_role', {
-				user: MEMBER,
-				role: 'LMS Student',
-				value: 1,
+			expect(callMock).toHaveBeenCalledWith('lms.lms.api.set_member_roles', {
+				member: MEMBER,
+				roles: ['LMS Student'],
 			})
 			expect(toastMock.success).toHaveBeenCalled()
 			expect(router.currentRoute.value.name).toBe('MobileYou')
@@ -387,6 +386,7 @@ describe('the member form route', () => {
 				expect(switchNamed(wrapper, role).attributes('role')).toBe('switch')
 		})
 
+		// Student rides along: add_member already granted it.
 		it('toggles the role its row names, not the one beside it', async () => {
 			const wrapper = await mountAdd()
 			callMock.mockResolvedValue({ name: MEMBER })
@@ -398,8 +398,8 @@ describe('the member form route', () => {
 
 			expect(callMock.mock.calls.slice(1)).toEqual([
 				[
-					'lms.lms.api.save_role',
-					{ user: MEMBER, role: 'Batch Evaluator', value: 1 },
+					'lms.lms.api.set_member_roles',
+					{ member: MEMBER, roles: ['LMS Student', 'Batch Evaluator'] },
 				],
 			])
 		})
@@ -423,8 +423,8 @@ describe('the member form route', () => {
 		expect(router.currentRoute.value.name).toBe('Home')
 	})
 
-	// Edit mode only writes the roles that changed, exactly as the modal did.
-	it('saves only the roles the edit actually toggled', async () => {
+	// Edit mode sends the full wanted set, kept roles included, in one call.
+	it('saves the full set of roles after an edit', async () => {
 		const router = makeRouter()
 		await router.push(`/settings/users/${MEMBER}`)
 		const wrapper = await mountForm(router)
@@ -438,10 +438,9 @@ describe('the member form route', () => {
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledTimes(1)
-		expect(callMock).toHaveBeenCalledWith('lms.lms.api.save_role', {
-			user: MEMBER,
-			role: 'Moderator',
-			value: 1,
+		expect(callMock).toHaveBeenCalledWith('lms.lms.api.set_member_roles', {
+			member: MEMBER,
+			roles: ['LMS Student', 'Moderator'],
 		})
 	})
 })

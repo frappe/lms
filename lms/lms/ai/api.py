@@ -26,6 +26,7 @@ from lms.lms.ai import (
 	tts,
 )
 from lms.lms.permissions import can_author_course, is_learning_admin, require_learning_admin
+from lms.lms.roles import Member
 
 # What an author can teach from, as the upload button offers it.
 MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
@@ -58,9 +59,7 @@ def _refuse_material_change(course: str) -> None:
 
 
 def _require_course_creator() -> None:
-	from lms.lms.utils import has_course_instructor_role, has_moderator_role
-
-	if not (has_course_instructor_role() or has_moderator_role() or is_learning_admin()):
+	if not (Member().is_course_creator or is_learning_admin()):
 		frappe.throw(_("Only course creators can build courses."), frappe.PermissionError)
 
 

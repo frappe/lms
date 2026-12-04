@@ -77,7 +77,7 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Export a course | `method call lms.lms.api.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
 | Issue a certificate | `method call lms.lms.api.save_certificate_details` (one learner) or `generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
 | Add a member | `method call lms.lms.api.add_member -F email=<e> -F first_name=<n>` |
-| Give or remove a role | `method call lms.lms.api.save_role -F user=<u> -F role="Course Creator" -F value:=1` |
+| Set a member's roles | `method call lms.lms.api.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "Course Creator"]'`. Send every role they should keep: any left out is taken away. |
 
 Courses, programs, lesson content, quizzes, assignments and exercises: `reference/courses.md`. Batches, live classes and certificates: `reference/batches.md`. Members and roles: `reference/people.md`.
 

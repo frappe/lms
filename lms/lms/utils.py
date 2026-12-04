@@ -57,7 +57,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
-from lms.lms.roles import LMS_ROLES, Member
+from lms.lms.roles import Member
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
@@ -638,26 +638,6 @@ def is_instructor(course: str) -> bool:
 	return False
 
 
-def has_course_instructor_role(member: str | None = None) -> bool:
-	"""Legacy code: used by api.py, course_import_export.py, command_palette.py and DocType controllers."""
-	return Member(member).is_course_creator
-
-
-def has_moderator_role(member: str | None = None) -> bool:
-	"""Legacy code: used by api.py, permissions.py, command_palette.py and DocType controllers."""
-	return Member(member).is_moderator
-
-
-def has_evaluator_role(member: str | None = None) -> bool:
-	"""Legacy code: used by api.py and utils.get_roles."""
-	return Member(member).is_evaluator
-
-
-def has_student_role(member: str | None = None) -> bool:
-	"""Legacy code: used by utils.get_roles."""
-	return Member(member).is_student
-
-
 def get_courses_under_review():
 	return frappe.get_all(
 		"LMS Course",
@@ -961,7 +941,7 @@ def is_topic_participant(user: str, topic: dict) -> bool:
 	batch = topic.reference_docname
 	return bool(
 		frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": user})
-		or has_evaluator_role(user)
+		or Member(user).is_evaluator
 		or can_author_batch(batch, user=user)
 	)
 
@@ -1420,7 +1400,7 @@ def can_list_unpublished(user: str = None) -> bool:
 	user = user or frappe.session.user
 	if user == "Guest":
 		return False
-	return bool(has_moderator_role(user)) or "System Manager" in frappe.get_roles(user)
+	return bool(Member(user).is_moderator) or "System Manager" in frappe.get_roles(user)
 
 
 def is_self_scoped(filters: dict) -> bool:
@@ -3512,10 +3492,10 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 def get_roles(name: str) -> dict:
 	frappe.only_for(["Moderator", "Batch Evaluator"])
 	return {
-		"moderator": has_moderator_role(name),
-		"course_creator": has_course_instructor_role(name),
-		"batch_evaluator": has_evaluator_role(name),
-		"lms_student": has_student_role(name),
+		"moderator": Member(name).is_moderator,
+		"course_creator": Member(name).is_course_creator,
+		"batch_evaluator": Member(name).is_evaluator,
+		"lms_student": Member(name).is_student,
 	}
 
 
@@ -4419,10 +4399,10 @@ def validate_course_access(lesson: str):
 	if not frappe.db.exists("Course Lesson", lesson):
 		frappe.throw(_("The lesson does not exist."))
 
-	if has_moderator_role():
+	if Member().is_moderator:
 		return
 
-	if has_course_instructor_role():
+	if Member().is_course_creator:
 		return
 
 	course = frappe.db.get_value("Course Lesson", lesson, "course")
@@ -4435,10 +4415,10 @@ def validate_batch_access(batch: str):
 	if not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("The batch does not exist."))
 
-	if has_moderator_role():
+	if Member().is_moderator:
 		return
 
-	if has_evaluator_role():
+	if Member().is_evaluator:
 		return
 
 	enrollment_exists = frappe.db.exists(
@@ -4472,13 +4452,6 @@ def hides_own_enrollment(course: str, member: str | None = None) -> bool:
 	from lms.lms.student_view import hides_enrollment
 
 	return (member or frappe.session.user) == frappe.session.user and hides_enrollment("LMS Course", course)
-
-
-def has_lms_role():
-	roles = frappe.get_roles()
-	lms_roles = set(LMS_ROLES)
-	user_roles = set(roles)
-	return not lms_roles.isdisjoint(user_roles)
 
 
 def recalculate_course_progress(course: str, member: str):

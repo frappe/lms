@@ -108,6 +108,8 @@ import {
 	memberError,
 	noRoles,
 	rolesFrom,
+	setMemberRoles,
+	setNewMemberRoles,
 } from '@/components/Settings/Members/members'
 import { useSettingsRecord } from '@/composables/useSettingsRecord'
 import { runSave, useSaveState } from '@/composables/useSettingsSave'
@@ -119,7 +121,7 @@ import type { SessionUser, SettingsListRow } from '@/types'
 /**
  * One member, behind both New and a row. Hand-rolled rather than routed
  * through SettingsFields, because a member is two things saved two different
- * ways: a User document, and four roles each saved via `save_role`.
+ * ways: a User document, and its four roles, set in one `set_member_roles`.
  */
 
 const props = defineProps<{
@@ -148,7 +150,8 @@ const formTitle = computed(() => {
 
 // The settings surface is gated already (UserDropdown.vue), but this form is
 // one click away from a list a deep link opens. `is_moderator` alone,
-// deliberately: get_members and save_role both `frappe.only_for("Moderator")`.
+// deliberately: get_members and set_member_roles both
+// `frappe.only_for("Moderator")`.
 // This is a UX gate, not the authorization boundary; those only_for calls are.
 const refusal = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
@@ -206,19 +209,12 @@ const validate = (): string => {
 	return ''
 }
 
-const saveRoles = async (name: string) => {
-	for (const row of ROLE_ROWS) {
-		if (roles[row.key] === initialRoles[row.key]) continue
-		await call('lms.lms.api.save_role', {
-			user: name,
-			role: row.role,
-			value: roles[row.key] ? 1 : 0,
-		})
-		// Recorded per row, not after the loop. A refused write partway through
-		// leaves the rows already saved reported as saved, so a retry sends only
-		// what is still outstanding.
-		initialRoles[row.key] = roles[row.key]
-	}
+const saveRoles = async (name: string, creating: boolean) => {
+	if (!rolesDirty.value) return
+	await (creating ? setNewMemberRoles : setMemberRoles)(name, roles)
+	// Only after the call: it is all or nothing, so a refusal leaves every
+	// switch still dirty for the retry.
+	Object.assign(initialRoles, roles)
 }
 
 const PROFILE_FIELDS = [
@@ -281,7 +277,7 @@ const save = () => {
 			}
 
 			const name = creating ? addedName.value : record.value
-			if (name && name !== NEW_RECORD) await saveRoles(name)
+			if (name && name !== NEW_RECORD) await saveRoles(name, creating)
 			// Last, so a failed step leaves the draft in place for the retry.
 			if (doc) await settleSaved(doc, creating)
 

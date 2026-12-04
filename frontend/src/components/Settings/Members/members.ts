@@ -44,8 +44,8 @@ export const roleOptions = (): SelectOption[] => [
 
 /**
  * The four roles the form grants, in order. `role` is the server's name
- * (`lms.lms.api.save_role` takes it); `label` is what the row reads. Course
- * Creator keeps its own name here, not the badge's "Instructor".
+ * (`lms.lms.api.set_member_roles` takes it); `label` is what the row reads.
+ * Course Creator keeps its own name here, not the badge's "Instructor".
  */
 export const ROLE_ROWS = [
 	{
@@ -92,6 +92,23 @@ export const rolesFrom = (granted: string[] | undefined): MemberRoles => {
 	for (const row of ROLE_ROWS) roles[row.key] = held.includes(row.role)
 	return roles
 }
+
+/**
+ * Makes `member`'s LMS roles exactly the switches that are on. The server
+ * takes away any role left out, so this always sends the full set.
+ */
+export const setMemberRoles = (member: string, roles: MemberRoles) =>
+	call('lms.lms.api.set_member_roles', {
+		member,
+		roles: ROLE_ROWS.filter((row) => roles[row.key]).map((row) => row.role),
+	})
+
+/**
+ * Roles for a member just added: add_member already made them a Student, and
+ * an unticked switch on a new form is not a request to take that away.
+ */
+export const setNewMemberRoles = (member: string, roles: MemberRoles) =>
+	setMemberRoles(member, { ...roles, lms_student: true })
 
 export interface MemberRowActions {
 	/** The member's own page, which is not a settings page. */

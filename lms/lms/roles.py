@@ -62,6 +62,10 @@ class Member:
 		return self.has_role(Role.SYSTEM_MANAGER)
 
 	@property
+	def has_lms_role(self) -> bool:
+		return self.has_role(*LMS_ROLES)
+
+	@property
 	def is_learner_only(self) -> bool:
 		"""Holds no role but LMS Student, so anyone who signs up looks like this."""
 		return self.roles - set(AUTOMATIC_ROLES) <= {Role.STUDENT}

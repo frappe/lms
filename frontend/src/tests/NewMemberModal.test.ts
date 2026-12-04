@@ -3,9 +3,9 @@
  * new member and editing an existing member's roles.
  *
  * The goal is to pin every branch: add vs edit, required-email, the role
- * allocation on add, and (most importantly) the role-DIFF on edit: only
- * changed roles should hit `save_role`, with the correct value, and a no-op
- * edit should still succeed without any network calls.
+ * allocation on add, and (most importantly) the roles on edit: a change sends
+ * the member's full wanted set in one `set_member_roles`, and a no-op edit
+ * should still succeed without any network calls.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -105,8 +105,8 @@ const clickAction = async (
 	await flushPromises()
 }
 
-const saveRoleCalls = () =>
-	callMock.mock.calls.filter((c) => c[0] === 'lms.lms.api.save_role')
+const setRolesCalls = () =>
+	callMock.mock.calls.filter((c) => c[0] === 'lms.lms.api.set_member_roles')
 
 beforeEach(() => {
 	callMock.mockReset()
@@ -137,7 +137,7 @@ describe('NewMemberModal: add mode', () => {
 		expect(closeMock).not.toHaveBeenCalled()
 	})
 
-	it('adds the member then assigns only the selected roles, emits created, closes', async () => {
+	it('adds the member then sets the selected roles plus Student, emits created, closes', async () => {
 		const w = mountModal()
 		await open(w)
 		callMock.mockResolvedValueOnce({ name: 'jane@doe.com' }) // add_member
@@ -150,29 +150,40 @@ describe('NewMemberModal: add mode', () => {
 			first_name: undefined,
 			last_name: undefined,
 		})
-		const roleCalls = saveRoleCalls()
+		const roleCalls = setRolesCalls()
 		expect(roleCalls).toHaveLength(1)
 		expect(roleCalls[0][1]).toEqual({
-			user: 'jane@doe.com',
-			role: 'Moderator',
-			value: 1,
+			member: 'jane@doe.com',
+			roles: ['LMS Student', 'Moderator'],
 		})
 		expect(w.emitted('created')?.[0]?.[0]).toEqual({ name: 'jane@doe.com' })
 		expect(closeMock).toHaveBeenCalled()
 	})
 
-	it('assigns multiple selected roles with value 1', async () => {
+	it('sets several selected roles in one call', async () => {
 		const w = mountModal()
 		await open(w)
 		callMock.mockResolvedValueOnce({ name: 'x@y.com' })
 		await w.get('[data-testid="field-Email"]').setValue('x@y.com')
 		await w.get('[data-testid="role-Moderator"]').trigger('click')
-		await w.get('[data-testid="role-Student"]').trigger('click')
+		await w.get('[data-testid="role-Course Creator"]').trigger('click')
 		await clickAction(w, 'Create')
-		const roles = saveRoleCalls().map((c) => c[1].role)
-		expect(roles).toContain('Moderator')
-		expect(roles).toContain('LMS Student')
-		expect(saveRoleCalls().every((c) => c[1].value === 1)).toBe(true)
+		expect(setRolesCalls()).toHaveLength(1)
+		expect(setRolesCalls()[0][1].roles).toEqual([
+			'LMS Student',
+			'Course Creator',
+			'Moderator',
+		])
+	})
+
+	it('adds a member with no role ticked without setting roles', async () => {
+		const w = mountModal()
+		await open(w)
+		callMock.mockResolvedValueOnce({ name: 'x@y.com' })
+		await w.get('[data-testid="field-Email"]').setValue('x@y.com')
+		await clickAction(w, 'Create')
+		expect(setRolesCalls()).toHaveLength(0)
+		expect(closeMock).toHaveBeenCalled()
 	})
 
 	it('pre-applies defaultRoles when opened', async () => {
@@ -231,39 +242,34 @@ describe('NewMemberModal: edit mode', () => {
 		).toBe('false')
 	})
 
-	it('no-op save makes ZERO save_role calls but still emits updated + closes', async () => {
+	it('no-op save makes ZERO set_member_roles calls but still emits updated + closes', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await clickAction(w, 'Save')
-		expect(saveRoleCalls()).toHaveLength(0)
+		expect(setRolesCalls()).toHaveLength(0)
 		expect(w.emitted('updated')).toBeTruthy()
 		expect(closeMock).toHaveBeenCalled()
 	})
 
-	it('adding a role calls save_role(role, 1) exactly once', async () => {
+	it('adding a role sends the full set, kept roles included', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await w.get('[data-testid="role-Course Creator"]').trigger('click')
 		await clickAction(w, 'Save')
-		expect(saveRoleCalls()).toHaveLength(1)
-		expect(saveRoleCalls()[0][1]).toEqual({
-			user: 'mod@x.com',
-			role: 'Course Creator',
-			value: 1,
+		expect(setRolesCalls()).toHaveLength(1)
+		expect(setRolesCalls()[0][1]).toEqual({
+			member: 'mod@x.com',
+			roles: ['Course Creator', 'Moderator'],
 		})
 	})
 
-	it('removing an existing role calls save_role(role, 0)', async () => {
+	it('removing an existing role leaves it out of the set', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await w.get('[data-testid="role-Moderator"]').trigger('click')
 		await clickAction(w, 'Save')
-		expect(saveRoleCalls()).toHaveLength(1)
-		expect(saveRoleCalls()[0][1]).toEqual({
-			user: 'mod@x.com',
-			role: 'Moderator',
-			value: 0,
-		})
+		expect(setRolesCalls()).toHaveLength(1)
+		expect(setRolesCalls()[0][1]).toEqual({ member: 'mod@x.com', roles: [] })
 	})
 
 	it('toggling a role on then off (back to initial) makes no call for it', async () => {
@@ -273,19 +279,17 @@ describe('NewMemberModal: edit mode', () => {
 		await ev.trigger('click') // on
 		await ev.trigger('click') // off again -> back to initial (false)
 		await clickAction(w, 'Save')
-		expect(saveRoleCalls()).toHaveLength(0)
+		expect(setRolesCalls()).toHaveLength(0)
 	})
 
-	it('applies multiple diffs with correct values', async () => {
+	it('applies several changes in one call', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await w.get('[data-testid="role-Moderator"]').trigger('click') // remove
 		await w.get('[data-testid="role-Course Creator"]').trigger('click') // add
 		await clickAction(w, 'Save')
-		const byRole = Object.fromEntries(
-			saveRoleCalls().map((c) => [c[1].role, c[1].value])
-		)
-		expect(byRole).toEqual({ Moderator: 0, 'Course Creator': 1 })
+		expect(setRolesCalls()).toHaveLength(1)
+		expect(setRolesCalls()[0][1].roles).toEqual(['Course Creator'])
 	})
 
 	it('reloads roles when reopened for a different member', async () => {
@@ -302,7 +306,7 @@ describe('NewMemberModal: edit mode', () => {
 		).toBe('true')
 	})
 
-	it('toasts on save_role failure without closing', async () => {
+	it('toasts on set_member_roles failure without closing', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		callMock.mockRejectedValueOnce({ messages: ['nope'] })
@@ -312,7 +316,7 @@ describe('NewMemberModal: edit mode', () => {
 		expect(closeMock).not.toHaveBeenCalled()
 	})
 
-	it('treats LMS Student like any other role in the diff', async () => {
+	it('treats LMS Student like any other role when editing', async () => {
 		const w = mountModal({
 			editMember: editMember(['LMS Student', 'Moderator']),
 		})
@@ -322,11 +326,10 @@ describe('NewMemberModal: edit mode', () => {
 		).toBe('true')
 		await w.get('[data-testid="role-Student"]').trigger('click') // remove
 		await clickAction(w, 'Save')
-		expect(saveRoleCalls()).toHaveLength(1)
-		expect(saveRoleCalls()[0][1]).toEqual({
-			user: 'mod@x.com',
-			role: 'LMS Student',
-			value: 0,
+		expect(setRolesCalls()).toHaveLength(1)
+		expect(setRolesCalls()[0][1]).toEqual({
+			member: 'mod@x.com',
+			roles: ['Moderator'],
 		})
 	})
 })
@@ -370,6 +373,6 @@ describe('NewMemberModal: adversarial / state isolation', () => {
 		btn.trigger('click')
 		btn.trigger('click')
 		await flushPromises()
-		expect(saveRoleCalls()).toHaveLength(1)
+		expect(setRolesCalls()).toHaveLength(1)
 	})
 })

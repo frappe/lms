@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.permissions import can_review_submission, is_site_administrator
-from lms.lms.utils import has_moderator_role
+from lms.lms.roles import Member
 
 
 class LMSProgrammingExerciseSubmission(Document):
@@ -41,7 +41,7 @@ class LMSProgrammingExerciseSubmission(Document):
 			return
 		user = frappe.session.user
 		if self.is_new():
-			allowed = is_site_administrator(user) or has_moderator_role(user)
+			allowed = is_site_administrator(user) or Member(user).is_moderator
 		else:
 			allowed = can_review_submission("LMS Programming Exercise", self.exercise, self.member, user=user)
 		if not allowed:

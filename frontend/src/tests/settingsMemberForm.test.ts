@@ -50,6 +50,14 @@ vi.mock('@/components/Settings/Members/members', () => ({
 	memberError: (_error: unknown, fallback: string) => fallback,
 	noRoles: () => ({ student: false }),
 	rolesFrom: () => ({}),
+	setMemberRoles: (member: string, roles: Record<string, boolean>) =>
+		callMock('lms.lms.api.set_member_roles', { member, roles: { ...roles } }),
+	setNewMemberRoles: (member: string, roles: Record<string, boolean>) =>
+		callMock('lms.lms.api.set_member_roles', {
+			member,
+			roles: { ...roles },
+			creating: true,
+		}),
 }))
 vi.mock('@/composables/useSettingsRecord', () => ({
 	useSettingsRecord: () => {
@@ -128,7 +136,7 @@ describe('Settings member form', () => {
 		record.doc = reactive({ email: 'ada@example.com', first_name: 'Ada' })
 		callMock
 			.mockResolvedValueOnce({ name: 'ada@example.com' }) // add_member
-			.mockRejectedValueOnce(new Error('role refused')) // save_role
+			.mockRejectedValueOnce(new Error('role refused')) // set_member_roles
 			.mockResolvedValue({ name: 'ada@example.com' })
 		const w = mountForm('new')
 		await w.get('[data-testid="role-student"]').trigger('click')
@@ -146,10 +154,17 @@ describe('Settings member form', () => {
 		const methods = callMock.mock.calls.map(([method]) => method)
 		expect(methods).toEqual([
 			'lms.lms.api.add_member',
-			'lms.lms.api.save_role',
+			'lms.lms.api.set_member_roles',
 			'lms.lms.api.update_member',
-			'lms.lms.api.save_role',
+			'lms.lms.api.set_member_roles',
 		])
+		// The refused call moved no baseline, so the retry sends the roles again,
+		// still as a new member's.
+		expect(callMock).toHaveBeenNthCalledWith(
+			4,
+			'lms.lms.api.set_member_roles',
+			{ member: 'ada@example.com', roles: { student: true }, creating: true }
+		)
 		expect(callMock).toHaveBeenNthCalledWith(
 			3,
 			'lms.lms.api.update_member',
@@ -162,7 +177,7 @@ describe('Settings member form', () => {
 		record.doc = reactive({ email: 'ada@example.com', first_name: 'Ada' })
 		callMock
 			.mockResolvedValueOnce({ name: 'ada@example.com' }) // add_member
-			.mockRejectedValueOnce(new Error('role refused')) // save_role
+			.mockRejectedValueOnce(new Error('role refused')) // set_member_roles
 		const w = mountForm('new')
 		await w.get('[data-testid="role-student"]').trigger('click')
 		await w.get('[data-testid="save"]').trigger('click')

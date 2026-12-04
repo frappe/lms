@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils import nowdate
 
 from lms.lms.permissions import authored_batch_condition, courses_authored_by, is_site_administrator
-from lms.lms.utils import has_moderator_role
+from lms.lms.roles import Member
 
 # The categories the palette may narrow a search to. SQLiteSearch binds filter
 # *values* but interpolates the column name, so the doctype has to come from this
@@ -194,7 +194,7 @@ def get_authored_drafts(rows):
 
 def get_authored_batches(names, user):
 	"""The set form of can_author_batch."""
-	if is_site_administrator(user) or has_moderator_role(user):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return set(names)
 	batch = frappe.qb.DocType("LMS Batch")
 	return set(

@@ -18,11 +18,10 @@ from pypika import functions as fn
 from pypika.terms import LiteralValue
 
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
-from lms.lms.roles import moderators_among
+from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import (
 	get_membership,
 	guest_access_allowed,
-	has_moderator_role,
 	views_as_author,
 )
 
@@ -211,7 +210,7 @@ def certifies(doctype: str, name: str | None, *, user: str | None = None) -> boo
 	"""Who issues the course's or batch's certificates: a Moderator, an Editor or a
 	Grader. Not its owner as such, nor a live class conductor."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or has_moderator_role(user):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 	if doctype == "LMS Course":
 		return _is_course_editor(name, user) or is_grader(user, name)
@@ -222,7 +221,7 @@ def owns(doctype: str, name: str | None, *, user: str | None = None) -> bool:
 	"""Its owner, a Moderator or a site administrator: who deletes a course or batch
 	and hands it to someone else."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or has_moderator_role(user):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 	return is_record_owner(doctype, name, user=user)
 
@@ -609,7 +608,7 @@ def courses_authored_by(user: str, courses) -> set[str]:
 	if not courses or not user:
 		return set()
 
-	if user == "Administrator" or has_moderator_role(user):
+	if user == "Administrator" or Member(user).is_moderator:
 		return courses
 
 	return set(
@@ -863,7 +862,7 @@ def has_authored_content_permission(doc, ptype: str | None = None, user: str | N
 	if ptype not in NARROWED_PTYPES:
 		return True
 	user = user or frappe.session.user
-	if is_site_administrator(user) or has_moderator_role(user):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 	if doc is None or doc.get("__islocal") or not doc.get("name"):
 		return True
@@ -1026,7 +1025,7 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 	try:
 		# The helpers below read session.user.
 		frappe.session.user = user
-		if is_site_administrator(user) or has_moderator_role(user) or is_content_author(doctype, name, user):
+		if is_site_administrator(user) or Member(user).is_moderator or is_content_author(doctype, name, user):
 			return True
 		return _reaches_through_a_course(
 			doctype, name, user, include_members=include_members
@@ -1251,7 +1250,7 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 
 def _is_unrestricted(user: str) -> bool:
 	"""Whoever the assessment rule never narrows: a site administrator or a Moderator."""
-	return is_site_administrator(user) or bool(has_moderator_role(user))
+	return is_site_administrator(user) or bool(Member(user).is_moderator)
 
 
 # doctype -> (the assessment doctype it answers, the field naming it).

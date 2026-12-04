@@ -20,8 +20,9 @@ from frappe.utils import (
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
+from lms.lms.roles import Member
 from lms.lms.utils import create_user as create_lms_user
-from lms.lms.utils import get_editorjs_blocks, has_moderator_role
+from lms.lms.utils import get_editorjs_blocks
 
 # What a course legitimately embeds. Active-document types (.html, .xhtml, .js, .xsl)
 # would be written to /files/ and served inline, which is stored XSS on the LMS origin;
@@ -739,7 +740,7 @@ def add_instructors_to_course(course_doc, course_data, instructor_ids):
 	if (
 		importer not in instructors
 		and importer not in ("Guest", "Administrator")
-		and not has_moderator_role(importer)
+		and not Member(importer).is_moderator
 	):
 		instructors.append(importer)
 

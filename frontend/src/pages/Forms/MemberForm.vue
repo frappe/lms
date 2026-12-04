@@ -75,7 +75,9 @@ import { notifyMembersChanged } from '@/stores/members'
 import {
 	ROLE_ROWS,
 	noRoles,
-	type MemberRoleKey,
+	rolesFrom,
+	setMemberRoles,
+	setNewMemberRoles,
 } from '@/components/Settings/Members/members'
 import { cleanError } from '@/utils'
 import type { Resource, SessionUser } from '@/types'
@@ -101,14 +103,10 @@ const isEdit = computed(() => props.memberID !== 'new')
 // to close onto. Home would work too and says less.
 const { close } = useFormRoute({ name: 'MobileYou' })
 
-// Members.vue's Add button carried no gate of its own — the gate was on the
-// settings surface around it (UserDropdown.vue:59-62 for the desktop dialog),
-// and a URL goes through neither. `is_moderator` alone, deliberately: this is
-// the narrowest gate in settings and get_members/save_role both
-// `frappe.only_for("Moderator")`.
-//
-// UX gate, not an authorization boundary — those two only_for calls are
-// (lms/lms/api.py:977 and :1851).
+// A URL skips the settings surface that gates Members.vue's Add button, so this
+// form gates itself. `is_moderator` alone, deliberately: get_members and
+// set_member_roles both `frappe.only_for("Moderator")`, which is the real
+// boundary; this only spares the user a refused request.
 const refusal = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
 		return __('This site is in read-only mode.')
@@ -116,13 +114,6 @@ const refusal = computed(() => {
 		return __('You are not permitted to manage members.')
 	return ''
 })
-
-// The server's name for each role, keyed the same way `roles` is. Derived
-// from ROLE_ROWS rather than hand-duplicated, so this can't silently drift
-// from the desktop settings form's own mapping.
-const ROLE_MAP = Object.fromEntries(
-	ROLE_ROWS.map((row) => [row.key, row.role])
-) as Record<MemberRoleKey, string>
 
 const member = reactive({
 	email: '',
@@ -164,12 +155,9 @@ const memberRow = computed<MemberRow | null>(() =>
 watch(
 	memberRow,
 	(found) => {
-		if (found) member.email = found.email
-		const current = found?.roles ?? []
-		for (const key of Object.keys(ROLE_MAP) as (keyof typeof roles)[]) {
-			roles[key] = current.includes(ROLE_MAP[key])
-			initialRoles[key] = roles[key]
-		}
+		if (found) member.email = found.email ?? ''
+		Object.assign(roles, rolesFrom(found?.roles))
+		Object.assign(initialRoles, roles)
 	},
 	{ immediate: true }
 )
@@ -186,20 +174,6 @@ const reloadMembers = () => {
 const errorMessage = (err: FrappeResourceError, fallback: string): string =>
 	cleanError(err.messages?.[0]) || fallback
 
-const assignRoles = async (userEmail: string) => {
-	for (const [key, checked] of Object.entries(roles) as [
-		MemberRoleKey,
-		boolean
-	][]) {
-		if (checked)
-			await call('lms.lms.api.save_role', {
-				user: userEmail,
-				role: ROLE_MAP[key],
-				value: 1,
-			})
-	}
-}
-
 const addMember = async () => {
 	if (!member.email?.trim()) {
 		toast.error(__('Email is required'))
@@ -214,7 +188,8 @@ const addMember = async () => {
 			last_name: member.last_name.trim() || undefined,
 		})
 
-		await assignRoles(created.name)
+		if (ROLE_ROWS.some((row) => roles[row.key]))
+			await setNewMemberRoles(created.name, roles)
 
 		capture('user_added')
 		toast.success(__('Member added successfully'))
@@ -230,15 +205,8 @@ const addMember = async () => {
 const saveRoles = async () => {
 	submitting.value = true
 	try {
-		for (const key of Object.keys(ROLE_MAP) as (keyof typeof roles)[]) {
-			if (roles[key] !== initialRoles[key]) {
-				await call('lms.lms.api.save_role', {
-					user: props.memberID,
-					role: ROLE_MAP[key],
-					value: roles[key] ? 1 : 0,
-				})
-			}
-		}
+		if (ROLE_ROWS.some((row) => roles[row.key] !== initialRoles[row.key]))
+			await setMemberRoles(props.memberID, roles)
 
 		toast.success(__('Member updated'))
 		reloadMembers()
@@ -252,8 +220,8 @@ const saveRoles = async () => {
 
 const submit = () => {
 	if (refusal.value || submitting.value) return
-	// Edit mode before the row lands would post a role diff against an all-off
-	// snapshot and strip every role the member has; the button is disabled for
+	// Edit mode before the row lands would send switches that never saw the
+	// member's roles and strip every role they hold; the button is disabled for
 	// the same reason.
 	if (isEdit.value && !memberRow.value) return
 	return isEdit.value ? saveRoles() : addMember()

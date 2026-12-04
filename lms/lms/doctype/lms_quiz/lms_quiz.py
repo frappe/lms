@@ -44,11 +44,10 @@ from lms.lms.doctype.lms_question.lms_question import (
 	QUESTION_POSSIBILITY_FIELDS,
 )
 from lms.lms.lesson_assessments import RenamableAssessment
+from lms.lms.roles import Member
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
 from lms.lms.utils import (
 	generate_slug,
-	has_course_instructor_role,
-	has_moderator_role,
 )
 
 # Quiz answers may embed inline images as data: URIs. Only raster image types are
@@ -939,7 +938,7 @@ def get_question_meta(questions: str | list):
 	column, so a collapsed card reading the row alone badges every multiple choice
 	question as single until it is opened.
 	"""
-	if not (has_moderator_role() or has_course_instructor_role()):
+	if not (Member().is_moderator or Member().is_course_creator):
 		frappe.throw(_("You are not permitted to read question details."), frappe.PermissionError)
 
 	if isinstance(questions, str):
@@ -1003,7 +1002,7 @@ def get_question_bank(
 	allowed_types: list | str | None = None,
 ):
 	"""List reusable LMS Questions for the bank picker, flagged for `quiz`."""
-	if not (has_moderator_role() or has_course_instructor_role()):
+	if not (Member().is_moderator or Member().is_course_creator):
 		frappe.throw(_("You are not permitted to access the question bank."), frappe.PermissionError)
 
 	filters = {}
