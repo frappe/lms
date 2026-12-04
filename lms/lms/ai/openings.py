@@ -12,12 +12,26 @@ import frappe
 WAITING_FOR = 30 * 60
 
 
+# How long a second ask waits for the first to open the session, and how long one may hold it.
+OPENING_LOCK_SECONDS = 20
+
+
 def prepared(assignment: str, index: int, open_session: Callable) -> str:
-	"""The session waiting for this learner's step, opened with `open_session` when none is."""
-	name = frappe.cache.get_value(_key(assignment, index))
-	if not _waiting(name):
-		name = open_session().name
-		frappe.cache.set_value(_key(assignment, index), name, expires_in_sec=WAITING_FOR)
+	"""The session waiting for this learner's step, opened with `open_session` when none is.
+	The page can ask twice at once, say when Student view mounts the step again: one opens it,
+	the other waits and takes the same session, so a learner never has two."""
+	key = _key(assignment, index)
+	with frappe.cache.lock(
+		frappe.cache.make_key(f"{key}:lock"),
+		timeout=OPENING_LOCK_SECONDS,
+		blocking_timeout=OPENING_LOCK_SECONDS,
+	):
+		name = frappe.cache.get_value(key)
+		if not _waiting(name):
+			name = open_session().name
+			# Committed before the lock goes, or the second ask would not see the session.
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit - the waiting ask reads it next
+			frappe.cache.set_value(key, name, expires_in_sec=WAITING_FOR)
 	return name
 
 

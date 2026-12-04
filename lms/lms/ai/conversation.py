@@ -3,6 +3,7 @@ their replies, holding each turn to one question, and reading the transcript bac
 
 import json
 import re
+import time
 
 import frappe
 from frappe import _
@@ -100,9 +101,11 @@ def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
 
 def opening(session_name: str) -> str | None:
 	"""The first reply, once it is finished."""
-	turns = transcript(session_name)
+	# Asked every second while the opening is written: syncing then would race the flow server
+	# for the session's row on every poll, so wait for the run to end before reading anything.
 	if frappe.db.exists("Flow Run", {"session": session_name, "status": "Running"}):
 		return None
+	turns = transcript(session_name)
 	replies = [turn["text"] for turn in turns if turn["speaker"] == "Character"]
 	if not replies:
 		return None
@@ -364,11 +367,28 @@ def roleplay_points(session: str) -> list[int]:
 	return covered_points(session)
 
 
+# A session's row is written by the flow server as a reply lands, so a sync can find it changed
+# since this request first read it. Each try reads it afresh in a new transaction.
+SYNC_TRIES = 3
+
+
+def sync_session(session_name: str) -> None:
+	"""Record the flow server's latest turns. Call before this request writes anything: a retry
+	rolls the transaction back."""
+	for attempt in range(1, SYNC_TRIES + 1):
+		try:
+			frappe.get_doc("Flow Session", session_name).sync()
+			return
+		except (frappe.TimestampMismatchError, frappe.QueryDeadlockError):
+			if attempt == SYNC_TRIES:
+				raise
+			frappe.db.rollback()
+			time.sleep(0.2 * attempt)
+
+
 def transcript(session_name: str) -> list[dict]:
 	"""The learner and character turns, without the brief that opened the session."""
-	from frappe.flow.lib.session import sync_with_retry
-
-	sync_with_retry(frappe.get_doc("Flow Session", session_name))
+	sync_session(session_name)
 	messages = frappe.get_all(
 		"Flow Session Message",
 		filters={"parent": session_name, "role": ("in", ("user", "assistant"))},

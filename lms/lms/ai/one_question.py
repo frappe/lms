@@ -113,9 +113,9 @@ def _without_questions(text: str) -> str:
 
 def _latest_turn(session_name: str) -> list[str]:
 	"""The assistant's replies since the learner's last message, in order."""
-	from frappe.flow.lib.session import sync_with_retry
+	from lms.lms.ai.conversation import sync_session
 
-	sync_with_retry(frappe.get_doc("Flow Session", session_name))
+	sync_session(session_name)
 	rows = frappe.get_all(
 		"Flow Session Message",
 		filters={"parent": session_name, "role": ("in", ("user", "assistant"))},
