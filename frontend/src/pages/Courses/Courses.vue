@@ -567,6 +567,8 @@ const importMenu = computed(() => [
 			capture('course_import_clicked', { via: 'spreadsheet' })
 			router.push({ name: 'NewDataImport', params: { doctype: 'LMS Course' } })
 		},
+		// Frappe's Data Import is System Manager only.
+		condition: () => Boolean(user.data?.is_system_manager),
 	},
 	{
 		label: __('Import via ZIP'),

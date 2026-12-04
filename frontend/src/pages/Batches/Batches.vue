@@ -17,7 +17,11 @@
 	>
 		<template #actions>
 			<div v-if="canCreateBatch()" class="flex items-center gap-2">
-				<Button variant="outline" @click="openBatchImport">
+				<Button
+					v-if="user.data?.is_system_manager"
+					variant="outline"
+					@click="openBatchImport"
+				>
 					<template #prefix>
 						<span class="lucide-upload size-4" />
 					</template>

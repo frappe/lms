@@ -189,8 +189,9 @@ const userDropdownOptions = computed(() => {
 							},
 						},
 					],
+					// Frappe's Data Import is System Manager only.
 					condition: () => {
-						return userResource.data?.is_moderator
+						return userResource.data?.is_system_manager
 					},
 				},
 				{
