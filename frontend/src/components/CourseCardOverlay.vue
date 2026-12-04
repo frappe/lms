@@ -249,12 +249,12 @@ const lessonCounts = computed(() => {
 	}
 })
 
-const lessonsCompletedLabel = computed<string>(() =>
-	__('{0} of {1} lessons completed').format(
-		lessonCounts.value.completed,
-		lessonCounts.value.total
-	)
-)
+const lessonsCompletedLabel = computed<string>(() => {
+	const { completed, total } = lessonCounts.value
+	return total === 1
+		? __('{0} of 1 lesson completed').format(completed)
+		: __('{0} of {1} lessons completed').format(completed, total)
+})
 
 // An evaluated certificate is booked from CertificationLinks instead.
 const canGetCertificate = computed<boolean>(() => {
