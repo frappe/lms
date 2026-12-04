@@ -38,13 +38,8 @@
 							:label="participant.member_name"
 							size="xl"
 						/>
-						<div class="space-y-1">
-							<div class="font-medium">
-								{{ participant.member_name }}
-							</div>
-							<div>
-								{{ participant.member }}
-							</div>
+						<div class="font-medium">
+							{{ participant.member_name }}
 						</div>
 					</div>
 

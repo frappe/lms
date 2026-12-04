@@ -2,8 +2,8 @@ import { call } from 'frappe-ui'
 
 /**
  * Full names by user ID, in one call. Needs User select, which LMS staff roles
- * have. Only System Managers can list Administrator, so it keeps its ID; a user
- * who is gone reads as Unknown.
+ * have. Only Administrator can list itself, so it keeps its ID; a user who is
+ * gone reads as Unknown.
  */
 export async function getFullNames(
 	users: string[]

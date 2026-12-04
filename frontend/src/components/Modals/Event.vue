@@ -8,11 +8,11 @@
 					</div>
 
 					<div class="flex flex-col space-y-4 text-sm text-ink-gray-8">
-						<Tooltip :text="__('Email ID')">
+						<Tooltip :text="__('Member')">
 							<div class="flex items-center gap-x-2 w-fit">
 								<span class="lucide-user h-4 w-4" />
 								<span>
-									{{ event.member }}
+									{{ event.member_name }}
 								</span>
 							</div>
 						</Tooltip>
