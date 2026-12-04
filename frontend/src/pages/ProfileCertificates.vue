@@ -32,7 +32,7 @@
 			</a>
 		</div>
 		<div v-else class="text-sm italic text-ink-gray-6">
-			{{ __('You have not received any certificates yet.') }}
+			{{ __('No certificates yet.') }}
 		</div>
 	</div>
 </template>
