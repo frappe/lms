@@ -38,7 +38,7 @@ const param = (key: 'doctype' | 'importName') => {
 }
 
 onMounted(() => {
-	if (!user.data?.is_moderator) {
+	if (!user.data?.is_system_manager) {
 		router.push({
 			name: 'Courses',
 		})

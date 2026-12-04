@@ -92,7 +92,7 @@ const route = useRoute()
 const router = useRouter()
 
 onMounted(() => {
-	if (!user.data?.is_moderator) router.push({ name: 'Courses' })
+	if (!user.data?.is_system_manager) router.push({ name: 'Courses' })
 })
 
 const fromQuery = (key: string) =>
