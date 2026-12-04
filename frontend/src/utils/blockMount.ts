@@ -35,10 +35,15 @@ export function mountBlock(
 	{ preview = false }: MountBlockOptions = {}
 ): App {
 	markBlock(el, preview)
-	// Like App.vue, so reka-based parts inside a block follow the page direction.
+	// Like App.vue, so reka-based parts inside a block follow the page direction. The root is one
+	// element, not ConfigProvider's fragment: EditorJS clears a block before its destroy() runs,
+	// and unmounting a fragment whose nodes are gone throws "reading 'nextSibling'", while an
+	// element already gone is simply skipped. `contents` keeps it out of the layout.
 	const app = createApp({
 		render: () =>
-			h(ConfigProvider, { dir: textDirection() }, () => h(component, props)),
+			h('div', { class: 'contents' }, [
+				h(ConfigProvider, { dir: textDirection() }, () => h(component, props)),
+			]),
 	})
 	// useId() counts per app, so without a prefix two blocks hand out the same ids.
 	app.config.idPrefix = `block-${++mountedBlocks}`
