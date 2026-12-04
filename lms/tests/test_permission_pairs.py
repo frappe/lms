@@ -26,6 +26,11 @@ PAIR_EXEMPT = {
 	"LMS Programming Exercise",
 	"LMS Assignment",
 	"LMS Question",
+	# learner_access: the `*` hook denies only email and Event writes, which no list read shows.
+	"*",
+	# learner_access: frappe's own User has_permission already refuses another user's
+	# document; LMS adds only the list half, which frappe leaves open to Desk User.
+	"User",
 }
 
 

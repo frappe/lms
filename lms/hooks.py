@@ -120,6 +120,7 @@ after_migrate = [
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
+	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"LMS Course": "lms.lms.permissions.course_query_conditions",
 	"Course Chapter": "lms.lms.permissions.chapter_query_conditions",
 	"LMS Course Progress": "lms.lms.permissions.course_record_query_conditions",
@@ -145,6 +146,7 @@ permission_query_conditions = {
 }
 
 has_permission = {
+	"*": "lms.lms.learner_access.has_permission",
 	"LMS Course": "lms.lms.permissions.course_has_permission",
 	"Course Chapter": "lms.lms.permissions.chapter_has_permission",
 	"LMS Course Progress": "lms.lms.permissions.course_record_has_permission",

@@ -459,7 +459,8 @@ def create_event(evaluation: dict):
 			"ends_on": f"{evaluation.date} {evaluation.end_time}",
 		}
 	)
-	event.save()
+	# nosemgrep: lms-unjustified-ignore-permissions - the Event belongs to the evaluation, and learners may not create Events
+	event.insert(ignore_permissions=True)
 	return event
 
 
@@ -491,7 +492,8 @@ def update_meeting_details(evaluation: dict, event: Document, calendar: str):
 		}
 	)
 
-	event.save()
+	# nosemgrep: lms-unjustified-ignore-permissions - same Event, written for the evaluation
+	event.save(ignore_permissions=True)
 	event.reload()
 	frappe.db.set_value(
 		"LMS Certificate Request", evaluation.name, "google_meet_link", event.google_meet_link

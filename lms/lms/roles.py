@@ -5,6 +5,7 @@ from typing import cast
 
 import frappe
 from frappe.core.doctype.user.user import User
+from frappe.permissions import AUTOMATIC_ROLES
 
 
 class Role(StrEnum):
@@ -58,6 +59,11 @@ class Member:
 	@property
 	def is_site_administrator(self) -> bool:
 		return self.has_role(Role.SYSTEM_MANAGER)
+
+	@property
+	def is_learner_only(self) -> bool:
+		"""Holds no role but LMS Student, so anyone who signs up looks like this."""
+		return self.roles - set(AUTOMATIC_ROLES) <= {Role.STUDENT}
 
 	@property
 	def lms_roles(self) -> list[str]:
