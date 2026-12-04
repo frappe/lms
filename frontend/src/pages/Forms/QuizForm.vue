@@ -44,6 +44,11 @@
 	<h1 class="sr-only">{{ pageTitle }}</h1>
 	<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 	<SkeletonLoader v-if="isQuizPending" variant="form" class="flex-1" />
+	<LoadError
+		v-else-if="loadError"
+		:error="loadError"
+		@retry="quizDetails.reload().then(refreshQuestionMeta)"
+	/>
 	<div
 		v-else-if="doc"
 		class="grid flex-1 grid-cols-1 lg:min-h-0 @4xl:grid-cols-[7fr,3fr]"
@@ -407,6 +412,8 @@ import Draggable from 'vuedraggable'
 import QuestionCard from '@/components/Quiz/QuestionCard.vue'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import Quiz from '@/components/Quiz.vue'
 import {
@@ -940,6 +947,8 @@ const quizDetails = computed(() => quizResource.value ?? standInQuiz)
 const isQuizPending = computed(() =>
 	Boolean(quizResource.value?.get.loading && !quizResource.value.doc)
 )
+
+const loadError = computed(() => firstLoadError(quizResource.value))
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isQuizPending.value,
