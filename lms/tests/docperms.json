@@ -599,6 +599,17 @@
 			"export"
 		]
 	},
+	"LMS Lesson Evidence": {
+		"Moderator#0": [
+			"read",
+			"write",
+			"create",
+			"delete",
+			"share",
+			"report",
+			"export"
+		]
+	},
 	"LMS Lesson Note": {
 		"Course Creator#0": [
 			"read",
@@ -944,6 +955,12 @@
 			"share",
 			"report",
 			"export"
+		]
+	},
+	"LMS Video Transcript": {
+		"Moderator#0": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Video Watch Duration": {

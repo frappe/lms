@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import json
 
 import frappe
@@ -87,10 +89,19 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(course.ai_goal, "Leave the building safely")
 		self.assertTrue(frappe.db.get_value("LMS Course", self.course, "built_with_ai"))
 
+		# Flow makes the knowledge base only with an embedding model; the course keeps its name.
+		made = []
+
+		def knowledge(name):
+			made.append(name)
+			return frappe._dict(name=name)
+
 		frappe.set_user("Administrator")
-		first = material.knowledge_base(self.course).name
-		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "knowledge_base"), first)
-		self.assertEqual(material.knowledge_base(self.course).name, first)
+		with patch("frappe.flow.knowledge.knowledge.Knowledge", side_effect=knowledge):
+			first = material.knowledge_base(self.course).name
+			self.assertEqual(frappe.db.get_value("LMS Course", self.course, "knowledge_base"), first)
+			self.assertEqual(material.knowledge_base(self.course).name, first)
+		self.assertEqual(made, [f"Course {self.course}", first])
 
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
 		course_plan.apply_plan(self.course, _plan())
