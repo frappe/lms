@@ -4070,6 +4070,30 @@ def validate_program_enrollment(program: str):
 		frappe.throw(_("You cannot enroll in an unpublished program."))
 
 
+# What a batch card shows. Every list that draws batch cards reads these.
+BATCH_CARD_FIELDS = [
+	"name",
+	"title",
+	"description",
+	"seat_count",
+	"paid_batch",
+	"amount",
+	"currency",
+	"enable_country_prices",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"timezone",
+	"published",
+	"category",
+	"certification",
+	"medium",
+	"allow_late_enrollment",
+	"last_enrollment_date",
+]
+
+
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
@@ -4095,27 +4119,7 @@ def get_batches(
 	batches = frappe.get_all(
 		"LMS Batch",
 		filters=exclude_batches_the_clock_decides(filters),
-		fields=[
-			"name",
-			"title",
-			"description",
-			"seat_count",
-			"paid_batch",
-			"amount",
-			"currency",
-			"enable_country_prices",
-			"start_date",
-			"end_date",
-			"start_time",
-			"end_time",
-			"timezone",
-			"published",
-			"category",
-			"certification",
-			"medium",
-			"allow_late_enrollment",
-			"last_enrollment_date",
-		],
+		fields=BATCH_CARD_FIELDS,
 		order_by=order_by,
 		start=start,
 		page_length=resolve_page_length(limit_page_length),

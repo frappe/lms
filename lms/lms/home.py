@@ -232,29 +232,9 @@ def _popular_courses(limit: int = 3) -> list[dict]:
 	return [details for details in (get_course_details(name) for name in names) if details]
 
 
-# What the batch list card shows.
-BATCH_CARD_FIELDS = [
-	"name",
-	"title",
-	"description",
-	"seat_count",
-	"paid_batch",
-	"amount",
-	"amount_usd",
-	"currency",
-	"start_date",
-	"end_date",
-	"start_time",
-	"end_time",
-	"timezone",
-	"published",
-	"category",
-]
-
-
 def _upcoming_batches(limit: int = 3) -> list[dict]:
 	"""Published batches that have not started, in the same shape the batch list cards use."""
-	from lms.lms.utils import get_batch_card_details
+	from lms.lms.utils import BATCH_CARD_FIELDS, get_batch_card_details
 
 	rows = frappe.get_all(
 		"LMS Batch",
@@ -333,6 +313,8 @@ def _made_courses(user: str) -> list[dict]:
 
 
 def _made_batches(user: str) -> list[dict]:
+	from lms.lms.utils import BATCH_CARD_FIELDS, get_batch_card_details
+
 	names = _taught_by(user, "LMS Batch")
 	if not names:
 		return []
@@ -341,8 +323,6 @@ def _made_batches(user: str) -> list[dict]:
 		filters={"name": ["in", list(names)]},
 		fields=[*BATCH_CARD_FIELDS, "modified"],
 	)
-	from lms.lms.utils import get_batch_card_details
-
 	cards = {card.name: card for card in get_batch_card_details(rows)}
 	today = getdate(nowdate())
 	demo = demo_batch()
