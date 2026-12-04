@@ -214,12 +214,12 @@ const load = async () => {
 }
 
 const onSources = (next: MaterialSource[]) => {
+	const first = !sources.value.length && next.length > 0
 	sources.value = next
 	options.value = []
 	if (!next.length && !writing.value) writing.value = true
 	// The first material with nothing typed yet: offer goals from it once it is read.
-	else if (next.length && writing.value && !goal.value.trim())
-		suggestFromMaterial()
+	else if (first && writing.value && !goal.value.trim()) suggestFromMaterial()
 }
 
 // While the material is read, look again every two seconds.

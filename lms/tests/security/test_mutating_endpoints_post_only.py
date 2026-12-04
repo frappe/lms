@@ -143,7 +143,6 @@ READ_ONLY_ENDPOINTS = (
 	# cited document from a link, so it must stay a GET.
 	"lms.lms.ai.api.ai_course_summary",
 	"lms.lms.ai.api.ai_providers",
-	"lms.lms.ai.api.ai_status",
 	"lms.lms.ai.api.course_learner_summary",
 	"lms.lms.ai.api.example_content",
 	"lms.lms.ai.api.found_material",

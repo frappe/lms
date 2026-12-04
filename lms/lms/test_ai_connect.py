@@ -12,7 +12,6 @@ GEMINI = [
 	"gemini/gemini-embedding-001",
 	"gemini/gemini-embedding-2",
 ]
-ANTHROPIC = ["anthropic/claude-haiku-4-5", "anthropic/claude-sonnet-5-5"]
 
 
 class TestConnect(BaseTestUtils):

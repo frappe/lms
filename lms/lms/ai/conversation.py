@@ -8,7 +8,7 @@ import time
 import frappe
 from frappe import _
 
-from lms.lms.ai import characters, course_plan, learner, material, one_question, setup
+from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
 
 def open_tutor(
@@ -16,13 +16,8 @@ def open_tutor(
 ):
 	"""Open Lumi's teaching session for a lesson of `course`, with its brief."""
 	if not frappe.db.exists("Flow Agent", setup.TUTOR):
-		# nosemgrep: frappe-setuser - agents are created as the system; the learner is put back in finally
-		frappe.set_user("Administrator")
-		try:
+		with owner.as_system():
 			setup.ensure_agents()
-		finally:
-			# nosemgrep: frappe-setuser - restores the learner after a system step
-			frappe.set_user(member)
 	passages = _idea_passages(course, key_ideas)
 	return learner_session(
 		setup.TUTOR,
@@ -59,18 +54,12 @@ def learner_session(agent: str, title: str, member: str, brief: str | None = Non
 	tools as them."""
 	from frappe.flow.lib.session import new_session
 
-	current = frappe.session.user
-	# nosemgrep: frappe-setuser - opened as the system for the learner it is handed to; put back in finally
-	frappe.set_user("Administrator")
-	try:
+	with owner.as_system():
 		session = new_session(agent, title=title, approval_mode="Auto-approve")
 		frappe.db.set_value("Flow Session", session.name, "owner", member, update_modified=False)
 		session.owner = member
 		if brief:
 			session.chat(brief)
-	finally:
-		# nosemgrep: frappe-setuser - restores the caller after a system step
-		frappe.set_user(current)
 	return session
 
 
@@ -78,14 +67,8 @@ def send_reply(session: str, message: str) -> dict:
 	"""The learner's reply, sent as the system once Learning has checked it is theirs to send."""
 	from frappe.flow.api.api import run
 
-	current = frappe.session.user
-	# nosemgrep: frappe-setuser - the caller's own session, checked by the caller; put back in finally
-	frappe.set_user("Administrator")
-	try:
+	with owner.as_system():
 		return run(session, message)
-	finally:
-		# nosemgrep: frappe-setuser - restores the learner after a system step
-		frappe.set_user(current)
 
 
 # Each passage handed to Lumi with a key idea is cut to this many characters.
