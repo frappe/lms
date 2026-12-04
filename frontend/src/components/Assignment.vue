@@ -578,13 +578,14 @@ const removeSubmission = (): void => {
 
 // Grading lives on the standalone submission page only. Inside a lesson an
 // instructor viewing their own submission would otherwise grade themselves.
+// Matches enforce_grading_permission: a Course Creator alone may not grade.
 const canGradeSubmission = computed(() => {
 	return (
 		!props.embedded &&
 		Boolean(
 			user.data?.is_moderator ||
 				user.data?.is_evaluator ||
-				user.data?.is_instructor
+				user.data?.is_system_manager
 		) &&
 		currentSubmission.value != 'new'
 	)
