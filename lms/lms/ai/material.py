@@ -46,6 +46,10 @@ def knowledge_base(goal: str):
 	from frappe.flow.knowledge.knowledge import Knowledge
 
 	name = frappe.db.get_value("LMS Course", goal, "knowledge_base")
+	if not name:
+		from lms.lms.ai.connect import ensure_search
+
+		ensure_search()  # Flow makes no knowledge base without an embedding model
 	kb = Knowledge(name or f"Course {goal}")
 	if not name:
 		frappe.db.set_value("LMS Course", goal, "knowledge_base", kb.name)

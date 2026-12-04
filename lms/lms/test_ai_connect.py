@@ -23,6 +23,7 @@ class TestConnect(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.saved = []
 		frappe.db.set_single_value("Flow Knowledge Settings", "embedding_model", None)
+		frappe.cache.delete_value(connect.SEARCH_TRIED_KEY)
 
 	def _add_model(self, provider, model, for_chat):
 		self.saved.append((provider, model, for_chat))
@@ -35,6 +36,7 @@ class TestConnect(BaseTestUtils):
 			patch("frappe.flow.api.setup.connect", return_value={"ok": True}),
 			patch.object(connect, "_provider_models", return_value=GEMINI),
 			patch.object(connect, "_add_model", side_effect=self._add_model),
+			patch.object(connect, "_search_providers", return_value=["gemini"]),
 			patch.object(
 				connect, "status", side_effect=[{"chat_model": None}, {"chat_model": "x", "ready": True}]
 			),
@@ -62,41 +64,6 @@ class TestConnect(BaseTestUtils):
 			result = connect.connect("gemini", "bad")
 		self.assertEqual(result, {"ok": False, "message": "Gemini didn't accept this key."})
 		add_model.assert_not_called()
-
-	def test_a_provider_without_embeddings_asks_for_a_second_key(self):
-		with (
-			patch("frappe.flow.api.setup.connect", return_value={"ok": True}),
-			patch.object(connect, "_provider_models", return_value=ANTHROPIC),
-			patch.object(connect, "_add_model", side_effect=self._add_model),
-			patch.object(
-				connect,
-				"status",
-				side_effect=[
-					{"chat_model": None},
-					{
-						"chat_model": "anthropic:claude-sonnet-5-5",
-						"embedding_model": None,
-						"ready": False,
-						"embedding_needs_other_key": True,
-					},
-				],
-			),
-		):
-			result = connect.connect("anthropic", "key")
-		self.assertEqual([m for p, m, chat in self.saved], ["claude-sonnet-5-5"])
-		self.assertTrue(result["embedding_needs_other_key"])
-		self.assertFalse(frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model"))
-
-	def test_a_second_key_only_brings_search(self):
-		with (
-			patch("frappe.flow.api.setup.connect", return_value={"ok": True}),
-			patch.object(connect, "_provider_models", return_value=GEMINI),
-			patch.object(connect, "_add_model", side_effect=self._add_model),
-			patch.object(connect, "status", return_value={"ready": True}),
-			patch.object(connect, "_set_embedding"),
-		):
-			connect.connect("gemini", "key", embedding_only=True)
-		self.assertEqual(self.saved, [("gemini", "gemini-embedding-001", False)])
 
 	def test_only_listed_providers_and_only_admins(self):
 		with self.assertRaises(frappe.ValidationError):

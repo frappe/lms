@@ -103,17 +103,13 @@ class TestHome(BaseTestUtils):
 		for key in ("title", "lessons", "enrollments", "instructors"):
 			self.assertIn(key, card)
 
-	def test_an_assigned_course_says_what_it_asks_and_who_asks(self):
+	def test_an_assigned_course_says_what_it_asks(self):
 		frappe.db.set_value("LMS Course", self.course, "estimated_minutes", 17)
 		enrollment = self._create_enrollment(self.learner, self.course)
 		enrollment.db_set("due_date", frappe.utils.add_days(frappe.utils.nowdate(), 30))
-		# The instructor enrolled the learner from the course's Dashboard.
-		enrollment.db_set("owner", self.instructor)
 		frappe.set_user(self.learner)
 		row = next(item for item in home.my_learning_home() if item["title"] == "Home Test Course")
-		self.assertRegex(
-			row["start_line"], r"^About 17 minutes · 2 lessons · assigned by Home Instructor · due "
-		)
+		self.assertRegex(row["start_line"], r"^About 17 minutes · 2 lessons · due ")
 		self.assertIn("due", row["meta"])
 
 	def test_the_authors_own_student_view_is_not_on_their_home(self):

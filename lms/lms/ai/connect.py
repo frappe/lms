@@ -52,6 +52,8 @@ EMBEDDING_PREFERENCES = {
 		r"^openai/text-embedding-3-small$",
 		r"^qwen/qwen3-embedding",
 	),
+	# Frappe Cloud's gateway serves OpenAI's API, so its embedding models go by OpenAI's names.
+	"grove": (r"^openai/text-embedding-3-small$", r"text-embedding-3-small", r"text-embedding"),
 }
 EMBEDDING_FALLBACK = (r"embedding", r"embed")
 # Models that are not meant to be talked to, however their names match.
@@ -82,21 +84,83 @@ def status() -> dict:
 	except frappe.ValidationError:
 		frappe.clear_last_message()
 	chat_provider = frappe.db.get_value("Flow Model", chat, "provider") if chat else None
-	embeds = {provider["name"]: provider["embeds"] for provider in PROVIDERS}
 	return {
 		"chat_model": chat,
 		"chat_provider": chat_provider,
 		"embedding_model": embedding,
-		"ready": bool(chat and embedding),
-		# The chat provider has no embedding models: search needs a key from one that has.
-		"embedding_needs_other_key": bool(chat and not embedding and not embeds.get(chat_provider, True)),
+		# Lumi drafts, teaches and runs role-plays with a chat model alone; search is set up for
+		# material on its own (ensure_search), never asked of the admin as a second step.
+		"ready": bool(chat),
+		"search": bool(embedding),
 	}
 
 
-def connect(provider: str, api_key: str, embedding_only: bool = False, source: str | None = None) -> dict:
-	"""Check and save the key with Flow, then pick and save the provider's chat model and
-	embedding model. With `embedding_only`, a second key that brings search to a provider that
-	has none of its own. Returns the status, or Flow's refusal of the key."""
+# Search found no way in: wait this long before trying again, so pages do not keep calling out.
+SEARCH_TRIED_KEY = "lms:ai-search-tried"
+SEARCH_RETRY_SECONDS = 60 * 60
+
+
+def ensure_search(first: str | None = None) -> str | None:
+	"""The site's embedding model, set up from a key Flow already holds when there is none: the
+	chat provider's own, another connected provider that embeds, then Frappe Cloud's gateway.
+	Admins never pick one, and a provider set up in Flow directly gets search too. Runs as the
+	system: a course author's material asks for it as much as an admin does."""
+	embedding = frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model")
+	if embedding or frappe.cache.get_value(SEARCH_TRIED_KEY):
+		return embedding or None
+	current = frappe.session.user
+	# nosemgrep: frappe-setuser - Flow models are saved as the system; the caller is put back in finally
+	frappe.set_user("Administrator")
+	try:
+		for provider in _search_providers(first):
+			try:
+				models = [model.removeprefix(f"{provider}/") for model in _provider_models(provider)]
+			except Exception:
+				frappe.clear_last_message()
+				continue
+			name = _add_first_that_works(
+				provider,
+				_ranked(models, EMBEDDING_PREFERENCES.get(provider, ()), EMBEDDING_FALLBACK),
+				for_chat=False,
+			)
+			if name:
+				_set_embedding(name)
+				return name
+	finally:
+		# nosemgrep: frappe-setuser - restores the caller after a system step
+		frappe.set_user(current)
+	frappe.cache.set_value(SEARCH_TRIED_KEY, 1, expires_in_sec=SEARCH_RETRY_SECONDS)
+	return None
+
+
+def _search_providers(first: str | None) -> list[str]:
+	"""Connected providers that can embed, the one just connected or chatting first, then Grove."""
+	from frappe.flow.lib.model import SITE_PROVIDER
+
+	connected = frappe.get_all("Flow Provider", filters={"enabled": 1}, pluck="name")
+	embeds = {p["name"] for p in PROVIDERS if p["embeds"]}
+	chat_model = setup_chat_model()
+	chat = frappe.db.get_value("Flow Model", chat_model, "provider") if chat_model else None
+	order = [first, chat, *sorted(connected)]
+	found = [name for name in dict.fromkeys(order) if name in connected and name in embeds]
+	if SITE_PROVIDER in connected:
+		found.append(SITE_PROVIDER)
+	return found
+
+
+def setup_chat_model() -> str | None:
+	from lms.lms.ai import setup
+
+	try:
+		return setup.chat_model()
+	except frappe.ValidationError:
+		frappe.clear_last_message()
+		return None
+
+
+def connect(provider: str, api_key: str, source: str | None = None) -> dict:
+	"""Check and save the key with Flow, then pick and save the provider's chat model, and set
+	search up (ensure_search). Returns the status, or Flow's refusal of the key."""
 	require_learning_admin()
 	provider = (provider or "").strip().lower()
 	if provider not in {p["name"] for p in providers()}:
@@ -108,7 +172,7 @@ def connect(provider: str, api_key: str, embedding_only: bool = False, source: s
 		return {"ok": False, "message": refused.get("message") or _("The key was not accepted.")}
 	models = [model.removeprefix(f"{provider}/") for model in _provider_models(provider)]
 	tried = []
-	if not embedding_only and not status()["chat_model"]:
+	if not status()["chat_model"]:
 		tried.append(
 			_add_first_that_works(
 				provider,
@@ -116,18 +180,11 @@ def connect(provider: str, api_key: str, embedding_only: bool = False, source: s
 				for_chat=True,
 			)
 		)
-	if not frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model"):
-		name = _add_first_that_works(
-			provider,
-			_ranked(models, EMBEDDING_PREFERENCES.get(provider, ()), EMBEDDING_FALLBACK),
-			for_chat=False,
-		)
-		if name:
-			_set_embedding(name)
-		tried.append(name)
+	frappe.cache.delete_value(SEARCH_TRIED_KEY)  # a new key may bring search: try it now
+	tried.append(ensure_search(first=provider))
 	from lms.lms import telemetry
 
-	telemetry.ai_connected(provider, embedding_only, source)
+	telemetry.ai_connected(provider, source)
 	return {"ok": True, **status()}
 
 

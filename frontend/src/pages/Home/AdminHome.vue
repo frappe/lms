@@ -1,6 +1,8 @@
 <template>
+	<!-- First time only when there is nothing at all to show: an evaluator or moderator with
+	     evaluations or live classes ahead still gets them. -->
 	<AdminWelcome
-		v-if="home.fetched && !items.length"
+		v-if="home.fetched && !items.length && !hasSchedule"
 		:example="home.data?.example"
 	/>
 	<div v-else class="mx-auto flex max-w-[1080px] flex-col gap-8">
@@ -14,15 +16,23 @@
 		</header>
 
 		<!-- Lumi needs a model for every AI lesson, the examples' included, so this comes next. -->
+		<!-- Only an admin can connect one; a course creator is told who can. -->
 		<AiConnect
-			v-if="aiStatus.data && !aiStatus.data.ready"
+			v-if="aiStatus.data && !aiStatus.data.ready && canConnectAi"
 			id="connect-ai"
 			foldable
-			:embedding-only="aiStatus.data.embedding_needs_other_key"
-			:chat-provider="aiStatus.data.chat_provider"
 			source="home"
 			@connected="aiStatus.reload()"
 		/>
+		<p
+			v-else-if="aiStatus.data && !aiStatus.data.ready"
+			id="connect-ai"
+			class="rounded-6 bg-surface-gray-1 px-5 py-4 text-p-base text-ink-gray-7"
+		>
+			{{
+				__('AI is not connected yet. Ask your admin to connect an AI provider.')
+			}}
+		</p>
 
 		<ResumeCard
 			v-if="resume"
@@ -48,17 +58,25 @@
 				<div class="mb-3 flex items-center justify-between gap-3">
 					<h2 id="created-by-you" class="text-lg-semibold text-ink-gray-9">
 						{{
-							ownItems.length ? __('Created by you') : __('Examples to explore')
+							onSite
+								? __('On this site')
+								: ownItems.length
+								? __('Created by you')
+								: __('Examples to explore')
 						}}
 					</h2>
 					<div class="flex items-center gap-2">
 						<Button
 							v-if="shown.length > SHOWN_ON_HOME"
 							variant="ghost"
-							:label="__('View all {0}').format(shown.length)"
+							:label="
+								onSite
+									? __('View all')
+									: __('View all {0}').format(shown.length)
+							"
 							:route="{
 								name: tab === 'Batch' ? 'Batches' : 'Courses',
-								query: { tab: 'created' },
+								query: onSite ? {} : { tab: 'created' },
 							}"
 							@click="capture('home_view_all_clicked', { tab: tabName })"
 						/>
@@ -228,6 +246,10 @@ const props = defineProps<{
 
 const aiStatus = createResource({ url: 'lms.lms.ai.api.ai_status', auto: true })
 const user = inject<any>('$user')
+// lms.lms.ai.api.connect_ai checks the same: Learning admins connect AI.
+const canConnectAi = computed(() =>
+	Boolean(user.data?.is_moderator || user.data?.is_system_manager)
+)
 const dayjs = inject<any>('$dayjs')
 
 const home = createResource({
@@ -237,7 +259,14 @@ const home = createResource({
 
 const items = computed<MadeItem[]>(() => home.data?.items || [])
 const resume = computed<MadeItem | null>(() => home.data?.resume || null)
-const ownItems = computed(() => items.value.filter((item) => !item.example))
+// Someone who runs Learning but teaches nothing sees the site's latest courses and batches.
+const onSite = computed(() => home.data?.scope === 'site')
+const ownItems = computed(() =>
+	onSite.value ? [] : items.value.filter((item) => !item.example)
+)
+const hasSchedule = computed(() =>
+	Boolean(props.liveClasses?.data?.length || props.evals?.data?.length)
+)
 const drafts = computed(() => ownItems.value.filter((item) => !item.published))
 
 // Courses and batches are different things, so each has its own tab. Drafts sit among them,
@@ -279,7 +308,7 @@ const openedCard = (item: MadeItem, index: number) =>
 	})
 let viewed = false
 watch(
-	// ai_status answers Learning admins only; a course creator's home is counted without it.
+	// Counted once, after ai_status answers or fails, so the event carries it.
 	() => home.fetched && Boolean(aiStatus.data || aiStatus.error),
 	(ready) => {
 		if (!ready || viewed) return
@@ -289,6 +318,8 @@ watch(
 			role: 'admin',
 			state: !items.value.length
 				? 'welcome'
+				: onSite.value
+				? 'site'
 				: own.length
 				? 'own_work'
 				: 'examples',
@@ -344,6 +375,8 @@ const subtitle = computed(() => {
 				  )
 		)
 	if (parts.length) return parts.join(' ')
+	if (onSite.value)
+		return __('See what people teach here, then start your own.')
 	return ownItems.value.length
 		? __('Everything you made is published. Share it and watch people learn.')
 		: __('Open one to explore, then make it your own.')

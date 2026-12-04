@@ -3,9 +3,7 @@ type OnboardingUser = {
 	is_moderator?: boolean
 } | null
 
-// The Getting started checklist is for whoever sets the site up: system
-// managers and moderators alike. Every step in it is something a Moderator can
-// do, and each user keeps their own progress.
+// The Help panel is for whoever runs the site: system managers and moderators alike.
 export function seesOnboarding(user: OnboardingUser | undefined): boolean {
 	return Boolean(user?.is_system_manager || user?.is_moderator)
 }

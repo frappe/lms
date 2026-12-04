@@ -6,7 +6,7 @@ import os
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, cstr
+from frappe.utils import cstr
 
 from lms.lms import telemetry
 from lms.lms.ai import (
@@ -71,9 +71,15 @@ def _require_session_owner(session: str) -> None:
 
 @frappe.whitelist()
 def ai_status() -> dict:
-	"""What is still missing before AI works on this site."""
-	_require_admin()
-	return connect.status()
+	"""What is still missing before AI works on this site. Course creators read it too, so the
+	page can tell them AI is off; only an admin can connect it."""
+	_require_course_creator()
+	state = connect.status()
+	if state["ready"] and not state["search"] and is_learning_admin():
+		# Chat set up in Flow directly: bring search along from a key it already holds.
+		connect.ensure_search()
+		state = connect.status()
+	return state
 
 
 @frappe.whitelist()
@@ -85,12 +91,10 @@ def ai_providers() -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60)
-def connect_ai(provider: str, api_key: str, embedding_only: int = 0, source: str | None = None) -> dict:
+def connect_ai(provider: str, api_key: str, source: str | None = None) -> dict:
 	"""One key in, chat and search set up: Flow checks the key, Learning picks the models.
 	`source` names the screen it was connected from, for product events only."""
-	return connect.connect(
-		provider, api_key, embedding_only=bool(cint(embedding_only)), source=cstr(source) or None
-	)
+	return connect.connect(provider, api_key, source=cstr(source) or None)
 
 
 # Building
@@ -380,7 +384,6 @@ AI_COURSE_FIELDS = (
 	"short_introduction",
 	"ai_goal",
 	"ai_notes",
-	"tutor_first",
 	"key_ideas",
 	"check_questions",
 	"require_passing_score",

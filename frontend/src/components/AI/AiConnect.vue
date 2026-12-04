@@ -88,9 +88,6 @@ import {
 type Provider = { name: string; label: string; embeds: boolean }
 
 const props = defineProps<{
-	// A chat model exists but its provider cannot embed: ask for a second key, search only.
-	embeddingOnly?: boolean
-	chatProvider?: string | null
 	flash?: boolean
 	headingId?: string
 	/** Starts as one line with a Connect button, for pages where the form would crowd the rest. */
@@ -103,16 +100,8 @@ const props = defineProps<{
 const emit = defineEmits<{ connected: [] }>()
 
 const headingId = computed(() => props.headingId || 'connect-ai')
-const heading = computed(() =>
-	props.embeddingOnly
-		? __('One more key, for search')
-		: __('Connect an AI provider')
-)
+const heading = computed(() => __('Connect an AI provider'))
 const reason = computed(() => {
-	if (props.embeddingOnly)
-		return __(
-			'{0} has no embedding model, which Lumi needs to search your material. A Gemini, OpenAI or OpenRouter key covers that part.'
-		).format(chatProviderLabel.value)
 	if (props.stacked) return __('Lumi needs one key to draft and tutor.')
 	return __(
 		'One key is enough. Lumi uses it to draft your plans, tutor your learners and search your material.'
@@ -131,15 +120,10 @@ const providers = createResource({
 }) as { data: Provider[] | null }
 
 const providerOptions = computed(() =>
-	((providers.data || []) as Provider[])
-		.filter((p) => !props.embeddingOnly || p.embeds)
-		.map((p) => ({ label: p.label, value: p.name }))
-)
-const chatProviderLabel = computed(
-	() =>
-		((providers.data || []) as Provider[]).find(
-			(p) => p.name === props.chatProvider
-		)?.label || props.chatProvider
+	((providers.data || []) as Provider[]).map((p) => ({
+		label: p.label,
+		value: p.name,
+	}))
 )
 
 const provider = ref('')
@@ -165,7 +149,6 @@ const submit = async () => {
 		const result = await call('lms.lms.ai.api.connect_ai', {
 			provider: provider.value,
 			api_key: apiKey.value.trim(),
-			embedding_only: props.embeddingOnly ? 1 : 0,
 			source: props.source,
 		})
 		if (!result.ok) {

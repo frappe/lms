@@ -52,8 +52,6 @@ vi.mock('@/components/AI/AiConnect.vue', () => ({
 		name: 'AiConnect',
 		props: {
 			stacked: Boolean,
-			embeddingOnly: Boolean,
-			chatProvider: String,
 		},
 		emits: ['connected'],
 		template: `<section data-testid="connect" />`,
@@ -62,17 +60,8 @@ vi.mock('@/components/AI/AiConnect.vue', () => ({
 
 import MakeItMinePanel from '@/components/MakeItMinePanel.vue'
 
-const NOT_CONNECTED = {
-	ready: false,
-	chat_provider: null,
-	embedding_needs_other_key: false,
-}
-const SEARCH_MISSING = {
-	ready: false,
-	chat_provider: 'anthropic',
-	embedding_needs_other_key: true,
-}
-const CONNECTED = { ...NOT_CONNECTED, ready: true, chat_provider: 'gemini' }
+const NOT_CONNECTED = { ready: false }
+const CONNECTED = { ready: true }
 
 const mountPanel = (canConnectAi: boolean) =>
 	mount(MakeItMinePanel, {
@@ -136,20 +125,6 @@ describe('make it mine without an AI provider', () => {
 			method: 'lms.lms.ai.api.make_example_mine',
 			args: { goal: 'Handle a refund request calmly', file_url: undefined },
 		})
-	})
-
-	it('stays for a second key when the first brings no search', async () => {
-		state.answers['lms.lms.ai.api.ai_status'] = NOT_CONNECTED
-		const wrapper = mountPanel(true)
-		await submitGoal(wrapper)
-
-		state.answers['lms.lms.ai.api.ai_status'] = SEARCH_MISSING
-		connectStep(wrapper).vm.$emit('connected')
-		await flushPromises()
-
-		expect(connectStep(wrapper).props('embeddingOnly')).toBe(true)
-		expect(connectStep(wrapper).props('chatProvider')).toBe('anthropic')
-		expect(methods()).not.toContain('lms.lms.ai.api.make_example_mine')
 	})
 
 	it('lets the goal be changed before connecting', async () => {

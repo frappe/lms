@@ -197,21 +197,52 @@ def _allow_web_search(doc) -> None:
 		doc.append("tools", {"tool": search})
 
 
+# Learners read their own conversations. Learning opens and steers them as the system, after its
+# own checks, so a learner never creates or writes one through Flow's API around those checks.
+LEARNER_RIGHTS = {"Flow Session": ("read",), "Flow Run": ("read",)}
+# Granted to learners before: taken back where a site still has them.
+LEARNER_REVOKED = {
+	"Flow Session": ("write", "create"),
+	"Flow Agent": ("read",),
+	"Flow Model": ("read",),
+}
+# Authors draft and revise courses in sessions of their own.
+AUTHOR_ROLES = (BUILDER_ROLE, "Moderator")
+AUTHOR_RIGHTS = {
+	"Flow Session": ("read", "write", "create"),
+	"Flow Run": ("read",),
+	"Flow Agent": ("read",),
+	"Flow Model": ("read",),
+}
+OWNED = ("Flow Session", "Flow Run")
+
+
 def ensure_learner_access() -> None:
-	"""Let learners hold Flow sessions of their own without desk access, as Flow Users do."""
-	if not frappe.db.exists("Role", LEARNER_ROLE) or not frappe.db.exists("DocType", "Flow Session"):
+	"""Without desk access, let authors hold Flow sessions of their own, and learners read the
+	sessions Learning opens for them."""
+	if not frappe.db.exists("DocType", "Flow Session"):
 		return  # a framework without Flow has nothing to open up; Learning still installs
-	rights = {
-		"Flow Session": ("read", "write", "create"),
-		"Flow Run": ("read",),
-		"Flow Agent": ("read",),
-		"Flow Model": ("read",),
-	}
-	owned = ("Flow Session", "Flow Run")
+	_grant(LEARNER_ROLE, LEARNER_RIGHTS)
+	for role in AUTHOR_ROLES:
+		_grant(role, AUTHOR_RIGHTS)
+	if frappe.db.exists("Role", LEARNER_ROLE):
+		for doctype, ptypes in LEARNER_REVOKED.items():
+			if _has_row(doctype, LEARNER_ROLE):
+				for ptype in ptypes:
+					update_permission_property(doctype, LEARNER_ROLE, 0, ptype, 0)
+
+
+def _grant(role: str, rights: dict[str, tuple[str, ...]]) -> None:
+	if not frappe.db.exists("Role", role):
+		return
 	for doctype, ptypes in rights.items():
-		if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": LEARNER_ROLE, "permlevel": 0}):
-			add_permission(doctype, LEARNER_ROLE, 0, "read")
+		if not _has_row(doctype, role):
+			add_permission(doctype, role, 0, "read")
 		for ptype in ptypes:
-			update_permission_property(doctype, LEARNER_ROLE, 0, ptype, 1)
-		if doctype in owned:
-			update_permission_property(doctype, LEARNER_ROLE, 0, "if_owner", 1)
+			update_permission_property(doctype, role, 0, ptype, 1)
+		if doctype in OWNED:
+			update_permission_property(doctype, role, 0, "if_owner", 1)
+
+
+def _has_row(doctype: str, role: str) -> bool:
+	return bool(frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}))

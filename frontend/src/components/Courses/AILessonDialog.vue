@@ -23,6 +23,7 @@
 										v-model="point.body"
 										type="textarea"
 										variant="outline"
+										class="[&_textarea]:resize-none"
 										:rows="rowsFor(point.body)"
 										:label="__('What Lumi teaches')"
 									/>
