@@ -22,8 +22,12 @@ RATE_LIMITED = re.compile(r"429|rate.?limit|quota", re.IGNORECASE)
 def add_sources(goal: str, file_urls: list[str]) -> None:
 	"""Read files in the background, one at a time, so a long PDF neither blocks the request
 	nor races other files for the provider's per-minute limit."""
-	for file_url in file_urls:
-		file = frappe.get_doc("File", {"file_url": file_url})
+	files = [frappe.get_doc("File", {"file_url": file_url}) for file_url in file_urls]
+	# Material holds what a course's own people may read, and learners open it through the
+	# course, so it is never a public file anyone can fetch by its address.
+	if any(not file.is_private for file in files):
+		frappe.throw(_("Material must be a private file. Upload it again here."), title=_("Public File"))
+	for file, file_url in zip(files, file_urls, strict=True):
 		document = _document_for(goal, file)
 		_remember_source_file(goal, document, file_url)
 		set_reading(goal, document, 0, 0)

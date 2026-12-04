@@ -31,7 +31,7 @@ class TestAIMaterialGuards(BaseTestUtils):
 		frappe.set_user("Administrator")
 		super().tearDown()
 
-	def _file(self, owner: str, name: str):
+	def _file(self, owner: str, name: str, private: int = 1):
 		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		file = frappe.get_doc(
 			{
@@ -39,7 +39,7 @@ class TestAIMaterialGuards(BaseTestUtils):
 				"file_name": name,
 				# Distinct content: files with the same bytes share one URL.
 				"content": f"{owner} {name} {frappe.generate_hash(length=8)}".encode(),
-				"is_private": 1,
+				"is_private": private,
 			}
 		).insert(ignore_permissions=True)
 		frappe.db.set_value("File", file.name, "owner", owner)
@@ -89,3 +89,11 @@ class TestAIMaterialGuards(BaseTestUtils):
 		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.delete_doc("LMS Enrollment", evidence.enrollment, force=True, ignore_permissions=True)
 		self.assertFalse(frappe.db.exists("LMS Lesson Evidence", {"enrollment": evidence.enrollment}))
+
+	def test_material_is_never_a_public_file(self):
+		public = self._file(self.author.name, "Handbook.md", private=0)
+		with patch.object(frappe, "enqueue"), self.assertRaises(frappe.ValidationError):
+			material.add_sources(self.course, [public.file_url])
+		self.assertNotIn(
+			public.file_url, frappe.db.get_value("LMS Course", self.course, "source_files") or ""
+		)
