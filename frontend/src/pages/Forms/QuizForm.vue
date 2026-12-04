@@ -331,7 +331,7 @@
 						:label="__('Enforce Full Screen')"
 						:description="
 							__(
-								'Require full-screen mode while taking this quiz (available for both proctored and non-proctored quizzes). Learners must use a browser and device that support full-screen mode.'
+								'Require full screen on the quiz page, not inside lessons or videos.'
 							)
 						"
 					/>
