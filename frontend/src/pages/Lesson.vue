@@ -793,6 +793,10 @@ const hasInstructorNotesToRender = (
 	(parseStoredEditorJs(instructorContent)?.blocks?.length ?? 0) > 1
 
 const setupLesson = (data: LessonPayload): void => {
+	// The lesson reloads in place too, say when Student view switches to Enrolled. Its old
+	// editor goes first: left running, its blocks' apps keep patching nodes no longer on the
+	// page, and a lesson with Lumi or a role-play shows a chat that no longer updates.
+	destroyEditors()
 	if (Object.keys(data).length === 0) {
 		router.push({
 			name: 'CourseDetail',

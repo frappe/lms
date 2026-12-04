@@ -203,9 +203,7 @@
 						:read-only="ended"
 						run-method="lms.lms.ai.api.roleplay_reply"
 						one-question
-						@messages="
-							(replies) => (turns = replies.filter(countsAsReply).length)
-						"
+						@messages="onMessages"
 					>
 						<template v-if="sceneLine" #before>
 							<p class="pb-3 text-center text-p-xs text-ink-gray-6">
@@ -435,6 +433,7 @@ import {
 	toast,
 } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
+import { useDebounceFn } from '@vueuse/core'
 import FlowChat from '@/components/AI/FlowChat.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import ProgressTiles from '@/components/AI/ProgressTiles.vue'
@@ -516,6 +515,13 @@ watch(session, () => {
 	covered.value = []
 	void loadPoints()
 })
+// The character records points as it replies and the page hears them live. A live event can
+// be missed, so the points are read again once each reply settles.
+const refreshPoints = useDebounceFn(loadPoints, 800)
+const onMessages = (replies: string[]) => {
+	turns.value = replies.filter(countsAsReply).length
+	void refreshPoints()
+}
 const onPoints = (data: { session?: string; points?: number[] }) => {
 	if (data?.session && data.session === session.value)
 		covered.value = data.points || []
