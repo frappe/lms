@@ -18,7 +18,7 @@
 			<span class="min-w-0 flex-1 text-p-base text-ink-gray-6">
 				{{ __('Lumi needs one key to draft and tutor.') }}
 			</span>
-			<Button :label="__('Connect')" @click="opened = true" />
+			<Button :label="__('Connect')" @click="open" />
 		</div>
 		<template v-else>
 			<h2
@@ -76,6 +76,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useTelemetry } from '@framework/ui/telemetry/index'
 import {
 	Button,
 	call,
@@ -96,6 +97,8 @@ const props = defineProps<{
 	foldable?: boolean
 	/** Inside a narrow panel: no card of its own, the fields one under the other. */
 	stacked?: boolean
+	/** Where it shows, for product events: home or make_it_mine. */
+	source?: string
 }>()
 const emit = defineEmits<{ connected: [] }>()
 
@@ -116,6 +119,11 @@ const reason = computed(() => {
 	)
 })
 const opened = ref(false)
+const { capture } = useTelemetry()
+const open = () => {
+	opened.value = true
+	capture('ai_connect_opened', { source: props.source })
+}
 const folded = computed(() => Boolean(props.foldable) && !opened.value)
 const providers = createResource({
 	url: 'lms.lms.ai.api.ai_providers',
@@ -158,6 +166,7 @@ const submit = async () => {
 			provider: provider.value,
 			api_key: apiKey.value.trim(),
 			embedding_only: props.embeddingOnly ? 1 : 0,
+			source: props.source,
 		})
 		if (!result.ok) {
 			error.value = result.message

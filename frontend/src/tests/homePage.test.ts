@@ -32,6 +32,14 @@ vi.mock('vue-router', async (importOriginal) => ({
 	useRouter: () => ({ push: pushMock }),
 }))
 
+const captured = vi.hoisted(() => [] as [string, Record<string, unknown>][])
+vi.mock('@framework/ui/telemetry/index', () => ({
+	useTelemetry: () => ({
+		capture: (event: string, properties: Record<string, unknown>) =>
+			captured.push([event, properties]),
+	}),
+}))
+
 vi.mock('@/utils', () => ({ formatTime: (time: string) => time }))
 vi.mock('@/utils/timezone', () => ({ formatTimezone: (zone: string) => zone }))
 vi.mock('@/utils/routes', () => ({ profileRoute: () => ({ name: 'Profile' }) }))
@@ -71,6 +79,7 @@ const mountWith = (component: any, props: Record<string, unknown> = {}) =>
 	})
 
 beforeEach(() => {
+	captured.length = 0
 	for (const key of Object.keys(seeds)) delete seeds[key]
 	vi.useFakeTimers({ toFake: ['Date'] })
 })
@@ -180,6 +189,47 @@ describe('AdminHome', () => {
 		)
 		// No side column, so the list runs full width.
 		expect(wrapper.find('aside').exists()).toBe(false)
+	})
+
+	it('reports which home it showed and which card was opened, as counts and kinds', async () => {
+		seeds['lms.lms.home.admin_home'] = {
+			items: [
+				made({ name: 'd1', published: false, card: { title: 'A course' } }),
+				made({ name: 'ex', example: true, card: { title: 'Example' } }),
+			],
+			resume: made({ name: 'd1', published: false }),
+		}
+		seeds['lms.lms.ai.api.ai_status'] = { ready: true }
+		const wrapper = mount(AdminHome, {
+			props: { liveClasses: { data: [] }, evals: { data: [] } },
+			global: {
+				stubs: {
+					...stubs,
+					CourseCard: { template: '<article />' },
+					BatchCard: { template: '<article />' },
+				},
+				provide: { $user: user, $dayjs: dayjs },
+				mocks: { __: (globalThis as any).__ },
+			},
+		})
+		await flushPromises()
+		expect(captured).toContainEqual([
+			'home_viewed',
+			{
+				role: 'admin',
+				state: 'own_work',
+				own_courses: 1,
+				own_batches: 0,
+				drafts: 1,
+				has_resume: true,
+				ai_ready: true,
+			},
+		])
+		await wrapper.find('.contents').trigger('click')
+		expect(captured.at(-1)).toEqual([
+			'home_card_opened',
+			{ kind: 'course', example: false, draft: true, position: 1 },
+		])
 	})
 })
 

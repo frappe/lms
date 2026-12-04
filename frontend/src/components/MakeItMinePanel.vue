@@ -137,6 +137,7 @@
 				heading-id="make-it-mine-connect"
 				:embedding-only="ai?.embedding_needs_other_key"
 				:chat-provider="ai?.chat_provider"
+				source="make_it_mine"
 				@connected="start"
 			/>
 		</div>
@@ -244,6 +245,7 @@ const collapsed = computed(() =>
 function collapse() {
 	hidden.value = true
 	write(collapsedKey, true, session)
+	capture('make_it_mine_closed', { kind: offerKind.value })
 }
 function expand() {
 	hidden.value = false
@@ -290,7 +292,6 @@ async function start() {
 			: { course: await call('lms.lms.ai.api.make_example_mine', args) }
 		copy.value = { ...made, goal: goal.value.trim() }
 		write(copyKey, copy.value, local)
-		capture('example_made_mine', { with_document: Boolean(document.value) })
 		status.value = document.value ? 'Reading' : 'Drafting'
 		poll()
 	} catch (e: any) {
@@ -328,6 +329,24 @@ onBeforeUnmount(() => timer && clearTimeout(timer))
 // Once a course is on its way, the panel follows the admin everywhere until they open it.
 const visible = computed(() => props.onExample || Boolean(copy.value))
 watch(visible, (now) => (shown.value = now), { immediate: true })
+
+// Product events, counts and kinds only: how often the offer is seen, set aside or taken.
+const offerKind = computed(() => (props.onBatch ? 'batch' : 'course'))
+watch(
+	() => props.onExample && !copy.value,
+	(offered) => {
+		if (offered)
+			capture('make_it_mine_shown', {
+				kind: offerKind.value,
+				as_pill: collapsed.value,
+				in_lesson: inLesson.value,
+			})
+	},
+	{ immediate: true }
+)
+watch(connectStep, (asking) => {
+	if (asking) capture('make_it_mine_connect_shown', { kind: offerKind.value })
+})
 
 const working = computed(
 	() => Boolean(copy.value) && status.value !== 'Ready' && !error.value

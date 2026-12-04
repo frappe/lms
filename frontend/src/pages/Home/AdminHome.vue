@@ -20,6 +20,7 @@
 			foldable
 			:embedding-only="aiStatus.data.embedding_needs_other_key"
 			:chat-provider="aiStatus.data.chat_provider"
+			source="home"
 			@connected="aiStatus.reload()"
 		/>
 
@@ -31,6 +32,7 @@
 			:meta="resume.meta"
 			:action="__('Continue editing')"
 			:route="resume.route"
+			@click="capture('home_resume_continued', { role: 'admin', kind: kindName(resume.type) })"
 		/>
 
 		<div class="flex flex-wrap items-start gap-8">
@@ -53,15 +55,26 @@
 								name: tab === 'Batch' ? 'Batches' : 'Courses',
 								query: { tab: 'created' },
 							}"
+							@click="capture('home_view_all_clicked', { tab: tabName })"
 						/>
-						<TabButtons v-model="tab" :options="tabs" />
+						<TabButtons
+							:modelValue="tab"
+							:options="tabs"
+							@update:modelValue="switchTab"
+						/>
 					</div>
 				</div>
 				<div
 					v-if="shown.length"
 					class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
 				>
-					<template v-for="item in onHome" :key="item.type + item.name">
+					<!-- contents: the grid lays out the cards, the wrapper only hears which one opened. -->
+					<div
+						v-for="(item, index) in onHome"
+						:key="item.type + item.name"
+						class="contents"
+						@click="openedCard(item, index)"
+					>
 						<CourseCard
 							v-if="item.type === 'Course' && item.card"
 							:course="{ ...item.card, example: item.example }"
@@ -72,7 +85,7 @@
 							:batch="{ ...item.card, example: item.example }"
 							:to="item.route"
 						/>
-					</template>
+					</div>
 				</div>
 				<p v-else-if="home.fetched" class="text-p-base text-ink-gray-6">
 					{{
@@ -187,6 +200,7 @@ import AiConnect from '@/components/AI/AiConnect.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
 import ResumeCard from '@/pages/Home/ResumeCard.vue'
 import { greeting } from '@/pages/Home/greeting'
+import { useTelemetry } from '@framework/ui/telemetry/index'
 
 type Kind = 'Course' | 'Batch'
 type MadeItem = {
@@ -241,6 +255,42 @@ watch(
 		const kinds = new Set(items.value.map((item) => item.type))
 		if (!kinds.has('Course') && kinds.has('Batch')) tab.value = 'Batch'
 	}
+)
+
+// Product events: which home people see and what they open from it. Kinds and counts only.
+const { capture } = useTelemetry()
+const kindName = (kind: Kind) => kind.toLowerCase()
+const tabName = computed(() => kindName(tab.value))
+const switchTab = (value: Kind) => {
+	tab.value = value
+	capture('home_tab_switched', { role: 'admin', tab: tabName.value })
+}
+const openedCard = (item: MadeItem, index: number) =>
+	capture('home_card_opened', {
+		kind: kindName(item.type),
+		example: Boolean(item.example),
+		draft: !item.published,
+		position: index + 1,
+	})
+let viewed = false
+watch(
+	// ai_status answers Learning admins only; a course creator's home is counted without it.
+	() => home.fetched && Boolean(aiStatus.data || aiStatus.error),
+	(ready) => {
+		if (!ready || viewed) return
+		viewed = true
+		const own = ownItems.value
+		capture('home_viewed', {
+			role: 'admin',
+			state: !items.value.length ? 'welcome' : own.length ? 'own_work' : 'examples',
+			own_courses: own.filter((item) => item.type === 'Course').length,
+			own_batches: own.filter((item) => item.type === 'Batch').length,
+			drafts: drafts.value.length,
+			has_resume: Boolean(resume.value),
+			ai_ready: aiStatus.data ? Boolean(aiStatus.data.ready) : null,
+		})
+	},
+	{ immediate: true }
 )
 
 const withinWeek = (date: string) =>

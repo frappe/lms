@@ -182,6 +182,7 @@
 			ref="setupCard"
 			:embedding-only="aiStatus.data.embedding_needs_other_key"
 			:chat-provider="aiStatus.data.chat_provider"
+			source="home"
 			:flash="flash && !aiStatus.data.ready"
 			@connected="aiStatus.reload()"
 		/>

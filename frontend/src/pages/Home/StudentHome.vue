@@ -26,6 +26,13 @@
 			:progress="next.progress || undefined"
 			:action="next.progress ? __('Continue') : __('Start')"
 			:route="next.route"
+			@click="
+				capture('home_resume_continued', {
+					role: 'learner',
+					kind: next.type.toLowerCase(),
+					started: Boolean(next.progress),
+				})
+			"
 		/>
 
 		<div class="flex flex-wrap items-start gap-8">
@@ -37,15 +44,26 @@
 					<h2 id="your-learning" class="text-lg-semibold text-ink-gray-9">
 						{{ __('Your learning') }}
 					</h2>
-					<TabButtons v-model="tab" :options="tabs" />
+					<TabButtons
+					:modelValue="tab"
+					:options="tabs"
+					@update:modelValue="switchTab"
+				/>
 				</div>
 				<div
 					v-if="shown.length"
 					class="divide-y divide-outline-gray-2 border-t border-outline-gray-2"
 				>
-					<div v-for="item in shown" :key="item.type + item.title">
+					<div v-for="(item, index) in shown" :key="item.type + item.title">
 						<router-link
 							:to="item.route"
+							@click="
+								capture('home_item_opened', {
+									kind: item.type.toLowerCase(),
+									done: item.done,
+									position: index + 1,
+								})
+							"
 							class="-mx-2.5 flex items-center gap-3.5 rounded-5 px-2.5 py-3.5 hover:bg-surface-gray-1"
 						>
 							<div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -117,6 +135,7 @@ import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
 import LearnerWelcome from '@/pages/Home/LearnerWelcome.vue'
 import ResumeCard from '@/pages/Home/ResumeCard.vue'
 import { greeting as greet } from '@/pages/Home/greeting'
+import { useTelemetry } from '@framework/ui/telemetry/index'
 
 type HomeItem = {
 	type: 'Course' | 'Batch'
@@ -148,6 +167,28 @@ const learning = createResource({
 	url: 'lms.lms.home.my_learning_home',
 	auto: true,
 })
+
+// Product events: which home a learner sees and what they open from it. Kinds and counts only.
+const { capture } = useTelemetry()
+const switchTab = (value: 'progress' | 'done') => {
+	tab.value = value
+	capture('home_tab_switched', { role: 'learner', tab: value })
+}
+watch(
+	() => learning.fetched,
+	(fetched) => {
+		if (!fetched) return
+		const all = (learning.data || []) as HomeItem[]
+		capture('home_viewed', {
+			role: 'learner',
+			state: all.length ? 'learning' : 'welcome',
+			in_progress: all.filter((item) => !item.done).length,
+			done: all.filter((item) => item.done).length,
+			has_resume: Boolean(next.value),
+		})
+	},
+	{ once: true }
+)
 
 const items = computed<HomeItem[]>(() => learning.data || [])
 const shown = computed(() =>
