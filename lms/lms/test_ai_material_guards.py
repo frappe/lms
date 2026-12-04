@@ -32,6 +32,7 @@ class TestAIMaterialGuards(BaseTestUtils):
 		super().tearDown()
 
 	def _file(self, owner: str, name: str):
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		file = frappe.get_doc(
 			{
 				"doctype": "File",
@@ -47,6 +48,7 @@ class TestAIMaterialGuards(BaseTestUtils):
 	def test_a_save_cannot_point_the_course_at_another_users_file(self):
 		course = frappe.get_doc("LMS Course", self.course)
 		course.source_files = json.dumps({"Salaries": self.private.file_url})
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		course.save(ignore_permissions=True)
 		saved = frappe.db.get_value("LMS Course", self.course, "source_files")
 		self.assertNotIn("Salaries", json.loads(saved or "{}"))
@@ -80,8 +82,10 @@ class TestAIMaterialGuards(BaseTestUtils):
 		evidence = frappe.get_all(
 			"LMS Lesson Evidence", {"course": self.course}, ["lesson", "enrollment"], limit=1
 		)[0]
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.delete_doc("Course Lesson", evidence.lesson, force=True, ignore_permissions=True)
 		self.assertFalse(frappe.db.exists("LMS Lesson Evidence", {"lesson": evidence.lesson}))
 
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.delete_doc("LMS Enrollment", evidence.enrollment, force=True, ignore_permissions=True)
 		self.assertFalse(frappe.db.exists("LMS Lesson Evidence", {"enrollment": evidence.enrollment}))

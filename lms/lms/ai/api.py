@@ -9,7 +9,6 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr
 
 from lms.lms import telemetry
-from lms.lms.permissions import can_author_course
 from lms.lms.ai import (
 	connect,
 	conversation,
@@ -25,7 +24,7 @@ from lms.lms.ai import (
 	transcripts,
 	tts,
 )
-from lms.lms.permissions import is_learning_admin, require_learning_admin
+from lms.lms.permissions import can_author_course, is_learning_admin, require_learning_admin
 
 # What an author can teach from, as the upload button offers it.
 MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
