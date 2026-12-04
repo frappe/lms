@@ -24,7 +24,7 @@
 			v-else
 			ref="tabsBox"
 			class="tab-row relative flex flex-1 flex-col"
-			:class="{ 'min-h-0': !flowsWithPage, 'icon-tabs': iconTabs }"
+			:class="{ 'min-h-0': !flowsWithPage }"
 			:style="{ '--tab-row-end-w': `${pinnedWidth}px` }"
 		>
 			<!-- Page actions that sit at the end of the tab row and stick with it,
@@ -45,14 +45,13 @@
 			>
 				<!-- The icon belongs in the prefix region, not the label: `#tab-label`
 				     lands inside the trigger's `truncate` span, which clips a
-				     `display: block` icon mask onto its own line. -->
-				<template v-if="!isMobile || iconTabs" #tab-prefix="{ tab }">
+				     `display: block` icon mask onto its own line. Phones show the
+				     label alone and the strip scrolls when it overflows. -->
+				<template v-if="!isMobile" #tab-prefix="{ tab }">
 					<span class="size-4" :class="own(tab.data).icon" />
 				</template>
 				<template #tab-label="{ tab }">
-					<span :class="iconTabs ? 'sr-only' : 'text-p-base'">{{
-						tabLabel(own(tab.data))
-					}}</span>
+					<span class="text-p-base">{{ tabLabel(own(tab.data)) }}</span>
 				</template>
 				<template #tab-panel="{ tab }">
 					<template v-if="!loading">
@@ -196,11 +195,6 @@ const own = (data: unknown): DetailTab => data as DetailTab
 
 const bodySlot = (tab: DetailTab): `tab-body-${string}` => `tab-body-${tab.key}`
 
-// On phones, tabs that all have an icon show only the icon.
-const iconTabs = computed(
-	() => isMobile.value && visibleTabs.value.every((tab) => tab.icon)
-)
-
 function tabLabel(tab: DetailTab): string {
 	return isMobile.value && tab.shortLabel ? tab.shortLabel : tab.label
 }
@@ -323,25 +317,5 @@ defineExpose({
 	.detail-tabs :deep([role='tablist']) {
 		gap: 1rem;
 	}
-}
-
-/* Icon-only tabs share the row equally, each a 44px-tall tap target. */
-.tab-row.icon-tabs {
-	--tab-row-h: calc(2.75rem + 1px);
-}
-
-.icon-tabs .detail-tabs :deep([role='tablist']) {
-	gap: 0;
-}
-
-.icon-tabs :deep([role='tab']) {
-	flex: 1 1 0%;
-	min-width: 1.5rem;
-	align-self: stretch;
-}
-
-.icon-tabs :deep([role='tab'] > [data-state]) {
-	width: 100%;
-	height: 100%;
 }
 </style>
