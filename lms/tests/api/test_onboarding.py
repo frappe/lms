@@ -5,7 +5,6 @@ from frappe.utils.password import update_password
 
 from lms.lms.onboarding import (
 	FIRST_GOAL,
-	get_first_course,
 	get_setup_state,
 	needs_password_setup,
 	save_brand,
@@ -14,7 +13,7 @@ from lms.lms.onboarding import (
 )
 from lms.lms.test_helpers import BaseTestUtils
 
-ENDPOINTS = (get_first_course, get_setup_state)
+ENDPOINTS = (get_setup_state,)
 
 
 class TestOnboarding(BaseTestUtils):
@@ -39,15 +38,6 @@ class TestOnboarding(BaseTestUtils):
 		frappe.set_user(student.name)
 		for endpoint in ENDPOINTS:
 			self.assertRaises(frappe.PermissionError, endpoint)
-
-	def test_moderator_gets_the_first_course(self):
-		moderator = self._create_user(
-			"onboarding.moderator@example.com", "Onboarding", "Moderator", roles=["Moderator"]
-		)
-		self._create_course(instructor=moderator.name)
-		first = frappe.get_all("LMS Course", order_by="creation", limit=1, pluck="name")
-		frappe.set_user(moderator.name)
-		self.assertEqual(get_first_course(), first[0])
 
 	def test_system_manager_may_call_them(self):
 		manager = self._create_user(

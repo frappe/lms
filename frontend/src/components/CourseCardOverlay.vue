@@ -97,6 +97,7 @@
 					{{ __('Get Certificate') }}
 				</Button>
 			</div>
+<<<<<<< HEAD
 			<section v-if="hasCourseStats" class="space-y-3">
 				<div class="text-base text-ink-gray-9 mb-1">
 					{{ __('This course includes:') }}
@@ -149,6 +150,21 @@
 					<span>{{ __('Certificate of completion') }}</span>
 				</div>
 			</section>
+=======
+			<CourseIncludes
+				:enrollments="course.data?.enrollments"
+				:lessons="course.data?.lessons"
+				:quizzes="course.data?.quiz_count"
+				:hasVideo="Boolean(course.data?.video_link)"
+				:certificate="certificateKind"
+				:passAt="
+					course.data?.built_with_ai && course.data?.require_passing_score
+						? course.data?.passing_score
+						: null
+				"
+				:evaluated="Boolean(course.data?.evaluation)"
+			/>
+>>>>>>> 9ece8fe (fix(ai-courses): one AI key is enough, and the deep review's fixes)
 		</div>
 	</div>
 </template>

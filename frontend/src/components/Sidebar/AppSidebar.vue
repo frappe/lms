@@ -43,6 +43,10 @@
 					:active="false"
 					:onClick="() => redirectToLogin()"
 				/>
+<<<<<<< HEAD
+=======
+				<!-- Raised, as a card in the sidebar. -->
+>>>>>>> 9ece8fe (fix(ai-courses): one AI key is enough, and the deep review's fixes)
 				<SidebarCard
 					v-else
 					data-testid="sidebar-log-in"

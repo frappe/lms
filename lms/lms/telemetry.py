@@ -217,3 +217,76 @@ def payment_received(payment: str):
 		return
 	doc.doctype = "LMS Payment"
 	send("payment_received", doc, {"payment_received": 1}, payment_for=doc.payment_for_document_type)
+<<<<<<< HEAD
+=======
+
+
+# Courses built with AI. Counts and flags only: no titles, goals or learners' words.
+
+
+@tracked
+def ai_connected(provider: str, source: str | None) -> None:
+	"""An admin connected an AI provider, and from where: home, Make it mine or settings."""
+	send(
+		"ai_connected",
+		milestone=True,
+		provider=provider,
+		source=source if source in AI_CONNECT_SOURCES else "other",
+	)
+
+
+AI_CONNECT_SOURCES = ("home", "make_it_mine", "settings")
+
+
+@tracked
+def ai_course_drafted(course, activities: list[dict]) -> None:
+	"""Lumi saved a plan into a course: what kinds of lessons, and whether material fed it."""
+	kinds = [activity.get("activity_type") for activity in activities]
+	send(
+		"ai_course_drafted",
+		course,
+		{"built_with_ai": 1, "ai_status": "Ready", **own_courses()},
+		with_material=bool(course.knowledge_base),
+		lessons=len(kinds),
+		roleplays=kinds.count("Role-play"),
+		scenarios=kinds.count("Scenario"),
+	)
+
+
+@tracked
+def ai_course_draft_failed() -> None:
+	send("ai_course_draft_failed")
+
+
+@tracked
+def example_made_mine(kind: str, with_document: bool) -> None:
+	"""The admin turned the example course, or batch, into their own draft."""
+	send("example_made_mine", kind=kind, with_document=with_document)
+
+
+def _learner_events(enrollment) -> bool:
+	"""A real learner in a real course: not the example's pretend learners, not an author's
+	own Student view."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	return enrollment.member_type != STAFF_MEMBER_TYPE and enrollment.course != demo_course()
+
+
+@tracked
+def ai_lesson_started(enrollment, kind: str) -> None:
+	if _learner_events(enrollment):
+		send("ai_lesson_started", kind=kind)
+
+
+@tracked
+def ai_lesson_finished(enrollment, evidence, **properties) -> None:
+	"""A lesson with Lumi, a role-play or a scenario done: how it went, as numbers."""
+	if _learner_events(enrollment):
+		send("ai_lesson_finished", kind=evidence.kind, passed=bool(evidence.passed), **properties)
+
+
+@tracked
+def ai_course_passed(enrollment, score: int) -> None:
+	if _learner_events(enrollment):
+		send("ai_course_passed", score=score)
+>>>>>>> 9ece8fe (fix(ai-courses): one AI key is enough, and the deep review's fixes)
