@@ -1,9 +1,6 @@
 import { io } from 'socket.io-client'
 import { socketio_port } from '../../../../sites/common_site_config.json'
-
-// Lesson blocks are apps of their own; they share the page's one connection.
-let shared = null
-export const sharedSocket = () => shared
+import { shareSocket } from '@/utils/sharedSocket'
 
 export function initSocket() {
 	let host = window.location.hostname
@@ -16,6 +13,6 @@ export function initSocket() {
 		withCredentials: true,
 		reconnectionAttempts: 5,
 	})
-	shared = socket
+	shareSocket(socket)
 	return socket
 }
