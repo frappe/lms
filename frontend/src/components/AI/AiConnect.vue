@@ -1,8 +1,10 @@
 <template>
 	<section
 		:aria-labelledby="headingId"
-		class="rounded-6 bg-surface-gray-1 px-5 py-4"
-		:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
+		:class="[
+			stacked ? '' : 'rounded-6 bg-surface-gray-1 px-5 py-4',
+			flash ? 'ring-2 ring-outline-gray-3' : '',
+		]"
 	>
 		<!-- Folded, the card is one line; the button opens the form in place. -->
 		<div v-if="folded" class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -19,31 +21,31 @@
 			<Button :label="__('Connect')" @click="opened = true" />
 		</div>
 		<template v-else>
-			<h2 :id="headingId" class="text-lg-semibold text-ink-gray-9">
+			<h2
+				:id="headingId"
+				class="text-ink-gray-9"
+				:class="stacked ? 'text-base font-semibold' : 'text-lg-semibold'"
+			>
 				{{ heading }}
 			</h2>
-			<p class="mt-1 text-p-base text-ink-gray-6">
-				{{
-					embeddingOnly
-						? __(
-								'{0} has no embedding model, which Lumi needs to search your material. A Gemini, OpenAI or OpenRouter key covers that part.'
-						  ).format(chatProviderLabel)
-						: __(
-								'One key is enough. Lumi uses it to draft your plans, tutor your learners and search your material.'
-						  )
-				}}
+			<p
+				class="mt-1 text-ink-gray-6"
+				:class="stacked ? 'text-p-sm' : 'text-p-base'"
+			>
+				{{ reason }}
 			</p>
 		</template>
 		<form
 			v-if="!folded"
-			class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+			class="flex flex-col gap-3"
+			:class="stacked ? 'mt-3' : 'mt-4 sm:flex-row sm:items-end'"
 			@submit.prevent="submit"
 		>
 			<FormControl
 				v-model="provider"
 				type="select"
 				variant="outline"
-				class="sm:w-48"
+				:class="stacked ? '' : 'sm:w-48'"
 				:label="__('Provider')"
 				:options="providerOptions"
 			/>
@@ -59,6 +61,7 @@
 			<Button
 				type="submit"
 				variant="solid"
+				:class="stacked ? 'w-full' : ''"
 				:label="__('Connect')"
 				:loading="connecting"
 				:disabled="!apiKey.trim() || !provider"
@@ -91,6 +94,8 @@ const props = defineProps<{
 	headingId?: string
 	/** Starts as one line with a Connect button, for pages where the form would crowd the rest. */
 	foldable?: boolean
+	/** Inside a narrow panel: no card of its own, the fields one under the other. */
+	stacked?: boolean
 }>()
 const emit = defineEmits<{ connected: [] }>()
 
@@ -100,6 +105,16 @@ const heading = computed(() =>
 		? __('One more key, for search')
 		: __('Connect an AI provider')
 )
+const reason = computed(() => {
+	if (props.embeddingOnly)
+		return __(
+			'{0} has no embedding model, which Lumi needs to search your material. A Gemini, OpenAI or OpenRouter key covers that part.'
+		).format(chatProviderLabel.value)
+	if (props.stacked) return __('Lumi needs one key to draft and tutor.')
+	return __(
+		'One key is enough. Lumi uses it to draft your plans, tutor your learners and search your material.'
+	)
+})
 const opened = ref(false)
 const folded = computed(() => Boolean(props.foldable) && !opened.value)
 const providers = createResource({

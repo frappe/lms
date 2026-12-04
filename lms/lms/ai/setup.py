@@ -14,6 +14,7 @@ BUILDER_ROLE = "Course Creator"
 from lms.lms.permissions import (
 	LEARNING_ADMIN_ROLES as ADMIN_ROLES,  # noqa: E402 - one definition of who runs Learning
 )
+from lms.lms.permissions import is_learning_admin  # noqa: E402
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.
 PLAN_DRAFTER = "lms/Learning Plan Drafter"
@@ -52,11 +53,15 @@ def chat_model() -> str:
 		filters["name"] = ("!=", embedding)
 	model = frappe.db.get_value("Flow Model", filters, "name", order_by="creation asc")
 	if not model:
-		frappe.throw(
-			_("Add a chat model in Flow Model before using AI in Learning."),
-			title=_("No AI Model"),
-		)
+		frappe.throw(_not_connected(), title=_("AI Not Connected"))
 	return model
+
+
+def _not_connected() -> str:
+	"""Names a place in Learning: Flow's own screens are in the desk, which few people here open."""
+	if is_learning_admin():
+		return _("AI is not connected yet. Open Home and connect an AI provider.")
+	return _("AI is not connected yet. Ask your admin to connect an AI provider.")
 
 
 def refresh_agents() -> None:

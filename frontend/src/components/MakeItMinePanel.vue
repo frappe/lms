@@ -44,7 +44,11 @@
 			</Button>
 		</div>
 
-		<form v-if="!copy" class="flex flex-col" @submit.prevent="start">
+		<form
+			v-if="!copy && !connectStep"
+			class="flex flex-col"
+			@submit.prevent="start"
+		>
 			<div class="flex flex-col gap-1.5 px-4 pt-4">
 				<label for="make-it-mine-goal" class="text-xs text-ink-gray-6">
 					{{ __('What should your learners be able to do?') }}
@@ -112,6 +116,31 @@
 			</div>
 		</form>
 
+		<!-- No AI provider yet: an admin connects one here, and the course starts once the key works. -->
+		<div v-else-if="!copy" class="flex flex-col gap-4 px-4 pb-4 pt-4">
+			<div
+				class="flex items-start gap-1 rounded-7 bg-surface-gray-2 py-1 pe-1 ps-3 text-p-sm text-ink-gray-8"
+			>
+				<span class="min-w-0 flex-1 py-1">{{ goal }}</span>
+				<Button
+					variant="ghost"
+					:aria-label="__('Change')"
+					@click="connectStep = false"
+				>
+					<template #icon>
+						<span class="lucide-pencil size-4" aria-hidden="true" />
+					</template>
+				</Button>
+			</div>
+			<AiConnect
+				stacked
+				heading-id="make-it-mine-connect"
+				:embedding-only="ai?.embedding_needs_other_key"
+				:chat-provider="ai?.chat_provider"
+				@connected="start"
+			/>
+		</div>
+
 		<div v-else class="flex flex-col gap-3 px-4 pb-4 pt-4">
 			<div
 				class="rounded-7 bg-surface-gray-2 px-3 py-2 text-p-sm text-ink-gray-8"
@@ -154,6 +183,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, call, FileUploader, Textarea, toast } from 'frappe-ui'
 import { useTelemetry } from '@framework/ui/telemetry/index'
+import AiConnect from '@/components/AI/AiConnect.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import { useScreenSize } from '@/utils/composables'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
@@ -168,6 +198,8 @@ const props = defineProps<{
 	onExample: boolean
 	/** The page on screen is the example batch: the offer makes a batch, with its own course. */
 	onBatch: boolean
+	/** The user runs Learning, so they can connect the AI provider themselves. */
+	canConnectAi?: boolean
 }>()
 // Whether the panel is on screen, so the other panel for that corner can make way.
 const shown = defineModel<boolean>('shown', { default: false })
@@ -229,10 +261,29 @@ const goal = ref('')
 const document = ref<{ file_url: string; file_name: string } | null>(null)
 const starting = ref(false)
 
+// Lumi writes with the site's AI provider. An admin on a site without one connects it here,
+// goal kept, rather than reading an error about a screen they have never opened.
+type AiStatus = {
+	ready: boolean
+	chat_provider: string | null
+	embedding_needs_other_key: boolean
+}
+const ai = ref<AiStatus | null>(null)
+const connectStep = ref(false)
+
+async function aiReady() {
+	if (!props.canConnectAi || ai.value?.ready) return true
+	ai.value = await call('lms.lms.ai.api.ai_status')
+	return Boolean(ai.value?.ready)
+}
+
+// Also runs after each key: one key can leave search without a model, and the step stays for the second.
 async function start() {
 	if (!goal.value.trim() || starting.value) return
 	starting.value = true
 	try {
+		connectStep.value = !(await aiReady())
+		if (connectStep.value) return
 		const args = { goal: goal.value.trim(), file_url: document.value?.file_url }
 		const made = props.onBatch
 			? await call('lms.lms.ai.api.make_example_batch_mine', args)

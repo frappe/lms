@@ -13,6 +13,7 @@
 				:user="userResource.data.name"
 				:onExample="onExample && !hasOwnCourse"
 				:onBatch="onExampleBatch"
+				:canConnectAi="canConnectAi"
 			/>
 			<ContinueCoursePanel
 				v-if="canHaveDraft && !makeItMineShown"
@@ -56,6 +57,12 @@ const { userResource } = usersStore()
 const canHaveDraft = computed(() => {
 	const user = userResource.data
 	return Boolean(user?.name && (user.is_instructor || user.is_moderator))
+})
+
+// Connecting an AI provider is for the people who run Learning; lms.lms.ai.api.connect_ai checks the same.
+const canConnectAi = computed(() => {
+	const user = userResource.data
+	return Boolean(user?.is_moderator || user?.is_system_manager)
 })
 
 // The example course and batch offer to become the admin's own, in ContinueCoursePanel's corner.
