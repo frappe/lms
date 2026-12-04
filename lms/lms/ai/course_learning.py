@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime
 
+from lms.lms import telemetry
 from lms.lms.ai import (
 	characters,
 	conversation,
@@ -198,6 +199,7 @@ def start_teaching(lesson: str) -> str:
 	enrollment = get_enrollment(course)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
 	session = openings.take(enrollment.name, lesson) or _open_tutor(enrollment, lesson, data).name
+	telemetry.ai_lesson_started(enrollment, "lumi")
 	# A lesson left before it was finished counts for nothing: the new conversation starts clean,
 	# key ideas unticked. A finished lesson taken again stays finished.
 	evidence = _evidence(enrollment.name, lesson)
@@ -214,6 +216,7 @@ def start_roleplay(lesson: str) -> str:
 	_require_kind(kind, "roleplay")
 	enrollment = get_enrollment(course)
 	session = openings.take(enrollment.name, lesson) or _open_roleplay(enrollment, lesson, data).name
+	telemetry.ai_lesson_started(enrollment, "roleplay")
 	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
 	# over and walking away cannot take a low score out of the course score.
 	evidence = _evidence(enrollment.name, lesson)
@@ -373,6 +376,28 @@ def _lesson_finished(evidence) -> None:
 			# nosemgrep: frappe-setuser - restores the caller after recording the learner's progress
 			frappe.set_user(current)
 	refresh_enrollment(evidence.enrollment)
+	_report_finished(evidence)
+
+
+def _report_finished(evidence) -> None:
+	"""How the lesson went, as numbers, for product events: never what the learner said."""
+	enrollment = frappe.db.get_value(
+		"LMS Enrollment", evidence.enrollment, ["course", "member_type"], as_dict=True
+	)
+	if not enrollment or evidence.kind not in ("lumi", "roleplay", "scenario"):
+		return
+	properties = {}
+	if evidence.kind == "lumi":
+		checklist = _checklist(evidence, learner.lesson_key_ideas(evidence.lesson, evidence.course))
+		properties = {
+			"key_ideas": len(checklist),
+			"key_ideas_shown": sum(1 for idea in checklist if idea["confirmed"]),
+		}
+	elif evidence.kind == "roleplay":
+		points = len(learner.ai_block(evidence.lesson, "roleplay").get("rubric") or [])
+		covered = conversation.covered_points(evidence.flow_session) if evidence.flow_session else []
+		properties = {"score": cint(evidence.score), "points": points, "points_covered": len(covered)}
+	telemetry.ai_lesson_finished(enrollment, evidence, **properties)
 
 
 # The course as a whole
@@ -401,6 +426,8 @@ def refresh_enrollment(enrollment_name: str) -> dict:
 	}
 	if any(enrollment.get(k) != v for k, v in values.items()):
 		frappe.db.set_value("LMS Enrollment", enrollment.name, values, update_modified=False)
+	if passed and not enrollment.passed_on:
+		telemetry.ai_course_passed(enrollment, score)
 	return {
 		"status": "Passed" if passed else ("In Progress" if started else "Not Started"),
 		"progress": cint(enrollment.progress),

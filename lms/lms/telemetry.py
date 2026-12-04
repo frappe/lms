@@ -125,7 +125,7 @@ def course_saved(doc, method=None):
 		return
 	own = own_courses()
 	if doc.get_doc_before_save() is None:
-		send("course_created", doc, own)
+		send("course_created", doc, own, built_with_ai=bool(doc.get("built_with_ai")))
 	if turned_on(doc, "published"):
 		# published_on stays set after an unpublish, so publishing any course
 		# again, this one included, is not a second first.
@@ -133,7 +133,13 @@ def course_saved(doc, method=None):
 		published_before = bool(previous and previous.published_on) or has_earlier(
 			doc, {**own, "published_on": ["is", "set"]}
 		)
-		send("course_published", doc, milestone=True, is_first=not published_before)
+		send(
+			"course_published",
+			doc,
+			milestone=True,
+			is_first=not published_before,
+			built_with_ai=bool(doc.get("built_with_ai")),
+		)
 	elif turned_off(doc, "published"):
 		send("course_unpublished")
 	if turned_on(doc, "paid_course"):
@@ -234,3 +240,74 @@ def payment_received(payment: str):
 		return
 	doc.doctype = "LMS Payment"
 	send("payment_received", doc, {"payment_received": 1}, payment_for=doc.payment_for_document_type)
+
+
+# Courses built with AI. Counts and flags only: no titles, goals or learners' words.
+
+
+@tracked
+def ai_connected(provider: str, embedding_only: bool, source: str | None) -> None:
+	"""An admin connected an AI provider, and from where: home, Make it mine or settings."""
+	send(
+		"ai_connected",
+		milestone=not embedding_only,
+		provider=provider,
+		embedding_only=embedding_only,
+		source=source if source in AI_CONNECT_SOURCES else "other",
+	)
+
+
+AI_CONNECT_SOURCES = ("home", "make_it_mine", "settings")
+
+
+@tracked
+def ai_course_drafted(course, activities: list[dict]) -> None:
+	"""Lumi saved a plan into a course: what kinds of lessons, and whether material fed it."""
+	kinds = [activity.get("activity_type") for activity in activities]
+	send(
+		"ai_course_drafted",
+		course,
+		{"built_with_ai": 1, "ai_status": "Ready", **own_courses()},
+		with_material=bool(course.knowledge_base),
+		lessons=len(kinds),
+		roleplays=kinds.count("Role-play"),
+		scenarios=kinds.count("Scenario"),
+	)
+
+
+@tracked
+def ai_course_draft_failed() -> None:
+	send("ai_course_draft_failed")
+
+
+@tracked
+def example_made_mine(kind: str, with_document: bool) -> None:
+	"""The admin turned the example course, or batch, into their own draft."""
+	send("example_made_mine", kind=kind, with_document=with_document)
+
+
+def _learner_events(enrollment) -> bool:
+	"""A real learner in a real course: not the example's pretend learners, not an author's
+	own Student view."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	return enrollment.member_type != STAFF_MEMBER_TYPE and enrollment.course != demo_course()
+
+
+@tracked
+def ai_lesson_started(enrollment, kind: str) -> None:
+	if _learner_events(enrollment):
+		send("ai_lesson_started", kind=kind)
+
+
+@tracked
+def ai_lesson_finished(enrollment, evidence, **properties) -> None:
+	"""A lesson with Lumi, a role-play or a scenario done: how it went, as numbers."""
+	if _learner_events(enrollment):
+		send("ai_lesson_finished", kind=evidence.kind, passed=bool(evidence.passed), **properties)
+
+
+@tracked
+def ai_course_passed(enrollment, score: int) -> None:
+	if _learner_events(enrollment):
+		send("ai_course_passed", score=score)

@@ -93,7 +93,7 @@ def status() -> dict:
 	}
 
 
-def connect(provider: str, api_key: str, embedding_only: bool = False) -> dict:
+def connect(provider: str, api_key: str, embedding_only: bool = False, source: str | None = None) -> dict:
 	"""Check and save the key with Flow, then pick and save the provider's chat model and
 	embedding model. With `embedding_only`, a second key that brings search to a provider that
 	has none of its own. Returns the status, or Flow's refusal of the key."""
@@ -125,6 +125,9 @@ def connect(provider: str, api_key: str, embedding_only: bool = False) -> dict:
 		if name:
 			_set_embedding(name)
 		tried.append(name)
+	from lms.lms import telemetry
+
+	telemetry.ai_connected(provider, embedding_only, source)
 	return {"ok": True, **status()}
 
 

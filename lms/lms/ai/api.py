@@ -6,8 +6,9 @@ import os
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint
+from frappe.utils import cint, cstr
 
+from lms.lms import telemetry
 from lms.lms.ai import (
 	connect,
 	conversation,
@@ -84,9 +85,12 @@ def ai_providers() -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60)
-def connect_ai(provider: str, api_key: str, embedding_only: int = 0) -> dict:
-	"""One key in, chat and search set up: Flow checks the key, Learning picks the models."""
-	return connect.connect(provider, api_key, embedding_only=bool(cint(embedding_only)))
+def connect_ai(provider: str, api_key: str, embedding_only: int = 0, source: str | None = None) -> dict:
+	"""One key in, chat and search set up: Flow checks the key, Learning picks the models.
+	`source` names the screen it was connected from, for product events only."""
+	return connect.connect(
+		provider, api_key, embedding_only=bool(cint(embedding_only)), source=cstr(source) or None
+	)
 
 
 # Building
@@ -339,7 +343,9 @@ def make_example_mine(goal: str, file_url: str | None = None) -> str:
 	course = example_content()["course"]
 	if not course:
 		frappe.throw(_("The example course is gone. Start a new course instead."), title=_("No Example"))
-	return example.make_mine(course, goal, file_url)
+	made = example.make_mine(course, goal, file_url)
+	telemetry.example_made_mine("course", with_document=bool(file_url))
+	return made
 
 
 @frappe.whitelist(methods=["POST"])
@@ -351,7 +357,9 @@ def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
 	found = example_content()
 	if not found["course"] or not found["batch"]:
 		frappe.throw(_("The example batch is gone. Start a new batch instead."), title=_("No Example"))
-	return example.make_batch_mine(found["batch"], found["course"], goal, file_url)
+	made = example.make_batch_mine(found["batch"], found["course"], goal, file_url)
+	telemetry.example_made_mine("batch", with_document=bool(file_url))
+	return made
 
 
 @frappe.whitelist(methods=["POST"])

@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
+from lms.lms import telemetry
 from lms.lms.ai import characters, material, owner, setup
 
 UNTITLED = "Untitled course"
@@ -116,6 +117,7 @@ def drafting_state(course_name: str) -> frappe._dict:
 			error = setup.friendly_error(run.error) or _("The plan did not come through. Press Build again.")
 			frappe.db.set_value("LMS Course", course_name, {"ai_status": "Draft", "draft_error": error})
 			course.ai_status, course.draft_error = "Draft", error
+			telemetry.ai_course_draft_failed()
 	return frappe._dict(status=course.ai_status, draft_error=course.draft_error)
 
 
@@ -193,6 +195,7 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	course.draft_error = None
 	# nosemgrep: lms-unjustified-ignore-permissions - the plan comes back from the Flow worker, which has no admin session; the admin asked for it
 	course.save(ignore_permissions=True)
+	telemetry.ai_course_drafted(course, plan["activities"])
 
 	chapter = _add_chapter(course)
 	for index, activity in enumerate(plan["activities"], 1):
