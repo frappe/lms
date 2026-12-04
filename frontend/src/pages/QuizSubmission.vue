@@ -440,6 +440,7 @@ const violationEventLabels = {
 	multiple_faces: __('Multiple faces'),
 	focus_loss: __('Window focus lost'),
 	camera_disconnect: __('Camera disconnected'),
+	fullscreen_exit: __('Exited full-screen mode'),
 }
 
 // The submission carries the member's id but not their picture, and the doc

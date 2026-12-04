@@ -25,7 +25,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Event Type",
-   "options": "tab_switch\nno_face\nmultiple_faces\nfocus_loss\ncamera_disconnect",
+   "options": "tab_switch\nno_face\nmultiple_faces\nfocus_loss\ncamera_disconnect\nfullscreen_exit",
    "reqd": 1
   },
   {
@@ -45,7 +45,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-07-31 17:03:29.672534",
+ "modified": "2026-12-04 22:03:17.848288",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Quiz Violation Log",
