@@ -1,7 +1,7 @@
 <template>
 	<PageHeader :breadcrumbs="breadcrumbs" :loading="isExercisePending">
 		<template #actions>
-			<template v-if="canManageExercise">
+			<template v-if="canManageExercise && !loadError">
 				<Badge v-if="!isNew && canEdit" :theme="saved ? 'green' : 'amber'">
 					{{ saved ? __('Saved') : __('Not saved') }}
 				</Badge>
@@ -41,6 +41,11 @@
 		{{ __('You are not permitted to manage programming exercises.') }}
 	</div>
 	<SkeletonLoader v-else-if="isExercisePending" variant="form" class="flex-1" />
+	<LoadError
+		v-else-if="loadError"
+		:error="loadError"
+		@retry="exerciseDoc.reload()"
+	/>
 	<fieldset
 		v-else
 		:disabled="!canEdit"
@@ -166,6 +171,8 @@ import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import ProgrammingExerciseSubmission from '@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { useAutosaveDoc } from '@/composables/useAutosaveDoc'
 import { useCanWrite } from '@/composables/useCanWrite'
@@ -314,9 +321,6 @@ watch(
 			doctype: 'LMS Programming Exercise',
 			name: id,
 			auto: true,
-			onError(err: FrappeResourceError) {
-				toast.error(resourceErrorMessage(err, __('Error')))
-			},
 		})
 	},
 	{ immediate: true }
@@ -329,6 +333,8 @@ const isExercisePending = computed(() =>
 			!exerciseDoc.value.doc
 	)
 )
+
+const loadError = computed(() => firstLoadError(exerciseDoc.value))
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isExercisePending.value,
@@ -455,7 +461,9 @@ const breadcrumbs = computed(() => [
 		route: { name: 'ProgrammingExercises' },
 	},
 	{
-		label: exercise.value.title || __('New Programming Exercise'),
+		label:
+			exercise.value.title ||
+			(isNew.value ? __('New Programming Exercise') : props.exerciseID),
 		route: isNew.value
 			? { name: 'NewProgrammingExercise' }
 			: {
