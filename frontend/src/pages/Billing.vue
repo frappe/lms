@@ -321,7 +321,7 @@ const access = createResource({
 	onSuccess(data) {
 		Object.assign(fieldMeta, data.billing_field_meta || {})
 		setBillingDetails(data.address)
-		orderSummary.submit()
+		if (data.access || isPreview.value) orderSummary.submit()
 	},
 })
 

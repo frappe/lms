@@ -11,11 +11,13 @@
 			@keydown="onKeydown"
 			@blur="onBlur"
 		>
+			<!-- FunnelChart clips its stage labels and has no slot for them, so
+			     they are let wrap here. -->
 			<FunnelChart
 				:data="stages"
 				category="label"
 				value="students"
-				class="!gap-4"
+				class="!gap-4 [&_.text-sm.truncate]:whitespace-normal [&_.text-sm.truncate]:break-words"
 				:title="__('Completion')"
 				:loading="!funnel"
 				:palette="palette"
