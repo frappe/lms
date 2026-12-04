@@ -86,7 +86,7 @@
 				data-testid="profile-tab-skeleton"
 			/>
 			<router-view
-				v-else-if="!onBlockedEvaluatorTab"
+				v-else-if="!onBlockedTab"
 				:profile="profile"
 				:key="profile.data.username"
 			/>
@@ -234,7 +234,7 @@ const setActiveTab = () => {
 			activeTab.value = convertToTitleCase(section)
 		}
 	})
-	if (!activeTab.value || onBlockedEvaluatorTab.value) activeTab.value = 'About'
+	if (!activeTab.value || onBlockedTab.value) activeTab.value = 'About'
 }
 
 // The edit form is a child route, not a tab, and `edit` matches none of the tab
@@ -254,7 +254,7 @@ watchEffect(() => {
 	// push carries no hash. That took '#settings/<slug>' straight back off the
 	// URL, so settings never opened on this page.
 	if (!target || route.name === target.name) return
-	if (onBlockedEvaluatorTab.value) router.replace(target)
+	if (onBlockedTab.value) router.replace(target)
 	else router.push(target)
 })
 
@@ -296,16 +296,18 @@ const showEvaluatorTabs = () => canSeeEvaluatorTabs() && profileCanEvaluate()
 
 const EVALUATOR_TABS = ['ProfileEvaluator', 'ProfileEvaluationSchedule']
 
-// A deep link to /slots or /schedule is sent to About once the profile it names
-// is known and can't show them.
-const onBlockedEvaluatorTab = computed(
-	() =>
-		EVALUATOR_TABS.includes(route.name) &&
-		profile.data?.username === props.username &&
-		!showEvaluatorTabs()
+const isTabBlocked = (name) => {
+	if (name === 'ProfileRoles') return !$user.data?.is_moderator
+	return EVALUATOR_TABS.includes(name) && !showEvaluatorTabs()
+}
+
+// A deep link to /roles, /slots or /schedule is sent to About once the profile
+// it names is known and can't show that tab.
+const onBlockedTab = computed(
+	() => profile.data?.username === props.username && isTabBlocked(route.name)
 )
 
-watch(onBlockedEvaluatorTab, (blocked) => {
+watch(onBlockedTab, (blocked) => {
 	if (blocked) activeTab.value = 'About'
 })
 
