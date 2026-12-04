@@ -127,6 +127,8 @@ class TestAICourseAccess(BaseTestUtils):
 		self.assertEqual(sorted(set(ideas_shown)), [0, 1, 2])
 		self.assertEqual(ideas_shown.count(1), 2)
 		self.assertEqual(set(shown["questions_by_name"]), set(names))
+		# The page reloads a picked quiz before a retake, for the next attempt's pick.
+		self.assertEqual(shown["quiz"].get("personal_pick"), 1)
 		# The same attempt shows the same questions.
 		self.assertEqual(
 			quiz_pick.personal_questions(shown["quiz"] | {"questions": _rows(quiz)}, self.learner.name), names

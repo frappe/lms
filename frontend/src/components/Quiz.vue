@@ -1917,6 +1917,12 @@ const resetQuiz = () => {
 	attemptStartedAt = null
 	endSubmitting(false)
 	submissionReason.value = ''
+	// An AI course's check picks this learner's questions per attempt: the pick shown last time
+	// has its answers revealed, so a retake asks the server for the next one.
+	if (quiz.data?.personal_pick) {
+		quiz.reload()
+		return
+	}
 	populateQuestions()
 	setupTimer()
 }

@@ -24,8 +24,9 @@ def add_sources(goal: str, file_urls: list[str]) -> None:
 	nor races other files for the provider's per-minute limit."""
 	for file_url in file_urls:
 		file = frappe.get_doc("File", {"file_url": file_url})
-		_remember_source_file(goal, _document_name(file), file_url)
-		set_reading(goal, _document_name(file), 0, 0)
+		document = _document_for(goal, file)
+		_remember_source_file(goal, document, file_url)
+		set_reading(goal, document, 0, 0)
 	frappe.enqueue(
 		"lms.lms.ai.material.read_sources",
 		queue="long",
@@ -178,7 +179,7 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 			Reader(goal, kb, file).read()
 	finally:
 		# Clear every file the job was given, even one that failed to load before reading.
-		clear_reading(goal, [_document_name(file) for file in files] or list(reading_progress(goal)))
+		clear_reading(goal, [_document_for(goal, file) for file in files] or list(reading_progress(goal)))
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},
@@ -192,7 +193,7 @@ class Reader:
 		self.goal = goal
 		self.kb = kb
 		self.file = file
-		self.document = _document_name(file)
+		self.document = _document_for(goal, file)
 
 	def read(self) -> None:
 		parts = self.parts()
@@ -387,6 +388,15 @@ def _remember_source_file(goal: str, title: str, file_url: str) -> None:
 
 def _document_name(file) -> str:
 	return os.path.splitext(file.file_name)[0]
+
+
+def _document_for(goal: str, file) -> str:
+	"""The name a file is cited by. Read again, it keeps its name; another file never takes it,
+	not Policy.txt after Policy.pdf, nor a new upload of the same name, or the old text would
+	stay indexed under the new file."""
+	files = json.loads(frappe.db.get_value("LMS Course", goal, "source_files") or "{}")
+	kept = next((title for title, url in files.items() if url == file.file_url), None)
+	return kept or _unique_document(goal, _document_name(file))
 
 
 def _pdf_pages(content: bytes) -> list[tuple[int, str]]:

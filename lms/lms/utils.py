@@ -2695,6 +2695,8 @@ def _keep_personal_questions(quiz_doc: dict, questions_by_name: dict) -> None:
 	picked = personal_questions(quiz_doc, frappe.session.user)
 	if picked is None:
 		return
+	# Each attempt gets a fresh pick, so the page asks again before a retake.
+	quiz_doc["personal_pick"] = 1
 	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]
 	for name in list(questions_by_name):
 		if name not in picked:

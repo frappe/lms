@@ -143,7 +143,7 @@
 							</h2>
 							<AddMaterialMenu
 								:ensureCourse="ensureCourse"
-								@changed="(sources) => (ai!.sources = sources)"
+								@changed="onMaterialChanged"
 							/>
 						</div>
 						<p
@@ -158,7 +158,7 @@
 							:files="ai.files"
 							:sources="ai.sources"
 							:ensureCourse="ensureCourse"
-							@changed="(sources) => (ai!.sources = sources)"
+							@changed="onMaterialChanged"
 						/>
 					</section>
 					<section>
@@ -218,6 +218,7 @@ import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
+import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -396,12 +397,32 @@ const onSaved = (next: Record<string, any>) => {
 	props.course.reload()
 }
 
+// While material is read, look again every two seconds: the list says Reading until it is done,
+// and a file's link and Try again need the course's files as they are now.
+const reading = computed(() => isReading(ai.value?.sources || []))
+let readingPoll: ReturnType<typeof setTimeout> | null = null
+const watchReading = () => {
+	if (readingPoll) clearTimeout(readingPoll)
+	readingPoll = setTimeout(async () => {
+		await load().catch(() => null)
+		if (!unmounted && reading.value) watchReading()
+	}, 2000)
+}
+watch(reading, (now) => now && watchReading())
+
+const onMaterialChanged = (sources: Record<string, any>[]) => {
+	ai.value!.sources = sources
+	void load()
+}
+
 onMounted(async () => {
 	await load()
 	if (drafting.value) watchDrafting()
+	if (reading.value) watchReading()
 })
 onBeforeUnmount(() => {
 	unmounted = true
 	if (poll) clearTimeout(poll)
+	if (readingPoll) clearTimeout(readingPoll)
 })
 </script>
