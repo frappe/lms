@@ -165,13 +165,21 @@ const props = defineProps({
 
 const applications = createListResource({
 	doctype: 'LMS Job Application',
-	fields: ['name', 'creation', 'resume', 'job_title'],
+	fields: ['name', 'creation', 'resume'],
 	filters: {
 		job: props.job,
 	},
 	pageLength: 24,
 	auto: true,
 })
+
+const job = createResource({
+	url: 'lms.lms.api.get_job_details',
+	params: { job: props.job },
+	auto: true,
+})
+
+const jobTitle = computed(() => job.data?.job_title || '')
 
 watch(pageLength, (value) => {
 	applications.pageLength = value
@@ -238,7 +246,7 @@ const emailResource = createResource({
 const openEmailModal = (applicant) => {
 	selectedApplicant.value = applicant
 	emailForm.subject = __('Job Application for {0} - {1}').format(
-		applications.data?.[0]?.job_title,
+		jobTitle.value,
 		applicant.full_name
 	)
 	emailForm.message = ''
@@ -301,7 +309,7 @@ const emptyState = {
 const breadcrumbs = computed(() => [
 	{ label: __('Jobs'), route: { name: 'Jobs' } },
 	{
-		label: applications.data?.[0]?.job_title,
+		label: jobTitle.value,
 		route: { name: 'JobDetail', params: { job: props.job } },
 	},
 	{ label: __('Applications') },
@@ -356,7 +364,9 @@ const applicantRows = computed(() => {
 
 usePageMeta(() => {
 	return {
-		title: __('Applications - {0}').format(applications.data?.[0]?.job_title),
+		title: jobTitle.value
+			? __('Applications - {0}').format(jobTitle.value)
+			: __('Applications'),
 		icon: brand.favicon,
 	}
 })
