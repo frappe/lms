@@ -32,7 +32,12 @@
 			:meta="resume.meta"
 			:action="__('Continue editing')"
 			:route="resume.route"
-			@click="capture('home_resume_continued', { role: 'admin', kind: kindName(resume.type) })"
+			@click="
+				capture('home_resume_continued', {
+					role: 'admin',
+					kind: kindName(resume.type),
+				})
+			"
 		/>
 
 		<div class="flex flex-wrap items-start gap-8">
@@ -282,7 +287,11 @@ watch(
 		const own = ownItems.value
 		capture('home_viewed', {
 			role: 'admin',
-			state: !items.value.length ? 'welcome' : own.length ? 'own_work' : 'examples',
+			state: !items.value.length
+				? 'welcome'
+				: own.length
+				? 'own_work'
+				: 'examples',
 			own_courses: own.filter((item) => item.type === 'Course').length,
 			own_batches: own.filter((item) => item.type === 'Batch').length,
 			drafts: drafts.value.length,

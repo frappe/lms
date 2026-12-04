@@ -45,10 +45,10 @@
 						{{ __('Your learning') }}
 					</h2>
 					<TabButtons
-					:modelValue="tab"
-					:options="tabs"
-					@update:modelValue="switchTab"
-				/>
+						:modelValue="tab"
+						:options="tabs"
+						@update:modelValue="switchTab"
+					/>
 				</div>
 				<div
 					v-if="shown.length"
