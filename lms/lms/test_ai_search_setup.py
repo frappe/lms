@@ -83,10 +83,25 @@ class TestAISearchSetup(BaseTestUtils):
 	def test_a_learners_conversation_is_theirs_but_opened_by_the_system(self):
 		learner = self._create_user("ai.learner@example.com", "AI", "Learner", ["LMS Student"])
 		frappe.set_user(learner.name)
-		session = conversation.learner_session(setup.TUTOR, "A lesson", learner.name)
+		opened_as, briefed_as, owners = [], [], []
+		session = frappe._dict(name="S1", chat=lambda brief: briefed_as.append(frappe.session.user))
+
+		def new_session(agent, **kwargs):
+			opened_as.append(frappe.session.user)
+			return session
+
+		with (
+			patch("frappe.flow.lib.session.new_session", side_effect=new_session),
+			patch.object(
+				frappe.db, "set_value", side_effect=lambda dt, name, field, value, **kw: owners.append(value)
+			),
+		):
+			conversation.learner_session(setup.TUTOR, "A lesson", learner.name, "BRIEF")
+		self.assertEqual(opened_as, ["Administrator"])
+		self.assertEqual(briefed_as, ["Administrator"])
+		self.assertEqual(owners, [learner.name])
+		self.assertEqual(session.owner, learner.name)
 		self.assertEqual(frappe.session.user, learner.name)
-		self.assertEqual(frappe.db.get_value("Flow Session", session.name, "owner"), learner.name)
-		self.assertTrue(frappe.has_permission("Flow Session", "read", session.name))
 
 	def test_learners_read_their_conversations_but_cannot_start_or_steer_one(self):
 		setup.ensure_learner_access()
@@ -120,3 +135,15 @@ class TestAISearchSetup(BaseTestUtils):
 			for reply in (conversation.lesson_reply, conversation.roleplay_reply):
 				self.assertRaises(frappe.PermissionError, reply, "not-theirs", "hello")
 		run.assert_not_called()
+
+	def test_status_hands_search_setup_to_a_job_that_commits(self):
+		admin = self._create_user("ai.admin@example.com", "AI", "Admin", ["Moderator"])
+		frappe.set_user(admin.name)
+		with (
+			patch.object(setup, "chat_model", return_value="Claude Haiku 5.5"),
+			patch.object(frappe, "enqueue") as enqueue,
+			patch.object(connect, "ensure_search") as ensure_search,
+		):
+			api.ai_status()
+		ensure_search.assert_not_called()
+		self.assertEqual(enqueue.call_args.args[0], "lms.lms.ai.connect.ensure_search")

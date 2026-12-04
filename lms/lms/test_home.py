@@ -62,8 +62,13 @@ class TestHome(BaseTestUtils):
 		self.assertEqual(self._spot(row["route"]), ("Lesson", 2, 1))
 
 	def test_a_course_belongs_to_its_instructor_not_whoever_saved_it(self):
-		frappe.set_user("Administrator")
-		self.assertNotIn(self.course, [item["name"] for item in home.admin_home()["items"]])
+		# A moderator who teaches a course of their own sees their own work, not the site's.
+		moderator = self._create_user("home-moderator@example.com", "Home", "Moderator", ["Moderator"]).name
+		self._create_course("Home Moderator Course", instructor=moderator)
+		frappe.set_user(moderator)
+		state = home.admin_home()
+		self.assertEqual(state["scope"], "own")
+		self.assertNotIn(self.course, [item["name"] for item in state["items"]])
 		frappe.set_user(self.instructor)
 		made = {item["name"]: item for item in home.admin_home()["items"]}
 		self.assertIn(self.course, made)

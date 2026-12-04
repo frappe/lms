@@ -85,7 +85,7 @@ import {
 	FormControl,
 } from 'frappe-ui'
 
-type Provider = { name: string; label: string; embeds: boolean }
+type Provider = { name: string; label: string }
 
 const props = defineProps<{
 	flash?: boolean

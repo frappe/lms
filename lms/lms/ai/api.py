@@ -69,16 +69,18 @@ def _require_session_owner(session: str) -> None:
 # Setup
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def ai_status() -> dict:
 	"""What is still missing before AI works on this site. Course creators read it too, so the
 	page can tell them AI is off; only an admin can connect it."""
 	_require_course_creator()
 	state = connect.status()
 	if state["ready"] and not state["search"] and is_learning_admin():
-		# Chat set up in Flow directly: bring search along from a key it already holds.
-		connect.ensure_search()
-		state = connect.status()
+		# Chat set up in Flow directly: bring search along from a key it already holds, in a job,
+		# since providers are called over the network.
+		frappe.enqueue(
+			"lms.lms.ai.connect.ensure_search", queue="short", job_id="lms-ensure-search", deduplicate=True
+		)
 	return state
 
 

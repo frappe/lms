@@ -108,10 +108,9 @@ def ensure_search(first: str | None = None) -> str | None:
 	embedding = frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model")
 	if embedding or frappe.cache.get_value(SEARCH_TRIED_KEY):
 		return embedding or None
-	current = frappe.session.user
-	# nosemgrep: frappe-setuser - Flow models are saved as the system; the caller is put back in finally
-	frappe.set_user("Administrator")
-	try:
+	from lms.lms.ai.owner import as_system
+
+	with as_system():
 		for provider in _search_providers(first):
 			try:
 				models = [model.removeprefix(f"{provider}/") for model in _provider_models(provider)]
@@ -126,9 +125,6 @@ def ensure_search(first: str | None = None) -> str | None:
 			if name:
 				_set_embedding(name)
 				return name
-	finally:
-		# nosemgrep: frappe-setuser - restores the caller after a system step
-		frappe.set_user(current)
 	frappe.cache.set_value(SEARCH_TRIED_KEY, 1, expires_in_sec=SEARCH_RETRY_SECONDS)
 	return None
 
