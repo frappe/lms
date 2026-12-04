@@ -55,7 +55,14 @@ from lms.lms.utils import (
 # enabling stored XSS on the LMS origin. SVG is excluded (script-bearing).
 ALLOWED_DATAURL_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"}
 
-VIOLATION_EVENT_TYPES = {"tab_switch", "no_face", "multiple_faces", "focus_loss", "camera_disconnect"}
+VIOLATION_EVENT_TYPES = {
+	"tab_switch",
+	"no_face",
+	"multiple_faces",
+	"focus_loss",
+	"camera_disconnect",
+	"fullscreen_exit",
+}
 SUBMISSION_REASONS = {"manual", "timer_expired", "max_violations", "browser_closed", "left_page"}
 # One attempt cannot plausibly produce more proctoring events than this; the rest is a flood.
 MAX_VIOLATION_EVENTS = 500
