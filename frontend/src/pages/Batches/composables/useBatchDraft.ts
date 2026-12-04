@@ -68,7 +68,7 @@ export function batchInsertDoc(
  */
 /** `currency` is the primary currency a new batch is priced in. */
 export function useBatchDraft(
-	onCreated: (name: string) => void,
+	onCreated?: (name: string) => void,
 	currency?: string
 ): BatchDraft {
 	const doc = reactive(blankBatch(currency)) as LMSBatch

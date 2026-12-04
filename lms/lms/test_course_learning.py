@@ -1,0 +1,342 @@
+import json
+from unittest.mock import patch
+
+import frappe
+
+from lms.lms.ai import conversation, course_learning, course_plan, ideas, learner, situations
+from lms.lms.ai.course_learning import plan_lessons
+from lms.lms.test_course_plan import _plan
+from lms.lms.test_helpers import BaseTestUtils
+
+
+def _plan_with_scenario() -> dict:
+	plan = _plan()
+	plan["activities"].insert(
+		1,
+		{
+			"activity_type": "Scenario",
+			"title": "Smoke in the corridor",
+			"summary": "Pick the safe way out.",
+			"minutes": 2,
+			"situation": "Smoke fills the corridor to the lift.",
+			"choices": [
+				{"text": "Take the lift", "correct": False, "explanation": "Lifts can stop in a fire."},
+				{"text": "Take the far stairs", "correct": True, "explanation": "Stairs away from smoke."},
+				{"text": "Wait at your desk", "correct": False, "explanation": "Leave at once."},
+			],
+		},
+	)
+	return plan
+
+
+class TestCourseLearning(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		self.course = course_plan.create(goal="Leave the building safely")
+		course_plan.apply_plan(self.course, _plan_with_scenario())
+		frappe.db.set_value("LMS Course", self.course, {"published": 1, "passing_score": 80})
+		self.lessons = {row["kind"]: row["name"] for row in plan_lessons(self.course)}
+		self.learner = self._create_user(
+			"course.learner@example.com", "Course", "Learner", roles=["LMS Student"]
+		)
+		self.enrollment = self._create_enrollment(self.learner.name, self.course).name
+		self.addCleanup(self._remove)
+
+	def _remove(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete("LMS Lesson Evidence", {"course": self.course})
+		frappe.db.delete("LMS Course Progress", {"course": self.course})
+		frappe.db.delete("LMS Quiz Submission", {"course": self.course})
+		frappe.delete_doc("LMS Enrollment", self.enrollment, force=True)
+		course_plan.clear_outline(self.course)
+		frappe.delete_doc("LMS Course", self.course, force=True)
+
+	def _as_learner(self):
+		frappe.set_user(self.learner.name)
+
+	def _lumi_evidence(self) -> str:
+		"""What start_teaching files, without opening a Flow session."""
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		return course_learning._save_evidence(
+			enrollment, self.lessons["lumi"], "lumi", status="Recorded", passed=0
+		).name
+
+	def _completed(self, lesson: str) -> bool:
+		return bool(
+			frappe.db.exists(
+				"LMS Course Progress", {"lesson": lesson, "member": self.learner.name, "status": "Complete"}
+			)
+		)
+
+	def test_the_learner_sees_a_scenario_without_its_answer(self):
+		self._as_learner()
+		state = course_learning.lesson_state(self.lessons["scenario"])
+		self.assertEqual(state["kind"], "scenario")
+		self.assertNotIn("correct", state["content"]["choices"][0])
+		self.assertFalse(state["done"])
+
+	def test_answering_a_scenario_completes_its_lesson(self):
+		self._as_learner()
+		result = course_learning.submit_scenario(self.lessons["scenario"], 1)
+		self.assertEqual(result["score"], 100)
+		self.assertTrue(self._completed(self.lessons["scenario"]))
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", self.enrollment, "score"), 100)
+
+	def test_a_lesson_with_lumi_waits_for_lumi(self):
+		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+
+		self._as_learner()
+		save_progress(self.lessons["lumi"], self.course)
+		self.assertFalse(self._completed(self.lessons["lumi"]))
+
+		evidence = self._lumi_evidence()
+		self.assertEqual(ideas.confirm(evidence, 0, needed_teaching=True), [])
+		self.assertEqual(ideas.unconfirmed(evidence), [])
+		course_learning.finish_teaching(evidence, "Knew one way out; taught the second.")
+		self.assertTrue(self._completed(self.lessons["lumi"]))
+
+	def test_the_course_pass_mark_decides_a_role_play(self):
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		evidence = course_learning._save_evidence(
+			enrollment, self.lessons["roleplay"], "roleplay", status="Grading", passed=0
+		)
+		frappe.set_user("Administrator")
+		course_learning.record_grade(evidence.name, 65, [], "Calm, but name the stairs.")
+		self.assertFalse(frappe.db.get_value("LMS Lesson Evidence", evidence.name, "passed"))
+		self.assertTrue(self._completed(self.lessons["roleplay"]))
+
+	def test_the_course_is_passed_once_every_lesson_and_the_score_are_there(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 1)
+		course_learning.finish_teaching(self._lumi_evidence(), "Done.")
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		roleplay = course_learning._save_evidence(
+			enrollment, self.lessons["roleplay"], "roleplay", status="Grading", passed=0
+		)
+		frappe.set_user("Administrator")
+		course_learning.record_grade(roleplay.name, 90, [], "Clear.")
+		self._as_learner()
+		self.assertFalse(frappe.db.get_value("LMS Enrollment", self.enrollment, "passed_on"))
+
+		quiz = learner.ai_block(self.lessons["quiz"], "quiz")["quiz"]
+		frappe.set_user("Administrator")
+		submission = frappe.get_doc(
+			{
+				"doctype": "LMS Quiz Submission",
+				"quiz": quiz,
+				"course": self.course,
+				"member": self.learner.name,
+				"passing_percentage": 80,
+			}
+		).insert()
+		# The controller scores the answers; this stands in for a fully right attempt.
+		frappe.db.set_value("LMS Quiz Submission", submission.name, {"score": 2, "percentage": 100})
+		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+
+		self._as_learner()
+		save_progress(self.lessons["quiz"], self.course)
+		# The Finish lesson completes when it is opened, like any lesson without a task.
+		save_progress(self.lessons["finish"], self.course)
+
+		state = course_learning.refresh_enrollment(self.enrollment)
+		self.assertEqual(state["status"], "Passed", state)
+		self.assertTrue(frappe.db.get_value("LMS Enrollment", self.enrollment, "passed_on"))
+
+	def test_a_learner_cannot_write_their_own_result(self):
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		enrollment.update({"score": 100, "signed_off_by": "Administrator", "passed_on": frappe.utils.now()})
+		enrollment.save()
+		saved = frappe.db.get_value(
+			"LMS Enrollment", self.enrollment, ["score", "signed_off_by", "passed_on"], as_dict=True
+		)
+		self.assertFalse(saved.score)
+		self.assertFalse(saved.signed_off_by)
+		self.assertFalse(saved.passed_on)
+
+	def test_the_tutor_finds_a_course_lesson_by_its_session(self):
+		evidence = self._lumi_evidence()
+		frappe.db.set_value("LMS Lesson Evidence", evidence, "flow_session", "flow-test-session")
+		found = learner.for_session("flow-test-session", self.learner.name, kind="lumi")
+		self.assertEqual(found.evidence, evidence)
+		self.assertEqual(found.course, self.course)
+		self.assertEqual(found.key_ideas[0]["heading"], "Know two ways out")
+		self.assertIsNone(learner.for_session("flow-test-session", self.learner.name, kind="roleplay"))
+		self.assertEqual(
+			json.loads(frappe.db.get_value("LMS Lesson Evidence", evidence, "idea_state") or "{}"), {}
+		)
+
+	def test_the_summary_shows_each_part_and_what_is_left(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		summary = course_learning.learner_summary(self.enrollment)
+
+		kinds = [row["kind"] for row in summary["lessons"]]
+		self.assertEqual(kinds, ["lumi", "scenario", "roleplay", "quiz"])
+		self.assertEqual(summary["done"], 1)
+		self.assertEqual(summary["total"], 4)
+		scenario = summary["lessons"][1]
+		self.assertTrue(scenario["done"])
+		self.assertEqual(scenario["score"], 0)
+		self.assertEqual(summary["lessons"][0]["detail"], "0 of 1 key ideas")
+		self.assertEqual(summary["status"], "In Progress")
+
+	def test_a_role_play_partner_an_older_plan_left_nameless_gets_its_name(self):
+		lesson = self.lessons["roleplay"]
+		content = json.loads(frappe.db.get_value("Course Lesson", lesson, "content"))
+		content["blocks"][0]["data"] = {"cast": "brannoc", "character_role": "Visitor", "rubric": []}
+		frappe.db.set_value("Course Lesson", lesson, "content", json.dumps(content))
+		self.assertEqual(learner.ai_block(lesson, "roleplay")["character"], "Brannoc")
+
+	def test_what_the_learner_tells_lumi_stays_with_their_enrollment(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "  A visitor shouted at me   at the front desk. ")
+		situations.remember(evidence, "a visitor shouted at me at the front desk.")
+		for n in range(situations.MAX_SITUATIONS):
+			situations.remember(evidence, f"Situation {n}")
+
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), situations.MAX_SITUATIONS)
+		self.assertEqual(kept[-1], f"Situation {situations.MAX_SITUATIONS - 1}")
+		self.assertNotIn("A visitor shouted at me at the front desk.", kept)
+
+	def test_the_role_play_brief_carries_their_situations(self):
+		brief = conversation.roleplay_brief(
+			{"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."]
+		)
+		self.assertEqual(
+			json.loads(brief[len("BRIEF\n") :])["the_learners_own_situations"], ["My desk faces the door."]
+		)
+
+	def test_recall_survives_bad_data(self):
+		self.assertEqual(situations.recall(frappe._dict(learner_situations="not json")), [])
+
+	def test_a_lesson_with_lumi_keeps_the_streak_before_it_is_complete(self):
+		from lms.lms.api import fetch_activity_dates
+
+		self._lumi_evidence()
+		today = frappe.utils.getdate()
+		self.assertIn(today, [frappe.utils.getdate(d) for d in fetch_activity_dates(self.learner.name)])
+
+	def test_the_authors_student_view_is_not_learning(self):
+		from lms.lms.api import fetch_activity_dates
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		frappe.db.set_value("LMS Enrollment", self.enrollment, "member_type", STAFF_MEMBER_TYPE)
+		self._lumi_evidence()
+		self.assertEqual(fetch_activity_dates(self.learner.name), [])
+
+	def test_the_first_answer_to_a_scenario_is_the_one_that_counts(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		again = course_learning.submit_scenario(self.lessons["scenario"], 1)
+		self.assertEqual(again["score"], 100)
+		self.assertEqual(
+			frappe.db.get_value(
+				"LMS Lesson Evidence", {"lesson": self.lessons["scenario"]}, ["score", "passed"]
+			),
+			(0, 0),
+		)
+
+	def test_starting_a_graded_role_play_again_keeps_its_grade(self):
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		evidence = course_learning._save_evidence(
+			enrollment, self.lessons["roleplay"], "roleplay", status="Grading", passed=0
+		)
+		frappe.set_user("Administrator")
+		course_learning.record_grade(evidence.name, 20, [], "Name the stairs.")
+		# A second attempt opens a new conversation; the test stands one in for it.
+		session = frappe.new_doc("Flow Session")
+		session.name = f"roleplay-again-{self.enrollment}"
+		session.db_insert()
+		self.addCleanup(frappe.db.delete, "Flow Session", session.name)
+		self._as_learner()
+		with patch.object(course_learning.openings, "take", return_value=session.name):
+			course_learning.start_roleplay(self.lessons["roleplay"])
+		self.assertEqual(course_learning._scores(enrollment), [20])
+
+	def test_one_result_per_lesson_even_when_saved_twice(self):
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		course_learning._save_evidence(enrollment, self.lessons["roleplay"], "roleplay", status="Recorded")
+		course_learning._save_evidence(enrollment, self.lessons["roleplay"], "roleplay", status="Recorded")
+		self.assertEqual(
+			frappe.db.count(
+				"LMS Lesson Evidence", {"enrollment": self.enrollment, "lesson": self.lessons["roleplay"]}
+			),
+			1,
+		)
+
+	def test_starting_over_clears_quiz_attempts_too(self):
+		quiz = learner.ai_block(self.lessons["quiz"], "quiz")["quiz"]
+		frappe.get_doc(
+			{
+				"doctype": "LMS Quiz Submission",
+				"quiz": quiz,
+				"course": self.course,
+				"member": self.learner.name,
+				"passing_percentage": 80,
+			}
+		).insert()
+		course_learning.reset(self.enrollment)
+		self.assertFalse(frappe.db.exists("LMS Quiz Submission", {"quiz": quiz, "member": self.learner.name}))
+
+	def test_a_real_score_of_zero_counts_in_the_average(self):
+		self._as_learner()
+		course_learning.submit_scenario(self.lessons["scenario"], 0)
+		frappe.set_user("Administrator")
+		self.assertEqual(course_learning.course_summary(self.course)["average_score"], 0)
+
+	def test_a_learner_cannot_make_their_enrollment_a_staff_one(self):
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		self._as_learner()
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		enrollment.member_type = STAFF_MEMBER_TYPE
+		enrollment.save()
+		self.assertNotEqual(
+			frappe.db.get_value("LMS Enrollment", self.enrollment, "member_type"), STAFF_MEMBER_TYPE
+		)
+
+	def test_the_outline_numbers_lessons_as_the_lesson_page_does(self):
+		from lms.lms.utils import get_lesson_index
+
+		outline = learner.Outline(self.course)
+		self.assertEqual(
+			[lesson.number for lesson in outline.lessons],
+			[get_lesson_index(lesson.name) for lesson in outline.lessons],
+		)
+		self.assertEqual(outline.kind(self.lessons["scenario"]), "scenario")
+		self.assertTrue(outline.quizzes())
+		self.assertEqual(outline.key_ideas(self.lessons["roleplay"])[0]["heading"], "Know two ways out")
+
+	def test_finish_waits_for_every_other_lesson_and_then_completes_itself(self):
+		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+
+		self._as_learner()
+		# Opening Finish early, and the page's timer after it, completes nothing.
+		save_progress(self.lessons["finish"], self.course)
+		self.assertFalse(self._completed(self.lessons["finish"]))
+
+		frappe.set_user("Administrator")
+		others = [name for kind, name in self.lessons.items() if kind != "finish"]
+		for lesson in others[:-1]:
+			self._create_progress(self.learner.name, self.course, lesson)
+		self.assertFalse(self._completed(self.lessons["finish"]))
+		# The last lesson completing completes Finish with it.
+		self._as_learner()
+		# The last one is the quiz; emptied here so it completes without a quiz attempt.
+		frappe.db.set_value("Course Lesson", others[-1], "content", None)
+		save_progress(others[-1], self.course)
+		self.assertTrue(self._completed(self.lessons["finish"]))
+
+	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
+		lesson = self.lessons["lumi"]
+		two = {"points": [{"heading": "Know two ways out"}, {"heading": "Stairs, never the lift"}]}
+		with self.assertRaises(frappe.ValidationError):
+			course_learning.save_lesson_block(lesson, None, two)
+		three = {"points": [*two["points"], {"heading": "Meet at the point"}, {"heading": "  "}]}
+		course_learning.save_lesson_block(lesson, None, three)
+		self.assertEqual(len(learner.ai_block(lesson, "lumi")["points"]), 3)

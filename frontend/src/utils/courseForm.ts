@@ -1,10 +1,12 @@
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
-// Client-side mirror of LMS Course's mandatory fields (lms_course.json `reqd`).
+// Client-side mirror of LMS Course's mandatory fields (lms_course.json `reqd`), and the category
+// the forms require without the doctype doing so, so courses saved without one still load.
 interface CourseValidationInput {
 	doc: Pick<
 		LMSCourse,
 		| 'title'
+		| 'category'
 		| 'description'
 		| 'short_introduction'
 		| 'paid_course'
@@ -37,6 +39,9 @@ export function missingCourseFields(
 	if (!doc) return []
 	const missing: MissingField[] = []
 	if (!hasText(doc.title)) missing.push({ key: 'title', label: __('a title') })
+	if (!hasText(doc.category)) {
+		missing.push({ key: 'category', label: __('a category') })
+	}
 	if (!hasText(doc.short_introduction)) {
 		missing.push({ key: 'short_introduction', label: __('an introduction') })
 	}

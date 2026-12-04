@@ -110,6 +110,9 @@
 				:quizzes="course.data?.quiz_count"
 				:hasVideo="Boolean(course.data?.video_link)"
 				:certificate="certificateKind"
+				:passAt="
+					course.data?.require_passing_score ? course.data?.passing_score : null
+				"
 				:evaluated="Boolean(course.data?.evaluation)"
 			/>
 		</div>

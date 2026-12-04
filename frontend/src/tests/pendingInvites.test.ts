@@ -7,7 +7,6 @@ import { defineComponent, h, reactive } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
-const onboarding = vi.hoisted(() => ({ updateOnboardingStep: vi.fn() }))
 const invites = vi.hoisted(() => ({ store: null as any }))
 
 vi.mock('frappe-ui', () => ({
@@ -59,9 +58,6 @@ vi.mock('@/utils/basePath', () => ({ getLmsBasePath: () => 'lms' }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
 vi.mock('@framework/ui/components/InviteUser/index', () => ({
 	useInviteUser: () => invites.store,
-}))
-vi.mock('@framework/ui/components/Onboarding/index', () => ({
-	useOnboarding: () => onboarding,
 }))
 vi.mock('@/components/Settings/Members/Members.vue', () => ({
 	default: defineComponent({ render: () => null }),
@@ -131,7 +127,6 @@ describe('PendingInvites', () => {
 			['Course Creator']
 		)
 		expect(toast.success).toHaveBeenCalledWith('2 invited')
-		expect(onboarding.updateOnboardingStep).toHaveBeenCalledWith('invite_students')
 		expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
 	})
 

@@ -89,7 +89,7 @@
 					/>
 				</template>
 				<SkeletonText
-					v-if="categories.list.loading && !categories.data"
+					v-if="categories.loading && !categories.data"
 					text="text-p-sm py-1.5"
 					width="w-2/3"
 					class="motion-safe:animate-pulse"
@@ -132,7 +132,7 @@
 					strong
 				/>
 				<div
-					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4 gap-5"
+					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<CardSkeleton v-for="i in 4" :key="i" image :lines="4" footer />
 				</div>
@@ -146,7 +146,7 @@
 					{{ __('Coming soon') }}
 				</h2>
 				<div
-					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4 gap-5"
+					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<CourseCard
 						v-for="course in upcomingCourses.data"
@@ -163,6 +163,7 @@
 </template>
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
+import { useTabCategories } from '@/composables/useTabCategories'
 import {
 	Button,
 	createListResource,
@@ -342,15 +343,9 @@ const pageLength = computed({
 	},
 })
 
-const categories = createListResource({
-	doctype: 'LMS Category',
-	url: 'lms.lms.utils.get_course_categories',
-	cache: ['course_categories'],
-	auto: true,
-})
-
-const categoryOptions = computed(() =>
-	(categories.data || []).filter((category) => category.value)
+const { categories, categoryOptions, loadCategories } = useTabCategories(
+	'lms.lms.utils.get_course_categories',
+	currentCategory
 )
 
 const activeFilterCount = computed(
@@ -380,6 +375,7 @@ const clearFilters = () => {
 
 const updateCourses = () => {
 	updateFilters()
+	loadCategories(filters.value)
 	// createResource keeps no request sequence: every response assigns
 	// `data`, so a slow fetch for filters the user has already left repaints
 	// the list with the wrong courses seconds later. Cancel it first: an
@@ -387,6 +383,7 @@ const updateCourses = () => {
 	courses.list.abort()
 	courses.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: sortOptions.find((option) => option.value === sort.value).orderBy,
 	})
 	reloadCourses()
@@ -505,6 +502,7 @@ const courseTabs = computed(() => {
 		user.data?.is_evaluator
 	) {
 		tabs.push({ label: __('Drafts'), value: 'unpublished' })
+		tabs.push({ label: __('Created'), value: 'created' })
 	} else if (user.data) {
 		tabs.push({ label: __('Enrolled'), value: 'enrolled' })
 	}

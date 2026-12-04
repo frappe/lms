@@ -256,6 +256,20 @@ describe('Lesson.vue editor teardown', () => {
 		expect(notes.destroy).toHaveBeenCalledTimes(1)
 	})
 
+	// Guards an AI lesson's chat going dead: Student view switching to Enrolled reloads the
+	// lesson in place, and the old editor's block apps kept patching nodes off the page.
+	it('destroys both editors when the same lesson reloads in place', async () => {
+		const [body, notes] = await openLessonWithEditors()
+
+		findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+		await flushPromises()
+
+		expect(body.destroy).toHaveBeenCalledTimes(1)
+		expect(notes.destroy).toHaveBeenCalledTimes(1)
+		expect(editors.list).toHaveLength(4)
+		expect(document.querySelector('#editor .rendered')).not.toBeNull()
+	})
+
 	it('destroys both editors when the lesson page unmounts', async () => {
 		const [body, notes] = await openLessonWithEditors()
 

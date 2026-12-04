@@ -64,7 +64,7 @@
 					/>
 				</template>
 				<SkeletonText
-					v-if="categories.list.loading && !categories.data"
+					v-if="categories.loading && !categories.data"
 					text="text-p-sm py-1.5"
 					width="w-2/3"
 					class="motion-safe:animate-pulse"
@@ -104,6 +104,7 @@
 </template>
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
+import { useTabCategories } from '@/composables/useTabCategories'
 import {
 	Button,
 	createListResource,
@@ -180,21 +181,18 @@ const setFiltersFromQuery = () => {
 	medium.value = ['Online', 'Offline'].includes(queries.get('mode'))
 		? queries.get('mode')
 		: ''
+	const tab = queries.get('tab')
+	if (tab && batchTabs.value.some((option) => option.value === tab))
+		currentTab.value = tab
 }
 
 const activeFilterCount = computed(
 	() => [price.value, medium.value, certification.value].filter(Boolean).length
 )
 
-const categories = createListResource({
-	doctype: 'LMS Category',
-	url: 'lms.lms.utils.get_batch_categories',
-	cache: ['batch_categories'],
-	auto: true,
-})
-
-const categoryOptions = computed(() =>
-	(categories.data || []).filter((category) => category.value)
+const { categories, categoryOptions, loadCategories } = useTabCategories(
+	'lms.lms.utils.get_batch_categories',
+	currentCategory
 )
 
 const batches = createListResource({
@@ -247,8 +245,10 @@ const clearFilters = () => {
 
 const updateBatches = () => {
 	updateFilters()
+	loadCategories(filters.value)
 	batches.update({
 		filters: filters.value,
+		start: 0,
 		orderBy: orderBy.value,
 	})
 	batches.reload()
@@ -318,6 +318,7 @@ const staffTabFilters = () => {
 		},
 		completed: { filters: { end_date: ['<', today] } },
 		unpublished: { filters: { published: 0 } },
+		created: { filters: { created: 1 } },
 	}
 }
 
@@ -334,6 +335,7 @@ const updateTabFilter = () => {
 		orderBy.value = 'start_date desc'
 	} else if (isAdmin.value) {
 		delete filters.value['enrolled']
+		delete filters.value['created']
 		delete filters.value['start_date']
 		delete filters.value['end_date']
 		delete filters.value['published']
@@ -392,6 +394,7 @@ const batchTabs = computed(() => {
 			{ label: __('In progress'), value: 'active' },
 			{ label: __('Completed'), value: 'completed' },
 			{ label: __('Drafts'), value: 'unpublished' },
+			{ label: __('Created'), value: 'created' },
 		]
 	}
 	const tabs = [

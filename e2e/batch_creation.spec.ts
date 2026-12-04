@@ -1,6 +1,11 @@
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { button, deleteLeftovers, waitForApiCall } from "./helpers";
+import {
+	addCategory,
+	button,
+	deleteLeftovers,
+	waitForApiCall,
+} from "./helpers";
 
 const dateNow = Date.now();
 const randomEvaluator = `evaluator${dateNow}@example.com`;
@@ -148,6 +153,7 @@ test.describe("Batch Creation", () => {
 		// edited in place, saved once with Save.
 		const main = page.getByRole("main");
 		await main.getByRole("textbox", { name: "Batch title" }).fill("Test Batch");
+		await addCategory(page);
 		await main
 			.getByRole("textbox", { name: /^Short description/ })
 			.fill("Test Batch Short Description to test the UI");

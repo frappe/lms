@@ -236,15 +236,17 @@ const updateParticipants = () => {
 	getMemberCount()
 	setQueryParams()
 
+	// From the first page: reload() after a Load more keeps the old start.
 	participants.update({
 		filters: filters.value,
+		start: 0,
 	})
 	participants.reload()
 }
 
 const updateFilters = () => {
 	filters.value = {
-		...(currentCategory.value.trim('') && {
+		...(currentCategory.value?.trim() && {
 			category: currentCategory.value,
 		}),
 		...(nameFilter.value && {

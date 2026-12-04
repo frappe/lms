@@ -54,7 +54,36 @@
   "enrollments",
   "lessons",
   "rating",
-  "notification_sent"
+  "notification_sent",
+  "ai_tab",
+  "built_with_ai",
+  "ai_status",
+  "ai_goal",
+  "ai_notes",
+  "ai_column",
+  "knowledge_base",
+  "drafting_session",
+  "draft_error",
+  "ai_material_section",
+  "source_files",
+  "source_urls",
+  "source_courses",
+  "ai_teaching_section",
+  "tutor_first",
+  "key_ideas",
+  "check_questions",
+  "estimated_minutes",
+  "ai_passing_section",
+  "require_passing_score",
+  "passing_score",
+  "require_acknowledgement",
+  "acknowledgement_text",
+  "require_sign_off",
+  "ai_audience_section",
+  "assign_everyone",
+  "audience",
+  "due_date",
+  "recurrence"
  ],
  "fields": [
   {
@@ -152,10 +181,10 @@
   {
    "default": "0",
    "depends_on": "enable_certification",
-   "description": "Learners book a 1-on-1 evaluation; an evaluator passing them issues the certificate.",
+   "description": "Learners book an evaluation; an evaluator passing them issues the certificate.",
    "fieldname": "evaluation",
    "fieldtype": "Check",
-   "label": "1-on-1 Evaluation"
+   "label": "Evaluation"
   },
   {
    "fieldname": "related_courses",
@@ -333,6 +362,188 @@
    "read_only": 1
   },
   {
+   "fieldname": "ai_tab",
+   "fieldtype": "Tab Break",
+   "label": "AI"
+  },
+  {
+   "default": "0",
+   "description": "Drafted from material by Learning's AI; its lessons can be rebuilt from the goal below.",
+   "fieldname": "built_with_ai",
+   "fieldtype": "Check",
+   "label": "Built With AI"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "ai_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "AI Status",
+   "options": "Draft\nDrafting\nReady",
+   "read_only": 1
+  },
+  {
+   "description": "What learners should be able to do. The instructor's own words; the plan and the description are drafted from it.",
+   "fieldname": "ai_goal",
+   "fieldtype": "Small Text",
+   "label": "What Learners Should Be Able To Do"
+  },
+  {
+   "description": "Anything the plan should cover or avoid",
+   "fieldname": "ai_notes",
+   "fieldtype": "Small Text",
+   "label": "Notes for the AI"
+  },
+  {
+   "fieldname": "ai_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "knowledge_base",
+   "fieldtype": "Link",
+   "label": "Knowledge Base",
+   "options": "Flow Knowledge Base",
+   "read_only": 1
+  },
+  {
+   "fieldname": "drafting_session",
+   "fieldtype": "Link",
+   "label": "Drafting Session",
+   "options": "Flow Session",
+   "read_only": 1
+  },
+  {
+   "fieldname": "draft_error",
+   "fieldtype": "Small Text",
+   "label": "Draft Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_material_section",
+   "fieldtype": "Section Break",
+   "label": "Material"
+  },
+  {
+   "description": "Each uploaded document's title and file, so citations can open it",
+   "fieldname": "source_files",
+   "fieldtype": "JSON",
+   "label": "Source Files",
+   "read_only": 1
+  },
+  {
+   "description": "Web pages added as material, by the name citations use.",
+   "fieldname": "source_urls",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Source URLs"
+  },
+  {
+   "fieldname": "source_courses",
+   "fieldtype": "Table",
+   "label": "Courses Taught From",
+   "options": "LMS Course Source"
+  },
+  {
+   "fieldname": "ai_teaching_section",
+   "fieldtype": "Section Break",
+   "label": "Teaching"
+  },
+  {
+   "default": "1",
+   "description": "Learners first learn with an AI tutor that checks what they know and teaches the gaps. Not graded.",
+   "fieldname": "tutor_first",
+   "fieldtype": "Check",
+   "label": "Start With the AI Tutor"
+  },
+  {
+   "default": "7",
+   "description": "How many key ideas a lesson with Lumi covers when the plan is built.",
+   "fieldname": "key_ideas",
+   "fieldtype": "Int",
+   "label": "Key Ideas"
+  },
+  {
+   "default": "5",
+   "description": "Every key idea gets at least one question; the rest go to each learner's weak spots.",
+   "fieldname": "check_questions",
+   "fieldtype": "Int",
+   "label": "Questions in the Check"
+  },
+  {
+   "fieldname": "estimated_minutes",
+   "fieldtype": "Int",
+   "label": "Estimated Minutes"
+  },
+  {
+   "fieldname": "ai_passing_section",
+   "fieldtype": "Section Break",
+   "label": "Passing"
+  },
+  {
+   "default": "1",
+   "fieldname": "require_passing_score",
+   "fieldtype": "Check",
+   "label": "Require a Passing Score"
+  },
+  {
+   "default": "80",
+   "depends_on": "require_passing_score",
+   "description": "Average of the role-plays and the check",
+   "fieldname": "passing_score",
+   "fieldtype": "Percent",
+   "label": "Passing Score"
+  },
+  {
+   "default": "0",
+   "fieldname": "require_acknowledgement",
+   "fieldtype": "Check",
+   "label": "Confirm They Understood"
+  },
+  {
+   "depends_on": "require_acknowledgement",
+   "fieldname": "acknowledgement_text",
+   "fieldtype": "Small Text",
+   "label": "Acknowledgement Text"
+  },
+  {
+   "default": "0",
+   "description": "Someone checks it with them, for example after a live demo or drill.",
+   "fieldname": "require_sign_off",
+   "fieldtype": "Check",
+   "label": "Sign-off in Person"
+  },
+  {
+   "fieldname": "ai_audience_section",
+   "fieldtype": "Section Break",
+   "label": "Who It Is For"
+  },
+  {
+   "default": "1",
+   "description": "Everyone with an account here is enrolled when it is published.",
+   "fieldname": "assign_everyone",
+   "fieldtype": "Check",
+   "label": "Everyone"
+  },
+  {
+   "depends_on": "eval:!doc.assign_everyone",
+   "fieldname": "audience",
+   "fieldtype": "Table",
+   "label": "People",
+   "options": "LMS Course Audience"
+  },
+  {
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date"
+  },
+  {
+   "default": "Once",
+   "fieldname": "recurrence",
+   "fieldtype": "Select",
+   "label": "Repeats",
+   "options": "Once\nYearly"
+  },
+  {
    "description": "Who edits, grades and runs live classes. Editors are mirrored into Instructors, Graders into the evaluator fields.",
    "fieldname": "people",
    "fieldtype": "Table",
@@ -356,7 +567,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-01 14:30:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",

@@ -1,13 +1,16 @@
 <template>
-	<div class="flex items-center gap-2 rounded-4" :class="missingRing(missing)">
+	<div
+		class="flex items-center justify-end gap-2 rounded-4"
+		:class="missingRing(missing)"
+	>
 		<FormControl
 			:modelValue="amount || ''"
 			type="number"
 			min="0"
-			variant="ghost"
+			variant="outline"
 			:placeholder="__('Amount')"
 			:aria-label="__('Amount')"
-			class="min-w-0 flex-1"
+			class="w-32 shrink-0"
 			@update:modelValue="
 				(value: string) => emit('update:amount', Number(value) || 0)
 			"
@@ -28,7 +31,7 @@
 			:filters="{ enabled: 1 }"
 			:placeholder="__('Currency')"
 			:aria-label="__('Currency')"
-			variant="ghost"
+			variant="outline"
 			trigger="button"
 			class="shrink-0"
 			@update:modelValue="(value: string) => emit('update:currency', value)"

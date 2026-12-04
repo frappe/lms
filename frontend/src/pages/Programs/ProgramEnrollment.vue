@@ -8,7 +8,11 @@
 	>
 		<template #loading>
 			<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
-			<CardGridSkeleton heading :count="2" columns="@2xl:grid-cols-2" />
+			<CardGridSkeleton
+				heading
+				:count="2"
+				columns="@2xl:grid-cols-2 @4xl:grid-cols-3"
+			/>
 		</template>
 		<template #default>
 			<div
@@ -47,7 +51,9 @@
 					<div class="text-sm-semibold text-ink-gray-6">
 						{{ __('Courses in this Program') }}
 					</div>
-					<div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4 mt-2">
+					<div
+						class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-4 mt-2"
+					>
 						<div
 							v-for="course in program.data.courses"
 							:key="course.name"

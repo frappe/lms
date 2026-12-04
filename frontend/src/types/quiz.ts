@@ -23,6 +23,8 @@ export interface QuizQuestionRow {
 
 export interface QuizDetails {
 	name: string
+	/** An AI course's check: the server picks this learner's questions afresh each attempt. */
+	personal_pick?: 0 | 1
 	title: string
 	duration: number
 	questions?: QuizQuestionRow[]

@@ -12,17 +12,11 @@
 			v-if="endDate && !endDateHasPassed"
 			theme="amber"
 			class="mb-4"
-			:description="
-				__('Please make sure to schedule your evaluation before this date.')
+			:title="
+				__('Schedule by {0}').format(dayjs(endDate).format('DD MMM YYYY'))
 			"
-		>
-			<template #title>
-				{{ __('The last day to schedule your evaluations is ') }}
-				<span class="font-medium">
-					{{ dayjs(endDate).format('DD MMMM YYYY') }} </span
-				>.
-			</template>
-		</Alert>
+			:description="__('Evaluations can\'t be scheduled after this date.')"
+		/>
 		<Alert
 			v-else-if="endDateHasPassed"
 			theme="red"
@@ -37,7 +31,9 @@
 		<div v-if="upcoming_evals.data?.length">
 			<div
 				class="grid gap-4"
-				:class="forHome ? 'grid-cols-1 @2xl:grid-cols-4' : 'grid-cols-1'"
+				:class="
+					forHome && !stacked ? 'grid-cols-1 @2xl:grid-cols-4' : 'grid-cols-1'
+				"
 			>
 				<div v-for="evl in upcoming_evals.data" :key="evl.name">
 					<div
@@ -159,6 +155,11 @@ const props = defineProps({
 		type: Boolean,
 		default: false,
 	},
+	/** One card per row, for a narrow column. */
+	stacked: {
+		type: Boolean,
+		default: false,
+	},
 })
 
 const upcoming_evals = createListResource({
@@ -183,7 +184,7 @@ const upcoming_evals = createListResource({
 		'member_name',
 		'google_meet_link',
 	],
-	orderBy: 'date',
+	orderBy: 'date asc, start_time asc, name asc',
 	auto: true,
 })
 

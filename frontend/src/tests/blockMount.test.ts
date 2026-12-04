@@ -92,6 +92,15 @@ describe('mountBlock', () => {
 		)
 	})
 
+	// EditorJS clears a block's wrapper before the tool's destroy() unmounts it. A fragment
+	// root then threw "reading 'nextSibling'" on Student view switches and lesson changes.
+	it('unmounts cleanly after EditorJS has cleared the block', () => {
+		const mounted = mountBlock(host, Translated, {})
+		host.innerHTML = ''
+
+		expect(() => mounted.unmount()).not.toThrow()
+	})
+
 	it('contains a render error instead of throwing into the lesson', () => {
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 

@@ -88,6 +88,9 @@ user_invitation = {
 }
 after_migrate = [
 	"lms.lms.doctype.lms_payment.lms_payment.add_unique_payment_id_constraint",
+	"lms.lms.ai.setup.ensure_learner_access",
+	# Agent prompts and tool lists live in code; a deploy must roll them out without an admin action.
+	"lms.lms.ai.setup.refresh_agents",
 	# Also on migrate, not only after_sync. Both seeders are create-if-absent, and
 	# running the sidebar one on fresh installs alone means a fourteenth built-in
 	# added to `standard_sidebar_items` later never reaches a site that has
@@ -117,6 +120,7 @@ permission_query_conditions = {
 	"LMS Coupon": "lms.lms.permissions.coupon_query_conditions",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.get_permission_query_conditions",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.get_permission_query_conditions",
+	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.get_permission_query_conditions",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.get_permission_query_conditions",
 	"LMS Program": "lms.lms.doctype.lms_program.lms_program.get_permission_query_conditions",
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.get_permission_query_conditions",
@@ -140,6 +144,7 @@ has_permission = {
 	"LMS Lesson Note": "lms.lms.permissions.lesson_note_has_permission",
 	"LMS Coupon": "lms.lms.permissions.coupon_has_permission",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.has_permission",
+	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.has_permission",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.has_permission",
 	"LMS Program": "lms.lms.doctype.lms_program.lms_program.has_permission",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.has_permission",
@@ -219,10 +224,20 @@ doc_events = {
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
 	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
-	"Course Lesson": {"after_insert": "lms.lms.telemetry.lesson_created"},
+	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
+	"Course Lesson": {
+		"after_insert": "lms.lms.telemetry.lesson_created",
+		"on_update": "lms.lms.ai.course_material.lesson_changed",
+		"on_trash": "lms.lms.ai.course_material.lesson_changed",
+	},
 	"LMS Batch": {"on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
-	"LMS Enrollment": {"after_insert": "lms.lms.telemetry.enrolled_in_course"},
+	# An AI course's score and pass date follow the learner's progress and quiz results.
+	"LMS Enrollment": {
+		"after_insert": "lms.lms.telemetry.enrolled_in_course",
+		"on_update": "lms.lms.ai.course_learning.learner_activity",
+	},
+	"LMS Quiz Submission": {"after_insert": "lms.lms.ai.course_learning.learner_activity"},
 	"LMS Batch Enrollment": {"after_insert": "lms.lms.telemetry.enrolled_in_batch"},
 	"LMS Certificate": {"after_insert": "lms.lms.telemetry.certificate_issued"},
 	"LMS Settings": {"on_update": "lms.lms.telemetry.payment_gateway_saved"},

@@ -41,12 +41,12 @@
 			image
 			:lines="4"
 			footer
-			columns="@2xl:grid-cols-2 @4xl:grid-cols-3"
+			columns="@2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 			class="px-5 pb-10"
 		/>
 		<div v-else-if="program.data?.is_member" class="px-5 pb-10">
 			<div
-				class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 gap-5 mb-5"
+				class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5 mb-5"
 			>
 				<div
 					v-for="(course, index) in program.data.courses"
