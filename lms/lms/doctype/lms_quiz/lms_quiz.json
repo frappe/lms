@@ -32,7 +32,8 @@
   "section_break_3",
   "lesson",
   "column_break_5",
-  "course"
+  "course",
+  "drafted_for_course"
  ],
  "fields": [
   {
@@ -194,6 +195,15 @@
    "fieldtype": "Table MultiSelect",
    "label": "Authors",
    "options": "LMS Content Author"
+  },
+  {
+   "description": "The AI course this check was drafted for; rebuilding its plan replaces it.",
+   "fieldname": "drafted_for_course",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Drafted For Course",
+   "options": "LMS Course",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
@@ -204,7 +214,7 @@
    "link_fieldname": "quiz"
   }
  ],
- "modified": "2026-09-08 02:30:00.000000",
+ "modified": "2026-12-01 15:10:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Quiz",

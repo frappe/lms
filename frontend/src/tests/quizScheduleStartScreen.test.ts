@@ -236,6 +236,20 @@ describe('Scheduled quiz start screen', () => {
 		wrapper.unmount()
 	})
 
+	// A personal retake reloads for its new questions; Start waits for them.
+	it('holds Start while the quiz reloads for a retake', async () => {
+		resourceState.response = scheduledQuizResponse(openWindow)
+		const wrapper = await mountQuiz()
+		const quiz = (wrapper.vm as any).quiz
+		quiz.loading = true
+		await flushPromises()
+		expect(startButton(wrapper)?.attributes('disabled')).toBeDefined()
+		quiz.loading = false
+		await flushPromises()
+		expect(startButton(wrapper)?.attributes('disabled')).toBeUndefined()
+		wrapper.unmount()
+	})
+
 	// The author's own submissions load in a preview, so their count says nothing
 	// about what a student will see.
 	it('shows the configured attempts, not the author\'s, in a preview', async () => {

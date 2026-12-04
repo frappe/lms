@@ -1,0 +1,543 @@
+"""Endpoints for courses built with AI: building them, and learners taking their lessons."""
+
+import json
+import os
+
+import frappe
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cint, cstr
+
+from lms.lms import telemetry
+from lms.lms.ai import (
+	connect,
+	conversation,
+	course_learning,
+	course_material,
+	course_plan,
+	example,
+	find_material,
+	ideas,
+	material,
+	outcome,
+	owner,
+	transcripts,
+	tts,
+)
+from lms.lms.permissions import can_author_course, is_learning_admin, require_learning_admin
+
+# What an author can teach from, as the upload button offers it.
+MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
+INLINE_TYPES = (".pdf", ".txt")
+
+
+def _extension(file_name: str | None) -> str:
+	return os.path.splitext(file_name or "")[1].lower()
+
+
+def _require_admin() -> None:
+	require_learning_admin()
+
+
+def _require_builder(course: str) -> None:
+	owner.require_builder(course)
+
+
+def _require_course_creator() -> None:
+	from lms.lms.utils import has_course_instructor_role, has_moderator_role
+
+	if not (has_course_instructor_role() or has_moderator_role() or is_learning_admin()):
+		frappe.throw(_("Only course creators can build courses."), frappe.PermissionError)
+
+
+def _require_own_material(file_url: str) -> None:
+	"""Material is read into the course and cited to its learners, so it is only a file the
+	author uploaded themselves, never another file on the site found by its address."""
+	file = frappe.get_doc("File", {"file_url": file_url})
+	if file.owner != frappe.session.user or not frappe.has_permission("File", "read", doc=file):
+		frappe.throw(_("Add a file you uploaded."), frappe.PermissionError)
+	if _extension(file.file_name) not in MATERIAL_TYPES:
+		frappe.throw(_("Add a PDF, Word, text or Markdown file."), title=_("File Type Not Supported"))
+
+
+def _require_session_owner(session: str) -> None:
+	"""Someone following a suggestion they started, or a Learning admin."""
+	if frappe.db.get_value("Flow Session", session, "owner") != frappe.session.user:
+		_require_admin()
+
+
+# Setup
+
+
+@frappe.whitelist()
+def ai_status() -> dict:
+	"""What is still missing before AI works on this site."""
+	_require_admin()
+	return connect.status()
+
+
+@frappe.whitelist()
+def ai_providers() -> list[dict]:
+	"""The services an admin can connect with one key, and which of them also cover search."""
+	_require_admin()
+	return connect.providers()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=60)
+def connect_ai(provider: str, api_key: str, embedding_only: int = 0, source: str | None = None) -> dict:
+	"""One key in, chat and search set up: Flow checks the key, Learning picks the models.
+	`source` names the screen it was connected from, for product events only."""
+	return connect.connect(
+		provider, api_key, embedding_only=bool(cint(embedding_only)), source=cstr(source) or None
+	)
+
+
+# Building
+
+
+@frappe.whitelist(methods=["POST"])
+def add_source(course: str, file_url: str) -> list[dict]:
+	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	_require_own_material(file_url)
+	material.add_sources(course, [file_url])
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_url(course: str, url: str) -> list[dict]:
+	"""Teach the course from a web page, such as a page of the product docs."""
+	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	material.add_url(course, url)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_course(course: str, source_course: str) -> list[dict]:
+	"""Teach the course from another course's lessons, published or still a draft."""
+	_require_builder(course)
+	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
+	course_material.add_course(course, source_course)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def reread_course(course: str, source_course: str) -> list[dict]:
+	"""Read a linked course again, for lessons that failed the first time."""
+	_require_builder(course)
+	course_material.enqueue_sync(course, source_course)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60)
+def find_material_for(course: str, query: str | None = None) -> dict:
+	"""Search the web for pages to teach the course from. Returns the session to follow and the search."""
+	_require_builder(course)
+	return find_material.search(course, query)
+
+
+@frappe.whitelist()
+def found_material(session: str) -> dict:
+	_require_session_owner(session)
+	return find_material.state(session)
+
+
+@frappe.whitelist(methods=["POST"])
+def suggest_outcome(course: str) -> str:
+	"""Draft what people should be able to do from the course's material. Returns the session to follow."""
+	_require_builder(course)
+	return outcome.suggest(course)
+
+
+@frappe.whitelist()
+def outcome_state(session: str) -> dict:
+	_require_session_owner(session)
+	return outcome.state(session)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_source(course: str, document: str) -> list[dict]:
+	_require_builder(course)
+	material.remove_source(course, document)
+	return material.course_sources(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def draft_plan(course: str) -> str:
+	_require_builder(course)
+	return course_plan.draft(course)
+
+
+# Conversations
+
+
+@frappe.whitelist(methods=["POST"])
+def lesson_reply(session: str, message: str) -> dict:
+	return conversation.lesson_reply(session, message)
+
+
+@frappe.whitelist(methods=["POST"])
+def checked_turn(session: str) -> dict:
+	"""Called when a turn ends: the replies to show instead, when it asked more than one thing."""
+	return conversation.checked_turn(session)
+
+
+@frappe.whitelist()
+def roleplay_points(session: str) -> list[int]:
+	return conversation.roleplay_points(session)
+
+
+@frappe.whitelist()
+def source_file(document: str, course: str) -> None:
+	"""Open a cited document, for a learner of the course or someone building it."""
+	_require_citation_reader(course)
+	file_url = material.source_file_url(course, document)
+	elsewhere = (
+		None
+		if file_url
+		else (material.source_url(course, document) or course_material.lesson_link(course, document))
+	)
+	if elsewhere:
+		frappe.local.response.update({"type": "redirect", "location": elsewhere})
+		return
+	if not file_url:
+		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
+	file = frappe.get_doc("File", {"file_url": file_url})
+	# As serve_resource does for lesson files: only a file an author of this course uploaded.
+	if not can_author_course(course, user=file.owner):
+		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
+	# Only a PDF or plain text opens in the browser; anything else is saved, never rendered on the
+	# site, so a file can never run script in the reader's session.
+	inline = _extension(file.file_name) in INLINE_TYPES
+	frappe.local.response.update(
+		{
+			"type": "download",
+			"filename": file.file_name,
+			"filecontent": file.get_content(),
+			"display_content_as": "inline" if inline else "attachment",
+		}
+	)
+
+
+@frappe.whitelist()
+def source_excerpt(
+	document: str,
+	page: int | None = None,
+	near: str = "",
+	course: str = "",
+) -> str | None:
+	"""The passage a citation points to, shown when someone hovers it."""
+	_require_citation_reader(course)
+	return material.excerpt(course, document, int(page) if page else None, near[:500])
+
+
+def _require_citation_reader(course: str) -> None:
+	"""Citations open for the course's learners and for the people building it."""
+	if not owner.can_build(course):
+		course_learning.get_enrollment(course)
+
+
+@frappe.whitelist()
+def speech_providers() -> list[str]:
+	"""The hosted voices this site can speak with; empty means the browser voice."""
+	return tts.providers()
+
+
+@frappe.whitelist()
+def transcription_available() -> bool:
+	"""Whether this site can write speech down (the local sidecar, or DeepInfra's Whisper); without
+	either the browser's own engine does."""
+	return bool(transcripts.speech_service())
+
+
+@frappe.whitelist()
+def spoken_names(session: str) -> list[str]:
+	"""The names a conversation of the learner's uses; empty for anyone else's."""
+	return conversation.spoken_names(session, frappe.session.user)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=30, seconds=60)
+def transcribe(session: str | None = None) -> dict:
+	"""The learner's recorded turn as text, from the same Whisper that reads video lessons.
+
+	With the conversation's session, Whisper is primed with the course's own words.
+	"""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Sign in to use voice."), frappe.PermissionError)
+	upload = frappe.request.files.get("audio")
+	if not upload:
+		frappe.throw(_("Nothing was recorded."), frappe.ValidationError)
+	data = upload.read()
+	if len(data) > 10 * 1024 * 1024:
+		frappe.throw(_("This recording is too long."), frappe.ValidationError)
+	service = transcripts.speech_service()
+	if not service:
+		frappe.throw(_("No transcription service is configured on this site."), frappe.ValidationError)
+	hint = conversation.transcription_hint(session, frappe.session.user) if session else ""
+	try:
+		text = transcripts.transcribe_audio(service, data, hint)
+	except Exception as e:
+		frappe.log_error("Speech recognition failed", str(e)[:1000])
+		frappe.throw(_("We could not transcribe that. Try again."))
+	return {"text": text}
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60)
+def speech(text: str, character: str = "lumi", provider: str | None = None) -> None:
+	"""One sentence of a reply as audio, in the character's voice."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Sign in to use voice."), frappe.PermissionError)
+	audio, mimetype = tts.synthesize(text, character, provider)
+	frappe.local.response.update(
+		{
+			"type": "download",
+			"filename": "speech",
+			"filecontent": audio,
+			"content_type": mimetype,
+			"display_content_as": "inline",
+		}
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def roleplay_reply(session: str, message: str) -> dict:
+	return conversation.roleplay_reply(session, message)
+
+
+# AI courses: building
+
+
+@frappe.whitelist(methods=["POST"])
+def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
+	"""A draft course the AI builds from material and a goal."""
+	_require_course_creator()
+	return course_plan.create(title, goal)
+
+
+@frappe.whitelist()
+def example_content() -> dict:
+	"""The example course and batch setup made, so their pages can offer to make them the admin's
+	own, and whether the caller already teaches a course of their own, when the offer stops."""
+	from lms.lms.telemetry import demo_batch, demo_course
+
+	_require_course_creator()
+	course = demo_course()
+	own = {"instructor": frappe.session.user, "parenttype": "LMS Course"}
+	if course:
+		own["parent"] = ["!=", course]
+	return {
+		"course": course,
+		"batch": demo_batch(),
+		"has_own_course": bool(frappe.db.exists("Course Instructor", own)),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def make_example_mine(goal: str, file_url: str | None = None) -> str:
+	"""A new course like the example, about the caller's own topic."""
+	_require_course_creator()
+	if file_url:
+		_require_own_material(file_url)
+	course = example_content()["course"]
+	if not course:
+		frappe.throw(_("The example course is gone. Start a new course instead."), title=_("No Example"))
+	made = example.make_mine(course, goal, file_url)
+	telemetry.example_made_mine("course", with_document=bool(file_url))
+	return made
+
+
+@frappe.whitelist(methods=["POST"])
+def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
+	"""A new course like the example's, about the caller's own topic, and a draft batch that runs it."""
+	_require_course_creator()
+	if file_url:
+		_require_own_material(file_url)
+	found = example_content()
+	if not found["course"] or not found["batch"]:
+		frappe.throw(_("The example batch is gone. Start a new batch instead."), title=_("No Example"))
+	made = example.make_batch_mine(found["batch"], found["course"], goal, file_url)
+	telemetry.example_made_mine("batch", with_document=bool(file_url))
+	return made
+
+
+@frappe.whitelist(methods=["POST"])
+def example_copy_state(course: str, batch: str | None = None) -> dict:
+	from lms.lms.permissions import can_instruct_batch
+
+	_require_builder(course)
+	if batch and not can_instruct_batch(batch):
+		frappe.throw(_("Only the people who run this batch can change it."), frappe.PermissionError)
+	return example.state(course, batch)
+
+
+AI_COURSE_FIELDS = (
+	"title",
+	"short_introduction",
+	"ai_goal",
+	"ai_notes",
+	"tutor_first",
+	"key_ideas",
+	"check_questions",
+	"require_passing_score",
+	"passing_score",
+	"require_acknowledgement",
+	"acknowledgement_text",
+	"require_sign_off",
+	"recurrence",
+)
+
+
+@frappe.whitelist()
+def get_ai_course(course: str) -> dict:
+	"""What the course page's Plan and Settings tabs show for a course built with AI."""
+	_require_builder(course)
+	doc = frappe.get_doc("LMS Course", course)
+	state = course_plan.drafting_state(course)
+	data = {field: doc.get(field) for field in AI_COURSE_FIELDS}
+	data.update(
+		{
+			"name": doc.name,
+			"published": doc.published,
+			"estimated_minutes": doc.estimated_minutes,
+			"status": state.status,
+			"draft_error": state.draft_error,
+			"sources": material.course_sources(course),
+			"documents": material.documents(doc),
+			# Each uploaded file's address by its name, so the author can open it or read it again.
+			"files": json.loads(doc.source_files or "{}"),
+			"lessons": course_learning.plan_lessons(course),
+			"knowledge_base": doc.knowledge_base,
+			"built_with_ai": doc.built_with_ai,
+		}
+	)
+	return data
+
+
+@frappe.whitelist(methods=["POST"])
+def save_ai_course(course: str, values: dict | str) -> dict:
+	_require_builder(course)
+	values = frappe.parse_json(values)
+	doc = frappe.get_doc("LMS Course", course)
+	if "title" in values:
+		values["title"] = (values["title"] or "").strip() or course_plan.UNTITLED
+	for field in AI_COURSE_FIELDS:
+		if field in values:
+			doc.set(field, values[field])
+	doc.save()
+	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def publish_ai_course(course: str) -> None:
+	_require_builder(course)
+	course_learning.publish(course)
+
+
+@frappe.whitelist()
+def ai_course_summary(course: str) -> dict:
+	_require_builder(course)
+	return course_learning.course_summary(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def sign_off_enrollment(enrollment: str) -> dict:
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	return course_learning.sign_off(enrollment)
+
+
+@frappe.whitelist(methods=["POST"])
+def reset_enrollment(enrollment: str) -> None:
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	course_learning.reset(enrollment)
+
+
+@frappe.whitelist(methods=["POST"])
+def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	course_learning.reset_lesson(enrollment, lesson)
+
+
+# AI courses: learning
+
+
+# It brings the learner's course result up to date, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
+def ai_lesson_state(lesson: str) -> dict:
+	return course_learning.lesson_state(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_scenario(lesson: str, choice: int) -> dict:
+	return course_learning.submit_scenario(lesson, int(choice))
+
+
+@frappe.whitelist(methods=["POST"])
+def prepare_lesson_conversation(lesson: str) -> dict:
+	return course_learning.prepare_conversation(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def start_lesson_teaching(lesson: str) -> str:
+	return course_learning.start_teaching(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def start_lesson_roleplay(lesson: str) -> str:
+	return course_learning.start_roleplay(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def finish_lesson_roleplay(lesson: str) -> None:
+	course_learning.finish_roleplay(lesson)
+
+
+@frappe.whitelist(methods=["POST"])
+def record_lesson_moment(
+	lesson: str, idea: int | None = None, correct: bool = False, confidence: str | None = None
+) -> None:
+	"""Count a moment the learner answered in a lesson with Lumi against its key idea."""
+	evidence = frappe.db.get_value(
+		"LMS Lesson Evidence", {"lesson": lesson, "member": frappe.session.user}, "name"
+	)
+	if not evidence:
+		frappe.throw(_("Start the lesson first."), frappe.PermissionError)
+	ideas.record_moment(
+		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def course_tutor_session(course: str) -> str:
+	return course_learning.tutor_session(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def acknowledge_course(course: str) -> dict:
+	return course_learning.acknowledge(course)
+
+
+@frappe.whitelist()
+def my_course_summary(course: str) -> dict:
+	"""The learner's own results in the course, for its Finish lesson."""
+	return course_learning.learner_summary(course_learning.my_enrollment(course))
+
+
+@frappe.whitelist()
+def course_learner_summary(enrollment: str) -> dict:
+	"""A learner's results, for the people who build the course."""
+	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
+	return course_learning.learner_summary(enrollment)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> dict:
+	"""Change a lesson's AI part from the Plan tab."""
+	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
+	_require_builder(course)
+	course_learning.save_lesson_block(lesson, title, frappe.parse_json(data))
+	return get_ai_course(course)

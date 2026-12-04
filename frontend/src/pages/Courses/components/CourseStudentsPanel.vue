@@ -70,6 +70,8 @@ const props = defineProps<{
 	courseName: string
 	totalLessons: number
 	paid?: boolean
+	/** A course built with AI: each learner has a score. */
+	scored?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -150,6 +152,9 @@ const paymentColumn = (): ListColumn[] =>
 const columns = computed<ListColumn[]>(() => [
 	{ label: __('Name'), key: 'member_name', width: 'minmax(0, 2fr)' },
 	{ label: __('Progress'), key: 'progress', width: 'minmax(0, 0.8fr)' },
+	...(props.scored
+		? [{ label: __('Score'), key: 'score', width: 'minmax(0, 0.8fr)' }]
+		: []),
 	...paymentColumn(),
 	{
 		label: __('Last active'),

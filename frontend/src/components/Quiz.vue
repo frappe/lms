@@ -18,6 +18,7 @@
 	<div v-else-if="quiz.data" class="space-y-4">
 		<AssessmentCard>
 			<AssessmentCardHeader
+				v-if="activeQuestion > 0 || quizSubmission.data"
 				icon="lucide-circle-help"
 				:title="__('Quiz')"
 				:subtitle="
@@ -86,13 +87,25 @@
 				<!-- Before it opens and after it closes the quiz can't be taken, so its
 				     numbers and rules stay hidden and the notice says when. -->
 				<div
-					class="space-y-3.5 p-3.5"
+					class="space-y-5 px-5 pb-5 pt-6 @lg:px-8 @lg:pt-8"
 					:class="{
 						'border-b border-outline-gray-1': !scheduleBlocked || inVideo,
 					}"
 				>
-					<div class="text-base-semibold text-ink-gray-9">
-						{{ quiz.data.title }}
+					<!-- One card: what it is, then what taking it involves. -->
+					<div data-quiz-heading class="flex items-center gap-4">
+						<span
+							class="flex size-11 shrink-0 items-center justify-center rounded-7 bg-surface-gray-2"
+							aria-hidden="true"
+						>
+							<span class="lucide-circle-help size-5 text-ink-gray-7" />
+						</span>
+						<div class="min-w-0">
+							<div class="text-p-sm text-ink-gray-6">{{ __('Quiz') }}</div>
+							<div class="text-xl-semibold text-ink-gray-9">
+								{{ quiz.data.title }}
+							</div>
+						</div>
 					</div>
 					<QuizStats
 						v-if="!scheduleBlocked"
@@ -121,26 +134,31 @@
 						!attemptsExhausted &&
 						!scheduleBlocked
 					"
-					class="space-y-2 border-b border-outline-gray-1 p-3.5"
+					class="space-y-3 px-5 pt-5 @lg:px-8 @lg:pt-6"
 				>
-					<div class="text-sm text-ink-gray-6">
+					<div class="text-base-semibold text-ink-gray-9">
 						{{ __('Before you start') }}
 					</div>
-					<ol class="space-y-1.5">
+					<ul class="space-y-2.5">
 						<li
 							v-for="(tip, index) in introTips"
 							:key="index"
-							class="flex items-baseline gap-x-2 text-p-base text-ink-gray-7"
+							class="flex items-start gap-x-3 text-p-base text-ink-gray-7"
 						>
-							<span class="shrink-0 tabular-nums text-ink-gray-4">
-								{{ index + 1 }}
-							</span>
-							<span>{{ tip }}</span>
+							<span
+								:class="tip.icon"
+								class="mt-0.5 size-4 shrink-0 text-ink-gray-5"
+								aria-hidden="true"
+							/>
+							<span>{{ tip.text }}</span>
 						</li>
-					</ol>
+					</ul>
 				</div>
 
-				<div v-if="!scheduleBlocked" class="space-y-3.5 p-3.5">
+				<div
+					v-if="!scheduleBlocked"
+					class="space-y-3.5 px-5 pb-6 pt-5 @lg:px-8 @lg:pb-8"
+				>
 					<template v-if="!questions.length">
 						<p class="text-p-base text-ink-gray-6">
 							{{ __('This quiz has no questions available yet.') }}
@@ -268,9 +286,14 @@
 							</template>
 						</span>
 						<div class="flex items-center gap-2">
+							<!-- A personal retake reloads for its new questions; it starts once they are in. -->
 							<Button
 								variant="solid"
-								:disabled="!!quiz.data.enable_proctoring && !cameraReady"
+								:loading="quiz.loading"
+								:disabled="
+									quiz.loading ||
+									(!!quiz.data.enable_proctoring && !cameraReady)
+								"
 								@click="startQuiz"
 							>
 								{{ __('Start Quiz') }}
@@ -1214,45 +1237,69 @@ const quizSubtitle = computed(() =>
 	)
 )
 
-const introTips = computed(() => {
+// Each tip with the icon that says what it is about.
+interface Tip {
+	icon: string
+	text: string
+}
+
+const introTips = computed<Tip[]>(() => {
 	if (!quiz.data) return []
 	const proctored = quiz.data.enable_proctoring
-	const tips: string[] = []
-	if (props.inVideo) tips.push(__('Complete the quiz to continue the video.'))
+	const tips: Tip[] = []
+	if (props.inVideo)
+		tips.push({
+			icon: 'lucide-play',
+			text: __('Complete the quiz to continue the video.'),
+		})
 	if (!proctored) {
 		tips.push(
-			__(
-				'Use "Mark for Review" to flag questions you want to revisit before submitting.'
-			),
-			__(
-				'Answer all questions before you submit. You can navigate freely between them.'
-			)
+			{
+				icon: 'lucide-flag',
+				text: __(
+					'Use "Mark for Review" to flag questions you want to revisit before submitting.'
+				),
+			},
+			{
+				icon: 'lucide-list',
+				text: __(
+					'Answer all questions before you submit. You can navigate freely between them.'
+				),
+			}
 		)
 	}
-	tips.push(
-		proctored
+	tips.push({
+		icon: 'lucide-circle-alert',
+		text: proctored
 			? __(
 					'Closing, refreshing or leaving this page will submit your quiz automatically.'
 			  )
 			: __(
 					'Closing or refreshing the page will submit your quiz automatically.'
-			  )
-	)
+			  ),
+	})
 	if (quiz.data.duration) {
-		tips.push(__('The timer starts as soon as you begin.'))
+		tips.push({
+			icon: 'lucide-timer',
+			text: __('The timer starts as soon as you begin.'),
+		})
 	}
 	if (!proctored && quiz.data.duration) {
-		tips.push(
-			__('The quiz will be submitted automatically when the timer runs out.')
-		)
+		tips.push({
+			icon: 'lucide-alarm-clock',
+			text: __(
+				'The quiz will be submitted automatically when the timer runs out.'
+			),
+		})
 	}
 	if (quiz.data.enable_negative_marking) {
-		tips.push(
-			__('Wrong answers deduct {0} {1}.').format(
+		tips.push({
+			icon: 'lucide-minus-circle',
+			text: __('Wrong answers deduct {0} {1}.').format(
 				quiz.data.marks_to_cut,
 				quiz.data.marks_to_cut == 1 ? __('mark') : __('marks')
-			)
-		)
+			),
+		})
 	}
 	return tips
 })
@@ -1488,7 +1535,7 @@ watch(
 
 const startQuiz = () => {
 	if (scheduleBlocked.value) return
-	if (!quiz.data || !questions.value.length) return
+	if (!quiz.data || !questions.value.length || quiz.loading) return
 	activeQuestion.value = 1
 	attemptStartedAt = Date.now()
 	localStorage.removeItem(answerStorageKey.value)
@@ -1875,6 +1922,12 @@ const resetQuiz = () => {
 	attemptStartedAt = null
 	endSubmitting(false)
 	submissionReason.value = ''
+	// An AI course's check picks this learner's questions per attempt: the pick shown last time
+	// has its answers revealed, so a retake asks the server for the next one.
+	if (quiz.data?.personal_pick) {
+		quiz.reload()
+		return
+	}
 	populateQuestions()
 	setupTimer()
 }

@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, get_url, now_datetime
 
-from lms.lms.telemetry import DEMO_COURSE_TITLE, send
+from lms.lms.telemetry import own_courses, send
 from lms.lms.utils import get_lms_route
 
 SENT_KEY = "lms_day1_email_sent"
@@ -43,7 +43,7 @@ class Day1Email:
 		self.admin = admin
 		self.courses = frappe.get_all(
 			"LMS Course",
-			filters={"title": ["!=", DEMO_COURSE_TITLE]},
+			filters=own_courses(),
 			fields=["name", "title", "published"],
 			order_by="modified desc",
 		)

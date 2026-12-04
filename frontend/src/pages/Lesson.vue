@@ -10,6 +10,71 @@
 		/>
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
+				<template v-if="isAILesson && !isMobile">
+					<!-- A lesson with Lumi or a role-play fills the page, so moving between lessons
+					     sits up here instead of under it. -->
+					<div v-if="lessonTotal" class="flex items-center gap-2">
+						<Tooltip :text="prevTooltip">
+							<span class="inline-flex" tabindex="-1">
+								<Button variant="subtle" :disabled="!hasPrev" @click="goPrev()">
+									<template #prefix>
+										<span
+											class="lucide-chevron-left size-4 rtl:rotate-180"
+											aria-hidden="true"
+										/>
+									</template>
+									{{ __('Previous') }}
+								</Button>
+							</span>
+						</Tooltip>
+						<Tooltip :text="nextTooltip">
+							<span class="inline-flex" tabindex="-1">
+								<Button
+									variant="subtle"
+									:aria-label="
+										isNextLocked
+											? __('Complete this lesson to move to the next')
+											: undefined
+									"
+									:disabled="!canGoNext || !hasNext"
+									@click="goNext()"
+								>
+									{{ __('Next') }}
+									<template #suffix>
+										<span
+											v-if="isNextLocked"
+											class="lucide-lock size-4"
+											aria-hidden="true"
+										/>
+										<span
+											v-else
+											class="lucide-chevron-right size-4 rtl:rotate-180"
+											aria-hidden="true"
+										/>
+									</template>
+								</Button>
+							</span>
+						</Tooltip>
+					</div>
+					<Button v-if="canGoZen()" @click="goFullScreen()">
+						<template #prefix>
+							<span class="lucide-maximize-2 size-4" aria-hidden="true" />
+						</template>
+						{{ __('Zen mode') }}
+					</Button>
+					<!-- On a narrow screen the chapters open as a sheet, so no floating button sits
+					     over the chat's message box. -->
+					<Button
+						v-if="isCompact || !chaptersOpen"
+						variant="subtle"
+						@click="isCompact ? (showChapters = true) : openChapters()"
+					>
+						<template #prefix>
+							<span class="lucide-panel-right-open size-4" />
+						</template>
+						{{ __('Chapters') }}
+					</Button>
+				</template>
 				<CertificationLinks :courseName="courseName" />
 			</template>
 		</PageHeader>
@@ -29,7 +94,21 @@
 					<span class="lucide-chevron-left size-4 rtl:rotate-180" />
 				</template>
 			</Button>
+			<!-- An AI lesson fills the screen, so its chapters open from here, not a floating button. -->
+			<button
+				v-if="isAILesson"
+				type="button"
+				class="mx-auto flex min-w-0 items-center gap-1.5 rounded-5 px-2 py-1 text-p-xs font-medium tabular-nums text-ink-gray-6 hover:bg-surface-gray-2"
+				:aria-label="
+					__('Chapters, lesson {0} of {1}').format(lessonIndex, lessonTotal)
+				"
+				@click="showChapters = true"
+			>
+				<span class="lucide-layers size-3.5" aria-hidden="true" />
+				{{ lessonIndex }} / {{ lessonTotal }}
+			</button>
 			<div
+				v-else
 				class="min-w-0 flex-1 text-center text-p-xs font-medium tabular-nums text-ink-gray-6"
 			>
 				{{ lessonIndex }} / {{ lessonTotal }}
@@ -128,13 +207,21 @@
 					class="sm:border-e pt-5 pb-10 h-full"
 					:class="{
 						'w-full md:w-3/5 mx-auto border-none !pt-10': zenModeEnabled,
+						'!pb-0 !pt-0': fillsPage && !zenModeEnabled,
 					}"
 				>
-					<div class="mx-auto max-w-6xl px-5">
+					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
+					     step did; a check is as wide as any lesson, Lumi and role-play fill the page. -->
+					<div
+						class="mx-auto px-5"
+						:class="narrowColumn ? 'max-w-2xl pt-3' : 'max-w-6xl'"
+					>
+						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
+							v-if="!hidesTitle || zenModeEnabled"
 							class="flex flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end justify-between"
 						>
-							<div class="flex min-w-0 flex-col">
+							<div v-if="!hidesTitle" class="flex min-w-0 flex-col">
 								<LessonTitle
 									:title="lesson.data.title"
 									:icon="lessonIcon"
@@ -162,8 +249,9 @@
 								</div>
 							</div>
 
+							<!-- An AI course's lessons have Zen mode in the page header, as skills had. -->
 							<div
-								v-if="!zenModeEnabled && !isMobile"
+								v-if="!zenModeEnabled && !isMobile && !isAILesson"
 								class="flex items-center gap-x-2 mt-2 md:mt-0"
 							>
 								<Tooltip v-if="canGoZen()" :text="__('Zen Mode')">
@@ -189,6 +277,7 @@
 							<div
 								v-if="zenModeEnabled"
 								class="flex items-center gap-x-2 mt-2 md:mt-0"
+								:class="{ 'ms-auto pb-3': fillsPage }"
 							>
 								<Button
 									v-if="canUseDiscussions"
@@ -260,6 +349,10 @@
 							v-else-if="lesson.data.content"
 							@mouseup="toggleInlineMenu"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
+							:class="{
+								'lumi-lesson': fillsPage && !zenModeEnabled,
+								'ai-lesson': isAILesson,
+							}"
 						>
 							<div id="editor"></div>
 						</div>
@@ -276,7 +369,7 @@
 							/>
 						</div>
 						<div
-							v-if="!zenModeEnabled"
+							v-if="!zenModeEnabled && !(isAILesson && lessonTotal)"
 							class="mt-10 flex items-center"
 							data-testid="lesson-nav"
 						>
@@ -293,6 +386,7 @@
 					<div
 						v-if="lesson.data && tabs.length"
 						class="mt-10 pb-20 pt-5 border-t px-5"
+						:class="{ 'narrow-column': narrowColumn }"
 						ref="discussionsContainer"
 					>
 						<TabButtons
@@ -343,7 +437,7 @@
 		</div>
 
 		<div
-			v-if="isCompact"
+			v-if="isCompact && !isAILesson"
 			class="pointer-events-none sticky bottom-4 z-10 mt-auto flex justify-end px-4 pt-4"
 		>
 			<Button
@@ -386,6 +480,7 @@
 	/>
 </template>
 <script setup lang="ts">
+import { completesByItsWork } from '@/utils/lessonKind'
 import {
 	Button,
 	call,
@@ -494,7 +589,7 @@ interface LessonPayload {
 }
 
 interface OutlineChapter {
-	lessons?: { number: string; locked?: boolean }[]
+	lessons?: { number: string; title?: string; locked?: boolean }[]
 }
 
 interface PlayerEvent {
@@ -549,8 +644,10 @@ const allowDiscussions = ref(false)
 // The learners of this course and the people who run it, as can_access_topic
 // allows: previewing a lesson is not joining its community. Shared by the
 // Community tab and the zen-mode toggle.
+// A lesson of an AI course is a conversation or an exercise in itself: it has no discussions.
 const canUseDiscussions = computed(
 	() =>
+		!completesByItsWork(lesson.data?.icon) &&
 		canReadDiscussions(user) &&
 		Boolean(lesson.data?.membership || isAdmin.value)
 )
@@ -558,8 +655,10 @@ const showDiscussions = computed(
 	() => allowDiscussions.value && canUseDiscussions.value
 )
 // Notes belong to an enrolment: a learner previewing a lesson has none to keep.
+// A lesson of an AI course fills the page with its conversation or exercise: no notes under it.
 const canReadNotes = computed(
 	() =>
+		!completesByItsWork(lesson.data?.icon) &&
 		Boolean(lesson.data?.membership) &&
 		hasDoctypePermission(user, 'LMS Lesson Note')
 )
@@ -694,6 +793,10 @@ const hasInstructorNotesToRender = (
 	(parseStoredEditorJs(instructorContent)?.blocks?.length ?? 0) > 1
 
 const setupLesson = (data: LessonPayload): void => {
+	// The lesson reloads in place too, say when Student view switches to Enrolled. Its old
+	// editor goes first: left running, its blocks' apps keep patching nodes no longer on the
+	// page, and a lesson with Lumi or a role-play shows a chat that no longer updates.
+	destroyEditors()
 	if (Object.keys(data).length === 0) {
 		router.push({
 			name: 'CourseDetail',
@@ -762,7 +865,23 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 	nextTick(() => document.getElementById(holder)?.replaceChildren(host))
 	return new EditorJS({
 		holder: host,
-		tools: getEditorTools(false, {}, { studentView: isStudentView.value }),
+		tools: getEditorTools(
+			false,
+			{},
+			{
+				studentView: isStudentView.value,
+				lesson: lesson.data?.name,
+				course: props.courseName,
+				// A getter: the outline that numbers the lesson loads after the editor.
+				stepLabel: () =>
+					lessonTotal.value
+						? __('Lesson {0} of {1}').format(
+								lessonIndex.value,
+								lessonTotal.value
+						  )
+						: '',
+			}
+		),
 		data: sanitizeEditorJs(data),
 		readOnly: true,
 		defaultBlock: 'embed',
@@ -926,6 +1045,26 @@ const currentIndex = computed(() =>
 	lessonNumbers.value.indexOf(`${props.chapterNumber}-${props.lessonNumber}`)
 )
 const lessonTotal = computed(() => lessonNumbers.value.length)
+
+// A lesson of an AI course is laid out as a skill's step was: Zen mode in the page header, and a
+// lesson with Lumi or a role-play fills the page under its own strip.
+const isAILesson = computed(() => completesByItsWork(lesson.data?.icon))
+const fillsPage = computed(() =>
+	['icon-lumi', 'icon-roleplay'].includes(lesson.data?.icon)
+)
+// Finish says how it went in its own heading, as a skill's last step did.
+const hidesTitle = computed(
+	() => fillsPage.value || lesson.data?.icon === 'icon-finish'
+)
+// A scenario or the Finish reads in one narrow column, as a skill's step did. A check is a quiz,
+// as wide as a quiz in any other lesson.
+const narrowColumn = computed(
+	() =>
+		isAILesson.value &&
+		!fillsPage.value &&
+		lesson.data?.icon !== 'icon-check' &&
+		!zenModeEnabled.value
+)
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
 )
@@ -947,6 +1086,22 @@ const nextLessonLocked = computed(
 	() => !!outlineLessons.value[currentIndex.value + 1]?.locked
 )
 const outlineReady = computed(() => Array.isArray(outline.data))
+// The header arrows of an AI lesson name the lesson they lead to.
+const prevTooltip = computed(() =>
+	hasPrev.value
+		? __('Previous: {0}').format(
+				outlineLessons.value[currentIndex.value - 1]?.title || ''
+		  )
+		: __('This is the first lesson')
+)
+const nextTooltip = computed(() => {
+	if (isNextLocked.value) return __('Complete this lesson to move to the next')
+	return hasNext.value
+		? __('Next: {0}').format(
+				outlineLessons.value[currentIndex.value + 1]?.title || ''
+		  )
+		: __('This is the last lesson')
+})
 // Next used to be outline-independent (v-if="lesson.data.next"). Keep that
 // behaviour until the outline resolves, and if it never does: an unresolved,
 // errored or rate-limited outline would otherwise hide Next AND the Back to
@@ -991,6 +1146,22 @@ const goPrev = () => {
 	if (hasPrev.value)
 		goToLessonNumber(lessonNumbers.value[currentIndex.value - 1])
 }
+
+// An AI lesson's block is an app of its own: it asks for the next lesson, or a lesson by its
+// number from the Finish summary, through window events.
+const onBlockNext = () => goNext()
+const onBlockOpen = (event: Event) => {
+	const number = (event as CustomEvent<string>).detail
+	if (number) goToLessonNumber(number)
+}
+onMounted(() => {
+	window.addEventListener('lms:lesson-next', onBlockNext)
+	window.addEventListener('lms:lesson-open', onBlockOpen)
+})
+onBeforeUnmount(() => {
+	window.removeEventListener('lms:lesson-next', onBlockNext)
+	window.removeEventListener('lms:lesson-open', onBlockOpen)
+})
 
 const goNext = () => {
 	// The mobile pager is driven by the outline, so it needs the outline-derived
@@ -1313,6 +1484,7 @@ const startTimer = () => {
 	// and the orphan ignores the video hold.
 	clearInterval(timerInterval)
 	if (!lesson.data?.membership) return
+	if (completesByItsWork(lesson.data?.icon)) return
 	const dwell = resolveDwellSeconds(
 		settingsStore.settings?.data?.lesson_dwell_time
 	)
@@ -1367,7 +1539,9 @@ const checkIfDiscussionsAllowed = () => {
 	}
 }
 
+// Student view answers as a learner, even on a course the author teaches.
 const isAdmin = computed(() => {
+	if (isStudentView.value) return false
 	const isInstructor = isInstructorOf(
 		lesson.data?.instructors,
 		user.data?.username
@@ -1574,5 +1748,25 @@ usePageMeta(() => {
 
 .codeBoxSelectedItem {
 	background-color: lightblue !important;
+}
+
+/* A lesson with Lumi starts right under the page header, as a skill did: no margin above
+   the content, none around its block. */
+.lumi-lesson {
+	margin-top: 0 !important;
+}
+.lumi-lesson .not-prose {
+	margin-block: 0 !important;
+}
+/* The check of an AI course: the lesson's title already names the quiz. */
+.ai-lesson [data-quiz-heading] {
+	display: none;
+}
+.ai-lesson [data-quiz-heading] + * {
+	margin-top: 0 !important;
+}
+/* Notes under a narrow column line up with it: 42rem wide, its text 1.25rem in. */
+.narrow-column {
+	padding-inline: max(1.25rem, calc((100% - 42rem) / 2 + 1.25rem));
 }
 </style>

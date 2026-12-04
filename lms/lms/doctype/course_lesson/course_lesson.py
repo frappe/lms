@@ -56,6 +56,7 @@ class CourseLesson(Document):
 		# lesson go first.
 		delete_discussions("Course Lesson", self.name)
 		frappe.db.delete("LMS Course Progress", {"lesson": self.name})
+		frappe.db.delete("LMS Lesson Evidence", {"lesson": self.name})
 		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.name})
 		cleanup_lesson_backreferences(self.name)
 
@@ -553,8 +554,11 @@ def _stored_or(stored: dict, field: str, default: int) -> int:
 
 
 def lesson_requirements_met(lesson: str, member: str, rules: dict) -> bool:
+	from lms.lms.ai.course_learning import ai_lesson_done
+
 	return (
-		get_quiz_progress(lesson, member, rules["quiz"], rules["open_ended_quiz"])
+		ai_lesson_done(lesson, member)
+		and get_quiz_progress(lesson, member, rules["quiz"], rules["open_ended_quiz"])
 		and get_assignment_progress(lesson, member, rules["assignment"])
 		and get_programming_exercise_progress(lesson, member, rules["programming_exercise"])
 	)

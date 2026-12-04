@@ -3,6 +3,7 @@ import { ConfigProvider } from 'reka-ui'
 import type { App, Component } from 'vue'
 import { registerDirectives } from '@/directives'
 import { usersStore } from '@/stores/user'
+import { sharedSocket } from '@/utils/sharedSocket'
 import translationPlugin from '@/translation'
 import { textDirection } from '@/utils/textDirection'
 import AssessmentBlockPreview from '@/components/Assessment/AssessmentBlockPreview.vue'
@@ -34,16 +35,22 @@ export function mountBlock(
 	{ preview = false }: MountBlockOptions = {}
 ): App {
 	markBlock(el, preview)
-	// Like App.vue, so reka-based parts inside a block follow the page direction.
+	// Like App.vue, so reka-based parts inside a block follow the page direction. The root is one
+	// element, not ConfigProvider's fragment: EditorJS clears a block before its destroy() runs,
+	// and unmounting a fragment whose nodes are gone throws "reading 'nextSibling'", while an
+	// element already gone is simply skipped. `contents` keeps it out of the layout.
 	const app = createApp({
 		render: () =>
-			h(ConfigProvider, { dir: textDirection() }, () => h(component, props)),
+			h('div', { class: 'contents' }, [
+				h(ConfigProvider, { dir: textDirection() }, () => h(component, props)),
+			]),
 	})
 	// useId() counts per app, so without a prefix two blocks hand out the same ids.
 	app.config.idPrefix = `block-${++mountedBlocks}`
 	registerDirectives(app)
 	app.use(translationPlugin)
 	app.provide('$user', usersStore().userResource)
+	app.provide('$socket', sharedSocket())
 	// Inline, a render error would otherwise propagate through EditorJS and
 	// blank the whole lesson.
 	app.config.errorHandler = (err: unknown) => {

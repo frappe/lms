@@ -161,6 +161,11 @@
 									v-else-if="lesson.icon === 'icon-list'"
 									class="lucide-file-text h-5 w-4 text-ink-gray-9 me-2"
 								/>
+								<span
+									v-else-if="lessonKindIcon(lesson.icon)"
+									:class="lessonKindIcon(lesson.icon)"
+									class="h-4 w-4 me-2"
+								/>
 								{{ lesson.title }}
 								<template v-if="lesson.locked">
 									<Tooltip :text="lockReason">
@@ -222,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { lessonKindIcon } from '@/utils/lessonKind'
 import { Button, TextInput, Tooltip, toast } from 'frappe-ui'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import Draggable from 'vuedraggable'

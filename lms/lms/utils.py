@@ -316,6 +316,15 @@ def get_lesson_details(chapter: dict, progress: bool = False):
 	return lessons
 
 
+# The parts of an AI course's lessons, by their block type.
+AI_LESSON_ICONS = {
+	"lumi": "icon-lumi",
+	"roleplay": "icon-roleplay",
+	"scenario": "icon-scenario",
+	"finish": "icon-finish",
+}
+
+
 def get_lesson_icon(body: str, content: str):
 	if content:
 		for block in get_editorjs_blocks(content):
@@ -337,7 +346,13 @@ def get_lesson_icon(body: str, content: str):
 				return "icon-youtube"
 
 			if block.get("type") == "quiz":
-				return "icon-quiz"
+				# An AI course's check is a quiz drafted with the course.
+				drafted = data.get("quiz") and frappe.db.get_value(
+					"LMS Quiz", data["quiz"], "drafted_for_course"
+				)
+				return "icon-check" if drafted else "icon-quiz"
+			if block.get("type") in AI_LESSON_ICONS:
+				return AI_LESSON_ICONS[block["type"]]
 			if block.get("type") == "assignment":
 				return "icon-assignment"
 			if block.get("type") == "program":
@@ -1460,6 +1475,7 @@ BATCH_LIST_FILTERS = frozenset(
 		"category",
 		"certification",
 		"enrolled",
+		"created",
 		"start_date",
 		"end_date",
 		"published",
@@ -1634,18 +1650,67 @@ def as_filter_conditions(filters: dict) -> list:
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_course_categories() -> list:
-	"""Returns the full, unfiltered list of categories used by published courses."""
-	return get_published_categories("LMS Course")
+def get_course_categories(filters: dict | None = None) -> list:
+	"""The categories of the courses a list tab holds, from the filters `get_courses` takes.
+	Without filters, every category used by published courses."""
+	if filters is None:
+		return get_published_categories("LMS Course")
+	filters = _without_category(check_list_filters(filters, COURSE_LIST_FILTERS))
+	self_scoped = is_self_scoped(filters)
+	filters, or_filters, show_featured = update_course_filters(filters)
+	if show_featured:
+		filters.pop("featured", None)  # the live tab leads with its featured courses
+	restrict_to_published(filters, self_scoped)
+	return category_options(
+		frappe.get_all(
+			"LMS Course",
+			filters={**filters, "category": ["is", "set"]},
+			or_filters=or_filters,
+			pluck="category",
+			distinct=True,
+			limit_page_length=0,
+		)
+	)
+
+
+def _without_category(filters: dict) -> dict:
+	"""A list's filters without the chosen category or the search, which the chips do not follow."""
+	return {key: value for key, value in filters.items() if key not in ("category", "title")}
+
+
+def category_options(categories: list[str]) -> list:
+	"""Categories as chip options, sorted, after a clear option."""
+	return [{"label": "", "value": None}] + [
+		{"label": category, "value": category} for category in sorted(set(categories))
+	]
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_batch_categories() -> list:
-	"""Returns the full, unfiltered list of categories used by published batches."""
-	return get_published_categories("LMS Batch")
+def get_batch_categories(filters: dict | None = None) -> list:
+	"""The categories of the batches a list tab holds, from the filters `get_batches` takes.
+	Without filters, every category used by published batches."""
+	if filters is None:
+		return get_published_categories("LMS Batch")
+	filters = _without_category(check_list_filters(filters, BATCH_LIST_FILTERS))
+	self_scoped = is_self_scoped(filters)
+	update_batch_filters(filters)
+	restrict_to_published(filters, self_scoped)
+	# Today's batches fall in a tab by the time of day, as the list settles them.
+	conditions = exclude_batches_the_clock_decides(filters)
+	if isinstance(conditions, dict):
+		conditions = as_filter_conditions(conditions)
+	return category_options(
+		frappe.get_all(
+			"LMS Batch",
+			filters=[*conditions, ["category", "is", "set"]],
+			pluck="category",
+			distinct=True,
+			limit_page_length=0,
+		)
+	)
 
 
 def get_published_categories(doctype: str) -> list:
@@ -1810,6 +1875,11 @@ def get_course_fields():
 		"lessons",
 		"enrollments",
 		"rating",
+		# A course built with AI: its page shows a Plan tab, and its card what passing takes.
+		"built_with_ai",
+		"estimated_minutes",
+		"require_passing_score",
+		"passing_score",
 	]
 
 
@@ -2280,6 +2350,10 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 	if not is_instructor:
 		lesson_details.instructor_content = None
 		lesson_details.instructor_notes = None
+		# A scenario's right answer and a role-play's rubric stay on the server.
+		from lms.lms.ai.course_learning import learner_content
+
+		lesson_details.content = learner_content(lesson_details.content)
 
 	if frappe.session.user == "Guest":
 		progress = 0
@@ -2607,8 +2681,26 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 					child["question_detail"] = rewrite_private_media(
 						child["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
 					)
+		if not privileged:
+			_keep_personal_questions(quiz_doc, questions_by_name)
 
 	return {"quiz": quiz_doc, "questions_by_name": questions_by_name}
+
+
+def _keep_personal_questions(quiz_doc: dict, questions_by_name: dict) -> None:
+	"""An AI course's check shows each learner the questions picked for them; the browser's own
+	shuffle and limit then keep exactly that set."""
+	from lms.lms.ai.quiz_pick import personal_questions
+
+	picked = personal_questions(quiz_doc, frappe.session.user)
+	if picked is None:
+		return
+	# Each attempt gets a fresh pick, so the page asks again before a retake.
+	quiz_doc["personal_pick"] = 1
+	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]
+	for name in list(questions_by_name):
+		if name not in picked:
+			questions_by_name.pop(name)
 
 
 def _rewrite_question_private_media(row: dict) -> dict:
@@ -3980,6 +4072,30 @@ def validate_program_enrollment(program: str):
 		frappe.throw(_("You cannot enroll in an unpublished program."))
 
 
+# What a batch card shows. Every list that draws batch cards reads these.
+BATCH_CARD_FIELDS = [
+	"name",
+	"title",
+	"description",
+	"seat_count",
+	"paid_batch",
+	"amount",
+	"currency",
+	"enable_country_prices",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"timezone",
+	"published",
+	"category",
+	"certification",
+	"medium",
+	"allow_late_enrollment",
+	"last_enrollment_date",
+]
+
+
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
@@ -4005,27 +4121,7 @@ def get_batches(
 	batches = frappe.get_all(
 		"LMS Batch",
 		filters=exclude_batches_the_clock_decides(filters),
-		fields=[
-			"name",
-			"title",
-			"description",
-			"seat_count",
-			"paid_batch",
-			"amount",
-			"currency",
-			"enable_country_prices",
-			"start_date",
-			"end_date",
-			"start_time",
-			"end_time",
-			"timezone",
-			"published",
-			"category",
-			"certification",
-			"medium",
-			"allow_late_enrollment",
-			"last_enrollment_date",
-		],
+		fields=BATCH_CARD_FIELDS,
 		order_by=order_by,
 		start=start,
 		page_length=resolve_page_length(limit_page_length),
@@ -4043,6 +4139,15 @@ def update_batch_filters(filters: dict) -> None:
 		)
 		filters.update({"name": ["in", enrolled_batches]})
 		del filters["enrolled"]
+
+	if filters.get("created"):
+		created_batches = frappe.get_all(
+			"Course Instructor",
+			{"instructor": frappe.session.user, "parenttype": "LMS Batch"},
+			pluck="parent",
+		)
+		filters.update({"name": ["in", created_batches or [""]]})
+		del filters["created"]
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
@@ -4346,8 +4451,9 @@ def get_field_meta(doctype, fieldnames):
 
 
 def is_demo_course(course: str) -> bool:
-	title = frappe.db.get_value("LMS Course", course, "title")
-	return title == "A guide to Frappe Learning"
+	from lms.lms.telemetry import demo_course
+
+	return bool(course) and course == demo_course()
 
 
 def sanitize_editorjs(raw):

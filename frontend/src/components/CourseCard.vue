@@ -9,6 +9,17 @@
 			:color="course.card_gradient"
 			:icon="course.icon"
 		>
+			<!-- Learners meet Lumi in it: say so on the card, as for a featured course. -->
+			<span
+				v-if="course.built_with_ai"
+				class="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
+			>
+				<span
+					class="lucide-sparkles size-3 text-ink-gray-6"
+					aria-hidden="true"
+				/>
+				{{ __('With Lumi') }}
+			</span>
 			<span
 				v-if="course.featured"
 				class="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
@@ -19,7 +30,7 @@
 		</CourseThumbnail>
 
 		<div class="flex flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-3">
-			<!-- Without a category, the title moves up and the instructors sit beside it. -->
+			<!-- With no category or status to show, the title moves up and the instructors sit beside it. -->
 			<div class="flex items-start justify-between gap-2">
 				<h3
 					class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9"
@@ -27,7 +38,7 @@
 					<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
 				</h3>
 				<CardInstructors
-					v-if="!course.category"
+					v-if="!hasTopLine"
 					class="shrink-0"
 					:instructors="course.instructors"
 				/>
@@ -41,18 +52,35 @@
 
 			<!-- First visually, after the title in reading and tab order. -->
 			<div
-				v-if="course.category"
+				v-if="hasTopLine"
 				class="order-first flex min-h-6 items-center justify-between gap-2"
 			>
 				<span
-					class="truncate text-2xs-medium uppercase tracking-wide text-ink-gray-6"
+					class="flex min-w-0 items-center gap-1.5 text-2xs-medium uppercase tracking-wide text-ink-gray-6"
 				>
-					{{ course.category }}
+					<Badge
+						v-if="isDraft"
+						theme="amber"
+						size="sm"
+						:label="__('Draft')"
+						class="normal-case tracking-normal"
+					/>
+					<Badge
+						v-if="course.example"
+						theme="gray"
+						size="sm"
+						:label="__('Example')"
+						class="normal-case tracking-normal"
+					/>
+					<span v-if="course.category" class="truncate">
+						{{ course.category }}
+					</span>
 				</span>
 				<CardInstructors :instructors="course.instructors" />
 			</div>
 
 			<div
+				v-if="hasFooter"
 				class="mt-auto flex items-center gap-4 pt-3 text-p-sm text-ink-gray-6"
 			>
 				<template v-if="progress !== null">
@@ -75,16 +103,12 @@
 						<span class="lucide-circle-check size-4" aria-hidden="true" />
 						<span class="truncate">{{ __('Certificate') }}</span>
 					</span>
-					<Badge v-if="isDraft" theme="amber" :label="__('Draft')" />
+					<!-- Only a price is worth showing; a course with none is free. -->
 					<span
-						class="ms-auto shrink-0"
-						:class="
-							course.paid_course
-								? 'text-sm-semibold text-ink-gray-9'
-								: 'text-ink-gray-7'
-						"
+						v-if="course.paid_course"
+						class="ms-auto shrink-0 text-sm-semibold text-ink-gray-9"
 					>
-						{{ priceLabel }}
+						{{ course.price }}
 					</span>
 				</template>
 			</div>
@@ -127,12 +151,21 @@ const hasRating = computed(() => Number(props.course.rating) > 0)
 const hasCertificate = computed(() =>
 	Boolean(props.course.enable_certification || props.course.paid_certificate)
 )
+// Nothing to show at the foot of a free course with no rating or certificate: no empty row.
+const hasFooter = computed(
+	() =>
+		progress.value !== null ||
+		hasRating.value ||
+		hasCertificate.value ||
+		Boolean(props.course.paid_course)
+)
+
+// Draft, Example and the category share the card's top line.
+const hasTopLine = computed(() =>
+	Boolean(props.course.category || isDraft.value || props.course.example)
+)
 
 const isDraft = computed(
 	() => 'published' in props.course && !props.course.published
-)
-
-const priceLabel = computed(() =>
-	props.course.paid_course ? props.course.price : __('Free')
 )
 </script>
