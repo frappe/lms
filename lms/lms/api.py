@@ -1817,8 +1817,7 @@ def get_member(member: str):
 def get_members(start: int = 0, search: str = None, role: str = "All", limit_page_length: int | str = None):
 	frappe.only_for(["Moderator"])
 
-	lms_roles = LMS_ROLES
-	if not isinstance(role, str) or role not in (["All"] + lms_roles):
+	if not isinstance(role, str) or role not in ("All", *LMS_ROLES):
 		frappe.throw(_("Invalid role filter."), frappe.ValidationError)
 	if search is not None and not isinstance(search, str):
 		frappe.throw(_("Invalid search query."), frappe.ValidationError)

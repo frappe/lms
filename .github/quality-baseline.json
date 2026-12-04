@@ -79,7 +79,7 @@
  "types:lms/lms/api.py:reportCallIssue": 5,
  "types:lms/lms/api.py:reportGeneralTypeIssues": 1,
  "types:lms/lms/api.py:reportMissingParameterType": 20,
- "types:lms/lms/api.py:reportOperatorIssue": 9,
+ "types:lms/lms/api.py:reportOperatorIssue": 8,
  "types:lms/lms/api.py:reportOptionalCall": 2,
  "types:lms/lms/api.py:reportOptionalMemberAccess": 60,
  "types:lms/lms/api.py:reportOptionalOperand": 1,
