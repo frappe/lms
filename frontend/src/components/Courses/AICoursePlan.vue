@@ -21,7 +21,7 @@
 				bleed
 				:placeholder="__('One line on what learners get out of it')"
 				:label="__('Course description')"
-				class="mt-2 max-w-[680px] text-p-lg text-ink-gray-7"
+				class="mt-2 max-w-[680px] text-p-base leading-6 text-ink-gray-7"
 				@focus="focused = 'short_introduction'"
 				@blur="saveHeading('short_introduction')"
 			/>
