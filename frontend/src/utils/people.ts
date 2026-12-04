@@ -113,14 +113,3 @@ export function roleDescription(role: PeopleRole, eligible: boolean): string {
 		'Live class conductor': __('Schedules and runs live classes'),
 	}[role]
 }
-
-/** The evaluator row's summary: graders are set under People. */
-export function gradersSummary(rows: PersonRow[] | undefined): string {
-	const count = membersWith(rows, 'Grader').length
-	if (!count) return __('Add a Grader under People so learners can book.')
-	return count === 1
-		? __('1 Grader from People. Learners book whoever is free.')
-		: __('{0} Graders from People. Learners book whoever is free.').format(
-				count
-		  )
-}

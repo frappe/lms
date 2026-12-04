@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client'
 import { socketio_port } from '../../../../sites/common_site_config.json'
+import { shareSocket } from '@/utils/sharedSocket'
 
 export function initSocket() {
 	let host = window.location.hostname
@@ -12,5 +13,6 @@ export function initSocket() {
 		withCredentials: true,
 		reconnectionAttempts: 5,
 	})
+	shareSocket(socket)
 	return socket
 }

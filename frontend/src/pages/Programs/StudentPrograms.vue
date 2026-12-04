@@ -9,13 +9,13 @@
 		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 		<CardGridSkeleton
 			v-if="programs.loading && !programs.data"
-			columns="@4xl:grid-cols-3"
+			columns="@4xl:grid-cols-3 @6xl:grid-cols-4"
 		/>
 		<template v-for="(data, category) in programs.data" :key="category">
 			<template v-if="category == currentTab">
 				<div
 					v-if="data.length > 0"
-					class="grid grid-cols-1 @4xl:grid-cols-3 gap-5"
+					class="grid grid-cols-1 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<button
 						type="button"

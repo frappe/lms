@@ -167,6 +167,10 @@ import {
 	ChevronDown,
 	Circle,
 	CircleCheck,
+	Flag,
+	MessagesSquare,
+	Signpost,
+	Sparkles,
 	Cloud,
 	FileText,
 	HelpCircle,
@@ -252,6 +256,16 @@ function iconFor(icon) {
 			return SquareCode
 		case 'icon-lock':
 			return LockKeyhole
+		case 'icon-lumi':
+			return Sparkles
+		case 'icon-roleplay':
+			return MessagesSquare
+		case 'icon-scenario':
+			return Signpost
+		case 'icon-check':
+			return CircleCheck
+		case 'icon-finish':
+			return Flag
 		default:
 			return FileText
 	}

@@ -12,19 +12,10 @@
 			</template>
 		</FormControl>
 		<!-- Exactly four rows of cells and their gaps, so no row shows cut. -->
-		<div
-			ref="scroller"
-			class="overflow-y-auto"
-			:class="large ? 'h-[12.5rem]' : 'h-[10.5rem]'"
-		>
+		<div ref="scroller" class="h-[10.5rem] overflow-y-auto">
 			<div
 				ref="grid"
-				class="grid justify-between gap-2"
-				:class="
-					large
-						? 'grid-cols-[repeat(auto-fill,2.75rem)]'
-						: 'grid-cols-[repeat(auto-fill,2.25rem)]'
-				"
+				class="grid grid-cols-[repeat(auto-fill,2.25rem)] justify-between gap-2"
 				role="group"
 				:aria-label="__('Thumbnail icon')"
 				@keydown="moveFocus"
@@ -33,24 +24,20 @@
 					v-for="name in visible"
 					:key="name"
 					type="button"
-					class="flex items-center justify-center rounded-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
-					:class="[
-						large ? 'size-11' : 'size-9',
+					class="flex size-9 items-center justify-center rounded-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+					:class="
 						isPicked(name)
 							? tint
 								? courseTint(tint)
 								: 'bg-surface-gray-3 text-ink-gray-9'
-							: 'text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9',
-					]"
+							: 'text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9'
+					"
 					:tabindex="name === focusable ? 0 : -1"
 					:aria-label="name.replace(/-/g, ' ')"
 					:aria-pressed="isPicked(name)"
 					@click="icon = name"
 				>
-					<span
-						:class="[courseIcon(name), large ? 'size-5' : 'size-4']"
-						aria-hidden="true"
-					/>
+					<span :class="courseIcon(name)" class="size-4" aria-hidden="true" />
 				</button>
 			</div>
 			<p
@@ -78,8 +65,6 @@ import { loadIconTags } from '@/utils/lucideIconStyles'
  */
 
 defineProps<{
-	/** Bigger cells and icons, for a roomy page rather than a popover. */
-	large?: boolean
 	/** The picked icon takes this course colour. */
 	tint?: string | null
 }>()

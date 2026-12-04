@@ -141,14 +141,9 @@ test.describe("Quiz", () => {
 
 			await expect(page.getByText(quizTitle).first()).toBeVisible();
 
-			// The start screen's stats grid pairs each <dt> label with its <dd>.
-			const stat = (label: string) =>
-				page
-					.locator("dl > div")
-					.filter({ has: page.getByText(label, { exact: true }) })
-					.locator("dd");
-			await expect(stat("Questions")).toHaveText("1");
-			await expect(stat("Pass mark")).toHaveText("60%");
+			// The start screen lists what taking it involves as a row of facts.
+			await expect(page.getByText("1 question", { exact: true })).toBeVisible();
+			await expect(page.getByText("Pass mark 60%", { exact: true })).toBeVisible();
 		});
 
 		test("starts the quiz and shows the question with answer choices", async ({

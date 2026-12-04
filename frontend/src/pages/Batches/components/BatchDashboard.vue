@@ -58,7 +58,7 @@
 				</div>
 			</div>
 			<div class="border-t divide-y lg:border-s lg:border-t-0 lg:h-[88vh]">
-				<div v-if="batch.data?.evaluation" class="p-4 mb-5">
+				<div v-if="batch.data?.evaluation" class="p-5">
 					<UpcomingEvaluations
 						:batch="batch.data.name"
 						:endDate="batch.data.evaluation_end_date"

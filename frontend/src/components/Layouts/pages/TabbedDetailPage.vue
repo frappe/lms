@@ -284,6 +284,12 @@ defineExpose({
 	flex-shrink: 0;
 }
 
+/* frappe-ui draws the selected tab's underline 1px below the tab row, which the row's
+   overflow clips; drawn on the row's last pixel instead, it shows which tab is open. */
+:deep([data-slot='tab-indicator']) {
+	--tw-translate-y: 0px;
+}
+
 /* frappe-ui draws inactive tabs in ink-gray-5, under AA's 4.5:1. */
 :deep([role='tab'] [data-state='inactive']:not(:hover)) {
 	color: var(--ink-gray-6);

@@ -40,7 +40,7 @@ withDefaults(
 	}>(),
 	{
 		count: 3,
-		columns: '@lg:grid-cols-2 @4xl:grid-cols-3',
+		columns: '@lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4',
 		heading: false,
 		empty: false,
 		image: false,

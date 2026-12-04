@@ -44,8 +44,8 @@
 							class="size-full object-cover"
 						/>
 						<span
-							v-else
-							:class="[item.icon || 'lucide-book-open', 'size-5']"
+							v-else-if="item.icon"
+							:class="[item.icon, 'size-5']"
 							aria-hidden="true"
 						/>
 					</span>

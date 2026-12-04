@@ -11,16 +11,13 @@
 
 <script setup lang="ts">
 import { computed, inject, reactive } from 'vue'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import BatchOverview from '@/pages/Batches/BatchOverview.vue'
 import { useBatchDraft } from '@/pages/Batches/composables/useBatchDraft'
 import { useSettings } from '@/stores/settings'
-import { seesOnboarding } from '@/utils/onboarding'
 import type { BatchDetails, Resource, SessionUser } from '@/types'
 
 const user = inject<SessionUser>('$user')!
-const { updateOnboardingStep } = useOnboarding('learning')
 
 const canCreate = computed<boolean>(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode) {
@@ -33,9 +30,10 @@ const canCreate = computed<boolean>(() => {
 	)
 })
 
-const form = useBatchDraft(() => {
-	if (seesOnboarding(user.data)) updateOnboardingStep('create_first_batch')
-}, useSettings().settings.data?.primary_currency)
+const form = useBatchDraft(
+	undefined,
+	useSettings().settings.data?.primary_currency
+)
 
 const batch = reactive({
 	data: computed(

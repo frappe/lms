@@ -1,11 +1,7 @@
 <template>
 	<ul class="space-y-2.5 text-p-base text-ink-gray-8">
-		<li
-			v-for="fact in facts"
-			:key="fact.icon"
-			class="flex items-center gap-2.5"
-		>
-			<span class="size-4 shrink-0 text-ink-gray-5" :class="fact.icon" />
+		<li v-for="fact in facts" :key="fact.icon" class="flex items-start gap-2.5">
+			<span class="h-[1lh] w-4 shrink-0 text-ink-gray-5" :class="fact.icon" />
 			<span :dir="fact.dir">{{ fact.text }}</span>
 		</li>
 	</ul>
@@ -70,7 +66,7 @@ const extras = (batch: Record<string, any>): Fact[] => [
 	},
 	{
 		icon: 'lucide-user-check',
-		text: batch.evaluation ? __('1-on-1 evaluation') : '',
+		text: batch.evaluation ? __('Evaluation') : '',
 	},
 ]
 
