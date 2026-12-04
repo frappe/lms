@@ -294,14 +294,13 @@
 							theme="red"
 							data-testid="fullscreen-unsupported-alert"
 							:title="__('Full-screen mode not supported')"
-							class="mb-4"
-						>
-							{{
+							:description="
 								__(
 									'This quiz requires full-screen mode, which is not supported on this device or browser. Please use a supported browser to take this quiz.'
 								)
-							}}
-						</Alert>
+							"
+							class="mb-4"
+						/>
 						<Alert
 							v-else-if="
 								isFullscreenEnforced &&
@@ -313,14 +312,13 @@
 							theme="red"
 							data-testid="fullscreen-entry-error-alert"
 							:title="__('Could not enter full-screen mode')"
-							class="mb-4"
-						>
-							{{
+							:description="
 								__(
 									'Full-screen mode is required to start this quiz. Please allow full-screen mode and try again.'
 								)
-							}}
-						</Alert>
+							"
+							class="mb-4"
+						/>
 						<Alert
 							v-else-if="
 								!quiz.data.enable_proctoring &&
@@ -331,14 +329,13 @@
 							"
 							theme="blue"
 							:title="__('Full-screen required')"
-							class="mb-4"
-						>
-							{{
+							:description="
 								__(
 									'This quiz requires full-screen mode. Starting the quiz will enter full-screen mode.'
 								)
-							}}
-						</Alert>
+							"
+							class="mb-4"
+						/>
 
 						<!-- Last, after the camera and the rules: the learner reads them and sees the
 					     camera turn ready on the way to the button it unlocks. -->
