@@ -15,6 +15,10 @@ IDENTITY_FIELDS = ("course", "member", "enrollment_from_batch")
 
 
 class LMSEnrollment(Document):
+	def on_trash(self):
+		# A learner's results in a course built with AI link the enrollment, so they go with it.
+		frappe.db.delete("LMS Lesson Evidence", {"enrollment": self.name})
+
 	def before_insert(self):
 		self.enforce_member_ownership()
 		self.validate_duplicate_enrollment()

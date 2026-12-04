@@ -56,6 +56,7 @@ class CourseLesson(Document):
 		# lesson go first.
 		delete_discussions("Course Lesson", self.name)
 		frappe.db.delete("LMS Course Progress", {"lesson": self.name})
+		frappe.db.delete("LMS Lesson Evidence", {"lesson": self.name})
 		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.name})
 		cleanup_lesson_backreferences(self.name)
 

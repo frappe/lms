@@ -27,6 +27,7 @@ from ...utils import (
 
 # Rows that die with the course; each one links it, so a leftover blocks the delete.
 COURSE_OWNED_DOCTYPES = (
+	"LMS Lesson Evidence",
 	"LMS Enrollment",
 	"LMS Course Progress",
 	"LMS Video Watch Duration",
@@ -40,6 +41,9 @@ COURSE_OWNED_DOCTYPES = (
 	"Related Courses",
 )
 
+# Written by Learning's own code alone: see keep_ai_material.
+AI_MATERIAL_FIELDS = ("source_files", "source_urls", "knowledge_base", "drafting_session")
+
 # A lucide icon name; frontend/src/utils/courseIcons.ts mirrors this.
 ICON_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
@@ -51,6 +55,7 @@ class LMSCourse(Document):
 			self.currency = get_primary_currency()
 
 	def validate(self):
+		self.keep_ai_material()
 		self.validate_published()
 		self.warn_quizzes_without_questions()
 		self.validate_instructors()
@@ -161,6 +166,16 @@ class LMSCourse(Document):
 	def on_update(self):
 		if not self.upcoming and self.has_value_changed("upcoming"):
 			self.send_email_to_interested_users()
+
+	def keep_ai_material(self):
+		"""Material reaches a course only through Learning's own code, which checks each file is
+		the author's and writes these fields directly. A save never changes them: a file named
+		here is one learners can download, so it cannot be someone else's private file."""
+		before = self.get_doc_before_save()
+		for field in AI_MATERIAL_FIELDS:
+			kept = before.get(field) if before else None
+			if self.get(field) != kept:
+				self.set(field, kept)
 
 	def on_trash(self):
 		for doctype in COURSE_OWNED_DOCTYPES:

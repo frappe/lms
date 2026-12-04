@@ -9,6 +9,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr
 
 from lms.lms import telemetry
+from lms.lms.permissions import can_author_course
 from lms.lms.ai import (
 	connect,
 	conversation,
@@ -206,6 +207,9 @@ def source_file(document: str, course: str) -> None:
 	if not file_url:
 		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
 	file = frappe.get_doc("File", {"file_url": file_url})
+	# As serve_resource does for lesson files: only a file an author of this course uploaded.
+	if not can_author_course(course, user=file.owner):
+		frappe.throw(_("This document is no longer available."), frappe.DoesNotExistError)
 	# Only a PDF or plain text opens in the browser; anything else is saved, never rendered on the
 	# site, so a file can never run script in the reader's session.
 	inline = _extension(file.file_name) in INLINE_TYPES

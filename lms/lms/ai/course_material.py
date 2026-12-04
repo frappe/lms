@@ -145,6 +145,17 @@ def course_lessons(course: str, document: str) -> list[tuple[str, str, str]]:
 	return lessons
 
 
+def _may_hear(video, course: str) -> bool:
+	"""An uploaded video is read as the system, so only one this course may play: public, or
+	uploaded by one of its authors, as serve_resource allows. A lesson can name any file."""
+	if video.provider != "file":
+		return True
+	from lms.lms.permissions import can_author_course
+
+	file = frappe.db.get_value("File", {"file_url": video.id}, ["is_private", "owner"], as_dict=True)
+	return bool(file) and (not file.is_private or can_author_course(course, user=file.owner))
+
+
 def lesson_text(lesson: str) -> str:
 	"""A lesson as plain text: its title, the words of its blocks, and what is said in its videos.
 	Quizzes and uploaded files carry no words to teach from, so they are left out."""
@@ -157,6 +168,8 @@ def lesson_text(lesson: str) -> str:
 	# The names in a course steer speech recognition: "ERPNext", not "Earp Next".
 	hint = f"{frappe.db.get_value('LMS Course', course, 'title') or ''}: {title}"
 	for video in transcripts.lesson_videos(content, youtube):
+		if not _may_hear(video, course):
+			continue
 		spoken = transcripts.transcript(video, hint)
 		if spoken:
 			parts.append(_("What the video says:") + "\n" + spoken)
