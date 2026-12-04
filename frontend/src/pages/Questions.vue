@@ -60,6 +60,9 @@
 			>
 				{{ value }}
 			</div>
+			<div v-else-if="column.key === 'owner'" class="truncate">
+				{{ authorNames[value as string] }}
+			</div>
 			<div v-else>{{ value }}</div>
 		</template>
 
@@ -108,6 +111,7 @@ import QuestionDialog from '@/components/Quiz/QuestionDialog.vue'
 import { QUESTION_TYPES, questionTypeMeta } from '@/utils/quizQuestion'
 import { htmlToText } from '@/utils/inertHtml'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
+import { getFullNames } from '@/utils/userNames'
 import type {
 	Breadcrumb,
 	ListColumn,
@@ -200,6 +204,22 @@ const questions = createListResource<LmsQuestionListRow>({
 		}))
 	},
 })
+
+const authorNames = ref<Record<string, string>>({})
+
+watch(
+	() => questions.data,
+	async (rows: LmsQuestionListRow[] | null) => {
+		const owners = [...new Set((rows ?? []).map((row) => row.owner))].filter(
+			(owner) => !(owner in authorNames.value)
+		)
+		if (!owners.length) return
+		authorNames.value = {
+			...authorNames.value,
+			...(await getFullNames(owners)),
+		}
+	}
+)
 
 const typeFilterOptions = computed(() => [
 	{ label: __('All types'), value: '' },
