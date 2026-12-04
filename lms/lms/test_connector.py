@@ -52,6 +52,12 @@ class TestConnector(IntegrationTestCase):
 		redirect = frappe.db.get_value("OAuth Client", CLIENT_ID, "redirect_uris")
 		self.assertEqual(redirect, "https://other.example.test/site/callback")
 
+	def test_gateway_client_is_made_on_install_and_on_migrate(self):
+		"""A site that already has Learning gets the client from an update."""
+		hook = "lms.lms.connector.ensure_gateway_client"
+		self.assertIn(hook, frappe.get_hooks("after_install", app_name="lms"))
+		self.assertIn(hook, frappe.get_hooks("after_migrate", app_name="lms"))
+
 	def test_learners_reach_the_mcp_server_when_endpoints_are_blocked(self):
 		learner = frappe.get_doc(
 			{"doctype": "User", "email": "mcp-learner@example.test", "first_name": "Learner"}
