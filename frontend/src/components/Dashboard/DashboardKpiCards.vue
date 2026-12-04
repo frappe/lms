@@ -31,6 +31,12 @@
 				:negative-is-better="kpi.negativeIsBetter"
 				:sparkline="kpi.sparkline"
 			>
+				<!-- NumberCard clips the caption; wrapped so it reads on a phone. -->
+				<template #caption="{ caption }">
+					<span v-if="caption" class="min-w-0 text-ink-gray-6">
+						{{ caption }}
+					</span>
+				</template>
 				<template v-if="$slots[`empty-${kpi.key}`]" #empty>
 					<slot :name="`empty-${kpi.key}`" :kpi="kpi" />
 				</template>
