@@ -216,16 +216,26 @@ function installFullscreenMocks(requestImpl?: (this: Element) => Promise<void>) 
 		})
 }
 
+// A mounted quiz listens for fullscreenchange on the document. One left alive by an
+// earlier test locks itself on the next exit too and takes the focus.
+const mounted: Array<{ unmount: () => void }> = []
+const track = <T extends { unmount: () => void }>(wrapper: T): T => {
+	mounted.push(wrapper)
+	return wrapper
+}
+
 const mountQuiz = (props: Record<string, unknown> = {}) =>
-	mount(Quiz, {
-		props: { quizName: 'QUIZ-ZEN-1', ...props },
-		attachTo: document.body,
-		global: {
-			config: { idPrefix: `zen-quiz-${++mountCounter}` },
-			provide: { $user: { data: { name: 'learner@example.com' } } },
-			mocks: { __: (value: string) => value },
-		},
-	})
+	track(
+		mount(Quiz, {
+			props: { quizName: 'QUIZ-ZEN-1', ...props },
+			attachTo: document.body,
+			global: {
+				config: { idPrefix: `zen-quiz-${++mountCounter}` },
+				provide: { $user: { data: { name: 'learner@example.com' } } },
+				mocks: { __: (value: string) => value },
+			},
+		})
+	)
 
 describe('Quiz Zen Mode Full-Screen Enforcement', () => {
 	beforeEach(() => {
@@ -241,6 +251,7 @@ describe('Quiz Zen Mode Full-Screen Enforcement', () => {
 	})
 
 	afterEach(() => {
+		mounted.splice(0).forEach((wrapper) => wrapper.unmount())
 		vi.useRealTimers()
 		vi.restoreAllMocks()
 		document.body.innerHTML = ''
@@ -422,15 +433,17 @@ describe('Quiz Zen Mode Full-Screen Enforcement', () => {
 		document.body.appendChild(lessonContainer)
 		setFullscreenElement(lessonContainer)
 
-		const wrapper = mount(QuizBlock, {
-			props: { quiz: 'QUIZ-ZEN-1' },
-			attachTo: document.body,
-			global: {
-				config: { idPrefix: `zen-block-${++mountCounter}` },
-				provide: { $user: { data: { name: 'learner@example.com' } } },
-				mocks: { __: (value: string) => value },
-			},
-		})
+		const wrapper = track(
+			mount(QuizBlock, {
+				props: { quiz: 'QUIZ-ZEN-1' },
+				attachTo: document.body,
+				global: {
+					config: { idPrefix: `zen-block-${++mountCounter}` },
+					provide: { $user: { data: { name: 'learner@example.com' } } },
+					mocks: { __: (value: string) => value },
+				},
+			})
+		)
 		await flushPromises()
 
 		const quizComp = wrapper.findComponent(Quiz)
