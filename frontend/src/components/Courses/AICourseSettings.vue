@@ -2,12 +2,6 @@
 	<CourseForm :course="course">
 		<template v-if="ai">
 			<SettingsGroup :title="__('Teaching')" icon="lucide-sparkles">
-				<SettingSwitch
-					:label="__('Start with the AI tutor')"
-					:summary="__('Teaches only what each learner lacks')"
-					:modelValue="Boolean(ai.tutor_first)"
-					@update:modelValue="(on: boolean) => save({ tutor_first: on ? 1 : 0 })"
-				/>
 				<SettingRow
 					:label="__('Key ideas')"
 					:summary="__('Rebuild the plan to use a new number')"

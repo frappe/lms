@@ -79,7 +79,8 @@ def draft(course_name: str) -> str:
 				f"The admin's request, in their words: {course.ai_goal or 'Not given; infer it from the material.'}",
 				f"Admin notes: {course.ai_notes or 'None'}",
 				"Plan for: the people who will take this, practising the situations they will face.",
-				f"Starts with the Lumi tutor: {'Yes' if course.tutor_first else 'No'}",
+				# Every lesson with Lumi is taught in conversation; a reading mode is not built yet.
+				"Starts with the Lumi tutor: Yes",
 				f"Key ideas in the Lesson: {key_idea_count(course)}",
 				"",
 				*material_lines(sources),
