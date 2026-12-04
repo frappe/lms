@@ -103,6 +103,7 @@
 
 <script setup lang="ts">
 import { injectCourseForm } from '@/composables/useRecordForm'
+import { chaptersToCreate } from '@/composables/useCourseDraft'
 import { computed, inject, watch } from 'vue'
 import { createResource } from 'frappe-ui'
 import type {
@@ -172,9 +173,11 @@ watch(
 	{ immediate: true }
 )
 
-// A new course counts the outline being drafted; a saved one, its own.
+// A new course counts the rows it will create, not blank placeholders; a saved
+// one, its own outline.
 const outlineCounts = computed<{ chapters: number; lessons: number }>(() => {
-	const chapters = form?.draftChapters?.value ?? outline.data ?? []
+	const draft = form?.draftChapters?.value
+	const chapters = draft ? chaptersToCreate(draft) : outline.data ?? []
 	const lessons = chapters.reduce(
 		(acc: number, chapter: { lessons?: unknown[] }) =>
 			acc + (chapter.lessons?.length || 0),
