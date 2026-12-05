@@ -118,6 +118,7 @@ class CourseLesson(Document):
 
 	def on_update(self):
 		self.validate_quiz_id()
+		self.restamp_removed_quizzes()
 
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:
@@ -150,6 +151,22 @@ class CourseLesson(Document):
 						"lesson": self.name,
 					},
 				)
+
+	def restamp_removed_quizzes(self):
+		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
+		placed.add(self.quiz_id)
+		stamped = frappe.get_all("LMS Quiz", filters={"lesson": self.name}, pluck="name")
+		for quiz in sorted(set(stamped) - placed):
+			lesson = frappe.db.get_value(
+				"LMS Lesson Assessment",
+				{"parenttype": "Course Lesson", "assessment_type": "LMS Quiz", "assessment_name": quiz},
+				"parent",
+				order_by="instructor_only asc, parent asc",
+			)
+			if not lesson:
+				lesson = frappe.db.get_value("Course Lesson", {"quiz_id": quiz}, "name")
+			if lesson:
+				frappe.db.set_value("LMS Quiz", quiz, {"course": get_lesson_course(lesson), "lesson": lesson})
 
 
 def enqueue_progress_recalculation(course: str):
