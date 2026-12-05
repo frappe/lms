@@ -23,6 +23,7 @@ from frappe.utils import add_to_date, convert_utc_to_system_timezone, get_dateti
 
 from lms.lms.doctype.lms_quiz.lms_quiz import (
 	MAX_VIOLATION_EVENTS,
+	VIOLATION_EVENT_TYPES,
 	_normalise_violation_events,
 	_save_violation_events,
 	get_quiz_violation_logs,
@@ -240,8 +241,15 @@ class TestViolationEventNormalization(unittest.TestCase):
 		with self.assertRaises(frappe.ValidationError):
 			_normalise_violation_events(json.dumps({"eventType": "tab_switch"}))
 
-	def test_all_five_valid_event_types_are_accepted(self):
-		valid_types = ["tab_switch", "no_face", "multiple_faces", "focus_loss", "camera_disconnect"]
+	def test_every_valid_event_type_is_accepted(self):
+		valid_types = [
+			"tab_switch",
+			"no_face",
+			"multiple_faces",
+			"focus_loss",
+			"camera_disconnect",
+			"fullscreen_exit",
+		]
 		events = _normalise(
 			*[
 				{"eventType": t, "severity": "violation", "timestamp": "2026-01-01T00:00:00Z"}
@@ -268,6 +276,12 @@ class TestSaveViolationEventsDB(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.delete("LMS Quiz Violation Log", {"quiz_submission": self.submission.name})
+
+	def test_the_log_lists_every_event_type_the_server_accepts(self):
+		"""Rows are written without document validation, so a type missing from the options is
+		stored, but the row cannot be saved again from Desk."""
+		options = frappe.get_meta("LMS Quiz Violation Log").get_field("event_type").options.split("\n")
+		self.assertCountEqual(options, VIOLATION_EVENT_TYPES)
 
 	def test_timestamp_stored_in_site_timezone(self):
 		_save_violation_events(

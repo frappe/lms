@@ -294,9 +294,7 @@
 									"
 								/>
 								<div class="text-xs font-medium leading-5 text-ink-gray-7">
-									{{
-										violationEventLabels[entry.event_type] || entry.event_type
-									}}
+									{{ violationLabel(entry.event_type) }}
 								</div>
 								<div class="mt-0.5 flex items-center gap-1 text-xs leading-5">
 									<span
@@ -340,8 +338,7 @@
 											:src="safeUrl(entry.frame)"
 											:alt="
 												__('Camera at {0}').format(
-													violationEventLabels[entry.event_type] ||
-														entry.event_type
+													violationLabel(entry.event_type)
 												)
 											"
 											class="w-full rounded-4 border"
@@ -378,6 +375,7 @@ import {
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
+import { violationLabel } from '@/utils/proctoring'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import PageBody from '@/components/Layouts/pages/PageBody.vue'
@@ -455,14 +453,6 @@ const isOpenEnded = computed(() => !!openEndedCheck.data)
 // Said in two places — the header spells it out, the popover carries it on a
 // phone — so it is written once.
 const ownSubmissionNotice = __('You cannot grade your own submission.')
-
-const violationEventLabels = {
-	tab_switch: __('Tab switched'),
-	no_face: __('No face detected'),
-	multiple_faces: __('Multiple faces'),
-	focus_loss: __('Window focus lost'),
-	camera_disconnect: __('Camera disconnected'),
-}
 
 // The submission carries the member's id but not their picture, and the doc
 // lands after this page mounts, so the avatar is fetched once it does. Course
