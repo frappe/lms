@@ -72,6 +72,8 @@ READ_ONLY_ENDPOINTS = (
 	# Redirects to the stored start link.
 	"lms.lms.api.start_live_class",
 	"lms.lms.api.validate_billing_access",
+	# Redirects back to the MCP gateway, stores nothing.
+	"lms.lms.connector.return_to_connector",
 	# Course and batch dashboards: staff reads and file exports, nothing stored.
 	"lms.lms.dashboard.batch.export_batch_analytics",
 	"lms.lms.dashboard.batch.get_batch_analytics_preview",
