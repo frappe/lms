@@ -32,7 +32,9 @@ def is_gateway(url: str) -> bool:
 
 def ensure_gateway_client():
 	"""The public OAuth client the gateway signs users in with. Its only redirect is the gateway,
-	so no other app can receive its codes."""
+	so no other app can receive its codes. With the `mcp` scope its tokens work on the MCP
+	endpoint only, and it lets in desk users and the roles a site lists in Additional MCP Roles,
+	so a learner can connect once the site allows their role."""
 	redirect_uri = f"{gateway_url()}/site/callback"
 	if frappe.db.get_value("OAuth Client", CLIENT_ID, "redirect_uris") == redirect_uri:
 		return
@@ -44,7 +46,10 @@ def ensure_gateway_client():
 		"grant_type": "Authorization Code",
 		"response_type": "Code",
 		"token_endpoint_auth_method": "None",
-		"scopes": "all",
+		"scopes": "mcp",
+		# The site's MCP roles decide who may use it. A role row kept from another scope
+		# would let in that role only.
+		"allowed_roles": [],
 		"skip_authorization": 0,
 	}
 	if frappe.db.exists("OAuth Client", CLIENT_ID):

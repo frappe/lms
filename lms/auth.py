@@ -21,6 +21,8 @@ ALLOWED_PATHS = [
 	"/api/method/frappe.integrations.oauth2.register_client",
 	"/api/method/frappe.integrations.oauth2.revoke_token",
 	# ChatGPT and Claude reach the site's MCP server through the gateway, as the signed-in user.
+	# A user without desk access is offered its document tools only, not the tools that call
+	# methods, and those reads and writes are what frappe.client.* below already allows.
 	"/api/v2/mcp",
 	"/api/method/frappe.www.login.login_via_google",
 	"/api/method/frappe.www.login.login_via_github",
