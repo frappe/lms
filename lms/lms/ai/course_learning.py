@@ -840,6 +840,43 @@ def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
 	doc.save()
 
 
+def remove_lesson(lesson: str) -> None:
+	"""Take a lesson out of the plan, with the quiz drafted for it when nobody has taken it, and its
+	minutes off the course's estimate. Finish stays: every course ends with it."""
+	from lms.lms.ai.course_plan import _delete_quiz
+	from lms.lms.api import delete_lesson
+
+	course, chapter = frappe.db.get_value("Course Lesson", lesson, ["course", "chapter"])
+	outline = learner.Outline(course)
+	if outline.finish() == lesson:
+		frappe.throw(_("Every course ends with Finish, so it cannot be removed."))
+	quiz = outline.quiz(lesson)
+	drafted = quiz if quiz in course_plan.drafted_quizzes(course) else None
+	minutes = cint(outline.block(lesson)[1].get("minutes"))
+	delete_lesson(lesson, chapter)
+	if drafted:
+		_delete_quiz(drafted)
+	if minutes:
+		left = max(0, cint(frappe.db.get_value("LMS Course", course, "estimated_minutes")) - minutes)
+		frappe.db.set_value("LMS Course", course, "estimated_minutes", left)
+
+
+def save_check(lesson: str, title: str, questions: int) -> None:
+	"""Rename a check and set how many of its bank's questions each learner gets. The course keeps
+	the number, so a rebuilt plan asks as many."""
+	course = frappe.db.get_value("Course Lesson", lesson, "course")
+	quiz = learner.Outline(course).quiz(lesson)
+	if not quiz:
+		frappe.throw(_("This lesson has no check."))
+	bank = frappe.db.count("LMS Quiz Question", {"parent": quiz})
+	if not 1 <= questions <= bank:
+		frappe.throw(_("Pick between 1 and {0} questions.").format(bank), title=_("Questions in the Check"))
+	frappe.db.set_value("Course Lesson", lesson, "title", title)
+	# At the bank's size the limit is off: everyone gets every question.
+	frappe.db.set_value("LMS Quiz", quiz, "limit_questions_to", questions if questions < bank else 0)
+	frappe.db.set_value("LMS Course", course, "check_questions", questions)
+
+
 def plan_lessons(course: str) -> list[dict]:
 	"""The Plan tab's lessons: each with its kind, its block and, for a check, its quiz's numbers."""
 	rows = []

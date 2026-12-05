@@ -105,26 +105,53 @@
 					/>
 				</template>
 
-				<p
-					v-else-if="lesson.kind === 'quiz'"
-					class="text-p-base text-ink-gray-7"
-				>
-					{{ __('Its questions are edited in the quiz itself.') }}
-					<router-link
-						:to="{ name: 'QuizForm', params: { quizID: lesson.quiz?.name } }"
-						class="font-medium text-ink-gray-9 underline underline-offset-4"
-					>
-						{{ __('Open the quiz') }}
-					</router-link>
-				</p>
+				<template v-else-if="lesson.kind === 'quiz'">
+					<FormControl
+						v-model="questions"
+						type="number"
+						variant="outline"
+						class="w-full sm:w-44"
+						:min="1"
+						:max="bank"
+						:label="__('Questions each learner gets')"
+						:description="__('Out of {0} in the bank').format(bank)"
+					/>
+					<p class="text-p-base text-ink-gray-7">
+						{{ __('Its questions are edited in the quiz itself.') }}
+						<router-link
+							:to="{ name: 'QuizForm', params: { quizID: lesson.quiz?.name } }"
+							class="font-medium text-ink-gray-9 underline underline-offset-4"
+						>
+							{{ __('Open the quiz') }}
+						</router-link>
+					</p>
+				</template>
+
+				<Button
+					variant="ghost"
+					theme="red"
+					class="-ms-2 self-start sm:hidden"
+					:label="__('Remove lesson')"
+					:loading="removing"
+					@click="confirmRemove"
+				/>
 			</div>
 		</template>
 		<template #actions>
+			<!-- On a phone the actions sit in the header, beside Save: there it goes under the form. -->
+			<Button
+				variant="ghost"
+				theme="red"
+				class="-ms-2 me-auto hidden sm:inline-flex"
+				:label="__('Remove lesson')"
+				:loading="removing"
+				@click="confirmRemove"
+			/>
 			<HeaderButton
 				:label="__('Save')"
 				variant="solid"
 				:loading="saving"
-				:disabled="!title.trim() || tooFewIdeas"
+				:disabled="!title.trim() || tooFewIdeas || badQuestions"
 				@click="save"
 			/>
 		</template>
@@ -136,6 +163,7 @@ import { computed, reactive, ref } from 'vue'
 import { Button, call, FormControl, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import { createDialog } from '@/utils/dialogs'
 
 interface Point {
 	heading: string
@@ -153,6 +181,16 @@ const data = reactive<Record<string, any>>(
 )
 const points = reactive<Point[]>(data.points || [])
 const saving = ref(false)
+const removing = ref(false)
+
+// A check gives each learner some of its bank's questions.
+const bank = computed<number>(() => props.lesson.quiz?.bank || 0)
+const questions = ref<number>(props.lesson.quiz?.questions || 0)
+const badQuestions = computed(
+	() =>
+		props.lesson.kind === 'quiz' &&
+		!(Number(questions.value) >= 1 && Number(questions.value) <= bank.value)
+)
 
 // A textarea is as tall as its text, about 70 characters a line, so none is cut off.
 const rowsFor = (text?: string) =>
@@ -173,16 +211,11 @@ const save = async () => {
 			data.points = points.filter((point) => point.heading.trim())
 		const course =
 			props.lesson.kind === 'quiz'
-				? await call('frappe.client.set_value', {
-						doctype: 'Course Lesson',
-						name: props.lesson.name,
-						fieldname: 'title',
-						value: title.value.trim(),
-				  }).then(() =>
-						call('lms.lms.ai.api.get_ai_course', {
-							course: props.lesson.course,
-						})
-				  )
+				? await call('lms.lms.ai.api.save_ai_check', {
+						lesson: props.lesson.name,
+						title: title.value.trim(),
+						questions: Number(questions.value),
+				  })
 				: await call('lms.lms.ai.api.save_ai_lesson', {
 						lesson: props.lesson.name,
 						title: title.value,
@@ -193,6 +226,42 @@ const save = async () => {
 		toast.error((err as Error).message)
 	} finally {
 		saving.value = false
+	}
+}
+
+// Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
+const confirmRemove = () =>
+	createDialog({
+		title: __('Remove {0}?').format(title.value.trim() || props.lesson.title),
+		message: __(
+			'It leaves the plan, with any progress learners made in it. This cannot be undone.'
+		),
+		actions: [
+			{
+				label: __('Remove'),
+				theme: 'red',
+				variant: 'solid',
+				onClick: async ({ close }: { close: () => void }) => {
+					close()
+					await remove()
+				},
+			},
+		],
+	})
+
+const remove = async () => {
+	removing.value = true
+	try {
+		emit(
+			'saved',
+			await call('lms.lms.ai.api.remove_ai_lesson', {
+				lesson: props.lesson.name,
+			})
+		)
+	} catch (err) {
+		toast.error((err as Error).message)
+	} finally {
+		removing.value = false
 	}
 }
 </script>
