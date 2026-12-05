@@ -34,6 +34,7 @@ class TestKeyIdeas(IntegrationTestCase):
 						"graded_on": ["Corrective action: Names the 45-day plan"],
 					}
 				],
-				"check_questions": ["Where is the manual? Answer: Drive"],
+				# The answer stays out: the brief sits in the learner's own session.
+				"check_questions": ["Where is the manual?"],
 			},
 		)

@@ -7,28 +7,22 @@ import time
 
 import frappe
 from frappe import _
-from frappe.utils import cint
 
-from lms.lms.ai import characters, course_plan, learner, material, one_question, setup
+from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
 
 def open_tutor(
 	course, member: str, title: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
 ):
 	"""Open Lumi's teaching session for a lesson of `course`, with its brief."""
-	from frappe.flow.lib.session import new_session
-
 	if not frappe.db.exists("Flow Agent", setup.TUTOR):
-		# nosemgrep: frappe-setuser - agents are created as the system; the learner is put back in finally
-		frappe.set_user("Administrator")
-		try:
+		with owner.as_system():
 			setup.ensure_agents()
-		finally:
-			# nosemgrep: frappe-setuser - restores the learner after a system step
-			frappe.set_user(member)
 	passages = _idea_passages(course, key_ideas)
-	session = new_session(setup.TUTOR, title=title, approval_mode="Auto-approve")
-	session.chat(
+	return learner_session(
+		setup.TUTOR,
+		title,
+		member,
 		"BRIEF\n"
 		+ json.dumps(
 			{
@@ -49,9 +43,32 @@ def open_tutor(
 				],
 				"what_the_practice_after_this_tests": practice,
 			}
-		)
+		),
 	)
+
+
+def learner_session(agent: str, title: str, member: str, brief: str | None = None):
+	"""A conversation the learner owns but drives only through Learning. It is opened, and its brief
+	sent, as the system: learners hold no create or write on Flow Session, so Flow's own API cannot
+	start or steer one around Learning's checks. Owned by them, they can read it, and Flow runs its
+	tools as them."""
+	from frappe.flow.lib.session import new_session
+
+	with owner.as_system():
+		session = new_session(agent, title=title, approval_mode="Auto-approve")
+		frappe.db.set_value("Flow Session", session.name, "owner", member, update_modified=False)
+		session.owner = member
+		if brief:
+			session.chat(brief)
 	return session
+
+
+def send_reply(session: str, message: str) -> dict:
+	"""The learner's reply, sent as the system once Learning has checked it is theirs to send."""
+	from frappe.flow.api.api import run
+
+	with owner.as_system():
+		return run(session, message)
 
 
 # Each passage handed to Lumi with a key idea is cut to this many characters.
@@ -79,7 +96,8 @@ def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
 
 
 def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
-	"""The role-plays' tasks and rubrics, and each check question with its answer."""
+	"""The role-plays' tasks and rubrics, and the check's questions without their answers: the brief
+	is a message in the learner's own session, which they can read before they take the check."""
 	tests: dict = {}
 	if roleplays:
 		tests["role_plays"] = [
@@ -89,13 +107,9 @@ def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
 			}
 			for content in roleplays
 		]
-	answered = [
-		f"{q.get('question')} Answer: {q['options'][q['answer_index']]}"
-		for q in questions
-		if q.get("options") and 0 <= cint(q.get("answer_index")) < len(q["options"])
-	]
-	if answered:
-		tests["check_questions"] = answered
+	asked = [q.get("question") for q in questions if q.get("question")]
+	if asked:
+		tests["check_questions"] = asked
 	return tests
 
 
@@ -130,8 +144,6 @@ LAST_REPLY_NOTE = (
 
 def roleplay_reply(session: str, message: str) -> dict:
 	"""Send the learner's reply to a role-play, marking their last one so the character closes."""
-	from frappe.flow.api.api import run
-
 	conversation = learner.for_session(session, frappe.session.user, kind="roleplay")
 	if not conversation:
 		frappe.throw(_("This conversation is not one of your role-plays."), frappe.PermissionError)
@@ -147,7 +159,7 @@ def roleplay_reply(session: str, message: str) -> dict:
 		message = message + SYSTEM_NOTE + LAST_REPLY_NOTE
 	elif note := points_note(content, covered_points(session)):
 		message = message + SYSTEM_NOTE + note
-	return run(session, message)
+	return send_reply(session, message)
 
 
 def points_note(content: dict, covered: list[int]) -> str:
@@ -177,8 +189,6 @@ KEEP_GOING_NOTE = (
 
 def lesson_reply(session: str, message: str) -> dict:
 	"""Send the learner's reply in a lesson, with what they saw of a reply that was shortened."""
-	from frappe.flow.api.api import run
-
 	from lms.lms.ai.tools import free_turn_moment
 
 	if not learner.for_session(session, frappe.session.user):
@@ -186,7 +196,7 @@ def lesson_reply(session: str, message: str) -> dict:
 	free_turn_moment(session)
 	if message.strip() == KEEP_GOING:
 		message = KEEP_GOING + SYSTEM_NOTE + KEEP_GOING_NOTE
-	return run(session, one_question.with_what_they_saw(session, message))
+	return send_reply(session, one_question.with_what_they_saw(session, message))
 
 
 def checked_turn(session: str) -> dict:

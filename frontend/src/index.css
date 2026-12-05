@@ -340,8 +340,3 @@ html:is([data-flow-docked], [data-flow-open]) flow-launcher {
 		pointer-events: none;
 	}
 }
-
-/* No textarea shows a resize handle: each one is sized for its text. */
-textarea {
-	resize: none !important;
-}

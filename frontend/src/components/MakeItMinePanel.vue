@@ -135,8 +135,6 @@
 			<AiConnect
 				stacked
 				heading-id="make-it-mine-connect"
-				:embedding-only="ai?.embedding_needs_other_key"
-				:chat-provider="ai?.chat_provider"
 				source="make_it_mine"
 				@connected="start"
 			/>
@@ -265,11 +263,7 @@ const starting = ref(false)
 
 // Lumi writes with the site's AI provider. An admin on a site without one connects it here,
 // goal kept, rather than reading an error about a screen they have never opened.
-type AiStatus = {
-	ready: boolean
-	chat_provider: string | null
-	embedding_needs_other_key: boolean
-}
+type AiStatus = { ready: boolean }
 const ai = ref<AiStatus | null>(null)
 const connectStep = ref(false)
 
@@ -279,7 +273,7 @@ async function aiReady() {
 	return Boolean(ai.value?.ready)
 }
 
-// Also runs after each key: one key can leave search without a model, and the step stays for the second.
+// Also runs after the key is connected, to carry on with the goal.
 async function start() {
 	if (!goal.value.trim() || starting.value) return
 	starting.value = true

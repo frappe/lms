@@ -44,7 +44,18 @@
 					"
 				/>
 				<div class="mt-3 flex items-center justify-between gap-4">
-					<span class="text-p-sm text-ink-gray-6">
+					<span v-if="sources.length" class="text-p-sm text-ink-gray-6">
+						{{ __('Need a starting point?') }}
+						<button
+							type="button"
+							class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
+							:disabled="reading"
+							@click="suggestFromMaterial"
+						>
+							{{ __('Suggest from my material') }}
+						</button>
+					</span>
+					<span v-else class="text-p-sm text-ink-gray-6">
 						{{ __('Say who it is for, and what good looks like') }}
 					</span>
 					<Button
@@ -113,7 +124,7 @@
 					<button
 						type="button"
 						class="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-7 px-3 py-3.5 text-start hover:bg-surface-gray-2"
-						@click="pick('')"
+						@click="writing = true"
 					>
 						<span class="flex-1 text-p-base text-ink-gray-6">{{
 							__('Write your own')
@@ -203,9 +214,12 @@ const load = async () => {
 }
 
 const onSources = (next: MaterialSource[]) => {
+	const first = !sources.value.length && next.length > 0
 	sources.value = next
 	options.value = []
 	if (!next.length && !writing.value) writing.value = true
+	// The first material with nothing typed yet: offer goals from it once it is read.
+	else if (first && writing.value && !goal.value.trim()) suggestFromMaterial()
 }
 
 // While the material is read, look again every two seconds.
@@ -245,6 +259,12 @@ const maybeSuggest = async () => {
 	} finally {
 		suggesting.value = false
 	}
+}
+
+// Asked for after typing: what they wrote stays, for "Write your own" to bring back.
+const suggestFromMaterial = () => {
+	writing.value = false
+	maybeSuggest()
 }
 
 const pick = (outcome: string) => {

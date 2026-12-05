@@ -46,12 +46,12 @@ class TestAITelemetry(BaseTestUtils):
 		self.assertTrue(self._sent("course_published")[0]["built_with_ai"])
 
 	def test_connecting_ai_names_where_it_was_connected_from(self):
-		telemetry.ai_connected("gemini", False, "make_it_mine")
-		telemetry.ai_connected("openai", True, "somewhere-else")
+		telemetry.ai_connected("gemini", "make_it_mine")
+		telemetry.ai_connected("openai", "somewhere-else")
 		sent = self._sent("ai_connected")
 		self.assertEqual(
-			[(e["provider"], e["source"], e["embedding_only"]) for e in sent],
-			[("gemini", "make_it_mine", False), ("openai", "other", True)],
+			[(e["provider"], e["source"]) for e in sent],
+			[("gemini", "make_it_mine"), ("openai", "other")],
 		)
 
 	def test_a_learners_lesson_is_reported_but_not_an_authors_student_view(self):

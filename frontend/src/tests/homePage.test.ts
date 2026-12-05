@@ -301,7 +301,7 @@ describe('StudentHome', () => {
 				meta: 'Not started · 5 lessons',
 				done: false,
 				progress: 0,
-				start_line: 'About 17 minutes · 5 lessons · assigned by Jannat Patel',
+				start_line: 'About 17 minutes · 5 lessons · due Friday',
 				route: { name: 'Lesson', params: { courseName: 'posh' } },
 			},
 		]
@@ -311,7 +311,7 @@ describe('StudentHome', () => {
 		expect(card.props('label')).toBe('Ready when you are')
 		expect(card.props('action')).toBe('Start')
 		expect(card.props('meta')).toBe(
-			'About 17 minutes · 5 lessons · assigned by Jannat Patel',
+			'About 17 minutes · 5 lessons · due Friday',
 		)
 		expect(card.find('[role="progressbar"]').exists()).toBe(false)
 	})
@@ -438,7 +438,9 @@ describe('AdminWelcome', () => {
 			embedding_model: null,
 			ready: false,
 		}
+		user.data = { ...user.data, is_moderator: true }
 		const wrapper = mountWelcome(null)
+		user.data = { full_name: 'Meera Rao', username: 'meera' }
 		expect(wrapper.text()).toContain('Connect an AI provider')
 		expect(wrapper.text()).not.toContain('What do you want to teach?')
 		// The card sits last, after the two ways to teach.
@@ -446,26 +448,12 @@ describe('AdminWelcome', () => {
 		expect(sections.at(-1)).toBe('connect-ai')
 	})
 
-	it('asks for a second key only when the chat provider cannot embed', () => {
-		seeds['lms.lms.ai.api.ai_status'] = {
-			chat_model: 'Claude',
-			chat_provider: 'anthropic',
-			embedding_model: null,
-			ready: false,
-			embedding_needs_other_key: true,
-		}
-		seeds['lms.lms.ai.api.ai_providers'] = [
-			{ name: 'gemini', label: 'Google Gemini', embeds: true },
-			{ name: 'anthropic', label: 'Anthropic', embeds: false },
-		]
+	it('tells a course creator who cannot connect AI to ask their admin', () => {
+		seeds['lms.lms.ai.api.ai_status'] = { chat_model: null, ready: false }
 		const wrapper = mountWelcome(null)
-		expect(wrapper.text()).toContain('One more key, for search')
-		expect(wrapper.text()).toContain('Anthropic has no embedding model')
-		// frappe-ui's select draws its list only when opened, so read the options it was given.
-		const labels = (
-			wrapper.findComponent(AiConnect).vm as any
-		).providerOptions.map((o: { label: string }) => o.label)
-		expect(labels).toContain('Google Gemini')
-		expect(labels).not.toContain('Anthropic')
+		expect(wrapper.findComponent(AiConnect).exists()).toBe(false)
+		expect(wrapper.text()).toContain(
+			'AI is not connected yet. Ask your admin to connect an AI provider.',
+		)
 	})
 })

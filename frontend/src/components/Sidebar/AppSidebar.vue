@@ -43,7 +43,7 @@
 					:active="false"
 					:onClick="() => redirectToLogin()"
 				/>
-				<!-- Raised like the Getting started card below it. -->
+				<!-- Raised, as a card in the sidebar. -->
 				<SidebarCard
 					v-else
 					class="!border-transparent !bg-surface-elevation-2 shadow-sm"

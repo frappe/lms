@@ -246,13 +246,12 @@ def payment_received(payment: str):
 
 
 @tracked
-def ai_connected(provider: str, embedding_only: bool, source: str | None) -> None:
+def ai_connected(provider: str, source: str | None) -> None:
 	"""An admin connected an AI provider, and from where: home, Make it mine or settings."""
 	send(
 		"ai_connected",
-		milestone=not embedding_only,
+		milestone=True,
 		provider=provider,
-		embedding_only=embedding_only,
 		source=source if source in AI_CONNECT_SOURCES else "other",
 	)
 

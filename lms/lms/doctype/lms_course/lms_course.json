@@ -69,7 +69,6 @@
   "source_urls",
   "source_courses",
   "ai_teaching_section",
-  "tutor_first",
   "key_ideas",
   "check_questions",
   "estimated_minutes",
@@ -79,10 +78,6 @@
   "require_acknowledgement",
   "acknowledgement_text",
   "require_sign_off",
-  "ai_audience_section",
-  "assign_everyone",
-  "audience",
-  "due_date",
   "recurrence"
  ],
  "fields": [
@@ -449,13 +444,6 @@
    "label": "Teaching"
   },
   {
-   "default": "1",
-   "description": "Learners first learn with an AI tutor that checks what they know and teaches the gaps. Not graded.",
-   "fieldname": "tutor_first",
-   "fieldtype": "Check",
-   "label": "Start With the AI Tutor"
-  },
-  {
    "default": "7",
    "description": "How many key ideas a lesson with Lumi covers when the plan is built.",
    "fieldname": "key_ideas",
@@ -513,30 +501,6 @@
    "label": "Sign-off in Person"
   },
   {
-   "fieldname": "ai_audience_section",
-   "fieldtype": "Section Break",
-   "label": "Who It Is For"
-  },
-  {
-   "default": "1",
-   "description": "Everyone with an account here is enrolled when it is published.",
-   "fieldname": "assign_everyone",
-   "fieldtype": "Check",
-   "label": "Everyone"
-  },
-  {
-   "depends_on": "eval:!doc.assign_everyone",
-   "fieldname": "audience",
-   "fieldtype": "Table",
-   "label": "People",
-   "options": "LMS Course Audience"
-  },
-  {
-   "fieldname": "due_date",
-   "fieldtype": "Date",
-   "label": "Due Date"
-  },
-  {
    "default": "Once",
    "fieldname": "recurrence",
    "fieldtype": "Select",
@@ -567,7 +531,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-01 14:30:00.000000",
+ "modified": "2026-12-04 21:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",

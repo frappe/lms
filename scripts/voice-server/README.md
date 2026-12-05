@@ -2,7 +2,7 @@
 
 Lumi's voice (Kokoro-82M) and ears (Whisper) run as one small Python server. Frappe Cloud
 cannot host it inside a bench, so it runs on a VM and the site talks to it over HTTPS.
-No GPU is needed: 4 CPUs and 16 GB of memory serve a pilot.
+No GPU is needed: 4 CPUs and 16 GB of memory are enough to start.
 
 ## 1. The machine
 
@@ -19,7 +19,7 @@ sudo -iu lmsvoice bash -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
 
 ```sh
 sudo -iu lmsvoice
-curl -o kokoro_server.py https://raw.githubusercontent.com/frappe/lms/learning-v3-poc/scripts/kokoro_server.py
+curl -o kokoro_server.py https://raw.githubusercontent.com/frappe/lms/develop/scripts/kokoro_server.py
 cat > voice.env <<ENV
 LMS_VOICE_TOKEN=$(openssl rand -hex 24)
 LMS_VOICE_HOST=127.0.0.1
@@ -85,6 +85,6 @@ Whisper, and nothing is billed per use.
 ## Updating
 
 ```sh
-sudo -iu lmsvoice curl -o kokoro_server.py https://raw.githubusercontent.com/frappe/lms/learning-v3-poc/scripts/kokoro_server.py
+sudo -iu lmsvoice curl -o kokoro_server.py https://raw.githubusercontent.com/frappe/lms/develop/scripts/kokoro_server.py
 sudo systemctl restart lms-voice
 ```

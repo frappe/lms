@@ -25,9 +25,9 @@ def _courses(user: str) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Enrollment",
 		filters={"member": user, "member_type": ["!=", STAFF_MEMBER_TYPE]},
-		fields=["course", "progress", "due_date", "passed_on", "modified", "owner"],
+		fields=["course", "progress", "due_date", "passed_on", "modified"],
 	)
-	# Each course's title, length and lesson count, and the authors' names, in one query each.
+	# Each course's title, length and lesson count, in one query each.
 	names = [row.course for row in rows] or [""]
 	courses = {
 		course.name: course
@@ -41,14 +41,6 @@ def _courses(user: str) -> list[dict]:
 			filters={"course": ("in", names)},
 			fields=["course", {"COUNT": "*", "as": "count"}],
 			group_by="course",
-			as_list=True,
-		)
-	)
-	authors = dict(
-		frappe.get_all(
-			"User",
-			{"name": ("in", [row.owner for row in rows] or [""])},
-			["name", "full_name"],
 			as_list=True,
 		)
 	)
@@ -68,8 +60,6 @@ def _courses(user: str) -> list[dict]:
 			meta = _("{0} of {1} lessons").format(done, lessons)
 		if not finished and row.due_date:
 			meta += " · " + _("due {0}").format(_when(row.due_date))
-		# Enrolled by someone else, from the course's Dashboard: they assigned it.
-		assigned_by = row.owner if row.owner != user else None
 		items.append(
 			_item(
 				"Course",
@@ -80,12 +70,7 @@ def _courses(user: str) -> list[dict]:
 				progress=row.progress,
 				summary=_("{0} of {1} lessons").format(done, lessons),
 				due_date=row.due_date,
-				start_line=_start_line(
-					cint(course.estimated_minutes),
-					lessons,
-					assigned_by and authors.get(assigned_by),
-					row.due_date,
-				),
+				start_line=_start_line(cint(course.estimated_minutes), lessons, row.due_date),
 				route=_next_lesson_route(row.course, user),
 			)
 		)
@@ -177,11 +162,10 @@ def _when(date) -> str:
 	return formatdate(date, "d MMM")
 
 
-def _start_line(minutes: int, lessons: int, assigned_by: str | None, due_date) -> str:
+def _start_line(minutes: int, lessons: int, due_date) -> str:
 	bits = [
 		_("About {0} minutes").format(minutes) if minutes else "",
 		_("{0} lessons").format(lessons) if lessons else "",
-		_("assigned by {0}").format(assigned_by) if assigned_by else "",
 		_("due {0}").format(_when(due_date)) if due_date else "",
 	]
 	return " · ".join(bit for bit in bits if bit)
@@ -251,26 +235,50 @@ def _upcoming_batches(limit: int = 3) -> list[dict]:
 
 @frappe.whitelist()
 def admin_home() -> dict:
-	"""The caller's own courses and batches, newest change first, with the draft they touched last."""
+	"""The caller's own courses and batches, newest change first, with the draft they touched last.
+	Someone who runs Learning but teaches nothing sees the site's latest instead (`scope` "site"),
+	so a site with courses never greets its admin as if it were empty."""
+	from lms.lms.permissions import is_learning_admin
+
 	user = frappe.session.user
 	if user == "Guest":
 		return {"items": [], "resume": None}
-	items = [*_made_courses(user), *_made_batches(user)]
+	items = [*_course_items(_taught_by(user, "LMS Course")), *_batch_items(_taught_by(user, "LMS Batch"))]
+	scope = "own"
+	if not any(not item["example"] for item in items) and is_learning_admin(user):
+		site = [*_course_items(_latest("LMS Course")), *_batch_items(_latest("LMS Batch"))]
+		if any(not item["example"] for item in site):
+			examples = {item["name"] for item in items}
+			items = [item for item in site if item["name"] not in examples] + items
+			scope = "site"
 	# Their own work first, newest change first; the examples setup made come after it.
 	items.sort(key=lambda item: item["modified"], reverse=True)
 	items.sort(key=lambda item: item["example"])
 	drafts = [item for item in items if not item["published"] and not item["example"]]
 	return {
 		"items": items,
-		"resume": drafts[0] if drafts else None,
+		"scope": scope,
+		"resume": drafts[0] if scope == "own" and drafts else None,
 		"example": _example_course(),
 	}
 
 
-def _made_courses(user: str) -> list[dict]:
+# How many of the site's latest courses, and of its batches, an admin who teaches none sees.
+SITE_ITEMS = 6
+
+
+def _latest(doctype: str) -> set[str]:
+	"""The site's most recently changed courses or batches, the example setup made left out."""
+	example = demo_course() if doctype == "LMS Course" else demo_batch()
+	filters = {"name": ["!=", example]} if example else {}
+	return set(
+		frappe.get_all(doctype, filters=filters, order_by="modified desc", limit=SITE_ITEMS, pluck="name")
+	)
+
+
+def _course_items(names: set[str]) -> list[dict]:
 	from lms.lms.utils import build_course_details
 
-	names = _taught_by(user, "LMS Course")
 	if not names:
 		return []
 	rows = frappe.get_all(
@@ -312,10 +320,9 @@ def _made_courses(user: str) -> list[dict]:
 	return items
 
 
-def _made_batches(user: str) -> list[dict]:
+def _batch_items(names: set[str]) -> list[dict]:
 	from lms.lms.utils import BATCH_CARD_FIELDS, get_batch_card_details
 
-	names = _taught_by(user, "LMS Batch")
 	if not names:
 		return []
 	rows = frappe.get_all(

@@ -62,8 +62,13 @@ class TestHome(BaseTestUtils):
 		self.assertEqual(self._spot(row["route"]), ("Lesson", 2, 1))
 
 	def test_a_course_belongs_to_its_instructor_not_whoever_saved_it(self):
-		frappe.set_user("Administrator")
-		self.assertNotIn(self.course, [item["name"] for item in home.admin_home()["items"]])
+		# A moderator who teaches a course of their own sees their own work, not the site's.
+		moderator = self._create_user("home-moderator@example.com", "Home", "Moderator", ["Moderator"]).name
+		self._create_course("Home Moderator Course", instructor=moderator)
+		frappe.set_user(moderator)
+		state = home.admin_home()
+		self.assertEqual(state["scope"], "own")
+		self.assertNotIn(self.course, [item["name"] for item in state["items"]])
 		frappe.set_user(self.instructor)
 		made = {item["name"]: item for item in home.admin_home()["items"]}
 		self.assertIn(self.course, made)
@@ -103,17 +108,13 @@ class TestHome(BaseTestUtils):
 		for key in ("title", "lessons", "enrollments", "instructors"):
 			self.assertIn(key, card)
 
-	def test_an_assigned_course_says_what_it_asks_and_who_asks(self):
+	def test_an_assigned_course_says_what_it_asks(self):
 		frappe.db.set_value("LMS Course", self.course, "estimated_minutes", 17)
 		enrollment = self._create_enrollment(self.learner, self.course)
 		enrollment.db_set("due_date", frappe.utils.add_days(frappe.utils.nowdate(), 30))
-		# The instructor enrolled the learner from the course's Dashboard.
-		enrollment.db_set("owner", self.instructor)
 		frappe.set_user(self.learner)
 		row = next(item for item in home.my_learning_home() if item["title"] == "Home Test Course")
-		self.assertRegex(
-			row["start_line"], r"^About 17 minutes · 2 lessons · assigned by Home Instructor · due "
-		)
+		self.assertRegex(row["start_line"], r"^About 17 minutes · 2 lessons · due ")
 		self.assertIn("due", row["meta"])
 
 	def test_the_authors_own_student_view_is_not_on_their_home(self):

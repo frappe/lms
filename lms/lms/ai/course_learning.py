@@ -240,12 +240,12 @@ def _open_tutor(enrollment, lesson: str, data: dict):
 
 
 def _open_roleplay(enrollment, lesson: str, data: dict):
-	from frappe.flow.lib.session import new_session
-
-	title = frappe.db.get_value("Course Lesson", lesson, "title")
-	session = new_session(setup.ROLE_PLAY, title=title, approval_mode="Auto-approve")
-	session.chat(conversation.roleplay_brief(data, situations.recall(enrollment)))
-	return session
+	return conversation.learner_session(
+		setup.ROLE_PLAY,
+		frappe.db.get_value("Course Lesson", lesson, "title"),
+		enrollment.member,
+		conversation.roleplay_brief(data, situations.recall(enrollment)),
+	)
 
 
 def _practice_tests(course: str) -> dict:
@@ -483,13 +483,11 @@ def _course_quizzes(course: str) -> list[str]:
 
 def tutor_session(course: str) -> str:
 	"""The learner's question-and-answer chat about the course, kept across visits."""
-	from frappe.flow.lib.session import new_session
-
 	enrollment = get_enrollment(course)
 	if enrollment.tutor_session and frappe.db.exists("Flow Session", enrollment.tutor_session):
 		return enrollment.tutor_session
 	title = frappe.db.get_value("LMS Course", course, "title")
-	session = new_session(setup.QUERIES, title=title, approval_mode="Auto-approve")
+	session = conversation.learner_session(setup.QUERIES, title, enrollment.member)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_session", session.name)
 	return session.name
 

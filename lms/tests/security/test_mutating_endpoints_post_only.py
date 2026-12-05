@@ -108,7 +108,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission",
 	"lms.lms.email_account.get_email_account",
 	"lms.lms.email_account.get_email_accounts",
-	"lms.lms.onboarding.get_first_course",
 	"lms.lms.onboarding.get_setup_state",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
@@ -144,7 +143,6 @@ READ_ONLY_ENDPOINTS = (
 	# cited document from a link, so it must stay a GET.
 	"lms.lms.ai.api.ai_course_summary",
 	"lms.lms.ai.api.ai_providers",
-	"lms.lms.ai.api.ai_status",
 	"lms.lms.ai.api.course_learner_summary",
 	"lms.lms.ai.api.example_content",
 	"lms.lms.ai.api.found_material",

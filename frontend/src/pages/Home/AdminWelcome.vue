@@ -177,19 +177,35 @@
 		</section>
 
 		<AiConnect
-			v-if="aiStatus.data && !aiStatus.data.ready"
+			v-if="aiStatus.data && !aiStatus.data.ready && canConnectAi"
 			id="connect-ai"
 			ref="setupCard"
-			:embedding-only="aiStatus.data.embedding_needs_other_key"
-			:chat-provider="aiStatus.data.chat_provider"
 			source="home"
 			:flash="flash && !aiStatus.data.ready"
 			@connected="aiStatus.reload()"
 		/>
+		<p
+			v-else-if="aiStatus.data && !aiStatus.data.ready"
+			id="connect-ai"
+			ref="setupNote"
+			:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
+			class="rounded-6 bg-surface-gray-1 px-5 py-4 text-p-base text-ink-gray-7"
+		>
+			{{
+				__('AI is not connected yet. Ask your admin to connect an AI provider.')
+			}}
+		</p>
 	</div>
 </template>
 <script setup lang="ts">
-import { inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+	computed,
+	inject,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, call, createResource, Textarea, toast } from 'frappe-ui'
 import { greeting } from '@/pages/Home/greeting'
@@ -208,6 +224,10 @@ type Example = {
 const props = defineProps<{ example?: Example | null }>()
 
 const user = inject<any>('$user')
+// lms.lms.ai.api.connect_ai checks the same: Learning admins connect AI.
+const canConnectAi = computed(() =>
+	Boolean(user.data?.is_moderator || user.data?.is_system_manager)
+)
 const router = useRouter()
 
 const text = ref('')
@@ -255,13 +275,16 @@ const writeCourse = () => router.push({ name: 'NewCourse' })
 
 const composer = ref<HTMLElement | null>(null)
 const setupCard = ref<{ $el: HTMLElement } | null>(null)
+const setupNote = ref<HTMLElement | null>(null)
 const flash = ref(false)
 
 // Build it with Lumi on its card takes the person to the composer: scroll there, light it up
 // for a moment, put the cursor in the box. Without a model yet, it leads to the card that
 // connects one instead.
 const pick = () => {
-	const target = aiStatus.data?.ready ? composer.value : setupCard.value?.$el
+	const target = aiStatus.data?.ready
+		? composer.value
+		: setupCard.value?.$el || setupNote.value
 	target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 	flash.value = true
 	setTimeout(() => (flash.value = false), 1200)
