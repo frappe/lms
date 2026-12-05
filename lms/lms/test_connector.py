@@ -75,6 +75,15 @@ class TestConnector(IntegrationTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				authenticate()
 
+	def test_an_expired_token_gets_past_the_list_to_the_mcp_address(self):
+		"""With an expired token the request is a guest's. Stopped by the list it would get a 403.
+		Past it, Frappe answers 401, which is what makes the gateway refresh the token."""
+		frappe.local.form_dict = frappe._dict()
+
+		with patch.dict(frappe.conf, {"block_endpoints": 1}), self.set_user("Guest"):
+			set_request(method="POST", path="/api/v2/mcp")
+			authenticate()
+
 	def test_a_learner_on_mcp_is_offered_no_tools_that_call_methods(self):
 		"""`block_endpoints` limits the methods a learner may call. The MCP path is open to them
 		because it offers them documents only, which the list already allows through frappe.client."""
