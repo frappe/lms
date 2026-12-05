@@ -222,6 +222,17 @@ class TestSyncLessonAssessments(BaseTestUtils):
 			{"course": self.course.name, "lesson": lesson.name},
 		)
 
+	def test_removing_the_original_quiz_placement_restamps_the_remaining_lesson(self):
+		content = _editorjs(_quiz_block(self.quiz_a.name))
+		original = self._lesson("Original quiz placement", content=content)
+		remaining = self._lesson("Remaining quiz placement", content=content)
+		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), original.name)
+
+		original.content = _editorjs()
+		original.save()
+
+		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), remaining.name)
+
 	def test_a_quiz_block_naming_a_missing_quiz_is_still_refused(self):
 		"""Unchanged pre-existing behaviour: save_lesson_details_in_quiz owns this error."""
 		content = _editorjs(_quiz_block(f"missing-quiz-{self.hash}"))
