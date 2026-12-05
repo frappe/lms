@@ -62,6 +62,8 @@ const mountPlan = async () => {
 				AddMaterialMenu: true,
 				MaterialList: true,
 				AILessonDialog: true,
+				CategoryField: true,
+				RichTextField: true,
 			},
 		},
 	})
