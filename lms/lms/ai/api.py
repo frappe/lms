@@ -6,7 +6,7 @@ import os
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 
 from lms.lms import telemetry
 from lms.lms.ai import (
@@ -545,4 +545,25 @@ def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> d
 	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
 	_require_builder(course)
 	course_learning.save_lesson_block(lesson, title, frappe.parse_json(data))
+	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_ai_check(lesson: str, title: str, questions: int) -> dict:
+	"""Rename a check and set how many questions each learner gets, from the Plan tab."""
+	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
+	_require_builder(course)
+	title = cstr(title).strip()
+	if not title:
+		frappe.throw(_("A lesson needs a title."), title=_("Missing Title"))
+	course_learning.save_check(lesson, title, cint(questions))
+	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_ai_lesson(lesson: str) -> dict:
+	"""Take a lesson out of the plan, from the Plan tab."""
+	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
+	_require_builder(course)
+	course_learning.remove_lesson(lesson)
 	return get_ai_course(course)

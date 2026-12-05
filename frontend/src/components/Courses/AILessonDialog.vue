@@ -89,7 +89,6 @@
 						v-model="data.pass_mark"
 						type="number"
 						variant="outline"
-						class="sm:w-32"
 						:label="__('Pass at')"
 					/>
 				</template>
@@ -105,18 +104,26 @@
 					/>
 				</template>
 
-				<p
-					v-else-if="lesson.kind === 'quiz'"
-					class="text-p-base text-ink-gray-7"
-				>
-					{{ __('Its questions are edited in the quiz itself.') }}
-					<router-link
-						:to="{ name: 'QuizForm', params: { quizID: lesson.quiz?.name } }"
-						class="font-medium text-ink-gray-9 underline underline-offset-4"
-					>
-						{{ __('Open the quiz') }}
-					</router-link>
-				</p>
+				<template v-else-if="lesson.kind === 'quiz'">
+					<FormControl
+						v-model="questions"
+						type="number"
+						variant="outline"
+						:min="1"
+						:max="bank"
+						:label="__('Questions each learner gets')"
+						:description="__('Out of {0} in the bank').format(bank)"
+					/>
+					<p class="text-p-base text-ink-gray-7">
+						{{ __('Its questions are edited in the quiz itself.') }}
+						<router-link
+							:to="{ name: 'QuizForm', params: { quizID: lesson.quiz?.name } }"
+							class="font-medium text-ink-gray-9 underline underline-offset-4"
+						>
+							{{ __('Open the quiz') }}
+						</router-link>
+					</p>
+				</template>
 			</div>
 		</template>
 		<template #actions>
@@ -124,7 +131,7 @@
 				:label="__('Save')"
 				variant="solid"
 				:loading="saving"
-				:disabled="!title.trim() || tooFewIdeas"
+				:disabled="!title.trim() || tooFewIdeas || badQuestions"
 				@click="save"
 			/>
 		</template>
@@ -154,6 +161,15 @@ const data = reactive<Record<string, any>>(
 const points = reactive<Point[]>(data.points || [])
 const saving = ref(false)
 
+// A check gives each learner some of its bank's questions.
+const bank = computed<number>(() => props.lesson.quiz?.bank || 0)
+const questions = ref<number>(props.lesson.quiz?.questions || 0)
+const badQuestions = computed(
+	() =>
+		props.lesson.kind === 'quiz' &&
+		!(Number(questions.value) >= 1 && Number(questions.value) <= bank.value)
+)
+
 // A textarea is as tall as its text, about 70 characters a line, so none is cut off.
 const rowsFor = (text?: string) =>
 	Math.min(10, Math.max(2, Math.ceil((text || '').length / 70) + 1))
@@ -173,16 +189,11 @@ const save = async () => {
 			data.points = points.filter((point) => point.heading.trim())
 		const course =
 			props.lesson.kind === 'quiz'
-				? await call('frappe.client.set_value', {
-						doctype: 'Course Lesson',
-						name: props.lesson.name,
-						fieldname: 'title',
-						value: title.value.trim(),
-				  }).then(() =>
-						call('lms.lms.ai.api.get_ai_course', {
-							course: props.lesson.course,
-						})
-				  )
+				? await call('lms.lms.ai.api.save_ai_check', {
+						lesson: props.lesson.name,
+						title: title.value.trim(),
+						questions: Number(questions.value),
+				  })
 				: await call('lms.lms.ai.api.save_ai_lesson', {
 						lesson: props.lesson.name,
 						title: title.value,

@@ -104,16 +104,34 @@
 											{{ subtitleOf(lesson) }}
 										</div>
 									</div>
-									<Button
+									<div
 										v-if="lesson.kind !== 'finish'"
-										variant="ghost"
-										:label="__('Change')"
-										@click="change(lesson)"
+										class="flex shrink-0 items-center gap-1"
 									>
-										<template #prefix>
-											<span class="lucide-pencil size-4 text-ink-gray-7" />
-										</template>
-									</Button>
+										<Tooltip :text="__('Change')">
+											<Button
+												variant="ghost"
+												:aria-label="__('Change {0}').format(lesson.title)"
+												@click="change(lesson)"
+											>
+												<template #icon>
+													<span class="lucide-pencil size-4 text-ink-gray-7" />
+												</template>
+											</Button>
+										</Tooltip>
+										<Tooltip :text="__('Remove')">
+											<Button
+												variant="ghost"
+												:aria-label="__('Remove {0}').format(lesson.title)"
+												:loading="removing === lesson.name"
+												@click="confirmRemove(lesson)"
+											>
+												<template #icon>
+													<span class="lucide-trash-2 size-4 text-ink-red-5" />
+												</template>
+											</Button>
+										</Tooltip>
+									</div>
 								</div>
 								<ol
 									v-if="lesson.kind === 'lumi' && lesson.data?.points?.length"
@@ -212,7 +230,14 @@ import {
 	useTemplateRef,
 	watch,
 } from 'vue'
-import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import {
+	Button,
+	call,
+	FormControl,
+	LoadingIndicator,
+	toast,
+	Tooltip,
+} from 'frappe-ui'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
@@ -220,6 +245,7 @@ import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
 import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
+import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
@@ -388,6 +414,39 @@ const rebuild = async () => {
 
 const change = (lesson: Record<string, any>) => {
 	editing.value = lesson
+}
+
+// Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
+const removing = ref<string | null>(null)
+const confirmRemove = (lesson: Record<string, any>) =>
+	createDialog({
+		title: __('Remove {0}?').format(lesson.title),
+		message: __(
+			'It leaves the plan, with any progress learners made in it. This cannot be undone.'
+		),
+		actions: [
+			{
+				label: __('Remove'),
+				theme: 'red',
+				variant: 'solid',
+				onClick: async ({ close }: { close: () => void }) => {
+					close()
+					await remove(lesson.name)
+				},
+			},
+		],
+	})
+
+const remove = async (lesson: string) => {
+	removing.value = lesson
+	try {
+		ai.value = await call('lms.lms.ai.api.remove_ai_lesson', { lesson })
+		props.course.reload()
+	} catch (err) {
+		toast.error((err as Error).message)
+	} finally {
+		removing.value = null
+	}
 }
 
 const onSaved = (next: Record<string, any>) => {
