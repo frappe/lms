@@ -126,27 +126,9 @@
 						</router-link>
 					</p>
 				</template>
-
-				<Button
-					variant="ghost"
-					theme="red"
-					class="-ms-2 self-start sm:hidden"
-					:label="__('Remove lesson')"
-					:loading="removing"
-					@click="confirmRemove"
-				/>
 			</div>
 		</template>
 		<template #actions>
-			<!-- On a phone the actions sit in the header, beside Save: there it goes under the form. -->
-			<Button
-				variant="ghost"
-				theme="red"
-				class="-ms-2 me-auto hidden sm:inline-flex"
-				:label="__('Remove lesson')"
-				:loading="removing"
-				@click="confirmRemove"
-			/>
 			<HeaderButton
 				:label="__('Save')"
 				variant="solid"
@@ -163,7 +145,6 @@ import { computed, reactive, ref } from 'vue'
 import { Button, call, FormControl, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
-import { createDialog } from '@/utils/dialogs'
 
 interface Point {
 	heading: string
@@ -181,7 +162,6 @@ const data = reactive<Record<string, any>>(
 )
 const points = reactive<Point[]>(data.points || [])
 const saving = ref(false)
-const removing = ref(false)
 
 // A check gives each learner some of its bank's questions.
 const bank = computed<number>(() => props.lesson.quiz?.bank || 0)
@@ -226,42 +206,6 @@ const save = async () => {
 		toast.error((err as Error).message)
 	} finally {
 		saving.value = false
-	}
-}
-
-// Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
-const confirmRemove = () =>
-	createDialog({
-		title: __('Remove {0}?').format(title.value.trim() || props.lesson.title),
-		message: __(
-			'It leaves the plan, with any progress learners made in it. This cannot be undone.'
-		),
-		actions: [
-			{
-				label: __('Remove'),
-				theme: 'red',
-				variant: 'solid',
-				onClick: async ({ close }: { close: () => void }) => {
-					close()
-					await remove()
-				},
-			},
-		],
-	})
-
-const remove = async () => {
-	removing.value = true
-	try {
-		emit(
-			'saved',
-			await call('lms.lms.ai.api.remove_ai_lesson', {
-				lesson: props.lesson.name,
-			})
-		)
-	} catch (err) {
-		toast.error((err as Error).message)
-	} finally {
-		removing.value = false
 	}
 }
 </script>

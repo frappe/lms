@@ -1,12 +1,10 @@
 /**
- * From the Plan tab's Change dialog an author sets how many questions a check gives each learner,
- * and removes a lesson after confirming.
+ * From the Plan tab's Change dialog an author sets how many questions a check gives each learner.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const calls = vi.hoisted(() => [] as [string, any][])
-const dialogs = vi.hoisted(() => [] as any[])
 
 vi.mock('frappe-ui', () => ({
 	call: vi.fn(async (method: string, args: any) => {
@@ -36,9 +34,6 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 		emits: ['click'],
 		template: '<button :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>',
 	},
-}))
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: (options: any) => dialogs.push(options),
 }))
 
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
@@ -80,16 +75,5 @@ describe('Change dialog on the Plan tab', () => {
 		const wrapper = mountDialog()
 		await wrapper.find('input[value="5"]').setValue('17')
 		expect(buttonNamed(wrapper, 'Save').attributes('disabled')).toBeDefined()
-	})
-
-	it('removes the lesson only once the author confirms', async () => {
-		calls.length = 0
-		const wrapper = mountDialog()
-		await buttonNamed(wrapper, 'Remove lesson').trigger('click')
-		expect(calls).toEqual([])
-		await dialogs.at(-1).actions[0].onClick({ close: () => {} })
-		await flushPromises()
-		expect(calls).toEqual([['lms.lms.ai.api.remove_ai_lesson', { lesson: 'L3' }]])
-		expect(wrapper.emitted('saved')).toHaveLength(1)
 	})
 })
