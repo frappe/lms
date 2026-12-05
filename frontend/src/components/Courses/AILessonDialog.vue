@@ -89,7 +89,6 @@
 						v-model="data.pass_mark"
 						type="number"
 						variant="outline"
-						class="sm:w-32"
 						:label="__('Pass at')"
 					/>
 				</template>
@@ -110,7 +109,6 @@
 						v-model="questions"
 						type="number"
 						variant="outline"
-						class="w-full sm:w-44"
 						:min="1"
 						:max="bank"
 						:label="__('Questions each learner gets')"
