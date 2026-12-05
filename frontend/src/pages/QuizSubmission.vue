@@ -362,18 +362,9 @@ import {
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
-<<<<<<< HEAD
+import { violationLabel } from '@/utils/proctoring'
 import PageHeader from '@/components/Layouts/PageHeader.vue'
 import PageBody from '@/components/Layouts/PageBody.vue'
-=======
-import { violationLabel } from '@/utils/proctoring'
-import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
-import PageBody from '@/components/Layouts/pages/PageBody.vue'
-import SkeletonLoader from '@/components/SkeletonLoader.vue'
-import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
-import { useLoadingAnnouncement } from '@/utils/a11y'
->>>>>>> f8d9568 (refactor(quiz): the submission page takes its event names from the shared list)
 import HeaderButton from '@/components/HeaderButton.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import {
