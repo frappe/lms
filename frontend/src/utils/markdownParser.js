@@ -136,19 +136,51 @@ export class Markdown {
 			return
 		}
 
-		if (pastedText && this._looksLikeMarkdown(pastedText)) {
+		if (pastedText && this._looksLikeBlockMarkdown(pastedText)) {
 			event.preventDefault()
 			event.stopPropagation()
 			event.stopImmediatePropagation()
 
 			this._insertMarkdownAsBlocks(pastedText)
+		} else if (
+			/<sub>[^<\n]+<\/sub>|(?<![\\~])~~[^~\n]+~~(?!~)|(?<![\\~])~[^~\s]+~(?!~)/i.test(
+				pastedText
+			)
+		) {
+			this._pasteInlineMarkdown(event, pastedText)
 		}
 	}
 
-	_looksLikeMarkdown(text) {
+	_pasteInlineMarkdown(event, text) {
+		const selection = window.getSelection()
+		if (!selection?.rangeCount) return
+
+		const range = selection.getRangeAt(0)
+		if (!this.wrapper.contains(range.commonAncestorContainer)) return
+
+		event.preventDefault()
+		event.stopPropagation()
+		event.stopImmediatePropagation()
+
+		const html = text
+			.split(/\r?\n/)
+			.map((line) => this._parseInlineMarkdown(line))
+			.join('<br>')
+		const fragment = range.createContextualFragment(
+			sanitizeAt('rich', html)
+		)
+		const last = fragment.lastChild
+		if (!last) return
+
+		range.deleteContents()
+		range.insertNode(fragment)
+		range.setStartAfter(last)
+		range.collapse(true)
+	}
+
+	_looksLikeBlockMarkdown(text) {
 		const markdownPatterns = [
 			/^#{1,6}\s+/m,
-			/<sub>[^<\n]+<\/sub>|(?<![\\~])~~[^~\n]+~~(?!~)|(?<![\\~])~[^~\s]+~(?!~)/i,
 			/^[\-\*]\s+/m,
 			/^\d+\.\s+/m,
 			/```[\s\S]*```/,
@@ -481,8 +513,8 @@ export class Markdown {
 		}
 
 		const rules = [
-			[/(?<![\\*])\*\*([^*\n]+)\*\*$/, 'b'],
-			[/(?<![\\*])\*([^*\n]+)\*$/, 'i'],
+			[/(?<![\\*\w])\*\*((?!\s)[^*\n]+(?<!\s))\*\*$/, 'b'],
+			[/(?<![\\*\w])\*((?!\s)[^*\n]+(?<!\s))\*$/, 'i'],
 			[/(?<![\\\w_])_([^_\n]+)_$/, 'i'],
 			[/(?<![\\~])~~([^~\n]+)~~$/, 's'],
 			[/(?<![\\~])~([^~\s]+)~$/, 'sub'],
