@@ -24,7 +24,6 @@ from lms.lms.lesson_assessments import lesson_assessment_rows
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
-	can_author_assessment,
 	can_author_course,
 	courses_authored_by_each,
 	get_locked_lessons,
@@ -110,6 +109,7 @@ class CourseLesson(Document):
 
 	def on_update(self):
 		self.validate_quiz_id()
+		self.restamp_removed_quizzes()
 
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:
@@ -143,6 +143,22 @@ class CourseLesson(Document):
 					},
 				)
 
+	def restamp_removed_quizzes(self):
+		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
+		placed.add(self.quiz_id)
+		stamped = frappe.get_all("LMS Quiz", filters={"lesson": self.name}, pluck="name")
+		for quiz in sorted(set(stamped) - placed):
+			lesson = frappe.db.get_value(
+				"LMS Lesson Assessment",
+				{"parenttype": "Course Lesson", "assessment_type": "LMS Quiz", "assessment_name": quiz},
+				"parent",
+				order_by="instructor_only asc, parent asc",
+			)
+			if not lesson:
+				lesson = frappe.db.get_value("Course Lesson", {"quiz_id": quiz}, "name")
+			if lesson:
+				frappe.db.set_value("LMS Quiz", quiz, {"course": get_lesson_course(lesson), "lesson": lesson})
+
 
 def enqueue_progress_recalculation(course: str):
 	members = frappe.get_all("LMS Enrollment", filters={"course": course}, pluck="member")
@@ -167,10 +183,7 @@ def recalculate_progress(course: str, members: list[str]):
 
 
 def may_restamp_quiz(quiz: str, lesson: str) -> bool:
-	"""Placing a quiz grants use only, so a lesson moves another author's quiz stamp
-	only when that stamp no longer names a lesson placing it."""
-	if can_author_assessment("LMS Quiz", quiz):
-		return True
+	"""Keep the existing quiz stamp while its lesson still places the quiz."""
 	stamped = frappe.db.get_value("LMS Quiz", quiz, "lesson")
 	if not stamped or stamped == lesson:
 		return True
