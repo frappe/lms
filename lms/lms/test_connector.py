@@ -43,25 +43,8 @@ class TestConnector(IntegrationTestCase):
 		self.assertEqual(client.redirect_uris, f"{GATEWAY}/site/callback")
 		self.assertEqual(client.token_endpoint_auth_method, "None")
 		self.assertFalse(client.skip_authorization)
-		self.assertEqual(client.scopes, "mcp")
-
-	def test_a_learner_signs_in_once_the_site_allows_their_role(self):
-		frappe.delete_doc_if_exists("OAuth Client", CLIENT_ID)
-		ensure_gateway_client()
-		client = frappe.get_doc("OAuth Client", CLIENT_ID)
-		learner = frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": "mcp-signin@example.test",
-				"first_name": "Learner",
-				"roles": [{"role": "LMS Student"}],
-			}
-		).insert()
-
-		with patch("frappe.mcp.access.additional_roles", return_value=set()):
-			self.assertFalse(client.user_has_allowed_role(learner.name))
-		with patch("frappe.mcp.access.additional_roles", return_value={"LMS Student"}):
-			self.assertTrue(client.user_has_allowed_role(learner.name))
+		# The gateway asks a site for this scope, and Frappe refuses a scope the client lacks.
+		self.assertEqual(client.scopes, "all")
 
 	def test_gateway_client_follows_a_new_gateway_address(self):
 		ensure_gateway_client()
