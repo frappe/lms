@@ -55,6 +55,17 @@ class TestPlanEdits(BaseTestUtils):
 		quiz = learner.Outline(self.course).quiz(self.check["name"])
 		self.assertEqual(frappe.db.get_value("LMS Quiz", quiz, "total_marks"), 1)
 
+	def test_a_quiz_not_drafted_for_the_course_keeps_its_own_permissions(self):
+		quiz = learner.Outline(self.course).quiz(self.check["name"])
+		frappe.db.set_value("LMS Quiz", quiz, "drafted_for_course", None)
+		other = self._create_user("plan.coauthor@example.com", "Plan", "Coauthor", ["LMS Student"])
+		frappe.set_user(other.name)
+		self.assertRaises(
+			frappe.PermissionError, course_learning.save_check, self.check["name"], "Exit check", 1
+		)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("LMS Quiz", quiz, "limit_questions_to"), 0)
+
 	def test_the_whole_bank_turns_the_limit_off(self):
 		course_learning.save_check(self.check["name"], "Exit check", 2)
 		quiz = learner.Outline(self.course).quiz(self.check["name"])

@@ -883,9 +883,11 @@ def save_check(lesson: str, title: str, questions: int) -> None:
 	doc = frappe.get_doc("LMS Quiz", quiz)
 	# At the bank's size the limit is off: everyone gets every question.
 	doc.limit_questions_to = questions if questions < bank else 0
-	# Saved as a document, so the quiz's total marks follow the new number.
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller is a builder of the course; the quiz was drafted for it as the system
-	doc.save(ignore_permissions=True)
+	# Saved as a document, so the quiz's total marks follow the new number. A quiz the plan drafted
+	# for this course belongs to the system; any other quiz is saved as the caller may.
+	drafted = doc.drafted_for_course == course
+	# nosemgrep: lms-unjustified-ignore-permissions - only a quiz drafted for this course, whose builder the caller is
+	doc.save(ignore_permissions=drafted)
 	frappe.db.set_value("LMS Course", course, "check_questions", questions)
 
 
