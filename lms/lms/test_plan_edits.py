@@ -85,3 +85,13 @@ class TestPlanEdits(BaseTestUtils):
 		frappe.set_user(learner_user.name)
 		self.assertRaises(frappe.PermissionError, api.remove_ai_lesson, self.lumi["name"])
 		self.assertRaises(frappe.PermissionError, api.save_ai_check, self.check["name"], "x", 1)
+
+	def test_the_plan_sets_the_courses_category(self):
+		if not frappe.db.exists("LMS Category", "Safety"):
+			frappe.get_doc({"doctype": "LMS Category", "category": "Safety"}).insert()
+		self.assertEqual(api.save_ai_course(self.course, {"category": "Safety"})["category"], "Safety")
+		self.assertRaises(frappe.LinkValidationError, api.save_ai_course, self.course, {"category": "Nope"})
+
+	def test_the_plan_sets_the_about_text(self):
+		saved = api.save_ai_course(self.course, {"description": "<p>Who it is for.</p>"})
+		self.assertEqual(saved["description"], "<p>Who it is for.</p>")

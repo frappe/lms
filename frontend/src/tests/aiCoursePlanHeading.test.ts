@@ -54,6 +54,8 @@ describe('AI course Plan tab headings', () => {
 					AddMaterialMenu: true,
 					MaterialList: true,
 					AILessonDialog: true,
+					CategoryField: true,
+					RichTextField: true,
 				},
 			},
 		})
