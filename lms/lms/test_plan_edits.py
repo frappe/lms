@@ -87,8 +87,7 @@ class TestPlanEdits(BaseTestUtils):
 		self.assertRaises(frappe.PermissionError, api.save_ai_check, self.check["name"], "x", 1)
 
 	def test_the_plan_sets_the_courses_category(self):
-		if not frappe.db.exists("LMS Category", "Safety"):
-			frappe.get_doc({"doctype": "LMS Category", "category": "Safety"}).insert()
+		frappe.get_doc({"doctype": "LMS Category", "category": "Safety"}).insert(ignore_if_duplicate=True)
 		self.assertEqual(api.save_ai_course(self.course, {"category": "Safety"})["category"], "Safety")
 		self.assertRaises(frappe.LinkValidationError, api.save_ai_course, self.course, {"category": "Nope"})
 
