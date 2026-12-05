@@ -43,6 +43,25 @@ class TestConnector(IntegrationTestCase):
 		self.assertEqual(client.redirect_uris, f"{GATEWAY}/site/callback")
 		self.assertEqual(client.token_endpoint_auth_method, "None")
 		self.assertFalse(client.skip_authorization)
+		self.assertEqual(client.scopes, "mcp")
+
+	def test_a_learner_signs_in_once_the_site_allows_their_role(self):
+		frappe.delete_doc_if_exists("OAuth Client", CLIENT_ID)
+		ensure_gateway_client()
+		client = frappe.get_doc("OAuth Client", CLIENT_ID)
+		learner = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "mcp-signin@example.test",
+				"first_name": "Learner",
+				"roles": [{"role": "LMS Student"}],
+			}
+		).insert()
+
+		with patch("frappe.mcp.access.additional_roles", return_value=set()):
+			self.assertFalse(client.user_has_allowed_role(learner.name))
+		with patch("frappe.mcp.access.additional_roles", return_value={"LMS Student"}):
+			self.assertTrue(client.user_has_allowed_role(learner.name))
 
 	def test_gateway_client_follows_a_new_gateway_address(self):
 		ensure_gateway_client()
@@ -72,3 +91,17 @@ class TestConnector(IntegrationTestCase):
 			set_request(method="GET", path="/api/v2/document/LMS Course")
 			with self.assertRaises(frappe.PermissionError):
 				authenticate()
+
+	def test_a_learner_on_mcp_is_offered_no_tools_that_call_methods(self):
+		"""`block_endpoints` limits the methods a learner may call. The MCP path is open to them
+		because it offers them documents only, which the list already allows through frappe.client."""
+		from frappe.mcp import tools
+
+		learner = frappe.get_doc(
+			{"doctype": "User", "email": "mcp-tools@example.test", "first_name": "Learner"}
+		).insert()
+		with self.set_user(learner.name):
+			offered = {tool["name"] for tool in tools.definitions()}
+
+		self.assertIn("list_documents", offered)
+		self.assertFalse(offered & {"call_method", "call_document_method"})
