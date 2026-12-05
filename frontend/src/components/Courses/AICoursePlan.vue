@@ -29,7 +29,7 @@
 			<CategoryField
 				class="mt-3 w-fit"
 				:modelValue="ai.category"
-				:missing="!ai.category && isMissing?.('category')"
+				:missing="isMissing?.('category')"
 				@update:modelValue="saveCategory"
 			/>
 
