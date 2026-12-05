@@ -31,6 +31,10 @@ class TestPlanEdits(BaseTestUtils):
 		self.assertEqual(kinds, ["roleplay", "quiz", "finish"])
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), 9)
 
+	def test_a_removed_check_takes_its_minutes_off_the_estimate(self):
+		course_learning.remove_lesson(self.check["name"])
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), 11)
+
 	def test_a_removed_check_takes_its_drafted_quiz_with_it(self):
 		quiz = self.check["quiz"]["name"]
 		course_learning.remove_lesson(self.check["name"])
@@ -45,6 +49,11 @@ class TestPlanEdits(BaseTestUtils):
 		row = next(r for r in course_learning.plan_lessons(self.course) if r["kind"] == "quiz")
 		self.assertEqual((row["title"], row["quiz"]["questions"]), ("Exit check", 1))
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "check_questions"), 1)
+
+	def test_a_smaller_check_is_scored_out_of_its_new_size(self):
+		course_learning.save_check(self.check["name"], "Exit check", 1)
+		quiz = learner.Outline(self.course).quiz(self.check["name"])
+		self.assertEqual(frappe.db.get_value("LMS Quiz", quiz, "total_marks"), 1)
 
 	def test_the_whole_bank_turns_the_limit_off(self):
 		course_learning.save_check(self.check["name"], "Exit check", 2)

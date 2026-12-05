@@ -555,7 +555,7 @@ def save_ai_check(lesson: str, title: str, questions: int) -> dict:
 	_require_builder(course)
 	title = cstr(title).strip()
 	if not title:
-		frappe.throw(_("A lesson needs a title."))
+		frappe.throw(_("A lesson needs a title."), title=_("Missing Title"))
 	course_learning.save_check(lesson, title, cint(questions))
 	return get_ai_course(course)
 

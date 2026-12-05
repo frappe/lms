@@ -849,16 +849,24 @@ def remove_lesson(lesson: str) -> None:
 	course, chapter = frappe.db.get_value("Course Lesson", lesson, ["course", "chapter"])
 	outline = learner.Outline(course)
 	if outline.finish() == lesson:
-		frappe.throw(_("Every course ends with Finish, so it cannot be removed."))
+		frappe.throw(
+			_("Every course ends with Finish, so it cannot be removed."), title=_("Cannot Remove Lesson")
+		)
 	quiz = outline.quiz(lesson)
 	drafted = quiz if quiz in course_plan.drafted_quizzes(course) else None
+	estimate = cint(frappe.db.get_value("LMS Course", course, "estimated_minutes"))
 	minutes = cint(outline.block(lesson)[1].get("minutes"))
+	if quiz and not minutes:
+		# A check's block keeps no minutes: it has what the plan's other lessons leave of the estimate.
+		others = sum(
+			cint(outline.block(row.name)[1].get("minutes")) for row in outline.lessons if row.name != lesson
+		)
+		minutes = max(0, estimate - others)
 	delete_lesson(lesson, chapter)
 	if drafted:
 		_delete_quiz(drafted)
 	if minutes:
-		left = max(0, cint(frappe.db.get_value("LMS Course", course, "estimated_minutes")) - minutes)
-		frappe.db.set_value("LMS Course", course, "estimated_minutes", left)
+		frappe.db.set_value("LMS Course", course, "estimated_minutes", max(0, estimate - minutes))
 
 
 def save_check(lesson: str, title: str, questions: int) -> None:
@@ -867,13 +875,17 @@ def save_check(lesson: str, title: str, questions: int) -> None:
 	course = frappe.db.get_value("Course Lesson", lesson, "course")
 	quiz = learner.Outline(course).quiz(lesson)
 	if not quiz:
-		frappe.throw(_("This lesson has no check."))
+		frappe.throw(_("This lesson has no check."), title=_("Questions in the Check"))
 	bank = frappe.db.count("LMS Quiz Question", {"parent": quiz})
 	if not 1 <= questions <= bank:
 		frappe.throw(_("Pick between 1 and {0} questions.").format(bank), title=_("Questions in the Check"))
 	frappe.db.set_value("Course Lesson", lesson, "title", title)
+	doc = frappe.get_doc("LMS Quiz", quiz)
 	# At the bank's size the limit is off: everyone gets every question.
-	frappe.db.set_value("LMS Quiz", quiz, "limit_questions_to", questions if questions < bank else 0)
+	doc.limit_questions_to = questions if questions < bank else 0
+	# Saved as a document, so the quiz's total marks follow the new number.
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller is a builder of the course; the quiz was drafted for it as the system
+	doc.save(ignore_permissions=True)
 	frappe.db.set_value("LMS Course", course, "check_questions", questions)
 
 
