@@ -27,8 +27,8 @@ use_parentheses = true
 ensure_newline_before_comments = true
 indent = "\t"
 
-[deploy.dependencies.apt]
-packages = [
+[tool.frappe-cloud]
+apt-dependencies = [
     "libxml2-dev",
     "libxslt1-dev",
 ]
