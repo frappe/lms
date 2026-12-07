@@ -30,12 +30,6 @@
 					<span v-else class="text-ink-gray-6">{{
 						selected === i ? __('Tap a match below') : __('…')
 					}}</span>
-					<span
-						v-if="result && matched[i] !== pair.right"
-						class="text-p-xs text-ink-gray-7"
-					>
-						{{ __('Answer: {0}').format(pair.right) }}
-					</span>
 				</span>
 			</button>
 		</div>

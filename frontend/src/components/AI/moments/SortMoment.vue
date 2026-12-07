@@ -31,12 +31,6 @@
 						</button>
 					</div>
 				</div>
-				<p
-					v-if="result && placed[i] !== items[i].bucket"
-					class="mt-1.5 text-p-xs text-ink-gray-7"
-				>
-					{{ __('Belongs in {0}').format(buckets[items[i].bucket]) }}
-				</p>
 			</div>
 		</div>
 		<div v-if="!result" class="mt-3 flex items-center justify-between gap-3">

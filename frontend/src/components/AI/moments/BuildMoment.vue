@@ -16,14 +16,14 @@
 					@click="filled[i] = null"
 				>
 					<span
-						class="flex size-5 shrink-0 items-center justify-center rounded-full text-p-xs font-medium"
+						class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium"
 						:class="stepClass(i)"
 						aria-hidden="true"
 					>
 						<span
 							v-if="result"
 							:class="isRight(i) ? 'lucide-check' : 'lucide-x'"
-							class="size-3"
+							class="size-2.5"
 						/>
 						<template v-else>{{ i + 1 }}</template>
 					</span>
@@ -37,12 +37,6 @@
 						<span v-else class="text-p-sm text-ink-gray-6">{{
 							__('Tap a piece below')
 						}}</span>
-						<span
-							v-if="result && !isRight(i)"
-							class="text-p-xs text-ink-gray-7"
-						>
-							{{ __('Answer: {0}').format(slot.answer) }}
-						</span>
 					</span>
 				</button>
 			</li>

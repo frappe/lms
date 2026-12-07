@@ -42,9 +42,7 @@
 			{{
 				result.correct
 					? __('You spotted them all.')
-					: __(
-							'Highlighted in green: what to watch for. Your tutor will walk you through it.'
-					  )
+					: __('Green ones you got right. Your tutor will ask about the rest.')
 			}}
 		</p>
 	</div>
@@ -95,7 +93,7 @@ const segmentClass = (i: number) => {
 		return picked.value.has(i)
 			? 'border-outline-amber-2 bg-surface-amber-2 text-ink-gray-9'
 			: 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-4'
-	if (segment.is_issue)
+	if (segment.is_issue && picked.value.has(i))
 		return 'border-outline-green-2 bg-surface-green-2 text-ink-gray-9'
 	if (picked.value.has(i))
 		return 'border-outline-red-2 bg-surface-red-2 text-ink-gray-9 line-through'
@@ -108,7 +106,8 @@ const segmentIcon = (i: number) => {
 		return picked.value.has(i)
 			? 'lucide-square-check text-ink-amber-7'
 			: 'lucide-square text-ink-gray-6'
-	if (segment.is_issue) return 'lucide-circle-alert text-ink-green-7'
+	if (segment.is_issue && picked.value.has(i))
+		return 'lucide-circle-alert text-ink-green-7'
 	if (picked.value.has(i)) return 'lucide-circle-x text-ink-red-6'
 	return 'lucide-circle text-ink-gray-4'
 }

@@ -118,9 +118,10 @@ const optionClass = (i: number) => {
 		return picked.value === i
 			? 'border-outline-gray-4 bg-surface-gray-2'
 			: 'border-outline-gray-1 bg-surface-base hover:border-outline-gray-3'
-	if (i === correctIndex.value)
-		return 'border-outline-green-2 bg-surface-green-1'
-	if (i === picked.value) return 'border-outline-amber-2 bg-surface-amber-1'
+	if (i === picked.value)
+		return i === correctIndex.value
+			? 'border-outline-green-2 bg-surface-green-1'
+			: 'border-outline-amber-2 bg-surface-amber-1'
 	return 'border-outline-gray-1 bg-surface-base opacity-60'
 }
 
@@ -129,8 +130,10 @@ const optionIcon = (i: number) => {
 		return picked.value === i
 			? 'lucide-circle-dot text-ink-gray-8'
 			: 'lucide-circle text-ink-gray-6'
-	if (i === correctIndex.value) return 'lucide-circle-check text-ink-green-6'
-	if (i === picked.value) return 'lucide-circle-x text-ink-amber-6'
+	if (i === picked.value)
+		return i === correctIndex.value
+			? 'lucide-circle-check text-ink-green-6'
+			: 'lucide-circle-x text-ink-amber-6'
 	return 'lucide-circle text-ink-gray-6'
 }
 </script>

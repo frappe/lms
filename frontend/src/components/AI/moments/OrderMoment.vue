@@ -51,12 +51,6 @@
 							/></template>
 						</Button>
 					</template>
-					<span
-						v-else-if="element.position !== index"
-						class="text-p-xs text-ink-gray-6"
-					>
-						{{ __('belongs at step {0}').format(element.position + 1) }}
-					</span>
 				</div>
 			</template>
 		</Draggable>
