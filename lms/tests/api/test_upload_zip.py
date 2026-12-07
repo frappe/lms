@@ -1,11 +1,13 @@
 import io
 import zipfile
+from unittest.mock import patch
 
 import frappe
+from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from lms.lms.api import upload_zip
+from lms.lms.api import get_chunk_temp_path, upload_zip
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -32,11 +34,12 @@ class TestUploadZip(BaseTestUtils):
 		frappe.set_user("Administrator")
 		super().tearDown()
 
-	def _upload_as(self, user, content, filename="course.zip"):
+	def _upload_as(self, user, content, filename="course.zip", **chunk_fields):
 		frappe.local.request = Request(
 			EnvironBuilder(method="POST", data={"file": (io.BytesIO(content), filename)}).get_environ()
 		)
 		frappe.set_user(user)
+		frappe.local.form_dict = frappe._dict(chunk_fields)
 		return upload_zip()
 
 	def test_the_roles_that_build_courses_can_upload_a_zip(self):
@@ -63,3 +66,33 @@ class TestUploadZip(BaseTestUtils):
 		for case, (content, filename) in cases.items():
 			with self.subTest(case=case), self.assertRaises(frappe.ValidationError):
 				self._upload_as(self.creator.name, content, filename)
+
+	def _upload_in_chunks(self, content, chunk_size, declared_size=None):
+		chunks = [content[offset : offset + chunk_size] for offset in range(0, len(content), chunk_size)]
+		for index, chunk in enumerate(chunks):
+			result = self._upload_as(
+				self.creator.name,
+				chunk,
+				chunk_index=index,
+				total_chunk_count=len(chunks),
+				chunk_byte_offset=index * chunk_size,
+				total_file_size=declared_size or len(content),
+			)
+		return len(chunks), result
+
+	def test_a_zip_uploads_in_chunks(self):
+		content = _zip_bytes()
+		chunk_count, file = self._upload_in_chunks(content, chunk_size=40)
+
+		self.assertGreater(chunk_count, 1)
+		self.assertEqual(frappe.get_doc("File", file["name"]).get_content(), content)
+		self.assertFalse(get_chunk_temp_path("course.zip").exists())
+
+	def test_the_size_limit_applies_to_the_whole_file(self):
+		content = _zip_bytes()
+		with patch("lms.lms.api.get_max_file_size", return_value=len(content) - 1):
+			with self.subTest(case="declared size"), self.assertRaises(MaxFileSizeReachedError):
+				self._upload_in_chunks(content, chunk_size=40)
+			with self.subTest(case="understated size"), self.assertRaises(MaxFileSizeReachedError):
+				self._upload_in_chunks(content, chunk_size=40, declared_size=40)
+		self.assertFalse(get_chunk_temp_path("course.zip").exists())

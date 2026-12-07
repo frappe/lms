@@ -12,6 +12,7 @@ import { telemetryPlugin } from '@framework/ui/telemetry/index'
 import { registerDirectives } from './directives'
 import { dedupeToasts } from '@/utils/toastDedupe'
 import { keepFlowUsableBesideDialogs } from '@/utils/flowBesideDialogs'
+import { uploadBigFilesInChunks } from '@/utils/chunkedUpload'
 import { routeFlowLinks } from '@/utils/flowLinks'
 import { followFlowChanges } from '@/utils/followFlow'
 import { canEditPrograms } from '@/utils/recordRoutes'
@@ -22,6 +23,7 @@ setConfig('resourceFetcher', frappeRequest)
 dedupeToasts()
 keepFlowUsableBesideDialogs()
 setConfig('maxFileSize', window.max_file_size)
+uploadBigFilesInChunks()
 
 app.use(FrappeUI)
 app.use(pinia)

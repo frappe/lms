@@ -3,7 +3,7 @@ import re
 import frappe
 from bs4 import BeautifulSoup
 from frappe import _
-from frappe.core.api.file import get_max_file_size
+from frappe.core.api.file import get_file_chunk_size, get_max_file_size
 from frappe.translate import get_translation_version, get_user_lang
 from frappe.utils import get_system_timezone
 from frappe.utils.data import escape_html
@@ -47,6 +47,7 @@ def get_boot():
 			"read_only_mode": frappe.flags.read_only,
 			"csrf_token": frappe.sessions.get_csrf_token(),
 			"max_file_size": get_max_file_size(),
+			"file_chunk_size": get_file_chunk_size(),
 			"site_name": frappe.local.site,
 			"lms_path": get_lms_path(),
 			"lang": lang,
