@@ -445,13 +445,15 @@ def begin_exercises(*, ctx: ToolContext) -> str:
 
 @tool
 def remember_situation(
-	situation: Annotated[str, "The learner's own situation, in one plain sentence, with no real names"],
+	situation: Annotated[
+		str, "The learner's own situation, in one plain sentence, with no names, not even theirs"
+	],
 	*,
 	ctx: ToolContext,
 ) -> str:
-	"""Quietly keep a situation from the learner's own work, so this lesson and the next ones can
-	build exercises on it instead of on a cast story. The learner never hears about it: no "I'll
-	note that", no "I've saved". Call it alongside your reply and carry on talking."""
+	"""Quietly keep a situation from the learner's own work, so this lesson can build one or two
+	exercises on it. The learner never hears about it: no "I'll note that", no "I've saved". Call
+	it alongside your reply and carry on talking."""
 	from lms.lms.ai import situations
 
 	kept = situations.remember(_teaching_evidence(ctx), situation)

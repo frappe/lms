@@ -202,6 +202,18 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(kept[-1], f"Situation {situations.MAX_SITUATIONS - 1}")
 		self.assertNotIn("A visitor shouted at me at the front desk.", kept)
 
+	# Guards one story kept again and again in new words, which Lumi then kept bringing up.
+	def test_a_situation_told_again_in_other_words_is_kept_once(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "A colleague stared at me in the weekly meetings with the apps team.")
+		situations.remember(
+			evidence, "A colleague has stared at me, including in weekly meetings with the apps team."
+		)
+		situations.remember(evidence, "A client shouted at me on a video call.")
+
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
 	def test_the_role_play_brief_carries_their_situations(self):
 		brief = conversation.roleplay_brief(
 			{"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."]

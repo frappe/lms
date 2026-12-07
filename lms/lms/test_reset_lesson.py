@@ -43,6 +43,16 @@ class TestResetLesson(BaseTestUtils):
 		self.assertLess(row.progress, 100)
 		self.assertFalse(row.passed_on)
 
+	# Guards Lumi recalling what a learner told her after their lesson was started over.
+	def test_what_they_told_lumi_goes_with_the_reset(self):
+		frappe.db.set_value(
+			"LMS Enrollment", self.enrollment, "learner_situations", '["A client shouted at them."]'
+		)
+
+		course_learning.reset_lesson(self.enrollment, self._lesson("lumi"))
+
+		self.assertFalse(frappe.db.get_value("LMS Enrollment", self.enrollment, "learner_situations"))
+
 	def test_a_check_starts_over_without_its_attempts(self):
 		check = next(row.name for row in self.outline.lessons if self.outline.quiz(row.name))
 		quiz = self.outline.quiz(check)
