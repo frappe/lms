@@ -1833,18 +1833,21 @@ def get_featured_courses(
 
 
 def get_course_content_stats(course: str) -> dict:
-	"""Counts quiz blocks across a course's lessons."""
+	"""Counts a course's lessons and the quiz blocks across them. The lesson count is read live:
+	the course's stored count waits for the hourly statistics job after a lesson is added."""
 	quiz_count = 0
+	lessons = 0
 
 	for chapter in get_chapters(course):
 		lesson_rows = frappe.get_all("Lesson Reference", {"parent": chapter.name}, ["lesson"])
+		lessons += len(lesson_rows)
 		for row in lesson_rows:
 			content = frappe.db.get_value("Course Lesson", row.lesson, "content")
 			for block in get_editorjs_blocks(content):
 				if block.get("type") == "quiz":
 					quiz_count += 1
 
-	return {"quiz_count": quiz_count}
+	return {"quiz_count": quiz_count, "lessons": lessons}
 
 
 def get_course_fields():
