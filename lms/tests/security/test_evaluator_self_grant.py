@@ -86,16 +86,15 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 	def _as(self, role_key):
 		frappe.set_user(getattr(self, role_key))
 
-	def test_the_shipped_docperms_grant_these_roles_nothing_but_read(self):
-		"""The DocPerm table *is* the authorization here, so assert it directly.
-		`read` and its portal-list companions stay: five Link fields search this
-		doctype."""
+	def test_the_shipped_docperms_grant_these_roles_nothing(self):
+		"""The DocPerm table *is* the authorization here, so assert it directly. Records
+		are named by user ID, so the Link pickers search through search_evaluators."""
 		granted = {
 			perm.role: {p for p in ("read", "write", "create", "delete", "share") if perm.get(p)}
 			for perm in frappe.get_meta("Course Evaluator").permissions
 		}
-		self.assertEqual(granted["Batch Evaluator"], {"read"})
-		self.assertEqual(granted["Course Creator"], {"read"})
+		self.assertNotIn("Batch Evaluator", granted)
+		self.assertNotIn("Course Creator", granted)
 		self.assertEqual(granted["Moderator"], {"read", "write", "create", "delete", "share"}, "the control")
 
 	def test_neither_role_may_create_a_course_evaluator_row(self):
@@ -176,14 +175,12 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 						"Course Evaluator", self.target_evaluator, getattr(self, role_key), write=1, share=1
 					)
 
-	def test_both_roles_may_still_read_the_evaluator_list(self):
-		"""The control: five Link fields search this doctype. A removal that took
-		`read` with it would break course publishing, not secure it."""
+	def test_neither_role_lists_evaluator_records(self):
+		"""Their names are user IDs, the email on older sites."""
 		for role_key in SELF_SERVICE_ROLES:
-			with self.subTest(role=role_key):
+			with self.subTest(role=role_key), self.assertRaises(frappe.PermissionError):
 				self._as(role_key)
-				names = frappe.get_list("Course Evaluator", pluck="name")
-				self.assertIn(self.target_evaluator, names)
+				frappe.get_list("Course Evaluator", pluck="name")
 
 	def test_a_moderator_may_still_administer_evaluators(self):
 		self._as("moderator")

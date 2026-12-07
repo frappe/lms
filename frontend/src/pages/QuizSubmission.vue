@@ -196,6 +196,7 @@
 			>
 				<div class="flex items-center gap-3 px-5 py-5">
 					<Avatar
+						:image="submissionDetails.doc.member_image"
 						:label="submissionDetails.doc.member_name"
 						size="2xl"
 					/>

@@ -299,7 +299,9 @@ class TestUserEmailDisclosure(BaseTestUtils):
 				self.assertEqual(batch["student_count"], 2)
 				self.assertEqual(batch["is_student"], is_student)
 				self.assertEqual([course["has_evaluator"] for course in batch["courses"]], [True])
-				self.assertNotIn("evaluator", batch["courses"][0])
+				self.assertEqual(
+					set(batch["courses"][0]["evaluator"]), {"username", "full_name", "user_image"}
+				)
 
 	def test_profile_resolves_by_username_without_the_email(self):
 		"""Regression from #1824: get_profile_details mapped a username to the login email.

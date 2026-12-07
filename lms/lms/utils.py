@@ -488,13 +488,42 @@ def set_instructors_by_username(doc: Document) -> None:
 		return
 	if not isinstance(usernames, list) or not all(isinstance(username, str) for username in usernames):
 		frappe.throw(_("Instructors must be a list of usernames."))
-	rows = []
-	for username in usernames:
-		user = frappe.db.get_value("User", {"username": username, "enabled": 1}, "name")
-		if not user:
-			frappe.throw(_("No user has the username {0}.").format(frappe.bold(username)))
-		rows.append({"instructor": user})
-	doc.set("instructors", rows)
+	doc.set("instructors", [{"instructor": get_user_by_username(username)} for username in usernames])
+
+
+def get_user_by_username(username: str) -> str:
+	"""The ID of the enabled user with `username`; throws if there is none."""
+	user = frappe.db.get_value("User", {"username": username, "enabled": 1}, "name")
+	if not user:
+		frappe.throw(_("No user has the username {0}.").format(frappe.bold(username)))
+	return user
+
+
+def set_evaluator_by_username(doc: Document) -> None:
+	"""Set `doc.evaluator` from `doc.evaluator_username`, which the editors send in place of
+	the Course Evaluator, named by user ID. An empty username clears the evaluator."""
+	username = doc.get("evaluator_username")
+	if username is not None:
+		doc.evaluator = get_evaluator_by_username(username)
+
+
+def get_evaluator_by_username(username: str | None) -> str | None:
+	"""The Course Evaluator with `username`, or None for no username."""
+	if not username:
+		return None
+	if not isinstance(username, str):
+		frappe.throw(_("The evaluator must be a username."))
+	evaluator = get_user_by_username(username)
+	if not frappe.db.exists("Course Evaluator", evaluator):
+		frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(username)))
+	return evaluator
+
+
+def get_public_user(user: str | None) -> dict | None:
+	"""`user` as other people see them: username, full name and image, never the ID or email."""
+	if not user:
+		return None
+	return frappe.db.get_value("User", user, ["username", "full_name", "user_image"], as_dict=True)
 
 
 def get_average_rating(course: str):
@@ -1893,6 +1922,7 @@ def build_course_details(course: str) -> dict:
 	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
 	membership = get_membership(course)
 	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
+	course_details.evaluator = get_public_user(frappe.db.get_value("LMS Course", course, "evaluator"))
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
 	course_details.update(get_course_content_stats(course))
@@ -2440,7 +2470,7 @@ def get_batch_details(batch: str, student_view: str | None = None):
 	)
 	for course in batch_details.courses:
 		course.has_evaluator = bool(course.evaluator)
-	hide_user_emails(batch_details.courses, "evaluator")
+		course.evaluator = get_public_user(course.evaluator)
 	batch_details.assessments = frappe.get_all(
 		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
 	)

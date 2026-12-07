@@ -30,6 +30,7 @@ class LMSQuizSubmission(Document):
 		batch: DF.Link | None
 		course: DF.Link | None
 		member: DF.Link | None
+		member_image: DF.AttachImage | None
 		member_name: DF.Data | None
 		passing_percentage: DF.Int
 		percentage: DF.Int
@@ -41,6 +42,10 @@ class LMSQuizSubmission(Document):
 		submission_reason: DF.Data | None
 		violation_count: DF.Int
 	# end: auto-generated types
+
+	@property
+	def member_image(self) -> str | None:
+		return frappe.db.get_value("User", self.member, "user_image")
 
 	def before_insert(self):
 		set_submission_scope(self)

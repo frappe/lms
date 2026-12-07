@@ -29,6 +29,7 @@ from ...utils import (
 	get_instructors,
 	get_lesson_count,
 	get_lms_route,
+	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
 	validate_attachable_file,
@@ -126,6 +127,7 @@ class LMSCourse(Document):
 
 	def before_validate(self):
 		set_instructors_by_username(self)
+		set_evaluator_by_username(self)
 
 	def validate(self):
 		self.keep_server_owned_fields()

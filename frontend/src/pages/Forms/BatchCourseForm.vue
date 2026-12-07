@@ -60,8 +60,7 @@ const { close, saveAndReplace } = useFormRoute(
 	batchRouteLocation('BatchDetail', props.batchName, route.hash)
 )
 
-// Copied from BatchCourses.vue's `isAdmin()` gate on the Add button. A URL does
-// not go through a button, so the page has to say no by itself.
+// A URL does not go through a button, so the page has to say no by itself.
 //
 // UX gate, not an authorization boundary — the server-side permission check on
 // Batch Course is.
@@ -73,9 +72,8 @@ const refusal = computed(() => {
 	return ''
 })
 
-// This form's own insert resource. BatchCourses.vue used to hand its list down
-// through `v-model:courses`; a routed page has no parent to receive it from,
-// and a deep link has no parent mounted at all.
+// This form's own insert resource: a routed page has no parent to receive a
+// list from, and a deep link has no parent mounted at all.
 const batchCourses = createListResource({
 	doctype: 'Batch Course',
 	parent: 'LMS Batch',

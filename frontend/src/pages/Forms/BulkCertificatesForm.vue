@@ -23,6 +23,7 @@
 					v-model="details.evaluator"
 					:label="__('Evaluator')"
 					doctype="Course Evaluator"
+					query="lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
 				/>
 				<FormControl
 					type="date"
@@ -163,7 +164,7 @@ const createCertificates = createResource({
 				template: details.template,
 				published: details.published,
 				course: details.course,
-				evaluator: details.evaluator,
+				evaluator_username: details.evaluator,
 			},
 		}
 	},

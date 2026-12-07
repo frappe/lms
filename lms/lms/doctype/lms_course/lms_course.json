@@ -331,7 +331,7 @@
    "label": "Evaluator",
    "options": "Course Evaluator",
    "hidden": 1,
-   "permlevel": 1
+   "permlevel": 2
   },
   {
    "fieldname": "card_gradient",

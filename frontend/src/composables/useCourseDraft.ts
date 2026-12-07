@@ -129,6 +129,7 @@ export function useCourseDraft(
 		...draft,
 		resource,
 		instructors,
+		evaluator: ref(''),
 		relatedCourses,
 		meta,
 		markDirty: () => {},

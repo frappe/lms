@@ -4,8 +4,6 @@ import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { courseFieldsToSave, missingCourseFields } from '@/utils/courseForm'
-import { usernamesOf } from '@/utils/instructors'
-import { missingCourseFields } from '@/utils/courseForm'
 import {
 	COURSE_FORM,
 	useRequiredRings,
@@ -74,6 +72,7 @@ export function useCourseForm(
 	}) as Resource<LMSCourse | null>
 
 	const instructors = editorsOf(() => resource.doc)
+	const evaluator = ref<string>('')
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })
 	// Dirty only while the form differs from what was loaded or saved, so an edit put back is clean.
@@ -134,12 +133,11 @@ export function useCourseForm(
 		}
 	)
 
-	// By username, from the course details: the doc's rows hold user IDs, which
-	// are emails on older sites, and only Moderators may read them.
+	// By username, for display: the doc's evaluator is a user ID only Moderators read.
 	watch(
-		() => course.data?.instructors,
-		(rows) => {
-			if (!isDirty.value) instructors.value = usernamesOf(rows)
+		() => course.data?.evaluator,
+		(person) => {
+			evaluator.value = person?.username || ''
 		},
 		{ immediate: true }
 	)
@@ -207,14 +205,11 @@ export function useCourseForm(
 			resource.doc,
 			(resource as { originalDoc?: object | null }).originalDoc
 		)
-		// Instructors are saved by username, below.
-		delete fields.instructors
 		let saved = false
 		await submitResource(
 			resource.setValue,
 			{
 				...fields,
-				instructor_usernames: instructors.value,
 				related_courses: relatedCourses.value.map((c) => ({ course: c })),
 			},
 			{
@@ -237,7 +232,6 @@ export function useCourseForm(
 
 	function discardChanges(): void {
 		edited.value = false
-		instructors.value = usernamesOf(course.data?.instructors)
 		showRequired.value = false
 		resource.reload()
 		if (resource.doc) loadMeta(resource.doc.name)
@@ -246,6 +240,7 @@ export function useCourseForm(
 	const form: CourseForm = {
 		resource,
 		instructors,
+		evaluator,
 		relatedCourses,
 		meta,
 		markDirty,

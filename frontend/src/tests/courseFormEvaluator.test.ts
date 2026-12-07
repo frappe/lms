@@ -1,0 +1,64 @@
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, reactive } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const { submitResource } = vi.hoisted(() => ({ submitResource: vi.fn() }))
+
+vi.mock('frappe-ui', () => ({
+	createDocumentResource: () =>
+		reactive({
+			// What a Moderator's read returns: the evaluator's user ID.
+			doc: {
+				name: 'python',
+				title: 'Python',
+				short_introduction: 'Intro',
+				description: '<p>Course</p>',
+				evaluator: 'eve@example.com',
+			},
+			reload: vi.fn(),
+			setValue: { loading: false },
+		}),
+	toast: { success: vi.fn() },
+}))
+vi.mock('@/utils', () => ({
+	getMetaInfo: () => Promise.resolve(),
+	updateMetaInfo: vi.fn(),
+}))
+vi.mock('@/utils/resource', () => ({
+	submitResource,
+	reportAutosaveError: vi.fn(),
+}))
+vi.stubGlobal('__', (text: string) => text)
+
+import { useCourseForm } from '@/composables/useCourseForm'
+
+describe('the course form names the evaluator by username', () => {
+	it('loads it from the course details and saves it as a username', async () => {
+		const course = reactive({
+			data: {
+				instructors: [{ username: 'ada' }],
+				evaluator: { username: 'eve', full_name: 'Eve' },
+			},
+			reload: vi.fn(),
+		})
+		let form!: ReturnType<typeof useCourseForm>
+		mount(
+			defineComponent({
+				setup() {
+					form = useCourseForm('python', course as never, () => true)
+					return () => h('div')
+				},
+			})
+		)
+		await flushPromises()
+		expect(form.evaluator.value).toBe('eve')
+
+		form.evaluator.value = 'otto'
+		form.markDirty()
+		await form.submit()
+
+		const payload = submitResource.mock.calls[0][1]
+		expect(payload.evaluator_username).toBe('otto')
+		expect(payload).not.toHaveProperty('evaluator')
+	})
+})

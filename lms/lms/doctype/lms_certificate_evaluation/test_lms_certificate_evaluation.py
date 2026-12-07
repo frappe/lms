@@ -301,7 +301,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		for role in ("Batch Evaluator", "Course Creator"):
 			for ptype in ("create", "write", "delete"):
 				self.assertFalse(
-					shipped[role].get(ptype),
+					shipped.get(role, {}).get(ptype),
 					f"Course Evaluator must not grant {ptype} to {role}",
 				)
 

@@ -7,9 +7,13 @@ in test_permission_matrix.test_instructor_rows_reach_only_moderators."""
 
 import frappe
 import frappe.client
+from frappe.desk.search import search_link
 
 from lms.lms.api import search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import get_batch_details, get_course_details
+
+EVALUATOR_QUERY = "lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
 
 STAFF = ["Course Creator", "Batch Evaluator", "Moderator"]
 
@@ -28,6 +32,12 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 		cls.batch = cls._create_batch(
 			cls.course, instructor=cls.author.name, title=f"Staff Identity {cls.course}", evaluator=None
 		).name
+		cls.other_course = cls._create_course(
+			f"Staff Identity {frappe.generate_hash(length=6)}", instructor=cls.author.name
+		).name
+		frappe.db.set_value("LMS Course", cls.other_course, "published", 1)
+		cls.evaluator = cls._create_user_with_other_email("Eve", ["Batch Evaluator"])
+		cls._create_evaluator(cls.evaluator.name)
 
 	def identifiers(self, user) -> set[str]:
 		return {user.name, frappe.db.get_value("User", user.name, "email")}
@@ -89,6 +99,77 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 		for usernames in ([self.co_author.name], ["no-such-username"], self.co_author.username):
 			with self.subTest(usernames=usernames), self.assertRaises(frappe.ValidationError):
 				frappe.client.set_value("LMS Course", self.course, {"instructor_usernames": usernames})
+
+	def test_the_evaluator_picker_names_evaluators_by_username(self):
+		frappe.set_user(self.other_creator.name)
+		rows = search_link("Course Evaluator", self.evaluator.username, query=EVALUATOR_QUERY)
+		self.assertEqual(
+			[(row["value"], row["description"]) for row in rows],
+			[(self.evaluator.username, self.evaluator.full_name)],
+		)
+		for identifier in self.identifiers(self.evaluator):
+			with self.subTest(identifier=identifier):
+				self.assertEqual(search_link("Course Evaluator", identifier, query=EVALUATOR_QUERY), [])
+
+	def test_staff_cannot_list_evaluator_records_named_by_user_id(self):
+		frappe.set_user(self.other_creator.name)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list("Course Evaluator")
+
+	def test_an_author_sets_the_course_evaluator_by_username(self):
+		frappe.set_user(self.author.name)
+		frappe.client.set_value("LMS Course", self.course, {"evaluator_username": self.evaluator.username})
+		self.assertEqual(get_course_details(self.course)["evaluator"]["username"], self.evaluator.username)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.client.set_value(
+				"LMS Course", self.course, {"evaluator_username": self.co_author.username}
+			)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "evaluator"), self.evaluator.name)
+
+	def test_a_batch_course_takes_its_evaluator_by_username(self):
+		frappe.set_user(self.author.name)
+		frappe.client.insert(
+			{
+				"doctype": "Batch Course",
+				"parent": self.batch,
+				"parenttype": "LMS Batch",
+				"parentfield": "courses",
+				"course": self.other_course,
+				"evaluator_username": self.evaluator.username,
+			}
+		)
+		courses = get_batch_details(self.batch).courses
+		evaluator = next(row.evaluator for row in courses if row.course == self.other_course)
+		self.assertEqual(set(evaluator), {"username", "full_name", "user_image"})
+		self.assertEqual(evaluator.username, self.evaluator.username)
+		frappe.set_user("Administrator")
+		self.assertEqual(
+			frappe.db.get_value(
+				"Batch Course", {"parent": self.batch, "course": self.other_course}, "evaluator"
+			),
+			self.evaluator.name,
+		)
+
+	def test_a_program_takes_members_by_username(self):
+		frappe.set_user(self.author.name)
+		program = frappe.client.insert(
+			{
+				"doctype": "LMS Program",
+				"title": f"Staff Identity {frappe.generate_hash(length=6)}",
+				"program_members": [{"member_username": self.co_author.username}],
+			}
+		)
+		frappe.set_user("Administrator")
+		member = frappe.db.get_value(
+			"LMS Program Member", {"parent": program["name"]}, ["member", "full_name"], as_dict=True
+		)
+		self.assertEqual(member, {"member": self.co_author.name, "full_name": self.co_author.full_name})
+
+	def test_a_quiz_submission_carries_the_learner_photo(self):
+		frappe.db.set_value("User", self.co_author.name, "user_image", "/files/cora.png")
+		submission = frappe.get_doc({"doctype": "LMS Quiz Submission", "member": self.co_author.name})
+		self.assertEqual(submission.as_dict()["member_image"], "/files/cora.png")
 
 	def stored_instructors(self, doctype: str, name: str) -> list[str]:
 		return frappe.get_all(

@@ -33,16 +33,6 @@
 		]
 	},
 	"Course Evaluator": {
-		"Batch Evaluator#0": [
-			"read",
-			"report",
-			"export"
-		],
-		"Course Creator#0": [
-			"read",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",

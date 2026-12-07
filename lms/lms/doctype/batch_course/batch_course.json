@@ -33,8 +33,9 @@
    "fieldtype": "Link",
    "label": "Evaluator",
    "options": "Course Evaluator",
-   "search_index": 1,
-   "hidden": 1
+   "hidden": 1,
+   "permlevel": 2,
+   "search_index": 1
   }
  ],
  "index_web_pages_for_search": 1,

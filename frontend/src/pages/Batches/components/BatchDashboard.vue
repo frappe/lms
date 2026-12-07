@@ -50,7 +50,6 @@
 							"
 						/>
 					</div>
-					<!-- <BatchCourses :batch="batch" /> -->
 					<Assessments
 						:batch="batch.data.name"
 						:expected="batch.data.assessments?.length"
@@ -77,7 +76,6 @@ import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { computed, inject } from 'vue'
 import { createListResource } from 'frappe-ui'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
-import BatchCourses from '@/pages/Batches/components/BatchCourses.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'

@@ -12,6 +12,7 @@
   "column_break_3",
   "member",
   "member_name",
+  "member_image",
   "section_break_dkpn",
   "score",
   "score_out_of",
@@ -63,6 +64,14 @@
    "fieldname": "member_name",
    "fieldtype": "Data",
    "label": "Member Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "member_image",
+   "fieldtype": "Attach Image",
+   "hidden": 1,
+   "is_virtual": 1,
+   "label": "Member Image",
    "read_only": 1
   },
   {
@@ -146,7 +155,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 23:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Quiz Submission",

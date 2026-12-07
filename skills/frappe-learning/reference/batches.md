@@ -9,7 +9,7 @@ Make a batch with `doc create "LMS Batch" --input <file>`. It needs these fields
 - `timezone`, an IANA name such as `Asia/Kolkata`. The dates and times are in this timezone.
 - `instructor_usernames` `["<username>"]`. Only Moderators read or write the `instructors` rows, which hold user IDs.
 
-Add courses with `courses` `[{"course": "<course>", "evaluator": "<user>"}]`. The evaluator is set for each course, and it is optional. It must be a user with the Batch Evaluator role, because it links to their evaluator record. Other fields you often need: `seat_count`, `published`, `allow_self_enrollment`, `paid_batch` with `amount` and `currency`.
+Add courses with `courses` `[{"course": "<course>", "evaluator_username": "<username>"}]`. The evaluator is set for each course, and it is optional. It must be a user with the Batch Evaluator role, because it links to their evaluator record. Only Moderators read or write the `evaluator` field, which holds a user ID. Set a course's evaluator the same way, with `evaluator_username` on `LMS Course`. Other fields you often need: `seat_count`, `published`, `allow_self_enrollment`, `paid_batch` with `amount` and `currency`.
 
 Learning refuses a batch whose end is before its start, a course or instructor listed twice, or a seat count below the students already in it.
 
@@ -59,6 +59,6 @@ Record an evaluation with `method call lms.lms.api.save_evaluation_details`. Pas
 Issue certificates with these calls:
 
 - One learner: `method call lms.lms.api.save_certificate_details` with `member`, `issue_date`, `template` and `course` or `batch_name`. `template` is a Print Format for `LMS Certificate`. Calling it again for the same learner updates the certificate.
-- A whole batch: `method call lms.lms.api.generate_batch_certificates -F batch=<b> -F 'details:={...}'`, where `details` holds `issue_date`, `template`, `course` and `published`. It returns how many certificates it made, and lists the students it skipped, such as those already certified.
+- A whole batch: `method call lms.lms.api.generate_batch_certificates -F batch=<b> -F 'details:={...}'`, where `details` holds `issue_date`, `template`, `course`, `published` and an optional `evaluator_username`. It returns how many certificates it made, and lists the students it skipped, such as those already certified.
 
 Each certificate emails the learner. A course certificate needs the learner to be enrolled in the course. When the course has `enable_certification` on, it also needs 100% progress. Otherwise Learning does not check progress, so check that the learner finished the course first, with `get_batch_student_progress` or the learner's `LMS Enrollment`.

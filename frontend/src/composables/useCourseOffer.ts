@@ -36,7 +36,7 @@ function restore(doc: LMSCourse, fields: (keyof LMSCourse)[]): void {
  * shared by the Overview card and the Settings tab, which edit the same form.
  */
 export function useCourseOffer() {
-	const { resource, markDirty, isMissing } = injectCourseForm()!
+	const { resource, evaluator, markDirty, isMissing } = injectCourseForm()!
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
 	function setField(field: keyof LMSCourse, value: unknown): void {
 		if (!resource.doc) return
@@ -72,6 +72,7 @@ export function useCourseOffer() {
 
 	return {
 		resource,
+		evaluator,
 		markDirty,
 		isMissing,
 		needsPaymentsApp,

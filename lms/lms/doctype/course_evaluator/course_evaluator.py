@@ -9,7 +9,7 @@ from frappe.model.document import Document
 from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
 
 from lms.lms.people import forget_evaluator, get_graders
-from lms.lms.roles import Member, Role
+from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
@@ -83,6 +83,30 @@ class CourseEvaluator(Document):
 
 			if overlap:
 				frappe.throw(_("Slot Times are overlapping for some schedules."))
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.validate_and_sanitize_search_inputs
+def search_evaluators(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
+) -> list[tuple[str, str]]:
+	"""A Link picker's Course Evaluators as (username, full name), matched on the full name or
+	username. The records are named by user ID, which is the email on sites older than Frappe v17."""
+	frappe.only_for(STAFF_ROLES)
+	CourseEvaluator = frappe.qb.DocType("Course Evaluator")
+	User = frappe.qb.DocType("User")
+	pattern = f"%{txt}%"
+	return (
+		frappe.qb.from_(CourseEvaluator)
+		.join(User)
+		.on(User.name == CourseEvaluator.evaluator)
+		.select(User.username, User.full_name)
+		.where((User.enabled == 1) & User.username.isnotnull())
+		.where(User.full_name.like(pattern) | User.username.like(pattern))
+		.orderby(User.full_name)
+		.limit(page_len)
+		.offset(start)
+	).run()
 
 
 @frappe.whitelist()

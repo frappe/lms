@@ -71,11 +71,15 @@ export interface Membership {
 	certificate?: string
 }
 
+/** Another user as staff and learners see them: never their ID or email. */
+export type PublicUser = Pick<UserInfo, 'username' | 'full_name' | 'user_image'>
+
 export interface CourseDetails
-	extends Omit<LMSCourse, 'instructors' | 'rating'> {
+	extends Omit<LMSCourse, 'instructors' | 'rating' | 'evaluator'> {
 	price?: string
 	current_lesson?: string
 	instructors: CourseInstructorInfo[]
+	evaluator?: PublicUser | null
 	membership?: Membership | null
 	/** A course built with AI: how many of each AI part it has. */
 	rating?: string
@@ -172,6 +176,8 @@ export interface CourseFormMeta {
 export interface CourseFormContext {
 	resource: Resource<LMSCourse | null>
 	instructors: Ref<string[]>
+	/** The evaluator's username, saved as `evaluator_username`. */
+	evaluator: Ref<string>
 	relatedCourses: Ref<string[]>
 	meta: CourseFormMeta
 	markDirty: () => void

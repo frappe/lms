@@ -89,6 +89,7 @@ from lms.lms.utils import (
 	get_batch_details,
 	get_editorjs_blocks,
 	get_evaluator,
+	get_evaluator_by_username,
 	get_field_meta,
 	get_instructors,
 	get_lms_route,
@@ -2122,8 +2123,9 @@ def generate_batch_certificates(batch: str, details: dict) -> dict:
 		frappe.throw(_("Details must be an object."))
 
 	frappe.has_permission("LMS Batch", "read", doc=batch, throw=True)
-	fields = ("issue_date", "expiry_date", "template", "published", "course", "evaluator")
+	fields = ("issue_date", "expiry_date", "template", "published", "course")
 	values = {field: details.get(field) for field in fields}
+	values["evaluator"] = get_evaluator_by_username(details.get("evaluator_username"))
 
 	results = [_insert_batch_certificate(batch, member, values) for member in get_batch_members(batch)]
 	errors = [error for error in results if error]

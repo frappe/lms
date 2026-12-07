@@ -32,3 +32,19 @@ class TestUsername(BaseTestUtils):
 		frappe.db.set_value("User", user, "username", None, update_modified=False)
 		execute()
 		self.assertTrue(frappe.db.get_value("User", user, "username").startswith("nameless"))
+
+	def test_a_saved_user_always_has_a_username(self):
+		taken = self._new_user(f"Taken{frappe.generate_hash(length=4)}")
+		for username in ("", None, taken):
+			with self.subTest(username=username):
+				user = frappe.get_doc(
+					{
+						"doctype": "User",
+						"email": f"{frappe.generate_hash(length=8)}@example.com",
+						"first_name": "Blank",
+						"username": username,
+						"send_welcome_email": False,
+					}
+				).insert(ignore_permissions=True)
+				self.assertTrue(user.username)
+				self.assertNotEqual(user.username, taken)

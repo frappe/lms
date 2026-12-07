@@ -8,7 +8,7 @@ from frappe.model.document import Document
 from lms.lms.access.authored import has_authored_content_permission
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.roles import MODERATOR_ROLES, Member, Role
-from lms.lms.utils import guest_access_allowed
+from lms.lms.utils import get_user_by_username, guest_access_allowed
 
 # The roles this doctype has always treated as its authoring population. The role
 # still admits them to the question; `authors` now decides the answer.
@@ -42,6 +42,16 @@ class LMSProgram(AuthoredDocument, Document):
 		title: DF.Data
 	# end: auto-generated types
 
+	def before_validate(self):
+		self.set_members_by_username()
+
+	def set_members_by_username(self):
+		"""New rows carry `member_username` from the editor, which never holds user IDs."""
+		for row in self.program_members:
+			if row.get("member_username"):
+				row.member = get_user_by_username(row.member_username)
+				row.full_name = frappe.db.get_value("User", row.member, "full_name")
+
 	def validate(self):
 		self.validate_program_courses()
 		self.validate_program_members()
@@ -63,7 +73,7 @@ class LMSProgram(AuthoredDocument, Document):
 		if len(duplicates):
 			frappe.throw(
 				_("Member {0} has already been added to this program.").format(
-					frappe.bold(next(iter(duplicates)))
+					frappe.bold(frappe.db.get_value("User", next(iter(duplicates)), "full_name"))
 				)
 			)
 
