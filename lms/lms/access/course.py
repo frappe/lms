@@ -74,7 +74,7 @@ def can_access_course(course: str, *, user: str | None = None) -> bool:
 	return bool(get_membership(course, user or frappe.session.user))
 
 
-def _course_read_condition(user=None):
+def course_read_condition(user=None):
 	user = user or frappe.session.user
 	if is_site_administrator(user) or "Moderator" in frappe.get_roles(user):
 		return None
@@ -106,7 +106,7 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 	course progress, watch duration or review row belongs to its learner and to
 	the authors of its course."""
 	user = user or frappe.session.user
-	if _course_read_condition(user) is None:
+	if course_read_condition(user) is None:
 		# Administrator or Moderator: the query side does not narrow them either.
 		return True
 
@@ -156,7 +156,7 @@ def course_record_query_conditions(user=None, doctype=None) -> str:
 		return "1 = 0"
 
 	user = user or frappe.session.user
-	if _course_read_condition(user) is None:
+	if course_read_condition(user) is None:
 		return ""
 
 	record = frappe.qb.DocType(doctype)

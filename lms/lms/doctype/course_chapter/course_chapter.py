@@ -7,9 +7,9 @@ from frappe.model.document import Document
 
 from lms.lms.access.course import (
 	COURSE_READ_PTYPES,
-	_course_read_condition,
 	can_access_course,
 	can_author_course,
+	course_read_condition,
 	render_condition,
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
@@ -181,7 +181,7 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL.
 	A chapter whose course row is gone matches nothing."""
-	condition = _course_read_condition(user)
+	condition = course_read_condition(user)
 	if not condition:
 		return ""
 

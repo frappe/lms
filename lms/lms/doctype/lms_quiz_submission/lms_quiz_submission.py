@@ -9,9 +9,9 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cint
 
 from lms.lms.access.submission import (
-	_assessment_submission_query_conditions,
 	assessment_submission_has_permission,
 	set_submission_scope,
+	submission_query_conditions,
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
 
@@ -187,4 +187,4 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	return _assessment_submission_query_conditions("LMS Quiz Submission", user)
+	return submission_query_conditions("LMS Quiz Submission", user)

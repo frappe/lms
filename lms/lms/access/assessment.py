@@ -9,7 +9,7 @@ from pypika import functions as fn
 from pypika.terms import LiteralValue
 
 from lms.lms.access.authored import is_content_author, is_site_administrator, role_parents
-from lms.lms.access.batch import _taught
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
 from lms.lms.people import GRADER
@@ -30,7 +30,7 @@ NO_ASSESSMENT_NAMES = "select null from dual where 1 = 0"
 def can_access_assessment(doctype: str, name: str, *, user: str | None = None) -> bool:
 	"""Who may read an assessment: its author, a course that places it, or a batch
 	that runs it. Enrolled members are further gated by the sequential lesson lock,
-	which :func:`_assessment_query_conditions` cannot express."""
+	which :func:`assessment_query_conditions` cannot express."""
 	return _assessment_answer(doctype, name, user, include_members=True)
 
 
@@ -45,14 +45,14 @@ def can_author_assessment(doctype: str, name: str, *, user: str | None = None) -
 	"""Who may change an assessment: its `authors`, a Moderator or a site admin.
 	Placing it in a lesson or a batch never counts."""
 	user = user or frappe.session.user
-	return _is_unrestricted(user) or is_content_author(doctype, name, user)
+	return is_unrestricted(user) or is_content_author(doctype, name, user)
 
 
 def unplaceable_assessments(placements: set, user: str | None = None) -> set:
 	"""The (doctype, name) pairs in `placements` that `user` may not place in a
 	lesson: those they cannot already administer. One query per doctype."""
 	user = user or frappe.session.user
-	if _is_unrestricted(user):
+	if is_unrestricted(user):
 		return set()
 	by_doctype: dict[str, set] = {}
 	for doctype, name in placements:
@@ -128,13 +128,13 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_members: bool) -> bool:
 	"""Whether any course this assessment is placed in grants `user`: one query for
 	every candidate course's Course Instructor row, not one per course."""
-	placements = _course_placements(doctype, name)
+	placements = course_placements(doctype, name)
 	courses = set(placements) | _author_only_courses(doctype, name)
 	if not courses:
 		return False
 
 	instructor = frappe.qb.DocType("Course Instructor")
-	if _taught("LMS Course", user).where(instructor.parent.isin(courses)).run(pluck=True):
+	if taught_by("LMS Course", user).where(instructor.parent.isin(courses)).run(pluck=True):
 		return True
 	if not include_members:
 		return False
@@ -146,7 +146,7 @@ def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_mem
 	if placements and _graded_courses(user, set(placements)):
 		return True
 
-	enrolled = _enrolled_in(set(placements), user)
+	enrolled = enrolled_in(set(placements), user)
 	return any(
 		_member_reaches_a_placement(course, lessons)
 		for course, lessons in placements.items()
@@ -154,7 +154,7 @@ def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_mem
 	)
 
 
-def _enrolled_in(courses: set, user: str) -> set:
+def enrolled_in(courses: set, user: str) -> set:
 	"""Which of `courses` `user` is enrolled in -- one query for every candidate
 	course, not one per course."""
 	if not courses:
@@ -197,12 +197,12 @@ def _member_reaches_a_placement(course: str, lessons: set) -> bool:
 def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_members: bool) -> bool:
 	"""Whether any batch running this assessment grants `user`: instructor, tagged
 	evaluator, or (when include_members) an enrolled student."""
-	batches = _running_batches(doctype, name)
+	batches = running_batches(doctype, name)
 	if not batches:
 		return False
 
 	instructor = frappe.qb.DocType("Course Instructor")
-	if _taught("LMS Batch", user).where(instructor.parent.isin(batches)).run(pluck=True):
+	if taught_by("LMS Batch", user).where(instructor.parent.isin(batches)).run(pluck=True):
 		return True
 	if set(batches) & set(role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True
@@ -213,7 +213,7 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 	)
 
 
-def _running_batches(doctype: str, name: str) -> list:
+def running_batches(doctype: str, name: str) -> list:
 	"""Batches whose assessment list references this assessment, joined against
 	LMS Batch so a deleted batch's stray row is dropped."""
 	assessment = frappe.qb.DocType("LMS Assessment")
@@ -244,7 +244,7 @@ def _resolve_lesson_courses(lessons: list) -> dict:
 	return {row.name: row.course for row in rows if row.course}
 
 
-def _course_placements(doctype: str, name: str) -> dict:
+def course_placements(doctype: str, name: str) -> dict:
 	"""``{course: {lesson, ...}}`` for every course a student-visible lesson places
 	it in, plus (for a quiz) the lessons naming it by the hand-set `quiz_id`."""
 	lessons = _placement_lessons(doctype, name, instructor_only=0)
@@ -296,7 +296,7 @@ def _add_legacy_stamp_course(doctype: str, name: str, courses: set):
 		courses.add(course)
 
 
-def _assessment_query_conditions(doctype: str, user: str | None = None) -> str:
+def assessment_query_conditions(doctype: str, user: str | None = None) -> str:
 	"""``can_access_assessment`` as SQL, for the list read a has_permission hook
 	never sees. The sequential lesson lock is deliberately absent: it is not a
 	WHERE fragment, so a locked assessment is listed and refused when opened."""
@@ -306,7 +306,7 @@ def _assessment_query_conditions(doctype: str, user: str | None = None) -> str:
 		return "1 = 0"
 
 	user = user or frappe.session.user
-	if _is_unrestricted(user):
+	if is_unrestricted(user):
 		return ""
 	assessment = frappe.qb.DocType(doctype)
 	condition = _assessment_reach_condition(doctype, assessment, user, include_members=True)
@@ -322,12 +322,12 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 	assessment = frappe.qb.DocType(doctype)
 	user = user or frappe.session.user
 	query = frappe.qb.from_(assessment).select(assessment.name)
-	if not _is_unrestricted(user):
+	if not is_unrestricted(user):
 		query = query.where(_assessment_reach_condition(doctype, assessment, user, include_members=False))
 	return query.get_sql()
 
 
-def _is_unrestricted(user: str) -> bool:
+def is_unrestricted(user: str) -> bool:
 	"""Whoever the assessment rule never narrows: a site administrator or a Moderator."""
 	return is_site_administrator(user) or bool(Member(user).is_moderator)
 
@@ -343,7 +343,7 @@ def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_
 	"""The reach sentence as one bracketed OR. The administer reading shares this
 	builder with the access reading, just with the member branches left out, so
 	the two cannot drift apart."""
-	conditions = [_authored_condition(doctype, assessment, user)]
+	conditions = [authored_condition(doctype, assessment, user)]
 	conditions.extend(_course_conditions(doctype, assessment, user, include_members=include_members))
 	conditions.append(_batch_condition(doctype, assessment, user, include_members=include_members))
 	combined = conditions[0]
@@ -352,7 +352,7 @@ def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_
 	return Bracket(combined)
 
 
-def _authored_condition(doctype: str, assessment, user: str):
+def authored_condition(doctype: str, assessment, user: str):
 	"""SQL mirror of :func:`is_content_author`: a stored `authors` row naming
 	`user`, or -- only when the row carries no `authors` rows at all -- its owner."""
 	author = frappe.qb.DocType("LMS Content Author")
@@ -379,15 +379,15 @@ def _course_conditions(doctype: str, assessment, user: str, *, include_members: 
 	"""Every way a course reaches this assessment. Authoring sees a student
 	placement, an instructor_only one and the legacy stamp -- all author-only.
 	Enrolment sees only the student-visible placement."""
-	# Each subquery gets its own `_taught`/`_enrolled_courses` call rather than one
+	# Each subquery gets its own `taught_by`/`_enrolled_courses` call rather than one
 	# shared object: embedding the same query builder in several isin() clauses of
 	# one tree is untested territory this module does not otherwise rely on.
 	conditions = [
-		_placed_in_a_lesson(doctype, assessment, _taught("LMS Course", user), student_visible_only=False)
+		_placed_in_a_lesson(doctype, assessment, taught_by("LMS Course", user), student_visible_only=False)
 	]
 	if doctype == "LMS Quiz":
-		conditions.append(_placed_by_quiz_id(assessment, _taught("LMS Course", user)))
-	legacy = _legacy_stamp_condition(doctype, assessment, _taught("LMS Course", user))
+		conditions.append(_placed_by_quiz_id(assessment, taught_by("LMS Course", user)))
+	legacy = _legacy_stamp_condition(doctype, assessment, taught_by("LMS Course", user))
 	if legacy is not None:
 		conditions.append(legacy)
 
@@ -481,12 +481,12 @@ def _legacy_stamp_condition(doctype: str, assessment, courses):
 def _batch_condition(doctype: str, assessment, user: str, *, include_members: bool):
 	"""Batches running this assessment, for their instructors, tagged evaluators
 	and (when include_members) enrolled students. Joined against LMS Batch, like
-	:func:`_running_batches`, so a deleted batch's stray LMS Assessment row --
+	:func:`running_batches`, so a deleted batch's stray LMS Assessment row --
 	or a Batch Course/LMS Batch Enrollment row left behind with it -- grants
 	nothing here either."""
 	la = frappe.qb.DocType("LMS Assessment")
 	batch = frappe.qb.DocType("LMS Batch")
-	reach = la.parent.isin(_taught("LMS Batch", user)) | la.parent.isin(
+	reach = la.parent.isin(taught_by("LMS Batch", user)) | la.parent.isin(
 		role_parents("LMS Batch", GRADER, user)
 	)
 	if include_members:

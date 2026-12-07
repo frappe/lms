@@ -84,7 +84,7 @@ def authored_batch_condition(field, user: str):
 		frappe.qb.from_(batch).select(batch.name).where(batch.owner == LiteralValue(frappe.db.escape(user)))
 	)
 	return (
-		field.isin(_taught("LMS Batch", user))
+		field.isin(taught_by("LMS Batch", user))
 		| field.isin(role_parents("LMS Batch", GRADER, user))
 		| field.isin(role_parents("LMS Batch", LIVE_CLASS_CONDUCTOR, user))
 		| field.isin(owned)
@@ -120,7 +120,7 @@ def can_use_conferencing_account(
 	)
 
 
-def _taught(doctype: str, user: str):
+def taught_by(doctype: str, user: str):
 	"""Names of existing `doctype` rows `user` instructs. Joining the parent drops
 	Course Instructor rows a deleted course/batch left behind."""
 	instructor = frappe.qb.DocType("Course Instructor")

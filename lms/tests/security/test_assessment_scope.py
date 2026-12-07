@@ -7,8 +7,8 @@ from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import (
 	NO_ASSESSMENT_NAMES,
-	_assessment_query_conditions,
 	administrable_assessment_names,
+	assessment_query_conditions,
 	can_access_assessment,
 	can_access_quiz,
 	can_administer_assessment,
@@ -479,12 +479,12 @@ class TestAssessmentListScope(BaseTestUtils):
 	def test_a_doctype_that_is_not_an_assessment_lists_nothing(self):
 		"""An empty string means "no restriction" to db_query, so an unknown doctype has
 		to refuse rather than return the value a caller might read as allowed."""
-		self.assertEqual(_assessment_query_conditions("LMS Course", self.member.name), "1 = 0")
+		self.assertEqual(assessment_query_conditions("LMS Course", self.member.name), "1 = 0")
 
 	def test_a_moderator_and_the_administrator_are_unrestricted(self):
 		moderator = self._create_user(f"als-mod-{self.suffix}@example.com", "Moe", "Moderator", ["Moderator"])
-		self.assertEqual(_assessment_query_conditions("LMS Quiz", moderator.name), "")
-		self.assertEqual(_assessment_query_conditions("LMS Quiz", "Administrator"), "")
+		self.assertEqual(assessment_query_conditions("LMS Quiz", moderator.name), "")
+		self.assertEqual(assessment_query_conditions("LMS Quiz", "Administrator"), "")
 
 	def test_a_system_manager_is_unrestricted(self):
 		"""System Manager holds a DocPerm on every assessment doctype; the query
@@ -493,7 +493,7 @@ class TestAssessmentListScope(BaseTestUtils):
 			f"als-sysman-{self.suffix}@example.com", "Sam", "SysManager", ["System Manager"]
 		)
 		self.assertNotIn("Moderator", frappe.get_roles(site_admin.name))
-		self.assertEqual(_assessment_query_conditions("LMS Quiz", site_admin.name), "")
+		self.assertEqual(assessment_query_conditions("LMS Quiz", site_admin.name), "")
 		self.assertTrue(lists_for("LMS Quiz", self.quiz.name, site_admin.name))
 
 	# --- course placements ---

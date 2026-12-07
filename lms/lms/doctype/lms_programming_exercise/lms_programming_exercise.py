@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from lms.lms.access.assessment import _assessment_query_conditions, assessment_has_permission
+from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
@@ -49,4 +49,4 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	return _assessment_query_conditions("LMS Programming Exercise", user)
+	return assessment_query_conditions("LMS Programming Exercise", user)

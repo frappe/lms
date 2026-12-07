@@ -9,7 +9,7 @@ from pypika import Case
 from pypika import functions as fn
 
 from lms.lms.access.authored import is_site_administrator
-from lms.lms.access.batch import _taught
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 
 
@@ -115,7 +115,7 @@ def _authored_coupon_targets(targets: set, user: str) -> set:
 		names = [name for target_doctype, name in targets if target_doctype == doctype and name]
 		if names:
 			instructor = frappe.qb.DocType("Course Instructor")
-			rows = _taught(doctype, user).where(instructor.parent.isin(names)).run(pluck=True)
+			rows = taught_by(doctype, user).where(instructor.parent.isin(names)).run(pluck=True)
 			authored.update((doctype, name) for name in rows)
 	return authored
 
@@ -131,11 +131,13 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	is_authored = (
 		Case()
 		.when(
-			(item.reference_doctype == "LMS Course") & item.reference_name.isin(_taught("LMS Course", user)),
+			(item.reference_doctype == "LMS Course")
+			& item.reference_name.isin(taught_by("LMS Course", user)),
 			1,
 		)
 		.when(
-			(item.reference_doctype == "LMS Batch") & item.reference_name.isin(_taught("LMS Batch", user)), 1
+			(item.reference_doctype == "LMS Batch") & item.reference_name.isin(taught_by("LMS Batch", user)),
+			1,
 		)
 		.else_(0)
 	)

@@ -32,7 +32,7 @@ with warnings.catch_warnings():
 	warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher")
 	from fuzzywuzzy import fuzz
 
-from lms.lms.access.assessment import _assessment_query_conditions, assessment_has_permission
+from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
@@ -1067,4 +1067,4 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	return _assessment_query_conditions("LMS Quiz", user)
+	return assessment_query_conditions("LMS Quiz", user)

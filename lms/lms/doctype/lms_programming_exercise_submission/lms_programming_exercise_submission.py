@@ -4,9 +4,9 @@
 from frappe.model.document import Document
 
 from lms.lms.access.submission import (
-	_assessment_submission_query_conditions,
 	assessment_submission_has_permission,
 	set_submission_scope,
+	submission_query_conditions,
 )
 
 
@@ -43,4 +43,4 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	return _assessment_submission_query_conditions("LMS Programming Exercise Submission", user)
+	return submission_query_conditions("LMS Programming Exercise Submission", user)

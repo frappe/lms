@@ -2,7 +2,7 @@ from collections import defaultdict
 
 import frappe
 
-from lms.lms.access.assessment import _course_placements, _running_batches
+from lms.lms.access.assessment import course_placements, running_batches
 from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS
 
 CHUNK_SIZE = 1000
@@ -36,8 +36,8 @@ def backfill(doctype: str) -> None:
 			assessment = row.get(field)
 			if assessment not in placements:
 				placements[assessment] = (
-					set(_course_placements(assessment_doctype, assessment)),
-					set(_running_batches(assessment_doctype, assessment)),
+					set(course_placements(assessment_doctype, assessment)),
+					set(running_batches(assessment_doctype, assessment)),
 				)
 			courses, batches = placements[assessment]
 			course = pick(row.member, courses, in_courses, preferred=row.course)

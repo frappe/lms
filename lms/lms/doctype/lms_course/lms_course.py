@@ -13,9 +13,9 @@ from frappe.utils import cint, comma_and, escape_html, flt, get_email_addresses,
 from lms.lms.access.authored import owns
 from lms.lms.access.course import (
 	COURSE_READ_PTYPES,
-	_course_read_condition,
 	can_access_course,
 	can_author_course,
+	course_read_condition,
 	render_condition,
 )
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
@@ -480,5 +480,5 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL."""
-	condition = _course_read_condition(user)
+	condition = course_read_condition(user)
 	return render_condition(condition) if condition else ""

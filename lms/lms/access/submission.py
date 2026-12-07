@@ -10,14 +10,14 @@ from pypika import Tuple
 from pypika.terms import LiteralValue, Term
 
 from lms.lms.access.assessment import (
-	_authored_condition,
-	_course_placements,
-	_enrolled_in,
-	_is_unrestricted,
-	_running_batches,
+	authored_condition,
+	course_placements,
+	enrolled_in,
+	is_unrestricted,
+	running_batches,
 )
 from lms.lms.access.authored import role_parents
-from lms.lms.access.batch import _taught
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.people import GRADER
 
@@ -39,8 +39,8 @@ def get_submission_scope(doctype: str, assessment: str, member: str) -> tuple[li
 	in, and batches that run it and that `member` is enrolled in. Sorted, so the
 	first of each is a stable pick."""
 	assessment_doctype, _ = SUBMISSION_ASSESSMENT_FIELDS[doctype]
-	courses = _enrolled_in(set(_course_placements(assessment_doctype, assessment)), member)
-	running = _running_batches(assessment_doctype, assessment)
+	courses = enrolled_in(set(course_placements(assessment_doctype, assessment)), member)
+	running = running_batches(assessment_doctype, assessment)
 	batches = (
 		frappe.get_all("LMS Batch Enrollment", {"member": member, "batch": ("in", running)}, pluck="batch")
 		if running
@@ -58,10 +58,10 @@ def set_submission_scope(doc: Document) -> None:
 	doc.batch = batches[0] if batches else None
 
 
-def _assessment_submission_query_conditions(doctype: str, user: str | None = None) -> str:
+def submission_query_conditions(doctype: str, user: str | None = None) -> str:
 	"""SQL mirror of :func:`assessment_submission_has_permission`."""
 	user = user or frappe.session.user
-	if _is_unrestricted(user):
+	if is_unrestricted(user):
 		return ""
 	table = frappe.qb.DocType(doctype)
 	field = SUBMISSION_ASSESSMENT_FIELDS[doctype][1]
@@ -78,7 +78,7 @@ def assessment_submission_has_permission(
 	if doc is None or doc.get("__islocal") or not doc.get("name"):
 		return True
 	user = user or frappe.session.user
-	if _is_unrestricted(user):
+	if is_unrestricted(user):
 		return True
 	field = SUBMISSION_ASSESSMENT_FIELDS[doc.doctype][1]
 	stored = frappe.db.get_value(doc.doctype, doc.name, ["member", field, "course", "batch"], as_dict=True)
@@ -94,7 +94,7 @@ def can_review_submission(doctype: str, values: dict, *, user: str | None = None
 	and `batch` values: the assessment's authors, the course's instructors and
 	Graders, and the batch's instructors and Graders."""
 	user = user or frappe.session.user
-	if _is_unrestricted(user):
+	if is_unrestricted(user):
 		return True
 	field = SUBMISSION_ASSESSMENT_FIELDS[doctype][1]
 	columns = tuple(_literal(values.get(name)) for name in ("member", field, "course", "batch"))
@@ -115,7 +115,7 @@ def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bra
 		assessment.isin(
 			frappe.qb.from_(authored)
 			.select(authored.name)
-			.where(_authored_condition(assessment_doctype, authored, user))
+			.where(authored_condition(assessment_doctype, authored, user))
 		)
 		| Tuple(course, member).isin(_course_staff_enrollments(user))
 		| Tuple(course, member).isin(_batch_course_evaluator_enrollments(user))
@@ -130,7 +130,7 @@ def _course_staff_enrollments(user: str):
 	return (
 		frappe.qb.from_(enrollment)
 		.select(enrollment.course, enrollment.member)
-		.where(enrollment.course.isin(_taught("LMS Course", user)) | enrollment.course.isin(evaluated))
+		.where(enrollment.course.isin(taught_by("LMS Course", user)) | enrollment.course.isin(evaluated))
 	)
 
 
@@ -163,7 +163,7 @@ def _batch_staff_enrollments(user: str):
 		.on(batch.name == enrollment.batch)
 		.select(enrollment.batch, enrollment.member)
 		.where(
-			enrollment.batch.isin(_taught("LMS Batch", user))
+			enrollment.batch.isin(taught_by("LMS Batch", user))
 			| enrollment.batch.isin(role_parents("LMS Batch", GRADER, user))
 		)
 	)
@@ -176,7 +176,7 @@ def can_view_member_activity(member: str | None, *, user: str | None = None) -> 
 	if not member:
 		return False
 	user = user or frappe.session.user
-	if user == member or _is_unrestricted(user):
+	if user == member or is_unrestricted(user):
 		return True
 	return _member_in_a_taught_course(member, user) or _member_in_a_staffed_batch(member, user)
 
@@ -189,7 +189,7 @@ def _member_in_a_taught_course(member: str, user: str) -> bool:
 		.select(enrollment.name)
 		.where(
 			(enrollment.member == LiteralValue(frappe.db.escape(member)))
-			& enrollment.course.isin(_taught("LMS Course", user))
+			& enrollment.course.isin(taught_by("LMS Course", user))
 		)
 		.limit(1)
 		.run()
@@ -200,7 +200,7 @@ def _member_in_a_staffed_batch(member: str, user: str) -> bool:
 	"""Whether `member` is enrolled in a batch `user` instructs or grades. One query:
 	the staffed batches are subqueries."""
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	staffed = enrollment.batch.isin(_taught("LMS Batch", user)) | enrollment.batch.isin(
+	staffed = enrollment.batch.isin(taught_by("LMS Batch", user)) | enrollment.batch.isin(
 		role_parents("LMS Batch", GRADER, user)
 	)
 	return bool(
