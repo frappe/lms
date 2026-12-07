@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-11-20 22:28+0000\n"
-"PO-Revision-Date: 2026-11-30 14:58\n"
+"POT-Creation-Date: 2026-12-04 22:56+0000\n"
+"PO-Revision-Date: 2026-12-07 14:47\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Spanish\n"
 "MIME-Version: 1.0\n"
@@ -62,8 +62,24 @@ msgstr "1 resultado cargado"
 msgid "1 row selected"
 msgstr "1 fila seleccionada"
 
+#: frontend/src/components/Enrollment/enrollment.ts:369
+msgid "1 student"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:135
+msgid "1 student could not be enrolled"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:126
+msgid "1 student enrolled"
+msgstr ""
+
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:104
 msgid "1 student selected"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:130
+msgid "1 student upgraded to certificate"
 msgstr ""
 
 #. Paragraph text in the Learning Workspace
@@ -192,6 +208,22 @@ msgstr "La hora es obligatoria."
 msgid "AI assistant (ChatGPT, etc.)"
 msgstr "Asistente de IA (ChatGPT, etc.)"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:103
+msgid "API Key"
+msgstr "Clave de API"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:206
+msgid "API Key is required"
+msgstr "Se requiere la clave API"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:110
+msgid "API Secret"
+msgstr "Secreto API"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:209
+msgid "API Secret is required"
+msgstr ""
+
 #: frontend/src/pages/Profile.vue:276 frontend/src/pages/ProfileAbout.vue:4
 msgid "About"
 msgstr "Acerca de"
@@ -233,6 +265,14 @@ msgstr "ID de la cuenta"
 #: lms/lms/doctype/lms_zoom_settings/lms_zoom_settings.json:69
 msgid "Account Name"
 msgstr "Nombre de la Cuenta"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:34
+msgid "Account name"
+msgstr ""
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:196
+msgid "Account name is required"
+msgstr "El nombre de cuenta es obligatorio"
 
 #: frontend/src/pages/ProfileAbout.vue:17
 msgid "Achievements"
@@ -379,6 +419,8 @@ msgid "Add a quiz to your lesson"
 msgstr "Añade un cuestionario a tu lección"
 
 #: frontend/src/pages/Forms/AssignmentForm.vue:304
+#: frontend/src/utils/batchForm.ts:53 frontend/src/utils/courseForm.ts:35
+#: frontend/src/utils/courseForm.ts:38 frontend/src/utils/courseForm.ts:41
 #, python-brace-format
 msgid "Add a {0} before saving."
 msgstr ""
@@ -395,6 +437,11 @@ msgstr "Añadir una tarea a tu lección"
 #, python-brace-format
 msgid "Add at least one possible answer for this question: {0}"
 msgstr "Añade al menos una respuesta posible para esta pregunta: {0}"
+
+#: frontend/src/utils/batchForm.ts:57 frontend/src/utils/courseForm.ts:44
+#, python-brace-format
+msgid "Add at least one {0} before saving."
+msgstr ""
 
 #: frontend/src/pages/Courses/CourseEditor.vue:61
 msgid "Add chapter"
@@ -557,6 +604,14 @@ msgstr "Tipo de dirección"
 msgid "Address created successfully"
 msgstr "Dirección creada correctamente"
 
+#: frontend/src/components/Enrollment/enrollment.ts:192
+msgid "Address line 1"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:194
+msgid "Address line 2"
+msgstr ""
+
 #: lms/lms/bulk_enrollment.py:105
 #, python-brace-format
 msgid "Address must be an Address name or an object with only these keys: {0}."
@@ -576,6 +631,18 @@ msgstr "Administrador"
 #, python-brace-format
 msgid "After {0} {1}, the quiz will be automatically submitted."
 msgstr "Transcurridos {0} {1}, el cuestionario se enviará automáticamente."
+
+#: frontend/src/utils/inline/TextAlign.ts:161
+msgid "Align center"
+msgstr "Alinear al centro"
+
+#: frontend/src/utils/inline/TextAlign.ts:147
+msgid "Align left"
+msgstr "Alinear a la izquierda"
+
+#: frontend/src/utils/inline/TextAlign.ts:175
+msgid "Align right"
+msgstr "Alinear a la derecha"
 
 #: frontend/src/components/Settings/Members.vue:79
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:106
@@ -669,6 +736,7 @@ msgstr "Ámbar"
 #. Label of a Currency field in DocType 'LMS Batch'
 #. Label of a Currency field in DocType 'LMS Course'
 #. Label of a Currency field in DocType 'LMS Payment'
+#: frontend/src/components/Enrollment/enrollment.ts:186
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:93
 #: frontend/src/components/Settings/Transactions/TransactionList.vue:89
 #: frontend/src/pages/Batches/BatchForm.vue:109
@@ -696,6 +764,11 @@ msgstr "El importe y la moneda son obligatorios para certificados de pago."
 #: lms/lms/doctype/lms_course/lms_course.py:126
 msgid "Amount and currency are required for paid courses."
 msgstr "El importe y la moneda son obligatorios para cursos de pago."
+
+#: frontend/src/utils/batchForm.ts:65
+#, python-brace-format
+msgid "Amount must be a positive number for {0}."
+msgstr ""
 
 #. Label of a Currency field in DocType 'LMS Payment'
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:99
@@ -963,6 +1036,7 @@ msgstr "Asignar una insignia"
 #: frontend/src/pages/AssignmentSubmissions.vue:58
 #: frontend/src/pages/Batches/components/Assessments.vue:233
 #: frontend/src/pages/Forms/AssessmentForm.vue:89
+#: frontend/src/utils/assignment.ts:53
 #: lms/lms/doctype/course_lesson/course_lesson.json:111
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:45
 msgid "Assignment"
@@ -1249,6 +1323,7 @@ msgstr "Curso del lote"
 #. Label of a Text Editor field in DocType 'LMS Batch'
 #: frontend/src/pages/Batches/BatchForm.vue:202
 #: frontend/src/pages/Forms/NewBatchForm.vue:115
+#: frontend/src/utils/batchForm.ts:49
 #: lms/lms/doctype/lms_batch/lms_batch.json:217
 #: lms/templates/emails/batch_confirmation.html:26
 msgid "Batch Details"
@@ -1260,6 +1335,7 @@ msgid "Batch Details Raw"
 msgstr "Detalles del lote en bruto"
 
 #: frontend/src/pages/Batches/BatchForm.vue:36
+#: frontend/src/utils/batchForm.ts:44
 msgid "Batch End Date"
 msgstr "Fecha de fin del lote"
 
@@ -1310,6 +1386,7 @@ msgid "Batch Settings"
 msgstr "Configuración de lotes"
 
 #: frontend/src/pages/Batches/BatchForm.vue:28
+#: frontend/src/utils/batchForm.ts:43
 msgid "Batch Start Date"
 msgstr "Fecha de inicio del lote"
 
@@ -1360,6 +1437,11 @@ msgstr "Opciones del lote"
 #: frontend/src/pages/Batches/BatchForm.vue:144
 msgid "Batch overview"
 msgstr "Resumen del lote"
+
+#: frontend/src/components/Enrollment/enrollment.ts:90
+#, python-brace-format
+msgid "Batch price {0}."
+msgstr ""
 
 #: frontend/src/pages/Batches/BatchDetail.vue:256
 msgid "Batch published"
@@ -1431,7 +1513,12 @@ msgid "Billing Name"
 msgstr "Nombre de facturación"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:107
+#: frontend/src/components/Enrollment/enrollment.ts:489
 msgid "Billing address"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:184
+msgid "Billing name"
 msgstr ""
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:80
@@ -1450,6 +1537,10 @@ msgstr "Azul"
 #: lms/lms/doctype/course_lesson/course_lesson.json:71
 msgid "Body"
 msgstr "Cuerpo"
+
+#: frontend/src/utils/inline/Bold.ts:17
+msgid "Bold"
+msgstr "Negrita"
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:238
 msgid "Booked evaluations aren't added to this calendar while it's disabled."
@@ -1547,7 +1638,7 @@ msgstr "Se ha denegado el acceso a la cámara. Permite el acceso a la cámara y 
 msgid "Camera at {0}"
 msgstr "Cámara en {0}"
 
-#: frontend/src/pages/QuizSubmission.vue:442
+#: frontend/src/pages/QuizSubmission.vue:442 frontend/src/utils/proctoring.ts:8
 msgid "Camera disconnected"
 msgstr "Cámara desconectada"
 
@@ -1662,6 +1753,11 @@ msgstr "Certificado de finalización"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:118
 msgid "Certificate price"
 msgstr "Precio del certificado"
+
+#: frontend/src/components/Enrollment/enrollment.ts:83
+#, python-brace-format
+msgid "Certificate price {0}."
+msgstr ""
 
 #: frontend/src/components/Modals/Event.vue:362
 msgid "Certificate saved successfully"
@@ -1778,6 +1874,18 @@ msgstr "Cambios guardados correctamente"
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:114
 msgid "Channel"
 msgstr "Canal"
+
+#: frontend/src/composables/raven/useChannelRules.ts:279
+msgid "Channel created"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:118
+msgid "Channel mapping deleted"
+msgstr ""
+
+#: frontend/src/composables/raven/useChannelRules.ts:257
+msgid "Channel saved"
+msgstr ""
 
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:3
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:30
@@ -1948,6 +2056,7 @@ msgid "Choose one answer"
 msgstr "Elige una respuesta"
 
 #. Label of a Data field in DocType 'Job Opportunity'
+#: frontend/src/components/Enrollment/enrollment.ts:196
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:42
 #: frontend/src/pages/Billing.vue:124 frontend/src/pages/Forms/JobForm.vue:80
 #: lms/job/doctype/job_opportunity/job_opportunity.json:40
@@ -2272,6 +2381,10 @@ msgstr "La condición debe estar en formato JSON válido."
 msgid "Condition must be valid python code."
 msgstr "La condición debe ser un código Python válido."
 
+#: frontend/src/composables/raven/useChannelRules.ts:385
+msgid "Condition types could not be loaded. Reload the page and try again."
+msgstr ""
+
 #: frontend/src/components/Settings/Raven/RuleConditions.vue:154
 msgid "Condition types could not be loaded. Reload the page to try again."
 msgstr "No se han podido cargar los tipos de condición. Vuelve a cargar la página para intentarlo de nuevo."
@@ -2425,6 +2538,10 @@ msgstr ""
 msgid "Contract"
 msgstr "Contrato"
 
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:72
+msgid "Copy"
+msgstr "Copiar"
+
 #: frontend/src/pages/Forms/QuizForm.vue:15
 msgid "Copy link"
 msgstr "Copiar enlace"
@@ -2437,6 +2554,14 @@ msgstr "Correcto"
 msgid "Correct answer"
 msgstr ""
 
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:138
+msgid "Could not change the visibility"
+msgstr ""
+
+#: frontend/src/composables/raven/useChannelRules.ts:355
+msgid "Could not check who this change affects"
+msgstr ""
+
 #: frontend/src/pages/Forms/QuizForm.vue:691
 #, python-brace-format
 msgid "Could not copy the link: {0}"
@@ -2446,8 +2571,16 @@ msgstr ""
 msgid "Could not count the list"
 msgstr "No se ha podido contar la lista"
 
+#: frontend/src/composables/raven/useChannelRules.ts:288
+msgid "Could not create the channel"
+msgstr ""
+
 #: lms/lms/course_import_export.py:281
 msgid "Could not create the course ZIP file. Please try again later."
+msgstr ""
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:146
+msgid "Could not create the workspace"
 msgstr ""
 
 #: frontend/src/pages/Forms/QuizForm.vue:506
@@ -2460,6 +2593,14 @@ msgstr "No se ha podido activar la integración"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:701
 msgid "Could not enroll students"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:119
+msgid "Could not link channel"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:110
+msgid "Could not link workspace"
 msgstr ""
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:12
@@ -2491,6 +2632,10 @@ msgstr "No se ha podido cargar el espacio de trabajo"
 msgid "Could not load this certification."
 msgstr "No se ha podido cargar esta certificación."
 
+#: frontend/src/composables/raven/useChannelRules.ts:135
+msgid "Could not load this channel"
+msgstr ""
+
 #: frontend/src/components/Settings/Raven/WorkspaceView.vue:83
 msgid "Could not load this workspace"
 msgstr "No se ha podido cargar este espacio de trabajo"
@@ -2499,6 +2644,22 @@ msgstr "No se ha podido cargar este espacio de trabajo"
 msgid "Could not load your saved progress"
 msgstr "No se pudo cargar tu progreso guardado"
 
+#: frontend/src/composables/raven/useMappingList.ts:122
+msgid "Could not recreate the Raven channel"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:113
+msgid "Could not recreate the Raven workspace"
+msgstr ""
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:133
+msgid "Could not rename the workspace"
+msgstr ""
+
+#: frontend/src/composables/raven/useChannelRules.ts:268
+msgid "Could not save the channel"
+msgstr ""
+
 #: frontend/src/components/CommandPalette/CommandPalette.vue:45
 msgid "Could not search just now. Try again."
 msgstr "No se ha podido buscar en este momento. Inténtalo de nuevo."
@@ -2506,6 +2667,10 @@ msgstr "No se ha podido buscar en este momento. Inténtalo de nuevo."
 #: frontend/src/pages/Billing.vue:388
 msgid "Could not start the payment. Please contact the administrator."
 msgstr "No se ha podido iniciar el pago. Contacta con el administrador."
+
+#: frontend/src/composables/raven/useMappingList.ts:116
+msgid "Could not update channel"
+msgstr ""
 
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:242
 #, python-brace-format
@@ -2521,8 +2686,13 @@ msgstr "No se pudo actualizar el estado de publicación"
 msgid "Could not update the channel"
 msgstr "No se ha podido actualizar el canal"
 
+#: frontend/src/composables/raven/useMappingList.ts:107
+msgid "Could not update workspace"
+msgstr ""
+
 #. Label of a Link field in DocType 'Job Opportunity'
 #. Label of a Link field in DocType 'Payment Country'
+#: frontend/src/components/Enrollment/enrollment.ts:200
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:53
 #: frontend/src/pages/Billing.vue:151 frontend/src/pages/Forms/JobForm.vue:86
 #: frontend/src/pages/Jobs.vue:70 frontend/src/pages/Jobs.vue:71
@@ -2837,6 +3007,11 @@ msgstr "Resumen del curso"
 msgid "Course price"
 msgstr "Precio del curso"
 
+#: frontend/src/components/Enrollment/enrollment.ts:89
+#, python-brace-format
+msgid "Course price {0}."
+msgstr ""
+
 #: frontend/src/components/CourseCard.vue:121
 #: frontend/src/components/CourseCardOverlay.vue:13
 msgid "Course progress"
@@ -3027,6 +3202,7 @@ msgstr "Crear un curso"
 #. Label of a Link field in DocType 'LMS Batch'
 #. Label of a Link field in DocType 'LMS Course'
 #. Label of a Link field in DocType 'LMS Payment'
+#: frontend/src/components/Enrollment/enrollment.ts:188
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:86
 #: frontend/src/pages/Batches/BatchForm.vue:118
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:52
@@ -3036,6 +3212,11 @@ msgstr "Crear un curso"
 #: lms/lms/doctype/lms_payment/lms_payment.json:72
 msgid "Currency"
 msgstr "Divisa"
+
+#: frontend/src/utils/batchForm.ts:62 frontend/src/utils/courseForm.ts:51
+#, python-brace-format
+msgid "Currency is required for {0}."
+msgstr ""
 
 #. Label of a Link field in DocType 'LMS Enrollment'
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:82
@@ -3081,6 +3262,10 @@ msgstr "Personalizaciones"
 #: frontend/src/components/Quiz/QuestionEditor.vue:215
 msgid "Custom…"
 msgstr "Personalizado…"
+
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:97
+msgid "Cut"
+msgstr "Cortar"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:285
@@ -3165,6 +3350,26 @@ msgstr "Restar puntos por respuestas incorrectas."
 msgid "Default Currency"
 msgstr "Moneda predeterminada"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:234
+msgid "Default Inbox"
+msgstr "Bandeja de entrada predeterminada"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:65
+msgid "Default Incoming"
+msgstr "Por defecto entrante"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:73
+msgid "Default Outgoing"
+msgstr "Predeterminar Saliente"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:237
+msgid "Default Sending"
+msgstr "Envío por defecto"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:231
+msgid "Default Sending & Inbox"
+msgstr "Bandeja de entrada y envío por defecto"
+
 #. Label of a Data field in DocType 'Education Detail'
 #: lms/lms/doctype/education_detail/education_detail.json:39
 msgid "Degree Type"
@@ -3232,6 +3437,7 @@ msgstr "Eliminar lote"
 
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:190
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:199
+#: frontend/src/composables/raven/useMappingList.ts:305
 msgid "Delete mapping"
 msgstr "Eliminar asignación"
 
@@ -3347,6 +3553,7 @@ msgstr "Se deriva del contenido de la lección al guardar. No se edita a mano."
 #: frontend/src/pages/Forms/JobForm.vue:51
 #: frontend/src/pages/Forms/LiveClassForm.vue:69
 #: frontend/src/pages/Forms/NewBatchForm.vue:84
+#: frontend/src/utils/courseForm.ts:41
 #: lms/job/doctype/job_opportunity/job_opportunity.json:72
 #: lms/job/web_form/job_opportunity/job_opportunity.json:143
 #: lms/lms/doctype/certification/certification.json:43
@@ -3412,6 +3619,7 @@ msgstr "Desactivar registro"
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:201
 #: frontend/src/components/Settings/Badges/Badges.vue:142
 #: frontend/src/components/Settings/Coupons/CouponList.vue:110
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:251
 #: frontend/src/components/Settings/GoogleMeetSettings.vue:98
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:205
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:215
@@ -3653,8 +3861,13 @@ msgid "Email Address"
 msgstr "Dirección de correo electrónico"
 
 #: frontend/src/components/Modals/Event.vue:11
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:41
 msgid "Email ID"
 msgstr "ID de correo electrónico"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:199
+msgid "Email ID is required"
+msgstr "El identificador de correo electrónico es obligatorio"
 
 #. Label of a Check field in DocType 'LMS Course Interest'
 #: lms/lms/doctype/lms_course_interest/lms_course_interest.json:33
@@ -3735,11 +3948,19 @@ msgstr "Habilitar"
 msgid "Enable Google API in Google Settings to send calendar invites for evaluations."
 msgstr "Activa la API de Google en la configuración de Google para enviar invitaciones de calendario para las evaluaciones."
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:51
+msgid "Enable Incoming"
+msgstr "Habilitar correos entrantes"
+
 #. Label of a Check field in DocType 'LMS Quiz'
 #: frontend/src/pages/Forms/QuizForm.vue:319
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:164
 msgid "Enable Negative Marking"
 msgstr "Activar puntuación negativa"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:57
+msgid "Enable Outgoing"
+msgstr "Habilitar correos salientes"
 
 #. Label of a Check field in DocType 'LMS Quiz'
 #: frontend/src/pages/Forms/QuizForm.vue:331
@@ -3822,6 +4043,10 @@ msgstr "Fecha de fin (o prevista)"
 msgid "End Time"
 msgstr "Hora de finalización"
 
+#: frontend/src/utils/evaluatorAvailability.ts:135
+msgid "End time must be after the start time."
+msgstr ""
+
 #: frontend/src/pages/Batches/components/LiveClass.vue:122
 #: frontend/src/pages/Home/LiveClassCard.vue:47
 msgid "Ended"
@@ -3886,6 +4111,10 @@ msgstr "Exigir completar el vídeo"
 msgid "Enroll"
 msgstr "Inscribirse"
 
+#: frontend/src/components/Enrollment/enrollment.ts:159
+msgid "Enroll 1 student"
+msgstr ""
+
 #: frontend/src/pages/Forms/ProgramForm.vue:177
 msgid "Enroll Member to Program"
 msgstr "Inscribir a un miembro en el programa"
@@ -3918,6 +4147,11 @@ msgstr ""
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:113
 msgid "Enroll students to track their progress here"
 msgstr "Inscribe estudiantes para seguir aquí su progreso"
+
+#: frontend/src/components/Enrollment/enrollment.ts:159
+#, python-brace-format
+msgid "Enroll {0} students"
+msgstr ""
 
 #: frontend/src/pages/Batches/Batches.vue:345
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:9
@@ -4040,10 +4274,12 @@ msgstr "Introduce el asunto del correo"
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:360
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:427
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:479
+#: frontend/src/utils/resource.ts:70
 msgid "Error"
 msgstr "Error"
 
 #: frontend/src/pages/Forms/ChapterForm.vue:324
+#: frontend/src/utils/uploadErrorMessage.ts:10
 msgid "Error Uploading File"
 msgstr "Error al subir el archivo"
 
@@ -4095,6 +4331,10 @@ msgstr ""
 msgid "Error deleting badge"
 msgstr "Error al eliminar la insignia"
 
+#: frontend/src/composables/raven/useMappingList.ts:117
+msgid "Error deleting channel mapping"
+msgstr ""
+
 #: frontend/src/components/Settings/EmailAccount/EmailAccountList.vue:138
 msgid "Error deleting email account"
 msgstr ""
@@ -4122,6 +4362,10 @@ msgstr "Error al eliminar el cuestionario: {0}"
 #, python-brace-format
 msgid "Error deleting quizzes: {0}"
 msgstr "Error al eliminar los cuestionarios: {0}"
+
+#: frontend/src/composables/raven/useMappingList.ts:108
+msgid "Error deleting workspace mapping"
+msgstr ""
 
 #: lms/lms/course_import_export.py:404
 msgid "Error downloading file"
@@ -4445,9 +4689,17 @@ msgstr "Explorar más"
 msgid "Export"
 msgstr "Exportar"
 
+#: frontend/src/utils/exportCourse.ts:35
+msgid "Export failed"
+msgstr ""
+
 #: frontend/src/components/Quiz.vue:1250
 msgid "Face must be visible"
 msgstr "La cara debe estar visible"
+
+#: frontend/src/utils/proctoring.ts:5
+msgid "Face not visible"
+msgstr "Cara no visible"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
@@ -4674,6 +4926,10 @@ msgstr "Primer Nombre"
 msgid "First Name is required"
 msgstr "El nombre es obligatorio"
 
+#: frontend/src/composables/raven/useChannelRules.ts:392
+msgid "Fix the problems listed under the conditions first"
+msgstr ""
+
 #. Option for the 'Discount Type' (Select) field in DocType 'LMS Coupon'
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:40
 msgid "Fixed Amount"
@@ -4695,6 +4951,10 @@ msgstr ""
 #: frontend/src/pages/Forms/PersonaForm.vue:65
 msgid "Frappe Cloud Marketplace"
 msgstr "Frappe Cloud Marketplace"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:96
+msgid "Frappe Mail site"
+msgstr ""
 
 #: frontend/src/components/CourseCardOverlay.vue:227
 #: lms/lms/widgets/CourseCard.html:114
@@ -4845,6 +5105,10 @@ msgstr "GitHub"
 #: frontend/src/pages/Forms/ProfileEditForm.vue:33
 msgid "GitHub ID"
 msgstr "ID de GitHub"
+
+#: frontend/src/composables/raven/useChannelRules.ts:378
+msgid "Give this channel a name before saving"
+msgstr ""
 
 #: lms/lms/api.py:774
 msgid "Give your calendar a name."
@@ -5198,6 +5462,22 @@ msgstr "Icono"
 msgid "Identify User Category"
 msgstr "Identificar categoría de usuario"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:76
+msgid "If enabled, all outgoing emails will be sent from this account. Note: Only one account can be default outgoing."
+msgstr "Si se habilita, todos los correos salientes serán enviados desde esta cuenta. Nota: Solo una cuenta puede ser habilitada como predeterminada para envíos."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:68
+msgid "If enabled, all replies to your company (eg: replies@yourcompany.com) will come to this account. Note: Only one account can be default incoming."
+msgstr "Si está habilitada, todas las respuestas a su empresa (por ejemplo, replies@yourcompany.com) llegarán a esta cuenta. Nota: Solo una cuenta puede ser la predeterminada para recibir correos entrantes."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:54
+msgid "If enabled, emails will be pulled from this account."
+msgstr "Si se activa esta opción, se descargarán los correos electrónicos de esta cuenta."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:60
+msgid "If enabled, outgoing emails can be sent from this account."
+msgstr "Si se habilita, se podrán enviar correos desde esta cuenta."
+
 #: lms/lms/user.py:107
 msgid "If this email can be used, you will get an email with the next step."
 msgstr ""
@@ -5304,6 +5584,10 @@ msgstr "En Progreso"
 msgid "In-app"
 msgstr "En la aplicación"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:249
+msgid "Inbox"
+msgstr "Bandeja de entrada"
+
 #. Label of a Check field in DocType 'Course Lesson'
 #: lms/lms/doctype/course_lesson/course_lesson.json:49
 msgid "Include In Preview"
@@ -5317,6 +5601,10 @@ msgstr ""
 #: frontend/src/pages/LessonForm.vue:43
 msgid "Include in preview"
 msgstr "Incluir en la vista previa"
+
+#: frontend/src/components/Enrollment/enrollment.ts:72
+msgid "Include paid certificate"
+msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: frontend/src/components/Enrollment/EnrollStudentTable.vue:91
@@ -5367,6 +5655,7 @@ msgstr "Nombre de la institución"
 #. Name of a role
 #: frontend/src/components/Settings/Members.vue:81
 #: frontend/src/components/Settings/Members.vue:159
+#: frontend/src/utils/batchForm.ts:57 frontend/src/utils/courseForm.ts:44
 #: lms/lms/doctype/course_instructor/course_instructor.json:16
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:73
 msgid "Instructor"
@@ -5473,6 +5762,10 @@ msgstr ""
 #: lms/lms/api.py:1901
 msgid "Invalid document name"
 msgstr "Nombre de documento no válido"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:202
+msgid "Invalid email ID"
+msgstr "Identificador de correo electrónico no válido"
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:442
 #: lms/lms/doctype/lms_question/lms_question.py:278
@@ -6379,6 +6672,10 @@ msgstr ""
 msgid "Link existing"
 msgstr ""
 
+#: frontend/src/components/Enrollment/enrollment.ts:361
+msgid "Linked"
+msgstr "Vinculado"
+
 #: lms/lms/bulk_enrollment.py:216
 msgid "Linked payments"
 msgstr ""
@@ -6429,6 +6726,7 @@ msgid "Loading..."
 msgstr "Cargando..."
 
 #: frontend/src/components/Layouts/ListPage.vue:336
+#: frontend/src/utils/a11y.ts:27
 msgid "Loading…"
 msgstr "Cargando…"
 
@@ -7100,11 +7398,11 @@ msgstr "Más de {0} lecciones aún necesitan filas de ubicación de evaluación.
 msgid "Multiple Correct Answers"
 msgstr "Varias respuestas correctas"
 
-#: frontend/src/utils/quizQuestion.js:26
+#: frontend/src/utils/quizQuestion.js:26 frontend/src/utils/quizSummary.ts:11
 msgid "Multiple choice"
 msgstr "Opción múltiple"
 
-#: frontend/src/pages/QuizSubmission.vue:440
+#: frontend/src/pages/QuizSubmission.vue:440 frontend/src/utils/proctoring.ts:6
 msgid "Multiple faces"
 msgstr "Varias caras"
 
@@ -7615,6 +7913,10 @@ msgstr ""
 msgid "No users found"
 msgstr "No se han encontrado usuarios"
 
+#: frontend/src/composables/raven/useChannelRules.ts:403
+msgid "No workspace to create this channel in. Go back and start again from a workspace's Channels tab."
+msgstr ""
+
 #: lms/templates/course_list.html:13
 #, python-brace-format
 msgid "No {0}"
@@ -7736,6 +8038,10 @@ msgstr "No guardado"
 #: frontend/src/components/Quiz/QuestionCard.vue:114
 msgid "Not saved yet"
 msgstr "Aún no guardado"
+
+#: frontend/src/components/Enrollment/enrollment.ts:361
+msgid "Not selected"
+msgstr ""
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:9
 msgid "Not yet open for enrollment."
@@ -7970,9 +8276,13 @@ msgstr "Open edX"
 
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:164
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:169
-#: frontend/src/utils/quizQuestion.js:46
+#: frontend/src/utils/quizQuestion.js:46 frontend/src/utils/quizSummary.ts:13
 msgid "Open ended"
 msgstr "Respuesta abierta"
+
+#: frontend/src/utils/raven/openInRaven.ts:42
+msgid "Open in Raven"
+msgstr ""
 
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:16
 msgid "Open the "
@@ -8127,6 +8437,11 @@ msgstr "Nuestros próximos lotes"
 msgid "Output"
 msgstr "Salida"
 
+#: frontend/src/utils/evaluatorAvailability.ts:145
+#, python-brace-format
+msgid "Overlaps with {0}."
+msgstr ""
+
 #: frontend/src/pages/ProfileRoles.vue:42
 msgid "Oversee all users, content, and system settings"
 msgstr ""
@@ -8165,6 +8480,7 @@ msgid "PDF"
 msgstr "PDF"
 
 #: frontend/src/components/LessonContent.vue:57
+#: frontend/src/utils/upload.ts:134
 msgid "PDF document"
 msgstr "Documento PDF"
 
@@ -8257,10 +8573,19 @@ msgid "Passing Percentage"
 msgstr "Porcentaje de aprobación"
 
 #. Label of a Password field in DocType 'LMS Live Class'
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:85
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:118
 #: lms/www/new-sign-up.html:21
 msgid "Password"
 msgstr "Contraseña"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:214
+msgid "Password is required"
+msgstr "La contraseña es obligatoria"
+
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:120
+msgid "Paste"
+msgstr "Pegar"
 
 #: frontend/src/components/Controls/VideoPreviewField.vue:103
 msgid "Paste a YouTube link"
@@ -8314,7 +8639,7 @@ msgstr ""
 #. Label of a Data field in DocType 'LMS Settings'
 #: lms/lms/doctype/lms_settings/lms_settings.json:348
 msgid "Payment Gateway"
-msgstr "Pasarela de Pago"
+msgstr ""
 
 #. Label of a Data field in DocType 'LMS Payment'
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:159
@@ -8478,6 +8803,7 @@ msgid "Personal Business"
 msgstr "Negocio propio"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:92
+#: frontend/src/components/Enrollment/enrollment.ts:204
 #: frontend/src/components/Settings/Members/MemberForm.vue:57
 msgid "Phone"
 msgstr "Teléfono"
@@ -8832,6 +9158,10 @@ msgstr ""
 msgid "Postal Code"
 msgstr "Código postal"
 
+#: frontend/src/components/Enrollment/enrollment.ts:202
+msgid "Postal code"
+msgstr ""
+
 #: frontend/src/components/Sidebar/AppSidebar.vue:191
 #: frontend/src/components/Sidebar/AppSidebar.vue:196
 msgid "Powered by Frappe Learning"
@@ -8900,6 +9230,11 @@ msgstr "Anterior"
 #: frontend/src/pages/Lesson.vue:27
 msgid "Previous lesson"
 msgstr "Lección anterior"
+
+#: frontend/src/utils/courseForm.ts:54
+#, python-brace-format
+msgid "Price must be a positive number for {0}."
+msgstr ""
 
 #. Label of a Tab Break field in DocType 'LMS Batch'
 #: lms/lms/doctype/lms_batch/lms_batch.json:283
@@ -8998,6 +9333,7 @@ msgstr "Programa actualizado correctamente"
 #: frontend/src/components/ProgrammingExercises/ExerciseWorkspaceSkeleton.vue:61
 #: frontend/src/pages/Batches/components/Assessments.vue:237
 #: frontend/src/pages/Forms/AssessmentForm.vue:90
+#: frontend/src/utils/program.ts:56
 msgid "Programming Exercise"
 msgstr "Ejercicio de programación"
 
@@ -9258,7 +9594,7 @@ msgstr "Preguntas marcadas para revisar"
 #: frontend/src/pages/Forms/AssessmentForm.vue:88
 #: frontend/src/pages/Forms/QuizForm.vue:1082
 #: frontend/src/pages/QuizPage.vue:52
-#: frontend/src/pages/QuizSubmissions.vue:206
+#: frontend/src/pages/QuizSubmissions.vue:206 frontend/src/utils/quiz.ts:45
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:31
 #: lms/lms/workspace/learning/learning.json:69
 msgid "Quiz"
@@ -9388,6 +9724,14 @@ msgstr "Clasificación"
 msgid "Rating cannot be 0"
 msgstr "La valoración no puede ser 0"
 
+#: frontend/src/composables/raven/useMappingList.ts:121
+msgid "Raven channel recreated"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:112
+msgid "Raven workspace recreated"
+msgstr ""
+
 #: frontend/src/components/Notifications/NotificationPanel.vue:129
 msgid "Read"
 msgstr "Leer"
@@ -9407,9 +9751,21 @@ msgstr "Solo legible en permlevel 1, así que el alumno se puntúa en el servido
 msgid "Ready"
 msgstr "Listo"
 
+#: frontend/src/components/Enrollment/enrollment.ts:73
+msgid "Record payments"
+msgstr ""
+
 #: frontend/src/pages/DataImport/List.vue:214
 msgid "Records"
 msgstr "Registros"
+
+#: frontend/src/composables/raven/useMappingList.ts:120
+msgid "Recreate channel"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:111
+msgid "Recreate workspace"
+msgstr ""
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #. Option for the 'Color' (Select) field in DocType 'LMS Lesson Note'
@@ -10296,17 +10652,31 @@ msgstr "Enviar invitación de calendario para las evaluaciones"
 msgid "Send everyone in this batch a message, like a schedule change or a reminder before a live class."
 msgstr ""
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:246
+msgid "Sending"
+msgstr "Enviando"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:243
+msgid "Sending & Inbox"
+msgstr ""
+
 #: frontend/src/pages/Batches/BatchForm.vue:53
+#: frontend/src/utils/batchForm.ts:46
 msgid "Session End Time"
 msgstr "Hora de fin de la sesión"
 
 #: frontend/src/pages/Batches/BatchForm.vue:46
+#: frontend/src/utils/batchForm.ts:45
 msgid "Session Start Time"
 msgstr "Hora de inicio de la sesión"
 
 #: frontend/src/pages/Profile.vue:312
 msgid "Session refreshed successfully"
 msgstr "Sesión renovada correctamente"
+
+#: frontend/src/utils/evaluatorAvailability.ts:133
+msgid "Set both a start and an end time."
+msgstr ""
 
 #: lms/lms/api.py:1255
 msgid "Set both dates of the time off, or clear it."
@@ -10346,6 +10716,46 @@ msgstr "Establece tu contraseña"
 msgid "Setting up"
 msgstr "Configurando"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:172
+msgid "Setting up Frappe Mail requires you to have an API key and API Secret of your email account. Read more"
+msgstr ""
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:124
+msgid "Setting up GMail requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar GMail es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:132
+msgid "Setting up Outlook requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar Outlook es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:140
+msgid "Setting up Sendgrid requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar Sendgrid es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:148
+msgid "Setting up SparkPost requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar SparkPost es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:156
+msgid "Setting up Yahoo requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar Yahoo es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:164
+msgid "Setting up Yandex requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "Para configurar Yandex es necesario habilitar la autenticación de dos factores\n"
+"\t\t  y las contraseñas específicas de la aplicación. Leer más"
+
 #: frontend/src/components/Sidebar/AppSidebar.vue:644
 msgid "Setting up payment gateway"
 msgstr "Configuración de la pasarela de pago"
@@ -10383,10 +10793,12 @@ msgid "Share openings with the people who learn on your site, from internships t
 msgstr ""
 
 #: frontend/src/pages/Batches/BatchForm.vue:186
+#: frontend/src/utils/batchForm.ts:48
 msgid "Short Description"
 msgstr "Descripción corta"
 
 #. Label of a Small Text field in DocType 'LMS Course'
+#: frontend/src/utils/courseForm.ts:38
 #: lms/lms/doctype/lms_course/lms_course.json:90
 msgid "Short Introduction"
 msgstr "Breve introducción"
@@ -10558,6 +10970,10 @@ msgstr "Redes sociales"
 msgid "Sold Out"
 msgstr "Agotado"
 
+#: frontend/src/utils/resource.ts:48
+msgid "Something went wrong. Please try again."
+msgstr ""
+
 #: frontend/src/pages/Courses/CourseDashboard.vue:185
 #: frontend/src/pages/Courses/CourseDashboard.vue:186
 msgid "Sort by"
@@ -10567,6 +10983,7 @@ msgstr "Ordenar por"
 #. Label of a Link field in DocType 'LMS Payment'
 #. Label of a Data field in DocType 'LMS Source'
 #. Label of a Data field in DocType 'LMS Video Watch Duration'
+#: frontend/src/components/Enrollment/enrollment.ts:190
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:60
 #: lms/lms/bulk_enrollment.py:82
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:55
@@ -10672,6 +11089,10 @@ msgstr ""
 msgid "Starter Code"
 msgstr "Código inicial"
 
+#: frontend/src/components/Enrollment/enrollment.ts:198
+msgid "State"
+msgstr "Estado"
+
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:48
 #: frontend/src/pages/Billing.vue:131 frontend/src/pages/Billing.vue:140
 msgid "State/Province"
@@ -10739,6 +11160,10 @@ msgstr "Permanece en esta pestaña"
 msgid "Steps to publish"
 msgstr ""
 
+#: frontend/src/utils/inline/Strikethrough.ts:6
+msgid "Strikethrough"
+msgstr "Tachado"
+
 #. Option for the 'Member Type' (Select) field in DocType 'LMS Enrollment'
 #: frontend/src/components/Enrollment/EnrollStudentTable.vue:17
 #: frontend/src/components/Modals/NewMemberModal.vue:48
@@ -10789,6 +11214,10 @@ msgstr ""
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:127
 msgid "Students can't book an evaluation with you until you add hours."
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:80
+msgid "Students get the certificate and a payment is recorded for each."
 msgstr ""
 
 #. Description of the 'Enforce Lesson Completion' (Check) field in DocType 'LMS
@@ -10930,6 +11359,10 @@ msgstr "Resumen"
 msgid "Sunday"
 msgstr "Domingo"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:37
+msgid "Support / Sales"
+msgstr "Soporte / Ventas"
+
 #: lms/lms/api.py:2359
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
@@ -10999,6 +11432,10 @@ msgstr "Sistema"
 #: lms/lms/doctype/zoom_settings/zoom_settings.json:59
 msgid "System Manager"
 msgstr "Administrador del sistema"
+
+#: frontend/src/utils/proctoring.ts:4
+msgid "Tab switch"
+msgstr "Cambio de pestaña"
 
 #: frontend/src/pages/QuizSubmission.vue:438
 msgid "Tab switched"
@@ -11145,6 +11582,10 @@ msgstr ""
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue:185
 msgid "The code runner could not be loaded, so this exercise cannot be run."
 msgstr "No se pudo cargar el ejecutor de código, así que este ejercicio no se puede ejecutar."
+
+#: frontend/src/pages/ProgrammingExercises/liveCode.ts:75
+msgid "The code runner did not answer within 20 seconds. It may be unreachable."
+msgstr ""
 
 #: lms/lms/bulk_enrollment.py:137
 msgid "The common address"
@@ -11398,6 +11839,10 @@ msgstr "Este gráfico no está disponible."
 #: frontend/src/pages/Home/LiveClassCard.vue:41
 msgid "This class has ended"
 msgstr "Esta clase ha terminado"
+
+#: frontend/src/utils/unknownBlock.ts:24
+msgid "This content is not available"
+msgstr ""
 
 #: lms/lms/utils.py:3146
 msgid "This coupon has expired."
@@ -11698,6 +12143,7 @@ msgstr "Plantilla de horario"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:136
 #: frontend/src/pages/Forms/LiveClassForm.vue:53
 #: frontend/src/pages/Forms/NewBatchForm.vue:52
+#: frontend/src/utils/batchForm.ts:47
 #: lms/lms/doctype/lms_batch/lms_batch.json:325
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:148
 #: lms/lms/doctype/lms_course/lms_course.json:299
@@ -11744,7 +12190,8 @@ msgstr "Horarios:"
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:130
 #: frontend/src/pages/Forms/QuizForm.vue:246
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:280
-#: frontend/src/pages/Quizzes.vue:202
+#: frontend/src/pages/Quizzes.vue:202 frontend/src/utils/batchForm.ts:42
+#: frontend/src/utils/courseForm.ts:35
 #: lms/lms/doctype/course_chapter/course_chapter.json:38
 #: lms/lms/doctype/course_lesson/course_lesson.json:60
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:48
@@ -11855,6 +12302,10 @@ msgstr ""
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:68
 msgid "Tuesday"
 msgstr "Martes"
+
+#: frontend/src/components/Enrollment/enrollment.ts:85
+msgid "Turn off to enroll without a payment record."
+msgstr ""
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:265
 msgid "Turn on Google in Google Settings and add a client ID and secret. Until then, evaluations are booked without a calendar event or meeting link."
@@ -11976,6 +12427,10 @@ msgstr "La fecha de inicio de no disponibilidad no puede ser posterior a la fech
 #: lms/lms/doctype/lms_course/lms_course.json:160
 msgid "Under Review"
 msgstr "Bajo revisión"
+
+#: frontend/src/utils/inline/Underline.ts:6
+msgid "Underline"
+msgstr "Subrayado"
 
 #: lms/lms/api.py:164
 msgid "Unknown doctype"
@@ -12525,7 +12980,7 @@ msgstr "¿Por dónde quieres empezar?"
 msgid "Where will you be using Frappe Learning?"
 msgstr "¿Dónde vas a usar Frappe Learning?"
 
-#: frontend/src/pages/QuizSubmission.vue:441
+#: frontend/src/pages/QuizSubmission.vue:441 frontend/src/utils/proctoring.ts:7
 msgid "Window focus lost"
 msgstr "La ventana ha perdido el foco"
 
@@ -12553,6 +13008,14 @@ msgstr ""
 #: frontend/src/components/Settings/Raven/WorkspaceView.vue:82
 msgid "Workspace"
 msgstr "Área de Trabajo"
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:167
+msgid "Workspace created"
+msgstr ""
+
+#: frontend/src/composables/raven/useMappingList.ts:109
+msgid "Workspace mapping deleted"
+msgstr ""
 
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:15
 msgid "Workspaces"
@@ -13298,7 +13761,8 @@ msgstr "solicitantes"
 msgid "at {0} minutes"
 msgstr "en el minuto {0}"
 
-#: frontend/src/components/Quiz.vue:160
+#: frontend/src/components/Quiz.vue:160 frontend/src/utils/quizSummary.ts:28
+#: frontend/src/utils/quizSummary.ts:34
 msgid "attempt"
 msgstr "intento"
 
@@ -13306,7 +13770,8 @@ msgstr "intento"
 msgid "attempted"
 msgstr "respondidas"
 
-#: frontend/src/components/Quiz.vue:160
+#: frontend/src/components/Quiz.vue:160 frontend/src/utils/quizSummary.ts:28
+#: frontend/src/utils/quizSummary.ts:34
 msgid "attempts"
 msgstr "intentos"
 
@@ -13439,6 +13904,10 @@ msgstr "aquí"
 msgid "jane@example.com"
 msgstr "juan@example.com"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:44
+msgid "johndoe@example.com"
+msgstr "johndoe@example.com"
+
 #: frontend/src/pages/Courses/CourseOverview.vue:234
 msgid "lesson"
 msgstr "lección"
@@ -13524,15 +13993,32 @@ msgstr "otros"
 msgid "outputs must be a list"
 msgstr "outputs debe ser una lista"
 
+#: frontend/src/utils/batchForm.ts:62 frontend/src/utils/batchForm.ts:66
+msgid "paid batches"
+msgstr ""
+
+#: frontend/src/utils/courseForm.ts:49
+msgid "paid certificates"
+msgstr ""
+
+#: frontend/src/utils/courseForm.ts:49
+msgid "paid courses"
+msgstr ""
+
+#: frontend/src/utils/quizSummary.ts:18
+#, python-brace-format
+msgid "pass at {0}%"
+msgstr ""
+
 #: frontend/src/pages/LessonForm.vue:87
 msgid "private"
 msgstr "privado"
 
-#: frontend/src/components/Quiz.vue:747
+#: frontend/src/components/Quiz.vue:747 frontend/src/utils/quizSummary.ts:16
 msgid "question"
 msgstr "pregunta"
 
-#: frontend/src/components/Quiz.vue:748
+#: frontend/src/components/Quiz.vue:748 frontend/src/utils/quizSummary.ts:16
 msgid "questions"
 msgstr "preguntas"
 
@@ -13697,6 +14183,7 @@ msgid "{0} Your changes are not saved."
 msgstr ""
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:509
+#: frontend/src/utils/peopleSummary.ts:12
 #, python-brace-format
 msgid "{0} and {1}"
 msgstr "{0} y {1}"
@@ -14005,13 +14492,29 @@ msgid "{0} start time"
 msgstr ""
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:515
+#: frontend/src/components/Enrollment/enrollment.ts:369
 #, python-brace-format
 msgid "{0} students"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:136
+#, python-brace-format
+msgid "{0} students could not be enrolled"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:126
+#, python-brace-format
+msgid "{0} students enrolled"
 msgstr ""
 
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:105
 #, python-brace-format
 msgid "{0} students selected"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:131
+#, python-brace-format
+msgid "{0} students upgraded to certificate"
 msgstr ""
 
 #: frontend/src/components/Modals/EvaluationModal.vue:207
@@ -14029,6 +14532,11 @@ msgstr ""
 msgid "{0} {1} Jobs"
 msgstr "{0} {1} empleos"
 
+#: frontend/src/utils/quizSummary.ts:32
+#, python-brace-format
+msgid "{0} {1} allowed"
+msgstr ""
+
 #: frontend/src/components/Assessment/AssessmentBlockPreview.vue:23
 #, python-brace-format
 msgid "{0} {1} could not be loaded."
@@ -14044,6 +14552,11 @@ msgstr "{0} {1} no existe."
 msgid "{0} {1} does not exist. Choose an existing {0}."
 msgstr ""
 
+#: frontend/src/utils/quizSummary.ts:26
+#, python-brace-format
+msgid "{0} {1} left"
+msgstr ""
+
 #: frontend/src/pages/Lesson.vue:835
 #, python-brace-format, python-format
 msgid "{0}% completed"
@@ -14054,10 +14567,45 @@ msgstr ""
 msgid "{0}, row {1}"
 msgstr "{0}, fila {1}"
 
+#: frontend/src/utils/peopleSummary.ts:15
+#, python-brace-format
+msgid "{0}, {1} and others"
+msgstr ""
+
+#: frontend/src/utils/peopleSummary.ts:14
+#, python-brace-format
+msgid "{0}, {1} and {2}"
+msgstr ""
+
+#: frontend/src/components/Enrollment/enrollment.ts:150
+#, python-brace-format
+msgid "{0}: {1}"
+msgstr "{0}: {1}"
+
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:181
 #, python-brace-format
 msgid "{0}: {1} cannot be changed from {2} to {3} after enrollment."
 msgstr "{0}: {1} no se puede cambiar de {2} a {3} tras la matrícula."
+
+#: frontend/src/components/Enrollment/enrollment.ts:149
+#, python-brace-format
+msgid "{0}: {1}, and {2} more"
+msgstr ""
+
+#: frontend/src/utils/evaluatorAvailability.ts:123
+#, python-brace-format
+msgid "{0}h"
+msgstr "{0}h"
+
+#: frontend/src/utils/evaluatorAvailability.ts:125
+#, python-brace-format
+msgid "{0}h {1}m"
+msgstr ""
+
+#: frontend/src/utils/evaluatorAvailability.ts:124
+#, python-brace-format
+msgid "{0}m"
+msgstr "{0}m"
 
 #: frontend/src/components/LockedLessonNotice.vue:28
 #: frontend/src/components/ProgrammingExercises/ExerciseTestCases.vue:47
