@@ -152,6 +152,11 @@ vi.mock('@/components/Programs/ProgramProgressSummary.vue', () => ({
 vi.mock('@/components/ResponsiveListView.vue', () => ({
 	default: defineComponent({ render: () => h('div') }),
 }))
+// The server's write answer for the program; these tests edit as an author.
+vi.mock('@/composables/useCanWrite', async () => {
+	const { ref } = await import('vue')
+	return { useCanWrite: () => ref(true) }
+})
 
 import ProgramForm from '@/pages/Forms/ProgramForm.vue'
 

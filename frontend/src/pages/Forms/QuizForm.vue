@@ -44,6 +44,7 @@
 	<h1 class="sr-only">{{ pageTitle }}</h1>
 	<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 	<SkeletonLoader v-if="isQuizPending" variant="form" class="flex-1" />
+	<LoadError v-else-if="loadError" :error="loadError" @retry="loadQuiz" />
 	<div
 		v-else-if="doc"
 		class="grid flex-1 grid-cols-1 lg:min-h-0 @4xl:grid-cols-[7fr,3fr]"
@@ -407,6 +408,8 @@ import Draggable from 'vuedraggable'
 import QuestionCard from '@/components/Quiz/QuestionCard.vue'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import Quiz from '@/components/Quiz.vue'
 import {
@@ -887,7 +890,7 @@ onMounted(() => {
 		return
 	}
 	if (isNew.value) return
-	quizDetails.value.reload().then(() => refreshQuestionMeta())
+	loadQuiz()
 })
 
 // Removed by identity, or the warning follows the author onto every later page.
@@ -935,11 +938,15 @@ const openQuiz = (quizID) =>
 		: null
 const quizResource = shallowRef(openQuiz(props.quizID))
 const quizDetails = computed(() => quizResource.value ?? standInQuiz)
+const loadQuiz = () =>
+	quizDetails.value.reload().then(() => refreshQuestionMeta())
 
 // A document resource reports its fetch on `get`; it has no `loading` of its own.
 const isQuizPending = computed(() =>
 	Boolean(quizResource.value?.get.loading && !quizResource.value.doc)
 )
+
+const loadError = computed(() => firstLoadError(quizResource.value))
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isQuizPending.value,
@@ -954,7 +961,7 @@ watch(
 	(quizID) => {
 		if (!quizID || quizResource.value?.name === quizID) return
 		quizResource.value = openQuiz(quizID)
-		quizResource.value.reload().then(() => refreshQuestionMeta())
+		loadQuiz()
 	}
 )
 

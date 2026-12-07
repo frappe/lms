@@ -43,7 +43,7 @@
 					{{ ownSubmissionNotice }}
 				</span>
 			</template>
-			<template v-else>
+			<template v-else-if="submissionDetails.doc">
 				<Badge
 					v-if="submissionDetails.isDirty"
 					:label="__('Not Saved')"
@@ -68,6 +68,11 @@
 		<SkeletonLoader
 			v-if="submissionDetails.get.loading && !submissionDetails.doc"
 			variant="form"
+		/>
+		<LoadError
+			v-else-if="loadError"
+			:error="loadError"
+			@retry="submissionDetails.reload()"
 		/>
 		<!-- Questions read as the page; the sidebar is a margin note about who sat
 		     it and how it went, so it stacks under them once there is no room for
@@ -380,6 +385,8 @@ import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import PageBody from '@/components/Layouts/pages/PageBody.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -426,6 +433,8 @@ const submissionDetails = createDocumentResource({
 	name: props.submission,
 	auto: true,
 })
+
+const loadError = computed(() => firstLoadError(submissionDetails))
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => submissionDetails.get.loading && !submissionDetails.doc,
@@ -548,7 +557,7 @@ const isOwnSubmission = computed(
 )
 
 const saveSubmission = (opts = {}) => {
-	if (isOwnSubmission.value) return
+	if (isOwnSubmission.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
 	if (!opts.silent && submissionDetails.save.loading) return
 	submissionDetails.save.submit(
