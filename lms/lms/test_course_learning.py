@@ -221,6 +221,13 @@ class TestCourseLearning(BaseTestUtils):
 		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
 		self.assertEqual(len(kept), 1)
 
+	def test_two_stories_in_another_script_that_share_an_english_word_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "मैंने IC को शिकायत भेजी।")
+		situations.remember(evidence, "मेरे मैनेजर ने IC की बैठक रद्द कर दी।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
 	def test_the_role_play_brief_carries_their_situations(self):
 		brief = conversation.roleplay_brief(
 			{"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."]

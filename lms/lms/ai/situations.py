@@ -27,13 +27,17 @@ SAME_STORY = 0.6
 def _same(a: str, b: str) -> bool:
 	words_a, words_b = _words(a), _words(b)
 	if not words_a or not words_b:
-		# Words in another script are not split here, so those are matched whole.
 		return a.casefold() == b.casefold()
 	return len(words_a & words_b) / len(words_a | words_b) >= SAME_STORY
 
 
 def _words(text: str) -> set[str]:
-	return {word for word in re.findall(r"[a-z0-9]+", text.casefold()) if len(word) > 2 or word.isdigit()}
+	# Words in any script count; short Latin words such as "the" do not.
+	return {
+		word
+		for word in re.findall(r"\w+", text.casefold())
+		if len(word) > 2 or word.isdigit() or not word.isascii()
+	}
 
 
 def remember(assignment_name: str, situation: str) -> list[str]:
