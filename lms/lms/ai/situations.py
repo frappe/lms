@@ -27,7 +27,8 @@ SAME_STORY = 0.6
 def _same(a: str, b: str) -> bool:
 	words_a, words_b = _words(a), _words(b)
 	if not words_a or not words_b:
-		return False
+		# Words in another script are not split here, so those are matched whole.
+		return a.casefold() == b.casefold()
 	return len(words_a & words_b) / len(words_a | words_b) >= SAME_STORY
 
 

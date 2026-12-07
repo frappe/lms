@@ -214,6 +214,13 @@ class TestCourseLearning(BaseTestUtils):
 		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
 		self.assertEqual(len(kept), 2)
 
+	def test_a_story_in_another_script_told_twice_is_kept_once(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")
+		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 1)
+
 	def test_the_role_play_brief_carries_their_situations(self):
 		brief = conversation.roleplay_brief(
 			{"cast": "odalie", "character": "Odalie"}, ["My desk faces the door."]
