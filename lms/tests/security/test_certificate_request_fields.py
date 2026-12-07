@@ -30,7 +30,9 @@ class TestCertificateRequestFields(BaseTestUtils):
 			f"crf-instr-{hash}@example.com", "Ivy", "Instr", ["Course Creator"]
 		).name
 		cls.course = cls._create_course(f"Certificate Fields {hash}", instructor=instructor).name
-		frappe.db.set_value("LMS Course", cls.course, "evaluator", cls.evaluator)
+		frappe.db.set_value(
+			"LMS Course", cls.course, {"evaluator": cls.evaluator, "enable_certification": 1, "evaluation": 1}
+		)
 		cls._create_enrollment(cls.student, cls.course)
 
 	def tearDown(self):
@@ -62,7 +64,11 @@ class TestCertificateRequestFields(BaseTestUtils):
 
 	def test_a_learner_books_only_for_a_course_they_are_enrolled_in(self):
 		other_course = self._create_course(f"Certificate Fields Other {self.hash}", instructor=self.moderator)
-		frappe.db.set_value("LMS Course", other_course.name, "evaluator", self.evaluator)
+		frappe.db.set_value(
+			"LMS Course",
+			other_course.name,
+			{"evaluator": self.evaluator, "enable_certification": 1, "evaluation": 1},
+		)
 		frappe.set_user(self.student)
 		with self.assertRaises(frappe.PermissionError):
 			self._request(4, course=other_course.name).insert()

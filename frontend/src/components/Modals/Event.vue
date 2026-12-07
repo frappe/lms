@@ -30,7 +30,7 @@
 						</Tooltip>
 						<Tooltip v-if="event.batch_title" :text="__('Batch')">
 							<a
-								:href="`/lms/batches/${event.batch_name}#students`"
+								:href="`/lms/batches/${event.batch_name}#dashboard`"
 								v-external
 								class="flex gap-x-2 w-fit cursor-pointer"
 							>

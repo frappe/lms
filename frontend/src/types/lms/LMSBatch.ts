@@ -1,5 +1,7 @@
 import { BatchCourse } from './BatchCourse'
 import { CourseInstructor } from './CourseInstructor'
+import { LMSPrice } from './LMSPrice'
+import { LMSRoleAssignment } from './LMSRoleAssignment'
 import { LMSAssessment } from './LMSAssessment'
 import { LMSBatchTimetable } from './LMSBatchTimetable'
 import { LMSTimetableLegend } from './LMSTimetableLegend'
@@ -67,14 +69,18 @@ export interface LMSBatch {
 	allow_future?: 0 | 1
 	/**	Evaluation End Date : Date	*/
 	evaluation_end_date?: string
-	/**	Amount (USD) : Currency - If you set an amount here, then the USD equivalent setting will not get applied.	*/
-	amount_usd?: number
+	/**	Subsidized Pricing : Check	*/
+	enable_country_prices?: 0 | 1
+	/**	Country Prices : Table - LMS Price	*/
+	prices?: LMSPrice[]
 	/**	Allow Self Enrollment : Check	*/
 	allow_self_enrollment?: 0 | 1
 	/**	Timezone : Data	*/
 	timezone: string
 	/**	Instructors : Table MultiSelect - Course Instructor	*/
 	instructors: CourseInstructor[]
+	/**	People : Table - LMS Role Assignment	*/
+	people?: LMSRoleAssignment[]
 	/**	Confirmation Email Template : Link - Email Template	*/
 	confirmation_email_template?: string
 	/**	Certification : Check	*/

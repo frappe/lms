@@ -52,6 +52,10 @@ const ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const isIconName = (name: string): boolean =>
 	name.length <= 64 && ICON_NAME.test(name)
 
+/** Whether the course has an icon of its own; without one it shows its colour alone. */
+export const hasCourseIcon = (name?: string | null): boolean =>
+	Boolean(name && isIconName(name))
+
 /**
  * The lucide class for a course icon name, or an open book. Any lucide icon
  * outside the curated set gets its class defined at runtime.

@@ -110,12 +110,19 @@
 				:quizzes="course.data?.quiz_count"
 				:hasVideo="Boolean(course.data?.video_link)"
 				:certificate="certificateKind"
+				:passAt="
+					course.data?.built_with_ai && course.data?.require_passing_score
+						? course.data?.passing_score
+						: null
+				"
+				:evaluated="Boolean(course.data?.evaluation)"
 			/>
 		</div>
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { openFirstLessonSoon } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -129,6 +136,7 @@ import { openExternal } from '@/utils/openExternal'
 import { studentViewQuery } from '@/composables/useStudentView'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
+import { certificateOffer } from '@/utils/courseForm'
 
 const router = useRouter()
 const user = inject<SessionUser>('$user')!
@@ -153,6 +161,11 @@ const membership = computed(() => {
 })
 
 const enrolling = ref(false)
+// Leaving the page before the first lesson opens cancels the move.
+let openFirstLesson: ReturnType<typeof setTimeout> | null = null
+onBeforeUnmount(() => {
+	if (openFirstLesson) clearTimeout(openFirstLesson)
+})
 
 function enrollStudent() {
 	if (enrolling.value) return
@@ -174,17 +187,12 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
-			toast.success(__('You have been enrolled in this course'))
-			setTimeout(() => {
-				router.push({
-					name: 'Lesson',
-					params: {
-						courseName,
-						chapterNumber: 1,
-						lessonNumber: 1,
-					},
-				})
-			}, 1000)
+			openFirstLesson = openFirstLessonSoon(router, props.course.data)
+			// Nothing to open: the card shows the course as enrolled instead.
+			if (!openFirstLesson) {
+				enrolling.value = false
+				props.course.reload()
+			}
 		})
 		.catch((err: FrappeResourceError) => {
 			// Reset only on failure: success redirects after a delay.
@@ -203,10 +211,7 @@ const priceLabel = computed<string>(() => {
 	return __('Free')
 })
 
-const certificateKind = computed<'free' | 'paid' | null>(() => {
-	if (props.course.data?.paid_certificate) return 'paid'
-	return props.course.data?.enable_certification ? 'free' : null
-})
+const certificateKind = computed(() => certificateOffer(props.course.data))
 
 const progress = computed<number>(() => membership.value?.progress ?? 0)
 
@@ -251,10 +256,15 @@ const lessonsCompletedLabel = computed<string>(() =>
 	)
 )
 
+// An evaluated certificate is booked from CertificationLinks instead.
 const canGetCertificate = computed<boolean>(() => {
+	const course = props.course.data
+	const membership = course?.membership
 	return Boolean(
-		props.course.data?.enable_certification &&
-			(props.course.data?.membership?.progress ?? 0) >= 100
+		course?.enable_certification &&
+			!course.evaluation &&
+			(!course.paid_certificate || membership?.purchased_certificate) &&
+			(membership?.progress ?? 0) >= 100
 	)
 })
 

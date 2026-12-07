@@ -17,7 +17,7 @@ export function useDraftRecord(options: {
 	/** Inserts the record and resolves its name. */
 	create: () => Promise<string>
 	failureMessage: string
-	onCreated: (name: string) => void
+	onCreated?: (name: string) => void
 }) {
 	const { showRequired, isMissing, previewRequired, checkRequired } =
 		useRequiredRings(options.missingFields)
@@ -30,7 +30,7 @@ export function useDraftRecord(options: {
 		saving.value = true
 		try {
 			created.value = await options.create()
-			options.onCreated(created.value)
+			options.onCreated?.(created.value)
 			return true
 		} catch (error) {
 			toast.error(

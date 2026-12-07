@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 import { createResource } from 'frappe-ui'
 import type { PickerItem } from '@/components/InlineEdit/PickerDialog.vue'
-import { courseIcon } from '@/utils/courseIcons'
-import { courseTint } from '@/utils/courseTints'
+import { courseIcon, hasCourseIcon } from '@/utils/courseIcons'
+import { courseGradient, courseTint } from '@/utils/courseTints'
 
 export interface CourseRow {
 	name: string
@@ -38,8 +38,10 @@ const toItem = (
 	rating: Number(course.rating)
 		? Number(Number(course.rating).toFixed(1))
 		: null,
-	tint: courseTint(course.card_gradient),
-	icon: courseIcon(course.icon),
+	tint: hasCourseIcon(course.icon)
+		? courseTint(course.card_gradient)
+		: courseGradient(course.card_gradient),
+	icon: hasCourseIcon(course.icon) ? courseIcon(course.icon) : undefined,
 	image: course.image,
 	category: course.category,
 	suggested:

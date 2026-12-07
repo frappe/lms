@@ -174,10 +174,7 @@ describe('Setup', () => {
 		expect(callMock).toHaveBeenCalledWith('lms.lms.onboarding.save_setup', {
 			first_goal: 'Onboard my existing learners',
 		})
-		expect(localStorage.getItem('lmsFirstGoal')).toBe(
-			'Onboard my existing learners',
-		)
-		// In the app, not a full load: the sidebar that builds the checklist mounts with it.
+		// In the app, not a full load.
 		expect(replaceMock).toHaveBeenCalledWith({ name: 'Batches' })
 		expect(window.location.href).toBe('')
 	})
@@ -200,7 +197,6 @@ describe('Setup', () => {
 		)
 		expect(window.location.href).toBe('')
 		expect(replaceMock).not.toHaveBeenCalled()
-		expect(localStorage.getItem('lmsFirstGoal')).toBeNull()
 		expect(callMock).not.toHaveBeenCalledWith(
 			'lms.lms.api.capture_user_persona',
 			expect.anything(),

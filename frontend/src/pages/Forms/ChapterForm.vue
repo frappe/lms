@@ -170,7 +170,7 @@ const { close, saveAndReplace } = useFormRoute(parent)
 // UX gate only, lifted off CourseOutline.vue:79, which gated the modal's very
 // existence on a signed-in user. A URL does not go through that v-if. The
 // authorization boundary is server-side: upsert_chapter calls
-// can_modify_course() and throws PermissionError (lms/lms/api.py:1369-1370).
+// can_author_course() and throws PermissionError.
 const canManageChapters = computed(() => Boolean(user.data))
 
 const refusal = computed(() =>
@@ -201,7 +201,7 @@ const chapter = reactive<ChapterFields>({
 // The outline row, not the Course Chapter doc, is the right source: build_outline
 // expands `scorm_package` into its File record, which the summary here and the re-save
 // both need. Since the field moved to permlevel 1 a document fetch would return nothing
-// to a role without that grant, and the outline answers off the same can_modify_course
+// to a role without that grant, and the outline answers off the same can_author_course
 // predicate upsert_chapter refuses this form's save on.
 const outline = createResource({
 	url: 'lms.lms.utils.get_course_outline',

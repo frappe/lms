@@ -2,7 +2,7 @@
 	<div class="grid grid-cols-2 gap-2">
 		<TimePicker
 			v-model="start"
-			variant="ghost"
+			variant="outline"
 			format="h:mm a"
 			:interval="15"
 			:max="end ? toMinutes(end) : undefined"
@@ -18,7 +18,7 @@
 		</TimePicker>
 		<TimePicker
 			v-model="end"
-			variant="ghost"
+			variant="outline"
 			format="h:mm a"
 			:interval="15"
 			:min="start ? toMinutes(start) : undefined"

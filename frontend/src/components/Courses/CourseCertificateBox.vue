@@ -12,7 +12,7 @@
 				size="sm"
 				:aria-label="__('Certificate')"
 				class="-me-2 w-24"
-				@update:modelValue="(value) => setCertificate(value as CertificateKind)"
+				@update:modelValue="(value) => setKind(value as Kind)"
 			/>
 		</div>
 		<PriceInput
@@ -53,22 +53,31 @@ import { Select } from 'frappe-ui'
 import { computed } from 'vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
-import {
-	useCourseOffer,
-	type CertificateKind,
-} from '@/composables/useCourseOffer'
+import { useCourseOffer } from '@/composables/useCourseOffer'
+import { certificateOffer } from '@/utils/courseForm'
 
-/** None, free on completion, or paid and evaluated. */
+type Kind = 'none' | 'free' | 'paid'
+
+/** No certificate, a free one or a paid one. Evaluation is set in Settings. */
 const {
 	resource,
 	isMissing,
-	certificate: kind,
 	needsPaymentsApp,
 	setField,
 	setCertificate,
+	setPaidCertificate,
 } = useCourseOffer()
 
-const labels: Record<CertificateKind, string> = {
+const kind = computed<Kind>(() => certificateOffer(resource.doc) ?? 'none')
+
+function setKind(value: Kind): void {
+	setPaidCertificate(value === 'paid')
+	// Left as it was when the certificate could not be sold.
+	if (value !== 'paid' || resource.doc?.paid_certificate)
+		setCertificate(value !== 'none')
+}
+
+const labels: Record<Kind, string> = {
 	none: __('None'),
 	free: __('Free'),
 	paid: __('Paid'),
@@ -76,7 +85,7 @@ const labels: Record<CertificateKind, string> = {
 
 // A paid course already charges, so its certificate can only be free.
 const options = computed(() => {
-	const kinds: CertificateKind[] = resource.doc?.paid_course
+	const kinds: Kind[] = resource.doc?.paid_course
 		? ['none', 'free']
 		: ['none', 'free', 'paid']
 	return kinds.map((value) => ({ label: labels[value], value }))
@@ -84,7 +93,7 @@ const options = computed(() => {
 
 const evaluatorLabel = computed<string>(() => {
 	const evaluator = resource.doc?.evaluator
-	if (kind.value !== 'paid') return ''
+	if (!resource.doc?.evaluation) return ''
 	return evaluator
 		? __('Evaluated by {0}').format(evaluator)
 		: __('No evaluator yet')

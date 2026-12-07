@@ -1,9 +1,10 @@
 import { call, toast } from 'frappe-ui'
-import { AUDIO_EXTENSIONS } from '@/utils/audio'
+import { audioUploadExtensions } from '@/utils/audio'
 import { markRaw } from 'vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 import { Quiz } from '@/utils/quiz'
+import { AI_BLOCK_KINDS, aiLessonTool } from '@/utils/aiLessonBlock'
 import { Program } from '@/utils/program'
 import { Assignment } from '@/utils/assignment'
 import { Upload } from '@/utils/upload'
@@ -141,9 +142,16 @@ const frameTitle = (label) => `title="${escapeHTML(label)}"`
 export function getEditorTools(
 	isInstructorEditor = false,
 	uploadContext = {},
-	{ studentView = false } = {}
+	{ studentView = false, lesson = null, course = null, stepLabel = null } = {}
 ) {
+	const aiBlock = (kind) => ({
+		class: aiLessonTool(kind),
+		config: { lesson, course, stepLabel },
+	})
 	return {
+		...Object.fromEntries(
+			AI_BLOCK_KINDS.map((kind) => [kind, aiBlock(kind)])
+		),
 		header: {
 			class: Heading,
 			// Without this key EditorJS leaves tool.inlineTools empty, so the
@@ -739,6 +747,8 @@ export function singularize(word) {
 	)
 }
 
+export const assignmentVideoExtensions = ['mp4', 'mov']
+
 export const validateFile = async (
 	file,
 	showToast = true,
@@ -759,9 +769,23 @@ export const validateFile = async (
 		)
 	} else if (fileType == 'zip' && extension != 'zip') {
 		return error(__('Only ZIP files are allowed.'))
-	} else if (fileType == 'audio' && !AUDIO_EXTENSIONS.includes(extension)) {
+	} else if (
+		fileType == 'audio' &&
+		!audioUploadExtensions.includes(extension)
+	) {
 		return error(
-			__('Upload an audio file: {0}.').format(AUDIO_EXTENSIONS.join(', '))
+			__('Upload an audio file: {0}.').format(
+				audioUploadExtensions.join(', ')
+			)
+		)
+	} else if (
+		fileType === 'assignment-video' &&
+		!assignmentVideoExtensions.includes(extension)
+	) {
+		return error(
+			__('Upload a video file: {0}.').format(
+				assignmentVideoExtensions.join(', ')
+			)
 		)
 	} else if (
 		['image', 'video'].includes(fileType) &&

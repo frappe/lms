@@ -86,25 +86,20 @@ vi.mock('frappe-ui', () => ({
 	usePageMeta: vi.fn(),
 	// The footer's total. It is aborted and resubmitted alongside the list, so
 	// the counter below is what proves the two stay in step.
-	createResource: (options: { url: string }) =>
-		reactive({
+	createResource: (options: { url: string }) => {
+		const resource = reactive({
 			data: options.url.includes('get_course_count') ? 0 : null,
+			loading: false,
 			abort: () => {
 				if (options.url.includes('get_course_count')) countAborts.value += 1
 			},
 			submit: vi.fn(),
-		}),
-	createListResource: (options: { url: string }) => {
-		if (options.url.includes('get_course_categories')) {
-			categories.current = reactive({
-				data: [],
-				list: { loading: false },
-				reload: vi.fn(),
-			})
-			return categories.current
-		}
-		return coursesResource.current
+		})
+		if (options.url.includes('get_course_categories'))
+			categories.current = resource
+		return resource
 	},
+	createListResource: () => coursesResource.current,
 	Button: {
 		template:
 			'<button><slot name="prefix" /><slot /><slot name="suffix" /></button>',
@@ -263,6 +258,21 @@ describe('Courses list filters', () => {
 
 		expect(wrapper.text()).toContain('Drafts')
 		expect(cards(wrapper)).toBe(0)
+	})
+
+	it('asks for the categories of the tab, not of every course', async () => {
+		const wrapper = await mountCourses({ data: { ...MODERATOR } })
+		await pick(wrapper, 'Drafts')
+
+		const asked = categories.current.submit.mock.calls.map(
+			([params]: any[]) => params.filters
+		)
+		expect(asked.at(-1)).toMatchObject({ published: 0 })
+
+		// A search keeps the same chips, so it asks for nothing new.
+		await wrapper.find('[data-testid="control-text"]').setValue('v')
+		await nextTick()
+		expect(categories.current.submit).toHaveBeenCalledTimes(asked.length)
 	})
 
 	it('keeps the selected tab when the user resource resolves again', async () => {

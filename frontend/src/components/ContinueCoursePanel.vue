@@ -110,7 +110,7 @@ const props = defineProps<{
 	// The signed-in user. The closed flag is kept per user, since a shared
 	// tab outlives a sign-out.
 	user: string
-	// The Getting started help panel sits in the same corner. When it is open
+	// The Help panel sits in the same corner. When it is open
 	// this panel moves beside it instead of under it.
 	besideHelp?: boolean
 }>()

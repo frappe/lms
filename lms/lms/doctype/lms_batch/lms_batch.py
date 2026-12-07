@@ -14,18 +14,23 @@ from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
+from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	administrable_assessment_names,
 	authored_batch_condition,
 	can_author_batch,
 	can_instruct_batch,
+	can_run_live_classes,
 	can_use_conferencing_account,
 	courses_authored_by,
 	evaluator_role_reads_batch,
 	is_site_administrator,
+	owns,
 )
+from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.student_view import batch_learners
+from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
 	delete_discussions,
 	format_timezone,
@@ -47,6 +52,11 @@ ZOOM_REQUEST_TIMEOUT_SECONDS = 30
 
 
 class LMSBatch(Document):
+	def before_insert(self):
+		# Frappe fills an unset currency with the system default; a free one starts in the primary.
+		if not self.paid_batch:
+			self.currency = get_primary_currency()
+
 	def validate(self):
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
@@ -54,10 +64,10 @@ class LMSBatch(Document):
 		self.validate_batch_end_date()
 		self.validate_batch_time()
 		self.validate_duplicate_courses()
-		self.validate_duplicate_instructors()
-		self.validate_instructor_changes()
+		PeopleTable(self).sync()
 		self.validate_payments_app()
 		self.validate_amount_and_currency()
+		validate_prices(self, self.amount, self.currency)
 		self.validate_duplicate_assessments()
 		self.validate_timetable()
 		self.validate_evaluation_end_date()
@@ -81,6 +91,9 @@ class LMSBatch(Document):
 		# A coupon outlives one of the items it applies to.
 		frappe.db.delete("LMS Coupon Item", {"reference_doctype": "LMS Batch", "reference_name": self.name})
 		self._unlink_learner_records()
+
+	def after_delete(self):
+		forget_demo_batch(self.name)
 
 	def validate_no_payments(self):
 		"""Payments are money records, so a batch that has them is kept. Checked before
@@ -184,15 +197,6 @@ class LMSBatch(Document):
 		if len(duplicates):
 			title = frappe.db.get_value("LMS Course", next(iter(duplicates)), "title")
 			frappe.throw(_("Course {0} has already been added to this batch.").format(frappe.bold(title)))
-
-	def validate_duplicate_instructors(self):
-		instructors = [row.instructor for row in self.instructors]
-		duplicates = {instructor for instructor in instructors if instructors.count(instructor) > 1}
-		if len(duplicates):
-			full_name = frappe.db.get_value("User", next(iter(duplicates)), "full_name")
-			frappe.throw(
-				_("Instructor {0} has already been added to this batch.").format(frappe.bold(full_name))
-			)
 
 	def validate_payments_app(self):
 		if self.paid_batch:
@@ -315,19 +319,6 @@ class LMSBatch(Document):
 					),
 					frappe.PermissionError,
 				)
-
-	def validate_instructor_changes(self):
-		"""An evaluator may edit the batch, but listing themselves as its instructor
-		would let them schedule its live classes."""
-		if self.is_new():
-			return
-		stored = frappe.get_all(
-			"Course Instructor", {"parent": self.name, "parenttype": "LMS Batch"}, pluck="instructor"
-		)
-		if set(stored) == {row.instructor for row in self.instructors}:
-			return
-		if not can_instruct_batch(self.name):
-			frappe.throw(_("Only the batch's instructors can change who teaches it."), frappe.PermissionError)
 
 	def on_payment_authorized(self, payment_status):
 		if payment_status in ["Authorized", "Completed"]:
@@ -558,8 +549,11 @@ def create_google_meet_live_class(
 
 
 def check_can_schedule_live_class(batch_name):
-	if not can_instruct_batch(batch_name):
-		frappe.throw(_("Only the batch's instructors can schedule live classes."), frappe.PermissionError)
+	if not can_run_live_classes(batch_name):
+		frappe.throw(
+			_("Only the batch's editors and live class conductors can schedule live classes."),
+			frappe.PermissionError,
+		)
 	if not frappe.has_permission("LMS Live Class", "create"):
 		frappe.throw(
 			_("You do not have permission to create a live class for this batch."), frappe.PermissionError
@@ -761,8 +755,13 @@ def has_permission(doc, ptype="read", user=None):
 		return True
 
 	if ptype not in ("read", "select", "print"):
-		# A new batch has no tags yet; creation stays governed by the DocPerm grant.
-		return doc.is_new() or can_author_batch(doc.name, user=user)
+		# A new batch has no People yet; creation stays governed by the DocPerm grant.
+		# Graders and conductors read the batch; only editors change it.
+		if doc.is_new():
+			return True
+		if ptype == "delete":
+			return owns("LMS Batch", doc.name, user=user)
+		return can_instruct_batch(doc.name, user=user)
 
 	if can_author_batch(doc.name, user=user):
 		return True

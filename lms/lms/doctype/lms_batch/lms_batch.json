@@ -32,6 +32,7 @@
   "section_break_6",
   "description",
   "instructors",
+  "people",
   "column_break_hlqw",
   "batch_details",
   "section_break_rgfj",
@@ -66,7 +67,8 @@
   "column_break_iens",
   "amount",
   "currency",
-  "amount_usd",
+  "enable_country_prices",
+  "prices",
   "customisations_tab",
   "section_break_ubxi",
   "custom_component",
@@ -309,11 +311,19 @@
    "label": "Evaluation End Date"
   },
   {
+   "default": "0",
    "depends_on": "paid_batch",
-   "description": "If you set an amount here, then the USD equivalent setting will not get applied.",
-   "fieldname": "amount_usd",
-   "fieldtype": "Currency",
-   "label": "Amount (USD)"
+   "description": "Learners billed in a country with a price below pay that price.",
+   "fieldname": "enable_country_prices",
+   "fieldtype": "Check",
+   "label": "Subsidized Pricing"
+  },
+  {
+   "depends_on": "enable_country_prices",
+   "fieldname": "prices",
+   "fieldtype": "Table",
+   "label": "Country Prices",
+   "options": "LMS Price"
   },
   {
    "default": "0",
@@ -432,6 +442,13 @@
    "fieldtype": "Date",
    "label": "Last Enrolment Date",
    "mandatory_depends_on": "allow_late_enrollment"
+  },
+  {
+   "description": "Who edits, grades and runs live classes. Editors are mirrored into Instructors, Graders into the evaluator fields.",
+   "fieldname": "people",
+   "fieldtype": "Table",
+   "label": "People",
+   "options": "LMS Role Assignment"
   }
  ],
  "grid_page_length": 50,
@@ -454,7 +471,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-11-25 12:00:00.000000",
+ "modified": "2026-11-30 10:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",

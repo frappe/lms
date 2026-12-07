@@ -348,9 +348,12 @@ class TestLMSCertificate(BaseTestUtils):
 		)
 
 	def _reassign_evaluator(self, batch, evaluator):
-		frappe.db.set_value(
-			"Batch Course", {"parent": batch, "course": self.course.name}, "evaluator", evaluator
-		)
+		"""The batch's Graders are who evaluates its courses."""
+		doc = frappe.get_doc("LMS Batch", batch)
+		doc.set("people", [row for row in doc.people if row.role != "Grader"])
+		if evaluator:
+			doc.append("people", {"member": evaluator, "role": "Grader"})
+		doc.save()
 
 	def test_a_reassigned_evaluator_regrades_their_predecessors_evaluation(self):
 		"""The save endpoint authorises the batch's current evaluator, so the
@@ -433,3 +436,50 @@ class TestLMSCertificate(BaseTestUtils):
 		certificate.member = self.instructor
 		with self.assertRaises(frappe.ValidationError):
 			certificate.save()
+
+	def test_send_mail_includes_batch_details_in_args(self):
+		from unittest.mock import patch
+
+		cert = self.certificate_a
+		with patch("frappe.sendmail") as mock_sendmail:
+			cert.send_mail()
+			self.assertTrue(mock_sendmail.called)
+			args = mock_sendmail.call_args[1].get("args")
+			self.assertEqual(args.get("batch_name"), cert.batch_name)
+			self.assertEqual(args.get("batch_title"), cert.batch_title)
+			self.assertEqual(args.get("doc"), cert)
+
+	def test_send_mail_batch_only_falls_back_course_title_to_batch_title(self):
+		from unittest.mock import patch
+
+		cert = self.certificate_a
+		original_course = cert.course
+		cert.course = None
+		try:
+			with patch("frappe.sendmail") as mock_sendmail:
+				cert.send_mail()
+				self.assertTrue(mock_sendmail.called)
+				args = mock_sendmail.call_args[1].get("args")
+				self.assertIsNone(args.get("course_name"))
+				self.assertEqual(args.get("batch_title"), cert.batch_title)
+				self.assertEqual(args.get("course_title"), cert.batch_title)
+		finally:
+			cert.course = original_course
+
+	def test_send_mail_fetches_batch_title_from_db_when_cleared(self):
+		from unittest.mock import patch
+
+		cert = self.certificate_a
+		original_batch_title = cert.batch_title
+		cert.batch_title = None
+		expected_title = frappe.db.get_value("LMS Batch", self.batch_a, "title")
+		self.assertTrue(expected_title)
+
+		try:
+			with patch("frappe.sendmail") as mock_sendmail:
+				cert.send_mail()
+				self.assertTrue(mock_sendmail.called)
+				args = mock_sendmail.call_args[1].get("args")
+				self.assertEqual(args.get("batch_title"), expected_title)
+		finally:
+			cert.batch_title = original_batch_title

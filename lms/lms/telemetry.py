@@ -18,15 +18,28 @@ import frappe
 from frappe.utils.telemetry import capture
 from frappe.utils.telemetry.pulse.client import is_enabled as pulse_enabled
 
-DEMO_COURSE_TITLE = "A guide to Frappe Learning"
-DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
-DEMO_BATCH_TITLE = "Course Builders Cohort"
+# Sites set up before the example became an AI course have this one, found by its title.
+LEGACY_DEMO_COURSE_TITLE = "A guide to Frappe Learning"
+LEGACY_DEMO_QUIZ_TITLE = "Do you know Frappe Learning?"
+DEMO_COURSE_KEY = "lms_demo_course"
 DEMO_BATCH_KEY = "lms_demo_batch"
 
 
 def demo_batch() -> str | None:
 	"""The batch the demo created, kept by name: a real batch may have the same title."""
-	return frappe.db.get_default(DEMO_BATCH_KEY) or None
+	return _existing("LMS Batch", frappe.db.get_default(DEMO_BATCH_KEY))
+
+
+def _existing(doctype: str, name: str | None) -> str | None:
+	"""A saved name, unless its record is gone: defaults are cached past a rolled back setup."""
+	return name if name and frappe.db.exists(doctype, name) else None
+
+
+def forget_demo_batch(batch: str) -> None:
+	"""A deleted sample batch frees its name, and a real batch that takes it is not the sample."""
+	# Read as saved: this runs after the delete, when `demo_batch` already finds no record.
+	if batch == frappe.db.get_default(DEMO_BATCH_KEY):
+		frappe.db.set_default(DEMO_BATCH_KEY, None)
 
 
 def tracking() -> bool:
@@ -86,7 +99,10 @@ def turned_off(doc, fieldname: str) -> bool:
 
 
 def demo_course() -> str | None:
-	return frappe.db.get_value("LMS Course", {"title": DEMO_COURSE_TITLE}, "name")
+	"""The example course setup made, kept by name: a real course may have the same title."""
+	return _existing("LMS Course", frappe.db.get_default(DEMO_COURSE_KEY)) or frappe.db.get_value(
+		"LMS Course", {"title": LEGACY_DEMO_COURSE_TITLE}, "name"
+	)
 
 
 def outside_demo(demo: str | None) -> dict:
@@ -94,28 +110,40 @@ def outside_demo(demo: str | None) -> dict:
 	return {"course": ["!=", demo]} if demo else {}
 
 
+def own_courses() -> dict:
+	"""Every course but the demo."""
+	demo = demo_course()
+	return {"name": ["!=", demo]} if demo else {}
+
+
 # Building a course
 
 
 @tracked
 def course_saved(doc, method=None):
-	if doc.title == DEMO_COURSE_TITLE:
+	if doc.name == demo_course():
 		return
-	own_courses = {"title": ["!=", DEMO_COURSE_TITLE]}
+	own = own_courses()
 	if doc.get_doc_before_save() is None:
-		send("course_created", doc, own_courses)
+		send("course_created", doc, own, built_with_ai=bool(doc.get("built_with_ai")))
 	if turned_on(doc, "published"):
 		# published_on stays set after an unpublish, so publishing any course
 		# again, this one included, is not a second first.
 		previous = doc.get_doc_before_save()
 		published_before = bool(previous and previous.published_on) or has_earlier(
-			doc, {**own_courses, "published_on": ["is", "set"]}
+			doc, {**own, "published_on": ["is", "set"]}
 		)
-		send("course_published", doc, milestone=True, is_first=not published_before)
+		send(
+			"course_published",
+			doc,
+			milestone=True,
+			is_first=not published_before,
+			built_with_ai=bool(doc.get("built_with_ai")),
+		)
 	elif turned_off(doc, "published"):
 		send("course_unpublished")
 	if turned_on(doc, "paid_course"):
-		send("paid_course_created", doc, {**own_courses, "paid_course": 1})
+		send("paid_course_created", doc, {**own, "paid_course": 1})
 
 
 @tracked
@@ -136,9 +164,10 @@ def lesson_created(doc, method=None):
 
 @tracked
 def quiz_created(doc, method=None):
-	if doc.title == DEMO_QUIZ_TITLE:
+	demo = demo_course()
+	if doc.title == LEGACY_DEMO_QUIZ_TITLE or (demo and doc.course == demo):
 		return
-	send("quiz_created", doc, {"title": ["!=", DEMO_QUIZ_TITLE]})
+	send("quiz_created", doc, {"title": ["!=", LEGACY_DEMO_QUIZ_TITLE], **outside_demo(demo)})
 
 
 @tracked
@@ -151,9 +180,10 @@ def assignment_created(doc, method=None):
 
 @tracked
 def batch_saved(doc, method=None):
-	if doc.title == DEMO_BATCH_TITLE:
+	demo = demo_batch()
+	if doc.name == demo:
 		return
-	own_batches = {"title": ["!=", DEMO_BATCH_TITLE]}
+	own_batches = {"name": ["!=", demo]} if demo else {}
 	if doc.get_doc_before_save() is None:
 		send("batch_created", doc, own_batches)
 	if turned_on(doc, "published"):
@@ -177,7 +207,7 @@ def enrolled_in_course(doc, method=None):
 
 @tracked
 def enrolled_in_batch(doc, method=None):
-	demo = frappe.db.get_value("LMS Batch", {"title": DEMO_BATCH_TITLE}, "name")
+	demo = demo_batch()
 	if doc.batch == demo:
 		return
 	send("enrolled_in_batch", doc, {"batch": ["!=", demo]} if demo else {})
@@ -210,3 +240,73 @@ def payment_received(payment: str):
 		return
 	doc.doctype = "LMS Payment"
 	send("payment_received", doc, {"payment_received": 1}, payment_for=doc.payment_for_document_type)
+
+
+# Courses built with AI. Counts and flags only: no titles, goals or learners' words.
+
+
+@tracked
+def ai_connected(provider: str, source: str | None) -> None:
+	"""An admin connected an AI provider, and from where: home, Make it mine or settings."""
+	send(
+		"ai_connected",
+		milestone=True,
+		provider=provider,
+		source=source if source in AI_CONNECT_SOURCES else "other",
+	)
+
+
+AI_CONNECT_SOURCES = ("home", "make_it_mine", "settings")
+
+
+@tracked
+def ai_course_drafted(course, activities: list[dict]) -> None:
+	"""Lumi saved a plan into a course: what kinds of lessons, and whether material fed it."""
+	kinds = [activity.get("activity_type") for activity in activities]
+	send(
+		"ai_course_drafted",
+		course,
+		{"built_with_ai": 1, "ai_status": "Ready", **own_courses()},
+		with_material=bool(course.knowledge_base),
+		lessons=len(kinds),
+		roleplays=kinds.count("Role-play"),
+		scenarios=kinds.count("Scenario"),
+	)
+
+
+@tracked
+def ai_course_draft_failed() -> None:
+	send("ai_course_draft_failed")
+
+
+@tracked
+def example_made_mine(kind: str, with_document: bool) -> None:
+	"""The admin turned the example course, or batch, into their own draft."""
+	send("example_made_mine", kind=kind, with_document=with_document)
+
+
+def _learner_events(enrollment) -> bool:
+	"""A real learner in a real course: not the example's pretend learners, not an author's
+	own Student view."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	return enrollment.member_type != STAFF_MEMBER_TYPE and enrollment.course != demo_course()
+
+
+@tracked
+def ai_lesson_started(enrollment, kind: str) -> None:
+	if _learner_events(enrollment):
+		send("ai_lesson_started", kind=kind)
+
+
+@tracked
+def ai_lesson_finished(enrollment, evidence, **properties) -> None:
+	"""A lesson with Lumi, a role-play or a scenario done: how it went, as numbers."""
+	if _learner_events(enrollment):
+		send("ai_lesson_finished", kind=evidence.kind, passed=bool(evidence.passed), **properties)
+
+
+@tracked
+def ai_course_passed(enrollment, score: int) -> None:
+	if _learner_events(enrollment):
+		send("ai_course_passed", score=score)

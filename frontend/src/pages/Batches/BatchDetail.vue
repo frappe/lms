@@ -29,6 +29,9 @@
 				<Badge :theme="batch.data?.published ? 'green' : 'amber'">
 					{{ batch.data?.published ? __('Published') : __('Draft') }}
 				</Badge>
+				<Badge v-if="isExampleBatch(batchName)" theme="gray">
+					{{ __('Example') }}
+				</Badge>
 				<Badge
 					v-if="
 						batch.data?.accept_enrollments && !batch.data?.enrollment_closes_on
@@ -107,6 +110,7 @@
 	<router-view />
 </template>
 <script setup>
+import { useExamples } from '@/composables/useExamples'
 import { computed, inject, markRaw, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, createResource, usePageMeta } from 'frappe-ui'
@@ -213,6 +217,7 @@ const canManage = computed(() => {
 })
 
 const isAdmin = computed(() => canManage.value && !studentMode.value)
+const { isExampleBatch } = useExamples(() => isAdmin.value)
 
 const isStudent = computed(() => {
 	if (studentMode.value) return studentMode.value === 'enrolled'

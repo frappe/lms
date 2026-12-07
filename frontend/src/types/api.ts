@@ -75,6 +75,7 @@ export interface CourseDetails
 	current_lesson?: string
 	instructors: CourseInstructorInfo[]
 	membership?: Membership | null
+	/** A course built with AI: how many of each AI part it has. */
 	rating?: string
 	rating_count?: number
 	quiz_count?: number
@@ -142,6 +143,7 @@ export interface CertificationInfo {
 		certificate?: string
 	} | null
 	paid_certificate?: 0 | 1
+	can_book_evaluation?: boolean
 }
 
 export interface ChapterDetailInput {

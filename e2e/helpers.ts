@@ -1,9 +1,23 @@
-import { request as playwrightRequest } from "@playwright/test";
+import { expect, request as playwrightRequest } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { authFile, baseURL } from "./config";
 
 export function button(page: Page, name: string | RegExp) {
 	return page.getByRole("button", { name });
+}
+
+// A course or batch does not save without a category: create one in place.
+export async function addCategory(page: Page) {
+	const main = page.getByRole("main");
+	const name = `Category ${Date.now()}`;
+	await main.getByRole("button", { name: "Add category" }).click();
+	await page.getByRole("button", { name: "Create New" }).click();
+	await page.getByPlaceholder("Category name").fill(name);
+	await page.getByRole("button", { name: "Create", exact: true }).click();
+	await expect(main.getByRole("button", { name })).toBeVisible();
+	// The picker stays open after creating; the next field's popover reuses its input selector.
+	await page.keyboard.press("Escape");
+	await expect(page.locator('[data-slot="content-body"]')).toHaveCount(0);
 }
 
 // Ported from cypress's cy.intercept().as() + cy.wait('@alias') pairs.

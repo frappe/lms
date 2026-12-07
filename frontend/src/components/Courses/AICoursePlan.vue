@@ -1,0 +1,583 @@
+<template>
+	<div class="w-full p-5 sm:py-8">
+		<div v-if="!ai" class="h-64 animate-pulse rounded-7 bg-surface-gray-1" />
+		<template v-else>
+			<!-- Edited in place, saved when the field is left, like a course's own heading. -->
+			<InlineText
+				v-model="heading.title"
+				bleed
+				:placeholder="__('Course title')"
+				:label="__('Course title')"
+				class="!py-0.5 text-3xl-semibold !leading-[1.2] text-ink-gray-9"
+				@focus="focused = 'title'"
+				@blur="saveHeading('title')"
+				@enter="introField?.focus()"
+			/>
+			<!-- The drafter writes the description, so it waits until the draft lands. -->
+			<InlineText
+				v-if="!drafting"
+				ref="introField"
+				v-model="heading.short_introduction"
+				bleed
+				:placeholder="__('One line on what learners get out of it')"
+				:label="__('Course description')"
+				class="mt-2 max-w-[680px] text-p-base leading-6 text-ink-gray-7"
+				@focus="focused = 'short_introduction'"
+				@blur="saveHeading('short_introduction')"
+			/>
+			<!-- Every course needs a category to be saved, as a course's own heading asks for. -->
+			<CategoryField
+				class="mt-3 w-fit"
+				:modelValue="ai.category"
+				:missing="isMissing?.('category')"
+				@update:modelValue="saveCategory"
+			/>
+
+			<div
+				class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14"
+			>
+				<div class="min-w-0 space-y-10">
+					<section>
+						<div
+							class="flex items-baseline justify-between gap-4 border-b border-outline-gray-1 pb-3"
+						>
+							<h2 class="text-lg-semibold text-ink-gray-9">
+								{{ __('Course content') }}
+							</h2>
+							<span
+								v-if="planLessons.length && !drafting"
+								class="text-p-base text-ink-gray-6"
+							>
+								{{ lessonCount }}
+							</span>
+						</div>
+
+						<div v-if="drafting" class="py-6">
+							<p class="flex items-center gap-2 text-p-base text-ink-gray-7">
+								<LoadingIndicator class="size-3.5" />
+								{{ __('Drafting your lessons. About a minute.') }}
+							</p>
+							<div
+								class="mt-4 divide-y divide-outline-gray-1"
+								aria-hidden="true"
+							>
+								<div v-for="n in 3" :key="n" class="flex gap-4 py-5">
+									<div
+										class="size-8 shrink-0 animate-pulse rounded-full bg-surface-gray-2"
+									/>
+									<div class="flex-1 space-y-2">
+										<div
+											class="h-3 w-1/2 animate-pulse rounded bg-surface-gray-2"
+										/>
+										<div
+											class="h-2 w-1/3 animate-pulse rounded bg-surface-gray-1"
+										/>
+									</div>
+								</div>
+							</div>
+						</div>
+						<p
+							v-else-if="ai.draft_error"
+							class="py-6 text-p-base text-ink-red-6"
+						>
+							{{ ai.draft_error }}
+						</p>
+						<p
+							v-else-if="!planLessons.length"
+							class="py-6 text-p-base text-ink-gray-6"
+						>
+							{{
+								__(
+									'Say what learners should be able to do, then draft the plan.'
+								)
+							}}
+						</p>
+
+						<ul v-else class="divide-y divide-outline-gray-1">
+							<li
+								v-for="lesson in planLessons"
+								:key="lesson.name"
+								class="flex gap-4 py-4"
+							>
+								<CharacterAvatar
+									v-if="avatarOf(lesson)"
+									:who="avatarOf(lesson)!"
+									class="size-8 shrink-0"
+								/>
+								<span
+									v-else
+									class="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-gray-2"
+								>
+									<span
+										:class="iconOf(lesson)"
+										class="size-4 text-ink-gray-7"
+									/>
+								</span>
+								<div class="min-w-0 flex-1">
+									<div class="flex items-start gap-3">
+										<div class="min-w-0 flex-1">
+											<div class="text-base-semibold text-ink-gray-9">
+												{{ lesson.title }}
+											</div>
+											<div class="mt-1 text-p-base text-ink-gray-6">
+												{{ subtitleOf(lesson) }}
+											</div>
+										</div>
+										<div
+											v-if="lesson.kind !== 'finish'"
+											class="flex shrink-0 items-center gap-1"
+										>
+											<Tooltip :text="__('Change')">
+												<Button
+													variant="ghost"
+													:aria-label="__('Change {0}').format(lesson.title)"
+													@click="change(lesson)"
+												>
+													<template #icon>
+														<span
+															class="lucide-pencil size-4 text-ink-gray-7"
+														/>
+													</template>
+												</Button>
+											</Tooltip>
+											<Tooltip :text="__('Remove')">
+												<Button
+													variant="ghost"
+													:aria-label="__('Remove {0}').format(lesson.title)"
+													:loading="removing === lesson.name"
+													@click="confirmRemove(lesson)"
+												>
+													<template #icon>
+														<span
+															class="lucide-trash-2 size-4 text-ink-red-5"
+														/>
+													</template>
+												</Button>
+											</Tooltip>
+										</div>
+									</div>
+									<ol
+										v-if="lesson.kind === 'lumi' && lesson.data?.points?.length"
+										class="mt-3 space-y-1.5 text-p-base text-ink-gray-8"
+									>
+										<li
+											v-for="(point, i) in lesson.data.points"
+											:key="i"
+											class="flex gap-3"
+										>
+											<span class="w-4 shrink-0 tabular-nums text-ink-gray-6">{{
+												i + 1
+											}}</span>
+											<span>{{ point.heading }}</span>
+										</li>
+									</ol>
+								</div>
+							</li>
+						</ul>
+					</section>
+
+					<!-- What learners read under the course content, as a course's own page shows it. -->
+					<section v-if="!drafting" class="space-y-3">
+						<h2 :id="aboutId" class="text-lg-semibold text-ink-gray-9">
+							{{ __('About this course') }}
+						</h2>
+						<RichTextField
+							bleed
+							:modelValue="about"
+							:ariaLabelledby="aboutId"
+							:placeholder="
+								__(
+									'Describe what the course covers, who it is for and what learners can do at the end.'
+								)
+							"
+							:missing="isMissing?.('description')"
+							@update:modelValue="onAbout"
+						/>
+					</section>
+				</div>
+
+				<aside class="space-y-10">
+					<section>
+						<div class="flex items-center justify-between gap-3">
+							<h2 class="text-lg-semibold text-ink-gray-9">
+								{{ __('Material') }}
+							</h2>
+							<AddMaterialMenu
+								:ensureCourse="ensureCourse"
+								@changed="onMaterialChanged"
+							/>
+						</div>
+						<p
+							v-if="!ai.sources.length"
+							class="mt-2 text-p-base text-ink-gray-6"
+						>
+							{{ __('Add a file, a web page or a course to teach from.') }}
+						</p>
+						<MaterialList
+							class="mt-2"
+							:showAdd="false"
+							:files="ai.files"
+							:sources="ai.sources"
+							:ensureCourse="ensureCourse"
+							@changed="onMaterialChanged"
+						/>
+					</section>
+					<section>
+						<h2 class="text-lg-semibold text-ink-gray-9">
+							{{ __('What should learners be able to do?') }}
+						</h2>
+						<FormControl
+							v-model="goal"
+							type="textarea"
+							variant="subtle"
+							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
+							:rows="goalRows"
+							:aria-label="__('What should learners be able to do?')"
+						/>
+						<Button
+							class="mt-3"
+							:loading="rebuilding"
+							:disabled="drafting || !goal.trim()"
+							@click="rebuild"
+						>
+							<template #prefix
+								><span class="lucide-sparkles size-4"
+							/></template>
+							{{
+								planLessons.length
+									? __('Rebuild the plan')
+									: __('Draft the plan')
+							}}
+						</Button>
+					</section>
+				</aside>
+			</div>
+		</template>
+
+		<AILessonDialog
+			v-if="editing"
+			:lesson="editing"
+			@close="editing = null"
+			@saved="onSaved"
+		/>
+	</div>
+</template>
+
+<script setup lang="ts">
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	reactive,
+	ref,
+	useId,
+	useTemplateRef,
+	watch,
+} from 'vue'
+import {
+	Button,
+	call,
+	FormControl,
+	LoadingIndicator,
+	toast,
+	Tooltip,
+} from 'frappe-ui'
+import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
+import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
+import MaterialList from '@/components/Courses/MaterialList.vue'
+import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
+import CategoryField from '@/components/InlineEdit/CategoryField.vue'
+import InlineText from '@/components/InlineEdit/InlineText.vue'
+import RichTextField from '@/components/InlineEdit/RichTextField.vue'
+import { isReading } from '@/utils/aiCourse'
+import { injectCourseForm } from '@/composables/useRecordForm'
+import { createDialog } from '@/utils/dialogs'
+import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
+import type { CharacterKey } from '@/utils/characters'
+import type { CourseDetails, Resource } from '@/types'
+
+const props = defineProps<{ course: Resource<CourseDetails | null> }>()
+
+const ai = ref<Record<string, any> | null>(null)
+const goal = ref('')
+const rebuilding = ref(false)
+const editing = ref<Record<string, any> | null>(null)
+
+const drafting = computed(() => ai.value?.status === 'Drafting')
+const planLessons = computed<Record<string, any>[]>(
+	() => ai.value?.lessons || []
+)
+
+// Each step about 45 characters a line in this column, so nothing is cut off.
+const goalRows = computed(() =>
+	Math.min(10, Math.max(3, Math.ceil(goal.value.length / 40)))
+)
+
+const lessonCount = computed(() => {
+	const count = planLessons.value.filter((l) => l.kind !== 'finish').length
+	const minutes = ai.value?.estimated_minutes
+	const lessons = count === 1 ? __('1 lesson') : __('{0} lessons').format(count)
+	return minutes
+		? __('{0} · about {1} minutes').format(lessons, minutes)
+		: lessons
+})
+
+const avatarOf = (lesson: Record<string, any>): CharacterKey | null => {
+	if (lesson.kind === 'lumi') return 'lumi'
+	if (lesson.kind === 'roleplay' && isCastKey(lesson.data?.cast))
+		return lesson.data.cast
+	return null
+}
+
+const iconOf = (lesson: Record<string, any>): string =>
+	({
+		quiz: 'lucide-circle-check',
+		scenario: 'lucide-signpost',
+		finish: 'lucide-flag',
+		roleplay: 'lucide-messages-square',
+	}[lesson.kind as string] || 'lucide-file-text')
+
+const subtitleOf = (lesson: Record<string, any>): string => {
+	const data = lesson.data || {}
+	const minutes = data.minutes ? __('{0} min').format(data.minutes) : ''
+	if (lesson.kind === 'lumi')
+		return [
+			__('Lesson with {0}').format(TUTOR_NAME),
+			(data.points || []).length === 1
+				? __('1 key idea')
+				: __('{0} key ideas').format((data.points || []).length),
+			minutes,
+		]
+			.filter(Boolean)
+			.join(' · ')
+	if (lesson.kind === 'roleplay') {
+		const name = isCastKey(data.cast) ? CAST_NAMES[data.cast] : data.character
+		return [
+			name ? __('Role-play with {0}').format(name) : __('Role-play'),
+			data.exchanges ? __('{0} replies').format(data.exchanges) : '',
+			__('pass at {0}%').format(data.pass_mark || 70),
+		]
+			.filter(Boolean)
+			.join(' · ')
+	}
+	if (lesson.kind === 'scenario')
+		return [__('Scenario'), minutes].filter(Boolean).join(' · ')
+	if (lesson.kind === 'quiz')
+		return __('Quiz · {0} questions · pass at {1}%').format(
+			lesson.quiz?.questions,
+			lesson.quiz?.passing_percentage
+		)
+	if (lesson.kind === 'lesson') return __('Text lesson')
+	return __('How it went, and what is left')
+}
+
+// The course exists already; the material components take a getter because the new course
+// page makes its course on the first thing added. Defined here: templates have no Promise.
+const ensureCourse = () => Promise.resolve(ai.value!.name)
+
+type HeadingField = 'title' | 'short_introduction'
+const heading = reactive<Record<HeadingField, string>>({
+	title: '',
+	short_introduction: '',
+})
+const focused = ref<HeadingField | null>(null)
+const introField = useTemplateRef<{ focus: () => void }>('introField')
+
+// The Settings tab saves the whole course as its form loaded it. What this tab saved, or the
+// drafter wrote, goes into the form's copy too, so that save does not put the old text back.
+const form = injectCourseForm()
+const keepFormInStep = () => {
+	const doc = form?.resource.doc as Record<string, unknown> | null | undefined
+	if (!doc || !ai.value) return
+	for (const field of [
+		'title',
+		'short_introduction',
+		'category',
+		'description',
+		'ai_goal',
+	])
+		doc[field] = ai.value[field]
+}
+const isMissing = form?.isMissing
+
+// The longer description learners read, saved once typing stops. Its text stays as typed while
+// the draft's polling brings new values.
+const aboutId = useId()
+const about = ref('')
+let aboutTimer: ReturnType<typeof setTimeout> | null = null
+const onAbout = (value: string) => {
+	about.value = value
+	if (aboutTimer) clearTimeout(aboutTimer)
+	aboutTimer = setTimeout(saveAbout, 800)
+}
+const saveAbout = async () => {
+	aboutTimer = null
+	if (about.value === (ai.value?.description || '')) return
+	try {
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { description: about.value },
+		})
+		keepFormInStep()
+	} catch (err) {
+		toast.error((err as Error).message)
+	}
+}
+
+const saveCategory = async (category: string) => {
+	if (!category || category === ai.value?.category) return
+	try {
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { category },
+		})
+		keepFormInStep()
+	} catch (err) {
+		toast.error((err as Error).message)
+	}
+}
+
+// A field being typed in keeps its text while the draft's polling brings new values.
+const fillHeading = () => {
+	for (const field of ['title', 'short_introduction'] as HeadingField[])
+		if (focused.value !== field) heading[field] = ai.value?.[field] || ''
+	if (!aboutTimer) about.value = ai.value?.description || ''
+	keepFormInStep()
+}
+
+const saveHeading = async (field: HeadingField) => {
+	focused.value = null
+	const value = heading[field].trim()
+	if (value === (ai.value?.[field] || '')) return
+	try {
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { [field]: value },
+		})
+		fillHeading()
+		// The page header and breadcrumb show the title too.
+		if (field === 'title') props.course.reload()
+	} catch (err) {
+		toast.error((err as Error).message)
+		heading[field] = ai.value?.[field] || ''
+	}
+}
+
+const load = async () => {
+	ai.value = await call('lms.lms.ai.api.get_ai_course', {
+		course: props.course.data?.name,
+	})
+	fillHeading()
+	if (!goal.value) goal.value = ai.value?.ai_goal || ''
+}
+
+// While the plan is drafted, look again every three seconds; the page fills in when it lands.
+let poll: ReturnType<typeof setTimeout> | null = null
+watch(drafting, (now) => {
+	if (now) watchDrafting()
+	else props.course.reload()
+})
+let unmounted = false
+const watchDrafting = () => {
+	if (poll) clearTimeout(poll)
+	poll = setTimeout(async () => {
+		// A failed look is tried again, so the page never waits on a draft forever.
+		await load().catch(() => null)
+		if (!unmounted && drafting.value) watchDrafting()
+	}, 3000)
+}
+
+const rebuild = async () => {
+	rebuilding.value = true
+	try {
+		await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { ai_goal: goal.value },
+		})
+		await call('lms.lms.ai.api.draft_plan', { course: ai.value!.name })
+		await load()
+	} catch (err) {
+		toast.error((err as Error).message)
+	} finally {
+		rebuilding.value = false
+	}
+}
+
+const change = (lesson: Record<string, any>) => {
+	editing.value = lesson
+}
+
+// Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
+const removing = ref<string | null>(null)
+const confirmRemove = (lesson: Record<string, any>) =>
+	createDialog({
+		title: __('Remove {0}?').format(lesson.title),
+		message: __(
+			'It leaves the plan, with any progress learners made in it. This cannot be undone.'
+		),
+		actions: [
+			{
+				label: __('Remove'),
+				theme: 'red',
+				variant: 'solid',
+				onClick: async ({ close }: { close: () => void }) => {
+					close()
+					await remove(lesson.name)
+				},
+			},
+		],
+	})
+
+const remove = async (lesson: string) => {
+	removing.value = lesson
+	try {
+		ai.value = await call('lms.lms.ai.api.remove_ai_lesson', { lesson })
+		props.course.reload()
+	} catch (err) {
+		toast.error((err as Error).message)
+	} finally {
+		removing.value = null
+	}
+}
+
+const onSaved = (next: Record<string, any>) => {
+	ai.value = next
+	fillHeading()
+	editing.value = null
+	props.course.reload()
+}
+
+// While material is read, look again every two seconds: the list says Reading until it is done,
+// and a file's link and Try again need the course's files as they are now.
+const reading = computed(() => isReading(ai.value?.sources || []))
+let readingPoll: ReturnType<typeof setTimeout> | null = null
+const watchReading = () => {
+	if (readingPoll) clearTimeout(readingPoll)
+	readingPoll = setTimeout(async () => {
+		await load().catch(() => null)
+		if (!unmounted && reading.value) watchReading()
+	}, 2000)
+}
+watch(reading, (now) => now && watchReading())
+
+const onMaterialChanged = (sources: Record<string, any>[]) => {
+	ai.value!.sources = sources
+	void load()
+}
+
+onMounted(async () => {
+	await load()
+	if (drafting.value) watchDrafting()
+	if (reading.value) watchReading()
+})
+onBeforeUnmount(() => {
+	// Text typed just before leaving the tab is still saved.
+	if (aboutTimer) {
+		clearTimeout(aboutTimer)
+		void saveAbout()
+	}
+	unmounted = true
+	if (poll) clearTimeout(poll)
+	if (readingPoll) clearTimeout(readingPoll)
+})
+</script>

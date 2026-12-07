@@ -235,6 +235,7 @@ const updateJobs = () => {
 	updateFilters()
 	jobs.update({
 		filters: filters.value,
+		start: 0,
 		orFilters: orFilters.value,
 	})
 	jobs.reload()

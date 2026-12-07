@@ -15,6 +15,7 @@ import { missingBatchFields } from '@/utils/batchForm'
 import { useRequiredRings, type RecordForm } from '@/composables/useRecordForm'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { editorsOf } from '@/utils/people'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import type { BatchAssessment } from '@/pages/Batches/components/overview/assessmentTypes'
 import type { BatchDetails, Resource } from '@/types'
@@ -26,6 +27,7 @@ const CHECKBOXES = [
 	'allow_late_enrollment',
 	'certification',
 	'evaluation',
+	'enable_country_prices',
 ] as const
 
 // Child tables other forms own: a whole-doc save must not overwrite them.
@@ -85,7 +87,7 @@ export function useBatchForm(
 ): BatchForm {
 	const resource = shallowRef(createBatchResource(batchName()))
 	const doc = computed<LMSBatch | null>(() => resource.value.doc ?? null)
-	const instructors = ref<string[]>([])
+	const instructors = editorsOf(() => doc.value)
 	const meta = reactive<BatchMeta>({ description: '', keywords: '' })
 	const savedState = ref<string | null>(null)
 	const savedMeta = ref<string>('')
@@ -98,9 +100,7 @@ export function useBatchForm(
 		}) as Resource<LMSBatch | null>
 	}
 
-	const currentState = computed<string>(() =>
-		JSON.stringify({ doc: doc.value, instructors: instructors.value })
-	)
+	const currentState = computed<string>(() => JSON.stringify(doc.value))
 	const isMetaDirty = computed(() => JSON.stringify(meta) !== savedMeta.value)
 	const isDirty = computed<boolean>(
 		() =>
@@ -137,9 +137,6 @@ export function useBatchForm(
 
 	function applyServerData(loaded: LMSBatch): void {
 		normalize(loaded)
-		instructors.value = (loaded.instructors || [])
-			.map((row) => row.instructor)
-			.filter(Boolean) as string[]
 		savedState.value = currentState.value
 	}
 
@@ -161,7 +158,6 @@ export function useBatchForm(
 	function payload(): Record<string, unknown> {
 		const fields: Record<string, unknown> = { ...toRaw(doc.value) }
 		for (const key of UNSAVED_KEYS) delete fields[key]
-		fields.instructors = instructors.value.map((instructor) => ({ instructor }))
 		return fields
 	}
 

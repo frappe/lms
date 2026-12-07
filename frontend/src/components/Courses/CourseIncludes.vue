@@ -3,8 +3,8 @@
 		<div class="text-p-sm-medium text-ink-gray-9">
 			{{ __('This course includes:') }}
 		</div>
-		<div v-for="fact in facts" :key="fact.icon" class="flex items-center gap-2">
-			<span class="size-4 shrink-0" :class="fact.icon" />
+		<div v-for="fact in facts" :key="fact.icon" class="flex items-start gap-2">
+			<span class="h-[1lh] w-4 shrink-0" :class="fact.icon" />
 			<span>{{ fact.label }}</span>
 		</div>
 	</section>
@@ -20,6 +20,9 @@ const props = defineProps<{
 	quizzes?: number
 	hasVideo?: boolean
 	certificate?: 'free' | 'paid' | null
+	passAt?: number | null
+	/** The certificate is issued after an evaluation, not on completion. */
+	evaluated?: boolean
 }>()
 
 interface Fact {
@@ -39,6 +42,11 @@ function plural(count: number, one: string, many: string): string {
 
 const facts = computed<Fact[]>(() => {
 	const list: Fact[] = []
+	if (props.passAt)
+		list.push({
+			icon: 'lucide-target',
+			label: __('Pass at {0}%').format(props.passAt),
+		})
 	if (props.enrollments) {
 		list.push({
 			icon: 'lucide-users-round',
@@ -66,10 +74,13 @@ const facts = computed<Fact[]>(() => {
 	if (props.certificate) {
 		list.push({
 			icon: 'lucide-award',
-			label:
-				props.certificate === 'paid'
-					? __('Paid certificate')
-					: __('Certificate of completion'),
+			label: props.evaluated
+				? props.certificate === 'paid'
+					? __('Paid certificate after an evaluation')
+					: __('Certificate after an evaluation')
+				: props.certificate === 'paid'
+				? __('Paid certificate')
+				: __('Certificate of completion'),
 		})
 	}
 	return list

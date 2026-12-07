@@ -10,6 +10,7 @@ import {
 	type RecordForm,
 } from '@/composables/useRecordForm'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { editorsOf } from '@/utils/people'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type {
 	CourseDetails,
@@ -27,10 +28,11 @@ const CHECKBOXES: (keyof LMSCourse)[] = [
 	'featured',
 	'enable_certification',
 	'paid_certificate',
+	'evaluation',
 ]
 
 export interface CourseForm extends CourseFormContext, RecordForm {
-	isDirty: Ref<boolean>
+	isDirty: Readonly<Ref<boolean>>
 	showRequired: Ref<boolean>
 	isMissing: (key: string) => boolean
 }
@@ -50,10 +52,25 @@ export function useCourseForm(
 		auto: false,
 	}) as Resource<LMSCourse | null>
 
-	const isDirty = ref<boolean>(false)
-	const instructors = ref<string[]>([])
+	const instructors = editorsOf(() => resource.doc)
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })
+	// Dirty only while the form differs from what was loaded or saved, so an edit put back is clean.
+	const edited = ref<boolean>(false)
+	const savedState = ref<string>('')
+	const savedMeta = ref<string>('')
+	// Switches write 1/0 over the loaded booleans, so checkboxes compare by truth.
+	const currentState = computed(() => {
+		const doc: Record<string, unknown> = { ...resource.doc }
+		for (const key of CHECKBOXES) doc[key] = Boolean(doc[key])
+		return JSON.stringify([doc, relatedCourses.value])
+	})
+	const isDirty = computed<boolean>(
+		() =>
+			edited.value &&
+			(currentState.value !== savedState.value ||
+				JSON.stringify(meta) !== savedMeta.value)
+	)
 	// Set while server data is applied, so it does not arm autosave.
 	let applyingServerData = false
 
@@ -75,8 +92,10 @@ export function useCourseForm(
 		(doc) => {
 			if (!doc) return
 			applyingServerData = true
-			getMetaInfo('courses', doc.name, meta)
+			edited.value = false
+			loadMeta(doc.name)
 			applyServerData(doc)
+			savedState.value = currentState.value
 			nextTick(() => {
 				applyingServerData = false
 			})
@@ -84,9 +103,6 @@ export function useCourseForm(
 	)
 
 	function applyServerData(doc: LMSCourse): void {
-		instructors.value = (doc.instructors || [])
-			.map((row) => row.instructor)
-			.filter(Boolean) as string[]
 		relatedCourses.value = (doc.related_courses || [])
 			.map((row) => row.course)
 			.filter(Boolean) as string[]
@@ -95,9 +111,15 @@ export function useCourseForm(
 		}
 	}
 
+	function loadMeta(name: string): void {
+		getMetaInfo('courses', name, meta).then(() => {
+			savedMeta.value = JSON.stringify(meta)
+		})
+	}
+
 	function markDirty(): void {
 		if (applyingServerData) return
-		isDirty.value = true
+		edited.value = true
 	}
 
 	const isSaving = computed<boolean>(() => Boolean(resource.setValue.loading))
@@ -117,7 +139,6 @@ export function useCourseForm(
 			resource.setValue,
 			{
 				...fields,
-				instructors: instructors.value.map((i) => ({ instructor: i })),
 				related_courses: relatedCourses.value.map((c) => ({ course: c })),
 			},
 			{
@@ -125,7 +146,8 @@ export function useCourseForm(
 					saved = true
 					updateMetaInfo('courses', resource.doc?.name, meta)
 					toast.success(__('Course updated successfully'))
-					isDirty.value = false
+					savedMeta.value = JSON.stringify(meta)
+					edited.value = false
 					resource.reload()
 					course.reload()
 				},
@@ -138,10 +160,10 @@ export function useCourseForm(
 	}
 
 	function discardChanges(): void {
-		isDirty.value = false
+		edited.value = false
 		showRequired.value = false
 		resource.reload()
-		if (resource.doc) getMetaInfo('courses', resource.doc.name, meta)
+		if (resource.doc) loadMeta(resource.doc.name)
 	}
 
 	const form: CourseForm = {

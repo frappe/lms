@@ -88,22 +88,31 @@
 		<BatchSwitchFact
 			v-model="doc.evaluation"
 			icon="lucide-user-check"
-			:on="__('1-on-1 evaluation')"
+			:on="__('Evaluation')"
 			:off="__('No evaluation')"
 		/>
-		<div v-if="doc.evaluation" class="flex items-center gap-2 ps-8">
-			<span class="shrink-0 text-p-sm text-ink-gray-6">{{
-				__('Book by')
-			}}</span>
-			<DatePicker
-				v-model="doc.evaluation_end_date"
-				variant="ghost"
-				format="D MMM YYYY"
-				:min="doc.end_date"
-				:placeholder="__('Evaluation end date')"
-				class="flex-1"
-			/>
-		</div>
+		<router-link
+			v-if="doc.evaluation && !hasGrader"
+			:to="{ hash: '#settings' }"
+			class="flex items-center justify-between gap-2 rounded-3 px-2 py-0.5 text-p-sm text-ink-gray-7 hover:bg-surface-gray-2"
+		>
+			<span class="flex min-w-0 items-center gap-2">
+				<span
+					class="lucide-triangle-alert size-4 shrink-0 text-ink-amber-5"
+					aria-hidden="true"
+				/>
+				<span class="truncate">{{
+					__('Add a Grader so learners can book')
+				}}</span>
+			</span>
+			<span class="flex shrink-0 items-center gap-0.5 text-ink-gray-6">
+				{{ __('People') }}
+				<span
+					class="lucide-chevron-right size-3.5 rtl:rotate-180"
+					aria-hidden="true"
+				/>
+			</span>
+		</router-link>
 	</div>
 </template>
 
@@ -112,7 +121,6 @@ import { computed } from 'vue'
 import {
 	Combobox,
 	createResource,
-	DatePicker,
 	DateRangePicker,
 	FormControl,
 	Select,
@@ -122,6 +130,7 @@ import TimeRangeField from '@/components/InlineEdit/TimeRangeField.vue'
 import BatchSwitchFact from '@/pages/Batches/components/overview/BatchSwitchFact.vue'
 import type { BatchForm } from '@/pages/Batches/composables/useBatchForm'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
+import { membersWith } from '@/utils/people'
 
 /** The enrol card's facts in BatchFacts' order and pitch, editable in place. */
 const props = defineProps<{
@@ -131,6 +140,11 @@ const props = defineProps<{
 }>()
 
 const ring = (key: string) => missingRing(props.form.isMissing(key))
+
+// Learners book evaluations with the batch's Graders; without one nobody can.
+const hasGrader = computed<boolean>(
+	() => membersWith(props.doc.people ?? [], 'Grader').length > 0
+)
 
 const dates = computed<[string, string] | []>({
 	get: () =>

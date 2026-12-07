@@ -51,6 +51,7 @@ function withSetup<T>(setup: () => T): T {
 const fillCourse = (form: CourseDraft) => {
 	Object.assign(form.resource.doc!, {
 		title: 'Intro to Frappe',
+		category: 'Business',
 		short_introduction: 'Build apps',
 		description: '<p>All of it</p>',
 	})
@@ -59,6 +60,7 @@ const fillCourse = (form: CourseDraft) => {
 const fillBatch = (form: BatchDraft) => {
 	Object.assign(form.doc.value!, {
 		title: 'Cohort 1',
+		category: 'Business',
 		description: 'For new devs',
 		batch_details: '<p>Weekly</p>',
 		start_date: '2026-12-01',
@@ -207,6 +209,7 @@ describe('a new batch before its first save', () => {
 		const form: BatchDraft = withSetup(() => useBatchDraft(onCreated))
 		Object.assign(form.doc.value!, {
 			title: 'Cohort 1',
+			category: 'Business',
 			description: 'For new devs',
 			batch_details: '<p>Weekly</p>',
 			start_date: '2026-12-01',

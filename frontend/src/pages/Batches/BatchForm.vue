@@ -69,6 +69,13 @@
 					/>
 				</template>
 			</SettingRow>
+			<CountryPrices
+				v-if="doc.paid_batch"
+				v-model:prices="doc.prices"
+				v-model:enabled="doc.enable_country_prices"
+				:amount="doc.amount"
+				:currency="doc.currency"
+			/>
 			<PaymentsAppDialog v-model="needsPaymentsApp" />
 		</SettingsGroup>
 
@@ -80,8 +87,13 @@
 			/>
 			<SettingSwitch
 				v-model="doc.evaluation"
-				:label="__('1-on-1 evaluation')"
-				:summary="__('Learners book an evaluation with an evaluator.')"
+				:label="__('Evaluation')"
+				:info="__('Evaluators are the Graders you add in People.')"
+				:summary="
+					doc.evaluation && !hasGrader
+						? __('Add a Grader under People so learners can book.')
+						: __('Learners book an evaluation with an evaluator.')
+				"
 			/>
 			<SettingRow
 				v-if="doc.evaluation"
@@ -101,6 +113,14 @@
 				</template>
 			</SettingRow>
 		</SettingsGroup>
+
+		<PeopleGroup
+			:modelValue="doc.people ?? []"
+			doctype="LMS Batch"
+			:name="doc.name"
+			:owner="doc.owner"
+			@update:modelValue="(rows) => (doc!.people = rows)"
+		/>
 
 		<SettingsGroup :title="__('Live classes')" icon="lucide-video">
 			<SettingField
@@ -174,6 +194,7 @@
 import { DatePicker } from 'frappe-ui'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingImage from '@/components/InlineEdit/SettingImage.vue'
 import SettingLink from '@/components/InlineEdit/SettingLink.vue'
@@ -183,12 +204,14 @@ import SettingsPage from '@/components/InlineEdit/SettingsPage.vue'
 import SearchPreview from '@/components/InlineEdit/SearchPreview.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
+import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
 import BatchManageGroup from '@/pages/Batches/components/BatchManageGroup.vue'
 import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'
+import { membersWith } from '@/utils/people'
 import type { BatchDetails, Resource } from '@/types'
 
 /** Batch settings: what is not edited in place on the overview. */
@@ -198,6 +221,9 @@ const router = useRouter()
 const route = useRoute()
 const form = injectBatchForm()
 const doc = computed(() => form?.doc.value ?? null)
+const hasGrader = computed(
+	() => membersWith(doc.value?.people ?? [], 'Grader').length > 0
+)
 const { needsPaymentsApp, canSell } = usePaymentsApp()
 
 const setPaidBatch = (paid: boolean | number | null | undefined): void => {
