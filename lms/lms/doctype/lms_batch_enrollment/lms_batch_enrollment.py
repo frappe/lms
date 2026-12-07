@@ -17,7 +17,6 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	AlreadyEnrolledError,
 	save_unless_enrolled,
-	validate_identity_unchanged,
 )
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member
@@ -79,7 +78,6 @@ class LMSBatchEnrollment(Document):
 			frappe.db.release_savepoint("confirmation_email")
 
 	def validate(self):
-		validate_identity_unchanged(self, ("batch", "member"))
 		self.validate_owner()
 		self.validate_member_type()
 		self.validate_duplicate_members()
@@ -305,24 +303,12 @@ def has_permission(doc, ptype="read", user=None):
 	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
 		return True
 
-	if doc.is_new():
-		# Mirrors validate_owner(): self-enrollment needs no batch authorship.
-		# Whether this batch actually allows it is validate()'s decision.
-		if doc.get("member") == user:
-			return True
-		return can_author_batch(doc.get("batch"), user=user)
-
-	stored = frappe.db.get_value(doc.doctype, doc.name, ["batch", "member"], as_dict=True)
-	if not stored:
-		return False
-
-	if ptype in ("read", "select", "print") and stored.member == user and doc.get("member") == user:
+	# Self-enrollment needs no batch authorship (validate() decides whether this
+	# batch allows it); a saved row is the learner's to read, not to change.
+	if doc.get("member") == user and (doc.is_new() or ptype in ("read", "select", "print")):
 		return True
-
-	# Both the stored and the submitted batch, or a save could move the row out
-	# of its owner's reach by repointing it at a batch they don't author.
-	batches = {stored.batch, doc.get("batch")} - {None}
-	return all(can_author_batch(batch, user=user) for batch in batches)
+	# batch and member are set_only_once, so a save cannot move the row.
+	return can_author_batch(doc.get("batch"), user=user)
 
 
 def get_permission_query_conditions(user=None):

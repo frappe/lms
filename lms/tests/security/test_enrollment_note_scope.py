@@ -23,6 +23,7 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 		)
 		cls.moderator = cls._create_user(f"esmod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.learner = cls._create_user(f"eslrn-{hash}@example.com", "Lee", "Learner", ["LMS Student"])
+		cls.other_learner = cls._create_user(f"esoth-{hash}@example.com", "Oli", "Other", ["LMS Student"])
 
 		cls.course = cls._create_course(title=f"Scope Course {hash}", instructor=cls.author.name)
 		chapter = cls._create_chapter(f"Scope Chapter {hash}", cls.course.name)
@@ -38,7 +39,9 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 			}
 		).insert(ignore_permissions=True)
 		# Learners write their own notes, so they own them.
-		frappe.db.set_value("LMS Lesson Note", cls.note.name, "owner", cls.learner.name)
+		frappe.db.set_value(
+			"LMS Lesson Note", cls.note.name, {"owner": cls.learner.name, "member": cls.learner.name}
+		)
 
 		# Paid and unpublished, owned by the author. Set directly: the paid flag's
 		# validation needs the Payments app, which is beside the point here.
@@ -96,6 +99,22 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 		self.assertTrue(self._listed("LMS Lesson Note", self.note.name))
 		self.assertTrue(self._can("LMS Lesson Note", self.note.name, "write"))
 
+	def test_another_learner_cannot_take_a_note_by_relabelling_it(self):
+		"""The if_owner DocPerm reads the submitted `owner`; Frappe refuses to change it."""
+		other = self.other_learner.name
+		for relabel in ({"owner": other}, {"owner": other, "member": other}):
+			with self.subTest(relabel=relabel):
+				doc = frappe.get_doc("LMS Lesson Note", self.note.name).as_dict()
+				doc.update({**relabel, "note": "Mine now"})
+				self._as(self.other_learner)
+				with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
+					frappe.client.save(doc)
+				self._as("Administrator")
+				stored = frappe.db.get_value(
+					"LMS Lesson Note", self.note.name, ["owner", "note"], as_dict=True
+				)
+				self.assertEqual((stored.owner, stored.note), (self.learner.name, "My private note"))
+
 	def test_a_moderator_sees_everything(self):
 		self._as(self.moderator)
 		self.assertTrue(self._listed("LMS Enrollment", self.enrollment.name))
@@ -133,7 +152,8 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 				"purchased_certificate": 1,
 			}
 		).insert()
-		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment.name, "purchased_certificate"), 1)
+		# purchased_certificate is permlevel 1: authors set it through enroll_students_in_course.
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment.name, "purchased_certificate"), 0)
 
 	def _batch_with(self, course, instructor):
 		return frappe.get_doc(

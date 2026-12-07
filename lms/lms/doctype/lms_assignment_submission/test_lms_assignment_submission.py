@@ -86,13 +86,13 @@ class TestLMSAssignmentSubmission(MemberOwnershipTestMixin, BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			doc.save()
 
-	def test_privileged_user_can_reassign_member_on_update(self):
+	def test_nobody_reassigns_member_on_update(self):
 		frappe.set_user(self.moderator.name)
 		doc = self._new_submission(member=self.student_a.name)
 		doc.insert()
 		doc.member = self.student_b.name
-		doc.save()
-		self.assertEqual(doc.member, self.student_b.name)
+		with self.assertRaises(frappe.CannotChangeConstantError):
+			doc.save()
 
 	# --- Form-control stripping (defence in depth; see lms/lms/html_sanitizer.py) ---
 	#

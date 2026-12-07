@@ -40,9 +40,8 @@ class TestResolveLessonCourse(BaseTestUtils):
 		return frappe.db.get_value("Course Lesson", self.lesson.name, "course")
 
 	def _move_the_chapter(self):
-		chapter = frappe.get_doc("Course Chapter", self.chapter.name)
-		chapter.course = self.arrived_course.name
-		chapter.save()
+		# `course` is set_only_once now; a raw write stands in for a move made before that.
+		frappe.db.set_value("Course Chapter", self.chapter.name, "course", self.arrived_course.name)
 
 	def test_the_resolver_and_the_mirror_agree_before_the_chapter_moves(self):
 		"""Characterisation of the ordinary case: on a lesson nobody has moved, the two

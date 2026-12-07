@@ -72,8 +72,8 @@ const isInstructor = computed(() =>
 // Enroll button lived on. A URL does not go through a button.
 //
 // UX gate, not an authorization boundary — LMS Enrollment's before_insert hooks
-// are, and enforce_server_managed_fields reverts purchased_certificate for
-// anyone not entitled to set it.
+// are, and purchased_certificate is a permlevel-1 field only Moderators write
+// directly.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
 	if (!user.data?.is_moderator && !isInstructor.value)

@@ -273,12 +273,11 @@ def has_permission(doc, ptype="read", user=None):
 
 
 def _authoring_courses(doc) -> set[str]:
-	"""The stored course and the chapter's: `course` is fetched from `chapter` only after the create check."""
+	"""The lesson's course and its chapter's: `course` is fetched from `chapter` only after
+	the permission check. `chapter` is set_only_once; update_lesson_index moves a lesson."""
 	courses = {doc.get("course")}
 	if doc.get("chapter"):
 		courses.add(frappe.db.get_value("Course Chapter", doc.chapter, "course"))
-	if not doc.is_new():
-		courses.add(frappe.db.get_value("Course Lesson", doc.name, "course"))
 	return {course for course in courses if course}
 
 

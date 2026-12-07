@@ -246,9 +246,8 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		)
 		lesson = self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name, instructor_only=True)
 
-		chapter = frappe.get_doc("Course Chapter", lesson.chapter)
-		chapter.course = arrived_course.name
-		chapter.save()
+		# Chapter.course is set_only_once now; a raw write stands in for a move made before that.
+		frappe.db.set_value("Course Chapter", lesson.chapter, "course", arrived_course.name)
 		self.assertEqual(
 			frappe.db.get_value("Course Lesson", lesson.name, "course"),
 			self.course.name,
@@ -552,9 +551,8 @@ class TestAssessmentListScope(BaseTestUtils):
 			title=f"Arrived {self.suffix}", instructor=arrived_instructor.name
 		)
 		lesson = self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
-		chapter = frappe.get_doc("Course Chapter", lesson.chapter)
-		chapter.course = arrived_course.name
-		chapter.save()
+		# Chapter.course is set_only_once now; a raw write stands in for a move made before that.
+		frappe.db.set_value("Course Chapter", lesson.chapter, "course", arrived_course.name)
 		self.assertEqual(
 			frappe.db.get_value("Course Lesson", lesson.name, "course"),
 			self.course.name,

@@ -64,7 +64,8 @@
    "fieldtype": "Link",
    "label": "Member",
    "options": "User",
-   "search_index": 1
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -101,7 +102,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course Progress",

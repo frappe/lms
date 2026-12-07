@@ -404,12 +404,16 @@ class TestCourseRecordScope(BaseTestUtils):
 		)
 
 	def test_relabelling_the_member_field_cannot_claim_another_learners_row(self):
+		"""`member` is set_only_once, so the save is refused even when the relabelled row passes the hook."""
 		doc = frappe.get_doc("LMS Course Progress", self.progress.name)
 		doc.member = self.outsider.name
 
 		self._as(self.outsider.name)
-		self.assertFalse(
-			frappe.has_permission("LMS Course Progress", "write", doc=doc, user=self.outsider.name)
+		with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
+			doc.save()
+		self._as("Administrator")
+		self.assertEqual(
+			frappe.db.get_value("LMS Course Progress", self.progress.name, "member"), self.learner.name
 		)
 
 	def test_an_author_cannot_move_a_record_into_a_course_they_do_not_author(self):

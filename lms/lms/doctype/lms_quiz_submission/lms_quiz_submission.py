@@ -11,6 +11,7 @@ from frappe.utils import cint
 from lms.lms.access.submission import (
 	_assessment_submission_query_conditions,
 	assessment_submission_has_permission,
+	set_submission_scope,
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
 
@@ -26,6 +27,7 @@ class LMSQuizSubmission(Document):
 
 		from lms.lms.doctype.lms_quiz_result.lms_quiz_result import LMSQuizResult
 
+		batch: DF.Link | None
 		course: DF.Link | None
 		member: DF.Link | None
 		member_name: DF.Data | None
@@ -41,6 +43,7 @@ class LMSQuizSubmission(Document):
 	# end: auto-generated types
 
 	def before_insert(self):
+		set_submission_scope(self)
 		self.lock_member_attempts()
 
 	def validate(self):

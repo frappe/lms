@@ -111,19 +111,15 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 		return True
 
 	member_field = COURSE_RECORD_MEMBER_FIELDS.get(doc.doctype)
-	# A saved row is judged by its STORED values, or relabelling `member`/`course`
-	# in the same request would move it into the caller's reach.
-	stored = (
-		None
-		if doc.is_new()
-		else frappe.db.get_value(doc.doctype, doc.name, [member_field or "name", "course"], as_dict=True)
-	)
-	source = stored or doc
-	if member_field and source.get(member_field) == user and doc.get(member_field) == user:
+	# `member` is set_only_once and Frappe sets `owner` once, so a save cannot relabel either.
+	if member_field and doc.get(member_field) == user:
 		# The learner's own row. DocPerm still decides whether they may write it.
 		return True
 
-	course = source.get("course") if stored else _course_of_new_record(doc)
+	# A saved row is judged by its STORED course: on progress and watch rows it is
+	# fetched from the lesson after this check, so the submitted one proves nothing.
+	stored = None if doc.is_new() else frappe.db.get_value(doc.doctype, doc.name, "course")
+	course = stored if not doc.is_new() else _course_of_new_record(doc)
 	if not course and doc.is_new():
 		# Let _validate_mandatory refuse it with a friendlier message.
 		return True

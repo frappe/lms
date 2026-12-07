@@ -68,9 +68,6 @@ class LMSCertificateRequest(Document):
 	def validate(self):
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
-		self.lock_member_bookings()
-		self.guard_server_fields()
-		self.guard_cancellation()
 		self.set_evaluator()
 		self.validate_unavailability()
 		self.validate_slot()
@@ -167,23 +164,6 @@ class LMSCertificateRequest(Document):
 		self.validate_evaluation_limit()
 		self.validate_slot_against_committed_rows()
 		self.send_notification()
-
-	def guard_server_fields(self):
-		"""The evaluator, meeting link, event and status are the server's to set. The
-		form's read-only flag binds no API caller, and the scheduler skips a request
-		that already carries a link."""
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
-			return
-		stored = self.get_doc_before_save()
-		# A saved request keeps the evaluator it was given, by staff or by the
-		# course at the time; the course's current default is for new requests.
-		assigned = stored.evaluator if stored else self.get_free_grader()
-		if self.evaluator and self.evaluator != assigned:
-			frappe.throw(_("The evaluator is assigned by the course or batch."), frappe.PermissionError)
-		self.evaluator = assigned
-		self.google_meet_link = stored.google_meet_link if stored else None
-		self.event = stored.event if stored else None
-		self.status = stored.status if stored else "Upcoming"
 
 	def get_free_grader(self):
 		return get_free_grader(self.course, self.batch_name, self.date, self.start_time, self.end_time)

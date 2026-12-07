@@ -161,14 +161,12 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 		# unless the list layer doesn't narrow this user either.
 		return doc.is_new() or not get_permission_query_conditions(user)
 
-	# Authorise against the stored course too, or a submitted `course` moves the row.
-	stored = None if doc.is_new() else frappe.db.get_value("Course Chapter", doc.name, "course")
-	courses = (course, stored) if stored and stored != course else (course,)
-	if all(can_author_course(c, user=user) for c in courses):
+	# `course` is set_only_once, so a save cannot move the row to another course.
+	if can_author_course(course, user=user):
 		return True
 
 	if ptype in COURSE_READ_PTYPES:
-		return can_access_course(stored or course, user=user)
+		return can_access_course(course, user=user)
 
 	frappe.logger("lms.security").warning(
 		"Chapter authoring denied: user=%s chapter=%s course=%s ptype=%s",

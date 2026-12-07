@@ -13,8 +13,6 @@ from frappe.utils import ceil
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.locking import locked_count
 
-IDENTITY_FIELDS = ("course", "member", "enrollment_from_batch")
-
 
 class LMSEnrollment(Document):
 	# begin: auto-generated types
@@ -59,22 +57,6 @@ class LMSEnrollment(Document):
 		if self.member and self.member != frappe.session.user:
 			frappe.throw(_("You cannot enroll another user."), frappe.PermissionError)
 		self.member = frappe.session.user
-
-	def validate(self):
-		validate_identity_unchanged(self, IDENTITY_FIELDS)
-		self.enforce_server_managed_fields()
-
-	def enforce_server_managed_fields(self):
-		"""Revert progress / purchased_certificate to their server-set values for
-		anyone who does not manage this enrolment."""
-		if self.managed_by_caller():
-			return
-
-		previous = None if self.is_new() else self.get_doc_before_save()
-		# Staff rows are the authors' own student view, which counts as no learner anywhere.
-		defaults = {"progress": 0, "purchased_certificate": 0, "member_type": "Student", **AI_COURSE_DEFAULTS}
-		for field, default in defaults.items():
-			setattr(self, field, previous.get(field) if previous else default)
 
 	def managed_by_caller(self) -> bool:
 		"""A Moderator, a site administrator or an author of this course. A site-wide
@@ -207,30 +189,6 @@ def save_unless_enrolled(doc: Document, **kwargs) -> bool:
 	return False
 
 
-def validate_identity_unchanged(doc: Document, fields: tuple[str, ...]):
-	"""Eligibility and payment are checked on insert, so the fields they checked stay fixed."""
-	if doc.is_new():
-		return
-
-	stored = frappe.db.get_value(doc.doctype, doc.name, fields, as_dict=True)
-	for field in fields:
-		stored_value = stored.get(field)
-		attempted_value = doc.get(field)
-		if (attempted_value or None) != (stored_value or None):
-			_throw_identity_field_locked(
-				doc.name, _(doc.meta.get_label(field)), stored_value, attempted_value
-			)
-
-
-def _throw_identity_field_locked(row: str, field_label: str, stored_value, attempted_value):
-	frappe.throw(
-		_("{0}: {1} cannot be changed from {2} to {3} after enrollment.").format(
-			row, field_label, stored_value, attempted_value
-		),
-		frappe.CannotChangeConstantError,
-	)
-
-
 def update_program_progress(member):
 	programs = frappe.get_all("LMS Program Member", {"member": member}, ["parent", "name"])
 
@@ -307,16 +265,16 @@ def _write_enrollment(name: str, values: dict):
 	# silently broke On Update webhooks / DocType Event scripts. So: write raw, then
 	# dispatch on_update and on_change by hand, in the order .save() would.
 	enrollment = frappe.get_doc("LMS Enrollment", name)
+	# A raw write skips Document.validate_set_only_once, so hold the same line here.
+	set_only_once = {df.fieldname for df in enrollment.meta.get_set_only_once_fields()}
 	for field in values:
 		if not enrollment.meta.get_field(field):
 			frappe.throw(_("{0} is not a field on LMS Enrollment").format(field))
-		if field in IDENTITY_FIELDS:
-			stored_value = enrollment.get(field)
-			attempted_value = values[field]
-			if (attempted_value or None) != (stored_value or None):
-				_throw_identity_field_locked(
-					enrollment.name, _(enrollment.meta.get_label(field)), stored_value, attempted_value
-				)
+		if field in set_only_once and (values[field] or None) != (enrollment.get(field) or None):
+			frappe.throw(
+				_("Value cannot be changed for {0}").format(frappe.bold(enrollment.meta.get_label(field))),
+				frappe.CannotChangeConstantError,
+			)
 
 	changed = {field: value for field, value in values.items() if enrollment.get(field) != value}
 	if not changed:
@@ -342,14 +300,9 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 	from lms.lms.access.course import course_record_has_permission
 
 	user = user or frappe.session.user
-	# A saved row is judged by its stored batch: enrollment_from_batch cannot change
-	# after insert (validate_identity_unchanged).
-	batch = (
-		doc.get("enrollment_from_batch")
-		if doc.is_new()
-		else frappe.db.get_value(doc.doctype, doc.name, "enrollment_from_batch")
-	)
-	if batch and doc.get("enrollment_from_batch") == batch and can_author_batch(batch, user=user):
+	# enrollment_from_batch is set_only_once, so a save cannot repoint it.
+	batch = doc.get("enrollment_from_batch")
+	if batch and can_author_batch(batch, user=user):
 		return True
 	return course_record_has_permission(doc, ptype, user)
 

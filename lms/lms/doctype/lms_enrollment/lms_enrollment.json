@@ -106,6 +106,7 @@
    "fieldname": "progress",
    "fieldtype": "Float",
    "label": "Progress",
+   "permlevel": 1,
    "read_only": 1
   },
   {
@@ -121,7 +122,8 @@
    "fieldname": "payment",
    "fieldtype": "Link",
    "label": "Payment",
-   "options": "LMS Payment"
+   "options": "LMS Payment",
+   "permlevel": 1
   },
   {
    "fieldname": "certification_section",
@@ -132,13 +134,15 @@
    "default": "0",
    "fieldname": "purchased_certificate",
    "fieldtype": "Check",
-   "label": "Purchased Certificate"
+   "label": "Purchased Certificate",
+   "permlevel": 1
   },
   {
    "fieldname": "certificate",
    "fieldtype": "Link",
    "label": "Certificate",
-   "options": "LMS Certificate"
+   "options": "LMS Certificate",
+   "permlevel": 1
   },
   {
    "fetch_from": "member.user_image",
@@ -235,7 +239,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-10 20:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",
@@ -287,6 +291,32 @@
    "role": "Course Creator",
    "share": 1,
    "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Student"
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "Course Creator"
   }
  ],
  "quick_entry": 1,

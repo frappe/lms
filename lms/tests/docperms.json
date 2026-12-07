@@ -155,6 +155,10 @@
 			"report",
 			"export"
 		],
+		"Batch Evaluator#1": [
+			"read",
+			"write"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -162,6 +166,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Course Creator#1": [
+			"read",
+			"write"
 		],
 		"LMS Student#0#if_owner": [
 			"read",
@@ -171,6 +179,9 @@
 			"report",
 			"export"
 		],
+		"LMS Student#1": [
+			"read"
+		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -179,6 +190,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Badge": {
@@ -403,6 +418,10 @@
 			"report",
 			"export"
 		],
+		"Batch Evaluator#1": [
+			"read",
+			"write"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -412,12 +431,19 @@
 			"report",
 			"export"
 		],
+		"Course Creator#1": [
+			"read",
+			"write"
+		],
 		"LMS Student#0#if_owner": [
 			"read",
 			"create",
 			"share",
 			"report",
 			"export"
+		],
+		"LMS Student#1": [
+			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -427,6 +453,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Coupon": {
@@ -551,6 +581,9 @@
 			"report",
 			"export"
 		],
+		"Course Creator#1": [
+			"read"
+		],
 		"LMS Student#0#if_owner": [
 			"read",
 			"write",
@@ -558,6 +591,9 @@
 			"share",
 			"report",
 			"export"
+		],
+		"LMS Student#1": [
+			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -567,6 +603,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Google Meet Settings": {
@@ -611,21 +651,11 @@
 		]
 	},
 	"LMS Lesson Note": {
-		"Course Creator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
-		],
 		"LMS Student#0#if_owner": [
 			"read",
 			"write",
 			"create",
 			"delete",
-			"share",
 			"report",
 			"export"
 		],
@@ -798,7 +828,6 @@
 		"Batch Evaluator#0": [
 			"read",
 			"write",
-			"create",
 			"delete",
 			"share",
 			"report",
@@ -807,7 +836,6 @@
 		"Course Creator#0": [
 			"read",
 			"write",
-			"create",
 			"delete",
 			"share",
 			"report",
@@ -815,8 +843,6 @@
 		],
 		"LMS Student#0#if_owner": [
 			"read",
-			"write",
-			"create",
 			"share",
 			"report",
 			"export"

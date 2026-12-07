@@ -113,8 +113,11 @@ class TestLMSCertificate(BaseTestUtils):
 		frappe.set_user(self.evaluator_a)
 		certificate = frappe.get_doc("LMS Certificate", self.certificate_a.name)
 		certificate.batch_name = self.batch_b
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
 			certificate.save()
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "batch_name"), self.batch_a
+		)
 
 	def test_save_certificate_details_does_not_overwrite_another_batchs_row(self):
 		frappe.set_user(self.evaluator_a)

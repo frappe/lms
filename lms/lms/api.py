@@ -1995,7 +1995,6 @@ def save_certificate_details(
 		"issue_date": issue_date,
 		"expiry_date": expiry_date,
 		"template": template,
-		"batch_name": batch_name,
 	}
 
 	if certificate:
@@ -2009,6 +2008,7 @@ def save_certificate_details(
 			{
 				"member": member,
 				"course": course,
+				"batch_name": batch_name,
 				"evaluator": evaluator,
 			}
 		)
@@ -3344,8 +3344,8 @@ def make_new_exercise_submission(exercise: str, code: str):
 		submission.append("test_cases", row)
 
 	submission.status = get_exercise_status(rows)
-	submission.flags.graded_on_server = True
-	submission.insert()
+	# nosemgrep: lms-unjustified-ignore-permissions - learners hold no create on the doctype; this row is the caller's own, graded on the server just above
+	submission.insert(ignore_permissions=True)
 	return submission.name
 
 
@@ -3392,7 +3392,8 @@ def update_test_cases(test_cases: list, submission: str):
 				"status": row.get("status", "Failed"),
 			}
 		)
-		test_case.insert()
+		# nosemgrep: lms-unjustified-ignore-permissions - rows of the caller's own submission, checked in update_exercise_submission and scored on the server
+		test_case.insert(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -3792,6 +3793,11 @@ def add_students_to_batch(
 	return {"added": outcomes.get("added", []), "errors": errors}
 
 
+# Level-1 fields on LMS Enrollment that a course author sets here: can_enroll_others and
+# can_record_payments above authorised them for this course, which no DocPerm role can say.
+ENROLLMENT_PURCHASE_FIELDS = ("purchased_certificate", "payment")
+
+
 @frappe.whitelist(methods=["POST"])
 def enroll_students_in_course(
 	course: str,
@@ -3867,10 +3873,11 @@ def enroll_students_in_course(
 			enrollment.purchased_certificate = 1
 			if payment:
 				enrollment.payment = payment
+			enrollment.flags.ignore_permlevel_for_fields = ENROLLMENT_PURCHASE_FIELDS
 			enrollment.save()
 			return "upgraded"
 
-		frappe.get_doc(
+		enrollment = frappe.get_doc(
 			{
 				"doctype": "LMS Enrollment",
 				"course": course,
@@ -3878,7 +3885,9 @@ def enroll_students_in_course(
 				"purchased_certificate": int(purchased_certificate),
 				"payment": payment,
 			}
-		).insert()
+		)
+		enrollment.flags.ignore_permlevel_for_fields = ENROLLMENT_PURCHASE_FIELDS
+		enrollment.insert()
 		return "added"
 
 	outcomes, errors = enroll_each(members, enroll_one)

@@ -229,17 +229,11 @@ ROWS: list[Row] = [
 ]
 
 # (doctype, actor, action) -> why today's code gives the insecure answer.
-ASSIGNMENT_ON_BEHALF = "enforce_member_ownership skips every PRIVILEGED_ROLES holder, course staff or not"
 REQUEST_UNSCOPED = "no has_permission/query hook, and its validate skips every PRIVILEGED_ROLES holder"
 BATCH_EVALUATOR_UNSCOPED = "UNSCOPED_ROLES gives every Batch Evaluator all batch enrolments"
 CERTIFICATE_UNSCOPED = "every Course Creator and Batch Evaluator reads every certificate, unpublished too"
-ENROLLMENT_PAYMENT = "enforce_server_managed_fields does not guard `payment`, so a learner links any payment"
 
 KNOWN_HOLES: dict[tuple[str, str, str], str] = {
-	("LMS Assignment Submission", "other_creator", "create+for_enrolled"): ASSIGNMENT_ON_BEHALF,
-	("LMS Assignment Submission", "evaluator", "create+for_enrolled"): ASSIGNMENT_ON_BEHALF,
-	("LMS Enrollment", "outsider", "create+payment"): ENROLLMENT_PAYMENT,
-	("LMS Enrollment", "enrolled", "write+payment"): ENROLLMENT_PAYMENT,
 	**{
 		("LMS Certificate Request", actor, action): REQUEST_UNSCOPED
 		for actor in ("other_creator", "evaluator")

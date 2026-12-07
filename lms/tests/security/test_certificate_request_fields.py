@@ -79,11 +79,10 @@ class TestCertificateRequestFields(BaseTestUtils):
 
 	def test_a_learner_cannot_pick_the_evaluator(self):
 		frappe.set_user(self.student)
-		with self.assertRaises(frappe.PermissionError):
-			self._request(2, evaluator=self.other_evaluator).insert()
-		# Naming the assigned one is harmless.
-		doc = self._request(2, evaluator=self.evaluator).insert()
-		self.assertEqual(doc.evaluator, self.evaluator)
+		doc = self._request(2, evaluator=self.other_evaluator).insert()
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate Request", doc.name, "evaluator"), self.evaluator
+		)
 
 	def test_a_learners_link_and_status_are_dropped(self):
 		frappe.set_user(self.student)
@@ -103,33 +102,30 @@ class TestCertificateRequestFields(BaseTestUtils):
 		doc.reload()
 		doc.google_meet_link = "https://example.com/planted"
 		doc.status = "Completed"
-		doc.save(ignore_permissions=True)
-		self.assertEqual(doc.google_meet_link, "https://meet.example.com/real")
-		self.assertEqual(doc.status, "Upcoming")
+		doc.evaluator = self.other_evaluator
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+		stored = frappe.db.get_value(
+			"LMS Certificate Request", doc.name, ["google_meet_link", "status", "evaluator"], as_dict=True
+		)
+		self.assertEqual(
+			(stored.google_meet_link, stored.status, stored.evaluator),
+			("https://meet.example.com/real", "Upcoming", self.evaluator),
+		)
 
-	def test_a_learner_keeps_the_evaluator_a_saved_request_was_given(self):
-		"""Staff may book a learner with another evaluator, and the course's default
-		may change later; neither may block the learner's own save."""
+	def test_a_saved_request_keeps_the_evaluator_it_was_given(self):
+		"""Staff may book a learner with another evaluator; a later change to the
+		course's default does not reassign it."""
 		frappe.set_user(self.moderator)
 		doc = self._request(
 			3, start_time="12:00:00", end_time="12:30:00", member=self.student, evaluator=self.other_evaluator
 		).insert()
-		frappe.set_user(self.student)
-		doc.reload()
-		doc.date = add_days(getdate(), 4)
-		doc.save(ignore_permissions=True)
-		self.assertEqual(doc.evaluator, self.other_evaluator)
-
 		frappe.db.set_value("LMS Course", self.course, "evaluator", self.other_evaluator)
 		self.addCleanup(frappe.db.set_value, "LMS Course", self.course, "evaluator", self.evaluator)
 		doc.reload()
-		doc.date = add_days(getdate(), 3)
-		doc.save(ignore_permissions=True)
+		doc.date = add_days(getdate(), 4)
+		doc.save()
 		self.assertEqual(doc.evaluator, self.other_evaluator)
-		# Changing it is still refused.
-		doc.evaluator = self.evaluator
-		with self.assertRaises(frappe.PermissionError):
-			doc.save(ignore_permissions=True)
 
 	def test_staff_still_set_them(self):
 		frappe.set_user(self.moderator)

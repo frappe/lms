@@ -29,9 +29,6 @@ class LMSCourseProgress(Document):
 	# end: auto-generated types
 
 	def validate(self):
-		# Guards updates too; before_insert also calls it so member is bound before the
-		# insert-time duplicate check below. The call is idempotent.
-		self.enforce_member_ownership()
 		self.lock_enrollment()
 
 	def before_insert(self):

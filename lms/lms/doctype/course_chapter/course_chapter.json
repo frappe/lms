@@ -29,7 +29,8 @@
    "in_list_view": 1,
    "label": "Course",
    "options": "LMS Course",
-   "reqd": 1
+   "reqd": 1,
+   "set_only_once": 1
   },
   {
    "fieldname": "title",
@@ -116,7 +117,7 @@
    "link_fieldname": "chapter"
   }
  ],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "Course Chapter",

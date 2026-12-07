@@ -8,6 +8,7 @@
   "quiz",
   "quiz_title",
   "course",
+  "batch",
   "column_break_3",
   "member",
   "member_name",
@@ -29,7 +30,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Quiz",
-   "options": "LMS Quiz"
+   "options": "LMS Quiz",
+   "set_only_once": 1
   },
   {
    "fieldname": "result",
@@ -49,10 +51,11 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "read_only": 1,
    "label": "Member",
    "options": "User",
-   "search_index": 1
+   "read_only": 1,
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -70,13 +73,13 @@
    "fieldtype": "Section Break"
   },
   {
-   "fetch_from": "quiz.course",
    "fieldname": "course",
    "fieldtype": "Link",
    "label": "Course",
    "options": "LMS Course",
    "read_only": 1,
-   "search_index": 1
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fetch_from": "quiz.total_marks",
@@ -127,13 +130,22 @@
    "fieldname": "submission_reason",
    "fieldtype": "Data",
    "label": "Submission Reason"
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "search_index": 1,
+   "set_only_once": 1
   }
  ],
  "grid_page_length": 50,
  "in_create": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Quiz Submission",

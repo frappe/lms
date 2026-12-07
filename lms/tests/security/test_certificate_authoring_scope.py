@@ -2,7 +2,7 @@
 # See license.txt
 """A Course Creator reads and prints every certificate; issuing, changing and
 deleting one is for the authors of its course or, for a batch certificate, of
-its batch. The scope comes from the stored row, as it does for an evaluator."""
+its batch. course, batch_name and member are set_only_once, so a save cannot re-home it."""
 
 import frappe
 from frappe.utils import nowdate
@@ -90,10 +90,15 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		self.assertTrue(self._can(self.other_creator, "create", other))
 
 	def test_it_cannot_be_moved_into_another_authors_course(self):
-		doc = frappe.get_doc("LMS Certificate", self.certificate.name)
-		doc.course = self.other_course
-		self.assertFalse(self._can(self.author, "write", doc))
-		self.assertFalse(self._can(self.other_creator, "write", doc))
+		for user in (self.author, self.other_creator):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				doc = frappe.get_doc("LMS Certificate", self.certificate.name)
+				doc.course = self.other_course
+				with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
+					doc.save()
+				frappe.set_user("Administrator")
+				self.assertEqual(frappe.db.get_value("LMS Certificate", doc.name, "course"), self.course)
 
 	def test_a_batch_author_issues_a_batch_certificate(self):
 		doc = self._certificate(batch_name=self.batch)

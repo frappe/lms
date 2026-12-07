@@ -326,24 +326,10 @@ def has_permission(doc, ptype="read", user=None):
 			return True
 		# A learner reads their own certificate before it is published, whoever issued it.
 		return doc.member == user or bool(doc.published)
-	if "Course Creator" in roles and is_course_or_batch_author(doc, ptype, user):
+	# member, course and batch_name are set_only_once, so a save cannot re-home the row.
+	if "Course Creator" in roles and authors_certificate(doc.course, doc.batch_name, user):
 		return True
-	return "Batch Evaluator" in roles and is_assigned_evaluator(doc, ptype, user)
-
-
-def is_course_or_batch_author(doc, ptype, user):
-	"""Scope comes from the stored row, as for an evaluator: the caller controls
-	every in-memory field and must not re-home the certificate into a course or
-	batch they author."""
-	if ptype == "create":
-		return authors_certificate(doc.course, doc.batch_name, user)
-
-	stored = frappe.db.get_value("LMS Certificate", doc.name, ["course", "batch_name"], as_dict=True)
-	if not stored or not authors_certificate(stored.course, stored.batch_name, user):
-		return False
-	if (doc.course, doc.batch_name) == (stored.course, stored.batch_name):
-		return True
-	return authors_certificate(doc.course, doc.batch_name, user)
+	return "Batch Evaluator" in roles and is_assigned_evaluator(doc, user)
 
 
 def authors_certificate(course, batch_name, user):
@@ -363,24 +349,12 @@ def batch_offers_course(batch_name, course):
 	)
 
 
-def is_assigned_evaluator(doc, ptype, user):
-	"""Scope comes from the stored row: the caller controls every in-memory field,
-	`evaluator` included, and must not re-home the certificate outside their batch."""
-	if ptype == "create":
-		return evaluates_certificate(doc.course, doc.batch_name, doc.member, user)
-
-	stored = frappe.db.get_value(
-		"LMS Certificate", doc.name, ["evaluator", "course", "batch_name", "member"], as_dict=True
-	)
-	if not stored:
-		return False
-	if stored.evaluator != user and not evaluates_certificate(
-		stored.course, stored.batch_name, stored.member, user
-	):
-		return False
-	if (doc.course, doc.batch_name, doc.member) == (stored.course, stored.batch_name, stored.member):
+def is_assigned_evaluator(doc, user):
+	"""The evaluator of the row's course or batch, or the one the STORED row names:
+	`evaluator` can change on save, so naming yourself must not help."""
+	if evaluates_certificate(doc.course, doc.batch_name, doc.member, user):
 		return True
-	return evaluates_certificate(doc.course, doc.batch_name, doc.member, user)
+	return not doc.is_new() and frappe.db.get_value("LMS Certificate", doc.name, "evaluator") == user
 
 
 def evaluates_certificate(course, batch_name, member, user):

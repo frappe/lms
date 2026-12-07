@@ -190,7 +190,7 @@ class TestChapterAuthoringScope(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("Course Chapter", self.author_chapter, "title"), before)
 
 	def test_a_course_creator_cannot_move_another_authors_chapter_into_their_course(self):
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
 			self._as(
 				self.outsider.name,
 				lambda: set_value("Course Chapter", self.author_chapter, "course", self.outsider_draft),

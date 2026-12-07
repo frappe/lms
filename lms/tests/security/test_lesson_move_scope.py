@@ -73,7 +73,7 @@ class TestLessonMoveScope(BaseTestUtils):
 		return upsert_chapter(title=title, course=course, is_scorm_package=False, name=name)
 
 	def test_another_courses_chapter_cannot_be_edited_by_naming_your_own_course(self):
-		with self.assertRaises(frappe.PermissionError):
+		with self.assertRaises((frappe.PermissionError, frappe.CannotChangeConstantError)):
 			self._upsert(self.author.name, self.other_chapter, self.own_course)
 
 		frappe.set_user("Administrator")
