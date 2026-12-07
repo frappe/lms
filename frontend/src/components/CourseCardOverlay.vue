@@ -188,6 +188,11 @@ function enrollStudent() {
 	})
 		.then(() => {
 			openFirstLesson = openFirstLessonSoon(router, props.course.data)
+			// Nothing to open: the card shows the course as enrolled instead.
+			if (!openFirstLesson) {
+				enrolling.value = false
+				props.course.reload()
+			}
 		})
 		.catch((err: FrappeResourceError) => {
 			// Reset only on failure: success redirects after a delay.

@@ -84,9 +84,10 @@ describe('Enroll Now for a learner', () => {
 })
 
 describe('Enroll Now on a course with no lessons yet', () => {
-	it('says they are enrolled and stays on the course', async () => {
+	it('says they are enrolled and shows the course as enrolled', async () => {
+		const reload = vi.fn()
 		const wrapper = mount(CourseCardOverlay, {
-			props: { course: reactive({ data: { name: 'posh', lessons: 0 } }) } as never,
+			props: { course: reactive({ data: { name: 'posh', lessons: 0 }, reload }) } as never,
 			global: {
 				provide: { $user: { data: { name: 'learner@example.com' } } },
 				mocks: { __: (globalThis as any).__ },
@@ -98,6 +99,7 @@ describe('Enroll Now on a course with no lessons yet', () => {
 		await vi.advanceTimersByTimeAsync(3000)
 		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).not.toHaveBeenCalled()
+		expect(reload).toHaveBeenCalled()
 	})
 })
 
