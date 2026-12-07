@@ -29,6 +29,15 @@ describe('uploadInChunks', () => {
 		expect(chunkRanges(4, 4)).toEqual([[0, 4]])
 	})
 
+	it('refuses a file over the maximum size before sending a chunk', async () => {
+		window.max_file_size = 8
+		await expect(
+			uploadInChunks(new File(['123456789'], 'a.zip'))
+		).rejects.toMatchObject({ kind: 'file-size' })
+		expect(upload).not.toHaveBeenCalled()
+		window.max_file_size = undefined
+	})
+
 	it('sends a file within the chunk size in one request', async () => {
 		const file = new File(['1234'], 'a.zip')
 		await uploadInChunks(file, { private: true })

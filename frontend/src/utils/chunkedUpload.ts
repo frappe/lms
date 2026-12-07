@@ -31,6 +31,15 @@ export async function uploadInChunks(
 	options: UploadOptions = {}
 ): Promise<UploadedFile> {
 	if (!isChunkedUpload(file)) return upload(file, options)
+	// frappe-ui checks the size of each chunk, not the file, so check the whole file here.
+	if (window.max_file_size && file.size > window.max_file_size) {
+		throw new UploadError(
+			__('File size exceeded the maximum allowed size of {0} MB.', [
+				Math.round(window.max_file_size / 1024 / 1024),
+			]),
+			{ kind: 'file-size' }
+		)
+	}
 	const ranges = chunkRanges(file.size, window.file_chunk_size as number)
 	let result!: UploadedFile
 	for (const [index, [start, end]] of ranges.entries()) {
