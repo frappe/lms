@@ -728,8 +728,8 @@
 								>
 									<span
 										v-if="answerList.length"
-										class="lucide-chevron-right size-4 shrink-0 text-ink-gray-6 transition-transform rtl:-scale-x-100"
-										:class="answersOpen ? 'rotate-90' : ''"
+										class="lucide-chevron-right size-4 shrink-0 text-ink-gray-6 transition-transform"
+										:class="answersOpen ? 'rotate-90' : 'rtl:rotate-180'"
 										aria-hidden="true"
 									/>
 									<span class="text-base font-semibold text-ink-gray-9">{{
