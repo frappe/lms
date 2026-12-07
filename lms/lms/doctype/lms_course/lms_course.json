@@ -166,7 +166,8 @@
    "label": "Instructors",
    "max_height": "50px",
    "options": "Course Instructor",
-   "hidden": 1
+   "hidden": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "section_break_7",
@@ -329,7 +330,8 @@
    "fieldtype": "Link",
    "label": "Evaluator",
    "options": "Course Evaluator",
-   "hidden": 1
+   "hidden": 1,
+   "permlevel": 1
   },
   {
    "fieldname": "card_gradient",
@@ -590,6 +592,32 @@
    "report": 1,
    "role": "Moderator",
    "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "LMS Student"
+  },
+  {
+   "read": 1,
+   "role": "Guest"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Course Creator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
    "write": 1
   }
  ],

@@ -14,7 +14,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
 from lms.lms.scorm_player import get_play_url
-from lms.lms.utils import get_lesson_count
+from lms.lms.utils import update_lesson_count
 
 
 class CourseChapter(Document):
@@ -43,8 +43,7 @@ class CourseChapter(Document):
 		self.update_lesson_count()
 
 	def update_lesson_count(self):
-		"""Update lesson count in the course"""
-		frappe.db.set_value("LMS Course", self.course, "lessons", get_lesson_count(self.course))
+		update_lesson_count(self.course)
 
 	def on_trash(self):
 		if self.is_scorm_package:
@@ -88,12 +87,10 @@ def resolve_scorm_access(course: str, lesson: str | None) -> frappe._dict:
 
 	if not lesson:
 		return frappe._dict(can_access=False, locked=False)
-	if not can_access_lesson(lesson):
-		# locked cannot be True here: can_access is False only for a non-member, and
-		# enforces_lesson_completion is False without a membership. The early return keeps
-		# the short-circuit _check_permission had — it runs on every asset of a package.
-		return frappe._dict(can_access=False, locked=False)
-	return frappe._dict(can_access=True, locked=lesson in get_locked_lessons(course))
+	# A locked lesson is one its member may not open yet, so can_access_lesson refuses it too.
+	if lesson in get_locked_lessons(course):
+		return frappe._dict(can_access=True, locked=True)
+	return frappe._dict(can_access=can_access_lesson(lesson), locked=False)
 
 
 def get_scorm_lesson(chapter: str) -> str | None:

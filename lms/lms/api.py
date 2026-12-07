@@ -65,7 +65,7 @@ from lms.lms.course_import_export import (
 	import_course_zip,
 	validate_archive,
 )
-from lms.lms.doctype.course_lesson.course_lesson import save_progress
+from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records, save_progress
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
@@ -77,13 +77,12 @@ from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_ro
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
 from lms.lms.utils import (
-	_latest_exercise_submissions,
 	attach_file_to_doc,
+	build_course_details,
 	can_access_topic,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
-	get_course_details,
 	get_editorjs_blocks,
 	get_evaluator,
 	get_field_meta,
@@ -1654,31 +1653,29 @@ def _new_lesson_title_max_length() -> int:
 
 
 @frappe.whitelist(methods=["POST"])
-def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
+def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int) -> None:
+	"""Move `lesson` to 0-based position `idx` in `targetChapter`. The caller authors both courses."""
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
 	if not can_author_course(source_course):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
-	if sourceChapter != targetChapter:
-		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-		if not target_course:
-			frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
-		if not can_author_course(target_course):
-			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
+	target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
+	if not target_course:
+		frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
+	if not can_author_course(target_course):
+		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
-	hasMoved = sourceChapter == targetChapter
-	target_course = source_course
-	if not hasMoved:
-		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-		if not can_author_course(target_course):
-			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
+	same_chapter = sourceChapter == targetChapter
+	update_source_chapter(lesson, sourceChapter, idx, same_chapter)
+	if same_chapter:
+		return
 
-	update_source_chapter(lesson, sourceChapter, idx, hasMoved)
-	if not hasMoved:
-		update_target_chapter(lesson, targetChapter, idx)
-		# The lesson's own chapter/course must follow it, or progress checks
-		# that read Course Lesson directly keep using the old course.
-		frappe.db.set_value("Course Lesson", lesson, {"chapter": targetChapter, "course": target_course})
+	update_target_chapter(lesson, targetChapter, idx)
+	# The lesson's own chapter/course must follow it, or progress checks
+	# that read Course Lesson directly keep using the old course.
+	frappe.db.set_value("Course Lesson", lesson, {"chapter": targetChapter, "course": target_course})
+	if source_course != target_course:
+		refile_lesson_records(lesson, source_course, target_course)
 
 
 def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = False):
@@ -3072,60 +3069,6 @@ def track_new_watch_time(lesson: str, video: dict):
 	doc.save()
 
 
-@frappe.whitelist()
-def get_course_progress_distribution(course: str):
-	if not can_author_course(course):
-		frappe.throw(
-			_("You do not have permission to access this course's progress data."), frappe.PermissionError
-		)
-
-	all_progress = frappe.get_all(
-		"LMS Enrollment",
-		{
-			"course": course,
-		},
-		pluck="progress",
-	)
-
-	average_progress = get_average_course_progress(all_progress)
-	progress_distribution = get_progress_distribution(all_progress)
-
-	return {
-		"average_progress": average_progress,
-		"progress_distribution": progress_distribution,
-	}
-
-
-def get_average_course_progress(progress_list: list):
-	if not progress_list:
-		return 0
-	average_progress = sum(progress_list) / len(progress_list)
-	return flt(average_progress, frappe.get_system_settings("float_precision") or 3)
-
-
-def get_progress_distribution(progressList: list):
-	distribution = [
-		{
-			"name": "Just Started (0-30%)",
-			"value": len([p for p in progressList if 0 <= p < 30]),
-		},
-		{
-			"name": "In Progress (30-60%)",
-			"value": len([p for p in progressList if 30 <= p < 60]),
-		},
-		{
-			"name": "Advanced (60-99%)",
-			"value": len([p for p in progressList if 60 <= p < 100]),
-		},
-		{
-			"name": "Completed (100%)",
-			"value": len([p for p in progressList if p == 100]),
-		},
-	]
-
-	return distribution
-
-
 BUNDLED_PWA_ICONS = [
 	{
 		"src": f"/assets/lms/frontend/manifest/manifest-icon-{size}.maskable.png",
@@ -3519,7 +3462,7 @@ def get_created_courses(start: int = 0, limit_page_length: int | str = None):
 
 	courses = [row["name"] for row in results]
 	for course in courses:
-		course_details = get_course_details(course)
+		course_details = build_course_details(course)
 		created_courses.append(course_details)
 
 	return created_courses
@@ -3761,7 +3704,7 @@ def get_my_courses():
 		courses = get_popular_courses()
 
 	for course in courses:
-		my_courses.append(get_course_details(course))
+		my_courses.append(build_course_details(course))
 
 	return my_courses
 
@@ -4024,122 +3967,6 @@ def _average_watch_seconds(course: str) -> dict:
 		.groupby(per_member.lesson)
 		.run()
 	}
-
-
-@frappe.whitelist()
-def get_course_assessment_progress(course: str, member: str):
-	# The member must be this course's student: the course's assessments may be
-	# placed in other courses too, and their students' work is not this course's.
-	if not can_author_course(course) or not frappe.db.exists(
-		"LMS Enrollment", {"course": course, "member": member}
-	):
-		frappe.throw(
-			_("You do not have permission to access this course's assessment data."), frappe.PermissionError
-		)
-
-	quizzes = get_course_quiz_progress(course, member)
-	assignments = get_course_assignment_progress(course, member)
-	programming_exercises = get_course_programming_exercise_progress(course, member)
-
-	return {
-		"quizzes": quizzes,
-		"assignments": assignments,
-		"exercises": programming_exercises,
-	}
-
-
-def get_course_quiz_progress(course: str, member: str):
-	quizzes = get_assessment_from_lesson(course, "quiz")
-	attempts = []
-
-	for quiz in quizzes:
-		submissions = frappe.get_all(
-			"LMS Quiz Submission",
-			{
-				"quiz": quiz,
-				"member": member,
-			},
-			["name", "score", "percentage", "quiz", "quiz_title"],
-			order_by="creation desc",
-			limit=1,
-		)
-		if len(submissions):
-			attempts.append(submissions[0])
-		else:
-			attempts.append(
-				{
-					"quiz": quiz,
-					"quiz_title": frappe.db.get_value("LMS Quiz", quiz, "title"),
-					"score": 0,
-					"percentage": 0,
-				}
-			)
-
-	return attempts
-
-
-def get_course_assignment_progress(course: str, member: str):
-	assignments = get_assessment_from_lesson(course, "assignment")
-	submissions = []
-
-	for assignment in assignments:
-		assignment_subs = frappe.get_all(
-			"LMS Assignment Submission",
-			{
-				"assignment": assignment,
-				"member": member,
-			},
-			["name", "status", "assignment", "assignment_title"],
-			order_by="creation desc",
-			limit=1,
-		)
-		if len(assignment_subs):
-			submissions.append(assignment_subs[0])
-		else:
-			submissions.append(
-				{
-					"assignment": assignment,
-					"assignment_title": frappe.db.get_value("LMS Assignment", assignment, "title"),
-					"status": "Not Submitted",
-				}
-			)
-
-	return submissions
-
-
-def get_course_programming_exercise_progress(course: str, member: str):
-	exercises = get_assessment_from_lesson(course, "program")
-	latest = _latest_exercise_submissions(exercises, member)
-	submissions = []
-
-	for exercise in exercises:
-		if exercise in latest:
-			submissions.append(latest[exercise])
-		else:
-			submissions.append(
-				{
-					"exercise": exercise,
-					"exercise_title": frappe.db.get_value("LMS Programming Exercise", exercise, "title"),
-					"status": "Not Attempted",
-				}
-			)
-
-	return submissions
-
-
-def get_assessment_from_lesson(course: str, assessment_type: str):
-	assessments = []
-	lessons = frappe.get_all("Course Lesson", {"course": course}, ["name", "title", "content"])
-
-	for lesson in lessons:
-		if lesson.content:
-			for block in get_editorjs_blocks(lesson.content):
-				if block.get("type") == assessment_type:
-					data_field = "exercise" if assessment_type == "program" else assessment_type
-					assessment_name = (block.get("data") or {}).get(data_field)
-					assessments.append(assessment_name)
-
-	return assessments
 
 
 @frappe.whitelist(methods=["POST"])

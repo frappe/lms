@@ -13,6 +13,9 @@
 			"read",
 			"write"
 		],
+		"Guest#0": [
+			"read"
+		],
 		"LMS Student#0": [
 			"read",
 			"report",
@@ -54,13 +57,24 @@
 		]
 	},
 	"Course Lesson": {
-		"Course Creator#0#if_owner": [
+		"Course Creator#0": [
 			"read",
 			"write",
 			"create",
+			"delete",
 			"share",
 			"report",
 			"export"
+		],
+		"Course Creator#1": [
+			"read",
+			"write"
+		],
+		"Guest#0": [
+			"read"
+		],
+		"LMS Student#0": [
+			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -70,6 +84,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"Function": {
@@ -471,6 +489,16 @@
 			"report",
 			"export"
 		],
+		"Course Creator#1": [
+			"read",
+			"write"
+		],
+		"Guest#0": [
+			"read"
+		],
+		"LMS Student#0": [
+			"read"
+		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -479,6 +507,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Course Progress": {

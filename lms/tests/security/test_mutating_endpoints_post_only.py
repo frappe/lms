@@ -33,8 +33,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_certified_participants",
 	"lms.lms.api.get_chart_details",
 	"lms.lms.api.get_count_of_certified_members",
-	"lms.lms.api.get_course_assessment_progress",
-	"lms.lms.api.get_course_progress_distribution",
 	"lms.lms.api.get_course_to_continue",
 	"lms.lms.api.get_created_batches",
 	"lms.lms.api.get_created_courses",

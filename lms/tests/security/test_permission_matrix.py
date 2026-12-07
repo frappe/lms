@@ -13,6 +13,7 @@ from lms.lms.test_helpers import DOCUMENT_CACHE_PREFIX, BaseTestUtils
 
 HAS_FRAPPE_MCP = importlib.util.find_spec("frappe.mcp") is not None
 DENIALS = (frappe.PermissionError, frappe.ValidationError)
+INSTRUCTOR_ONLY = "Only for the course's authors"
 SELF, UNIQUE = "$self", "$unique"
 ALLOW, DENY = True, False
 
@@ -69,13 +70,29 @@ AUTHORED = {
 }
 # Whether a learner may reach this is a product question, not a security one.
 STAFF_ONLY = {actor: allowed for actor, allowed in AUTHORED.items() if actor != "enrolled"}
+EVERYONE = dict.fromkeys(AUTHORED, ALLOW)
+# Course content a published course's readers reach: its authors and the enrolled learner.
+COURSE_MEMBERS = AUTHORED | {"enrolled": ALLOW}
 
 ROWS: list[Row] = [
 	*(row for doctype in OWN_RECORDS for action in ("read", "list") for row in staff_only(doctype, action)),
-	*grid("LMS Course", "read", **AUTHORED),
-	*grid("LMS Course", "list", **AUTHORED),
-	*grid("Course Lesson", "read", **STAFF_ONLY),
-	*grid("Course Lesson", "list", **STAFF_ONLY),
+	# Course content. Variants after "+" name the target (see _targets): an unpublished
+	# course, a preview lesson, a lesson the sequential gate still locks for the learner.
+	*(
+		row
+		for action in ("read", "list")
+		for row in (
+			*grid("LMS Course", action, **AUTHORED),
+			*grid("LMS Course", f"{action}+published", **EVERYONE),
+			*grid("Course Chapter", action, **EVERYONE),
+			*grid("Course Chapter", f"{action}+draft", **AUTHORED),
+			*grid("Course Lesson", action, **COURSE_MEMBERS),
+			*grid("Course Lesson", f"{action}+preview", **EVERYONE),
+			*grid("Course Lesson", f"{action}+draft_preview", **AUTHORED),
+			*grid("Course Lesson", f"{action}+gate_open", **COURSE_MEMBERS),
+			*grid("Course Lesson", f"{action}+locked", **AUTHORED),
+		)
+	),
 	*grid("LMS Batch", "read", guest=DENY, enrolled=ALLOW, instructor=ALLOW, moderator=ALLOW),
 	# create
 	*grid("LMS Quiz Submission", "create+score", guest=DENY, enrolled=DENY, outsider=DENY),
@@ -332,6 +349,8 @@ class TestPermissionMatrix(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		cls.hash = frappe.generate_hash(length=6)
+		# The guest rows assume the site shows published courses to guests.
+		cls.addClassCleanup(cls._set_guest_access, cls._set_guest_access(1))
 		cls._create_actors()
 		cls._create_courses()
 		cls._create_assessments()
@@ -339,6 +358,13 @@ class TestPermissionMatrix(BaseTestUtils):
 		cls._create_learner_records()
 		cls.targets = cls._targets()
 		cls.scenarios = cls._scenarios()
+
+	@staticmethod
+	def _set_guest_access(value: int) -> int:
+		previous = frappe.db.get_single_value("LMS Settings", "allow_guest_access")
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", value)
+		frappe.clear_document_cache("LMS Settings", "LMS Settings")
+		return previous
 
 	@classmethod
 	def _create_actors(cls):
@@ -397,6 +423,42 @@ class TestPermissionMatrix(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls._create_chapter_reference(cls.course, cls.chapter)
 		cls._create_lesson_reference(cls.chapter, cls.lesson)
+		frappe.db.set_value(
+			"Course Lesson",
+			cls.lesson,
+			{"instructor_content": INSTRUCTOR_ONLY, "instructor_notes": INSTRUCTOR_ONLY},
+		)
+		cls.preview_lesson = cls._outline(cls.course, "Preview", include_in_preview=1)[0]
+		cls.draft_chapter, cls.draft_preview_lesson = cls._outline(
+			cls.draft_course, "Draft", include_in_preview=1, with_chapter=True
+		)
+		cls.gated_course = cls._course("Gated", enforce_lesson_completion=1)
+		cls.gate_open_lesson, cls.locked_lesson = cls._outline(cls.gated_course, "Gated", count=2)
+
+	@classmethod
+	def _outline(cls, course, label, count=1, with_chapter=False, **lesson_values) -> list[str]:
+		"""A chapter of `count` lessons in order, filed in the course's outline."""
+		chapter = cls._create_chapter(f"PM {label} Chapter {cls.hash}", course).name
+		cls._create_chapter_reference(
+			course, chapter, idx=frappe.db.count("Chapter Reference", {"parent": course}) + 1
+		)
+		lessons = []
+		for idx in range(1, count + 1):
+			lesson = cls._create_lesson(f"PM {label} Lesson {idx} {cls.hash}", chapter, course).name
+			frappe.get_doc(
+				{
+					"doctype": "Lesson Reference",
+					"lesson": lesson,
+					"parent": chapter,
+					"parenttype": "Course Chapter",
+					"parentfield": "lessons",
+					"idx": idx,
+				}
+			).insert()
+			if lesson_values:
+				frappe.db.set_value("Course Lesson", lesson, lesson_values)
+			lessons.append(lesson)
+		return [chapter, *lessons] if with_chapter else lessons
 
 	@classmethod
 	def _create_assessments(cls):
@@ -447,6 +509,7 @@ class TestPermissionMatrix(BaseTestUtils):
 	def _create_learner_records(cls):
 		learner = cls.users["enrolled"]
 		cls.enrollment = cls._create_enrollment(learner, cls.course).name
+		cls._create_enrollment(learner, cls.gated_course)
 		cls.batch_enrollment = cls._owned_by_learner(cls._create_batch_enrollment(learner, cls.batch))
 		frappe.db.set_value("LMS Batch", cls.batch, {"paid_batch": 1, "amount": 100, "currency": "INR"})
 		# Paid for, or every later save of the row fails validate_payment.
@@ -522,8 +585,17 @@ class TestPermissionMatrix(BaseTestUtils):
 		return payment.insert(ignore_mandatory=True).name
 
 	@classmethod
-	def _targets(cls) -> dict[str, str]:
-		return {
+	def _targets(cls) -> dict[str | tuple[str, str], str]:
+		"""The record each row acts on, by doctype, or by (doctype, action) for a variant."""
+		variants = {
+			("LMS Course", "published"): cls.course,
+			("Course Chapter", "draft"): cls.draft_chapter,
+			("Course Lesson", "preview"): cls.preview_lesson,
+			("Course Lesson", "draft_preview"): cls.draft_preview_lesson,
+			("Course Lesson", "gate_open"): cls.gate_open_lesson,
+			("Course Lesson", "locked"): cls.locked_lesson,
+		}
+		return variants | {
 			"LMS Quiz Submission": cls.quiz_submission,
 			"LMS Assignment Submission": cls.assignment_submission,
 			"LMS Programming Exercise Submission": cls.exercise_submission,
@@ -533,6 +605,7 @@ class TestPermissionMatrix(BaseTestUtils):
 			"LMS Batch Enrollment": cls.batch_enrollment,
 			"LMS Course Progress": cls.progress,
 			"LMS Course": cls.draft_course,
+			"Course Chapter": cls.chapter,
 			"Course Lesson": cls.lesson,
 			"LMS Batch": cls.batch,
 		}
@@ -699,8 +772,8 @@ class TestPermissionMatrix(BaseTestUtils):
 
 	def attempt(self, row: Row, path: Callable) -> tuple[bool, str]:
 		"""Whether `row.actor` got the effect `row.action` asks for through `path`, and why not."""
-		kind = row.action.split("+")[0]
-		name = self.targets.get(row.doctype)
+		kind, _, variant = row.action.partition("+")
+		name = self.targets.get((row.doctype, variant)) or self.targets.get(row.doctype)
 		scenario = self.scenarios.get((row.doctype, row.action))
 		with self.acting_as(row.actor):
 			payload = self.resolve(scenario.payload, row.actor) if scenario else None
@@ -768,6 +841,36 @@ class TestPermissionMatrix(BaseTestUtils):
 
 	def test_delete(self):
 		self.check("delete")
+
+	def test_guests_read_no_course_content_when_guest_access_is_off(self):
+		self._set_guest_access(0)
+		try:
+			for doctype, action in (
+				("LMS Course", "read+published"),
+				("Course Chapter", "read"),
+				("Course Lesson", "read+preview"),
+				("LMS Course", "list+published"),
+				("Course Lesson", "list+preview"),
+			):
+				with self.subTest(doctype=doctype, action=action):
+					observed, outcomes = self.observe(Row(doctype, "guest", action, DENY))
+					self.assertFalse(observed, outcomes)
+		finally:
+			self._set_guest_access(1)
+
+	def test_instructor_fields_reach_only_staff(self):
+		"""instructor_content and instructor_notes are permlevel 1, which no learner role reads."""
+		fields = ("instructor_content", "instructor_notes")
+		for actor, sees in (("enrolled", False), ("instructor", True), ("moderator", True)):
+			for label, path in PATHS["read"].items():
+				with self.subTest(actor=actor, path=label), self.acting_as(actor):
+					doc = path("Course Lesson", self.lesson)
+					self.assertEqual([doc.get(field) == INSTRUCTOR_ONLY for field in fields], [sees, sees])
+		with self.acting_as("enrolled"):
+			rows = frappe.client.get_list(
+				"Course Lesson", fields=["name", "instructor_content"], filters={"name": self.lesson}
+			)
+			self.assertEqual([row.get("instructor_content") for row in rows], [None])
 
 	@unittest.skipUnless(HAS_FRAPPE_MCP, "this Frappe has no frappe.mcp; the matrix drives its v2 handlers")
 	def test_mcp_exposes_the_document_tools_the_matrix_drives(self):

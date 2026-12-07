@@ -360,6 +360,14 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertEqual([row["from_user_details"]["full_name"] for row in rows], ["Ola Other"])
 		self.assertNotIn("from_user", rows[0])
 
+	def test_a_learners_notification_feed_holds_no_other_users_email(self):
+		"""The SPA shows Frappe's notification panel over this feed rather than
+		Frappe's own, whose rows and user_info carry the sender's email."""
+		self.assertIn("@", self.other)  # the sender's User ID is their email
+		payload = self._payload(self.student, api.get_notifications)
+		self.assertIn("Hello", payload)
+		self.assertNotIn(self.other, payload)
+
 	def test_reviews_keep_the_reviewer_display_details(self):
 		reviews = self._as("Guest", lambda: get_reviews(self.course))
 		self.assertEqual(len(reviews), 1)

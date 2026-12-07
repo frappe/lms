@@ -40,9 +40,9 @@ from lms.lms.utils import (
 	get_instructors,
 	get_lesson_index,
 	get_lesson_url,
-	get_lessons,
 	get_lms_route,
 	get_membership,
+	get_ordered_lesson_rows,
 	get_reviews,
 	is_instructor,
 	resolve_page_length,
@@ -79,11 +79,6 @@ class TestLMSUtils(BaseTestUtils):
 
 		for i, chapter in enumerate(chapters, start=1):
 			self.assertEqual(chapter.title, f"Chapter {i}")
-
-	def test_get_lessons(self):
-		lessons = get_lessons(self.course.name)
-		all_lessons = frappe.db.count("Course Lesson", {"course": self.course.name})
-		self.assertEqual(len(lessons), all_lessons)
 
 	def test_get_instructors(self):
 		instructors = get_instructors("LMS Course", self.course.name)
@@ -143,15 +138,14 @@ class TestLMSUtils(BaseTestUtils):
 		self.assertIsNone(get_average_rating(course.name))
 
 	def test_get_lesson_index(self):
-		lessons = get_lessons(self.course.name)
-		for lesson in lessons:
-			self.assertEqual(get_lesson_index(lesson.name), lesson.number)
+		for row in get_ordered_lesson_rows(self.course.name):
+			self.assertEqual(get_lesson_index(row.name), f"{row.chapter_idx}-{row.lesson_idx}")
 
 	def test_get_lesson_url(self):
-		lessons = get_lessons(self.course.name)
-		for lesson in lessons:
-			expected_url = get_lms_route(f"courses/{self.course.name}/learn/{lesson.number}")
-			self.assertEqual(get_lesson_url(self.course.name, lesson.number), expected_url)
+		for row in get_ordered_lesson_rows(self.course.name):
+			number = f"{row.chapter_idx}-{row.lesson_idx}"
+			expected_url = get_lms_route(f"courses/{self.course.name}/learn/{number}")
+			self.assertEqual(get_lesson_url(self.course.name, number), expected_url)
 
 	def test_is_instructor(self):
 		frappe.session.user = "frappe@example.com"

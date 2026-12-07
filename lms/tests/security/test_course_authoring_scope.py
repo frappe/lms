@@ -74,6 +74,8 @@ class TestCourseAuthoringScope(BaseTestUtils):
 			("author", self.author.name),
 			("outsider", self.outsider.name),
 			("enrolled_course_creator", self.learner.name),
+			("student", self.student.name),
+			("guest", "Guest"),
 		)
 
 	# --- controls: this PR narrows an existing grant, so the legitimate actor needs a
@@ -224,12 +226,7 @@ class TestCourseAuthoringScope(BaseTestUtils):
 						f"{label}: has_permission and permission_query_conditions disagree",
 					)
 
-	def test_guest_and_a_plain_student_never_reach_the_course_list_surface(self):
-		"""LMS Course grants no DocPerm to Guest, All or LMS Student, so
-		check_select_permission refuses them before the query condition is ever
-		consulted -- the read half of this rule is not student-facing.
-		"""
-		for label, user in (("guest", "Guest"), ("student", self.student.name)):
-			with self.subTest(actor=label):
-				with self.assertRaises(frappe.PermissionError):
-					self._listed(user)
+	def test_a_plain_student_lists_only_published_courses(self):
+		listed = set(self._listed(self.student.name))
+		self.assertIn(self.published, listed)
+		self.assertFalse({self.author_draft, self.outsider_draft} & listed)

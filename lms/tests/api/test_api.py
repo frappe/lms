@@ -10,7 +10,6 @@ from frappe.utils import flt
 from lms.lms.api import (
 	export_course_as_zip,
 	get_certified_participants,
-	get_course_assessment_progress,
 	import_course_from_zip,
 	track_video_watch_duration,
 	update_meta_info,
@@ -55,29 +54,6 @@ class TestLMSAPI(BaseTestUtils):
 		certified_participants_hiring = get_certified_participants(filters=filters)
 		self.assertEqual(len(certified_participants_hiring), 1)
 		frappe.db.set_value("User", self.student1.email, "open_to", "")
-
-	def test_course_assessment_progress(self):
-		progress = get_course_assessment_progress(self.course.name, self.student1.name)
-		progress = frappe._dict(progress)
-
-		self.assertEqual(len(progress.quizzes), 1)
-		for quiz in progress.quizzes:
-			self.assertEqual(quiz.quiz, self.quiz.name)
-			self.assertEqual(quiz.quiz_title, self.quiz.title)
-			self.assertEqual(quiz.score, 10)
-			self.assertEqual(quiz.percentage, 66)
-
-		self.assertEqual(len(progress.assignments), 1)
-		for assignment in progress.assignments:
-			self.assertEqual(assignment.assignment, self.assignment.name)
-			self.assertEqual(assignment.assignment_title, self.assignment.title)
-			self.assertEqual(assignment.status, "Pass")
-
-		self.assertEqual(len(progress.exercises), 1)
-		for exercise in progress.exercises:
-			self.assertEqual(exercise.exercise, self.programming_exercise.name)
-			self.assertEqual(exercise.exercise_title, self.programming_exercise.title)
-			self.assertEqual(exercise.status, "Passed")
 
 	def test_quiz_submission(self):
 		submission = frappe.get_all(
@@ -231,60 +207,6 @@ class TestTrackVideoWatchDuration(BaseTestUtils):
 			],
 		)
 		self.assertEqual(len(self._watch_rows()), 2)
-
-
-from lms.lms.api import get_assessment_from_lesson  # noqa: E402
-
-
-class TestGetAssessmentFromLesson(unittest.TestCase):
-	"""get_assessment_from_lesson scans every lesson's content for assessment blocks.
-	Before the EditorJS-JSON guard, one lesson with non-JSON content (e.g. a raw URL
-	pasted into the Desk form) 500'd the whole course's assessment list. DB calls are
-	monkeypatched so this stays a fixture-free unit test.
-	"""
-
-	def setUp(self):
-		self._orig_get_all = frappe.get_all
-
-	def tearDown(self):
-		frappe.get_all = self._orig_get_all
-
-	def _patch_lessons(self, lessons):
-		frappe.get_all = lambda *a, **k: [frappe._dict(lesson) for lesson in lessons]
-
-	def test_non_json_lesson_does_not_raise(self):
-		self._patch_lessons(
-			[
-				{"name": "L1", "title": "Intro", "content": "https://youtu.be/x"},
-				{"name": "L2", "title": "Empty", "content": None},
-			]
-		)
-		self.assertEqual(get_assessment_from_lesson("c1", "quiz"), [])
-
-	def test_quiz_blocks_collected_across_lessons(self):
-		self._patch_lessons(
-			[
-				{"name": "L1", "title": "Bad", "content": "not json"},
-				{
-					"name": "L2",
-					"title": "Good",
-					"content": frappe.as_json({"blocks": [{"type": "quiz", "data": {"quiz": "Q1"}}]}),
-				},
-			]
-		)
-		self.assertEqual(get_assessment_from_lesson("c1", "quiz"), ["Q1"])
-
-	def test_program_uses_exercise_data_field(self):
-		self._patch_lessons(
-			[
-				{
-					"name": "L1",
-					"title": "Prog",
-					"content": frappe.as_json({"blocks": [{"type": "program", "data": {"exercise": "EX1"}}]}),
-				}
-			]
-		)
-		self.assertEqual(get_assessment_from_lesson("c1", "program"), ["EX1"])
 
 
 class TestUpdateMetaInfo(BaseTestUtils):

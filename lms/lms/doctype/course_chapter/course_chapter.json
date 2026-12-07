@@ -117,7 +117,7 @@
    "link_fieldname": "chapter"
   }
  ],
- "modified": "2026-12-07 18:36:09.231943",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "Course Chapter",
@@ -183,6 +183,10 @@
    "read": 1,
    "role": "Moderator",
    "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Guest"
   }
  ],
  "row_format": "Dynamic",

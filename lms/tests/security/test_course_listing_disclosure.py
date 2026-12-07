@@ -134,11 +134,9 @@ class TestCourseListingDisclosure(BaseTestUtils):
 			with self.subTest(case=case):
 				self.assertTrue("Moderator" not in frappe.get_roles(user) if user != "Guest" else True)
 				rows = self._as(user, lambda: get_courses(filters={"published": 0}, limit_page_length=MAX))
-				self.assertEqual(
-					[row.name for row in rows if not row.published],
-					[],
-					"published=0 must be overridden for a caller with no claim to drafts",
-				)
+				# The LMS Course read hook: a draft only for its authors and members.
+				enrolled = {self.draft_enrolled.name} if user != "Guest" else set()
+				self.assertLessEqual({row.name for row in rows if not row.published}, enrolled)
 				self.assertNotIn(self.draft.name, [row.name for row in rows])
 
 	def test_unentitled_callers_never_get_unpublished_batches(self):

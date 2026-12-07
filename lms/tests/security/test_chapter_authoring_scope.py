@@ -103,6 +103,7 @@ class TestChapterAuthoringScope(BaseTestUtils):
 			("outsider", self.outsider.name),
 			("student", self.student.name),
 			("enrolled_student", self.enrolled.name),
+			("guest", "Guest"),
 		)
 
 	# --- controls: this PR narrows an existing grant, so the legitimate actors need
@@ -345,12 +346,3 @@ class TestChapterAuthoringScope(BaseTestUtils):
 						chapter in listed,
 						f"{label}: has_permission and permission_query_conditions disagree",
 					)
-
-	def test_guest_never_reaches_the_chapter_list_surface(self):
-		"""Course Chapter grants no DocPerm to Guest or All.
-
-		check_select_permission (frappe/database/query.py:1581-1586) refuses before the
-		query condition is consulted, so the guest denial is the grant, not this rule.
-		"""
-		with self.assertRaises(frappe.PermissionError):
-			self._listed("Guest")

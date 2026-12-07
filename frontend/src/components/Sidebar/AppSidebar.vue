@@ -228,11 +228,7 @@ import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
-import {
-	loadUnreadCount,
-	unreadCount,
-	unreadNotifications,
-} from '@/stores/notifications'
+import { loadUnreadCount, unreadCount } from '@/stores/notifications'
 
 const { userResource } = usersStore()
 let sidebarStore = useSidebar()
@@ -265,9 +261,7 @@ onMounted(() => {
 	addKeyboardShortcut()
 	updateSidebarLinks()
 	loadUnreadCount()
-	socket.on('publish_lms_notifications', () => {
-		unreadNotifications.reload()
-	})
+	socket.on('notification', loadUnreadCount)
 })
 
 // The count lives in stores/notifications now, so the badge follows it rather
@@ -405,7 +399,7 @@ const profileIsComplete = computed(() => {
 })
 
 onUnmounted(() => {
-	socket.off('publish_lms_notifications')
+	socket.off('notification', loadUnreadCount)
 	window.removeEventListener('keydown', onKeyboardShortcut)
 })
 </script>

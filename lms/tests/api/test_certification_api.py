@@ -55,8 +55,6 @@ class TestGetCertificationDetails(BaseTestUtils):
 
 	def test_learner_gets_the_course_title_and_evaluator(self):
 		frappe.set_user(self.student.name)
-		# The gate this endpoint exists to get past.
-		self.assertFalse(frappe.has_permission("LMS Course", "read"))
 
 		details = get_certification_details(self.course.name)
 		self.assertEqual(details["title"], self.course.title)

@@ -21,6 +21,7 @@ from lms.lms.access.course import (
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.roles import Member
 
 from ...utils import (
 	generate_slug,
@@ -49,6 +50,8 @@ COURSE_OWNED_DOCTYPES = (
 	"Related Courses",
 )
 
+# Counted by the server: LMSEnrollment hooks and the hourly update_course_statistics.
+SERVER_COUNTED_FIELDS = ("enrollments", "lessons", "rating", "notification_sent")
 # Written by Learning's own code alone: see keep_ai_material.
 AI_MATERIAL_FIELDS = ("source_files", "source_urls", "knowledge_base", "drafting_session")
 
@@ -121,6 +124,7 @@ class LMSCourse(Document):
 			self.currency = get_primary_currency()
 
 	def validate(self):
+		self.keep_server_owned_fields()
 		self.keep_ai_material()
 		self.validate_published()
 		self.warn_quizzes_without_questions()
@@ -136,6 +140,14 @@ class LMSCourse(Document):
 		self.image = validate_image(self.image)
 		self.validate_card_gradient()
 		self.validate_icon()
+
+	def keep_server_owned_fields(self) -> None:
+		"""Statistics stay as the server counted them, and only a Moderator features a course."""
+		stored = self.get_doc_before_save()
+		for field in SERVER_COUNTED_FIELDS:
+			self.set(field, stored.get(field) if stored else None)
+		if not Member().is_moderator:
+			self.featured = stored.featured if stored else 0
 
 	def validate_published(self):
 		if not self.published:

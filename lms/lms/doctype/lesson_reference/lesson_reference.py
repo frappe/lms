@@ -1,8 +1,10 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
-# import frappe
+import frappe
 from frappe.model.document import Document
+
+from lms.lms.utils import update_lesson_count
 
 
 class LessonReference(Document):
@@ -20,4 +22,6 @@ class LessonReference(Document):
 		parenttype: DF.Data
 	# end: auto-generated types
 
-	pass
+	def after_insert(self) -> None:
+		# Only a row inserted on its own: a chapter save writes its rows without this hook.
+		update_lesson_count(frappe.db.get_value("Course Chapter", self.parent, "course"))

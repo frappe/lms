@@ -7,13 +7,13 @@ import frappe
 from frappe import _
 from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
-from pypika.terms import LiteralValue, Tuple
+from pypika.terms import Criterion, LiteralValue, Tuple
 
 from lms.lms.access.authored import is_site_administrator, owns
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
 from lms.lms.people import is_grader
 from lms.lms.roles import Member, moderators_among
-from lms.lms.utils import get_membership
+from lms.lms.utils import get_membership, guest_access_allowed
 
 # The ptypes the LMS Course read rule answers. Every other ptype is authoring: write,
 # delete and create, and also share, report, export and email, each of which either
@@ -92,8 +92,11 @@ def course_or_batch_author_condition(record, user: str):
 
 
 def can_access_course(course: str, *, user: str | None = None) -> bool:
-	"""Who may read a course: it is published, they are enrolled, or they author it."""
+	"""Who may read a course: it is published, they are enrolled, or they author it.
+	Guests read published courses only while the site allows guest access."""
 	if not isinstance(course, str) or not course:
+		return False
+	if not guest_access_allowed(user):
 		return False
 
 	published = frappe.db.get_value("LMS Course", course, "published")
@@ -107,12 +110,15 @@ def can_access_course(course: str, *, user: str | None = None) -> bool:
 	return bool(get_membership(course, user or frappe.session.user))
 
 
-def course_read_condition(user=None):
+def course_read_condition(user: str | None = None) -> Criterion | None:
+	"""SQL counterpart of :func:`can_access_course`; None when nothing is hidden from `user`."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return None
 
 	course = frappe.qb.DocType("LMS Course")
+	if not guest_access_allowed(user):
+		return course.name.isnull()
 	instructor = frappe.qb.DocType("Course Instructor")
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	member = LiteralValue(frappe.db.escape(user))

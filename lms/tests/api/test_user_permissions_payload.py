@@ -20,13 +20,9 @@ class TestUserPermissionsPayload(BaseTestUtils):
 		self.assertIn("LMS Course", info["permissions"])
 		self.assertEqual(info["permissions"]["LMS Course"]["read"], 1)
 
-	def test_a_student_has_no_docperm_read_on_courses_or_lessons(self):
-		"""Pinned because it is a trap for anything that drives UI off this
-		payload. LMS Student holds a read DocPerm on Course Chapter but not on
-		LMS Course or Course Lesson (see the doctype JSONs); students reach both
-		through whitelisted APIs that do their own scoping. So "can the user see
-		courses" must not be keyed off permissions["LMS Course"].read — that
-		would hide the catalogue from every student."""
+	def test_a_student_reads_but_never_writes_course_content(self):
+		"""LMS Student holds read on LMS Course, Course Chapter and Course Lesson;
+		the permission hooks narrow it to the courses and lessons they may open."""
 		student = self._create_user(
 			f"permread-{frappe.generate_hash(length=6)}@example.com",
 			"Perm",
@@ -35,9 +31,10 @@ class TestUserPermissionsPayload(BaseTestUtils):
 		)
 		frappe.set_user(student.name)
 		perms = get_user_info()["permissions"]
-		self.assertEqual(perms["LMS Course"]["read"], 0)
+		self.assertEqual(perms["LMS Course"]["read"], 1)
 		self.assertEqual(perms["LMS Course"]["write"], 0)
-		self.assertEqual(perms["Course Lesson"]["read"], 0)
+		self.assertEqual(perms["Course Lesson"]["read"], 1)
+		self.assertEqual(perms["Course Lesson"]["write"], 0)
 		self.assertEqual(perms["Course Chapter"]["read"], 1)
 
 	def test_every_declared_doctype_is_answered(self):

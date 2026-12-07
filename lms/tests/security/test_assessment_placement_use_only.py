@@ -5,7 +5,6 @@ import frappe
 import frappe.client
 
 from lms.lms.access.assessment import can_access_assessment
-from lms.lms.api import get_course_assessment_progress
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_student_progress
 
@@ -184,17 +183,6 @@ class TestAssessmentPlacementGrantsUseOnly(BaseTestUtils):
 					frappe.has_permission(submission_doctype, "read", doc=foreign, user=self.placer.name)
 				)
 				self.assertFalse(lists_for(submission_doctype, foreign, self.placer.name))
-
-	def test_the_placer_cannot_read_another_courses_student_through_the_progress_endpoint(self):
-		"""Course progress took any member, enrolled or not, since #2054.
-		Added for audit finding #3 on branch fix/assessment-placement-use-only."""
-		frappe.set_user(self.placer.name)
-		try:
-			self.assertTrue(get_course_assessment_progress(self.course_b.name, self.student_b.name))
-			with self.assertRaises(frappe.PermissionError):
-				get_course_assessment_progress(self.course_b.name, self.student_a.name)
-		finally:
-			frappe.set_user("Administrator")
 
 	def test_the_author_and_a_moderator_keep_full_authority(self):
 		for user in (self.author.name, self.moderator.name):

@@ -106,49 +106,49 @@ class TestDocPermShadow(IntegrationTestCase):
 		self.assertEqual(get_shadowed_permlevel_rows(), {})
 
 	def test_a_custom_docperm_shadowing_a_shipped_permlevel_row_is_reported(self):
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		self.add_custom_docperm("LMS Course", "Moderator")
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		self.add_custom_docperm("LMS Category", "Moderator")
 
 		shadowed = get_shadowed_permlevel_rows()
 
-		self.assertIn("LMS Course", shadowed)
-		self.assertEqual(shadowed["LMS Course"], [(role, permlevel)])
+		self.assertIn("LMS Category", shadowed)
+		self.assertEqual(shadowed["LMS Category"], [(role, permlevel)])
 
 	def test_equivalent_custom_permlevel_grants_are_not_reported(self):
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		shipped = self.get_shipped_grants("LMS Course", role, permlevel, fields=[*rights, "if_owner"])
-		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		shipped = self.get_shipped_grants("LMS Category", role, permlevel, fields=[*rights, "if_owner"])
+		self.add_custom_docperm("LMS Category", role, permlevel=permlevel, **shipped)
 
-		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
+		self.assertNotIn("LMS Category", get_shadowed_permlevel_rows())
 
 	def test_custom_permlevel_with_missing_write_is_still_reported(self):
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		shipped = self.get_shipped_grants("LMS Category", role, permlevel)
 		self.assertEqual(shipped.write, 1)
 		shipped.write = 0
-		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+		self.add_custom_docperm("LMS Category", role, permlevel=permlevel, **shipped)
 
-		self.assertIn((role, permlevel), get_shadowed_permlevel_rows()["LMS Course"])
+		self.assertIn((role, permlevel), get_shadowed_permlevel_rows()["LMS Category"])
 
 	def test_split_custom_grants_together_cover_the_shipped_grants(self):
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		shipped = self.get_shipped_grants("LMS Category", role, permlevel)
 		self.assertEqual(shipped.write, 1)
 		shipped.write = 0
-		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
-		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, read=0, write=1)
+		self.add_custom_docperm("LMS Category", role, permlevel=permlevel, **shipped)
+		self.add_custom_docperm("LMS Category", role, permlevel=permlevel, read=0, write=1)
 
-		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
+		self.assertNotIn("LMS Category", get_shadowed_permlevel_rows())
 
 	def test_an_owner_only_flag_on_a_permlevel_row_does_not_narrow_it(self):
 		"""Frappe applies `if_owner` only at permlevel 0 and clears it on save above that.
 		A row saved before that still carries the flag, so set it directly."""
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		shipped = self.get_shipped_grants("LMS Course", role, permlevel)
-		self.add_custom_docperm("LMS Course", role, permlevel=permlevel, **shipped)
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		shipped = self.get_shipped_grants("LMS Category", role, permlevel)
+		self.add_custom_docperm("LMS Category", role, permlevel=permlevel, **shipped)
 		frappe.db.set_value("Custom DocPerm", self.added_custom_perms[-1], "if_owner", 1)
 
-		self.assertNotIn("LMS Course", get_shadowed_permlevel_rows())
+		self.assertNotIn("LMS Category", get_shadowed_permlevel_rows())
 
 	def test_a_custom_docperm_without_a_shipped_permlevel_row_is_not_reported(self):
 		self.add_custom_docperm("LMS Batch", "Moderator")
@@ -178,12 +178,12 @@ class TestDocPermShadow(IntegrationTestCase):
 
 		# The same shape on a doctype LMS owns, so the silence below is the exclusion
 		# doing its job and not the absence of anything to report.
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		self.add_custom_docperm("LMS Course", "Moderator")
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		self.add_custom_docperm("LMS Category", "Moderator")
 
 		shadowed = get_shadowed_permlevel_rows()
 
-		self.assertEqual(shadowed["LMS Course"], [(role, permlevel)])
+		self.assertEqual(shadowed["LMS Category"], [(role, permlevel)])
 		self.assertNotIn("Discussion Topic", shadowed)
 		self.assertNotIn("Discussion Reply", shadowed)
 
@@ -205,19 +205,19 @@ class TestDocPermShadow(IntegrationTestCase):
 			self.assertNotIn(doctype, shadowed)
 
 	def test_the_alert_names_the_doctype_the_rows_and_what_to_do(self):
-		role, permlevel = self.ship_permlevel_row("LMS Course")
-		self.add_custom_docperm("LMS Course", "Moderator")
+		role, permlevel = self.ship_permlevel_row("LMS Category")
+		self.add_custom_docperm("LMS Category", "Moderator")
 
 		stdout = io.StringIO()
 		with redirect_stdout(stdout):
 			warn_about_shadowed_permlevels()
 
 		alert = self.get_alert()
-		self.assertIn("LMS Course", alert)
+		self.assertIn("LMS Category", alert)
 		self.assertIn(role, alert)
 		self.assertIn(f"permlevel {permlevel}", alert)
 		self.assertIn("Role Permissions Manager", alert)
-		self.assertIn("LMS Course", stdout.getvalue())
+		self.assertIn("LMS Category", stdout.getvalue())
 
 	def test_the_alert_stays_quiet_when_nothing_is_shadowed(self):
 		latest_before = self.get_latest_alerts(pluck="name")

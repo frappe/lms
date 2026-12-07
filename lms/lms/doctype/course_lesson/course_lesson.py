@@ -10,16 +10,22 @@ from urllib.parse import unquote
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.query_builder import Case
+from frappe.query_builder import Bracket
 from frappe.query_builder.functions import Count, Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, cint, now_datetime
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
+from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import can_author_assessment, unplaceable_assessments
-from lms.lms.access.course import can_author_course, courses_authored_by_each
-from lms.lms.access.lesson import INSTRUCTOR_FIELDS, can_access_lesson, get_locked_lessons
+from lms.lms.access.course import can_author_course, courses_authored_by_each, render_condition
+from lms.lms.access.lesson import (
+	INSTRUCTOR_FIELDS,
+	can_access_lesson,
+	get_locked_lessons,
+	get_locked_lessons_of,
+)
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
@@ -38,6 +44,7 @@ from lms.lms.utils import (
 	is_demo_course,
 	recalculate_course_progress,
 	sanitize_editorjs,
+	update_lesson_count,
 )
 
 from ...md import find_macros
@@ -84,6 +91,7 @@ class CourseLesson(Document):
 		cleanup_lesson_backreferences(self.name)
 
 	def after_delete(self):
+		update_lesson_count(self.course)
 		if not self.flags.in_chapter_delete:
 			self.validate_progress_recalculation()
 
@@ -218,6 +226,16 @@ def enqueue_progress_recalculation(course: str):
 	)
 
 
+def refile_lesson_records(lesson: str, source_course: str, target_course: str) -> None:
+	"""File a moved lesson's progress and watch time under its new course, and recount both courses."""
+	# Raw writes: `course` on these rows is a copy of the lesson's, which just moved.
+	for doctype in ("LMS Course Progress", "LMS Video Watch Duration"):
+		frappe.db.set_value(doctype, {"lesson": lesson}, "course", target_course)
+	for course in (source_course, target_course):
+		update_lesson_count(course)
+		enqueue_progress_recalculation(course)
+
+
 def recalculate_progress(course: str, members: list[str]):
 	for member in members:
 		recalculate_course_progress(course, member)
@@ -258,7 +276,9 @@ def cleanup_lesson_backreferences(lesson: str):
 	)
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""Authors of the lesson's course write it. Readers: its authors, enrolled members the
+	lesson gate leaves it open to, and anyone for a preview lesson of a published course."""
 	user = user or frappe.session.user
 	if ptype not in ("read", "select", "print"):
 		courses = _authoring_courses(doc)
@@ -266,9 +286,6 @@ def has_permission(doc, ptype="read", user=None):
 			# Let _validate_mandatory refuse a new lesson with no chapter.
 			return doc.is_new()
 		return all(can_author_course(course, user=user) for course in courses)
-	# Read/select/print: the security gate. Enrollment / preview / instructor only.
-	# Deliberately NOT widened to all Course Creators, to preserve the media-access
-	# boundary (matches the original get_lesson gate).
 	return can_access_lesson(doc.name, user=user)
 
 
@@ -281,39 +298,32 @@ def _authoring_courses(doc) -> set[str]:
 	return {course for course in courses if course}
 
 
-def get_permission_query_conditions(user=None):
-	"""List-read counterpart of has_permission's read branch.
-
-	Expresses resolve_lesson_access (lms/lms/access/lesson.py) as SQL: course
-	instructor, or enrolled member, or a preview lesson of a published course.
-	Deliberately NOT widened to all Course Creators — the read gate is per-course,
-	and widening it here would open the media boundary the doc read protects.
-	"""
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return ""
 
-	escaped = frappe.db.escape(user)
-	conditions = [
-		f"""`tabCourse Lesson`.course in (
-			select parent from `tabCourse Instructor`
-			where instructor = {escaped} and parenttype = 'LMS Course'
-		)""",
-		f"""`tabCourse Lesson`.course in (
-			select course from `tabLMS Enrollment` where member = {escaped}
-		)""",
-	]
-
-	if user != "Guest" or guest_access_allowed():
-		conditions.append(
-			"""(`tabCourse Lesson`.include_in_preview = 1
-			and `tabCourse Lesson`.course in (
-				select name from `tabLMS Course` where published = 1
-			))"""
-		)
-
-	joined = " or ".join(conditions)
-	return f"({joined})"
+	lesson = frappe.qb.DocType("Course Lesson")
+	course = frappe.qb.DocType("LMS Course")
+	instructor = frappe.qb.DocType("Course Instructor")
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	member = LiteralValue(frappe.db.escape(user))
+	taught = (
+		frappe.qb.from_(instructor)
+		.select(instructor.parent)
+		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
+	)
+	enrolled = frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
+	if locked := get_locked_lessons_of(user):
+		enrolled_and_open = lesson.course.isin(enrolled) & lesson.name.notin(list(locked))
+	else:
+		enrolled_and_open = lesson.course.isin(enrolled)
+	condition = lesson.course.isin(taught) | enrolled_and_open
+	if guest_access_allowed(user):
+		published = frappe.qb.from_(course).select(course.name).where(course.published == 1)
+		condition |= (lesson.include_in_preview == 1) & lesson.course.isin(published)
+	return render_condition(Bracket(condition))
 
 
 # Lesson content fields a student may reach vs. instructor-only fields (gated harder).

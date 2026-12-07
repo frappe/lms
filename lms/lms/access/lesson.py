@@ -15,8 +15,8 @@ def resolve_lesson_access(lesson: str, *, user: str | None = None) -> tuple[bool
 	"""Return ``(is_instructor, can_access)`` for a lesson, computed in a single pass.
 
 	- ``is_instructor``: can author the lesson's course → all media, incl. instructor files.
-	- ``can_access``: ``is_instructor`` OR enrolled member OR (published course AND
-	  include_in_preview AND guest access allowed).
+	- ``can_access``: ``is_instructor`` OR enrolled member the lesson gate leaves it open to
+	  OR (published course AND include_in_preview AND guest access allowed).
 
 	Callers needing only one flag should use :func:`can_access_lesson`; this exists so a
 	caller needing both (e.g. get_lesson, which decides instructor-field visibility on top
@@ -37,7 +37,7 @@ def resolve_lesson_access(lesson: str, *, user: str | None = None) -> tuple[bool
 		if views_as_author(lesson_row.course):
 			return True, True
 		if get_membership(lesson_row.course, user):
-			return False, True
+			return False, lesson not in get_locked_lessons(lesson_row.course)
 		# Preview is for prospective students of a LIVE course. Require the course to be
 		# published so draft lessons don't leak via this gate (matches get_course_details,
 		# which already hides unpublished courses from non-authors). Instructors/members
@@ -162,6 +162,30 @@ def get_lesson_gate(course: str) -> tuple[set, str | None]:
 def get_locked_lessons(course: str) -> set:
 	"""Lesson names the current user may not open yet. Empty when the gate does not apply."""
 	return _lock_state(course)[0]
+
+
+def get_locked_lessons_of(user: str) -> set[str]:
+	"""Every lesson the gate holds back from `user`, across the gated courses they are enrolled in."""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	course = frappe.qb.DocType("LMS Course")
+	gated = (
+		frappe.qb.from_(enrollment)
+		.join(course)
+		.on(course.name == enrollment.course)
+		.select(course.name)
+		.where((enrollment.member == user) & (course.enforce_lesson_completion == 1))
+		.run(pluck=True)
+	)
+	if not gated:
+		return set()
+
+	original_user = frappe.session.user
+	try:
+		# The gate reads session.user, as resolve_lesson_access does.
+		frappe.session.user = user
+		return set().union(*(get_locked_lessons(name) for name in gated))
+	finally:
+		frappe.session.user = original_user
 
 
 def file_has_permission(doc, ptype="read", user=None):

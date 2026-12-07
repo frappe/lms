@@ -485,11 +485,11 @@ def get_average_rating(course: str):
 	return sum(ratings) / len(ratings)
 
 
-def guest_access_allowed():
-	allow_guest_access = frappe.get_cached_value("LMS Settings", None, "allow_guest_access")
-	if frappe.session.user == "Guest" and not allow_guest_access:
-		return False
-	return True
+def guest_access_allowed(user: str | None = None) -> bool:
+	"""False only for Guest on a site that turned guest access off."""
+	if (user or frappe.session.user) != "Guest":
+		return True
+	return bool(frappe.get_cached_value("LMS Settings", None, "allow_guest_access"))
 
 
 def guest_access_required(empty):
@@ -534,11 +534,9 @@ def answers_as_student(doctype: str):
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_reviews(course: str):
-	from lms.lms.access.course import can_author_course
-
-	is_course_published = frappe.db.get_value("LMS Course", course, "published")
-	if not is_course_published and not can_author_course(course) and not get_membership(course):
+def get_reviews(course: str) -> list[dict]:
+	"""Reviews of a course the caller may read, newest first, without reviewer emails."""
+	if not can_read_course(course):
 		return []
 
 	return hide_user_emails(_course_reviews(course), "owner")
@@ -953,6 +951,12 @@ def get_lesson_count(course: str) -> int:
 	return frappe.db.count("Lesson Reference", {"parent": ("in", chapter_references)})
 
 
+def update_lesson_count(course: str | None) -> None:
+	"""Store the course's lesson count, which its card shows."""
+	if course:
+		frappe.db.set_value("LMS Course", course, "lessons", get_lesson_count(course))
+
+
 STATISTICS_CHARTS = ("New Signups", "Course Enrollments", "Certification")
 CHART_TIMEGRAINS = ("Daily", "Weekly", "Monthly", "Quarterly", "Yearly")
 MAX_CHART_PERIODS = 366
@@ -1057,9 +1061,12 @@ def get_chart_details(
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
-def get_course_completion_data():
-	all_membership = frappe.db.count("LMS Enrollment")
-	completed = frappe.db.count("LMS Enrollment", {"progress": ["like", "%100%"]})
+def get_course_completion_data() -> list[dict]:
+	"""Learners' enrollments in published courses, completed and in progress."""
+	published = frappe.get_all("LMS Course", {"published": 1}, pluck="name")
+	filters = {"course": ("in", published or [""]), "member_type": "Student"}
+	all_membership = frappe.db.count("LMS Enrollment", filters)
+	completed = frappe.db.count("LMS Enrollment", {**filters, "progress": 100})
 
 	return [
 		{"label": "Completed", "value": completed},
@@ -1397,9 +1404,9 @@ def is_self_scoped(filters: dict) -> bool:
 def restrict_to_published(filters: dict, self_scoped: bool) -> None:
 	"""Pin `published` for callers not entitled to drafts, in place.
 
-	The course and batch lists are whitelisted with allow_guest and hand
-	caller-supplied filters straight to the query, so `{"published": 0}` used to
-	return every unpublished row to anyone who asked. The caller's value is
+	The batch list is whitelisted with allow_guest and hands caller-supplied
+	filters straight to the query, so `{"published": 0}` used to return every
+	unpublished row to anyone who asked. The caller's value is
 	overwritten, not defaulted: it is the value being abused.
 	"""
 	if self_scoped or can_list_unpublished():
@@ -1504,8 +1511,10 @@ def resolve_page_length(limit_page_length=None, default: int = DEFAULT_PAGE_LENG
 def get_courses(
 	filters: dict = None, start: int = 0, limit_page_length: int | str = None, order_by: str = None
 ) -> list:
-	"""Returns the list of courses, most enrolled first unless `order_by` names another listed sort."""
+	"""Course cards the caller may read, most enrolled first unless `order_by` names another listed sort.
 
+	`filters` takes course fields plus `enrolled`, `created`, `live` (featured first) and a
+	`title` search."""
 	filters = check_list_filters(filters, COURSE_LIST_FILTERS)
 	if order_by not in COURSE_LIST_ORDERS:
 		order_by = "enrollments desc"
@@ -1513,9 +1522,7 @@ def get_courses(
 	# and so what each page holds, changes between requests.
 	order_by = f"{order_by}, name asc"
 
-	self_scoped = is_self_scoped(filters)
 	filters, or_filters, show_featured = update_course_filters(filters)
-	restrict_to_published(filters, self_scoped)
 	fields = get_course_fields()
 	page_length = resolve_page_length(limit_page_length)
 	start = cint(start)
@@ -1538,7 +1545,7 @@ def get_courses(
 	remaining = page_length - len(courses)
 
 	if remaining > 0:
-		courses = courses + frappe.get_all(
+		courses = courses + frappe.get_list(
 			"LMS Course",
 			filters=filters,
 			fields=fields,
@@ -1565,16 +1572,24 @@ def get_course_count(filters: dict = None) -> int:
 	has resolved them.
 	"""
 	filters = check_list_filters(filters, COURSE_LIST_FILTERS)
-
-	self_scoped = is_self_scoped(filters)
 	filters, or_filters, show_featured = update_course_filters(filters)
-	restrict_to_published(filters, self_scoped)
-	total = count_matching("LMS Course", filters, or_filters)
+	total = count_readable_courses(filters, or_filters)
 	if show_featured:
 		# `update_course_filters` narrowed the query to featured=0 for the live
 		# tab, so the featured rows it leads with are counted separately.
-		total += count_matching("LMS Course", {**filters, "featured": 1}, or_filters)
+		total += count_readable_courses({**filters, "featured": 1}, or_filters)
 	return total
+
+
+def count_readable_courses(filters: dict, or_filters: list) -> int:
+	return frappe.get_list(
+		"LMS Course",
+		filters=filters,
+		or_filters=or_filters,
+		fields=[{"COUNT": "*"}],
+		order_by="",
+		as_list=True,
+	)[0][0]
 
 
 def count_matching(doctype: str, filters: dict | list, or_filters: dict | list = None) -> int:
@@ -1772,7 +1787,7 @@ def get_featured_courses(
 	filters: dict, or_filters: list, fields: list, page_length: int, order_by: str = "enrollments desc"
 ) -> list:
 	filters.update({"featured": 1})
-	featured_courses = frappe.get_all(
+	featured_courses = frappe.get_list(
 		"LMS Course",
 		filters=filters,
 		fields=fields,
@@ -1841,30 +1856,19 @@ def get_course_fields():
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
-def get_course_details(course: str, student_view: str | None = None):
+def get_course_details(course: str, student_view: str | None = None) -> dict:
+	"""The course page: card fields, public instructors, the caller's membership and resume point.
+	{} when the caller may not read the course."""
 	return build_course_details(course)
 
 
 def build_course_details(course: str) -> dict:
-	from lms.lms.access.course import can_author_course
+	"""The course card and page details, or {} for a course the caller may not read."""
+	if not can_read_course(course):
+		return {}
 
-	is_course_published = frappe.db.get_value("LMS Course", course, "published")
+	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
 	membership = get_membership(course)
-	if not is_course_published and not can_author_course(course) and not membership:
-		return {}
-
-	fields = get_course_fields()
-	course_details = frappe.db.get_value(
-		"LMS Course",
-		course,
-		fields,
-		as_dict=1,
-	)
-	# A moderator can author any course, so the early return above is skipped even
-	# for a course that no longer exists (e.g. just deleted). Bail before deref.
-	if not course_details:
-		return {}
-
 	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
@@ -1895,49 +1899,17 @@ def build_course_details(course: str) -> dict:
 	return course_details
 
 
-def get_categorized_courses(courses: list) -> dict:
-	live, upcoming, new, enrolled, created, under_review = [], [], [], [], [], []
-
-	for course in courses:
-		if course.status == "Under Review":
-			under_review.append(course)
-		elif course.published and course.upcoming:
-			upcoming.append(course)
-		elif course.published:
-			live.append(course)
-
-		if course.published and not course.upcoming and course.published_on > add_months(getdate(), -3):
-			new.append(course)
-
-		if course.membership:
-			enrolled.append(course)
-		elif course.is_instructor:
-			created.append(course)
-
-		categories = [live, enrolled, created]
-		for category in categories:
-			category.sort(key=lambda x: cint(x.enrollments), reverse=True)
-
-		live.sort(key=lambda x: x.featured, reverse=True)
-
-	return {
-		"live": live,
-		"new": new,
-		"upcoming": upcoming,
-		"enrolled": enrolled,
-		"created": created,
-		"under_review": under_review,
-	}
-
-
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @guest_access_required(list)
 @answers_as_student("LMS Course")
 def get_course_outline(course: str, progress: bool = False, student_view: str | None = None) -> list:
+	"""Chapters with their lesson titles, numbers and icons; with `progress`, which lessons
+	the caller completed and which the lesson gate locks. Readers of the course see every
+	lesson title; the lesson itself comes from get_lesson."""
 	if not isinstance(course, str):
 		frappe.throw(_("Course must be a string."))
 
-	if not can_view_course(course):
+	if not can_read_course(course):
 		return []
 
 	chapters = get_outline_chapter(course)
@@ -1960,26 +1932,6 @@ def get_course_outline(course: str, progress: bool = False, student_view: str | 
 	enforce = enforces_lesson_completion(course) if progress else False
 
 	return build_outline(chapters, lesson_rows, files_by_name, completed, progress, enforce)
-
-
-def can_view_course(course: str) -> bool:
-	"""Whether the caller may read an individual course's structure.
-
-	A published course is public. A draft is readable by a moderator, by its own
-	instructors, and by a member already enrolled in it: unpublishing a course
-	must not lock out the people who were already inside, which is the stance
-	`resolve_lesson_access` takes for lessons.
-	"""
-	from lms.lms.access.course import can_author_course
-
-	published = frappe.db.get_value("LMS Course", course, "published")
-	if published is None:
-		return False
-	if published:
-		return True
-	if frappe.session.user == "Guest":
-		return False
-	return bool(can_author_course(course) or get_membership(course))
 
 
 def get_outline_chapter(course: str) -> list:
@@ -2202,12 +2154,12 @@ def _gate_redirect(course: str) -> dict:
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> dict:
-	# Local import: permissions imports from utils at module load.
-	from lms.lms.access.course import can_access_course
-
+	"""Lesson `chapter`-`lesson` of a course, with its neighbours and the caller's progress.
+	Locked lessons answer `locked` and where to resume; lessons the caller may not open
+	answer `no_preview`. Instructor fields come back only to the course's authors."""
 	# An unpublished course is authoring-only: its lesson and course titles stay with
 	# its authors and learners, so the locked and no-preview answers below never run.
-	if not can_access_course(course):
+	if not can_read_course(course):
 		return {}
 
 	ChapterReference = frappe.qb.DocType("Chapter Reference")
@@ -3461,10 +3413,6 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 	}
 
 
-def publish_notifications(doc: Document, method: str):
-	frappe.publish_realtime("publish_lms_notifications", user=doc.for_user, after_commit=True)
-
-
 def update_payment_record(doctype: str, docname: str):
 	data = get_payment_callback_data(doctype, docname)
 
@@ -4033,7 +3981,7 @@ def get_program_details(program_name: str) -> dict:
 	program.courses = []
 	previous_progress = 0
 	for i, course in enumerate(program_courses):
-		details = get_course_details(course.course)
+		details = build_course_details(course.course)
 		if i == 0:
 			details.eligible = True
 		elif previous_progress == 100:
@@ -4322,7 +4270,7 @@ def get_related_courses(course: str) -> list:
 		# get_course_details returns {} for courses the viewer can't see (e.g. a
 		# related course that was unpublished after being tagged); skip those so
 		# the frontend doesn't render a blank card.
-		details = get_course_details(related_course)
+		details = build_course_details(related_course)
 		if details:
 			related_course_details.append(details)
 	return related_course_details
@@ -4399,6 +4347,15 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 	if topics:
 		frappe.db.delete("Discussion Reply", {"topic": ("in", topics)})
 		frappe.db.delete("Discussion Topic", {"name": ("in", topics)})
+
+
+def can_read_course(course: str) -> bool:
+	"""Whether the caller may read the course, as its DocPerms and permission hooks decide."""
+	return (
+		isinstance(course, str)
+		and bool(frappe.db.exists("LMS Course", course))
+		and frappe.has_permission("LMS Course", "read", doc=course)
+	)
 
 
 def views_as_author(course: str) -> bool:
