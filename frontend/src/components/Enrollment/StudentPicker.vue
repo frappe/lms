@@ -124,6 +124,7 @@ const keyOf = (member: string): string => member.toLowerCase()
 const remember = (rows: readonly StudentOption[]) => {
 	for (const row of rows) {
 		known.set(keyOf(row.value), row)
+		// A pasted email finds its user even when the user ID is not the email.
 		if (row.email) known.set(keyOf(row.email), row)
 	}
 }

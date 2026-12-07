@@ -70,7 +70,9 @@ AUTHORED = {
 }
 # Whether a learner may reach this is a product question, not a security one.
 STAFF_ONLY = {actor: allowed for actor, allowed in AUTHORED.items() if actor != "enrolled"}
-EVERYONE = dict.fromkeys(AUTHORED, ALLOW)
+# Guests hold no DocPerm on course content, since REST would hand them `owner`; they read
+# it only through LMS's endpoints (test_guests_reach_course_content_through_lms_endpoints).
+SIGNED_IN = dict.fromkeys(AUTHORED, ALLOW) | {"guest": DENY}
 # Course content a published course's readers reach: its authors and the enrolled learner.
 COURSE_MEMBERS = AUTHORED | {"enrolled": ALLOW}
 
@@ -83,11 +85,11 @@ ROWS: list[Row] = [
 		for action in ("read", "list")
 		for row in (
 			*grid("LMS Course", action, **AUTHORED),
-			*grid("LMS Course", f"{action}+published", **EVERYONE),
-			*grid("Course Chapter", action, **EVERYONE),
+			*grid("LMS Course", f"{action}+published", **SIGNED_IN),
+			*grid("Course Chapter", action, **SIGNED_IN),
 			*grid("Course Chapter", f"{action}+draft", **AUTHORED),
 			*grid("Course Lesson", action, **COURSE_MEMBERS),
-			*grid("Course Lesson", f"{action}+preview", **EVERYONE),
+			*grid("Course Lesson", f"{action}+preview", **SIGNED_IN),
 			*grid("Course Lesson", f"{action}+draft_preview", **AUTHORED),
 			*grid("Course Lesson", f"{action}+gate_open", **COURSE_MEMBERS),
 			*grid("Course Lesson", f"{action}+locked", **AUTHORED),
@@ -842,21 +844,24 @@ class TestPermissionMatrix(BaseTestUtils):
 	def test_delete(self):
 		self.check("delete")
 
-	def test_guests_read_no_course_content_when_guest_access_is_off(self):
-		self._set_guest_access(0)
-		try:
-			for doctype, action in (
-				("LMS Course", "read+published"),
-				("Course Chapter", "read"),
-				("Course Lesson", "read+preview"),
-				("LMS Course", "list+published"),
-				("Course Lesson", "list+preview"),
-			):
-				with self.subTest(doctype=doctype, action=action):
-					observed, outcomes = self.observe(Row(doctype, "guest", action, DENY))
-					self.assertFalse(observed, outcomes)
-		finally:
-			self._set_guest_access(1)
+	def test_guests_reach_course_content_through_lms_endpoints(self):
+		"""Published courses and preview lessons while the site allows guest access; nothing otherwise."""
+		from lms.lms.utils import get_course_outline, get_courses, get_lesson
+
+		self.addCleanup(self._set_guest_access, 1)
+		search = {"title": self.hash}
+		for allowed in (1, 0):
+			self._set_guest_access(allowed)
+			with self.subTest(guest_access=allowed), self.acting_as("guest"):
+				courses = {row.name for row in get_courses(filters=dict(search), limit_page_length=50)}
+				self.assertEqual(self.course in courses, bool(allowed))
+				self.assertNotIn(self.draft_course, courses)
+				outline = get_course_outline(self.course)
+				self.assertEqual(bool(outline), bool(allowed))
+				preview = get_lesson(self.course, 2, 1)
+				self.assertEqual(preview.get("name") == self.preview_lesson, bool(allowed))
+				self.assertNotIn("name", get_lesson(self.course, 1, 1))
+				self.assertEqual(get_course_outline(self.draft_course), [])
 
 	def test_instructor_fields_reach_only_staff(self):
 		"""instructor_content and instructor_notes are permlevel 1, which no learner role reads."""

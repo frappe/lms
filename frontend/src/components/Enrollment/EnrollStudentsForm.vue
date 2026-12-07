@@ -368,6 +368,7 @@ const tableRows = (students: StudentOption[]): StudentRow[] => {
 				member,
 				email: student.email,
 				name: row?.full_name || student.label,
+				email: student.email || member,
 				image: row?.user_image ?? student.image,
 				payment: listPaymentLabel(choice, payment) || NONE,
 				billing: linking ? NONE : addressSummary(payment.address) || NONE,

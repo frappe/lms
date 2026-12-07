@@ -34,7 +34,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
 from lms.lms.locking import locked_count
-from lms.lms.roles import Member
+from lms.lms.roles import Member, get_email_addresses
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,

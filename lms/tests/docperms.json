@@ -13,9 +13,6 @@
 			"read",
 			"write"
 		],
-		"Guest#0": [
-			"read"
-		],
 		"LMS Student#0": [
 			"read",
 			"report",
@@ -69,9 +66,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"Guest#0": [
-			"read"
 		],
 		"LMS Student#0": [
 			"read"
@@ -492,9 +486,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"Guest#0": [
-			"read"
 		],
 		"LMS Student#0": [
 			"read"

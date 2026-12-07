@@ -20,8 +20,9 @@ ON_V2 = {**SELF_HOSTED, "pilot_endpoint": "https://bench.example.test", "pilot_a
 
 def admin_row(hours_old=24, quiet_hours=None, email="day1-admin@example.com"):
 	last_active = None if quiet_hours is None else now_datetime() - timedelta(hours=quiet_hours)
+	# An ID that isn't the email, as Frappe v17 gives new users: mail must go to `email`.
 	return frappe._dict(
-		name=email,
+		name="day1adm1n",
 		email=email,
 		first_name="Asha",
 		creation=now_datetime() - timedelta(hours=hours_old),

@@ -1515,6 +1515,8 @@ def get_courses(
 
 	`filters` takes course fields plus `enrolled`, `created`, `live` (featured first) and a
 	`title` search."""
+	from lms.lms.access.course import get_course_list
+
 	filters = check_list_filters(filters, COURSE_LIST_FILTERS)
 	if order_by not in COURSE_LIST_ORDERS:
 		order_by = "enrollments desc"
@@ -1545,8 +1547,7 @@ def get_courses(
 	remaining = page_length - len(courses)
 
 	if remaining > 0:
-		courses = courses + frappe.get_list(
-			"LMS Course",
+		courses = courses + get_course_list(
 			filters=filters,
 			fields=fields,
 			or_filters=or_filters,
@@ -1582,14 +1583,16 @@ def get_course_count(filters: dict = None) -> int:
 
 
 def count_readable_courses(filters: dict, or_filters: list) -> int:
-	return frappe.get_list(
-		"LMS Course",
+	from lms.lms.access.course import get_course_list
+
+	rows = get_course_list(
 		filters=filters,
 		or_filters=or_filters,
 		fields=[{"COUNT": "*"}],
 		order_by="",
 		as_list=True,
-	)[0][0]
+	)
+	return rows[0][0] if rows else 0
 
 
 def count_matching(doctype: str, filters: dict | list, or_filters: dict | list = None) -> int:
@@ -1786,9 +1789,10 @@ def get_enrollment_details(courses: list) -> list:
 def get_featured_courses(
 	filters: dict, or_filters: list, fields: list, page_length: int, order_by: str = "enrollments desc"
 ) -> list:
+	from lms.lms.access.course import get_course_list
+
 	filters.update({"featured": 1})
-	featured_courses = frappe.get_list(
-		"LMS Course",
+	featured_courses = get_course_list(
 		filters=filters,
 		fields=fields,
 		or_filters=or_filters,
@@ -4350,7 +4354,12 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 
 
 def can_read_course(course: str) -> bool:
-	"""Whether the caller may read the course, as its DocPerms and permission hooks decide."""
+	"""Whether the caller may read the course, as its DocPerms and permission hooks decide.
+	Guests hold no DocPerm on it (REST would hand them `owner`), so the hook's rule answers."""
+	from lms.lms.access.course import can_access_course
+
+	if frappe.session.user == "Guest":
+		return can_access_course(course)
 	return (
 		isinstance(course, str)
 		and bool(frappe.db.exists("LMS Course", course))

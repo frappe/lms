@@ -142,7 +142,7 @@
 					<SetupPreview
 						:step="step"
 						:answers="answers"
-						:email="user.data?.email || user.data?.name || ''"
+						:email="user.data?.email || ''"
 						:user-name="user.data?.full_name || ''"
 						:password-length="passwordLength"
 						:password-ready="passwordReady"

@@ -110,6 +110,18 @@ def can_access_course(course: str, *, user: str | None = None) -> bool:
 	return bool(get_membership(course, user or frappe.session.user))
 
 
+def get_course_list(**kwargs) -> list:
+	"""``frappe.get_list`` on LMS Course. Guests hold no DocPerm on it, since REST would
+	hand them `owner`, so they get the hook's own rule here: published courses, while
+	the site allows guest access."""
+	if frappe.session.user != "Guest":
+		return frappe.get_list("LMS Course", **kwargs)
+	if not guest_access_allowed():
+		return []
+	filters = {**(kwargs.pop("filters", None) or {}), "published": 1}
+	return frappe.get_all("LMS Course", filters=filters, **kwargs)
+
+
 def course_read_condition(user: str | None = None) -> Criterion | None:
 	"""SQL counterpart of :func:`can_access_course`; None when nothing is hidden from `user`."""
 	user = user or frappe.session.user

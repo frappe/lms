@@ -131,6 +131,15 @@ class BaseTestUtils(IntegrationTestCase):
 		return user
 
 	@classmethod
+	def _create_user_with_other_email(cls, first_name, roles):
+		"""A user whose email is not their ID, as for users created on Frappe v17.
+		Set in the database: older Frappe's User.validate copies the ID into `email`."""
+		suffix = frappe.generate_hash(length=8)
+		user = cls._create_user(f"uid-{suffix}@example.com", first_name, "Tester", roles)
+		user.db_set("email", f"mail-{suffix}@example.com", update_modified=False)
+		return user
+
+	@classmethod
 	def _create_course(cls, title="Utility Course", instructor="frappe@example.com"):
 		existing = frappe.db.exists("LMS Course", {"title": title})
 		if existing:

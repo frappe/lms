@@ -533,10 +533,13 @@ def search_users(
 		query = query.where(holds_only(User.name, LMS_ROLES))
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:
+		# Pasted emails match too; the picker maps them to IDs by `email`.
 		query = query.where(User.name.isin(names) | User.email.isin(names)).orderby(User.name)
 	else:
 		if txt:
-			query = query.where(User.full_name.like(f"%{txt}%") | User.email.like(f"%{txt}%"))
+			query = query.where(
+				User.full_name.like(f"%{txt}%") | User.name.like(f"%{txt}%") | User.email.like(f"%{txt}%")
+			)
 		query = query.orderby(User.full_name).orderby(User.name).limit(min(page_length, MAX_SEARCH_RESULTS))
 	return [
 		{

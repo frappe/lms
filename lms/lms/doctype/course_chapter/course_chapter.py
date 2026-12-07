@@ -118,7 +118,12 @@ def get_scorm_playback(chapter: str) -> dict:
 	# reach frappe.get_doc, and it discloses nothing: every account here holds read.
 	if not row:
 		frappe.throw(_("Chapter {0} not found").format(chapter), frappe.DoesNotExistError)
-	frappe.has_permission("Course Chapter", ptype="read", doc=row.name, throw=True)
+	# Guests hold no DocPerm on chapters (REST would hand them `owner`), so the hook answers.
+	if frappe.session.user == "Guest":
+		if not has_permission(frappe.get_doc("Course Chapter", row.name), "read"):
+			raise frappe.PermissionError
+	else:
+		frappe.has_permission("Course Chapter", ptype="read", doc=row.name, throw=True)
 
 	lesson = get_scorm_lesson(row.name)
 	return _scorm_playback_payload(row, lesson, resolve_scorm_access(row.course, lesson))

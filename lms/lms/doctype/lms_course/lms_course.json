@@ -599,10 +599,6 @@
    "role": "LMS Student"
   },
   {
-   "read": 1,
-   "role": "Guest"
-  },
-  {
    "permlevel": 1,
    "read": 1,
    "role": "System Manager",

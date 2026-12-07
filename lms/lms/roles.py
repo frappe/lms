@@ -9,6 +9,26 @@ from frappe.core.doctype.user.user import User
 from frappe.permissions import AUTOMATIC_ROLES
 from pypika.terms import Criterion, ExistsCriterion, Field
 
+# A User ID is not always an email (frappe#26189): mail goes to `User.email`.
+try:
+	from frappe.utils import get_email_addresses, get_user_by_email
+except ImportError:
+	# Frappe before v16.62 has neither; same behaviour as Frappe's.
+
+	def get_email_addresses(users: Iterable[str | None]) -> set[str]:
+		"""Emails of `users`, leaving out Guest, missing users and users without an email."""
+		users = {user for user in users if user and user != "Guest"}
+		if not users:
+			return set()
+		return set(frappe.get_all("User", {"name": ("in", users), "email": ("is", "set")}, pluck="email"))
+
+	def get_user_by_email(email: str, *, include_standard_users: bool = False) -> str | None:
+		"""The ID of the user with this email; Administrator and Guest only if asked."""
+		filters = {"email": email.strip().lower()}
+		if not include_standard_users:
+			filters["name"] = ("not in", ("Administrator", "Guest"))
+		return frappe.db.get_value("User", filters)
+
 
 class Role(StrEnum):
 	"""Roles LMS grants. System Manager is Frappe's, listed because LMS checks it."""

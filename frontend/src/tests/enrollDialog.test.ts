@@ -1012,6 +1012,28 @@ describe('Enroll Students dialog, end to end', () => {
 		expect(json(params, 'members')).toEqual(['a@x.com'])
 	})
 
+	it('enrolls a pasted email by its user ID when the ID is not the email', async () => {
+		api[SEARCH] = (params) =>
+			(JSON.parse(String(params.names ?? '[]')) as string[]).includes('e@x.com')
+				? [
+						{
+							value: 'u7k2p9',
+							label: 'Eve',
+							description: 'e@x.com',
+							email: 'e@x.com',
+							image: null,
+						},
+				  ]
+				: []
+		const wrapper = await openDialog(['e@x.com'], {
+			...paidCourse,
+			paidKind: null,
+		})
+		expect(rowEl(wrapper, 'u7k2p9').text()).toContain('e@x.com')
+		const params = await enroll(wrapper)
+		expect(json(params, 'members')).toEqual(['u7k2p9'])
+	})
+
 	it('keeps Enroll disabled until every pasted list is checked', async () => {
 		const wrapper = await openDialog(['a@x.com'], {
 			...paidCourse,

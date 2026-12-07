@@ -12,7 +12,7 @@ from frappe.website.utils import cleanup_page_name, is_signup_disabled
 from lms.lms.access.authored import is_site_administrator
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import forget_evaluator
-from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, Member, Role
+from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, Member, Role, get_user_by_email
 from lms.lms.utils import get_country_code, get_lms_route, resolve_page_length
 
 try:
@@ -134,7 +134,11 @@ def set_country_from_ip(login_manager: object = None, user: str | None = None) -
 
 def on_login(login_manager) -> None:
 	# Frappe v15/v16's email-link login keeps the email as typed (frappe/frappe#46538).
-	login_manager.user = frappe.db.get_value("User", login_manager.user, "name") or login_manager.user
+	login_manager.user = (
+		frappe.db.get_value("User", login_manager.user, "name")
+		or get_user_by_email(login_manager.user)
+		or login_manager.user
+	)
 	default_app = frappe.db.get_single_value("System Settings", "default_app")
 	if default_app == "lms":
 		frappe.local.response["home_page"] = get_lms_route()

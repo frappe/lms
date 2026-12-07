@@ -4022,6 +4022,7 @@ def search_users_by_role(
 	else:
 		or_filters = [
 			["full_name", "like", f"%{txt}%"],
+			["name", "like", f"%{txt}%"],
 			["email", "like", f"%{txt}%"],
 		]
 

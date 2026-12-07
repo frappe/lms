@@ -86,6 +86,7 @@ export interface StudentRow {
 	member: string
 	email?: string
 	name: string
+	email: string
 	image: string | null
 	payment: string
 	billing: string

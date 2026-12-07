@@ -214,7 +214,8 @@ def get_redirect_url(doctype: str, docname: str, payment_for_certificate: int) -
 
 
 def save_address(address: dict) -> str:
-	filters = {"email_id": get_email_address()}
+	email = get_email_address()
+	filters = {"email_id": email}
 	exists = frappe.db.exists("Address", filters)
 	if exists:
 		address_doc = frappe.get_last_doc("Address", filters=filters)
@@ -227,7 +228,7 @@ def save_address(address: dict) -> str:
 			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
 			"address_type": "Billing",
 			"is_primary_address": 1,
-			"email_id": get_email_address(),
+			"email_id": email,
 		}
 	)
 	address_doc.save(ignore_permissions=True)

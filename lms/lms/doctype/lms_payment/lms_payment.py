@@ -5,9 +5,10 @@ import frappe
 from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
-from frappe.utils import add_days, cint, flt, get_email_address, get_email_addresses, nowdate
+from frappe.utils import add_days, cint, flt, get_email_address, nowdate
 from pypika import functions as fn
 
+from lms.lms.roles import get_email_addresses
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import get_lms_route
 
@@ -220,7 +221,7 @@ def send_mail(payment):
 
 	frappe.sendmail(
 		recipients=get_email_address(payment.member),
-		cc=get_email_addresses(instructors),
+		cc=list(get_email_addresses(instructors)),
 		subject=subject,
 		template=template if not custom_template else None,
 		content=content if custom_template else None,

@@ -15,6 +15,10 @@ permission_query_conditions hook that does nothing.
 import frappe
 from frappe.client import set_value
 
+from lms.lms.doctype.course_chapter.course_chapter import (
+	get_permission_query_conditions,
+	has_permission,
+)
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -89,10 +93,17 @@ class TestChapterAuthoringScope(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 
+	# Guests hold no DocPerm on Course Chapter (REST would hand them `owner`), so for them
+	# both layers are the hooks themselves.
 	def _listed(self, user):
+		if user == "Guest":
+			condition = self._as(user, lambda: get_permission_query_conditions(user))
+			return frappe.db.sql_list(f"select name from `tabCourse Chapter` where {condition or '1=1'}")
 		return self._as(user, lambda: frappe.get_list("Course Chapter", pluck="name", limit_page_length=0))
 
 	def _may(self, user, chapter, ptype):
+		if user == "Guest":
+			return self._as(user, lambda: has_permission(frappe.get_doc("Course Chapter", chapter), ptype))
 		return self._as(user, lambda: frappe.has_permission("Course Chapter", ptype, doc=chapter))
 
 	def _actors(self):
