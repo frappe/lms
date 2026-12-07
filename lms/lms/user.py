@@ -6,6 +6,7 @@ from frappe.core.doctype.user.user import get_signup_limit
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string
+from frappe.website.doctype.website_settings.website_settings import get_signup_roles
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
 from lms.lms.utils import get_country_code, get_lms_route
@@ -54,7 +55,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 	if frappe.db.get("User", {"email": email}):
 		return reply
 
-	default_role = frappe.get_website_settings("default_signup_role")
+	signup_roles = get_signup_roles()
 
 	# Concurrent signups deadlock on User insert (Frappe doesn't retry 1213); retry, and append roles pre-insert to keep it to one transaction.
 	for attempt in range(3):
@@ -74,8 +75,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 			)
 			user.flags.ignore_permissions = True
 			user.flags.ignore_password_policy = True
-			if default_role:
-				user.append_roles(default_role)
+			user.append_roles(*signup_roles)
 			user.insert()
 			break
 		except frappe.DuplicateEntryError:
