@@ -384,6 +384,8 @@ def example_copy_state(course: str, batch: str | None = None) -> dict:
 AI_COURSE_FIELDS = (
 	"title",
 	"short_introduction",
+	"category",
+	"description",
 	"ai_goal",
 	"ai_notes",
 	"key_ideas",
