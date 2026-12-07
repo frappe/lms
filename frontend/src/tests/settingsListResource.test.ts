@@ -363,7 +363,7 @@ describe('useSettingsListResource', () => {
 describe('useSettingsMethodResource', () => {
 	it('resets to the first page and refetches when the search changes', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 		})
 		expect(methodCalls.at(-1)).toMatchObject({ search: '', start: 0 })
@@ -384,7 +384,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('drops a response superseded by a newer request', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 		})
 
@@ -404,7 +404,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('flags hasNextPage from what the server actually returned', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})
@@ -420,7 +420,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('keeps the rows and the next page when a page fails', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})
@@ -443,7 +443,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('clears the old rows and Load More when a new search fails', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})
@@ -460,7 +460,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('asks for a page once when Load More is clicked twice', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.api.get_members',
+			method: 'lms.lms.user.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})

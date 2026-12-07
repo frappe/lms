@@ -2,7 +2,7 @@ import { createResource, toast } from 'frappe-ui'
 import type { DialogAction } from 'frappe-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
-import { bulkDeleteDocs } from '@/utils/bulkDelete'
+import { useBulkDeleteDocs } from '@/utils/bulkDelete'
 import { groupOf } from '@/utils/dashboard/filters'
 import type { LoadFailure } from '@/utils/loadError'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -146,6 +146,7 @@ export function useDashboardStudents<
 			: []
 	})
 
+	const bulkDeleteDocs = useBulkDeleteDocs(options.doctype)
 	const pending = shallowRef<Row[]>([])
 	const showRemoveDialog = ref<boolean>(false)
 	let clearSelection: (() => void) | null = null
@@ -173,13 +174,10 @@ export function useDashboardStudents<
 	const removeStudents = async (close: () => void): Promise<void> => {
 		const selected = pending.value
 		const { failed, firstError } = await bulkDeleteDocs(
-			options.doctype,
 			new Set(selected.map((row) => row.enrollment))
 		)
 		if (failed.length)
-			toast.error(
-				resourceErrorMessage(firstError, __('Could not remove student'))
-			)
+			toast.error(firstError || __('Could not remove student'))
 		const done = selected.filter((row) => !failed.includes(row.enrollment))
 		if (!done.length) return
 		close()

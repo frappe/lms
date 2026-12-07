@@ -17,7 +17,6 @@ STATE_CHANGING = [
 	api.delete_chapter,
 	api.delete_course,
 	api.delete_batch,
-	api.delete_documents,
 	api.delete_programming_exercise,
 	api.delete_category,
 	api.delete_evaluator_slot,

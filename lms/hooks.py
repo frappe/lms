@@ -231,7 +231,7 @@ doc_events = {
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
-		"validate": "lms.lms.user.validate_username_duplicates",
+		"validate": "lms.lms.user.set_username",
 		"before_insert": [
 			"lms.lms.user.add_lms_student_role",
 			"lms.lms.learner_access.set_learner_defaults",

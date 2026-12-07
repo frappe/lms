@@ -6,7 +6,6 @@ import secrets
 import shutil
 import tempfile
 import zipfile
-from datetime import date, datetime, timedelta
 
 import frappe
 from frappe import _
@@ -305,13 +304,13 @@ def build_course_zip(
 
 
 def write_course_json(zip_file, course):
-	zip_file.writestr("course.json", frappe_json_dumps(course.as_dict()))
+	zip_file.writestr("course.json", frappe.as_json(course.as_dict()))
 
 
 def write_chapters_json(zip_file, chapters):
 	for chapter in chapters:
 		chapter_data = chapter.as_dict()
-		chapter_json = frappe_json_dumps(chapter_data)
+		chapter_json = frappe.as_json(chapter_data)
 		safe_name = sanitize_string(chapter.name)
 		zip_file.writestr(f"chapters/{safe_name}.json", chapter_json)
 
@@ -319,24 +318,24 @@ def write_chapters_json(zip_file, chapters):
 def write_lessons_json(zip_file, lessons):
 	for lesson in lessons:
 		lesson_data = lesson.as_dict()
-		lesson_json = frappe_json_dumps(lesson_data)
+		lesson_json = frappe.as_json(lesson_data)
 		safe_name = sanitize_string(lesson.name)
 		zip_file.writestr(f"lessons/{safe_name}.json", lesson_json)
 
 
 def write_assessments_json(zip_file, assessments, questions, test_cases):
 	for question in questions:
-		question_json = frappe_json_dumps(question)
+		question_json = frappe.as_json(question)
 		safe_name = sanitize_string(question["name"])
 		zip_file.writestr(f"assessments/questions/{safe_name}.json", question_json)
 
 	for test_case in test_cases:
-		test_case_json = frappe_json_dumps(test_case)
+		test_case_json = frappe.as_json(test_case)
 		safe_name = sanitize_string(test_case["name"])
 		zip_file.writestr(f"assessments/test_cases/{safe_name}.json", test_case_json)
 
 	for assessment in assessments:
-		assessment_json = frappe_json_dumps(assessment)
+		assessment_json = frappe.as_json(assessment)
 		doctype = "_".join(assessment["doctype"].lower().split(" "))
 		safe_name = "_".join(sanitize_string(assessment["name"]).split(" "))
 		zip_file.writestr(f"assessments/{doctype}_{safe_name}.json", assessment_json)
@@ -384,7 +383,7 @@ def move_zip_to_private(tmp_path, zip_filename):
 
 
 def write_instructors_json(zip_file, instructors):
-	instructors_json = frappe_json_dumps(instructors)
+	instructors_json = frappe.as_json(instructors)
 	zip_file.writestr("instructors.json", instructors_json)
 
 
@@ -393,7 +392,7 @@ def write_evaluator_json(zip_file, evaluator):
 		return
 	evaluator_data = evaluator[0].as_dict()
 	evaluator_data["email"] = get_email_address(evaluator_data.evaluator)
-	evaluator_json = frappe_json_dumps(evaluator_data)
+	evaluator_json = frappe.as_json(evaluator_data)
 	zip_file.writestr("evaluator.json", evaluator_json)
 
 
@@ -431,17 +430,6 @@ def delete_file(file_path):
 			os.remove(file_path)
 	except Exception as e:
 		frappe.log_error(f"Error deleting exported file {file_path}: {e}")
-
-
-def frappe_json_dumps(data):
-	def default(obj):
-		try:
-			if isinstance(obj, (datetime | date | timedelta)):
-				return str(obj)
-		except Exception as e:
-			frappe.log_error(f"Error serializing object {obj}: {e}")
-
-	return json.dumps(data, indent=4, default=default)
 
 
 def get_uploaded_zip_path(file_url):

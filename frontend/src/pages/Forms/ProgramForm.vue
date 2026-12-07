@@ -263,6 +263,7 @@ import {
 	createDocumentResource,
 	createListResource,
 	Dialog,
+	dialog,
 	FormControl,
 	toast,
 } from 'frappe-ui'
@@ -275,7 +276,7 @@ import {
 	ListRows,
 	ListRow,
 } from 'frappe-ui/experimental'
-import { computed, inject, ref, watch, getCurrentInstance } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 
 import { Program, ProgramCourse, ProgramMember } from '@/types'
 import { openSettings } from '@/utils'
@@ -301,9 +302,6 @@ const member = ref<string>('')
 const showProgressDialog = ref(false)
 const dirty = ref(false)
 const user = inject<any>('$user')
-
-const app = getCurrentInstance()
-const { $dialog } = app!.appContext.config.globalProperties
 
 const props = withDefaults(
 	defineProps<{
@@ -647,7 +645,7 @@ const remove = (
 
 const deleteProgram = () => {
 	if (isNew.value || !canEdit.value) return
-	$dialog({
+	dialog.confirm({
 		title: __('Delete Program'),
 		message: __(
 			'Are you sure you want to delete this program? This action cannot be undone.'

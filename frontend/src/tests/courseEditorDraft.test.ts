@@ -50,6 +50,7 @@ vi.mock('frappe-ui', async () => {
 			state.outline = r
 			return r
 		},
+		BottomSheet: { render: () => null },
 		Button: {
 			name: 'Button',
 			setup:
@@ -90,9 +91,6 @@ vi.mock('@/components/CourseOutline.vue', async () => {
 		}),
 	}
 })
-vi.mock('@/components/BottomSheet.vue', () => ({
-	default: { render: () => null },
-}))
 vi.mock('@/components/SkeletonLoader.vue', () => ({
 	default: { render: () => null },
 }))

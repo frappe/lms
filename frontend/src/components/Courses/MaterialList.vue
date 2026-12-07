@@ -87,9 +87,15 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Button, call, LoadingIndicator, Progress, toast } from 'frappe-ui'
+import {
+	Button,
+	call,
+	dialog,
+	LoadingIndicator,
+	Progress,
+	toast,
+} from 'frappe-ui'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
-import { createDialog } from '@/utils/dialogs'
 import { getLmsRoute } from '@/utils/basePath'
 import { safeUrl } from '@/utils/safeUrl'
 import { sourceDetail, sourceKind, type MaterialSource } from '@/utils/aiCourse'
@@ -141,7 +147,7 @@ const tryAgain = async (source: MaterialSource) => {
 
 // Removing material changes what Lumi teaches from, so it asks first.
 const confirmRemove = (source: MaterialSource) =>
-	createDialog({
+	dialog.confirm({
 		title: __('Remove {0}?').format(source.title),
 		message: source.course
 			? __(

@@ -61,6 +61,7 @@ import {
 	Button,
 	call,
 	createDocumentResource,
+	dialog,
 	toast,
 	usePageMeta,
 	type FrappeResourceError,
@@ -107,8 +108,6 @@ import type {
 	StoredTestCase,
 } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import type { ExerciseLanguage } from '@/types'
-// @ts-expect-error utils/dialogs.js has no type declarations yet
-import { createDialog } from '@/utils/dialogs'
 
 type Exercise = {
 	name: string
@@ -516,7 +515,7 @@ const resetCode = () => {
 		applyReset()
 		return
 	}
-	createDialog({
+	dialog.confirm({
 		title: __('Start again?'),
 		message: __(
 			'This replaces what is in the editor with the starting code. Your run results are cleared too.'

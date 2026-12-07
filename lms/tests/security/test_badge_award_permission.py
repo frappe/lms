@@ -1,5 +1,8 @@
+import json
+
 import frappe
 
+from lms.lms.doctype.lms_badge.lms_badge import assign_badge
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -66,3 +69,35 @@ class TestBadgeAwardPermission(BaseTestUtils):
 		self.assertTrue(
 			frappe.db.exists("LMS Badge Assignment", {"badge": self.todo_badge, "member": self.student.name})
 		)
+
+	def test_only_badge_editors_assign_a_manual_badge(self):
+		"""Course Creators and Batch Evaluators could award any manual badge to anyone."""
+		badge = frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"Manual Badge {frappe.generate_hash(length=6)}",
+				"event": "Manual Assignment",
+				"reference_doctype": "User",
+				"user_field": "name",
+				"condition": json.dumps({"name": self.student.name}),
+				"image": "/assets/lms/images/badge.png",
+				"description": "Given by hand",
+				"enabled": 1,
+			}
+		).insert()
+		creator = self._create_user(
+			f"bawd-cc-{frappe.generate_hash(length=6)}@example.com", "Cy", "Creator", ["Course Creator"]
+		)
+		frappe.set_user(creator.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				assign_badge(badge.name)
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_doc(
+					{"doctype": "LMS Badge Assignment", "badge": badge.name, "member": self.student.name}
+				).insert()
+		finally:
+			frappe.set_user("Administrator")
+
+		self.assertEqual(assign_badge(badge.name), "success")
+		self.assertTrue(frappe.db.exists("LMS Badge Assignment", {"badge": badge.name}))

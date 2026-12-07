@@ -1113,15 +1113,14 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertEqual(row["status"], "upgrade")
 		self.assertEqual([p["name"] for p in row["linkable_payments"]], [cert])
 
-	def test_an_evaluator_without_payment_rights_gets_no_linkable_payments(self):
+	def test_an_evaluator_the_batch_does_not_tag_gets_no_preview(self):
+		"""The Batch Evaluator role alone used to reach every batch's learners and payments."""
 		evaluator = self._create_user(
 			f"bulk-qeval-{self.hash}@example.com", "Bulk", "Evaluator", ["Batch Evaluator"]
 		).name
-		student = self.students[4]
-		self._make_payment(student, doctype="LMS Batch", document=self.batch)
 		self._as(evaluator)
-		rows = self._preview([student], doctype="LMS Batch")["rows"]
-		self.assertEqual((rows[0]["status"], rows[0]["linkable_payments"]), ("ready", []))
+		with self.assertRaises(frappe.PermissionError):
+			self._preview([self.students[4]], doctype="LMS Batch")
 
 	def test_a_batch_preview_reports_seats_left_and_the_batch_price(self):
 		self._create_batch_enrollment(self.students[0], self.batch)

@@ -54,6 +54,7 @@ const {
 }))
 
 vi.mock('frappe-ui', () => ({
+	BottomSheet: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
 	usePageMeta: vi.fn(),
 }))
 

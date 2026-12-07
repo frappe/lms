@@ -7,7 +7,6 @@ import frappe
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, format_time, getdate, to_timedelta
 
-from lms.lms.api import set_member_roles
 from lms.lms.doctype.course_evaluator.course_evaluator import (
 	get_next_in_turn,
 	get_schedule,
@@ -15,6 +14,7 @@ from lms.lms.doctype.course_evaluator.course_evaluator import (
 	group_slots_by_display_date,
 )
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import set_member_roles
 
 EVALUATOR_NOWTIME = "lms.lms.doctype.course_evaluator.course_evaluator.nowtime"
 REQUEST_NOWTIME = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.nowtime"

@@ -24,6 +24,7 @@ vi.mock('frappe-ui', async () => {
 	const { reactive } = await import('vue')
 	const stub = (name: string) => ({ name, render: () => null })
 	return {
+		BottomSheet: stub('BottomSheet'),
 		createResource: (config: any) => {
 			const r: any = reactive({
 				data: null,

@@ -126,8 +126,10 @@ function removeAssessment(row: BatchAssessment): void {
 		draft.value = draft.value.filter((current) => current.name !== row.name)
 		return
 	}
-	// A batch row: removing it needs write on the batch, as adding it does.
-	call('frappe.client.delete', { doctype: 'LMS Assessment', name: row.name })
+	call('lms.lms.api.remove_batch_assessments', {
+		batch: props.batchName,
+		assessments: [row.name],
+	})
 		.then(() => assessments.reload())
 		.catch((error: { messages?: string[] }) => {
 			toast.error(error.messages?.[0] || __('Could not remove the assessment'))

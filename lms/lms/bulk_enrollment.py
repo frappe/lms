@@ -225,15 +225,7 @@ def parse_linked_payments(linked: dict | str | None) -> dict[str, str]:
 
 
 def can_enroll_others(doctype: str, docname: str) -> bool:
-	if doctype == "LMS Course":
-		return can_author_course(docname)
-	if doctype == "LMS Batch":
-		member = Member()
-		return member.is_moderator or member.is_evaluator or can_author_batch(docname)
-	return False
-
-
-def can_record_payments(doctype: str, docname: str) -> bool:
+	"""Whether the user may enroll others in, and record their payments for, this course or batch."""
 	if doctype == "LMS Course":
 		return can_author_course(docname)
 	if doctype == "LMS Batch":
@@ -345,7 +337,7 @@ def create_payment(
 		}
 	)
 	payment.flags.recorded_by_staff = True
-	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint authorised the caller with can_record_payments; LMS Payment has no DocPerm for instructors
+	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint authorised the caller with can_enroll_others; LMS Payment has no DocPerm for instructors
 	payment.insert(ignore_permissions=True)
 	return payment.name
 
@@ -361,7 +353,7 @@ def create_billing_address(member: str, billing_name: str, address: dict[str, st
 			"links": [{"link_doctype": "User", "link_name": member}],
 		}
 	)
-	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint authorised the caller with can_record_payments; instructors have no Address DocPerm
+	# nosemgrep: lms-unjustified-ignore-permissions - the endpoint authorised the caller with can_enroll_others; instructors have no Address DocPerm
 	doc.insert(ignore_permissions=True)
 	return doc.name
 
@@ -474,7 +466,7 @@ def attach_linkable_payments(
 	doctype: str, docname: str, purchased_certificate: bool, rows: list[dict], users: dict
 ) -> None:
 	kind = get_paid_kind(doctype, docname, purchased_certificate)
-	if not kind or not can_record_payments(doctype, docname):
+	if not kind or not can_enroll_others(doctype, docname):
 		return
 	candidates = [r for r in rows if r["status"] in ("ready", "upgrade")]
 	if not candidates:

@@ -57,7 +57,8 @@ onMounted(() => {
 })
 
 const certificates = createResource({
-	url: 'lms.lms.api.get_user_certificates',
+	url: 'lms.lms.profile.get_user_certificates',
+	method: 'GET',
 	params: {
 		username: props.profile.data?.username,
 	},

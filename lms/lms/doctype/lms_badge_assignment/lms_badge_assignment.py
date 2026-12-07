@@ -6,7 +6,6 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.doctype.lms_badge.lms_badge import eval_condition
-from lms.lms.roles import STAFF_ROLES, Member
 
 
 class LMSBadgeAssignment(Document):
@@ -31,13 +30,6 @@ class LMSBadgeAssignment(Document):
 	def validate(self):
 		self.validate_duplicate_badge_assignment()
 		self.validate_badge_criteria()
-		self.validate_owner()
-
-	def validate_owner(self):
-		event = frappe.db.get_value("LMS Badge", self.badge, "event")
-		if event == "Manual Assignment":
-			if not Member().has_role(*STAFF_ROLES):
-				frappe.throw(_("You must be an Admin to assign badges to users."))
 
 	def validate_duplicate_badge_assignment(self):
 		grant_only_once = frappe.db.get_value("LMS Badge", self.badge, "grant_only_once")

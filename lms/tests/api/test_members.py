@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import get_member, get_members
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import get_member, get_members
 
 MEMBERS_PAGE_LENGTH = 3
 
@@ -24,7 +24,7 @@ class TestGetMembers(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls._page_length_patch = patch("lms.lms.api.MEMBERS_PAGE_LENGTH", MEMBERS_PAGE_LENGTH)
+		cls._page_length_patch = patch("lms.lms.user.MEMBERS_PAGE_LENGTH", MEMBERS_PAGE_LENGTH)
 		cls._page_length_patch.start()
 		cls.addClassCleanup(cls._page_length_patch.stop)
 
@@ -114,7 +114,7 @@ class TestGetMember(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls._page_length_patch = patch("lms.lms.api.MEMBERS_PAGE_LENGTH", MEMBERS_PAGE_LENGTH)
+		cls._page_length_patch = patch("lms.lms.user.MEMBERS_PAGE_LENGTH", MEMBERS_PAGE_LENGTH)
 		cls._page_length_patch.start()
 		cls.addClassCleanup(cls._page_length_patch.stop)
 

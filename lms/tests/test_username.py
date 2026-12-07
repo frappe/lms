@@ -1,0 +1,26 @@
+import frappe
+
+from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import MIN_USERNAME_LENGTH
+
+
+class TestUsername(BaseTestUtils):
+	"""Usernames are public, so they never come from the email."""
+
+	def _new_user(self, first_name: str) -> str:
+		email = f"tom.smith.{frappe.generate_hash(length=6)}@example.com"
+		return self._create_user(email, first_name, None, ["LMS Student"]).username
+
+	def test_a_short_name_gets_a_padded_username_not_the_email(self):
+		first, second = self._new_user("Al"), self._new_user("Al")
+		for username in (first, second):
+			self.assertGreaterEqual(len(username), MIN_USERNAME_LENGTH)
+			self.assertTrue(username.startswith("al"))
+			self.assertNotIn("example", username)
+		self.assertNotEqual(first, second)
+
+	def test_a_taken_username_gets_a_number(self):
+		name = f"Rowan{frappe.generate_hash(length=4)}"
+		first, second = self._new_user(name), self._new_user(name)
+		self.assertEqual(first, name.lower())
+		self.assertEqual(second, f"{name.lower()}-1")

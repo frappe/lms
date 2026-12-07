@@ -37,8 +37,11 @@
 				</template>
 			</SwitchRow>
 
-			<BottomSheet v-model="showLessonDetails" :title="__('Lesson details')">
-				<div class="px-3 pb-5 pt-3">
+			<BottomSheet
+				v-model:open="showLessonDetails"
+				:title="__('Lesson details')"
+			>
+				<div class="px-5 pb-9 pt-3">
 					<SwitchRow
 						v-model="lesson.include_in_preview"
 						:label="__('Include in preview')"
@@ -113,7 +116,15 @@ import { redirectToLogin } from '@/utils/login'
 // The title textarea is `block` because a textarea is inline-block by default,
 // so it would sit on the parent's line box and carry its descender — 5px of
 // space under the title belonging to no rule and no gap.
-import { Badge, Button, call, createResource, toast, Tooltip } from 'frappe-ui'
+import {
+	Badge,
+	BottomSheet,
+	Button,
+	call,
+	createResource,
+	toast,
+	Tooltip,
+} from 'frappe-ui'
 import {
 	reactive,
 	computed,
@@ -136,7 +147,6 @@ import { convertBodyToBlocks as convertToJSON } from '@/utils/lessonMacros'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { hasVideoContent } from '@/utils/video'
 import BlockEditor from '@/components/BlockEditor.vue'
-import BottomSheet from '@/components/BottomSheet.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
 import { useScreenSize } from '@/utils/composables'
 import { useTelemetry } from '@framework/ui/telemetry/index'

@@ -114,7 +114,7 @@ useInertBackground(isMobile)
 // Tab is trapped because `aria-modal="true"` tells a screen reader the page
 // behind is not there but does not stop Tab reaching it: this page is last in
 // <body>, so Tab off its final stop wraps round into the page behind. The trap
-// lives in useFocusTrap, shared with BottomSheet.
+// lives in useFocusTrap.
 useEventListener(document, 'keydown', (e: KeyboardEvent) => {
 	if (!isMobile.value) return
 	if (e.key === 'Escape') {

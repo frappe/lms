@@ -25,7 +25,7 @@ Read and change these documents with `frappectl`. Use the app's own methods wher
 
 ## 1. Connect
 
-Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.utils.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. A Moderator or Batch Evaluator can also read the user's Learning roles with `method call lms.lms.utils.get_roles -F name=<user>`.
+Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.utils.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.api.get_user_info` shows the profile's own roles.
 
 The user needs a Learning role:
 
@@ -76,8 +76,8 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Price after a coupon | `method call lms.lms.utils.get_order_summary -F doctype="LMS Course" -F docname=<c> -F coupon=<code> -F country=<country>`. It refuses a free course or batch. |
 | Export a course | `method call lms.lms.api.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
 | Issue a certificate | `method call lms.lms.api.save_certificate_details` (one learner) or `generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
-| Add a member | `method call lms.lms.api.add_member -F email=<e> -F first_name=<n>` |
-| Set a member's roles | `method call lms.lms.api.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "Course Creator"]'`. Send every role they should keep: any left out is taken away. |
+| Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n>` |
+| Set a member's roles | `method call lms.lms.user.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "Course Creator"]'`. Send every role they should keep: any left out is taken away. |
 
 Courses, programs, lesson content, quizzes, assignments and exercises: `reference/courses.md`. Batches, live classes and certificates: `reference/batches.md`. Members and roles: `reference/people.md`.
 

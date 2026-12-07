@@ -94,7 +94,8 @@ const adminEvals = createResource({
 })
 
 const streakInfo = createResource({
-	url: 'lms.lms.api.get_streak_info',
+	url: 'lms.lms.profile.get_streak_info',
+	method: 'GET',
 	auto: true,
 })
 

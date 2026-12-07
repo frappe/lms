@@ -5,9 +5,9 @@ import frappe
 from frappe.core.doctype.user.user import change_password
 
 from lms.install import give_user_list_permission
-from lms.lms.api import add_member, delete_member, update_member
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import add_member, delete_member, update_member
 from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
 
 

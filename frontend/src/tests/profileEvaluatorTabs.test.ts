@@ -82,7 +82,7 @@ const setup = (viewer: SessionUser, username: string, roles: string[]) => {
 		reload: vi.fn(),
 	})
 	createResourceMock.mockImplementation((config: { url: string }) => {
-		if (config.url === 'lms.lms.api.get_profile_details') return profile
+		if (config.url === 'lms.lms.profile.get_profile_details') return profile
 		if (config.url === 'frappe.client.get_value') {
 			const lookup = reactive({ data: null, reload: vi.fn(), submit: vi.fn() })
 			lookup.submit.mockImplementation(

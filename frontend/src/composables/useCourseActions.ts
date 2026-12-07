@@ -1,24 +1,12 @@
-import { createResource, toast } from 'frappe-ui'
+import { createResource, dialog, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
-import { getCurrentInstance, inject } from 'vue'
+import { inject } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
 import { resourceErrorMessage } from '@/utils/resource'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
-
-interface DialogAction {
-	label: string
-	theme?: string
-	variant?: string
-	onClick: (context: { close: () => void }) => void | Promise<unknown>
-}
-type DialogFn = (options: {
-	title: string
-	message: string
-	actions: DialogAction[]
-}) => void
 
 type PublishResponse = {
 	__onload?: { quizzes_without_questions?: string[] }
@@ -41,8 +29,6 @@ export function useCourseActions(
 	const router = useRouter()
 	const { capture } = useTelemetry()
 	const user = inject<SessionUser>('$user')!
-	const { $dialog } = getCurrentInstance()!.appContext.config
-		.globalProperties as { $dialog: DialogFn }
 
 	const publish = createResource({
 		url: 'frappe.client.set_value',
@@ -81,7 +67,7 @@ export function useCourseActions(
 	}) as Resource<unknown>
 
 	function deleteCourse(): void {
-		$dialog({
+		dialog.confirm({
 			title: __('Delete course'),
 			message: __(
 				'Deleting the course also deletes its chapters, lessons and learner progress. This cannot be undone.'

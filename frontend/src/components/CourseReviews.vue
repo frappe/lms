@@ -64,7 +64,12 @@
 					data-testid="edit-review"
 					@click="showReviewModal = true"
 				/>
-				<ReviewStars :rating="review.rating" />
+				<Rating
+					:model-value="starBucket(review.rating)"
+					disabled
+					role="img"
+					:aria-label="__('{0} out of 5').format(starBucket(review.rating))"
+				/>
 				<div v-if="review.review" class="flex-1">
 					<p
 						class="text-p-base leading-6 text-ink-gray-8"
@@ -125,12 +130,11 @@
 </template>
 
 <script setup lang="ts">
-import { createResource, Button } from 'frappe-ui'
+import { createResource, Button, Rating } from 'frappe-ui'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import CourseReviewSummary from '@/components/CourseReviewSummary.vue'
-import ReviewStars from '@/components/ReviewStars.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { starBucket } from '@/utils/reviews'
 import { hasDoctypePermission, hasLmsRole } from '@/utils/doctypePermissions'

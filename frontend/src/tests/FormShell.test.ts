@@ -192,7 +192,7 @@ describe('FormShell', () => {
 		})
 
 		it('stays inert until the last overlay closes', () => {
-			// A BottomSheet opened inside a form wants the same thing; a naive
+			// A form opened over another wants the same thing; a naive
 			// remove-on-close from the inner one would wake the background while
 			// the form is still open.
 			const outer = mountShell(390)

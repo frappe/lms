@@ -10,7 +10,6 @@ import stat
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
-from datetime import timedelta
 from xml.dom.minidom import parseString
 
 import frappe
@@ -24,13 +23,9 @@ from frappe.query_builder.functions import Cast_
 from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations, get_user_lang
 from frappe.utils import (
-	add_days,
 	cint,
 	cstr,
-	date_diff,
 	flt,
-	format_date,
-	get_datetime,
 	get_email_address,
 	get_email_addresses,
 	get_fullname,
@@ -41,7 +36,6 @@ from frappe.utils import (
 	get_user_by_email,
 	get_user_display_id,
 	getdate,
-	now,
 	strip_html,
 )
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
@@ -54,7 +48,6 @@ from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.access.course import can_author_course
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
-	can_record_payments,
 	enroll_each,
 	get_paid_kind,
 	get_preview,
@@ -77,8 +70,7 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
-from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.people import forget_evaluator, is_grader
+from lms.lms.people import is_grader
 from lms.lms.pricing import get_primary_currency
 from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
@@ -103,7 +95,6 @@ from lms.lms.utils import (
 	hide_user_emails,
 	prepare_inline_images,
 	resolve_page_length,
-	resolve_user,
 )
 
 
@@ -1763,89 +1754,6 @@ def update_chapter_index(chapter: str, course: str, idx: int):
 		frappe.db.set_value("Chapter Reference", {"chapter": chapter_name, "parent": course}, "idx", i + 1)
 
 
-# Matches SETTINGS_PAGE_LENGTH in the frontend, which pages `start` by this.
-MEMBERS_PAGE_LENGTH = 13
-
-MEMBER_FIELDS = ["name", "email", "full_name", "user_image", "username", "last_active"]
-
-
-def member_roles(member: str) -> list[str]:
-	roles = frappe.get_all(
-		"Has Role",
-		{
-			"parent": member,
-			"parenttype": "User",
-		},
-		pluck="role",
-	)
-	return [role for role in LMS_ROLES if role in roles]
-
-
-@frappe.whitelist()
-def get_member(member: str):
-	"""One member by exact name, for the member edit form.
-
-	get_members is a paginated search that also hides disabled users, so it
-	cannot answer "give me this one row": a member past the first page, or a
-	disabled one, came back empty and left the form unable to save.
-	"""
-	frappe.only_for(MODERATOR_ROLES)
-
-	if not isinstance(member, str):
-		frappe.throw(_("Invalid member."), frappe.ValidationError)
-
-	member = member.strip()
-	if not member or member in ["Administrator", "Guest"]:
-		frappe.throw(_("Invalid member."), frappe.ValidationError)
-
-	row = frappe.db.get_value("User", member, MEMBER_FIELDS, as_dict=True)
-	if not row:
-		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
-
-	row.roles = member_roles(row.name)
-	return row
-
-
-@frappe.whitelist()
-def get_members(start: int = 0, search: str = None, role: str = "All", limit_page_length: int | str = None):
-	frappe.only_for(MODERATOR_ROLES)
-
-	if not isinstance(role, str) or role not in ("All", *LMS_ROLES):
-		frappe.throw(_("Invalid role filter."), frappe.ValidationError)
-	if search is not None and not isinstance(search, str):
-		frappe.throw(_("Invalid search query."), frappe.ValidationError)
-
-	filters = [
-		["enabled", "=", 1],
-		["name", "not in", ["Administrator", "Guest"]],
-	]
-	or_filters = {}
-
-	if role != "All":
-		role_users = frappe.get_all("Has Role", {"role": role, "parenttype": "User"}, pluck="parent")
-		if not role_users:
-			return []
-		filters.append(["name", "in", role_users])
-
-	if search:
-		or_filters["full_name"] = ["like", f"%{search}%"]
-		or_filters["email"] = ["like", f"%{search}%"]
-
-	members = frappe.get_all(
-		"User",
-		filters=filters,
-		fields=MEMBER_FIELDS,
-		or_filters=or_filters,
-		page_length=resolve_page_length(limit_page_length, default=MEMBERS_PAGE_LENGTH),
-		start=start,
-	)
-
-	for member in members:
-		member.roles = member_roles(member.name)
-
-	return members
-
-
 def check_app_permission():
 	"""Check if the user has permission to access the app."""
 	if frappe.session.user == "Administrator":
@@ -2018,16 +1926,11 @@ def save_certificate_details(
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_documents(doctype: str, documents: list):
-	frappe.only_for(MODERATOR_ROLES)
-	meta = frappe.get_meta(doctype)
-	non_lms_allowed = ["Payment Gateway", "Email Template"]
-	if meta.module != "LMS" and doctype not in non_lms_allowed:
-		frappe.throw(_("Deletion not allowed for {0}").format(doctype))
-	for doc in documents:
-		if not isinstance(doc, str) or not doc.strip():
-			frappe.throw(_("Invalid document name"))
-		frappe.delete_doc(doctype, doc)
+def remove_batch_assessments(batch: str, assessments: list):
+	"""Drop assessment rows through the batch's own save, so its permissions and validate decide."""
+	doc = frappe.get_doc("LMS Batch", batch)
+	doc.set("assessment", [row for row in doc.assessment if row.name not in assessments])
+	doc.save()
 
 
 @frappe.whitelist()
@@ -2628,126 +2531,6 @@ def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int):
 
 
 @frappe.whitelist()
-def get_heatmap_data(member: str, base_days: int = 200):
-	"""A learner's activity by day. For the learner, a Moderator, or staff of a
-	course or batch the learner is in; a role alone reaches nobody."""
-	from lms.lms.access.submission import can_view_member_activity
-
-	# The whitelist's type hints refuse a non-string member before this runs.
-	member = resolve_user(member)
-	if not can_view_member_activity(member):
-		frappe.throw(_("You do not have permission to access heatmap data."), frappe.PermissionError)
-
-	base_date, start_date, number_of_days, days = calculate_date_ranges(cint(base_days))
-	date_count = initialize_date_count(days)
-
-	lesson_completions, quiz_submissions, assignment_submissions = fetch_activity_data(member, start_date)
-	count_dates(lesson_completions, date_count)
-	count_dates(quiz_submissions, date_count)
-	count_dates(assignment_submissions, date_count)
-
-	heatmap_data, labels, total_activities, weeks = prepare_heatmap_data(
-		start_date, number_of_days, date_count
-	)
-
-	return {
-		"heatmap_data": heatmap_data,
-		"labels": labels,
-		"total_activities": total_activities,
-		"weeks": weeks,
-	}
-
-
-def calculate_date_ranges(base_days: int):
-	today = format_date(now(), "YYYY-MM-dd")
-	day_today = get_datetime(today).strftime("%w")
-	padding_end = 6 - cint(day_today)
-
-	base_date = add_days(today, -base_days)
-	day_of_base_date = cint(get_datetime(base_date).strftime("%w"))
-	start_date = add_days(base_date, -day_of_base_date)
-	number_of_days = base_days + day_of_base_date + padding_end
-	days = [add_days(start_date, i) for i in range(number_of_days + 1)]
-
-	return base_date, start_date, number_of_days, days
-
-
-def initialize_date_count(days: list):
-	return {format_date(day, "YYYY-MM-dd"): 0 for day in days}
-
-
-def fetch_activity_data(member: str, start_date: str):
-	lesson_completions = frappe.get_all(
-		"LMS Course Progress",
-		fields=["creation"],
-		filters={"member": member, "creation": [">=", start_date], "status": "Complete"},
-	)
-
-	quiz_submissions = frappe.get_all(
-		"LMS Quiz Submission",
-		fields=["creation"],
-		filters={"member": member, "creation": [">=", start_date]},
-	)
-
-	assignment_submissions = frappe.get_all(
-		"LMS Assignment Submission",
-		fields=["creation"],
-		filters={"member": member, "creation": [">=", start_date]},
-	)
-
-	return lesson_completions, quiz_submissions, assignment_submissions
-
-
-def count_dates(data: list, date_count: dict):
-	for entry in data:
-		date_value = format_date(entry.creation, "YYYY-MM-dd")
-		if date_value in date_count:
-			date_count[date_value] += 1
-
-
-def prepare_heatmap_data(start_date: str, number_of_days: int, date_count: dict):
-	days_of_week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-	heatmap_data = {day: [] for day in days_of_week}
-	week_count = -(number_of_days // -7)
-	labels = [None] * week_count
-	last_seen_month = None
-	sorted_dates = sorted(date_count.keys())
-
-	for date_value in sorted_dates:
-		activity_count = date_count[date_value]
-		day_of_week = get_datetime(date_value).strftime("%a")
-		current_month = get_datetime(date_value).strftime("%b")
-		column_index = get_week_difference(start_date, date_value)
-
-		if 0 <= column_index < week_count:
-			heatmap_data[day_of_week].append(
-				{
-					"date": date_value,
-					"count": activity_count,
-					"label": f"{activity_count} activities on {format_date(date_value, 'dd MMM')}",
-				}
-			)
-
-			if last_seen_month != current_month:
-				labels[column_index] = current_month
-				last_seen_month = current_month
-
-	for index, label in enumerate(labels):
-		if not label:
-			labels[index] = ""
-
-	formatted_heatmap_data = [{"name": day, "data": heatmap_data[day]} for day in days_of_week]
-
-	total_activities = sum(date_count.values())
-	return formatted_heatmap_data, labels, total_activities, week_count
-
-
-def get_week_difference(start_date: str, current_date: str) -> int:
-	diff_in_days = date_diff(current_date, start_date)
-	return diff_in_days // 7
-
-
-@frappe.whitelist()
 def get_notifications(filters: dict = None):
 	filters = frappe._dict(filters or {})
 	# Always scoped to the session user. No IDOR surface; only an optional read flag from the client is honoured.
@@ -2971,158 +2754,6 @@ def get_certification_details(course: str) -> dict:
 		"evaluator": evaluator if evaluator == frappe.session.user else None,
 		"certificate": certificate,
 	}
-
-
-MEMBER_PROFILE_FIELDS = ("first_name", "last_name", "username", "phone", "mobile_no", "location", "bio")
-
-
-@frappe.whitelist(methods=["POST"])
-def add_member(
-	email: str,
-	first_name: str | None = None,
-	last_name: str | None = None,
-	profile: dict | str | None = None,
-) -> dict:
-	"""Add a learner from the members screens. Moderators have no create on User,
-	so this is the one way in, and it gives no role but LMS Student. The profile is
-	saved in the same request, so a failed save adds nobody."""
-	frappe.only_for(MODERATOR_ROLES)
-	# Lowercased as User emails are, so the duplicate check below matches them.
-	email = (email or "").strip().lower()
-	# validate_email_address returns every valid address it finds, joined by
-	# commas, so a list of addresses would pass a plain truth check.
-	if "," in email or frappe.utils.validate_email_address(email) != email:
-		frappe.throw(_("Enter a valid email address."))
-	if get_user_by_email(email):
-		frappe.throw(_("{0} is already a member.").format(frappe.bold(email)), frappe.DuplicateEntryError)
-
-	user = frappe.get_doc(
-		{
-			"doctype": "User",
-			"email": email,
-			"first_name": (first_name or "").strip() or None,
-			"last_name": (last_name or "").strip() or None,
-		}
-	)
-	set_member_profile(user, profile)
-	# nosemgrep: lms-unjustified-ignore-permissions - Moderators add members here only; the user gets only LMS Student
-	user.insert(ignore_permissions=True)
-	return {"name": user.name, "email": user.email, "full_name": user.full_name}
-
-
-@frappe.whitelist(methods=["POST"])
-def update_member(member: str, profile: dict | str) -> dict:
-	"""Save the profile fields the members screen edits. Email, password and the
-	rest of the account stay out of reach; roles go through save_role."""
-	frappe.only_for(MODERATOR_ROLES)
-	if (
-		not isinstance(member, str)
-		or member in ("Administrator", "Guest")
-		or not frappe.db.exists("User", member)
-	):
-		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
-	check_can_manage_member(member)
-
-	user = frappe.get_doc("User", member)
-	set_member_profile(user, profile)
-	# nosemgrep: lms-unjustified-ignore-permissions - Moderators edit only the profile fields above, never a System Manager's
-	user.save(ignore_permissions=True)
-	return {"name": user.name, "full_name": user.full_name}
-
-
-def set_member_profile(user, profile: dict | str | None):
-	"""Copy only the profile fields onto the user; the rest of the account stays as it is."""
-	profile = frappe.parse_json(profile) or {}
-	user.update({field: profile[field] for field in MEMBER_PROFILE_FIELDS if field in profile})
-	user.bio = sanitize_rich_text(user.bio)
-
-
-def check_can_manage_member(member: str):
-	"""Only a System Manager changes or deletes a System Manager's account."""
-	if is_site_administrator(member) and not is_site_administrator():
-		frappe.throw(_("Only a System Manager can change this account."), frappe.PermissionError)
-
-
-@frappe.whitelist(methods=["POST"])
-def set_member_roles(member: str, roles: list[str]) -> list[str]:
-	"""Make `member`'s LMS roles exactly `roles` and return the roles they now hold.
-
-	Moderators only; a System Manager's roles only by a System Manager. All or nothing:
-	one request, one transaction.
-	"""
-	frappe.only_for(MODERATOR_ROLES)
-	if (
-		not isinstance(member, str)
-		or member in ("Administrator", "Guest")
-		or not frappe.db.exists("User", member)
-	):
-		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
-	wanted = set(roles)
-	if not wanted <= set(LMS_ROLES):
-		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
-	check_can_manage_member(member)
-
-	held = set(Member(member).lms_roles)
-	if (Role.EVALUATOR in wanted) != (Role.EVALUATOR in held):
-		set_course_evaluator(member, Role.EVALUATOR in wanted)
-	others = [Role(role) for role in LMS_ROLES if role != Role.EVALUATOR]
-	Member(member).grant(*[role for role in others if role in wanted])
-	Member(member).revoke(*[role for role in others if role not in wanted])
-	return Member(member).lms_roles
-
-
-def set_course_evaluator(user: str, enabled: bool) -> None:
-	"""Being an evaluator is having a Course Evaluator record, which grants and revokes the role."""
-	if not enabled:
-		frappe.db.savepoint("remove_evaluator")
-		try:
-			frappe.delete_doc("Course Evaluator", user)
-		except (frappe.DoesNotExistError, frappe.LinkExistsError):
-			# Courses, batches or certificates still name them: keep the record as history.
-			frappe.db.rollback(save_point="remove_evaluator")
-		Member(user).revoke(Role.EVALUATOR)
-		# The rollback undid on_trash's move of the default evaluator fields.
-		forget_evaluator(user)
-		return
-
-	evaluator = frappe.new_doc("Course Evaluator")
-	evaluator.evaluator = user
-	frappe.db.savepoint("save_evaluator")
-	try:
-		evaluator.insert()
-	except frappe.DuplicateEntryError:
-		# The record exists (its name is the evaluator); make sure the role does too.
-		frappe.db.rollback(save_point="save_evaluator")
-		Member(user).grant(Role.EVALUATOR)
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_member(user: str):
-	frappe.only_for(MODERATOR_ROLES)
-	if not isinstance(user, str):
-		frappe.throw(_("user must be a string"))
-	if user in ("Administrator", "Guest", frappe.session.user):
-		frappe.throw(_("This user cannot be deleted."), frappe.PermissionError)
-	if not frappe.db.exists("User", user):
-		frappe.throw(_("User {0} does not exist.").format(user))
-	check_can_manage_member(user)
-	frappe.delete_doc("User", user, ignore_permissions=True)
-	frappe.clear_cache(user=user)
-	return True
-
-
-@frappe.whitelist(methods=["POST"])
-def capture_user_persona(responses: str):
-	frappe.only_for("System Manager")
-	data = frappe.parse_json(responses)
-	data = json.dumps(data)
-	response = frappe.integrations.utils.make_post_request(
-		"https://school.frappe.io/api/method/capture-persona",
-		data={"response": data},
-	)
-	if response.get("message").get("name"):
-		frappe.db.set_single_value("LMS Settings", "persona_captured", True)
-	return response
 
 
 @frappe.whitelist()
@@ -3580,137 +3211,6 @@ def get_pwa_manifest():
 	return Response(json.dumps(manifest), status=200, content_type="application/manifest+json")
 
 
-@frappe.whitelist()
-def get_profile_details(username: str):
-	if not isinstance(username, str) or not username.strip():
-		frappe.throw(_("Username is required."))
-	username = username.strip()
-
-	details = frappe.db.get_value(
-		"User",
-		{"username": username},
-		[
-			"first_name",
-			"last_name",
-			"full_name",
-			"name",
-			"username",
-			"user_image",
-			"bio",
-			"headline",
-			"language",
-			"cover_image",
-			"open_to",
-			"linkedin",
-			"github",
-			"twitter",
-		],
-		as_dict=True,
-	)
-	# Every user created through the LMS picks up `LMS Student` from the
-	# before_insert hook, but users made in Desk, by Data Import or by another
-	# app do not. They must still be able to open their own profile. Viewing
-	# anyone else's still requires an LMS role, and that refusal comes before
-	# the not-found check so a caller without one can't use the difference
-	# between the two errors to enumerate usernames.
-	is_own_profile = bool(details) and details.name == frappe.session.user
-	if not is_own_profile and not Member().has_lms_role:
-		frappe.throw(
-			_("User does not have permission to access this user's profile details."), frappe.PermissionError
-		)
-
-	if not details:
-		frappe.throw(_("User {0} not found").format(username), frappe.DoesNotExistError)
-
-	roles = frappe.get_roles(details.name)
-	if not is_own_profile and not Member().is_moderator:
-		roles = [role for role in roles if role in LMS_ROLES]
-	details.roles = roles
-	hide_user_emails([details], "name")
-	return details
-
-
-@frappe.whitelist()
-def get_streak_info():
-	all_dates = fetch_activity_dates(frappe.session.user)
-	streak, longest_streak = calculate_streaks(all_dates)
-	current_streak = calculate_current_streak(all_dates, streak)
-
-	return {
-		"current_streak": current_streak,
-		"longest_streak": longest_streak,
-	}
-
-
-def fetch_activity_dates(user: str):
-	doctypes = [
-		"LMS Course Progress",
-		"LMS Quiz Submission",
-		"LMS Assignment Submission",
-		"LMS Programming Exercise Submission",
-	]
-
-	all_dates = []
-	for dt in doctypes:
-		all_dates.extend(frappe.get_all(dt, {"member": user}, pluck="creation"))
-	all_dates.extend(_ai_lesson_activity_dates(user))
-
-	return sorted({d.date() if hasattr(d, "date") else d for d in all_dates})
-
-
-def _ai_lesson_activity_dates(user: str) -> list:
-	"""A lesson with Lumi or a role-play is a day of learning before the lesson is complete. One row
-	stands for a lesson and is reused on a retry, so its last touch is the day that counts; the
-	course authors' own student view is not learning."""
-	from lms.lms.student_view import STAFF_MEMBER_TYPE
-
-	staff = frappe.get_all("LMS Enrollment", {"member": user, "member_type": STAFF_MEMBER_TYPE}, pluck="name")
-	filters = {"member": user}
-	if staff:
-		filters["enrollment"] = ["not in", staff]
-	return frappe.get_all("LMS Lesson Evidence", filters, pluck="modified")
-
-
-def calculate_streaks(all_dates: list):
-	streak = 0
-	longest_streak = 0
-	prev_day = None
-
-	for d in all_dates:
-		if d.weekday() in (5, 6):
-			continue
-
-		if prev_day:
-			expected = prev_day + timedelta(days=1)
-			while expected.weekday() in (5, 6):
-				expected += timedelta(days=1)
-
-			streak = streak + 1 if d == expected else 1
-		else:
-			streak = 1
-
-		longest_streak = max(longest_streak, streak)
-		prev_day = d
-
-	return streak, longest_streak
-
-
-def calculate_current_streak(all_dates: list, streak: int):
-	if not all_dates:
-		return 0
-
-	last_date = all_dates[-1]
-	today = getdate()
-
-	ref_day = today
-	while ref_day.weekday() in (5, 6):
-		ref_day -= timedelta(days=1)
-
-	if last_date == ref_day or last_date == ref_day - timedelta(days=1):
-		return streak
-	return 0
-
-
 def can_start_live_class(batch: str) -> bool:
 	"""Who sees a class's start link: the staff the Start button is shown to."""
 	from lms.lms.access.batch import can_author_batch
@@ -3766,7 +3266,7 @@ def add_students_to_batch(
 
 	has_payments = payment_details is not None or linked_payments is not None
 	if has_payments:
-		if not can_record_payments("LMS Batch", batch):
+		if not can_enroll_others("LMS Batch", batch):
 			frappe.throw(_("You cannot record payments for this batch."), frappe.PermissionError)
 		if get_paid_kind("LMS Batch", batch) != "batch":
 			frappe.throw(_("Payments can only be recorded for a paid batch."))
@@ -3793,8 +3293,7 @@ def add_students_to_batch(
 	return {"added": outcomes.get("added", []), "errors": errors}
 
 
-# Level-1 fields on LMS Enrollment that a course author sets here: can_enroll_others and
-# can_record_payments above authorised them for this course, which no DocPerm role can say.
+# Level-1 fields on LMS Enrollment that a course author sets here: can_enroll_others above authorised them for this course, which no DocPerm role can say.
 ENROLLMENT_PURCHASE_FIELDS = ("purchased_certificate", "payment")
 
 
@@ -3834,8 +3333,6 @@ def enroll_students_in_course(
 		)
 	has_payments = payment_details is not None or linked_payments is not None
 	if has_payments:
-		if not can_record_payments("LMS Course", course):
-			frappe.throw(_("You cannot record payments for this course."), frappe.PermissionError)
 		if kind is None:
 			frappe.throw(_("Payments can only be recorded for a paid course or a purchased certificate."))
 
@@ -4643,44 +4140,6 @@ def get_assessment_from_lesson(course: str, assessment_type: str):
 					assessments.append(assessment_name)
 
 	return assessments
-
-
-@frappe.whitelist()
-def get_badges(member: str):
-	"""`member` is a User name or a username: profile pages only know the username."""
-	if not Member().has_lms_role:
-		frappe.throw(_("You do not have permission to access badges."), frappe.PermissionError)
-	if not isinstance(member, str):
-		frappe.throw(_("Member must be a string."))
-
-	member = resolve_user(member)
-	if not member:
-		return []
-
-	badges = frappe.get_all(
-		"LMS Badge Assignment",
-		{"member": member},
-		["name", "member", "badge", "badge_image", "badge_description", "issued_on"],
-	)
-
-	return hide_user_emails(badges, "member")
-
-
-@frappe.whitelist()
-def get_user_certificates(username: str) -> list:
-	"""A profile's certificates, looked up by username so the page needs no email."""
-	if not isinstance(username, str):
-		frappe.throw(_("Username must be a string."))
-
-	member = frappe.db.get_value("User", {"username": username}, "name")
-	if not member:
-		return []
-
-	return frappe.get_list(
-		"LMS Certificate",
-		filters={"member": member},
-		fields=["name", "course_title", "batch_title", "issue_date", "template"],
-	)
 
 
 @frappe.whitelist(methods=["POST"])

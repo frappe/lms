@@ -1,48 +1,56 @@
-import { call, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast, useCall } from 'frappe-ui'
 import { computed, nextTick, ref } from 'vue'
 
 interface BulkDeleteResult {
 	deleted: number
 	failed: string[]
-	firstError?: FrappeResourceError
+	firstError?: string
 }
 
-// Frappe puts the readable half of a server error in `messages`; `message` carries
-// a network or client failure.
-function deleteErrorMessage(error: FrappeResourceError | undefined): string {
-	return error?.messages?.[0] || error?.message || String(error)
+interface BulkDeleteResponse {
+	deleted: string[]
+	failed: { name: string; error: string }[]
 }
 
-// One request per row, all in flight together, so the caller refetches once; a
-// list resource's own `delete` refetches inside every success. Settled, not
-// all: one rejection would take the reload.
-export async function bulkDeleteDocs(
-	doctype: string,
-	selections: Set<string>
-): Promise<BulkDeleteResult> {
-	const names = Array.from(selections)
-	if (!names.length) return { deleted: 0, failed: [] }
+// Above Frappe's bulk_operation_async_threshold (default 20) the endpoint only
+// queues a job, so a run goes in chunks of that size.
+const CHUNK_SIZE = 20
 
-	const results = await Promise.allSettled(
-		names.map((name) => call('frappe.client.delete', { doctype, name }))
-	)
-
-	const failed: string[] = []
-	let firstError: FrappeResourceError | undefined
-	results.forEach((result, index) => {
-		const name = names[index]
-		if (name === undefined) return
-		if (result.status === 'rejected') {
-			failed.push(name)
-			firstError = firstError ?? (result.reason as FrappeResourceError)
-			console.error(`Error deleting ${doctype}:`, result.reason)
-			return
-		}
-		selections.delete(name)
+// One request per chunk, in turn: useCall drops an earlier request a later one
+// overlaps. The caller refetches once after the whole run.
+export function useBulkDeleteDocs(doctype: string) {
+	const request = useCall<BulkDeleteResponse, { names: string[] }>({
+		url: `/api/v2/document/${encodeURIComponent(doctype)}/bulk_delete`,
+		method: 'POST',
+		immediate: false,
 	})
 
-	return { deleted: names.length - failed.length, failed, firstError }
+	return async (selections: Set<string>): Promise<BulkDeleteResult> => {
+		const names = Array.from(selections)
+		const failed: string[] = []
+		let firstError: string | undefined
+		for (let start = 0; start < names.length; start += CHUNK_SIZE) {
+			const chunk = names.slice(start, start + CHUNK_SIZE)
+			try {
+				const response = await request.submit({ names: chunk })
+				// A site with a lower threshold gets only a queued job's id back.
+				if (!response?.deleted)
+					throw new Error(
+						__('The server queued this deletion. Refresh to see the result.')
+					)
+				response.deleted.forEach((name) => selections.delete(name))
+				for (const row of response.failed) {
+					failed.push(row.name)
+					firstError ??= row.error
+				}
+			} catch (error) {
+				console.error(`Error deleting ${doctype}:`, error)
+				failed.push(...chunk)
+				firstError ??= (error as Error).message
+			}
+		}
+		return { deleted: names.length - failed.length, failed, firstError }
+	}
 }
 
 export interface BulkDeleteOutcome {
@@ -76,6 +84,7 @@ export function useBulkDeleteAction(
 	// Not the native `disabled` attribute: that blurs the element it is set on,
 	// and the banner is where the keyboard already is.
 	const deleting = ref(false)
+	const bulkDeleteDocs = useBulkDeleteDocs(doctype)
 
 	// The trigger renders as its icon alone and frappe-ui reads `label` into
 	// `aria-label`, so the in-flight state reaches everyone else through here. A
@@ -99,7 +108,7 @@ export function useBulkDeleteAction(
 		deleting.value = true
 		let result: BulkDeleteResult
 		try {
-			result = await bulkDeleteDocs(doctype, selections)
+			result = await bulkDeleteDocs(selections)
 		} finally {
 			deleting.value = false
 		}
@@ -122,7 +131,7 @@ export function useBulkDeleteAction(
 			deleted,
 			failed: failed.length,
 			total,
-			error: deleteErrorMessage(firstError),
+			error: firstError ?? '',
 		}
 
 		// Errors here ask the moderator to decide what to do next, and there is no

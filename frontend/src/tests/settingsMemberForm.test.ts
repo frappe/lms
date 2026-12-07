@@ -51,9 +51,9 @@ vi.mock('@/components/Settings/Members/members', () => ({
 	noRoles: () => ({ student: false }),
 	rolesFrom: () => ({}),
 	setMemberRoles: (member: string, roles: Record<string, boolean>) =>
-		callMock('lms.lms.api.set_member_roles', { member, roles: { ...roles } }),
+		callMock('lms.lms.user.set_member_roles', { member, roles: { ...roles } }),
 	setNewMemberRoles: (member: string, roles: Record<string, boolean>) =>
-		callMock('lms.lms.api.set_member_roles', {
+		callMock('lms.lms.user.set_member_roles', {
 			member,
 			roles: { ...roles },
 			creating: true,
@@ -114,7 +114,7 @@ describe('Settings member form', () => {
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledTimes(1)
-		expect(callMock).toHaveBeenCalledWith('lms.lms.api.add_member', {
+		expect(callMock).toHaveBeenCalledWith('lms.lms.user.add_member', {
 			email: 'ada@example.com',
 			first_name: 'Ada',
 			last_name: 'Lovelace',
@@ -153,21 +153,21 @@ describe('Settings member form', () => {
 
 		const methods = callMock.mock.calls.map(([method]) => method)
 		expect(methods).toEqual([
-			'lms.lms.api.add_member',
-			'lms.lms.api.set_member_roles',
-			'lms.lms.api.update_member',
-			'lms.lms.api.set_member_roles',
+			'lms.lms.user.add_member',
+			'lms.lms.user.set_member_roles',
+			'lms.lms.user.update_member',
+			'lms.lms.user.set_member_roles',
 		])
 		// The refused call moved no baseline, so the retry sends the roles again,
 		// still as a new member's.
 		expect(callMock).toHaveBeenNthCalledWith(
 			4,
-			'lms.lms.api.set_member_roles',
+			'lms.lms.user.set_member_roles',
 			{ member: 'ada@example.com', roles: { student: true }, creating: true }
 		)
 		expect(callMock).toHaveBeenNthCalledWith(
 			3,
-			'lms.lms.api.update_member',
+			'lms.lms.user.update_member',
 			expect.objectContaining({ member: 'ada@example.com' })
 		)
 		expect(w.emitted('back')).toHaveLength(1)
@@ -206,14 +206,14 @@ describe('Settings member form', () => {
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledWith(
-			'lms.lms.api.update_member',
+			'lms.lms.user.update_member',
 			expect.objectContaining({
 				member: 'ada@example.com',
 				profile: expect.objectContaining({ last_name: 'King' }),
 			})
 		)
 		expect(callMock).not.toHaveBeenCalledWith(
-			'lms.lms.api.add_member',
+			'lms.lms.user.add_member',
 			expect.anything()
 		)
 		expect(record.save).not.toHaveBeenCalled()

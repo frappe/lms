@@ -89,26 +89,27 @@
 			</div>
 		</aside>
 
-		<BottomSheet v-if="isCompact" v-model="showChapters">
-			<template #header>
-				<CourseChaptersHeader
-					class="flex-1"
-					:count="outline.data?.length"
-					@add-chapter="openAddChapter"
-					@upload-scorm="openScormUpload"
-				/>
-			</template>
-			<CourseOutline
-				v-if="props.course?.data"
-				:courseName="props.course.data.name"
-				:allowEdit="true"
-				:inlineSelect="true"
-				:selectedLessonNumber="selected?.number"
-				@select-lesson="onSelectLesson"
-				@lesson-deleted="onLessonDeleted"
-				@chapter-deleted="onChapterDeleted"
-				@add-lesson="onAddLesson"
+		<BottomSheet v-if="isCompact" v-model:open="showChapters">
+			<CourseChaptersHeader
+				class="sticky top-0 z-10 bg-surface-base px-5 pb-3 pt-1"
+				:count="outline.data?.length"
+				@add-chapter="openAddChapter"
+				@upload-scorm="openScormUpload"
 			/>
+			<!-- Dragging a lesson must reorder it, not swipe the sheet shut. -->
+			<div data-no-sheet-drag class="px-2 pb-4">
+				<CourseOutline
+					v-if="props.course?.data"
+					:courseName="props.course.data.name"
+					:allowEdit="true"
+					:inlineSelect="true"
+					:selectedLessonNumber="selected?.number"
+					@select-lesson="onSelectLesson"
+					@lesson-deleted="onLessonDeleted"
+					@chapter-deleted="onChapterDeleted"
+					@add-lesson="onAddLesson"
+				/>
+			</div>
 		</BottomSheet>
 
 		<ScormUploadDialog
@@ -129,7 +130,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, createResource } from 'frappe-ui'
+import { BottomSheet, Button, createResource } from 'frappe-ui'
 import { useSidebar } from '@/stores/sidebar'
 import { useScreenSize } from '@/utils/composables'
 import CourseOutline from '@/components/CourseOutline.vue'
@@ -144,7 +145,6 @@ import {
 } from '@/composables/useFlowChanges'
 import { setFormSource } from '@/composables/formTracking'
 import { useTelemetry } from '@framework/ui/telemetry/index'
-import BottomSheet from '@/components/BottomSheet.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import LessonForm from '@/pages/LessonForm.vue'

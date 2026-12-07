@@ -19,12 +19,12 @@ from lms.lms.api import (
 	get_created_batches,
 	get_created_courses,
 	get_live_class_start_url,
-	get_members,
 	save_evaluation_details,
 	upsert_chapter,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import get_members
 from lms.lms.utils import get_program_details
 
 

@@ -165,6 +165,7 @@ import {
 	Button,
 	createDocumentResource,
 	createResource,
+	dialog,
 	TextInput,
 	toast,
 	Tooltip,
@@ -175,7 +176,6 @@ import type { EvaluatorDetails, Resource } from '@/types/api'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 // @ts-expect-error utils/index.js has no type declarations yet
 import { openSettings } from '@/utils'
-import { createDialog } from '@/utils/dialogs'
 import { resourceErrorMessage } from '@/utils/resource'
 import { safeUrl } from '@/utils/safeUrl'
 
@@ -387,7 +387,7 @@ const saveName = async () => {
 }
 
 const confirmDisconnect = () => {
-	createDialog({
+	dialog.confirm({
 		title: __('Disconnect Google Calendar?'),
 		message: __(
 			'New evaluations will be booked without a calendar event or Google Meet link. Events already on your calendar stay there.'

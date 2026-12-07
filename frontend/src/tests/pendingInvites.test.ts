@@ -11,6 +11,7 @@ const invites = vi.hoisted(() => ({ store: null as any }))
 
 vi.mock('frappe-ui', () => ({
 	toast,
+	dialog: { confirm: vi.fn() },
 	call: vi.fn(),
 	Button: defineComponent({
 		props: ['label', 'ariaLabel', 'type', 'disabled'],
@@ -55,7 +56,6 @@ vi.mock('@/utils', () => ({
 	validateEmail: (email: string) => /^\S+@\S+\.\S+$/.test(email),
 }))
 vi.mock('@/utils/basePath', () => ({ getLmsBasePath: () => 'lms' }))
-vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
 vi.mock('@framework/ui/components/InviteUser/index', () => ({
 	useInviteUser: () => invites.store,
 }))

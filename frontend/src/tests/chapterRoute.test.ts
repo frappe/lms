@@ -42,6 +42,7 @@ vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 
 // Covers every export CourseOutline, ChapterForm and FormShell reach for.
 vi.mock('frappe-ui', () => ({
+	dialog: { confirm: vi.fn() },
 	createResource: createResourceMock,
 	call: vi.fn(),
 	toast: { success: vi.fn(), error: vi.fn() },
@@ -148,9 +149,7 @@ const mountOutlineAndOutlet = async (router: Router) => {
 				plugins: [router],
 				provide: { $user: { data: { name: 'mod@example.com' } } },
 				stubs: { teleport: true },
-				// `mocks` lands on app.config.globalProperties, which is where
-				// CourseOutline reads $dialog from.
-				mocks: { __: (text: string) => text, $dialog: vi.fn() },
+				mocks: { __: (text: string) => text },
 			},
 		}
 	)

@@ -458,14 +458,14 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(situations.recall(frappe._dict(learner_situations="not json")), [])
 
 	def test_a_lesson_with_lumi_keeps_the_streak_before_it_is_complete(self):
-		from lms.lms.api import fetch_activity_dates
+		from lms.lms.profile import fetch_activity_dates
 
 		self._lumi_evidence()
 		today = frappe.utils.getdate()
 		self.assertIn(today, [frappe.utils.getdate(d) for d in fetch_activity_dates(self.learner.name)])
 
 	def test_the_authors_student_view_is_not_learning(self):
-		from lms.lms.api import fetch_activity_dates
+		from lms.lms.profile import fetch_activity_dates
 		from lms.lms.student_view import STAFF_MEMBER_TYPE
 
 		frappe.db.set_value("LMS Enrollment", self.enrollment, "member_type", STAFF_MEMBER_TYPE)

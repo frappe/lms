@@ -117,7 +117,7 @@
 	/>
 </template>
 <script setup>
-import { inject, ref, getCurrentInstance, computed } from 'vue'
+import { inject, ref, computed } from 'vue'
 import { inlineStartSide } from '@/utils/textDirection'
 import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
@@ -126,6 +126,7 @@ import {
 	Button,
 	createListResource,
 	call,
+	dialog,
 	Dropdown,
 	toast,
 } from 'frappe-ui'
@@ -135,8 +136,6 @@ import { openExternal } from '@/utils/openExternal'
 const dayjs = inject('$dayjs')
 const user = inject('$user')
 const showEvalModal = ref(false)
-const app = getCurrentInstance()
-const { $dialog } = app.appContext.config.globalProperties
 
 const props = defineProps({
 	batch: {
@@ -215,7 +214,7 @@ const endDateHasPassed = computed(() => {
 })
 
 const cancelEvaluation = (evl) => {
-	$dialog({
+	dialog.confirm({
 		title: __('Confirm Cancellation?'),
 		message: __(
 			'Are you sure you want to cancel this evaluation? This action cannot be undone.'

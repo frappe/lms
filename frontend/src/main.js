@@ -5,7 +5,6 @@ import router from './router'
 import App from './App.vue'
 import { createPinia } from 'pinia'
 import dayjs from '@/utils/dayjs'
-import { createDialog } from '@/utils/dialogs'
 import { usersStore } from './stores/user'
 import { initSocket } from './socket'
 import { FrappeUI, setConfig, frappeRequest } from 'frappe-ui'
@@ -51,6 +50,5 @@ watch(userResource, () => {
 })
 
 app.config.globalProperties.$user = userResource
-app.config.globalProperties.$dialog = createDialog
 
 loadTranslations().finally(() => app.mount('#app'))

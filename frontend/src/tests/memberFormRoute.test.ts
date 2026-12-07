@@ -271,7 +271,7 @@ describe('the member form route', () => {
 			// and pages, so a member it happened not to return left this form with
 			// Save disabled forever and nothing on screen explaining it.
 			expect(createResourceMock.mock.calls[0][0].url).toBe(
-				'lms.lms.api.get_member',
+				'lms.lms.user.get_member',
 			)
 			expect(createResourceMock.mock.calls[0][0].makeParams()).toEqual({
 				member: MEMBER,
@@ -324,12 +324,12 @@ describe('the member form route', () => {
 			await save(wrapper).trigger('click')
 			await flushPromises()
 
-			expect(callMock).toHaveBeenCalledWith('lms.lms.api.add_member', {
+			expect(callMock).toHaveBeenCalledWith('lms.lms.user.add_member', {
 				email: MEMBER,
 				first_name: undefined,
 				last_name: undefined,
 			})
-			expect(callMock).toHaveBeenCalledWith('lms.lms.api.set_member_roles', {
+			expect(callMock).toHaveBeenCalledWith('lms.lms.user.set_member_roles', {
 				member: MEMBER,
 				roles: ['LMS Student'],
 			})
@@ -398,7 +398,7 @@ describe('the member form route', () => {
 
 			expect(callMock.mock.calls.slice(1)).toEqual([
 				[
-					'lms.lms.api.set_member_roles',
+					'lms.lms.user.set_member_roles',
 					{ member: MEMBER, roles: ['LMS Student', 'Batch Evaluator'] },
 				],
 			])
@@ -438,7 +438,7 @@ describe('the member form route', () => {
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledTimes(1)
-		expect(callMock).toHaveBeenCalledWith('lms.lms.api.set_member_roles', {
+		expect(callMock).toHaveBeenCalledWith('lms.lms.user.set_member_roles', {
 			member: MEMBER,
 			roles: ['LMS Student', 'Moderator'],
 		})

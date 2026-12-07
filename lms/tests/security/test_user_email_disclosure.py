@@ -13,11 +13,10 @@ from lms.lms import api
 from lms.lms.api import (
 	get_admin_live_classes,
 	get_announcements,
-	get_badges,
 	get_job_details,
 	get_my_live_classes,
-	get_profile_details,
 )
+from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
 	get_batch_courses,
@@ -222,7 +221,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_lesson": lambda: get_lesson(self.course, 1, 1),
 			"get_profile_details": lambda: get_profile_details(self.other_username),
 			"get_badges": lambda: get_badges(self.other_username),
-			"get_user_certificates": lambda: api.get_user_certificates(self.other_username),
+			"get_user_certificates": lambda: get_user_certificates(self.other_username),
 			"get_discussion_replies": lambda: get_discussion_replies(self.topic),
 			"get_announcements": lambda: get_announcements(self.batch),
 			"get_my_live_classes": get_my_live_classes,
@@ -313,7 +312,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 	def test_badges_and_certificates_resolve_a_username(self):
 		badges = self._as(self.student, lambda: get_badges(self.other_username))
 		self.assertEqual([badge["badge"] for badge in badges], [f"Badge {self.hash}"])
-		certificates = self._as(self.student, lambda: api.get_user_certificates(self.other_username))
+		certificates = self._as(self.student, lambda: get_user_certificates(self.other_username))
 		self.assertEqual([row["name"] for row in certificates], [self.certificate])
 
 	def test_student_progress_is_looked_up_by_username(self):
@@ -366,12 +365,6 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertEqual(len(reviews), 1)
 		self.assertNotIn("owner", reviews[0])
 		self.assertEqual(reviews[0]["owner_details"]["full_name"], "Ola Other")
-
-	def test_get_user_certificates_rejects_a_non_string(self):
-		# The whitelist's own coercion answers first; __wrapped__ reaches the guard behind it.
-		unwrapped = getattr(api.get_user_certificates, "__wrapped__", api.get_user_certificates)
-		with self.assertRaises(frappe.ValidationError):
-			self._as(self.student, lambda: unwrapped(["like", "%"]))
 
 	def test_job_poster_emails_an_applicant_without_their_address(self):
 		with patch("frappe.core.doctype.communication.email._make") as make:

@@ -424,7 +424,7 @@ async function finish() {
 	}
 	if (Object.keys(answers).length) {
 		capture('onboarding_persona', { ...answers })
-		call('lms.lms.api.capture_user_persona', {
+		call('lms.lms.onboarding.capture_user_persona', {
 			responses: JSON.stringify({ site: user.data?.sitename, ...answers }),
 		}).catch(() => {})
 	}

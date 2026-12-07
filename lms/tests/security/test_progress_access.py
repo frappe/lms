@@ -3,7 +3,6 @@
 
 import frappe
 
-from lms.lms.api import get_heatmap_data
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_student_progress
 
@@ -100,30 +99,3 @@ class TestProgressAccess(BaseTestUtils):
 		# The whitelist's type hints turn a non-string member away.
 		with self.assertRaises(TypeError):
 			self._as(self.evaluator, lambda: get_batch_student_progress(["x"], self.batch))
-
-	# get_heatmap_data
-
-	def test_heatmap_is_for_the_learner_and_the_people_who_teach_them(self):
-		"""Through the course, the batch's instructor list, or its evaluator tag."""
-		for user in (self.student, self.instructor, self.batch_instructor, self.evaluator, self.moderator):
-			with self.subTest(user=user):
-				data = self._as(user, lambda: get_heatmap_data(self.student))
-				self.assertEqual(data["total_activities"], 1)
-
-	def test_heatmap_resolves_a_username(self):
-		username = frappe.db.get_value("User", self.student, "username")
-		data = self._as(self.instructor, lambda: get_heatmap_data(username, base_days="30"))
-		self.assertEqual(data["total_activities"], 1)
-
-	def test_heatmap_refuses_staff_who_do_not_teach_the_learner(self):
-		"""A Course Creator or Batch Evaluator used to reach every learner on the site."""
-		for user in (self.other_creator, self.other_evaluator, self.outsider):
-			with self.subTest(user=user):
-				with self.assertRaises(frappe.PermissionError):
-					self._as(user, lambda: get_heatmap_data(self.student))
-
-	def test_heatmap_refuses_an_unknown_or_malformed_member(self):
-		with self.assertRaises(frappe.PermissionError):
-			self._as(self.instructor, lambda: get_heatmap_data(f"nobody-{self.hash}"))
-		with self.assertRaises(TypeError):
-			self._as(self.instructor, lambda: get_heatmap_data({"member": self.student}))

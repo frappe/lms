@@ -98,6 +98,7 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 }))
 
 vi.mock('frappe-ui', () => ({
+	dialog: { confirm: (...args: unknown[]) => $dialog(...args) },
 	createListResource: createListResourceMock,
 	createDocumentResource: createDocumentResourceMock,
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
@@ -210,7 +211,6 @@ const mountForm = async (router: Router, user: Record<string, unknown>) => {
 			plugins: [router],
 			provide: { $user: { data: user } },
 			stubs: { teleport: true },
-			config: { globalProperties: { $dialog } },
 			// vi.stubGlobal alone doesn't reach a compiled template's `_ctx.__`
 			// access — it has to be on the instance too (see FormShell.test.ts).
 			mocks: { __: (text: string) => text },

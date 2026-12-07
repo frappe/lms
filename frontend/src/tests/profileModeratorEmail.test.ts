@@ -72,7 +72,7 @@ const setup = (sessionUser: Record<string, unknown>) => {
 	}
 	const pending: Array<() => void> = []
 	createResourceMock.mockImplementation((config: any) => {
-		if (config.url === 'lms.lms.api.get_profile_details') return profile
+		if (config.url === 'lms.lms.profile.get_profile_details') return profile
 		if (config.url === 'frappe.client.get_value') {
 			lookup.submit.mockImplementation((params: any, temp: any) => {
 				const email = `${params.filters.username}@example.com`

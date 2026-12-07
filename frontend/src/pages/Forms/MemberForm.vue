@@ -135,7 +135,8 @@ const submitting = ref(false)
 // came back — and the form sat with Save permanently disabled and nothing on
 // screen saying why.
 const memberFetch = createResource({
-	url: 'lms.lms.api.get_member',
+	url: 'lms.lms.user.get_member',
+	method: 'GET',
 	makeParams() {
 		return { member: props.memberID }
 	},
@@ -182,7 +183,7 @@ const addMember = async () => {
 
 	submitting.value = true
 	try {
-		const created = await call('lms.lms.api.add_member', {
+		const created = await call('lms.lms.user.add_member', {
 			email: member.email.trim(),
 			first_name: member.first_name.trim() || undefined,
 			last_name: member.last_name.trim() || undefined,

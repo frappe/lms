@@ -151,6 +151,7 @@ vi.mock('@framework/ui/telemetry/index', () => ({
 }))
 
 vi.mock('frappe-ui', () => ({
+	dialog: { confirm: (...args: unknown[]) => $dialog(...args) },
 	createResource: createResourceMock,
 	createDocumentResource: createDocumentResourceMock,
 	usePageMeta: vi.fn(),
@@ -472,7 +473,6 @@ const mountForm = async (
 			global: {
 				plugins: [router],
 				provide: { $user: { data: { name: 'mod@x.com', is_moderator: true } } },
-				config: { globalProperties: { $dialog } },
 				mocks: { __: (text: string) => text },
 			},
 		}

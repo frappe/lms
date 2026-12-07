@@ -14,7 +14,7 @@ import type { Ref } from 'vue'
 // `inert="false"` and thus BE inert. FormShell's focus trap reads
 // `closest('[inert]')`, so that would silently empty its tab stops under test.
 //
-// Ref-counted: a BottomSheet opened inside a FormShell wants the same thing, and
+// Ref-counted: a FormShell opened over another one wants the same thing, and
 // a naive remove-on-close from the inner one would wake the background while the
 // outer overlay is still open.
 let depth = 0

@@ -15,7 +15,7 @@ from frappe.client import set_value
 from frappe.utils import nowdate
 
 from lms.lms.access.batch import can_author_batch, can_instruct_batch
-from lms.lms.api import get_announcements
+from lms.lms.api import get_announcements, remove_batch_assessments
 from lms.lms.doctype.lms_batch import lms_batch
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
 from lms.lms.test_helpers import BaseTestUtils
@@ -606,6 +606,29 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		batch.save()
 		frappe.set_user("Administrator")
 		self.assertIn(self.other_quiz.name, [row.assessment_name for row in batch.assessment])
+
+	# --- remove_batch_assessments: the batch's own save decides -------------------
+
+	def _batch_with_other_quiz(self):
+		batch = frappe.get_doc("LMS Batch", self.course_creator_batch)
+		batch.append("assessment", {"assessment_type": "LMS Quiz", "assessment_name": self.other_quiz.name})
+		batch.save()
+		return batch.assessment[-1].name
+
+	def test_a_moderator_removes_an_assessment_from_a_batch(self):
+		row = self._batch_with_other_quiz()
+		frappe.set_user(self.moderator.name)
+		remove_batch_assessments(self.course_creator_batch, [row])
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("LMS Assessment", row))
+
+	def test_an_outsider_cannot_remove_an_assessment_from_a_batch(self):
+		row = self._batch_with_other_quiz()
+		frappe.set_user(self.outsider.name)
+		with self.assertRaises(frappe.PermissionError):
+			remove_batch_assessments(self.course_creator_batch, [row])
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.exists("LMS Assessment", row))
 
 	# --- get_batch_details: a Batch Course evaluator is a batch admin too ---------
 

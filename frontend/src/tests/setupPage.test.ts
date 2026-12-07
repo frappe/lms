@@ -198,7 +198,7 @@ describe('Setup', () => {
 		expect(window.location.href).toBe('')
 		expect(replaceMock).not.toHaveBeenCalled()
 		expect(callMock).not.toHaveBeenCalledWith(
-			'lms.lms.api.capture_user_persona',
+			'lms.lms.onboarding.capture_user_persona',
 			expect.anything(),
 		)
 	})

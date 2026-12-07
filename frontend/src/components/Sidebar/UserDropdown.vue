@@ -24,7 +24,7 @@
 <script setup>
 import { redirectToLogin } from '@/utils/login'
 import { sessionStore } from '@/stores/session'
-import { call, createResource, SidebarHeader, toast } from 'frappe-ui'
+import { call, createResource, dialog, SidebarHeader, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { convertToTitleCase } from '@/utils'
 import { canImportData } from '@/utils/dataImport'
@@ -32,7 +32,6 @@ import { setThemePreference, themePreference } from '@/utils/theme'
 import { usersStore } from '@/stores/user'
 import { useSettings } from '@/stores/settings'
 import { h, computed } from 'vue'
-import { createDialog } from '@/utils/dialogs'
 import FrappeCloudIcon from '@/components/Icons/FrappeCloudIcon.vue'
 import LMSLogo from '@/components/Icons/LMSLogo.vue'
 import SettingsModal from '@/components/Settings/Settings.vue'
@@ -48,7 +47,6 @@ let { userResource } = usersStore()
 const settingsStore = useSettings()
 let { isLoggedIn } = sessionStore()
 const frappeCloudBaseEndpoint = 'https://frappecloud.com'
-const $dialog = createDialog
 
 const appName = computed(() =>
 	branding.data?.app_name && branding.data.app_name != 'Frappe'
@@ -209,7 +207,7 @@ const userDropdownOptions = computed(() => {
 					icon: FrappeCloudIcon,
 					label: __('Login to Frappe Cloud'),
 					onClick: () => {
-						$dialog({
+						dialog.confirm({
 							title: __('Login to Frappe Cloud?'),
 							message: __(
 								'Are you sure you want to login to your Frappe Cloud dashboard?'
@@ -259,7 +257,7 @@ const loginToFrappeCloud = () => {
 }
 
 const clearDemoDataConfirmation = () => {
-	$dialog({
+	dialog.confirm({
 		title: __('Confirm clearing demo data?'),
 		message: __(
 			'Are you sure you want to clear the demo data? This would delete the course "A guide  to Frappe Learning" along with all its associated data. This action cannot be undone.'

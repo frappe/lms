@@ -183,8 +183,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, Dropdown, toast } from 'frappe-ui'
-import { createDialog } from '@/utils/dialogs'
+import { Badge, Button, call, Dialog, dialog, Dropdown, toast } from 'frappe-ui'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
 
@@ -276,7 +275,7 @@ const signOff = async () => {
 
 // Starting over clears every result they have in the course, so it asks first.
 const resetAll = () =>
-	createDialog({
+	dialog.confirm({
 		title: __("Reset {0}'s progress?").format(summary.value?.member_name),
 		message: __(
 			'Their lessons, role-plays and score in this course are cleared. They can start again from the first lesson.'
@@ -305,7 +304,7 @@ const resetAll = () =>
 
 // One lesson over: its result and progress go, the rest of the course stays.
 const resetLesson = (row: Record<string, any>) =>
-	createDialog({
+	dialog.confirm({
 		title: __('Reset {0}?').format(row.title),
 		message: __(
 			'Their result in this lesson is cleared, and they take it again. Their other lessons stay as they are.'

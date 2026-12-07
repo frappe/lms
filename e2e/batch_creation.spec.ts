@@ -88,7 +88,7 @@ test.describe("Batch Creation", () => {
 		// by the form's own test id.
 		const memberAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_member"
+			"/api/method/lms.lms.user.add_member"
 		);
 		const saveRole = waitForApiCall(page, "/api/method/lms.lms.api.save_role");
 		await page.getByTestId("member-save").click();
@@ -133,7 +133,7 @@ test.describe("Batch Creation", () => {
 		await fillMemberField(page, "First Name", "Student");
 		const studentAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_member"
+			"/api/method/lms.lms.user.add_member"
 		);
 		await page.getByTestId("member-save").click();
 		await studentAdd;

@@ -152,7 +152,8 @@ onMounted(() => {
 })
 
 const profile = createResource({
-	url: 'lms.lms.api.get_profile_details',
+	url: 'lms.lms.profile.get_profile_details',
+	method: 'GET',
 	makeParams() {
 		return {
 			username: props.username,

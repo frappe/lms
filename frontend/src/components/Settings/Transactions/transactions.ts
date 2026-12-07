@@ -1,9 +1,7 @@
-import { call, toast } from 'frappe-ui'
+import { call, dialog, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { markRaw } from 'vue'
 import router from '@/router'
-// @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
-import { createDialog } from '@/utils/dialogs'
 import Transactions from '@/components/Settings/Transactions/Transactions.vue'
 import { canOnDocument } from '@/composables/usePermissions'
 import {
@@ -184,7 +182,7 @@ const removeTransaction = (name: string, close: () => void) => {
 
 // Same confirmation pattern the other settings lists put a delete behind.
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete this transaction?'),
 		message: __(
 			'This will permanently delete this payment record, including its billing details. This cannot be undone.',

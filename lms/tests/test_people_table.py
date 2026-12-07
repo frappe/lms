@@ -5,9 +5,9 @@ fields follow it, and the default evaluator is the first Grader who can still gr
 
 import frappe
 
-from lms.lms.api import set_course_evaluator
 from lms.lms.people import EDITOR, GRADER
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import set_course_evaluator
 from lms.patches.v2_0 import derive_default_evaluators
 
 

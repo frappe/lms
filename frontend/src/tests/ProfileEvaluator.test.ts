@@ -21,6 +21,7 @@ const { lmsSettingsDoc } = vi.hoisted(() => ({
 vi.mock('frappe-ui', async () => {
 	const { reactive, ref } = await import('vue')
 	return {
+		dialog: { confirm: createDialog },
 		createResource: (config: any) => {
 			const res: any = reactive({
 				loading: false,
@@ -118,7 +119,6 @@ const { routeQuery, routerReplace } = vi.hoisted(() => ({
 	routerReplace: vi.fn(),
 }))
 const { createDialog } = vi.hoisted(() => ({ createDialog: vi.fn() }))
-vi.mock('@/utils/dialogs', () => ({ createDialog }))
 const { openSettings } = vi.hoisted(() => ({ openSettings: vi.fn() }))
 vi.mock('@/utils', () => ({ openSettings }))
 

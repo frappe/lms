@@ -13,25 +13,23 @@
 			</span>
 		</div>
 		<FormSkeleton
-			v-else-if="!rolesResource.data && !rolesResource.error"
+			v-else-if="!props.profile.data?.roles"
 			:fields="0"
 			:switches="4"
 			:columns="2"
 			class="mt-5"
 		/>
 		<RoleSwitches v-else class="mt-5" :model-value="roles" @toggle="onToggle" />
-		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 	</div>
 </template>
 <script setup lang="ts">
-import { createResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
 import { reactive, watch } from 'vue'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
-import { useLoadingAnnouncement } from '@/utils/a11y'
 import {
-	ROLE_ROWS,
 	noRoles,
+	rolesFrom,
 	setMemberRoles,
 	type MemberRoleKey,
 } from '@/components/Settings/Members/members'
@@ -44,33 +42,13 @@ const savingRoles = new Set<MemberRoleKey>()
 const readOnlyMode = window.read_only_mode
 
 const props = defineProps<{
-	profile: { data?: { name?: string } }
+	profile: { data?: { name?: string; roles?: string[] } }
 }>()
 
-const rolesResource = createResource({
-	url: 'lms.lms.utils.get_roles',
-	makeParams(values: { member?: string }) {
-		return {
-			name: values.member,
-		}
-	},
-	onSuccess(data: Record<string, boolean>) {
-		for (const row of ROLE_ROWS) roles[row.key] = Boolean(data[row.key])
-	},
-})
-
-const loadingAnnouncement = useLoadingAnnouncement(
-	() => !rolesResource.data && !rolesResource.error,
-	() => (rolesResource.data ? __('Roles loaded') : '')
-)
-
+// A Moderator, the only one shown this tab, gets every role of the profile.
 watch(
-	() => props.profile,
-	(newValue) => {
-		rolesResource.reload({
-			member: newValue.data?.name,
-		})
-	},
+	() => props.profile.data?.roles,
+	(granted) => Object.assign(roles, rolesFrom(granted)),
 	{ immediate: true }
 )
 

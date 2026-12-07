@@ -247,6 +247,8 @@ export function useSettingsMethodResource<TRow = Record<string, any>>(
 
 	const resource = createResource({
 		url: options.method,
+		// Settings list methods are reads, which the server serves on GET only.
+		method: 'GET',
 		makeParams: () => ({
 			search: search.value,
 			start: requestStart.value,

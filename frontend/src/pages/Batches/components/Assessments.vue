@@ -128,9 +128,12 @@ const openAssessmentForm = () => {
 // Batch rows: removing one needs write on the batch, as adding it does. One at
 // a time, since each removal saves the same batch.
 const deleteAssessments = createResource({
-	async resourceFetcher({ params }) {
-		for (const name of params.assessments)
-			await call('frappe.client.delete', { doctype: 'LMS Assessment', name })
+	url: 'lms.lms.api.remove_batch_assessments',
+	makeParams(values) {
+		return {
+			batch: props.batch,
+			assessments: values.assessments,
+		}
 	},
 })
 

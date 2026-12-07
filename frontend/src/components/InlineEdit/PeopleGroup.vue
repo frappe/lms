@@ -67,13 +67,19 @@
 </template>
 
 <script setup lang="ts">
-import { call, Combobox, createResource, MultiSelect, toast } from 'frappe-ui'
+import {
+	call,
+	Combobox,
+	createResource,
+	dialog,
+	MultiSelect,
+	toast,
+} from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, inject, ref, watch } from 'vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import { createDialog } from '@/utils/dialogs'
 import {
 	roleDescription,
 	roleLabel,
@@ -190,7 +196,7 @@ function confirmOwner(next?: string | number | null): void {
 	if (!next || next === owner.value) return
 	const label =
 		ownerOptions.value.find((option) => option.value === next)?.label || next
-	createDialog({
+	dialog.confirm({
 		title: __('Change owner'),
 		message: __(
 			'{0} will own this and can do everything, including deleting it. You keep your roles in People.'

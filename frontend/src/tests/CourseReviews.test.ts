@@ -68,6 +68,7 @@ let lastReviewsResourceOpts: { auto?: boolean } | undefined
 
 vi.mock('frappe-ui', () => ({
 	Button: { template: '<button><slot /></button>' },
+	Rating: { template: '<div />' },
 	createResource: (opts: { url: string; auto?: boolean }) => {
 		if (opts.url === 'lms.lms.utils.get_reviews') {
 			lastReviewsResourceOpts = opts

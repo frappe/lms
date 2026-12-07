@@ -333,6 +333,7 @@ import {
 import {
 	Button,
 	call,
+	dialog,
 	FormControl,
 	LoadingIndicator,
 	toast,
@@ -350,13 +351,6 @@ import RichTextField from '@/components/InlineEdit/RichTextField.vue'
 import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
-import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
-import {
-	BEFORE_COURSE_MOVE,
-	COURSE_BUSY,
-	type BeforeCourseMove,
-} from '@/utils/courseRename'
-import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
@@ -584,7 +578,7 @@ const change = (lesson: Record<string, any>) => {
 // Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
 const removing = ref<string | null>(null)
 const confirmRemove = (lesson: Record<string, any>) =>
-	createDialog({
+	dialog.confirm({
 		title: __('Remove {0}?').format(lesson.title),
 		message: __(
 			'It leaves the plan, with any progress learners made in it. This cannot be undone.'

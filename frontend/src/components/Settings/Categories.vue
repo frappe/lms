@@ -56,11 +56,11 @@ import {
 	call,
 	createResource,
 	toast,
+	dialog,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { cleanError } from '@/utils'
-import { createDialog } from '@/utils/dialogs'
 import dayjs from '@/utils/dayjs'
 import SettingsList from '@/components/Layouts/settings/desktop/SettingsList.vue'
 import { useSettingsListResource } from '@/composables/useSettingsListResource'
@@ -197,7 +197,7 @@ const save = (): Promise<void> => {
 }
 
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete this category?'),
 		message: __(
 			'This will unlink this category from all courses and batches using it, and then delete it. This cannot be undone.'

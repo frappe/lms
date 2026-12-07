@@ -392,6 +392,7 @@
 import {
 	Alert,
 	createResource,
+	dialog,
 	FormControl,
 	Button,
 	usePageMeta,
@@ -428,7 +429,6 @@ import {
 	onUnmounted,
 	inject,
 	watch,
-	getCurrentInstance,
 } from 'vue'
 import {
 	useKeyboardShortcuts,
@@ -490,10 +490,9 @@ const questionMeta = ref({})
 const user = inject('$user')
 const router = useRouter()
 const readOnlyMode = window.read_only_mode
-const { $dialog } = getCurrentInstance().appContext.config.globalProperties
 
 const deleteQuiz = () => {
-	$dialog({
+	dialog.confirm({
 		title: __('Delete this quiz?'),
 		message: __(
 			'Deleting this quiz permanently removes it and its submissions. This action cannot be undone. Are you sure you want to continue?'
@@ -846,8 +845,8 @@ let leavingWithoutSaving = false
 onBeforeRouteLeave((to) => {
 	if (leavingWithoutSaving || !hasUnsavedWork.value) return true
 
-	// Cancel first, then re-issue from the button: createDialog reports no dismissal.
-	$dialog({
+	// Cancel first, then re-issue from the button.
+	dialog.confirm({
 		title: __('Leave without saving?'),
 		message: __(
 			'The questions you have added, removed or reordered are not saved yet. Leaving this page discards them.'

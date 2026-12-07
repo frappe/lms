@@ -3,12 +3,11 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from lms.lms.api import set_member_roles
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_permission_query_conditions as lesson_query_conditions,
 )
 from lms.lms.roles import Member, Role, moderators_among
-from lms.lms.utils import get_roles
+from lms.lms.user import set_member_roles
 
 OUTSIDER = "roles-outsider@example.com"
 MODERATOR = "roles-moderator@example.com"
@@ -143,10 +142,6 @@ class TestSystemManagerModerates(IntegrationTestCase):
 		self.assertNotIn(Role.MODERATOR, frappe.get_roles(BARE_SYSTEM_MANAGER))
 		self.assertTrue(Member(BARE_SYSTEM_MANAGER).is_moderator)
 		self.assertEqual(moderators_among({BARE_SYSTEM_MANAGER, OUTSIDER}), {BARE_SYSTEM_MANAGER})
-
-	def test_role_screens_still_show_the_raw_role(self):
-		frappe.set_user(BARE_SYSTEM_MANAGER)
-		self.assertFalse(get_roles(BARE_SYSTEM_MANAGER)["moderator"])
 
 	def test_they_pass_a_moderator_only_endpoint(self):
 		frappe.set_user(BARE_SYSTEM_MANAGER)

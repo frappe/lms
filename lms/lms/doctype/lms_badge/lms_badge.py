@@ -7,8 +7,6 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from lms.lms.roles import STAFF_ROLES
-
 
 class LMSBadge(Document):
 	# begin: auto-generated types
@@ -106,31 +104,18 @@ def eval_condition(doc, condition):
 
 
 @frappe.whitelist(methods=["POST"])
-def assign_badge(badge_name: str):
-	frappe.only_for(STAFF_ROLES)
-	assignments = []
-	badge = frappe.db.get_value(
-		"LMS Badge",
-		badge_name,
-		["name", "event", "reference_doctype", "condition", "user_field"],
-		as_dict=True,
+def assign_badge(badge_name: str) -> str | None:
+	"""Award a Manual Assignment badge to every match of its condition. Needs write on the badge."""
+	badge = frappe.get_doc("LMS Badge", badge_name)
+	badge.check_permission("write")
+	if badge.event != "Manual Assignment":
+		return None
+
+	docs = frappe.get_all(
+		badge.reference_doctype, filters=json.loads(badge.condition), fields=["name", badge.user_field]
 	)
-	if not badge:
-		frappe.throw(_("Badge {0} not found").format(badge_name), frappe.DoesNotExistError)
-
-	if not badge.event == "Manual Assignment":
-		return
-
-	fields = ["name"]
-	fields.append(badge.user_field)
-	docs = frappe.get_all(badge.reference_doctype, filters=json.loads(badge.condition), fields=fields)
-
-	for doc in docs:
-		assignment_name = award(badge, doc.get(badge.user_field))
-		if assignment_name:
-			assignments.append(assignment_name)
-
-	return "success" if assignments else "failed"
+	assignments = [award(badge, doc.get(badge.user_field)) for doc in docs]
+	return "success" if any(assignments) else "failed"
 
 
 def process_badges(doc, state):

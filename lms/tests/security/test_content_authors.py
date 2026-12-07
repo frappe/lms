@@ -10,7 +10,6 @@ import frappe
 from lms.lms.course_import_export import (
 	build_assessment_doc,
 	create_supporting_docs,
-	frappe_json_dumps,
 )
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -223,7 +222,7 @@ class TestImportedContentAuthors(BaseTestUtils):
 		doc = frappe.get_doc({"doctype": doctype, **minimal_payload(doctype, self.hash)}).insert()
 		frappe.set_user("Administrator")
 
-		wire = json.loads(frappe_json_dumps(frappe.get_doc(doctype, doc.name).as_dict()))
+		wire = json.loads(frappe.as_json(frappe.get_doc(doctype, doc.name).as_dict()))
 		frappe.delete_doc(doctype, doc.name, force=True, ignore_permissions=True)
 		wire.pop("lesson", None)
 		wire.pop("course", None)
@@ -281,7 +280,7 @@ class TestImportedContentAuthors(BaseTestUtils):
 
 		buffer = io.BytesIO()
 		with zipfile.ZipFile(buffer, "w") as archive:
-			archive.writestr("assessments/questions/q.json", frappe_json_dumps(wire))
+			archive.writestr("assessments/questions/q.json", frappe.as_json(wire))
 
 		frappe.set_user(self.importer.name)
 		try:

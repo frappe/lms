@@ -5,21 +5,18 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 interface Action {
 	label: string
-	onClick: (context: { close: () => void }) => unknown
+	onClick: () => unknown
 }
 interface FakeDialog {
 	title: string
-	show: boolean
 	actions: Action[]
+	onCancel: () => void
 }
 
 const { dialogs } = vi.hoisted(() => ({ dialogs: [] as FakeDialog[] }))
 
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: (dialog: FakeDialog) => {
-		dialog.show = true
-		dialogs.push(dialog)
-	},
+vi.mock('frappe-ui', () => ({
+	dialog: { confirm: (dialog: FakeDialog) => dialogs.push(dialog) },
 }))
 
 import {
@@ -49,7 +46,7 @@ const lastDialog = (): FakeDialog => dialogs[dialogs.length - 1]
 async function answer(label: string): Promise<void> {
 	const dialog = lastDialog()
 	const action = dialog.actions.find((each) => each.label === label)!
-	await action.onClick({ close: () => (dialog.show = false) })
+	await action.onClick()
 	await flushPromises()
 }
 
@@ -105,7 +102,7 @@ describe('the unsaved changes guard', () => {
 		isDirty.value = true
 		const leaving = router.push('/courses')
 		await flushPromises()
-		lastDialog().show = false
+		lastDialog().onCancel()
 		await leaving
 		expect(path()).toBe('/courses/c1#overview')
 	})

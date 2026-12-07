@@ -30,6 +30,7 @@ const {
 }))
 
 vi.mock('frappe-ui', () => ({
+	dialog: { confirm: vi.fn() },
 	Badge: defineComponent({
 		setup:
 			(_p, { slots }) =>
@@ -126,10 +127,6 @@ vi.mock('@/stores/settings', () => ({
 	}),
 }))
 vi.mock('@/utils', () => ({ openSettings: vi.fn() }))
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: vi.fn(),
-	isDialogOpen: () => false,
-}))
 vi.mock('@/utils/basePath', () => ({ getLmsRoute: (p: string) => `/lms/${p}` }))
 vi.mock('@/utils/markLessonProgress', () => ({ markLessonProgress }))
 vi.mock(

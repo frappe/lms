@@ -106,7 +106,7 @@ const clickAction = async (
 }
 
 const setRolesCalls = () =>
-	callMock.mock.calls.filter((c) => c[0] === 'lms.lms.api.set_member_roles')
+	callMock.mock.calls.filter((c) => c[0] === 'lms.lms.user.set_member_roles')
 
 beforeEach(() => {
 	callMock.mockReset()
@@ -145,7 +145,7 @@ describe('NewMemberModal: add mode', () => {
 		await w.get('[data-testid="role-Moderator"]').trigger('click')
 		await clickAction(w, 'Create')
 
-		expect(callMock).toHaveBeenCalledWith('lms.lms.api.add_member', {
+		expect(callMock).toHaveBeenCalledWith('lms.lms.user.add_member', {
 			email: 'jane@doe.com',
 			first_name: undefined,
 			last_name: undefined,

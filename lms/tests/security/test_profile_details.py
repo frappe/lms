@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.api import get_profile_details
+from lms.lms.profile import get_profile_details
 from lms.lms.test_helpers import BaseTestUtils
 
 

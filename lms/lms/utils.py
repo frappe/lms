@@ -28,7 +28,6 @@ from frappe.utils import (
 	format_datetime,
 	get_datetime,
 	get_email_address,
-	get_frappe_version,
 	get_fullname,
 	get_system_timezone,
 	get_time,
@@ -57,7 +56,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
-from lms.lms.roles import MODERATOR_ROLES, Member, Role
+from lms.lms.roles import Member
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
@@ -1033,44 +1032,25 @@ def count_chart_periods(from_date, to_date, timegrain: str) -> int:
 
 
 def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: str, to_date: str):
-	version = get_frappe_version()
-	if version.startswith("15.") or version.startswith("14."):
-		filters = [([chart.document_type, "docstatus", "<", 2, False])]
-		filters = filters + json.loads(chart.filters_json)
-		filters.append([doctype, datefield, ">=", from_date, False])
-		filters.append([doctype, datefield, "<=", to_date, False])
-	else:
-		filters = [([chart.document_type, "docstatus", "<", 2])]
-		filters = filters + json.loads(chart.filters_json)
-		filters.append([doctype, datefield, ">=", from_date])
-		filters.append([doctype, datefield, "<=", to_date])
-
-	return filters
+	return [
+		[chart.document_type, "docstatus", "<", 2],
+		*json.loads(chart.filters_json),
+		[doctype, datefield, ">=", from_date],
+		[doctype, datefield, "<=", to_date],
+	]
 
 
 def get_chart_details(
 	doctype: str, datefield: str, value_field: str, chart: object, from_date: str, to_date: str
 ):
-	filters = get_chart_filters(doctype, chart, datefield, from_date, to_date)
-	version = get_frappe_version()
-	if version.startswith("15.") or version.startswith("14."):
-		return frappe.db.get_all(
-			doctype,
-			fields=[f"{datefield} as _unit", f"SUM({value_field})", "COUNT(*)"],
-			filters=filters,
-			group_by="_unit",
-			order_by="_unit asc",
-			as_list=True,
-		)
-	else:
-		return frappe.db.get_all(
-			doctype,
-			fields=[datefield, {"SUM": value_field}, {"COUNT": "*"}],
-			filters=filters,
-			group_by=datefield,
-			order_by=datefield,
-			as_list=True,
-		)
+	return frappe.db.get_all(
+		doctype,
+		fields=[datefield, {"SUM": value_field}, {"COUNT": "*"}],
+		filters=get_chart_filters(doctype, chart, datefield, from_date, to_date),
+		group_by=datefield,
+		order_by=datefield,
+		as_list=True,
+	)
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
@@ -1601,15 +1581,9 @@ def count_matching(doctype: str, filters: dict | list, or_filters: dict | list =
 	"""Return row count for filters, including OR filters."""
 	if not or_filters:
 		return frappe.db.count(doctype, filters)
-	return len(
-		frappe.get_all(
-			doctype,
-			filters=filters,
-			or_filters=or_filters,
-			fields=["name"],
-			limit_page_length=0,
-		)
-	)
+	return frappe.get_all(
+		doctype, filters=filters, or_filters=or_filters, fields=[{"COUNT": "*"}], order_by="", as_list=True
+	)[0][0]
 
 
 def as_filter_conditions(filters: dict) -> list:
@@ -3484,17 +3458,6 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 		"course_title": frappe.db.get_value("LMS Course", course, "title"),
 		"chapter": frappe.db.get_value("Course Chapter", chapter_name, ["title", "name"], as_dict=True),
 		"lesson": lesson_details if lesson_name else None,
-	}
-
-
-@frappe.whitelist()
-def get_roles(name: str) -> dict:
-	frappe.only_for([*MODERATOR_ROLES, "Batch Evaluator"])
-	return {
-		"moderator": Member(name).has_role(Role.MODERATOR),
-		"course_creator": Member(name).is_course_creator,
-		"batch_evaluator": Member(name).is_evaluator,
-		"lms_student": Member(name).is_student,
 	}
 
 

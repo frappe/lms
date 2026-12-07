@@ -501,13 +501,13 @@
 			</Button>
 		</div>
 
-		<BottomSheet v-if="isCompact" v-model="showChapters">
-			<template #header>
-				<div class="min-w-0 truncate text-p-lg-semibold text-ink-gray-9">
-					{{ lesson.data.course_title }}
-				</div>
-			</template>
+		<BottomSheet
+			v-if="isCompact"
+			v-model:open="showChapters"
+			:title="lesson.data.course_title"
+		>
 			<StudentLessonSidebar
+				class="px-2 pb-4"
 				:courseName="courseName"
 				:progress="lessonProgress"
 				:withProgress="Boolean(user.data)"
@@ -539,6 +539,7 @@ import {
 	Tooltip,
 	usePageMeta,
 	toast,
+	BottomSheet,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import {
@@ -584,7 +585,6 @@ import LessonTitle from '@/components/LessonTitle.vue'
 import StudentLessonSidebar from '@/components/StudentLessonSidebar.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import StudentViewBar from '@/components/StudentViewBar.vue'
-import BottomSheet from '@/components/BottomSheet.vue'
 import LessonPageSkeleton from '@/components/Skeletons/LessonPageSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'

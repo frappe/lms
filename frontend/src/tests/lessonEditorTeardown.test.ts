@@ -69,6 +69,7 @@ vi.mock('frappe-ui', async () => {
 		usePageMeta: vi.fn(),
 		toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 		Badge: passthrough('Badge'),
+		BottomSheet: passthrough('BottomSheet'),
 		Button: {
 			name: 'Button',
 			template: `<button><slot name="prefix" /><slot name="icon" /><slot /><slot name="suffix" /></button>`,
@@ -136,9 +137,6 @@ vi.mock('@/components/CourseOutline.vue', () => ({
 }))
 vi.mock('@/components/StudentLessonSidebar.vue', () => ({
 	default: stub('StudentLessonSidebar'),
-}))
-vi.mock('@/components/BottomSheet.vue', () => ({
-	default: stub('BottomSheet'),
 }))
 vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
 	default: stub('PageHeader'),

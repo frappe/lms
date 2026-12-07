@@ -2,36 +2,58 @@ import time
 
 import frappe
 from frappe import _
-from frappe.core.doctype.user.user import get_signup_limit
+from frappe.core.doctype.user.user import User
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string
 from frappe.website.doctype.website_settings.website_settings import get_signup_roles
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
-from lms.lms.utils import get_country_code, get_lms_route
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.people import forget_evaluator
+from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, Member, Role
+from lms.lms.utils import get_country_code, get_lms_route, resolve_page_length
+
+try:
+	from frappe.core.doctype.user.user import get_signup_limit
+except ImportError:
+	# Frappe v16 has no per-minute sign-up setting; 500 is its default on develop.
+	def get_signup_limit() -> int:
+		return 500
 
 
-def validate_username_duplicates(doc, method):
-	while not doc.username or doc.username_exists():
-		doc.username = append_number_if_name_exists(
-			doc.doctype, cleanup_page_name(doc.full_name), fieldname="username"
-		)
-	if " " in doc.username:
-		doc.username = doc.username.replace(" ", "")
-
-	if len(doc.username) < 4:
-		doc.username = doc.email.replace("@", "").replace(".", "")
+MIN_USERNAME_LENGTH = 4
+# Matches SETTINGS_PAGE_LENGTH in the frontend, which pages `start` by this.
+MEMBERS_PAGE_LENGTH = 13
+MEMBER_FIELDS = ["name", "email", "full_name", "user_image", "username", "last_active"]
+MEMBER_PROFILE_FIELDS = ("first_name", "last_name", "username", "phone", "mobile_no", "location", "bio")
 
 
-def add_lms_student_role(doc, method):
-	doc.append_roles("LMS Student")
+def set_username(doc: User, method: str | None = None) -> None:
+	"""Give every user a unique username of at least MIN_USERNAME_LENGTH characters.
+
+	Usernames are public (profile URLs, mentions), so they come from the user's
+	name and never from their email."""
+	username = (doc.username or "").replace(" ", "")
+	if len(username) >= MIN_USERNAME_LENGTH and not doc.username_exists(username):
+		doc.username = username
+		return
+
+	base = cleanup_page_name(doc.full_name or "") or "user"
+	if len(base) < MIN_USERNAME_LENGTH:
+		base = f"{base}-{frappe.generate_hash(length=MIN_USERNAME_LENGTH)}"
+	doc.username = append_number_if_name_exists("User", base, fieldname="username")
+
+
+def add_lms_student_role(doc: User, method: str | None = None) -> None:
+	doc.append_roles(Role.STUDENT)
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=get_signup_limit, seconds=60)
-def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
+def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) -> tuple[int, str]:
 	"""Answers the same for every address: an account's existence, and whether it
 	is disabled, are not for a guest to learn. No mail goes to an existing
 	address either: the sign-up limit is far looser than the reset limit."""
@@ -102,19 +124,188 @@ def signed_up_reply() -> tuple[int, str]:
 	return 2, _("Signup successful. Please ask your administrator to verify your sign-up.")
 
 
-def set_country_from_ip(login_manager: object = None, user: str = None):
+def set_country_from_ip(login_manager: object = None, user: str | None = None) -> None:
 	if not user and login_manager:
 		user = login_manager.user
-	user_country = frappe.db.get_value("User", user, "country")
-	if user_country:
+	if frappe.db.get_value("User", user, "country"):
 		return
 	frappe.db.set_value("User", user, "country", get_country_code())
-	return
 
 
-def on_login(login_manager):
+def on_login(login_manager) -> None:
 	# Frappe v15/v16's email-link login keeps the email as typed (frappe/frappe#46538).
 	login_manager.user = frappe.db.get_value("User", login_manager.user, "name") or login_manager.user
 	default_app = frappe.db.get_single_value("System Settings", "default_app")
 	if default_app == "lms":
 		frappe.local.response["home_page"] = get_lms_route()
+
+
+@frappe.whitelist(methods=["GET"])
+def get_member(member: str) -> dict:
+	"""One member (enabled or not) with their LMS roles, for the member edit form. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+	member = member.strip()
+	if not member or member in ("Administrator", "Guest"):
+		frappe.throw(_("Invalid member."), frappe.ValidationError)
+
+	row = frappe.db.get_value("User", member, MEMBER_FIELDS, as_dict=True)
+	if not row:
+		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
+	row.roles = Member(row.name).lms_roles
+	return row
+
+
+@frappe.whitelist(methods=["GET"])
+def get_members(
+	start: int = 0,
+	search: str | None = None,
+	role: str = "All",
+	limit_page_length: int | str | None = None,
+) -> list[dict]:
+	"""Enabled members with their LMS roles, filtered by `role` and a name/email `search`. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+	if role not in ("All", *LMS_ROLES):
+		frappe.throw(_("Invalid role filter."), frappe.ValidationError)
+
+	filters = [["enabled", "=", 1], ["name", "not in", ["Administrator", "Guest"]]]
+	if role != "All":
+		filters.append(["Has Role", "role", "=", role])
+	or_filters = {"full_name": ["like", f"%{search}%"], "email": ["like", f"%{search}%"]} if search else {}
+
+	members = frappe.get_all(
+		"User",
+		filters=filters,
+		or_filters=or_filters,
+		fields=MEMBER_FIELDS,
+		page_length=resolve_page_length(limit_page_length, default=MEMBERS_PAGE_LENGTH),
+		start=start,
+	)
+	for member in members:
+		member.roles = Member(member.name).lms_roles
+	return members
+
+
+@frappe.whitelist(methods=["POST"])
+def add_member(
+	email: str,
+	first_name: str | None = None,
+	last_name: str | None = None,
+	profile: dict | str | None = None,
+) -> dict:
+	"""Add a learner from the members screens. Moderators have no create on User,
+	so this is the one way in, and it gives no role but LMS Student. The profile is
+	saved in the same request, so a failed save adds nobody."""
+	frappe.only_for(MODERATOR_ROLES)
+	# Lowercased as User names are, so the duplicate check below matches them.
+	email = (email or "").strip().lower()
+	# validate_email_address returns every valid address it finds, joined by
+	# commas, so a list of addresses would pass a plain truth check.
+	if "," in email or frappe.utils.validate_email_address(email) != email:
+		frappe.throw(_("Enter a valid email address."))
+	if frappe.db.exists("User", {"email": email}):
+		frappe.throw(_("{0} is already a member.").format(frappe.bold(email)), frappe.DuplicateEntryError)
+
+	user = frappe.get_doc(
+		{
+			"doctype": "User",
+			"email": email,
+			"first_name": (first_name or "").strip() or None,
+			"last_name": (last_name or "").strip() or None,
+		}
+	)
+	set_member_profile(user, profile)
+	# nosemgrep: lms-unjustified-ignore-permissions - Moderators add members here only; the user gets only LMS Student
+	user.insert(ignore_permissions=True)
+	return {"name": user.name, "email": user.email, "full_name": user.full_name}
+
+
+@frappe.whitelist(methods=["POST"])
+def update_member(member: str, profile: dict | str) -> dict:
+	"""Save the profile fields the members screen edits. Email, password and the
+	rest of the account stay out of reach; roles go through set_member_roles."""
+	frappe.only_for(MODERATOR_ROLES)
+	if member in ("Administrator", "Guest") or not frappe.db.exists("User", member):
+		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
+	check_can_manage_member(member)
+
+	user = frappe.get_doc("User", member)
+	set_member_profile(user, profile)
+	# nosemgrep: lms-unjustified-ignore-permissions - Moderators edit only the profile fields above, never a System Manager's
+	user.save(ignore_permissions=True)
+	return {"name": user.name, "full_name": user.full_name}
+
+
+def set_member_profile(user: User, profile: dict | str | None) -> None:
+	"""Copy only the profile fields onto the user; the rest of the account stays as it is."""
+	profile = frappe.parse_json(profile) or {}
+	user.update({field: profile[field] for field in MEMBER_PROFILE_FIELDS if field in profile})
+	user.bio = sanitize_rich_text(user.bio)
+
+
+def check_can_manage_member(member: str) -> None:
+	"""Only a System Manager changes or deletes a System Manager's account."""
+	if is_site_administrator(member) and not is_site_administrator():
+		frappe.throw(_("Only a System Manager can change this account."), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_member_roles(member: str, roles: list[str]) -> list[str]:
+	"""Make `member`'s LMS roles exactly `roles` and return the roles they now hold.
+
+	Moderators only; a System Manager's roles only by a System Manager. All or nothing:
+	one request, one transaction.
+	"""
+	frappe.only_for(MODERATOR_ROLES)
+	if not isinstance(member, str) or member in frappe.STANDARD_USERS or not frappe.db.exists("User", member):
+		frappe.throw(_("Member {0} does not exist.").format(member), frappe.DoesNotExistError)
+	wanted = set(roles)
+	if not wanted <= set(LMS_ROLES):
+		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
+	check_can_manage_member(member)
+
+	held = set(Member(member).lms_roles)
+	if (Role.EVALUATOR in wanted) != (Role.EVALUATOR in held):
+		set_course_evaluator(member, Role.EVALUATOR in wanted)
+	others = [Role(role) for role in LMS_ROLES if role != Role.EVALUATOR]
+	Member(member).grant(*[role for role in others if role in wanted])
+	Member(member).revoke(*[role for role in others if role not in wanted])
+	return Member(member).lms_roles
+
+
+def set_course_evaluator(user: str, enabled: bool) -> None:
+	"""Being an evaluator is having a Course Evaluator record, which grants and revokes the role."""
+	if not enabled:
+		frappe.db.savepoint("remove_evaluator")
+		try:
+			frappe.delete_doc("Course Evaluator", user)
+		except (frappe.DoesNotExistError, frappe.LinkExistsError):
+			# Courses, batches or certificates still name them: keep the record as history.
+			frappe.db.rollback(save_point="remove_evaluator")
+		Member(user).revoke(Role.EVALUATOR)
+		# The rollback undid on_trash's move of the default evaluator fields.
+		forget_evaluator(user)
+		return
+
+	evaluator = frappe.new_doc("Course Evaluator")
+	evaluator.evaluator = user
+	frappe.db.savepoint("save_evaluator")
+	try:
+		evaluator.insert()
+	except frappe.DuplicateEntryError:
+		# The record exists (its name is the evaluator); make sure the role does too.
+		frappe.db.rollback(save_point="save_evaluator")
+		Member(user).grant(Role.EVALUATOR)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_member(user: str) -> bool:
+	"""Delete a member's account. Moderators only; never yourself, and a System Manager only by a System Manager."""
+	frappe.only_for(MODERATOR_ROLES)
+	if user in ("Administrator", "Guest", frappe.session.user):
+		frappe.throw(_("This user cannot be deleted."), frappe.PermissionError)
+	if not frappe.db.exists("User", user):
+		frappe.throw(_("User {0} does not exist.").format(user))
+	check_can_manage_member(user)
+	frappe.delete_doc("User", user, ignore_permissions=True)
+	frappe.clear_cache(user=user)
+	return True

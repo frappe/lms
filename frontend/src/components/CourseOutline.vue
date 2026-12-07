@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { createResource, toast } from 'frappe-ui'
+import { createResource, dialog, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
 import { computed, ref, watch } from 'vue'
@@ -64,27 +64,10 @@ interface DraggableEvent {
 	newIndex: number
 }
 
-interface DialogAction {
-	label: string
-	theme?: string
-	variant?: string
-	onClick: (context: { close: () => void }) => void
-}
-type DialogFn = (opts: {
-	title: string
-	message: string
-	actions: DialogAction[]
-}) => void
-
-import { getCurrentInstance } from 'vue'
 const router = useRouter()
 const route = useRoute()
 // True while a ChapterRow is in inline-rename mode; locks chapter drag.
 const chapterRenaming = ref<boolean>(false)
-const { $dialog } = getCurrentInstance()!.appContext.config
-	.globalProperties as {
-	$dialog: DialogFn
-}
 
 const emit = defineEmits<{
 	'select-lesson': [{ chapterNumber: string; lessonNumber: string }]
@@ -223,7 +206,7 @@ function renameChapter(payload: { chapter: OutlineChapter; title: string }) {
 }
 
 function trashLesson(lessonName: string, chapterName: string) {
-	$dialog({
+	dialog.confirm({
 		title: __('Delete this lesson?'),
 		message: __(
 			'Deleting this lesson will permanently remove it from the course. This action cannot be undone. Are you sure you want to continue?'
@@ -249,7 +232,7 @@ function trashLesson(lessonName: string, chapterName: string) {
 }
 
 function trashChapter(chapterName: string) {
-	$dialog({
+	dialog.confirm({
 		title: __('Delete this chapter?'),
 		message: __(
 			'Deleting this chapter will also delete all its lessons and permanently remove it from the course. This action cannot be undone. Are you sure you want to continue?'

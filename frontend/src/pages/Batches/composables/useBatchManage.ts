@@ -1,21 +1,10 @@
-import { call, createResource, toast } from 'frappe-ui'
+import { call, createResource, dialog, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
-import { getCurrentInstance, inject, provide } from 'vue'
+import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
 import type { BatchDetails, Resource } from '@/types'
-
-type DialogFn = (options: {
-	title: string
-	message: string
-	actions: {
-		label: string
-		theme?: string
-		variant?: string
-		onClick: (context: { close: () => void }) => void | Promise<unknown>
-	}[]
-}) => void
 
 export interface BatchManage {
 	publishing: () => boolean
@@ -36,8 +25,6 @@ export function useBatchManage(
 ): BatchManage {
 	const router = useRouter()
 	const route = useRoute()
-	const { $dialog } = getCurrentInstance()!.appContext.config
-		.globalProperties as { $dialog: DialogFn }
 
 	const publishToggle = createResource({
 		url: 'frappe.client.set_value',
@@ -69,7 +56,7 @@ export function useBatchManage(
 	}
 
 	function deleteBatch(): void {
-		$dialog({
+		dialog.confirm({
 			title: __('Delete this batch?'),
 			message: __(
 				'Deleting this batch will also delete all its data including enrolled students, linked courses, assessments, feedback and discussions. Are you sure you want to continue?'
