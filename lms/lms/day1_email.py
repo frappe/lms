@@ -23,7 +23,7 @@ QUIET_HOURS = 12
 
 def send_day1_email():
 	"""Hourly. Every check before the Frappe Cloud call is a cheap local read."""
-	if frappe.db.get_default(SENT_KEY) or not frappe.conf.get("fc_communication_secret"):
+	if frappe.db.get_default(SENT_KEY) or not on_frappe_cloud():
 		return
 	admin = first_admin()
 	if not admin:
@@ -145,16 +145,42 @@ def first_admin():
 	return admins[0] if admins else None
 
 
+def on_frappe_cloud() -> bool:
+	"""v1 writes a secret into the site config, v2 the address and token of its bench. A self-hosted
+	Pilot bench can carry the v2 pair too: its billing reports no trial, so it gets no email."""
+	return bool(frappe.conf.get("fc_communication_secret")) or on_v2()
+
+
+def on_v2() -> bool:
+	try:
+		from frappe.integrations.frappe_providers.cloud_settings import is_v2_site
+	except ImportError:
+		# Frappe without Cloud Settings is older than any Frappe Cloud v2 site.
+		return False
+	return is_v2_site()
+
+
 def on_trial() -> bool:
 	"""Asks Frappe Cloud. An unanswered call means "not yet", never "send anyway"."""
-	from frappe.integrations.frappe_providers.frappecloud_billing import current_site_info
-
 	try:
-		info = current_site_info()
+		return on_v2_trial() if on_v2() else on_v1_trial()
 	except Exception:
 		return False
-	plan = (info or {}).get("plan") or {}
+
+
+def on_v1_trial() -> bool:
+	from frappe.integrations.frappe_providers.frappecloud_billing import current_site_info
+
+	plan = (current_site_info() or {}).get("plan") or {}
 	return bool(plan.get("is_trial_plan"))
+
+
+def on_v2_trial() -> bool:
+	"""v2 reports the trial with the site's billing until the site pays. An ended trial is still reported."""
+	from frappe.integrations.frappe_providers.cloud_settings import get_billing
+
+	trial = (get_billing() or {}).get("trial") or {}
+	return trial.get("state") == "Active"
 
 
 def hours_since(moment) -> float:
