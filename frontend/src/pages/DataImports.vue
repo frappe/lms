@@ -81,7 +81,11 @@ import {
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import { sessionStore } from '@/stores/session'
-import { importTitle, LMS_IMPORT_DOCTYPES } from '@/utils/dataImport'
+import {
+	canImportData,
+	importTitle,
+	LMS_IMPORT_DOCTYPES,
+} from '@/utils/dataImport'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -92,7 +96,7 @@ const route = useRoute()
 const router = useRouter()
 
 onMounted(() => {
-	if (!user.data?.is_system_manager) router.push({ name: 'Courses' })
+	if (!canImportData(user)) router.push({ name: 'Courses' })
 })
 
 const fromQuery = (key: string) =>

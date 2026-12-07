@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import type { SessionUser } from '@/types'
 import { pushSettingsHash } from '@/composables/useSettingsHash'
 
 /**
@@ -45,3 +46,7 @@ export const importTitle = (doctype?: string | null) => {
 	const target = importTarget(doctype)
 	return target ? __(target.title) : doctype ?? ''
 }
+
+/** Frappe's Data Import allows System Managers only. */
+export const canImportData = (user: SessionUser | undefined): boolean =>
+	Boolean(user?.data?.is_system_manager)

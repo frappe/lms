@@ -178,6 +178,7 @@ import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { sessionStore } from '@/stores/session'
 import { canCreateCourse } from '@/utils'
+import { canImportData } from '@/utils/dataImport'
 import CourseCard from '@/components/CourseCard.vue'
 import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
@@ -567,8 +568,7 @@ const importMenu = computed(() => [
 			capture('course_import_clicked', { via: 'spreadsheet' })
 			router.push({ name: 'NewDataImport', params: { doctype: 'LMS Course' } })
 		},
-		// Frappe's Data Import is System Manager only.
-		condition: () => Boolean(user.data?.is_system_manager),
+		condition: () => canImportData(user),
 	},
 	{
 		label: __('Import via ZIP'),

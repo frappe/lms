@@ -18,7 +18,7 @@
 		<template #actions>
 			<div v-if="canCreateBatch()" class="flex items-center gap-2">
 				<Button
-					v-if="user.data?.is_system_manager"
+					v-if="canImportData(user)"
 					variant="outline"
 					@click="openBatchImport"
 				>
@@ -125,6 +125,7 @@ import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import { setFormSource } from '@/composables/formTracking'
+import { canImportData } from '@/utils/dataImport'
 import { useFlowChanges } from '@/composables/useFlowChanges'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 

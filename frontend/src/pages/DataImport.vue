@@ -19,7 +19,7 @@ import {
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import type { Breadcrumb } from '@/types'
 import { sessionStore } from '../stores/session'
-import { importTarget, importTitle } from '@/utils/dataImport'
+import { canImportData, importTarget, importTitle } from '@/utils/dataImport'
 import { useScreenSize } from '@/utils/composables'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, inject, onMounted, ref, watch } from 'vue'
@@ -38,7 +38,7 @@ const param = (key: 'doctype' | 'importName') => {
 }
 
 onMounted(() => {
-	if (!user.data?.is_system_manager) {
+	if (!canImportData(user)) {
 		router.push({
 			name: 'Courses',
 		})

@@ -27,6 +27,7 @@ import { sessionStore } from '@/stores/session'
 import { call, createResource, SidebarHeader, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import { convertToTitleCase } from '@/utils'
+import { canImportData } from '@/utils/dataImport'
 import { setThemePreference, themePreference } from '@/utils/theme'
 import { usersStore } from '@/stores/user'
 import { useSettings } from '@/stores/settings'
@@ -189,10 +190,7 @@ const userDropdownOptions = computed(() => {
 							},
 						},
 					],
-					// Frappe's Data Import is System Manager only.
-					condition: () => {
-						return userResource.data?.is_system_manager
-					},
+					condition: () => canImportData(userResource),
 				},
 				{
 					label: __('Clear Demo Data'),
