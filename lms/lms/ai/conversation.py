@@ -12,39 +12,38 @@ from frappe.utils import now_datetime, time_diff_in_seconds
 from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
 
-def open_tutor(
-	course, member: str, title: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
-):
-	"""Open Lumi's teaching session for a lesson of `course`, with its brief."""
+def open_tutor(title: str, member: str, brief: str):
+	"""Open Lumi's teaching session for a lesson, with its brief."""
 	if not frappe.db.exists("Flow Agent", setup.TUTOR):
 		with owner.as_system():
 			setup.ensure_agents()
+	return learner_session(setup.TUTOR, title, member, brief)
+
+
+def tutor_brief(
+	course, member: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
+) -> str:
+	"""What Lumi is told before a lesson of `course`: the learner, the key ideas and the material."""
 	passages = _idea_passages(course, key_ideas)
-	return learner_session(
-		setup.TUTOR,
-		title,
-		member,
-		"BRIEF\n"
-		+ json.dumps(
-			{
-				"your_name": characters.TUTOR_NAME,
-				"learner_first_name": (frappe.db.get_value("User", member, "first_name") or "").strip(),
-				"they_need_to_be_able_to": course.short_introduction or course.title,
-				"has_material": material.has_material(course.name),
-				"cite_sources": course_plan.cites_sources(course),
-				"their_situations": their_situations,
-				"key_ideas": [
-					{
-						"idea": idea["idea"],
-						"heading": idea["heading"],
-						"body": idea["body"],
-						"from_the_material": passages.get(idea["idea"], []),
-					}
-					for idea in key_ideas
-				],
-				"what_the_practice_after_this_tests": practice,
-			}
-		),
+	return "BRIEF\n" + json.dumps(
+		{
+			"your_name": characters.TUTOR_NAME,
+			"learner_first_name": (frappe.db.get_value("User", member, "first_name") or "").strip(),
+			"they_need_to_be_able_to": course.short_introduction or course.title,
+			"has_material": material.has_material(course.name),
+			"cite_sources": course_plan.cites_sources(course),
+			"their_situations": their_situations,
+			"key_ideas": [
+				{
+					"idea": idea["idea"],
+					"heading": idea["heading"],
+					"body": idea["body"],
+					"from_the_material": passages.get(idea["idea"], []),
+				}
+				for idea in key_ideas
+			],
+			"what_the_practice_after_this_tests": practice,
+		}
 	)
 
 

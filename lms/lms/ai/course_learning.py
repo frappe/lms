@@ -201,12 +201,12 @@ def start_teaching(lesson: str) -> str:
 	course, kind, data = _lesson(lesson)
 	_require_kind(kind, "lumi")
 	enrollment = get_enrollment(course)
-	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	session = (
-		openings.take(enrollment.name, lesson, setup.TUTOR, title, situations.recall(enrollment))
+		openings.take(enrollment.name, lesson, setup.TUTOR, title, _tutor_brief(enrollment, lesson))
 		or _open_tutor(enrollment, lesson, data).name
 	)
+	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
 	telemetry.ai_lesson_started(enrollment, "lumi")
 	# A lesson left before it was finished counts for nothing: the new conversation starts clean,
 	# key ideas unticked. A finished lesson taken again stays finished.
@@ -225,7 +225,7 @@ def start_roleplay(lesson: str) -> str:
 	enrollment = get_enrollment(course)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	session = (
-		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, situations.recall(enrollment))
+		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, _roleplay_brief(enrollment, data))
 		or _open_roleplay(enrollment, lesson, data).name
 	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
@@ -240,11 +240,14 @@ def start_roleplay(lesson: str) -> str:
 
 
 def _open_tutor(enrollment, lesson: str, data: dict):
-	course = frappe.get_doc("LMS Course", enrollment.course)
-	return conversation.open_tutor(
-		course,
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	return conversation.open_tutor(title, enrollment.member, _tutor_brief(enrollment, lesson))
+
+
+def _tutor_brief(enrollment, lesson: str) -> str:
+	return conversation.tutor_brief(
+		frappe.get_doc("LMS Course", enrollment.course),
 		enrollment.member,
-		frappe.db.get_value("Course Lesson", lesson, "title"),
 		learner.lesson_key_ideas(lesson, enrollment.course),
 		_practice_tests(enrollment.course),
 		situations.recall(enrollment),
@@ -256,8 +259,12 @@ def _open_roleplay(enrollment, lesson: str, data: dict):
 		setup.ROLE_PLAY,
 		frappe.db.get_value("Course Lesson", lesson, "title"),
 		enrollment.member,
-		conversation.roleplay_brief(data, situations.recall(enrollment)),
+		_roleplay_brief(enrollment, data),
 	)
+
+
+def _roleplay_brief(enrollment, data: dict) -> str:
+	return conversation.roleplay_brief(data, situations.recall(enrollment))
 
 
 def _practice_tests(course: str) -> dict:

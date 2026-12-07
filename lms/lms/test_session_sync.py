@@ -49,10 +49,17 @@ class TestSessionSync(BaseTestUtils):
 			self.assertEqual(openings.take("enrollment-x", "lesson-x", "agent", "Title", []), "left-session")
 		unused.assert_called_once_with("agent", "Title", [])
 
-	def test_a_session_opened_before_a_reset_is_not_taken(self):
-		old_brief = 'BRIEF\n{"their_situations": ["A colleague stared at them."]}'
-		self.assertEqual(openings._brief_situations(old_brief), ["A colleague stared at them."])
-		self.assertNotEqual(openings._brief_situations(old_brief), [])
+	# Guards Start taking a session that carries another lesson's brief, or one from before a reset.
+	def test_only_a_session_with_this_brief_is_taken(self):
+		with (
+			patch.object(
+				frappe, "get_all", side_effect=[["other", "this"], ["BRIEF\nother"], ["BRIEF\nthis"]]
+			),
+			patch.object(frappe.db, "exists", return_value=False),
+			patch.object(openings, "_sync") as sync,
+		):
+			self.assertEqual(openings._unused_session("agent", "Title", "BRIEF\nthis"), "this")
+		self.assertEqual(sync.call_count, 2)
 
 	def test_a_sync_that_finds_the_session_changed_tries_again(self):
 		session = MagicMock()
