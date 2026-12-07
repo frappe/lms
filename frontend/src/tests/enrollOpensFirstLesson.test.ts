@@ -83,11 +83,29 @@ describe('Enroll Now for a learner', () => {
 	})
 })
 
+describe('Enroll Now on a course with no lessons yet', () => {
+	it('says they are enrolled and stays on the course', async () => {
+		const wrapper = mount(CourseCardOverlay, {
+			props: { course: reactive({ data: { name: 'posh', lessons: 0 } }) } as never,
+			global: {
+				provide: { $user: { data: { name: 'learner@example.com' } } },
+				mocks: { __: (globalThis as any).__ },
+			},
+		})
+		const enroll = wrapper.findAll('button').find((b) => b.text().includes('Enroll Now'))
+		await enroll!.trigger('click')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(3000)
+		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
+		expect(state.push).not.toHaveBeenCalled()
+	})
+})
+
 describe('Enroll Now in Student view', () => {
-	const mountView = () =>
+	const mountView = (lessons = 3) =>
 		mount(CourseStudentView, {
 			props: {
-				course: reactive({ data: { name: 'posh' }, reload: vi.fn() }) as any,
+				course: reactive({ data: { name: 'posh', lessons }, reload: vi.fn() }) as any,
 				breadcrumbs: [],
 			},
 			global: { mocks: { __: (globalThis as any).__ } },
@@ -114,6 +132,16 @@ describe('Enroll Now in Student view', () => {
 		bar.vm.$emit('change')
 		await vi.advanceTimersByTimeAsync(3000)
 		expect(state.success).not.toHaveBeenCalled()
+		expect(state.push).not.toHaveBeenCalled()
+	})
+
+	it('stays on a course that has no lessons yet', async () => {
+		const wrapper = mountView(0)
+		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
+		await flushPromises()
+		wrapper.findComponent({ name: 'StudentViewBar' }).vm.$emit('change')
+		await vi.advanceTimersByTimeAsync(3000)
+		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).not.toHaveBeenCalled()
 	})
 

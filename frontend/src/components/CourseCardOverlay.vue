@@ -122,6 +122,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { openFirstLessonSoon } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -160,8 +161,7 @@ const membership = computed(() => {
 })
 
 const enrolling = ref(false)
-// Long enough to read the toast; leaving the page before then cancels the move.
-const FIRST_LESSON_DELAY = 3000
+// Leaving the page before the first lesson opens cancels the move.
 let openFirstLesson: ReturnType<typeof setTimeout> | null = null
 onBeforeUnmount(() => {
 	if (openFirstLesson) clearTimeout(openFirstLesson)
@@ -187,17 +187,7 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
-			toast.success(__('You are enrolled. Opening the first lesson.'))
-			openFirstLesson = setTimeout(() => {
-				router.push({
-					name: 'Lesson',
-					params: {
-						courseName,
-						chapterNumber: 1,
-						lessonNumber: 1,
-					},
-				})
-			}, FIRST_LESSON_DELAY)
+			openFirstLesson = openFirstLessonSoon(router, props.course.data)
 		})
 		.catch((err: FrappeResourceError) => {
 			// Reset only on failure: success redirects after a delay.

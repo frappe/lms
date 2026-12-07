@@ -20,9 +20,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { toast } from 'frappe-ui'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { studentViewQuery } from '@/composables/useStudentView'
+import { openFirstLessonSoon } from '@/utils/firstLesson'
 import StudentViewBar from '@/components/StudentViewBar.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
 import type { Breadcrumb, CourseDetails, Resource } from '@/types'
@@ -49,7 +48,6 @@ function refresh(): void {
 // Enroll Now opens the first lesson once enrolled, as it does for a learner. Switching the bar
 // to Enrolled only shows the course as an enrolled learner sees it.
 const router = useRouter()
-const FIRST_LESSON_DELAY = 3000
 let starting = false
 let openFirstLesson: ReturnType<typeof setTimeout> | null = null
 
@@ -66,18 +64,7 @@ function onChange(): void {
 	refresh()
 	if (!starting || mode.value !== 'enrolled') return
 	starting = false
-	toast.success(__('You are enrolled. Opening the first lesson.'))
-	openFirstLesson = setTimeout(() => {
-		router.push({
-			name: 'Lesson',
-			params: {
-				courseName: props.course.data?.name,
-				chapterNumber: 1,
-				lessonNumber: 1,
-			},
-			query: studentViewQuery('enrolled'),
-		})
-	}, FIRST_LESSON_DELAY)
+	openFirstLesson = openFirstLessonSoon(router, props.course.data, 'enrolled')
 }
 
 onBeforeUnmount(() => {
