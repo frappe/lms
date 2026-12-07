@@ -20,7 +20,6 @@ from frappe.utils import (
 )
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	authored_batch_condition,
@@ -29,6 +28,7 @@ from lms.lms.access.batch import (
 	can_use_conferencing_account,
 )
 from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
+from lms.lms.roles import Member
 from lms.lms.student_view import batch_learners
 
 
@@ -622,8 +622,8 @@ def get_minutes(duration_in_seconds):
 
 def has_permission(doc, ptype="read", user=None):
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles:
+	member = Member(user)
+	if member.is_moderator:
 		return True
 
 	if ptype not in ("read", "select", "print"):
@@ -637,7 +637,7 @@ def has_permission(doc, ptype="read", user=None):
 
 	# "Batch Evaluator" keeps its existing blanket read; any other tagged
 	# instructor/evaluator (e.g. Course Creator) is scoped to their own batch.
-	if "Batch Evaluator" in roles or can_author_batch(doc.batch_name, user=user):
+	if member.is_evaluator or can_author_batch(doc.batch_name, user=user):
 		return True
 
 	return frappe.db.exists(
@@ -655,11 +655,8 @@ def get_permission_query_conditions(user=None):
 	authenticated user.
 	"""
 	user = user or frappe.session.user
-	if is_site_administrator(user):
-		return ""
-
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Batch Evaluator" in roles:
+	member = Member(user)
+	if member.is_moderator or member.is_evaluator:
 		return ""
 
 	live_class = frappe.qb.DocType("LMS Live Class")

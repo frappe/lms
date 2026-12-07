@@ -10,7 +10,7 @@ from lms.tests.security.test_chapter_scorm_field_scope import (
 	ScormChapterFixture,
 )
 
-AUTHORING_ACTORS = ("creator", "moderator")
+AUTHORING_ACTORS = ("creator", "moderator", "manager")
 WITHHELD_ACTORS = ("guest", "outsider", "learner")
 
 ABSENT = "<absent>"
@@ -115,11 +115,8 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 		self.assertNotIn("launch_file", row)
 
 	def test_a_system_manager_keeps_every_read_it_already_held(self):
-		"""A System Manager authors every course (can_author_course), so the outline
-		serves them the package record their document and list reads already carry."""
-		for row in self._scorm_rows("manager"):
-			self.assertEqual(row.scorm_package.get("name"), self.package)
-
+		"""A System Manager moderates, so the outline hands them the package like any
+		author, and their permlevel-1 row carries it on the document and list reads."""
 		frappe.set_user(self.manager.name)
 		try:
 			document = client_get("Course Chapter", self.chapter.name)

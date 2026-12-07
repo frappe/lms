@@ -45,7 +45,7 @@ from lms.lms.doctype.lms_question.lms_question import (
 	QUESTION_POSSIBILITY_FIELDS,
 )
 from lms.lms.lesson_assessments import RenamableAssessment
-from lms.lms.roles import Member
+from lms.lms.roles import STAFF_ROLES, Member
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
 from lms.lms.utils import (
 	generate_slug,
@@ -875,8 +875,7 @@ def check_answer(quiz: str, question: str, question_type: str, answers: str):
 		)
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
-	ADMIN_ROLES = ("System Manager", "Moderator", "Course Creator", "Batch Evaluator")
-	is_admin = any(role in ADMIN_ROLES for role in frappe.get_roles())
+	is_admin = Member().has_role(*STAFF_ROLES)
 
 	if not frappe.db.exists("LMS Quiz Question", {"parent": quiz, "question": question}):
 		frappe.throw(_("Question not found in this quiz."), frappe.PermissionError)

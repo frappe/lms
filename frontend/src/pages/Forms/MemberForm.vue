@@ -105,7 +105,7 @@ const { close } = useFormRoute({ name: 'MobileYou' })
 
 // A URL skips the settings surface that gates Members.vue's Add button, so this
 // form gates itself. `is_moderator` alone, deliberately: get_members and
-// set_member_roles both `frappe.only_for("Moderator")`, which is the real
+// set_member_roles both `frappe.only_for(MODERATOR_ROLES)`, which is the real
 // boundary; this only spares the user a refused request.
 const refusal = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)

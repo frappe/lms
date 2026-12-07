@@ -7,6 +7,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.roles import STAFF_ROLES
+
 
 class LMSBadge(Document):
 	# begin: auto-generated types
@@ -105,7 +107,7 @@ def eval_condition(doc, condition):
 
 @frappe.whitelist(methods=["POST"])
 def assign_badge(badge_name: str):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+	frappe.only_for(STAFF_ROLES)
 	assignments = []
 	badge = frappe.db.get_value(
 		"LMS Badge",

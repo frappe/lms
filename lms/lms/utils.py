@@ -57,7 +57,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
-from lms.lms.roles import Member
+from lms.lms.roles import MODERATOR_ROLES, Member, Role
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
@@ -1401,7 +1401,7 @@ def can_list_unpublished(user: str = None) -> bool:
 	user = user or frappe.session.user
 	if user == "Guest":
 		return False
-	return bool(Member(user).is_moderator) or "System Manager" in frappe.get_roles(user)
+	return Member(user).is_moderator
 
 
 def is_self_scoped(filters: dict) -> bool:
@@ -3489,9 +3489,9 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 
 @frappe.whitelist()
 def get_roles(name: str) -> dict:
-	frappe.only_for(["Moderator", "Batch Evaluator"])
+	frappe.only_for([*MODERATOR_ROLES, "Batch Evaluator"])
 	return {
-		"moderator": Member(name).is_moderator,
+		"moderator": Member(name).has_role(Role.MODERATOR),
 		"course_creator": Member(name).is_course_creator,
 		"batch_evaluator": Member(name).is_evaluator,
 		"lms_student": Member(name).is_student,

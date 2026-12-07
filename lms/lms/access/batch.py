@@ -7,7 +7,7 @@ conferencing accounts they may use."""
 import frappe
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator, owns, role_parents
+from lms.lms.access.authored import owns, role_parents
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, has_role, is_grader
 from lms.lms.roles import Member
 
@@ -42,7 +42,7 @@ def certifies_batch(batch: str | None, *, user: str | None = None) -> bool:
 	"""Who issues the batch's certificates: a Moderator, an Editor or a Grader. Not its
 	owner as such, nor a live class conductor."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	return exists_batch(batch) and (
 		has_role("LMS Batch", batch, EDITOR, user) or is_grader(user, None, batch)
@@ -53,18 +53,17 @@ def exists_batch(batch) -> bool:
 	return isinstance(batch, str) and bool(batch) and bool(frappe.db.exists("LMS Batch", batch))
 
 
-def can_read_all_live_class_attendance(user: str | None = None) -> bool:
-	"""Site administrators, Moderators and Batch Evaluators read every class's attendance."""
-	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	return is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles
-
-
 def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) -> bool:
 	# A deleted batch leaves its Course Instructor rows behind.
 	if not exists_batch(batch):
 		return False
 	return bool(frappe.db.exists(child_doctype, {"parent": batch, "parenttype": "LMS Batch", field: user}))
+
+
+def can_read_all_live_class_attendance(user: str | None = None) -> bool:
+	"""Moderators and Batch Evaluators read every class's attendance."""
+	user = user or frappe.session.user
+	return Member(user).is_moderator or "Batch Evaluator" in frappe.get_roles(user)
 
 
 def authored_batch_condition(field, user: str):
@@ -93,7 +92,7 @@ def can_use_conferencing_account(
 	doctype: str, account: str | None, batch: str | None = None, *, user: str | None = None
 ) -> bool:
 	"""An account the user can read, their own, or the one stored on a batch they
-	are an instructor of. False for a missing account too, so callers can refuse
+	may run live classes for. False for a missing account too, so callers can refuse
 	both with one message and not reveal which accounts exist."""
 	user = user or frappe.session.user
 	if not isinstance(account, str) or not account or not frappe.db.exists(doctype, account):

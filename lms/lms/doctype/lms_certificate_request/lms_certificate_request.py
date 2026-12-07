@@ -1,7 +1,6 @@
 # Copyright (c) 2022, Frappe and contributors
 # For license information, please see license.txt
 
-import json
 from datetime import datetime
 
 import frappe
@@ -28,7 +27,6 @@ from frappe.utils import (
 )
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.course import (
 	can_author_course_or_its_batch,
 	course_or_batch_author_condition,
@@ -327,7 +325,7 @@ def is_request_staff(doc, user: str | None = None) -> bool:
 	A saved request is judged by its stored course and batch, and a save that moves
 	it must reach the new ones too."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	if doc.is_new():
 		return can_author_course_or_its_batch(doc.course, doc.batch_name, user=user)
@@ -357,7 +355,7 @@ def has_permission(doc, ptype="read", user=None):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return ""
 
 	request = frappe.qb.DocType("LMS Certificate Request")

@@ -1,7 +1,6 @@
 # Copyright (c) 2025, Frappe and contributors
 # For license information, please see license.txt
 
-import json
 
 import frappe
 from frappe import _
@@ -11,7 +10,6 @@ from frappe.query_builder import Bracket
 from frappe.utils import get_email_address
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.access.course import render_condition
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
@@ -149,7 +147,7 @@ class LMSBatchEnrollment(Document):
 			return can_author_batch(self.batch)
 		if self.owner != self.member:
 			return can_author_batch(self.batch)
-		return is_site_administrator() or bool(Member().is_moderator)
+		return Member().is_moderator
 
 	def validate_duplicate_members(self):
 		# Enrolments into one batch run one after the other from here. The check below
@@ -288,7 +286,7 @@ def has_permission(doc, ptype="read", user=None):
 	"""Staff DocPerm rows narrowed to the batches the user instructs or evaluates;
 	an enrolled member reads their own row either way."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 
 	# Self-enrollment needs no batch authorship (validate() decides whether this
@@ -302,7 +300,7 @@ def has_permission(doc, ptype="read", user=None):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return ""
 
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")

@@ -32,8 +32,7 @@ COURSE_RECORD_MEMBER_FIELDS = {
 
 
 def can_author_course(course: str, *, user: str | None = None) -> bool:
-	"""Who edits a course: a site administrator, a Moderator, its owner or an Editor
-	(mirrored into Course Instructor)."""
+	"""Who edits a course: a Moderator, its owner or an Editor (mirrored into Course Instructor)."""
 	user = user or frappe.session.user
 	return owns("LMS Course", course, user=user) or is_course_editor(course, user)
 
@@ -53,7 +52,7 @@ def certifies(doctype: str, name: str | None, *, user: str | None = None) -> boo
 	user = user or frappe.session.user
 	if doctype == "LMS Batch":
 		return certifies_batch(name, user=user)
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	return is_course_editor(name, user) or is_grader(user, name)
 
@@ -110,7 +109,7 @@ def can_access_course(course: str, *, user: str | None = None) -> bool:
 
 def course_read_condition(user=None):
 	user = user or frappe.session.user
-	if is_site_administrator(user) or "Moderator" in frappe.get_roles(user):
+	if Member(user).is_moderator:
 		return None
 
 	course = frappe.qb.DocType("LMS Course")
@@ -214,7 +213,7 @@ def courses_authored_by(user: str, courses) -> set[str]:
 	if not courses or not user:
 		return set()
 
-	if user == "Administrator" or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return courses
 
 	return set(

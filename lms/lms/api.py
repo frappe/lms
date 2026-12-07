@@ -80,7 +80,7 @@ from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import forget_evaluator, is_grader
 from lms.lms.pricing import get_primary_currency
-from lms.lms.roles import LMS_ROLES, Member, Role
+from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
@@ -523,7 +523,7 @@ def sanitize_job_filters(filters, or_filters):
 
 
 def sees_every_job() -> bool:
-	return is_site_administrator() or "Moderator" in frappe.get_roles()
+	return Member().is_moderator
 
 
 def can_see_job(status: str, owner: str) -> bool:
@@ -1080,7 +1080,7 @@ def ensure_evaluator_calendar():
 	return calendar.name
 
 
-EVALUATOR_ROLES = ["Batch Evaluator", "Moderator"]
+EVALUATOR_ROLES = ["Batch Evaluator", *MODERATOR_ROLES]
 EVALUATOR_SLOT_FIELDS = {"day", "start_time", "end_time"}
 EVALUATOR_UNAVAILABILITY_FIELDS = {"unavailable_from", "unavailable_to"}
 EVALUATOR_SLOT_DAYS = {
@@ -1109,7 +1109,7 @@ def enforce_evaluator_access(evaluator: str) -> str:
 
 
 def check_evaluator_access(evaluator: str) -> str:
-	if evaluator != frappe.session.user and "Moderator" not in frappe.get_roles():
+	if evaluator != frappe.session.user and not Member().is_moderator:
 		frappe.throw(_("You can only see or change your own availability."), frappe.PermissionError)
 
 	if not frappe.db.exists("User", evaluator):
@@ -1422,7 +1422,7 @@ def get_all_users(doctype: str, docname: str) -> dict:
 	"""Who a reply under `docname` may mention, keyed by username: the lesson's
 	course or the batch, its enrolled members and its staff. A User's name is their
 	login email, so it is never part of the answer."""
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+	frappe.only_for(STAFF_ROLES)
 	if doctype not in ("Course Lesson", "LMS Batch"):
 		return {}
 	if not can_access_topic(doctype, docname):
@@ -1474,7 +1474,7 @@ def search_currencies(
 	filters: dict | str | None = None,
 ):
 	"""search_link `query` for the pricing pickers: LMS roles cannot read Currency."""
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "System Manager"])
+	frappe.only_for(STAFF_ROLES)
 	if not isinstance(txt, str):
 		frappe.throw(_("Search text must be text."))
 
@@ -1533,7 +1533,7 @@ def update_sidebar_item(webpage: str, icon: str | None = None):
 	target checks run — the sidebar then folds the new row into "More" like any
 	other web page.
 	"""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 
 	if not frappe.db.exists("Web Page", {"name": webpage, "published": 1}):
 		frappe.throw(_("{0} is not a published web page.").format(frappe.bold(webpage)))
@@ -1560,7 +1560,7 @@ def save_sidebar_items(rows: list):
 	panel, and a document save sends every field that is dirty on it, so saving
 	the sidebar from there also commits whatever another panel left unsaved.
 	"""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 
 	if isinstance(rows, str):
 		rows = frappe.parse_json(rows)
@@ -1582,7 +1582,7 @@ def save_sidebar_items(rows: list):
 
 @frappe.whitelist(methods=["POST"])
 def delete_sidebar_item(webpage: str):
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	return frappe.db.delete(
 		"LMS Sidebar Item",
 		{
@@ -1789,7 +1789,7 @@ def get_member(member: str):
 	cannot answer "give me this one row": a member past the first page, or a
 	disabled one, came back empty and left the form unable to save.
 	"""
-	frappe.only_for(["Moderator"])
+	frappe.only_for(MODERATOR_ROLES)
 
 	if not isinstance(member, str):
 		frappe.throw(_("Invalid member."), frappe.ValidationError)
@@ -1808,7 +1808,7 @@ def get_member(member: str):
 
 @frappe.whitelist()
 def get_members(start: int = 0, search: str = None, role: str = "All", limit_page_length: int | str = None):
-	frappe.only_for(["Moderator"])
+	frappe.only_for(MODERATOR_ROLES)
 
 	if not isinstance(role, str) or role not in ("All", *LMS_ROLES):
 		frappe.throw(_("Invalid role filter."), frappe.ValidationError)
@@ -1869,7 +1869,7 @@ def save_evaluation_details(
 	"""
 	Save the grading of one evaluation; a member's other attempts keep their own.
 	"""
-	frappe.only_for(["Batch Evaluator", "Moderator"])
+	frappe.only_for(EVALUATOR_ROLES)
 	user = frappe.session.user
 	if Member().is_moderator:
 		evaluator = get_evaluator(course, batch_name)
@@ -1970,7 +1970,7 @@ def save_certificate_details(
 	"""
 	Save certificate details for a member against a course.
 	"""
-	frappe.only_for(["Batch Evaluator", "Moderator"])
+	frappe.only_for(EVALUATOR_ROLES)
 	if not Member().is_moderator and not evaluates_certificate(
 		course, batch_name, member, frappe.session.user
 	):
@@ -2019,7 +2019,7 @@ def save_certificate_details(
 
 @frappe.whitelist(methods=["POST"])
 def delete_documents(doctype: str, documents: list):
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	meta = frappe.get_meta(doctype)
 	non_lms_allowed = ["Payment Gateway", "Email Template"]
 	if meta.module != "LMS" and doctype not in non_lms_allowed:
@@ -2032,7 +2032,7 @@ def delete_documents(doctype: str, documents: list):
 
 @frappe.whitelist()
 def get_payment_gateway_details(payment_gateway: str):
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
 
 	if gateway.gateway_controller is None:
@@ -2100,7 +2100,7 @@ def get_transformed_fields(meta: list, data: dict = None):
 
 @frappe.whitelist()
 def get_new_gateway_fields(doctype: str):
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	try:
 		meta = frappe.get_meta(doctype).fields
 	except Exception:
@@ -2986,7 +2986,7 @@ def add_member(
 	"""Add a learner from the members screens. Moderators have no create on User,
 	so this is the one way in, and it gives no role but LMS Student. The profile is
 	saved in the same request, so a failed save adds nobody."""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	# Lowercased as User emails are, so the duplicate check below matches them.
 	email = (email or "").strip().lower()
 	# validate_email_address returns every valid address it finds, joined by
@@ -3014,7 +3014,7 @@ def add_member(
 def update_member(member: str, profile: dict | str) -> dict:
 	"""Save the profile fields the members screen edits. Email, password and the
 	rest of the account stay out of reach; roles go through save_role."""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	if (
 		not isinstance(member, str)
 		or member in ("Administrator", "Guest")
@@ -3050,7 +3050,7 @@ def set_member_roles(member: str, roles: list[str]) -> list[str]:
 	Moderators only; a System Manager's roles only by a System Manager. All or nothing:
 	one request, one transaction.
 	"""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	if (
 		not isinstance(member, str)
 		or member in ("Administrator", "Guest")
@@ -3098,7 +3098,7 @@ def set_course_evaluator(user: str, enabled: bool) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def delete_member(user: str):
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	if not isinstance(user, str):
 		frappe.throw(_("user must be a string"))
 	if user in ("Administrator", "Guest", frappe.session.user):
@@ -3143,7 +3143,7 @@ def get_meta_info(type: str, route: str):
 
 @frappe.whitelist(methods=["POST"])
 def update_meta_info(meta_type: str, route: str, meta_tags: list):
-	frappe.only_for(["Course Creator", "Batch Evaluator", "Moderator"])
+	frappe.only_for(STAFF_ROLES)
 	if not isinstance(meta_type, str) or not isinstance(route, str):
 		frappe.throw(_("Meta type and route must be strings."))
 	validate_meta_data_permissions(meta_type, route)
@@ -3301,7 +3301,7 @@ def _score_test_case(case, produced, author: bool) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def create_programming_exercise_submission(exercise: str, submission: str, code: str):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
+	frappe.only_for([*STAFF_ROLES, Role.STUDENT])
 	if submission == "new":
 		return make_new_exercise_submission(exercise, code)
 	update_exercise_submission(submission, code)
@@ -3996,7 +3996,6 @@ def get_created_courses(start: int = 0, limit_page_length: int | str = None):
 	"""Courses the user instructs, newest published first. A Moderator who instructs none gets
 	every course. Three at a time unless `limit_page_length` asks for more."""
 	created_courses = []
-	roles = frappe.get_roles()
 
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	Course = frappe.qb.DocType("LMS Course")
@@ -4017,7 +4016,7 @@ def get_created_courses(start: int = 0, limit_page_length: int | str = None):
 	instructs_any = frappe.db.exists(
 		"Course Instructor", {"parenttype": "LMS Course", "instructor": frappe.session.user}
 	)
-	if instructs_any or "Moderator" not in roles:
+	if instructs_any or not Member().is_moderator:
 		base_query = base_query.where(CourseInstructor.instructor == frappe.session.user)
 	results = base_query.run(as_dict=True)
 
@@ -4686,7 +4685,7 @@ def get_user_certificates(username: str) -> list:
 
 @frappe.whitelist(methods=["POST"])
 def clear_demo_data():
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 	from lms.demo.demo_data import clear_demo_data as clear
 
 	clear()
@@ -4700,7 +4699,7 @@ def search_users_by_role(
 	names: str | list | None = None,
 ):
 	"""Returns users with `roles` in search_link format. `names` skips the txt match and returns those users directly."""
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
+	frappe.only_for(STAFF_ROLES)
 	if not roles:
 		return []
 
@@ -4809,7 +4808,7 @@ def upload_zip():
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
 	role, so the people who build courses could not upload either."""
-	frappe.only_for(["Moderator", "Course Creator"])
+	frappe.only_for([*MODERATOR_ROLES, "Course Creator"])
 	upload = frappe.request.files.get("file")
 	if not upload or not (upload.filename or "").lower().endswith(".zip"):
 		frappe.throw(_("Please upload a ZIP file."))
@@ -4828,7 +4827,7 @@ def upload_zip():
 @frappe.whitelist(methods=["POST"])
 def import_course_from_zip(zip_file_path: str):
 	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read."""
-	frappe.only_for(["Moderator", "Course Creator"])
+	frappe.only_for([*MODERATOR_ROLES, "Course Creator"])
 	zip_path = get_uploaded_zip_path(zip_file_path)
 	return import_course_zip(os.path.relpath(zip_path, frappe.get_site_path()))
 
@@ -4841,7 +4840,7 @@ def delete_category(category: str):
 	refuses to delete a category that is still in use. Clearing the references
 	first keeps the two steps in one transaction.
 	"""
-	frappe.only_for("Moderator")
+	frappe.only_for(MODERATOR_ROLES)
 
 	if not category or not isinstance(category, str):
 		frappe.throw(_("Category is required."))

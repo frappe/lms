@@ -13,7 +13,7 @@ from pypika.terms import ExistsCriterion
 
 from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_author_course
-from lms.lms.roles import LMS_ROLES, holds_only
+from lms.lms.roles import LMS_ROLES, Member, holds_only
 from lms.lms.student_view import batch_learners
 
 MAX_BULK_ENROLL_MEMBERS: int = 50
@@ -228,8 +228,8 @@ def can_enroll_others(doctype: str, docname: str) -> bool:
 	if doctype == "LMS Course":
 		return can_author_course(docname)
 	if doctype == "LMS Batch":
-		roles = frappe.get_roles()
-		return "Moderator" in roles or "Batch Evaluator" in roles or can_author_batch(docname)
+		member = Member()
+		return member.is_moderator or member.is_evaluator or can_author_batch(docname)
 	return False
 
 
@@ -537,7 +537,7 @@ def search_users(
 		.where(User.enabled == 1)
 		.where(User.name.notin(("Administrator", "Guest")))
 	)
-	if not {"Moderator", "System Manager"} & set(frappe.get_roles()):
+	if not Member().is_moderator:
 		query = query.where(holds_only(User.name, LMS_ROLES))
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:

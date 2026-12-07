@@ -24,7 +24,7 @@ from frappe.utils import (
 from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import administrable_assessment_names
-from lms.lms.access.authored import is_site_administrator, owns
+from lms.lms.access.authored import owns
 from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	authored_batch_condition,
@@ -36,6 +36,7 @@ from lms.lms.access.batch import (
 from lms.lms.access.course import courses_authored_by
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.roles import Member
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
@@ -189,8 +190,8 @@ class LMSBatch(Document):
 		courses they author. Checked against rows ADDED vs the stored batch, so
 		existing rows survive an edit made by someone else."""
 		user = frappe.session.user
-		roles = frappe.get_roles(user)
-		if is_site_administrator(user) or "Moderator" in roles or "Batch Evaluator" in roles:
+		member = Member(user)
+		if member.is_moderator or member.is_evaluator:
 			return
 		if self.is_new():
 			return
@@ -813,8 +814,7 @@ def has_permission(doc, ptype="read", user=None):
 	if user == "Guest" and not guest_access_allowed():
 		return False
 
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles:
+	if Member(user).is_moderator:
 		return True
 
 	if ptype not in ("read", "select", "print"):
@@ -843,15 +843,11 @@ def has_permission(doc, ptype="read", user=None):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of has_permission above: published, enrolled, or authored."""
 	user = user or frappe.session.user
-	if is_site_administrator(user):
+	if Member(user).is_moderator:
 		return ""
 
 	if user == "Guest" and not guest_access_allowed():
 		return "1 = 0"
-
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles:
-		return ""
 
 	batch = frappe.qb.DocType("LMS Batch")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")

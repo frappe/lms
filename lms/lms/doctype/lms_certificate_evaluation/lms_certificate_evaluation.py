@@ -52,7 +52,7 @@ def has_website_permission(doc, ptype, user, verbose=False):
 
 def is_evaluation_admin(user=None):
 	user = user or frappe.session.user
-	return bool(Member(user).is_moderator) or "System Manager" in frappe.get_roles(user)
+	return Member(user).is_moderator
 
 
 def has_permission(doc, ptype="read", user=None):

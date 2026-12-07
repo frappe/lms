@@ -2,10 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils import nowdate
 
-from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.batch import authored_batch_condition
 from lms.lms.access.course import courses_authored_by
-from lms.lms.roles import Member
+from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member
 
 # The categories the palette may narrow a search to. SQLiteSearch binds filter
 # *values* but interpolates the column name, so the doctype has to come from this
@@ -40,8 +39,6 @@ PERMISSION_CHECKED_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Program")
 # a moderator sees all, an instructor sees their own courses', nobody else sees
 # any. LMS Program is left to get_list, which its own hook does constrain.
 COURSE_SCOPED_DOCTYPES = ("LMS Quiz", "LMS Assignment")
-
-AUTHORING_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
 
 # All of an index row that a palette row draws, and so all of it that leaves the
 # server. `title_only` makes frappe select the raw `content` column rather than a
@@ -186,9 +183,7 @@ def get_authored_drafts(rows):
 	user = frappe.session.user
 	authored = {}
 	if courses := drafts.get("LMS Course"):
-		authored["LMS Course"] = (
-			courses if is_site_administrator(user) else courses_authored_by(user, courses)
-		)
+		authored["LMS Course"] = courses_authored_by(user, courses)
 	if batches := drafts.get("LMS Batch"):
 		authored["LMS Batch"] = get_authored_batches(batches, user)
 	return authored
@@ -196,7 +191,7 @@ def get_authored_drafts(rows):
 
 def get_authored_batches(names, user):
 	"""The set form of can_author_batch."""
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return set(names)
 	batch = frappe.qb.DocType("LMS Batch")
 	return set(
@@ -210,9 +205,9 @@ def get_authored_batches(names, user):
 def get_authored_names(doctype, names):
 	"""Quiz and assignment rows the session user authored or moderates."""
 	roles = set(frappe.get_roles())
-	if not roles & set(AUTHORING_ROLES):
+	if not roles & set(STAFF_ROLES):
 		return set()
-	if "Moderator" in roles:
+	if Member().is_moderator:
 		return set(names)
 
 	courses = get_instructed_courses()
@@ -266,10 +261,10 @@ def can_access_batch(batch, roles, authored):
 
 
 def can_access_job(job, roles):
-	if "Moderator" in roles:
+	if not set(roles).isdisjoint(MODERATOR_ROLES):
 		return True
 	return job.get("status") == "Open"
 
 
 def can_create_batch(roles):
-	return "Batch Evaluator" in roles or "Moderator" in roles
+	return not set(roles).isdisjoint(["Batch Evaluator", *MODERATOR_ROLES])

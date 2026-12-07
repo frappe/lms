@@ -21,6 +21,9 @@ class Role(StrEnum):
 
 
 LMS_ROLES = (Role.MODERATOR, Role.COURSE_CREATOR, Role.EVALUATOR, Role.STUDENT)
+# A System Manager holds every right a Moderator holds, as in DocPerms.
+MODERATOR_ROLES = (Role.MODERATOR, Role.SYSTEM_MANAGER)
+STAFF_ROLES = (*MODERATOR_ROLES, Role.COURSE_CREATOR, Role.EVALUATOR)
 
 
 class Member:
@@ -44,7 +47,8 @@ class Member:
 
 	@property
 	def is_moderator(self) -> bool:
-		return self.has_role(Role.MODERATOR)
+		"""Holds Moderator or System Manager, which counts as one."""
+		return self.has_role(*MODERATOR_ROLES)
 
 	@property
 	def is_course_creator(self) -> bool:
@@ -119,14 +123,14 @@ def require_learning_admin(user: str | None = None) -> None:
 
 
 def moderators_among(users: Iterable[str | None] | None) -> set[str]:
-	"""The users in `users` who hold Moderator, in one query."""
+	"""The users in `users` for whom `is_moderator` holds, in one query."""
 	candidates = {user for user in users or [] if user}
 	if not candidates:
 		return set()
 
 	moderators: list[str] = frappe.get_all(
 		"Has Role",
-		filters={"parent": ("in", list(candidates)), "parenttype": "User", "role": Role.MODERATOR},
+		filters={"parent": ("in", list(candidates)), "parenttype": "User", "role": ("in", MODERATOR_ROLES)},
 		pluck="parent",
 	)
 	return set(moderators) | (candidates & {"Administrator"})

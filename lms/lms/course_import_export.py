@@ -20,7 +20,7 @@ from frappe.utils import (
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
-from lms.lms.roles import Member
+from lms.lms.roles import MODERATOR_ROLES, Member
 from lms.lms.utils import create_user as create_lms_user
 from lms.lms.utils import get_editorjs_blocks
 
@@ -496,7 +496,9 @@ def import_course_zip(zip_file_path):
 			frappe.throw(_("Invalid course ZIP: Missing course.json"))
 
 		create_assets(zip_file)
-		moderator = is_moderator()
+		# Only a Moderator's archive may create users or a Course Evaluator, which grants
+		# Batch Evaluator; every other importer maps it onto users that already exist.
+		moderator = Member().is_moderator
 		instructor_ids = get_instructor_ids(zip_file, create=moderator)
 		course_data["evaluator"] = get_evaluator_id(zip_file, create=moderator)
 		course_doc = create_course_doc(course_data, instructor_ids)
@@ -547,12 +549,6 @@ def read_json_from_zip(zip_file, filename):
 	except Exception as e:
 		frappe.log_error(f"Error reading {filename} from ZIP: {e}")
 		return None
-
-
-def is_moderator():
-	"""Only a Moderator's archive may create users or a Course Evaluator, which grants
-	Batch Evaluator. Every other importer maps the archive onto users that already exist."""
-	return "Moderator" in frappe.get_roles()
 
 
 def record_exists(doctype, name):
@@ -639,7 +635,7 @@ def get_user_names(user):
 
 
 def create_user(user):
-	frappe.only_for("Moderator", message=True)
+	frappe.only_for(MODERATOR_ROLES, message=True)
 	first_name, last_name, full_name = get_user_names(user)
 	# nosemgrep: lms-unjustified-ignore-permissions - Moderator has no create on User; only_for above gates this
 	user_doc = create_lms_user(

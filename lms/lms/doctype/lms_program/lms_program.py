@@ -7,11 +7,12 @@ from frappe.model.document import Document
 
 from lms.lms.access.authored import has_authored_content_permission
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
+from lms.lms.roles import MODERATOR_ROLES, Member, Role
 from lms.lms.utils import guest_access_allowed
 
 # The roles this doctype has always treated as its authoring population. The role
 # still admits them to the question; `authors` now decides the answer.
-PROGRAM_AUTHORING_ROLES = ("Moderator", "Course Creator")
+PROGRAM_AUTHORING_ROLES = (*MODERATOR_ROLES, Role.COURSE_CREATOR)
 
 # The types the published-or-enrolled rule answers. Everything else -- `email` and
 # `share` included -- is an authoring ask, exactly as before this change.
@@ -82,8 +83,7 @@ def has_authoring_role(user: str) -> bool:
 
 	Read by both halves of this module: two copies of a role test is one that drifts.
 	"""
-	roles = frappe.get_roles(user)
-	return any(role in roles for role in PROGRAM_AUTHORING_ROLES)
+	return Member(user).has_role(*PROGRAM_AUTHORING_ROLES)
 
 
 def has_program_authoring_permission(doc, ptype: str | None, user: str) -> bool:
@@ -91,8 +91,6 @@ def has_program_authoring_permission(doc, ptype: str | None, user: str) -> bool:
 
 	frappe takes one has_permission hook per doctype and this one already holds the
 	read rule below, so the shared predicate is composed here rather than registered.
-	The role test runs first on purpose: routing a bare System Manager into the shared
-	predicate would readmit it through is_site_administrator, which is a widening.
 	"""
 	if not has_authoring_role(user):
 		return False

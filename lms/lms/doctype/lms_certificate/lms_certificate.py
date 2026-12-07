@@ -11,7 +11,7 @@ from frappe.utils import get_email_address, nowdate
 from pypika import Case
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator, role_parents
+from lms.lms.access.authored import role_parents
 from lms.lms.access.course import (
 	batch_offers_course,
 	certifies,
@@ -19,7 +19,7 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.people import GRADER, is_grader
-from lms.lms.roles import Member
+from lms.lms.roles import STAFF_ROLES, Member
 from lms.lms.utils import get_evaluator
 
 
@@ -113,9 +113,7 @@ class LMSCertificate(Document):
 			self.validate_course_enrollment()
 
 	def validate_role_of_owner(self):
-		roles = frappe.get_roles()
-		is_admin = any(role in roles for role in ["Moderator", "Course Creator", "Batch Evaluator"])
-		if not self.course and not self.batch_name and not is_admin:
+		if not self.course and not self.batch_name and not Member().has_role(*STAFF_ROLES):
 			frappe.throw(_("Course or Batch is required to issue a certificate."))
 
 	def validate_batch_enrollment(self):
@@ -329,7 +327,7 @@ def has_permission(doc, ptype="read", user=None):
 	"""Published certificates are public. An unpublished one is its member's, its
 	evaluator's and its course or batch authors'."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	if ptype in ("read", "select", "print"):
 		# A learner reads their own certificate before it is published, whoever issued it.
@@ -380,7 +378,7 @@ def evaluates_certificate(course, batch_name, member, user):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return ""
 
 	certificate = frappe.qb.DocType("LMS Certificate")

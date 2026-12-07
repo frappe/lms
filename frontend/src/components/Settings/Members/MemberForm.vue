@@ -151,7 +151,7 @@ const formTitle = computed(() => {
 // The settings surface is gated already (UserDropdown.vue), but this form is
 // one click away from a list a deep link opens. `is_moderator` alone,
 // deliberately: get_members and set_member_roles both
-// `frappe.only_for("Moderator")`.
+// `frappe.only_for(MODERATOR_ROLES)`.
 // This is a UX gate, not the authorization boundary; those only_for calls are.
 const refusal = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)

@@ -8,7 +8,7 @@ from frappe.query_builder import Bracket
 from pypika import functions as fn
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_content_author, is_site_administrator, role_parents
+from lms.lms.access.authored import is_content_author, role_parents
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
@@ -116,7 +116,7 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 	try:
 		# The helpers below read session.user.
 		frappe.session.user = user
-		if is_site_administrator(user) or Member(user).is_moderator or is_content_author(doctype, name, user):
+		if Member(user).is_moderator or is_content_author(doctype, name, user):
 			return True
 		return _reaches_through_a_course(
 			doctype, name, user, include_members=include_members
@@ -329,7 +329,7 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 
 def is_unrestricted(user: str) -> bool:
 	"""Whoever the assessment rule never narrows: a site administrator or a Moderator."""
-	return is_site_administrator(user) or bool(Member(user).is_moderator)
+	return Member(user).is_moderator
 
 
 def _graded_courses(user: str, courses: set) -> set:

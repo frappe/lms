@@ -8,9 +8,9 @@ from frappe.utils import cint, nowdate
 from pypika import Case
 from pypika import functions as fn
 
-from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
+from lms.lms.roles import Member
 
 
 class LMSCoupon(Document):
@@ -65,7 +65,7 @@ COUPON_TARGET_DOCTYPES = ("LMS Course", "LMS Batch")
 
 
 def _unrestricted_coupon_access(user: str) -> bool:
-	return is_site_administrator(user) or "Moderator" in frappe.get_roles(user)
+	return Member(user).is_moderator
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

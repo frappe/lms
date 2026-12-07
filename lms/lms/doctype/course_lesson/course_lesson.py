@@ -26,7 +26,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
-from lms.lms.roles import moderators_among
+from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	compute_locked_lessons,
@@ -290,11 +290,7 @@ def get_permission_query_conditions(user=None):
 	and widening it here would open the media boundary the doc read protects.
 	"""
 	user = user or frappe.session.user
-	if user == "Administrator":
-		return ""
-
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles:
+	if Member(user).is_moderator:
 		return ""
 
 	escaped = frappe.db.escape(user)

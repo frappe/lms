@@ -157,6 +157,17 @@ class TestProgramAuthoringScope(ProgramAuthoringActors):
 			frappe.delete_doc("LMS Program", self.program.name)
 		self.assertFalse(frappe.db.exists("LMS Program", self.program.name))
 
+	def test_a_bare_system_manager_writes_a_program_like_a_moderator(self):
+		manager = self._create_user(
+			f"pas-sm-{self.hash}@example.com", "Sy", "Manager", ["System Manager"], user_type="System User"
+		)
+		self.assertFalse({"Moderator", "Course Creator"} & set(frappe.get_roles(manager.name)))
+		for ptype in ("write", "delete"):
+			with self.subTest(ptype=ptype):
+				self.assertTrue(
+					frappe.has_permission("LMS Program", ptype, doc=self.program.name, user=manager.name)
+				)
+
 	def test_another_course_creator_may_not_write_or_delete_a_program_they_did_not_make(self):
 		"""The finding: LMS Program's hook admitted the whole Course Creator role."""
 		self._assert_write_and_delete_refused(self.program.name, self.colleague.name)
@@ -303,31 +314,6 @@ class TestProgramCompositionDidNotWiden(ProgramAuthoringActors):
 	"""Everything the old hook refused must still be refused. A hook can only subtract,
 	so a composition that granted anything new would be a bug in this branch, not a
 	widening frappe would have allowed anyway."""
-
-	def test_a_bare_system_manager_is_refused_exactly_as_it_was_before(self):
-		"""Pre-existing and upstream, pinned here so this branch is not blamed for it.
-
-		LMS Program's hook names Moderator and Course Creator and consults
-		is_site_administrator nowhere, on develop too -- so a System Manager holding
-		neither role is denied every non-read type its own DocPerm row grants. The role
-		test runs BEFORE the shared predicate for exactly this reason: routing it into
-		has_authored_content_permission would readmit it through is_site_administrator,
-		which would be a widening.
-		"""
-		manager = self._create_user(
-			f"pas-sm-{self.hash}@example.com", "Sy", "Manager", ["System Manager"], user_type="System User"
-		)
-		roles = set(frappe.get_roles(manager.name))
-		self.assertNotIn("Moderator", roles)
-		self.assertNotIn("Course Creator", roles)
-
-		self.assertTrue(frappe.has_permission("LMS Program", "write", user=manager.name))
-		self.assertFalse(
-			frappe.has_permission("LMS Program", "write", doc=self.program.name, user=manager.name)
-		)
-		self.assertTrue(
-			frappe.has_permission("LMS Program", "read", doc=self.program.name, user=manager.name)
-		)
 
 	def test_a_student_is_refused_every_authoring_type_as_before(self):
 		for ptype in ("write", "delete", "create", "email", "share"):

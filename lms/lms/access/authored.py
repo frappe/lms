@@ -43,7 +43,7 @@ def owns(doctype: str, name: str | None, *, user: str | None = None) -> bool:
 	"""Its owner, a Moderator or a site administrator: who deletes a course or batch
 	and hands it to someone else."""
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	return is_record_owner(doctype, name, user=user)
 
@@ -114,7 +114,7 @@ def has_authored_content_permission(doc, ptype: str | None = None, user: str | N
 	if ptype not in NARROWED_PTYPES:
 		return True
 	user = user or frappe.session.user
-	if is_site_administrator(user) or Member(user).is_moderator:
+	if Member(user).is_moderator:
 		return True
 	if doc is None or doc.get("__islocal") or not doc.get("name"):
 		return True
