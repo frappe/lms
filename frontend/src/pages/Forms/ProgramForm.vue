@@ -116,9 +116,11 @@
 						v-else
 						icon="lucide-book-open"
 						:message="
-							__(
-								'Add the courses learners take in this program, in the order they should take them.'
-							)
+							canEdit
+								? __(
+										'Add the courses learners take in this program, in the order they should take them.'
+								  )
+								: __('No courses in this program yet.')
 						"
 					/>
 				</div>
@@ -175,9 +177,11 @@
 						v-else
 						icon="lucide-users"
 						:message="
-							__(
-								'Add the people who should take this program. They get every course in it.'
-							)
+							canEdit
+								? __(
+										'Add the people who should take this program. They get every course in it.'
+								  )
+								: __('No members in this program yet.')
 						"
 					/>
 				</div>
