@@ -93,7 +93,10 @@ import { confirmLeave, installDirtyGuard } from '@/composables/useDirtyGuard'
 import SettingsFieldsPanel from '@/components/Layouts/settings/desktop/SettingsFieldsPanel.vue'
 import SettingsListPanel from '@/components/Layouts/settings/desktop/SettingsListPanel.vue'
 import { isGroupVisible, settingsTree } from '@/components/Settings/settings'
-import { useSettingsHash } from '@/composables/useSettingsHash'
+import {
+	pushSettingsHash,
+	useSettingsHash,
+} from '@/composables/useSettingsHash'
 import { useScreenSize } from '@/utils/composables'
 import { inlineEndSide } from '@/utils/textDirection'
 
@@ -126,6 +129,9 @@ let removeDirtyGuard = null
 onMounted(() => {
 	settingsStore.isSettingsMounted = true
 	removeDirtyGuard = installDirtyGuard(router, () => confirmLeave())
+	// A mailbox sign-in returns with ?email_oauth=, for the panel that started it to read.
+	if (new URLSearchParams(window.location.search).has('email_oauth'))
+		router.isReady().then(() => pushSettingsHash(router, 'email-accounts'))
 })
 onBeforeUnmount(() => {
 	settingsStore.isSettingsMounted = false

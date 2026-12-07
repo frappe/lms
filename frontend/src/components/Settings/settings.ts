@@ -1,11 +1,10 @@
-import { defineAsyncComponent, h, markRaw } from 'vue'
+import { h, markRaw } from 'vue'
 import type { SettingsGroup } from '@/types/settingsSchema'
 import Categories from '@/components/Settings/Categories.vue'
 import {
 	invitesSettingsPage,
 	membersSettingsPage,
 } from '@/components/Settings/Members/members'
-import { emailAccountsPage } from '@/components/Settings/EmailAccount/emailAccounts'
 import { emailTemplateSettingsPage } from '@/components/Settings/EmailTemplate/emailTemplate'
 import { sidebarSettingsPage } from '@/components/Settings/Sidebar/sidebar'
 // BrandSettings.vue is still `<script setup>` with no `lang="ts"`, so a TS
@@ -30,19 +29,14 @@ import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lesson
 import { googleCalendarSettingsPage } from '@/components/Settings/GoogleCalendar/googleCalendar'
 import RavenSettings from '@/components/Settings/Raven/RavenSettings.vue'
 import Preferences from '@/components/Settings/Preferences.vue'
+import EmailAccounts from '@/components/Settings/EmailAccounts.vue'
 import CloudPanel from '@/components/Settings/CloudPanel.vue'
 import { hasCloudSettings } from '@/composables/cloudSettings'
 import { usersStore } from '@/stores/user'
 import type { CloudSettingsPanel } from '@frappe/cloud-sdk'
 
-// Loaded on demand, same as the Email Accounts form below it in the tree:
-// Communication > General renders every time Settings opens, and this reads
-// a second list nothing else on the page needs.
-const emailAccountDefaults = markRaw(
-	defineAsyncComponent(
-		() => import('@/components/Settings/EmailAccount/EmailAccountDefaults.vue')
-	)
-)
+const isSystemManager = (): boolean =>
+	Boolean(usersStore().userResource.data?.is_system_manager)
 
 const cloudPanel = (panel: CloudSettingsPanel) =>
 	markRaw(() => h(CloudPanel, { panel }))
@@ -299,7 +293,6 @@ export const settingsTree: SettingsGroup[] = [
 							],
 						},
 					],
-					extra: { component: emailAccountDefaults },
 				},
 			},
 			{
@@ -313,8 +306,8 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Email Accounts'),
 				slug: 'email-accounts',
 				icon: 'lucide-mail',
-				records: true,
-				page: emailAccountsPage,
+				condition: isSystemManager,
+				page: { kind: 'custom', component: markRaw(EmailAccounts) },
 			},
 		],
 	},

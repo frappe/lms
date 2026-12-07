@@ -92,18 +92,6 @@ const EXEMPT = new Map<string, string>([
 	// a constant, a router-built path, an import.meta.env value.
 	['../components/Modals/Event.vue', 'template literals rooted at /lms/'],
 	['../components/PersonaToolIcon.vue', 'static toolLogos map'],
-	[
-		'../components/Settings/EmailAccount/EmailAdd.vue',
-		'link comes from the services table in emailConfig.ts',
-	],
-	[
-		'../components/Settings/EmailAccount/EmailProviderPicker.vue',
-		'logo comes from the services table in emailConfig.ts',
-	],
-	[
-		'../components/Settings/EmailAccount/EmailAccountForm.vue',
-		'logo comes from the same services table, for the picked-provider header',
-	],
 	['../components/Settings/Raven/RavenSetupRow.vue', 'constant https literal'],
 	[
 		'../components/CourseEditorEmptyState.vue',
