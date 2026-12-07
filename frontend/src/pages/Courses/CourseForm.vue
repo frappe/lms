@@ -77,6 +77,7 @@
 				@click="actions.togglePublish()"
 			/>
 			<SettingAction
+				v-if="user.data?.is_system_manager"
 				:label="__('Export course')"
 				:summary="
 					__('Download a zip you can import on another Frappe Learning site.')

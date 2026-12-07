@@ -167,7 +167,7 @@
    "max_height": "50px",
    "options": "Course Instructor",
    "hidden": 1,
-   "permlevel": 1
+   "permlevel": 2
   },
   {
    "fieldname": "section_break_7",
@@ -612,6 +612,18 @@
   },
   {
    "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
    "read": 1,
    "role": "Moderator",
    "write": 1

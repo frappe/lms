@@ -50,6 +50,7 @@ from lms.lms.utils import (
 	get_lms_route,
 	get_quiz_details,
 	guest_access_allowed,
+	set_instructors_by_username,
 	update_payment_record,
 )
 
@@ -120,6 +121,9 @@ class LMSBatch(Document):
 		# Frappe fills an unset currency with the system default; a free one starts in the primary.
 		if not self.paid_batch:
 			self.currency = get_primary_currency()
+
+	def before_validate(self):
+		set_instructors_by_username(self)
 
 	def validate(self):
 		self._validate_mandatory()

@@ -59,7 +59,7 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 
 | Task | Call |
 |---|---|
-| New course | `doc create "LMS Course"` with `title`, `short_introduction`, `description` (HTML) and `instructors` `[{"instructor": "<user>"}]` |
+| New course | `doc create "LMS Course"` with `title`, `short_introduction`, `description` (HTML) and `instructor_usernames` `["<username>"]` |
 | Add a chapter | `method call lms.lms.api.upsert_chapter -F course=<c> -F title=<t>` |
 | Add a lesson | `method call lms.lms.api.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
 | Reorder | `method call lms.lms.api.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |

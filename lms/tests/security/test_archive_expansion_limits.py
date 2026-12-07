@@ -71,7 +71,7 @@ class TestCourseImportExpansionLimits(IntegrationTestCase):
 				zf.writestr(name, content)
 
 	def _import(self):
-		return import_course_zip(f"/private/files/{os.path.basename(self.path)}")
+		return import_course_zip(f"/private/files/{os.path.basename(self.path)}")["course"]
 
 	def _assert_refused(self):
 		with self.assertRaises(frappe.ValidationError):

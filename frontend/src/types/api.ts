@@ -54,7 +54,8 @@ export interface SessionUser {
 	}
 }
 
-// `name` is the login email, sent only to the instructor themselves.
+// `name` is the user ID, sent only to the instructor themselves: it is the
+// login email on sites older than Frappe v17.
 export interface CourseInstructorInfo extends Omit<UserInfo, 'name'> {
 	name?: string
 	instructor?: string
@@ -83,7 +84,7 @@ export interface CourseDetails
 }
 
 export interface BatchDetails extends Omit<LMSBatch, 'instructors'> {
-	instructors: string[]
+	instructors: CourseInstructorInfo[]
 	student_count?: number
 	is_student?: boolean
 	/** False once the batch has started and takes no more enrolments. */

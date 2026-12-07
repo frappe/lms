@@ -3984,7 +3984,9 @@ def search_users_by_role(
 	page_length: int = 10,
 	names: str | list | None = None,
 ):
-	"""Returns users with `roles` in search_link format. `names` skips the txt match and returns those users directly."""
+	"""Users with `roles` in search_link format, each named by username, never by user ID
+	or email: on sites older than Frappe v17 the ID is the email. `txt` matches the full
+	name or username; `names`, a list of usernames, skips the match and returns those users."""
 	frappe.only_for(STAFF_ROLES)
 	if not roles:
 		return []
@@ -4013,33 +4015,33 @@ def search_users_by_role(
 		["name", "in", users_with_roles],
 		["name", "not in", ["Administrator", "Guest"]],
 		["enabled", "=", 1],
+		["username", "is", "set"],
 	]
 	or_filters = None
 	limit = cint(page_length)
 	if names:
-		filters.append(["name", "in", names])
+		filters.append(["username", "in", names])
 		limit = len(names)
 	else:
 		or_filters = [
 			["full_name", "like", f"%{txt}%"],
-			["name", "like", f"%{txt}%"],
-			["email", "like", f"%{txt}%"],
+			["username", "like", f"%{txt}%"],
 		]
 
 	results = frappe.get_all(
 		"User",
 		filters=filters,
 		or_filters=or_filters,
-		fields=["name", "full_name", "user_image"],
+		fields=["username", "full_name", "user_image"],
 		limit_page_length=limit,
 		order_by="full_name asc",
 	)
 
 	return [
 		{
-			"value": r.name,
-			"description": r.full_name or r.name,
-			"label": r.full_name or r.name,
+			"value": r.username,
+			"description": r.full_name or r.username,
+			"label": r.full_name or r.username,
 			"user_image": r.user_image,
 		}
 		for r in results
@@ -4072,9 +4074,7 @@ def _author_rows(authors: list[str]) -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def export_course_as_zip(course_name: str):
-	if not can_author_course(course_name):
-		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
-
+	frappe.only_for(Role.SYSTEM_MANAGER)
 	export_course_zip(course_name)
 
 
@@ -4083,15 +4083,13 @@ def export_course_as_zip(course_name: str):
 def export_course_as_file(course_name: str) -> str:
 	"""Export the course as a ZIP kept as a private File, and return its file_url, for a caller that
 	cannot take a download. The File is attached to nothing, so only the exporter can open it."""
-	if not can_author_course(course_name):
-		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
-
+	frappe.only_for(Role.SYSTEM_MANAGER)
 	return export_course_zip(course_name, as_file=True)
 
 
 @frappe.whitelist(methods=["POST"])
 def upload_zip():
-	"""Save a course archive or a SCORM package as a private File of the caller's.
+	"""Save a course archive (System Manager) or a SCORM package (course builders) as a private File.
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
 	role, so the people who build courses could not upload either."""
@@ -4113,8 +4111,10 @@ def upload_zip():
 
 @frappe.whitelist(methods=["POST"])
 def import_course_from_zip(zip_file_path: str):
-	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read."""
-	frappe.only_for([*MODERATOR_ROLES, "Course Creator"])
+	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read.
+
+	Returns the new course and the people it could not map to a user here."""
+	frappe.only_for(Role.SYSTEM_MANAGER)
 	zip_path = get_uploaded_zip_path(zip_file_path)
 	return import_course_zip(os.path.relpath(zip_path, frappe.get_site_path()))
 

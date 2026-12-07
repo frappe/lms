@@ -90,7 +90,7 @@ export function useCourseDraft(
 			doc: {
 				...fields,
 				doctype: 'LMS Course',
-				instructors: instructors.value.map((name) => ({ instructor: name })),
+				instructor_usernames: instructors.value,
 				related_courses: relatedCourses.value.map((name) => ({ course: name })),
 			},
 		})

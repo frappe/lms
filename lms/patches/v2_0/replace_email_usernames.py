@@ -4,9 +4,10 @@ from lms.lms.user import set_username
 
 
 def execute():
-	"""Usernames are public, and short names used to get one built from the email."""
+	"""Usernames are public, and short names used to get one built from the email. Staff
+	name each other by username, so a user Frappe left without one gets one too."""
 	for row in frappe.get_all("User", fields=["name", "email", "username"]):
-		if not row.username or row.username != (row.email or "").replace("@", "").replace(".", ""):
+		if row.username and row.username != (row.email or "").replace("@", "").replace(".", ""):
 			continue
 		user = frappe.get_doc("User", row.name)
 		user.username = ""

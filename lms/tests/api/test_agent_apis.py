@@ -39,6 +39,9 @@ class TestAgentApis(BaseTestUtils):
 		cls.moderator = cls._create_user(
 			f"agent-mod-{cls.hash}@example.com", "Agent", "Moderator", ["Moderator"]
 		).name
+		cls.system_manager = cls._create_user(
+			f"agent-sm-{cls.hash}@example.com", "Agent", "Exporter", ["System Manager"]
+		).name
 		cls.students = [
 			cls._create_user(
 				f"agent-stu{i}-{cls.hash}@example.com", "Agent", f"Student{i}", ["LMS Student"]
@@ -127,7 +130,7 @@ class TestAgentApis(BaseTestUtils):
 			)
 
 	def test_an_export_can_be_kept_as_a_file_only_its_exporter_opens(self):
-		self._as(self.instructor)
+		self._as(self.system_manager)
 		file_url = export_course_as_file(self.courses[4])
 		frappe.set_user("Administrator")
 		file_doc = frappe.get_doc("File", {"file_url": file_url})
@@ -135,9 +138,15 @@ class TestAgentApis(BaseTestUtils):
 			lambda: os.path.exists(file_doc.get_full_path()) and os.remove(file_doc.get_full_path())
 		)
 		self.assertTrue(file_doc.is_private)
-		self.assertEqual(file_doc.owner, self.instructor)
+		self.assertEqual(file_doc.owner, self.system_manager)
 		self.assertFalse(file_doc.attached_to_doctype)
 		self.assertFalse(frappe.has_permission("File", "read", doc=file_doc, user=self.moderator))
+
+	def test_only_a_system_manager_exports(self):
+		for user in (self.instructor, self.moderator):
+			with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+				self._as(user)
+				export_course_as_file(self.courses[4])
 
 	def test_the_kept_export_is_the_zip_that_was_built(self):
 		"""Version-16 re-read a File inserted by url as text, so the row pointed at a
@@ -149,7 +158,7 @@ class TestAgentApis(BaseTestUtils):
 			}
 
 		before = zips()
-		self._as(self.instructor)
+		self._as(self.system_manager)
 		file_url = export_course_as_file(self.courses[4])
 		new_zips = zips() - before
 		for name in new_zips:
@@ -170,7 +179,7 @@ class TestAgentApis(BaseTestUtils):
 			}
 
 		before = zips()
-		self._as(self.instructor)
+		self._as(self.system_manager)
 		with patch("lms.lms.course_import_export.keep_export_as_file", side_effect=frappe.ValidationError):
 			with self.assertRaises(frappe.ValidationError):
 				export_course_as_file(self.courses[4])

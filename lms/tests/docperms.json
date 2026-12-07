@@ -255,6 +255,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#2": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Batch Enrollment": {
@@ -500,6 +504,10 @@
 			"export"
 		],
 		"Moderator#1": [
+			"read",
+			"write"
+		],
+		"Moderator#2": [
 			"read",
 			"write"
 		]

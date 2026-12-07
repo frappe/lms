@@ -33,7 +33,7 @@ class TestImportedChapterScormFields(BaseTestUtils):
 		super().setUp()
 		self.hash = frappe.generate_hash(length=6).lower()
 		self.importer = self._create_user(
-			f"spc-importer-{self.hash}@example.com", "Im", "Porter", ["Course Creator"]
+			f"spc-importer-{self.hash}@example.com", "Im", "Porter", ["System Manager"]
 		).name
 		self.package = frappe.get_doc(
 			{
@@ -70,7 +70,7 @@ class TestImportedChapterScormFields(BaseTestUtils):
 			}
 		)
 		frappe.set_user(self.importer)
-		course = import_course_zip(zip_path)
+		course = import_course_zip(zip_path)["course"]
 		frappe.set_user("Administrator")
 
 		stored = frappe.db.get_value("Course Chapter", {"course": course}, SCORM_FIELDS, as_dict=True)

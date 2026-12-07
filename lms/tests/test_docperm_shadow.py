@@ -151,14 +151,14 @@ class TestDocPermShadow(IntegrationTestCase):
 		self.assertNotIn("LMS Category", get_shadowed_permlevel_rows())
 
 	def test_a_custom_docperm_without_a_shipped_permlevel_row_is_not_reported(self):
-		self.add_custom_docperm("LMS Batch", "Moderator")
+		self.add_custom_docperm("LMS Badge", "Moderator")
 
 		self.assertEqual(
-			frappe.db.count("DocPerm", {"parent": "LMS Batch", "permlevel": (">", 0)}),
+			frappe.db.count("DocPerm", {"parent": "LMS Badge", "permlevel": (">", 0)}),
 			0,
-			"LMS Batch was expected to ship no permlevel > 0 row",
+			"LMS Badge was expected to ship no permlevel > 0 row",
 		)
-		self.assertNotIn("LMS Batch", get_shadowed_permlevel_rows())
+		self.assertNotIn("LMS Badge", get_shadowed_permlevel_rows())
 
 	def test_a_shipped_permlevel_row_without_custom_docperms_is_not_reported(self):
 		self.ship_permlevel_row("LMS Quiz")

@@ -877,6 +877,37 @@ class TestPermissionMatrix(BaseTestUtils):
 			)
 			self.assertEqual([row.get("instructor_content") for row in rows], [None])
 
+	def test_instructor_rows_reach_only_moderators(self):
+		"""Instructor rows hold user IDs, which are emails on sites older than Frappe v17.
+		Other staff, the course's own authors included, name instructors by username."""
+		targets = {"LMS Course": self.course, "LMS Batch": self.batch}
+		for doctype, name in targets.items():
+			for actor in ("enrolled", "instructor", "other_creator", "evaluator", "moderator"):
+				sees = actor == "moderator"
+				for label, path in PATHS["read"].items():
+					with self.subTest(doctype=doctype, actor=actor, path=label), self.acting_as(actor):
+						self.assertEqual(bool(path(doctype, name).get("instructors")), sees)
+				with self.subTest(doctype=doctype, actor=actor, path="get_list"), self.acting_as(actor):
+					rows = []
+					for query in (
+						{
+							"doctype": doctype,
+							"fields": ["name", "instructors.instructor"],
+							"filters": {"name": name},
+						},
+						{
+							"doctype": "Course Instructor",
+							"fields": ["instructor"],
+							"filters": {"parent": name},
+							"parent_doctype": doctype,
+						},
+					):
+						try:
+							rows += frappe.get_list(**query)
+						except frappe.PermissionError:
+							pass
+					self.assertEqual(any(row.get("instructor") for row in rows), sees)
+
 	@unittest.skipUnless(HAS_FRAPPE_MCP, "this Frappe has no frappe.mcp; the matrix drives its v2 handlers")
 	def test_mcp_exposes_the_document_tools_the_matrix_drives(self):
 		from frappe.mcp.tools import registry

@@ -164,3 +164,4 @@ lms.patches.v2_0.revoke_learner_share
 lms.patches.v2_0.replace_email_usernames
 lms.patches.v2_0.revoke_staff_badge_assignment
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["Course Lesson", "LMS Course"])
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Batch", "LMS Course"])

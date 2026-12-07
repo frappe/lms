@@ -13,8 +13,8 @@ import { translate } from './helpers/translate'
 vi.stubGlobal('__', translate)
 enableAutoUnmount(afterEach)
 
-// canCreateCourse() (utils/index.js:826) reads usersStore().userResource, not
-// an injected user, so the permission gate is driven from here.
+// The form reads usersStore().userResource, not an injected user, so the
+// permission gate is driven from here.
 const { userResource } = vi.hoisted(() => ({
 	userResource: { data: null as Record<string, unknown> | null },
 }))
@@ -126,11 +126,11 @@ const mountForm = async (router: Router) => {
 	return wrapper
 }
 
-const moderator = { name: 'mod@example.com', is_moderator: true }
-const student = {
-	name: 'student@example.com',
-	is_moderator: false,
-	is_instructor: false,
+const systemManager = { name: 'sm@example.com', is_system_manager: true }
+const moderator = {
+	name: 'mod@example.com',
+	is_moderator: true,
+	is_instructor: true,
 }
 
 // Drives the real upload path: the hidden <input type="file"> the drop zone
@@ -164,7 +164,8 @@ describe('CourseImportForm as a route', () => {
 			file_name: 'course.zip',
 			file_size: 2048,
 		})
-		userResource.data = { ...moderator }
+		userResource.data = { ...systemManager }
+		vi.mocked(toast.warning).mockClear()
 		Object.defineProperty(window, 'innerWidth', {
 			value: 1024,
 			writable: true,
@@ -172,8 +173,8 @@ describe('CourseImportForm as a route', () => {
 		})
 	})
 
-	it('refuses to render the form for a user who cannot create courses', async () => {
-		userResource.data = { ...student }
+	it('refuses to render the form for anyone but a System Manager', async () => {
+		userResource.data = { ...moderator }
 		const router = makeRouter()
 		await router.push({ name: 'CourseImport' })
 		const wrapper = await mountForm(router)
@@ -184,7 +185,7 @@ describe('CourseImportForm as a route', () => {
 			false,
 		)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted'),
+			expect.stringContaining('Only a System Manager'),
 		)
 	})
 
@@ -248,7 +249,7 @@ describe('CourseImportForm as a route', () => {
 	})
 
 	it('replaces rather than pushes on import, so Back reaches the list', async () => {
-		callMock.mockResolvedValue('imported-course')
+		callMock.mockResolvedValue({ course: 'imported-course', skipped_people: [] })
 		const router = makeRouter()
 		await router.push({ name: 'Courses' })
 		await router.push({ name: 'CourseImport', state: { lmsFormEntry: true } })
@@ -263,5 +264,31 @@ describe('CourseImportForm as a route', () => {
 		router.back()
 		await flushPromises()
 		expect(router.currentRoute.value.name).toBe('Courses')
+	})
+
+	it('names the people the import could not add', async () => {
+		callMock.mockResolvedValue({
+			course: 'imported-course',
+			skipped_people: [
+				{
+					email: 'ann@example.com',
+					username: 'ann',
+					mobile_no: '',
+					reason: 'matches different users on this site',
+				},
+			],
+		})
+		const router = makeRouter()
+		await router.push({ name: 'CourseImport' })
+		const wrapper = await mountForm(router)
+
+		await attachZip(wrapper)
+		await wrapper.find('[data-testid="course-import-submit"]').trigger('click')
+		await flushPromises()
+		expect(toast.warning).toHaveBeenCalledWith(
+			expect.stringContaining(
+				'ann@example.com (matches different users on this site)'
+			)
+		)
 	})
 })

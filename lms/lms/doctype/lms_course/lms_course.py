@@ -29,6 +29,7 @@ from ...utils import (
 	get_instructors,
 	get_lesson_count,
 	get_lms_route,
+	set_instructors_by_username,
 	update_payment_record,
 	validate_attachable_file,
 	validate_image,
@@ -122,6 +123,9 @@ class LMSCourse(Document):
 		# Frappe fills an unset currency with the system default; a free one starts in the primary.
 		if not (self.paid_course or self.paid_certificate):
 			self.currency = get_primary_currency()
+
+	def before_validate(self):
+		set_instructors_by_username(self)
 
 	def validate(self):
 		self.keep_server_owned_fields()

@@ -72,6 +72,8 @@ test.describe("Batch Creation", () => {
 
 		await fillMemberField(page, "Email", randomEvaluator);
 		await fillMemberField(page, "First Name", "Evaluator");
+		// The instructor picker matches names, not emails: this makes the name unique.
+		await fillMemberField(page, "Last Name", String(dateNow));
 
 		// Toggle Evaluator role. frappe-ui's Switch renders a <label for=id>
 		// linked to the switch button's id, so toggle via that association
@@ -158,13 +160,12 @@ test.describe("Batch Creation", () => {
 			.getByRole("textbox", { name: /^Short description/ })
 			.fill("Test Batch Short Description to test the UI");
 
-		// Pick the evaluator as instructor. Typing the full unique email filters
-		// the list to the single matching evaluator; the option shows the user's
-		// name, not the email.
+		// Pick the evaluator as instructor. Typing their unique last name filters
+		// the list to them; the picker never matches or shows emails.
 		await main.getByRole("button", { name: "Add instructors" }).click();
 		await page
 			.locator('[data-slot="content-body"] [data-slot="input"]')
-			.fill(randomEvaluator);
+			.fill(String(dateNow));
 		const instructorOption = page.locator(
 			'[data-slot="content-body"] [role="option"]'
 		);

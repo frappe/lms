@@ -4,6 +4,8 @@ import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { courseFieldsToSave, missingCourseFields } from '@/utils/courseForm'
+import { usernamesOf } from '@/utils/instructors'
+import { missingCourseFields } from '@/utils/courseForm'
 import {
 	COURSE_FORM,
 	useRequiredRings,
@@ -132,6 +134,16 @@ export function useCourseForm(
 		}
 	)
 
+	// By username, from the course details: the doc's rows hold user IDs, which
+	// are emails on older sites, and only Moderators may read them.
+	watch(
+		() => course.data?.instructors,
+		(rows) => {
+			if (!isDirty.value) instructors.value = usernamesOf(rows)
+		},
+		{ immediate: true }
+	)
+
 	function applyServerData(doc: LMSCourse): void {
 		relatedCourses.value = (doc.related_courses || [])
 			.map((row) => row.course)
@@ -195,11 +207,14 @@ export function useCourseForm(
 			resource.doc,
 			(resource as { originalDoc?: object | null }).originalDoc
 		)
+		// Instructors are saved by username, below.
+		delete fields.instructors
 		let saved = false
 		await submitResource(
 			resource.setValue,
 			{
 				...fields,
+				instructor_usernames: instructors.value,
 				related_courses: relatedCourses.value.map((c) => ({ course: c })),
 			},
 			{
@@ -222,6 +237,7 @@ export function useCourseForm(
 
 	function discardChanges(): void {
 		edited.value = false
+		instructors.value = usernamesOf(course.data?.instructors)
 		showRequired.value = false
 		resource.reload()
 		if (resource.doc) loadMeta(resource.doc.name)

@@ -96,7 +96,7 @@ class TestCourseAuthoringScope(BaseTestUtils):
 					"description": "x",
 					"category": "Business",
 					"published": 0,
-					"instructors": [{"instructor": self.author.name}],
+					"instructor_usernames": [self.author.username],
 				}
 			)
 			course.insert()
@@ -141,7 +141,7 @@ class TestCourseAuthoringScope(BaseTestUtils):
 					"description": "x",
 					"category": "Business",
 					"published": 0,
-					"instructors": [{"instructor": self.author.name}],
+					"instructor_usernames": [self.author.username],
 				}
 			)
 			course.insert()

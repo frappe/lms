@@ -7,7 +7,7 @@ Make a batch with `doc create "LMS Batch" --input <file>`. It needs these fields
 - `title`, `description` (one or two lines) and `batch_details` (HTML)
 - `start_date`, `end_date`, `start_time` and `end_time`
 - `timezone`, an IANA name such as `Asia/Kolkata`. The dates and times are in this timezone.
-- `instructors` `[{"instructor": "<user>"}]`
+- `instructor_usernames` `["<username>"]`. Only Moderators read or write the `instructors` rows, which hold user IDs.
 
 Add courses with `courses` `[{"course": "<course>", "evaluator": "<user>"}]`. The evaluator is set for each course, and it is optional. It must be a user with the Batch Evaluator role, because it links to their evaluator record. Other fields you often need: `seat_count`, `published`, `allow_self_enrollment`, `paid_batch` with `amount` and `currency`.
 

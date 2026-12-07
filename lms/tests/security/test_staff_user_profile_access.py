@@ -72,8 +72,8 @@ class TestStaffUserProfileAccess(BaseTestUtils):
 				frappe.set_user(user.name)
 				found = search_link("User", self.student.name)
 				self.assertIn(self.student.name, [row["value"] for row in found])
-				picked = search_users_by_role(roles=["LMS Student"], names=[self.student.name])
-				self.assertEqual(picked[0]["value"], self.student.name)
+				picked = search_users_by_role(roles=["LMS Student"], names=[self.student.username])
+				self.assertEqual(picked[0]["value"], self.student.username)
 				self.assertEqual(set(picked[0]), {"value", "label", "description", "user_image"})
 
 	def test_a_moderator_still_reads_profiles(self):

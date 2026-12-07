@@ -13,13 +13,12 @@ from frappe.utils import (
 	escape_html,
 	get_email_address,
 	get_files_path,
-	get_user_by_email,
 	validate_email_address,
 )
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
-from lms.lms.roles import MODERATOR_ROLES, Member
+from lms.lms.roles import Role, get_user_by_email
 from lms.lms.utils import create_user as create_lms_user
 from lms.lms.utils import get_editorjs_blocks
 
@@ -151,26 +150,45 @@ def get_course_assessments(lessons):
 	return assessments, questions, test_cases
 
 
+# Every field another site can match a person on, and what a new user is made from.
+PERSON_FIELDS = [
+	"name",
+	"username",
+	"email",
+	"mobile_no",
+	"phone",
+	"first_name",
+	"last_name",
+	"full_name",
+	"user_image",
+]
+
+
+def get_person(user):
+	return frappe.db.get_value("User", user, PERSON_FIELDS, as_dict=True)
+
+
 def get_course_instructors(course):
-	users = []
-	for instructor in course.instructors:
-		user_info = frappe.db.get_value(
-			"User",
-			instructor.instructor,
-			["name", "full_name", "first_name", "last_name", "email", "user_image"],
-			as_dict=True,
-		)
-		if user_info:
-			users.append(user_info)
-	return users
+	people = (get_person(row.instructor) for row in course.instructors)
+	return [person for person in people if person]
 
 
 def get_course_evaluator(course):
-	evaluators = []
-	if course.evaluator and frappe.db.exists("Course Evaluator", course.evaluator):
-		evaluator_info = frappe.get_doc("Course Evaluator", course.evaluator)
-		evaluators.append(evaluator_info)
-	return evaluators
+	"""The evaluator as a person, with the Course Evaluator fields an import copies."""
+	if not course.evaluator or not frappe.db.exists("Course Evaluator", course.evaluator):
+		return None
+	evaluator = frappe.get_doc("Course Evaluator", course.evaluator)
+	person = get_person(evaluator.evaluator)
+	if person:
+		person.update(
+			unavailable_from=evaluator.unavailable_from,
+			unavailable_to=evaluator.unavailable_to,
+			schedule=[
+				{"day": row.day, "start_time": row.start_time, "end_time": row.end_time}
+				for row in evaluator.schedule
+			],
+		)
+	return person
 
 
 def get_course_assets(course, lessons, instructors, evaluator):
@@ -185,8 +203,8 @@ def get_course_assets(course, lessons, instructors, evaluator):
 	for instructor in instructors:
 		if instructor.get("user_image"):
 			assets.append(instructor["user_image"])
-	if len(evaluator):
-		assets.append(evaluator[0].user_image)
+	if evaluator:
+		assets.append(evaluator.user_image)
 
 	course_documents = get_course_documents(course, lessons)
 	files = (
@@ -388,12 +406,8 @@ def write_instructors_json(zip_file, instructors):
 
 
 def write_evaluator_json(zip_file, evaluator):
-	if not len(evaluator):
-		return
-	evaluator_data = evaluator[0].as_dict()
-	evaluator_data["email"] = get_email_address(evaluator_data.evaluator)
-	evaluator_json = frappe.as_json(evaluator_data)
-	zip_file.writestr("evaluator.json", evaluator_json)
+	if evaluator:
+		zip_file.writestr("evaluator.json", frappe.as_json(evaluator))
 
 
 def serve_zip(final_path, zip_filename):
@@ -484,17 +498,13 @@ def import_course_zip(zip_file_path):
 			frappe.throw(_("Invalid course ZIP: Missing course.json"))
 
 		create_assets(zip_file)
-		# Only a Moderator's archive may create users or a Course Evaluator, which grants
-		# Batch Evaluator; every other importer maps it onto users that already exist.
-		moderator = Member().is_moderator
-		instructor_ids = get_instructor_ids(zip_file, create=moderator)
-		course_data["evaluator"] = get_evaluator_id(zip_file, create=moderator)
-		course_doc = create_course_doc(course_data, instructor_ids)
+		local_users, skipped_people = map_people(zip_file)
+		course_doc = create_course_doc(course_data, local_users)
 		chapter_docs = create_chapter_docs(zip_file, course_doc.name)
 		create_assessment_docs(zip_file)
 		create_lesson_docs(zip_file, course_doc.name, chapter_docs)
 		save_course_structure(zip_file, course_doc, chapter_docs)
-		return course_doc.name
+		return {"course": course_doc.name, "skipped_people": skipped_people}
 
 
 def validate_archive(zip_file):
@@ -543,17 +553,77 @@ def record_exists(doctype, name):
 	return isinstance(name, str) and bool(name) and bool(frappe.db.exists(doctype, name))
 
 
-def get_instructor_ids(zip_file, create):
-	"""Map each exported instructor's user ID to this site's user with the same email,
-	creating the user when `create` is set."""
-	instructor_ids = {}
-	for instructor in read_json_from_zip(zip_file, "instructors.json") or []:
-		user = get_user_by_email(instructor["email"])
-		if not user and create:
-			user = create_user(instructor).name
-		if user:
-			instructor_ids[instructor["name"]] = user
-	return instructor_ids
+class AmbiguousPersonError(frappe.ValidationError):
+	pass
+
+
+def get_identity(person, field):
+	value = person.get(field)
+	return value.strip() if isinstance(value, str) else ""
+
+
+def get_local_user(person):
+	"""The local user an exported person is, or None if none is.
+
+	The email decides, so the same ID on the same site matches too. Otherwise a username or
+	mobile number must point at one user, and not at someone with another email."""
+	email = get_identity(person, "email")
+	if email and (user := get_user_by_email(email, include_standard_users=True)):
+		return user
+
+	matches = {
+		frappe.db.get_value("User", {field: value})
+		for field in ("username", "mobile_no")
+		if (value := get_identity(person, field))
+	} - {None}
+	if not matches:
+		return None
+	user = matches.pop()
+	if matches or (email and frappe.db.get_value("User", user, "email")):
+		raise AmbiguousPersonError
+	return user
+
+
+def read_people(zip_file):
+	"""The instructors and the evaluator as the archive names them, and the evaluator alone."""
+	people = read_json_from_zip(zip_file, "instructors.json")
+	people = [person for person in people if isinstance(person, dict)] if isinstance(people, list) else []
+	evaluator = read_json_from_zip(zip_file, "evaluator.json")
+	if isinstance(evaluator, dict):
+		# An archive from before identity records names the evaluator by its ID, then an email.
+		evaluator.setdefault("email", evaluator.get("evaluator"))
+		evaluator.setdefault("name", evaluator.get("evaluator"))
+		people.append(evaluator)
+		return people, evaluator
+	return people, None
+
+
+def map_people(zip_file):
+	"""Each exported user ID to a local one, matching or creating users, and the people skipped."""
+	local_users, skipped = {}, []
+	people, evaluator = read_people(zip_file)
+	for person in people:
+		exported_id = person.get("name")
+		if not isinstance(exported_id, str) or exported_id in local_users:
+			continue
+		try:
+			local_users[exported_id] = get_local_user(person) or create_user(person, skipped)
+		except AmbiguousPersonError:
+			skipped.append(skipped_person(person, _("matches different users on this site")))
+		except frappe.InvalidEmailAddressError:
+			skipped.append(skipped_person(person, _("has no valid email to create a user with")))
+
+	if evaluator and (user := local_users.get(evaluator["name"])):
+		create_evaluator(user, evaluator)
+	if skipped:
+		frappe.log_error(title="Course import skipped people", message=frappe.as_json(skipped))
+	return local_users, skipped
+
+
+def skipped_person(person, reason):
+	return {field: get_identity(person, field) for field in ("email", "username", "mobile_no")} | {
+		"reason": reason
+	}
 
 
 def sanitize_string(
@@ -605,11 +675,6 @@ def sanitize_string(
 	return value
 
 
-def validate_user_email(user):
-	if not user.get("email") or not validate_email_address(user["email"]):
-		frappe.throw(_("Invalid email for user creation: {0}").format(user.get("email")))
-
-
 def get_user_names(user):
 	first_name = sanitize_string(user.get("first_name", ""), max_length=50)
 	last_name = sanitize_string(user.get("last_name", ""), max_length=50)
@@ -622,50 +687,53 @@ def get_user_names(user):
 	)
 
 
-def create_user(user):
-	frappe.only_for(MODERATOR_ROLES, message=True)
-	first_name, last_name, full_name = get_user_names(user)
-	# nosemgrep: lms-unjustified-ignore-permissions - Moderator has no create on User; only_for above gates this
-	user_doc = create_lms_user(
-		email=user["email"],
+def create_user(person, skipped):
+	"""A Course Creator made from an exported person; returns the user ID.
+
+	A username or mobile number another user holds is left empty and noted in `skipped`."""
+	frappe.only_for(Role.SYSTEM_MANAGER, message=True)
+	email = get_identity(person, "email")
+	if not validate_email_address(email):
+		raise frappe.InvalidEmailAddressError
+	identity = {field: get_identity(person, field) for field in ("username", "mobile_no")}
+	held = [field for field, value in identity.items() if value and frappe.db.exists("User", {field: value})]
+	first_name, last_name, full_name = get_user_names(person)
+	user = create_lms_user(
+		email=email,
 		first_name=first_name,
 		last_name=last_name,
 		full_name=full_name,
-		user_image=user.get("user_image"),
+		user_image=person.get("user_image"),
 		roles=["Course Creator"],
-		ignore_permissions=True,
 	)
-	return user_doc
+	free = {field: value for field, value in identity.items() if value and field not in held}
+	if free:
+		user.update(free)
+		user.save()
+	if held:
+		reason = _("added without {0}, which another user here holds").format(", ".join(held))
+		skipped.append(skipped_person(person, reason))
+	return user.name
 
 
-def get_evaluator_id(zip_file, create):
-	"""This site's Course Evaluator for the exported one, matched by email, or None.
-	The user and the Course Evaluator are created when `create` is set. An export from
-	before user IDs were random has no email; its evaluator ID is the email."""
-	evaluator_data = read_json_from_zip(zip_file, "evaluator.json")
-	if not evaluator_data:
+def create_evaluator(user, evaluator):
+	"""Make `user` a Course Evaluator with the exported schedule, unless they are one already."""
+	if frappe.db.exists("Course Evaluator", user):
 		return
-
-	email = evaluator_data.get("email") or evaluator_data.get("evaluator")
-	if not email or not validate_email_address(email):
-		frappe.log_error(f"Invalid evaluator data: {evaluator_data}")
-		return
-
-	evaluator = get_user_by_email(email)
-	if not evaluator and create:
-		evaluator = create_user({**evaluator_data, "email": email}).name
-	if not evaluator:
-		return
-	if frappe.db.exists("Course Evaluator", evaluator):
-		return evaluator
-	if not create:
-		return
-
-	evaluator_doc = frappe.new_doc("Course Evaluator")
-	evaluator_doc.update(evaluator_data)
-	evaluator_doc.evaluator = evaluator
-	evaluator_doc.insert(ignore_if_duplicate=True)
-	return evaluator
+	schedule = evaluator.get("schedule")
+	frappe.get_doc(
+		{
+			"doctype": "Course Evaluator",
+			"evaluator": user,
+			"unavailable_from": evaluator.get("unavailable_from"),
+			"unavailable_to": evaluator.get("unavailable_to"),
+			"schedule": [
+				{field: row.get(field) for field in ("day", "start_time", "end_time")}
+				for row in (schedule if isinstance(schedule, list) else [])
+				if isinstance(row, dict)
+			],
+		}
+	).insert()
 
 
 def get_course_fields():
@@ -709,26 +777,9 @@ def add_data_to_course(course_doc, course_data):
 		course_doc.append("prices", {field: row.get(field) for field in PRICE_FIELDS})
 
 
-def add_instructors_to_course(course_doc, course_data, instructor_ids):
-	instructors = []
-	for row in course_data.get("instructors", []):
-		exported = row.get("instructor")
-		instructor = instructor_ids.get(exported) or (exported if record_exists("User", exported) else None)
-		if instructor:
-			instructors.append(instructor)
-
-	# serve_resource only honours a lesson whose course the FILE'S OWNER authors, and
-	# every imported asset is owned by whoever ran the import -- so without this row
-	# the media is unreachable. Moderators/Administrator author every course already.
-	importer = frappe.session.user
-	if (
-		importer not in instructors
-		and importer not in ("Guest", "Administrator")
-		and not Member(importer).is_moderator
-	):
-		instructors.append(importer)
-
-	for instructor in instructors:
+def add_instructors_to_course(course_doc, course_data, local_users):
+	instructors = (local_users.get(row.get("instructor")) for row in course_data.get("instructors") or [])
+	for instructor in dict.fromkeys(filter(None, instructors)):
 		course_doc.append("instructors", {"instructor": instructor})
 
 
@@ -739,14 +790,15 @@ def verify_category(category_name):
 		category.insert(ignore_permissions=True)
 
 
-def create_course_doc(course_data, instructor_ids):
+def create_course_doc(course_data, local_users):
 	course_doc = frappe.new_doc("LMS Course")
-	add_instructors_to_course(course_doc, course_data, instructor_ids)
+	add_instructors_to_course(course_doc, course_data, local_users)
 	verify_category(course_data.get("category"))
 	course_data.pop("instructors", None)
 	course_data.pop("chapters", None)
-	if not record_exists("Course Evaluator", course_data.get("evaluator")):
-		course_data.pop("evaluator", None)
+	course_data["evaluator"] = local_users.get(course_data.get("evaluator"))
+	if not record_exists("Course Evaluator", course_data["evaluator"]):
+		course_data.pop("evaluator")
 	add_data_to_course(course_doc, course_data)
 	course_doc.insert(ignore_permissions=True)
 	return course_doc

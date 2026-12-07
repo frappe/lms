@@ -31,13 +31,15 @@ const CHECKBOXES = [
 	'enable_country_prices',
 ] as const
 
-// Child tables other forms own: this form never saves them.
+// Child tables other forms own: this form never saves them. Instructors derive
+// from People, and only Moderators may write them.
 const UNSAVED_KEYS = [
 	'modified',
 	'courses',
 	'assessment',
 	'timetable',
 	'timetable_legends',
+	'instructors',
 ]
 
 export interface BatchMeta {

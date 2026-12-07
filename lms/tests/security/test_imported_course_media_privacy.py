@@ -33,6 +33,7 @@ from lms.lms.course_import_export import (
 	base_name,
 	existing_asset_urls,
 	get_asset_citations,
+	get_person,
 	import_course_zip,
 	is_safe_zip_member,
 	validate_assets,
@@ -55,7 +56,7 @@ class TestImportedCourseMediaPrivacy(BaseTestUtils):
 		hash = frappe.generate_hash(length=6).lower()
 		cls.hash = hash
 		cls.importer = cls._create_user(
-			f"mp-importer-{hash}@example.com", "Im", "Porter", ["Course Creator"]
+			f"mp-importer-{hash}@example.com", "Im", "Porter", ["System Manager"]
 		).name
 		cls.listed_author = cls._create_user(
 			f"mp-author-{hash}@example.com", "Au", "Thor", ["Course Creator"]
@@ -93,6 +94,7 @@ class TestImportedCourseMediaPrivacy(BaseTestUtils):
 					}
 				),
 			)
+			zf.writestr("instructors.json", json.dumps([get_person(self.listed_author)]))
 			zf.writestr(
 				f"chapters/chapter-{self.hash}.json",
 				json.dumps({"name": f"ch-{self.hash}", "title": f"Imported Chapter {self.hash}"}),
@@ -117,7 +119,7 @@ class TestImportedCourseMediaPrivacy(BaseTestUtils):
 		original = frappe.session.user
 		frappe.set_user(self.importer)
 		try:
-			course = import_course_zip(zip_path)
+			course = import_course_zip(zip_path)["course"]
 		finally:
 			frappe.set_user(original)
 		return course, private_asset, public_asset

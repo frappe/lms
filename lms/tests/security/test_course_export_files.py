@@ -22,7 +22,7 @@ class TestCourseExportFiles(BaseTestUtils):
 		super().setUp()
 		self.hash = frappe.generate_hash(length=8).lower()
 		self.creator = self._create_user(
-			f"cef-c-{self.hash}@example.com", "Cora", "Creator", ["Course Creator"]
+			f"cef-c-{self.hash}@example.com", "Cora", "Creator", ["Course Creator", "System Manager"]
 		).name
 		self.co_instructor = self._create_user(
 			f"cef-i-{self.hash}@example.com", "Ian", "Structor", ["Course Creator"]
@@ -205,3 +205,11 @@ class TestCourseExportFiles(BaseTestUtils):
 		self.assertNotIn(site_path, str(raised.exception))
 		self.assertNotIn(site_path, json.dumps(frappe.local.message_log, default=str))
 		log_error.assert_called_once()
+
+	def test_a_course_instructor_without_system_manager_cannot_export(self):
+		frappe.set_user(self.co_instructor)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				export_course_as_zip(self.course.name)
+		finally:
+			frappe.set_user("Administrator")

@@ -285,7 +285,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 	def test_a_tagged_evaluator_cannot_add_themselves_as_an_instructor(self):
 		frappe.set_user(self.evaluator.name)
 		batch = frappe.get_doc("LMS Batch", self.batch)
-		batch.append("instructors", {"instructor": self.evaluator.name})
+		batch.instructor_usernames = [self.instructor.username, self.evaluator.username]
 		# A Grader may not write the batch at all, let alone its People.
 		with self.assertRaises(frappe.PermissionError):
 			batch.save()
@@ -296,7 +296,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 	def test_an_instructor_can_add_a_co_instructor(self):
 		frappe.set_user(self.instructor.name)
 		batch = frappe.get_doc("LMS Batch", self.batch)
-		batch.append("instructors", {"instructor": self.outsider.name})
+		batch.instructor_usernames = [self.instructor.username, self.outsider.username]
 		batch.save()
 
 		self.assertTrue(can_instruct_batch(self.batch, user=self.outsider.name))

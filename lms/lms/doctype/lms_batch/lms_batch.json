@@ -360,7 +360,8 @@
    "fieldtype": "Table MultiSelect",
    "label": "Instructors",
    "options": "Course Instructor",
-   "hidden": 1
+   "hidden": 1,
+   "permlevel": 2
   },
   {
    "fieldname": "section_break_khcn",
@@ -536,6 +537,18 @@
   {
    "read": 1,
    "role": "LMS Student"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",

@@ -24,3 +24,11 @@ class TestUsername(BaseTestUtils):
 		first, second = self._new_user(name), self._new_user(name)
 		self.assertEqual(first, name.lower())
 		self.assertEqual(second, f"{name.lower()}-1")
+
+	def test_the_patch_gives_a_user_without_a_username_one(self):
+		from lms.patches.v2_0.replace_email_usernames import execute
+
+		user = frappe.db.get_value("User", {"username": self._new_user("Nameless")})
+		frappe.db.set_value("User", user, "username", None, update_modified=False)
+		execute()
+		self.assertTrue(frappe.db.get_value("User", user, "username").startswith("nameless"))

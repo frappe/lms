@@ -68,7 +68,7 @@ const fillBatch = (form: BatchDraft) => {
 		start_time: '10:00',
 		end_time: '11:00',
 	})
-	form.instructors.value = ['me@x.com']
+	form.instructors.value = ['me']
 }
 
 beforeEach(() => {
@@ -91,7 +91,7 @@ describe('a new course before its first save', () => {
 	})
 
 	it('names what is missing and creates nothing', () => {
-		const form = withSetup(() => useCourseDraft('me@x.com', vi.fn()))
+		const form = withSetup(() => useCourseDraft('me', vi.fn()))
 		form.submit()
 		expect(call).not.toHaveBeenCalled()
 		expect(form.showRequired.value).toBe(true)
@@ -108,7 +108,7 @@ describe('a new course before its first save', () => {
 					: { name: 'intro-to-frappe' }
 			)
 		)
-		const form = withSetup(() => useCourseDraft('me@x.com', onCreated))
+		const form = withSetup(() => useCourseDraft('me', onCreated))
 		fillCourse(form)
 		form.relatedCourses.value = ['other-course']
 		form.draftChapters.value = [{ title: 'Basics', lessons: ['Setup'] }]
@@ -119,7 +119,7 @@ describe('a new course before its first save', () => {
 		expect(insert.doc).toMatchObject({
 			doctype: 'LMS Course',
 			title: 'Intro to Frappe',
-			instructors: [{ instructor: 'me@x.com' }],
+			instructor_usernames: ['me'],
 			related_courses: [{ course: 'other-course' }],
 		})
 		expect(call).toHaveBeenCalledWith('lms.lms.api.upsert_chapter', {
@@ -140,7 +140,7 @@ describe('a new course before its first save', () => {
 				? Promise.resolve({ name: 'intro-to-frappe' })
 				: Promise.reject(new Error('nope'))
 		)
-		const form = withSetup(() => useCourseDraft('me@x.com', onCreated))
+		const form = withSetup(() => useCourseDraft('me', onCreated))
 		fillCourse(form)
 		form.draftChapters.value = [{ title: 'Basics', lessons: [] }]
 		form.submit()
@@ -152,7 +152,7 @@ describe('a new course before its first save', () => {
 	})
 	it('has edits once typed into, and none after it is created', async () => {
 		call.mockResolvedValue({ name: 'intro-to-frappe' })
-		const form = withSetup(() => useCourseDraft('me@x.com', vi.fn()))
+		const form = withSetup(() => useCourseDraft('me', vi.fn()))
 		expect(form.hasEdits.value).toBe(false)
 		fillCourse(form)
 		expect(form.hasEdits.value).toBe(true)
@@ -162,7 +162,7 @@ describe('a new course before its first save', () => {
 
 	it('reports a failed create so Save and leave stays', async () => {
 		call.mockRejectedValue({ messages: ['Title taken'] })
-		const form = withSetup(() => useCourseDraft('me@x.com', vi.fn()))
+		const form = withSetup(() => useCourseDraft('me', vi.fn()))
 		fillCourse(form)
 		expect(await form.submit()).toBe(false)
 		expect(form.hasEdits.value).toBe(true)
@@ -175,7 +175,7 @@ describe('a new batch before its first save', () => {
 		expect(
 			batchInsertDoc(
 				{ title: 'Cohort 1' },
-				['me@x.com'],
+				['me'],
 				['course-a'],
 				[
 					{
@@ -189,7 +189,7 @@ describe('a new batch before its first save', () => {
 		).toMatchObject({
 			doctype: 'LMS Batch',
 			title: 'Cohort 1',
-			instructors: [{ instructor: 'me@x.com' }],
+			instructor_usernames: ['me'],
 			courses: [{ course: 'course-a' }],
 			assessment: [{ assessment_type: 'LMS Quiz', assessment_name: 'QZ-1' }],
 		})
@@ -217,7 +217,7 @@ describe('a new batch before its first save', () => {
 			start_time: '10:00',
 			end_time: '11:00',
 		})
-		form.instructors.value = ['me@x.com']
+		form.instructors.value = ['me']
 		form.draft.courses.value = ['course-a']
 		form.submit()
 		await flushPromises()

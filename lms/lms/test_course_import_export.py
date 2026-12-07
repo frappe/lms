@@ -10,8 +10,12 @@ import zipfile
 import frappe
 
 from lms.lms.course_import_export import (
+	AmbiguousPersonError,
+	create_user,
 	get_assessments_from_lesson,
 	get_course_fields,
+	get_local_user,
+	get_person,
 	import_course_zip,
 	read_json_from_zip,
 	replace_assessment_names,
@@ -95,16 +99,88 @@ class TestReadJsonFromZip(unittest.TestCase):
 		self.assertEqual(self._error_logs(), before + 1)
 
 
+class TestGetLocalUser(BaseTestUtils):
+	"""An exported person maps to a local user ID by email, then username, then mobile number."""
+
+	def setUp(self):
+		super().setUp()
+		self.hash = frappe.generate_hash(length=8).lower()
+		self.user = self._make_user("one", self._mobile(1))
+		self.other = self._make_user("two", self._mobile(2))
+
+	def _mobile(self, index):
+		return f"+91-{index}{int(self.hash, 16) % 10**9:09d}"
+
+	def _make_user(self, tag, mobile_no):
+		user = self._create_user_with_other_email(f"Match {tag}", ["LMS Student"])
+		user.db_set({"username": f"match-{tag}-{self.hash}", "mobile_no": mobile_no}, update_modified=False)
+		user.reload()
+		return user
+
+	def test_the_same_user_on_the_same_site(self):
+		self.assertEqual(get_local_user(get_person(self.user.name)), self.user.name)
+
+	def test_another_sites_id_matches_by_email(self):
+		person = {"name": "an-id-from-elsewhere", "email": self.user.email.upper(), "username": "elsewhere"}
+		self.assertEqual(get_local_user(person), self.user.name)
+
+	def test_a_person_without_an_email_matches_by_username_or_mobile(self):
+		for field in ("username", "mobile_no"):
+			with self.subTest(field=field):
+				person = {"name": "an-id-from-elsewhere", field: self.user.get(field)}
+				self.assertEqual(get_local_user(person), self.user.name)
+
+	def test_a_username_held_by_someone_with_another_email_is_ambiguous(self):
+		with self.assertRaises(AmbiguousPersonError):
+			get_local_user({"email": f"new-{self.hash}@example.com", "username": self.user.username})
+
+	def test_a_username_and_a_mobile_of_different_users_are_ambiguous(self):
+		with self.assertRaises(AmbiguousPersonError):
+			get_local_user({"username": self.user.username, "mobile_no": self.other.mobile_no})
+
+	def test_an_unknown_person_is_created_with_their_username_and_mobile(self):
+		person = {
+			"name": "an-id-from-elsewhere",
+			"email": f"new-{self.hash}@example.com",
+			"username": f"new-{self.hash}",
+			"mobile_no": self._mobile(3),
+			"first_name": "New",
+		}
+		self.assertIsNone(get_local_user(person))
+		skipped = []
+
+		created = create_user(person, skipped)
+
+		self.assertEqual(
+			frappe.db.get_value("User", created, ["email", "username", "mobile_no"]),
+			(person["email"], person["username"], person["mobile_no"]),
+		)
+		self.assertEqual(skipped, [])
+		self.assertEqual(get_local_user(person), created)
+
+	def test_a_created_user_does_not_take_a_username_another_user_holds(self):
+		person = {
+			"email": f"new-{self.hash}@example.com",
+			"username": self.user.username,
+			"mobile_no": self._mobile(3),
+			"first_name": "New",
+		}
+		skipped = []
+
+		created = create_user(person, skipped)
+
+		self.assertNotEqual(frappe.db.get_value("User", created, "username"), self.user.username)
+		self.assertEqual(frappe.db.get_value("User", created, "mobile_no"), person["mobile_no"])
+		self.assertEqual([entry["username"] for entry in skipped], [self.user.username])
+		self.assertIn("username", skipped[0]["reason"])
+
+
 class TestImportFindsPeopleByEmail(BaseTestUtils):
 	"""An archive from another site names people by that site's user IDs."""
 
 	def setUp(self):
 		super().setUp()
 		self.hash = frappe.generate_hash(length=6).lower()
-		self.importer = self._create_user(
-			f"ie-importer-{self.hash}@example.com", "Im", "Porter", ["Course Creator"]
-		)
-		self.addCleanup(frappe.set_user, "Administrator")
 
 	def _import(self, instructors, evaluator):
 		path = frappe.get_site_path("private", "files", f"import-people-{self.hash}.zip")
@@ -120,12 +196,12 @@ class TestImportFindsPeopleByEmail(BaseTestUtils):
 			zf.writestr("instructors.json", json.dumps(instructors))
 			zf.writestr("evaluator.json", json.dumps(evaluator))
 		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
-		frappe.set_user(self.importer.name)
-		return frappe.get_doc("LMS Course", import_course_zip(f"/private/files/{os.path.basename(path)}"))
+		imported = import_course_zip(f"/private/files/{os.path.basename(path)}")
+		return frappe.get_doc("LMS Course", imported["course"])
 
 	def test_instructors_and_the_evaluator_are_found_by_email(self):
-		author = self._create_user(f"ie-author-{self.hash}@example.com", "Au", "Thor", ["Course Creator"])
-		evaluator = self._create_user(f"ie-evaluator-{self.hash}@example.com", "Ev", "Al", ["Course Creator"])
+		author = self._create_user_with_other_email("Author", ["Course Creator"])
+		evaluator = self._create_user_with_other_email("Evaluator", ["Batch Evaluator"])
 		self._create_evaluator(evaluator.name)
 
 		course = self._import(

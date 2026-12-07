@@ -478,6 +478,25 @@ def resolve_user(user_or_username: str) -> str | None:
 	return frappe.db.get_value("User", {"username": user_or_username}, "name")
 
 
+def set_instructors_by_username(doc: Document) -> None:
+	"""Replace `doc.instructors` with the users named in `doc.instructor_usernames`, a list
+	the editors send, so staff name each other without holding user IDs, which are emails
+	on sites older than Frappe v17. Runs before validate, after Frappe has reset the
+	instructors to what a user without their permlevel may not change."""
+	usernames = doc.get("instructor_usernames")
+	if usernames is None:
+		return
+	if not isinstance(usernames, list) or not all(isinstance(username, str) for username in usernames):
+		frappe.throw(_("Instructors must be a list of usernames."))
+	rows = []
+	for username in usernames:
+		user = frappe.db.get_value("User", {"username": username, "enabled": 1}, "name")
+		if not user:
+			frappe.throw(_("No user has the username {0}.").format(frappe.bold(username)))
+		rows.append({"instructor": user})
+	doc.set("instructors", rows)
+
+
 def get_average_rating(course: str):
 	ratings = [review.rating for review in _course_reviews(course)]
 	if not len(ratings):

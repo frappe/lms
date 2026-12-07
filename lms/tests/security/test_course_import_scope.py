@@ -2,7 +2,8 @@
 # See license.txt
 """Regressions from #2286 (a4a0a76ad): a Course Creator's course archive created users and a
 Course Evaluator (granting Batch Evaluator) and added test cases to any exercise.
-Added for audit findings #2 and #23 on branch fix/course-import-scope."""
+Added for audit findings #2 and #23 on branch fix/course-import-scope. Only a System Manager
+imports now; the people an archive names map onto local users."""
 
 import json
 import os
@@ -20,6 +21,9 @@ class TestCourseImportScope(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.hash = frappe.generate_hash(length=6).lower()
+		cls.importer = cls._create_user(
+			f"cis-sm-{cls.hash}@example.com", "Sam", "Importer", ["System Manager"]
+		).name
 		cls.course_creator = cls._create_user(
 			f"cis-cc-{cls.hash}@example.com", "Course", "Creator", ["Course Creator"]
 		).name
@@ -51,7 +55,7 @@ class TestCourseImportScope(BaseTestUtils):
 		self, instructor=None, evaluator=None, test_case_parent=None, exercise=None, evaluator_fields=None
 	):
 		tag = frappe.generate_hash(length=6).lower()
-		instructor = instructor or self.course_creator
+		instructor = instructor or self.exercise_author
 		instructors = [{"instructor": instructor}]
 		course = {
 			"title": f"Imported Scope Course {tag}",
@@ -101,11 +105,11 @@ class TestCourseImportScope(BaseTestUtils):
 		self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
 		return f"/private/files/{os.path.basename(path)}"
 
-	def _import_as(self, user, zip_path):
-		upload = self._upload_as(user, zip_path)
-		frappe.set_user(user)
+	def _import(self, zip_path):
+		upload = self._upload_as(self.importer, zip_path)
+		frappe.set_user(self.importer)
 		try:
-			return import_course_from_zip(upload.file_url)
+			return import_course_from_zip(upload.file_url)["course"]
 		finally:
 			frappe.set_user("Administrator")
 
@@ -146,25 +150,31 @@ class TestCourseImportScope(BaseTestUtils):
 			frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.count("LMS Course"), courses)
 
-	def test_a_course_creator_cannot_import_another_users_private_zip(self):
-		upload = self._upload_as(self.exercise_author, self._archive(instructor=self.exercise_author))
-		self._assert_refused(self.course_creator, upload.file_url)
+	def test_only_a_system_manager_imports(self):
+		for user in (self.course_creator, self.moderator):
+			with self.subTest(user=user):
+				upload = self._upload_as(user, self._archive())
+				self._assert_refused(user, upload.file_url)
 
-	def test_a_course_creator_can_import_a_zip_another_user_uploaded_first(self):
+	def test_a_system_manager_cannot_import_another_users_private_zip(self):
+		upload = self._upload_as(self.exercise_author, self._archive(instructor=self.exercise_author))
+		self._assert_refused(self.importer, upload.file_url)
+
+	def test_a_system_manager_can_import_a_zip_another_user_uploaded_first(self):
 		upload = self._upload_as(self.exercise_author, self._archive(instructor=self.exercise_author))
 		with open(frappe.get_site_path(upload.file_url.lstrip("/")), "rb") as f:
 			content = f.read()
-		frappe.set_user(self.course_creator)
+		frappe.set_user(self.importer)
 		try:
 			# The same bytes uploaded again: Frappe gives the new File the earlier upload's url.
 			reupload = frappe.get_doc(
 				{"doctype": "File", "file_name": "course.zip", "content": content, "is_private": 1}
 			).insert()
 			self.assertEqual(reupload.file_url, upload.file_url)
-			course = import_course_from_zip(reupload.file_url)
+			course = import_course_from_zip(reupload.file_url)["course"]
 		finally:
 			frappe.set_user("Administrator")
-		self.assertIn(self.course_creator, self._instructors(course))
+		self.assertIn(self.exercise_author, self._instructors(course))
 
 	def test_a_planted_content_hash_does_not_hand_over_other_bytes(self):
 		other = self._archive(instructor=self.exercise_author)
@@ -173,7 +183,7 @@ class TestCourseImportScope(BaseTestUtils):
 		planted = self._upload_as(self.exercise_author, self._archive(instructor=self.exercise_author))
 		# The owner sets their row's hash to that of a ZIP someone else will upload.
 		frappe.db.set_value("File", planted.name, "content_hash", get_content_hash(content))
-		frappe.set_user(self.course_creator)
+		frappe.set_user(self.importer)
 		try:
 			reupload = frappe.get_doc(
 				{"doctype": "File", "file_name": "course.zip", "content": content, "is_private": 1}
@@ -181,17 +191,17 @@ class TestCourseImportScope(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 		self.assertEqual(reupload.file_url, planted.file_url)
-		self._assert_refused(self.course_creator, reupload.file_url)
+		self._assert_refused(self.importer, reupload.file_url)
 
 	def test_an_honest_row_beside_a_planted_hash_does_not_hand_over_other_bytes(self):
 		other = self._archive(instructor=self.exercise_author)
 		with open(frappe.get_site_path(other.lstrip("/")), "rb") as f:
 			content = f.read()
 		honest = self._upload_as(self.exercise_author, self._archive(instructor=self.exercise_author))
-		frappe.share.add("File", honest.name, self.course_creator, read=1)
+		frappe.share.add("File", honest.name, self.importer, read=1)
 		planted = self._upload_as(self.exercise_author, honest.file_url)
 		frappe.db.set_value("File", planted.name, "content_hash", get_content_hash(content))
-		frappe.set_user(self.course_creator)
+		frappe.set_user(self.importer)
 		try:
 			reupload = frappe.get_doc(
 				{"doctype": "File", "file_name": "course.zip", "content": content, "is_private": 1}
@@ -199,34 +209,20 @@ class TestCourseImportScope(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 		self.assertEqual(reupload.file_url, honest.file_url)
-		self._assert_refused(self.course_creator, reupload.file_url)
+		self._assert_refused(self.importer, reupload.file_url)
 
 	def test_a_zip_with_no_uploaded_file_is_refused(self):
-		self._assert_refused(self.course_creator, self._archive())
+		self._assert_refused(self.importer, self._archive())
 
-	def test_a_course_creator_import_cannot_grant_batch_evaluator(self):
-		course = self._import_as(self.course_creator, self._archive(evaluator=self.student))
+	def test_an_import_maps_existing_instructors_without_adding_the_importer(self):
+		course = self._import(self._archive(instructor=self.exercise_author))
 
-		self.assertFalse(self._is_batch_evaluator(self.student))
-		self.assertFalse(frappe.db.exists("Course Evaluator", self.student))
-		self.assertFalse(frappe.db.get_value("LMS Course", course, "evaluator"))
+		self.assertEqual(self._instructors(course), [self.exercise_author])
 
-	def test_a_course_creator_import_creates_no_users(self):
-		new_instructor = self._new_email()
-		course = self._import_as(self.course_creator, self._archive(instructor=new_instructor))
-
-		self.assertFalse(frappe.db.exists("User", new_instructor))
-		self.assertEqual(self._instructors(course), [self.course_creator])
-
-	def test_a_course_creator_import_keeps_existing_instructors(self):
-		course = self._import_as(self.course_creator, self._archive(instructor=self.exercise_author))
-
-		self.assertCountEqual(self._instructors(course), [self.exercise_author, self.course_creator])
-
-	def test_a_course_creator_import_cannot_add_test_cases_to_another_authors_exercise(self):
+	def test_an_import_cannot_add_test_cases_to_another_authors_exercise(self):
 		victim = self._victim_exercise()
 
-		self._import_as(self.course_creator, self._archive(test_case_parent=victim.name))
+		self._import(self._archive(test_case_parent=victim.name))
 
 		cases = frappe.get_all("LMS Test Case", {"parent": victim.name}, pluck="expected_output")
 		self.assertEqual(cases, ["5"])
@@ -242,16 +238,14 @@ class TestCourseImportScope(BaseTestUtils):
 			"test_cases": [{"input": "2 3", "expected_output": "5"}],
 		}
 
-		self._import_as(self.course_creator, self._archive(test_case_parent=name, exercise=exercise))
+		self._import(self._archive(test_case_parent=name, exercise=exercise))
 
 		cases = frappe.get_all("LMS Test Case", {"parent": name}, pluck="expected_output")
 		self.assertEqual(cases, ["5"])
 
-	def test_a_moderator_import_creates_instructors_and_the_evaluator(self):
+	def test_an_import_creates_instructors_and_the_evaluator(self):
 		new_instructor = self._new_email()
-		course = self._import_as(
-			self.moderator, self._archive(instructor=new_instructor, evaluator=self.student)
-		)
+		course = self._import(self._archive(instructor=new_instructor, evaluator=self.student))
 
 		self.assertTrue(frappe.db.exists("User", new_instructor))
 		self.assertIn(new_instructor, self._instructors(course))
@@ -259,7 +253,7 @@ class TestCourseImportScope(BaseTestUtils):
 		self.assertTrue(self._is_batch_evaluator(self.student))
 		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
 
-	def test_a_moderator_import_skips_an_existing_evaluator(self):
+	def test_an_import_skips_an_existing_evaluator(self):
 		"""An archived evaluator that already exists is skipped, so its bad schedule can't abort the import."""
 		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": self.student}).insert(
 			ignore_if_duplicate=True
@@ -269,7 +263,35 @@ class TestCourseImportScope(BaseTestUtils):
 			evaluator_fields={"unavailable_from": "2026-02-01", "unavailable_to": "2026-01-01"},
 		)
 
-		course = self._import_as(self.moderator, archive)
+		course = self._import(archive)
 
 		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
 		self.assertFalse(frappe.db.get_value("Course Evaluator", self.student, "unavailable_from"))
+
+	def test_an_ambiguous_person_is_skipped_and_reported(self):
+		"""The archive's username belongs to someone here with another email: do not guess."""
+		username = f"cis-student-{self.hash}"
+		frappe.db.set_value("User", self.student, "username", username)
+		zip_path = self._archive(instructor=self._new_email())
+		path = frappe.get_site_path(zip_path.lstrip("/"))
+		with zipfile.ZipFile(path) as zf:
+			members = {name: zf.read(name) for name in zf.namelist()}
+		person = json.loads(members["instructors.json"])[0] | {"username": username}
+		members["instructors.json"] = json.dumps([person])
+		with zipfile.ZipFile(path, "w") as zf:
+			for name, content in members.items():
+				zf.writestr(name, content)
+
+		upload = self._upload_as(self.importer, zip_path)
+		frappe.set_user(self.importer)
+		try:
+			result = import_course_from_zip(upload.file_url)
+		finally:
+			frappe.set_user("Administrator")
+
+		self.assertFalse(frappe.db.exists("User", {"email": person["email"]}))
+		self.assertNotIn(self.student, self._instructors(result["course"]))
+		self.assertEqual(
+			[(skipped["email"], skipped["username"]) for skipped in result["skipped_people"]],
+			[(person["email"], username)],
+		)

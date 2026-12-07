@@ -220,7 +220,7 @@ def add_member(
 	set_member_profile(user, profile)
 	# nosemgrep: lms-unjustified-ignore-permissions - Moderators add members here only; the user gets only LMS Student
 	user.insert(ignore_permissions=True)
-	return {"name": user.name, "email": user.email, "full_name": user.full_name}
+	return {"name": user.name, "email": user.email, "full_name": user.full_name, "username": user.username}
 
 
 @frappe.whitelist(methods=["POST"])

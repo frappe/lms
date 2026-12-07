@@ -141,7 +141,7 @@ class TestLMSAPI(BaseTestUtils):
 				"is_private": 1,
 			}
 		).insert()
-		imported_course_name = import_course_from_zip(upload.file_url)
+		imported_course_name = import_course_from_zip(upload.file_url)["course"]
 		imported_course = frappe.get_doc("LMS Course", imported_course_name)
 		return imported_course
 

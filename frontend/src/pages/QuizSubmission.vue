@@ -196,7 +196,6 @@
 			>
 				<div class="flex items-center gap-3 px-5 py-5">
 					<Avatar
-						:image="memberImage"
 						:label="submissionDetails.doc.member_name"
 						size="2xl"
 					/>
@@ -462,33 +461,6 @@ const isOpenEnded = computed(() => !!openEndedCheck.data)
 // Said in two places — the header spells it out, the popover carries it on a
 // phone — so it is written once.
 const ownSubmissionNotice = __('You cannot grade your own submission.')
-
-// The submission carries the member's id but not their picture, and the doc
-// lands after this page mounts, so the avatar is fetched once it does. Course
-// Creators and Batch Evaluators cannot read User, so it comes from the
-// role-gated user search rather than frappe.client.get_value.
-const memberImageResource = createResource({
-	url: 'lms.lms.api.search_users_by_role',
-	makeParams() {
-		return {
-			roles: ['LMS Student', 'Course Creator', 'Batch Evaluator', 'Moderator'],
-			names: [submissionDetails.doc?.member],
-		}
-	},
-	auto: false,
-})
-
-watch(
-	() => submissionDetails.doc?.member,
-	(member) => {
-		if (member) memberImageResource.fetch()
-	},
-	{ immediate: true }
-)
-
-const memberImage = computed(
-	() => memberImageResource.data?.[0]?.user_image || ''
-)
 
 // The page language, not the browser's, so dates follow the site language;
 // Latin digits like the rest of the UI.

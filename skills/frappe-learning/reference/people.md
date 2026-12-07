@@ -7,7 +7,7 @@ These calls need the Moderator role, except `search_users_by_role`, which a Cour
 | Task | Call |
 |---|---|
 | Find members | `method call lms.lms.user.get_members -F search=<text> -F role=<role or All>`. It returns 13 at a time. Pass `start` for the next page, or `limit_page_length` for a bigger page. |
-| Find people to make instructors | `method call lms.lms.api.search_users_by_role -F txt=<text> -F 'roles:=["Course Creator", "Moderator"]'` |
+| Find people to make instructors | `method call lms.lms.api.search_users_by_role -F txt=<name or username> -F 'roles:=["Course Creator", "Moderator"]'`. Each `value` is a username. |
 | Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n> -F last_name=<n>` |
 | Change a profile | `method call lms.lms.user.update_member -F member=<user> -F 'profile:={"bio": "..."}'` |
 | Remove a member | `method call lms.lms.user.delete_member -F user=<user>` |

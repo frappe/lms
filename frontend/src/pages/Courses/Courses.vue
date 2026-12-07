@@ -574,14 +574,18 @@ const importMenu = computed(() => [
 		},
 		condition: () => canImportData(user),
 	},
-	{
-		label: __('Import via ZIP'),
-		icon: 'lucide-folder-plus',
-		onClick() {
-			capture('course_import_clicked', { via: 'zip' })
-			openFormRoute(router, { name: 'CourseImport' })
-		},
-	},
+	...(user.data?.is_system_manager
+		? [
+				{
+					label: __('Import via ZIP'),
+					icon: 'lucide-folder-plus',
+					onClick() {
+						capture('course_import_clicked', { via: 'zip' })
+						openFormRoute(router, { name: 'CourseImport' })
+					},
+				},
+			]
+		: []),
 ])
 
 const breadcrumbs = computed(() => [
