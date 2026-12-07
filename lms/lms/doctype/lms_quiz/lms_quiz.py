@@ -304,9 +304,17 @@ def _answer_counts(results: list, total_questions: int) -> dict:
 def _answer_list(results: list) -> list[dict]:
 	"""Each answered question of the attempt as plain text, and whether it was right; a blank
 	answer is neither."""
+	# The quiz row's copy of the question is fetched into a Text field, which drops the
+	# paragraph tags, so the text comes from the question itself.
+	names = [row.get("question_name") for row in results]
+	texts = dict(
+		frappe.get_all(
+			"LMS Question", filters={"name": ["in", names]}, fields=["name", "question"], as_list=True
+		)
+	)
 	return [
 		{
-			"question": _plain_question(row.get("question")),
+			"question": _plain_question(texts.get(row.get("question_name"), row.get("question"))),
 			"correct": bool(row.get("is_correct")) if cstr(row.get("answer")).strip() else None,
 		}
 		for row in results

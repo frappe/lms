@@ -447,10 +447,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 	def test_it_lists_each_question_and_how_it_went(self):
 		frappe.db.set_value("LMS Quiz", self.quiz.name, "show_answers", 1)
 		frappe.db.set_value(
-			"LMS Quiz Question",
-			{"parent": self.quiz.name, "question": self.question.name},
-			"question_detail",
-			"<p>Read it.</p><p>A &amp; B?</p>",
+			"LMS Question", self.question.name, "question", "<p>Read it.</p><p>A &amp; B?</p>"
 		)
 		for answer, expected in ((["Correct"], True), (["Wrong"], False), ([""], None)):
 			with self.subTest(answer=answer):
