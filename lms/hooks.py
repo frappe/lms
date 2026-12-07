@@ -119,6 +119,9 @@ after_migrate = [
 # -----------
 # Permissions evaluated in scripted ways
 
+# Users search User by username unless they may read it, emails included.
+standard_queries = {"User": "lms.lms.user.user_query"}
+
 permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -228,6 +231,7 @@ doc_events = {
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
+	"Comment": {"after_insert": "lms.lms.user.notify_username_mentions"},
 	"User": {
 		"validate": "lms.lms.user.set_username",
 		"before_insert": [

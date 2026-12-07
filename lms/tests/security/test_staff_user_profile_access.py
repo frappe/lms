@@ -70,8 +70,8 @@ class TestStaffUserProfileAccess(BaseTestUtils):
 		for role, user in self.staff.items():
 			with self.subTest(role=role):
 				frappe.set_user(user.name)
-				found = search_link("User", self.student.name)
-				self.assertIn(self.student.name, [row["value"] for row in found])
+				found = search_link("User", self.student.username)
+				self.assertIn(self.student.username, [row["value"] for row in found])
 				picked = search_users_by_role(roles=["LMS Student"], names=[self.student.username])
 				self.assertEqual(picked[0]["value"], self.student.username)
 				self.assertEqual(set(picked[0]), {"value", "label", "description", "user_image"})

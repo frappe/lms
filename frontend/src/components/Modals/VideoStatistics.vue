@@ -54,10 +54,15 @@
 												aria-hidden="true"
 												class="shrink-0"
 											/>
-											<div
-												class="min-w-0 font-medium truncate underline underline-offset-2"
-											>
-												{{ row.member_name }}
+											<div class="space-y-1 min-w-0">
+												<div
+													class="font-medium truncate underline underline-offset-2"
+												>
+													{{ row.member_name }}
+												</div>
+												<div class="text-sm text-ink-gray-6 truncate">
+													{{ row.member_username }}
+												</div>
 											</div>
 										</div>
 										<div class="text-center text-sm">
@@ -136,7 +141,6 @@ const statistics = createListResource({
 	},
 	fields: [
 		'name',
-		'member',
 		'member_name',
 		'member_image',
 		'member_username',

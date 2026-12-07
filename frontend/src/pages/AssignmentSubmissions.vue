@@ -81,7 +81,12 @@ const config: SubmissionsConfig = {
 			doctype: 'LMS Assignment',
 			placeholder: __('Filter by Assignment'),
 		},
-		{ key: 'member', doctype: 'User', placeholder: __('Filter by Member') },
+		{
+			key: 'member.username',
+			doctype: 'User',
+			query: 'lms.lms.user.search_users',
+			placeholder: __('Filter by Member'),
+		},
 		{
 			key: 'status',
 			placeholder: __('Filter by Status'),

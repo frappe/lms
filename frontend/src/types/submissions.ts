@@ -11,6 +11,8 @@ export interface SubmissionFilterField {
 	/** Raw English; translated by the page, and doubles as the control's name. */
 	placeholder: string
 	doctype?: string
+	/** A whitelisted search_link `query` for the Link. */
+	query?: string
 	options?: { label: string; value: string }[]
 }
 

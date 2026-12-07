@@ -158,7 +158,7 @@
 						v-if="program.program_members?.length > 0"
 						:columns="memberColumns"
 						:rows="memberRows"
-						row-key="member"
+						row-key="key"
 						:options="{ selectable: canEdit }"
 					>
 						<template #selection-actions="{ unselectAll, selections }">
@@ -215,9 +215,7 @@
 							v-if="currentForm == 'member'"
 							v-model="member"
 							doctype="User"
-							:filters="{
-								ignore_user_type: 1,
-							}"
+							query="lms.lms.user.search_users"
 							:label="__('Program Member')"
 							:onCreate="
 								(value: string, close: () => void) =>
@@ -591,15 +589,16 @@ const addMember = async (close: () => void) => {
 		return
 	}
 
+	// The picker holds a username; the server maps it to the user and rejects a duplicate.
 	const existingMember = program.value.program_members.find(
-		(m: ProgramMember) => m.member === picked
+		(m: ProgramMember) => m.member_username === member.value
 	)
 	if (!existingMember) {
 		const { [picked]: details } = await getUserDetails([picked])
 		memberEmails.value = { ...memberEmails.value, [picked]: details.email }
 		program.value.program_members.push({
-			member: picked,
-			full_name: details.full_name,
+			member_username: member.value,
+			full_name: member.value,
 		} as ProgramMember)
 		if (!isNew.value) {
 			dirty.value = true
@@ -636,7 +635,7 @@ const remove = (
 		program.value.program_members = withoutSelectedRows(
 			program.value.program_members,
 			selectionsArray,
-			['name', 'member']
+			['name', 'member', 'member_username']
 		)
 	}
 	dirty.value = true
@@ -684,14 +683,16 @@ const courseColumns = computed(() => {
 	]
 })
 
+// Saved rows by user ID, new ones by username; neither is shown.
+const memberRows = computed(() =>
+	program.value.program_members.map((row: ProgramMember) => ({
+		...row,
+		key: row.member || row.member_username,
+	}))
+)
+
 const memberColumns = computed(() => {
 	return [
-		{
-			label: __('Email'),
-			key: 'email',
-			width: 3,
-			align: 'left',
-		},
 		{
 			label: __('Full Name'),
 			key: 'full_name',

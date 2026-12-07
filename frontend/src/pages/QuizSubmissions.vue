@@ -28,6 +28,7 @@
 			/>
 			<Link
 				doctype="User"
+				query="lms.lms.user.search_users"
 				v-model="filters.member"
 				align="end"
 				:placeholder="__('Filter by Member')"
@@ -135,7 +136,6 @@ const submissions = createListResource<LMSQuizSubmission>({
 		'name',
 		'quiz',
 		'quiz_title',
-		'member',
 		'member_name',
 		'score',
 		'score_out_of',
@@ -158,7 +158,10 @@ const submissions = createListResource<LMSQuizSubmission>({
 function activeFilters(): Record<string, string> {
 	const active: Record<string, string> = {}
 	filterFields.forEach((field) => {
-		if (filters.value[field]) active[field] = filters.value[field]
+		if (!filters.value[field]) return
+		// The member picker holds a username, never the user ID.
+		active[field === 'member' ? 'member.username' : field] =
+			filters.value[field]
 	})
 	return active
 }

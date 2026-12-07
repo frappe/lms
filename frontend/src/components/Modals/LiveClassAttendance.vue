@@ -38,8 +38,13 @@
 							:label="participant.member_name"
 							size="xl"
 						/>
-						<div class="font-medium">
-							{{ participant.member_name }}
+						<div class="space-y-1">
+							<div class="font-medium">
+								{{ participant.member_name }}
+							</div>
+							<div>
+								{{ participant.member_username }}
+							</div>
 						</div>
 					</div>
 
@@ -82,7 +87,6 @@ const participants = createListResource({
 	},
 	fields: [
 		'name',
-		'member',
 		'member_name',
 		'member_image',
 		'member_username',

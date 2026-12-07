@@ -2,7 +2,9 @@ import frappe
 from frappe.desk.search import search_link
 from frappe.tests import IntegrationTestCase
 
+from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.roles import Role
+from lms.lms.test_helpers import BaseTestUtils
 
 LEARNER = "desk-access-learner@example.com"
 MODERATOR = "desk-access-moderator@example.com"
@@ -76,13 +78,72 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 	def test_a_learner_finds_only_themselves_among_users(self):
 		frappe.set_user(LEARNER)
 		self.assertEqual(frappe.get_list("User", pluck="name"), [LEARNER])
-		self.assertEqual([row["value"] for row in search_link("User", "desk-access")], [LEARNER])
+		username = frappe.db.get_value("User", LEARNER, "username")
+		self.assertEqual([row["value"] for row in search_link("User", "desk-access")], [username])
 
 	def test_staff_keep_what_desk_user_gives(self):
 		frappe.set_user(MODERATOR)
 		self.assertIn(LEARNER, frappe.get_list("User", pluck="name", limit=0))
 		event = self.new_event().insert()
 		self.assertTrue(frappe.has_permission("Event", "email", event))
+
+
+class TestStaffUserSearch(BaseTestUtils):
+	"""Staff who may not read User find people by name or username, never by user ID or
+	email, and get usernames back; the User Link search and @mentions both."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.creator = cls._create_user_with_other_email("Cass", [Role.COURSE_CREATOR])
+		cls.colleague = cls._create_user_with_other_email("Quill", [Role.COURSE_CREATOR])
+		cls.colleague.db_set("user_type", "System User")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def identifiers(self) -> list[str]:
+		return [self.colleague.name, frappe.db.get_value("User", self.colleague.name, "email")]
+
+	def test_the_user_link_search_names_people_by_username(self):
+		frappe.set_user(self.creator.name)
+		rows = search_link("User", self.colleague.username)
+		self.assertEqual(
+			[(row["value"], row["description"]) for row in rows],
+			[(self.colleague.username, self.colleague.full_name)],
+		)
+		for identifier in self.identifiers():
+			with self.subTest(identifier=identifier):
+				self.assertEqual(search_link("User", identifier), [])
+
+	def test_a_system_manager_keeps_the_full_user_search(self):
+		self.assertIn(self.colleague.name, [row["value"] for row in search_link("User", self.colleague.name)])
+
+	def test_mentions_name_people_by_username(self):
+		frappe.set_user(self.creator.name)
+		mentions = get_names_for_mentions(self.colleague.first_name)
+		mention = next(row for row in mentions if row["id"] == self.colleague.username)
+		self.assertEqual(set(mention), {"id", "value", "link"})
+		for identifier in self.identifiers():
+			self.assertEqual(get_names_for_mentions(identifier), [])
+
+	def test_a_mention_by_username_notifies_the_user(self):
+		frappe.set_user(self.creator.name)
+		note = frappe.get_doc({"doctype": "Note", "title": "mention"}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Comment",
+				"comment_type": "Comment",
+				"reference_doctype": "Note",
+				"reference_name": note.name,
+				"content": f'<span class="mention" data-id="{self.colleague.username}">@Quill</span>',
+			}
+		).insert(ignore_permissions=True)
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log", {"for_user": self.colleague.name, "document_name": note.name}
+			)
+		)
 
 
 class TestLearnersAreSystemUsers(IntegrationTestCase):

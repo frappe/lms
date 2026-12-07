@@ -48,7 +48,8 @@ const isStudent = computed<boolean>(
 
 const lockedFilters = computed<Record<string, string>>(() => {
 	const locked: Record<string, string> = {}
-	if (isStudent.value && user.data?.name) locked.member = user.data.name
+	if (isStudent.value && user.data?.username)
+		locked['member.username'] = user.data.username
 	return locked
 })
 
@@ -93,7 +94,12 @@ const config: SubmissionsConfig = {
 			doctype: 'LMS Programming Exercise',
 			placeholder: __('Filter by Exercise'),
 		},
-		{ key: 'member', doctype: 'User', placeholder: __('Filter by Member') },
+		{
+			key: 'member.username',
+			doctype: 'User',
+			query: 'lms.lms.user.search_users',
+			placeholder: __('Filter by Member'),
+		},
 		{
 			key: 'status',
 			placeholder: __('Filter by Status'),

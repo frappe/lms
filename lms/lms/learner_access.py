@@ -16,8 +16,10 @@ from frappe.core.doctype.user.user import User
 from frappe.desk import search
 from frappe.model.document import Document
 from frappe.permissions import AUTOMATIC_ROLES
+from frappe.utils import cint
 
 from lms.lms.roles import Member, Role
+from lms.lms.user import get_mentions_by_username
 
 # Event: Desk User may write any Public event and add events to other users' calendars.
 # Google Calendar and Contacts: syncs a learner has no use for.
@@ -45,10 +47,13 @@ def get_user_query_conditions(user: str | None = None) -> str:
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_names_for_mentions(search_term: str, page_length: int = 10) -> list[dict[str, Any]]:
-	"""Frappe's @mention search, which lists staff with their emails; nothing for learners."""
+	"""Frappe's @mention search, which lists users with their emails, only for those who may
+	read User anyway; by username for other staff, and nothing for learners."""
 	if Member().is_learner_only:
 		return []
-	return search.get_names_for_mentions(search_term, page_length)
+	if not frappe.only_has_select_perm("User"):
+		return search.get_names_for_mentions(search_term, page_length)
+	return get_mentions_by_username(search_term, min(cint(page_length), search.MAX_MENTIONS_PAGE_LENGTH))
 
 
 @frappe.whitelist(methods=["POST"])

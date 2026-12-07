@@ -27,6 +27,7 @@
 				<Link
 					v-if="field.doctype"
 					:doctype="field.doctype"
+					:query="field.query"
 					:modelValue="filterValue(field.key)"
 					:placeholder="field.placeholder"
 					:aria-label="field.placeholder"

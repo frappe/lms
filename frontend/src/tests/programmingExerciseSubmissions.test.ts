@@ -127,8 +127,8 @@ describe('the programming-exercise submissions page', () => {
 
 	// A student sees this page as their own submission history.
 	it('pins a student to their own submissions', async () => {
-		await mountPage({ name: 'student@example.com' })
-		expect(locked[0]).toEqual({ member: 'student@example.com' })
+		await mountPage({ name: 'student@example.com', username: 'student' })
+		expect(locked[0]).toEqual({ 'member.username': 'student' })
 	})
 
 	// Guards students getting a Delete button their DocPerm always refuses.

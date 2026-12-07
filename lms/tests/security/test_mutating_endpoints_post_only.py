@@ -68,6 +68,10 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_user_info",
 	"lms.lms.api.search_currencies",
 	"lms.lms.api.search_users_by_role",
+	# Link search queries.
+	"lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators",
+	"lms.lms.user.search_users",
+	"lms.lms.user.user_query",
 	"lms.lms.api.search_users_to_enroll",
 	# Redirects to the stored start link.
 	"lms.lms.api.start_live_class",
