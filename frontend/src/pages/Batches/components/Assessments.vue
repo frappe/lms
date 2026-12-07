@@ -196,7 +196,7 @@ const getRowRoute = (row) => {
 
 const canAddAssessments = () => {
 	if (readOnlyMode) return false
-	return user.data?.is_moderator || user.data?.is_evaluator || props.canManage
+	return user.data?.is_moderator || props.canManage
 }
 
 const assessmentColumns = computed(() => {

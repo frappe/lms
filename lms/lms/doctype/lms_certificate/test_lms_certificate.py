@@ -238,8 +238,8 @@ class TestLMSCertificate(BaseTestUtils):
 		frappe.client.set_value("LMS Certificate", self.certificate_a.name, "published", 1)
 		self.assertEqual(frappe.db.get_value("LMS Certificate", self.certificate_a.name, "published"), 1)
 
-		# Read stays open to every evaluator, as before.
-		self.assertTrue(frappe.has_permission("LMS Certificate", "read", self.certificate_b.name))
+		# Another batch's unpublished certificate is not theirs to read.
+		self.assertFalse(frappe.has_permission("LMS Certificate", "read", self.certificate_b.name))
 
 		frappe.delete_doc("LMS Certificate", self.certificate_a.name)
 		self.assertFalse(frappe.db.exists("LMS Certificate", self.certificate_a.name))

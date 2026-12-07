@@ -204,11 +204,12 @@ class TestBatchEvaluatorBatchScope(BatchFixtures):
 		self.assertFalse(self._can("write", self.published, self.evaluator.name))
 		self.assertFalse(self._can("delete", self.published, self.evaluator.name))
 
-	def test_the_role_reaches_staff_views_of_published_batches_only(self):
+	def test_only_a_tag_reaches_a_batchs_staff_views(self):
+		"""The role alone reaches no batch's staff views, published or not."""
 		frappe.set_user(self.evaluator.name)
 		try:
-			get_assessments(self.published.name)
 			get_assessments(self.evaluated.name)
+			self.assertRaises(frappe.ValidationError, get_assessments, self.published.name)
 			self.assertRaises(frappe.ValidationError, get_assessments, self.hidden.name)
 		finally:
 			frappe.set_user("Administrator")

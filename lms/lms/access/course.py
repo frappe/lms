@@ -7,10 +7,10 @@ import frappe
 from frappe import _
 from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
-from pypika.terms import LiteralValue
+from pypika.terms import LiteralValue, Tuple
 
 from lms.lms.access.authored import is_site_administrator, owns
-from lms.lms.access.batch import certifies_batch
+from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
 from lms.lms.people import is_grader
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import get_membership
@@ -56,6 +56,40 @@ def certifies(doctype: str, name: str | None, *, user: str | None = None) -> boo
 	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 	return is_course_editor(name, user) or is_grader(user, name)
+
+
+def can_author_course_or_its_batch(course: str | None, batch: str | None, *, user: str | None = None) -> bool:
+	"""Authors of `course`, or staff of `batch` when the batch offers that course
+	(any of its courses when the row names none)."""
+	if can_author_course(course, user=user):
+		return True
+	if course and not batch_offers_course(batch, course):
+		return False
+	return can_author_batch(batch, user=user)
+
+
+def batch_offers_course(batch: str | None, course: str) -> bool:
+	return bool(
+		batch
+		and frappe.db.exists("Batch Course", {"parent": batch, "parenttype": "LMS Batch", "course": course})
+	)
+
+
+def course_or_batch_author_condition(record, user: str):
+	"""qb counterpart of :func:`can_author_course_or_its_batch` for a doctype with
+	`course` and `batch_name` fields."""
+	batch_course = frappe.qb.DocType("Batch Course")
+	staffed_courses = (
+		frappe.qb.from_(batch_course)
+		.select(batch_course.parent, batch_course.course)
+		.where((batch_course.parenttype == "LMS Batch") & authored_batch_condition(batch_course.parent, user))
+	)
+	no_course = record.course.isnull() | (record.course == "")
+	return (
+		record.course.isin(taught_by("LMS Course", user))
+		| (no_course & authored_batch_condition(record.batch_name, user))
+		| Tuple(record.batch_name, record.course).isin(staffed_courses)
+	)
 
 
 def can_access_course(course: str, *, user: str | None = None) -> bool:

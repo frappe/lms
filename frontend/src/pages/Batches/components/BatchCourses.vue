@@ -117,9 +117,7 @@ const isAdmin = () => {
 		return false
 	}
 	return (
-		user.data?.is_moderator ||
-		user.data?.is_evaluator ||
-		Boolean(props.batch.data?.can_manage)
+		user.data?.is_moderator || Boolean(props.batch.data?.can_manage)
 	)
 }
 </script>

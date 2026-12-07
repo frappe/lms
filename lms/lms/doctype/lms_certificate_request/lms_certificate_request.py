@@ -11,6 +11,7 @@ from frappe.integrations.doctype.google_calendar.google_calendar import (
 )
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
+from frappe.query_builder import Bracket
 from frappe.utils import (
 	add_to_date,
 	cint,
@@ -25,12 +26,18 @@ from frappe.utils import (
 	now_datetime,
 	nowtime,
 )
+from pypika.terms import LiteralValue
 
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.course import (
+	can_author_course_or_its_batch,
+	course_or_batch_author_condition,
+	render_condition,
+)
 from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
-from lms.lms.doctype.lms_certificate.lms_certificate import batch_offers_course
-from lms.lms.locking import locked_count, locked_get_all
+from lms.lms.locking import locked_count
+from lms.lms.roles import Member
 from lms.lms.utils import (
-	PRIVILEGED_ROLES,
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,
@@ -76,7 +83,7 @@ class LMSCertificateRequest(Document):
 		self.validate_timezone()
 
 	def enforce_member_ownership(self):
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+		if is_request_staff(self):
 			return
 		if self.member and self.member != frappe.session.user:
 			frappe.throw(
@@ -87,7 +94,7 @@ class LMSCertificateRequest(Document):
 
 	def enforce_course_membership(self):
 		"""A learner books an evaluation only for a course they are enrolled in."""
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+		if is_request_staff(self):
 			return
 		membership = get_membership(self.course, self.member)
 		if not membership:
@@ -312,6 +319,57 @@ class LMSCertificateRequest(Document):
 			)
 
 
+READ_PTYPES = ("read", "select", "print")
+
+
+def is_request_staff(doc, user: str | None = None) -> bool:
+	"""A Moderator, the saved request's evaluator, or an author of its course or batch.
+	A saved request is judged by its stored course and batch, and a save that moves
+	it must reach the new ones too."""
+	user = user or frappe.session.user
+	if is_site_administrator(user) or Member(user).is_moderator:
+		return True
+	if doc.is_new():
+		return can_author_course_or_its_batch(doc.course, doc.batch_name, user=user)
+
+	stored = frappe.db.get_value(doc.doctype, doc.name, ["course", "batch_name", "evaluator"], as_dict=True)
+	if not stored:
+		return False
+	if stored.evaluator != user and not can_author_course_or_its_batch(
+		stored.course, stored.batch_name, user=user
+	):
+		return False
+	if (doc.course, doc.batch_name or None) == (stored.course, stored.batch_name or None):
+		return True
+	return can_author_course_or_its_batch(doc.course, doc.batch_name, user=user)
+
+
+def has_permission(doc, ptype="read", user=None):
+	"""The member books and reads their own requests; :func:`is_request_staff` runs them."""
+	user = user or frappe.session.user
+	# validate() fills an empty member with the session user, or refuses another one.
+	is_own = doc.member == user or (doc.is_new() and not doc.member)
+	if is_own and (doc.is_new() or ptype in READ_PTYPES):
+		return True
+	return is_request_staff(doc, user)
+
+
+def get_permission_query_conditions(user=None):
+	"""List-read counterpart of :func:`has_permission`, as SQL."""
+	user = user or frappe.session.user
+	if is_site_administrator(user) or Member(user).is_moderator:
+		return ""
+
+	request = frappe.qb.DocType("LMS Certificate Request")
+	member = LiteralValue(frappe.db.escape(user))
+	condition = Bracket(
+		(request.member == member)
+		| (request.evaluator == member)
+		| course_or_batch_author_condition(request, user)
+	)
+	return render_condition(condition)
+
+
 def schedule_evals():
 	if not frappe.db.get_single_value("LMS Settings", "send_calendar_invite_for_evaluations"):
 		return
@@ -350,10 +408,7 @@ def setup_calendar_event(eval_name: str):
 	)
 
 	is_member = evaluation.member == frappe.session.user
-	roles = frappe.get_roles(frappe.session.user)
-	is_admin = "Moderator" in roles or "Batch Evaluator" in roles
-
-	if not is_member and not is_admin:
+	if not is_member and not is_request_staff(frappe.get_doc("LMS Certificate Request", eval_name)):
 		frappe.throw(
 			_("You do not have permission to set up calendar events for this evaluation."),
 			frappe.PermissionError,

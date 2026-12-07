@@ -229,26 +229,7 @@ ROWS: list[Row] = [
 ]
 
 # (doctype, actor, action) -> why today's code gives the insecure answer.
-REQUEST_UNSCOPED = "no has_permission/query hook, and its validate skips every PRIVILEGED_ROLES holder"
-BATCH_EVALUATOR_UNSCOPED = "UNSCOPED_ROLES gives every Batch Evaluator all batch enrolments"
-CERTIFICATE_UNSCOPED = "every Course Creator and Batch Evaluator reads every certificate, unpublished too"
-
-KNOWN_HOLES: dict[tuple[str, str, str], str] = {
-	**{
-		("LMS Certificate Request", actor, action): REQUEST_UNSCOPED
-		for actor in ("other_creator", "evaluator")
-		for action in ("read", "list", "create+for_enrolled", "write", "delete")
-	},
-	**{
-		("LMS Batch Enrollment", "evaluator", action): BATCH_EVALUATOR_UNSCOPED
-		for action in ("read", "list", "write", "delete")
-	},
-	**{
-		("LMS Certificate", actor, action): CERTIFICATE_UNSCOPED
-		for actor in ("other_creator", "evaluator")
-		for action in ("read", "list")
-	},
-}
+KNOWN_HOLES: dict[tuple[str, str, str], str] = {}
 
 
 @contextmanager

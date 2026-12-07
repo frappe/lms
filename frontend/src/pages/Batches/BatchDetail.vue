@@ -209,11 +209,9 @@ const refreshStudentView = () => {
 }
 
 const canManage = computed(() => {
-	// is_moderator/is_evaluator are session-wide roles; can_manage is this
-	// batch's own tag, since a Course Creator only manages batches they author.
-	return Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
+	// can_manage is this batch's own instructor or evaluator tag; the Batch
+	// Evaluator role alone manages no batch.
+	return Boolean(user.data?.is_moderator || batch.data?.can_manage)
 })
 
 const isAdmin = computed(() => canManage.value && !studentMode.value)

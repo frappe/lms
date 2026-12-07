@@ -113,9 +113,7 @@ const canAnnounce = computed(
 	() =>
 		!window.read_only_mode &&
 		Boolean(
-			user.data?.is_moderator ||
-				user.data?.is_evaluator ||
-				props.batch.data?.can_manage
+			user.data?.is_moderator || props.batch.data?.can_manage
 		)
 )
 

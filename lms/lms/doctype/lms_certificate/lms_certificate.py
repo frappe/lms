@@ -6,12 +6,21 @@ from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
+from frappe.query_builder import Bracket
 from frappe.utils import get_email_address, nowdate
 from pypika import Case
+from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_site_administrator
-from lms.lms.access.course import certifies
-from lms.lms.people import is_grader
+from lms.lms.access.authored import is_site_administrator, role_parents
+from lms.lms.access.course import (
+	batch_offers_course,
+	certifies,
+	course_or_batch_author_condition,
+	render_condition,
+)
+from lms.lms.people import GRADER, is_grader
+from lms.lms.roles import Member
+from lms.lms.utils import get_evaluator
 
 
 class LMSCertificate(Document):
@@ -317,36 +326,33 @@ def validate_certification_eligibility(course):
 
 
 def has_permission(doc, ptype="read", user=None):
+	"""Published certificates are public. An unpublished one is its member's, its
+	evaluator's and its course or batch authors'."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if is_site_administrator(user) or "Moderator" in roles:
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 	if ptype in ("read", "select", "print"):
-		if "Course Creator" in roles or "Batch Evaluator" in roles:
-			return True
 		# A learner reads their own certificate before it is published, whoever issued it.
-		return doc.member == user or bool(doc.published)
+		if doc.member == user or doc.published:
+			return True
+		if certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
+			return True
+		return is_assigned_evaluator(doc, user)
+	roles = frappe.get_roles(user)
 	# member, course and batch_name are set_only_once, so a save cannot re-home the row.
-	if "Course Creator" in roles and authors_certificate(doc.course, doc.batch_name, user):
+	if "Course Creator" in roles and certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
 		return True
 	return "Batch Evaluator" in roles and is_assigned_evaluator(doc, user)
 
 
-def authors_certificate(course, batch_name, user):
-	"""A certificate belongs to the staff of its course and, when issued from a
-	batch, to that batch's staff too, but only for the batch's own courses.
+def certifies_course_or_its_batch(course, batch_name, user) -> bool:
+	"""The staff of the course and, for a batch's own courses, of the batch.
 	Owning the course or batch alone certifies no one."""
 	if certifies("LMS Course", course, user=user):
 		return True
 	if course and not batch_offers_course(batch_name, course):
 		return False
 	return certifies("LMS Batch", batch_name, user=user)
-
-
-def batch_offers_course(batch_name, course):
-	return bool(
-		frappe.db.exists("Batch Course", {"parent": batch_name, "parenttype": "LMS Batch", "course": course})
-	)
 
 
 def is_assigned_evaluator(doc, user):
@@ -371,12 +377,25 @@ def evaluates_certificate(course, batch_name, member, user):
 	)
 
 
-def get_permission_query_conditions(user):
+def get_permission_query_conditions(user=None):
+	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Course Creator" in roles or "Batch Evaluator" in roles:
-		return None
-	return """(`tabLMS Certificate`.published = 1)"""
+	if is_site_administrator(user) or Member(user).is_moderator:
+		return ""
+
+	certificate = frappe.qb.DocType("LMS Certificate")
+	member = LiteralValue(frappe.db.escape(user))
+	# evaluates_certificate's course Graders; a batch's Graders are its authors.
+	evaluated_courses = role_parents("LMS Course", GRADER, user)
+	no_batch = certificate.batch_name.isnull() | (certificate.batch_name == "")
+	condition = Bracket(
+		(certificate.published == 1)
+		| (certificate.member == member)
+		| (certificate.evaluator == member)
+		| course_or_batch_author_condition(certificate, user)
+		| (no_batch & certificate.course.isin(evaluated_courses))
+	)
+	return render_condition(condition)
 
 
 def on_doctype_update():

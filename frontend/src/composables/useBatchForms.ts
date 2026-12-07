@@ -59,7 +59,7 @@ export type BatchDetails = {
 	student_count?: number
 	is_student?: boolean
 	/** Per-batch, unlike the session-wide `user.data.is_instructor`: a tagged
-	 * instructor/evaluator on THIS batch, or a Moderator/Batch Evaluator. */
+	 * instructor/evaluator on THIS batch, or a Moderator. */
 	can_manage?: boolean
 	/** Narrower than `can_manage`: a listed instructor of THIS batch, or a
 	 * Moderator. Only they may schedule its live classes. */

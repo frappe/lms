@@ -13,6 +13,7 @@ from pypika.terms import LiteralValue
 
 from lms.lms.access.authored import is_site_administrator
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
+from lms.lms.access.course import render_condition
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	AlreadyEnrolledError,
@@ -21,9 +22,6 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
-
-# Roles that keep today's blanket access: every row, every ptype.
-UNSCOPED_ROLES = ("Moderator", "Batch Evaluator")
 
 
 class LMSBatchEnrollment(Document):
@@ -94,17 +92,10 @@ class LMSBatchEnrollment(Document):
 		if self.owner == self.member:
 			return
 
-		roles = frappe.get_roles()
-		if "Moderator" in roles or "Batch Evaluator" in roles:
-			return
-		# Scoped, unlike the two roles above: a Course Creator may only enrol
-		# members into a batch they are actually tagged an instructor/evaluator on.
 		if can_author_batch(self.batch):
 			return
 
-		frappe.throw(
-			_("You must be a Moderator, Batch Evaluator, or this batch's instructor to enroll users.")
-		)
+		frappe.throw(_("You must be a Moderator, or this batch's instructor or evaluator, to enroll users."))
 
 	def validate_member_type(self):
 		"""A Staff row takes no seat, so only the batch's own staff may hold one."""
@@ -225,8 +216,7 @@ def send_confirmation_email(doc: Document | str):
 		name = frappe.parse_json(doc).get("name")
 		doc = frappe.get_doc("LMS Batch Enrollment", name)
 
-	roles = frappe.get_roles()
-	is_admin = "Moderator" in roles or "Batch Evaluator" in roles or can_author_batch(doc.batch)
+	is_admin = can_author_batch(doc.batch)
 	is_member = doc.member == frappe.session.user
 
 	if not is_member and not is_admin:
@@ -295,12 +285,10 @@ def send_mail(doc):
 
 
 def has_permission(doc, ptype="read", user=None):
-	"""A Course Creator's unconditional DocPerm row narrowed to the batches they
-	author. Moderator and Batch Evaluator keep today's blanket access; an
-	enrolled member reads their own row either way."""
+	"""Staff DocPerm rows narrowed to the batches the user instructs or evaluates;
+	an enrolled member reads their own row either way."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return True
 
 	# Self-enrollment needs no batch authorship (validate() decides whether this
@@ -314,11 +302,10 @@ def has_permission(doc, ptype="read", user=None):
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if is_site_administrator(user) or any(role in roles for role in UNSCOPED_ROLES):
+	if is_site_administrator(user) or Member(user).is_moderator:
 		return ""
 
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	member = LiteralValue(frappe.db.escape(user))
 	condition = Bracket((enrollment.member == member) | authored_batch_condition(enrollment.batch, user))
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	return render_condition(condition)

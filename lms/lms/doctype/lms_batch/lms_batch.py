@@ -32,7 +32,6 @@ from lms.lms.access.batch import (
 	can_instruct_batch,
 	can_run_live_classes,
 	can_use_conferencing_account,
-	evaluator_role_reads_batch,
 )
 from lms.lms.access.course import courses_authored_by
 from lms.lms.people import PeopleTable
@@ -674,12 +673,10 @@ def is_enrollment_open(batch: str | dict) -> bool:
 
 @frappe.whitelist()
 def get_batch_timetable(batch: str):
-	roles = frappe.get_roles()
 	is_batch_student = frappe.db.exists(
 		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
 	)
-	is_admin = "Moderator" in roles or evaluator_role_reads_batch(batch)
-	if not (is_batch_student or is_admin or can_author_batch(batch)):
+	if not (is_batch_student or can_author_batch(batch)):
 		frappe.throw(_("You do not have permission to see this batch's timetable."), frappe.PermissionError)
 
 	timetable = frappe.get_all(

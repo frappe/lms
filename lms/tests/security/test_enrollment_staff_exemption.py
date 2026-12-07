@@ -119,8 +119,12 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 		must not refuse its paid course. Added in this PR."""
 		for batch in (self.restricted_batch, self.paid_course_batch):
 			with self.subTest(batch=batch):
-				doc = self._enroll_in_batch(self.student.email, batch, owner=self.evaluator.email)
+				doc = self._enroll_in_batch(self.student.email, batch, owner=self.batch_staff.email)
 				self.assertEqual(doc.member, self.student.email)
+
+	def test_an_untagged_batch_evaluator_cannot_enroll_others(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._enroll_in_batch(self.student.email, self.restricted_batch, owner=self.evaluator.email)
 
 	def test_client_cannot_enroll_another_member(self):
 		frappe.set_user(self.student.email)

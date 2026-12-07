@@ -20,7 +20,7 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.access.batch import can_author_batch, evaluator_role_reads_batch
+from lms.lms.access.batch import can_author_batch
 from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
@@ -926,7 +926,7 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 def _check_batch_dashboard_access(batch) -> None:
 	if not isinstance(batch, str) or not batch:
 		frappe.throw(_("Pass the batch name as text."), title=_("Invalid batch"))
-	if not (evaluator_role_reads_batch(batch) or can_author_batch(batch)):
+	if not can_author_batch(batch):
 		frappe.throw(
 			_("Only this batch's instructors, evaluators and Moderators can see its dashboard."),
 			frappe.PermissionError,
