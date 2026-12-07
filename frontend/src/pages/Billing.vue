@@ -3,10 +3,7 @@
 	<PageBody :title="__('Billing Details')">
 		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 		<SkeletonLoader v-if="isPending" variant="form" />
-		<div
-			v-else-if="(access.data?.access || isPreview) && orderSummary.data"
-			class="px-5 pb-10"
-		>
+		<div v-else-if="canCheckout && orderSummary.data" class="px-5 pb-10">
 			<Alert
 				v-if="isPreview"
 				class="mb-6"
@@ -321,7 +318,7 @@ const access = createResource({
 	onSuccess(data) {
 		Object.assign(fieldMeta, data.billing_field_meta || {})
 		setBillingDetails(data.address)
-		if (data.access || isPreview.value) orderSummary.submit()
+		if (canCheckout.value) orderSummary.submit()
 	},
 })
 
@@ -395,6 +392,10 @@ const router = useRouter()
 const isPreview = computed(
 	() =>
 		props.type === 'course' && Boolean(studentViewMode(route.query.studentView))
+)
+
+const canCheckout = computed(
+	() => Boolean(access.data?.access) || isPreview.value
 )
 
 const generatePaymentLink = () => {
@@ -495,8 +496,7 @@ const validateAddress = () => {
 const isPending = computed(() => {
 	if (!user.data?.name) return false
 	if (!access.data) return !access.error
-	const canPay = access.data.access || isPreview.value
-	return canPay && !orderSummary.data && !orderSummary.error
+	return canCheckout.value && !orderSummary.data && !orderSummary.error
 })
 
 const loadingAnnouncement = useLoadingAnnouncement(
