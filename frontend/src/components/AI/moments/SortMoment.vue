@@ -97,8 +97,8 @@ const rowClass = (i: number) => {
 		: 'border-outline-amber-2 bg-surface-amber-1'
 }
 
-// Before the check a chip only shows the pick; after it, the right bucket is outlined
-// wherever they went wrong, so the row teaches without a second look.
+// A chip only ever shows the pick: after a miss the right bucket stays unmarked, so the
+// tutor can ask about it.
 const chipClass = (i: number, b: number) => {
 	const mine = placed.value[i] === b
 	if (!props.result)
@@ -107,8 +107,6 @@ const chipClass = (i: number, b: number) => {
 			: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-1'
 	// After the check their pick keeps its solid look and the row's colour says right or wrong.
 	if (mine) return 'border-outline-gray-5 bg-surface-gray-7 text-ink-gray-1'
-	if (items[i].bucket === b)
-		return 'border-dashed border-outline-gray-5 bg-surface-base text-ink-gray-8'
 	return 'border-outline-gray-2 bg-surface-base text-ink-gray-6'
 }
 </script>

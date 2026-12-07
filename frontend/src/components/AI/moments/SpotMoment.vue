@@ -42,14 +42,16 @@
 			{{
 				result.correct
 					? __('You spotted them all.')
-					: __('Green ones you got right. Your tutor will ask about the rest.')
+					: spottedAny
+					? __('Green ones you got right. Your tutor will ask about the rest.')
+					: __('None of these was the issue. Your tutor will ask about it.')
 			}}
 		</p>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useMomentKeys } from '@/composables/useMomentKeys'
 import { Button } from 'frappe-ui'
 
@@ -86,6 +88,13 @@ const check = () => {
 		summary: { missed, marked_but_fine: wrong },
 	})
 }
+
+const spottedAny = computed(() =>
+	props.moment.segments.some(
+		(segment: { is_issue?: boolean }, i: number) =>
+			segment.is_issue && picked.value.has(i)
+	)
+)
 
 const segmentClass = (i: number) => {
 	const segment = props.moment.segments[i]

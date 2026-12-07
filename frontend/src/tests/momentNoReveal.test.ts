@@ -8,6 +8,7 @@ import BuildMoment from '@/components/AI/moments/BuildMoment.vue'
 import MatchMoment from '@/components/AI/moments/MatchMoment.vue'
 import SortMoment from '@/components/AI/moments/SortMoment.vue'
 import ChooseMoment from '@/components/AI/moments/ChooseMoment.vue'
+import SpotMoment from '@/components/AI/moments/SpotMoment.vue'
 
 const mountWith = (
 	component: any,
@@ -74,6 +75,7 @@ describe('a missed exercise does not show the right answer', () => {
 			{ correct: false, placed: [1] }
 		)
 		expect(wrapper.text()).not.toContain('Belongs in')
+		expect(wrapper.html()).not.toContain('border-dashed')
 	})
 
 	it('choose: only the pick is marked, and no why gives the answer', () => {
@@ -92,5 +94,22 @@ describe('a missed exercise does not show the right answer', () => {
 		expect(wrapper.text()).not.toContain('Early is better.')
 		expect(wrapper.html()).not.toContain('bg-surface-green-1')
 		expect(wrapper.text()).toContain('Your pick')
+	})
+
+	it('spot: says so when none of the picks was the issue', () => {
+		const wrapper = mountWith(
+			SpotMoment,
+			{
+				kind: 'spot',
+				prompt: 'Tap what is wrong.',
+				segments: [
+					{ text: 'He asked politely.' },
+					{ text: 'He kept staring.', is_issue: true },
+				],
+			},
+			{ correct: false, picked: [0] }
+		)
+		expect(wrapper.text()).toContain('None of these was the issue')
+		expect(wrapper.text()).not.toContain('Green ones')
 	})
 })
