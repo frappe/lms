@@ -12,9 +12,27 @@ def is_flow_request() -> bool:
 	return bool(agent) and agent.get("via") == "Flow"
 
 
+def in_learner_conversation() -> bool:
+	"""Whether Flow acts in a learner's own lesson, role-play or course questions. What it writes
+	there is the learner's progress, not work to show them on another page."""
+	from lms.lms.ai import setup
+
+	agent = frappe.session.data.get("agent") or {}
+	if agent.get("reference_doctype") != "Flow Session" or not agent.get("reference_name"):
+		return False
+	return frappe.db.get_value("Flow Session", agent["reference_name"], "agent") in (
+		setup.TUTOR,
+		setup.ROLE_PLAY,
+		setup.QUERIES,
+		setup.GRADER,
+	)
+
+
 def publish_flow_change(doc, method=None):
 	"""Tells the LMS pages of the user Flow acts for which record it changed, so they refresh or open it."""
 	if doc.meta.istable or not is_flow_request() or frappe.get_doctype_app(doc.doctype) != "lms":
+		return
+	if in_learner_conversation():
 		return
 	frappe.publish_realtime(
 		FLOW_CHANGE_EVENT,
