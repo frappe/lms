@@ -74,6 +74,13 @@ export interface QuizSubmissionResult {
 	correct?: number
 	wrong?: number
 	unanswered?: number
+	/** Each question of the attempt, in order; `correct` is null when not answered. */
+	answers?: QuizAnswerResult[]
+}
+
+export interface QuizAnswerResult {
+	question: string
+	correct: boolean | null
 }
 
 /** 1 correct, 2 partially correct, 0 wrong; undefined for an untouched option. */

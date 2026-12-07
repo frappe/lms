@@ -1,6 +1,7 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
+import html
 import json
 import os
 import re
@@ -20,6 +21,7 @@ from frappe.utils import (
 	escape_html,
 	get_datetime,
 	now_datetime,
+	strip_html_tags,
 )
 from frappe.utils.file_manager import safe_b64decode
 from frappe.utils.html_utils import sanitize_html
@@ -224,6 +226,7 @@ def submit_quiz(
 			"enable_scheduling",
 			"schedule_start",
 			"schedule_end",
+			"show_answers",
 		],
 		as_dict=1,
 	)
@@ -272,6 +275,8 @@ def submit_quiz(
 		"percentage": percentage,
 		"is_open_ended": is_open_ended,
 		**_answer_counts(data["results"], _attempt_size(quiz_details)),
+		# Which questions were right is part of the answers, so it follows the quiz's setting.
+		"answers": _answer_list(data["results"]) if quiz_details.show_answers and not is_open_ended else [],
 	}
 
 
@@ -294,6 +299,18 @@ def _answer_counts(results: list, total_questions: int) -> dict:
 		"wrong": len(answered) - correct,
 		"unanswered": max(total_questions - len(answered), 0),
 	}
+
+
+def _answer_list(results: list) -> list[dict]:
+	"""Each answered question of the attempt as plain text, and whether it was right; a blank
+	answer is neither."""
+	return [
+		{
+			"question": html.unescape(strip_html_tags(cstr(row.get("question")))).strip(),
+			"correct": bool(row.get("is_correct")) if cstr(row.get("answer")).strip() else None,
+		}
+		for row in results
+	]
 
 
 def _attach_answer_files(file_names: list[str], submission: str) -> None:

@@ -495,6 +495,7 @@ import type { FrappeResourceError } from 'frappe-ui'
 import {
 	computed,
 	watch,
+	watchEffect,
 	inject,
 	ref,
 	onMounted,
@@ -529,6 +530,7 @@ import { useFoldablePanel } from '@/composables/useFoldablePanel'
 import { useFlowChanges } from '@/composables/useFlowChanges'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
+import { lessonNav } from '@/utils/lessonNav'
 import LessonTitle from '@/components/LessonTitle.vue'
 import StudentLessonSidebar from '@/components/StudentLessonSidebar.vue'
 import StudentViewBar from '@/components/StudentViewBar.vue'
@@ -1161,6 +1163,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	window.removeEventListener('lms:lesson-next', onBlockNext)
 	window.removeEventListener('lms:lesson-open', onBlockOpen)
+	lessonNav.offered = false
 })
 
 const goNext = () => {
@@ -1718,6 +1721,19 @@ usePageMeta(() => {
 		title: lesson?.data?.title,
 		icon: brand.favicon,
 	}
+})
+
+// An AI lesson has no buttons under its content, so a quiz in it ends with its own.
+watchEffect(() => {
+	Object.assign(lessonNav, {
+		offered: !zenModeEnabled.value && isAILesson.value && !!lessonTotal.value,
+		hasPrev: !!lesson.data?.prev,
+		hasNext: hasNextButton.value,
+		nextLocked: isNextLocked.value,
+		courseName: props.courseName,
+		courseQuery: previewQuery.value,
+		go: switchLesson,
+	})
 })
 </script>
 <style>

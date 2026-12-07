@@ -408,7 +408,7 @@ describe('Quiz choices', () => {
 		expect(wrapper.text()).toContain('First option 1')
 		expect(wrapper.text()).toContain('Second option 1')
 		const firstOption = wrapper.findAll('label')[0]
-		expect(firstOption.find('.lucide-check-circle').exists()).toBe(true)
+		expect(firstOption.classes()).toContain('bg-surface-green-1')
 		wrapper.unmount()
 	})
 
@@ -483,7 +483,7 @@ describe('Quiz card', () => {
 		expect(feedback.exists()).toBe(true)
 		expect(feedback.text()).toBe('Correct')
 		const firstOption = wrapper.findAll('label')[0]
-		expect(firstOption.find('.lucide-check-circle').exists()).toBe(true)
+		expect(firstOption.classes()).toContain('bg-surface-green-1')
 	})
 })
 
@@ -572,13 +572,8 @@ describe('Quiz for screen readers', () => {
 					[i].findAll('.sr-only')
 					.map((s) => s.text())
 			expect([srText(0), srText(1)]).toEqual([first, second])
-			const icons = wrapper.findAll(
-				'label [class*="lucide-"][class*="-circle"]'
-			)
-			expect(icons.map((i) => i.attributes('aria-hidden'))).toContain('true')
-			expect(icons.every((i) => i.attributes('aria-hidden') === 'true')).toBe(
-				true
-			)
+			const tag = wrapper.findAll('label')[0].find('[aria-hidden="true"].font-medium')
+			expect(tag.text()).toBe('Your answer')
 		}
 	)
 
