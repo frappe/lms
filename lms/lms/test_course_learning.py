@@ -221,6 +221,13 @@ class TestCourseLearning(BaseTestUtils):
 		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
 		self.assertEqual(len(kept), 1)
 
+	def test_two_different_stories_in_another_script_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "मेरे सहकर्मी ने मेरे कपड़ों पर टिप्पणी की।")
+		situations.remember(evidence, "मेरे सहकर्मी ने मेरी शक्ल पर टिप्पणी की।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
 	def test_two_stories_in_another_script_that_share_an_english_word_are_both_kept(self):
 		evidence = self._lumi_evidence()
 		situations.remember(evidence, "मैंने IC को शिकायत भेजी।")

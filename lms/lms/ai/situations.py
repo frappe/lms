@@ -25,6 +25,10 @@ SAME_STORY = 0.6
 
 
 def _same(a: str, b: str) -> bool:
+	# Words are split reliably only in the Latin script: a regex breaks Hindi words at their
+	# vowel signs, so a story with any other letters is matched whole.
+	if not (a.isascii() and b.isascii()):
+		return a.casefold() == b.casefold()
 	words_a, words_b = _words(a), _words(b)
 	if not words_a or not words_b:
 		return a.casefold() == b.casefold()
@@ -32,12 +36,7 @@ def _same(a: str, b: str) -> bool:
 
 
 def _words(text: str) -> set[str]:
-	# Words in any script count; short Latin words such as "the" do not.
-	return {
-		word
-		for word in re.findall(r"\w+", text.casefold())
-		if len(word) > 2 or word.isdigit() or not word.isascii()
-	}
+	return {word for word in re.findall(r"[a-z0-9]+", text.casefold()) if len(word) > 2 or word.isdigit()}
 
 
 def remember(assignment_name: str, situation: str) -> list[str]:
