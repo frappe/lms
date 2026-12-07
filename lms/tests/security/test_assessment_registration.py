@@ -3,19 +3,19 @@
 
 import frappe
 
-from lms.lms.permissions import (
-	ASSESSMENT_DOCTYPES,
-	can_access_assessment,
-	can_administer_assessment,
-	get_locked_lessons,
-)
+from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_access_assessment, can_administer_assessment
+from lms.lms.access.lesson import get_locked_lessons
 from lms.lms.test_helpers import BaseTestUtils
 
-ACCESS_HOOK = "lms.lms.permissions.assessment_has_permission"
+ACCESS_HOOKS = {
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.has_permission",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.has_permission",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.has_permission",
+}
 QUERY_HOOKS = {
-	"LMS Quiz": "lms.lms.permissions.quiz_query_conditions",
-	"LMS Assignment": "lms.lms.permissions.assignment_query_conditions",
-	"LMS Programming Exercise": "lms.lms.permissions.programming_exercise_query_conditions",
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.get_permission_query_conditions",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.get_permission_query_conditions",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.get_permission_query_conditions",
 }
 
 
@@ -46,14 +46,14 @@ class TestAssessmentPairIsRegistered(BaseTestUtils):
 
 		for doctype in ASSESSMENT_DOCTYPES:
 			with self.subTest(doctype=doctype):
-				self.assertEqual(hooks.has_permission.get(doctype), ACCESS_HOOK)
+				self.assertEqual(hooks.has_permission.get(doctype), ACCESS_HOOKS[doctype])
 				self.assertEqual(hooks.permission_query_conditions.get(doctype), QUERY_HOOKS[doctype])
 
 	def test_every_registered_target_resolves_to_a_callable(self):
 		"""A hook is a dotted string, so a rename that misses it fails only at runtime."""
 		for doctype in ASSESSMENT_DOCTYPES:
 			with self.subTest(doctype=doctype):
-				self.assertTrue(callable(frappe.get_attr(ACCESS_HOOK)))
+				self.assertTrue(callable(frappe.get_attr(ACCESS_HOOKS[doctype])))
 				self.assertTrue(callable(frappe.get_attr(QUERY_HOOKS[doctype])))
 
 	def test_the_live_registry_carries_them_and_not_just_the_module(self):
@@ -63,7 +63,7 @@ class TestAssessmentPairIsRegistered(BaseTestUtils):
 		for doctype in ASSESSMENT_DOCTYPES:
 			with self.subTest(doctype=doctype):
 				self.assertIn(QUERY_HOOKS[doctype], registered_conditions.get(doctype, []))
-				self.assertIn(ACCESS_HOOK, registered_documents.get(doctype, []))
+				self.assertIn(ACCESS_HOOKS[doctype], registered_documents.get(doctype, []))
 
 
 class TestAssessmentRegistrationAgreement(BaseTestUtils):
@@ -151,7 +151,7 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 		"""The hook is registered for three doctypes and reads the doctype off the doc,
 		so anything else must pass through rather than be refused — a hook that denied
 		by default would take away access LMS never granted itself."""
-		from lms.lms.permissions import assessment_has_permission
+		from lms.lms.access.assessment import assessment_has_permission
 
 		course = frappe.get_doc("LMS Course", self.course.name)
 		self.assertTrue(assessment_has_permission(course, "read", self.outsider.name))

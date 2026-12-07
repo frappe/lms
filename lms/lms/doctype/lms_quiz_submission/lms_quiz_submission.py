@@ -8,6 +8,10 @@ from frappe.model.document import Document
 from frappe.query_builder.functions import Count
 from frappe.utils import cint
 
+from lms.lms.access.submission import (
+	_assessment_submission_query_conditions,
+	assessment_submission_has_permission,
+)
 from lms.lms.html_sanitizer import sanitize_rich_text
 
 
@@ -173,3 +177,11 @@ class LMSQuizSubmission(Document):
 
 class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 	pass
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_submission_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_submission_query_conditions("LMS Quiz Submission", user)

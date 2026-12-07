@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.lms.access.course import courses_authored_by
 from lms.lms.course_import_export import (
 	MAX_IMPORTED_ASSET_BYTES,
 	asset_file_url,
@@ -36,7 +37,6 @@ from lms.lms.course_import_export import (
 	is_safe_zip_member,
 	validate_assets,
 )
-from lms.lms.permissions import courses_authored_by
 from lms.lms.test_helpers import BaseTestUtils, delete_error_logs_on_cleanup
 
 # 1x1 transparent PNG.

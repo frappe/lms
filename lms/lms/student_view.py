@@ -4,7 +4,8 @@ import frappe
 from frappe import _
 from frappe.query_builder.functions import Coalesce
 
-from lms.lms.permissions import can_author_batch, can_author_course
+from lms.lms.access.batch import can_author_batch
+from lms.lms.access.course import can_author_course
 
 # Marks the author's own enrollment, so course counts and dashboards that count
 # Students leave it out.

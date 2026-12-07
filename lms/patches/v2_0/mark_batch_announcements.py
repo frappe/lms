@@ -13,7 +13,7 @@ def execute():
 	fields = load_install_data("custom_field.json")
 	create_custom_fields({"Communication": fields["Communication"]}, update=False)
 
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	sent = frappe.get_all(
 		"Communication",

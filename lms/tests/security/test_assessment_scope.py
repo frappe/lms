@@ -5,15 +5,15 @@ import frappe
 from frappe.query_builder import Bracket
 from pypika.terms import LiteralValue
 
-from lms.lms.permissions import (
+from lms.lms.access.assessment import (
 	NO_ASSESSMENT_NAMES,
 	_assessment_query_conditions,
 	administrable_assessment_names,
 	can_access_assessment,
 	can_access_quiz,
 	can_administer_assessment,
-	get_locked_lessons,
 )
+from lms.lms.access.lesson import get_locked_lessons
 from lms.lms.test_helpers import BaseTestUtils
 
 

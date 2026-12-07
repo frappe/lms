@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.authored import has_authored_content_permission
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.permissions import has_authored_content_permission
 from lms.lms.utils import guest_access_allowed
 
 # The roles this doctype has always treated as its authoring population. The role

@@ -134,7 +134,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the quiz under test
 		quiz.insert(ignore_permissions=True)
 
-		with patch("lms.lms.permissions.can_access_quiz", return_value=True):
+		with patch("lms.lms.access.assessment.can_access_quiz", return_value=True):
 			with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
 				with self.assertRaises(frappe.ValidationError):
 					submit_quiz(quiz=quiz.name, results="[]")
@@ -169,7 +169,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 		quiz.insert(ignore_permissions=True)
 
-		with patch("lms.lms.permissions.can_access_quiz", return_value=True):
+		with patch("lms.lms.access.assessment.can_access_quiz", return_value=True):
 			with patch("lms.lms.utils.PRIVILEGED_ROLES", frozenset()):
 				with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
 					payload = get_quiz_with_questions(quiz.name)

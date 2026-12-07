@@ -19,8 +19,8 @@ from contextlib import contextmanager
 import frappe
 
 from lms import hooks
+from lms.lms.access.authored import has_authored_content_permission, stored_authors
 from lms.lms.doctype.lms_program import lms_program
-from lms.lms.permissions import has_authored_content_permission, stored_authors
 from lms.lms.test_helpers import BaseTestUtils
 
 AUTHORED_DOCTYPES = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "LMS Question")
@@ -52,8 +52,12 @@ EDITED_FIELD = {
 	"LMS Question": "question",
 }
 
-GATE = "lms.lms.permissions.has_authored_content_permission"
-ASSESSMENT_GATE = "lms.lms.permissions.assessment_has_permission"
+GATE = "lms.lms.doctype.lms_question.lms_question.has_permission"
+ASSESSMENT_GATES = {
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.has_permission",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.has_permission",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.has_permission",
+}
 
 
 class TestAuthoredContentScope(BaseTestUtils):
@@ -327,7 +331,9 @@ class TestAuthoredContentScope(BaseTestUtils):
 		)
 
 		assessment_gated = {
-			doctype for doctype, target in hooks.has_permission.items() if target == ASSESSMENT_GATE
+			doctype
+			for doctype, target in hooks.has_permission.items()
+			if target == ASSESSMENT_GATES.get(doctype)
 		}
 		self.assertEqual(assessment_gated, set(ASSESSMENT_DOCTYPES))
 

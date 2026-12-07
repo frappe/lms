@@ -56,7 +56,7 @@ def _lesson(lesson: str) -> tuple[str, str, dict]:
 	kind = learner.lesson_kind(lesson)
 	if not kind:
 		frappe.throw(_("This lesson has no AI part."), title=_("Not an AI Lesson"))
-	from lms.lms.permissions import get_locked_lessons
+	from lms.lms.access.lesson import get_locked_lessons
 
 	# The same lock as any lesson: one opens once the lessons before it are done.
 	if lesson in get_locked_lessons(course):

@@ -19,7 +19,7 @@ from contextlib import contextmanager
 
 import frappe
 
-from lms.lms.permissions import stored_authors
+from lms.lms.access.authored import stored_authors
 from lms.lms.test_helpers import BaseTestUtils
 
 AUTHORED_DOCTYPES = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "LMS Question")

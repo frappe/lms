@@ -4,7 +4,7 @@
 import frappe
 import frappe.client
 
-from lms.lms.permissions import course_record_query_conditions
+from lms.lms.access.course import course_record_query_conditions
 from lms.lms.test_helpers import BaseTestUtils
 
 # The three doctypes that hold one learner's record of one course, keyed to the field
@@ -368,11 +368,13 @@ class TestCourseRecordScope(BaseTestUtils):
 			with self.subTest(doctype=doctype):
 				self.assertEqual(
 					frappe.get_hooks("has_permission").get(doctype),
-					["lms.lms.permissions.course_record_has_permission"],
+					[f"lms.lms.doctype.{frappe.scrub(doctype)}.{frappe.scrub(doctype)}.has_permission"],
 				)
 				self.assertEqual(
 					frappe.get_hooks("permission_query_conditions").get(doctype),
-					["lms.lms.permissions.course_record_query_conditions"],
+					[
+						f"lms.lms.doctype.{frappe.scrub(doctype)}.{frappe.scrub(doctype)}.get_permission_query_conditions"
+					],
 				)
 
 	def test_the_query_condition_refuses_a_doctype_it_does_not_gate(self):

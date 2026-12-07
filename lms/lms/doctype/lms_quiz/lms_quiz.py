@@ -32,6 +32,7 @@ with warnings.catch_warnings():
 	warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher")
 	from fuzzywuzzy import fuzz
 
+from lms.lms.access.assessment import _assessment_query_conditions, assessment_has_permission
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
@@ -265,7 +266,7 @@ def submit_quiz(
 	if not quiz_details:
 		frappe.throw(_("Invalid quiz."), frappe.ValidationError)
 
-	from lms.lms.permissions import can_access_quiz
+	from lms.lms.access.assessment import can_access_quiz
 
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
@@ -852,7 +853,7 @@ def save_progress_after_quiz(quiz_details: dict):
 	# LMS Assessment on a batch — so skip the progress write instead of failing the
 	# submit. The throw stays in _save_progress, which is the boundary for the
 	# direct-call bypass.
-	from lms.lms.permissions import get_locked_lessons
+	from lms.lms.access.lesson import get_locked_lessons
 
 	course = get_lesson_course(quiz_details.lesson)
 	if not course or quiz_details.lesson in get_locked_lessons(course):
@@ -866,7 +867,7 @@ def save_progress_after_quiz(quiz_details: dict):
 
 @frappe.whitelist()
 def check_answer(quiz: str, question: str, question_type: str, answers: str):
-	from lms.lms.permissions import can_access_quiz
+	from lms.lms.access.assessment import can_access_quiz
 
 	if not can_access_quiz(quiz):
 		frappe.logger("lms.security").warning(
@@ -1059,3 +1060,11 @@ def get_question_bank(
 		# non_negative, not > 0) would otherwise be offered to the quiz as worth 1.
 		q["default_marks"] = cint(q["marks"]) if q.get("marks") is not None else 1
 	return questions
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_query_conditions("LMS Quiz", user)

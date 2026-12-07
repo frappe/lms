@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.course import validate_filed_for_self
 from lms.lms.locking import locked_count
-from lms.lms.permissions import validate_filed_for_self
 from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attachable_file
 
 

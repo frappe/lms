@@ -9,6 +9,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr
 
 from lms.lms import telemetry
+from lms.lms.access.course import can_author_course
 from lms.lms.ai import (
 	check_questions,
 	connect,
@@ -25,8 +26,7 @@ from lms.lms.ai import (
 	transcripts,
 	tts,
 )
-from lms.lms.permissions import can_author_course, is_learning_admin, require_learning_admin
-from lms.lms.roles import Member
+from lms.lms.roles import Member, is_learning_admin, require_learning_admin
 
 # What an author can teach from, as the upload button offers it.
 MATERIAL_TYPES = (".pdf", ".docx", ".txt", ".md")
@@ -398,7 +398,7 @@ def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def example_copy_state(course: str, batch: str | None = None) -> dict:
-	from lms.lms.permissions import can_instruct_batch
+	from lms.lms.access.batch import can_instruct_batch
 
 	course = _require_builder(course)
 	if batch and not can_instruct_batch(batch):

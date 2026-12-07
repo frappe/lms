@@ -19,7 +19,8 @@ from frappe.utils import (
 from pypika import functions as fn
 from pypika.terms import ValueWrapper
 
-from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
+from lms.lms.access.course import can_author_course
+from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DASHBOARD_STAGES,
@@ -61,7 +62,6 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.permissions import can_author_course
 from lms.lms.student_view import learner_condition
 
 ACTIVE_WINDOW_DAYS = 7

@@ -10,6 +10,14 @@ from frappe.desk.doctype.notification_log.notification_log import make_notificat
 from frappe.model.document import Document
 from frappe.utils import cint, comma_and, escape_html, flt, get_email_addresses, today
 
+from lms.lms.access.authored import owns
+from lms.lms.access.course import (
+	COURSE_READ_PTYPES,
+	_course_read_condition,
+	can_access_course,
+	can_author_course,
+	render_condition,
+)
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
@@ -443,3 +451,34 @@ def update_course_statistics():
 			course.name,
 			{"lessons": lessons, "enrollments": enrollments, "rating": avg_rating},
 		)
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""Single-document counterpart of :func:`get_permission_query_conditions`."""
+	user = user or frappe.session.user
+
+	if doc.is_new():
+		# frappe checks "create" at model/document.py:731, before set_new_name() at
+		# :735 -- there is no name and no Course Instructor row yet (that is written
+		# later, in validate()). Creation stays governed by the DocPerm grant.
+		return True
+
+	if ptype in COURSE_READ_PTYPES:
+		return can_access_course(doc.name, user=user)
+
+	if ptype == "delete":
+		return owns("LMS Course", doc.name, user=user)
+
+	if can_author_course(doc.name, user=user):
+		return True
+
+	frappe.logger("lms.security").warning(
+		"Course authoring denied: user=%s course=%s ptype=%s", user, doc.name, ptype
+	)
+	return False
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL."""
+	condition = _course_read_condition(user)
+	return render_condition(condition) if condition else ""

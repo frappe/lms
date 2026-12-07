@@ -4,6 +4,7 @@ from functools import cached_property
 from typing import cast
 
 import frappe
+from frappe import _
 from frappe.core.doctype.user.user import User
 from frappe.permissions import AUTOMATIC_ROLES
 from pypika.terms import Criterion, ExistsCriterion, Field
@@ -102,6 +103,19 @@ class Member:
 		# nosemgrep: lms-unjustified-ignore-permissions - only role rows change, and grant/revoke callers check who may change them
 		user.flags.ignore_permissions = True
 		return user
+
+
+LEARNING_ADMIN_ROLES = ("System Manager", "Moderator")
+
+
+def is_learning_admin(user: str | None = None) -> bool:
+	"""Whether the user runs Learning: builds skills, reads readiness, changes AI setup."""
+	return bool(set(LEARNING_ADMIN_ROLES) & set(frappe.get_roles(user or frappe.session.user)))
+
+
+def require_learning_admin(user: str | None = None) -> None:
+	if not is_learning_admin(user):
+		frappe.throw(_("Only Learning admins can do this."), frappe.PermissionError)
 
 
 def moderators_among(users: Iterable[str | None] | None) -> set[str]:

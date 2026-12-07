@@ -199,7 +199,7 @@ class TestCheckAnswerEmptyInput(unittest.TestCase):
 		frappe.db.exists = lambda *a, **k: True
 		frappe.db.get_value = lambda *a, **k: 1
 		frappe.get_roles = lambda *a, **k: ["System Manager"]
-		access = patch("lms.lms.permissions.can_access_quiz", return_value=True)
+		access = patch("lms.lms.access.assessment.can_access_quiz", return_value=True)
 		access.start()
 		self.addCleanup(access.stop)
 

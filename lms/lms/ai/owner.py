@@ -8,7 +8,7 @@ from frappe import _
 
 def can_build(course: str, user: str | None = None) -> bool:
 	"""Whether the user may build this course: any of its authors."""
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	return bool(course) and can_author_course(course, user=user or frappe.session.user)
 

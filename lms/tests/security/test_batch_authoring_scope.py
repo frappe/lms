@@ -14,10 +14,10 @@ import frappe
 from frappe.client import set_value
 from frappe.utils import nowdate
 
+from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.api import get_announcements
 from lms.lms.doctype.lms_batch import lms_batch
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
-from lms.lms.permissions import can_author_batch, can_instruct_batch
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_details
 

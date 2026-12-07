@@ -4,8 +4,8 @@
 import frappe
 import frappe.client
 
+from lms.lms.access.assessment import can_access_assessment
 from lms.lms.api import get_course_assessment_progress
-from lms.lms.permissions import can_access_assessment
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_student_progress
 

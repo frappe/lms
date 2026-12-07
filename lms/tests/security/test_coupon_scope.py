@@ -4,7 +4,7 @@
 import frappe
 import frappe.client
 
-from lms.lms.permissions import coupon_query_conditions
+from lms.lms.doctype.lms_coupon.lms_coupon import get_permission_query_conditions as coupon_query_conditions
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_order_summary
 
@@ -397,11 +397,11 @@ class TestCouponScope(BaseTestUtils):
 	def test_both_halves_are_registered_for_lms_coupon(self):
 		self.assertEqual(
 			frappe.get_hooks("has_permission").get("LMS Coupon"),
-			["lms.lms.permissions.coupon_has_permission"],
+			["lms.lms.doctype.lms_coupon.lms_coupon.has_permission"],
 		)
 		self.assertEqual(
 			frappe.get_hooks("permission_query_conditions").get("LMS Coupon"),
-			["lms.lms.permissions.coupon_query_conditions"],
+			["lms.lms.doctype.lms_coupon.lms_coupon.get_permission_query_conditions"],
 		)
 
 	def test_the_query_condition_is_a_plain_string_that_escapes_the_user(self):

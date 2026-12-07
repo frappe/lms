@@ -3,7 +3,7 @@
 
 import frappe
 
-from lms.lms.permissions import resolve_lesson_course
+from lms.lms.access.lesson import resolve_lesson_course
 from lms.lms.test_helpers import BaseTestUtils
 
 

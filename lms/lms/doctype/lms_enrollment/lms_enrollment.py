@@ -7,8 +7,10 @@ import frappe
 from frappe import _
 from frappe.database.database import savepoint
 from frappe.model.document import Document
+from frappe.query_builder import Bracket
 from frappe.utils import ceil
 
+from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.locking import locked_count
 
 IDENTITY_FIELDS = ("course", "member", "enrollment_from_batch")
@@ -78,7 +80,7 @@ class LMSEnrollment(Document):
 		"""A Moderator, a site administrator or an author of this course. A site-wide
 		role alone (Course Creator, Batch Evaluator) does not make someone staff of
 		every course, and neither does naming a batch: anyone may create one."""
-		from lms.lms.permissions import can_author_course
+		from lms.lms.access.course import can_author_course
 
 		if self.flags.managed_by_caller is None:
 			self.flags.managed_by_caller = can_author_course(self.course, user=frappe.session.user)
@@ -330,3 +332,36 @@ def _write_enrollment(name: str, values: dict):
 	enrollment.update(changed)
 	enrollment.run_method("on_update")
 	enrollment.run_method("on_change")
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""An enrolment belongs to its learner, to the authors of its course, and to
+	the tagged instructors of the batch it came from: adding a learner to a batch
+	enrols them in its courses as whoever added them."""
+	# Local import: lms.lms.utils imports this module at load, and access.course imports utils.
+	from lms.lms.access.course import course_record_has_permission
+
+	user = user or frappe.session.user
+	# A saved row is judged by its stored batch: enrollment_from_batch cannot change
+	# after insert (validate_identity_unchanged).
+	batch = (
+		doc.get("enrollment_from_batch")
+		if doc.is_new()
+		else frappe.db.get_value(doc.doctype, doc.name, "enrollment_from_batch")
+	)
+	if batch and doc.get("enrollment_from_batch") == batch and can_author_batch(batch, user=user):
+		return True
+	return course_record_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`, as SQL."""
+	from lms.lms.access.course import course_record_query_conditions, render_condition
+
+	user = user or frappe.session.user
+	course_scope = course_record_query_conditions(user, "LMS Enrollment")
+	if not course_scope:
+		return ""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	batch_scope = render_condition(Bracket(authored_batch_condition(enrollment.enrollment_from_batch, user)))
+	return f"({course_scope} or {batch_scope})"

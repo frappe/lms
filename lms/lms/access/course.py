@@ -1,0 +1,249 @@
+# Copyright (c) 2026, Frappe and Contributors
+# For license information, please see license.txt
+
+"""Course access rules shared by LMS Course, Course Chapter and the per-learner course records."""
+
+import frappe
+from frappe import _
+from frappe.permissions import get_role_permissions
+from frappe.query_builder import Bracket
+from pypika.terms import LiteralValue
+
+from lms.lms.access.authored import is_site_administrator, owns
+from lms.lms.access.batch import certifies_batch
+from lms.lms.people import is_grader
+from lms.lms.roles import Member, moderators_among
+from lms.lms.utils import get_membership
+
+# The ptypes the LMS Course read rule answers. Every other ptype is authoring: write,
+# delete and create, and also share, report, export and email, each of which either
+# moves authority or hands out a whole row.
+COURSE_READ_PTYPES = ("read", "select", "print")
+
+# Rows that belong to one learner and to the authors of one course. The value is the
+# field naming the learner. LMS Course Review has no member field; its controller keys
+# enrollment and uniqueness on `owner`, so the rule does too.
+COURSE_RECORD_MEMBER_FIELDS = {
+	"LMS Course Progress": "member",
+	"LMS Video Watch Duration": "member",
+	"LMS Course Review": "owner",
+	"LMS Enrollment": "member",
+}
+
+
+def can_author_course(course: str, *, user: str | None = None) -> bool:
+	"""Who edits a course: a site administrator, a Moderator, its owner or an Editor
+	(mirrored into Course Instructor)."""
+	user = user or frappe.session.user
+	return owns("LMS Course", course, user=user) or is_course_editor(course, user)
+
+
+def is_course_editor(course: str | None, user: str) -> bool:
+	"""An Editor of the course, mirrored into Course Instructor."""
+	return isinstance(course, str) and bool(
+		frappe.db.exists(
+			"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
+		)
+	)
+
+
+def certifies(doctype: str, name: str | None, *, user: str | None = None) -> bool:
+	"""Who issues the course's or batch's certificates: a Moderator, an Editor or a
+	Grader. Not its owner as such, nor a live class conductor."""
+	user = user or frappe.session.user
+	if doctype == "LMS Batch":
+		return certifies_batch(name, user=user)
+	if is_site_administrator(user) or Member(user).is_moderator:
+		return True
+	return is_course_editor(name, user) or is_grader(user, name)
+
+
+def can_access_course(course: str, *, user: str | None = None) -> bool:
+	"""Who may read a course: it is published, they are enrolled, or they author it."""
+	if not isinstance(course, str) or not course:
+		return False
+
+	published = frappe.db.get_value("LMS Course", course, "published")
+	if published is None:
+		# A course that is not there is not readable, rather than not decided.
+		return False
+	if published:
+		return True
+	if can_author_course(course, user=user):
+		return True
+	return bool(get_membership(course, user or frappe.session.user))
+
+
+def _course_read_condition(user=None):
+	user = user or frappe.session.user
+	if is_site_administrator(user) or "Moderator" in frappe.get_roles(user):
+		return None
+
+	course = frappe.qb.DocType("LMS Course")
+	instructor = frappe.qb.DocType("Course Instructor")
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	member = LiteralValue(frappe.db.escape(user))
+	taught = (
+		frappe.qb.from_(instructor)
+		.select(instructor.parent)
+		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
+	)
+	enrolled = frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
+	return Bracket(
+		(course.published == 1)
+		| (course.owner == member)
+		| course.name.isin(taught)
+		| course.name.isin(enrolled)
+	)
+
+
+def render_condition(condition) -> str:
+	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+
+
+def course_record_has_permission(doc, ptype="read", user=None) -> bool:
+	"""Single-document counterpart of :func:`course_record_query_conditions`: a
+	course progress, watch duration or review row belongs to its learner and to
+	the authors of its course."""
+	user = user or frappe.session.user
+	if _course_read_condition(user) is None:
+		# Administrator or Moderator: the query side does not narrow them either.
+		return True
+
+	member_field = COURSE_RECORD_MEMBER_FIELDS.get(doc.doctype)
+	# A saved row is judged by its STORED values, or relabelling `member`/`course`
+	# in the same request would move it into the caller's reach.
+	stored = (
+		None
+		if doc.is_new()
+		else frappe.db.get_value(doc.doctype, doc.name, [member_field or "name", "course"], as_dict=True)
+	)
+	source = stored or doc
+	if member_field and source.get(member_field) == user and doc.get(member_field) == user:
+		# The learner's own row. DocPerm still decides whether they may write it.
+		return True
+
+	course = source.get("course") if stored else _course_of_new_record(doc)
+	if not course and doc.is_new():
+		# Let _validate_mandatory refuse it with a friendlier message.
+		return True
+
+	moved_to = doc.get("course") if stored and doc.get("course") != course else None
+	if course and all(can_author_course(c, user=user) for c in (course, moved_to) if c):
+		return True
+
+	frappe.logger("lms.security").warning(
+		"Course record denied: user=%s doctype=%s name=%s course=%s ptype=%s",
+		user,
+		doc.doctype,
+		doc.name,
+		course,
+		ptype,
+	)
+	return False
+
+
+def _course_of_new_record(doc) -> str | None:
+	if course := doc.get("course"):
+		return course
+	if lesson := doc.get("lesson"):
+		return frappe.db.get_value("Course Lesson", lesson, "course")
+	return None
+
+
+def course_record_query_conditions(user=None, doctype=None) -> str:
+	"""List-read counterpart of :func:`course_record_has_permission`, as SQL."""
+	member_field = COURSE_RECORD_MEMBER_FIELDS.get(doctype)
+	if not member_field:
+		# "" is the list engine's spelling of "no restriction", so a doctype this
+		# function does not gate has to refuse explicitly rather than by accident.
+		return "1 = 0"
+
+	user = user or frappe.session.user
+	if _course_read_condition(user) is None:
+		return ""
+
+	record = frappe.qb.DocType(doctype)
+	instructor = frappe.qb.DocType("Course Instructor")
+	member = LiteralValue(frappe.db.escape(user))
+	taught = (
+		frappe.qb.from_(instructor)
+		.select(instructor.parent)
+		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
+	)
+	condition = Bracket((getattr(record, member_field) == member) | record.course.isin(taught))
+	return render_condition(condition)
+
+
+def courses_authored_by(user: str, courses) -> set[str]:
+	"""The subset of `courses` that `user` may author (a moderator authors every one).
+
+	can_author_course judges one course; this judges a third party --
+	a file's owner -- from the tables, for a whole set in one query."""
+	courses = {course for course in courses or [] if course}
+	if not courses or not user:
+		return set()
+
+	if user == "Administrator" or Member(user).is_moderator:
+		return courses
+
+	return set(
+		frappe.db.get_all(
+			"Course Instructor",
+			filters={"instructor": user, "parent": ("in", list(courses)), "parenttype": "LMS Course"},
+			pluck="parent",
+		)
+	)
+
+
+def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
+	"""courses_authored_by for several users at once: a fixed two queries, not one per user.
+
+	serve_resource judges one owner per File row sharing a url, so calling the
+	single-user helper per owner puts a query in that loop."""
+	courses = {course for course in courses or [] if course}
+	users = {user for user in users or [] if user}
+	if not courses or not users:
+		return {}
+
+	# A moderator authors every course; so does Administrator (courses_authored_by).
+	authors_everything = moderators_among(users)
+	authored = {user: set(courses) for user in authors_everything}
+
+	rest = users - authors_everything
+	if not rest:
+		return authored
+
+	for row in frappe.db.get_all(
+		"Course Instructor",
+		filters={
+			"instructor": ("in", list(rest)),
+			"parent": ("in", list(courses)),
+			"parenttype": "LMS Course",
+		},
+		fields=["instructor", "parent"],
+	):
+		authored.setdefault(row.instructor, set()).add(row.parent)
+
+	return authored
+
+
+def validate_filed_for_self(doc, fieldname: str):
+	"""Default `fieldname` to the session user. Naming another user needs role-level
+	write on the doctype, which an owner-scoped DocPerm does not give."""
+	if not doc.get(fieldname):
+		doc.set(fieldname, frappe.session.user)
+
+	if doc.get(fieldname) == frappe.session.user:
+		return
+
+	if get_role_permissions(doc.doctype).get("write"):
+		return
+
+	frappe.throw(
+		_("You can only submit a {0} for yourself, not for {1}.").format(
+			_(doc.doctype), frappe.bold(doc.get(fieldname))
+		),
+		frappe.PermissionError,
+		title=_("Cannot submit for another user"),
+	)

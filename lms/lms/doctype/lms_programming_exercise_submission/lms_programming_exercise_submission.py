@@ -5,7 +5,12 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from lms.lms.permissions import can_review_submission, is_site_administrator
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.submission import (
+	_assessment_submission_query_conditions,
+	assessment_submission_has_permission,
+	can_review_submission,
+)
 from lms.lms.roles import Member
 
 
@@ -50,3 +55,11 @@ class LMSProgrammingExerciseSubmission(Document):
 				frappe.PermissionError,
 				title=_("Submission not saved"),
 			)
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_submission_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_submission_query_conditions("LMS Programming Exercise Submission", user)

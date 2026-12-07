@@ -8,6 +8,7 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Avg, Count, NullIf, Sum
 from frappe.utils import cint, flt
 
+from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
 
@@ -103,3 +104,11 @@ def course_review_rows(course: str, *, low_only: bool = False, start: int, page_
 		# One decimal, not whole stars: stored ratings can hold half a star.
 		row.rating = flt(flt(row.rating) * 5, 1)
 	return rows
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return course_record_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return course_record_query_conditions(user, "LMS Course Review")

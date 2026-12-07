@@ -9,6 +9,7 @@ import frappe
 from frappe.utils import add_to_date, escape_html, now_datetime
 from frappe.www.printview import get_html_and_style
 
+from lms.lms.access.course import can_author_course
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.course_lesson.course_lesson import (
 	UNTITLED_LESSON_TITLE,
@@ -16,7 +17,6 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 	rename_settled_untitled_lessons,
 	video_holds_completion,
 )
-from lms.lms.permissions import can_author_course
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_lesson_icon
 
@@ -1405,8 +1405,7 @@ class TestServeResourceOwnerLookupIsBatched(BaseTestUtils):
 		self.assertEqual(
 			many_queries,
 			few_queries,
-			msg=f"owner lookups must be batched: {few_queries} query(s) for 2 owners, "
-			f"{many_queries} for 6",
+			msg=f"owner lookups must be batched: {few_queries} query(s) for 2 owners, {many_queries} for 6",
 		)
 
 

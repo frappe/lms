@@ -48,6 +48,10 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from frappe.utils.response import Response
 from pypika import functions as fn
 
+from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_administer_assessment, can_author_assessment
+from lms.lms.access.authored import is_site_administrator, stored_authors
+from lms.lms.access.batch import can_author_batch, can_instruct_batch
+from lms.lms.access.course import can_author_course
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	can_record_payments,
@@ -75,16 +79,6 @@ from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation impor
 from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import forget_evaluator, is_grader
-from lms.lms.permissions import (
-	ASSESSMENT_DOCTYPES,
-	can_administer_assessment,
-	can_author_assessment,
-	can_author_batch,
-	can_author_course,
-	can_instruct_batch,
-	is_site_administrator,
-	stored_authors,
-)
 from lms.lms.pricing import get_primary_currency
 from lms.lms.roles import LMS_ROLES, Member, Role
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
@@ -2119,7 +2113,7 @@ def get_new_gateway_fields(doctype: str):
 
 @frappe.whitelist()
 def get_announcements(batch: str):
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	is_batch_student = frappe.db.exists(
 		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
@@ -2637,7 +2631,7 @@ def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int):
 def get_heatmap_data(member: str, base_days: int = 200):
 	"""A learner's activity by day. For the learner, a Moderator, or staff of a
 	course or batch the learner is in; a role alone reaches nobody."""
-	from lms.lms.permissions import can_view_member_activity
+	from lms.lms.access.submission import can_view_member_activity
 
 	# The whitelist's type hints refuse a non-string member before this runs.
 	member = resolve_user(member)
@@ -3406,7 +3400,7 @@ def track_video_watch_duration(lesson: str, videos: list):
 	"""
 	Track the watch duration of videos in a lesson.
 	"""
-	from lms.lms.permissions import can_access_lesson
+	from lms.lms.access.lesson import can_access_lesson
 
 	if not isinstance(lesson, str):
 		frappe.throw(_("Lesson must be a string."))
@@ -3718,7 +3712,7 @@ def calculate_current_streak(all_dates: list, streak: int):
 
 def can_start_live_class(batch: str) -> bool:
 	"""Who sees a class's start link: the staff the Start button is shown to."""
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	return "Batch Evaluator" in frappe.get_roles() or can_author_batch(batch)
 

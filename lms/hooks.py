@@ -121,14 +121,14 @@ after_migrate = [
 
 permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
-	"LMS Course": "lms.lms.permissions.course_query_conditions",
-	"Course Chapter": "lms.lms.permissions.chapter_query_conditions",
-	"LMS Course Progress": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Video Watch Duration": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Course Review": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Enrollment": "lms.lms.permissions.enrollment_query_conditions",
-	"LMS Lesson Note": "lms.lms.permissions.lesson_note_query_conditions",
-	"LMS Coupon": "lms.lms.permissions.coupon_query_conditions",
+	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
+	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.get_permission_query_conditions",
+	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.get_permission_query_conditions",
+	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.get_permission_query_conditions",
+	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.get_permission_query_conditions",
+	"LMS Enrollment": "lms.lms.doctype.lms_enrollment.lms_enrollment.get_permission_query_conditions",
+	"LMS Lesson Note": "lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_permission_query_conditions",
+	"LMS Coupon": "lms.lms.doctype.lms_coupon.lms_coupon.get_permission_query_conditions",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.get_permission_query_conditions",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.get_permission_query_conditions",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.get_permission_query_conditions",
@@ -137,24 +137,24 @@ permission_query_conditions = {
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.get_permission_query_conditions",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.get_permission_query_conditions",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.get_permission_query_conditions",
-	"LMS Quiz": "lms.lms.permissions.quiz_query_conditions",
-	"LMS Assignment": "lms.lms.permissions.assignment_query_conditions",
-	"LMS Programming Exercise": "lms.lms.permissions.programming_exercise_query_conditions",
-	"LMS Quiz Submission": "lms.lms.permissions.quiz_submission_query_conditions",
-	"LMS Assignment Submission": "lms.lms.permissions.assignment_submission_query_conditions",
-	"LMS Programming Exercise Submission": "lms.lms.permissions.programming_exercise_submission_query_conditions",
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.get_permission_query_conditions",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.get_permission_query_conditions",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.get_permission_query_conditions",
+	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_permission_query_conditions",
+	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_permission_query_conditions",
+	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_permission_query_conditions",
 }
 
 has_permission = {
 	"*": "lms.lms.learner_access.has_permission",
-	"LMS Course": "lms.lms.permissions.course_has_permission",
-	"Course Chapter": "lms.lms.permissions.chapter_has_permission",
-	"LMS Course Progress": "lms.lms.permissions.course_record_has_permission",
-	"LMS Video Watch Duration": "lms.lms.permissions.course_record_has_permission",
-	"LMS Course Review": "lms.lms.permissions.course_record_has_permission",
-	"LMS Enrollment": "lms.lms.permissions.enrollment_has_permission",
-	"LMS Lesson Note": "lms.lms.permissions.lesson_note_has_permission",
-	"LMS Coupon": "lms.lms.permissions.coupon_has_permission",
+	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
+	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.has_permission",
+	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.has_permission",
+	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.has_permission",
+	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.has_permission",
+	"LMS Enrollment": "lms.lms.doctype.lms_enrollment.lms_enrollment.has_permission",
+	"LMS Lesson Note": "lms.lms.doctype.lms_lesson_note.lms_lesson_note.has_permission",
+	"LMS Coupon": "lms.lms.doctype.lms_coupon.lms_coupon.has_permission",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.has_permission",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.has_permission",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.has_permission",
@@ -163,14 +163,14 @@ has_permission = {
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.has_permission",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.has_permission",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.has_permission",
-	"File": "lms.lms.permissions.file_has_permission",
-	"LMS Quiz": "lms.lms.permissions.assessment_has_permission",
-	"LMS Assignment": "lms.lms.permissions.assessment_has_permission",
-	"LMS Programming Exercise": "lms.lms.permissions.assessment_has_permission",
-	"LMS Question": "lms.lms.permissions.has_authored_content_permission",
-	"LMS Quiz Submission": "lms.lms.permissions.assessment_submission_has_permission",
-	"LMS Assignment Submission": "lms.lms.permissions.assessment_submission_has_permission",
-	"LMS Programming Exercise Submission": "lms.lms.permissions.assessment_submission_has_permission",
+	"File": "lms.lms.access.lesson.file_has_permission",
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.has_permission",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.has_permission",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.has_permission",
+	"LMS Question": "lms.lms.doctype.lms_question.lms_question.has_permission",
+	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.has_permission",
+	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.has_permission",
+	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.has_permission",
 }
 
 # DocType Class
@@ -185,7 +185,7 @@ override_doctype_class = {
 # ---------------
 # Hook on document methods and events
 
-CHILD_ROW_MOVE_GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+CHILD_ROW_MOVE_GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
 
 doc_events = {
 	"*": {

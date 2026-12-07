@@ -9,8 +9,9 @@ from frappe.model.naming import make_autoname
 from frappe.utils import get_email_address, nowdate
 from pypika import Case
 
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.course import certifies
 from lms.lms.people import is_grader
-from lms.lms.permissions import certifies, is_site_administrator
 
 
 class LMSCertificate(Document):

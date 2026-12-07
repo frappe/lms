@@ -8,8 +8,8 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Avg, Count, NullIf, Sum
 from frappe.utils import cint, flt
 
+from lms.lms.access.course import validate_filed_for_self
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
-from lms.lms.permissions import validate_filed_for_self
 
 RATING_FIELDS = ("content", "instructors", "value")
 

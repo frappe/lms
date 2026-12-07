@@ -10,8 +10,9 @@ from frappe.model.document import Document
 from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 
+from lms.lms.access.assessment import can_access_quiz
+from lms.lms.access.authored import has_authored_content_permission, is_content_author
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.permissions import can_access_quiz, is_content_author
 
 # Each LMS Question carries up to 10 option/correctness/explanation/possibility
 # columns. Keep these lists as the single source of truth so any future change
@@ -379,3 +380,7 @@ def serve_question_resource(file_url: str):
 
 	relative_path = file_url.split("/private", 1)[1] if "/private" in file_url else file_url
 	return _serve_private_file(relative_path, file_row.file_name)
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return has_authored_content_permission(doc, ptype, user)

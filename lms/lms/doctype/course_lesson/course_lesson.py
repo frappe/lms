@@ -17,20 +17,15 @@ from frappe.utils import add_to_date, cint, now_datetime
 from frappe.utils.response import send_private_file
 from frappe.utils.telemetry import capture
 
+from lms.lms.access.assessment import can_author_assessment, unplaceable_assessments
+from lms.lms.access.course import can_author_course, courses_authored_by_each
+from lms.lms.access.lesson import INSTRUCTOR_FIELDS, can_access_lesson, get_locked_lessons
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
 )
 from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
-from lms.lms.permissions import (
-	INSTRUCTOR_FIELDS,
-	can_access_lesson,
-	can_author_course,
-	courses_authored_by_each,
-	get_locked_lessons,
-	unplaceable_assessments,
-)
 from lms.lms.roles import moderators_among
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
@@ -290,7 +285,7 @@ def _authoring_courses(doc) -> set[str]:
 def get_permission_query_conditions(user=None):
 	"""List-read counterpart of has_permission's read branch.
 
-	Expresses resolve_lesson_access (lms/lms/permissions.py) as SQL: course
+	Expresses resolve_lesson_access (lms/lms/access/lesson.py) as SQL: course
 	instructor, or enrolled member, or a preview lesson of a published course.
 	Deliberately NOT widened to all Course Creators — the read gate is per-course,
 	and widening it here would open the media boundary the doc read protects.

@@ -7,9 +7,13 @@ from frappe.desk.doctype.notification_log.notification_log import make_notificat
 from frappe.model.document import Document
 from frappe.utils import validate_url
 
+from lms.lms.access.assessment import can_access_assessment
+from lms.lms.access.submission import (
+	_assessment_submission_query_conditions,
+	assessment_submission_has_permission,
+)
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import ADMIN_SITE_ROLES, can_grade
-from lms.lms.permissions import can_access_assessment
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
 
@@ -223,3 +227,11 @@ class LMSAssignmentSubmission(Document):
 			}
 		)
 		make_notification_logs(notification, [self.member])
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_submission_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_submission_query_conditions("LMS Assignment Submission", user)

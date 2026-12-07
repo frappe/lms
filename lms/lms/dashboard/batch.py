@@ -20,7 +20,8 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
+from lms.lms.access.batch import can_author_batch, evaluator_role_reads_batch
+from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DELTA_WINDOW_DAYS,
@@ -54,7 +55,6 @@ from lms.lms.dashboard.common import (
 )
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import feedback_rows, feedback_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
 from lms.lms.student_view import batch_learners, learner_condition
 
 BATCH_FILTERS = (

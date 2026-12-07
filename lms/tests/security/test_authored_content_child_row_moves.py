@@ -21,7 +21,7 @@ by `create` in NARROWED_PTYPES.
 import frappe
 import frappe.client
 
-from lms.lms.permissions import stored_authors
+from lms.lms.access.authored import stored_authors
 from lms.tests.authored_content_actors import (
 	GATE,
 	GATED_PARENTS,

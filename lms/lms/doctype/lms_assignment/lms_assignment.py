@@ -3,6 +3,7 @@
 
 from frappe.model.document import Document
 
+from lms.lms.access.assessment import _assessment_query_conditions, assessment_has_permission
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.schedule_utils import validate_schedule_fields
@@ -41,3 +42,11 @@ class LMSAssignment(RenamableAssessment, AuthoredDocument, Document):
 
 	def validate(self):
 		validate_schedule_fields(self)
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_query_conditions("LMS Assignment", user)

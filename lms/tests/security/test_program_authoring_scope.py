@@ -22,8 +22,8 @@ import frappe
 import frappe.client
 
 from lms import hooks
+from lms.lms.access.authored import has_authored_content_permission, stored_authors
 from lms.lms.doctype.lms_program import lms_program
-from lms.lms.permissions import has_authored_content_permission, stored_authors
 from lms.lms.test_helpers import BaseTestUtils
 
 GATE = "lms.lms.doctype.lms_program.lms_program.has_permission"

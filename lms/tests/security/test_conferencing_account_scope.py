@@ -10,9 +10,9 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.utils import add_days, nowdate
 
+from lms.lms.access.batch import can_use_conferencing_account
 from lms.lms.doctype.lms_batch import lms_batch
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
-from lms.lms.permissions import can_use_conferencing_account
 from lms.lms.test_helpers import BaseTestUtils
 
 LIVE_CLASS_MODULE = "lms.lms.doctype.lms_live_class.lms_live_class"

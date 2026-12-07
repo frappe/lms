@@ -536,7 +536,7 @@ def answers_as_student(doctype: str):
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_reviews(course: str):
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	if not is_course_published and not can_author_course(course) and not get_membership(course):
@@ -930,7 +930,8 @@ def get_mention_recipients(doc: Document, topic: dict) -> list[str]:
 
 
 def is_topic_participant(user: str, topic: dict) -> bool:
-	from lms.lms.permissions import can_author_batch, can_author_course
+	from lms.lms.access.batch import can_author_batch
+	from lms.lms.access.course import can_author_course
 
 	if topic.reference_doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", topic.reference_docname, "course")
@@ -1871,7 +1872,7 @@ def get_course_details(course: str, student_view: str | None = None):
 
 
 def build_course_details(course: str) -> dict:
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	membership = get_membership(course)
@@ -1912,7 +1913,7 @@ def build_course_details(course: str) -> dict:
 		# "Continue Learning" must not point at a locked lesson. get_lesson_gate keeps
 		# the enrollment pointer when it is unlocked and substitutes the lesson the
 		# student may actually open otherwise; it returns None when no gate applies.
-		from lms.lms.permissions import get_lesson_gate
+		from lms.lms.access.lesson import get_lesson_gate
 
 		_locked, resume = get_lesson_gate(course)
 		course_details.current_lesson = get_lesson_index(resume or course_details.membership.current_lesson)
@@ -1980,7 +1981,7 @@ def get_course_outline(course: str, progress: bool = False, student_view: str | 
 	files_by_name = get_scorm_files(chapters)
 	completed = get_completed_lessons(course, lesson_rows) if progress else set()
 
-	from lms.lms.permissions import enforces_lesson_completion
+	from lms.lms.access.lesson import enforces_lesson_completion
 
 	enforce = enforces_lesson_completion(course) if progress else False
 
@@ -1995,7 +1996,7 @@ def can_view_course(course: str) -> bool:
 	must not lock out the people who were already inside, which is the stance
 	`resolve_lesson_access` takes for lessons.
 	"""
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	published = frappe.db.get_value("LMS Course", course, "published")
 	if published is None:
@@ -2207,7 +2208,7 @@ def _gate_redirect(course: str) -> dict:
 	the lesson does not exist, and telling the student to finish the earlier lessons to
 	unlock it would be a lie.
 	"""
-	from lms.lms.permissions import get_lesson_gate
+	from lms.lms.access.lesson import get_lesson_gate
 
 	_locked, resume = get_lesson_gate(course)
 	if not resume:
@@ -2228,7 +2229,7 @@ def _gate_redirect(course: str) -> dict:
 @answers_as_student("LMS Course")
 def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> dict:
 	# Local import: permissions imports from utils at module load.
-	from lms.lms.permissions import can_access_course
+	from lms.lms.access.course import can_access_course
 
 	# An unpublished course is authoring-only: its lesson and course titles stay with
 	# its authors and learners, so the locked and no-preview answers below never run.
@@ -2284,7 +2285,7 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 
 	# Local import: permissions imports from utils at module load, so importing it
 	# at the top of utils would create a cycle.
-	from lms.lms.permissions import get_lesson_gate
+	from lms.lms.access.lesson import get_lesson_gate
 
 	locked, resume = get_lesson_gate(course)
 	if lesson_name in locked:
@@ -2311,7 +2312,7 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 
 	# Local import: permissions imports from utils at module load, so importing it
 	# at the top of utils would create a cycle.
-	from lms.lms.permissions import resolve_lesson_access
+	from lms.lms.access.lesson import resolve_lesson_access
 
 	# Resolve instructor status (governs instructor-only field visibility) and overall
 	# access in one pass, so the instructor check isn't computed twice.
@@ -2324,7 +2325,7 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 			"disable_self_learning": course_info.disable_self_learning,
 		}
 
-	# instructor_content / instructor_notes are instructor-only (permissions.INSTRUCTOR_FIELDS).
+	# instructor_content / instructor_notes are instructor-only (lms.lms.access.lesson.INSTRUCTOR_FIELDS).
 	# Never leak them to students or preview guests, who also pass the gate above.
 	if not is_instructor:
 		lesson_details.instructor_content = None
@@ -2404,7 +2405,7 @@ def get_neighbour_lesson(course: str, chapter: int, lesson: int) -> dict:
 
 def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	if frappe.db.get_value("LMS Batch", batch, "published"):
 		return True
@@ -2418,7 +2419,7 @@ def can_view_batch(batch: str) -> bool:
 @guest_access_required(dict)
 @answers_as_student("LMS Batch")
 def get_batch_details(batch: str, student_view: str | None = None):
-	from lms.lms.permissions import can_author_batch, can_instruct_batch, can_run_live_classes
+	from lms.lms.access.batch import can_author_batch, can_instruct_batch, can_run_live_classes
 	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
 
 	if not can_view_batch(batch):
@@ -2603,11 +2604,11 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 	it ends). Metadata including ``schedule_block_reason`` is still returned so
 	the UI can show the availability message.
 	"""
+	from lms.lms.access.assessment import can_access_quiz
 	from lms.lms.doctype.lms_question.lms_question import (
 		QUESTION_EXPLANATION_FIELDS,
 		QUESTION_OPTION_FIELDS,
 	)
-	from lms.lms.permissions import can_access_quiz
 	from lms.lms.schedule_utils import enrich_schedule_payload
 	from lms.lms.student_view import MODES
 
@@ -2740,7 +2741,7 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list:
 
 @frappe.whitelist()
 def get_assessments(batch: str) -> list:
-	from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+	from lms.lms.access.batch import can_author_batch, evaluator_role_reads_batch
 
 	member = frappe.session.user
 	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
@@ -2861,7 +2862,7 @@ def get_exercise_details(assessment: dict, member: str) -> dict:
 @frappe.whitelist()
 def get_batch_student_progress(member: str, batch: str) -> dict:
 	"""`member` is the student's enrollment in this batch, a username or a User name."""
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	# Staff of this batch only: a role alone says nothing about which batch.
 	if not can_author_batch(batch):
@@ -2972,7 +2973,7 @@ def get_quiz_pass_stats(batch: str) -> list:
 @frappe.whitelist()
 def get_batch_chart_data(batch: str) -> list:
 	"""Get completion counts per course and assessment"""
-	from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+	from lms.lms.access.batch import can_author_batch, evaluator_role_reads_batch
 
 	if not evaluator_role_reads_batch(batch) and not can_author_batch(batch):
 		frappe.throw(_("You are not authorized to view the chart data of this batch."))
@@ -3120,7 +3121,7 @@ def get_assessment_attempt_details(
 
 
 def can_access_topic(doctype: str, docname: str) -> bool:
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	is_student = False
 	if doctype == "Course Lesson":
@@ -3129,7 +3130,7 @@ def can_access_topic(doctype: str, docname: str) -> bool:
 		if not is_student and not can_author_course(course):
 			return False
 	elif doctype == "LMS Batch":
-		from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+		from lms.lms.access.batch import can_author_batch, evaluator_role_reads_batch
 
 		is_student = frappe.db.exists(
 			"LMS Batch Enrollment", {"batch": docname, "member": frappe.session.user}
@@ -3456,7 +3457,7 @@ def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
 
 @frappe.whitelist()
 def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to edit this course."), frappe.PermissionError)
@@ -4441,7 +4442,7 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 
 def views_as_author(course: str) -> bool:
 	"""can_author_course, except where student view answers the course as a student."""
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 	from lms.lms.student_view import is_viewing_as_student
 
 	return can_author_course(course) and not is_viewing_as_student("LMS Course", course)

@@ -3,7 +3,7 @@
 
 import frappe
 
-from lms.lms.permissions import assessment_submission_has_permission
+from lms.lms.access.submission import assessment_submission_has_permission
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -59,7 +59,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 			with self.subTest(doctype=doctype):
 				self.assertEqual(
 					hooks.has_permission.get(doctype),
-					"lms.lms.permissions.assessment_submission_has_permission",
+					f"lms.lms.doctype.{frappe.scrub(doctype)}.{frappe.scrub(doctype)}.has_permission",
 				)
 				self.assertIsNotNone(hooks.permission_query_conditions.get(doctype))
 

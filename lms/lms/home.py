@@ -238,7 +238,7 @@ def admin_home() -> dict:
 	"""The caller's own courses and batches, newest change first, with the draft they touched last.
 	Someone who runs Learning but teaches nothing sees the site's latest instead (`scope` "site"),
 	so a site with courses never greets its admin as if it were empty."""
-	from lms.lms.permissions import is_learning_admin
+	from lms.lms.roles import is_learning_admin
 
 	user = frappe.session.user
 	if user == "Guest":

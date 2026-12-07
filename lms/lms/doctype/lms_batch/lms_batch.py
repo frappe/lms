@@ -23,20 +23,19 @@ from frappe.utils import (
 )
 from pypika.terms import LiteralValue
 
-from lms.lms.people import PeopleTable
-from lms.lms.permissions import (
+from lms.lms.access.assessment import administrable_assessment_names
+from lms.lms.access.authored import is_site_administrator, owns
+from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
-	administrable_assessment_names,
 	authored_batch_condition,
 	can_author_batch,
 	can_instruct_batch,
 	can_run_live_classes,
 	can_use_conferencing_account,
-	courses_authored_by,
 	evaluator_role_reads_batch,
-	is_site_administrator,
-	owns,
 )
+from lms.lms.access.course import courses_authored_by
+from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch

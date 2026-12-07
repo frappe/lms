@@ -20,7 +20,7 @@ def add_course(goal: str, course: str) -> None:
 	"""Teach from another course's lessons, read in the background and kept in step with it. Draft
 	courses count too, but only one the author may build: its lessons become this course's
 	material, which Lumi quotes to learners."""
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	if course == goal:
 		frappe.throw(_("A course can't teach from itself."))
@@ -151,7 +151,7 @@ def _may_hear(video, course: str) -> bool:
 	uploaded by one of its authors, as serve_resource allows. A lesson can name any file."""
 	if video.provider != "file":
 		return True
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	file = frappe.db.get_value("File", {"file_url": video.id}, ["is_private", "owner"], as_dict=True)
 	return bool(file) and (not file.is_private or can_author_course(course, user=file.owner))

@@ -11,7 +11,8 @@ from frappe import _
 from frappe.utils import cint, flt, get_email_address
 from pypika.terms import ExistsCriterion
 
-from lms.lms.permissions import can_author_batch, can_author_course
+from lms.lms.access.batch import can_author_batch
+from lms.lms.access.course import can_author_course
 from lms.lms.roles import LMS_ROLES, holds_only
 from lms.lms.student_view import batch_learners
 

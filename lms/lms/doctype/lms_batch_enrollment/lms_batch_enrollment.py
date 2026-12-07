@@ -11,6 +11,8 @@ from frappe.query_builder import Bracket
 from frappe.utils import get_email_address
 from pypika.terms import LiteralValue
 
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	AlreadyEnrolledError,
@@ -18,7 +20,6 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	validate_identity_unchanged,
 )
 from lms.lms.locking import locked_count
-from lms.lms.permissions import authored_batch_condition, can_author_batch, is_site_administrator
 from lms.lms.roles import Member
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
 

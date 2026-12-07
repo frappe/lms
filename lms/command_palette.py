@@ -2,7 +2,9 @@ import frappe
 from frappe import _
 from frappe.utils import nowdate
 
-from lms.lms.permissions import authored_batch_condition, courses_authored_by, is_site_administrator
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.batch import authored_batch_condition
+from lms.lms.access.course import courses_authored_by
 from lms.lms.roles import Member
 
 # The categories the palette may narrow a search to. SQLiteSearch binds filter

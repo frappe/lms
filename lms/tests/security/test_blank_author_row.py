@@ -19,7 +19,7 @@ that means nothing, but hiding it leaves it in the table for the next reader.
 
 import frappe
 
-from lms.lms.permissions import is_content_author, stored_authors
+from lms.lms.access.authored import is_content_author, stored_authors
 from lms.lms.test_helpers import BaseTestUtils
 
 

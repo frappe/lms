@@ -35,7 +35,7 @@ AUTHORED_DOCTYPES = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "
 # above -- it composes the write gate rather than registering on it -- but it carries
 # `authors`, so its own child tables are reachable by the same move.
 GATED_PARENTS = (*AUTHORED_DOCTYPES, "LMS Program")
-GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
 
 
 def registered_validate_hooks(doctype):

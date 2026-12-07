@@ -5,6 +5,13 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.course import (
+	COURSE_READ_PTYPES,
+	_course_read_condition,
+	can_access_course,
+	can_author_course,
+	render_condition,
+)
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
 from lms.lms.scorm_player import get_play_url
 from lms.lms.utils import get_lesson_count
@@ -75,9 +82,9 @@ class CourseChapter(Document):
 def resolve_scorm_access(course: str, lesson: str | None) -> frappe._dict:
 	"""``can_access`` and ``locked``: the pair SCORMRenderer._check_permission refuses the
 	package bytes on, named once so the player's answer and the byte gate cannot drift."""
-	# Local import: permissions reaches utils at module load and utils reaches back at
+	# Local import: lms.lms.access.lesson reaches utils at module load and utils reaches back at
 	# call time, so a top-level import would close that cycle.
-	from lms.lms.permissions import can_access_lesson, get_locked_lessons
+	from lms.lms.access.lesson import can_access_lesson, get_locked_lessons
 
 	if not lesson:
 		return frappe._dict(can_access=False, locked=False)
@@ -142,3 +149,45 @@ def _scorm_playback_payload(row: frappe._dict, lesson: str | None, access: frapp
 		# Behind a play token: the package runs sandboxed, without the session cookie.
 		"launch_file": get_play_url(row.launch_file, lesson) if playable else None,
 	}
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""Single-document counterpart of :func:`get_permission_query_conditions`: the
+	``LMS Course`` rule applied to ``doc.course``. Author is checked first so a
+	Moderator keeps access to a chapter whose course is gone."""
+	course = doc.get("course")
+	if not course:
+		# A new row defers to validate()'s mandatory check; a saved one is denied
+		# unless the list layer doesn't narrow this user either.
+		return doc.is_new() or not get_permission_query_conditions(user)
+
+	# Authorise against the stored course too, or a submitted `course` moves the row.
+	stored = None if doc.is_new() else frappe.db.get_value("Course Chapter", doc.name, "course")
+	courses = (course, stored) if stored and stored != course else (course,)
+	if all(can_author_course(c, user=user) for c in courses):
+		return True
+
+	if ptype in COURSE_READ_PTYPES:
+		return can_access_course(stored or course, user=user)
+
+	frappe.logger("lms.security").warning(
+		"Chapter authoring denied: user=%s chapter=%s course=%s ptype=%s",
+		user or frappe.session.user,
+		doc.name,
+		course,
+		ptype,
+	)
+	return False
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL.
+	A chapter whose course row is gone matches nothing."""
+	condition = _course_read_condition(user)
+	if not condition:
+		return ""
+
+	chapter = frappe.qb.DocType("Course Chapter")
+	course = frappe.qb.DocType("LMS Course")
+	readable = frappe.qb.from_(course).select(course.name).where(condition)
+	return render_condition(chapter.course.isin(readable))

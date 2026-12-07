@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.utils import PRIVILEGED_ROLES, recalculate_course_progress
 
 
@@ -83,3 +84,11 @@ class LMSCourseProgress(Document):
 def on_doctype_update():
 	# count_completed_lessons_locked locks one enrolment's progress rows through it.
 	frappe.db.add_index("LMS Course Progress", ["member", "course"])
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return course_record_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return course_record_query_conditions(user, "LMS Course Progress")

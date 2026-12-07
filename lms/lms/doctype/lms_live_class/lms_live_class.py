@@ -20,15 +20,15 @@ from frappe.utils import (
 )
 from pypika.terms import LiteralValue
 
-from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
-from lms.lms.permissions import (
+from lms.lms.access.authored import is_site_administrator
+from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	authored_batch_condition,
 	can_author_batch,
 	can_run_live_classes,
 	can_use_conferencing_account,
-	is_site_administrator,
 )
+from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
 from lms.lms.student_view import batch_learners
 
 

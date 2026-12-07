@@ -4,6 +4,8 @@
 import frappe
 from frappe.model.document import Document
 
+from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
+
 
 class LMSVideoWatchDuration(Document):
 	# begin: auto-generated types
@@ -33,3 +35,11 @@ def on_doctype_update():
 	# Runs on every doctype sync (fresh install + re-sync), so new sites get the
 	# index that the one-time patch only adds to existing sites. Idempotent.
 	frappe.db.add_index("LMS Video Watch Duration", ["member", "lesson", "source"])
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return course_record_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return course_record_query_conditions(user, "LMS Video Watch Duration")

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.permissions import enforces_lesson_completion, get_locked_lessons
+from lms.lms.access.lesson import enforces_lesson_completion, get_locked_lessons
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import compute_locked_lessons
 
@@ -424,7 +424,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 
 	def test_lesson_quiz_readability_follows_its_own_lock_state(self):
 		self._enable()
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access.assessment import can_access_quiz
 
 		with self.subTest(case="locked_lesson_quiz_is_not_readable"):
 			quiz = self._place_lesson_quiz(self.lessons[2].name)
@@ -442,7 +442,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		quiz = self._create_lesson_quiz(self.lessons[2].name)
 		frappe.db.set_value("LMS Quiz", quiz.name, "lesson", None)
 
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access.assessment import can_access_quiz
 
 		self.assertFalse(can_access_quiz(quiz.name))
 
@@ -453,7 +453,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		quiz = self._create_lesson_quiz(self.lessons[2].name)
 		frappe.db.set_value("LMS Quiz", quiz.name, "lesson", None)
 
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access.assessment import can_access_quiz
 
 		self.assertEqual(get_locked_lessons(self.course.name), set())
 		self.assertFalse(can_access_quiz(quiz.name))
@@ -463,7 +463,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		# and not as the quiz becoming unreachable: the stamp still names the course,
 		# and whoever may author that course still reaches it. A non-Moderator actor,
 		# so the assertion can only pass via the stamp and not the Moderator bypass.
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access.assessment import can_access_quiz
 		from lms.lms.roles import Member
 
 		self.assertFalse(
@@ -485,7 +485,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		for lesson in self.lessons:
 			self._complete(lesson.name)
 
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access.assessment import can_access_quiz
 
 		self.assertEqual(get_locked_lessons(self.course.name), set())
 		self.assertFalse(can_access_quiz(quiz.name))
@@ -498,10 +498,10 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		quiz = self._place_lesson_quiz(self.lessons[2].name)
 		frappe.db.set_value("Course Lesson", self.lessons[1].name, "quiz_id", quiz.name)
 
-		from lms.lms import permissions
-		from lms.lms.permissions import can_access_quiz
+		from lms.lms.access import lesson as lesson_access
+		from lms.lms.access.assessment import can_access_quiz
 
-		with patch.object(permissions, "_lock_state", wraps=permissions._lock_state) as lock_state:
+		with patch.object(lesson_access, "_lock_state", wraps=lesson_access._lock_state) as lock_state:
 			self.assertFalse(can_access_quiz(quiz.name))
 
 		self.assertEqual(lock_state.call_count, 1)

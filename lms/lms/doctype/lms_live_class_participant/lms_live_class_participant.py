@@ -4,12 +4,12 @@
 import frappe
 from frappe.model.document import Document
 
-from lms.lms.permissions import (
+from lms.lms.access.batch import (
 	authored_batch_condition,
 	can_author_batch,
 	can_read_all_live_class_attendance,
-	render_condition,
 )
+from lms.lms.access.course import render_condition
 
 
 class LMSLiveClassParticipant(Document):

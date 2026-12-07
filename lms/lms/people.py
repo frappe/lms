@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from lms.lms.roles import Member
+
 EDITOR = "Editor"
 GRADER = "Grader"
 LIVE_CLASS_CONDUCTOR = "Live class conductor"
@@ -258,7 +260,7 @@ def eligibility_message(user: str, role: str, doctype: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def change_owner(doctype: str, name: str, owner: str):
 	"""Hands a course to another Course Creator, or a batch to another Batch Evaluator."""
-	from lms.lms.permissions import owns
+	from lms.lms.access.authored import owns
 
 	if doctype not in ROLES_BY_DOCTYPE or not frappe.db.exists(doctype, name):
 		frappe.throw(_("Not found."), frappe.DoesNotExistError)
@@ -280,7 +282,7 @@ def get_people_details(users: str | list, doctype: str) -> list[dict]:
 	if not users:
 		return []
 	details = frappe.get_all(
-		"User", filters={"name": ("in", users)}, fields=["name", "full_name", "user_image"]
+		"User", filters={"name": ("in", users)}, fields=["name", "full_name", "username", "user_image"]
 	)
 	for user in details:
 		user.eligible_roles = [
@@ -311,8 +313,9 @@ def search_people(
 	page_len: int = 20,
 	names: str | list | None = None,
 ) -> list[dict]:
-	"""Enabled users the People pickers offer for `role` on `doctype`. `names` looks
-	those users up instead of matching `txt`."""
+	"""Enabled users the People pickers offer for `role` on `doctype`, matched on full name
+	or username. Email only for Moderators (lms.lms.learner_access). `names` looks those
+	users up instead of matching `txt`."""
 	frappe.only_for([*STAFF_SITE_ROLES, *ADMIN_SITE_ROLES])
 	if not isinstance(txt, str):
 		frappe.throw(_("Search text must be text."))
@@ -321,7 +324,7 @@ def search_people(
 		["enabled", "=", 1],
 		["name", "not in", ("Administrator", "Guest")],
 	]
-	or_filters = [["full_name", "like", f"%{txt}%"], ["email", "like", f"%{txt}%"]]
+	or_filters = [["full_name", "like", f"%{txt}%"], ["username", "like", f"%{txt}%"]]
 	if names:
 		names = [name for name in frappe.parse_json(names) if isinstance(name, str)]
 		filters.append(["name", "in", names or [""]])
@@ -330,7 +333,7 @@ def search_people(
 		"User",
 		filters=filters,
 		or_filters=or_filters,
-		fields=["name", "full_name", "email", "user_image"],
+		fields=["name", "full_name", "username", "user_image", *(["email"] if Member().is_moderator else [])],
 		distinct=True,
 		order_by="full_name asc",
 		limit_start=cint(start),

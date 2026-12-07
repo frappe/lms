@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.assessment import _assessment_query_conditions, assessment_has_permission
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
@@ -41,3 +42,11 @@ class LMSProgrammingExercise(RenamableAssessment, AuthoredDocument, Document):
 	def validate_test_cases(self):
 		if not self.test_cases:
 			frappe.throw(_("At least one test case is required for the programming exercise."))
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return _assessment_query_conditions("LMS Programming Exercise", user)

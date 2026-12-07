@@ -10,7 +10,7 @@ import re
 import frappe
 from frappe import _
 
-from lms.lms.permissions import require_learning_admin
+from lms.lms.roles import require_learning_admin
 
 # The services the first run offers, in the order shown. "embeds" says whether one key of
 # theirs also covers embeddings; without that, search needs a second key.
