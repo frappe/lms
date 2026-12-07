@@ -54,7 +54,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str):
 	if frappe.db.get("User", {"email": email}):
 		return reply
 
-	default_role = frappe.db.get_single_value("Portal Settings", "default_role")
+	default_role = frappe.get_website_settings("default_signup_role")
 
 	# Concurrent signups deadlock on User insert (Frappe doesn't retry 1213); retry, and append roles pre-insert to keep it to one transaction.
 	for attempt in range(3):
