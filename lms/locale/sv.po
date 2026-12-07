@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-11-20 22:28+0000\n"
-"PO-Revision-Date: 2026-11-30 14:58\n"
+"POT-Creation-Date: 2026-12-04 22:56+0000\n"
+"PO-Revision-Date: 2026-12-07 14:47\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Swedish\n"
 "MIME-Version: 1.0\n"
@@ -24,11 +24,11 @@ msgstr " Utvärdera och betygsätt."
 
 #: frontend/src/pages/Programs/ProgramEnrollment.vue:32
 msgid " designed as a learning path to guide your progress. You may take the courses in any order that suits you. "
-msgstr " utformad som inlärningsväg för att vägleda dina framsteg. Du kan ta kurser i den ordning som passar dig. "
+msgstr " utformad som undervisning väg för att vägleda dina framsteg. Du kan ta kurser i den ordning som passar dig. "
 
 #: frontend/src/pages/Programs/ProgramEnrollment.vue:25
 msgid " designed as a structured learning path to guide your progress. Courses in this program must be taken in order, and each course will unlock as you complete the previous one. "
-msgstr " utformad som strukturerad inlärningsväg för att vägleda dina framsteg. Kurser i detta program måste läsas i tur och ordning, och varje kurs låses upp när du slutför den föregående. "
+msgstr " utformad som strukturerad undervisning väg för att vägleda dina framsteg. Kurser i detta program måste läsas i tur och ordning, och varje kurs låses upp när du slutför den föregående. "
 
 #: lms/templates/emails/published_batch_notification.html:19
 msgid " to "
@@ -62,9 +62,25 @@ msgstr "1 resultat laddat"
 msgid "1 row selected"
 msgstr "1 rad vald"
 
+#: frontend/src/components/Enrollment/enrollment.ts:369
+msgid "1 student"
+msgstr "1 deltagare"
+
+#: frontend/src/components/Enrollment/enrollment.ts:135
+msgid "1 student could not be enrolled"
+msgstr "1 deltagare kunde inte registreras"
+
+#: frontend/src/components/Enrollment/enrollment.ts:126
+msgid "1 student enrolled"
+msgstr "1 deltagare registrerad"
+
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:104
 msgid "1 student selected"
 msgstr "1 deltagare vald"
+
+#: frontend/src/components/Enrollment/enrollment.ts:130
+msgid "1 student upgraded to certificate"
+msgstr "1 deltagare uppgraderad till intyg"
 
 #. Paragraph text in the Learning Workspace
 #: lms/lms/workspace/learning/learning.json:17
@@ -174,7 +190,7 @@ msgstr "Frågesport kan inte blanda Open Ended frågor med andra frågetyper."
 
 #: frontend/src/components/Courses/CourseOverviewSection.vue:61
 msgid "A short summary of the course for search results."
-msgstr "Kort sammanfattning av kurs för sökresultat."
+msgstr "Kort översikt av kurs för sökresultat."
 
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:118
 #, python-brace-format
@@ -188,6 +204,22 @@ msgstr "Tid erfordras."
 #: frontend/src/pages/Forms/PersonaForm.vue:71
 msgid "AI assistant (ChatGPT, etc.)"
 msgstr "AI assistent (ChatGPT, etc.)"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:103
+msgid "API Key"
+msgstr "API Nyckel"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:206
+msgid "API Key is required"
+msgstr "API Nyckel Erfordras"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:110
+msgid "API Secret"
+msgstr "API Hemlighet"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:209
+msgid "API Secret is required"
+msgstr "API Hemlighet erfordras"
 
 #: frontend/src/pages/Profile.vue:276 frontend/src/pages/ProfileAbout.vue:4
 msgid "About"
@@ -205,7 +237,7 @@ msgstr "Godkänt svar {0}"
 
 #: frontend/src/pages/ProfileRoles.vue:20
 msgid "Access courses, join batches, and track learning progress"
-msgstr "Få tillgång till kurser, gå med i grupper och följ inlärning framsteg"
+msgstr "Få tillgång till kurser, gå med i grupper och följ undervisning framsteg"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:488
 #: frontend/src/components/Settings/EmailAccount/EmailAccountList.vue:96
@@ -230,6 +262,14 @@ msgstr "Konto ID"
 #: lms/lms/doctype/lms_zoom_settings/lms_zoom_settings.json:69
 msgid "Account Name"
 msgstr "Konto Namn"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:34
+msgid "Account name"
+msgstr "Konto namn"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:196
+msgid "Account name is required"
+msgstr "Konto namn erfordras"
 
 #: frontend/src/pages/ProfileAbout.vue:17
 msgid "Achievements"
@@ -376,6 +416,8 @@ msgid "Add a quiz to your lesson"
 msgstr "Lägg till frågesport till din lektion"
 
 #: frontend/src/pages/Forms/AssignmentForm.vue:304
+#: frontend/src/utils/batchForm.ts:53 frontend/src/utils/courseForm.ts:35
+#: frontend/src/utils/courseForm.ts:38 frontend/src/utils/courseForm.ts:41
 #, python-brace-format
 msgid "Add a {0} before saving."
 msgstr "Lägg till {0} innan sparande."
@@ -392,6 +434,11 @@ msgstr "Lägg till uppgift till din lektion"
 #, python-brace-format
 msgid "Add at least one possible answer for this question: {0}"
 msgstr "Lägg till minst ett möjligt svar för denna fråga: {0}"
+
+#: frontend/src/utils/batchForm.ts:57 frontend/src/utils/courseForm.ts:44
+#, python-brace-format
+msgid "Add at least one {0} before saving."
+msgstr "Lägg till minst en {0} innan du sparar."
 
 #: frontend/src/pages/Courses/CourseEditor.vue:61
 msgid "Add chapter"
@@ -554,6 +601,14 @@ msgstr "Adress Typ"
 msgid "Address created successfully"
 msgstr "Adress skapades"
 
+#: frontend/src/components/Enrollment/enrollment.ts:192
+msgid "Address line 1"
+msgstr "Adress Linje 1"
+
+#: frontend/src/components/Enrollment/enrollment.ts:194
+msgid "Address line 2"
+msgstr "Adress Linje 2"
+
 #: lms/lms/bulk_enrollment.py:105
 #, python-brace-format
 msgid "Address must be an Address name or an object with only these keys: {0}."
@@ -573,6 +628,18 @@ msgstr "Administratör"
 #, python-brace-format
 msgid "After {0} {1}, the quiz will be automatically submitted."
 msgstr "Efter {0} {1} kommer frågesporten automatiskt att lämnas in."
+
+#: frontend/src/utils/inline/TextAlign.ts:161
+msgid "Align center"
+msgstr "Mittenjustera"
+
+#: frontend/src/utils/inline/TextAlign.ts:147
+msgid "Align left"
+msgstr "Vänsterjustera"
+
+#: frontend/src/utils/inline/TextAlign.ts:175
+msgid "Align right"
+msgstr "Högerjustera"
 
 #: frontend/src/components/Settings/Members.vue:79
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:106
@@ -666,6 +733,7 @@ msgstr "Bärnsten"
 #. Label of a Currency field in DocType 'LMS Batch'
 #. Label of a Currency field in DocType 'LMS Course'
 #. Label of a Currency field in DocType 'LMS Payment'
+#: frontend/src/components/Enrollment/enrollment.ts:186
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:93
 #: frontend/src/components/Settings/Transactions/TransactionList.vue:89
 #: frontend/src/pages/Batches/BatchForm.vue:109
@@ -693,6 +761,11 @@ msgstr "Belopp och valuta är obligatoriska för betalda intyg."
 #: lms/lms/doctype/lms_course/lms_course.py:126
 msgid "Amount and currency are required for paid courses."
 msgstr "Belopp och valuta erfordras för betalda kurser."
+
+#: frontend/src/utils/batchForm.ts:65
+#, python-brace-format
+msgid "Amount must be a positive number for {0}."
+msgstr "Belopp måste vara positivt tal för {0}."
 
 #. Label of a Currency field in DocType 'LMS Payment'
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:99
@@ -841,7 +914,7 @@ msgstr "Är du säker på att du vill avbryta denna utvärdering? Denna åtgärd
 
 #: frontend/src/components/Sidebar/UserDropdown.vue:317
 msgid "Are you sure you want to clear the demo data? This would delete the course \"A guide  to Frappe Learning\" along with all its associated data. This action cannot be undone."
-msgstr "Är du säker på att du vill rensa demo data? Detta skulle ta bort kurs \"En guide till Frappe Learning\" tillsammans med all tillhörande data. Åtgärd kan inte ångras."
+msgstr "Är du säker på att du vill rensa demo data? Detta skulle ta bort kurs \"Guide till Undervisning\" tillsammans med all tillhörande data. Åtgärd kan inte ångras."
 
 #: frontend/src/pages/Forms/ProgramForm.vue:586
 msgid "Are you sure you want to delete this program? This action cannot be undone."
@@ -960,6 +1033,7 @@ msgstr "Tilldela Utmärkelse"
 #: frontend/src/pages/AssignmentSubmissions.vue:58
 #: frontend/src/pages/Batches/components/Assessments.vue:233
 #: frontend/src/pages/Forms/AssessmentForm.vue:89
+#: frontend/src/utils/assignment.ts:53
 #: lms/lms/doctype/course_lesson/course_lesson.json:111
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:45
 msgid "Assignment"
@@ -1246,6 +1320,7 @@ msgstr "Grupp Kurs"
 #. Label of a Text Editor field in DocType 'LMS Batch'
 #: frontend/src/pages/Batches/BatchForm.vue:202
 #: frontend/src/pages/Forms/NewBatchForm.vue:115
+#: frontend/src/utils/batchForm.ts:49
 #: lms/lms/doctype/lms_batch/lms_batch.json:217
 #: lms/templates/emails/batch_confirmation.html:26
 msgid "Batch Details"
@@ -1257,6 +1332,7 @@ msgid "Batch Details Raw"
 msgstr "Grupp Detaljer"
 
 #: frontend/src/pages/Batches/BatchForm.vue:36
+#: frontend/src/utils/batchForm.ts:44
 msgid "Batch End Date"
 msgstr "Grupp Slutdatum"
 
@@ -1307,6 +1383,7 @@ msgid "Batch Settings"
 msgstr "Grupp Inställningar"
 
 #: frontend/src/pages/Batches/BatchForm.vue:28
+#: frontend/src/utils/batchForm.ts:43
 msgid "Batch Start Date"
 msgstr "Grupp Start Datum"
 
@@ -1358,6 +1435,11 @@ msgstr "Grupp alternativ"
 msgid "Batch overview"
 msgstr "Grupp översikt"
 
+#: frontend/src/components/Enrollment/enrollment.ts:90
+#, python-brace-format
+msgid "Batch price {0}."
+msgstr "Grupp pris {0}."
+
 #: frontend/src/pages/Batches/BatchDetail.vue:256
 msgid "Batch published"
 msgstr "Grupp publicerad"
@@ -1372,7 +1454,7 @@ msgstr "Grupp publicering ångrad"
 
 #: frontend/src/pages/Batches/BatchForm.vue:553
 msgid "Batch updated successfully"
-msgstr "Grupp Uppdaterad"
+msgstr "Grupp uppdaterad"
 
 #: lms/lms/api.py:2041
 msgid "Batch, subject, content and reply-to must be strings."
@@ -1381,7 +1463,7 @@ msgstr "Grupp, ämne, innehåll och svar till måste vara strängar."
 #: lms/templates/emails/batch_start_reminder.html:10
 #: lms/templates/emails/batch_start_reminder_recorded.html:19
 msgid "Batch:"
-msgstr "Parti:"
+msgstr "Grupp:"
 
 #. Label of a Check field in DocType 'LMS Settings'
 #: frontend/src/pages/Batches/BatchDetail.vue:300
@@ -1428,8 +1510,13 @@ msgid "Billing Name"
 msgstr "Faktura Namn"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:107
+#: frontend/src/components/Enrollment/enrollment.ts:489
 msgid "Billing address"
 msgstr "Faktura Adress"
+
+#: frontend/src/components/Enrollment/enrollment.ts:184
+msgid "Billing name"
+msgstr "Faktura namn"
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:80
 #: frontend/src/pages/Forms/ProfileEditForm.vue:50
@@ -1447,6 +1534,10 @@ msgstr "Blå"
 #: lms/lms/doctype/course_lesson/course_lesson.json:71
 msgid "Body"
 msgstr "Huvudtext"
+
+#: frontend/src/utils/inline/Bold.ts:17
+msgid "Bold"
+msgstr "Fet"
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:238
 msgid "Booked evaluations aren't added to this calendar while it's disabled."
@@ -1544,7 +1635,7 @@ msgstr "Kamera åtkomst nekades. Tillåt kamera åtkomst och ladda om."
 msgid "Camera at {0}"
 msgstr "Kamera på {0}"
 
-#: frontend/src/pages/QuizSubmission.vue:442
+#: frontend/src/pages/QuizSubmission.vue:442 frontend/src/utils/proctoring.ts:8
 msgid "Camera disconnected"
 msgstr "Kamera frånkopplad"
 
@@ -1659,6 +1750,11 @@ msgstr "Intyg om avslutad utbildning"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:118
 msgid "Certificate price"
 msgstr "Intyg pris"
+
+#: frontend/src/components/Enrollment/enrollment.ts:83
+#, python-brace-format
+msgid "Certificate price {0}."
+msgstr "Intyg pris {0}."
 
 #: frontend/src/components/Modals/Event.vue:362
 msgid "Certificate saved successfully"
@@ -1775,6 +1871,18 @@ msgstr "Ändringar sparade"
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:114
 msgid "Channel"
 msgstr "Skicka Med"
+
+#: frontend/src/composables/raven/useChannelRules.ts:279
+msgid "Channel created"
+msgstr "Kanal skapad"
+
+#: frontend/src/composables/raven/useMappingList.ts:118
+msgid "Channel mapping deleted"
+msgstr "Kanal mappning borttagen"
+
+#: frontend/src/composables/raven/useChannelRules.ts:257
+msgid "Channel saved"
+msgstr "Kanal sparad"
 
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:3
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:30
@@ -1945,6 +2053,7 @@ msgid "Choose one answer"
 msgstr "Välj ett svar"
 
 #. Label of a Data field in DocType 'Job Opportunity'
+#: frontend/src/components/Enrollment/enrollment.ts:196
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:42
 #: frontend/src/pages/Billing.vue:124 frontend/src/pages/Forms/JobForm.vue:80
 #: lms/job/doctype/job_opportunity/job_opportunity.json:40
@@ -2269,6 +2378,10 @@ msgstr "Villkoret måste vara i giltigt JSON format."
 msgid "Condition must be valid python code."
 msgstr "Villkoret måste vara giltig python kod."
 
+#: frontend/src/composables/raven/useChannelRules.ts:385
+msgid "Condition types could not be loaded. Reload the page and try again."
+msgstr "Villkor typer kunde inte laddas. Ladda om sida och försök igen."
+
 #: frontend/src/components/Settings/Raven/RuleConditions.vue:154
 msgid "Condition types could not be loaded. Reload the page to try again."
 msgstr "Det gick inte att ladda villkors typer. Ladda om sidan och försök igen."
@@ -2403,7 +2516,7 @@ msgstr "Innehåll erfordras"
 
 #: frontend/src/components/CourseCardOverlay.vue:38
 msgid "Continue Learning"
-msgstr "Fortsätt lära dig"
+msgstr "Fortsätt Undervisning"
 
 #: frontend/src/components/ContinueCoursePanel.vue:82
 msgid "Continue editing"
@@ -2422,6 +2535,10 @@ msgstr "Fortsätt med kurs"
 msgid "Contract"
 msgstr "Avtal"
 
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:72
+msgid "Copy"
+msgstr "Kopiera"
+
 #: frontend/src/pages/Forms/QuizForm.vue:15
 msgid "Copy link"
 msgstr "Kopiera länk"
@@ -2434,6 +2551,14 @@ msgstr "Korrekt"
 msgid "Correct answer"
 msgstr "Rätt svar"
 
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:138
+msgid "Could not change the visibility"
+msgstr "Kunde inte ändra synlighet"
+
+#: frontend/src/composables/raven/useChannelRules.ts:355
+msgid "Could not check who this change affects"
+msgstr "Kunde inte kontrollera vem som påverkas av denna ändring"
+
 #: frontend/src/pages/Forms/QuizForm.vue:691
 #, python-brace-format
 msgid "Could not copy the link: {0}"
@@ -2443,9 +2568,17 @@ msgstr "Kunde inte kopiera länk: {0}"
 msgid "Could not count the list"
 msgstr "Kunde inte räkna list"
 
+#: frontend/src/composables/raven/useChannelRules.ts:288
+msgid "Could not create the channel"
+msgstr "Kunde inte skapa kanal"
+
 #: lms/lms/course_import_export.py:281
 msgid "Could not create the course ZIP file. Please try again later."
 msgstr "Kunde inte skapa kurs ZIP fil. Försök igen senare."
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:146
+msgid "Could not create the workspace"
+msgstr "Kunde inte skapa arbetsyta"
 
 #: frontend/src/pages/Forms/QuizForm.vue:506
 msgid "Could not delete the quiz"
@@ -2458,6 +2591,14 @@ msgstr "Kunde inte aktivera integration"
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:701
 msgid "Could not enroll students"
 msgstr "Kunde inte registrera deltagare"
+
+#: frontend/src/composables/raven/useMappingList.ts:119
+msgid "Could not link channel"
+msgstr "Kunde inte länka kanal"
+
+#: frontend/src/composables/raven/useMappingList.ts:110
+msgid "Could not link workspace"
+msgstr "Kunde inte länka arbetsyta"
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:12
 msgid "Could not load evaluations"
@@ -2488,6 +2629,10 @@ msgstr "Kunde inte läsa in arbetsyta"
 msgid "Could not load this certification."
 msgstr "Kunde inte ladda denna certifiering."
 
+#: frontend/src/composables/raven/useChannelRules.ts:135
+msgid "Could not load this channel"
+msgstr "Kunde inte ladda denna kanal"
+
 #: frontend/src/components/Settings/Raven/WorkspaceView.vue:83
 msgid "Could not load this workspace"
 msgstr "Kunde inte ladda denna arbetsyta"
@@ -2496,6 +2641,22 @@ msgstr "Kunde inte ladda denna arbetsyta"
 msgid "Could not load your saved progress"
 msgstr "Kunde inte ladda dina sparade framsteg"
 
+#: frontend/src/composables/raven/useMappingList.ts:122
+msgid "Could not recreate the Raven channel"
+msgstr "Kunde inte återskapa Raven kanal"
+
+#: frontend/src/composables/raven/useMappingList.ts:113
+msgid "Could not recreate the Raven workspace"
+msgstr "Kunde inte återskapa Raven arbetsyta"
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:133
+msgid "Could not rename the workspace"
+msgstr "Kunde inte ändra namn på arbetsyta"
+
+#: frontend/src/composables/raven/useChannelRules.ts:268
+msgid "Could not save the channel"
+msgstr "Kunde inte spara kanal"
+
 #: frontend/src/components/CommandPalette/CommandPalette.vue:45
 msgid "Could not search just now. Try again."
 msgstr "Kunde inte söka just nu. Försök igen."
@@ -2503,6 +2664,10 @@ msgstr "Kunde inte söka just nu. Försök igen."
 #: frontend/src/pages/Billing.vue:388
 msgid "Could not start the payment. Please contact the administrator."
 msgstr "Kunde inte starta betalning. Kontakta administratör."
+
+#: frontend/src/composables/raven/useMappingList.ts:116
+msgid "Could not update channel"
+msgstr "Kunde inte uppdatera kanal"
 
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:242
 #, python-brace-format
@@ -2518,8 +2683,13 @@ msgstr "Kunde inte uppdatera publicering status"
 msgid "Could not update the channel"
 msgstr "Kunde inte uppdatera kanal"
 
+#: frontend/src/composables/raven/useMappingList.ts:107
+msgid "Could not update workspace"
+msgstr "Kunde inte uppdatera arbetsyta"
+
 #. Label of a Link field in DocType 'Job Opportunity'
 #. Label of a Link field in DocType 'Payment Country'
+#: frontend/src/components/Enrollment/enrollment.ts:200
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:53
 #: frontend/src/pages/Billing.vue:151 frontend/src/pages/Forms/JobForm.vue:86
 #: frontend/src/pages/Jobs.vue:70 frontend/src/pages/Jobs.vue:71
@@ -2834,6 +3004,11 @@ msgstr "Kurs översikt"
 msgid "Course price"
 msgstr "Kurs pris"
 
+#: frontend/src/components/Enrollment/enrollment.ts:89
+#, python-brace-format
+msgid "Course price {0}."
+msgstr "Kurs pris {0}."
+
 #: frontend/src/components/CourseCard.vue:121
 #: frontend/src/components/CourseCardOverlay.vue:13
 msgid "Course progress"
@@ -2921,7 +3096,7 @@ msgstr "Kurser måste slutföras i tur och ordning. Du kan inte påbörja nästa
 
 #: frontend/src/pages/Courses/Courses.vue:399
 msgid "Courses you create or teach show up here, for your team, students or customers."
-msgstr "Kurser som du skapar eller undervisar visas här, för ditt team, dina deltagare eller kunder."
+msgstr "Kurser som du skapar eller undervisar visas här, för ditt lag, dina deltagare eller kunder."
 
 #: frontend/src/components/Modals/EditCoverImage.vue:60
 msgid "Cover image option"
@@ -3024,6 +3199,7 @@ msgstr "Skapar kurs"
 #. Label of a Link field in DocType 'LMS Batch'
 #. Label of a Link field in DocType 'LMS Course'
 #. Label of a Link field in DocType 'LMS Payment'
+#: frontend/src/components/Enrollment/enrollment.ts:188
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:86
 #: frontend/src/pages/Batches/BatchForm.vue:118
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:52
@@ -3034,6 +3210,11 @@ msgstr "Skapar kurs"
 msgid "Currency"
 msgstr "Valuta"
 
+#: frontend/src/utils/batchForm.ts:62 frontend/src/utils/courseForm.ts:51
+#, python-brace-format
+msgid "Currency is required for {0}."
+msgstr "Valuta erfordras för {0}."
+
 #. Label of a Link field in DocType 'LMS Enrollment'
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:82
 msgid "Current Lesson"
@@ -3041,7 +3222,7 @@ msgstr "Aktuell Lektion"
 
 #: frontend/src/pages/Home/Streak.vue:29
 msgid "Current Streak"
-msgstr "Aktuell Period"
+msgstr "Aktuell Dagsserie"
 
 #: frontend/src/pages/Batches/components/BatchDashboard.vue:7
 msgid "Curriculum"
@@ -3078,6 +3259,10 @@ msgstr "Anpassningar"
 #: frontend/src/components/Quiz/QuestionEditor.vue:215
 msgid "Custom…"
 msgstr "Anpassad…"
+
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:97
+msgid "Cut"
+msgstr "Klipp Ut"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:285
@@ -3162,6 +3347,26 @@ msgstr "Dra av poäng för felaktiga svar."
 msgid "Default Currency"
 msgstr "Standard Valuta"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:234
+msgid "Default Inbox"
+msgstr "Standard Inkorg"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:65
+msgid "Default Incoming"
+msgstr "Standard Inkommande"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:73
+msgid "Default Outgoing"
+msgstr "Standard Utgående"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:237
+msgid "Default Sending"
+msgstr "Standard Skicka"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:231
+msgid "Default Sending & Inbox"
+msgstr "Standard Utgående & Inkorg"
+
 #. Label of a Data field in DocType 'Education Detail'
 #: lms/lms/doctype/education_detail/education_detail.json:39
 msgid "Degree Type"
@@ -3229,6 +3434,7 @@ msgstr "Ta bort grupp"
 
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:190
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:199
+#: frontend/src/composables/raven/useMappingList.ts:305
 msgid "Delete mapping"
 msgstr "Ta bort mappning"
 
@@ -3344,6 +3550,7 @@ msgstr "Härstammar från lektion innehåll vid spara. Inte handredigerad."
 #: frontend/src/pages/Forms/JobForm.vue:51
 #: frontend/src/pages/Forms/LiveClassForm.vue:69
 #: frontend/src/pages/Forms/NewBatchForm.vue:84
+#: frontend/src/utils/courseForm.ts:41
 #: lms/job/doctype/job_opportunity/job_opportunity.json:72
 #: lms/job/web_form/job_opportunity/job_opportunity.json:143
 #: lms/lms/doctype/certification/certification.json:43
@@ -3399,7 +3606,7 @@ msgstr "Inaktivera PWA"
 #. Label of a Check field in DocType 'LMS Course'
 #: lms/lms/doctype/lms_course/lms_course.json:97
 msgid "Disable Self Learning"
-msgstr "Inaktivera självlärande"
+msgstr "Inaktivera Självundervisning"
 
 #. Label of a Check field in DocType 'LMS Settings'
 #: lms/lms/doctype/lms_settings/lms_settings.json:380
@@ -3409,6 +3616,7 @@ msgstr "Inaktivera Registrering"
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:201
 #: frontend/src/components/Settings/Badges/Badges.vue:142
 #: frontend/src/components/Settings/Coupons/CouponList.vue:110
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:251
 #: frontend/src/components/Settings/GoogleMeetSettings.vue:98
 #: frontend/src/components/Settings/Raven/WorkspaceChannels.vue:205
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:215
@@ -3650,8 +3858,13 @@ msgid "Email Address"
 msgstr "E-postadress"
 
 #: frontend/src/components/Modals/Event.vue:11
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:41
 msgid "Email ID"
 msgstr "E-post"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:199
+msgid "Email ID is required"
+msgstr "E-post erfordras"
 
 #. Label of a Check field in DocType 'LMS Course Interest'
 #: lms/lms/doctype/lms_course_interest/lms_course_interest.json:33
@@ -3732,11 +3945,19 @@ msgstr "Aktivera"
 msgid "Enable Google API in Google Settings to send calendar invites for evaluations."
 msgstr "Aktivera Google API i Google Inställningar för att skicka kalender inbjudningar för utvärderingar."
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:51
+msgid "Enable Incoming"
+msgstr "Aktivera Inkommande"
+
 #. Label of a Check field in DocType 'LMS Quiz'
 #: frontend/src/pages/Forms/QuizForm.vue:319
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:164
 msgid "Enable Negative Marking"
 msgstr "Aktivera Negativ Betygsättning"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:57
+msgid "Enable Outgoing"
+msgstr "Aktivera Utgående"
 
 #. Label of a Check field in DocType 'LMS Quiz'
 #: frontend/src/pages/Forms/QuizForm.vue:331
@@ -3819,6 +4040,10 @@ msgstr "Slutdatum (eller förväntat)"
 msgid "End Time"
 msgstr "Slut Tid "
 
+#: frontend/src/utils/evaluatorAvailability.ts:135
+msgid "End time must be after the start time."
+msgstr "Slut tid måste vara efter start tid."
+
 #: frontend/src/pages/Batches/components/LiveClass.vue:122
 #: frontend/src/pages/Home/LiveClassCard.vue:47
 msgid "Ended"
@@ -3883,6 +4108,10 @@ msgstr "Framtvinga Video Slutförande"
 msgid "Enroll"
 msgstr "Registrera"
 
+#: frontend/src/components/Enrollment/enrollment.ts:159
+msgid "Enroll 1 student"
+msgstr "Registrera 1 deltagare"
+
 #: frontend/src/pages/Forms/ProgramForm.vue:177
 msgid "Enroll Member to Program"
 msgstr "Registrera Medlem till Program"
@@ -3915,6 +4144,11 @@ msgstr "Registrera deltagare för att följa hur långt var och en kommer genom 
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:113
 msgid "Enroll students to track their progress here"
 msgstr "Registrera deltagare för att följa deras framsteg här"
+
+#: frontend/src/components/Enrollment/enrollment.ts:159
+#, python-brace-format
+msgid "Enroll {0} students"
+msgstr "Registrera {0} deltagare"
 
 #: frontend/src/pages/Batches/Batches.vue:345
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:9
@@ -4037,10 +4271,12 @@ msgstr "Ange e-post ämne"
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:360
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:427
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:479
+#: frontend/src/utils/resource.ts:70
 msgid "Error"
 msgstr "Fel"
 
 #: frontend/src/pages/Forms/ChapterForm.vue:324
+#: frontend/src/utils/uploadErrorMessage.ts:10
 msgid "Error Uploading File"
 msgstr "Fel vid uppladdning av fil"
 
@@ -4092,6 +4328,10 @@ msgstr "Fel vid borttagning av uppgifter: {0}"
 msgid "Error deleting badge"
 msgstr "Fel vid borttagning av Utmärkelse"
 
+#: frontend/src/composables/raven/useMappingList.ts:117
+msgid "Error deleting channel mapping"
+msgstr "Fel vid borttagning av kanal mappning"
+
 #: frontend/src/components/Settings/EmailAccount/EmailAccountList.vue:138
 msgid "Error deleting email account"
 msgstr "Fel vid borttagning av e-post konto"
@@ -4119,6 +4359,10 @@ msgstr "Fel vid borttagning av frågesport: {0}"
 #, python-brace-format
 msgid "Error deleting quizzes: {0}"
 msgstr "Fel vid borttagning av frågesporter: {0}"
+
+#: frontend/src/composables/raven/useMappingList.ts:108
+msgid "Error deleting workspace mapping"
+msgstr "Fel vid borttagning av arbetsyta"
 
 #: lms/lms/course_import_export.py:404
 msgid "Error downloading file"
@@ -4442,9 +4686,17 @@ msgstr "Utforska mer"
 msgid "Export"
 msgstr "Exportera"
 
+#: frontend/src/utils/exportCourse.ts:35
+msgid "Export failed"
+msgstr "Export misslyckades"
+
 #: frontend/src/components/Quiz.vue:1250
 msgid "Face must be visible"
 msgstr "Ansikte måste vara synligt"
+
+#: frontend/src/utils/proctoring.ts:5
+msgid "Face not visible"
+msgstr "Ansikte inte synlig"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
@@ -4671,6 +4923,10 @@ msgstr "Förnamn"
 msgid "First Name is required"
 msgstr "Förnamn erfordras"
 
+#: frontend/src/composables/raven/useChannelRules.ts:392
+msgid "Fix the problems listed under the conditions first"
+msgstr "Åtgärda först problem som anges under villkor"
+
 #. Option for the 'Discount Type' (Select) field in DocType 'LMS Coupon'
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:40
 msgid "Fixed Amount"
@@ -4692,6 +4948,10 @@ msgstr "För Kurs"
 #: frontend/src/pages/Forms/PersonaForm.vue:65
 msgid "Frappe Cloud Marketplace"
 msgstr "Frappe Cloud Marketplace"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:96
+msgid "Frappe Mail site"
+msgstr "Frappe Mail webbplats"
 
 #: frontend/src/components/CourseCardOverlay.vue:227
 #: lms/lms/widgets/CourseCard.html:114
@@ -4842,6 +5102,10 @@ msgstr "GitHub"
 #: frontend/src/pages/Forms/ProfileEditForm.vue:33
 msgid "GitHub ID"
 msgstr "GitHub ID"
+
+#: frontend/src/composables/raven/useChannelRules.ts:378
+msgid "Give this channel a name before saving"
+msgstr "Ge denna kanal namn innan du sparar"
 
 #: lms/lms/api.py:774
 msgid "Give your calendar a name."
@@ -5132,7 +5396,7 @@ msgstr "Timmar"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:52
 msgid "How did you hear about Frappe Learning?"
-msgstr "Hur fick du höra talas om Frappe Learning?"
+msgstr "Hur fick du höra talas om Undervisning?"
 
 #: frontend/src/components/LessonHelp.vue:2
 #: frontend/src/pages/Courses/CourseDetail.vue:67
@@ -5167,7 +5431,7 @@ msgstr "Jag samtycker till att min personliga information lagras för fakturerin
 
 #: lms/lms/day1_email.py:78
 msgid "I noticed you set up Frappe Learning yesterday. The next step is your first course: give it a name and add a lesson, and it starts taking shape."
-msgstr "Jag märkte att du skapade Frappe Learning igår. Nästa steg är din första kurs: ge den ett namn och lägg till en lektion, och den börjar ta form."
+msgstr "Jag märkte att du skapade Undervisning igår. Nästa steg är din första kurs: ge den ett namn och lägg till en lektion, och den börjar ta form."
 
 #: lms/lms/day1_email.py:91
 #, python-brace-format
@@ -5194,6 +5458,22 @@ msgstr "Ikon"
 #: lms/lms/doctype/lms_settings/lms_settings.json:139
 msgid "Identify User Category"
 msgstr "Identifiera Användarkategori"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:76
+msgid "If enabled, all outgoing emails will be sent from this account. Note: Only one account can be default outgoing."
+msgstr "Om aktiverad skickas alla utgående e-post meddelande från detta konto. Obs! Endast ett konto kan vara standard utgående."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:68
+msgid "If enabled, all replies to your company (eg: replies@yourcompany.com) will come to this account. Note: Only one account can be default incoming."
+msgstr "Om aktiverat kommer alla svar till bolag (t.ex.: svar@bolag.se) att skickas till detta konto. Obs: Endast ett konto kan vara standard inkommande konto."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:54
+msgid "If enabled, emails will be pulled from this account."
+msgstr "Om den är aktiverad kommer e-post meddelanden att hämtas från detta konto."
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:60
+msgid "If enabled, outgoing emails can be sent from this account."
+msgstr "Om aktiverad kan utgående e-post meddelande skickas från detta konto."
 
 #: lms/lms/user.py:107
 msgid "If this email can be used, you will get an email with the next step."
@@ -5301,6 +5581,10 @@ msgstr "Pågående"
 msgid "In-app"
 msgstr "I app"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:249
+msgid "Inbox"
+msgstr "Inkorg"
+
 #. Label of a Check field in DocType 'Course Lesson'
 #: lms/lms/doctype/course_lesson/course_lesson.json:49
 msgid "Include In Preview"
@@ -5314,6 +5598,10 @@ msgstr "Inkludera registrerade måste vara sant eller falskt."
 #: frontend/src/pages/LessonForm.vue:43
 msgid "Include in preview"
 msgstr "Inkludera i Förhandsvisning"
+
+#: frontend/src/components/Enrollment/enrollment.ts:72
+msgid "Include paid certificate"
+msgstr "Inkludera betalt intyg"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
 #: frontend/src/components/Enrollment/EnrollStudentTable.vue:91
@@ -5348,7 +5636,7 @@ msgstr "Installera"
 #: frontend/src/components/InstallPrompt.vue:4
 #: frontend/src/components/InstallPrompt.vue:32
 msgid "Install Frappe Learning"
-msgstr "Installera Frappe Learning"
+msgstr "Installera Undervisning"
 
 #: frontend/src/components/Settings/Raven/RavenSetupRow.vue:74
 #, python-brace-format
@@ -5364,6 +5652,7 @@ msgstr "Institution Namn"
 #. Name of a role
 #: frontend/src/components/Settings/Members.vue:81
 #: frontend/src/components/Settings/Members.vue:159
+#: frontend/src/utils/batchForm.ts:57 frontend/src/utils/courseForm.ts:44
 #: lms/lms/doctype/course_instructor/course_instructor.json:16
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:73
 msgid "Instructor"
@@ -5470,6 +5759,10 @@ msgstr "Ogiltig kurs."
 #: lms/lms/api.py:1901
 msgid "Invalid document name"
 msgstr "Ogiltigt dokument namn"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:202
+msgid "Invalid email ID"
+msgstr "Ogiltig e-postadress"
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:442
 #: lms/lms/doctype/lms_question/lms_question.py:278
@@ -6168,15 +6461,15 @@ msgstr "Deltagare skriver och exekverar kod i webbläsare, och testfall kontroll
 #. Name of a Workspace
 #: lms/lms/workspace/learning/learning.json:26
 msgid "Learning"
-msgstr "Utbildning"
+msgstr "Undervisning"
 
 #: frontend/src/pages/Home/Streak.vue:2
 msgid "Learning Consistency"
-msgstr "Inlärning Konsekvens"
+msgstr "Undervisning Konsekvens"
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:615
 msgid "Learning Paths"
-msgstr "Inlärningsvägar"
+msgstr "Undervisningsvägar"
 
 #: frontend/src/components/Settings/Raven/UnsavedChangesDialog.vue:36
 msgid "Leave"
@@ -6347,7 +6640,7 @@ msgstr "Låt oss börja konfigurera ditt innehåll på LMS så att du kan återf
 #. Option for the 'Grade Type' (Select) field in DocType 'Education Detail'
 #: lms/lms/doctype/education_detail/education_detail.json:46
 msgid "Letter Grade (e.g. A, B-)"
-msgstr "Bokstavsbetyg (t.ex. A, B-)"
+msgstr "Bokstav Betyg (t.ex. A, B-)"
 
 #: frontend/src/components/Sidebar/UserDropdown.vue:181
 msgid "Light"
@@ -6375,6 +6668,10 @@ msgstr "Länk kopierad"
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:354
 msgid "Link existing"
 msgstr "Länka befintlig"
+
+#: frontend/src/components/Enrollment/enrollment.ts:361
+msgid "Linked"
+msgstr "Länkad"
 
 #: lms/lms/bulk_enrollment.py:216
 msgid "Linked payments"
@@ -6426,6 +6723,7 @@ msgid "Loading..."
 msgstr "Laddar..."
 
 #: frontend/src/components/Layouts/ListPage.vue:336
+#: frontend/src/utils/a11y.ts:27
 msgid "Loading…"
 msgstr "Laddar…"
 
@@ -6480,7 +6778,7 @@ msgstr "Logotyp"
 
 #: frontend/src/pages/Home/Streak.vue:37
 msgid "Longest Streak"
-msgstr "Längsta Period"
+msgstr "Längsta Dagsserie"
 
 #: frontend/src/components/Quiz.vue:1251
 msgid "Looking away for too long counts as a violation."
@@ -7097,11 +7395,11 @@ msgstr "Mer än {0} lektioner saknar fortfarande bedömning placering rader. Att
 msgid "Multiple Correct Answers"
 msgstr "Flera korrekta svar"
 
-#: frontend/src/utils/quizQuestion.js:26
+#: frontend/src/utils/quizQuestion.js:26 frontend/src/utils/quizSummary.ts:11
 msgid "Multiple choice"
 msgstr "Flervalsalternativ"
 
-#: frontend/src/pages/QuizSubmission.vue:440
+#: frontend/src/pages/QuizSubmission.vue:440 frontend/src/utils/proctoring.ts:6
 msgid "Multiple faces"
 msgstr "Flera ansikten"
 
@@ -7612,6 +7910,10 @@ msgstr "Ingen användare hittades med e-post adress {0}."
 msgid "No users found"
 msgstr "Inga användare hittades"
 
+#: frontend/src/composables/raven/useChannelRules.ts:403
+msgid "No workspace to create this channel in. Go back and start again from a workspace's Channels tab."
+msgstr "Ingen arbetsyta att skapa denna kanal i. Gå tillbaka och starta igen från arbetsyta Kanaler flik."
+
 #: lms/templates/course_list.html:13
 #, python-brace-format
 msgid "No {0}"
@@ -7734,6 +8036,10 @@ msgstr "Ej sparad"
 msgid "Not saved yet"
 msgstr "Inte sparad än"
 
+#: frontend/src/components/Enrollment/enrollment.ts:361
+msgid "Not selected"
+msgstr "Inte vald"
+
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:9
 msgid "Not yet open for enrollment."
 msgstr "Ännu inte öppen för registrering."
@@ -7834,7 +8140,7 @@ msgstr "Än en gång gratulationer till detta betydelsefulla resultat."
 
 #: frontend/src/components/Assignment.vue:183
 msgid "Once the moderator grades your submission, you'll find the details here."
-msgstr "När moderator betygsatt din inlämning, hittar du detaljerna här."
+msgstr "När moderator har betygsatt din inlämning, hittar du detaljerna här."
 
 #: frontend/src/components/Quiz.vue:1255
 msgid "One person only"
@@ -7967,9 +8273,13 @@ msgstr "Öppna edX"
 
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:164
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:169
-#: frontend/src/utils/quizQuestion.js:46
+#: frontend/src/utils/quizQuestion.js:46 frontend/src/utils/quizSummary.ts:13
 msgid "Open ended"
 msgstr "Open Ended"
+
+#: frontend/src/utils/raven/openInRaven.ts:42
+msgid "Open in Raven"
+msgstr "Öppna i Raven"
 
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:16
 msgid "Open the "
@@ -8124,6 +8434,11 @@ msgstr "Våra Kommande Grupper"
 msgid "Output"
 msgstr "Utdata"
 
+#: frontend/src/utils/evaluatorAvailability.ts:145
+#, python-brace-format
+msgid "Overlaps with {0}."
+msgstr "Överlappar med {0}."
+
 #: frontend/src/pages/ProfileRoles.vue:42
 msgid "Oversee all users, content, and system settings"
 msgstr "Övervaka alla användare, allt innehåll och alla system inställningar"
@@ -8162,6 +8477,7 @@ msgid "PDF"
 msgstr "PDF"
 
 #: frontend/src/components/LessonContent.vue:57
+#: frontend/src/utils/upload.ts:134
 msgid "PDF document"
 msgstr "PDF dokument"
 
@@ -8251,13 +8567,22 @@ msgstr "Godkänd"
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:106
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:107
 msgid "Passing Percentage"
-msgstr "Passerande Procent"
+msgstr "Godkänd Procentandel"
 
 #. Label of a Password field in DocType 'LMS Live Class'
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:85
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:118
 #: lms/www/new-sign-up.html:21
 msgid "Password"
 msgstr "Lösenord"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:214
+msgid "Password is required"
+msgstr "Lösenord erfordras"
+
+#: frontend/src/utils/blockTunes/clipboardTunes.ts:120
+msgid "Paste"
+msgstr "Klistra In"
 
 #: frontend/src/components/Controls/VideoPreviewField.vue:103
 msgid "Paste a YouTube link"
@@ -8475,6 +8800,7 @@ msgid "Personal Business"
 msgstr "Eget"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:92
+#: frontend/src/components/Enrollment/enrollment.ts:204
 #: frontend/src/components/Settings/Members/MemberForm.vue:57
 msgid "Phone"
 msgstr "Telefon"
@@ -8829,10 +9155,14 @@ msgstr "Publicera jobb"
 msgid "Postal Code"
 msgstr "Postnummer"
 
+#: frontend/src/components/Enrollment/enrollment.ts:202
+msgid "Postal code"
+msgstr "Postnummer"
+
 #: frontend/src/components/Sidebar/AppSidebar.vue:191
 #: frontend/src/components/Sidebar/AppSidebar.vue:196
 msgid "Powered by Frappe Learning"
-msgstr "Drivs av Frappe Learning"
+msgstr "Drivs av Undervisning"
 
 #. Name of a DocType
 #: lms/lms/doctype/preferred_function/preferred_function.json:28
@@ -8897,6 +9227,11 @@ msgstr "Föregående"
 #: frontend/src/pages/Lesson.vue:27
 msgid "Previous lesson"
 msgstr "Föregående lektion"
+
+#: frontend/src/utils/courseForm.ts:54
+#, python-brace-format
+msgid "Price must be a positive number for {0}."
+msgstr "Pris måste vara positivt tal för {0}."
 
 #. Label of a Tab Break field in DocType 'LMS Batch'
 #: lms/lms/doctype/lms_batch/lms_batch.json:283
@@ -8995,6 +9330,7 @@ msgstr "Program uppdaterad"
 #: frontend/src/components/ProgrammingExercises/ExerciseWorkspaceSkeleton.vue:61
 #: frontend/src/pages/Batches/components/Assessments.vue:237
 #: frontend/src/pages/Forms/AssessmentForm.vue:90
+#: frontend/src/utils/program.ts:56
 msgid "Programming Exercise"
 msgstr "Programmeringsövning"
 
@@ -9255,7 +9591,7 @@ msgstr "Frågor angivna för granskning"
 #: frontend/src/pages/Forms/AssessmentForm.vue:88
 #: frontend/src/pages/Forms/QuizForm.vue:1082
 #: frontend/src/pages/QuizPage.vue:52
-#: frontend/src/pages/QuizSubmissions.vue:206
+#: frontend/src/pages/QuizSubmissions.vue:206 frontend/src/utils/quiz.ts:45
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:31
 #: lms/lms/workspace/learning/learning.json:69
 msgid "Quiz"
@@ -9385,6 +9721,14 @@ msgstr "Bedömning"
 msgid "Rating cannot be 0"
 msgstr "Betyg kan inte vara 0"
 
+#: frontend/src/composables/raven/useMappingList.ts:121
+msgid "Raven channel recreated"
+msgstr "Raven kanal återskapades"
+
+#: frontend/src/composables/raven/useMappingList.ts:112
+msgid "Raven workspace recreated"
+msgstr "Raven arbetsyta återskapad"
+
 #: frontend/src/components/Notifications/NotificationPanel.vue:129
 msgid "Read"
 msgstr "Läsa"
@@ -9404,9 +9748,21 @@ msgstr "Läsbar endast på permlevel 1, så deltagare bedöms mot server sida oc
 msgid "Ready"
 msgstr "Klart"
 
+#: frontend/src/components/Enrollment/enrollment.ts:73
+msgid "Record payments"
+msgstr "Registrera betalningar"
+
 #: frontend/src/pages/DataImport/List.vue:214
 msgid "Records"
 msgstr "Register"
+
+#: frontend/src/composables/raven/useMappingList.ts:120
+msgid "Recreate channel"
+msgstr "Återskapa kanal"
+
+#: frontend/src/composables/raven/useMappingList.ts:111
+msgid "Recreate workspace"
+msgstr "Återskapa arbetsyta"
 
 #. Option for the 'Color' (Select) field in DocType 'LMS Course'
 #. Option for the 'Color' (Select) field in DocType 'LMS Lesson Note'
@@ -10293,17 +10649,31 @@ msgstr "Skicka kalenderinbjudan för utvärderingar"
 msgid "Send everyone in this batch a message, like a schedule change or a reminder before a live class."
 msgstr "Skicka alla i denna grupp meddelande, som schema förändring eller påminnelse innan realtid lektion."
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:246
+msgid "Sending"
+msgstr "Skickar"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:243
+msgid "Sending & Inbox"
+msgstr "Skicka & Inkorg"
+
 #: frontend/src/pages/Batches/BatchForm.vue:53
+#: frontend/src/utils/batchForm.ts:46
 msgid "Session End Time"
 msgstr "Session Sluttid"
 
 #: frontend/src/pages/Batches/BatchForm.vue:46
+#: frontend/src/utils/batchForm.ts:45
 msgid "Session Start Time"
 msgstr "Session Starttid"
 
 #: frontend/src/pages/Profile.vue:312
 msgid "Session refreshed successfully"
 msgstr "Sessionen uppdaterad"
+
+#: frontend/src/utils/evaluatorAvailability.ts:133
+msgid "Set both a start and an end time."
+msgstr "Ange både start och slut tid."
 
 #: lms/lms/api.py:1255
 msgid "Set both dates of the time off, or clear it."
@@ -10343,6 +10713,46 @@ msgstr "Ange Lösenord"
 msgid "Setting up"
 msgstr "Inställningar"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:172
+msgid "Setting up Frappe Mail requires you to have an API key and API Secret of your email account. Read more"
+msgstr "För att konfigurera Frappe Mail erfordras API Nyckel och API Hemlighet för e-postkonto. Läs mer om Frappe Mail"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:124
+msgid "Setting up GMail requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera GMail erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer om GMail"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:132
+msgid "Setting up Outlook requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera Outlook erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:140
+msgid "Setting up Sendgrid requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera Sendgrid erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:148
+msgid "Setting up SparkPost requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera SparkPost erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:156
+msgid "Setting up Yahoo requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera Yahoo erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:164
+msgid "Setting up Yandex requires you to enable two factor authentication\n"
+"\t\t  and app specific passwords. Read more"
+msgstr "För att konfigurera Yandex erfordras aktivering av tvåfaktorsautentisering\n"
+"\t\t  och appspecifika lösenord. Läs mer"
+
 #: frontend/src/components/Sidebar/AppSidebar.vue:644
 msgid "Setting up payment gateway"
 msgstr "Konfigurerar Betalningsport"
@@ -10380,10 +10790,12 @@ msgid "Share openings with the people who learn on your site, from internships t
 msgstr "Dela lediga tjänster med de personer som lär sig på din webbplats, från praktikplatser till heltidsroller."
 
 #: frontend/src/pages/Batches/BatchForm.vue:186
+#: frontend/src/utils/batchForm.ts:48
 msgid "Short Description"
 msgstr "Kort Beskrivning"
 
 #. Label of a Small Text field in DocType 'LMS Course'
+#: frontend/src/utils/courseForm.ts:38
 #: lms/lms/doctype/lms_course/lms_course.json:90
 msgid "Short Introduction"
 msgstr "Kort Introduktion"
@@ -10555,6 +10967,10 @@ msgstr "Sociala medier"
 msgid "Sold Out"
 msgstr "Slutsåld"
 
+#: frontend/src/utils/resource.ts:48
+msgid "Something went wrong. Please try again."
+msgstr "Något gick fel. Försök igen."
+
 #: frontend/src/pages/Courses/CourseDashboard.vue:185
 #: frontend/src/pages/Courses/CourseDashboard.vue:186
 msgid "Sort by"
@@ -10564,6 +10980,7 @@ msgstr "Sortera efter"
 #. Label of a Link field in DocType 'LMS Payment'
 #. Label of a Data field in DocType 'LMS Source'
 #. Label of a Data field in DocType 'LMS Video Watch Duration'
+#: frontend/src/components/Enrollment/enrollment.ts:190
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:60
 #: lms/lms/bulk_enrollment.py:82
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:55
@@ -10614,7 +11031,7 @@ msgstr "Start Datum:"
 #: frontend/src/pages/Lesson.vue:75 frontend/src/pages/SCORMChapter.vue:32
 #: lms/templates/emails/lms_course_interest.html:9
 msgid "Start Learning"
-msgstr "Börja lära dig"
+msgstr "Börja Undervisning"
 
 #: frontend/src/components/Assessment/AssessmentBlockPreview.vue:55
 #: frontend/src/components/Quiz.vue:277
@@ -10668,6 +11085,10 @@ msgstr "Starta inloggning igen från din Tid flik."
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:38
 msgid "Starter Code"
 msgstr "Startkod"
+
+#: frontend/src/components/Enrollment/enrollment.ts:198
+msgid "State"
+msgstr "Tillstånd"
 
 #: frontend/src/components/Settings/Transactions/AddressModal.vue:48
 #: frontend/src/pages/Billing.vue:131 frontend/src/pages/Billing.vue:140
@@ -10736,6 +11157,10 @@ msgstr "Stanna kvar på denna flik"
 msgid "Steps to publish"
 msgstr "Steg att publicera"
 
+#: frontend/src/utils/inline/Strikethrough.ts:6
+msgid "Strikethrough"
+msgstr "Genomstruken"
+
 #. Option for the 'Member Type' (Select) field in DocType 'LMS Enrollment'
 #: frontend/src/components/Enrollment/EnrollStudentTable.vue:17
 #: frontend/src/components/Modals/NewMemberModal.vue:48
@@ -10787,6 +11212,10 @@ msgstr "Deltagare kan inte boka utvärdering med denna utvärderare ännu."
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:127
 msgid "Students can't book an evaluation with you until you add hours."
 msgstr "Deltagare kan inte boka utvärdering hos dig förrän du har lagt till tider."
+
+#: frontend/src/components/Enrollment/enrollment.ts:80
+msgid "Students get the certificate and a payment is recorded for each."
+msgstr "Deltagare får intyg och betalning registreras för var och en."
 
 #. Description of the 'Enforce Lesson Completion' (Check) field in DocType 'LMS
 #. Course'
@@ -10927,6 +11356,10 @@ msgstr "Översikt"
 msgid "Sunday"
 msgstr "Söndag"
 
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:37
+msgid "Support / Sales"
+msgstr "Support / Försäljning"
+
 #: lms/lms/api.py:2359
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
@@ -10996,6 +11429,10 @@ msgstr "System"
 #: lms/lms/doctype/zoom_settings/zoom_settings.json:59
 msgid "System Manager"
 msgstr "System Ansvarig"
+
+#: frontend/src/utils/proctoring.ts:4
+msgid "Tab switch"
+msgstr "Flik växlare"
 
 #: frontend/src/pages/QuizSubmission.vue:438
 msgid "Tab switched"
@@ -11142,6 +11579,10 @@ msgstr "Intyg kan inte köpas separat på en betald kurs. Inaktivera intyg bryta
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue:185
 msgid "The code runner could not be loaded, so this exercise cannot be run."
 msgstr "Kod exekverare kunde inte laddas, så denna övning kan inte exekveras."
+
+#: frontend/src/pages/ProgrammingExercises/liveCode.ts:75
+msgid "The code runner did not answer within 20 seconds. It may be unreachable."
+msgstr "Kod exekverare svarade inte inom 20 sekunder. Den kan vara oåtkomlig."
 
 #: lms/lms/bulk_enrollment.py:137
 msgid "The common address"
@@ -11291,7 +11732,7 @@ msgstr "Det finns inga platser tillgängliga i denna grupp."
 #: frontend/src/components/Layouts/EmptyStateLayout.vue:46
 #, python-brace-format
 msgid "There are no {0} currently. Keep an eye out, fresh learning experiences are on the way!"
-msgstr "Det finns inga {0} för närvarande. Håll utkik, nya inlärningsupplevelser är på väg!"
+msgstr "Det finns inga {0} för närvarande. Håll utkik, nya undervisning upplevelser är på väg!"
 
 #: lms/templates/course_list.html:14
 #, python-brace-format
@@ -11396,6 +11837,10 @@ msgstr "Detta diagram är inte tillgängligt."
 msgid "This class has ended"
 msgstr "Denna lektion har avslutats"
 
+#: frontend/src/utils/unknownBlock.ts:24
+msgid "This content is not available"
+msgstr "Detta innehåll är inte tillgänglig"
+
 #: lms/lms/utils.py:3146
 msgid "This coupon has expired."
 msgstr "Denna kupong har gått ut."
@@ -11446,7 +11891,7 @@ msgstr "Denna diskussion laddades inte"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:42
 msgid "This helps us personalise your learning experience."
-msgstr "Detta hjälper oss att anpassa din inlärningsupplevelse."
+msgstr "Detta hjälper oss att anpassa din undervisning upplevelse."
 
 #. Description of the 'Meta Image' (Attach Image) field in DocType 'LMS
 #. Settings'
@@ -11695,6 +12140,7 @@ msgstr "Tidtabell Mall"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:136
 #: frontend/src/pages/Forms/LiveClassForm.vue:53
 #: frontend/src/pages/Forms/NewBatchForm.vue:52
+#: frontend/src/utils/batchForm.ts:47
 #: lms/lms/doctype/lms_batch/lms_batch.json:325
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:148
 #: lms/lms/doctype/lms_course/lms_course.json:299
@@ -11741,7 +12187,8 @@ msgstr "Tidpunkter:"
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:130
 #: frontend/src/pages/Forms/QuizForm.vue:246
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:280
-#: frontend/src/pages/Quizzes.vue:202
+#: frontend/src/pages/Quizzes.vue:202 frontend/src/utils/batchForm.ts:42
+#: frontend/src/utils/courseForm.ts:35
 #: lms/lms/doctype/course_chapter/course_chapter.json:38
 #: lms/lms/doctype/course_lesson/course_lesson.json:60
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:48
@@ -11852,6 +12299,10 @@ msgstr "Försök igen"
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:68
 msgid "Tuesday"
 msgstr "Tisdag"
+
+#: frontend/src/components/Enrollment/enrollment.ts:85
+msgid "Turn off to enroll without a payment record."
+msgstr "Inaktivera för att registrera utan betalning post."
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:265
 msgid "Turn on Google in Google Settings and add a client ID and secret. Until then, evaluations are booked without a calendar event or meeting link."
@@ -11973,6 +12424,10 @@ msgstr "Otillgänglig Från datum kan inte vara senare än Otillgänglig till da
 #: lms/lms/doctype/lms_course/lms_course.json:160
 msgid "Under Review"
 msgstr "Under Recension"
+
+#: frontend/src/utils/inline/Underline.ts:6
+msgid "Underline"
+msgstr "Understruken"
 
 #: lms/lms/api.py:164
 msgid "Unknown doctype"
@@ -12386,7 +12841,7 @@ msgstr "Visa alla {0}"
 #: frontend/src/pages/Home/Home.vue:14
 #, python-brace-format
 msgid "View learning streak: {0} days"
-msgstr "Visa inlärningssträcka: {0} dagar"
+msgstr "Visa undervisning dagsserie: {0} dagar"
 
 #: frontend/src/pages/MobileYou.vue:224
 msgid "View profile"
@@ -12483,7 +12938,7 @@ msgstr "Välkommen till {0}!"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:105
 msgid "What are you using today to manage learning?"
-msgstr "Vad använder ni idag för att hantera lärande?"
+msgstr "Vad använder ni idag för att hantera undervisning?"
 
 #: frontend/src/components/Settings/Badges/BadgeForm.vue:36
 msgid "What is this badge awarded for?"
@@ -12520,9 +12975,9 @@ msgstr "Var vill du börja?"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:80
 msgid "Where will you be using Frappe Learning?"
-msgstr "Var kommer du att använda Lärande?"
+msgstr "Var kommer du att använda Undervisning?"
 
-#: frontend/src/pages/QuizSubmission.vue:441
+#: frontend/src/pages/QuizSubmission.vue:441 frontend/src/utils/proctoring.ts:7
 msgid "Window focus lost"
 msgstr "Fönsterfokus förlorad"
 
@@ -12550,6 +13005,14 @@ msgstr "Arbete som deltagare lämnar in för dina uppgifter visas här, redo fö
 #: frontend/src/components/Settings/Raven/WorkspaceView.vue:82
 msgid "Workspace"
 msgstr "Arbetsyta"
+
+#: frontend/src/composables/raven/useWorkspaceGeneral.ts:167
+msgid "Workspace created"
+msgstr "Arbetsyta skapad"
+
+#: frontend/src/composables/raven/useMappingList.ts:109
+msgid "Workspace mapping deleted"
+msgstr "Arbetsyta mappning borttagen"
 
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:15
 msgid "Workspaces"
@@ -12811,7 +13274,7 @@ msgstr "Du kan inte registrera dig till opublicerad program."
 
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:122
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
-msgstr "Du kan inte registrera dig till denna kurs eftersom självlärande är inaktiverad. Vänligen kontakta Administratör."
+msgstr "Du kan inte registrera dig till denna kurs eftersom självundervisning är inaktiverad. Vänligen kontakta Administratör."
 
 #: lms/lms/api.py:3624
 msgid "You cannot enroll students in this course."
@@ -13108,7 +13571,7 @@ msgstr "Nu är du uppdaterad! Kom tillbaka senare för uppdateringar."
 
 #: lms/templates/emails/batch_start_reminder_recorded.html:6
 msgid "You're enrolled and all set! The course content is ready, so you can start learning right away and go at your own pace."
-msgstr "Du är registrerad och redo! Kurs innehåll är klart, så du kan börja lära direkt i din egen takt."
+msgstr "Du är registrerad och redo! Kurs innehåll är klart, så du kan börja undervisning direkt i din egen takt."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:695
 #, python-brace-format
@@ -13208,7 +13671,7 @@ msgstr "Din första kurs är ett steg bort"
 
 #: frontend/src/pages/Home/Streak.vue:49
 msgid "Your learning streak counts the number of days in a row you’ve kept up your learning, whether it’s a lesson, quiz, or assignment. Don’t worry, weekends don’t break your streak."
-msgstr "I din inlärning period räknas antal dagar i rad som du har fortsatt ditt lärande, oavsett om det är en lektion, frågesport eller uppgift. Oroa dig inte, helgerna bryter inte din period."
+msgstr "I din undervisning period räknas antal dagar i rad som du har fortsatt ditt undervisning, oavsett om det är en lektion, frågesport eller uppgift. Oroa dig inte, helgerna bryter inte din dagsserie."
 
 #: frontend/src/components/DiscussionReplies.vue:119
 msgid "Your reply"
@@ -13295,7 +13758,8 @@ msgstr "sökande"
 msgid "at {0} minutes"
 msgstr "om {0} minuter"
 
-#: frontend/src/components/Quiz.vue:160
+#: frontend/src/components/Quiz.vue:160 frontend/src/utils/quizSummary.ts:28
+#: frontend/src/utils/quizSummary.ts:34
 msgid "attempt"
 msgstr "försök"
 
@@ -13303,7 +13767,8 @@ msgstr "försök"
 msgid "attempted"
 msgstr "försökt"
 
-#: frontend/src/components/Quiz.vue:160
+#: frontend/src/components/Quiz.vue:160 frontend/src/utils/quizSummary.ts:28
+#: frontend/src/utils/quizSummary.ts:34
 msgid "attempts"
 msgstr "försök"
 
@@ -13370,7 +13835,7 @@ msgstr "dag sedan"
 
 #: frontend/src/pages/Home/Streak.vue:19
 msgid "day streak"
-msgstr "dag period"
+msgstr "dagsserie"
 
 #: frontend/src/pages/Home/Streak.vue:32 frontend/src/pages/Home/Streak.vue:40
 msgid "days"
@@ -13435,6 +13900,10 @@ msgstr "här"
 #: lms/templates/signup-form.html:27
 msgid "jane@example.com"
 msgstr "användare@bolag"
+
+#: frontend/src/components/Settings/EmailAccount/emailConfig.ts:44
+msgid "johndoe@example.com"
+msgstr "johndoe@example.com"
 
 #: frontend/src/pages/Courses/CourseOverview.vue:234
 msgid "lesson"
@@ -13521,15 +13990,32 @@ msgstr "övrigt"
 msgid "outputs must be a list"
 msgstr "utdata måste vara lista"
 
+#: frontend/src/utils/batchForm.ts:62 frontend/src/utils/batchForm.ts:66
+msgid "paid batches"
+msgstr "betalda grupper"
+
+#: frontend/src/utils/courseForm.ts:49
+msgid "paid certificates"
+msgstr "betalda certifikat"
+
+#: frontend/src/utils/courseForm.ts:49
+msgid "paid courses"
+msgstr "betalda kurser"
+
+#: frontend/src/utils/quizSummary.ts:18
+#, python-brace-format
+msgid "pass at {0}%"
+msgstr "godkänd vid {0}%"
+
 #: frontend/src/pages/LessonForm.vue:87
 msgid "private"
 msgstr "privat"
 
-#: frontend/src/components/Quiz.vue:747
+#: frontend/src/components/Quiz.vue:747 frontend/src/utils/quizSummary.ts:16
 msgid "question"
 msgstr "fråga"
 
-#: frontend/src/components/Quiz.vue:748
+#: frontend/src/components/Quiz.vue:748 frontend/src/utils/quizSummary.ts:16
 msgid "questions"
 msgstr "frågor"
 
@@ -13694,6 +14180,7 @@ msgid "{0} Your changes are not saved."
 msgstr "{0} Dina ändringar sparas inte."
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:509
+#: frontend/src/utils/peopleSummary.ts:12
 #, python-brace-format
 msgid "{0} and {1}"
 msgstr "{0} och {1}"
@@ -14002,14 +14489,30 @@ msgid "{0} start time"
 msgstr "{0} starttid"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:515
+#: frontend/src/components/Enrollment/enrollment.ts:369
 #, python-brace-format
 msgid "{0} students"
 msgstr "{0} deltagare"
+
+#: frontend/src/components/Enrollment/enrollment.ts:136
+#, python-brace-format
+msgid "{0} students could not be enrolled"
+msgstr "{0} deltagare kunde inte registreras"
+
+#: frontend/src/components/Enrollment/enrollment.ts:126
+#, python-brace-format
+msgid "{0} students enrolled"
+msgstr "{0} deltagare registrerade"
 
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:105
 #, python-brace-format
 msgid "{0} students selected"
 msgstr "{0} deltagare valda"
+
+#: frontend/src/components/Enrollment/enrollment.ts:131
+#, python-brace-format
+msgid "{0} students upgraded to certificate"
+msgstr "{0} deltagare har uppgraderats till intyg nivå"
 
 #: frontend/src/components/Modals/EvaluationModal.vue:207
 #, python-brace-format
@@ -14026,6 +14529,11 @@ msgstr "{0} fel"
 msgid "{0} {1} Jobs"
 msgstr "{0} {1} Jobb"
 
+#: frontend/src/utils/quizSummary.ts:32
+#, python-brace-format
+msgid "{0} {1} allowed"
+msgstr "{0} {1} tillåts"
+
 #: frontend/src/components/Assessment/AssessmentBlockPreview.vue:23
 #, python-brace-format
 msgid "{0} {1} could not be loaded."
@@ -14041,6 +14549,11 @@ msgstr "{0} {1} finns inte."
 msgid "{0} {1} does not exist. Choose an existing {0}."
 msgstr "{0} {1} finns inte. Välj befintlig {0}."
 
+#: frontend/src/utils/quizSummary.ts:26
+#, python-brace-format
+msgid "{0} {1} left"
+msgstr "{0} {1} kvar"
+
 #: frontend/src/pages/Lesson.vue:835
 #, python-brace-format, python-format
 msgid "{0}% completed"
@@ -14051,10 +14564,45 @@ msgstr "{0}% slutfört"
 msgid "{0}, row {1}"
 msgstr "{0}, rad {1}"
 
+#: frontend/src/utils/peopleSummary.ts:15
+#, python-brace-format
+msgid "{0}, {1} and others"
+msgstr "{0}, {1} och andra"
+
+#: frontend/src/utils/peopleSummary.ts:14
+#, python-brace-format
+msgid "{0}, {1} and {2}"
+msgstr "{0}, {1} och {2}"
+
+#: frontend/src/components/Enrollment/enrollment.ts:150
+#, python-brace-format
+msgid "{0}: {1}"
+msgstr "{0}: {1}"
+
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:181
 #, python-brace-format
 msgid "{0}: {1} cannot be changed from {2} to {3} after enrollment."
 msgstr "{0}: {1} kan inte ändras från {2} till {3} efter registrering."
+
+#: frontend/src/components/Enrollment/enrollment.ts:149
+#, python-brace-format
+msgid "{0}: {1}, and {2} more"
+msgstr "{0}: {1}, och {2} mer"
+
+#: frontend/src/utils/evaluatorAvailability.ts:123
+#, python-brace-format
+msgid "{0}h"
+msgstr "{0}h"
+
+#: frontend/src/utils/evaluatorAvailability.ts:125
+#, python-brace-format
+msgid "{0}h {1}m"
+msgstr "{0}tim {1}m"
+
+#: frontend/src/utils/evaluatorAvailability.ts:124
+#, python-brace-format
+msgid "{0}m"
+msgstr "{0}m"
 
 #: frontend/src/components/LockedLessonNotice.vue:28
 #: frontend/src/components/ProgrammingExercises/ExerciseTestCases.vue:47
