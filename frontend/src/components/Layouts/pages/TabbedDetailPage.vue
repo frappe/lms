@@ -47,7 +47,12 @@
 				     lands inside the trigger's `truncate` span, which clips a
 				     `display: block` icon mask onto its own line. -->
 				<template v-if="!isMobile || iconTabs" #tab-prefix="{ tab }">
-					<span class="size-4" :class="own(tab.data).icon" />
+					<span
+						class="size-4"
+						:class="own(tab.data).icon"
+						:title="iconTabs ? tabLabel(own(tab.data)) : undefined"
+						aria-hidden="true"
+					/>
 				</template>
 				<template #tab-label="{ tab }">
 					<span :class="iconTabs ? 'sr-only' : 'text-p-base'">{{
