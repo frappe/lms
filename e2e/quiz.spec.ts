@@ -187,11 +187,11 @@ test.describe("Quiz", () => {
 			await button(page, "Submit").click();
 			await submitQuiz;
 
-			// The result leads with a Passed or Failed badge, then the marks.
+			// The result leads with the verdict, and the ring shows the marks.
 			await expect(page.getByTestId("quiz-verdict")).toBeVisible({
 				timeout: 10000,
 			});
-			await expect(page.getByText(/of \d+ marks/)).toBeVisible();
+			await expect(page.getByText(/^of \d+ marks$/)).toBeVisible();
 		});
 
 		// LMS Quiz refuses to delete while a submission links to it
