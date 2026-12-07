@@ -306,11 +306,21 @@ def _answer_list(results: list) -> list[dict]:
 	answer is neither."""
 	return [
 		{
-			"question": html.unescape(strip_html_tags(cstr(row.get("question")))).strip(),
+			"question": _plain_question(row.get("question")),
 			"correct": bool(row.get("is_correct")) if cstr(row.get("answer")).strip() else None,
 		}
 		for row in results
 	]
+
+
+# A closing block tag or a line break ends a run of words.
+BLOCK_BREAK = re.compile(r"</(?:p|div|li|h[1-6]|pre|blockquote)>|<br\s*/?>", re.IGNORECASE)
+
+
+def _plain_question(question: str | None) -> str:
+	"""The question as one line of text, so paragraphs do not run into each other."""
+	text = strip_html_tags(BLOCK_BREAK.sub(" ", cstr(question)))
+	return " ".join(html.unescape(text).split())
 
 
 def _attach_answer_files(file_names: list[str], submission: str) -> None:

@@ -191,7 +191,7 @@ test.describe("Quiz", () => {
 			await expect(page.getByTestId("quiz-verdict")).toBeVisible({
 				timeout: 10000,
 			});
-			await expect(page.getByText(/^of \d+$/)).toBeVisible();
+			await expect(page.getByText(/^of \d+ marks$/)).toBeVisible();
 		});
 
 		// LMS Quiz refuses to delete while a submission links to it

@@ -27,7 +27,6 @@
 			>
 				{{ tag }}
 			</span>
-			<slot name="end" />
 		</span>
 		<span
 			v-if="$slots.explanation"

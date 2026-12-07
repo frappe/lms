@@ -645,7 +645,9 @@
 											quizSubmission.data.score
 										}}</span>
 										<span class="text-sm text-ink-gray-6">{{
-											__('of {0}').format(quizSubmission.data.score_out_of)
+											__('of {0} marks').format(
+												quizSubmission.data.score_out_of
+											)
 										}}</span>
 									</div>
 								</div>
@@ -681,19 +683,15 @@
 											/>
 										</div>
 										<div
-											class="relative h-5 text-sm tabular-nums"
+											class="flex flex-wrap justify-between gap-x-4 text-sm tabular-nums"
 											aria-hidden="true"
 										>
-											<span
-												class="absolute start-0 font-semibold text-ink-gray-9"
-												>{{ __('You {0}%').format(resultPercent) }}</span
-											>
-											<span
-												v-if="passMark"
-												class="absolute -translate-x-1/2 whitespace-nowrap text-ink-gray-6 rtl:translate-x-1/2"
-												:style="{ insetInlineStart: `${passLabelAt}%` }"
-												>{{ __('Pass {0}%').format(passMark) }}</span
-											>
+											<span class="font-semibold text-ink-gray-9">{{
+												__('You scored {0}%').format(resultPercent)
+											}}</span>
+											<span v-if="passMark" class="text-ink-gray-6">{{
+												__('Pass mark {0}%').format(passMark)
+											}}</span>
 										</div>
 									</div>
 									<div
@@ -821,7 +819,9 @@
 							:nextLocked="lessonNav.nextLocked"
 							:courseName="lessonNav.courseName"
 							:courseQuery="lessonNav.courseQuery"
+							routeless
 							@switch="lessonNav.go"
+							@course="lessonNav.toCourse"
 						/>
 					</div>
 				</div>
@@ -2057,8 +2057,6 @@ const resultPercent = computed(() =>
 	Math.round(quizSubmission.data?.percentage ?? 0)
 )
 const passMark = computed(() => Number(quiz.data?.passing_percentage) || 0)
-// The label sits under the tick, kept clear of "You" and inside the bar's end.
-const passLabelAt = computed(() => Math.min(Math.max(passMark.value, 25), 88))
 const resultTone = computed(() =>
 	passed.value ? 'text-ink-green-6' : 'text-ink-amber-5'
 )

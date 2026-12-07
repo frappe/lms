@@ -16,4 +16,5 @@ export const lessonNav = reactive({
 	courseName: '',
 	courseQuery: undefined as LocationQueryRaw | undefined,
 	go: (_direction: Direction): void => {},
+	toCourse: (): void => {},
 })

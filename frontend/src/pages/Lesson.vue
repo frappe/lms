@@ -1733,6 +1733,12 @@ watchEffect(() => {
 		courseName: props.courseName,
 		courseQuery: previewQuery.value,
 		go: switchLesson,
+		toCourse: () =>
+			router.push({
+				name: 'CourseDetail',
+				params: { courseName: props.courseName },
+				query: previewQuery.value,
+			}),
 	})
 })
 </script>

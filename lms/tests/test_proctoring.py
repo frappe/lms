@@ -446,6 +446,12 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 	# The result screen lists each question of the attempt with how it went.
 	def test_it_lists_each_question_and_how_it_went(self):
 		frappe.db.set_value("LMS Quiz", self.quiz.name, "show_answers", 1)
+		frappe.db.set_value(
+			"LMS Quiz Question",
+			{"parent": self.quiz.name, "question": self.question.name},
+			"question_detail",
+			"<p>Read it.</p><p>A &amp; B?</p>",
+		)
 		for answer, expected in ((["Correct"], True), (["Wrong"], False), ([""], None)):
 			with self.subTest(answer=answer):
 				result = submit_quiz(
@@ -455,7 +461,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 				self.assertEqual(len(result["answers"]), 1)
 				self.assertIs(result["answers"][0]["correct"], expected)
 				self.assertTrue(result["answers"][0]["question"])
-				self.assertNotIn("<", result["answers"][0]["question"])
+				self.assertEqual(result["answers"][0]["question"], "Read it. A & B?")
 
 	# A quiz that hides answers does not say which questions were right either.
 	def test_it_lists_no_questions_when_the_quiz_hides_answers(self):
