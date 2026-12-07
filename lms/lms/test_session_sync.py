@@ -4,6 +4,7 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
 from lms.lms.ai import conversation, openings
 from lms.lms.test_helpers import BaseTestUtils
@@ -14,11 +15,44 @@ class TestSessionSync(BaseTestUtils):
 
 	def test_an_opening_still_being_written_is_not_synced(self):
 		with (
-			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(frappe.db, "get_value", return_value=now_datetime()),
+			patch.object(conversation, "sync_session") as sync,
 			patch.object(conversation, "transcript") as transcript,
 		):
 			self.assertIsNone(conversation.opening("some-session"))
+		sync.assert_not_called()
 		transcript.assert_not_called()
+
+	# Guards a slow Start: a run that ended without telling this site stayed open for minutes.
+	def test_an_opening_open_past_a_few_seconds_is_synced_once(self):
+		started = add_to_date(now_datetime(), seconds=-conversation.OPENING_STALLED_AFTER - 1)
+		frappe.cache.delete_value(frappe.cache.make_key("lms:opening-sync:stalled-session"), make_keys=False)
+		with (
+			patch.object(frappe.db, "get_value", return_value=started),
+			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(conversation, "sync_session") as sync,
+		):
+			self.assertIsNone(conversation.opening("stalled-session"))
+			self.assertIsNone(conversation.opening("stalled-session"))
+		sync.assert_called_once_with("stalled-session")
+
+	# Guards a second session per Start: a poll that lands after Start took the session opened another.
+	def test_a_poll_never_opens_a_session(self):
+		with patch.object(openings, "_waiting", return_value=False):
+			self.assertIsNone(openings.waiting("enrollment-x", "lesson-x"))
+
+	def test_start_takes_a_session_the_cache_lost(self):
+		with (
+			patch.object(frappe.cache, "get_value", return_value=None),
+			patch.object(openings, "_unused_session", return_value="left-session") as unused,
+		):
+			self.assertEqual(openings.take("enrollment-x", "lesson-x", "agent", "Title", []), "left-session")
+		unused.assert_called_once_with("agent", "Title", [])
+
+	def test_a_session_opened_before_a_reset_is_not_taken(self):
+		old_brief = 'BRIEF\n{"their_situations": ["A colleague stared at them."]}'
+		self.assertEqual(openings._brief_situations(old_brief), ["A colleague stared at them."])
+		self.assertNotEqual(openings._brief_situations(old_brief), [])
 
 	def test_a_sync_that_finds_the_session_changed_tries_again(self):
 		session = MagicMock()

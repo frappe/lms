@@ -11,8 +11,8 @@ const AI = 'lms.lms.ai.api.'
 
 /** What a lesson with Lumi, a scenario or a role-play asks the server, by the lesson's name. */
 export const lessonApi = {
-	prepare: (lesson: string) =>
-		call(`${AI}prepare_lesson_conversation`, { lesson }),
+	prepare: (lesson: string, poll = false) =>
+		call(`${AI}prepare_lesson_conversation`, { lesson, poll: poll ? 1 : 0 }),
 	startTeaching: (lesson: string): Promise<string> =>
 		call(`${AI}start_lesson_teaching`, { lesson }),
 	recordMoment: (lesson: string, moment: Moment) =>

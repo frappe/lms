@@ -182,12 +182,16 @@ def submit_scenario(lesson: str, choice: int) -> dict:
 	return result | {"course": refresh_enrollment(enrollment.name)}
 
 
-def prepare_conversation(lesson: str) -> dict:
-	"""Open the lesson with Lumi or the role-play while the learner reads its start screen."""
+def prepare_conversation(lesson: str, poll: bool = False) -> dict:
+	"""Open the lesson with Lumi or the role-play while the learner reads its start screen. A poll
+	only reads: one that lands after Start took the session must not open another."""
 	course, kind, data = _lesson(lesson)
 	if kind not in ("lumi", "roleplay"):
 		frappe.throw(_("Only a lesson with Lumi or a role-play starts a conversation."))
 	enrollment = get_enrollment(course)
+	if poll:
+		name = openings.waiting(enrollment.name, lesson)
+		return {"opening": conversation.opening(name) if name else None, "taken": not name}
 	opener = _open_tutor if kind == "lumi" else _open_roleplay
 	name = openings.prepared(enrollment.name, lesson, lambda: opener(enrollment, lesson, data))
 	return {"opening": conversation.opening(name)}
@@ -198,7 +202,11 @@ def start_teaching(lesson: str) -> str:
 	_require_kind(kind, "lumi")
 	enrollment = get_enrollment(course)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
-	session = openings.take(enrollment.name, lesson) or _open_tutor(enrollment, lesson, data).name
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	session = (
+		openings.take(enrollment.name, lesson, setup.TUTOR, title, situations.recall(enrollment))
+		or _open_tutor(enrollment, lesson, data).name
+	)
 	telemetry.ai_lesson_started(enrollment, "lumi")
 	# A lesson left before it was finished counts for nothing: the new conversation starts clean,
 	# key ideas unticked. A finished lesson taken again stays finished.
@@ -215,7 +223,11 @@ def start_roleplay(lesson: str) -> str:
 	course, kind, data = _lesson(lesson)
 	_require_kind(kind, "roleplay")
 	enrollment = get_enrollment(course)
-	session = openings.take(enrollment.name, lesson) or _open_roleplay(enrollment, lesson, data).name
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	session = (
+		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, situations.recall(enrollment))
+		or _open_roleplay(enrollment, lesson, data).name
+	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
 	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
 	# over and walking away cannot take a low score out of the course score.

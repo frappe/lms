@@ -4,9 +4,11 @@ Opening a session and having the model write its first reply takes seconds. A le
 role-play each show a screen with a Start button first, so the page asks for the conversation
 when that screen shows, and Start takes the session whose opening is already written."""
 
+import json
 from collections.abc import Callable
 
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
 # A screen left open longer than this gets a fresh opening, so the brief stays current.
 WAITING_FOR = 30 * 60
@@ -35,12 +37,55 @@ def prepared(assignment: str, index: int, open_session: Callable) -> str:
 	return name
 
 
-def take(assignment: str, index: int) -> str | None:
-	"""The waiting session, once: a second Start opens a new conversation."""
+def waiting(assignment: str, index: int) -> str | None:
+	"""The session waiting for this step, if there is one; never opens one."""
+	name = frappe.cache.get_value(_key(assignment, index))
+	return name if _waiting(name) else None
+
+
+def take(assignment: str, index: int, agent: str, title: str, situations: list[str]) -> str | None:
+	"""The waiting session, once: a second Start opens a new conversation. `situations` are those
+	the brief would carry now, so a session opened before a reset is never taken."""
 	key = _key(assignment, index)
 	name = frappe.cache.get_value(key)
 	frappe.cache.delete_value(key)
-	return name if _waiting(name) else None
+	if _waiting(name):
+		return name
+	if name := _unused_session(agent, title, situations):
+		frappe.logger("lms").info(f"opening for {assignment} missed the cache; reused {name}")
+	return name
+
+
+def _unused_session(agent: str, title: str, situations: list[str]) -> str | None:
+	"""A session opened for this step that the cache lost: the learner's newest one for it that
+	holds only its brief, that no lesson has taken, and whose brief recalls what they told Lumi
+	now and nothing they told her before a reset."""
+	since = add_to_date(now_datetime(), seconds=-WAITING_FOR)
+	for name in frappe.get_all(
+		"Flow Session",
+		filters={"owner": frappe.session.user, "agent": agent, "title": title, "creation": (">", since)},
+		pluck="name",
+		order_by="creation desc",
+		limit=3,
+	):
+		if frappe.db.exists("LMS Lesson Evidence", {"flow_session": name}):
+			continue
+		briefs = frappe.get_all(
+			"Flow Session Message", filters={"parent": name, "role": "user"}, pluck="content", limit=2
+		)
+		if len(briefs) == 1 and _brief_situations(briefs[0]) == situations:
+			return name
+	return None
+
+
+def _brief_situations(brief: str | None) -> list[str] | None:
+	try:
+		data = json.loads((brief or "").split("\n", 1)[1])
+	except (IndexError, ValueError):
+		return None
+	if not isinstance(data, dict):
+		return None
+	return data.get("their_situations", data.get("the_learners_own_situations"))
 
 
 def forget(assignment: str) -> None:

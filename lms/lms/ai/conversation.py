@@ -7,6 +7,7 @@ import time
 
 import frappe
 from frappe import _
+from frappe.utils import now_datetime, time_diff_in_seconds
 
 from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
@@ -117,13 +118,37 @@ def opening(session_name: str) -> str | None:
 	"""The first reply, once it is finished."""
 	# Asked every second while the opening is written: syncing then would race the flow server
 	# for the session's row on every poll, so wait for the run to end before reading anything.
-	if frappe.db.exists("Flow Run", {"session": session_name, "status": "Running"}):
-		return None
+	# A run still open after a few seconds may have ended without telling this site, so it is
+	# synced then, at most once every few seconds.
+	started = frappe.db.get_value("Flow Run", {"session": session_name, "status": "Running"}, "creation")
+	if started:
+		if not _sync_stalled(session_name, started):
+			return None
+		if frappe.db.exists("Flow Run", {"session": session_name, "status": "Running"}):
+			return None
 	turns = transcript(session_name)
 	replies = [turn["text"] for turn in turns if turn["speaker"] == "Character"]
 	if not replies:
 		return None
 	return one_question.check_turn(session_name).get(replies[-1].strip(), replies[-1])
+
+
+# How long an opening's run may stay open before its session is synced, and how often after.
+OPENING_STALLED_AFTER = 5
+OPENING_SYNC_EVERY = 3
+
+
+def _sync_stalled(session_name: str, started) -> bool:
+	"""Sync a session whose opening has run past the usual few seconds; whether it synced now."""
+	if time_diff_in_seconds(now_datetime(), started) < OPENING_STALLED_AFTER:
+		return False
+	key = frappe.cache.make_key(f"lms:opening-sync:{session_name}")
+	# nosemgrep: frappe-cache-breaks-multitenancy - make_key prefixes the site's db_name; set_value has no nx
+	if not frappe.cache.set(key, 1, nx=True, ex=OPENING_SYNC_EVERY):
+		return False
+	with owner.as_system():
+		sync_session(session_name)
+	return True
 
 
 ROLEPLAY_EXCHANGES = 4
