@@ -19,6 +19,7 @@ Dhruval7878
 FawazAlhafiz
 frappe-pr-bot
 harshpwctech
+kaulith
 MarvinKlein1508
 mergify[bot]
 Nagaraj-62
