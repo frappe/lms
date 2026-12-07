@@ -221,7 +221,7 @@
    "link_fieldname": "quiz"
   }
  ],
- "modified": "2026-12-01 15:10:00.000000",
+ "modified": "2026-12-07 18:36:09.231943",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Quiz",
@@ -266,8 +266,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "LMS Student",
-   "share": 1
+   "role": "LMS Student"
   },
   {
    "create": 1,

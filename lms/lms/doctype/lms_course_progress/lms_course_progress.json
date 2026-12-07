@@ -102,7 +102,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-07 18:36:09.231943",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course Progress",
@@ -126,8 +126,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "LMS Student",
-   "share": 1
+   "role": "LMS Student"
   },
   {
    "create": 1,

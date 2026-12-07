@@ -160,3 +160,4 @@ lms.patches.v2_0.set_submission_course_and_batch
 lms.patches.v2_0.revoke_learner_exercise_submission_writes
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Assignment Submission"])
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Enrollment", "LMS Certificate Request"])
+lms.patches.v2_0.revoke_learner_share

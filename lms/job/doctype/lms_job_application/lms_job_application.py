@@ -36,7 +36,14 @@ class LMSJobApplication(Document):
 		self.validate_against_committed_rows()
 		job_owner = frappe.get_value("Job Opportunity", self.job, "owner")
 		if job_owner:
-			frappe.share.add_docshare("LMS Job Application", self.name, job_owner, read=1)
+			# The applicant holds no share right; the poster reading applications is the point.
+			frappe.share.add_docshare(
+				"LMS Job Application",
+				self.name,
+				job_owner,
+				read=1,
+				flags={"ignore_share_permission": True},
+			)
 
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"

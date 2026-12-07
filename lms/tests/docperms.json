@@ -15,7 +15,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -76,7 +75,6 @@
 	"Function": {
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		]
@@ -84,7 +82,6 @@
 	"Industry": {
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		]
@@ -94,7 +91,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		]
@@ -128,7 +124,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -175,7 +170,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -316,7 +310,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -374,7 +367,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -438,7 +430,6 @@
 		"LMS Student#0#if_owner": [
 			"read",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -520,7 +511,6 @@
 		],
 		"LMS Student#0#if_owner": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -557,7 +547,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -588,7 +577,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -634,7 +622,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		]
@@ -694,7 +681,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -806,7 +792,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -843,7 +828,6 @@
 		],
 		"LMS Student#0#if_owner": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -906,7 +890,6 @@
 		],
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -935,7 +918,6 @@
 		],
 		"LMS Student#0#if_owner": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -958,7 +940,6 @@
 	"LMS Source": {
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		],
@@ -1003,7 +984,6 @@
 			"read",
 			"write",
 			"create",
-			"share",
 			"report",
 			"export"
 		],
@@ -1040,7 +1020,6 @@
 	"User Skill": {
 		"LMS Student#0": [
 			"read",
-			"share",
 			"report",
 			"export"
 		]

@@ -63,6 +63,16 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 				doctype="Note", name=note.name, recipients="someone@example.org", content="x", send_email=1
 			)
 
+	def test_a_learner_shares_nothing(self):
+		"""A share hands read, and `email` with it, past every permission hook."""
+		from frappe.modules.utils import get_module_list
+
+		frappe.set_user(LEARNER)
+		modules = get_module_list("lms")
+		for doctype in frappe.get_all("DocType", {"module": ("in", modules), "istable": 0}, pluck="name"):
+			with self.subTest(doctype=doctype):
+				self.assertFalse(frappe.has_permission(doctype, "share"))
+
 	def test_a_learner_finds_only_themselves_among_users(self):
 		frappe.set_user(LEARNER)
 		self.assertEqual(frappe.get_list("User", pluck="name"), [LEARNER])

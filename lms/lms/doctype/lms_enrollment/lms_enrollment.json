@@ -239,7 +239,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-07 18:36:09.231943",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",
@@ -266,7 +266,6 @@
    "report": 1,
    "role": "LMS Student",
    "select": 1,
-   "share": 1,
    "write": 1
   },
   {
