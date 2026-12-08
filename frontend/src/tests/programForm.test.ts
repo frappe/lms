@@ -132,6 +132,12 @@ vi.mock('@/utils', () => ({
 	sanitizeHTML: (value: string) => value,
 	openSettings: vi.fn(),
 }))
+vi.mock('@/utils/userNames', () => ({
+	getUserDetails: async (users: string[]) =>
+		Object.fromEntries(
+			users.map((user) => [user, { full_name: user, email: user }])
+		),
+}))
 vi.mock('vuedraggable', () => ({
 	default: defineComponent({
 		name: 'Draggable',
