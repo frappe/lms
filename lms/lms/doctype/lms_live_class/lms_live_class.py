@@ -249,13 +249,13 @@ def add_event_participants(event, users):
 		).insert(ignore_permissions=True)
 
 
-def invite_to_event(event, emails):
+def invite_to_event(event, users):
 	"""Add guests and save the event, so Frappe pushes them to Google, which sends
 	their invites. Adding the rows alone never reaches Google."""
-	emails = list(emails)
-	if not emails:
+	users = list(users)
+	if not users:
 		return
-	add_event_participants(event, emails)
+	add_event_participants(event, users)
 	event.reload()
 	# nosemgrep: lms-unjustified-ignore-permissions - the private event belongs to its creator; a self-enrolling learner's save only pushes the guest list
 	event.save(ignore_permissions=True)
@@ -283,11 +283,11 @@ def hide_guest_list(event, calendar) -> bool:
 	return True
 
 
-def invite_learners(event, emails) -> bool:
+def invite_learners(event, users) -> bool:
 	"""Returns whether Google took the invites."""
 	frappe.db.savepoint("invite_learners")
 	try:
-		invite_to_event(event, emails)
+		invite_to_event(event, users)
 	except Exception:
 		# Drop the guest rows too, or the learners would look invited and never be
 		# retried.
