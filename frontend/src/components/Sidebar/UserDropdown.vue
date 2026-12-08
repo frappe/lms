@@ -277,7 +277,7 @@ const clearDemoDataConfirmation = () => {
 }
 
 const clearDemoData = (close) =>
-	call('lms.lms.api.clear_demo_data')
+	call('lms.lms.onboarding.clear_demo_data')
 		.then(() => {
 			window.location.href = '/lms'
 			toast.success(__('Demo data cleared successfully'))

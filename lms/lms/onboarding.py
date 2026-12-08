@@ -150,3 +150,14 @@ def capture_user_persona(responses: str) -> dict:
 	if (response.get("message") or {}).get("name"):
 		frappe.db.set_single_value("LMS Settings", "persona_captured", True)
 	return response
+
+
+@frappe.whitelist(methods=["POST"])
+def clear_demo_data() -> None:
+	"""Remove the example course, batch and sample learners setup created. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+	if not frappe.db.get_single_value("LMS Settings", "demo_data_present"):
+		frappe.throw(_("This site has no demo data to clear."))
+	from lms.demo.demo_data import clear_demo_data as clear
+
+	clear()

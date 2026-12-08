@@ -7,7 +7,7 @@ import frappe
 
 from lms.demo import phishing
 from lms.demo.demo_data import clear_demo_data, create_demo_data
-from lms.lms import api
+from lms.lms import onboarding
 from lms.lms.ai import learner
 from lms.lms.ai.tools import GoalPlan
 from lms.lms.telemetry import demo_batch, demo_course
@@ -115,7 +115,7 @@ class TestDemoData(BaseTestUtils):
 		"""E-21"""
 		frappe.db.set_single_value("LMS Settings", "demo_data_present", 0)
 		with self.assertRaises(frappe.ValidationError):
-			api.clear_demo_data()
+			onboarding.clear_demo_data()
 
 	def _real_batch_with_the_demo_title(self):
 		instructor = self._create_user(
