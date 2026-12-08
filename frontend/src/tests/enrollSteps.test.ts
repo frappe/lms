@@ -240,7 +240,7 @@ const studentRow = (
 ): StudentRow => ({
 	member,
 	name: member,
-	email: member,
+	username: member,
 	image: null,
 	payment: '₹100.00 · Website',
 	billing: '—',

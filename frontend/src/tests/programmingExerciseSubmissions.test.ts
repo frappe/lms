@@ -78,6 +78,7 @@ const makeRouter = (): Router =>
 
 const mountPage = async (userData: {
 	name?: string
+	username?: string
 	is_instructor?: boolean
 	is_moderator?: boolean
 	is_evaluator?: boolean
