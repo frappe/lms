@@ -80,7 +80,6 @@ from lms.lms.utils import (
 	get_evaluator_by_username,
 	get_field_meta,
 	get_lms_route,
-	guest_access_required,
 	has_message,
 	hide_user_emails,
 	prepare_inline_images,
@@ -250,25 +249,6 @@ def get_payment_field_meta():
 			"member_consent",
 		],
 	)
-
-
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
-@guest_access_required(frappe._dict)
-def get_chart_details():
-	details = frappe._dict()
-	details.enrollments = frappe.db.count("LMS Enrollment")
-	details.courses = frappe.db.count(
-		"LMS Course",
-		{
-			"published": 1,
-			"upcoming": 0,
-		},
-	)
-	details.users = frappe.db.count("User", {"enabled": 1, "name": ["not in", ("Administrator", "Guest")]})
-	details.completions = frappe.db.count("LMS Enrollment", {"progress": ["like", "%100%"]})
-	details.certifications = frappe.db.count("LMS Certificate", {"published": 1})
-	return details
 
 
 def get_file_info(file_url):

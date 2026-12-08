@@ -7,9 +7,8 @@ import json
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import get_chart_details
+from lms.lms.statistics import get_chart_data, get_course_completion_data, get_totals
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_chart_data, get_course_completion_data
 
 STATISTICS_CHARTS = ("New Signups", "Course Enrollments", "Certification")
 
@@ -151,12 +150,12 @@ class TestChartDataAccess(BaseTestUtils):
 
 		self._as("Guest")
 		self.assertEqual(get_chart_data(chart_name="New Signups"), [])
-		self.assertFalse(get_chart_details())
+		self.assertFalse(get_totals())
 		self.assertEqual(get_course_completion_data(), [])
 
 		frappe.set_user(self.student)
 		self.assertTrue(get_chart_data(chart_name="New Signups"))
-		self.assertTrue(get_chart_details())
+		self.assertTrue(get_totals())
 		self.assertTrue(get_course_completion_data())
 
 	def test_a_longer_period_allows_a_longer_range(self):

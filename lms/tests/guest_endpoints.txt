@@ -3,7 +3,7 @@
 #
 # Baselining an entry is not a judgement that it is safe. Every entry below that
 # looked questionable on review -- serve_resource,
-# get_chart_details, get_chart_data, get_course_completion_data, get_batch_details,
+# get_totals (was get_chart_details), get_chart_data, get_course_completion_data, get_batch_details,
 # get_job_details, get_sidebar_settings -- already carries a finding in the
 # 2026-08-06 audit (apps/lms-security-audit.md). This file freezes the surface so a
 # NEW one cannot arrive unreviewed; it does not close the open ones.
@@ -11,20 +11,20 @@ lms.job.doctype.job_opportunity.job_opportunity.get_job_details
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count
 lms.lms.api.get_branding
-lms.lms.api.get_chart_details
 lms.lms.api.get_pwa_manifest
 lms.lms.doctype.course_lesson.course_lesson.serve_resource
 lms.lms.doctype.lms_settings.lms_settings.get_public_settings
 lms.lms.sidebar.get_sidebar_settings
+lms.lms.statistics.get_chart_data
+lms.lms.statistics.get_course_completion_data
+lms.lms.statistics.get_totals
 lms.lms.user.sign_up
 lms.lms.utils.get_batch_count
 lms.lms.utils.get_batch_categories
 lms.lms.utils.get_batch_courses
 lms.lms.utils.get_batch_details
 lms.lms.utils.get_batches
-lms.lms.utils.get_chart_data
 lms.lms.utils.get_course_categories
-lms.lms.utils.get_course_completion_data
 lms.lms.utils.get_course_count
 lms.lms.utils.get_course_details
 lms.lms.utils.get_course_outline

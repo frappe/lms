@@ -171,13 +171,15 @@ const breadcrumbs = computed(() => {
 })
 
 const chartDetails = createResource({
-	url: 'lms.lms.api.get_chart_details',
+	url: 'lms.lms.statistics.get_totals',
+	method: 'GET',
 	cache: ['statistics'],
 	auto: true,
 })
 
 const signupsChart = createResource({
-	url: 'lms.lms.utils.get_chart_data',
+	url: 'lms.lms.statistics.get_chart_data',
+	method: 'GET',
 	params: {
 		chart_name: 'New Signups',
 	},
@@ -185,7 +187,8 @@ const signupsChart = createResource({
 })
 
 const enrollmentChart = createResource({
-	url: 'lms.lms.utils.get_chart_data',
+	url: 'lms.lms.statistics.get_chart_data',
+	method: 'GET',
 	cache: ['enrollments'],
 	params: {
 		chart_name: 'Course Enrollments',
@@ -194,7 +197,8 @@ const enrollmentChart = createResource({
 })
 
 const certification = createResource({
-	url: 'lms.lms.utils.get_chart_data',
+	url: 'lms.lms.statistics.get_chart_data',
+	method: 'GET',
 	cache: ['certifications'],
 	params: {
 		chart_name: 'Certification',
@@ -203,7 +207,8 @@ const certification = createResource({
 })
 
 const courseCompletion = createResource({
-	url: 'lms.lms.utils.get_course_completion_data',
+	url: 'lms.lms.statistics.get_course_completion_data',
+	method: 'GET',
 	auto: true,
 	cache: ['courseCompletion'],
 })
