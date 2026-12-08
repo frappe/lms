@@ -70,7 +70,7 @@
 			</div>
 			<div
 				v-if="step.key === 'acknowledgement' && step.state === 'due'"
-				class="mb-2 me-1 ms-9 mt-1 flex flex-col gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-3.5"
+				class="mb-3 me-1 ms-9 mt-2.5 flex flex-col gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-3.5"
 			>
 				<p class="text-p-sm text-ink-gray-8">
 					{{
@@ -131,7 +131,7 @@
 			</button>
 			<div
 				v-if="rateOpen"
-				class="mb-2 me-1 ms-9 mt-1 flex flex-col gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-3.5"
+				class="mb-3 me-1 ms-9 mt-2.5 flex flex-col gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-3.5"
 			>
 				<Rating v-model="draft.rating" :label="__('Your rating')" />
 				<FormControl
