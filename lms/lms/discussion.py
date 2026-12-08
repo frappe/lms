@@ -69,7 +69,9 @@ class LMSDiscussionReply(DiscussionReply):
 	def validate(self) -> None:
 		# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
 		self.reply = sanitize_rich_text(self.reply)
-		super().validate()
+		# Released frappe's DiscussionReply has no validate.
+		if hasattr(super(), "validate"):
+			super().validate()
 		topic = get_topic(self.topic)
 		check_can_participate(
 			topic.reference_doctype if topic else None, topic.reference_docname if topic else None

@@ -81,7 +81,7 @@ class TestUserIdNotEmail(BaseTestUtils):
 		)
 		mail = self.sent_mail(lms_payment.send_mail, payment)
 		self.assertEqual(mail["recipients"], self.learner.email)
-		self.assertEqual(mail["cc"], [self.instructor.email])
+		self.assertEqual(mail["bcc"], [self.instructor.email])
 
 	def test_add_member_refuses_an_email_an_existing_user_holds(self):
 		frappe.set_user("frappe@example.com")

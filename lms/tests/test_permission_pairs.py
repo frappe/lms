@@ -17,6 +17,8 @@ from lms.lms.test_helpers import BaseTestUtils
 PAIR_EXEMPT = {
 	# File is a framework doctype; its list surface is governed by frappe core.
 	"File",
+	# The "*" hook (learner_access.has_permission) already hides each log from learners.
+	"Notification Log",
 	# The four doctypes carrying `authors` narrow write, delete and child-row create
 	# to the people named on the row and pass every read ptype straight through, so
 	# there is no read rule for a query condition to mirror. Read is wide on purpose
