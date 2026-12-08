@@ -4,8 +4,7 @@ import os
 import frappe
 from PIL import Image
 
-from lms.lms import api
-from lms.lms.api import get_pwa_manifest
+from lms.lms.branding import BUNDLED_PWA_ICONS, get_pwa_manifest
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -98,7 +97,7 @@ class TestPWAManifest(BaseTestUtils):
 
 		icons = [icon for icon in _manifest()["icons"] if icon["purpose"] == "any"]
 
-		self.assertEqual(icons, api.BUNDLED_PWA_ICONS)
+		self.assertEqual(icons, BUNDLED_PWA_ICONS)
 
 	def test_wide_app_logo_falls_back_to_the_bundled_icons(self):
 		"""A wordmark would have been the only "any" icon, stretched into a square."""

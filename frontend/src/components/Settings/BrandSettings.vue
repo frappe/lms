@@ -70,7 +70,7 @@ defineProps({
 })
 
 const branding = createResource({
-	url: 'lms.lms.api.get_branding',
+	url: 'lms.lms.branding.get_branding',
 	method: 'GET',
 	auto: true,
 	cache: 'brand',

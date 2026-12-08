@@ -155,7 +155,7 @@ class TestOnboarding(BaseTestUtils):
 	def test_branding_sends_a_logo_that_has_no_file(self):
 		"""Setup prefills the logo from get_branding, so a logo with no File row must come back
 		too, or saving the step would clear it."""
-		from lms.lms.api import get_branding
+		from lms.lms.branding import get_branding
 
 		asset = "/assets/lms/images/brand-test-logo.png"
 		frappe.db.set_single_value("Website Settings", {"banner_image": asset, "app_logo": asset})

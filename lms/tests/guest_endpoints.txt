@@ -10,8 +10,8 @@
 lms.job.doctype.job_opportunity.job_opportunity.get_job_details
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count
-lms.lms.api.get_branding
-lms.lms.api.get_pwa_manifest
+lms.lms.branding.get_branding
+lms.lms.branding.get_pwa_manifest
 lms.lms.catalog.get_batch_categories
 lms.lms.catalog.get_batch_count
 lms.lms.catalog.get_batches
