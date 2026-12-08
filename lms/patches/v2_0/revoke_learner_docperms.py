@@ -31,5 +31,6 @@ def execute():
 			copy = frappe.copy_doc(row)
 			copy.role = role
 			copy.insert(ignore_permissions=True)
-		row.delete(ignore_permissions=True)
+		# Custom DocPerm's `delete` checkbox shadows Document.delete.
+		frappe.delete_doc("Custom DocPerm", row.name, ignore_permissions=True)
 		frappe.clear_cache(doctype=row.parent)
