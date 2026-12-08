@@ -120,6 +120,8 @@ const form = recordForm({
 					),
 					type: 'link',
 					doctype: 'Course Evaluator',
+					query: 'lms.lms.user.search_user_ids',
+					titleOnly: true,
 					reqd: true,
 					onCreate: (_value, close) => openSettings('members', close),
 				},

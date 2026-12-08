@@ -3,7 +3,10 @@ import { mount } from '@vue/test-utils'
 import Link from '@/components/Controls/Link.vue'
 
 const { resources } = vi.hoisted(() => ({
-	resources: [] as { params?: Record<string, unknown> }[],
+	resources: [] as {
+		params?: Record<string, unknown>
+		transform?: (rows: Record<string, string>[]) => unknown
+	}[],
 }))
 
 vi.mock('frappe-ui', () => ({
@@ -15,8 +18,9 @@ vi.mock('frappe-ui', () => ({
 	},
 	Button: { template: '<button />' },
 	FormControl: { template: '<input />' },
-	createResource: () => {
+	createResource: ({ transform }: { transform?: () => unknown }) => {
 		const resource = {
+			transform,
 			data: [],
 			params: undefined as Record<string, unknown> | undefined,
 			update({ params }: { params: Record<string, unknown> }) {
@@ -51,5 +55,25 @@ describe('Link query', () => {
 		for (const resource of resources) {
 			expect(resource.params?.query).toBe(QUERY)
 		}
+	})
+
+	it('shows a user ID link by name and username alone', () => {
+		resources.length = 0
+		mount(Link, {
+			props: {
+				doctype: 'User',
+				query: 'lms.lms.user.search_user_ids',
+				titleOnly: true,
+			},
+			global: { mocks: { __: (s: string) => s } },
+		})
+		const row = {
+			value: 'ada@example.com',
+			label: 'ada@example.com',
+			description: 'Ada Lovelace, ada',
+		}
+		expect(resources[0].transform?.([row])).toEqual([
+			{ label: 'Ada Lovelace, ada', value: 'ada@example.com' },
+		])
 	})
 })

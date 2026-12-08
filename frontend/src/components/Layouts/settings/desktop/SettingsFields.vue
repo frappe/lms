@@ -273,6 +273,7 @@
 								:doctype="linkDoctype(field)"
 								:filters="field.filters"
 								:query="field.query"
+								:title-only="field.titleOnly"
 								:required="field.reqd"
 								:readonly="field.disabled"
 								:onCreate="createHandler(field)"

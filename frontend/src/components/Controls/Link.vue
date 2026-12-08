@@ -140,6 +140,11 @@ const props = withDefaults(
 		 * `description`. Swaps which shows bold, for this caller only.
 		 */
 		titleFirst?: boolean
+		/**
+		 * Show the description alone, never the record name: for a `query` such as
+		 * search_user_ids, whose record names are user IDs.
+		 */
+		titleOnly?: boolean
 	}>(),
 	{ inlineCreatePlaceholder: 'Enter...', align: 'start' }
 )
@@ -170,6 +175,8 @@ const value = computed<string>(() =>
 
 const searchTransform = (data: LinkOption[]): LinkOption[] =>
 	data.map((o) => {
+		if (props.titleOnly)
+			return { label: o.description || o.value, value: o.value }
 		const label = o.label || o.value
 		// Drop the description when it just repeats the label.
 		const hasDescription = o.description && o.description !== label
