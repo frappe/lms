@@ -114,7 +114,7 @@ class TestRevokeStaffUserReadPatch(BaseTestUtils):
 			with self.subTest(role=role):
 				frappe.set_user(user.name)
 				found = search_link("User", self.student.username)
-				self.assertIn(self.student.username, [row["value"] for row in found])
+				self.assertIn(self.student.name, [row["value"] for row in found])
 
 	def test_moderator_keeps_read(self):
 		"""Control: the patch leaves Moderator alone (security#681)."""

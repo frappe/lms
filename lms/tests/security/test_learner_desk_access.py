@@ -1,4 +1,5 @@
 import frappe
+from frappe.desk.form.assign_to import add as add_assignment
 from frappe.desk.search import search_link
 from frappe.tests import IntegrationTestCase
 
@@ -78,8 +79,7 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 	def test_a_learner_finds_only_themselves_among_users(self):
 		frappe.set_user(LEARNER)
 		self.assertEqual(frappe.get_list("User", pluck="name"), [LEARNER])
-		username = frappe.db.get_value("User", LEARNER, "username")
-		self.assertEqual([row["value"] for row in search_link("User", "desk-access")], [username])
+		self.assertEqual([row["value"] for row in search_link("User", "desk-access")], [LEARNER])
 
 	def test_staff_keep_what_desk_user_gives(self):
 		frappe.set_user(MODERATOR)
@@ -90,7 +90,7 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 
 class TestStaffUserSearch(BaseTestUtils):
 	"""Staff who may not read User find people by name or username, never by user ID or
-	email, and get usernames back; the User Link search and @mentions both."""
+	email. Desk stores user IDs, so the User Link search and @mentions return them."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -105,45 +105,57 @@ class TestStaffUserSearch(BaseTestUtils):
 	def identifiers(self) -> list[str]:
 		return [self.colleague.name, frappe.db.get_value("User", self.colleague.name, "email")]
 
-	def test_the_user_link_search_names_people_by_username(self):
-		frappe.set_user(self.creator.name)
+	def pick_colleague(self) -> str:
+		"""The value Desk saves after picking the colleague in a User Link field."""
 		rows = search_link("User", self.colleague.username)
 		self.assertEqual(
 			[(row["value"], row["description"]) for row in rows],
-			[(self.colleague.username, self.colleague.full_name)],
+			[(self.colleague.name, f"{self.colleague.full_name}, {self.colleague.username}")],
 		)
+		return rows[0]["value"]
+
+	def test_the_user_link_search_returns_user_ids_matched_by_name(self):
+		frappe.set_user(self.creator.name)
+		self.pick_colleague()
 		for identifier in self.identifiers():
 			with self.subTest(identifier=identifier):
 				self.assertEqual(search_link("User", identifier), [])
 
+	def test_a_picked_user_can_be_assigned_and_shared_with(self):
+		frappe.set_user(self.creator.name)
+		user = self.pick_colleague()
+		note = frappe.get_doc({"doctype": "Note", "title": "assign"}).insert()
+		add_assignment({"assign_to": [user], "doctype": "Note", "name": note.name})
+		frappe.share.add("Note", note.name, user, read=1, notify=0)
+		self.assertTrue(frappe.db.exists("ToDo", {"allocated_to": user, "reference_name": note.name}))
+		self.assertTrue(frappe.db.exists("DocShare", {"user": user, "share_name": note.name}))
+
+	def test_the_lms_pickers_still_get_usernames(self):
+		frappe.set_user(self.creator.name)
+		rows = search_link("User", self.colleague.username, query="lms.lms.user.search_users")
+		self.assertEqual([row["value"] for row in rows], [self.colleague.username])
+
+	def test_moderator_pickers_name_the_user_they_hold(self):
+		"""search_user_ids finds a held ID only for those who may read User, and a Course
+		Evaluator search lists evaluators only."""
+		query = "lms.lms.user.search_user_ids"
+		frappe.set_user(self._create_user_with_other_email("Mona", [Role.MODERATOR]).name)
+		self.assertEqual(
+			[row["value"] for row in search_link("User", self.colleague.name, query=query)],
+			[self.colleague.name],
+		)
+		self.assertEqual(search_link("Course Evaluator", self.colleague.username, query=query), [])
+
 	def test_a_system_manager_keeps_the_full_user_search(self):
 		self.assertIn(self.colleague.name, [row["value"] for row in search_link("User", self.colleague.name)])
 
-	def test_mentions_name_people_by_username(self):
+	def test_mentions_return_user_ids_matched_by_name(self):
 		frappe.set_user(self.creator.name)
 		mentions = get_names_for_mentions(self.colleague.first_name)
-		mention = next(row for row in mentions if row["id"] == self.colleague.username)
+		mention = next(row for row in mentions if row["id"] == self.colleague.name)
 		self.assertEqual(set(mention), {"id", "value", "link"})
 		for identifier in self.identifiers():
 			self.assertEqual(get_names_for_mentions(identifier), [])
-
-	def test_a_mention_by_username_notifies_the_user(self):
-		frappe.set_user(self.creator.name)
-		note = frappe.get_doc({"doctype": "Note", "title": "mention"}).insert(ignore_permissions=True)
-		frappe.get_doc(
-			{
-				"doctype": "Comment",
-				"comment_type": "Comment",
-				"reference_doctype": "Note",
-				"reference_name": note.name,
-				"content": f'<span class="mention" data-id="{self.colleague.username}">@Quill</span>',
-			}
-		).insert(ignore_permissions=True)
-		self.assertTrue(
-			frappe.db.exists(
-				"Notification Log", {"for_user": self.colleague.name, "document_name": note.name}
-			)
-		)
 
 
 class TestLearnersAreSystemUsers(IntegrationTestCase):

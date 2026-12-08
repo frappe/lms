@@ -4,8 +4,6 @@ import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
 from frappe.core.doctype.user.user import user_query as frappe_user_query
-from frappe.desk.notifications import extract_mentions, notify_mentions
-from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string
@@ -59,10 +57,26 @@ def user_query(
 	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
 ) -> list:
 	"""The User Link search (standard_queries). Frappe's, which matches and returns emails, only
-	for those who may read User anyway; everyone else searches by username."""
+	for those who may read User anyway; everyone else gets search_user_ids."""
 	if not frappe.only_has_select_perm("User"):
 		return frappe_user_query(doctype, txt, searchfield, start, page_len, filters)
-	return search_users(doctype, txt, searchfield, start, page_len, filters)
+	return search_user_ids(doctype, txt, searchfield, start, page_len, filters)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.validate_and_sanitize_search_inputs
+def search_user_ids(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
+) -> list[tuple[str, str, str]]:
+	"""Users as (user ID, full name, username), for Link fields that store user IDs: Desk's,
+	and the Moderator settings pickers. A Course Evaluator search lists evaluators only.
+	Matched as in get_users; those who may read User also find a user by exact ID, which is
+	how a picker shows the name of the user it holds."""
+	conditions = []
+	if doctype == "Course Evaluator":
+		conditions.append(["name", "in", frappe.get_all("Course Evaluator", pluck="name")])
+	exact_id = None if frappe.only_has_select_perm("User") else txt
+	return get_users(txt, start, page_len, ["name", "full_name", "username"], conditions, exact_id)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -70,17 +84,37 @@ def user_query(
 def search_users(
 	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
 ) -> list[tuple[str, str]]:
-	"""Users as (username, full name) for a Link picker, matched on the full name or username,
-	never on the user ID or email, which are the same on sites older than Frappe v17. `filters`
-	are ignored, as a filter on email would test an address. Learners find only themselves."""
-	conditions = [["enabled", "=", 1], ["username", "is", "set"], ["name", "not in", frappe.STANDARD_USERS]]
+	"""Users as (username, full name), for the LMS pickers, which hold usernames."""
+	return get_users(txt, start, page_len, ["username", "full_name"])
+
+
+def get_users(
+	txt: str,
+	start: int,
+	page_len: int,
+	fields: list[str],
+	conditions: list | None = None,
+	exact_id: str | None = None,
+) -> list[tuple]:
+	"""Enabled users matched on the full name or username, never on the user ID or email,
+	which are the same on sites older than Frappe v17. Link `filters` are ignored, as a
+	filter on email would test an address. Learners find only themselves."""
+	conditions = [
+		*(conditions or []),
+		["enabled", "=", 1],
+		["username", "is", "set"],
+		["name", "not in", frappe.STANDARD_USERS],
+	]
 	if Member().is_learner_only:
 		conditions.append(["name", "=", frappe.session.user])
+	or_filters = [["full_name", "like", f"%{txt}%"], ["username", "like", f"%{txt}%"]]
+	if exact_id:
+		or_filters.append(["name", "=", exact_id])
 	return frappe.get_all(
 		"User",
 		filters=conditions,
-		or_filters=[["full_name", "like", f"%{txt}%"], ["username", "like", f"%{txt}%"]],
-		fields=["username", "full_name"],
+		or_filters=or_filters,
+		fields=fields,
 		order_by="full_name asc",
 		limit_start=start,
 		limit_page_length=page_len,
@@ -88,8 +122,9 @@ def search_users(
 	)
 
 
-def get_mentions_by_username(search_term: str, page_length: int) -> list[dict]:
-	"""Frappe's @mention list, with each user named by username and without their email."""
+def search_mentions(search_term: str, page_length: int) -> list[dict]:
+	"""Frappe's @mention list, matched on the full name or username, without emails. The id is
+	the user ID, which Frappe's mention notifications need."""
 	users = frappe.get_all(
 		"User",
 		filters={
@@ -100,38 +135,18 @@ def get_mentions_by_username(search_term: str, page_length: int) -> list[dict]:
 			"name": ["not in", frappe.STANDARD_USERS],
 		},
 		or_filters=[["full_name", "like", f"%{search_term}%"], ["username", "like", f"%{search_term}%"]],
-		fields=["username", "full_name"],
+		fields=["name", "username", "full_name"],
 		order_by="full_name asc",
 		limit_page_length=page_length,
 	)
 	return [
 		{
-			"id": user.username,
+			"id": user.name,
 			"value": user.full_name or user.username,
 			"link": get_lms_route(f"user/{user.username}"),
 		}
 		for user in users
 	]
-
-
-def notify_username_mentions(doc: Document, method: str | None = None) -> None:
-	"""Comment after_insert: Frappe notifies only mentions named by user ID, so notify the users
-	mentioned by username (get_mentions_by_username) here."""
-	usernames = [mention for mention in extract_mentions(doc.content or "") if mention]
-	if not usernames:
-		return
-	users = frappe.get_all(
-		"User", {"username": ["in", usernames], "name": ["not in", usernames]}, pluck="name"
-	)
-	if users:
-		content = "".join(f'<span class="mention" data-id="{escape_html(user)}"></span>' for user in users)
-		notify_mentions(
-			doc.reference_doctype,
-			doc.reference_name,
-			content,
-			source_doctype=doc.doctype,
-			source_name=doc.name,
-		)
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
