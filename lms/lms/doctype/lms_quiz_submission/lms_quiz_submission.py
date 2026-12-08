@@ -114,9 +114,12 @@ class LMSQuizSubmission(Document):
 		# Counted after the insert, as a locking read so it sees attempts committed while
 		# this one queued. Counting first would lock the index gap another learner inserts
 		# into while that learner's count locks the same gap, deadlocking the two inserts.
+		# On the (member, quiz) index only: through the quiz index the count locks other
+		# learners' uncommitted rows of the same quiz, and two of them deadlock.
 		submission = frappe.qb.DocType(self.doctype)
 		current_user_submission_count = (
 			frappe.qb.from_(submission)
+			.force_index(MEMBER_QUIZ_INDEX)
 			.select(Count("*"))
 			.where((submission.member == self.member) & (submission.quiz == self.quiz))
 			.for_update()
@@ -196,6 +199,14 @@ class LMSQuizSubmission(Document):
 			)
 
 			make_notification_logs(notification, [self.member])
+
+
+# The attempt count locks the member's own rows through this index.
+MEMBER_QUIZ_INDEX = "member_quiz_index"
+
+
+def on_doctype_update() -> None:
+	frappe.db.add_index("LMS Quiz Submission", ["member", "quiz"], MEMBER_QUIZ_INDEX)
 
 
 class MaximumAttemptsExceededError(frappe.DuplicateEntryError):

@@ -105,10 +105,16 @@ class LMSQuizAttempt(Document):
 def get_open_attempt(
 	quiz: str, member: str | None = None, *, for_update: bool = False
 ) -> LMSQuizAttempt | None:
-	"""The member's open attempt at `quiz`. There is at most one: (quiz, member) is unique."""
-	name = frappe.db.get_value(
-		"LMS Quiz Attempt", {"quiz": quiz, "member": member or frappe.session.user}, for_update=for_update
-	)
+	"""The member's open attempt at `quiz`. There is at most one: (quiz, member) is unique.
+	`for_update` queues the member's own requests on their User row. A locking read on the
+	(quiz, member) index would gap-lock other learners' inserts into the same quiz."""
+	member = member or frappe.session.user
+	if for_update:
+		frappe.db.get_value("User", member, "name", for_update=True)
+	name = frappe.db.get_value("LMS Quiz Attempt", {"quiz": quiz, "member": member})
+	if name and for_update:
+		# By primary key, so it sees an attempt another request of this member just closed.
+		name = frappe.db.get_value("LMS Quiz Attempt", name, "name", for_update=True)
 	return frappe.get_doc("LMS Quiz Attempt", name) if name else None
 
 
