@@ -407,8 +407,53 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(entry["misses"], 1)
 		self.assertLessEqual(entry["sure_misses"], 1)
 
-	# Guards an exercise shown as right while its miss still counts, when Lumi names another idea.
-	def test_a_key_fix_under_the_wrong_idea_is_refused(self):
+	# Guards a slow retake: with no session waiting, Start built the brief to look for a lost one and
+	# again to open a new one, and each build searches the course material.
+	def test_start_builds_the_brief_once_when_no_session_waits(self):
+		self._as_learner()
+		with (
+			patch.object(course_learning.openings, "take", side_effect=lambda *args: args[-1]() and None),
+			patch.object(course_learning, "_tutor_brief", return_value="BRIEF") as brief,
+			patch.object(course_learning.conversation, "open_tutor") as open_tutor,
+			patch.object(course_learning, "_save_evidence"),
+			patch.object(course_learning.ideas, "forget_confirmations"),
+		):
+			open_tutor.return_value.name = "new-session"
+			self.assertEqual(course_learning.start_teaching(self.lessons["lumi"]), "new-session")
+		brief.assert_called_once()
+		self.assertEqual(open_tutor.call_args.args[-1], "BRIEF")
+
+	# Guards a key fix that names the wrong idea: it took back another exercise's miss.
+	def test_a_key_fix_takes_back_the_miss_of_its_own_exercise(self):
+		from frappe.flow.lib.tool import ToolContext
+
+		from lms.lms.ai import tools
+
+		headings = ("Know two ways out", "Stairs, never the lift", "Meet at the point")
+		points = {"points": [{"heading": heading} for heading in headings]}
+		course_learning.save_lesson_block(self.lessons["lumi"], None, points)
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False, None)
+		ideas.record_moment(evidence, 1, False, None)
+		ctx = ToolContext(session_id="key-fix-session", agent="lms/Learning Tutor", user=self.learner.name)
+
+		# The exercise was shown under idea 0; Lumi names idea 1.
+		with (
+			patch.object(tools, "_teaching_evidence", return_value=evidence),
+			patch.object(tools, "_moment_idea", return_value=0),
+		):
+			fixed = tools.my_key_was_wrong.func(moment="moment-1", idea=1, ctx=ctx)
+			# The exercise already shows as right, so a second call must not turn it wrong again.
+			again = tools.my_key_was_wrong.func(moment="moment-1", idea=1, ctx=ctx)
+
+		self.assertFalse(fixed.startswith(tools.NOT_FIXED))
+		self.assertFalse(again.startswith(tools.NOT_FIXED))
+		state = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))
+		self.assertEqual(state[0]["misses"], 0)
+		self.assertEqual(state[1]["misses"], 1)
+
+	# Guards an exercise shown as right while its miss still counts.
+	def test_a_key_fix_that_takes_back_nothing_is_refused(self):
 		from frappe.flow.lib.tool import ToolContext
 
 		from lms.lms.ai import tools
@@ -417,16 +462,33 @@ class TestCourseLearning(BaseTestUtils):
 		ideas.record_moment(evidence, 0, False, None)
 		ctx = ToolContext(session_id="key-fix-session", agent="lms/Learning Tutor", user=self.learner.name)
 
-		with patch.object(tools, "_teaching_evidence", return_value=evidence):
-			wrong_idea = tools.my_key_was_wrong.func(moment="moment-1", idea=1, ctx=ctx)
-			fixed = tools.my_key_was_wrong.func(moment="moment-1", idea=0, ctx=ctx)
-			again = tools.my_key_was_wrong.func(moment="moment-1", idea=0, ctx=ctx)
+		# The exercise's own call is not found, so the tutor's number is all there is.
+		with (
+			patch.object(tools, "_teaching_evidence", return_value=evidence),
+			patch.object(tools, "_moment_idea", return_value=None),
+		):
+			refused = tools.my_key_was_wrong.func(moment="moment-1", idea=1, ctx=ctx)
 
-		self.assertTrue(wrong_idea.startswith(tools.NOT_FIXED))
-		self.assertFalse(fixed.startswith(tools.NOT_FIXED))
-		# The exercise already shows as right, so a second call must not turn it wrong again.
-		self.assertFalse(again.startswith(tools.NOT_FIXED))
-		self.assertEqual(ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]["misses"], 0)
+		self.assertTrue(refused.startswith(tools.NOT_FIXED))
+		self.assertEqual(ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]["misses"], 1)
+
+	def test_the_idea_of_an_exercise_is_read_from_its_own_call(self):
+		from lms.lms.ai import tools
+
+		shown = {"moment": {"idea": 2, "kind": "order"}}
+		calls = [
+			{"id": "call-a", "function": {"name": "lms__begin_exercises", "arguments": "{}"}},
+			{"id": "call-b", "function": {"name": "lms__show_moment", "arguments": json.dumps(shown)}},
+			{"id": "call-c", "function": {"name": "lms__show_moment", "arguments": '{"moment": {}}'}},
+		]
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch.object(frappe, "get_doc"),
+			patch.object(frappe, "get_all", return_value=[json.dumps(calls)]),
+		):
+			self.assertEqual(tools._moment_idea("session-x", "call-b"), 2)
+			self.assertIsNone(tools._moment_idea("session-x", "call-c"))
+			self.assertIsNone(tools._moment_idea("session-x", "call-z"))
 
 	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
 		lesson = self.lessons["lumi"]

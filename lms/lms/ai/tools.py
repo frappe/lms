@@ -531,6 +531,10 @@ def my_key_was_wrong(
 	from lms.lms.ai.ideas import forgive_miss, miss_forgiven
 
 	evidence = _teaching_evidence(ctx)
+	# The miss was counted under the idea the exercise was shown with. Another number here would
+	# take back another exercise's miss, so the tutor's number is used only when that one is unknown.
+	shown_with = _moment_idea(ctx.session_id, moment)
+	idea = idea if shown_with is None else shown_with
 	if not (forgive_miss(evidence, idea, moment) or miss_forgiven(evidence, moment)):
 		# The page marks the exercise right unless the result starts with NOT_FIXED.
 		return NOT_FIXED + _(
@@ -671,6 +675,26 @@ def _learner_turns(session: str) -> int:
 
 	sync_with_retry(frappe.get_doc("Flow Session", session))
 	return max(frappe.db.count("Flow Session Message", {"parent": session, "role": "user"}) - 1, 0)
+
+
+def _moment_idea(session: str, moment: str) -> int | None:
+	"""The key idea an exercise was shown with, read from its own show_moment call."""
+	from frappe.flow.lib.session import sync_with_retry
+
+	sync_with_retry(frappe.get_doc("Flow Session", session))
+	for row in frappe.get_all(
+		"Flow Session Message",
+		filters={"parent": session, "role": "assistant", "tool_calls": ("like", f"%{moment}%")},
+		pluck="tool_calls",
+	):
+		for call in json.loads(row or "[]"):
+			if call.get("id") != moment:
+				continue
+			arguments = call.get("arguments") or call.get("function", {}).get("arguments") or {}
+			shown = frappe.parse_json(arguments).get("moment") or {}
+			idea = shown.get("idea") if isinstance(shown, dict) else None
+			return None if idea in (None, "") else cint(idea)
+	return None
 
 
 def _teaching_evidence(ctx: ToolContext) -> str:

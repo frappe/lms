@@ -7,6 +7,7 @@ as complete once its block has a result, through the same progress rows as any o
 course counts as passed once every lesson is complete and the course's own rules are met."""
 
 import json
+from functools import cache
 
 import frappe
 from frappe import _
@@ -202,9 +203,12 @@ def start_teaching(lesson: str) -> str:
 	_require_kind(kind, "lumi")
 	enrollment = get_enrollment(course)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	# Built once at most: a brief searches the course material, and Start needs it only when no
+	# session waits, first to look for one the cache lost and then to open a new one.
+	brief = cache(lambda: _tutor_brief(enrollment, lesson))
 	session = (
-		openings.take(enrollment.name, lesson, setup.TUTOR, title, lambda: _tutor_brief(enrollment, lesson))
-		or _open_tutor(enrollment, lesson, data).name
+		openings.take(enrollment.name, lesson, setup.TUTOR, title, brief)
+		or conversation.open_tutor(title, enrollment.member, brief()).name
 	)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
 	telemetry.ai_lesson_started(enrollment, "lumi")
@@ -224,11 +228,10 @@ def start_roleplay(lesson: str) -> str:
 	_require_kind(kind, "roleplay")
 	enrollment = get_enrollment(course)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	brief = cache(lambda: _roleplay_brief(enrollment, data))
 	session = (
-		openings.take(
-			enrollment.name, lesson, setup.ROLE_PLAY, title, lambda: _roleplay_brief(enrollment, data)
-		)
-		or _open_roleplay(enrollment, lesson, data).name
+		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, brief)
+		or conversation.learner_session(setup.ROLE_PLAY, title, enrollment.member, brief()).name
 	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
 	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
