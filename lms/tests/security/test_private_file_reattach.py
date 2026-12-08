@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.lms.api import save_job_opportunity
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import validate_image
 
@@ -179,28 +180,26 @@ class TestPrivateFileReattach(BaseTestUtils):
 
 	def _post_job(self, **values):
 		frappe.set_user(self.student)
-		job = frappe.get_doc(
-			{
-				"doctype": "Job Opportunity",
-				"job_title": f"Job {self.hash}",
-				"location": "Remote",
-				"type": "Full Time",
-				"description": "A job.",
-				"company_name": f"Company {self.hash}",
-				"company_website": "https://example.com",
-				"company_email_address": self.student,
-				"company_logo": "https://example.com/logo.png",
-				"country": frappe.db.get_value("Country", {}, "name"),
-				**values,
-			}
-		)
+		details = {
+			"job_title": f"Job {self.hash}",
+			"location": "Remote",
+			"type": "Full Time",
+			"description": "A job.",
+			"company_name": f"Company {self.hash}",
+			"company_website": "https://example.com",
+			"company_email_address": self.student,
+			"company_logo": "https://example.com/logo.png",
+			"country": frappe.db.get_value("Country", {}, "name"),
+			**values,
+		}
 		# The "New job alert" email is not under test, and premailer logs CSS
 		# warnings to stderr the first time it renders one.
 		try:
 			with patch("frappe.email.doctype.notification.notification.evaluate_alert"):
-				return job.insert()
+				name = save_job_opportunity("new", details)
 		finally:
 			frappe.set_user("Administrator")
+		return frappe.get_doc("Job Opportunity", name)
 
 	def _apply(self, resume):
 		job = self._post_job()

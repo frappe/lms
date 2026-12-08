@@ -40,6 +40,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_evaluation_attempts",
 	"lms.lms.api.get_evaluator_details",
 	"lms.lms.api.get_job_details",
+	"lms.lms.api.get_job_form",
+	"lms.lms.api.get_batch_live_classes",
 	"lms.lms.api.get_job_opportunities",
 	"lms.lms.api.get_job_opportunities_count",
 	"lms.lms.api.get_lesson_completion_stats",
@@ -73,6 +75,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.user.search_users",
 	"lms.lms.user.search_user_ids",
 	"lms.lms.user.user_query",
+	"lms.lms.doctype.lms_source.lms_source.search_sources",
 	"lms.lms.api.search_users_to_enroll",
 	# Redirects to the stored start link.
 	"lms.lms.api.start_live_class",

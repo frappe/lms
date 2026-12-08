@@ -5,7 +5,7 @@ import frappe
 import frappe.client
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import get_my_live_classes, start_live_class
+from lms.lms.api import get_batch_live_classes, get_my_live_classes, start_live_class
 from lms.lms.test_helpers import BaseTestUtils
 
 START_URL = "https://zoom.us/s/123?zak=host-only"
@@ -79,19 +79,21 @@ class TestLiveClassHostLink(BaseTestUtils):
 		self.assertEqual(classes[0].join_url, JOIN_URL)
 		self.assertIsNone(classes[0].start_url)
 
-	def test_a_learner_does_not_read_the_start_link_from_the_class(self):
-		document = self._document_as(self.student)
-		self.assertEqual(document.get("join_url"), JOIN_URL)
-		self.assertNotIn(START_URL, str(document))
+	def test_a_learner_reads_no_class_over_rest(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._document_as(self.student)
 
-	def test_a_learner_does_not_list_the_start_link(self):
-		# The batch page asks for start_url in its list, so the list must still load.
+	def test_a_learner_lists_the_class_without_the_start_link_or_a_user_id(self):
 		frappe.set_user(self.student.name)
-		rows = frappe.get_list(
-			"LMS Live Class", filters={"name": self.live_class}, fields=["name", "start_url"]
-		)
-		self.assertEqual([row.name for row in rows], [self.live_class])
+		rows = get_batch_live_classes({"batch_name": self.batch.name})
+		self.assertEqual([(row.name, row.join_url) for row in rows], [(self.live_class, JOIN_URL)])
 		self.assertNotIn(START_URL, str(rows))
+		self.assertFalse({"owner", "modified_by", "host"} & set(rows[0]))
+
+	def test_someone_outside_the_batch_lists_no_class(self):
+		outsider = self._create_user_with_other_email("Out", ["LMS Student"])
+		frappe.set_user(outsider.name)
+		self.assertEqual(get_batch_live_classes({"batch_name": self.batch.name}), [])
 
 	def test_a_learner_who_creates_courses_gets_only_the_join_link(self):
 		self.assertNotIn(START_URL, str(self._document_as(self.creator)))
