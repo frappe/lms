@@ -1,5 +1,10 @@
 {
 	"Course Chapter": {
+		"Batch Evaluator#0": [
+			"read",
+			"report",
+			"export"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -12,11 +17,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read",
-			"report",
-			"export"
 		],
 		"Moderator#0": [
 			"read",
@@ -44,6 +44,9 @@
 		]
 	},
 	"Course Lesson": {
+		"Batch Evaluator#0": [
+			"read"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -56,9 +59,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -75,21 +75,55 @@
 		]
 	},
 	"Function": {
-		"LMS Student#0": [
+		"Batch Evaluator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Course Creator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Moderator#0": [
 			"read",
 			"report",
 			"export"
 		]
 	},
 	"Industry": {
-		"LMS Student#0": [
+		"Batch Evaluator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Course Creator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Moderator#0": [
 			"read",
 			"report",
 			"export"
 		]
 	},
 	"Job Opportunity": {
-		"LMS Student#0#if_owner": [
+		"Batch Evaluator#0#if_owner": [
+			"read",
+			"write",
+			"create",
+			"report",
+			"export"
+		],
+		"Course Creator#0#if_owner": [
+			"read",
+			"write",
+			"create",
+			"report",
+			"export"
+		],
+		"Moderator#0#if_owner": [
 			"read",
 			"write",
 			"create",
@@ -123,11 +157,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read",
-			"report",
-			"export"
 		],
 		"Moderator#0": [
 			"read",
@@ -168,16 +197,6 @@
 			"read",
 			"write"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"report",
-			"export"
-		],
-		"LMS Student#1": [
-			"read"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -204,9 +223,6 @@
 		]
 	},
 	"LMS Badge Assignment": {
-		"LMS Student#0#if_owner": [
-			"read"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -233,9 +249,6 @@
 			"share",
 			"report",
 			"export"
-		],
-		"LMS Student#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -270,10 +283,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"create"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -291,13 +300,6 @@
 			"create",
 			"delete",
 			"share",
-			"report",
-			"export"
-		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
 			"report",
 			"export"
 		],
@@ -361,11 +363,6 @@
 			"read",
 			"write"
 		],
-		"LMS Student#0": [
-			"read",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -427,15 +424,6 @@
 			"read",
 			"write"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"create",
-			"report",
-			"export"
-		],
-		"LMS Student#1": [
-			"read"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -480,6 +468,9 @@
 		]
 	},
 	"LMS Course": {
+		"Batch Evaluator#0": [
+			"read"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -492,9 +483,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -521,11 +509,6 @@
 			"create",
 			"delete",
 			"share",
-			"report",
-			"export"
-		],
-		"LMS Student#0#if_owner": [
-			"read",
 			"report",
 			"export"
 		],
@@ -558,13 +541,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -586,16 +562,6 @@
 			"export"
 		],
 		"Course Creator#1": [
-			"read"
-		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"report",
-			"export"
-		],
-		"LMS Student#1": [
 			"read"
 		],
 		"Moderator#0": [
@@ -632,15 +598,6 @@
 			"export"
 		]
 	},
-	"LMS Job Application": {
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"report",
-			"export"
-		]
-	},
 	"LMS Lesson Evidence": {
 		"Moderator#0": [
 			"read",
@@ -653,14 +610,6 @@
 		]
 	},
 	"LMS Lesson Note": {
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -691,11 +640,6 @@
 			"create",
 			"delete",
 			"share",
-			"report",
-			"export"
-		],
-		"LMS Student#0": [
-			"read",
 			"report",
 			"export"
 		],
@@ -748,6 +692,9 @@
 		]
 	},
 	"LMS Program": {
+		"Batch Evaluator#0": [
+			"read"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -760,9 +707,6 @@
 		"Course Creator#1": [
 			"read",
 			"write"
-		],
-		"LMS Student#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -809,11 +753,6 @@
 			"read",
 			"write"
 		],
-		"LMS Student#0": [
-			"read",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -842,11 +781,6 @@
 			"write",
 			"delete",
 			"share",
-			"report",
-			"export"
-		],
-		"LMS Student#0#if_owner": [
-			"read",
 			"report",
 			"export"
 		],
@@ -907,11 +841,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0": [
-			"read",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -935,11 +864,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"share",
@@ -957,7 +881,12 @@
 		]
 	},
 	"LMS Source": {
-		"LMS Student#0": [
+		"Batch Evaluator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Course Creator#0": [
 			"read",
 			"report",
 			"export"
@@ -999,13 +928,6 @@
 			"report",
 			"export"
 		],
-		"LMS Student#0#if_owner": [
-			"read",
-			"write",
-			"create",
-			"report",
-			"export"
-		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -1037,7 +959,17 @@
 		]
 	},
 	"User Skill": {
-		"LMS Student#0": [
+		"Batch Evaluator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Course Creator#0": [
+			"read",
+			"report",
+			"export"
+		],
+		"Moderator#0": [
 			"read",
 			"report",
 			"export"

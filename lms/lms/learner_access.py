@@ -4,6 +4,24 @@ Learners are System Users, so they hold Desk User and its DocPerms on core docty
 (Event, Note, User, Dashboard...), land in Desk, can search Frappe's @mention list
 and get the daily event digest. That suits staff; here anyone who signs up gets it.
 Only accounts whose sole role is LMS Student lose anything.
+
+User IDs and Frappe v17
+-----------------------
+Before Frappe v17 (frappe/frappe#47933) a user's ID is their email, so any API that
+returns an ID returns an email. Rules until then:
+
+- Learners and guests hold no DocPerm on LMS doctypes. REST, Desk, frappe.client and
+  MCP would hand them `owner` and `modified_by` on every row, which no hook can hide.
+  LMS methods read for them through `can_read` / `get_readable_list` and return other
+  people as username, full name and image.
+- LMS screens and LMS searches name every user by username, full name and image, and
+  match on those only. Email and phone are for Moderators and System Managers.
+- Staff (Course Creator, Batch Evaluator) are invited team members and keep Desk:
+  user pickers, Assign To, Share and @mentions store and return IDs, so they see emails
+  there, as staff do in other Frappe apps.
+
+Once IDs are not emails, `grep -rn "v17:" lms` lists each place that can relax: learners
+may get read DocPerms back, and these methods may reduce to Frappe's own.
 """
 
 from functools import wraps
