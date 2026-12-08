@@ -1,16 +1,23 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
 
+from typing import TypedDict
+
 import frappe
 from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
-from frappe.utils import add_days, cint, flt, get_email_address, nowdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils import add_days, cint, get_email_address, nowdate
 from pypika import functions as fn
 
+from lms.lms.payments import Checkout, Kind, OrderSummary, get_billing_address
 from lms.lms.roles import get_email_addresses
 from lms.lms.student_view import batch_learners
-from lms.lms.utils import get_lms_route
+from lms.lms.utils import get_field_meta, get_lms_route
+
+BILLING_FIELDS = ["billing_name", "source", "gstin", "pan", "member_consent"]
+ADDRESS_META_FIELDS = ["address_line1", "address_line2", "city", "state", "country", "pincode", "phone"]
 
 
 class LMSPayment(Document):
@@ -60,6 +67,48 @@ class LMSPayment(Document):
 		if previous:
 			return not previous.source
 		return bool(self.flags.recorded_by_staff)
+
+
+class BillingDetails(TypedDict):
+	access: bool
+	message: str
+	address: dict | None
+	billing_field_meta: dict
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_billing_details(kind: Kind, name: str) -> BillingDetails:
+	"""Whether the caller may buy this course, batch or certificate now, with their saved billing address."""
+	checkout = Checkout(kind, name)
+	message = checkout.access_message if checkout.has_access else checkout.refusal
+	return {
+		"access": not message,
+		"message": message or "",
+		"address": get_billing_address(),
+		"billing_field_meta": {
+			**get_field_meta("LMS Payment", BILLING_FIELDS),
+			**get_field_meta("Address", ADDRESS_META_FIELDS),
+		},
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@rate_limit(limit=120, seconds=60 * 60)
+def get_order_summary(
+	kind: Kind, name: str, coupon: str | None = None, country: str | None = None
+) -> OrderSummary:
+	"""The caller's price for a course, batch or certificate on sale: country price, coupon and GST."""
+	checkout = Checkout(kind, name)
+	checkout.check_for_sale()
+	return checkout.get_summary(coupon, country)
+
+
+@frappe.whitelist(methods=["POST"])
+def checkout(kind: Kind, name: str, address: dict, coupon: str | None = None) -> str:
+	"""Buy a course, batch or certificate as the caller: the gateway URL, or where to go when nothing is due."""
+	return Checkout(kind, name).start(address, coupon)
 
 
 UNIQUE_PAYMENT_ID = "unique_payment_id"
@@ -221,7 +270,8 @@ def send_mail(payment):
 
 	frappe.sendmail(
 		recipients=get_email_address(payment.member),
-		cc=list(get_email_addresses(instructors)),
+		# Bcc: a learner must not see the instructors' addresses.
+		bcc=list(get_email_addresses(instructors)),
 		subject=subject,
 		template=template if not custom_template else None,
 		content=content if custom_template else None,

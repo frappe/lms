@@ -70,7 +70,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.search_users_to_enroll",
 	# Redirects to the stored start link.
 	"lms.lms.doctype.lms_live_class.lms_live_class.start_live_class",
-	"lms.lms.api.validate_billing_access",
 	# Redirects back to the MCP gateway, stores nothing.
 	"lms.lms.connector.return_to_connector",
 	# Course and batch dashboards: staff reads and file exports, nothing stored.
@@ -102,7 +101,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_quiz.lms_quiz.get_question_bank",
 	"lms.lms.doctype.lms_quiz.lms_quiz.get_question_meta",
 	"lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_violation_logs",
-	"lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission",
 	"lms.lms.embeds.get_embed_settings",
 	"lms.lms.onboarding.get_setup_state",
 	"lms.lms.people.get_people_details",
@@ -126,11 +124,32 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_discussion_replies",
 	"lms.lms.utils.get_lesson",
 	"lms.lms.utils.get_lesson_creation_details",
-	"lms.lms.utils.get_order_summary",
 	"lms.lms.utils.get_quiz_with_questions",
 	"lms.lms.utils.get_related_courses",
 	"lms.lms.utils.get_reviews",
 	"lms.raven_provider.get_raven_setup",
+	# A learner's own records, read through LMS instead of REST.
+	"lms.job.doctype.lms_job_application.lms_job_application.download_resume",
+	"lms.job.doctype.lms_job_application.lms_job_application.get_applications",
+	"lms.job.doctype.lms_job_application.lms_job_application.has_applied",
+	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission",
+	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_submission",
+	"lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback",
+	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations",
+	"lms.lms.doctype.lms_course_review.lms_course_review.get_own_review",
+	"lms.lms.doctype.lms_payment.lms_payment.get_billing_details",
+	"lms.lms.doctype.lms_payment.lms_payment.get_order_summary",
+	"lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes",
+	"lms.lms.doctype.lms_program.lms_program.get_program_details",
+	"lms.lms.doctype.lms_program.lms_program.get_programs",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission_count",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submissions",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise",
+	# Scores outputs, stores nothing.
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs",
+	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
 	# Courses built with AI and the home pages: reads. found_material and outcome_state also
 	# record the flow server's latest turns, which the caller cannot steer; source_file opens a
 	# cited document from a link, so it must stay a GET.
@@ -152,26 +171,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.home.admin_home",
 	"lms.lms.home.discover_home",
 	"lms.lms.home.my_learning_home",
-	# A learner's own records, read through LMS instead of REST.
-	"lms.job.doctype.lms_job_application.lms_job_application.download_resume",
-	"lms.job.doctype.lms_job_application.lms_job_application.get_applications",
-	"lms.job.doctype.lms_job_application.lms_job_application.has_applied",
-	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission",
-	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_submission",
-	"lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback",
-	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations",
-	"lms.lms.doctype.lms_course_review.lms_course_review.get_own_review",
-	"lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes",
-	"lms.lms.doctype.lms_program.lms_program.get_program_details",
-	"lms.lms.doctype.lms_program.lms_program.get_programs",
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission",
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission_count",
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submissions",
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise",
-	# Scores outputs, stores nothing.
-	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs",
-	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
 )
 
 # Writes on GET because something outside LMS makes the request.

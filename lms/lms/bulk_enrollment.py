@@ -357,6 +357,9 @@ def create_payment(
 	override: dict | None = None,
 ) -> str:
 	member = user.name
+	# Staff would otherwise record a payment that lets themselves in.
+	if member == frappe.session.user and not Member().is_moderator:
+		frappe.throw(_("You cannot record a payment for yourself."), frappe.PermissionError)
 	override = override or {}
 	values = {key: override.get(key, details.get(key)) for key in ("amount", "currency", "source")}
 	billing_name = override.get("billing_name", "").strip() or user.full_name or user.username

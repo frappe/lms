@@ -7,6 +7,7 @@ from frappe.utils import add_days, now_datetime, nowdate
 
 from lms.lms.doctype.lms_payment.lms_payment import is_batch_sold_out, send_payment_reminder
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import complete_enrollment
 
 
 class TestBatchSoldOut(BaseTestUtils):
@@ -118,3 +119,17 @@ class TestBatchSoldOut(BaseTestUtils):
 		payment = self.pending_payment(batch)
 		self.run_reminders()
 		self.assertEqual(self.reminders_to(payment.member), 0)
+
+	def test_a_payment_for_a_full_batch_enrolls_in_none_of_its_courses(self):
+		"""The payments app commits after logging a callback's error, so nothing may stay half-written."""
+		batch = self.make_batch(1)
+		self.enroll_learner(batch)
+		frappe.db.set_value("LMS Batch", batch, {"paid_batch": 1, "amount": 100, "currency": "INR"})
+		payment = self.pending_payment(batch)
+		payment.db_set("payment_received", 1)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "no seats"):
+			complete_enrollment(payment.name, "LMS Batch", batch)
+		self.assertFalse(
+			frappe.db.exists("LMS Enrollment", {"member": payment.member, "course": self.course})
+		)

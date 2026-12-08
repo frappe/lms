@@ -10,8 +10,8 @@ from frappe.utils import get_email_address
 from lms.lms.doctype.lms_payment.lms_payment import (
 	UNIQUE_PAYMENT_ID,
 	add_unique_payment_id_constraint,
+	checkout,
 )
-from lms.lms.payments import get_payment_link
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import complete_enrollment, update_coupon_redemption, update_payment_record
 from lms.tests.fixtures.gateway import record_gateway_request
@@ -182,13 +182,7 @@ class _CouponRedemptionFixtures:
 		self.addCleanup(patcher.__exit__, None, None, None)
 
 	def _checkout(self, coupon, address=None):
-		return get_payment_link(
-			doctype="LMS Course",
-			docname=self.course.name,
-			address=address or BILLING_ADDRESS,
-			payment_for_certificate=0,
-			coupon_code=coupon.code,
-		)
+		return checkout("course", self.course.name, address or BILLING_ADDRESS, coupon=coupon.code)
 
 	def _drop_unique_payment_id(self):
 		# Constant identifier, and the test puts the constraint back.

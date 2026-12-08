@@ -1,8 +1,8 @@
 import frappe
 
 from lms.lms.doctype.lms_certificate.lms_certificate import get_certified_participants
+from lms.lms.doctype.lms_payment.lms_payment import get_order_summary
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_order_summary
 
 
 class TestCertificationMemberNameFilter(BaseTestUtils):
@@ -45,8 +45,8 @@ class TestOrderSummaryForUnknownDocname(BaseTestUtils):
 
 	def test_unknown_course(self):
 		with self.assertRaises(frappe.DoesNotExistError):
-			get_order_summary("LMS Course", "no-such-course-at-all")
+			get_order_summary("course", "no-such-course-at-all")
 
 	def test_unknown_batch(self):
 		with self.assertRaises(frappe.DoesNotExistError):
-			get_order_summary("LMS Batch", "no-such-batch-at-all")
+			get_order_summary("batch", "no-such-batch-at-all")

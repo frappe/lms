@@ -1,11 +1,12 @@
 import unittest
+from unittest.mock import patch
 
 import frappe
 
 from lms.lms import payments as payments_module
-from lms.lms.payments import record_payment
+from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
+from lms.lms.payments import Checkout, clean_address
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_order_summary
 
 
 class FakeRazorpayController:
@@ -81,10 +82,10 @@ class TestPaymentLink(BaseTestUtils):
 		super().tearDown()
 
 	def _buy_course(self):
-		return payments_module.get_payment_link(
-			doctype="LMS Course",
-			docname=self.course.name,
-			address={
+		return checkout(
+			"course",
+			self.course.name,
+			{
 				"billing_name": "Test Buyer",
 				"address_line1": "1 Test Street",
 				"city": "Test City",
@@ -93,7 +94,6 @@ class TestPaymentLink(BaseTestUtils):
 				"source": "Website",
 				"member_consent": 1,
 			},
-			payment_for_certificate=0,
 		)
 
 	def test_lms_never_calls_create_order_itself(self):
@@ -130,49 +130,70 @@ class TestPaymentLink(BaseTestUtils):
 			frappe.db.get_value("LMS Payment", receipt, "payment_for_document"), self.course.name
 		)
 
-	def _buy_course_billed_to(self, billing_country, country):
+	def _buy_course_billed_to(self, billing_country, located_in=None):
 		original = frappe.db.get_single_value("LMS Settings", "apply_gst")
 		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
 		self.addCleanup(frappe.db.set_single_value, "LMS Settings", "apply_gst", original)
 
-		frappe.call(
-			payments_module.get_payment_link,
-			doctype="LMS Course",
-			docname=self.course.name,
-			address={
-				"billing_name": "Test Buyer",
-				"address_line1": "1 Test Street",
-				"city": "Test City",
-				"country": billing_country,
-				"source": "Website",
-				"member_consent": 1,
-			},
-			payment_for_certificate=0,
-			country=country,
-		)
+		with patch("lms.lms.payments.get_country_code", return_value=located_in):
+			checkout(
+				"course",
+				self.course.name,
+				{
+					"billing_name": "Test Buyer",
+					"address_line1": "1 Test Street",
+					"city": "Test City",
+					"country": billing_country,
+					"source": "Website",
+					"member_consent": 1,
+				},
+			)
 		return frappe.get_last_doc("LMS Payment", filters={"member": frappe.session.user})
 
-	def test_gst_follows_the_billing_address_not_the_country_argument(self):
-		payment = self._buy_course_billed_to("India", country="Nepal")
+	def test_gst_follows_the_billing_address(self):
+		payment = self._buy_course_billed_to("India")
 
 		self.assertEqual(self.controller.get_payment_url_calls[0]["amount"], 590)
 		self.assertEqual(payment.amount_with_gst, 590)
 
 	def test_no_gst_for_a_billing_address_outside_india(self):
-		payment = self._buy_course_billed_to("Nepal", country="India")
+		payment = self._buy_course_billed_to("Nepal")
 
 		self.assertEqual(self.controller.get_payment_url_calls[0]["amount"], 500)
 		self.assertEqual(payment.amount_with_gst, 0)
+
+	def test_gst_holds_for_a_buyer_in_india_who_names_another_country(self):
+		payment = self._buy_course_billed_to("Nepal", located_in="India")
+
+		self.assertEqual(self.controller.get_payment_url_calls[0]["amount"], 590)
+		self.assertEqual(payment.amount_with_gst, 590)
+
+	def test_the_address_keeps_only_billing_fields(self):
+		address = clean_address({"country": "India", "city": "Pune", "links": [{"link_doctype": "Customer"}]})
+		self.assertNotIn("links", address)
+		self.assertEqual(address.city, "Pune")
+
+	def test_checkout_refuses_what_is_not_for_sale(self):
+		"""A certificate of a course without a paid certificate, and an unpublished course."""
+		self.assertRaises(frappe.ValidationError, Checkout("certificate", self.course.name).check_for_sale)
+		self.course.db_set("published", 0)
+		self.addCleanup(self.course.db_set, "published", 1)
+		learner = self._create_user(
+			f"draft-buyer-{frappe.generate_hash(length=6)}@example.com", "Draft", "Buyer", ["LMS Student"]
+		)
+		frappe.set_user(learner.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaisesRegex(frappe.ValidationError, "not for sale"):
+			get_order_summary("course", self.course.name)
 
 	def test_a_checkout_without_a_billing_country_is_refused(self):
 		"""Without one the price would follow an older address and the GST the
 		profile, which can disagree."""
 		with self.assertRaises(frappe.ValidationError):
-			payments_module.get_payment_link(
-				doctype="LMS Course",
-				docname=self.course.name,
-				address={"billing_name": "Test Buyer", "address_line1": "1 Test Street", "city": "Test City"},
-				payment_for_certificate=0,
+			checkout(
+				"course",
+				self.course.name,
+				{"billing_name": "Test Buyer", "address_line1": "1 Test Street", "city": "Test City"},
 			)
 		self.assertEqual(self.controller.get_payment_url_calls, [])
 
@@ -200,7 +221,7 @@ class TestPaymentLink(BaseTestUtils):
 		frappe.set_user(buyer.name)
 		self.addCleanup(frappe.set_user, "Administrator")
 
-		summary = get_order_summary("LMS Course", self.course.name)
+		summary = get_order_summary("course", self.course.name)
 
 		self.assertEqual(summary.currency, "INR")
 		self.assertEqual(summary.gst_applied, 90)
@@ -283,9 +304,13 @@ class TestRecordPaymentAddress(BaseTestUtils):
 		).insert()
 		self.assertFalse(payment.address)
 
+	def _record_payment(self, address):
+		checkout = Checkout("course", self.course)
+		return checkout.record_payment(clean_address(address), checkout.get_summary(country="India"))
+
 	def test_checkout_still_saves_and_links_the_address(self):
 		self._as(self.student)
-		payment = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+		payment = self._record_payment(self._address())
 		self.assertTrue(payment.address)
 		self.assertEqual(frappe.db.get_value("Address", payment.address, "email_id"), self.student)
 
@@ -294,7 +319,7 @@ class TestRecordPaymentAddress(BaseTestUtils):
 	def test_checkout_refuses_a_blank_address(self):
 		self._as(self.student)
 		with self.assertRaises(frappe.MandatoryError):
-			record_payment({"billing_name": "Student"}, "LMS Course", self.course, 100, 100, "INR")
+			self._record_payment({"billing_name": "Student"})
 		self.assertFalse(
 			frappe.db.exists("LMS Payment", {"member": self.student, "payment_for_document": self.course})
 		)

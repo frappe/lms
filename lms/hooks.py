@@ -78,6 +78,7 @@ web_include_js = []
 after_install = [
 	"lms.install.after_install",
 	"lms.lms.connector.ensure_gateway_client",
+	"lms.lms.doctype.lms_settings.lms_settings.link_payment_gateway",
 ]
 after_sync = "lms.install.after_sync"
 before_uninstall = "lms.install.before_uninstall"
@@ -95,6 +96,7 @@ user_invitation = {
 }
 after_migrate = [
 	"lms.lms.doctype.lms_payment.lms_payment.add_unique_payment_id_constraint",
+	"lms.lms.doctype.lms_settings.lms_settings.link_payment_gateway",
 	"lms.lms.ai.setup.ensure_learner_access",
 	# Agent prompts and tool lists live in code; a deploy must roll them out without an admin action.
 	"lms.lms.ai.setup.refresh_agents",

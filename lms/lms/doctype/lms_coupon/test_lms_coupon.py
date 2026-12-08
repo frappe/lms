@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
-from lms.lms.utils import apply_coupon, calculate_discount_amount
+from lms.lms.payments import apply_coupon, calculate_discount_amount
 
 # On IntegrationTestCase, the doctype test records and all
 # link-field test record dependencies are recursively loaded
@@ -94,11 +94,14 @@ class IntegrationTestLMSCoupon(IntegrationTestCase):
 		self.assertEqual(discount, 1000)
 		self.assertEqual(subtotal, 0)
 
-	def test_apply_negative_fixed_amount_coupon(self):
-		coupon = self._make_coupon("Fixed Amount", fixed_amount_discount=-200)
-		discount, subtotal, _ = apply_coupon("LMS Course", self.course.name, coupon.code, 1000, "INR", "INR")
-		self.assertEqual(discount, 0)
-		self.assertEqual(subtotal, 1000)
+	def test_a_coupon_discount_stays_in_bounds(self):
+		for discount_type, values in (
+			("Fixed Amount", {"fixed_amount_discount": -200}),
+			("Percentage", {"percentage_discount": 0}),
+			("Percentage", {"percentage_discount": 150}),
+		):
+			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
+				self._make_coupon(discount_type, **values)
 
 	def test_apply_percentage_coupon(self):
 		coupon = self._make_coupon("Percentage", percentage_discount=25)

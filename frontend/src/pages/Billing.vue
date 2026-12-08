@@ -310,9 +310,10 @@ const paymentForLabel = computed(() => {
 })
 
 const access = createResource({
-	url: 'lms.lms.api.validate_billing_access',
+	url: 'lms.lms.doctype.lms_payment.lms_payment.get_billing_details',
+	method: 'GET',
 	params: {
-		billing_type: props.type,
+		kind: props.type,
 		name: props.name,
 	},
 	onSuccess(data) {
@@ -323,14 +324,14 @@ const access = createResource({
 })
 
 const orderSummary = createResource({
-	url: 'lms.lms.utils.get_order_summary',
+	url: 'lms.lms.doctype.lms_payment.lms_payment.get_order_summary',
+	method: 'GET',
 	makeParams(values) {
-		return {
-			doctype: props.type == 'batch' ? 'LMS Batch' : 'LMS Course',
-			docname: props.name,
-			country: billingDetails.country,
-			coupon: couponCode(),
-		}
+		// A GET sends null as the text "null", so leave out what is not set.
+		const params = { kind: props.type, name: props.name }
+		if (billingDetails.country) params.country = billingDetails.country
+		if (couponCode()) params.coupon = couponCode()
+		return params
 	},
 	onError(err) {
 		showError(err)
@@ -371,17 +372,14 @@ const normalizeState = () => {
 }
 
 const paymentLink = createResource({
-	url: 'lms.lms.payments.get_payment_link',
+	url: 'lms.lms.doctype.lms_payment.lms_payment.checkout',
 	makeParams(values) {
-		let data = {
-			doctype: props.type == 'batch' ? 'LMS Batch' : 'LMS Course',
-			docname: props.name,
+		return {
+			kind: props.type,
+			name: props.name,
 			address: billingDetails,
-			payment_for_certificate: props.type == 'certificate',
-			coupon_code: couponCode(),
-			country: billingDetails.country,
+			coupon: couponCode(),
 		}
-		return data
 	},
 })
 

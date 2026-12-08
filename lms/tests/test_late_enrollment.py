@@ -4,8 +4,8 @@
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import verify_billing_access
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
+from lms.lms.payments import Checkout
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_details
 
@@ -59,26 +59,26 @@ class TestLateEnrollment(BaseTestUtils):
 			frappe.set_user("Administrator")
 
 	def billing(self, batch):
-		return self.as_student(lambda: verify_billing_access("LMS Batch", batch.name, "batch"))
+		return self.as_student(lambda: Checkout("batch", batch.name).batch_refusal)
 
 	def enrolls(self, batch):
 		self.as_student(lambda: enroll_in_batch(batch.name))
 
 	def test_a_batch_yet_to_start_takes_learners(self):
 		batch = self.make_batch(3)
-		self.assertEqual(self.billing(batch), (True, ""))
+		self.assertIsNone(self.billing(batch))
 		self.enrolls(batch)
 
 	def test_a_started_batch_without_late_enrolment_is_closed(self):
 		batch = self.make_batch(-2)
-		self.assertEqual(self.billing(batch), (False, "Enrollment for this batch is closed."))
+		self.assertEqual(self.billing(batch), "Enrollment for this batch is closed.")
 		with self.assertRaisesRegex(frappe.ValidationError, "closed"):
 			self.enrolls(batch)
 		self.assertFalse(get_batch_details(batch.name).accept_enrollments)
 
 	def test_late_enrolment_stays_open_through_the_last_date(self):
 		batch = self.make_batch(-2, allow_late_enrollment=1, last_enrollment_date=nowdate())
-		self.assertEqual(self.billing(batch), (True, ""))
+		self.assertIsNone(self.billing(batch))
 		self.enrolls(batch)
 		details = get_batch_details(batch.name)
 		self.assertTrue(details.accept_enrollments)
@@ -86,14 +86,14 @@ class TestLateEnrollment(BaseTestUtils):
 
 	def test_late_enrolment_closes_after_the_last_date(self):
 		batch = self.make_batch(-3, allow_late_enrollment=1, last_enrollment_date=add_days(nowdate(), -1))
-		self.assertFalse(self.billing(batch)[0])
+		self.assertIsNotNone(self.billing(batch))
 		with self.assertRaisesRegex(frappe.ValidationError, "closed"):
 			self.enrolls(batch)
 
 	def test_a_full_batch_stays_full_during_late_enrolment(self):
 		batch = self.make_batch(-2, allow_late_enrollment=1, last_enrollment_date=nowdate(), seat_count=1)
 		self.enrolls(batch)
-		self.assertEqual(self.billing(batch), (False, "Batch is sold out."))
+		self.assertEqual(self.billing(batch), "Batch is sold out.")
 
 	def test_the_last_date_falls_within_the_batch(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "between the batch's start and end"):

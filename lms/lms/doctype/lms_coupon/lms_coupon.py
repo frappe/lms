@@ -40,6 +40,7 @@ class LMSCoupon(Document):
 		self.validate_expiry_date()
 		self.validate_applicable_items()
 		self.validate_usage_limit()
+		self.validate_discount()
 
 	def convert_to_uppercase(self):
 		if self.code:
@@ -59,6 +60,12 @@ class LMSCoupon(Document):
 	def validate_usage_limit(self):
 		if self.usage_limit is not None and cint(self.usage_limit) < 0:
 			frappe.throw(_("Usage limit cannot be negative"))
+
+	def validate_discount(self):
+		if self.discount_type == "Percentage" and not 0 < cint(self.percentage_discount) <= 100:
+			frappe.throw(_("The percentage discount must be from 1 to 100."))
+		if self.discount_type == "Fixed Amount" and cint(self.fixed_amount_discount) <= 0:
+			frappe.throw(_("The fixed discount must be more than zero."))
 
 
 COUPON_TARGET_DOCTYPES = ("LMS Course", "LMS Batch")

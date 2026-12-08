@@ -1427,19 +1427,6 @@ def get_billing_country(country: str | None = None) -> str | None:
 	)
 
 
-def apply_gst(amount: float, country: str = None) -> tuple:
-	gst_applied = 0
-	apply_gst = frappe.db.get_single_value("LMS Settings", "apply_gst")
-
-	country = get_billing_country(country)
-
-	if apply_gst and country == "India":
-		gst_applied = amount * 0.18
-		amount += gst_applied
-
-	return amount, gst_applied
-
-
 SELF_SCOPED_FILTERS = ("created", "enrolled")
 
 
@@ -2558,7 +2545,10 @@ def categorize_batches(batches: list) -> dict:
 
 @request_cache
 def get_country_code():
-	ip = frappe.local.request_ip
+	ip = getattr(frappe.local, "request_ip", None)
+	# Jobs, the console and tests have no visitor to locate.
+	if not ip:
+		return None
 
 	try:
 		res = requests.get(
@@ -3177,163 +3167,6 @@ def deny_discussion_resource(file_url: str, reason: str):
 
 
 @frappe.whitelist()
-def get_order_summary(doctype: str, docname: str, coupon: str | None = None, country: str | None = None):
-	details = get_paid_course_details(docname) if doctype == "LMS Course" else get_paid_batch_details(docname)
-	# Resolved once, so the currency and the GST cannot follow different countries.
-	country = get_billing_country(country)
-
-	regular_currency = details.currency
-	details.amount, details.currency = get_price(
-		doctype, docname, details.amount, details.currency, details.enable_country_prices, country
-	)
-
-	details.original_amount = details.amount
-	details.original_amount_formatted = fmt_money(details.amount, 0, details.currency)
-
-	adjust_amount_for_coupon(details, coupon, doctype, docname, regular_currency)
-	get_gst_details(details, country)
-
-	details.total_amount = details.amount
-	details.total_amount_formatted = fmt_money(details.amount, 0, details.currency)
-
-	return details
-
-
-def get_paid_course_details(docname: str) -> dict:
-	details = frappe.db.get_value(
-		"LMS Course",
-		docname,
-		[
-			"title",
-			"name",
-			"paid_course",
-			"paid_certificate",
-			"course_price as amount",
-			"currency",
-			"enable_country_prices",
-		],
-		as_dict=True,
-	)
-
-	if not details:
-		frappe.throw(_("This course does not exist."), frappe.DoesNotExistError)
-
-	if not details.paid_course and not details.paid_certificate:
-		raise frappe.throw(_("This course is free."))
-
-	return details
-
-
-def get_paid_batch_details(docname: str) -> dict:
-	details = frappe.db.get_value(
-		"LMS Batch",
-		docname,
-		["title", "name", "paid_batch", "amount", "currency", "enable_country_prices"],
-		as_dict=True,
-	)
-
-	if not details:
-		frappe.throw(_("This batch does not exist."), frappe.DoesNotExistError)
-
-	if not details.paid_batch:
-		raise frappe.throw(_("To join this batch, please contact the Administrator."))
-
-	return details
-
-
-def adjust_amount_for_coupon(details: dict, coupon: str, doctype: str, docname: str, regular_currency: str):
-	if not coupon:
-		return
-	discount_amount, subtotal, coupon_name = apply_coupon(
-		doctype, docname, coupon, details.amount, details.currency, regular_currency
-	)
-	details.amount = subtotal
-	details.discount_amount = discount_amount
-	details.discount_amount_formatted = fmt_money(discount_amount, 0, details.currency)
-	details.coupon = coupon_name
-
-
-def get_gst_details(details: dict, country: str):
-	if details.currency != "INR":
-		return
-
-	details.amount, details.gst_applied = apply_gst(details.amount, country)
-	details.gst_amount_formatted = fmt_money(details.gst_applied, 0, details.currency)
-
-
-def apply_coupon(
-	doctype: str,
-	docname: str,
-	code: str,
-	base_amount: float,
-	currency: str,
-	regular_currency: str,
-):
-	coupon_name = frappe.db.exists("LMS Coupon", {"code": code, "enabled": 1})
-	if not coupon_name:
-		frappe.throw(_("The coupon code '{0}' is invalid.").format(code))
-
-	coupon = frappe.db.get_value(
-		"LMS Coupon",
-		coupon_name,
-		[
-			"expires_on",
-			"usage_limit",
-			"redemption_count",
-			"discount_type",
-			"percentage_discount",
-			"fixed_amount_discount",
-			"currency",
-			"name",
-			"code",
-		],
-		as_dict=True,
-	)
-
-	validate_coupon(code, coupon)
-	validate_coupon_applicability(doctype, docname, coupon_name)
-	# A fixed amount is in its own currency, or the regular price's, so it cannot come off another one.
-	if coupon.discount_type == "Fixed Amount" and (coupon.currency or regular_currency) != currency:
-		frappe.throw(_("This coupon cannot be used with the price for your country."))
-
-	discount_amount = calculate_discount_amount(base_amount, coupon)
-	subtotal = max(flt(base_amount) - flt(discount_amount), 0)
-
-	return discount_amount, subtotal, coupon_name
-
-
-def validate_coupon(code: str, coupon: dict):
-	if coupon.expires_on and getdate(coupon.expires_on) < getdate():
-		frappe.throw(_("This coupon has expired."))
-
-	if coupon.usage_limit and cint(coupon.redemption_count) >= cint(coupon.usage_limit):
-		frappe.throw(_("This coupon has reached its maximum usage limit."))
-
-
-def validate_coupon_applicability(doctype: str, docname: str, coupon_name: str):
-	applicable_item = frappe.db.exists(
-		"LMS Coupon Item", {"parent": coupon_name, "reference_doctype": doctype, "reference_name": docname}
-	)
-	if not applicable_item:
-		frappe.throw(
-			_("This coupon is not applicable to this {0}.").format(
-				"Course" if doctype == "LMS Course" else "Batch"
-			)
-		)
-
-
-def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
-	discount_amount = 0
-
-	if coupon.discount_type == "Percentage":
-		discount_amount = (base_amount * coupon.percentage_discount) / 100
-	elif coupon.discount_type == "Fixed Amount":
-		discount_amount = coupon.fixed_amount_discount
-
-	return max(min(flt(discount_amount), flt(base_amount)), 0)
-
-
-@frappe.whitelist()
 def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 	from lms.lms.access.course import can_author_course
 
@@ -3665,21 +3498,31 @@ def complete_enrollment(payment_name: str, doctype: str, docname: str):
 		)
 		frappe.throw(_("We could not find your payment record. Please contact the administrator."))
 
+	# The payments app logs a callback's error and commits, so a refused enrolment (the
+	# batch filled up while the buyer paid) must not leave its course rows behind.
+	frappe.db.savepoint("complete_enrollment")
+	try:
+		enroll_payer(payment_doc, doctype, docname)
+		# Counted last: it locks the coupon row until the request commits, and
+		# enrolling is the slower half of this transaction.
+		update_coupon_redemption(payment_doc)
+	except Exception:
+		frappe.db.rollback(save_point="complete_enrollment")
+		raise
+
+
+def enroll_payer(payment_doc: dict, doctype: str, docname: str) -> None:
 	# The payment's member, not the session: a callback can arrive as Guest or from
 	# another session, and would otherwise enrol whoever carried it.
 	member = payment_doc.member
 	if payment_doc.payment_for_certificate:
-		update_certificate_purchase(docname, payment_name, member)
+		update_certificate_purchase(docname, payment_doc.name, member)
 	elif doctype == "LMS Course":
-		enroll_in_course(docname, payment_name, member)
+		enroll_in_course(docname, payment_doc.name, member)
 	else:
 		from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_paid_member
 
-		enroll_paid_member(docname, member, payment_name)
-
-	# Counted last: it locks the coupon row until the request commits, and
-	# enrolling is the slower half of this transaction.
-	update_coupon_redemption(payment_doc)
+		enroll_paid_member(docname, member, payment_doc.name)
 
 
 def get_integration_requests(doctype: str, docname: str):

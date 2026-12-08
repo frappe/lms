@@ -306,6 +306,15 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 				)
 				self.assertEqual(result["added"], [student])
 
+	def test_staff_cannot_record_a_payment_for_themselves(self):
+		self._as(self.instructor)
+		me = frappe.db.get_value("User", self.instructor, "username")
+		result = add_students_to_batch(
+			self.batch, json.dumps([me]), payment_details=json.dumps(self._details())
+		)
+		self.assertNotIn(me, result.get("added", []))
+		self.assertEqual(frappe.db.count("LMS Payment", {"member": self.instructor}), 0)
+
 	def test_malformed_payment_details_are_rejected(self):
 		good = self._details()
 		bad = [

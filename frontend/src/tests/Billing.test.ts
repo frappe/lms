@@ -25,9 +25,9 @@ vi.mock('vue-router', () => ({
 	useRouter: () => ({ push: pushMock }),
 }))
 
-const ACCESS_URL = 'lms.lms.api.validate_billing_access'
-const SUMMARY_URL = 'lms.lms.utils.get_order_summary'
-const PAYMENT_URL = 'lms.lms.payments.get_payment_link'
+const ACCESS_URL = 'lms.lms.doctype.lms_payment.lms_payment.get_billing_details'
+const SUMMARY_URL = 'lms.lms.doctype.lms_payment.lms_payment.get_order_summary'
+const PAYMENT_URL = 'lms.lms.doctype.lms_payment.lms_payment.checkout'
 
 let addressFixture: Record<string, unknown> | null = null
 
@@ -396,7 +396,7 @@ describe('Billing: coupon field', () => {
 		await consent(wrapper)
 		await proceed(wrapper)
 
-		expect(checkout()?.params.coupon_code).toBe('SAVE10')
+		expect(checkout()?.params.coupon).toBe('SAVE10')
 	})
 
 	it('treats a blank coupon as no coupon', async () => {

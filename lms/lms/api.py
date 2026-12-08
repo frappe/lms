@@ -67,7 +67,6 @@ from lms.lms.course_import_export import (
 	validate_archive,
 )
 from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records, save_progress
-from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.embeds import get_embed_config
 from lms.lms.learner_access import can_read, get_readable_list
@@ -251,51 +250,6 @@ def get_translations():
 
 
 @frappe.whitelist()
-def validate_billing_access(billing_type: str, name: str):
-	doctype = "LMS Batch" if billing_type == "batch" else "LMS Course"
-	access, message = verify_billing_access(doctype, name, billing_type)
-
-	address = frappe.db.get_value(
-		"Address",
-		{"email_id": get_email_address()},
-		[
-			"name",
-			"address_title as billing_name",
-			"address_line1",
-			"address_line2",
-			"city",
-			"state",
-			"country",
-			"pincode",
-			"phone",
-		],
-		as_dict=1,
-	)
-
-	payment_fields = get_payment_field_meta()
-	address_fields = get_field_meta(
-		"Address",
-		[
-			"address_line1",
-			"address_line2",
-			"city",
-			"state",
-			"country",
-			"pincode",
-			"phone",
-		],
-	)
-	billing_field_meta = {**payment_fields, **address_fields}
-
-	return {
-		"access": access,
-		"message": message,
-		"address": address,
-		"billing_field_meta": billing_field_meta,
-	}
-
-
-@frappe.whitelist()
 def get_payment_field_meta():
 	return get_field_meta(
 		"LMS Payment",
@@ -320,61 +274,6 @@ def get_payment_field_meta():
 			"member_consent",
 		],
 	)
-
-
-def verify_billing_access(doctype, name, billing_type):
-	access = True
-	message = ""
-
-	if frappe.session.user == "Guest":
-		access = False
-		message = _("Please login to continue with payment.")
-
-	if access and billing_type not in ["course", "batch", "certificate"]:
-		access = False
-		message = _("Module is incorrect.")
-
-	if access and not frappe.db.exists(doctype, name):
-		access = False
-		message = _("Module Name is incorrect or does not exist.")
-
-	if access and billing_type == "course":
-		membership = frappe.db.exists("LMS Enrollment", {"member": frappe.session.user, "course": name})
-		if membership:
-			access = False
-			message = _("You are already enrolled for this course.")
-
-	elif access and billing_type == "batch":
-		membership = frappe.db.exists("LMS Batch Enrollment", {"member": frappe.session.user, "batch": name})
-		if membership:
-			access = False
-			message = _("You are already enrolled for this batch.")
-
-		seat_count = cint(frappe.get_cached_value("LMS Batch", name, "seat_count"))
-		number_of_students = frappe.db.count("LMS Batch Enrollment", batch_learners(name))
-		# No seat count means no limit.
-		if seat_count and seat_count <= number_of_students:
-			access = False
-			message = _("Batch is sold out.")
-
-		if not is_enrollment_open(name):
-			access = False
-			message = _("Enrollment for this batch is closed.")
-
-	elif access and billing_type == "certificate":
-		purchased_certificate = frappe.db.exists(
-			"LMS Enrollment",
-			{
-				"course": name,
-				"member": frappe.session.user,
-				"purchased_certificate": 1,
-			},
-		)
-		if purchased_certificate:
-			access = False
-			message = _("You have already purchased the certificate for this course.")
-
-	return access, message
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests see only open job posts. Flagged only because semgrep ci re-scans the whole function when its body changes.

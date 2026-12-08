@@ -5,8 +5,8 @@ import frappe
 import frappe.client
 
 from lms.lms.doctype.lms_coupon.lms_coupon import get_permission_query_conditions as coupon_query_conditions
+from lms.lms.doctype.lms_payment.lms_payment import get_order_summary
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_order_summary
 
 COURSE_PRICE = 1000
 
@@ -310,7 +310,7 @@ class TestCouponScope(BaseTestUtils):
 		self.assertIn(coupon.name, self._listed())
 
 		self._as(self.learner.name)
-		summary = get_order_summary("LMS Course", self.course.name, coupon=code)
+		summary = get_order_summary("course", self.course.name, coupon=code)
 		self.assertEqual(summary.discount_amount, COURSE_PRICE * 0.2)
 		self.assertEqual(summary.total_amount, COURSE_PRICE * 0.8)
 
@@ -328,7 +328,7 @@ class TestCouponScope(BaseTestUtils):
 		self._as(self.learner.name)
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_list("LMS Coupon", limit_page_length=0)
-		summary = get_order_summary("LMS Course", self.course.name, coupon=self.merchant_coupon.code)
+		summary = get_order_summary("course", self.course.name, coupon=self.merchant_coupon.code)
 		self.assertEqual(summary.discount_amount, COURSE_PRICE * 0.05)
 
 	# The two layers
