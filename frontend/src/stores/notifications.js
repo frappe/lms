@@ -22,7 +22,7 @@ export function closeNotifications() {
 // shown per-row with a dot. Fetched on panel open.
 export const notifications = createListResource({
 	doctype: 'Notification Log',
-	url: 'lms.lms.api.get_notifications',
+	url: 'lms.lms.notifications.get_notifications',
 	filters: {},
 	auto: false,
 	cache: 'LMS Notifications',
@@ -44,7 +44,7 @@ export const notifications = createListResource({
 export const unreadCount = ref(0)
 
 export const unreadNotifications = createResource({
-	url: 'lms.lms.api.get_unread_notification_count',
+	url: 'lms.lms.notifications.get_unread_notification_count',
 	method: 'GET',
 	onSuccess(data) {
 		unreadCount.value = data || 0

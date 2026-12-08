@@ -159,7 +159,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 		).insert(ignore_permissions=True)
 		frappe.set_user(self.learner)
 		self.assertEqual(frappe.get_list("Notification Log", pluck="name"), [])
-		from lms.lms.api import get_notifications, get_unread_notification_count
+		from lms.lms.notifications import get_notifications, get_unread_notification_count
 
 		self.assertEqual(get_unread_notification_count(), 1)
 		self.assertNotIn("from_user", get_notifications()[0])

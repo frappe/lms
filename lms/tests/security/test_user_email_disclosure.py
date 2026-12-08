@@ -20,6 +20,7 @@ from lms.lms.doctype.lms_batch.lms_batch import get_batch_courses, get_batch_det
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
+from lms.lms.notifications import get_notifications
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -216,7 +217,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_my_live_classes": get_my_live_classes,
 			"get_admin_live_classes": get_admin_live_classes,
 			"get_admin_evals": get_admin_evals,
-			"get_notifications": api.get_notifications,
+			"get_notifications": get_notifications,
 			"get_applications": lambda: get_applications(self.job),
 			"get_certification_details": lambda: api.get_certification_details(self.course),
 			"get_mentionable_people": lambda: get_mentionable_people("LMS Batch", self.batch),
@@ -313,7 +314,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertNotIn("email", rows[0])
 
 	def test_notifications_keep_the_senders_display_details(self):
-		rows = self._as(self.student, api.get_notifications)
+		rows = self._as(self.student, get_notifications)
 		self.assertEqual([row["from_user_details"]["full_name"] for row in rows], ["Ola Other"])
 		self.assertNotIn("from_user", rows[0])
 
@@ -321,7 +322,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		"""The SPA shows Frappe's notification panel over this feed rather than
 		Frappe's own, whose rows and user_info carry the sender's email."""
 		self.assertIn("@", self.other)  # the sender's User ID is their email
-		payload = self._payload(self.student, api.get_notifications)
+		payload = self._payload(self.student, get_notifications)
 		self.assertIn("Hello", payload)
 		self.assertNotIn(self.other, payload)
 

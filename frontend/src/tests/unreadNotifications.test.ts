@@ -57,7 +57,9 @@ beforeEach(() => {
 describe('the count resource', () => {
 	it('asks the server for the session user own count', () => {
 		// Learners hold no read on Notification Log, so not frappe.client.get_count.
-		expect(resource.url).toBe('lms.lms.api.get_unread_notification_count')
+		expect(resource.url).toBe(
+			'lms.lms.notifications.get_unread_notification_count'
+		)
 	})
 
 	it('publishes the count it was given', () => {

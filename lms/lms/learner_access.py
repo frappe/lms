@@ -48,7 +48,7 @@ from lms.lms.user import search_mentions
 # Event: Desk User may write any Public event and add events to other users' calendars.
 # Google Calendar and Contacts: syncs a learner has no use for.
 READ_ONLY_FOR_LEARNERS = frozenset({"Event", "Google Calendar", "Google Contacts"})
-# Notification Log: `from_user` names another user. Learners read theirs through lms.lms.api.get_notifications.
+# Notification Log: `from_user` names another user. Learners read theirs through lms.lms.notifications.get_notifications.
 HIDDEN_FROM_LEARNERS = frozenset({"Notification Log"})
 
 
