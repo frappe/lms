@@ -5,7 +5,12 @@ import json
 from pathlib import Path
 
 import frappe
+<<<<<<< HEAD
 from frappe.tests.utils import FrappeTestCase
+=======
+from frappe.modules.utils import get_module_list
+from frappe.tests import UnitTestCase
+>>>>>>> 5cf496b (refactor: move tests off deprecated FrappeTestCase)
 
 BASELINE = Path(__file__).parent / "docperms.json"
 
@@ -37,7 +42,7 @@ def _snapshot():
 	return out
 
 
-class TestDocPermSnapshot(FrappeTestCase):
+class TestDocPermSnapshot(UnitTestCase):
 	def test_snapshot_covers_both_app_modules(self):
 		modules = set(frappe.get_module_list("lms"))
 		self.assertEqual(
