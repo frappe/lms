@@ -47,7 +47,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.profile.get_user_certificates",
 	"lms.lms.user.get_user_info",
 	"lms.lms.payments.search_currencies",
-	"lms.lms.api.search_users_by_role",
+	"lms.lms.people.search_users_by_role",
 	"lms.lms.doctype.lms_settings.lms_settings.get_public_settings",
 	"lms.lms.sidebar.get_sidebar_settings",
 	"lms.lms.statistics.get_chart_data",

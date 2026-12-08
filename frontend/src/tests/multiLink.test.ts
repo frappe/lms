@@ -45,7 +45,7 @@ const USER_DIRECTORY: Row[] = [
 	...Object.entries(USERS).map(([value, label]) => ({ value, label })),
 ]
 
-const SEARCH_USERS = 'lms.lms.api.search_users_by_role'
+const SEARCH_USERS = 'lms.lms.people.search_users_by_role'
 
 interface Gate {
 	promise: Promise<void>
@@ -270,7 +270,7 @@ describe('MultiLink saved values', () => {
 })
 
 describe('MultiLink saved values on a custom search endpoint', () => {
-	// lms.lms.api.search_users_by_role takes (txt, roles, page_length, names).
+	// lms.lms.people.search_users_by_role takes (txt, roles, page_length, names).
 	// Resolving saved values with `filters` alone made it an empty-txt search:
 	// instructor chips kept showing raw emails and the dropdown was pre-seeded
 	// with whoever the search happened to return.

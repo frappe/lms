@@ -312,7 +312,7 @@ function resolveMissing(vals: string[]): void {
 			// Search endpoints spell "give me these exact docnames" differently and
 			// Frappe drops kwargs a method does not declare, so send both spellings:
 			// `filters` is honoured by frappe.desk.search.search_link, `names` by
-			// lms.lms.api.search_users_by_role. Sending only `filters` degenerates
+			// lms.lms.people.search_users_by_role. Sending only `filters` degenerates
 			// into an empty-txt search on the latter, which returns arbitrary rows.
 			//
 			// Resolution pins exact docnames, so props.filters is deliberately NOT

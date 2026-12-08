@@ -3,7 +3,7 @@ from frappe.client import get_list, get_value
 from frappe.desk.search import search_link
 
 from lms.install import give_user_list_permission
-from lms.lms.api import search_users_by_role
+from lms.lms.people import search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils
 
 SELECT_ONLY_ROLES = ("Course Creator", "Batch Evaluator")

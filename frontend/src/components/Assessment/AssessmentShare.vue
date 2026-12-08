@@ -142,7 +142,7 @@ const update = createResource<AssessmentAccess>({
 const search = createResource<
 	{ value: string; label: string; user_image?: string }[]
 >({
-	url: 'lms.lms.api.search_users_by_role',
+	url: 'lms.lms.people.search_users_by_role',
 	makeParams: () => ({
 		txt: query.value,
 		roles: JSON.stringify(STAFF_ROLES),
