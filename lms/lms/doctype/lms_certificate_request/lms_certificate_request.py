@@ -355,7 +355,18 @@ def get_upcoming_evaluations(courses: list | None = None, batch: str | None = No
 	return frappe.get_all(
 		"LMS Certificate Request",
 		filters,
-		["name", "date", "start_time", "timezone", "evaluator_name", "course_title", "google_meet_link"],
+		# `member` is the caller's own, which cancel_evaluation checks.
+		[
+			"name",
+			"date",
+			"start_time",
+			"timezone",
+			"evaluator_name",
+			"course_title",
+			"google_meet_link",
+			"member",
+			"member_name",
+		],
 		order_by="date asc, name asc",
 	)
 
