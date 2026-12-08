@@ -212,7 +212,7 @@ test.describe("Course Creation", () => {
 		await expect(titleField).toHaveValue("");
 		const createResponse = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.create_lesson",
+			"/api/method/lms.lms.outline.create_lesson",
 			15000
 		);
 		await titleField.fill("Test Lesson");
@@ -229,7 +229,7 @@ test.describe("Course Creation", () => {
 		await expect(titleField).toHaveValue("");
 		const throwawayResponse = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.create_lesson",
+			"/api/method/lms.lms.outline.create_lesson",
 			15000
 		);
 		await titleField.fill("Throwaway lesson");

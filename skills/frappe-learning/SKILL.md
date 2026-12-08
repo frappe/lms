@@ -51,7 +51,7 @@ frappectl -s <p> doc get "Course Lesson" "<lesson name>"                        
 frappectl -s <p> method call $L.get_batch_details -F batch=<batch>                # courses, instructors, student count, seats left
 ```
 
-Lists such as `lms.lms.api.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
+Lists such as `lms.lms.home.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
 
 Names come from titles. A course or batch name is a slug of its title. A chapter or lesson name is `<4 digits> <title>`. A program name is its title. Find a name with a list call. Do not build it yourself.
 
@@ -60,9 +60,9 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Task | Call |
 |---|---|
 | New course | `doc create "LMS Course"` with `title`, `short_introduction`, `description` (HTML) and `instructor_usernames` `["<username>"]` |
-| Add a chapter | `method call lms.lms.api.upsert_chapter -F course=<c> -F title=<t>` |
-| Add a lesson | `method call lms.lms.api.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
-| Reorder | `method call lms.lms.api.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |
+| Add a chapter | `method call lms.lms.outline.upsert_chapter -F course=<c> -F title=<t>` |
+| Add a lesson | `method call lms.lms.outline.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
+| Reorder | `method call lms.lms.outline.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |
 | Publish a course | `doc update "LMS Course" <c> --set published=1` |
 | Enroll a learner | `doc create "LMS Enrollment" --set course=<c> --set member=<user>` Many at once: `method call lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course -F course=<c> -F 'members:=["<username or email>", ...]'` (up to 50; `purchased_certificate:=1` upgrades enrolled learners; same payment arguments as `add_students_to_batch`). |
 | Course progress | `method call lms.lms.api.get_course_progress_distribution -F course=<c>` |
