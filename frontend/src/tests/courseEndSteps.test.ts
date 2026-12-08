@@ -58,7 +58,7 @@ describe('course end steps', () => {
 		const wrapper = await mountSteps('fire-a', { current: summary() })
 		expect(wrapper.get('[data-testid="end-step-acknowledgement"]').text()).toContain('Required')
 		expect(wrapper.get('[data-testid="end-step-sign_off"]').text()).toContain('Required')
-		expect(wrapper.text()).toContain('Both open when every lesson is done')
+		expect(wrapper.text()).toContain('These open when every lesson is done')
 		expect(wrapper.text()).not.toContain('I understand the fire safety policy.')
 		// Rating is open any time.
 		expect(wrapper.get('[data-testid="end-step-rate"]').text()).toContain('Optional')
@@ -93,5 +93,21 @@ describe('course end steps', () => {
 		expect(wrapper.find('[data-testid="end-step-acknowledgement"]').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="end-step-sign_off"]').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="end-step-rate"]').exists()).toBe(true)
+	})
+
+	it('says the score falls short of the pass mark once every lesson is done', async () => {
+		const wrapper = await mountSteps('fire-d', {
+			current: summary({
+				require_acknowledgement: 0,
+				require_sign_off: 0,
+				passing_score: 80,
+				score: 20,
+				requirements: { lessons: true, score: false, acknowledgement: true, sign_off: true },
+			}),
+		})
+		const step = wrapper.get('[data-testid="end-step-score"]')
+		expect(step.text()).toContain('Score 80% or more')
+		expect(step.text()).toContain('You have 20%')
+		expect(wrapper.text()).toContain('Try the parts with the lowest score again')
 	})
 })

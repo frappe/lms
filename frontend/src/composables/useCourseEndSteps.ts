@@ -4,7 +4,14 @@ import { computed, reactive } from 'vue'
 /** What `my_course_summary` says about the steps that close an AI course. */
 export interface CourseEndSummary {
 	status: 'Passed' | 'In Progress' | 'Not Started'
-	requirements: { lessons: boolean; acknowledgement: boolean; sign_off: boolean }
+	requirements: {
+		lessons: boolean
+		score: boolean
+		acknowledgement: boolean
+		sign_off: boolean
+	}
+	score: number
+	passing_score: number | null
 	require_acknowledgement: 0 | 1
 	require_sign_off: 0 | 1
 	acknowledged_on: string | null

@@ -81,6 +81,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, inject } from 'vue'
 import type { Socket } from 'socket.io-client'
 import { Button, call, toast } from 'frappe-ui'
+import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 
 const props = defineProps<{ course: string }>()
 const socket = inject<Socket | null>('$socket', null)
@@ -144,10 +145,13 @@ const rows = computed(() =>
 const open = (number: string) =>
 	window.dispatchEvent(new CustomEvent('lms:lesson-open', { detail: number }))
 
+const endSteps = useCourseEndSteps(() => props.course)
+
 const acknowledge = async () => {
 	acknowledging.value = true
 	try {
-		await call('lms.lms.ai.api.acknowledge_course', { course: props.course })
+		// Through the shared end steps, so the lesson sidebar and its notice update with it.
+		await endSteps.acknowledge()
 		await load()
 	} catch (err) {
 		toast.error((err as Error).message)

@@ -48,6 +48,11 @@
 					/>
 					<span class="sr-only">{{ __('Needs you') }}</span>
 				</template>
+				<template v-else-if="step.state === 'short'">
+					<span class="text-xs font-medium text-ink-amber-7">{{
+						__('You have {0}%').format(summary.score)
+					}}</span>
+				</template>
 				<template v-else-if="step.state === 'waiting'">
 					<span class="text-xs text-ink-gray-6">{{ __('Waiting') }}</span>
 					<span
@@ -83,6 +88,12 @@
 					@click="confirm"
 				/>
 			</div>
+			<p
+				v-if="step.key === 'score' && step.state === 'short'"
+				class="mb-1 ps-16 text-xs text-ink-gray-6"
+			>
+				{{ __('Try the parts with the lowest score again') }}
+			</p>
 			<p
 				v-if="step.key === 'sign_off' && step.state === 'waiting'"
 				class="mb-1 ps-16 text-xs text-ink-gray-6"
@@ -172,9 +183,9 @@ watch(
 	{ immediate: true }
 )
 
-type StepState = 'locked' | 'due' | 'waiting' | 'done'
+type StepState = 'locked' | 'due' | 'waiting' | 'short' | 'done'
 interface Step {
-	key: 'acknowledgement' | 'sign_off'
+	key: 'score' | 'acknowledgement' | 'sign_off'
 	label: string
 	icon: string
 	state: StepState
@@ -183,6 +194,18 @@ interface Step {
 const steps = computed<Step[]>(() => {
 	const rows: Step[] = []
 	if (!summary.value) return rows
+	// A pass mark the learner has not reached says so, with their score, once the lessons are done.
+	if (summary.value.passing_score)
+		rows.push({
+			key: 'score',
+			label: __('Score {0}% or more').format(summary.value.passing_score),
+			icon: 'lucide-target',
+			state: summary.value.requirements.score
+				? 'done'
+				: lessonsDone.value
+				? 'short'
+				: 'locked',
+		})
 	if (summary.value.require_acknowledgement)
 		rows.push({
 			key: 'acknowledgement',
@@ -214,7 +237,7 @@ const lockedNote = computed(() => {
 	const locked = steps.value.filter((step) => step.state === 'locked').length
 	if (!locked || lessonsDone.value) return ''
 	return locked > 1
-		? __('Both open when every lesson is done')
+		? __('These open when every lesson is done')
 		: __('Opens when every lesson is done')
 })
 
