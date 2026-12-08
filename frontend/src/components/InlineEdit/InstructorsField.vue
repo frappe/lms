@@ -41,7 +41,9 @@
 		<template #item-label="{ item }">
 			<div class="flex min-w-0 justify-between gap-2">
 				<div class="truncate">{{ item.label }}</div>
-				<div class="truncate text-p-xs text-ink-gray-6">{{ item.value }}</div>
+				<div class="truncate text-p-xs text-ink-gray-6">
+					{{ item.description }}
+				</div>
 			</div>
 		</template>
 	</MultiLink>

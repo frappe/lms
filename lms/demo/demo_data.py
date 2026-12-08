@@ -1,7 +1,7 @@
 import json
 
 import frappe
-from frappe.utils import add_days, getdate, now, now_datetime
+from frappe.utils import add_days, get_user_by_email, getdate, now, now_datetime
 
 from lms.demo import phishing
 from lms.lms.telemetry import (
@@ -92,8 +92,8 @@ def clear_demo_data() -> None:
 	for quiz in frappe.get_all("LMS Quiz", {"title": LEGACY_DEMO_QUIZ_TITLE}, pluck="name"):
 		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)
-	for user in [spec["email"] for spec in phishing.LEARNERS] + LEGACY_USERS:
-		if frappe.db.exists("User", user):
+	for email in [spec["email"] for spec in phishing.LEARNERS] + LEGACY_USERS:
+		if user := get_user_by_email(email):
 			# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 			frappe.delete_doc("User", user, ignore_permissions=True, force=True)
 	used = frappe.db.exists("LMS Course", {"category": phishing.CATEGORY}) or frappe.db.exists(

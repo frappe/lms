@@ -25,7 +25,7 @@ const columns: SettingsListColumn[] = [
 		},
 		type: 'stacked',
 		primary: (row) => calendarLabel(row),
-		secondary: (row) => row.user || '',
+		secondary: (row) => row.user_email || '',
 	},
 	{
 		key: 'authorization',
@@ -77,8 +77,15 @@ export const googleCalendarSettingsPage: ListPage = {
 	kind: 'list',
 	resource: {
 		doctype: DOCTYPE,
-		fields: ['name', 'calendar_name', 'user', 'enable', 'authorization_code'],
-		searchFields: ['calendar_name', 'user'],
+		fields: [
+			'name',
+			'calendar_name',
+			'user',
+			'user.email as user_email',
+			'enable',
+			'authorization_code',
+		],
+		searchFields: ['calendar_name', 'user.email'],
 	},
 	columns,
 	searchable: true,

@@ -132,7 +132,7 @@ async function load(users: string[]): Promise<void> {
 }
 watch(() => [owner.value, ...members.value], load, { immediate: true })
 
-const nameOf = (member: string) => details.value[member]?.full_name || member
+const nameOf = (member: string) => details.value[member]?.full_name ?? ''
 const eligible = (member: string) =>
 	ROLES[props.doctype].filter((role) =>
 		details.value[member]?.eligible_roles.includes(role)
