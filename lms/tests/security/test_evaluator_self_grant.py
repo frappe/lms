@@ -4,7 +4,7 @@ from frappe.client import delete as client_delete
 from frappe.client import insert as client_insert
 from frappe.client import set_value as client_set_value
 
-from lms.lms.api import add_evaluator_slot
+from lms.lms.api import save_evaluator_availability
 from lms.lms.test_helpers import BaseTestUtils
 
 # The roles a self-signup account can end up holding without an administrator ever
@@ -193,13 +193,11 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 		self.assertFalse(frappe.db.exists("Course Evaluator", self.target_evaluator))
 
 	def test_an_evaluator_may_still_set_up_their_own_availability(self):
-		"""The supported path. `lms.lms.api.add_evaluator_slot` provisions the
+		"""The supported path. `lms.lms.api.save_evaluator_availability` provisions the
 		caller's own row with `ignore_permissions` behind `enforce_evaluator_access`,
 		so it never depended on the DocPerm this change removed."""
 		self._as("batch_evaluator")
-		add_evaluator_slot(
-			evaluator=self.batch_evaluator, day="Monday", start_time="10:00:00", end_time="11:00:00"
-		)
+		save_evaluator_availability([{"day": "Monday", "start_time": "10:00:00", "end_time": "11:00:00"}])
 		frappe.set_user("Administrator")
 		self.assertTrue(frappe.db.exists("Course Evaluator", self.batch_evaluator))
 

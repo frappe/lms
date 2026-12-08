@@ -14,7 +14,6 @@ from frappe.utils import (
 	get_datetime,
 	getdate,
 	now_datetime,
-	nowdate,
 )
 from pypika import functions as fn
 from pypika.terms import ValueWrapper
@@ -58,9 +57,8 @@ from lms.lms.dashboard.common import (
 	_windowed_counts,
 )
 from lms.lms.doctype.lms_certificate.lms_certificate import (
-	get_default_certificate_template,
-	get_enrollment_batch,
 	get_latest_certificate,
+	issue_completion_certificate,
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
@@ -961,35 +959,9 @@ def issue_course_certificate(course: str, enrollment: str) -> dict:
 	# Same course lock as the student's create_certificate, so a staff issue and a
 	# self-claim (or two quick clicks) serialize and the second sees the first.
 	frappe.db.get_value("LMS Course", course, "name", for_update=True)
-	if not frappe.db.get_value("LMS Course", course, "enable_certification"):
-		frappe.throw(_("Certification is not enabled for this course."), title=_("Not certifiable"))
 	if get_latest_certificate(member, course, for_update=True):
 		frappe.throw(
 			_("This student already has a certificate for this course."), title=_("Already certified")
 		)
-
-	lessons = _course_lesson_names(course)
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	completed = (
-		_lessons_completed_query(course, lessons).where(Progress.member == member).run(as_dict=True)
-		if lessons
-		else []
-	)
-	if not completed or cint(completed[0].lessons_completed) < len(lessons):
-		frappe.throw(
-			_("This student has not completed every lesson of the course yet."), title=_("Not finished")
-		)
-
-	certificate = frappe.get_doc(
-		{
-			"doctype": "LMS Certificate",
-			"member": member,
-			"course": course,
-			"batch_name": get_enrollment_batch(course, member),
-			"issue_date": nowdate(),
-			"template": get_default_certificate_template(),
-		}
-	)
-	# nosemgrep: lms-unjustified-ignore-permissions - _check_dashboard_access above is the authorization
-	certificate.save(ignore_permissions=True)
+	certificate = issue_completion_certificate(course, member)
 	return {"name": certificate.name, "course": course}

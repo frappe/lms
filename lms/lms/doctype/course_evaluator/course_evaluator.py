@@ -109,9 +109,10 @@ def search_evaluators(
 	).run()
 
 
-@frappe.whitelist()
-def get_schedule(course: str, batch: str = None):
-	"""Every slot at least one Grader is free for; the booking picks which of them."""
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_schedule(course: str, batch: str | None = None) -> list[dict]:
+	"""Every slot at least one Grader is free for, by display day; the booking picks which of them."""
 	start_date = nowdate()
 	end_date = get_schedule_range_end_date(start_date, batch)
 	slots = {}
@@ -120,6 +121,22 @@ def get_schedule(course: str, batch: str = None):
 			slots.setdefault((slot.date, str(slot.start_time), str(slot.end_time)), slot)
 	available = sorted(slots.values(), key=lambda slot: (slot.date, get_time(slot.start_time)))
 	return group_slots_by_display_date(available, get_evaluation_display_timezone(course, batch))
+
+
+def offers_slot(evaluator: str, day: str, start_time: str, end_time: str) -> bool:
+	"""Whether the evaluator's weekly schedule has this exact slot, as get_schedule offers it."""
+	return any(
+		slot.day == day
+		and get_time(slot.start_time) == get_time(start_time)
+		and get_time(slot.end_time) == get_time(end_time)
+		for slot in get_evaluator_schedule(evaluator)
+	)
+
+
+def slots_overlap(slot: dict, other: dict) -> bool:
+	return get_time(slot["start_time"]) < get_time(other["end_time"]) and get_time(
+		other["start_time"]
+	) < get_time(slot["end_time"])
 
 
 def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
@@ -198,7 +215,7 @@ def get_all_slots(evaluator, start_date, end_date):
 
 def slot_has_started(date, start_time) -> bool:
 	"""Both clocks are system time, and the strict `<` is the one
-	LMSCertificateRequest.validate_if_existing_requests books against, so a slot
+	LMSCertificateRequest.validate_slot_times books against, so a slot
 	starting exactly now still counts. A picker that offers what the validator
 	rejects is what put "You cannot schedule evaluations for past slots." in
 	front of a learner who picked the first slot shown. Named apart from
@@ -227,21 +244,17 @@ def get_booked_slots(evaluator, start_date, end_date):
 			"date": date,
 			"status": ["!=", "Cancelled"],
 		},
-		fields=["start_time", "day", "date"],
+		fields=["start_time", "end_time", "date"],
 	)
 
 
 def remove_booked_slots(all_slots, booked_slots):
-	slots_to_remove = []
-	for slot in all_slots:
-		for booked in booked_slots:
-			if slot.date == booked.date and slot.start_time == booked.start_time:
-				slots_to_remove.append(slot)
-
-	for slot in slots_to_remove:
-		all_slots.remove(slot)
-
-	return all_slots
+	"""Drop every slot a live booking overlaps, the rule LMSCertificateRequest.slot_filters holds."""
+	return [
+		slot
+		for slot in all_slots
+		if not any(slot.date == booked.date and slots_overlap(slot, booked) for booked in booked_slots)
+	]
 
 
 def group_slots_by_display_date(all_slots, timezone):
@@ -306,7 +319,7 @@ def get_evaluator_availability(evaluator):
 def get_unavailable_dates(evaluator):
 	availability = get_evaluator_availability(evaluator)
 	unavailable_dates = []
-	if availability.unavailable_from and availability.unavailable_to:
+	if availability and availability.unavailable_from and availability.unavailable_to:
 		current_date = getdate(availability.unavailable_from)
 		end_date = getdate(availability.unavailable_to)
 

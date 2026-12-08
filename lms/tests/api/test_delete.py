@@ -398,7 +398,10 @@ class TestCourseDeletion(DeletionTestBase):
 				"start_time": "10:00:00",
 				"end_time": "11:00:00",
 			}
-		).insert(ignore_permissions=True)
+		)
+		# The course has no evaluator to book; the delete is what is measured.
+		cert_request.flags.ignore_validate = True
+		cert_request.insert(ignore_permissions=True)
 
 		cert_eval = frappe.get_doc(
 			{

@@ -85,11 +85,8 @@
 						<div class="line-clamp-1 font-semibold">
 							{{ row.full_name }}
 						</div>
-						<div class="line-clamp-1 text-sm leading-5">
-							{{
-								row.headline ||
-								__('Joined {0}').format(serverTime(row.creation).fromNow())
-							}}
+						<div v-if="row.headline" class="line-clamp-1 text-sm leading-5">
+							{{ row.headline }}
 						</div>
 					</div>
 				</div>
@@ -134,7 +131,6 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import { profileRoute } from '@/utils/routes'
-import { serverTime } from '@/utils/dayjs'
 import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
 
 const filters = ref({})
@@ -175,7 +171,7 @@ onMounted(() => {
 
 const participants = createListResource({
 	doctype: 'LMS Certificate',
-	url: 'lms.lms.api.get_certified_participants',
+	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certified_participants',
 	start: 0,
 	pageLength: 24,
 	cache: ['certified_participants'],
@@ -203,9 +199,12 @@ const pageLength = computed({
 })
 
 const getMemberCount = () => {
-	call('lms.lms.api.get_count_of_certified_members', {
-		filters: filters.value,
-	}).then((data) => {
+	call(
+		'lms.lms.doctype.lms_certificate.lms_certificate.get_count_of_certified_members',
+		{
+			filters: filters.value,
+		}
+	).then((data) => {
 		memberCount.value = data
 	})
 }
@@ -222,7 +221,7 @@ const setHiring = (value) => {
 
 const categories = createListResource({
 	doctype: 'LMS Certificate',
-	url: 'lms.lms.api.get_certification_categories',
+	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certification_categories',
 	cache: ['certification_categories'],
 	auto: user.data ? true : false,
 	transform(data) {

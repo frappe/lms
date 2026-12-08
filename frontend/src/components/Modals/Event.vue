@@ -291,15 +291,10 @@ const openCallLink = (link) => {
 }
 
 const evaluationResource = createResource({
-	url: 'lms.lms.api.save_evaluation_details',
+	url: 'lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.grade_evaluation',
 	makeParams(values) {
 		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
-			date_value: props.event.date,
-			start_time: props.event.start_time,
-			end_time: props.event.end_time,
+			request: props.event.name,
 			status: evaluation.status,
 			rating: evaluation.rating,
 			summary: evaluation.summary,
@@ -307,7 +302,7 @@ const evaluationResource = createResource({
 	},
 	auto: false,
 	onSuccess(data) {
-		evaluation.name = data.name
+		evaluation.name = data
 	},
 })
 
@@ -389,12 +384,10 @@ const saveEvaluation = () => {
 }
 
 const certificateResource = createResource({
-	url: 'lms.lms.api.save_certificate_details',
+	url: 'lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate',
 	makeParams(values) {
 		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
+			request: props.event.name,
 			published: certificate.published,
 			issue_date: certificate.issue_date,
 			expiry_date: certificate.expiry_date,

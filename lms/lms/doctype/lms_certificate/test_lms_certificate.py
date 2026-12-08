@@ -6,11 +6,12 @@ import frappe.client
 from frappe.exceptions import FrappeTypeError
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import save_certificate_details, save_evaluation_details
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	get_default_certificate_template,
-	is_certified,
+	get_latest_certificate,
+	issue_certificate,
 )
+from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -84,6 +85,34 @@ class TestLMSCertificate(BaseTestUtils):
 			"published": 0,
 		}
 
+	def _request(self, member, batch, evaluator, variant=0):
+		date, start_time, end_time = self._evaluator_slot(variant)
+		# nosemgrep: lms-unjustified-ignore-permissions - seeding the request the endpoints are measured against
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Certificate Request",
+				"member": member,
+				"course": self.course.name,
+				"batch_name": batch,
+				"evaluator": evaluator,
+				"date": date,
+				"start_time": start_time,
+				"end_time": end_time,
+			}
+		).insert(ignore_permissions=True)
+
+	def _passed(self, member, batch, evaluator):
+		"""A request whose evaluation passed, ready for its certificate."""
+		request = self._request(member, batch, evaluator)
+		frappe.set_user(evaluator)
+		grade_evaluation(request.name, "Pass", 5)
+		frappe.set_user("Administrator")
+		return request
+
+	def _issue(self, request, **fields):
+		values = {"issue_date": nowdate(), "template": get_default_certificate_template(), **fields}
+		return issue_certificate(request.name, **values)
+
 	def test_an_evaluator_cannot_write_another_batchs_certificate(self):
 		frappe.set_user(self.evaluator_a)
 		with self.assertRaises(frappe.PermissionError):
@@ -119,32 +148,23 @@ class TestLMSCertificate(BaseTestUtils):
 			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "batch_name"), self.batch_a
 		)
 
-	def test_save_certificate_details_does_not_overwrite_another_batchs_row(self):
+	def test_an_evaluator_cannot_issue_on_another_batchs_request(self):
+		request = self._passed(self.member_b, self.batch_b, self.evaluator_b)
 		frappe.set_user(self.evaluator_a)
-		created = save_certificate_details(
-			member=self.member_b,
-			course=self.course.name,
-			batch_name=self.batch_a,
-			issue_date=nowdate(),
-			template=get_default_certificate_template(),
-			published=True,
-		)
+		with self.assertRaises(frappe.PermissionError):
+			self._issue(request, published=True)
+		self.assertEqual(frappe.db.get_value("LMS Certificate", self.certificate_b.name, "published"), 0)
 
-		self.assertNotEqual(created, self.certificate_b.name)
-		stored = frappe.db.get_value(
-			"LMS Certificate", self.certificate_b.name, ["batch_name", "published"], as_dict=True
-		)
-		self.assertEqual(stored, {"batch_name": self.batch_b, "published": 0})
+	def test_a_certificate_needs_a_passed_evaluation(self):
+		request = self._request(self.member_a, self.batch_a, self.evaluator_a)
+		frappe.set_user(self.evaluator_a)
+		with self.assertRaisesRegex(frappe.ValidationError, "passed"):
+			self._issue(request)
 
 	def test_a_member_certified_in_two_batches_of_a_course_holds_both(self):
+		request = self._passed(self.member_a, self.batch_b, self.evaluator_b)
 		frappe.set_user(self.evaluator_b)
-		save_certificate_details(
-			member=self.member_a,
-			course=self.course.name,
-			batch_name=self.batch_b,
-			issue_date=nowdate(),
-			template=get_default_certificate_template(),
-		)
+		self._issue(request)
 
 		batches = frappe.get_all(
 			"LMS Certificate",
@@ -152,6 +172,22 @@ class TestLMSCertificate(BaseTestUtils):
 			pluck="batch_name",
 		)
 		self.assertCountEqual(batches, [self.batch_a, self.batch_b])
+
+	def test_a_certificates_stored_evaluator_grants_nothing(self):
+		# D2-9, D2-16: a former evaluator, or one a batch's staff named, kept write and delete.
+		frappe.db.set_value("LMS Certificate", self.certificate_a.name, "evaluator", self.evaluator_b)
+		frappe.set_user(self.evaluator_b)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.set_value("LMS Certificate", self.certificate_a.name, "published", 1)
+
+	def test_a_moderator_issues_on_a_course_without_an_evaluator(self):
+		# D2-15: the session user went into a Link to Course Evaluator.
+		request = self._passed(self.member_b, self.batch_a, self.evaluator_a)
+		self._reassign_evaluator(self.batch_a, None)
+		moderator = self._create_user_with_other_email("Cert Mod", ["Moderator"]).name
+		frappe.set_user(moderator)
+		name = self._issue(request)
+		self.assertIsNone(frappe.db.get_value("LMS Certificate", name, "evaluator"))
 
 	def _batch_certificate_payload(self, member, batch):
 		payload = self._certificate_payload(member, batch, self.evaluator_a)
@@ -173,65 +209,16 @@ class TestLMSCertificate(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.client.insert(self._batch_certificate_payload(self.instructor, self.batch_a))
 
-	def test_the_save_endpoints_reject_a_filter_in_place_of_a_name(self):
+	def test_the_endpoints_reject_a_filter_in_place_of_a_name(self):
 		frappe.set_user(self.evaluator_a)
 		with self.assertRaises(FrappeTypeError):
-			save_certificate_details(
-				member=self.member_b,
-				course=self.course.name,
-				batch_name={"like": "%"},
-				issue_date=nowdate(),
-				template=get_default_certificate_template(),
-			)
+			issue_certificate(request={"like": "%"}, issue_date=nowdate(), template="x")
 		with self.assertRaises(FrappeTypeError):
-			save_evaluation_details(
-				member={"like": "%"},
-				course=self.course.name,
-				batch_name=self.batch_a,
-				date_value=nowdate(),
-				start_time="10:00",
-				end_time="11:00",
-				status="Pass",
-			)
+			grade_evaluation(request={"like": "%"}, status="Pass")
 
 	def test_a_second_certificate_in_the_same_batch_is_still_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			self._certificate(self.member_a, self.batch_a, self.evaluator_a)
-
-	def test_save_evaluation_details_does_not_overwrite_another_batchs_row(self):
-		# nosemgrep: lms-unjustified-ignore-permissions - seeding the row the endpoint is measured against
-		evaluation_b = frappe.get_doc(
-			{
-				"doctype": "LMS Certificate Evaluation",
-				"member": self.member_b,
-				"course": self.course.name,
-				"batch_name": self.batch_b,
-				"evaluator": self.evaluator_b,
-				"date": nowdate(),
-				"start_time": "10:00:00",
-				"status": "Pending",
-				"summary": "untouched",
-			}
-		).insert(ignore_permissions=True)
-
-		frappe.set_user(self.evaluator_a)
-		name = save_evaluation_details(
-			member=self.member_b,
-			course=self.course.name,
-			batch_name=self.batch_a,
-			date_value=nowdate(),
-			start_time="10:00:00",
-			end_time="11:00:00",
-			status="Pass",
-			rating=5,
-			summary="forged",
-		)
-
-		self.assertNotEqual(name, evaluation_b.name)
-		stored = frappe.db.get_value(
-			"LMS Certificate Evaluation", evaluation_b.name, ["batch_name", "status", "summary"], as_dict=True
-		)
-		self.assertEqual(stored, {"batch_name": self.batch_b, "status": "Pending", "summary": "untouched"})
 
 	def test_the_assigned_evaluator_still_works_their_own_batch(self):
 		frappe.set_user(self.evaluator_a)
@@ -249,16 +236,10 @@ class TestLMSCertificate(BaseTestUtils):
 		)
 		self.assertEqual(created["batch_name"], self.batch_a)
 
-	def test_save_certificate_details_updates_the_own_batch_row(self):
+	def test_issuing_updates_the_own_batch_row(self):
+		request = self._passed(self.member_a, self.batch_a, self.evaluator_a)
 		frappe.set_user(self.evaluator_a)
-		name = save_certificate_details(
-			member=self.member_a,
-			course=self.course.name,
-			batch_name=self.batch_a,
-			issue_date=nowdate(),
-			template=get_default_certificate_template(),
-			published=True,
-		)
+		name = self._issue(request, published=True)
 		self.assertEqual(name, self.certificate_a.name)
 		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "published"), 1)
 
@@ -292,33 +273,28 @@ class TestLMSCertificate(BaseTestUtils):
 		frappe.delete_doc("LMS Certificate", self.certificate_b.name)
 		self.assertFalse(frappe.db.exists("LMS Certificate", self.certificate_b.name))
 
-	def test_is_certified_picks_the_most_recently_issued_batch_certificate(self):
+	def test_the_latest_certificate_is_the_most_recently_issued_batch_certificate(self):
 		newer = self._certificate(self.member_a, self.batch_b, self.evaluator_b)
 		frappe.db.set_value("LMS Certificate", newer.name, "issue_date", add_days(nowdate(), 1))
 
 		frappe.set_user(self.member_a)
-		self.assertEqual(is_certified(self.course.name), newer.name)
+		self.assertEqual(get_latest_certificate(self.member_a, self.course.name).name, newer.name)
 
-	def test_is_certified_prefers_the_course_level_certificate_over_any_batch(self):
+	def test_the_latest_certificate_prefers_the_course_level_one_over_any_batch(self):
 		newer = self._certificate(self.member_a, self.batch_b, self.evaluator_b)
 		frappe.db.set_value("LMS Certificate", newer.name, "issue_date", add_days(nowdate(), 1))
 		course_level = self._certificate(self.member_a, None, self.evaluator_a)
 
 		frappe.set_user(self.member_a)
-		self.assertEqual(is_certified(self.course.name), course_level.name)
+		self.assertEqual(get_latest_certificate(self.member_a, self.course.name).name, course_level.name)
 
 	def _grade(self, status, rating):
-		return save_evaluation_details(
-			member=self.member_a,
-			course=self.course.name,
-			batch_name=self.batch_a,
-			date_value=nowdate(),
-			start_time="10:00:00",
-			end_time="11:00:00",
-			status=status,
-			rating=rating,
-			summary="graded",
-		)
+		if not getattr(self, "request_a", None):
+			user = frappe.session.user
+			frappe.set_user("Administrator")
+			self.request_a = self._request(self.member_a, self.batch_a, self.evaluator_a, variant=1)
+			frappe.set_user(user)
+		return grade_evaluation(self.request_a.name, status, rating, "graded")
 
 	def test_regrading_an_evaluation_validates_the_rating(self):
 		"""Regression: updates went through db.set_value (#1010), so a Pass could carry rating 0.
@@ -336,14 +312,10 @@ class TestLMSCertificate(BaseTestUtils):
 		Added for audit finding #61."""
 		frappe.set_user(self.evaluator_a)
 
+		request = self._passed(self.member_a, self.batch_a, self.evaluator_a)
+		frappe.set_user(self.evaluator_a)
 		with self.assertRaises(frappe.LinkValidationError):
-			save_certificate_details(
-				member=self.member_a,
-				course=self.course.name,
-				batch_name=self.batch_a,
-				issue_date=nowdate(),
-				template=f"No Such Format {frappe.generate_hash(length=6)}",
-			)
+			self._issue(request, template=f"No Such Format {frappe.generate_hash(length=6)}")
 
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "template"),
@@ -359,13 +331,14 @@ class TestLMSCertificate(BaseTestUtils):
 		doc.save()
 
 	def test_a_reassigned_evaluator_regrades_their_predecessors_evaluation(self):
-		"""The save endpoint authorises the batch's current evaluator, so the
-		doctype's write check must not demand the row's previous grader."""
+		"""Moving the request to another evaluator moves its open evaluation with it."""
 		frappe.set_user(self.evaluator_a)
 		name = self._grade("Pending", 0)
 
 		frappe.set_user("Administrator")
-		self._reassign_evaluator(self.batch_a, self.evaluator_b)
+		self.request_a.reload()
+		self.request_a.evaluator = self.evaluator_b
+		self.request_a.save()
 
 		frappe.set_user(self.evaluator_b)
 		self.assertEqual(self._grade("Pass", 5), name)
@@ -374,7 +347,7 @@ class TestLMSCertificate(BaseTestUtils):
 		)
 		self.assertEqual(stored, {"status": "Pass", "evaluator": self.evaluator_b})
 
-		# The previous grader no longer evaluates the batch and is out.
+		# The previous grader no longer evaluates the request and is out.
 		frappe.set_user(self.evaluator_a)
 		with self.assertRaises(frappe.PermissionError):
 			self._grade("Fail", 1)
@@ -417,19 +390,12 @@ class TestLMSCertificate(BaseTestUtils):
 
 	def test_editing_an_issued_certificate_skips_the_eligibility_checks(self):
 		"""Progress or enrolment may change after issue; that must not lock the certificate."""
+		request = self._passed(self.member_a, self.batch_a, self.evaluator_a)
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.batch_a, "member": self.member_a})
 
 		frappe.set_user(self.evaluator_a)
 		expiry = add_days(nowdate(), 30)
-		name = save_certificate_details(
-			member=self.member_a,
-			course=self.course.name,
-			batch_name=self.batch_a,
-			issue_date=nowdate(),
-			expiry_date=expiry,
-			template=get_default_certificate_template(),
-			published=True,
-		)
+		name = self._issue(request, expiry_date=expiry, published=True)
 		self.assertEqual(name, self.certificate_a.name)
 		self.assertEqual(str(frappe.db.get_value("LMS Certificate", name, "expiry_date")), expiry)
 

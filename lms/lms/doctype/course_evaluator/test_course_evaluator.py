@@ -259,7 +259,7 @@ class TestTodaysSlots(BaseTestUtils):
 		slots = self._todays_slots(get_schedule(self.course.name))
 		self.assertTrue(slots)
 		for slot in slots:
-			fields = [str(slot[key]) for key in ("date", "start_time", "end_time", "day")]
+			fields = [str(slot[key]) for key in ("date", "start_time", "end_time")]
 			request_evaluation(self.course.name, *fields)
 
 

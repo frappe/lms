@@ -123,12 +123,12 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 		):
 			self.assertEqual(self.reaches(self.batch_evaluator, doctype, name), (True, True), doctype)
 
-	def test_the_evaluator_a_request_or_certificate_names_reaches_it(self):
-		for doctype, name in (
-			("LMS Certificate Request", self.named_request),
-			("LMS Certificate", self.named_certificate),
-		):
-			self.assertEqual(self.reaches(self.request_evaluator, doctype, name), (True, True), doctype)
+	def test_the_evaluator_a_request_names_reaches_it(self):
+		request = ("LMS Certificate Request", self.named_request)
+		self.assertEqual(self.reaches(self.request_evaluator, *request), (True, True))
+		# A certificate's `evaluator` is a label: it outlives a reassignment and batch staff pick it.
+		certificate = ("LMS Certificate", self.named_certificate)
+		self.assertEqual(self.reaches(self.request_evaluator, *certificate), (False, False))
 
 	def test_the_requests_evaluator_updates_its_status(self):
 		frappe.set_user(self.request_evaluator)

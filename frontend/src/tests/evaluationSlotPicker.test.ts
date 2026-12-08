@@ -175,7 +175,6 @@ describe('evaluation slot picker', () => {
 			batch: 'batch-1',
 			course: COURSE,
 			date: '2026-08-03',
-			day: 'Monday',
 			start_time: '09:00:00',
 			end_time: '10:00:00',
 		})

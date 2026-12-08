@@ -207,7 +207,10 @@ const cancelEvaluation = (evl) => {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					call('lms.lms.api.cancel_evaluation', { evaluation: evl })
+					call(
+						'lms.lms.doctype.lms_certificate_request.lms_certificate_request.cancel_evaluation',
+						{ request: evl.name }
+					)
 						.then(() => {
 							upcoming_evals.reload()
 							toast.success(__('Evaluation cancelled successfully'))

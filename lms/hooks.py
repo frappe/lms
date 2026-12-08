@@ -308,7 +308,8 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
-	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
+	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
+	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.api.authorize_google_calendar_access",
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.

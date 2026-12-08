@@ -7,19 +7,16 @@ from lms.lms.api import (
 	EVALUATOR_CALENDAR_CACHE,
 	GOOGLE_REVOKE_URL,
 	GOOGLE_TOKEN_CHECK_CACHE,
-	add_evaluator_slot,
 	authorize_evaluator_calendar,
-	delete_evaluator_slot,
+	authorize_google_calendar_access,
 	disconnect_evaluator_calendar,
 	ensure_evaluator_calendar,
 	get_evaluator_details,
 	google_calendar_callback,
 	save_evaluator_availability,
-	set_evaluator_unavailability,
 	update_evaluator_calendar,
-	update_evaluator_slot,
 )
-from lms.lms.doctype.lms_certificate_request.lms_certificate_request import setup_calendar_event
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import schedule_meeting
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -109,166 +106,13 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		doc.save(ignore_permissions=True)
 		return doc
 
-	def _slot_of(self, doc):
-		return frappe.get_doc("Course Evaluator", doc.name).schedule[0].name
-
 	# --- own availability ------------------------------------------------
-
-	def test_evaluator_can_add_their_own_slot(self):
-		frappe.session.user = self.evaluator.email
-		add_evaluator_slot(self.evaluator.email, "Tuesday", "11:00:00", "12:00:00")
-
-		days = [row.day for row in frappe.get_doc("Course Evaluator", self.evaluator.email).schedule]
-		self.assertIn("Tuesday", days)
-
-	def test_evaluator_can_update_their_own_slot(self):
-		frappe.session.user = self.evaluator.email
-		update_evaluator_slot(self.evaluator.email, self._slot_of(self.schedule), "day", "Friday")
-
-		self.assertEqual(frappe.get_doc("Course Evaluator", self.evaluator.email).schedule[0].day, "Friday")
-
-	def test_evaluator_can_delete_their_own_slot(self):
-		frappe.session.user = self.evaluator.email
-		delete_evaluator_slot(self.evaluator.email, self._slot_of(self.schedule))
-
-		self.assertEqual(len(frappe.get_doc("Course Evaluator", self.evaluator.email).schedule), 0)
-
-	def test_evaluator_can_set_their_own_unavailability(self):
-		frappe.session.user = self.evaluator.email
-		set_evaluator_unavailability(self.evaluator.email, "unavailable_from", "2026-08-01")
-
-		self.assertEqual(
-			str(frappe.db.get_value("Course Evaluator", self.evaluator.email, "unavailable_from")),
-			"2026-08-01",
-		)
 
 	# --- other people's availability -------------------------------------
 
-	def test_writing_someone_elses_calendar_is_refused(self):
-		"""The probe that found this: a Course Creator, who cannot even open
-		the Slots tab, could write to any evaluator's calendar; neither can a
-		peer evaluator or a student."""
-		cases = [
-			(
-				"course_creator_add_slot",
-				self.course_creator.email,
-				lambda: add_evaluator_slot(self.evaluator.email, "Wednesday", "09:00:00", "10:00:00"),
-			),
-			(
-				"course_creator_set_unavailability",
-				self.course_creator.email,
-				lambda: set_evaluator_unavailability(self.evaluator.email, "unavailable_to", "2026-09-01"),
-			),
-			(
-				"peer_evaluator_add_slot",
-				self.other_evaluator.email,
-				lambda: add_evaluator_slot(self.evaluator.email, "Thursday", "09:00:00", "10:00:00"),
-			),
-			(
-				"student_add_slot",
-				self.student.email,
-				lambda: add_evaluator_slot(self.evaluator.email, "Friday", "09:00:00", "10:00:00"),
-			),
-		]
-		for case, caller, action in cases:
-			with self.subTest(case=case):
-				frappe.session.user = caller
-				try:
-					with self.assertRaises(frappe.PermissionError):
-						action()
-				finally:
-					frappe.session.user = self.original_user
-
-	def test_moderator_cannot_edit_another_evaluators_availability(self):
-		"""Regression: since #2613 the legacy per-field endpoints let a Moderator write anyone's
-		availability, around save_evaluator_availability's owner-only rule. Added on
-		feat/evaluator-availability-redesign (no PR yet) when they became caller-only."""
-		slot = self._slot_of(self.schedule)
-		cases = [
-			("add", lambda: add_evaluator_slot(self.evaluator.email, "Saturday", "09:00:00", "10:00:00")),
-			("update", lambda: update_evaluator_slot(self.evaluator.email, slot, "day", "Sunday")),
-			("delete", lambda: delete_evaluator_slot(self.evaluator.email, slot)),
-			(
-				"unavailability",
-				lambda: set_evaluator_unavailability(self.evaluator.email, "unavailable_from", "2026-08-01"),
-			),
-		]
-		for case, action in cases:
-			with self.subTest(case=case):
-				frappe.session.user = self.moderator.email
-				with self.assertRaises(frappe.PermissionError):
-					action()
-
-		doc = frappe.get_doc("Course Evaluator", self.evaluator.email)
-		self.assertEqual([(row.name, row.day) for row in doc.schedule], [(slot, "Monday")])
-		self.assertIsNone(doc.unavailable_from)
-
 	# --- redirected writes ------------------------------------------------
 
-	def test_slot_write_cannot_be_redirected_at_another_evaluators_row(self):
-		"""Passing your own name but someone else's slot must not slip through
-		the ownership check."""
-		frappe.session.user = self.evaluator.email
-		foreign_slot = self._slot_of(self.other_schedule)
-
-		with self.assertRaises(frappe.PermissionError):
-			update_evaluator_slot(self.evaluator.email, foreign_slot, "day", "Sunday")
-
-	def test_slot_delete_cannot_be_redirected_at_another_evaluators_row(self):
-		frappe.session.user = self.evaluator.email
-		foreign_slot = self._slot_of(self.other_schedule)
-
-		with self.assertRaises(frappe.PermissionError):
-			delete_evaluator_slot(self.evaluator.email, foreign_slot)
-
 	# --- input validation --------------------------------------------------
-
-	def test_writes_reject_malformed_fieldnames_and_values(self):
-		frappe.session.user = self.evaluator.email
-		slot = self._slot_of(self.schedule)
-		cases = [
-			(
-				"slot_fieldname_outside_allowlist",
-				frappe.ValidationError,
-				lambda: update_evaluator_slot(self.evaluator.email, slot, "parent", "x"),
-			),
-			(
-				"unavailability_fieldname_outside_allowlist",
-				frappe.ValidationError,
-				lambda: set_evaluator_unavailability(self.evaluator.email, "evaluator", "someone@else.com"),
-			),
-			(
-				"unknown_slot",
-				(frappe.DoesNotExistError, frappe.PermissionError),
-				lambda: update_evaluator_slot(self.evaluator.email, "does-not-exist", "day", "Monday"),
-			),
-			(
-				"invalid_day",
-				frappe.ValidationError,
-				lambda: add_evaluator_slot(self.evaluator.email, "Noonday", "09:00:00", "10:00:00"),
-			),
-			(
-				"malformed_time_on_update",
-				frappe.ValidationError,
-				lambda: update_evaluator_slot(self.evaluator.email, slot, "start_time", "25:99"),
-			),
-			(
-				"malformed_unavailability_date",
-				frappe.ValidationError,
-				lambda: set_evaluator_unavailability(self.evaluator.email, "unavailable_from", "garbage"),
-			),
-		]
-		for case, expected, action in cases:
-			with self.subTest(case=case):
-				with self.assertRaises(expected):
-					action()
-
-	def test_non_string_evaluator_is_rejected(self):
-		frappe.session.user = self.evaluator.email
-		for bad in (["a"], {"b": 1}, 7, ""):
-			with self.subTest(bad=bad):
-				with self.assertRaises((frappe.ValidationError, frappe.exceptions.FrappeTypeError)):
-					add_evaluator_slot(bad, "Monday", "09:00:00", "10:00:00")
 
 	# --- reading must not write ------------------------------------------
 
@@ -348,46 +192,13 @@ class TestEvaluatorAvailability(BaseTestUtils):
 				details = get_evaluator_details(self.evaluator.email)
 				self.assertEqual([row["day"] for row in details["slots"]["schedule"]], ["Monday"])
 
-	def test_adding_a_slot_creates_the_evaluator_record_on_demand(self):
-		"""Creation moves to the write path, so an evaluator with no record yet
-		can still add slots. It just takes a deliberate write."""
-		self._reset_target(self.fresh_evaluator.email, drop_role=False)
-		frappe.session.user = self.fresh_evaluator.email
-
-		add_evaluator_slot(self.fresh_evaluator.email, "Monday", "09:00:00", "10:00:00")
-
-		doc = frappe.get_doc("Course Evaluator", self.fresh_evaluator.email)
-		self.assertEqual([row.day for row in doc.schedule], ["Monday"])
-
 	# --- the target must be able to evaluate -------------------------------
-
-	def test_a_moderator_cannot_make_someone_an_evaluator_by_adding_a_slot(self):
-		"""Only a Batch Evaluator is bookable, so a slot for anyone else is a role grant
-		through the back door, allowed since #2613. Added on
-		feat/evaluator-availability-redesign (no PR yet) with the role check."""
-		self._reset_target(self.plain_moderator.email)
-		frappe.session.user = self.moderator.email
-
-		with self.assertRaises(frappe.PermissionError):
-			add_evaluator_slot(self.plain_moderator.email, "Monday", "09:00:00", "10:00:00")
-
-		self.assertFalse(frappe.db.exists("Course Evaluator", self.plain_moderator.email))
-		self.assertFalse(
-			frappe.db.exists("Has Role", {"parent": self.plain_moderator.email, "role": "Batch Evaluator"})
-		)
 
 	def test_a_non_evaluator_target_is_refused_on_every_endpoint(self):
 		"""Being a Moderator lets you review evaluators, not be one. Allowed since #2613;
 		added on feat/evaluator-availability-redesign (no PR yet) with the role check."""
 		cases = [
 			("read", lambda: get_evaluator_details(self.plain_moderator.email)),
-			("add", lambda: add_evaluator_slot(self.plain_moderator.email, "Monday", "09:00:00", "10:00:00")),
-			("update", lambda: update_evaluator_slot(self.plain_moderator.email, 1, "day", "Monday")),
-			("delete", lambda: delete_evaluator_slot(self.plain_moderator.email, 1)),
-			(
-				"unavailability",
-				lambda: set_evaluator_unavailability(self.plain_moderator.email, "unavailable_from", None),
-			),
 		]
 		for caller in (self.moderator.email, self.plain_moderator.email):
 			for case, action in cases:
@@ -412,27 +223,6 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	# --- the caller must be an evaluator in the first place ---------------
 
-	def test_a_student_cannot_make_themselves_an_evaluator(self):
-		"""Ownership alone is not a gate: naming yourself passes it, and the
-		first write provisions a Course Evaluator with ignore_permissions,
-		which grants Batch Evaluator. The caller needs the role already."""
-		self._reset_target(self.student.email)
-		frappe.session.user = self.student.email
-
-		with self.assertRaises(frappe.PermissionError):
-			add_evaluator_slot(self.student.email, "Monday", "09:00:00", "10:00:00")
-
-		self.assertFalse(frappe.db.exists("Course Evaluator", self.student.email))
-		self.assertFalse(
-			frappe.db.exists("Has Role", {"parent": self.student.email, "role": "Batch Evaluator"})
-		)
-
-	def test_a_course_creator_cannot_make_themselves_an_evaluator(self):
-		frappe.session.user = self.course_creator.email
-
-		with self.assertRaises(frappe.PermissionError):
-			add_evaluator_slot(self.course_creator.email, "Monday", "09:00:00", "10:00:00")
-
 	def test_a_student_cannot_read_their_own_availability_either(self):
 		frappe.session.user = self.student.email
 
@@ -451,42 +241,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	# --- no record means no write ------------------------------------------
 
-	def test_a_write_to_a_missing_record_is_refused_not_created(self):
-		"""A no-op write used to create the record for an evaluator who had
-		never set any availability."""
-		cases = [
-			(
-				"unavailability",
-				lambda: set_evaluator_unavailability(self.fresh_evaluator.email, "unavailable_from", None),
-			),
-			("delete_slot", lambda: delete_evaluator_slot(self.fresh_evaluator.email, 1)),
-		]
-		for case, action in cases:
-			with self.subTest(case=case):
-				self._reset_target(self.fresh_evaluator.email, drop_role=False)
-				frappe.session.user = self.fresh_evaluator.email
-
-				with self.assertRaises(frappe.DoesNotExistError):
-					action()
-
-				self.assertFalse(frappe.db.exists("Course Evaluator", self.fresh_evaluator.email))
-
 	# --- value validation ---------------------------------------------------
-
-	def test_a_malformed_time_is_a_validation_error_not_a_500(self):
-		frappe.session.user = self.evaluator.email
-
-		for bad in ("25:99", "not-a-time", "", None, 7):
-			with self.subTest(bad=bad):
-				with self.assertRaises((frappe.ValidationError, frappe.exceptions.FrappeTypeError)):
-					add_evaluator_slot(self.evaluator.email, "Monday", bad, "10:00:00")
-
-	def test_clearing_unavailability_is_still_allowed(self):
-		frappe.session.user = self.evaluator.email
-
-		set_evaluator_unavailability(self.evaluator.email, "unavailable_from", None)
-
-		self.assertIsNone(frappe.db.get_value("Course Evaluator", self.evaluator.email, "unavailable_from"))
 
 	# --- calendar provisioning ---------------------------------------------
 
@@ -505,12 +260,6 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 		with self.assertRaises(frappe.PermissionError):
 			ensure_evaluator_calendar()
-
-	def test_a_write_for_an_unknown_user_is_still_refused(self):
-		frappe.session.user = self.moderator.email
-
-		with self.assertRaises(frappe.PermissionError):
-			add_evaluator_slot("no-such-user@example.com", "Monday", "09:00:00", "10:00:00")
 
 	WEEK = [
 		{"day": "Monday", "start_time": "09:00", "end_time": "12:00"},
@@ -938,25 +687,32 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 			frappe.db.get_value("Google Calendar", self._calendar_of(self.EVALUATOR), "enable"), 0
 		)
 
-	def test_a_desk_sign_in_keeps_frappes_own_callback(self):
+	def test_a_desk_user_without_a_pending_sign_in_is_refused(self):
+		# D2-10: Frappe's stateless callback saved any code onto the calendar a Desk user
+		# was authorising, before it checked permission.
 		frappe.session.user = "Administrator"
-		with patch(
-			"frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
-		) as frappe_callback:
-			google_calendar_callback(code="desk-code")
-		frappe_callback.assert_called_once_with("desk-code")
-
-	def test_an_lms_only_user_never_reaches_frappes_callback(self):
-		"""Frappe's callback saves the code onto whichever calendar a desk user last
-		started authorising, before it checks permission. LMS-only accounts reach this
-		URL for the Slots tab sign-in only."""
-		frappe.session.user = self.EVALUATOR
 		with patch(
 			"frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
 		) as frappe_callback:
 			with self.assertRaises(frappe.PermissionError):
 				google_calendar_callback(code="someone-elses-code")
 		frappe_callback.assert_not_called()
+
+	def test_a_desk_sign_in_finishes_with_its_state(self):
+		frappe.session.user = self.EVALUATOR
+		name = ensure_evaluator_calendar()
+		frappe.session.user = "Administrator"
+		with patch("frappe.utils.get_request_site_address", return_value="https://lms.example.com"):
+			auth = authorize_google_calendar_access(name)
+		pending = frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:Administrator")
+		self.assertIn(f"&state={pending['state']}", auth["url"])
+
+		with self._token_response({"refresh_token": "desk"}) as token_request:
+			google_calendar_callback(code="desk-code", state=pending["state"])
+
+		self.assertEqual(token_request.call_args.kwargs["data"]["redirect_uri"], pending["redirect_uri"])
+		self.assertEqual(frappe.get_doc("Google Calendar", name).get_password("refresh_token"), "desk")
+		self.assertEqual(frappe.local.response["location"], pending["location"])
 
 	def _connected_calendar(self):
 		frappe.session.user = self.EVALUATOR
@@ -1133,7 +889,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 
 		module = "lms.lms.doctype.lms_certificate_request.lms_certificate_request"
 		with patch(f"{module}.create_event") as create_event:
-			setup_calendar_event(booking.name)
+			schedule_meeting(booking.name)
 		create_event.assert_not_called()
 
 		frappe.db.set_value("Google Calendar", name, "enable", 1)
@@ -1145,7 +901,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 			patch(f"{module}.update_meeting_details"),
 			patch.object(frappe.db, "commit"),
 		):
-			setup_calendar_event(booking.name)
+			schedule_meeting(booking.name)
 		create_event.assert_called_once()
 
 	def test_disconnect_revokes_and_forgets_the_token(self):

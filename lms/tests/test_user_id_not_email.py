@@ -184,8 +184,7 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 		submit_feedback(self.batch, 1, 0.8, 0.6, "Useful")
 		self.assertEqual(get_own_feedback(self.batch).feedback, "Useful")
 
-		date = frappe.utils.add_days(frappe.utils.getdate(), 1)
-		request_evaluation(self.course, str(date), "10:00:00", "10:30:00", date.strftime("%A"))
+		request_evaluation(self.course, *self._evaluator_slot())
 		evaluation = get_upcoming_evaluations([self.course])[0]
 		self.assertEqual(evaluation.evaluator_name, "Evaluator Tester")
 		self.assertNotIn(self.evaluator.name, frappe.as_json(evaluation))

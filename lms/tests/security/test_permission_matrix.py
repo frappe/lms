@@ -415,6 +415,10 @@ class TestPermissionMatrix(BaseTestUtils):
 	@classmethod
 	def _create_courses(cls):
 		cls.course = cls._course("A")
+		# Bookings need an evaluator with a schedule; not one of the actors.
+		cls.course_evaluator = cls._create_user_with_other_email("PM Evaluator", ["Batch Evaluator"]).name
+		cls._create_evaluator(cls.course_evaluator)
+		frappe.db.set_value("LMS Course", cls.course, "evaluator", cls.course_evaluator)
 		cls.paid_course = cls._course("Paid", paid_course=1, course_price=100, currency="INR")
 		cls.open_course = cls._course("Open")
 		cls.draft_course = cls._course("Draft", published=0)
@@ -556,15 +560,20 @@ class TestPermissionMatrix(BaseTestUtils):
 		frappe.db.set_value("LMS Certificate", certificate.name, "published", 0)
 		cls.certificate, cls.template = certificate.name, certificate.template
 		yesterday = add_days(nowdate(), -1)
-		request = cls._insert(
-			"LMS Certificate Request",
-			course=cls.course,
-			member=learner,
-			date=yesterday,
-			day=getdate(yesterday).strftime("%A"),
-			start_time="10:00:00",
-			end_time="11:00:00",
+		request = frappe.get_doc(
+			{
+				"doctype": "LMS Certificate Request",
+				"course": cls.course,
+				"member": learner,
+				"evaluator": cls.course_evaluator,
+				"date": yesterday,
+				"start_time": "10:00:00",
+				"end_time": "11:00:00",
+			}
 		)
+		# A past booking, which the booking rules refuse to make.
+		request.flags.ignore_validate = True
+		request.insert()
 		frappe.db.set_value("LMS Certificate Request", request.name, "status", "Completed")
 		cls.certificate_request = cls._owned_by_learner(request)
 		# Someone else's payment, for a learner to try to attach to their own enrolment.

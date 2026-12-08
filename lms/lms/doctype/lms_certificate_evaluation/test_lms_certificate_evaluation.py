@@ -8,10 +8,7 @@ import frappe
 import frappe.client
 from frappe.utils import nowdate
 
-from lms.lms.api import get_evaluation_attempts, save_evaluation_details
-from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import (
-	create_lms_certificate,
-)
+from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 
 COURSE_EVALUATOR_JSON = os.path.join(
@@ -113,18 +110,6 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		)
 		self.assertEqual(names, [])
 
-	def test_an_evaluator_cannot_certify_from_another_evaluators_evaluation(self):
-		frappe.set_user(self.evaluator_a)
-		with self.assertRaises(frappe.PermissionError):
-			create_lms_certificate(self.evaluation.name)
-
-	def test_create_lms_certificate_rejects_a_non_string_evaluation(self):
-		"""The type hint only raises under frappe.flags.in_test, so the guard has to
-		be reached past the decorator that the runner makes strict."""
-		frappe.set_user(self.evaluator_b)
-		with self.assertRaises(frappe.ValidationError):
-			create_lms_certificate.__wrapped__({"doctype": "LMS Certificate Evaluation"})
-
 	def test_an_evaluator_cannot_self_assign_on_a_course_they_do_not_evaluate(self):
 		"""Regression: scoping create to the row's own `evaluator` field was not enough.
 
@@ -152,8 +137,6 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 
 		created = frappe.client.insert(self._evaluation_payload(self.evaluator_b, self.student, "12:00:00"))
 		self.assertEqual(created["evaluator"], self.evaluator_b)
-
-		self.assertEqual(create_lms_certificate(self.evaluation.name).doctype, "LMS Certificate")
 
 	def test_an_evaluator_cannot_retarget_their_evaluation_to_a_course_they_do_not_evaluate(self):
 		"""The write check reads the caller's in-memory values, so scoping it to the
@@ -205,17 +188,8 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		# nosemgrep: lms-unjustified-ignore-permissions - seeding the request the endpoint is measured against
 		return request.insert(ignore_permissions=True)
 
-	def _save_evaluation(self, member, status="Pass", start_time="10:00:00"):
-		return save_evaluation_details(
-			member=member,
-			course=self.course.name,
-			date_value=nowdate(),
-			start_time=start_time,
-			end_time="11:00:00",
-			status=status,
-			rating=4,
-			summary="graded",
-		)
+	def _grade(self, request, status="Pass"):
+		return grade_evaluation(request.name, status=status, rating=4, summary="graded")
 
 	def test_each_attempt_keeps_its_own_grading(self):
 		self._create_request(self.evaluator_a, self.student)
@@ -243,30 +217,31 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 	def test_the_requests_evaluator_can_save_the_evaluation(self):
 		# Regression: the request's evaluator was refused when not the course evaluator
 		# (#3021, fixed in #3038).
-		self._create_request(self.evaluator_a, self.student)
+		request = self._create_request(self.evaluator_a, self.student)
 
 		frappe.set_user(self.evaluator_a)
-		name = self._save_evaluation(self.student, status="Pending")
-		self.assertEqual(self._save_evaluation(self.student), name)
+		name = self._grade(request, status="Pending")
+		self.assertEqual(self._grade(request), name)
 
 		stored = frappe.db.get_value(
-			"LMS Certificate Evaluation", name, ["evaluator", "status"], as_dict=True
+			"LMS Certificate Evaluation", name, ["evaluator", "status", "member"], as_dict=True
 		)
-		self.assertEqual(stored, {"evaluator": self.evaluator_a, "status": "Pass"})
+		self.assertEqual(stored, {"evaluator": self.evaluator_a, "status": "Pass", "member": self.student})
 
-	def test_a_cancelled_request_does_not_authorise_its_evaluator(self):
-		self._create_request(self.evaluator_a, self.student, status="Cancelled")
-
-		frappe.set_user(self.evaluator_a)
-		with self.assertRaises(frappe.PermissionError):
-			self._save_evaluation(self.student)
-
-	def test_a_request_for_another_member_does_not_authorise_its_evaluator(self):
-		self._create_request(self.evaluator_a, self.member)
+	def test_a_cancelled_request_cannot_be_graded(self):
+		request = self._create_request(self.evaluator_a, self.student, status="Cancelled")
 
 		frappe.set_user(self.evaluator_a)
+		with self.assertRaisesRegex(frappe.ValidationError, "cancelled"):
+			self._grade(request)
+
+	def test_only_the_requests_evaluator_grades_it(self):
+		# D2-5: any Batch Evaluator could grade any member, and took the evaluation over.
+		request = self._create_request(self.evaluator_a, self.student)
+
+		frappe.set_user(self.evaluator_b)
 		with self.assertRaises(frappe.PermissionError):
-			self._save_evaluation(self.student)
+			self._grade(request)
 
 	def test_a_moderator_is_unrestricted(self):
 		moderator = self._create_user(
@@ -338,7 +313,10 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		"""The one legitimate write path: every Course Evaluator write in lms.lms.api
 		goes through ignore_permissions, so narrowing the DocPerm costs an evaluator
 		nothing."""
-		from lms.lms.api import add_evaluator_slot
+		from lms.lms.api import save_evaluator_availability
 
 		frappe.set_user(self.evaluator_a)
-		self.assertTrue(add_evaluator_slot(self.evaluator_a, "Monday", "09:00:00", "10:00:00"))
+		details = save_evaluator_availability(
+			[{"day": "Monday", "start_time": "09:00:00", "end_time": "10:00:00"}]
+		)
+		self.assertEqual(len(details["slots"]["schedule"]), 1)

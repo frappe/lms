@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, call, patch
 
 import frappe
 from frappe.tests import UnitTestCase
-from frappe.utils import add_days, getdate, nowdate
+from frappe.utils import add_days, nowdate
 
 from lms.install import ensure_course_progress_unique_constraint
 from lms.lms.doctype.course_lesson import course_lesson
@@ -162,7 +162,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		members = [self._member(), self._member()]
 		for member in members:
 			self._create_enrollment(member, course.name)
-		slot_date = add_days(nowdate(), 30)
+		slot_date, self.slot_start, self.slot_end = self._evaluator_slot(4)
 
 		errors = self._in_parallel(lambda _: self._book(course.name, slot_date), members)
 
@@ -327,7 +327,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		return evaluator
 
 	def _book(self, course, slot_date):
-		request_evaluation(course, slot_date, "10:00:00", "11:00:00", getdate(slot_date).strftime("%A"))
+		request_evaluation(course, slot_date, self.slot_start, self.slot_end)
 
 	def _parallel_payment_callbacks(self):
 		"""Two callbacks for one paid enrolment at once: (enrolments made, errors)."""

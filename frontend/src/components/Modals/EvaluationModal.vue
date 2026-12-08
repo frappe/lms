@@ -121,7 +121,6 @@ const evaluation = ref({
 	date: '',
 	start_time: '',
 	end_time: '',
-	day: '',
 	batch: props.batch,
 })
 
@@ -132,10 +131,10 @@ function submitEvaluation(close) {
 		})
 		return
 	}
-	const { course, date, start_time, end_time, day, batch } = evaluation.value
+	const { course, date, start_time, end_time, batch } = evaluation.value
 	return call(
 		'lms.lms.doctype.lms_certificate_request.lms_certificate_request.request_evaluation',
-		{ course, date, start_time, end_time, day, batch }
+		{ course, date, start_time, end_time, batch }
 	)
 		.then(() => {
 			evaluations.value.reload()
@@ -167,6 +166,7 @@ const getCourses = () => {
 
 const slots = createResource({
 	url: 'lms.lms.doctype.course_evaluator.course_evaluator.get_schedule',
+	method: 'GET',
 	makeParams(values) {
 		return {
 			course: values.course,
@@ -215,6 +215,5 @@ const saveSlot = (slot) => {
 	evaluation.value.start_time = slot.start_time
 	evaluation.value.end_time = slot.end_time
 	evaluation.value.date = slot.date
-	evaluation.value.day = slot.day
 }
 </script>

@@ -4,13 +4,12 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder import Bracket
+from frappe.utils import flt
 from pypika.terms import LiteralValue
 
 from lms.lms.people import can_grade, is_grader
 from lms.lms.roles import Member
-from lms.lms.utils import get_evaluator
 
 
 class LMSCertificateEvaluation(Document):
@@ -109,7 +108,7 @@ def is_assigned_evaluator(evaluation, user):
 
 def can_evaluate(user: str, member: str, course: str, batch_name: str | None = None) -> bool:
 	"""A Grader of the course/batch, or the evaluator on the member's live certificate
-	request. Either way only a Batch Evaluator grades."""
+	request (only the request's staff set it). Either way only a Batch Evaluator grades."""
 	if is_grader(user, course, batch_name):
 		return True
 	if not (member and course) or not can_grade(user):
@@ -148,45 +147,46 @@ def get_permission_query_conditions(user=None):
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
 
 
-@frappe.whitelist()
-def create_lms_certificate(source_name: str, target_doc: dict = None):
-	# The type hint alone only raises under frappe.flags.in_test; in production
-	# typing_validations logs and lets the value through.
-	if not isinstance(source_name, str):
-		frappe.throw(_("Evaluation must be a string."))
+@frappe.whitelist(methods=["POST"])
+def grade_evaluation(request: str, status: str, rating: float = 0, summary: str | None = None) -> str:
+	"""Record the evaluation of a booked request: status, a 0-5 rating and a summary.
+	The request's evaluator or a Moderator may call. Returns the evaluation's name."""
+	booking = frappe.get_doc("LMS Certificate Request", request)
+	if booking.evaluator != frappe.session.user and not Member().is_moderator:
+		frappe.throw(_("You are not the evaluator of this request."), frappe.PermissionError)
+	if booking.status == "Cancelled":
+		frappe.throw(_("This evaluation was cancelled."))
 
-	evaluation = (
-		frappe.db.get_value(
-			"LMS Certificate Evaluation", source_name, ["evaluator", "course", "batch_name"], as_dict=True
-		)
-		or frappe._dict()
+	# Serialise saves per member; the locking read below then sees rows another
+	# request committed after this one's snapshot.
+	frappe.db.get_value("User", booking.member, "name", for_update=True)
+	key = {"member": booking.member, "course": booking.course, "batch_name": booking.batch_name or None}
+	name = frappe.db.get_value(
+		"LMS Certificate Evaluation",
+		{**key, "batch_name": booking.batch_name or ("is", "not set")},
+		"name",
+		for_update=True,
 	)
-	if not is_evaluation_admin() and evaluation.evaluator != frappe.session.user:
-		frappe.throw(
-			_("You are not the assigned evaluator for this evaluation."),
-			frappe.PermissionError,
-		)
-
-	# get_mapped_doc checks create before it maps, so seed the scope that check reads.
-	# A Document, not a dict: version-16's get_mapped_doc takes only a str or a Document.
-	target_doc = frappe.get_doc(
-		target_doc
-		or {
-			"doctype": "LMS Certificate",
-			"course": evaluation.course,
-			"batch_name": evaluation.batch_name,
+	doc = (
+		frappe.get_doc("LMS Certificate Evaluation", name, for_update=True)
+		if name
+		else frappe.get_doc({"doctype": "LMS Certificate Evaluation", **key})
+	)
+	doc.update(
+		{
+			"evaluator": booking.evaluator,
+			"date": booking.date,
+			"start_time": booking.start_time,
+			"end_time": booking.end_time,
+			"status": status,
+			"rating": flt(rating) / 5,
+			"summary": summary,
 		}
 	)
-
-	doc = get_mapped_doc(
-		"LMS Certificate Evaluation",
-		source_name,
-		{"LMS Certificate Evaluation": {"doctype": "LMS Certificate"}},
-		target_doc,
-	)
-	return doc
+	doc.save()
+	return doc.name
 
 
 def on_doctype_update():
-	# Backs the locking (member, course, batch_name) read in api.save_*_details.
+	# Backs the locking (member, course, batch_name) read in grade_evaluation.
 	frappe.db.add_index("LMS Certificate Evaluation", ["member", "course", "batch_name"])

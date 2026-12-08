@@ -9,11 +9,11 @@ from frappe.utils import flt
 
 from lms.lms.api import (
 	export_course_as_zip,
-	get_certified_participants,
 	import_course_from_zip,
 	update_meta_info,
 )
 from lms.lms.course_import_export import sanitize_string
+from lms.lms.doctype.lms_certificate.lms_certificate import get_certified_participants
 from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -34,6 +34,15 @@ class TestLMSAPI(BaseTestUtils):
 		filters = {"category": "Nonexistent Category"}
 		certified_participants_no_match = get_certified_participants(filters=filters)
 		self.assertEqual(len(certified_participants_no_match), 0)
+
+	def test_certified_participants_show_only_published_certificates_and_no_sign_up_date(self):
+		# D2-14: the count took unpublished certificates, the row the sign-up date, and
+		# one call any number of holders.
+		row = get_certified_participants(filters={"category": "Utility Course"})[0]
+		self.assertNotIn("creation", row)
+		published = frappe.db.count("LMS Certificate", {"member": self.student1.name, "published": 1})
+		self.assertEqual(row.certificate_count, published)
+		self.assertLessEqual(len(get_certified_participants(limit_page_length=100000)), 100)
 
 	def test_certified_participants_with_open_to_work(self):
 		filters = {"open_to_work": 1}

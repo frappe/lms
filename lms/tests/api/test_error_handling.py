@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.api import get_certified_participants
+from lms.lms.doctype.lms_certificate.lms_certificate import get_certified_participants
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_order_summary
 

@@ -11,7 +11,7 @@ from lms.lms.api import cancel_evaluation
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	get_unscheduled_evaluations,
 	schedule_evals,
-	setup_calendar_event,
+	schedule_meeting,
 )
 from lms.lms.test_helpers import BaseTestUtils, MemberOwnershipTestMixin
 
@@ -49,21 +49,14 @@ class TestLMSCertificateRequest(MemberOwnershipTestMixin, BaseTestUtils):
 		frappe.set_user("Administrator")
 		super().tearDown()
 
-	def _new_request(self, member=None, day_offset=3):
+	def _new_doc(self, member=None, variant=0):
+		# Each test uses a distinct slot so `validate_slot` never couples them.
+		date, start_time, end_time = self._evaluator_slot(variant)
 		doc = frappe.new_doc("LMS Certificate Request")
-		doc.course = self.course.name
-		doc.evaluator = self.evaluator_user.name
-		# A future date, before the evaluator's unavailable window (nowdate + 5..12).
-		# Each test uses a distinct offset so `validate_slot` never couples them.
-		doc.date = add_days(getdate(), day_offset)
-		doc.start_time = "10:00:00"
-		doc.end_time = "10:30:00"
+		doc.update({"course": self.course.name, "date": date, "start_time": start_time, "end_time": end_time})
 		if member is not None:
 			doc.member = member
 		return doc
-
-	def _new_doc(self, member=None, variant=0):
-		return self._new_request(member=member, day_offset=variant)
 
 
 class TestEvaluationCalendarEvents(BaseTestUtils):
@@ -188,11 +181,11 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 
 	def test_a_request_scheduled_before_events_were_recorded_gets_no_second_invite(self):
 		"""Requests scheduled before the Event was recorded carry only their Meet link,
-		and setup_calendar_event would have booked them again."""
+		and schedule_meeting would have booked them again."""
 		request = self._request(self.student_a.name, 1)
 		request.db_set("google_meet_link", "https://meet.google.com/old-link")
 
-		setup_calendar_event(request.name)
+		schedule_meeting(request.name)
 
 		self.assertFalse(frappe.db.get_value(request.doctype, request.name, "event"))
 		self.assertEqual(self._google_inserts_for(self.student_a.name), [])
@@ -204,7 +197,7 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 		self.assertFalse(frappe.db.get_value(request.doctype, request.name, "google_meet_link"))
 
 		frappe.clear_messages()
-		setup_calendar_event(request.name)
+		schedule_meeting(request.name)
 
 		self.assertIn(event, frappe.message_log[-1]["message"])
 		self.assertEqual(len(self._google_inserts_for(self.student_a.name)), 1)

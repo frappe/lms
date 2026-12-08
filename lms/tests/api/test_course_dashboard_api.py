@@ -138,6 +138,18 @@ class TestCourseDashboardAPI(BaseTestUtils):
 			frappe.db.count("LMS Certificate", {"course": self.course, "member": self.completed}), 1
 		)
 
+	def test_staff_judge_completion_by_the_progress_the_learner_claims_by(self):
+		# D2-17: staff counted lesson rows while the learner's claim read progress.
+		enrollment = self._enrollment(self.in_progress)
+		progress = frappe.db.get_value("LMS Enrollment", enrollment, "progress")
+		frappe.db.set_value("LMS Enrollment", enrollment, "progress", 100)
+		self.addCleanup(frappe.db.set_value, "LMS Enrollment", enrollment, "progress", progress)
+		frappe.set_user(self.author)
+		certificate = issue_course_certificate(self.course, enrollment)
+		self.addCleanup(frappe.db.delete, "LMS Certificate", certificate["name"])
+		with self.assertRaisesRegex(frappe.ValidationError, "not completed"):
+			issue_course_certificate(self.course, self._enrollment(self.not_started))
+
 	def test_a_course_without_certification_issues_no_certificate(self):
 		frappe.db.set_value("LMS Course", self.course, "enable_certification", 0)
 		frappe.set_user(self.author)

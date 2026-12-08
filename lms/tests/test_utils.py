@@ -14,7 +14,7 @@ from frappe.tests import UnitTestCase
 from frappe.utils import escape_html, get_system_timezone, getdate, to_timedelta
 
 import lms
-from lms.lms.doctype.lms_certificate.lms_certificate import is_certified
+from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
@@ -154,12 +154,9 @@ class TestLMSUtils(BaseTestUtils):
 		frappe.session.user = "Administrator"
 		self.assertFalse(is_instructor(self.course.name))
 
-	def test_is_certified(self):
-		frappe.session.user = self.student1.email
-		self.assertIsNotNone(is_certified(self.course.name))
-		frappe.session.user = self.student2.email
-		self.assertIsNone(is_certified(self.course.name))
-		frappe.session.user = "Administrator"
+	def test_latest_certificate(self):
+		self.assertIsNotNone(get_latest_certificate(self.student1.name, self.course.name))
+		self.assertIsNone(get_latest_certificate(self.student2.name, self.course.name))
 
 	def test_rating_validation(self):
 		student3 = self._create_user("student3@example.com", "Emily", "Cooper", ["LMS Student"])

@@ -2,6 +2,8 @@
 # For license information, please see license.txt
 
 from datetime import datetime
+from functools import cached_property
+from typing import TypedDict
 
 import frappe
 from frappe import _
@@ -9,7 +11,6 @@ from frappe.integrations.doctype.google_calendar.google_calendar import (
 	delete_event_from_google_calendar,
 )
 from frappe.model.document import Document
-from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder import Bracket
 from frappe.utils import (
 	add_to_date,
@@ -28,11 +29,16 @@ from frappe.utils import (
 from pypika.terms import LiteralValue
 
 from lms.lms.access.course import (
+	batch_offers_course,
 	can_author_course_or_its_batch,
 	course_or_batch_author_condition,
 	render_condition,
 )
-from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
+from lms.lms.doctype.course_evaluator.course_evaluator import (
+	get_free_grader,
+	offers_slot,
+	slot_has_started,
+)
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member, get_email_addresses
 from lms.lms.utils import (
@@ -41,6 +47,9 @@ from lms.lms.utils import (
 	get_evaluation_display_timezone,
 	get_membership,
 )
+
+# A change to any of these moves the booking: its rules run again and its copies follow.
+SLOT_FIELDS = ("evaluator", "date", "start_time", "end_time")
 
 
 class LMSCertificateRequest(Document):
@@ -74,14 +83,16 @@ class LMSCertificateRequest(Document):
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
 		self.set_evaluator()
-		self.validate_unavailability()
-		self.validate_slot()
-		self.validate_if_existing_requests()
-		self.validate_evaluation_end_date()
+		if self.is_new() or any(self.has_value_changed(field) for field in SLOT_FIELDS):
+			self.validate_booking()
 		self.validate_timezone()
 
-	def enforce_member_ownership(self):
-		if is_request_staff(self):
+	@cached_property
+	def is_booked_by_staff(self) -> bool:
+		return is_request_staff(self)
+
+	def enforce_member_ownership(self) -> None:
+		if self.is_booked_by_staff:
 			return
 		if self.member and self.member != frappe.session.user:
 			frappe.throw(
@@ -90,9 +101,10 @@ class LMSCertificateRequest(Document):
 			)
 		self.member = frappe.session.user
 
-	def enforce_course_membership(self):
-		"""A learner books an evaluation only for a course they are enrolled in."""
-		if is_request_staff(self):
+	def enforce_course_membership(self) -> None:
+		"""A learner books for a course they are enrolled in: through a batch of theirs that
+		offers it, or, for the course's own evaluator, with the certificate paid for."""
+		if self.is_booked_by_staff:
 			return
 		membership = get_membership(self.course, self.member)
 		if not membership:
@@ -105,8 +117,16 @@ class LMSCertificateRequest(Document):
 		)
 		if not course.evaluation:
 			frappe.throw(_("This course has no evaluation."), frappe.PermissionError)
-		if course.paid_certificate and not membership.purchased_certificate:
-			frappe.throw(_("Buy the certificate before you book its evaluation."), frappe.PermissionError)
+		if course.paid_certificate and not cint(membership.purchased_certificate):
+			frappe.throw(
+				_("Purchase the certificate before you book its evaluation."), frappe.PermissionError
+			)
+
+	def enforce_batch_membership(self) -> None:
+		if not batch_offers_course(self.batch_name, self.course):
+			frappe.throw(_("This batch does not offer the course."), frappe.PermissionError)
+		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member}):
+			frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
 
 	def enforce_batch_membership(self):
 		"""The batch's own rules apply to the booking, so it must be the learner's batch."""
@@ -170,118 +190,186 @@ class LMSCertificateRequest(Document):
 		self.validate_slot_against_committed_rows()
 		self.send_notification()
 
-	def get_free_grader(self):
+	def on_update(self):
+		"""A moved slot or a new evaluator reaches the open evaluation and the calendar."""
+		if not self.get_doc_before_save() or not any(self.has_value_changed(f) for f in SLOT_FIELDS):
+			return
+		self.update_open_evaluation()
+		if self.event:
+			self.drop_calendar_event()
+			if frappe.db.get_single_value("LMS Settings", "send_calendar_invite_for_evaluations"):
+				frappe.enqueue(book_calendar_event, eval_name=self.name, enqueue_after_commit=True)
+
+	def update_open_evaluation(self) -> None:
+		evaluation = frappe.db.get_value(
+			"LMS Certificate Evaluation",
+			{
+				"member": self.member,
+				"course": self.course,
+				"batch_name": self.batch_name or ("is", "not set"),
+				"status": ("in", ("Pending", "In Progress")),
+			},
+		)
+		if evaluation:
+			frappe.db.set_value(
+				"LMS Certificate Evaluation",
+				evaluation,
+				{field: self.get(field) for field in ("evaluator", "date", "start_time", "end_time")},
+			)
+
+	def get_free_grader(self) -> str | None:
 		return get_free_grader(self.course, self.batch_name, self.date, self.start_time, self.end_time)
 
-	def set_evaluator(self):
+	def set_evaluator(self) -> None:
 		if not self.evaluator:
 			self.evaluator = self.get_free_grader()
 		# get_fullname(None) would name the caller, not nobody.
 		self.evaluator_name = get_fullname(self.evaluator) if self.evaluator else None
 
-	def validate_unavailability(self):
-		if self.evaluator:
-			unavailable = frappe.db.get_value(
-				"Course Evaluator",
-				self.evaluator,
-				["unavailable_from", "unavailable_to"],
-				as_dict=1,
-			)
-			if (
-				unavailable.unavailable_from
-				and unavailable.unavailable_to
-				and getdate(self.date) >= unavailable.unavailable_from
-				and getdate(self.date) <= unavailable.unavailable_to
-			):
-				frappe.throw(
-					_(
-						"The evaluator of this course is unavailable from {0} to {1}. Please select a date after {1}"
-					).format(
-						format_date(unavailable.unavailable_from, "medium"),
-						format_date(unavailable.unavailable_to, "medium"),
-					)
+	def validate_booking(self) -> None:
+		"""Every rule the slot picker shows, held for every path that books."""
+		self.validate_slot_times()
+		self.validate_unavailability()
+		if not self.is_booked_by_staff and not offers_slot(
+			self.evaluator, self.day, self.start_time, self.end_time
+		):
+			frappe.throw(_("Pick one of the evaluator's slots."))
+		self.validate_slot()
+		self.validate_if_existing_requests()
+		self.validate_evaluation_end_date()
+
+	def validate_slot_times(self) -> None:
+		self.day = getdate(self.date).strftime("%A")
+		if get_time(self.start_time) >= get_time(self.end_time):
+			frappe.throw(_("The evaluation must end after it starts."))
+		# The picker's own rule, so every slot it offers can be booked.
+		if getdate(self.date) < getdate() or slot_has_started(self.date, self.start_time):
+			frappe.throw(_("You cannot schedule evaluations for past slots."))
+
+	def get_evaluator_availability(self) -> frappe._dict:
+		if not self.evaluator:
+			frappe.throw(_("This course has no evaluator to book."))
+		availability = frappe.db.get_value(
+			"Course Evaluator", self.evaluator, ["unavailable_from", "unavailable_to"], as_dict=True
+		)
+		if not availability:
+			frappe.throw(_("{0} has no evaluation schedule.").format(self.evaluator_name))
+		return availability
+
+	def validate_unavailability(self) -> None:
+		unavailable = self.get_evaluator_availability()
+		if (
+			unavailable.unavailable_from
+			and unavailable.unavailable_to
+			and unavailable.unavailable_from <= getdate(self.date) <= unavailable.unavailable_to
+		):
+			frappe.throw(
+				_(
+					"The evaluator of this course is unavailable from {0} to {1}. Please select a date after {1}"
+				).format(
+					format_date(unavailable.unavailable_from, "medium"),
+					format_date(unavailable.unavailable_to, "medium"),
 				)
+			)
 
-	def validate_slot(self):
-		if self.evaluator:
-			# One evaluator's bookings run one after the other from here on, which
-			# validate_slot_against_committed_rows relies on. Their Course Evaluator row,
-			# not the User row every request of theirs writes; User only if it is gone.
-			if not frappe.db.get_value("Course Evaluator", self.evaluator, "name", for_update=True):
-				frappe.db.get_value("User", self.evaluator, "name", for_update=True)
-
+	def validate_slot(self) -> None:
+		# One evaluator's bookings run one after the other from here on, which
+		# validate_slot_against_committed_rows relies on.
+		frappe.db.get_value("Course Evaluator", self.evaluator, "name", for_update=True)
 		if frappe.db.exists("LMS Certificate Request", self.slot_filters()):
 			self.throw_slot_booked()
 
-	def validate_slot_against_committed_rows(self):
+	def validate_slot_against_committed_rows(self) -> None:
 		"""validate_slot reads a snapshot that misses a booking committed while this
 		request waited on the evaluator lock. Recheck, with this row in."""
 		if locked_count("LMS Certificate Request", self.slot_filters()):
 			self.throw_slot_booked()
 
-	def slot_filters(self):
+	def slot_filters(self) -> dict:
+		"""Another live booking of the evaluator that overlaps this one."""
 		return {
 			"evaluator": self.evaluator,
 			"date": self.date,
 			"status": ["!=", "Cancelled"],
-			"start_time": self.start_time,
-			"member": ["!=", self.member],
+			"start_time": ["<", self.end_time],
+			"end_time": [">", self.start_time],
+			"name": ["!=", self.name],
 		}
 
-	def throw_slot_booked(self):
+	def throw_slot_booked(self) -> None:
 		frappe.throw(_("The slot is already booked by another participant."))
 
-	def validate_if_existing_requests(self):
-		existing_requests = frappe.get_all(
+	def validate_if_existing_requests(self) -> None:
+		"""One evaluation still to come per member and course."""
+		for existing in frappe.get_all(
 			"LMS Certificate Request",
-			{
-				"member": self.member,
-				"course": self.course,
-				"name": ["!=", self.name],
-				"status": "Upcoming",
-			},
-			["date", "start_time", "course"],
-		)
-
-		for req in existing_requests:
-			if (
-				req.date == getdate(self.date)
-				or getdate() < getdate(req.date)
-				or (getdate() == getdate(req.date) and get_time(nowtime()) < get_time(req.start_time))
-			):
-				course_title = frappe.db.get_value("LMS Course", req.course, "title")
+			{"member": self.member, "course": self.course, "name": ["!=", self.name], "status": "Upcoming"},
+			["date", "start_time"],
+		):
+			if get_datetime(f"{existing.date} {existing.start_time}") > now_datetime():
 				frappe.throw(
 					_("You already have an evaluation on {0} at {1} for the course {2}.").format(
-						format_date(req.date, "medium"),
-						format_time(req.start_time, "short"),
-						course_title,
+						format_date(existing.date, "medium"),
+						format_time(existing.start_time, "short"),
+						self.course_title or self.course,
 					)
 				)
-		if getdate() == getdate(self.date) and get_time(self.start_time) < get_time(nowtime()):
-			frappe.throw(_("You cannot schedule evaluations for past slots."))
 
-	def validate_evaluation_end_date(self):
-		if self.batch_name:
-			evaluation_end_date = frappe.db.get_value("LMS Batch", self.batch_name, "evaluation_end_date")
+	def validate_evaluation_end_date(self) -> None:
+		if not self.batch_name:
+			return
+		evaluation_end_date = frappe.db.get_value("LMS Batch", self.batch_name, "evaluation_end_date")
+		if evaluation_end_date and getdate(self.date) > getdate(evaluation_end_date):
+			frappe.throw(
+				_("You cannot schedule evaluations after {0}.").format(
+					format_date(evaluation_end_date, "medium")
+				)
+			)
 
-			if evaluation_end_date:
-				if getdate(self.date) > getdate(evaluation_end_date):
-					frappe.throw(
-						_("You cannot schedule evaluations after {0}.").format(
-							format_date(evaluation_end_date, "medium")
-						)
-					)
-
-	def validate_timezone(self):
+	def validate_timezone(self) -> None:
 		"""The zone the stored wall clock is in, never the zone it is shown in.
 
-		date, start_time and end_time are system time: validate_if_existing_requests
-		and mark_eval_as_completed compare them against nowtime(), and create_event
-		hands Google Calendar a naive datetime. Derived, not accepted from the
-		client, so the field cannot come to disagree with what is stored beside it.
-		The display zone comes from the batch or course at render time.
+		date, start_time and end_time are system time: the booking checks and
+		mark_eval_as_completed compare them against now, and create_event hands
+		Google Calendar a naive datetime. The display zone comes from the batch or
+		course at render time.
 		"""
 		self.timezone = get_system_timezone()
+
+	def cancel_booking(self) -> None:
+		"""Cancel an upcoming evaluation and take it off both calendars."""
+		if self.status != "Upcoming":
+			frappe.throw(_("Only an upcoming evaluation can be cancelled."))
+		self.db_set("status", "Cancelled")
+		self.drop_calendar_event()
+
+	def drop_calendar_event(self) -> None:
+		"""Cancel the meeting on Google, then forget and delete its Event."""
+		event = self.event
+		self.db_set({"event": None, "google_meet_link": None})
+		if not event or not frappe.db.exists("Event", event):
+			return
+		event_doc = frappe.get_doc("Event", event)
+		cancel_google_event(event_doc)
+		for communication in frappe.get_all(
+			"Communication", {"reference_doctype": "Event", "reference_name": event}, pluck="name"
+		):
+			# nosemgrep: lms-unjustified-ignore-permissions - the evaluation's own Event; learners hold no Communication delete
+			frappe.delete_doc("Communication", communication, ignore_permissions=True)
+		# Google was told above, with its failure logged, so Event.on_trash must not tell it again.
+		# nosemgrep: lms-unjustified-ignore-permissions - the evaluation's own Event, made by book_calendar_event
+		frappe.delete_doc("Event", event, ignore_permissions=True, ignore_on_trash=True)
+
+	def schedule_meeting(self) -> None:
+		"""Put the evaluation on the evaluator's Google Calendar with a Meet link."""
+		if self.event and not self.google_meet_link:
+			frappe.msgprint(
+				_(
+					"Calendar event {0} already exists for this evaluation, but Google did not return a Meet link for it. Add the link to that event in Google Calendar."
+				).format(self.event)
+			)
+			return
+		book_calendar_event(self.name)
 
 	def send_notification(self):
 		outgoing_email_account = frappe.get_cached_value(
@@ -307,8 +395,8 @@ class LMSCertificateRequest(Document):
 			}
 
 			frappe.sendmail(
-				recipients=[get_email_address(self.member)],
-				cc=[get_email_address(self.evaluator)],
+				recipients=frappe.utils.get_email_address(self.member),
+				cc=self.evaluator and frappe.utils.get_email_address(self.evaluator),
 				subject=subject,
 				template=template,
 				args=args,
@@ -342,9 +430,22 @@ def is_request_staff(doc, user: str | None = None) -> bool:
 	return can_author_course_or_its_batch(doc.course, doc.batch_name, user=user)
 
 
+class UpcomingEvaluation(TypedDict):
+	name: str
+	date: str
+	start_time: str
+	timezone: str | None
+	evaluator_name: str | None
+	course_title: str | None
+	google_meet_link: str | None
+
+
 # v17: learners may book and read evaluations through REST again once user IDs are not emails.
 @frappe.whitelist(methods=["GET", "POST"])
-def get_upcoming_evaluations(courses: list | None = None, batch: str | None = None) -> list[dict]:
+@frappe.read_only()
+def get_upcoming_evaluations(
+	courses: list | None = None, batch: str | None = None
+) -> list[UpcomingEvaluation]:
 	"""The caller's upcoming evaluations, in `courses` or `batch` when given. The
 	evaluator is named, not identified."""
 	filters = {"member": frappe.session.user, "status": "Upcoming", "date": [">=", getdate()]}
@@ -355,28 +456,17 @@ def get_upcoming_evaluations(courses: list | None = None, batch: str | None = No
 	return frappe.get_all(
 		"LMS Certificate Request",
 		filters,
-		# `member` is the caller's own, which cancel_evaluation checks.
-		[
-			"name",
-			"date",
-			"start_time",
-			"timezone",
-			"evaluator_name",
-			"course_title",
-			"google_meet_link",
-			"member",
-			"member_name",
-		],
-		order_by="date asc, name asc",
+		list(UpcomingEvaluation.__annotations__),
+		order_by="date asc, start_time asc, name asc",
 	)
 
 
 @frappe.whitelist(methods=["POST"])
 def request_evaluation(
-	course: str, date: str, start_time: str, end_time: str, day: str, batch: str | None = None
+	course: str, date: str, start_time: str, end_time: str, batch: str | None = None
 ) -> str:
-	"""Book an evaluation slot for the caller. validate checks the enrollment, the
-	evaluator's availability and the slot."""
+	"""Book one of the evaluator's slots for the caller. validate checks the enrollment,
+	the payment, the batch and the slot."""
 	doc = frappe.get_doc(
 		{
 			"doctype": "LMS Certificate Request",
@@ -386,12 +476,29 @@ def request_evaluation(
 			"date": date,
 			"start_time": start_time,
 			"end_time": end_time,
-			"day": day,
 		}
 	)
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own request; validate checks it
+	# nosemgrep: lms-unjustified-ignore-permissions - learners hold no create DocPerm; validate books only for the caller
 	doc.insert(ignore_permissions=True)
 	return doc.name
+
+
+# v17: a learner may cancel through REST once they hold write on their own requests.
+@frappe.whitelist(methods=["POST"])
+def cancel_evaluation(request: str) -> None:
+	"""Cancel an upcoming evaluation. Its member or its staff may call."""
+	doc = frappe.get_doc("LMS Certificate Request", request)
+	if doc.member != frappe.session.user:
+		doc.check_permission("write")
+	doc.cancel_booking()
+
+
+@frappe.whitelist(methods=["POST"])
+def schedule_meeting(request: str) -> None:
+	"""Put an evaluation on its evaluator's Google Calendar. The request's staff may call."""
+	doc = frappe.get_doc("LMS Certificate Request", request)
+	doc.check_permission("write")
+	doc.schedule_meeting()
 
 
 def has_permission(doc, ptype="read", user=None):
@@ -446,36 +553,6 @@ def get_unscheduled_evaluations() -> list[str]:
 		},
 		pluck="name",
 	)
-
-
-@frappe.whitelist(methods=["POST"])
-def setup_calendar_event(eval_name: str):
-	evaluation = frappe.db.get_value(
-		"LMS Certificate Request",
-		eval_name,
-		["name", "member", "member_name", "evaluator", "date", "start_time", "end_time"],
-		as_dict=1,
-	)
-
-	is_member = evaluation.member == frappe.session.user
-	if not is_member and not is_request_staff(frappe.get_doc("LMS Certificate Request", eval_name)):
-		frappe.throw(
-			_("You do not have permission to set up calendar events for this evaluation."),
-			frappe.PermissionError,
-		)
-
-	event, google_meet_link = frappe.db.get_value(
-		"LMS Certificate Request", eval_name, ["event", "google_meet_link"]
-	)
-	if event and not google_meet_link:
-		frappe.msgprint(
-			_(
-				"Calendar event {0} already exists for this evaluation, but Google did not return a Meet link for it. Add the link to that event in Google Calendar."
-			).format(event)
-		)
-		return
-
-	book_calendar_event(eval_name)
 
 
 def book_calendar_event(eval_name: str):
@@ -550,16 +627,14 @@ def create_event(evaluation: dict):
 
 
 def add_participants(evaluation: dict, event: Document):
-	participants = [evaluation.member, evaluation.evaluator]
-	for participant in participants:
-		email = get_email_address(participant)
-		contact_name = frappe.db.get_value("Contact", {"email_id": email}, "name")
+	for participant in get_email_addresses([evaluation.member, evaluation.evaluator]):
+		contact_name = frappe.db.get_value("Contact", {"email_id": participant}, "name")
 		frappe.get_doc(
 			{
 				"doctype": "Event Participants",
 				"reference_doctype": "Contact",
 				"reference_docname": contact_name,
-				"email": email,
+				"email": participant,
 				"parent": event.name,
 				"parenttype": "Event",
 				"parentfield": "event_participants",
@@ -583,18 +658,6 @@ def update_meeting_details(evaluation: dict, event: Document, calendar: str):
 	frappe.db.set_value(
 		"LMS Certificate Request", evaluation.name, "google_meet_link", event.google_meet_link
 	)
-
-
-@frappe.whitelist()
-def create_lms_certificate_evaluation(source_name: str, target_doc: dict = None):
-	frappe.only_for(["Moderator", "Batch Evaluator", "System Manager"])
-	doc = get_mapped_doc(
-		"LMS Certificate Request",
-		source_name,
-		{"LMS Certificate Request": {"doctype": "LMS Certificate Evaluation"}},
-		target_doc,
-	)
-	return doc
 
 
 def mark_eval_as_completed():

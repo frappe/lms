@@ -18,10 +18,10 @@ from lms.lms.api import (
 	get_admin_live_classes,
 	get_created_batches,
 	get_created_courses,
-	save_evaluation_details,
 	upsert_chapter,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
+from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_program.lms_program import get_program_details
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import get_members
@@ -230,13 +230,19 @@ class TestAgentApis(BaseTestUtils):
 		member = self.students[2]
 		self._create_enrollment(member, self.courses[0])
 		self._as(self.moderator)
-		evaluation = save_evaluation_details(
-			member=member,
-			course=self.courses[0],
-			date_value=nowdate(),
-			start_time="10:00:00",
-			end_time="11:00:00",
-			status="Pass",
-			rating=4,
+		request = frappe.get_doc(
+			{
+				"doctype": "LMS Certificate Request",
+				"member": member,
+				"course": self.courses[0],
+				"date": nowdate(),
+				"start_time": "10:00:00",
+				"end_time": "11:00:00",
+			}
 		)
+		# Booking rules are not what this measures.
+		request.flags.ignore_validate = True
+		# nosemgrep: lms-unjustified-ignore-permissions - seeding the request the endpoint grades
+		request.insert(ignore_permissions=True)
+		evaluation = grade_evaluation(request.name, status="Pass", rating=4)
 		self.assertEqual(frappe.db.get_value("LMS Certificate Evaluation", evaluation, "status"), "Pass")

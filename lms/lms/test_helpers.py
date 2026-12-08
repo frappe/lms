@@ -5,7 +5,7 @@ from unittest.mock import patch
 import frappe
 from frappe.cache_manager import user_cache_keys
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 from frappe.utils.html_utils import sanitize_html
 
 from lms.lms.course_import_export import get_assessment_map
@@ -289,6 +289,19 @@ class BaseTestUtils(IntegrationTestCase):
 		)
 		evaluator.save()
 		return evaluator
+
+	@classmethod
+	def _evaluator_slot(cls, variant: int = 0) -> tuple:
+		"""(date, start_time, end_time) of the `variant`th future slot in _create_evaluator's
+		schedule, outside its time off: what get_schedule offers a learner."""
+		schedule = {"Monday": ("10:00:00", "12:00:00"), "Wednesday": ("14:00:00", "16:00:00")}
+		date, slots = getdate(), []
+		while len(slots) <= variant:
+			date = add_days(date, 1)
+			time_off = add_days(nowdate(), 5) <= str(date) <= add_days(nowdate(), 12)
+			if not time_off and date.strftime("%A") in schedule:
+				slots.append((str(date), *schedule[date.strftime("%A")]))
+		return slots[variant]
 
 	@classmethod
 	def _set_evaluator(cls, course: str, evaluator: str):

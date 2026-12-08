@@ -57,10 +57,7 @@ class TestCertificateRequestFields(BaseTestUtils):
 
 	def _book(self, day_offset, course=None):
 		"""Book as the learner does, through request_evaluation."""
-		date = add_days(getdate(), day_offset)
-		name = request_evaluation(
-			course or self.course, str(date), "10:00:00", "10:30:00", date.strftime("%A")
-		)
+		name = request_evaluation(course or self.course, *self._evaluator_slot(day_offset))
 		return frappe.get_doc("LMS Certificate Request", name)
 
 	def test_a_learner_gets_the_courses_evaluator(self):

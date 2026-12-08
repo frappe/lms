@@ -30,15 +30,12 @@ from frappe.utils import (
 	cstr,
 	flt,
 	get_email_address,
-	get_email_addresses,
 	get_files_path,
+	get_formatted_email,
 	get_fullname,
-	get_mail_sender,
 	get_string_between,
 	get_system_timezone,
 	get_time,
-	get_user_by_email,
-	get_user_display_id,
 	getdate,
 	strip_html,
 )
@@ -47,7 +44,7 @@ from frappe.utils.response import Response
 from pypika import functions as fn
 
 from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_administer_assessment, can_author_assessment
-from lms.lms.access.authored import is_site_administrator, stored_authors
+from lms.lms.access.authored import stored_authors
 from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.access.course import can_author_course
 from lms.lms.access.sharing import AssessmentAccess, get_access, set_access
@@ -71,16 +68,20 @@ from lms.lms.course_import_export import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records, save_progress
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
-from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
-from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
+from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.embeds import get_embed_config
 from lms.lms.learner_access import can_read, get_readable_list
-from lms.lms.people import is_grader
 from lms.lms.pricing import get_primary_currency
-from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, STAFF_ROLES, Member, Role
+from lms.lms.roles import (
+	LMS_ROLES,
+	MODERATOR_ROLES,
+	STAFF_ROLES,
+	Member,
+	Role,
+	get_email_addresses,
+)
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
-from lms.lms.telemetry import DEMO_BATCH_KEY, demo_batch
 from lms.lms.utils import (
 	attach_file_to_doc,
 	build_course_details,
@@ -89,7 +90,6 @@ from lms.lms.utils import (
 	format_timezone,
 	get_batch_details,
 	get_editorjs_blocks,
-	get_evaluator,
 	get_evaluator_by_username,
 	get_field_meta,
 	get_instructors,
@@ -826,7 +826,7 @@ def rename_own_calendar(current: str, value) -> None:
 	rename_doc("Google Calendar", current, value, ignore_permissions=True, show_alert=False)
 
 	if signing_in:
-		set_pending_sign_in(frappe.session.user, value, pending["state"])
+		set_pending_sign_in(frappe.session.user, {**pending, "calendar": value})
 	frappe.cache.delete_value(token_key)
 	if token_ok is not None and token_ttl > 0:
 		frappe.cache.set_value(f"{GOOGLE_TOKEN_CHECK_CACHE}:{value}", token_ok, expires_in_sec=token_ttl)
@@ -864,10 +864,10 @@ def get_pending_sign_in(user: str) -> dict | None:
 	return pending if isinstance(pending, dict) else None
 
 
-def set_pending_sign_in(user: str, calendar: str, state: str):
-	frappe.cache.set_value(
-		f"{EVALUATOR_CALENDAR_CACHE}:{user}", {"calendar": calendar, "state": state}, expires_in_sec=900
-	)
+def set_pending_sign_in(user: str, pending: dict) -> None:
+	"""`pending` holds the calendar, the `state` Google hands back, and, for a Desk
+	sign-in, the redirect URI it used and the page to land on."""
+	frappe.cache.set_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}", pending, expires_in_sec=900)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -888,10 +888,45 @@ def authorize_evaluator_calendar():
 	# callback knows the code came from this sign-in and not from a link someone
 	# sent with a code for their own Google account.
 	state = frappe.generate_hash(length=32)
-	set_pending_sign_in(frappe.session.user, calendar.name, state)
+	set_pending_sign_in(frappe.session.user, {"calendar": calendar.name, "state": state})
 
 	client_id = frappe.get_cached_doc("Google Settings").client_id
 	auth = get_authentication_url(client_id=client_id, redirect_uri=google_callback_uri())
+	auth["url"] += f"&state={state}"
+	return auth
+
+
+@frappe.whitelist(methods=["POST"])
+def authorize_google_calendar_access(g_calendar: str, reauthorize: bool = False) -> dict | None:
+	"""Overrides Frappe's authorize_access, so a Desk sign-in carries a `state` too and
+	google_calendar_callback can refuse a code from another sign-in. Needs write on the calendar."""
+	from frappe.integrations.doctype.google_calendar import google_calendar as frappe_google_calendar
+	from frappe.utils import get_request_site_address
+
+	calendar = frappe.get_doc("Google Calendar", g_calendar)
+	calendar.check_permission("write")
+	if calendar.authorization_code and not cint(reauthorize):
+		# Exchanges the stored code; no code comes in from Google here.
+		return frappe_google_calendar.authorize_access(g_calendar)
+
+	# Frappe's own redirect URI, the one Desk users registered with Google.
+	google_callback = frappe_google_calendar.google_callback
+	redirect_uri = (
+		f"{get_request_site_address(full_address=True)}"
+		f"?cmd={google_callback.__module__}.{google_callback.__qualname__}"
+	)
+	state = frappe.generate_hash(length=32)
+	set_pending_sign_in(
+		frappe.session.user,
+		{
+			"calendar": calendar.name,
+			"state": state,
+			"redirect_uri": redirect_uri,
+			"location": calendar.get_url(),
+		},
+	)
+	client_id = frappe.get_cached_doc("Google Settings").client_id
+	auth = frappe_google_calendar.get_authentication_url(client_id=client_id, redirect_uri=redirect_uri)
 	auth["url"] += f"&state={state}"
 	return auth
 
@@ -908,48 +943,46 @@ def google_callback_uri() -> str:
 
 @frappe.whitelist()
 def google_calendar_callback(code: str | None = None, state: str | None = None):
-	"""Overrides Frappe's google_callback. A sign-in started from the Slots tab
-	is finished here and lands back on it; every other sign-in goes to Frappe's
-	own callback unchanged."""
+	"""Overrides Frappe's google_callback, which saves any code onto the calendar a Desk user
+	last started authorising. Every sign-in, from the Slots tab or Desk, must hand back the
+	`state` it started with, and the calendar must be the caller's or writable by them."""
 	import secrets
-
-	from frappe.integrations.doctype.google_calendar import google_calendar as frappe_google_calendar
 
 	user = frappe.session.user
 	pending = get_pending_sign_in(user) if user != "Guest" else None
 	# A wrong or missing state is not this sign-in: the pending one is kept, so a
 	# forged link neither connects someone else's Google account nor cancels it.
 	if not (pending and state and secrets.compare_digest(state, pending["state"])):
-		# Frappe's own callback saves the code onto whichever calendar a desk user
-		# last started authorising, and only then checks permission, so it runs only
-		# for people who work in Desk, never for LMS-only accounts.
-		if Member(user).has_only_lms_roles:
-			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
-		return frappe_google_calendar.google_callback(code)
+		frappe.throw(_("Start the Google Calendar sign-in again."), frappe.PermissionError)
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	calendar = frappe.get_doc("Google Calendar", pending["calendar"])
-	if calendar.user != user:
+	from_slots_tab = "redirect_uri" not in pending
+	if from_slots_tab and calendar.user != user:
 		frappe.throw(_("This calendar is not yours."), frappe.PermissionError)
+	if not from_slots_tab:
+		calendar.check_permission("write")
 
-	authorized = bool(code) and save_calendar_tokens(calendar, code)
+	redirect_uri = pending.get("redirect_uri") or google_callback_uri()
+	authorized = bool(code) and save_calendar_tokens(calendar, code, redirect_uri, connect=from_slots_tab)
 	if authorized:
 		# Google comes back with a GET, whose writes Frappe rolls back unless told
 		# to commit. Lost, the calendar would stay disconnected, and Google's code
 		# is single use.
 		frappe.local.flags.commit = True
 
-	username = frappe.db.get_value("User", user, "username")
-	location = get_lms_route(f"user/{username}/slots")
+	location = pending.get("location") or get_lms_route(
+		f"user/{frappe.db.get_value('User', user, 'username')}/slots"
+	)
 	if not authorized:
 		location += "?calendar=failed"
 	frappe.local.response["type"] = "redirect"
 	frappe.local.response["location"] = location
 
 
-def save_calendar_tokens(calendar, code: str) -> bool:
-	"""Swap Google's one-time code for a refresh token, as Frappe's
-	authorize_access does, without its desk permission check."""
+def save_calendar_tokens(calendar, code: str, redirect_uri: str, connect: bool = True) -> bool:
+	"""Swap Google's one-time code for a refresh token, as Frappe's authorize_access
+	does. `connect` turns the calendar and its push on, as the Slots tab's Connect means."""
 	import requests
 	from frappe.integrations.google_oauth import GoogleOAuth
 
@@ -961,7 +994,7 @@ def save_calendar_tokens(calendar, code: str) -> bool:
 				"code": code,
 				"client_id": settings.client_id,
 				"client_secret": settings.get_password(fieldname="client_secret", raise_exception=False),
-				"redirect_uri": google_callback_uri(),
+				"redirect_uri": redirect_uri,
 				"grant_type": "authorization_code",
 			},
 			timeout=30,
@@ -976,9 +1009,10 @@ def save_calendar_tokens(calendar, code: str) -> bool:
 
 	calendar.authorization_code = code
 	calendar.refresh_token = response["refresh_token"]
-	# Connect is the only switch the Slots tab offers, and bookings need both on.
-	calendar.enable = 1
-	calendar.push_to_google_calendar = 1
+	if connect:
+		# Connect is the only switch the Slots tab offers, and bookings need both on.
+		calendar.enable = 1
+		calendar.push_to_google_calendar = 1
 	frappe.cache.delete_value(f"{GOOGLE_TOKEN_CHECK_CACHE}:{calendar.name}")
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own calendar, checked in google_calendar_callback
 	calendar.save(ignore_permissions=True)
@@ -1055,6 +1089,7 @@ def ensure_evaluator_calendar():
 	calendar.update({"user": user, "calendar_name": get_email_address(user)})
 	frappe.db.savepoint("create_calendar")
 	try:
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own calendar (user is the session user); Desk User's create is not held by every evaluator
 		calendar.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback(save_point="create_calendar")
@@ -1064,8 +1099,6 @@ def ensure_evaluator_calendar():
 
 
 EVALUATOR_ROLES = ["Batch Evaluator", *MODERATOR_ROLES]
-EVALUATOR_SLOT_FIELDS = {"day", "start_time", "end_time"}
-EVALUATOR_UNAVAILABILITY_FIELDS = {"unavailable_from", "unavailable_to"}
 EVALUATOR_SLOT_DAYS = {
 	"Monday",
 	"Tuesday",
@@ -1137,6 +1170,7 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 	# concurrent first write is a duplicate rather than a second row.
 	frappe.db.savepoint("create_evaluator")
 	try:
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own record, checked above; Batch Evaluators hold no Course Evaluator create
 		doc.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback(save_point="create_evaluator")
@@ -1174,79 +1208,6 @@ def validate_unavailability_date(value: str | None) -> str | None:
 		frappe.throw(_("{0} is not a valid date.").format(value))
 
 	return value.strip()
-
-
-def get_owned_slot(doc, slot: str | int):
-	"""Resolve a slot *within* the caller's own schedule.
-
-	Looking the row up by name alone would let a valid actor point a write at
-	someone else's row; the slot has to belong to the evaluator they passed.
-	Evaluator Schedule rows are autoincrement-named, so the identifier arrives
-	as a number from JSON. Compare as strings rather than trusting the type.
-	"""
-	if slot is None or not str(slot).strip():
-		frappe.throw(_("Slot is required."))
-
-	for row in doc.schedule:
-		if str(row.name) == str(slot).strip():
-			return row
-
-	frappe.throw(_("That slot does not belong to this evaluator."), frappe.PermissionError)
-
-
-@frappe.whitelist(methods=["POST"])
-def add_evaluator_slot(evaluator: str, day: str, start_time: str, end_time: str):
-	if day not in EVALUATOR_SLOT_DAYS:
-		frappe.throw(_("{0} is not a valid day.").format(day))
-
-	start_time = validate_slot_time(start_time)
-	end_time = validate_slot_time(end_time)
-
-	# Validated first: this is the call that creates the record, and creating it
-	# makes the target an evaluator.
-	doc = get_owned_evaluator_doc(evaluator, create=True)
-
-	doc.append("schedule", {"day": day, "start_time": start_time, "end_time": end_time})
-	doc.save(ignore_permissions=True)
-	return doc.schedule[-1].name
-
-
-@frappe.whitelist(methods=["POST"])
-def update_evaluator_slot(evaluator: str, slot: str | int, fieldname: str, value: str):
-	doc = get_owned_evaluator_doc(evaluator)
-	row = get_owned_slot(doc, slot)
-
-	if fieldname not in EVALUATOR_SLOT_FIELDS:
-		frappe.throw(_("{0} cannot be changed.").format(fieldname))
-
-	if fieldname == "day":
-		if value not in EVALUATOR_SLOT_DAYS:
-			frappe.throw(_("{0} is not a valid day.").format(value))
-	else:
-		value = validate_slot_time(value)
-
-	row.set(fieldname, value)
-	doc.save(ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_evaluator_slot(evaluator: str, slot: str | int):
-	doc = get_owned_evaluator_doc(evaluator)
-	row = get_owned_slot(doc, slot)
-
-	doc.remove(row)
-	doc.save(ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def set_evaluator_unavailability(evaluator: str, fieldname: str, value: str | None = None):
-	doc = get_owned_evaluator_doc(evaluator)
-
-	if fieldname not in EVALUATOR_UNAVAILABILITY_FIELDS:
-		frappe.throw(_("{0} cannot be changed.").format(fieldname))
-
-	doc.set(fieldname, validate_unavailability_date(value))
-	doc.save(ignore_permissions=True)
 
 
 EVALUATOR_MAX_SLOTS = 100
@@ -1294,110 +1255,6 @@ def save_evaluator_availability(
 	# nosemgrep: lms-unjustified-ignore-permissions - caller's own record only (get_owned_evaluator_doc on session user); evaluators have no Course Evaluator write permission
 	doc.save(ignore_permissions=True)
 	return get_evaluator_details(frappe.session.user)
-
-
-@frappe.whitelist()
-def get_certified_participants(
-	filters: dict = None,
-	start: int = 0,
-	page_length: int = 40,
-	limit_start: int = None,
-	limit_page_length: int = None,
-):
-	if limit_page_length is not None:
-		page_length = cint(limit_page_length)
-	if limit_start is not None:
-		start = cint(limit_start)
-	query = get_certification_query(filters)
-	# Many members share an issue date; ordering by member too keeps the order, and
-	# so each page, the same on every load.
-	query = (
-		query.orderby("issue_date", order=frappe.qb.desc).orderby("member").offset(start).limit(page_length)
-	)
-	participants = query.run(as_dict=True)
-	for participant in participants:
-		details = get_certified_participant_details(participant.member)
-		participant.update(details)
-		participant.pop("member", None)
-
-	return participants
-
-
-def get_certified_participant_details(member: str):
-	# Only what the list itself shows: an unpublished certificate is not public.
-	count = frappe.db.count("LMS Certificate", {"member": member, "published": 1})
-	details = frappe.db.get_value(
-		"User",
-		member,
-		["full_name", "user_image", "username", "creation", "headline", "open_to"],
-		as_dict=1,
-	)
-	details["certificate_count"] = count
-	return details
-
-
-def get_certification_query(filters: dict = None):
-	Certificate = frappe.qb.DocType("LMS Certificate")
-	User = frappe.qb.DocType("User")
-
-	query = (
-		frappe.qb.from_(Certificate)
-		.select(Certificate.member, fn.Max(Certificate.issue_date).as_("issue_date"))
-		.join(User)
-		.on(Certificate.member == User.name)
-		.where(Certificate.published == 1)
-		.where(User.enabled == 1)
-		.groupby(Certificate.member)
-	)
-
-	if filters:
-		for field, value in filters.items():
-			if field == "category":
-				query = query.where(
-					Certificate.course_title.like(f"%{value}%") | Certificate.batch_title.like(f"%{value}%")
-				)
-			if field == "member_name":
-				# The SPA sends ["like", "%text%"]; anything else is matched as a substring
-				# rather than indexed into.
-				if isinstance(value, list | tuple) and len(value) > 1 and isinstance(value[1], str):
-					pattern = value[1]
-				else:
-					pattern = f"%{cstr(value)}%"
-				query = query.where(Certificate.member_name.like(pattern))
-			if field == "open_to_work":
-				query = query.where(User.open_to == "Work")
-			if field == "hiring":
-				query = query.where(User.open_to == "Hiring")
-	return query
-
-
-@frappe.whitelist()
-def get_count_of_certified_members(filters: dict = None):
-	query = get_certification_query(filters)
-	result = query.run(as_dict=True)
-	return len(result) or 0
-
-
-@frappe.whitelist()
-def get_certification_categories():
-	categories = []
-	seen = set()
-	docs = frappe.get_all(
-		"LMS Certificate",
-		filters={
-			"published": 1,
-		},
-		fields=["course_title", "batch_title"],
-	)
-
-	for doc in docs:
-		category = doc.course_title if doc.course_title else doc.batch_title
-		if not category or category in seen:
-			continue
-
-		seen.add(category)
-		categories.append({"label": category, "value": category})
-	return categories
 
 
 @frappe.whitelist()
@@ -1750,169 +1607,6 @@ def check_app_permission():
 		return True
 
 	return Member().has_lms_role
-
-
-@frappe.whitelist(methods=["POST"])
-def save_evaluation_details(
-	member: str,
-	course: str,
-	date_value: str,
-	start_time: str,
-	end_time: str,
-	status: str,
-	batch_name: str = None,
-	rating: float = 0,
-	summary: str = None,
-):
-	"""
-	Save the grading of one evaluation; a member's other attempts keep their own.
-	"""
-	frappe.only_for(EVALUATOR_ROLES)
-	user = frappe.session.user
-	if Member().is_moderator:
-		evaluator = get_evaluator(course, batch_name)
-	elif can_evaluate(user, member, course, batch_name):
-		evaluator = user
-	else:
-		frappe.throw(
-			_("You are not the assigned evaluator for this course and batch."),
-			frappe.PermissionError,
-		)
-
-	# Serialise saves per member; the locking read below then sees rows another
-	# request committed after this one's snapshot.
-	frappe.db.get_value("User", member, "name", for_update=True)
-	evaluation = frappe.db.get_value(
-		"LMS Certificate Evaluation",
-		{
-			"member": member,
-			"course": course,
-			"batch_name": batch_name or ("is", "not set"),
-			"date": date_value,
-			"start_time": start_time,
-		},
-		"name",
-		for_update=True,
-	)
-	if not evaluator:
-		# A Moderator correcting a row on a course with no assigned evaluator keeps
-		# its grader, who would otherwise lose the row.
-		evaluator = (
-			evaluation and frappe.db.get_value("LMS Certificate Evaluation", evaluation, "evaluator")
-		) or user
-
-	details = {
-		"date": date_value,
-		"start_time": start_time,
-		"end_time": end_time,
-		"status": status,
-		"rating": rating / 5,
-		"summary": summary,
-		"batch_name": batch_name,
-		# Whoever grades now owns the row: a reassigned evaluator regrades their
-		# predecessor's evaluation, and the write check reads this field.
-		"evaluator": evaluator,
-	}
-
-	if evaluation:
-		doc = frappe.get_doc("LMS Certificate Evaluation", evaluation, for_update=True)
-		doc.update(details)
-		doc.save()
-		return doc.name
-	else:
-		doc = frappe.new_doc("LMS Certificate Evaluation")
-		details.update(
-			{
-				"member": member,
-				"course": course,
-			}
-		)
-		doc.update(details)
-		doc.insert()
-		return doc.name
-
-
-@frappe.whitelist()
-def get_evaluation_attempts(member: str, course: str, batch_name: str | None = None) -> list[dict]:
-	"""A member's graded evaluations, latest first, whoever graded them, so the one grading
-	the next can compare."""
-	frappe.only_for(["Batch Evaluator", "Moderator"])
-	if not has_moderator_role() and not can_evaluate(frappe.session.user, member, course, batch_name):
-		frappe.throw(
-			_("You are not the assigned evaluator for this course and batch."),
-			frappe.PermissionError,
-		)
-	return frappe.get_all(
-		"LMS Certificate Evaluation",
-		{
-			"member": member,
-			"course": course,
-			"batch_name": batch_name or ("is", "not set"),
-			"status": ["in", ["Pass", "Fail"]],
-		},
-		["name", "date", "start_time", "status", "rating", "summary", "evaluator_name"],
-		order_by="date desc, start_time desc",
-	)
-
-
-@frappe.whitelist(methods=["POST"])
-def save_certificate_details(
-	member: str,
-	issue_date: str,
-	template: str,
-	course: str = None,
-	batch_name: str = None,
-	expiry_date: str = None,
-	published: bool = True,
-):
-	"""
-	Save certificate details for a member against a course.
-	"""
-	frappe.only_for(EVALUATOR_ROLES)
-	if not Member().is_moderator and not evaluates_certificate(
-		course, batch_name, member, frappe.session.user
-	):
-		frappe.throw(
-			_("You are not the assigned evaluator for this course and batch."),
-			frappe.PermissionError,
-		)
-	# A Grader issues under their own name; a Moderator under the course's evaluator.
-	user = frappe.session.user
-	evaluator = user if is_grader(user, course, batch_name) else get_evaluator(course, batch_name) or user
-
-	frappe.db.get_value("User", member, "name", for_update=True)
-	certificate = frappe.db.get_value(
-		"LMS Certificate",
-		{"member": member, "course": course, "batch_name": batch_name or ("is", "not set")},
-		"name",
-		for_update=True,
-	)
-
-	details = {
-		"published": published,
-		"issue_date": issue_date,
-		"expiry_date": expiry_date,
-		"template": template,
-	}
-
-	if certificate:
-		doc = frappe.get_doc("LMS Certificate", certificate, for_update=True)
-		doc.update(details)
-		doc.save()
-		return doc.name
-	else:
-		doc = frappe.new_doc("LMS Certificate")
-		details.update(
-			{
-				"member": member,
-				"course": course,
-				"batch_name": batch_name,
-				"evaluator": evaluator,
-			}
-		)
-		doc.update(details)
-		doc.insert()
-		return doc.name
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2585,49 +2279,6 @@ def get_lms_settings():
 
 
 @frappe.whitelist(methods=["POST"])
-def cancel_evaluation(evaluation: dict):
-	evaluation = frappe._dict(evaluation)
-	if evaluation.member != frappe.session.user:
-		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
-
-	if not frappe.db.exists(
-		"LMS Certificate Request",
-		{
-			"name": evaluation.name,
-			"member": frappe.session.user,
-		},
-	):
-		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
-
-	frappe.get_doc("LMS Certificate Request", evaluation.name).validate_cancellation()
-
-	frappe.db.set_value("LMS Certificate Request", evaluation.name, "status", "Cancelled")
-	events = frappe.get_all(
-		"Event Participants",
-		{
-			"email": get_email_address(evaluation.member),
-		},
-		["parent", "name"],
-	)
-
-	for event in events:
-		info = frappe.db.get_value("Event", event.parent, ["starts_on", "subject"], as_dict=1)
-		date_value = str(info.starts_on).split(" ")[0]
-
-		if date_value == str(evaluation.date.format("YYYY-MM-DD")) and evaluation.member_name in info.subject:
-			communication = frappe.db.get_value(
-				"Communication",
-				{"reference_doctype": "Event", "reference_name": event.parent},
-				"name",
-			)
-			if communication:
-				frappe.delete_doc("Communication", communication, ignore_permissions=True)
-
-			frappe.delete_doc("Event Participants", event.name, ignore_permissions=True)
-			frappe.delete_doc("Event", event.parent, ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
 def send_contact_us_email(subject: str, content: str) -> str:
 	"""Email the address configured in LMS Settings, images and all.
 
@@ -2658,7 +2309,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 			"communication_medium": "Email",
 			"subject": subject,
 			"content": content,
-			"sender": get_user_display_id(),
+			"sender": get_email_address(),
 			"sender_full_name": get_fullname(frappe.session.user),
 			"recipients": recipient,
 			"sent_or_received": "Sent",
@@ -2677,7 +2328,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 
 	frappe.sendmail(
 		recipients=[recipient],
-		sender=get_mail_sender(),
+		sender=get_formatted_email(frappe.session.user),
 		subject=subject,
 		content=body,
 		inline_images=inline_images,
