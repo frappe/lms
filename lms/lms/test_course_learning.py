@@ -378,6 +378,18 @@ class TestCourseLearning(BaseTestUtils):
 		save_progress(others[-1], self.course)
 		self.assertTrue(self._completed(self.lessons["finish"]))
 
+	# Guards a learner sent back to an idea because the tutor's own answer key was wrong.
+	def test_a_miss_from_a_wrong_key_is_taken_back_once(self):
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False, "certain")
+		ideas.record_moment(evidence, 0, False, None)
+
+		self.assertTrue(ideas.forgive_miss(evidence, 0, "moment-1"))
+		self.assertFalse(ideas.forgive_miss(evidence, 0, "moment-1"))
+		entry = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]
+		self.assertEqual(entry["misses"], 1)
+		self.assertLessEqual(entry["sure_misses"], 1)
+
 	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
 		lesson = self.lessons["lumi"]
 		two = {"points": [{"heading": "Know two ways out"}, {"heading": "Stairs, never the lift"}]}

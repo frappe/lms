@@ -1,6 +1,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { call } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
+import { withLearnerKey } from '@/utils/momentKey'
 
 export interface Moment {
 	id: string
@@ -136,6 +137,28 @@ export function useFlowChat(
 		return reply !== undefined && !reply.startsWith(NOT_SHOWN)
 	}
 
+	// Exercises whose answer key the tutor said was wrong: the learner's answer stands.
+	const keyFixed = computed(() => {
+		const ids = new Set<string>()
+		for (const row of rows.value) {
+			if (row.type !== 'assistant_message' || !Array.isArray(row.content)) continue
+			for (const block of row.content) {
+				if (block?.type !== 'tool_call' || !isTool(block.name, 'my_key_was_wrong'))
+					continue
+				const moment = (block.arguments || {}).moment
+				if (typeof moment === 'string' && toolReplies.value.has(block.id))
+					ids.add(moment)
+			}
+		}
+		return ids
+	})
+	const withFixedKey = (moment: Moment): Moment => {
+		const result = results.value[moment.id]
+		return keyFixed.value.has(moment.id) && result
+			? { ...moment, moment: withLearnerKey(moment.moment, result) }
+			: moment
+	}
+
 	const messages = computed<ChatMessage[]>(() => {
 		const out: ChatMessage[] = []
 		let firstUserSkipped = !hideFirstMessage
@@ -175,7 +198,7 @@ export function useFlowChat(
 				if (mergeable && last?.role === 'assistant' && !last.text) {
 					last.text = text
 					last.tools.push(...toolsOf(row.content))
-					last.moments.push(...momentsOf(row.content).filter(shown))
+					last.moments.push(...momentsOf(row.content).filter(shown).map(withFixedKey))
 				} else {
 					mergeable = true
 					out.push({
@@ -183,7 +206,7 @@ export function useFlowChat(
 						role: 'assistant',
 						text,
 						tools: toolsOf(row.content),
-						moments: momentsOf(row.content).filter(shown),
+						moments: momentsOf(row.content).filter(shown).map(withFixedKey),
 						turn,
 						ts: row.ts,
 					})
@@ -212,7 +235,10 @@ export function useFlowChat(
 			if (!text.startsWith(MOMENT_RESULT)) continue
 			try {
 				const result = JSON.parse(text.slice(MOMENT_RESULT.length))
-				if (result.id) found[result.id] = result
+				if (result.id)
+					found[result.id] = keyFixed.value.has(result.id)
+						? { ...result, correct: true }
+						: result
 			} catch {
 				// a malformed result is just not shown as answered
 			}

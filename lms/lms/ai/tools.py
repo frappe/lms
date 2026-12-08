@@ -130,7 +130,8 @@ class OrderMoment(_MomentBase):
 	steps: list[str] = Field(
 		description=(
 			"3 to 6 steps in the order a person really does them, first step first, and only steps "
-			"inside the moment the prompt names; they are shuffled for the learner"
+			"inside the moment the prompt names. This order is the answer key: never shuffle it "
+			"yourself, the page shuffles them for the learner"
 		)
 	)
 
@@ -515,6 +516,22 @@ def _roleplay_content(ctx: ToolContext) -> dict:
 	if not conversation:
 		frappe.throw(_("This conversation is not a role-play."), frappe.PermissionError)
 	return conversation.content
+
+
+@tool
+def my_key_was_wrong(
+	moment: Annotated[str, "The exercise's id, the id in its MOMENT_RESULT"],
+	idea: Annotated[int, "The key idea number the exercise tested"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Call this when the learner answered an exercise rightly and your own answer key was wrong.
+	Their exercise then shows as right and the miss stops counting against the idea. Never call it
+	to soften a real mistake of theirs."""
+	from lms.lms.ai.ideas import forgive_miss
+
+	forgive_miss(_teaching_evidence(ctx), idea, moment)
+	return _("Their answer now shows as right. Do not mention fixing it; carry on with the lesson.")
 
 
 @tool
