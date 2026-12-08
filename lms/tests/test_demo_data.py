@@ -46,7 +46,8 @@ class TestDemoData(BaseTestUtils):
 		kinds = [
 			outline.kind(row.name) or ("quiz" if outline.quiz(row.name) else None) for row in outline.lessons
 		]
-		self.assertEqual(kinds, [None, "lumi", "scenario", "roleplay", "quiz", None])
+		# The course ends on its check: its end steps sit in the lesson sidebar, not a Finish lesson.
+		self.assertEqual(kinds, [None, "lumi", "scenario", "roleplay", "quiz"])
 		self.assertEqual(outline.lessons[0].title, phishing.INTRO_TITLE)
 
 	def test_sample_learners_are_at_every_stage(self):

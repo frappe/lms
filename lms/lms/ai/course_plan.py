@@ -23,7 +23,7 @@ ACTIVITY_KEYS = ("activity_type", "title", "summary", "minutes")
 
 DEFAULT_PASSING_SCORE = 80
 
-# The last lesson: how it went, and the acknowledgement when the course asks for one.
+# Older plans ended with this lesson; a course's end steps now sit in the lesson sidebar.
 FINISH = {"activity_type": "Finish", "title": "Finish"}
 
 
@@ -201,7 +201,6 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	chapter = _add_chapter(course)
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
-	_add_lesson(course, chapter, len(plan["activities"]) + 1, FINISH)
 
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
 

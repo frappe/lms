@@ -8,6 +8,14 @@ from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
 
 
+def _add_finish(course: str) -> str:
+	"""The Finish lesson a plan added before the end steps moved to the sidebar."""
+	chapter = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter")[0]
+	count = frappe.db.count("Lesson Reference", {"parent": chapter})
+	course_plan._add_lesson(frappe.get_doc("LMS Course", course), chapter, count + 1, course_plan.FINISH)
+	return frappe.get_all("Course Lesson", {"chapter": chapter, "title": "Finish"}, pluck="name")[0]
+
+
 class TestPlanEdits(BaseTestUtils):
 	"""Lessons come out of a plan, and a check's size is set, from the Plan tab."""
 
@@ -18,7 +26,7 @@ class TestPlanEdits(BaseTestUtils):
 		course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
 		lessons = {row["kind"]: row for row in course_learning.plan_lessons(self.course)}
-		self.lumi, self.check, self.finish = lessons["lumi"], lessons["quiz"], lessons["finish"]
+		self.lumi, self.check = lessons["lumi"], lessons["quiz"]
 
 	def _remove_course(self):
 		frappe.set_user("Administrator")
@@ -28,7 +36,7 @@ class TestPlanEdits(BaseTestUtils):
 	def test_a_removed_lesson_leaves_the_plan_and_its_minutes_the_estimate(self):
 		course_learning.remove_lesson(self.lumi["name"])
 		kinds = [row["kind"] for row in course_learning.plan_lessons(self.course)]
-		self.assertEqual(kinds, ["roleplay", "quiz", "finish"])
+		self.assertEqual(kinds, ["roleplay", "quiz"])
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), 9)
 
 	def test_a_removed_check_takes_its_minutes_off_the_estimate(self):
@@ -40,9 +48,15 @@ class TestPlanEdits(BaseTestUtils):
 		course_learning.remove_lesson(self.check["name"])
 		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
 
-	def test_finish_cannot_be_removed(self):
-		self.assertRaises(frappe.ValidationError, course_learning.remove_lesson, self.finish["name"])
-		self.assertTrue(frappe.db.exists("Course Lesson", self.finish["name"]))
+	# A plan no longer ends with Finish, but courses drafted before still have one.
+	def test_an_older_courses_finish_cannot_be_removed(self):
+		finish = _add_finish(self.course)
+		self.assertRaises(frappe.ValidationError, course_learning.remove_lesson, finish)
+		self.assertTrue(frappe.db.exists("Course Lesson", finish))
+
+	def test_a_new_plan_ends_without_a_finish_lesson(self):
+		kinds = [row["kind"] for row in course_learning.plan_lessons(self.course)]
+		self.assertNotIn("finish", kinds)
 
 	def test_a_check_gives_each_learner_the_number_asked_and_the_course_keeps_it(self):
 		course_learning.save_check(self.check["name"], "Exit check", 1)

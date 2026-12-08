@@ -137,8 +137,6 @@ class TestCourseLearning(BaseTestUtils):
 
 		self._as_learner()
 		save_progress(self.lessons["quiz"], self.course)
-		# The Finish lesson completes when it is opened, like any lesson without a task.
-		save_progress(self.lessons["finish"], self.course)
 
 		state = course_learning.refresh_enrollment(self.enrollment)
 		self.assertEqual(state["status"], "Passed", state)
@@ -345,8 +343,23 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertTrue(outline.quizzes())
 		self.assertEqual(outline.key_ideas(self.lessons["roleplay"])[0]["heading"], "Know two ways out")
 
+	# Guards confirming the course before its lessons are done, now the step sits in the sidebar.
+	def test_confirming_the_course_waits_for_every_lesson(self):
+		frappe.db.set_value("LMS Course", self.course, "require_acknowledgement", 1)
+		self._as_learner()
+		self.assertRaises(frappe.ValidationError, course_learning.acknowledge, self.course)
+		self.assertFalse(frappe.db.get_value("LMS Enrollment", self.enrollment, "acknowledged_on"))
+
+		frappe.db.set_value("LMS Enrollment", self.enrollment, "progress", 100)
+		course_learning.acknowledge(self.course)
+		self.assertTrue(frappe.db.get_value("LMS Enrollment", self.enrollment, "acknowledged_on"))
+
 	def test_finish_waits_for_every_other_lesson_and_then_completes_itself(self):
 		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+		from lms.lms.test_plan_edits import _add_finish
+
+		# A plan no longer adds Finish; a course drafted before still has one.
+		self.lessons["finish"] = _add_finish(self.course)
 
 		self._as_learner()
 		# Opening Finish early, and the page's timer after it, completes nothing.

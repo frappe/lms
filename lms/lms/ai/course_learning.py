@@ -513,6 +513,11 @@ def tutor_session(course: str) -> str:
 
 def acknowledge(course: str) -> dict:
 	enrollment = get_enrollment(course)
+	if cint(enrollment.progress) < 100:
+		frappe.throw(
+			_("Finish every lesson before you confirm you understand the course."),
+			title=_("Lessons Not Done"),
+		)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "acknowledged_on", now_datetime())
 	return refresh_enrollment(enrollment.name)
 
