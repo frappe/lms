@@ -266,7 +266,7 @@ def search_people(
 		["enabled", "=", 1],
 		["name", "not in", ("Administrator", "Guest")],
 	]
-	or_filters = [["full_name", "like", f"%{txt}%"], ["name", "like", f"%{txt}%"]]
+	or_filters = [["full_name", "like", f"%{txt}%"], ["email", "like", f"%{txt}%"]]
 	if names:
 		names = [name for name in frappe.parse_json(names) if isinstance(name, str)]
 		filters.append(["name", "in", names or [""]])
@@ -275,7 +275,7 @@ def search_people(
 		"User",
 		filters=filters,
 		or_filters=or_filters,
-		fields=["name", "full_name", "user_image"],
+		fields=["name", "full_name", "email", "user_image"],
 		distinct=True,
 		order_by="full_name asc",
 		limit_start=cint(start),

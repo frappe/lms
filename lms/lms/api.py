@@ -31,10 +31,15 @@ from frappe.utils import (
 	flt,
 	format_date,
 	get_datetime,
+	get_email_address,
+	get_email_addresses,
 	get_fullname,
+	get_mail_sender,
 	get_string_between,
 	get_system_timezone,
 	get_time,
+	get_user_by_email,
+	get_user_display_id,
 	getdate,
 	now,
 	strip_html,
@@ -262,7 +267,7 @@ def validate_billing_access(billing_type: str, name: str):
 
 	address = frappe.db.get_value(
 		"Address",
-		{"email_id": frappe.session.user},
+		{"email_id": get_email_address()},
 		[
 			"name",
 			"address_title as billing_name",
@@ -487,7 +492,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 	return _make(
 		doctype="LMS Job Application",
 		name=application,
-		recipients=row.user,
+		recipients=get_email_address(row.user),
 		subject=subject,
 		content=message,
 		send_email=1,
@@ -1069,7 +1074,7 @@ def ensure_evaluator_calendar():
 		return existing
 
 	calendar = frappe.new_doc("Google Calendar")
-	calendar.update({"user": user, "calendar_name": user})
+	calendar.update({"user": user, "calendar_name": get_email_address(user)})
 	frappe.db.savepoint("create_calendar")
 	try:
 		calendar.insert(ignore_permissions=True)
@@ -1121,7 +1126,7 @@ def check_evaluator_access(evaluator: str) -> str:
 	if "Batch Evaluator" not in frappe.get_roles(evaluator):
 		frappe.throw(
 			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
-				evaluator
+				get_fullname(evaluator)
 			),
 			frappe.PermissionError,
 			title=_("Not an evaluator"),
@@ -1144,7 +1149,9 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 		return frappe.get_doc("Course Evaluator", evaluator)
 
 	if not create:
-		frappe.throw(_("{0} has no availability set up yet.").format(evaluator), frappe.DoesNotExistError)
+		frappe.throw(
+			_("{0} has no availability set up yet.").format(get_fullname(evaluator)), frappe.DoesNotExistError
+		)
 
 	doc = frappe.new_doc("Course Evaluator")
 	doc.evaluator = evaluator
@@ -1758,7 +1765,7 @@ def update_chapter_index(chapter: str, course: str, idx: int):
 # Matches SETTINGS_PAGE_LENGTH in the frontend, which pages `start` by this.
 MEMBERS_PAGE_LENGTH = 13
 
-MEMBER_FIELDS = ["name", "full_name", "user_image", "username", "last_active"]
+MEMBER_FIELDS = ["name", "email", "full_name", "user_image", "username", "last_active"]
 
 
 def member_roles(member: str) -> list[str]:
@@ -2116,8 +2123,7 @@ def get_announcements(batch: str):
 	communications = [row for row in communications if row.user in staff]
 
 	for communication in communications:
-		del communication["user"]
-		communication.image = frappe.get_cached_value("User", communication.sender, "user_image")
+		communication.image = frappe.get_cached_value("User", communication.pop("user"), "user_image")
 
 	return hide_user_emails(communications, "sender", "recipients", "cc")
 
@@ -2160,7 +2166,7 @@ def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: s
 		doctype="LMS Batch",
 		name=batch,
 		recipients=reply_to,
-		bcc=", ".join(get_batch_members(batch)),
+		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
 		subject=subject,
 		content=content,
 		send_email=1,
@@ -2792,7 +2798,7 @@ def cancel_evaluation(evaluation: dict):
 	events = frappe.get_all(
 		"Event Participants",
 		{
-			"email": evaluation.member,
+			"email": get_email_address(evaluation.member),
 		},
 		["parent", "name"],
 	)
@@ -2847,7 +2853,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 			"communication_medium": "Email",
 			"subject": subject,
 			"content": content,
-			"sender": frappe.session.user,
+			"sender": get_user_display_id(),
 			"sender_full_name": get_fullname(frappe.session.user),
 			"recipients": recipient,
 			"sent_or_received": "Sent",
@@ -2866,7 +2872,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 
 	frappe.sendmail(
 		recipients=[recipient],
-		sender=frappe.session.user,
+		sender=get_mail_sender(),
 		subject=subject,
 		content=body,
 		inline_images=inline_images,
@@ -2951,13 +2957,13 @@ def add_member(
 	User, so this is the one way in, and it only ever makes a website user. The
 	profile is saved in the same request, so a failed save adds nobody."""
 	frappe.only_for("Moderator")
-	# Lowercased as User names are, so the duplicate check below matches them.
+	# Lowercased as User emails are, so the duplicate check below matches them.
 	email = (email or "").strip().lower()
 	# validate_email_address returns every valid address it finds, joined by
 	# commas, so a list of addresses would pass a plain truth check.
 	if "," in email or frappe.utils.validate_email_address(email) != email:
 		frappe.throw(_("Enter a valid email address."))
-	if frappe.db.exists("User", email):
+	if get_user_by_email(email):
 		frappe.throw(_("{0} is already a member.").format(frappe.bold(email)), frappe.DuplicateEntryError)
 
 	user = frappe.get_doc(
@@ -3746,7 +3752,9 @@ def add_students_to_batch(
 		member = user.name
 		payment = resolve_payment(user, "LMS Batch", batch, False, details, linked, member_details)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 		frappe.get_doc(
 			{"doctype": "LMS Batch Enrollment", "batch": batch, "member": member, "payment": payment}
 		).insert()
@@ -3816,13 +3824,15 @@ def enroll_students_in_course(
 			for_update=purchased_certificate,
 		)
 		if existing and purchased_certificate and existing.purchased_certificate:
-			frappe.throw(_("Certificate already purchased by {0}.").format(member))
+			frappe.throw(_("Certificate already purchased by {0}.").format(user.full_name))
 
 		payment = resolve_payment(
 			user, "LMS Course", course, for_certificate, details, linked, member_details
 		)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 
 		if existing and purchased_certificate:
 			enrollment = frappe.get_doc("LMS Enrollment", existing.name)
@@ -4690,7 +4700,7 @@ def search_users_by_role(
 	else:
 		or_filters = [
 			["full_name", "like", f"%{txt}%"],
-			["name", "like", f"%{txt}%"],
+			["email", "like", f"%{txt}%"],
 		]
 
 	results = frappe.get_all(
