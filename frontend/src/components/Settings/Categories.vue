@@ -247,7 +247,9 @@ const columns: SettingsListColumn[] = [
 const deleteCategory = (name: string, close: () => void) => {
 	if (deleting.value) return Promise.resolve()
 	deleting.value = true
-	return call('lms.lms.api.delete_category', { category: name })
+	return call('lms.lms.doctype.lms_category.lms_category.delete_category', {
+		category: name,
+	})
 		.then(() => {
 			list.reload()
 			if (typeof close === 'function') close()

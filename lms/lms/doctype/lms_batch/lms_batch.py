@@ -49,6 +49,7 @@ from lms.lms.utils import (
 	guest_access_allowed,
 	guest_access_required,
 	hide_user_emails,
+	require_existing,
 	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
@@ -938,3 +939,13 @@ def _send_batch_announcement(batch: str, subject: str, content: str, sender: str
 	frappe.db.set_value(
 		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
 	)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_batch(batch: str) -> None:
+	"""Delete a batch with its enrollments and classes, for its instructors."""
+	if not can_instruct_batch(batch):
+		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
+	require_existing("LMS Batch", batch)
+	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
+	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)

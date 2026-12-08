@@ -5,10 +5,14 @@ import frappe
 from frappe.handler import is_valid_http_method
 from frappe.utils import set_request
 
-from lms.lms import api, outline, utils
-from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
+from lms.lms import outline, utils
+from lms.lms.course_import_export import import_course_from_zip
+from lms.lms.doctype.lms_batch.lms_batch import delete_batch, schedule_live_class
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
+from lms.lms.doctype.lms_category.lms_category import delete_category
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import cancel_evaluation
+from lms.lms.doctype.lms_course.lms_course import delete_course
+from lms.lms.doctype.lms_programming_exercise.lms_programming_exercise import delete_programming_exercise
 from lms.lms.test_helpers import BaseTestUtils
 
 # Whitelisted methods whose effects do not roll back with the request: files
@@ -17,12 +21,12 @@ from lms.lms.test_helpers import BaseTestUtils
 # refuse GET.
 STATE_CHANGING = [
 	outline.delete_chapter,
-	api.delete_course,
-	api.delete_batch,
-	api.delete_programming_exercise,
-	api.delete_category,
+	delete_course,
+	delete_batch,
+	delete_programming_exercise,
+	delete_category,
 	cancel_evaluation,
-	api.import_course_from_zip,
+	import_course_from_zip,
 	enroll_in_batch,
 	schedule_live_class,
 ]

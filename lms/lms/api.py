@@ -11,16 +11,12 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.access.batch import can_instruct_batch
 from lms.lms.access.course import can_author_course
 from lms.lms.roles import (
 	LMS_ROLES,
 	MODERATOR_ROLES,
 	STAFF_ROLES,
 	Member,
-)
-from lms.lms.utils import (
-	require_existing,
 )
 
 
@@ -30,37 +26,6 @@ def check_app_permission():
 		return True
 
 	return Member().has_lms_role
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_course(course: str) -> None:
-	"""Delete a course with its outline and learner records, for its authors."""
-	if not can_author_course(course):
-		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
-	require_existing("LMS Course", course)
-	frappe.delete_doc("LMS Course", course)
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_batch(batch: str) -> None:
-	"""Delete a batch with its enrollments and classes, for its instructors."""
-	if not can_instruct_batch(batch):
-		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
-	require_existing("LMS Batch", batch)
-	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
-	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_programming_exercise(exercise: str) -> None:
-	"""Delete an exercise and every submission to it, for those who may delete the exercise."""
-	frappe.has_permission("LMS Programming Exercise", "delete", doc=exercise, throw=True)
-	# The rows link to the exercise, so they go first. The exercise's authors may
-	# clear every learner's row under it; the hook on each row agrees.
-	submissions = frappe.get_all("LMS Programming Exercise Submission", {"exercise": exercise}, pluck="name")
-	for submission in submissions:
-		frappe.delete_doc("LMS Programming Exercise Submission", submission)
-	frappe.delete_doc("LMS Programming Exercise", exercise)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -212,30 +177,3 @@ def search_users_by_role(
 		}
 		for r in results
 	]
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_category(category: str):
-	"""Unlink a category from every course and batch, then delete it.
-
-	LMS Course.category and LMS Batch.category are Link fields, so Frappe
-	refuses to delete a category that is still in use. Clearing the references
-	first keeps the two steps in one transaction.
-	"""
-	frappe.only_for(MODERATOR_ROLES)
-
-	if not category or not isinstance(category, str):
-		frappe.throw(_("Category is required."))
-
-	if not frappe.db.exists("LMS Category", category):
-		frappe.throw(_("Category {0} does not exist.").format(category))
-
-	unlinked = {}
-	for doctype in ("LMS Course", "LMS Batch"):
-		names = frappe.get_all(doctype, filters={"category": category}, pluck="name")
-		for name in names:
-			frappe.db.set_value(doctype, name, "category", None)
-		unlinked[doctype] = len(names)
-
-	frappe.delete_doc("LMS Category", category)
-	return unlinked

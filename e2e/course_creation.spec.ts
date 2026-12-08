@@ -42,7 +42,7 @@ test.describe("Course Creation", () => {
 	// chain that failed before it, and the thumbnail no UI flow deletes.
 	test.afterAll(async () => {
 		await deleteLeftovers([
-			{ method: "lms.lms.api.delete_course", args: { course: courseSlug } },
+			{ method: "lms.lms.doctype.lms_course.lms_course.delete_course", args: { course: courseSlug } },
 			{ doctype: "File", name: thumbnailFile },
 		]);
 	});

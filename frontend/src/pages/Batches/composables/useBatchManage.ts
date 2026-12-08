@@ -46,7 +46,7 @@ export function useBatchManage(
 	})
 
 	function trashBatch(close: () => void): Promise<void> {
-		return call('lms.lms.api.delete_batch', {
+		return call('lms.lms.doctype.lms_batch.lms_batch.delete_batch', {
 			batch: batch.data?.name,
 		}).then(() => {
 			toast.success(__('Batch deleted successfully'))

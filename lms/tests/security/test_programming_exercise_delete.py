@@ -5,7 +5,7 @@ submissions go with it, through the document API rather than raw deletes."""
 
 import frappe
 
-from lms.lms.api import delete_programming_exercise
+from lms.lms.doctype.lms_programming_exercise.lms_programming_exercise import delete_programming_exercise
 from lms.lms.test_helpers import BaseTestUtils
 
 

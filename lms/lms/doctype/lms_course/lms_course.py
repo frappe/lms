@@ -36,6 +36,7 @@ from ...utils import (
 	get_lesson_count,
 	get_lms_route,
 	guest_access_required,
+	require_existing,
 	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
@@ -683,3 +684,12 @@ def get_related_courses(course: str) -> list[dict]:
 		if details:
 			related_course_details.append(details)
 	return related_course_details
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_course(course: str) -> None:
+	"""Delete a course with its outline and learner records, for its authors."""
+	if not can_author_course(course):
+		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
+	require_existing("LMS Course", course)
+	frappe.delete_doc("LMS Course", course)

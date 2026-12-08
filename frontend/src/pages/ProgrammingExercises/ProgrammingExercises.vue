@@ -232,9 +232,12 @@ const showDeleteConfirmation = (
 
 const deleteExercises = (selections: Set<string>, unselectAll: () => void) => {
 	const deletions = Array.from(selections).map((exerciseName) =>
-		call('lms.lms.api.delete_programming_exercise', {
-			exercise: exerciseName,
-		})
+		call(
+			'lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.delete_programming_exercise',
+			{
+				exercise: exerciseName,
+			}
+		)
 			.then(() => {
 				toast.success(__('Exercise deleted successfully'))
 				updateList()

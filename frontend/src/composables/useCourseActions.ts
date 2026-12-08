@@ -55,7 +55,7 @@ export function useCourseActions(
 	}) as Resource<unknown>
 
 	const remove = createResource({
-		url: 'lms.lms.api.delete_course',
+		url: 'lms.lms.doctype.lms_course.lms_course.delete_course',
 		makeParams: () => ({ course: course.data?.name }),
 		onSuccess() {
 			toast.success(__('Course deleted successfully'))

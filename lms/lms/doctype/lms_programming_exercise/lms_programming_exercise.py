@@ -52,3 +52,15 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	return assessment_query_conditions("LMS Programming Exercise", user)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_programming_exercise(exercise: str) -> None:
+	"""Delete an exercise and every submission to it, for those who may delete the exercise."""
+	frappe.has_permission("LMS Programming Exercise", "delete", doc=exercise, throw=True)
+	# The rows link to the exercise, so they go first. The exercise's authors may
+	# clear every learner's row under it; the hook on each row agrees.
+	submissions = frappe.get_all("LMS Programming Exercise Submission", {"exercise": exercise}, pluck="name")
+	for submission in submissions:
+		frappe.delete_doc("LMS Programming Exercise Submission", submission)
+	frappe.delete_doc("LMS Programming Exercise", exercise)
