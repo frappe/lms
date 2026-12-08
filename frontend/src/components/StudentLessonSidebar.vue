@@ -48,7 +48,7 @@
 						<span>{{ __('{0}% completed').format(displayedProgress) }}</span>
 					</template>
 					<span
-						v-if="aiCourse && acknowledgementDue"
+						v-if="aiCourse && stepsDue"
 						class="ms-auto flex items-center gap-1.5 font-medium text-ink-amber-7"
 						data-testid="end-steps-left"
 					>
@@ -56,7 +56,11 @@
 							class="size-2 rounded-full bg-surface-amber-7"
 							aria-hidden="true"
 						/>
-						{{ __('1 step left') }}
+						{{
+							stepsDue === 1
+								? __('1 step left')
+								: __('{0} steps left').format(stepsDue)
+						}}
 					</span>
 				</div>
 				<div
@@ -281,7 +285,7 @@ const aiCourse = computed(() =>
 		chapter.lessons?.some((lesson) => completesByItsWork(lesson.icon))
 	)
 )
-const { acknowledgementDue, passed } = useCourseEndSteps(() => props.courseName)
+const { stepsDue, passed } = useCourseEndSteps(() => props.courseName)
 
 function iconFor(icon) {
 	switch (icon) {

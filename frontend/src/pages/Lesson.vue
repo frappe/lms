@@ -392,9 +392,7 @@
 								class="size-2 shrink-0 rounded-full bg-surface-amber-7"
 								aria-hidden="true"
 							/>
-							<span class="flex-1">{{
-								__('One step left. Confirm you understand.')
-							}}</span>
+							<span class="flex-1">{{ endStepNotice }}</span>
 							<span
 								class="lucide-arrow-right size-4 shrink-0 text-ink-gray-6 rtl:rotate-180"
 								aria-hidden="true"
@@ -1148,8 +1146,17 @@ watch(
 	{ immediate: true }
 )
 const endStepDue = computed(
-	() => isAICourse.value && endSteps.acknowledgementDue.value
+	() => isAICourse.value && endSteps.stepsDue.value > 0
 )
+// Names every step that waits on the learner, so taking one never reads as the last.
+const endStepNotice = computed(() => {
+	const passMark = endSteps.summary.value?.passing_score
+	if (!endSteps.scoreShort.value)
+		return __('One step left. Confirm you understand.')
+	if (!endSteps.acknowledgementDue.value)
+		return __('One step left. Score {0}% or more.').format(passMark)
+	return __('Two steps left. Score {0}%, then confirm.').format(passMark)
+})
 const openEndSteps = (): void => {
 	if (isCompact.value) showChapters.value = true
 	else openChapters()

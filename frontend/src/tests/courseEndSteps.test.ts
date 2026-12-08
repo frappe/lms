@@ -19,6 +19,7 @@ vi.mock('@/utils/doctypePermissions', () => ({ hasDoctypePermission: () => true 
 
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import CourseFinish from '@/components/Courses/CourseFinish.vue'
+import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import { markLessonProgress } from '@/utils/markLessonProgress'
 
 const summary = (overrides: Record<string, unknown> = {}) => ({
@@ -162,6 +163,35 @@ describe('course end steps', () => {
 		handlers.lms_lesson_graded({ course: 'fire-f' })
 		await flushPromises()
 		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+	})
+
+	// Guards "1 step left" for a learner under the pass mark: confirming did not complete the course.
+	it('counts a short score with the confirmation as steps left', async () => {
+		const state = {
+			current: summary({
+				require_sign_off: 0,
+				passing_score: 80,
+				score: 0,
+				requirements: { lessons: true, score: false, acknowledgement: false, sign_off: true },
+			}),
+		}
+		const wrapper = await mountSteps('fire-h', state)
+		const { stepsDue } = useCourseEndSteps(() => 'fire-h')
+		expect(stepsDue.value).toBe(2)
+
+		await wrapper
+			.findAll('button')
+			.find((button) => button.text() === 'I understand')!
+			.trigger('click')
+		await flushPromises()
+		expect(stepsDue.value).toBe(1)
+	})
+
+	it('counts no step while lessons are left or a sign-off is awaited', async () => {
+		await mountSteps('fire-i', {
+			current: summary({ passing_score: 80, score: 0 }),
+		})
+		expect(useCourseEndSteps(() => 'fire-i').stepsDue.value).toBe(0)
 	})
 
 	// Guards an older course's Finish lesson still asking after the sidebar took the confirmation.

@@ -69,6 +69,17 @@ export function useCourseEndSteps(course: () => string) {
 	const acknowledgementDue = computed(
 		() => lessonsDone.value && needsAcknowledgement.value
 	)
+	// Every lesson is done and the score is under the course's pass mark.
+	const scoreShort = computed(
+		() =>
+			lessonsDone.value &&
+			!!summary.value?.passing_score &&
+			!summary.value.requirements.score
+	)
+	// How many steps wait on the learner; a sign-off waits on someone else.
+	const stepsDue = computed(
+		() => Number(scoreShort.value) + Number(acknowledgementDue.value)
+	)
 	const passed = computed(() => summary.value?.status === 'Passed')
 
 	return {
@@ -80,6 +91,8 @@ export function useCourseEndSteps(course: () => string) {
 		needsAcknowledgement,
 		needsSignOff,
 		acknowledgementDue,
+		scoreShort,
+		stepsDue,
 		passed,
 	}
 }
