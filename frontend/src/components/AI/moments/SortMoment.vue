@@ -90,6 +90,9 @@ const check = () => {
 	})
 }
 
+const PICKED =
+	'border-[var(--ink-gray-8)] bg-surface-base text-ink-gray-9 shadow-[inset_0_0_0_1px_var(--ink-gray-8)]'
+
 const rowClass = (i: number) => {
 	if (!props.result) return 'border-outline-gray-2 bg-surface-base'
 	return placed.value[i] === items[i].bucket
@@ -100,13 +103,10 @@ const rowClass = (i: number) => {
 // A chip only ever shows the pick: after a miss the right bucket stays unmarked, so the
 // tutor can ask about it.
 const chipClass = (i: number, b: number) => {
-	const mine = placed.value[i] === b
-	if (!props.result)
-		return mine
-			? 'border-outline-gray-5 bg-surface-gray-7 text-ink-gray-1'
-			: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-1'
-	// After the check their pick keeps its solid look and the row's colour says right or wrong.
-	if (mine) return 'border-outline-gray-5 bg-surface-gray-7 text-ink-gray-1'
-	return 'border-outline-gray-2 bg-surface-base text-ink-gray-6'
+	// Their pick has a dark outline, before the check and after; the row's colour says right or wrong.
+	if (placed.value[i] === b) return PICKED
+	return props.result
+		? 'border-outline-gray-2 bg-surface-base text-ink-gray-6'
+		: 'border-outline-gray-2 bg-surface-base text-ink-gray-7 hover:bg-surface-gray-1'
 }
 </script>

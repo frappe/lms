@@ -69,6 +69,14 @@ class TestPlanEdits(BaseTestUtils):
 		course_learning.remove_lesson(self.check["name"])
 		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
 
+	def test_a_new_number_of_questions_forgets_the_picks_made_under_the_old_one(self):
+		from lms.lms.ai import quiz_pick
+
+		quiz = self.check["quiz"]["name"]
+		frappe.cache.set_value(quiz_pick._key(quiz, "Administrator"), ["old"])
+		course_learning.save_check(self.check["name"], "Check", 1)
+		self.assertIsNone(quiz_pick.picked_for(quiz, "Administrator"))
+
 	# A plan no longer ends with Finish, but courses drafted before still have one.
 	def test_an_older_courses_finish_cannot_be_removed(self):
 		finish = _add_finish(self.course)

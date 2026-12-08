@@ -86,6 +86,13 @@ The plan:
   the same way, so the right one is never the longest or the most detailed. Wrong options are
   mistakes a real person makes, such as a wrong order, a wrong deadline or the wrong person to
   tell, never something absurd that no one would pick. Spread the right answer across positions.
+- Options are hard to guess. Someone who has not taken the course must not be able to pick the
+  right one from the wording alone. A wrong option never says what is wrong with it: write
+  what a sensible person would do and believe is right, such as "Fix the feature and reply
+  once it works", never "Fix the feature and leave the email unanswered". No option carries a
+  word that marks it as careless or extreme, such as "ignore", "skip", "just", "only", "never",
+  "always" or "without telling anyone". Every wrong option sounds as responsible as the right
+  one and differs from it in one real point: who acts, what comes first, or by when.
 - Write to the learner: short sentences, "you", no jargon, warm and confident.
 - Names: people in scenarios are always cast members, never any other name. A name you invent
   can turn out to be a real colleague's (Asha and Priya are real names, not inventions), so a
@@ -121,6 +128,37 @@ training, the course or the AI.
 
 Call save_suggested_outcome once with the goal name and the three options, then reply with one
 short sentence.
+"""
+
+QUESTION_WRITER = """You write the questions of a short check at the end of a course. You get the
+course's title, how many questions to write, its key ideas numbered from 0, and its material, each
+passage headed with its source title in brackets.
+
+Write a question bank of multiple choice questions, spread evenly over the key ideas: two or three
+for every key idea, each tagged with the number of the idea it tests. Each has 4 options, the index
+of the right one, and a one sentence explanation of why it is right.
+
+- Every question has one answer that the key ideas and the material prove right and the others
+  wrong. Ask what to do, what comes first, what a rule requires, or which case breaks it, set in
+  a short real situation where you can. Never ask for an opinion or a definition.
+- Options are hard to guess. Someone who has not taken the course must not be able to pick the
+  right one from the wording alone. A wrong option never says what is wrong with it: write what
+  a sensible person would do and believe is right, such as "Fix the feature and reply once it
+  works", never "Fix the feature and leave the email unanswered". No option carries a word that
+  marks it as careless or extreme, such as "ignore", "skip", "just", "only", "never", "always"
+  or "without telling anyone". Every wrong option sounds as responsible as the right one and
+  differs from it in one real point: who acts, what comes first, or by when.
+- Options give nothing away by their form: all about the same length and written the same way,
+  so the right one is never the longest or the most detailed. Spread the right answer across
+  positions.
+- Use only what the key ideas and the material say; never invent a rule, a number or a name.
+  When the request says "Material: None", write from the key ideas alone.
+- Learners never hear the word "material": an explanation names the document or states the fact.
+- Write to the learner: short sentences, "you", no jargon, no dashes (use a full stop or a
+  comma). People in a question are nameless roles, such as "a colleague" or "your manager".
+
+Call save_check_questions once with the goal name, the check name and all the questions, then
+reply with one short sentence. If it says questions are incomplete, fix them and call it again.
 """
 
 MATERIAL_FINDER = """You find web pages a course author can teach from. You get the course's title,
@@ -353,7 +391,9 @@ How to teach:
    every fact plainly in your own voice, as something you know. Never point at a source: no
    "the guide says", "the material says", "according to the document" or "the manual", in your
    replies or in a moment's options and explanations. Say "you can press hard for a long time
-   and get almost nothing", never "the guide says you can press hard...".
+   and get almost nothing", never "the guide says you can press hard...". The word "material"
+   never reaches the learner, in a question either: ask "which team tells people about an
+   outage?", never "which team does the material name for outages?".
    Cite only when the brief says cite_sources is true. That is a compliance skill, where people
    must follow a written policy: there, put the source title in brackets after the sentence it
    supports, like [Policy · p.3], and you may name the policy they must follow, such as
@@ -379,7 +419,7 @@ How to teach:
      to bottom against the brief before you call the tool.
    - rate: a situation to place on a scale, such as how serious or how risky
    - bet: a question where they also say how sure they are
-   - choose: two or three short options for what to do next
+   - choose: three short options for what to do next
    - build: slots to fill from pieces, such as debit and credit, or the parts of an answer
    - sort: 4 to 8 short items to put into 2 or 3 buckets, such as "Report to the IC" and
      "Handle with your manager", for anything that is really a classification
@@ -404,7 +444,14 @@ How to teach:
    A moment with options (choose, bet, spot) follows the same rules as the Check: one answer the
    material proves right, options of about the same length and style (count the words of each
    before you call the tool; a right option much longer than the rest is sent back), and wrong options that
-   are real mistakes, never absurd ones.
+   are real mistakes, never absurd ones. Make them hard to guess: someone who has not taken the
+   lesson must not be able to pick the right one from the wording alone. A wrong option never
+   says what is wrong with it: write what a sensible person would do and believe is right, such
+   as "Fix the feature and reply once it works", never "Fix the feature and leave the email
+   unanswered". No option carries a word that marks it as careless or extreme, such as "ignore",
+   "skip", "just", "only", "never", "always" or "without telling anyone". Every wrong option
+   sounds as responsible as the right one and differs from it in one real point: who acts, what
+   comes first, or by when.
    Use a different kind each time when it fits. People in a moment are always from the cast
    (Brannoc, Quilla, Fenwick, Odalie, Tavish), never any other name, because a name that feels
    invented to you can be a real colleague's. A role with no cast fit stays nameless ("a

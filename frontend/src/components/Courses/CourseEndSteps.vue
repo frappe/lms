@@ -1,6 +1,6 @@
 <template>
 	<section
-		v-if="summary && (steps.length || canReview)"
+		v-if="summary && lessonsDone && (steps.length || canReview)"
 		class="mt-2 border-t border-outline-gray-1 pt-2"
 		data-testid="course-end-steps"
 		:aria-label="__('Finish up')"
@@ -101,9 +101,6 @@
 				{{ __('Your trainer checks this with you') }}
 			</p>
 		</template>
-		<p v-if="lockedNote" class="mb-1 ps-16 text-xs text-ink-gray-6">
-			{{ lockedNote }}
-		</p>
 
 		<template v-if="canReview">
 			<button
@@ -139,7 +136,6 @@
 					type="textarea"
 					:rows="3"
 					:label="__('What would make it better?')"
-					:placeholder="__('Optional')"
 					class="[&_textarea]:resize-none"
 				/>
 				<Button
@@ -162,7 +158,7 @@ import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import { hasDoctypePermission } from '@/utils/doctypePermissions'
 import type { SessionUser } from '@/types'
 
-/** A course's end steps under its lessons: confirming it, the sign-off and the rating. */
+/** A course's end steps, shown under its lessons once every lesson is done. */
 const props = defineProps<{ courseName: string; progress: number }>()
 
 const user = inject<SessionUser>('$user')!
@@ -194,52 +190,38 @@ interface Step {
 const steps = computed<Step[]>(() => {
 	const rows: Step[] = []
 	if (!summary.value) return rows
-	// A pass mark the learner has not reached says so, with their score, once the lessons are done.
+	// A pass mark the learner has not reached says so, with their score.
 	if (summary.value.passing_score)
 		rows.push({
 			key: 'score',
 			label: __('Score {0}% or more').format(summary.value.passing_score),
 			icon: 'lucide-target',
-			state: summary.value.requirements.score
-				? 'done'
-				: lessonsDone.value
-				? 'short'
-				: 'locked',
+			state: summary.value.requirements.score ? 'done' : 'short',
 		})
 	if (summary.value.require_acknowledgement)
 		rows.push({
 			key: 'acknowledgement',
 			label: __('Confirm you understand'),
 			icon: 'lucide-shield-check',
-			state: !needsAcknowledgement.value
-				? 'done'
-				: lessonsDone.value
-				? 'due'
-				: 'locked',
+			state: needsAcknowledgement.value ? 'due' : 'done',
 		})
 	if (summary.value.require_sign_off)
 		rows.push({
 			key: 'sign_off',
 			label: __('Sign-off in person'),
 			icon: 'lucide-user-check',
+			// The sign-off opens after the learner confirms.
 			state: !needsSignOff.value
 				? 'done'
-				: lessonsDone.value && !needsAcknowledgement.value
-				? 'waiting'
-				: 'locked',
+				: needsAcknowledgement.value
+				? 'locked'
+				: 'waiting',
 		})
 	return rows
 })
 const stepsDone = computed(
 	() => steps.value.filter((step) => step.state === 'done').length
 )
-const lockedNote = computed(() => {
-	const locked = steps.value.filter((step) => step.state === 'locked').length
-	if (!locked || lessonsDone.value) return ''
-	return locked > 1
-		? __('These open when every lesson is done')
-		: __('Opens when every lesson is done')
-})
 
 const acknowledging = ref(false)
 const confirm = async () => {
@@ -256,7 +238,7 @@ const confirm = async () => {
 	}
 }
 
-// A rating is open any time; the course page lists it with the others.
+// The course page lists the rating with the others.
 const canReview = computed(() =>
 	hasDoctypePermission(user, 'LMS Course Review', 'create')
 )

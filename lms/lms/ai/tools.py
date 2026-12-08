@@ -167,7 +167,9 @@ class ChooseOption(BaseModel):
 class ChooseMoment(_MomentBase):
 	kind: Literal["choose"]
 	prompt: str
-	options: list[ChooseOption] = Field(description="2 or 3 short options, exactly one better")
+	options: list[ChooseOption] = Field(
+		description="3 short options, exactly one better, the others as tempting as it"
+	)
 
 
 class BuildSlot(BaseModel):
@@ -329,6 +331,24 @@ def save_suggested_outcome(
 
 
 @tool
+def save_check_questions(
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
+	check: Annotated[str, "The lesson name, from the Check line of the request"],
+	questions: Annotated[list[Question], "The whole new question bank"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Replace the check's question bank with these questions."""
+	_require_builder(goal, ctx.user)
+	from lms.lms.ai import check_questions
+
+	if frappe.db.get_value("Course Lesson", check, "course") != goal:
+		frappe.throw(_("That check is not in this course."), frappe.PermissionError)
+	saved = check_questions.replace(check, ctx.session_id, [q.model_dump() for q in questions])
+	return _("Saved {0} questions.").format(saved)
+
+
+@tool
 def offer_material(
 	goal: Annotated[str, "The course name, from the Goal line of the request"],
 	pages: Annotated[list[FoundPage], "Five to eight pages from web_search, or none when nothing fits"],
@@ -431,9 +451,15 @@ def _answer_stands_out(moment) -> bool:
 	if moment.get("kind") not in ("choose", "bet"):
 		return False
 	options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
-	right = [len(option.get("text") or "") for option in options if option.get("correct")]
-	wrong = [len(option.get("text") or "") for option in options if not option.get("correct")]
-	return bool(right and wrong) and right[0] > LENGTH_TELL * max(wrong) and right[0] - max(wrong) > 12
+	right = [option.get("text") or "" for option in options if option.get("correct")]
+	wrong = [option.get("text") or "" for option in options if not option.get("correct")]
+	return bool(right and wrong) and length_gives_away(right[0], wrong)
+
+
+def length_gives_away(right: str, wrong: list[str]) -> bool:
+	"""The right option is so much longer than every wrong one that its length gives it away."""
+	longest = max(len(option) for option in wrong)
+	return len(right) > LENGTH_TELL * longest and len(right) - longest > 12
 
 
 @tool

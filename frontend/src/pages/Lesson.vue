@@ -219,9 +219,12 @@
 				<div
 					class="sm:border-e pt-5 pb-10 h-full"
 					:class="{
-						'w-full md:w-3/5 mx-auto border-none !pt-10': zenModeEnabled,
-						'!pb-0 !pt-0': fillsPage && !zenModeEnabled,
+						'w-full md:w-3/5 mx-auto border-none !pt-10':
+							zenModeEnabled && !fillsPage,
+						'w-full max-w-4xl mx-auto border-none': zenModeEnabled && fillsPage,
+						'!pb-0 !pt-0': fillsPage,
 					}"
+					:style="zenFillStyle"
 				>
 					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
 					     step did; a check is as wide as any lesson, Lumi and role-play fill the page. -->
@@ -232,8 +235,21 @@
 						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
 							v-if="!hidesTitle || zenModeEnabled"
-							class="flex flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end justify-between"
+							class="flex justify-between"
+							:class="
+								fillsPage
+									? 'h-[3.25rem] items-center gap-3 px-1'
+									: 'flex-col space-y-3 md:space-y-0 @2xl:flex-row md:items-end'
+							"
 						>
+							<!-- In Zen mode a lesson with Lumi or a role-play keeps one slim bar over its strip. -->
+							<span
+								v-if="fillsPage"
+								class="min-w-0 truncate text-sm text-ink-gray-6"
+								data-testid="zen-course-title"
+							>
+								{{ lesson.data.course_title }}
+							</span>
 							<div v-if="!hidesTitle" class="flex min-w-0 flex-col">
 								<LessonTitle
 									:title="lesson.data.title"
@@ -289,8 +305,8 @@
 
 							<div
 								v-if="zenModeEnabled"
-								class="flex items-center gap-x-2 mt-2 md:mt-0"
-								:class="{ 'ms-auto pb-3': fillsPage }"
+								class="flex shrink-0 items-center gap-x-2"
+								:class="fillsPage ? 'ms-auto' : 'mt-2 md:mt-0'"
 							>
 								<Button
 									v-if="canUseDiscussions"
@@ -363,7 +379,7 @@
 							@mouseup="toggleInlineMenu"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
 							:class="{
-								'lumi-lesson': fillsPage && !zenModeEnabled,
+								'lumi-lesson': fillsPage,
 								'ai-lesson': isAILesson,
 							}"
 						>
@@ -1109,6 +1125,13 @@ const narrowColumn = computed(
 		!fillsPage.value &&
 		lesson.data?.icon !== 'icon-check' &&
 		!zenModeEnabled.value
+)
+// In Zen mode the bar over a lesson that fills the page is all that sits above it, so the
+// lesson takes the rest of the screen and its message box stays in view.
+const zenFillStyle = computed(() =>
+	zenModeEnabled.value && fillsPage.value
+		? { '--sticky-stack-h': '3.25rem' }
+		: undefined
 )
 const progressLabel = computed(() =>
 	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))

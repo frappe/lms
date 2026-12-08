@@ -104,7 +104,7 @@
 					<!-- Before it opens and after it closes the quiz can't be taken, so its
 				     numbers and rules stay hidden and the notice says when. -->
 					<div
-						class="space-y-5 px-5 pb-5 pt-6 @lg:px-8 @lg:pt-8"
+						class="space-y-4 px-5 pb-4 pt-5 @lg:px-6 @lg:pt-6"
 						:class="{
 							'border-b border-outline-gray-1': !scheduleBlocked || inVideo,
 						}"
@@ -151,12 +151,12 @@
 							!attemptsExhausted &&
 							!scheduleBlocked
 						"
-						class="space-y-3 px-5 pt-5 @lg:px-8 @lg:pt-6"
+						class="space-y-2.5 px-5 pt-4 @lg:px-6"
 					>
 						<div class="text-base-semibold text-ink-gray-9">
 							{{ __('Before you start') }}
 						</div>
-						<ul class="space-y-2.5">
+						<ul class="space-y-1.5">
 							<li
 								v-for="(tip, index) in introTips"
 								:key="index"
@@ -174,7 +174,7 @@
 
 					<div
 						v-if="!scheduleBlocked"
-						class="space-y-3.5 px-5 pb-6 pt-5 @lg:px-8 @lg:pb-8"
+						class="space-y-3 px-5 pb-5 pt-4 @lg:px-6 @lg:pb-6"
 					>
 						<template v-if="!questions.length">
 							<p class="text-p-base text-ink-gray-6">
@@ -439,7 +439,7 @@
 									v-if="questionDetails.data.type == 'Choices'"
 									:role="questionDetails.data.multiple ? 'group' : 'radiogroup'"
 									:aria-labelledby="questionTextId"
-									class="flex flex-col gap-2"
+									class="flex flex-col gap-1.5"
 								>
 									<template v-for="index in MAX_OPTIONS" :key="index">
 										<template v-if="questionDetails.data[`option_${index}`]">

@@ -1,14 +1,14 @@
 <template>
 	<label
-		class="relative flex w-full min-w-0 flex-col gap-2.5 rounded-7 border px-4 py-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--outline-gray-3)]"
+		class="relative flex w-full min-w-0 flex-col gap-2 rounded-7 border px-3.5 py-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--outline-gray-3)]"
 		:class="rowClass"
 	>
-		<span class="flex min-w-0 items-center gap-3.5">
+		<span class="flex min-w-0 items-center gap-3">
 			<slot name="control" />
 			<span
 				v-if="letter"
 				aria-hidden="true"
-				class="flex size-[26px] shrink-0 items-center justify-center rounded-6 text-sm font-semibold"
+				class="flex size-[22px] shrink-0 items-center justify-center rounded-5 text-xs font-medium"
 				:class="keyClass"
 			>
 				{{ letter }}
@@ -30,7 +30,7 @@
 		</span>
 		<span
 			v-if="$slots.explanation"
-			class="ms-10 break-words text-p-sm text-ink-gray-8"
+			class="ms-[2.125rem] break-words text-p-sm text-ink-gray-8"
 		>
 			<slot name="explanation" />
 		</span>

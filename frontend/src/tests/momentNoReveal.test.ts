@@ -32,8 +32,11 @@ describe('a missed exercise does not show the right answer', () => {
 			},
 			{ correct: false, filled: ['six'] }
 		)
-		expect(wrapper.text()).toContain('six')
-		expect(wrapper.text()).not.toContain('three')
+		expect(wrapper.get('button').text()).toBe('six')
+		// The words stay in view, as they were before the check, with none marked as right.
+		const pieces = wrapper.get('[data-testid="fill-pieces"]')
+		expect(pieces.text()).toContain('three')
+		expect(pieces.html()).not.toContain('green')
 	})
 
 	it('build', () => {
