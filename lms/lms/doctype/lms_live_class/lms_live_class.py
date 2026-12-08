@@ -55,6 +55,7 @@ class LMSLiveClass(Document):
 		join_url: DF.SmallText | None
 		meeting_id: DF.Data | None
 		password: DF.Password | None
+		reminder_sent: DF.Check
 		start_url: DF.SmallText | None
 		time: DF.Time
 		timezone: DF.Data
@@ -65,6 +66,8 @@ class LMSLiveClass(Document):
 
 	def validate(self):
 		self.validate_conferencing_accounts()
+		if self.has_value_changed("date"):
+			self.reminder_sent = 0
 
 	def validate_conferencing_accounts(self):
 		"""A class may name only an account its scheduler may use, however it is saved."""
@@ -102,10 +105,8 @@ class LMSLiveClass(Document):
 			frappe.delete_doc("Event", self.event, force=True, ignore_permissions=True)
 
 	def send_same_day_reminders(self):
-		"""The daily reminder runs once, just after midnight. A class scheduled or moved to
-		today after that run would never be announced, so remind its learners now. Before
-		the run, the daily job covers it, so nobody is reminded twice."""
-		if str(self.date) != nowdate() or not self.time or not daily_reminder_ran_today():
+		"""A class scheduled or moved to later today is announced now, not by the daily run."""
+		if str(self.date) != nowdate() or not self.time or self.reminder_sent:
 			return
 		if get_datetime(f"{self.date} {self.time}") <= now_datetime():
 			return
@@ -437,20 +438,25 @@ def get_batch_instructors(batch: str) -> list[str]:
 	)
 
 
-def send_live_class_reminder():
+def send_live_class_reminder() -> None:
+	"""Daily: remind the learners of today's classes not reminded yet. One class failing
+	leaves the others, and a re-run reminds nobody twice."""
 	classes = frappe.get_all(
 		"LMS Live Class",
-		{
-			"date": nowdate(),
-		},
+		{"date": nowdate(), "reminder_sent": 0},
 		["name", "batch_name", "title", "date", "time"],
 	)
-
 	for live_class in classes:
-		send_reminders_for_class(live_class)
+		frappe.db.savepoint("live_class_reminder")
+		try:
+			send_reminders_for_class(live_class)
+		except Exception:
+			frappe.db.rollback(save_point="live_class_reminder")
+			frappe.log_error(title=f"Could not remind the learners of live class {live_class.name}")
 
 
-def send_reminders_for_class(live_class):
+def send_reminders_for_class(live_class: "LMSLiveClass | frappe._dict") -> None:
+	"""Queue the reminder for each learner of the class's batch, and mark the class reminded."""
 	students = frappe.get_all(
 		"LMS Batch Enrollment",
 		filters=batch_learners(live_class.batch_name),
@@ -458,15 +464,8 @@ def send_reminders_for_class(live_class):
 	)
 	for student in students:
 		send_mail(live_class, student)
-
-
-def daily_reminder_ran_today() -> bool:
-	last_run = frappe.db.get_value(
-		"Scheduled Job Type",
-		{"method": "lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder"},
-		"last_execution",
-	)
-	return bool(last_run) and str(get_datetime(last_run).date()) == nowdate()
+	live_class.reminder_sent = 1
+	frappe.db.set_value("LMS Live Class", live_class.name, "reminder_sent", 1, update_modified=False)
 
 
 def send_mail(live_class, student):

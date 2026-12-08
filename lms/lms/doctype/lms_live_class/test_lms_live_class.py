@@ -9,6 +9,7 @@ from frappe import _
 from frappe.utils import add_days, now_datetime, nowdate
 
 from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
+from lms.lms.doctype.lms_live_class.lms_live_class import send_live_class_reminder
 from lms.lms.services.conferencing import GoogleCalendarMissingError, ZoomService
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -814,7 +815,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		with self.assertRaises(frappe.exceptions.ValidationError):
 			self.batch.save()
 
-	# --- Same-day reminders: a class scheduled for today after the daily run still reaches its learners ---
+	# --- Reminders: a class for later today is reminded at once, and the daily run reminds nobody twice ---
 
 	REMINDER_MODULE = "lms.lms.doctype.lms_live_class.lms_live_class"
 
@@ -829,45 +830,46 @@ class TestLMSLiveClass(BaseTestUtils):
 	def _later_today(self):
 		return (now_datetime() + timedelta(hours=2)).strftime("%H:%M:%S")
 
-	def _create_with(self, ran_today, **kwargs):
-		with (
-			patch(f"{self.REMINDER_MODULE}.daily_reminder_ran_today", return_value=ran_today),
-			patch(f"{self.REMINDER_MODULE}.send_mail") as send_mail,
-		):
+	def _create_with(self, **kwargs):
+		with patch(f"{self.REMINDER_MODULE}.send_mail") as send_mail:
 			live_class = self._create_live_class(**kwargs)
 		return live_class, send_mail
 
-	def test_class_created_for_later_today_after_the_daily_run_is_reminded(self):
+	def _run_daily(self):
+		with patch(f"{self.REMINDER_MODULE}.send_mail") as send_mail:
+			send_live_class_reminder()
+		return send_mail
+
+	def test_class_created_for_later_today_is_reminded_once(self):
 		if self._later_today() < now_datetime().strftime("%H:%M:%S"):
 			self.skipTest("two hours from now is tomorrow")
 		student = self._enrol_learner()
-		_, send_mail = self._create_with(True, date=nowdate(), time=self._later_today())
+		_, send_mail = self._create_with(date=nowdate(), time=self._later_today())
 		self.assertIn(student, self._reminded(send_mail))
+		self.assertNotIn(student, self._reminded(self._run_daily()))
 
-	def test_class_created_before_the_daily_run_is_left_to_it(self):
-		self._enrol_learner()
-		_, send_mail = self._create_with(False, date=nowdate(), time="23:59:00")
-		send_mail.assert_not_called()
+	def test_daily_run_reminds_each_learner_once(self):
+		student = self._enrol_learner()
+		self._create_with(date=nowdate(), time="00:00:01")
+		self.assertIn(student, self._reminded(self._run_daily()))
+		self.assertNotIn(student, self._reminded(self._run_daily()))
 
 	def test_class_for_tomorrow_is_not_reminded_today(self):
 		self._enrol_learner()
-		_, send_mail = self._create_with(True)
+		_, send_mail = self._create_with()
 		send_mail.assert_not_called()
 
 	def test_class_that_already_started_is_not_reminded(self):
 		self._enrol_learner()
-		_, send_mail = self._create_with(True, date=nowdate(), time="00:00:01")
+		_, send_mail = self._create_with(date=nowdate(), time="00:00:01")
 		send_mail.assert_not_called()
 
 	def test_class_moved_to_later_today_is_reminded(self):
 		if self._later_today() < now_datetime().strftime("%H:%M:%S"):
 			self.skipTest("two hours from now is tomorrow")
 		student = self._enrol_learner()
-		live_class, _ = self._create_with(True)
-		with (
-			patch(f"{self.REMINDER_MODULE}.daily_reminder_ran_today", return_value=True),
-			patch(f"{self.REMINDER_MODULE}.send_mail") as send_mail,
-		):
+		live_class, _ = self._create_with()
+		with patch(f"{self.REMINDER_MODULE}.send_mail") as send_mail:
 			live_class.reload()  # creating it saved the calendar event link back onto the row
 			live_class.update({"date": nowdate(), "time": self._later_today()})
 			live_class.save()

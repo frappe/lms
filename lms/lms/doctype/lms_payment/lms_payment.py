@@ -48,6 +48,7 @@ class LMSPayment(Document):
 		payment_for_document_type: DF.Literal["", "LMS Course", "LMS Batch"]
 		payment_id: DF.Data | None
 		payment_received: DF.Check
+		reminder_sent: DF.Check
 		source: DF.Link | None
 	# end: auto-generated types
 
@@ -165,7 +166,9 @@ def get_duplicate_payment_ids() -> list[str]:
 	).run(pluck=True)
 
 
-def send_payment_reminder():
+def send_payment_reminder() -> None:
+	"""Daily: one reminder per learner and course or batch left unpaid since yesterday. One
+	failing leaves the others, and a re-run reminds nobody twice."""
 	outgoing_email_account = frappe.get_cached_value(
 		"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 	)
@@ -177,6 +180,7 @@ def send_payment_reminder():
 		"LMS Payment",
 		{
 			"payment_received": 0,
+			"reminder_sent": 0,
 			"creation": [">", add_days(nowdate(), -1)],
 			"payment_for_document_type": ["in", allowed_payment_types()],
 		},
@@ -188,15 +192,32 @@ def send_payment_reminder():
 			"billing_name",
 		],
 	)
+	unique = {(p.member, p.payment_for_document_type, p.payment_for_document): p for p in incomplete_payments}
+	for payment in unique.values():
+		frappe.db.savepoint("payment_reminder")
+		try:
+			remind(payment)
+		except Exception:
+			frappe.db.rollback(save_point="payment_reminder")
+			frappe.log_error(title=f"Could not send the payment reminder for {payment.name}")
 
-	for payment in incomplete_payments:
-		if has_paid_later(payment):
-			continue
 
-		if is_batch_sold_out(payment):
-			continue
-
+def remind(payment: frappe._dict) -> None:
+	"""Mail the reminder unless paid since or sold out, and mark the learner's unpaid rows for it."""
+	if not has_paid_later(payment) and not is_batch_sold_out(payment):
 		send_mail(payment)
+	frappe.db.set_value(
+		"LMS Payment",
+		{
+			"member": payment.member,
+			"payment_for_document_type": payment.payment_for_document_type,
+			"payment_for_document": payment.payment_for_document,
+			"payment_received": 0,
+		},
+		"reminder_sent",
+		1,
+		update_modified=False,
+	)
 
 
 def allowed_payment_types():

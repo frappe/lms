@@ -113,6 +113,16 @@ class TestBatchSoldOut(BaseTestUtils):
 		self.run_reminders()
 		self.assertEqual(self.reminders_to(payment.member), 1)
 
+	def test_a_learner_is_reminded_once_per_batch(self):
+		"""Two unpaid tries and a second run still make one reminder."""
+		batch = self.make_batch(0)
+		payment = self.pending_payment(batch)
+		frappe.copy_doc(payment).insert(ignore_permissions=True, ignore_mandatory=True)
+		self.run_reminders()
+		with change_settings("LMS Settings", send_payment_reminders_for_batch=1):
+			send_payment_reminder()
+		self.assertEqual(self.reminders_to(payment.member), 1)
+
 	def test_full_batch_gets_no_reminders(self):
 		batch = self.make_batch(1)
 		self.enroll_learner(batch)

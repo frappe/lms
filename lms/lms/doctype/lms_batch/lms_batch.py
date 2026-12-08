@@ -102,6 +102,7 @@ class LMSBatch(Document):
 		seat_count: DF.Int
 		show_live_class: DF.Check
 		start_date: DF.Date
+		start_reminder_sent: DF.Check
 		start_time: DF.Time
 		timetable: DF.Table[LMSBatchTimetable]
 		timetable_legends: DF.Table[LMSTimetableLegend]
@@ -138,6 +139,8 @@ class LMSBatch(Document):
 		self.validate_evaluation_end_date()
 		self.validate_late_enrollment()
 		self.validate_conferencing_provider()
+		if self.has_value_changed("start_date"):
+			self.start_reminder_sent = 0
 
 	def on_update(self):
 		if self.has_value_changed("published") and self.published:
@@ -660,10 +663,12 @@ def get_timetable_details(timetable):
 	return timetable
 
 
-def send_batch_start_reminder():
+def send_batch_start_reminder() -> None:
+	"""Daily: remind the learners of published batches starting tomorrow. One batch failing
+	leaves the others, and a re-run reminds nobody twice."""
 	batches = frappe.get_all(
 		"LMS Batch",
-		{"start_date": add_days(nowdate(), 1), "published": 1},
+		{"start_date": add_days(nowdate(), 1), "published": 1, "start_reminder_sent": 0},
 		[
 			"name",
 			"title",
@@ -677,11 +682,17 @@ def send_batch_start_reminder():
 	)
 
 	for batch in batches:
-		students = frappe.get_all(
-			"LMS Batch Enrollment", filters=batch_learners(batch.name), fields=["member", "member_name"]
-		)
-		for student in students:
-			send_mail(batch, student)
+		frappe.db.savepoint("batch_start_reminder")
+		try:
+			students = frappe.get_all(
+				"LMS Batch Enrollment", filters=batch_learners(batch.name), fields=["member", "member_name"]
+			)
+			for student in students:
+				send_mail(batch, student)
+			frappe.db.set_value("LMS Batch", batch.name, "start_reminder_sent", 1, update_modified=False)
+		except Exception:
+			frappe.db.rollback(save_point="batch_start_reminder")
+			frappe.log_error(title=f"Could not remind the learners of batch {batch.name}")
 
 
 def send_mail(batch, student):

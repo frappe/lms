@@ -42,6 +42,7 @@
   "confirmation_email_template",
   "column_break_flwy",
   "notification_sent",
+  "start_reminder_sent",
   "conferencing_provider",
   "zoom_account",
   "google_meet_account",
@@ -426,6 +427,15 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "fieldname": "start_reminder_sent",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Start Reminder Sent",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_jedp",
    "fieldtype": "Section Break"
   },
@@ -485,7 +495,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",

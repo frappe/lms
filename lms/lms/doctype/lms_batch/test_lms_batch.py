@@ -87,3 +87,22 @@ class TestLMSBatch(BaseTestUtils):
 		batch.update({"start_date": add_days(nowdate(), 1), "end_date": add_days(nowdate(), 4)})
 		with self.assertRaisesRegex(frappe.ValidationError, "Date cannot be outside"):
 			batch.save()
+
+	def test_start_reminder_reaches_each_learner_once(self):
+		from unittest.mock import patch
+
+		from lms.lms.doctype.lms_batch.lms_batch import send_batch_start_reminder
+
+		batch = self._reloaded_batch(start_date=add_days(nowdate(), 1), published=1)
+		learner = self._create_user(
+			f"start-reminder-{frappe.generate_hash(length=6)}@example.com",
+			"Start",
+			"Learner",
+			["LMS Student"],
+		)
+		self._create_batch_enrollment(learner.name, batch.name)
+		with patch("lms.lms.doctype.lms_batch.lms_batch.send_mail") as send_mail:
+			send_batch_start_reminder()
+			send_batch_start_reminder()
+		reminded = [call.args[1].member for call in send_mail.call_args_list]
+		self.assertEqual(reminded.count(learner.name), 1)

@@ -25,6 +25,7 @@
   "event",
   "invite_status",
   "invite_attempts",
+  "reminder_sent",
   "auto_recording",
   "section_break_fhet",
   "meeting_id",
@@ -201,13 +202,23 @@
    "label": "Invite Status",
    "no_copy": 1,
    "options": "\nRetrying\nFailed",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "invite_attempts",
    "fieldtype": "Int",
    "hidden": 1,
    "label": "Invite Attempts",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "reminder_sent",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Reminder Sent",
    "no_copy": 1,
    "read_only": 1
   }
@@ -221,7 +232,7 @@
    "link_fieldname": "live_class"
   }
  ],
- "modified": "2026-12-08 19:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Live Class",
