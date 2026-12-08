@@ -222,7 +222,8 @@ const openLesson = async (enforceVideo: number): Promise<FakePlayer> => {
 	const player = new FakePlayer()
 	players.list = [player]
 	wrapper = await mountLesson()
-	findResource('lms.lms.utils.get_lesson').data = { ...enrolledLesson }
+	findResource('lms.lms.doctype.course_lesson.course_lesson.get_lesson').data =
+		{ ...enrolledLesson }
 	await flushPromises()
 	return player
 }
@@ -300,7 +301,9 @@ describe('an enforced video resumed at its end', () => {
 	const resumeAt = async (watchTime: number, duration = 100) => {
 		const player = await openLesson(1)
 		player.duration = duration
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...enrolledLesson,
 			name: 'L1-revisit',
 			videos: [{ source: player.source, watch_time: watchTime }],
@@ -347,7 +350,9 @@ describe('an uploaded video already loaded when resumed', () => {
 		settings.data = { enforce_video_completion: 1 }
 		players.list = []
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...enrolledLesson,
 			videos: [{ source: SRC, watch_time: watchTime }],
 		}
@@ -379,7 +384,9 @@ describe('a Bunny Stream lesson', () => {
 		settings.data = { enforce_video_completion: 1 }
 		players.list = []
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = { ...enrolledLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...enrolledLesson }
 		await flushPromises()
 		return iframe
 	}

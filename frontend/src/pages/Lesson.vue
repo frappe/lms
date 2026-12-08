@@ -816,7 +816,8 @@ onBeforeUnmount(() => {
 })
 
 const lesson = createResource({
-	url: 'lms.lms.utils.get_lesson',
+	url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson',
+	method: 'GET',
 	makeParams(values?: { chapter: string; lesson: string }) {
 		return {
 			course: props.courseName,
@@ -1045,7 +1046,8 @@ const breadcrumbs = computed(() => {
 })
 
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	cache: [
 		'course_outline_student',
 		props.courseName,

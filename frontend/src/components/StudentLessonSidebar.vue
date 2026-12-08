@@ -237,7 +237,8 @@ const studentView = computed(() => studentViewMode(route.query.studentView))
 const previewQuery = computed(() => studentViewQuery(studentView.value))
 
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	cache: [
 		'course_outline_student',
 		props.courseName,

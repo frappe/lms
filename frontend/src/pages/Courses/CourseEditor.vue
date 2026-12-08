@@ -309,7 +309,8 @@ function onSelectLesson({ chapterNumber, lessonNumber }) {
 }
 
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	cache: ['course_outline', props.course?.data?.name],
 	makeParams() {
 		return {

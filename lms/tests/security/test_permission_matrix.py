@@ -860,7 +860,8 @@ class TestPermissionMatrix(BaseTestUtils):
 		preview lessons, and the lessons of a course one is enrolled in. Guests only while
 		the site allows guest access."""
 		from lms.lms.catalog import get_courses
-		from lms.lms.utils import get_course_outline, get_lesson
+		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		self.addCleanup(self._set_guest_access, 1)
 		search = {"title": self.hash}
@@ -898,7 +899,7 @@ class TestPermissionMatrix(BaseTestUtils):
 
 	def test_instructor_fields_reach_only_staff(self):
 		"""instructor_content and instructor_notes are permlevel 1, which no learner role reads."""
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		fields = ("instructor_content", "instructor_notes")
 		for actor in ("instructor", "moderator"):

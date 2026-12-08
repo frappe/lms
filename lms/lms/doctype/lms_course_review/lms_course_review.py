@@ -6,12 +6,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Case
 from frappe.query_builder.functions import Avg, Count, NullIf, Sum
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, flt
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.doctype.lms_course.lms_course import update_course_rating
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
+from lms.lms.utils import can_read_course, get_course_review_rows, guest_access_required, hide_user_emails
 
 
 class LMSCourseReview(Document):
@@ -145,3 +147,15 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	return course_record_query_conditions(user, "LMS Course Review")
+
+
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (guests get [] unless guest access is on and the course is published). Flagged only because semgrep ci re-scans the whole function when its body changes.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(list)
+def get_reviews(course: str) -> list[dict]:
+	"""Reviews of a course the caller may read, newest first, without reviewer emails."""
+	if not can_read_course(course):
+		return []
+
+	return hide_user_emails(get_course_review_rows(course), "owner")

@@ -198,17 +198,18 @@ async function openLesson(
 		},
 	})
 	await flushPromises()
-	findResource('lms.lms.utils.get_lesson').data = {
-		name: 'L1',
-		title: 'Lesson 1',
-		course_title: 'Course 1',
-		chapter_title: 'Chapter 1',
-		prev: null,
-		next: '1.2',
-		instructors: [],
-		membership,
-		content: JSON.stringify({ blocks: [] }),
-	}
+	findResource('lms.lms.doctype.course_lesson.course_lesson.get_lesson').data =
+		{
+			name: 'L1',
+			title: 'Lesson 1',
+			course_title: 'Course 1',
+			chapter_title: 'Chapter 1',
+			prev: null,
+			next: '1.2',
+			instructors: [],
+			membership,
+			content: JSON.stringify({ blocks: [] }),
+		}
 	await flushPromises()
 	;(wrapper.vm as any).checkIfDiscussionsAllowed()
 	await flushPromises()

@@ -106,7 +106,8 @@ defineExpose({ openChapterForm })
 const studentView = computed(() => studentViewMode(route.query.studentView))
 
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	// The editors reload ['course_outline', name]; only a student view gets its own.
 	cache: studentView.value
 		? ['course_outline', props.courseName, studentView.value]

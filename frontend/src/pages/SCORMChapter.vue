@@ -171,7 +171,8 @@ const leaveForCourse = () => {
 // Fetched only on the locked branch, and only to name the lesson to resume at.
 // Nothing here decides whether the package may play; the server already did.
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	cache: ['course_outline_student', props.courseName, 'progress'],
 	makeParams() {
 		return {

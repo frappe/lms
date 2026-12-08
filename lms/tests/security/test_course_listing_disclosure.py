@@ -15,8 +15,8 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.catalog import get_batches, get_courses
+from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_course_outline
 
 MAX = 120
 

@@ -204,7 +204,8 @@ const chapter = reactive<ChapterFields>({
 // to a role without that grant, and the outline answers off the same can_author_course
 // predicate upsert_chapter refuses this form's save on.
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	cache: ['chapter_form_outline', props.courseName],
 	makeParams() {
 		return { course: props.courseName, progress: false }

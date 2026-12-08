@@ -208,7 +208,9 @@ afterEach(() => {
 describe('Lesson.vue Next affordance follows canGoNext', () => {
 	it('shows the Next button when the following lesson is unlocked', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_course_outline').data = [
+		findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		).data = [
 			{
 				name: 'CH-1',
 				lessons: [
@@ -217,7 +219,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 				],
 			},
 		]
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 
 		expect((wrapper.vm as any).canGoNext).toBe(true)
@@ -226,7 +230,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 
 	it('hardens goNext and switchLesson so neither navigates when the template is bypassed', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_course_outline').data = [
+		findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		).data = [
 			{
 				name: 'CH-1',
 				lessons: [
@@ -235,7 +241,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 				],
 			},
 		]
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 		;(wrapper.vm as any).goNext()
 		;(wrapper.vm as any).switchLesson('next')
@@ -245,7 +253,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 
 	it('still pushes (not replaces) for an ordinary Previous navigation', async () => {
 		wrapper = await mountLesson({ chapterNumber: '1', lessonNumber: '2' })
-		findResource('lms.lms.utils.get_course_outline').data = [
+		findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		).data = [
 			{
 				name: 'CH-1',
 				lessons: [
@@ -254,7 +264,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 				],
 			},
 		]
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			name: 'L2',
 			prev: '1.1',
@@ -278,7 +290,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 
 	it('keeps a locked Next in place, disabled, until the lesson is completed', async () => {
 		wrapper = await mountLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 		outline.data = [
 			{
 				name: 'CH-1',
@@ -288,7 +302,9 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 				],
 			},
 		]
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 
 		const locked = wrapper.find(
@@ -316,13 +332,17 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 
 	it('falls back to Back to course only when there truly is no next lesson', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_course_outline').data = [
+		findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		).data = [
 			{
 				name: 'CH-1',
 				lessons: [{ name: 'L1', number: '1-1', locked: 0 }],
 			},
 		]
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			next: null,
 		}
@@ -338,7 +358,9 @@ describe('Lesson.vue locked lesson payload', () => {
 		vi.useFakeTimers()
 		try {
 			wrapper = await mountLesson()
-			findResource('lms.lms.utils.get_lesson').data = {
+			findResource(
+				'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+			).data = {
 				locked: 1,
 				title: 'Lesson 3',
 				course_title: 'Course 1',
@@ -378,7 +400,9 @@ describe('Lesson.vue locked lesson payload', () => {
 		// payload, and the panel used to read "This lesson is locked / Finish the
 		// earlier lessons to unlock this one" under a "Lesson not found" breadcrumb.
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			locked: 1,
 			not_found: 1,
 			title: 'Lesson not found',
@@ -398,7 +422,9 @@ describe('Lesson.vue locked lesson payload', () => {
 		vi.useFakeTimers()
 		try {
 			wrapper = await mountLesson()
-			findResource('lms.lms.utils.get_lesson').data = {
+			findResource(
+				'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+			).data = {
 				locked: 1,
 				title: 'Lesson 3',
 				course_title: 'Course 1',
@@ -433,11 +459,15 @@ const progressHandler = () => {
 describe('Lesson.vue unlocks the next lesson without a reload', () => {
 	it('reloads the outline when this page marks the lesson complete', async () => {
 		wrapper = await mountLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 		const progress = findResource(
 			'lms.lms.doctype.course_lesson.course_lesson.save_progress'
 		)
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 0 },
 		}
@@ -457,8 +487,12 @@ describe('Lesson.vue unlocks the next lesson without a reload', () => {
 		// lesson unlocked. With enforce_quiz_completion on by default, this is
 		// the ordinary unlock path for a gated course.
 		wrapper = await mountLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
-		findResource('lms.lms.utils.get_lesson').data = {
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 0 },
 		}
@@ -473,7 +507,9 @@ describe('Lesson.vue unlocks the next lesson without a reload', () => {
 
 	it('ignores progress events for another course', async () => {
 		wrapper = await mountLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 		outline.reload.mockClear()
 
 		progressHandler()({ course: 'OTHER-COURSE', lesson: 'L9', progress: 90 })
@@ -484,8 +520,12 @@ describe('Lesson.vue unlocks the next lesson without a reload', () => {
 
 	it('does not reload twice for the completion this page already handled', async () => {
 		wrapper = await mountLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
-		findResource('lms.lms.utils.get_lesson').data = {
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 0 },
 		}
@@ -509,7 +549,9 @@ describe('Lesson.vue after a save the lesson requirements declined', () => {
 	// save_progress then records nothing and the course progress stays put.
 	const declinedSave = async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 20 },
 		}
@@ -525,7 +567,9 @@ describe('Lesson.vue after a save the lesson requirements declined', () => {
 		// save_progress publishes after commit, so the event can arrive first and
 		// raise lessonProgress before the response is compared against it.
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 20 },
 		}
@@ -549,7 +593,9 @@ describe('Lesson.vue after a save the lesson requirements declined', () => {
 	it('still reloads when the lesson is completed later', async () => {
 		// A grade or a quiz in another tab completes it; the event is the only signal.
 		await declinedSave()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 		outline.reload.mockClear()
 
 		progressHandler()({ course: 'COURSE-1', lesson: 'L1', progress: 40 })
@@ -575,18 +621,24 @@ describe('Lesson.vue unlocks the next lesson when realtime is down', () => {
 
 	const mountWithLesson = async () => {
 		const mounted = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			membership: { progress: 0 },
 		}
 		await flushPromises()
-		findResource('lms.lms.utils.get_course_outline').reload.mockClear()
+		findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		).reload.mockClear()
 		return mounted
 	}
 
 	it('reloads the outline once a quiz marks the lesson, with no socket event', async () => {
 		wrapper = await mountWithLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 
 		markLessonProgress()
 		await flushPromises()
@@ -596,7 +648,9 @@ describe('Lesson.vue unlocks the next lesson when realtime is down', () => {
 
 	it('does not reload again when the socket event follows', async () => {
 		wrapper = await mountWithLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 
 		markLessonProgress()
 		await flushPromises()
@@ -609,7 +663,9 @@ describe('Lesson.vue unlocks the next lesson when realtime is down', () => {
 		// mark_lesson_progress returns false when save_progress wrote nothing, e.g.
 		// the lesson's requirements are not met, so the socket event still reloads.
 		wrapper = await mountWithLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
+		const outline = findResource(
+			'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+		)
 		vi.mocked(call).mockResolvedValueOnce(false)
 
 		markLessonProgress()
@@ -623,17 +679,25 @@ describe('Lesson.vue unlocks the next lesson when realtime is down', () => {
 describe('Lesson.vue Next survives an outline that never resolves', () => {
 	it('shows Next from lesson.data.next while the outline is still unresolved', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 
-		expect(findResource('lms.lms.utils.get_course_outline').data).toBeNull()
+		expect(
+			findResource(
+				'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+			).data
+		).toBeNull()
 		expect((wrapper.vm as any).canGoNext).toBe(true)
 		expect(wrapper.text()).toContain('Next')
 	})
 
 	it('still offers Back to course on the last lesson with no outline', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = {
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = {
 			...baseLesson,
 			next: null,
 		}
@@ -645,7 +709,9 @@ describe('Lesson.vue Next survives an outline that never resolves', () => {
 
 	it('switchLesson navigates on the unresolved-outline fallback', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 		;(wrapper.vm as any).switchLesson('next')
 
@@ -663,7 +729,9 @@ describe('Lesson.vue Next survives an outline that never resolves', () => {
 
 	it('goNext stays put while the outline is unresolved, since it has no index', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 		;(wrapper.vm as any).goNext()
 
@@ -675,7 +743,9 @@ describe('Lesson.vue sidebar progress', () => {
 	// Guards #3010: a guest cannot make progress, so the sidebar shows none.
 	const sidebarWithProgress = async (user: { name: string } | null) => {
 		wrapper = await mountLesson(undefined, user)
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...baseLesson }
 		await flushPromises()
 		return wrapper.get('aside > div').attributes('withprogress')
 	}

@@ -55,7 +55,8 @@ const { close } = useFormRoute(parent)
 // jump straight from one course to another, so getCachedResource has nothing to
 // hand back and adding a key to get one would reintroduce that bug.
 const course = createResource({
-	url: 'lms.lms.utils.get_course_details',
+	url: 'lms.lms.doctype.lms_course.lms_course.get_course_details',
+	method: 'GET',
 	makeParams() {
 		return { course: props.courseName }
 	},

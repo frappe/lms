@@ -160,7 +160,9 @@ async function mountLoaded(lessonOverrides: Record<string, any> = {}) {
 		attachTo: document.body,
 	})
 	const details = created.list.find(
-		(r) => r._config.url === 'lms.lms.utils.get_lesson_creation_details'
+		(r) =>
+			r._config.url ===
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details'
 	)
 	const data = {
 		lesson: {

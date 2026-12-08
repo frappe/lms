@@ -529,7 +529,7 @@ def get_public_user(user: str | None) -> dict | None:
 
 
 def get_average_rating(course: str):
-	ratings = [review.rating for review in _course_reviews(course)]
+	ratings = [review.rating for review in get_course_review_rows(course)]
 	if not len(ratings):
 		return None
 	return sum(ratings) / len(ratings)
@@ -580,19 +580,7 @@ def answers_as_student(doctype: str):
 	return decorator
 
 
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (guests get [] unless guest access is on and the course is published). Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(list)
-def get_reviews(course: str) -> list[dict]:
-	"""Reviews of a course the caller may read, newest first, without reviewer emails."""
-	if not can_read_course(course):
-		return []
-
-	return hide_user_emails(_course_reviews(course), "owner")
-
-
-def _course_reviews(course: str) -> list:
+def get_course_review_rows(course: str) -> list:
 	"""Every review row, ungated: the course rating hook averages courses whose
 	page nobody may open."""
 	reviews = frappe.get_all(
@@ -1206,16 +1194,6 @@ def get_course_fields():
 	]
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(dict)
-@answers_as_student("LMS Course")
-def get_course_details(course: str, student_view: str | None = None) -> dict:
-	"""The course page: card fields, public instructors, the caller's membership and resume point.
-	{} when the caller may not read the course."""
-	return build_course_details(course)
-
-
 def build_course_details(course: str) -> dict:
 	"""The course card and page details, or {} for a course the caller may not read."""
 	if not can_read_course(course):
@@ -1252,41 +1230,6 @@ def build_course_details(course: str) -> dict:
 		course_details.current_lesson = get_lesson_index(resume or course_details.membership.current_lesson)
 
 	return course_details
-
-
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
-@guest_access_required(list)
-@answers_as_student("LMS Course")
-def get_course_outline(course: str, progress: bool = False, student_view: str | None = None) -> list:
-	"""Chapters with their lesson titles, numbers and icons; with `progress`, which lessons
-	the caller completed and which the lesson gate locks. Readers of the course see every
-	lesson title; the lesson itself comes from get_lesson."""
-	if not isinstance(course, str):
-		frappe.throw(_("Course must be a string."))
-
-	if not can_read_course(course):
-		return []
-
-	chapters = get_outline_chapter(course)
-	if not chapters:
-		return []
-
-	# get_outline_chapter reads through frappe.qb, which consults no permission layer at
-	# all — not the DocPerm rows, not the permlevel — and this endpoint answers guests.
-	# can_author_course is the predicate the only reader's own save is refused on.
-	if any(c.is_scorm_package and c.scorm_package for c in chapters) and not views_as_author(course):
-		for chapter in chapters:
-			chapter.scorm_package = None
-
-	lesson_rows = get_outline_lessons([c.name for c in chapters])
-	files_by_name = get_scorm_files(chapters)
-	completed = get_completed_lessons(course, lesson_rows) if progress else set()
-
-	from lms.lms.access.lesson import enforces_lesson_completion
-
-	enforce = enforces_lesson_completion(course) if progress else False
-
-	return build_outline(chapters, lesson_rows, files_by_name, completed, progress, enforce)
 
 
 def get_outline_chapter(course: str) -> list:
@@ -1477,7 +1420,7 @@ def build_outline(
 	return outline
 
 
-def _gate_redirect(course: str) -> dict:
+def gate_redirect(course: str) -> dict:
 	"""The locked payload for a lesson number that resolves to nothing.
 
 	Typing a lesson number that does not exist is the same URL tampering the gate is
@@ -1502,146 +1445,6 @@ def _gate_redirect(course: str) -> dict:
 		"course_title": frappe.db.get_value("LMS Course", course, "title"),
 		"redirect_to": get_lesson_index(resume),
 	}
-
-
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(dict)
-@answers_as_student("LMS Course")
-def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> dict:
-	"""Lesson `chapter`-`lesson` of a course, with its neighbours and the caller's progress.
-	Locked lessons answer `locked` and where to resume; lessons the caller may not open
-	answer `no_preview`. Instructor fields come back only to the course's authors."""
-	# An unpublished course is authoring-only: its lesson and course titles stay with
-	# its authors and learners, so the locked and no-preview answers below never run.
-	if not can_read_course(course):
-		return {}
-
-	ChapterReference = frappe.qb.DocType("Chapter Reference")
-	CourseChapter = frappe.qb.DocType("Course Chapter")
-
-	chapter_row = (
-		frappe.qb.from_(ChapterReference)
-		.join(CourseChapter)
-		.on(CourseChapter.name == ChapterReference.chapter)
-		.select(ChapterReference.chapter.as_("name"), CourseChapter.title.as_("title"))
-		.where(ChapterReference.parent == course)
-		.where(ChapterReference.idx == chapter)
-		.limit(1)
-	).run(as_dict=1)
-	if not chapter_row:
-		return _gate_redirect(course)
-
-	chapter_name = chapter_row[0].name
-	chapter_title = chapter_row[0].title
-
-	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
-	if not lesson_name:
-		return _gate_redirect(course)
-
-	lesson_details = frappe.db.get_value(
-		"Course Lesson",
-		lesson_name,
-		[
-			"name",
-			"title",
-			"include_in_preview",
-			"is_scorm_package",
-			"body",
-			"creation",
-			"youtube",
-			"quiz_id",
-			"question",
-			"file_type",
-			"instructor_notes",
-			"course",
-			"content",
-			"instructor_content",
-		],
-		as_dict=1,
-	)
-
-	if not lesson_details:
-		return _gate_redirect(course)
-
-	# Local import: permissions imports from utils at module load, so importing it
-	# at the top of utils would create a cycle.
-	from lms.lms.access.lesson import get_lesson_gate
-
-	locked, resume = get_lesson_gate(course)
-	if lesson_name in locked:
-		return {
-			"locked": 1,
-			"title": lesson_details.title,
-			"course_title": frappe.db.get_value("LMS Course", course, "title"),
-			"redirect_to": get_lesson_index(resume) if resume else "1-1",
-		}
-
-	if lesson_details.is_scorm_package:
-		return {
-			"is_scorm_package": True,
-			"chapter_name": chapter_name,
-		}
-
-	membership = get_membership(course)
-	course_info = frappe.db.get_value(
-		"LMS Course",
-		course,
-		["title", "paid_certificate", "disable_self_learning"],
-		as_dict=1,
-	)
-
-	# Local import: permissions imports from utils at module load, so importing it
-	# at the top of utils would create a cycle.
-	from lms.lms.access.lesson import resolve_lesson_access
-
-	# Resolve instructor status (governs instructor-only field visibility) and overall
-	# access in one pass, so the instructor check isn't computed twice.
-	is_instructor, can_access = resolve_lesson_access(lesson_name)
-	if not can_access:
-		return {
-			"no_preview": 1,
-			"title": lesson_details.title,
-			"course_title": course_info.title,
-			"disable_self_learning": course_info.disable_self_learning,
-		}
-
-	# instructor_content / instructor_notes are instructor-only (lms.lms.access.lesson.INSTRUCTOR_FIELDS).
-	# Never leak them to students or preview guests, who also pass the gate above.
-	if not is_instructor:
-		lesson_details.instructor_content = None
-		lesson_details.instructor_notes = None
-		# A scenario's right answer and a role-play's rubric stay on the server.
-		from lms.lms.ai.course_learning import learner_content
-
-		lesson_details.content = learner_content(lesson_details.content)
-
-	if frappe.session.user == "Guest":
-		progress = 0
-	else:
-		progress = get_progress(course, lesson_details.name)
-
-	neighbours = get_neighbour_lesson(course, chapter, lesson)
-
-	lesson_details.chapter_title = chapter_title
-	lesson_details.next = neighbours["next"]
-	lesson_details.progress = progress
-	lesson_details.prev = neighbours["prev"]
-	lesson_details.membership = membership
-	lesson_details.icon = get_lesson_icon(lesson_details.body, lesson_details.content)
-	lesson_details.instructors = get_public_instructors("LMS Course", course)
-	lesson_details.course_title = course_info.title
-	lesson_details.paid_certificate = course_info.paid_certificate
-	lesson_details.disable_self_learning = course_info.disable_self_learning
-	lesson_details.videos = get_video_details(lesson_name, course)
-
-	# Rewrite for EVERYONE, not just guests: native /private/files/ needs a Course
-	# Lesson read role-perm that students/guests lack, so all private media is routed
-	# through the access-gated serve_resource endpoint.
-	lesson_details.content = rewrite_private_media(lesson_details.content)
-	lesson_details.instructor_content = rewrite_private_media(lesson_details.instructor_content)
-
-	return lesson_details
 
 
 def get_video_details(lesson_name: str, course: str) -> list:
@@ -2289,40 +2092,6 @@ def get_assessment_attempt_details(
 	)
 
 
-@frappe.whitelist()
-def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
-	from lms.lms.access.course import can_author_course
-
-	if not can_author_course(course):
-		frappe.throw(_("You do not have permission to edit this course."), frappe.PermissionError)
-	chapter_name = frappe.db.get_value("Chapter Reference", {"parent": course, "idx": chapter}, "chapter")
-	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
-
-	if lesson_name:
-		lesson_details = frappe.db.get_value(
-			"Course Lesson",
-			lesson_name,
-			[
-				"name",
-				"title",
-				"include_in_preview",
-				"body",
-				"content",
-				"instructor_notes",
-				"instructor_content",
-				"youtube",
-				"quiz_id",
-			],
-			as_dict=1,
-		)
-
-	return {
-		"course_title": frappe.db.get_value("LMS Course", course, "title"),
-		"chapter": frappe.db.get_value("Course Chapter", chapter_name, ["title", "name"], as_dict=True),
-		"lesson": lesson_details if lesson_name else None,
-	}
-
-
 def update_payment_record(doctype: str, docname: str):
 	data = get_payment_callback_data(doctype, docname)
 
@@ -2885,24 +2654,6 @@ def get_palette(full_name: str) -> list:
 	hash_name = hashlib.md5(encoded_name, usedforsecurity=False).hexdigest()
 	idx = cint((int(hash_name[4:6], 16) + 1) / 5.33)
 	return palette[idx % 8]
-
-
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(list)
-def get_related_courses(course: str) -> list:
-	related_course_details = []
-	related_courses = frappe.get_all("Related Courses", {"parent": course}, order_by="idx", pluck="course")
-
-	for related_course in related_courses:
-		# get_course_details returns {} for courses the viewer can't see (e.g. a
-		# related course that was unpublished after being tagged); skip those so
-		# the frontend doesn't render a blank card.
-		details = build_course_details(related_course)
-		if details:
-			related_course_details.append(details)
-	return related_course_details
 
 
 def persona_captured():

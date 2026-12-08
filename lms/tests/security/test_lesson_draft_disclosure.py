@@ -5,8 +5,8 @@ no-preview answers named the lesson and course of an unpublished course to anyon
 
 import frappe
 
+from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_lesson
 
 
 class TestLessonDraftDisclosure(BaseTestUtils):

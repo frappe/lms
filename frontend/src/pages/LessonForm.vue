@@ -120,8 +120,8 @@ import {
 	Badge,
 	BottomSheet,
 	Button,
-	call,
 	createResource,
+	frappeRequest,
 	toast,
 	Tooltip,
 } from 'frappe-ui'
@@ -426,7 +426,8 @@ const lesson = reactive({
 const lessonHasVideo = computed(() => hasVideoContent(lesson))
 
 const lessonDetails = createResource({
-	url: 'lms.lms.utils.get_lesson_creation_details',
+	url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details',
+	method: 'GET',
 	params: {
 		course: props.courseName,
 		chapter: props.chapterNumber,
@@ -756,10 +757,14 @@ const editCurrentLesson = (isRetry = false) => {
 }
 
 const resolveLessonName = () =>
-	call('lms.lms.utils.get_lesson_creation_details', {
-		course: props.courseName,
-		chapter: props.chapterNumber,
-		lesson: props.lessonNumber,
+	frappeRequest({
+		url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details',
+		method: 'GET',
+		params: {
+			course: props.courseName,
+			chapter: props.chapterNumber,
+			lesson: props.lessonNumber,
+		},
 	})
 		.then((data) => {
 			const name = data?.lesson?.name

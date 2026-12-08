@@ -70,7 +70,10 @@ vi.mock('frappe-ui', () => ({
 	Button: { template: '<button><slot /></button>' },
 	Rating: { template: '<div />' },
 	createResource: (opts: { url: string; auto?: boolean }) => {
-		if (opts.url === 'lms.lms.utils.get_reviews') {
+		if (
+			opts.url ===
+			'lms.lms.doctype.lms_course_review.lms_course_review.get_reviews'
+		) {
 			lastReviewsResourceOpts = opts
 			return {
 				get data() {

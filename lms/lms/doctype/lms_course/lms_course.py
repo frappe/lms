@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, comma_and, escape_html, flt, strip_html, today
 
 from lms.lms.access.authored import owns
@@ -25,12 +26,16 @@ from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.roles import Member, get_email_addresses
 
 from ...utils import (
+	answers_as_student,
+	build_course_details,
+	can_read_course,
 	generate_slug,
 	get_average_rating,
 	get_editorjs_blocks,
 	get_instructors,
 	get_lesson_count,
 	get_lms_route,
+	guest_access_required,
 	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
@@ -645,3 +650,36 @@ def has_lesson_with_content(course: str) -> bool:
 
 def block_has_data(block: dict) -> bool:
 	return any(value for value in (block.get("data") or {}).values())
+
+
+@frappe.whitelist(
+	allow_guest=True, methods=["GET"]
+)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(dict)
+@answers_as_student("LMS Course")
+def get_course_details(course: str, student_view: str | None = None) -> dict:
+	"""The course page: card fields, public instructors, the caller's membership and resume point.
+	{} when the caller may not read the course."""
+	return build_course_details(course)
+
+
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(list)
+def get_related_courses(course: str) -> list[dict]:
+	"""Cards of the related courses the caller may read, for a course they may read."""
+	if not can_read_course(course):
+		return []
+	related_course_details = []
+	related_courses = frappe.get_all("Related Courses", {"parent": course}, order_by="idx", pluck="course")
+
+	for related_course in related_courses:
+		# get_course_details returns {} for courses the viewer can't see (e.g. a
+		# related course that was unpublished after being tagged); skip those so
+		# the frontend doesn't render a blank card.
+		details = build_course_details(related_course)
+		if details:
+			related_course_details.append(details)
+	return related_course_details

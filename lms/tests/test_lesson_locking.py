@@ -198,7 +198,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 
 	def test_outline_stamps_locked_only_when_progress_is_requested(self):
 		self._enable()
-		from lms.lms.utils import get_course_outline
+		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 
 		with self.subTest(case="progress_true_stamps_locked"):
 			outline = get_course_outline(self.course.name, progress=True)
@@ -212,7 +212,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 
 	def test_get_lesson_refuses_a_locked_lesson(self):
 		self._enable()
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		payload = get_lesson(self.course.name, 1, 2)
 		self.assertEqual(payload.get("locked"), 1)
@@ -229,7 +229,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		catches, so a gated course lands the student on their current lesson rather than
 		bouncing them to the course page."""
 		self._enable()
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		# Chapter 1 has three lessons and there is no chapter 9.
 		for chapter, lesson in ((1, 99), (9, 1)):
@@ -240,13 +240,13 @@ class TestLessonLockingIntegration(BaseTestUtils):
 				self.assertEqual(payload.get("redirect_to"), "1-1")
 
 	def test_a_nonexistent_lesson_number_is_still_empty_without_the_gate(self):
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		self.assertEqual(get_lesson(self.course.name, 9, 1), {})
 
 	def test_get_lesson_serves_the_current_lesson(self):
 		self._enable()
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		payload = get_lesson(self.course.name, 1, 1)
 		self.assertFalse(payload.get("locked"))
@@ -263,7 +263,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		frappe.db.set_value("LMS Enrollment", enrollment, "current_lesson", self.lessons[1].name)
 		frappe.set_user(self.student.email)
 
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		payload = get_lesson(self.course.name, 1, 3)
 
@@ -278,7 +278,8 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		self._complete(self.lessons[0].name)
 		self._set_pointer(self.lessons[2].name)
 
-		from lms.lms.utils import get_lesson, get_lesson_index
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+		from lms.lms.utils import get_lesson_index
 
 		locked = get_locked_lessons(self.course.name)
 		self.assertIn(self.lessons[2].name, locked)
@@ -293,7 +294,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		self._enable()
 		self._add_scorm_chapter()
 
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		payload = get_lesson(self.course.name, 2, 1)
 		self.assertEqual(payload.get("locked"), 1)
@@ -302,7 +303,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 	def test_course_author_still_gets_a_locked_lesson(self):
 		self._enable()
 		frappe.set_user(self.author.email)
-		from lms.lms.utils import get_lesson
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 
 		payload = get_lesson(self.course.name, 1, 3)
 		self.assertFalse(payload.get("locked"))
@@ -311,7 +312,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 	def test_continue_learning_pointer_by_lock_state(self):
 		self._enable()
 		self._complete(self.lessons[0].name)
-		from lms.lms.utils import get_course_details
+		from lms.lms.doctype.lms_course.lms_course import get_course_details
 
 		with self.subTest(case="never_points_at_a_locked_lesson"):
 			self._set_pointer(self.lessons[2].name)
@@ -397,7 +398,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		self._enable()
 		chapter, _lesson = self._add_scorm_chapter()
 
-		from lms.lms.utils import get_course_outline
+		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 
 		outline = get_course_outline(self.course.name, progress=True)
 		scorm = next(chap for chap in outline if chap.name == chapter.name)
@@ -414,7 +415,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		for lesson in self.lessons:
 			self._complete(lesson.name)
 
-		from lms.lms.utils import get_course_outline
+		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 
 		outline = get_course_outline(self.course.name, progress=True)
 		scorm = next(chap for chap in outline if chap.name == chapter.name)
@@ -517,7 +518,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 			{"quiz_id": quiz.name, "youtube": "https://youtu.be/gated000000", "question": "Gated?"},
 		)
 
-		from lms.lms.utils import get_course_outline
+		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 
 		for user, progress in ((self.student.name, True), ("Guest", False)):
 			frappe.set_user(user)

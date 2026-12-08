@@ -81,7 +81,8 @@ import SCORMChapter from '@/pages/SCORMChapter.vue'
 
 const PLAYBACK_URL =
 	'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback'
-const OUTLINE_URL = 'lms.lms.utils.get_course_outline'
+const OUTLINE_URL =
+	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
 const LAUNCH_FILE =
 	'/scorm-play/0123456789abcdef0123456789abcdef/COURSE-1/CH-SCORM/index.html'
 

@@ -237,7 +237,8 @@ afterEach(() => {
 
 const openLessonWithEditors = async () => {
 	wrapper = await mountLesson()
-	findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+	findResource('lms.lms.doctype.course_lesson.course_lesson.get_lesson').data =
+		{ ...lessonWithEditors }
 	await flushPromises()
 	expect(editors.list).toHaveLength(2)
 	return editors.list.slice()
@@ -262,7 +263,9 @@ describe('Lesson.vue editor teardown', () => {
 	it('destroys both editors when the same lesson reloads in place', async () => {
 		const [body, notes] = await openLessonWithEditors()
 
-		findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...lessonWithEditors }
 		await flushPromises()
 
 		expect(body.destroy).toHaveBeenCalledTimes(1)
@@ -298,7 +301,9 @@ describe('Lesson.vue editor teardown', () => {
 			finishLoading = resolve
 		})
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...lessonWithEditors }
 		await flushPromises()
 		expect(editors.list).toHaveLength(0)
 
@@ -317,7 +322,9 @@ describe('Lesson.vue editor teardown', () => {
 
 		route.value.params.lessonNumber = '2'
 		await flushPromises()
-		findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+		findResource(
+			'lms.lms.doctype.course_lesson.course_lesson.get_lesson'
+		).data = { ...lessonWithEditors }
 		await flushPromises()
 		ready()
 		await flushPromises()

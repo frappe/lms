@@ -2,8 +2,8 @@ import json
 
 import frappe
 
+from lms.lms.doctype.course_lesson.course_lesson import get_lesson, get_lesson_creation_details
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_lesson, get_lesson_creation_details
 
 SECRET_MARKER = "ANSWER-KEY-8f21"
 

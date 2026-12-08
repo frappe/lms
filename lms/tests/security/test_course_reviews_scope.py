@@ -9,8 +9,9 @@ import json
 import frappe
 from frappe.tests import change_settings
 
+from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_average_rating, get_reviews
+from lms.lms.utils import get_average_rating
 
 GUEST_ACCESS_ON = change_settings("LMS Settings", allow_guest_access=1)
 

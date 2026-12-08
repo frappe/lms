@@ -24,7 +24,8 @@ from lms.lms.catalog import (
 	get_featured_courses,
 )
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
-from lms.lms.doctype.lms_course_review.lms_course_review import save_review
+from lms.lms.doctype.lms_course.lms_course import get_course_details
+from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews, save_review
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
 	DEFAULT_PAGE_LENGTH,
@@ -37,7 +38,6 @@ from lms.lms.utils import (
 	get_average_rating,
 	get_batch_details,
 	get_chapters,
-	get_course_details,
 	get_evaluation_display_timezone,
 	get_evaluator,
 	get_instructors,
@@ -46,7 +46,6 @@ from lms.lms.utils import (
 	get_lms_route,
 	get_membership,
 	get_ordered_lesson_rows,
-	get_reviews,
 	is_instructor,
 	resolve_page_length,
 	sanitize_editorjs,

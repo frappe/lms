@@ -193,7 +193,9 @@ describe('LessonForm draft: a new lesson is created from its title', () => {
 		expect(title.placeholder).toBe('Lesson title')
 		expect(document.activeElement).toBe(title)
 		expect(
-			resource('lms.lms.utils.get_lesson_creation_details')._config.auto
+			resource(
+				'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details'
+			)._config.auto
 		).toBe(false)
 		expect(createLesson().submit).not.toHaveBeenCalled()
 	})

@@ -115,7 +115,8 @@ const outlineResource = reactive({
 	reload: vi.fn(),
 })
 createResourceMock.mockImplementation((options: { url: string }) =>
-	options.url === 'lms.lms.utils.get_course_outline'
+	options.url ===
+	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
 		? outlineResource
 		: reactive({ loading: false, submit: vi.fn() })
 )

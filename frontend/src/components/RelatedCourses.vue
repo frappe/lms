@@ -31,7 +31,8 @@ const props = defineProps<{
 }>()
 
 const relatedCourses = createResource({
-	url: 'lms.lms.utils.get_related_courses',
+	url: 'lms.lms.doctype.lms_course.lms_course.get_related_courses',
+	method: 'GET',
 	cache: ['related_courses', props.courseName],
 	makeParams() {
 		return {

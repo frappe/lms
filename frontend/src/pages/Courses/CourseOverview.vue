@@ -158,7 +158,8 @@ function setDescription(value: string): void {
 }
 
 const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
+	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	method: 'GET',
 	makeParams() {
 		return { course: props.course.data?.name, progress: false }
 	},

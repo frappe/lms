@@ -396,7 +396,8 @@ const props = defineProps<{
 
 // No `cache` key: one course's data would show while the next one loads.
 const course = createResource({
-	url: 'lms.lms.utils.get_course_details',
+	url: 'lms.lms.doctype.lms_course.lms_course.get_course_details',
+	method: 'GET',
 	makeParams() {
 		return {
 			course: props.courseName,

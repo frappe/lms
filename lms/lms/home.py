@@ -199,8 +199,6 @@ def discover_home() -> dict:
 
 def _popular_courses(limit: int = 3) -> list[dict]:
 	"""Published courses with the most learners, in the same shape the course list cards use."""
-	from lms.lms.utils import get_course_details
-
 	Course = frappe.qb.DocType("LMS Course")
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	names = (
@@ -216,7 +214,7 @@ def _popular_courses(limit: int = 3) -> list[dict]:
 		.limit(limit)
 		.run(pluck=True)
 	)
-	return [details for details in (get_course_details(name) for name in names) if details]
+	return [details for details in (build_course_details(name) for name in names) if details]
 
 
 def _upcoming_batches(limit: int = 3) -> list[dict]:

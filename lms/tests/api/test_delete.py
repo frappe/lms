@@ -5,8 +5,8 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.api import delete_batch, delete_category, delete_chapter, delete_course, delete_lesson
+from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_course_details
 
 
 class DeletionTestBase(BaseTestUtils):

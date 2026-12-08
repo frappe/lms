@@ -18,7 +18,12 @@ lms.lms.catalog.get_batches
 lms.lms.catalog.get_course_categories
 lms.lms.catalog.get_course_count
 lms.lms.catalog.get_courses
+lms.lms.doctype.course_chapter.course_chapter.get_course_outline
+lms.lms.doctype.course_lesson.course_lesson.get_lesson
 lms.lms.doctype.course_lesson.course_lesson.serve_resource
+lms.lms.doctype.lms_course.lms_course.get_course_details
+lms.lms.doctype.lms_course.lms_course.get_related_courses
+lms.lms.doctype.lms_course_review.lms_course_review.get_reviews
 lms.lms.doctype.lms_settings.lms_settings.get_public_settings
 lms.lms.sidebar.get_sidebar_settings
 lms.lms.statistics.get_chart_data
@@ -27,8 +32,3 @@ lms.lms.statistics.get_totals
 lms.lms.user.sign_up
 lms.lms.utils.get_batch_courses
 lms.lms.utils.get_batch_details
-lms.lms.utils.get_course_details
-lms.lms.utils.get_course_outline
-lms.lms.utils.get_lesson
-lms.lms.utils.get_related_courses
-lms.lms.utils.get_reviews

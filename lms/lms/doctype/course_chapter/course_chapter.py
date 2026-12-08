@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 
 from lms.lms.access.course import (
 	COURSE_READ_PTYPES,
@@ -15,7 +16,18 @@ from lms.lms.access.course import (
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
 from lms.lms.learner_access import can_read
 from lms.lms.scorm_player import get_play_url
-from lms.lms.utils import update_lesson_count
+from lms.lms.utils import (
+	answers_as_student,
+	build_outline,
+	can_read_course,
+	get_completed_lessons,
+	get_outline_chapter,
+	get_outline_lessons,
+	get_scorm_files,
+	guest_access_required,
+	update_lesson_count,
+	views_as_author,
+)
 
 
 class CourseChapter(Document):
@@ -188,3 +200,41 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	course = frappe.qb.DocType("LMS Course")
 	readable = frappe.qb.from_(course).select(course.name).where(condition)
 	return render_condition(chapter.course.isin(readable))
+
+
+@frappe.whitelist(
+	allow_guest=True, methods=["GET"]
+)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@rate_limit(limit=1000, seconds=60 * 60)
+@guest_access_required(list)
+@answers_as_student("LMS Course")
+def get_course_outline(course: str, progress: bool = False, student_view: str | None = None) -> list:
+	"""Chapters with their lesson titles, numbers and icons; with `progress`, which lessons
+	the caller completed and which the lesson gate locks. Readers of the course see every
+	lesson title; the lesson itself comes from get_lesson."""
+	if not isinstance(course, str):
+		frappe.throw(_("Course must be a string."))
+
+	if not can_read_course(course):
+		return []
+
+	chapters = get_outline_chapter(course)
+	if not chapters:
+		return []
+
+	# get_outline_chapter reads through frappe.qb, which consults no permission layer at
+	# all — not the DocPerm rows, not the permlevel — and this endpoint answers guests.
+	# can_author_course is the predicate the only reader's own save is refused on.
+	if any(c.is_scorm_package and c.scorm_package for c in chapters) and not views_as_author(course):
+		for chapter in chapters:
+			chapter.scorm_package = None
+
+	lesson_rows = get_outline_lessons([c.name for c in chapters])
+	files_by_name = get_scorm_files(chapters)
+	completed = get_completed_lessons(course, lesson_rows) if progress else set()
+
+	from lms.lms.access.lesson import enforces_lesson_completion
+
+	enforce = enforces_lesson_completion(course) if progress else False
+
+	return build_outline(chapters, lesson_rows, files_by_name, completed, progress, enforce)

@@ -210,8 +210,8 @@ class TestAICourseAccess(BaseTestUtils):
 			written = course_plan.apply_plan(written, _plan())
 
 	def test_a_learner_never_receives_the_answers_in_the_lesson(self):
+		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 		from lms.lms.test_course_learning import _plan_with_scenario
-		from lms.lms.utils import get_lesson
 
 		course = self._course()
 		course = course_plan.apply_plan(course, _plan_with_scenario())

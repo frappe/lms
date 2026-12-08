@@ -4,7 +4,7 @@
 import frappe
 from frappe.client import get as client_get
 
-from lms.lms.utils import get_course_outline
+from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.tests.security.test_chapter_scorm_field_scope import (
 	LAUNCH_FILE,
 	ScormChapterFixture,

@@ -166,7 +166,8 @@ const ownReview = computed<OwnCourseReview | null>(
 )
 
 const reviews = createResource({
-	url: 'lms.lms.utils.get_reviews',
+	url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_reviews',
+	method: 'GET',
 	cache: ['course_reviews', props.courseName],
 	makeParams() {
 		return { course: props.courseName }
