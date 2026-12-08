@@ -495,8 +495,9 @@ def import_course_zip(zip_file_path):
 			frappe.throw(_("Invalid course ZIP: Missing course.json"))
 
 		create_assets(zip_file)
-		instructor_ids = get_instructor_ids(zip_file, create=is_moderator())
-		course_data["evaluator"] = get_evaluator_id(zip_file, create=is_moderator())
+		moderator = is_moderator()
+		instructor_ids = get_instructor_ids(zip_file, create=moderator)
+		course_data["evaluator"] = get_evaluator_id(zip_file, create=moderator)
 		course_doc = create_course_doc(course_data, instructor_ids)
 		chapter_docs = create_chapter_docs(zip_file, course_doc.name)
 		create_assessment_docs(zip_file)
