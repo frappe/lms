@@ -7,13 +7,14 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms import api, utils
+from lms.lms import discussion
 from lms.lms.people import GRADER, LIVE_CLASS_CONDUCTOR, add_missing_rows
 from lms.lms.test_helpers import BaseTestUtils
 
 
 def mention(user):
-	return f'<span class="mention" data-id="{user}">@{user}</span>'
+	username = frappe.db.get_value("User", user, "username")
+	return f'<span class="mention" data-id="{username}">@{username}</span>'
 
 
 class TestDiscussionMentionScope(BaseTestUtils):
@@ -58,11 +59,11 @@ class TestDiscussionMentionScope(BaseTestUtils):
 	def reply_as(self, user, html):
 		frappe.set_user(user)
 		try:
-			return frappe.get_doc(
-				{"doctype": "Discussion Reply", "topic": self.topic, "reply": html}
-			).insert()
+			reply = discussion.post_reply(self.topic, html)
 		finally:
 			frappe.set_user("Administrator")
+		discussion.notify_participants(reply)
+		return reply
 
 	def mentioned(self, users):
 		return set(
@@ -92,7 +93,7 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		)
 
 	def test_mentions_past_the_cap_are_ignored(self):
-		cap = utils.MAX_MENTIONS_PER_REPLY
+		cap = discussion.MAX_MENTIONS_PER_REPLY
 		crowd = [
 			self._create_user(f"dms-crowd{i}-{self.hash}@example.com", "Dms", f"Crowd{i}", ["LMS Student"])
 			for i in range(cap + 2)
@@ -105,16 +106,14 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		self.assertEqual(self.mentioned(crowd), {user.name for user in crowd[:cap]})
 
 	def test_mention_emails_go_only_to_participants(self):
-		reply = frappe._dict(
-			owner=self.poster.name, reply=mention(self.peer.name) + mention(self.outsider.name)
-		)
-		topic = frappe._dict(reference_doctype="Course Lesson", reference_docname=self.lesson.name)
-		with (
-			patch.object(utils.frappe, "get_cached_value", return_value="Outgoing"),
-			patch.dict(utils.frappe.conf, {"mail_login": "lms@example.com"}),
-			patch.object(utils.frappe, "sendmail") as sendmail,
-		):
-			utils.notify_mentions_via_email(reply, topic)
+		"""E-13: mailed by Frappe's Mention log, once, whatever `mail_login` says."""
+		frappe.set_user(self.poster.name)
+		try:
+			reply = discussion.post_reply(self.topic, mention(self.peer.name) + mention(self.outsider.name))
+		finally:
+			frappe.set_user("Administrator")
+		with patch.dict(frappe.conf, {"mail_login": None}), patch("frappe.sendmail") as sendmail:
+			discussion.notify_participants(reply)
 
 		self.assertEqual([call.kwargs["recipients"] for call in sendmail.call_args_list], [self.peer.email])
 
@@ -124,25 +123,17 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		self.reply_as(self.poster.name, mention(self.evaluator.name) + mention(self.other_evaluator.name))
 		self.assertEqual(self.mentioned([self.evaluator, self.other_evaluator]), set())
 
-		people = api.get_all_users("Course Lesson", self.lesson.name)
+		people = discussion.get_mentionable_people("Course Lesson", self.lesson.name)
 		self.assertNotIn(self.evaluator.username, people)
 
 	def test_everyone_mentionable_can_open_the_discussion(self):
 		"""A mention sends an email and a Notification Log linking to the discussion,
-		so each person suggested or notified must pass can_access_topic."""
-		topic = frappe._dict(reference_doctype="Course Lesson", reference_docname=self.lesson.name)
-		people = api.discussion_people("Course Lesson", self.lesson.name)
-		candidates = people | {self.evaluator.name, self.other_evaluator.name, self.outsider.name}
-		participants = {user for user in candidates if utils.is_topic_participant(user, topic)}
-		self.assertTrue(people)
-		self.assertEqual(participants, people)
-
-		for user in people:
-			frappe.set_user(user)
-			try:
-				self.assertTrue(utils.can_access_topic("Course Lesson", self.lesson.name), user)
-			finally:
-				frappe.set_user("Administrator")
+		so each person suggested must pass can_participate."""
+		people = discussion.get_mentionable_people("Course Lesson", self.lesson.name)
+		self.assertIn(self.peer.username, people)
+		users = frappe.get_all("User", {"username": ("in", list(people))}, pluck="name")
+		for user in users:
+			self.assertTrue(discussion.can_participate("Course Lesson", self.lesson.name, user), user)
 
 	def test_every_batch_grader_is_mentionable_not_just_the_default(self):
 		"""The Batch Course row names one default evaluator; the other Graders and the
@@ -164,7 +155,8 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		add_missing_rows("LMS Batch", batch.name, [(revoked.name, GRADER)])
 		self.assertEqual(batch.courses[0].evaluator, self.evaluator.name)
 
-		people = api.discussion_people("LMS Batch", batch.name)
+		people = discussion.get_mentionable_people("LMS Batch", batch.name)
 
-		self.assertLessEqual({self.evaluator.name, self.other_evaluator.name, conductor.name}, people)
-		self.assertNotIn(revoked.name, people)
+		staff = {self.evaluator.username, self.other_evaluator.username, conductor.username}
+		self.assertLessEqual(staff, set(people))
+		self.assertNotIn(revoked.username, people)

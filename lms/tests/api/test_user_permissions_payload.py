@@ -5,8 +5,6 @@ import frappe
 from lms.lms.api import PERMISSION_DOCTYPES, can_use_flow, get_user_info
 from lms.lms.test_helpers import BaseTestUtils
 
-GATED_FEATURE_DOCTYPES = ("Discussion Topic", "Discussion Reply")
-
 
 class TestUserPermissionsPayload(BaseTestUtils):
 	def tearDown(self):
@@ -42,28 +40,6 @@ class TestUserPermissionsPayload(BaseTestUtils):
 		self.assertEqual(set(info["permissions"]), set(PERMISSION_DOCTYPES))
 		for doctype in PERMISSION_DOCTYPES:
 			self.assertEqual(set(info["permissions"][doctype]), {"read", "write", "create", "delete"})
-
-	def test_student_gated_features_follow_their_doctype_permissions(self):
-		"""Discussions hide when the role loses read on their doctype (#2538). A
-		student holds if_owner DocPerms on both, which count at the doctype level,
-		so the default is visible. Reviews and notes go through LMS methods."""
-		student = self._create_user(
-			f"permgate-{frappe.generate_hash(length=6)}@example.com",
-			"Perm",
-			"Gate",
-			["LMS Student"],
-		)
-		frappe.set_user(student.name)
-		perms = get_user_info()["permissions"]
-		for doctype in GATED_FEATURE_DOCTYPES:
-			self.assertEqual(perms[doctype]["read"], 1, doctype)
-
-		frappe.set_user("Administrator")
-		frappe.get_doc("User", student.name).remove_roles("LMS Student")
-		frappe.set_user(student.name)
-		perms = get_user_info()["permissions"]
-		for doctype in GATED_FEATURE_DOCTYPES:
-			self.assertEqual(perms[doctype]["read"], 0, doctype)
 
 	def test_flow_follows_flow_session_read_permission(self):
 		"""The sidebar shows Flow only where Frappe's launcher adds its panel:

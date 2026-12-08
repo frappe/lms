@@ -6,7 +6,7 @@ other record is closed to everyone, staff included."""
 import frappe
 
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import can_access_topic, get_discussion_topics
+from lms.lms.discussion import can_participate, get_topics
 
 
 class TestDiscussionReferenceScope(BaseTestUtils):
@@ -26,29 +26,40 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 
 	@classmethod
 	def _topic(cls, doctype, docname):
-		return (
-			frappe.get_doc(
-				{
-					"doctype": "Discussion Topic",
-					"title": docname,
-					"reference_doctype": doctype,
-					"reference_docname": docname,
-				}
-			)
-			.insert()
-			.name
+		# Written raw: a topic under any other record no longer saves, but older sites hold some.
+		topic = frappe.get_doc(
+			{
+				"doctype": "Discussion Topic",
+				"title": docname,
+				"reference_doctype": doctype,
+				"reference_docname": docname,
+			}
 		)
+		topic.name = frappe.generate_hash(length=10)
+		topic.db_insert()
+		return topic.name
 
 	def _reply(self, topic):
-		return frappe.get_doc({"doctype": "Discussion Reply", "topic": topic, "reply": "A reply"}).insert()
+		return frappe.get_doc({"doctype": "Discussion Reply", "topic": topic, "reply": "A reply"}).insert(
+			ignore_permissions=True
+		)
 
 	def test_a_topic_under_any_other_record_is_closed(self):
 		for user in (self.moderator, self.student):
 			with self.subTest(user=user):
 				frappe.set_user(user)
-				self.assertFalse(can_access_topic("LMS Course", self.course))
-				with self.assertRaises(frappe.ValidationError):
-					get_discussion_topics("LMS Course", self.course)
+				self.assertFalse(can_participate("LMS Course", self.course))
+				with self.assertRaises(frappe.PermissionError):
+					get_topics("LMS Course", self.course)
+				with self.assertRaises(frappe.PermissionError):
+					frappe.get_doc(
+						{
+							"doctype": "Discussion Topic",
+							"title": "Elsewhere",
+							"reference_doctype": "LMS Course",
+							"reference_docname": self.course,
+						}
+					).insert(ignore_permissions=True)
 
 	def test_a_reply_under_any_other_record_is_refused(self):
 		for user in (self.moderator, self.student):
@@ -59,5 +70,5 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 
 	def test_a_reply_under_a_lesson_still_posts(self):
 		frappe.set_user(self.student)
-		self.assertTrue(can_access_topic("Course Lesson", self.lesson))
+		self.assertTrue(can_participate("Course Lesson", self.lesson))
 		self.assertEqual(self._reply(self.lesson_topic).topic, self.lesson_topic)

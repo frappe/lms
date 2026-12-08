@@ -129,6 +129,9 @@ standard_queries = {
 
 permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
+	"Notification Log": "lms.lms.learner_access.get_notification_log_query_conditions",
+	"Discussion Topic": "lms.lms.discussion.get_topic_query_conditions",
+	"Discussion Reply": "lms.lms.discussion.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.get_permission_query_conditions",
 	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.get_permission_query_conditions",
@@ -159,6 +162,8 @@ permission_query_conditions = {
 
 has_permission = {
 	"*": "lms.lms.learner_access.has_permission",
+	"Discussion Topic": "lms.lms.discussion.has_permission",
+	"Discussion Reply": "lms.lms.discussion.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.has_permission",
 	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.has_permission",
@@ -194,6 +199,8 @@ has_permission = {
 
 override_doctype_class = {
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
+	"Discussion Topic": "lms.lms.discussion.LMSDiscussionTopic",
+	"Discussion Reply": "lms.lms.discussion.LMSDiscussionReply",
 }
 
 # Document Events
@@ -209,10 +216,6 @@ doc_events = {
 			"lms.lms.flow.publish_flow_change",
 		],
 		"on_trash": "lms.lms.flow.publish_flow_change",
-	},
-	"Discussion Reply": {
-		"after_insert": "lms.lms.utils.handle_notifications",
-		"validate": "lms.lms.utils.validate_discussion_reply",
 	},
 	# One rule, two entry points: a child row whose stored parent is not the one it is
 	# being saved under answers to the parent it is leaving.
@@ -309,6 +312,7 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
+	"frappe.realtime.has_permission": "lms.lms.discussion.can_join_room",
 	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
 	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.api.authorize_google_calendar_access",
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",

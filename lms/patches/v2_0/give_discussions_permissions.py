@@ -1,7 +1,5 @@
-import frappe
-
-from lms.lms.api import give_discussions_permission
+from lms.install import give_discussion_permission
 
 
 def execute():
-	give_discussions_permission()
+	give_discussion_permission()

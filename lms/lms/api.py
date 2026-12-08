@@ -84,7 +84,6 @@ from lms.lms.student_view import batch_learners
 from lms.lms.utils import (
 	attach_file_to_doc,
 	build_course_details,
-	can_access_topic,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
@@ -179,8 +178,6 @@ PERMISSION_DOCTYPES = (
 	"LMS Assignment",
 	"LMS Program",
 	"Job Opportunity",
-	"Discussion Topic",
-	"Discussion Reply",
 )
 
 
@@ -1157,53 +1154,6 @@ def save_evaluator_availability(
 
 
 @frappe.whitelist()
-def get_all_users(doctype: str, docname: str) -> dict:
-	"""Who a reply under `docname` may mention, keyed by username: the lesson's
-	course or the batch, its enrolled members and its staff. A User's name is their
-	login email, so it is never part of the answer."""
-	frappe.only_for(STAFF_ROLES)
-	if doctype not in ("Course Lesson", "LMS Batch"):
-		return {}
-	if not can_access_topic(doctype, docname):
-		frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
-
-	people = discussion_people(doctype, docname)
-	if not people:
-		return {}
-	users = frappe.get_all(
-		"User",
-		{"name": ["in", list(people)], "enabled": 1},
-		["username", "full_name", "user_image"],
-	)
-	return {user.username: user for user in users if user.username}
-
-
-def discussion_people(doctype: str, docname: str) -> set:
-	if doctype == "Course Lesson":
-		course = frappe.db.get_value("Course Lesson", docname, "course")
-		members = frappe.get_all("LMS Enrollment", {"course": course}, pluck="member")
-		return set(members) | tagged_staff("LMS Course", course)
-
-	members = frappe.get_all("LMS Batch Enrollment", {"batch": docname}, pluck="member")
-	# Every Grader and live class conductor, not just the default evaluator on the
-	# Batch Course rows. A Grader row kept after its site role was revoked opens nothing.
-	people = frappe.get_all(
-		"LMS Role Assignment",
-		{"parent": docname, "parenttype": "LMS Batch", "parentfield": "people"},
-		pluck="member",
-		distinct=True,
-	)
-	staff = {user for user in people if can_author_batch(docname, user=user)}
-	return set(members) | tagged_staff("LMS Batch", docname) | staff
-
-
-def tagged_staff(doctype: str, docname: str) -> set:
-	return set(
-		frappe.get_all("Course Instructor", {"parent": docname, "parenttype": doctype}, pluck="instructor")
-	)
-
-
-@frappe.whitelist()
 def search_currencies(
 	doctype: str,
 	txt: str,
@@ -1758,26 +1708,6 @@ def delete_batch(batch: str):
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
-def give_discussions_permission():
-	doctypes = ["Discussion Topic", "Discussion Reply"]
-	roles = ["LMS Student", "Course Creator", "Moderator", "Batch Evaluator"]
-	for doctype in doctypes:
-		for role in roles:
-			if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role}):
-				frappe.get_doc(
-					{
-						"doctype": "Custom DocPerm",
-						"parent": doctype,
-						"role": role,
-						"read": 1,
-						"write": 1,
-						"create": 1,
-						"delete": 1,
-						"if_owner": 0 if role == "Moderator" else 1,
-					}
-				).save()
-
-
 # Pinned to POST by .github/semgrep/security.yml's lms-mutating-whitelist-needs-post:
 # validate_csrf_token returns early on GET, and the SCORM extraction's writes to disk
 # outlive frappe's GET auto-rollback.
@@ -2148,6 +2078,13 @@ def get_notifications(filters: dict = None):
 	return hide_user_emails(notifications, "from_user")
 
 
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_unread_notification_count() -> int:
+	"""How many of the caller's notifications are unread."""
+	return frappe.db.count("Notification Log", {"for_user": frappe.session.user, "read": 0})
+
+
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
 @frappe.whitelist(allow_guest=True)
 def get_lms_settings():
@@ -2179,6 +2116,7 @@ def get_lms_settings():
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=60 * 60)
 def send_contact_us_email(subject: str, content: str) -> str:
 	"""Email the address configured in LMS Settings, images and all.
 

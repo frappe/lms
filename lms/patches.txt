@@ -177,3 +177,4 @@ lms.patches.v2_0.set_course_evaluation_timezone
 lms.patches.v2_0.set_assessment_general_access
 execute:frappe.db.set_single_value("LMS Settings", "track_video_watch_time", 1) # existing sites keep tracking
 lms.patches.v2_0.set_ungraded_requests_awaiting_result
+execute:from lms.install import give_discussion_permission; give_discussion_permission() # learners read discussions through LMS methods

@@ -17,6 +17,7 @@ from lms.lms.api import (
 	get_job_details,
 	get_my_live_classes,
 )
+from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
@@ -26,7 +27,6 @@ from lms.lms.utils import (
 	get_batches,
 	get_course_details,
 	get_courses,
-	get_discussion_replies,
 	get_lesson,
 	get_related_courses,
 	get_reviews,
@@ -220,7 +220,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_profile_details": lambda: get_profile_details(self.other_username),
 			"get_badges": lambda: get_badges(self.other_username),
 			"get_user_certificates": lambda: get_user_certificates(self.other_username),
-			"get_discussion_replies": lambda: get_discussion_replies(self.topic),
+			"get_replies": lambda: get_replies(self.topic),
 			"get_announcements": lambda: get_announcements(self.batch),
 			"get_my_live_classes": get_my_live_classes,
 			"get_admin_live_classes": get_admin_live_classes,
@@ -229,7 +229,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_applications": lambda: get_applications(self.job),
 			"get_batch_student_progress": lambda: get_batch_student_progress(self.other_username, self.batch),
 			"get_certification_details": lambda: api.get_certification_details(self.course),
-			"get_all_users": lambda: api.get_all_users("LMS Batch", self.batch),
+			"get_mentionable_people": lambda: get_mentionable_people("LMS Batch", self.batch),
 		}
 
 	def _callers(self):
@@ -432,16 +432,17 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		def usernames(*users):
 			return {frappe.db.get_value("User", user, "username") for user in users}
 
-		batch_people = self._as(self.instructor, lambda: api.get_all_users("LMS Batch", self.batch))
+		batch_people = self._as(self.instructor, lambda: get_mentionable_people("LMS Batch", self.batch))
 		self.assertEqual(
 			set(batch_people),
 			usernames(self.student, self.other, self.instructor, self.moderator, self.evaluator),
 		)
-		lesson_people = self._as(self.moderator, lambda: api.get_all_users("Course Lesson", self.lesson))
+		lesson_people = self._as(self.moderator, lambda: get_mentionable_people("Course Lesson", self.lesson))
 		self.assertEqual(set(lesson_people), usernames(self.student, self.other, self.instructor))
 		for person in (*batch_people.values(), *lesson_people.values()):
 			self.assertEqual(set(person), {"username", "full_name", "user_image"})
-		self.assertEqual(self._as(self.moderator, lambda: api.get_all_users("LMS Course", self.course)), {})
+		with self.assertRaises(frappe.PermissionError):
+			self._as(self.moderator, lambda: get_mentionable_people("LMS Course", self.course))
 
 	def test_mentions_are_refused_outside_the_callers_courses_and_batches(self):
 		bystander = self._create_user(
@@ -450,7 +451,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		for caller in (self.student, bystander):
 			for doctype, docname in (("LMS Batch", self.batch), ("Course Lesson", self.lesson)):
 				with self.subTest(caller=caller, doctype=doctype), self.assertRaises(frappe.PermissionError):
-					self._as(caller, lambda: api.get_all_users(doctype, docname))
+					self._as(caller, lambda: get_mentionable_people(doctype, docname))
 
 	def test_announcement_bccs_the_students_on_the_server(self):
 		# D1-13: the To: was any address the caller typed; now it is the sender's own.
@@ -511,8 +512,8 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			self._as(self.other, lambda: get_profile_details(self.other_username))["name"], self.other
 		)
 		self.assertEqual(self._as(self.other, lambda: get_job_details(self.job))["owner"], self.other)
-		replies = self._as(self.other, lambda: get_discussion_replies(self.topic))
-		self.assertEqual([reply["owner"] for reply in replies], [self.other])
+		replies = self._as(self.other, lambda: get_replies(self.topic))
+		self.assertEqual([reply["is_own"] for reply in replies], [True])
 		reviews = self._as(self.other, lambda: get_reviews(self.course))
 		self.assertEqual([review["owner"] for review in reviews], [self.other])
 		course = self._as(self.instructor, lambda: get_course_details(self.course))

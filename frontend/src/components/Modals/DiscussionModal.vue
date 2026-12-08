@@ -85,30 +85,13 @@ const submitTopic = (close) => {
 	}
 	// Returned so the Dialog keeps Post loading, and so disabled, until the
 	// topic and its first reply are saved.
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'Discussion Topic',
-			reference_doctype: props.doctype,
-			reference_docname: props.docname,
-			title: topic.title,
-		},
+	return call('lms.lms.discussion.create_topic', {
+		doctype: props.doctype,
+		docname: props.docname,
+		title: topic.title,
+		reply: topic.reply,
 	})
-		.then((data) => createReply(data.name, close))
-		.catch((err) => {
-			toast.error(err.messages?.[0] || err)
-			console.error(err)
-		})
-}
-
-const createReply = (topicName, close) => {
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'Discussion Reply',
-			topic: topicName,
-			reply: topic.reply,
-		},
-	})
-		.then((data) => {
+		.then((topicName) => {
 			topic.title = ''
 			topic.reply = ''
 			Promise.resolve(topics.value.reload()).then(() =>

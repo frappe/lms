@@ -12,7 +12,3 @@ export const hasDoctypePermission = (
 // DocPerms say nothing about what they may see. get_user_info decides who has one.
 export const hasLmsRole = (user: SessionUser | undefined): boolean =>
 	Boolean(user?.data?.has_lms_role)
-
-export const canReadDiscussions = (user: SessionUser | undefined): boolean =>
-	hasDoctypePermission(user, 'Discussion Topic') &&
-	hasDoctypePermission(user, 'Discussion Reply')

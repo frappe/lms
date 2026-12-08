@@ -131,7 +131,6 @@ import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import NotFound from '@/pages/NotFound.vue'
-import { canReadDiscussions } from '@/utils/doctypePermissions'
 import { useScreenSize } from '@/utils/composables'
 import { openBatchForm } from '@/composables/useBatchForms'
 import { provideStudentView } from '@/composables/useStudentView'
@@ -315,7 +314,7 @@ const tabs = computed(() => {
 			label: __('Discussions'),
 			component: markRaw(Discussions),
 			icon: 'lucide-message-circle',
-			when: enrolled && canReadDiscussions(user),
+			when: enrolled,
 		},
 		{
 			key: 'settings',

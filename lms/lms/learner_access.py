@@ -48,15 +48,18 @@ from lms.lms.user import search_mentions
 # Event: Desk User may write any Public event and add events to other users' calendars.
 # Google Calendar and Contacts: syncs a learner has no use for.
 READ_ONLY_FOR_LEARNERS = frozenset({"Event", "Google Calendar", "Google Contacts"})
+# Notification Log: `from_user` names another user. Learners read theirs through lms.lms.api.get_notifications.
+HIDDEN_FROM_LEARNERS = frozenset({"Notification Log"})
 
 
 def has_permission(
 	doc: Document, ptype: str | None = None, user: str | None = None, debug: bool = False
 ) -> bool:
-	"""No mail through `email.make` from any document, and no writes to READ_ONLY_FOR_LEARNERS."""
+	"""No mail through `email.make` from any document, no writes to READ_ONLY_FOR_LEARNERS
+	and nothing of HIDDEN_FROM_LEARNERS."""
 	if not Member(user).is_learner_only:
 		return True
-	if ptype == "email":
+	if ptype == "email" or doc.doctype in HIDDEN_FROM_LEARNERS:
 		return False
 	return not (doc.doctype in READ_ONLY_FOR_LEARNERS and ptype in ("create", "write", "delete"))
 
@@ -100,6 +103,12 @@ def get_user_query_conditions(user: str | None = None) -> str:
 	if not Member(user).is_learner_only:
 		return ""
 	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
+
+
+# email-ids: learners may list their notifications through REST once no user ID is an email.
+def get_notification_log_query_conditions(user: str | None = None, **kwargs: Any) -> str:
+	"""Learners list no Notification Log through Frappe; see HIDDEN_FROM_LEARNERS."""
+	return "1 = 0" if Member(user or frappe.session.user).is_learner_only else ""
 
 
 @frappe.whitelist(methods=["GET", "POST"])

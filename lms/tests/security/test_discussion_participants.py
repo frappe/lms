@@ -1,0 +1,165 @@
+# Copyright (c) 2026, Frappe and Contributors
+# See license.txt
+"""Only the people of a lesson's course or of a batch read and post in its discussions.
+Learners hold no DocPerm on either doctype and go through lms.lms.discussion."""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.realtime import get_website_room
+
+from lms.lms import discussion
+from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.test_helpers import BaseTestUtils
+
+
+class TestDiscussionParticipants(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.teacher = cls._create_user(f"dp-teach-{hash}@example.com", "Dp", "Teach", ["Course Creator"]).name
+		cls.other_creator = cls._create_user(f"dp-cc-{hash}@example.com", "Dp", "Cc", ["Course Creator"]).name
+		cls.evaluator = cls._create_user(
+			f"dp-eval-{hash}@example.com", "Dp", "Eval", ["Batch Evaluator"]
+		).name
+		cls.learner = cls._create_user(f"dp-learn-{hash}@example.com", "Dp", "Learn", ["LMS Student"]).name
+		cls.outsider = cls._create_user(f"dp-out-{hash}@example.com", "Dp", "Out", ["LMS Student"]).name
+		cls._require_no_moderators(cls.teacher, cls.other_creator, cls.evaluator, cls.learner, cls.outsider)
+
+		cls.course = course = cls._create_course(f"Participants {hash}", instructor=cls.teacher).name
+		chapter = cls._create_chapter(f"Participants {hash} chapter", course).name
+		cls.lesson = cls._create_lesson(f"Participants {hash} lesson", chapter, course).name
+		cls._create_enrollment(cls.learner, course)
+		cls.batch = cls._create_batch(
+			course, instructor=cls.teacher, title=f"Participants {hash}", evaluator=None
+		).name
+		cls._create_batch_enrollment(cls.learner, cls.batch)
+
+	def as_user(self, user, fn, *args):
+		frappe.set_user(user)
+		try:
+			return fn(*args)
+		finally:
+			frappe.set_user("Administrator")
+
+	def ask(self, user, doctype=None, docname=None):
+		return self.as_user(
+			user,
+			discussion.create_topic,
+			doctype or "Course Lesson",
+			docname or self.lesson,
+			"A question",
+			"<p>Why?</p>",
+		)
+
+	def test_a_learner_holds_no_docperm_but_reads_and_posts(self):
+		for doctype in ("Discussion Topic", "Discussion Reply"):
+			self.assertFalse(frappe.has_permission(doctype, "read", user=self.learner), doctype)
+
+		topic = self.ask(self.learner)
+		self.as_user(self.learner, discussion.post_reply, topic, "<p>More</p>")
+		topics = self.as_user(self.learner, discussion.get_topics, "Course Lesson", self.lesson)
+		replies = self.as_user(self.teacher, discussion.get_replies, topic)
+
+		self.assertEqual([row["reply_count"] for row in topics if row["name"] == topic], [1])
+		self.assertEqual([reply["is_own"] for reply in replies], [False, False])
+		self.assertNotIn("owner", replies[0])
+		self.assertEqual(replies[0]["user"]["full_name"], "Dp Learn")
+
+	def test_outsiders_neither_read_nor_post(self):
+		"""E-9 (topics anywhere) and E-11 (any Course Creator or Batch Evaluator posts)."""
+		topic = self.ask(self.learner)
+		for user, doctype, docname in (
+			(self.outsider, "Course Lesson", self.lesson),
+			(self.other_creator, "Course Lesson", self.lesson),
+			(self.evaluator, "LMS Batch", self.batch),
+			(self.learner, "LMS Course", self.course),
+		):
+			with self.subTest(user=user, doctype=doctype):
+				with self.assertRaises(frappe.PermissionError):
+					self.ask(user, doctype, docname)
+				with self.assertRaises(frappe.PermissionError):
+					self.as_user(user, discussion.get_topics, doctype, docname)
+		for user in (self.outsider, self.other_creator):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, discussion.post_reply, topic, "<p>Hi</p>")
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, discussion.get_replies, topic)
+
+	def test_staff_of_the_batch_post(self):
+		topic = self.ask(self.teacher, "LMS Batch", self.batch)
+		self.as_user(self.learner, discussion.post_reply, topic, "<p>Thanks</p>")
+		self.assertEqual(len(self.as_user(self.teacher, discussion.get_replies, topic)), 2)
+
+	def test_only_the_author_changes_a_reply(self):
+		topic = self.ask(self.learner)
+		reply = self.as_user(self.teacher, discussion.post_reply, topic, "<p>Answer</p>")
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.learner, discussion.edit_reply, reply, "<p>Mine now</p>")
+		with self.assertRaises(frappe.PermissionError):
+			self.as_user(self.learner, discussion.delete_reply, reply)
+
+		self.as_user(self.teacher, discussion.edit_reply, reply, "<p>Better answer</p>")
+		self.assertEqual(frappe.db.get_value("Discussion Reply", reply, "reply"), "<p>Better answer</p>")
+		self.as_user(self.teacher, discussion.delete_reply, reply)
+		self.assertFalse(frappe.db.exists("Discussion Reply", reply))
+
+	def test_a_topic_stays_under_its_lesson(self):
+		topic = frappe.get_doc("Discussion Topic", self.ask(self.learner))
+		topic.reference_docname = self.batch
+		topic.reference_doctype = "LMS Batch"
+		with self.assertRaises(frappe.PermissionError):
+			topic.save()
+
+	def test_list_and_document_rules_agree(self):
+		mine = self.ask(self.learner)
+		batch_topic = self.ask(self.teacher, "LMS Batch", self.batch)
+		for user, expected in (
+			(self.learner, {mine, batch_topic}),
+			(self.outsider, set()),
+			(self.other_creator, set()),
+		):
+			frappe.set_user(user)
+			try:
+				listed = set(get_readable_list("Discussion Topic", pluck="name")) & {mine, batch_topic}
+				readable = {name for name in (mine, batch_topic) if can_read("Discussion Topic", name)}
+			finally:
+				frappe.set_user("Administrator")
+			self.assertEqual(listed, expected, user)
+			self.assertEqual(readable, expected, user)
+
+	def test_reply_changes_reach_only_the_topic_room(self):
+		"""E-2: Frappe broadcast every reply, with author emails, to the website room."""
+		topic = self.ask(self.learner)
+		with patch("frappe.publish_realtime") as publish:
+			self.as_user(self.learner, discussion.post_reply, topic, "<p>More</p>")
+		calls = [call for call in publish.call_args_list if call.args[0] == discussion.REPLY_EVENT]
+		self.assertEqual(
+			[(call.args, call.kwargs.get("doctype"), call.kwargs.get("docname")) for call in calls],
+			[((discussion.REPLY_EVENT, {"topic": topic}), "Discussion Topic", topic)],
+		)
+		self.assertFalse(
+			[call for call in publish.call_args_list if call.kwargs.get("room") == get_website_room()]
+		)
+
+		self.assertTrue(self.as_user(self.learner, discussion.can_join_room, "Discussion Topic", topic))
+		for user in (self.outsider, "Guest"):
+			with self.assertRaises(frappe.PermissionError):
+				self.as_user(user, discussion.can_join_room, "Discussion Topic", topic)
+
+	def test_a_learner_reads_notifications_only_through_lms(self):
+		frappe.get_doc(
+			{
+				"doctype": "Notification Log",
+				"for_user": self.learner,
+				"from_user": self.teacher,
+				"subject": "Hi",
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(self.learner)
+		self.assertEqual(frappe.get_list("Notification Log", pluck="name"), [])
+		from lms.lms.api import get_notifications, get_unread_notification_count
+
+		self.assertEqual(get_unread_notification_count(), 1)
+		self.assertNotIn("from_user", get_notifications()[0])

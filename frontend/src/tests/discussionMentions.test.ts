@@ -21,7 +21,10 @@ vi.mock('@/components/UserAvatar.vue', () => ({
 	default: { template: '<div />' },
 }))
 vi.mock('@/components/RichTextEditor.vue', () => ({
-	default: { props: ['mentions', 'content'], template: '<div data-testid="editor" />' },
+	default: {
+		props: ['mentions', 'content'],
+		template: '<div data-testid="editor" />',
+	},
 }))
 vi.mock('@/utils', () => ({ timeAgo: () => 'now' }))
 vi.mock('@framework/ui/telemetry/index', () => ({
@@ -43,7 +46,7 @@ const mountReplies = async () =>
 		},
 		global: {
 			provide: {
-				$socket: { on: vi.fn(), off: vi.fn() },
+				$socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 				$user: { data: { name: 'mod', is_student: false } },
 				$allUsers: allUsers,
 			},
@@ -68,12 +71,19 @@ describe('discussion mentions', () => {
 		const wrapper = await mountReplies()
 		const { onSuccess } = allUsers.reload.mock.calls[0][1]
 		onSuccess({
-			jane_doe: { username: 'jane_doe', full_name: 'Jane Doe', user_image: null },
+			jane_doe: {
+				username: 'jane_doe',
+				full_name: 'Jane Doe',
+				user_image: null,
+			},
 			jane_d: { username: 'jane_d', full_name: 'Jane Doe', user_image: null },
 		})
 		await flushPromises()
-		const RichTextEditor = (await import('@/components/RichTextEditor.vue')).default
-		const mentions = wrapper.findComponent(RichTextEditor as any).props('mentions')
+		const RichTextEditor = (await import('@/components/RichTextEditor.vue'))
+			.default
+		const mentions = wrapper
+			.findComponent(RichTextEditor as any)
+			.props('mentions')
 		expect(mentions).toEqual([
 			{ value: 'jane_doe', label: 'Jane Doe' },
 			{ value: 'jane_d', label: 'Jane Doe' },
@@ -86,7 +96,7 @@ describe('discussion mentions', () => {
 			props: { topic: { name: 'T1' }, doctype: 'Course Lesson', docname: 'L1' },
 			global: {
 				provide: {
-					$socket: { on: vi.fn(), off: vi.fn() },
+					$socket: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 					$user: { data: { name: 'stu', is_student: true } },
 					$allUsers: allUsers,
 				},

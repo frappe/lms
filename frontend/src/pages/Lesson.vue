@@ -594,7 +594,6 @@ import { keepSelectAllInField } from '@/utils/selectAllInField'
 import { textDirection } from '@/utils/textDirection'
 import { getLmsRoute } from '@/utils/basePath'
 import { redirectToLogin } from '@/utils/login'
-import { canReadDiscussions } from '@/utils/doctypePermissions'
 import {
 	provideStudentView,
 	studentViewMode,
@@ -694,14 +693,13 @@ const studentMode = computed<StudentViewMode>({
 const user = mockedUser
 const socket = inject<LessonSocket>('$socket')!
 const allowDiscussions = ref(false)
-// The learners of this course and the people who run it, as can_access_topic
+// The learners of this course and the people who run it, as can_participate
 // allows: previewing a lesson is not joining its community. Shared by the
 // Community tab and the zen-mode toggle.
 // A lesson of an AI course is a conversation or an exercise in itself: it has no discussions.
 const canUseDiscussions = computed(
 	() =>
 		!completesByItsWork(lesson.data?.icon) &&
-		canReadDiscussions(user) &&
 		Boolean(lesson.data?.membership || isAdmin.value)
 )
 const showDiscussions = computed(

@@ -44,13 +44,8 @@ export const notifications = createListResource({
 export const unreadCount = ref(0)
 
 export const unreadNotifications = createResource({
-	url: 'frappe.client.get_count',
-	makeParams() {
-		return {
-			doctype: 'Notification Log',
-			filters: { for_user: sessionStore().user, read: 0 },
-		}
-	},
+	url: 'lms.lms.api.get_unread_notification_count',
+	method: 'GET',
 	onSuccess(data) {
 		unreadCount.value = data || 0
 	},

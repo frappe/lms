@@ -55,20 +55,9 @@ beforeEach(() => {
 })
 
 describe('the count resource', () => {
-	it('counts only the signed-in user unread logs', () => {
-		expect(resource.makeParams?.()).toEqual({
-			doctype: 'Notification Log',
-			filters: { for_user: 'raiza@example.com', read: 0 },
-		})
-	})
-
-	it('asks who the user is at request time, not at import time', () => {
-		// Module-level, so the store is imported before pinia is even active;
-		// reading the session inside makeParams is what keeps that legal.
-		session.user = 'someone@else.com'
-		expect(resource.makeParams?.()).toMatchObject({
-			filters: { for_user: 'someone@else.com', read: 0 },
-		})
+	it('asks the server for the session user own count', () => {
+		// Learners hold no read on Notification Log, so not frappe.client.get_count.
+		expect(resource.url).toBe('lms.lms.api.get_unread_notification_count')
 	})
 
 	it('publishes the count it was given', () => {

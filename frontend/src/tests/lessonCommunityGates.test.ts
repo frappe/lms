@@ -216,7 +216,7 @@ async function openLesson(
 
 const rendered = (name: string) => wrapper!.findComponent({ name }).exists()
 
-describe('lesson community tabs follow doctype permissions (#2538)', () => {
+describe('lesson community tabs follow enrollment', () => {
 	it('shows notes and discussions to a student holding both', async () => {
 		await openLesson(everything)
 		expect(rendered('Notes')).toBe(true)
@@ -225,20 +225,11 @@ describe('lesson community tabs follow doctype permissions (#2538)', () => {
 		expect(tabs).toEqual(['Notes', 'Community'])
 	})
 
-	it('drops the Community tab without read on Discussion Topic', async () => {
-		await openLesson({ ...everything, 'Discussion Topic': NONE })
-		const tabs = (wrapper!.vm as any).tabs.map((t: any) => t.value)
-		expect(tabs).toEqual(['Notes'])
-		expect(rendered('Notes')).toBe(true)
-		expect(rendered('Discussions')).toBe(false)
-	})
-
-	it('keeps notes for an enrolled learner when every doctype is denied', async () => {
+	// Learners hold no DocPerm on discussions; the server checks who takes part.
+	it('shows notes and discussions to an enrolled learner holding no DocPerm', async () => {
 		await openLesson({})
-		expect(rendered('Notes')).toBe(true)
-		expect(rendered('InlineLessonMenu')).toBe(true)
-		expect(rendered('Discussions')).toBe(false)
-		expect(rendered('TabButtons')).toBe(false)
+		const tabs = (wrapper!.vm as any).tabs.map((t: any) => t.value)
+		expect(tabs).toEqual(['Notes', 'Community'])
 	})
 
 	it('keeps notes and discussions out of a lesson previewed without enrolling', async () => {

@@ -129,14 +129,13 @@ import { createResource, Button } from 'frappe-ui'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { singularize, timeAgo } from '@/utils'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
-import { computed, ref, watch, onMounted, inject, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, inject } from 'vue'
 import DiscussionReplies from '@/components/DiscussionReplies.vue'
 import DiscussionModal from '@/components/Modals/DiscussionModal.vue'
 import { getScrollContainer } from '@/utils/scrollContainer'
 
 const showTopics = ref(true)
 const currentTopic = ref(null)
-const socket = inject('$socket')
 const user = inject('$user')
 const showTopicModal = ref(false)
 const readOnlyMode = window.read_only_mode
@@ -180,10 +179,6 @@ const props = defineProps({
 onMounted(() => {
 	if (user.data) topics.reload()
 
-	socket.on('new_discussion_topic', (data) => {
-		topics.refresh()
-	})
-
 	if (props.scrollToBottom) {
 		setTimeout(() => {
 			scrollToEnd()
@@ -196,14 +191,17 @@ const scrollToEnd = () => {
 	scrollContainer.scrollTop = scrollContainer.scrollHeight
 }
 
+// A single thread is started on first open, so it is a POST.
 const topics = createResource({
-	url: 'lms.lms.utils.get_discussion_topics',
+	url: props.singleThread
+		? 'lms.lms.discussion.open_thread'
+		: 'lms.lms.discussion.get_topics',
+	method: props.singleThread ? 'POST' : 'GET',
 	cache: ['topics', props.doctype, props.docname],
 	makeParams() {
 		return {
 			doctype: props.doctype,
 			docname: props.docname,
-			single_thread: props.singleThread,
 		}
 	},
 })
@@ -251,8 +249,4 @@ const openCreatedTopic = (topicName) => {
 	const topic = topics.data?.find((t) => t.name === topicName)
 	if (topic) showReplies(topic)
 }
-
-onUnmounted(() => {
-	socket.off('new_discussion_topic')
-})
 </script>

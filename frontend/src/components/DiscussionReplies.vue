@@ -63,11 +63,7 @@
 							</span>
 						</div>
 						<Dropdown
-							v-if="
-								user.data.name == reply.owner &&
-								!reply.editable &&
-								!readOnlyMode
-							"
+							v-if="reply.is_own && !reply.editable && !readOnlyMode"
 							:options="[
 								{
 									label: __('Edit'),
@@ -176,21 +172,20 @@ const props = defineProps({
 	},
 })
 
+// The server pings the topic's room on every reply change; the payload is the topic only.
+const onReplyChange = (data) => {
+	if (data?.topic === props.topic.name) replies.reload()
+}
+
 onMounted(() => {
-	socket.on('publish_message', (data) => {
-		replies.reload()
-	})
-	socket.on('update_message', (data) => {
-		replies.reload()
-	})
-	socket.on('delete_message', (data) => {
-		replies.reload()
-	})
+	socket.emit('doc_subscribe', 'Discussion Topic', props.topic.name)
+	socket.on('lms_discussion_reply', onReplyChange)
 	fetchMentionUsers()
 })
 
 const replies = createResource({
-	url: 'lms.lms.utils.get_discussion_replies',
+	url: 'lms.lms.discussion.get_replies',
+	method: 'GET',
 	cache: ['replies', props.topic],
 	makeParams(values) {
 		return {
@@ -221,7 +216,9 @@ const fetchMentionUsers = () => {
 	)
 }
 
-const newReplyResource = createResource({ url: 'frappe.client.insert' })
+const newReplyResource = createResource({
+	url: 'lms.lms.discussion.post_reply',
+})
 
 const postReply = () => {
 	if (newReplyResource.loading) return
@@ -231,13 +228,7 @@ const postReply = () => {
 	}
 	submitResource(
 		newReplyResource,
-		{
-			doc: {
-				doctype: 'Discussion Reply',
-				reply: newReply.value,
-				topic: props.topic.name,
-			},
-		},
+		{ topic: props.topic.name, reply: newReply.value },
 		{
 			onSuccess() {
 				newReply.value = ''
@@ -257,11 +248,9 @@ const postEdited = (reply) => {
 		toast.error(__('Reply cannot be empty.'))
 		return
 	}
-	call('frappe.client.set_value', {
-		doctype: 'Discussion Reply',
+	call('lms.lms.discussion.edit_reply', {
 		name: reply.name,
-		fieldname: 'reply',
-		value: reply.reply,
+		reply: reply.reply,
 	})
 		.then(() => {
 			reply.editable = false
@@ -274,10 +263,7 @@ const postEdited = (reply) => {
 }
 
 const deleteReply = (reply) => {
-	call('frappe.client.delete', {
-		doctype: 'Discussion Reply',
-		name: reply.name,
-	})
+	call('lms.lms.discussion.delete_reply', { name: reply.name })
 		.then(() => {
 			replies.reload()
 		})
@@ -288,8 +274,7 @@ const deleteReply = (reply) => {
 }
 
 onUnmounted(() => {
-	socket.off('publish_message')
-	socket.off('update_message')
-	socket.off('delete_message')
+	socket.off('lms_discussion_reply', onReplyChange)
+	socket.emit('doc_unsubscribe', 'Discussion Topic', props.topic.name)
 })
 </script>

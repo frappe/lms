@@ -3,7 +3,6 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.permissions import add_permission, update_permission_property
 from frappe.search.sqlite_search import build_index_in_background
 
-from lms.lms.api import give_discussions_permission
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
 from lms.lms.roles import Role
 from lms.lms.sidebar import seed_sidebar_items
@@ -15,7 +14,7 @@ def after_install():
 	create_default_records()
 	create_lms_custom_fields()
 	create_batch_source()
-	give_discussions_permission()
+	give_discussion_permission()
 	give_user_list_permission()
 	give_event_permission()
 	ensure_batch_enrollment_index()
@@ -167,6 +166,24 @@ def give_user_list_permission():
 	for role in ["Course Creator", "Batch Evaluator"]:
 		create_role(doctype, role, 0, read=0)
 	create_role(doctype, "System Manager", 1, write=1)
+
+
+# email-ids: learners and staff may hold read again once no user ID is an email.
+def give_discussion_permission():
+	"""Only Moderators and System Managers hold DocPerms on discussions; everyone else reads
+	and posts through lms.lms.discussion. add_permission keeps the standard System Manager row."""
+	for doctype in ("Discussion Topic", "Discussion Reply"):
+		frappe.db.delete(
+			"Custom DocPerm",
+			{
+				"parent": doctype,
+				"role": ("in", (Role.STUDENT, Role.COURSE_CREATOR, Role.EVALUATOR, "Class Evaluator")),
+			},
+		)
+		for role in (Role.MODERATOR, Role.SYSTEM_MANAGER):
+			create_role(doctype, role, 0, write=1, create=1)
+			update_permission_property(doctype, role, 0, "delete", 1)
+		frappe.clear_cache(doctype=doctype)
 
 
 def give_event_permission():

@@ -12,7 +12,7 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer, released_sanitize_html
-from lms.lms.utils import create_notification_log, notify_mentions_on_portal
+from lms.lms.discussion import ReplyNotifier, get_topic
 
 JSON_SHAPED_XSS = '{"a":"<img src=x onerror=alert(1)>"}'
 
@@ -76,29 +76,22 @@ class TestDiscussionTextSanitised(BaseTestUtils):
 		frappe.set_user(self.moderator)
 		with released_frappe_sanitizer():
 			topic = self._topic(title)
-		topic_row = frappe._dict(
-			title=topic.title,
-			owner=topic.owner,
-			reference_doctype=topic.reference_doctype,
-			reference_docname=topic.reference_docname,
-		)
 		reply = frappe._dict(owner=self.instructor, reply="<p>hi</p>")
-		with (
-			patch("lms.lms.utils.make_notification_logs") as make_logs,
-			patch("lms.lms.utils.get_mention_recipients", return_value=[self.moderator]),
-		):
-			notify(reply, topic_row)
+		with patch("lms.lms.discussion.make_notification_logs") as make_logs:
+			notify(ReplyNotifier(reply, get_topic(topic.name)))
 		return [call.args[0].subject for call in make_logs.call_args_list]
 
 	def test_the_reply_notification_escapes_the_topic_title(self):
-		subjects = self._subjects(create_notification_log, JSON_SHAPED_XSS)
+		subjects = self._subjects(ReplyNotifier.notify_followers, JSON_SHAPED_XSS)
 		self.assertTrue(subjects)
 		for subject in subjects:
 			self.assertNotIn("<img", subject)
 			self.assertIn("&lt;img", subject)
 
 	def test_the_mention_notification_escapes_the_topic_title(self):
-		subjects = self._subjects(notify_mentions_on_portal, JSON_SHAPED_XSS)
+		subjects = self._subjects(
+			lambda notifier: notifier.notify_mentioned([self.moderator]), JSON_SHAPED_XSS
+		)
 		self.assertTrue(subjects)
 		for subject in subjects:
 			self.assertNotIn("<img", subject)
