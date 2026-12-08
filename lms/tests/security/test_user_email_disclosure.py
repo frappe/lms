@@ -512,11 +512,11 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			self.assertNotIn("@example.com", message)
 
 	def test_a_student_cannot_generate_certificates(self):
-		result = self._as(
-			self.student,
-			lambda: api.generate_batch_certificates(self.batch, {"issue_date": nowdate()}),
-		)
-		self.assertEqual(result["created"], 0)
+		with self.assertRaises(frappe.PermissionError):
+			self._as(
+				self.student,
+				lambda: api.generate_batch_certificates(self.batch, {"issue_date": nowdate()}),
+			)
 		self.assertFalse(frappe.db.exists("LMS Certificate", {"batch_name": self.batch}))
 
 	def test_user_sees_own_email(self):

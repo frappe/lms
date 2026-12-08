@@ -9,6 +9,7 @@ from frappe.utils import nowdate
 
 from lms import hooks
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
+from lms.lms.learner_access import get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 # Doctypes deliberately registered in only one hook. Adding a name here is a
@@ -122,7 +123,7 @@ class TestLiveClassListRead(BaseTestUtils):
 			frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch.name, "member": outsider.name})
 		)
 
-		visible = frappe.get_list("LMS Live Class", pluck="name", limit_page_length=0)
+		visible = get_readable_list("LMS Live Class", pluck="name", limit_page_length=0)
 		self.assertNotIn(
 			self.live_class,
 			visible,
