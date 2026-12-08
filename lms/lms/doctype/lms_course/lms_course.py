@@ -49,6 +49,7 @@ COURSE_OWNED_DOCTYPES = (
 	"LMS Course Mentor Mapping",
 	"Batch Course",
 	"LMS Course Review",
+	"LMS Lesson Note",
 	"Related Courses",
 )
 
@@ -293,6 +294,7 @@ class LMSCourse(Document):
 		frappe.db.set_value("LMS Quiz", {"course": self.name}, {"course": None, "lesson": None})
 		frappe.db.set_value("LMS Quiz", {"drafted_for_course": self.name}, "drafted_for_course", None)
 		frappe.db.set_value("LMS Quiz Submission", {"course": self.name}, "course", None)
+		frappe.db.set_value("LMS Programming Exercise Submission", {"course": self.name}, "course", None)
 		frappe.db.set_value(
 			"LMS Assignment Submission", {"course": self.name}, {"course": None, "lesson": None}
 		)

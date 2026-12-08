@@ -181,12 +181,18 @@ class LMSBatch(Document):
 			)
 
 	def _unlink_learner_records(self):
-		"""Certificates and course enrollments outlive the batch that produced them."""
+		"""Certificates, course enrollments and submissions outlive the batch that produced them."""
 		for doctype in ("LMS Certificate", "LMS Certificate Request", "LMS Certificate Evaluation"):
 			frappe.db.set_value(doctype, {"batch_name": self.name}, "batch_name", None)
 		frappe.db.set_value(
 			"LMS Enrollment", {"enrollment_from_batch": self.name}, "enrollment_from_batch", None
 		)
+		for doctype in (
+			"LMS Quiz Submission",
+			"LMS Assignment Submission",
+			"LMS Programming Exercise Submission",
+		):
+			frappe.db.set_value(doctype, {"batch": self.name}, "batch", None)
 
 	def autoname(self):
 		if not self.name and self.title:

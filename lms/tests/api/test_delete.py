@@ -454,6 +454,33 @@ class TestCourseDeletion(DeletionTestBase):
 		self.assertTrue(frappe.db.exists("LMS Assignment", assignment.name))
 		self.assertIsNone(frappe.db.get_value("LMS Assignment", assignment.name, "course"))
 
+	def test_no_row_still_links_to_a_deleted_course_or_batch(self):
+		"""Submissions and notes store their course and batch; a delete that missed them
+		failed with LinkExistsError once a learner had submitted."""
+		self._create_evaluator()
+		batch = self._create_batch(self.course.name, title=f"Delete Links {frappe.generate_hash(length=6)}")
+		for doctype in (
+			"LMS Programming Exercise Submission",
+			"LMS Quiz Submission",
+			"LMS Assignment Submission",
+			"LMS Lesson Note",
+		):
+			row = frappe.new_doc(doctype)
+			row.update({"course": self.course.name, "member": self.student.name})
+			if row.meta.has_field("batch"):
+				row.batch = batch.name
+			row.db_insert()
+
+		delete_batch(batch.name)
+		delete_course(self.course.name)
+
+		for name, options in ((self.course.name, "LMS Course"), (batch.name, "LMS Batch")):
+			for link in frappe.get_all(
+				"DocField", {"fieldtype": "Link", "options": options}, ["parent", "fieldname"]
+			):
+				with self.subTest(doctype=link.parent, field=link.fieldname):
+					self.assertFalse(frappe.db.exists(link.parent, {link.fieldname: name}))
+
 	def test_get_course_details_on_deleted_course_returns_empty(self):
 		course_name = self.course.name
 		delete_course(course_name)
