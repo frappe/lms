@@ -14,17 +14,18 @@ from lms.lms.access.assessment import (
 	can_administer_assessment,
 )
 from lms.lms.access.lesson import get_locked_lessons
+from lms.lms.learner_access import get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 
 def lists_for(doctype: str, name: str, user: str) -> bool:
-	"""Whether `user` finds `name` in the doctype's list, through the real hooks.py
-	registration. frappe.get_list, never frappe.get_all, which bypasses permissions
-	and limit_page_length=0 since the shared site's default page could drop the row."""
+	"""Whether `user` finds `name` in the doctype's list, through the registered
+	condition: frappe.get_list for staff, the hooks for learners, who hold no DocPerm.
+	Never frappe.get_all, which bypasses permissions."""
 	original_user = frappe.session.user
 	frappe.set_user(user)
 	try:
-		return name in frappe.get_list(doctype, pluck="name", limit_page_length=0)
+		return name in get_readable_list(doctype, pluck="name")
 	finally:
 		frappe.set_user(original_user)
 
@@ -465,13 +466,15 @@ class TestAssessmentListScope(BaseTestUtils):
 		super().tearDown()
 
 	def test_get_all_bypasses_the_condition_that_get_list_enforces(self):
-		"""The outsider holds LMS Student, which grants read site-wide; only the
-		registered query condition refuses them, and only get_list applies it.
+		"""The outsider holds LMS Student, which grants no DocPerm, so REST refuses them
+		outright; on the LMS path only the registered query condition refuses them.
 		get_all sets ignore_permissions=True and hands back the same row."""
 		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
 		frappe.set_user(self.outsider.name)
 		try:
-			self.assertNotIn(self.quiz.name, frappe.get_list("LMS Quiz", pluck="name", limit_page_length=0))
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_list("LMS Quiz", pluck="name", limit_page_length=0)
+			self.assertNotIn(self.quiz.name, get_readable_list("LMS Quiz", pluck="name"))
 			self.assertIn(self.quiz.name, frappe.get_all("LMS Quiz", pluck="name", limit_page_length=0))
 		finally:
 			frappe.set_user("Administrator")

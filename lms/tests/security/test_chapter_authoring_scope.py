@@ -3,22 +3,21 @@
 
 """`Course Chapter` carries the `LMS Course` rule on its own `course` Link.
 
-Unlike `LMS Course`, this doctype grants `LMS Student` read/select, so its list
-surface is student-facing and the narrowing needs a student control as well as a
-student denial.
+Students and guests hold no DocPerm here (REST would hand them `owner`); LMS methods
+read for them through `can_read` / `get_readable_list`, which apply these hooks. The
+narrowing still needs a student control as well as a student denial.
 
-Every list assertion goes through `frappe.get_list`. `frappe.get_all` sets
+Staff list assertions go through `frappe.get_list`. `frappe.get_all` sets
 `ignore_permissions=True` (frappe/__init__.py:1323) and would pass against a
 permission_query_conditions hook that does nothing.
 """
 
 import frappe
 from frappe.client import set_value
+from frappe.permissions import get_role_permissions
 
-from lms.lms.doctype.course_chapter.course_chapter import (
-	get_permission_query_conditions,
-	has_permission,
-)
+from lms.lms.doctype.course_chapter.course_chapter import has_permission
+from lms.lms.learner_access import get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -93,16 +92,18 @@ class TestChapterAuthoringScope(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 
-	# Guests hold no DocPerm on Course Chapter (REST would hand them `owner`), so for them
-	# both layers are the hooks themselves.
+	# Students and guests hold no DocPerm on Course Chapter, so for them both layers
+	# are the hooks themselves, as LMS methods apply them.
+	def _is_learner(self, user):
+		return not get_role_permissions("Course Chapter", user=user).get("read")
+
 	def _listed(self, user):
-		if user == "Guest":
-			condition = self._as(user, lambda: get_permission_query_conditions(user))
-			return frappe.db.sql_list(f"select name from `tabCourse Chapter` where {condition or '1=1'}")
+		if self._is_learner(user):
+			return self._as(user, lambda: get_readable_list("Course Chapter", pluck="name"))
 		return self._as(user, lambda: frappe.get_list("Course Chapter", pluck="name", limit_page_length=0))
 
 	def _may(self, user, chapter, ptype):
-		if user == "Guest":
+		if self._is_learner(user):
 			return self._as(user, lambda: has_permission(frappe.get_doc("Course Chapter", chapter), ptype))
 		return self._as(user, lambda: frappe.has_permission("Course Chapter", ptype, doc=chapter))
 
@@ -145,11 +146,8 @@ class TestChapterAuthoringScope(BaseTestUtils):
 		self.assertIn(created, listed)
 
 	def test_a_plain_student_still_reaches_a_published_courses_chapters(self):
-		"""Course Chapter grants LMS Student read/select, unlike LMS Course.
-
-		SCORMChapter.vue reads the chapter document straight through
-		createDocumentResource, so the single-doc answer matters as much as the list.
-		"""
+		"""get_scorm_playback reads the chapter through can_read, so the single-doc
+		answer matters as much as the list."""
 		self.assertTrue(self._may(self.student.name, self.published_chapter, "read"))
 		self.assertIn(self.published_chapter, self._listed(self.student.name))
 

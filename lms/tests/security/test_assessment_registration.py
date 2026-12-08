@@ -5,6 +5,7 @@ import frappe
 
 from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_access_assessment, can_administer_assessment
 from lms.lms.access.lesson import get_locked_lessons
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 ACCESS_HOOKS = {
@@ -20,20 +21,21 @@ QUERY_HOOKS = {
 
 
 def framework_allows(doctype: str, name: str, user: str, ptype: str = "read") -> bool:
-	"""frappe's own answer for one document. Goes through frappe.has_permission with
-	a real document rather than calling the predicate, so it exercises the actual
-	hooks.py registration and not just the function it points at."""
+	"""frappe's own answer for one document, through the actual hooks.py registration
+	rather than the predicate. Learners hold no DocPerm, so their reads take can_read."""
+	if ptype == "read":
+		return can_read(doctype, name, user=user)
 	return bool(frappe.has_permission(doctype, ptype, doc=name, user=user))
 
 
 def lists_for(doctype: str, name: str, user: str) -> bool:
 	"""Whether `user` finds `name` in the doctype's list, through the registered
-	condition. frappe.get_list, never frappe.get_all, which bypasses permissions;
-	limit_page_length=0 since the shared site's default page could drop the row."""
+	condition: frappe.get_list for staff, the hooks for learners, who hold no DocPerm.
+	Never frappe.get_all, which bypasses permissions."""
 	original_user = frappe.session.user
 	frappe.set_user(user)
 	try:
-		return name in frappe.get_list(doctype, pluck="name", limit_page_length=0)
+		return name in get_readable_list(doctype, pluck="name")
 	finally:
 		frappe.set_user(original_user)
 
@@ -120,12 +122,13 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 
 	# --- the controls, read before any count ---
 
-	def test_the_students_docperm_read_still_grants_the_doctype(self):
-		"""The refusals below are the pair talking and not a missing grant: without a
-		site-wide LMS Student read on all three there would be nothing to narrow."""
+	def test_a_student_holds_no_docperm_read_so_only_the_hooks_answer(self):
+		"""REST would hand learners `owner`, so LMS Student holds no read on all three;
+		can_read then answers from the hooks alone, and the member's grant below is theirs."""
 		for doctype, _name in self._assessments():
 			with self.subTest(doctype=doctype):
-				self.assertTrue(frappe.has_permission(doctype, "read", user=self.outsider.name))
+				self.assertFalse(frappe.has_permission(doctype, "read", user=self.outsider.name))
+				self.assertFalse(frappe.has_permission(doctype, "read", user=self.member.name))
 
 	# --- four callers on both paths ---
 
@@ -242,7 +245,9 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 		"""frappe.has_permission with no `doc` goes straight to the DocPerm table and
 		never reaches this hook -- that is the role's answer, not this rule's."""
 		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
-		self.assertTrue(frappe.has_permission("LMS Quiz", "read", user=self.outsider.name))
+		self.assertTrue(frappe.has_permission("LMS Quiz", "read", user=self.instructor.name))
+		self.assertFalse(frappe.has_permission("LMS Quiz", "read", user=self.member.name))
+		self.assertTrue(framework_allows("LMS Quiz", self.quiz.name, self.member.name))
 		self.assertFalse(framework_allows("LMS Quiz", self.quiz.name, self.outsider.name))
 
 
