@@ -17,15 +17,20 @@ export interface CourseEndSummary {
 	acknowledged_on: string | null
 	signed_off_by: string | null
 	acknowledgement_text: string | null
+	/** Each lesson's result, for an older course's Finish lesson. */
+	lessons: Record<string, any>[]
 }
 
 // One copy per course, so the sidebar, the phone sheet and the lesson page agree.
 const summaries = reactive(new Map<string, CourseEndSummary | null>())
+const errors = reactive(new Map<string, string>())
 const asking = new Map<string, Promise<void>>()
 
 /** The steps after a course's last lesson: confirming it, the sign-off and the rating. */
 export function useCourseEndSteps(course: () => string) {
 	const summary = computed(() => summaries.get(course()) ?? null)
+	/** Why the summary did not load, in the server's words when it gave any. */
+	const error = computed(() => errors.get(course()) ?? '')
 
 	const load = (): Promise<void> => {
 		const name = course()
@@ -33,9 +38,15 @@ export function useCourseEndSteps(course: () => string) {
 		const pending =
 			asking.get(name) ??
 			(call('lms.lms.ai.api.my_course_summary', { course: name }) as Promise<CourseEndSummary>)
-				.then((data) => void summaries.set(name, data))
+				.then((data) => {
+					summaries.set(name, data)
+					errors.delete(name)
+				})
 				// Someone who is not enrolled, such as a moderator, has no end steps.
-				.catch(() => void summaries.set(name, null))
+				.catch((err: { messages?: string[] }) => {
+					summaries.set(name, null)
+					errors.set(name, err?.messages?.[0] || __('Your results could not load.'))
+				})
 				.finally(() => asking.delete(name))
 		asking.set(name, pending)
 		return pending
@@ -62,6 +73,7 @@ export function useCourseEndSteps(course: () => string) {
 
 	return {
 		summary,
+		error,
 		load,
 		acknowledge,
 		lessonsDone,

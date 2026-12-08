@@ -156,10 +156,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, reactive, ref, watch } from 'vue'
+import {
+	computed,
+	inject,
+	onBeforeUnmount,
+	onMounted,
+	reactive,
+	ref,
+	watch,
+} from 'vue'
+import type { Socket } from 'socket.io-client'
 import { Button, FormControl, Rating, call, toast } from 'frappe-ui'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import { hasDoctypePermission } from '@/utils/doctypePermissions'
+import { onLessonProgressMarked } from '@/utils/markLessonProgress'
 import type { SessionUser } from '@/types'
 
 /** A course's end steps under its lessons: confirming it, the sign-off and the rating. */
@@ -182,6 +192,21 @@ watch(
 	() => load(),
 	{ immediate: true }
 )
+
+// A quiz taken again or a role-play graded changes the score, not the progress.
+const socket = inject<Socket | null>('$socket', null)
+const onResult = (result: { course: string }) => {
+	if (result.course === props.courseName) load()
+}
+let stopListeningForMarkedLessons: (() => void) | undefined
+onMounted(() => {
+	stopListeningForMarkedLessons = onLessonProgressMarked(onResult)
+	socket?.on('lms_lesson_graded', onResult)
+})
+onBeforeUnmount(() => {
+	stopListeningForMarkedLessons?.()
+	socket?.off('lms_lesson_graded', onResult)
+})
 
 type StepState = 'locked' | 'due' | 'waiting' | 'short' | 'done'
 interface Step {

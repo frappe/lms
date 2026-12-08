@@ -18,6 +18,8 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@/utils/doctypePermissions', () => ({ hasDoctypePermission: () => true }))
 
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
+import CourseFinish from '@/components/Courses/CourseFinish.vue'
+import { markLessonProgress } from '@/utils/markLessonProgress'
 
 const summary = (overrides: Record<string, unknown> = {}) => ({
 	status: 'In Progress',
@@ -30,7 +32,11 @@ const summary = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 })
 
-const mountSteps = async (course: string, state: Record<string, unknown>) => {
+const mountSteps = async (
+	course: string,
+	state: Record<string, unknown>,
+	socket: unknown = null
+) => {
 	call.mockImplementation((method?: string) => {
 		if (typeof method !== 'string') return Promise.resolve(null)
 		if (method.endsWith('my_course_summary')) return Promise.resolve(state.current)
@@ -43,7 +49,7 @@ const mountSteps = async (course: string, state: Record<string, unknown>) => {
 	const wrapper = mount(CourseEndSteps, {
 		props: { courseName: course, progress: 50 },
 		global: {
-			provide: { $user: { data: { name: 'learner@example.com' } } },
+			provide: { $user: { data: { name: 'learner@example.com' } }, $socket: socket },
 			mocks: { __: (globalThis as any).__ },
 		},
 	})
@@ -109,5 +115,79 @@ describe('course end steps', () => {
 		expect(step.text()).toContain('Score 80% or more')
 		expect(step.text()).toContain('You have 20%')
 		expect(wrapper.text()).toContain('Try the parts with the lowest score again')
+	})
+
+	const short = (course_score: number) =>
+		summary({
+			require_acknowledgement: 0,
+			require_sign_off: 0,
+			passing_score: 80,
+			score: course_score,
+			requirements: {
+				lessons: true,
+				score: course_score >= 80,
+				acknowledgement: true,
+				sign_off: true,
+			},
+		})
+
+	// Guards "You have 60%" left in the sidebar after a retake: progress stays at 100.
+	it('shows the new score after a quiz is taken again', async () => {
+		const state = { current: short(60) }
+		const wrapper = await mountSteps('fire-e', state)
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain('You have 60%')
+
+		state.current = short(90)
+		window.history.pushState({}, '', '/lms/courses/fire-e/learn/1-2')
+		markLessonProgress()
+		await flushPromises()
+
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+	})
+
+	it('shows the new score after a role-play is graded', async () => {
+		const handlers: Record<string, (data: unknown) => void> = {}
+		const socket = {
+			on: (event: string, handler: (data: unknown) => void) => (handlers[event] = handler),
+			off: vi.fn(),
+		}
+		const state = { current: short(60) }
+		const wrapper = await mountSteps('fire-f', state, socket)
+
+		state.current = short(90)
+		handlers.lms_lesson_graded({ course: 'another-course' })
+		await flushPromises()
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain('You have 60%')
+
+		handlers.lms_lesson_graded({ course: 'fire-f' })
+		await flushPromises()
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+	})
+
+	// Guards an older course's Finish lesson still asking after the sidebar took the confirmation.
+	it('tells an older Finish lesson that the sidebar confirmed', async () => {
+		const state = {
+			current: summary({
+				lessons: [],
+				score: 100,
+				requirements: { lessons: true, score: true, acknowledgement: false, sign_off: false },
+			}),
+		}
+		const sidebar = await mountSteps('fire-g', state)
+		const finish = mount(CourseFinish, {
+			props: { course: 'fire-g' },
+			global: { mocks: { __: (globalThis as any).__ } },
+		})
+		await flushPromises()
+		expect(finish.text()).not.toContain('You confirmed this.')
+
+		await sidebar
+			.findAll('button')
+			.find((button) => button.text() === 'I understand')!
+			.trigger('click')
+		await flushPromises()
+
+		expect(finish.text()).toContain('You confirmed this.')
+		expect(finish.findAll('button').some((button) => button.text() === 'I understand')).toBe(false)
 	})
 })

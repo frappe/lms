@@ -80,29 +80,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, inject } from 'vue'
 import type { Socket } from 'socket.io-client'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 
 const props = defineProps<{ course: string }>()
 const socket = inject<Socket | null>('$socket', null)
 
-const summary = ref<Record<string, any> | null>(null)
-const error = ref('')
+// The same copy the lesson sidebar reads, so a step taken in either one shows in both.
+const {
+	summary,
+	error,
+	passed,
+	load,
+	acknowledge: confirmCourse,
+} = useCourseEndSteps(() => props.course)
 const acknowledging = ref(false)
-
-const load = async () => {
-	try {
-		summary.value = await call('lms.lms.ai.api.my_course_summary', {
-			course: props.course,
-		})
-	} catch (err) {
-		error.value =
-			(err as { messages?: string[] }).messages?.[0] ||
-			__('Your results could not load.')
-	}
-}
-
-const passed = computed(() => summary.value?.status === 'Passed')
 
 // Every lesson but this one: the Finish lesson completes on its own when opened.
 const left = computed(
@@ -145,14 +137,10 @@ const rows = computed(() =>
 const open = (number: string) =>
 	window.dispatchEvent(new CustomEvent('lms:lesson-open', { detail: number }))
 
-const endSteps = useCourseEndSteps(() => props.course)
-
 const acknowledge = async () => {
 	acknowledging.value = true
 	try {
-		// Through the shared end steps, so the lesson sidebar and its notice update with it.
-		await endSteps.acknowledge()
-		await load()
+		await confirmCourse()
 	} catch (err) {
 		toast.error((err as Error).message)
 	} finally {
