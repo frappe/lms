@@ -127,7 +127,7 @@ watch([() => props.courseName, () => props.getProgress, studentView], () => {
 })
 
 const deleteLesson = createResource({
-	url: 'lms.lms.api.delete_lesson',
+	url: 'lms.lms.outline.delete_lesson',
 	makeParams(values: { lesson: string; chapter: string }) {
 		return values
 	},
@@ -141,7 +141,7 @@ const deleteLesson = createResource({
 })
 
 const updateLessonIndex = createResource({
-	url: 'lms.lms.api.update_lesson_index',
+	url: 'lms.lms.outline.update_lesson_index',
 	makeParams(values: {
 		lesson: string
 		sourceChapter: string
@@ -157,7 +157,7 @@ const updateLessonIndex = createResource({
 })
 
 const updateChapterIndex = createResource({
-	url: 'lms.lms.api.update_chapter_index',
+	url: 'lms.lms.outline.update_chapter_index',
 	makeParams(values: { chapter: string; course: string; idx: number }) {
 		return values
 	},
@@ -168,7 +168,7 @@ const updateChapterIndex = createResource({
 })
 
 const deleteChapter = createResource({
-	url: 'lms.lms.api.delete_chapter',
+	url: 'lms.lms.outline.delete_chapter',
 	makeParams(values: { chapter: string }) {
 		return values
 	},
@@ -182,7 +182,7 @@ const deleteChapter = createResource({
 })
 
 const renameChapterResource = createResource({
-	url: 'lms.lms.api.upsert_chapter',
+	url: 'lms.lms.outline.upsert_chapter',
 	makeParams(values: { chapter: OutlineChapter; title: string }) {
 		return {
 			name: values.chapter.name,

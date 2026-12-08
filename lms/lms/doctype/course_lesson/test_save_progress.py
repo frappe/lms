@@ -389,7 +389,7 @@ class TestSaveProgressProgrammingExerciseGate(BaseTestUtils):
 		self.assertTrue(self._completes_lesson())
 
 	def _mark_lesson_progress(self, user):
-		from lms.lms.api import mark_lesson_progress
+		from lms.lms.doctype.course_lesson.course_lesson import mark_lesson_progress
 
 		frappe.set_user(user)
 		try:

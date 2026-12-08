@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.api import _new_lesson_title_max_length, create_lesson
+from lms.lms.outline import _new_lesson_title_max_length, create_lesson
 from lms.lms.test_helpers import BaseTestUtils
 
 

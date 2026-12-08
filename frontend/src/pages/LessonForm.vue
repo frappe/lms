@@ -355,7 +355,7 @@ function markDraftDirty(fromTitle) {
 }
 
 const createLessonResource = createResource({
-	url: 'lms.lms.api.create_lesson',
+	url: 'lms.lms.outline.create_lesson',
 	makeParams: (values) => values,
 })
 

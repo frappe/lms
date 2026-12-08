@@ -2716,3 +2716,9 @@ def undo_sanitiser_artefacts(raw):
 	for pattern, replacement in SANITISER_ARTEFACTS:
 		raw = pattern.sub(replacement, raw)
 	return raw
+
+
+def require_existing(doctype: str, name: str) -> None:
+	"""Refuse a name that is not a stored record; an empty or non-string name would match every row."""
+	if not isinstance(name, str) or not name or not frappe.db.exists(doctype, name):
+		frappe.throw(_("{0} {1} does not exist.").format(_(doctype), name), frappe.DoesNotExistError)

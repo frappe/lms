@@ -1,10 +1,10 @@
 import frappe
 
-from lms.lms.api import update_lesson_index
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_quiz.lms_quiz import save_progress_after_quiz
+from lms.lms.outline import update_lesson_index
 from lms.lms.test_helpers import BaseTestUtils
 
 

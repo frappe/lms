@@ -3,8 +3,8 @@
 
 import frappe
 
-from lms.lms.api import create_lesson
 from lms.lms.doctype.lms_course.lms_course import get_course_details
+from lms.lms.outline import create_lesson
 from lms.lms.test_helpers import BaseTestUtils
 
 

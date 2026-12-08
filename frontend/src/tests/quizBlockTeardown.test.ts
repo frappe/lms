@@ -178,7 +178,9 @@ describe('tearing down an inline quiz keeps the completion gate shut', () => {
 		await vi.advanceTimersByTimeAsync(120_000)
 
 		expect(submitted).not.toContain(SUBMIT_URL)
-		expect(called).not.toContain('lms.lms.api.mark_lesson_progress')
+		expect(called).not.toContain(
+			'lms.lms.doctype.course_lesson.course_lesson.mark_lesson_progress'
+		)
 		expect(sendBeacon).not.toHaveBeenCalled()
 	})
 

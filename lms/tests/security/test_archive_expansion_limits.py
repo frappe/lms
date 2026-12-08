@@ -19,8 +19,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from lms.lms import course_import_export
-from lms.lms.api import extract_package
 from lms.lms.course_import_export import import_course_zip
+from lms.lms.scorm_package import extract_package
 from lms.lms.test_helpers import delete_error_logs_on_cleanup
 
 RATIO_BOMB = b"\0" * (5 * 1024 * 1024)

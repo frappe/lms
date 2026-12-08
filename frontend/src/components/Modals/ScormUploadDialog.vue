@@ -153,7 +153,7 @@ async function addChapter(item: ScormPackage) {
 	const file = await new FileUploadHandler().upload(item.file, {
 		private: true,
 	})
-	await call('lms.lms.api.upsert_chapter', {
+	await call('lms.lms.outline.upsert_chapter', {
 		title: item.title,
 		course: props.courseName,
 		is_scorm_package: 1,

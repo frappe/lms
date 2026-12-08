@@ -214,7 +214,9 @@ const enrolledLesson = {
 
 const markCalls = () =>
 	callMock.mock.calls.filter(
-		([method]) => method === 'lms.lms.api.mark_lesson_progress'
+		([method]) =>
+			method ===
+			'lms.lms.doctype.course_lesson.course_lesson.mark_lesson_progress'
 	)
 
 const openLesson = async (enforceVideo: number): Promise<FakePlayer> => {

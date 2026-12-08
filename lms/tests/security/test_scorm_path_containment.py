@@ -15,14 +15,9 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import (
-	_scorm_extract_path,
-	_scorm_package_dir,
-	_scorm_url,
-	delete_chapter,
-	upsert_chapter,
-)
 from lms.lms.course_import_export import import_course_zip
+from lms.lms.outline import delete_chapter, upsert_chapter
+from lms.lms.scorm_package import _scorm_extract_path, _scorm_package_dir, _scorm_url
 from lms.lms.test_helpers import BaseTestUtils
 
 SCORM_FIELDS = ("is_scorm_package", "scorm_package", "scorm_package_path", "manifest_file", "launch_file")
@@ -191,7 +186,7 @@ class TestScormPackageDeletion(BaseTestUtils):
 		# The whitelist wrapper coerces first, so only __wrapped__ reaches the guard.
 		with self.assertRaises(frappe.ValidationError) as caught:
 			delete_chapter.__wrapped__(["not", "a", "name"])
-		self.assertIn("Chapter must be a string.", str(caught.exception))
+		self.assertIn("does not exist", str(caught.exception))
 
 	def test_a_dot_segment_variant_of_a_shared_path_survives(self):
 		shared = [self._package(root, self.course.name, "Shared") for root in ("private", "public")]

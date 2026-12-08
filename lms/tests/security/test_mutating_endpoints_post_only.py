@@ -179,7 +179,7 @@ GET_WRITERS = (
 
 # Spot checks that the derived set really holds the mutating endpoints.
 KNOWN_MUTATING = (
-	"lms.lms.api.delete_chapter",
+	"lms.lms.outline.delete_chapter",
 	"lms.lms.doctype.lms_batch.lms_batch.schedule_live_class",
 	"lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz",
 	"lms.lms.user.sign_up",
@@ -297,7 +297,7 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 		self._as_request("GET", {"chapter": chapter.name})
 
 		with self.assertRaises(frappe.PermissionError):
-			execute_cmd("lms.lms.api.delete_chapter")
+			execute_cmd("lms.lms.outline.delete_chapter")
 
 		self.assertTrue(frappe.db.exists("Course Chapter", chapter.name))
 
@@ -307,6 +307,6 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 		frappe.set_user(self.instructor.name)
 		self._as_request("POST", {"chapter": chapter.name})
 
-		execute_cmd("lms.lms.api.delete_chapter")
+		execute_cmd("lms.lms.outline.delete_chapter")
 
 		self.assertFalse(frappe.db.exists("Course Chapter", chapter.name))

@@ -14,7 +14,7 @@ from xml.parsers.expat import ExpatError
 
 import frappe
 
-from lms.lms.api import _scorm_extract_path, extract_package, get_launch_file
+from lms.lms.scorm_package import _scorm_extract_path, extract_package, get_launch_file
 from lms.page_renderers import SCORMRenderer
 
 

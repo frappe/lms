@@ -4,8 +4,9 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import delete_batch, delete_category, delete_chapter, delete_course, delete_lesson
+from lms.lms.api import delete_batch, delete_category, delete_course
 from lms.lms.doctype.lms_course.lms_course import get_course_details
+from lms.lms.outline import delete_chapter, delete_lesson
 from lms.lms.test_helpers import BaseTestUtils
 
 

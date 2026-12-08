@@ -9,7 +9,7 @@ const createRequests = vi.hoisted(() => ({
 }))
 const editorState = vi.hoisted(() => ({ saveData: {} as Record<string, any> }))
 
-const CREATE_URL = 'lms.lms.api.create_lesson'
+const CREATE_URL = 'lms.lms.outline.create_lesson'
 const NEW_LESSON = '0042 Intro'
 
 vi.mock('frappe-ui', async () => {

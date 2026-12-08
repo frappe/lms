@@ -103,7 +103,7 @@ describe('a new course before its first save', () => {
 		const onCreated = vi.fn()
 		call.mockImplementation((method: string) =>
 			Promise.resolve(
-				method === 'lms.lms.api.upsert_chapter'
+				method === 'lms.lms.outline.upsert_chapter'
 					? { name: 'CH-1' }
 					: { name: 'intro-to-frappe' }
 			)
@@ -122,11 +122,11 @@ describe('a new course before its first save', () => {
 			instructor_usernames: ['me'],
 			related_courses: [{ course: 'other-course' }],
 		})
-		expect(call).toHaveBeenCalledWith('lms.lms.api.upsert_chapter', {
+		expect(call).toHaveBeenCalledWith('lms.lms.outline.upsert_chapter', {
 			course: 'intro-to-frappe',
 			title: 'Basics',
 		})
-		expect(call).toHaveBeenCalledWith('lms.lms.api.create_lesson', {
+		expect(call).toHaveBeenCalledWith('lms.lms.outline.create_lesson', {
 			chapter: 'CH-1',
 			title: 'Setup',
 		})

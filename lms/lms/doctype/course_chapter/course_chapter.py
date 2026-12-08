@@ -60,7 +60,7 @@ class CourseChapter(Document):
 
 	def on_trash(self):
 		if self.is_scorm_package:
-			from lms.lms.api import delete_scorm_package
+			from lms.lms.scorm_package import delete_scorm_package
 
 			delete_scorm_package(self.name)
 		self._remove_from_course_outline()

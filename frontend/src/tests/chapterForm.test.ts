@@ -270,7 +270,7 @@ describe('ChapterForm as a route', () => {
 		await mountForm(router)
 		expect(
 			(
-				optionsFor('lms.lms.api.upsert_chapter').makeParams as () => {
+				optionsFor('lms.lms.outline.upsert_chapter').makeParams as () => {
 					name?: string
 					title: string
 				}
@@ -283,7 +283,7 @@ describe('ChapterForm as a route', () => {
 		await mountForm(createRouter2)
 		expect(
 			(
-				optionsFor('lms.lms.api.upsert_chapter').makeParams as () => {
+				optionsFor('lms.lms.outline.upsert_chapter').makeParams as () => {
 					name?: string
 				}
 			)().name

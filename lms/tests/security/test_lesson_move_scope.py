@@ -5,7 +5,7 @@
 
 import frappe
 
-from lms.lms.api import update_lesson_index, upsert_chapter
+from lms.lms.outline import update_lesson_index, upsert_chapter
 from lms.lms.test_helpers import BaseTestUtils
 
 

@@ -252,7 +252,7 @@ watch(
 )
 
 const chapterResource = createResource({
-	url: 'lms.lms.api.upsert_chapter',
+	url: 'lms.lms.outline.upsert_chapter',
 	makeParams() {
 		return {
 			title: chapter.title,

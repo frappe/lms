@@ -1201,3 +1201,21 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 		"chapter": frappe.db.get_value("Course Chapter", chapter_name, ["title", "name"], as_dict=True),
 		"lesson": lesson_details if lesson_name else None,
 	}
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int) -> bool:
+	"""Complete lesson `chapter_number`-`lesson_number` for the caller; True once it is complete."""
+	chapter_name = frappe.get_value("Chapter Reference", {"parent": course, "idx": chapter_number}, "chapter")
+	lesson_name = frappe.get_value(
+		"Lesson Reference", {"parent": chapter_name, "idx": lesson_number}, "lesson"
+	)
+	save_progress(lesson_name, course)
+	# save_progress can decline without raising: no enrollment, or the lesson's
+	# requirements are not met yet. Report whether the lesson is now complete.
+	return bool(
+		frappe.db.exists(
+			"LMS Course Progress",
+			{"lesson": lesson_name, "member": frappe.session.user, "status": "Complete"},
+		)
+	)

@@ -57,12 +57,15 @@ async function createOutline(
 	chapters: DraftChapter[]
 ): Promise<void> {
 	for (const chapter of chaptersToCreate(chapters)) {
-		const created = await call('lms.lms.api.upsert_chapter', {
+		const created = await call('lms.lms.outline.upsert_chapter', {
 			course,
 			title: chapter.title || __('Untitled chapter'),
 		})
 		for (const title of chapter.lessons) {
-			await call('lms.lms.api.create_lesson', { chapter: created.name, title })
+			await call('lms.lms.outline.create_lesson', {
+				chapter: created.name,
+				title,
+			})
 		}
 	}
 }
