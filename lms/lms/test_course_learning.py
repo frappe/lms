@@ -423,7 +423,7 @@ class TestCourseLearning(BaseTestUtils):
 		brief.assert_called_once()
 		self.assertEqual(open_tutor.call_args.args[-1], "BRIEF")
 
-	def _fix_key(self, evidence: str, moment: str, shown: dict | None) -> str:
+	def _fix_key(self, evidence: str, moment: str, result: dict | None) -> str:
 		from frappe.flow.lib.tool import ToolContext
 
 		from lms.lms.ai import tools
@@ -431,7 +431,7 @@ class TestCourseLearning(BaseTestUtils):
 		ctx = ToolContext(session_id="key-fix-session", agent="lms/Learning Tutor", user=self.learner.name)
 		with (
 			patch.object(tools, "_teaching_evidence", return_value=evidence),
-			patch.object(tools, "_shown_moment", return_value=shown),
+			patch.object(tools, "_moment_result", return_value=result),
 		):
 			return tools.my_key_was_wrong.func(moment=moment, ctx=ctx)
 
@@ -448,14 +448,15 @@ class TestCourseLearning(BaseTestUtils):
 		state = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))
 		return [state[0]["misses"], state[1]["misses"]]
 
-	# Guards a key fix taking back another exercise's miss: the idea is the exercise's own.
+	# Guards a key fix taking back another exercise's miss: the idea is the one the answer carries.
 	def test_a_key_fix_takes_back_the_miss_of_its_own_exercise(self):
 		from lms.lms.ai import tools
 
 		evidence = self._two_misses()
-		fixed = self._fix_key(evidence, "moment-1", {"idea": 0, "kind": "order"})
+		missed = {"id": "moment-1", "idea": 0, "correct": False}
+		fixed = self._fix_key(evidence, "moment-1", missed)
 		# The exercise already shows as right, so a second call must not turn it wrong again.
-		again = self._fix_key(evidence, "moment-1", {"idea": 0, "kind": "order"})
+		again = self._fix_key(evidence, "moment-1", missed)
 
 		self.assertFalse(fixed.startswith(tools.NOT_FIXED))
 		self.assertFalse(again.startswith(tools.NOT_FIXED))
@@ -470,30 +471,39 @@ class TestCourseLearning(BaseTestUtils):
 			self.assertTrue(self._fix_key(evidence, moment, None).startswith(tools.NOT_FIXED))
 		self.assertEqual(self._misses(evidence), [1, 1])
 
+	# Guards a real miss taken back through the id of another exercise the learner got right.
+	def test_a_key_fix_for_an_exercise_they_got_right_is_refused(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		right = {"id": "moment-2", "idea": 0, "correct": True}
+		self.assertTrue(self._fix_key(evidence, "moment-2", right).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
 	def test_a_key_fix_for_an_exercise_with_no_idea_takes_back_nothing(self):
 		from lms.lms.ai import tools
 
 		evidence = self._two_misses()
-		self.assertFalse(self._fix_key(evidence, "moment-1", {"kind": "order"}).startswith(tools.NOT_FIXED))
+		no_idea = {"id": "moment-1", "correct": False}
+		self.assertFalse(self._fix_key(evidence, "moment-1", no_idea).startswith(tools.NOT_FIXED))
 		self.assertEqual(self._misses(evidence), [1, 1])
 
-	def test_an_exercise_is_read_from_its_own_call(self):
+	def test_the_answer_to_an_exercise_is_read_from_the_session(self):
 		from lms.lms.ai import tools
 
-		shown = {"moment": {"idea": 2, "kind": "order"}}
-		calls = [
-			{"id": "call-a", "function": {"name": "lms__begin_exercises", "arguments": "{}"}},
-			{"id": "call-b", "function": {"name": "lms__show_moment", "arguments": json.dumps(shown)}},
+		answer = {"id": "call-b", "kind": "order", "idea": 2, "correct": False}
+		messages = [
+			'MOMENT_RESULT {"id": "call-a", "note": "mentions call-b"}',
+			"MOMENT_RESULT not json call-b",
+			f"MOMENT_RESULT {json.dumps(answer)}\n\n[SYSTEM NOTE] One exercise per turn.",
 		]
 		with (
 			patch("frappe.flow.lib.session.sync_with_retry"),
 			patch.object(frappe, "get_doc"),
-			patch.object(frappe, "get_all", return_value=[json.dumps(calls)]),
+			patch.object(frappe, "get_all", return_value=messages),
 		):
-			self.assertEqual(tools._shown_moment("session-x", "call-b"), shown["moment"])
-			# Another tool's call is not an exercise, and neither is an id nothing has.
-			self.assertIsNone(tools._shown_moment("session-x", "call-a"))
-			self.assertIsNone(tools._shown_moment("session-x", "call-z"))
+			self.assertEqual(tools._moment_result("session-x", "call-b"), answer)
+			self.assertIsNone(tools._moment_result("session-x", "call-z"))
 
 	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
 		lesson = self.lessons["lumi"]

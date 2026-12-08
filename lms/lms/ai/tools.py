@@ -530,16 +530,18 @@ def my_key_was_wrong(
 	from lms.lms.ai.ideas import forgive_miss
 
 	evidence = _teaching_evidence(ctx)
-	shown = _shown_moment(ctx.session_id, moment)
-	if shown is None:
-		# The page marks the exercise right unless the result starts with NOT_FIXED.
+	result = _moment_result(ctx.session_id, moment)
+	# The page marks the exercise right unless the result starts with NOT_FIXED.
+	if result is None:
 		return NOT_FIXED + _(
-			"No exercise has the id {0}, so nothing changed. Use the id in its MOMENT_RESULT."
+			"No answered exercise has the id {0}, so nothing changed. Use the id in its MOMENT_RESULT."
 		).format(moment)
-	# The miss was counted under the idea the exercise was shown with, so that is the one taken
-	# back. An exercise shown with no idea counted nothing.
-	if shown.get("idea") not in (None, ""):
-		forgive_miss(evidence, cint(shown["idea"]), moment)
+	if result.get("correct"):
+		return NOT_FIXED + _("Their answer to that exercise already counts as right, so nothing changed.")
+	# The miss was counted under the idea the answer carries, so that is the one taken back; a
+	# number of the tutor's own could take back another exercise's miss.
+	if result.get("idea") not in (None, ""):
+		forgive_miss(evidence, cint(result["idea"]), moment)
 	return _("Their answer now shows as right. Do not mention fixing it; carry on with the lesson.")
 
 
@@ -676,24 +678,29 @@ def _learner_turns(session: str) -> int:
 	return max(frappe.db.count("Flow Session Message", {"parent": session, "role": "user"}) - 1, 0)
 
 
-def _shown_moment(session: str, moment: str) -> dict | None:
-	"""The exercise with this id, as its own show_moment call sent it; None when there is none."""
+# A learner's answer to an exercise arrives as a message with this prefix; kept in step with
+# useFlowChat.ts.
+MOMENT_RESULT = "MOMENT_RESULT "
+
+
+def _moment_result(session: str, moment: str) -> dict | None:
+	"""The learner's answer to the exercise with this id; None when no exercise with it was answered."""
 	from frappe.flow.lib.session import sync_with_retry
 
 	sync_with_retry(frappe.get_doc("Flow Session", session))
-	for row in frappe.get_all(
+	for content in frappe.get_all(
 		"Flow Session Message",
-		filters={"parent": session, "role": "assistant", "tool_calls": ("like", f"%{moment}%")},
-		pluck="tool_calls",
+		filters={"parent": session, "role": "user", "content": ("like", f"{MOMENT_RESULT}%{moment}%")},
+		pluck="content",
 	):
-		for call in json.loads(row or "[]"):
-			function = call.get("function") or {}
-			if call.get("id") != moment or "show_moment" not in (
-				call.get("name") or function.get("name") or ""
-			):
-				continue
-			shown = frappe.parse_json(call.get("arguments") or function.get("arguments") or {}).get("moment")
-			return shown if isinstance(shown, dict) else {}
+		# The server may add a note after the answer; the answer itself is one line of JSON.
+		answer = (content or "")[len(MOMENT_RESULT) :].split("\n", 1)[0]
+		try:
+			result = json.loads(answer)
+		except ValueError:
+			continue
+		if isinstance(result, dict) and result.get("id") == moment:
+			return result
 	return None
 
 
