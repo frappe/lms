@@ -536,8 +536,10 @@ def my_key_was_wrong(
 		return NOT_FIXED + _(
 			"No answered exercise has the id {0}, so nothing changed. Use the id in its MOMENT_RESULT."
 		).format(moment)
-	if result.get("correct"):
-		return NOT_FIXED + _("Their answer to that exercise already counts as right, so nothing changed.")
+	# Only an answer the key marked wrong: a reply exercise has no key, so its answer carries no
+	# verdict, and taking back a miss for it would take back another exercise's.
+	if result.get("correct") is not False:
+		return NOT_FIXED + _("No answer key marked that exercise wrong, so nothing changed.")
 	# The miss was counted under the idea the answer carries, so that is the one taken back; a
 	# number of the tutor's own could take back another exercise's miss.
 	if result.get("idea") not in (None, ""):

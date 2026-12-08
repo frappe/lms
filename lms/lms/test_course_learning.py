@@ -480,6 +480,15 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertTrue(self._fix_key(evidence, "moment-2", right).startswith(tools.NOT_FIXED))
 		self.assertEqual(self._misses(evidence), [1, 1])
 
+	# Guards the same through a reply exercise: it has no answer key, so its answer has no verdict.
+	def test_a_key_fix_for_a_reply_exercise_is_refused(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		reply = {"id": "moment-3", "kind": "reply", "idea": 0, "correct": None}
+		self.assertTrue(self._fix_key(evidence, "moment-3", reply).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
 	def test_a_key_fix_for_an_exercise_with_no_idea_takes_back_nothing(self):
 		from lms.lms.ai import tools
 
