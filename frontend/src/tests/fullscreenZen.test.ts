@@ -31,7 +31,10 @@ vi.mock('frappe-ui', async () => {
 		let resource: any
 		const reload = vi.fn(async () => {
 			resource.loading = true
-			if (options.url === 'lms.lms.utils.get_quiz_with_questions') {
+			if (
+				options.url ===
+				'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
+			) {
 				await Promise.resolve()
 				const raw = structuredClone(resourceState.response)
 				const transformed = options.transform?.(raw)

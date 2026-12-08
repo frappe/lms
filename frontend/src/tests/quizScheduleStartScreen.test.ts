@@ -29,7 +29,10 @@ vi.mock('frappe-ui', async () => {
 			resource.loading = true
 			resourceState.request(options.url, options.makeParams?.())
 
-			if (options.url === 'lms.lms.utils.get_quiz_with_questions') {
+			if (
+				options.url ===
+				'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
+			) {
 				const raw = structuredClone(resourceState.response)
 				const transformed = options.transform?.(raw)
 				resource.data = transformed == null ? raw : transformed

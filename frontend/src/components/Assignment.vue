@@ -405,7 +405,8 @@ useKeyboardShortcuts({
 })
 
 const assignment = createResource<AssignmentDetails>({
-	url: 'lms.lms.utils.get_assignment',
+	url: 'lms.lms.doctype.lms_assignment.lms_assignment.get_assignment',
+	method: 'GET',
 	params: {
 		name: props.assignmentID,
 	},

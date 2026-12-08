@@ -10,9 +10,9 @@ their attempt and an explanation only with an answer they checked.
 import frappe
 
 from lms.lms.doctype.lms_question.lms_question import QUESTION_EXPLANATION_FIELDS
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import check_answer, start_quiz_attempt
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_quiz_with_questions
 
 EXPLANATION = "Because two plus two equals four."
 

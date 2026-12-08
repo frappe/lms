@@ -39,7 +39,10 @@ vi.mock('frappe-ui', async () => {
 			const params = options.makeParams?.()
 			resourceState.request(options.url, params)
 
-			if (options.url === 'lms.lms.utils.get_quiz_with_questions') {
+			if (
+				options.url ===
+				'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
+			) {
 				// Match a real network response: let the remounted component finish setup before the cached resource's original callbacks run.
 				await Promise.resolve()
 
@@ -284,11 +287,11 @@ describe('Quiz remount', () => {
 		expect(resourceState.request).toHaveBeenCalledTimes(2)
 		expect(resourceState.request.mock.calls).toEqual([
 			[
-				'lms.lms.utils.get_quiz_with_questions',
+				'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
 				{ quiz: 'QUIZ-1', student_view: null },
 			],
 			[
-				'lms.lms.utils.get_quiz_with_questions',
+				'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
 				{ quiz: 'QUIZ-1', student_view: null },
 			],
 		])

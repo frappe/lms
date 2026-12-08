@@ -9,16 +9,8 @@ from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import (
-	add_days,
-	cint,
-	format_datetime,
-	get_email_address,
-	get_email_addresses,
-	get_time,
-	getdate,
-	nowdate,
-)
+from frappe.rate_limiter import rate_limit
+from frappe.utils import add_days, cint, get_email_address, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import administrable_assessment_names
@@ -34,21 +26,27 @@ from lms.lms.access.batch import (
 from lms.lms.access.course import courses_authored_by
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
-from lms.lms.roles import Member
+from lms.lms.roles import Member, get_email_addresses
 from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
+	answers_as_student,
+	build_batch_details,
+	build_course_details,
+	can_view_batch,
 	delete_discussions,
 	format_timezone,
 	generate_slug,
 	get_assignment_details,
+	get_exercise_details,
 	get_instructors,
 	get_lesson_index,
 	get_lesson_url,
 	get_lms_route,
 	get_quiz_details,
 	guest_access_allowed,
+	guest_access_required,
 	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
@@ -68,13 +66,14 @@ class LMSBatch(Document):
 		from lms.lms.doctype.course_instructor.course_instructor import CourseInstructor
 		from lms.lms.doctype.lms_assessment.lms_assessment import LMSAssessment
 		from lms.lms.doctype.lms_batch_timetable.lms_batch_timetable import LMSBatchTimetable
+		from lms.lms.doctype.lms_price.lms_price import LMSPrice
+		from lms.lms.doctype.lms_role_assignment.lms_role_assignment import LMSRoleAssignment
 		from lms.lms.doctype.lms_timetable_legend.lms_timetable_legend import LMSTimetableLegend
 
 		allow_future: DF.Check
 		allow_late_enrollment: DF.Check
 		allow_self_enrollment: DF.Check
 		amount: DF.Currency
-		amount_usd: DF.Currency
 		assessment: DF.Table[LMSAssessment]
 		batch_details: DF.TextEditor
 		batch_details_raw: DF.HTMLEditor | None
@@ -87,6 +86,7 @@ class LMSBatch(Document):
 		custom_component: DF.Code | None
 		custom_script: DF.Code | None
 		description: DF.SmallText
+		enable_country_prices: DF.Check
 		end_date: DF.Date
 		end_time: DF.Time
 		evaluation: DF.Check
@@ -98,6 +98,8 @@ class LMSBatch(Document):
 		meta_image: DF.AttachImage | None
 		notification_sent: DF.Check
 		paid_batch: DF.Check
+		people: DF.Table[LMSRoleAssignment]
+		prices: DF.Table[LMSPrice]
 		published: DF.Check
 		seat_count: DF.Int
 		show_live_class: DF.Check
@@ -445,7 +447,7 @@ def schedule_live_class(
 	description: str | None = None,
 	auto_recording: str = "No Recording",
 ) -> ScheduledLiveClass:
-	"""Schedule a live class on the batch's Zoom or Google Meet account. Batch instructors only."""
+	"""Schedule a live class on the batch's Zoom or Google Meet account. Batch editors and conductors only."""
 	details = LiveClassDetails(
 		title=title,
 		date=date,
@@ -506,7 +508,7 @@ def send_email_notification_for_published_batch(batch):
 	}
 
 	frappe.sendmail(
-		recipients=get_email_addresses(instructor.name for instructor in instructors),
+		recipients=list(get_email_addresses(instructor.name for instructor in instructors)),
 		bcc=students,
 		subject=subject,
 		template=template,
@@ -732,26 +734,23 @@ def has_permission(doc, ptype="read", user=None):
 		return True
 
 	if ptype not in ("read", "select", "print"):
-		# A new batch has no People yet; creation stays governed by the DocPerm grant.
-		# Graders and conductors read the batch; only editors change it.
-		if doc.is_new():
-			return True
-		if ptype == "delete":
-			return owns("LMS Batch", doc.name, user=user)
-		return can_instruct_batch(doc.name, user=user)
+		return can_change_batch(doc, ptype, user)
 
-	if can_author_batch(doc.name, user=user):
+	return bool(
+		can_author_batch(doc.name, user=user)
+		or frappe.db.exists("LMS Batch Enrollment", {"batch": doc.name, "member": user})
+		or frappe.db.get_value("LMS Batch", doc.name, "published")
+	)
+
+
+def can_change_batch(doc, ptype: str, user: str) -> bool:
+	"""A new batch has no People yet; creation stays governed by the DocPerm grant.
+	Graders and conductors read the batch; only editors change it, only owners delete it."""
+	if doc.is_new():
 		return True
-
-	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": doc.name, "member": user})
-	if is_enrolled:
-		return True
-
-	is_batch_published = frappe.db.get_value("LMS Batch", doc.name, "published")
-	if is_batch_published:
-		return True
-
-	return False
+	if ptype == "delete":
+		return owns("LMS Batch", doc.name, user=user)
+	return can_instruct_batch(doc.name, user=user)
 
 
 def get_permission_query_conditions(user=None):
@@ -771,3 +770,65 @@ def get_permission_query_conditions(user=None):
 		(batch.published == 1) | batch.name.isin(enrolled) | authored_batch_condition(batch.name, user)
 	)
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+
+
+# nosemgrep: security.guest-whitelisted-method - the batch page's courses; guests only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(list)
+@answers_as_student("LMS Batch")
+def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]:
+	"""Cards of a readable batch's courses that the caller may read."""
+	if not can_view_batch(batch):
+		return []
+
+	courses = []
+	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"])
+
+	for course in course_list:
+		details = build_course_details(course.course)
+		if details.get("name"):
+			details.batch_course = course.name
+			courses.append(details)
+
+	return courses
+
+
+@frappe.whitelist(methods=["GET"])
+def get_assessments(batch: str) -> list[dict]:
+	"""A batch's assessments with the caller's own submission status, for its learners and staff."""
+	member = frappe.session.user
+	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
+	if not is_enrolled and not can_author_batch(batch, user=member):
+		frappe.throw(
+			_("You are not authorized to view the assessments of this batch."), frappe.PermissionError
+		)
+
+	assessments = frappe.get_all(
+		"LMS Assessment",
+		{"parent": batch},
+		["name", "assessment_type", "assessment_name"],
+		order_by="idx",
+	)
+
+	for assessment in assessments:
+		if assessment.assessment_type == "LMS Assignment":
+			assessment = get_assignment_details(assessment, member)
+
+		elif assessment.assessment_type == "LMS Quiz":
+			assessment = get_quiz_details(assessment, member)
+
+		elif assessment.assessment_type == "LMS Programming Exercise":
+			assessment = get_exercise_details(assessment, member)
+
+	return assessments
+
+
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - published batches, or the caller's own; guests only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(dict)
+@answers_as_student("LMS Batch")
+def get_batch_details(batch: str, student_view: str | None = None) -> dict:
+	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
+	return build_batch_details(batch)

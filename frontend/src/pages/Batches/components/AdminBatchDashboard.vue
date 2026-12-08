@@ -332,7 +332,7 @@ const selectClass = (filter: ClassAttendanceFilter): void => {
 			: filter
 }
 
-// The enrollment, which get_batch_student_progress resolves within the batch;
+// The enrollment, which get_batch_student_detail resolves within the batch;
 // member_username is copied at enrollment and goes stale on a rename.
 const openProgress = (student: BatchStudentRow): void => {
 	currentStudent.value = student.enrollment

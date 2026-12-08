@@ -66,7 +66,7 @@ vi.mock('@/components/RichTextEditor.vue', () => ({
 // every test importing a non-`lang="ts"` component in this suite hits.
 import AnnouncementForm from '@/pages/Forms/AnnouncementForm.vue'
 
-const BATCH_URL = 'lms.lms.utils.get_batch_details'
+const BATCH_URL = 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details'
 const EMAIL_URL = 'lms.lms.api.send_batch_announcement'
 
 const Parent = defineComponent({
@@ -117,7 +117,7 @@ describe('AnnouncementForm as a route', () => {
 		createResourceMock.mockImplementation((options: { url: string }) =>
 			options.url === BATCH_URL
 				? batchResource
-				: { submit: announcementSubmit, loading: false, data: null },
+				: { submit: announcementSubmit, loading: false, data: null }
 		)
 		batchResource.data = { name: 'B1', student_count: 2 }
 		batchResource.loading = false
@@ -134,7 +134,7 @@ describe('AnnouncementForm as a route', () => {
 		await router.push('/batches/B1/announcement/new')
 		await mountForm(router, moderator)
 		const emailCall = createResourceMock.mock.calls.find(
-			(call) => call[0].url === EMAIL_URL,
+			(call) => call[0].url === EMAIL_URL
 		)
 		const params = emailCall?.[0].makeParams()
 		expect(params).toMatchObject({ batch: 'B1' })
@@ -146,10 +146,10 @@ describe('AnnouncementForm as a route', () => {
 		await router.push('/batches/B1/announcement/new')
 		const wrapper = await mountForm(router, student)
 		expect(wrapper.find('[data-testid="announcement-fields"]').exists()).toBe(
-			false,
+			false
 		)
 		expect(toastWarning).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted'),
+			expect.stringContaining('not permitted')
 		)
 	})
 
@@ -161,7 +161,7 @@ describe('AnnouncementForm as a route', () => {
 		const wrapper = await mountForm(router, moderator)
 		expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 		expect(toastWarning).toHaveBeenCalledWith(
-			'Add students to the batch to make an announcement',
+			'Add students to the batch to make an announcement'
 		)
 		expect(router.currentRoute.value.name).toBe('BatchDetail')
 	})

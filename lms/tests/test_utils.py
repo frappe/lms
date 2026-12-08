@@ -23,6 +23,7 @@ from lms.lms.catalog import (
 	get_courses,
 	get_featured_courses,
 )
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews, save_review
@@ -36,7 +37,6 @@ from lms.lms.utils import (
 	create_user,
 	format_timezone,
 	get_average_rating,
-	get_batch_details,
 	get_chapters,
 	get_evaluation_display_timezone,
 	get_evaluator,

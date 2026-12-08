@@ -119,7 +119,7 @@ import LiveClassForm from '@/pages/Forms/LiveClassForm.vue'
 // @ts-expect-error same TS7016; LiveClass.vue predates this branch.
 import LiveClass from '@/pages/Batches/components/LiveClass.vue'
 
-const BATCH_URL = 'lms.lms.utils.get_batch_details'
+const BATCH_URL = 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details'
 const SCHEDULE_URL = 'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
 
 const Parent = defineComponent({

@@ -5,8 +5,8 @@ import frappe
 from frappe.client import get as client_get
 from frappe.permissions import rights
 
+from lms.lms.doctype.lms_assignment.lms_assignment import get_assignment
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_assignment
 from lms.patches.v2_0 import reconcile_custom_docperm_permlevels
 
 # What frappe.get_roles answers for each actor, read live in setUp. LMS Student is
@@ -52,7 +52,7 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 
 	Three read paths, because they fail independently: `frappe.client.get` (the
 	REST single-doc read), `frappe.get_list` (which no single-doc gate is consulted
-	on) and `lms.lms.utils.get_assignment` (the whitelisted endpoint the grading UI
+	on) and `lms.lms.doctype.lms_assignment.lms_assignment.get_assignment` (the whitelisted endpoint the grading UI
 	calls). Every role holding a permlevel-1 grant is an actor, System Manager
 	included -- a role granted the field and never read back is a row nothing keeps
 	honest.
@@ -165,7 +165,7 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 			frappe.set_user("Administrator")
 
 	def _endpoint_read(self, label):
-		"""`lms.lms.utils.get_assignment`, the whitelisted path Assignment.vue:292
+		"""`lms.lms.doctype.lms_assignment.lms_assignment.get_assignment`, the whitelisted path Assignment.vue:292
 		actually calls. It applies the field-level permissions itself, then returns
 		`doc.as_dict()` — and `as_dict` puts the key back with a None value, so this
 		path answers None where the two above drop the key. Asserting absence here
@@ -208,7 +208,7 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 		"""The endpoint keeps the key and answers None -- see `_endpoint_read`."""
 		self.assertIsNone(
 			self._endpoint_read("student").get("answer"),
-			"a student read the model answer through lms.lms.utils.get_assignment",
+			"a student read the model answer through lms.lms.doctype.lms_assignment.lms_assignment.get_assignment",
 		)
 
 	def test_a_control_the_student_still_reads_the_row_itself_from_the_endpoint(self):

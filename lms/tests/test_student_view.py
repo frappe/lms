@@ -4,9 +4,9 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms import student_view
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
 from lms.lms.student_view import enroll_self, reset_own_progress
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_details
 
 
 class TestStudentView(BaseTestUtils):

@@ -4,10 +4,10 @@ import frappe
 
 from lms.lms.ai import api, course_learning, course_plan, learner, quiz_pick
 from lms.lms.ai.course_learning import plan_lessons
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_quiz_with_questions
 
 
 def _plan_with_a_bank() -> dict:

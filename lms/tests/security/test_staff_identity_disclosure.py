@@ -10,9 +10,9 @@ import frappe.client
 from frappe.desk.search import search_link
 
 from lms.lms.api import search_users_by_role
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_details
 
 EVALUATOR_QUERY = "lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
 

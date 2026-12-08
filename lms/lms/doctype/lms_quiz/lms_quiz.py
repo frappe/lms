@@ -50,7 +50,14 @@ from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.roles import Member
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
-from lms.lms.utils import generate_slug
+from lms.lms.utils import (
+	QUESTION_PRIVATE_MEDIA_ENDPOINT,
+	generate_slug,
+	get_questions_by_name,
+	is_quiz_staff,
+	rewrite_private_media,
+	without_user_ids,
+)
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import LMSQuizAttempt
@@ -1033,3 +1040,55 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	return assessment_query_conditions("LMS Quiz", user)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
+	"""A quiz the caller may open. Its staff get every question with the answer key;
+	learners get the questions with their attempt (start_quiz_attempt), so here only
+	the question rows' type and marks. Outside the schedule no question is returned."""
+	from lms.lms.access.assessment import can_access_quiz
+	from lms.lms.schedule_utils import enrich_schedule_payload
+	from lms.lms.student_view import MODES
+
+	if not can_access_quiz(quiz):
+		frappe.logger("lms.security").warning(
+			"Quiz access denied: user=%s quiz=%s", frappe.session.user, quiz
+		)
+		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
+
+	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict()))
+	staff = is_quiz_staff(quiz, student_view in MODES)
+	rows = quiz_doc.get("questions") or []
+	if quiz_doc.get("schedule_block_reason") and not staff:
+		quiz_doc["questions"] = []
+		return {"quiz": quiz_doc, "questions_by_name": {}}
+	if not staff:
+		_keep_personal_questions(quiz_doc)
+		quiz_doc["questions"] = [
+			{field: row.get(field) for field in ("question", "type", "marks")}
+			for row in quiz_doc["questions"]
+		]
+		return {"quiz": quiz_doc, "questions_by_name": {}}
+
+	for row in rows:
+		if row.get("question_detail"):
+			row["question_detail"] = rewrite_private_media(
+				row["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
+			)
+	names = [row.get("question") for row in rows if row.get("question")]
+	return {"quiz": quiz_doc, "questions_by_name": get_questions_by_name(names, explanations=True)}
+
+
+def _keep_personal_questions(quiz_doc: dict) -> None:
+	"""An AI course's check shows each learner the questions picked for them; the browser's own
+	shuffle and limit then keep exactly that set."""
+	from lms.lms.ai.quiz_pick import personal_questions
+
+	picked = personal_questions(quiz_doc, frappe.session.user)
+	if picked is None:
+		return
+	# Each attempt gets a fresh pick, so the page asks again before a retake.
+	quiz_doc["personal_pick"] = 1
+	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]

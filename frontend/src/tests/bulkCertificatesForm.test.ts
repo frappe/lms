@@ -83,7 +83,7 @@ vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
 // every test importing a non-`lang="ts"` component in this suite hits.
 import BulkCertificatesForm from '@/pages/Forms/BulkCertificatesForm.vue'
 
-const BATCH_URL = 'lms.lms.utils.get_batch_details'
+const BATCH_URL = 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details'
 
 const Parent = defineComponent({
 	render: () => h('div', ['BATCH', h(RouterView)]),
@@ -138,7 +138,7 @@ describe('BulkCertificatesForm as a route', () => {
 		createResourceMock.mockImplementation((options: { url: string }) =>
 			options.url === BATCH_URL
 				? batchResource
-				: { submit: certificateSubmit, loading: false, data: null },
+				: { submit: certificateSubmit, loading: false, data: null }
 		)
 		batchResource.data = {
 			name: 'B1',
@@ -159,10 +159,10 @@ describe('BulkCertificatesForm as a route', () => {
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, student)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted'),
+			expect.stringContaining('not permitted')
 		)
 	})
 
@@ -172,10 +172,10 @@ describe('BulkCertificatesForm as a route', () => {
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, moderator)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not enabled'),
+			expect.stringContaining('not enabled')
 		)
 	})
 
@@ -185,10 +185,10 @@ describe('BulkCertificatesForm as a route', () => {
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, moderator)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('no students'),
+			expect.stringContaining('no students')
 		)
 	})
 
@@ -204,7 +204,7 @@ describe('BulkCertificatesForm as a route', () => {
 			.trigger('click')
 		expect(certificateSubmit).toHaveBeenCalledTimes(1)
 		const call = createResourceMock.mock.calls.find(
-			(c) => c[0].url === 'lms.lms.api.generate_batch_certificates',
+			(c) => c[0].url === 'lms.lms.api.generate_batch_certificates'
 		)
 		const params = call?.[0].makeParams()
 		expect(params).toMatchObject({ batch: 'B1' })
@@ -216,7 +216,7 @@ describe('BulkCertificatesForm as a route', () => {
 			(_params: unknown, options: { onSuccess: (r: unknown) => void }) => {
 				options.onSuccess({ created: 1, errors: ['Sam is already certified'] })
 				return Promise.resolve()
-			},
+			}
 		)
 		const router = makeRouter()
 		await router.push('/batches/B1/certificates')
@@ -267,7 +267,7 @@ describe('BulkCertificatesForm as a route', () => {
 			(_doc: unknown, options: { onError: (e: unknown) => void }) => {
 				options.onError({ messages: ['nope'] })
 				return Promise.resolve()
-			},
+			}
 		)
 
 		const router = makeRouter()

@@ -48,7 +48,9 @@ const trailFor = async (user: Record<string, unknown>) => {
 describe('QuizPage breadcrumbs', () => {
 	it('reads the title through an LMS method, not frappe.client', async () => {
 		await trailFor({ name: 'learner@x.com', is_student: true })
-		expect(resourceUrls).toEqual(['lms.lms.utils.get_quiz_with_questions'])
+		expect(resourceUrls).toEqual([
+			'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
+		])
 	})
 
 	it('shows a learner only the quiz title', async () => {

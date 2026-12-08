@@ -20,7 +20,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import Quiz from '@/components/Quiz.vue'
 import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
-const QUIZ_URL = 'lms.lms.utils.get_quiz_with_questions'
+const QUIZ_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
 
 const submitSpy = vi.fn()

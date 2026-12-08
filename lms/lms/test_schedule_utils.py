@@ -140,7 +140,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 					start_quiz_attempt(quiz.name)
 
 	def test_get_quiz_withholds_questions_before_start(self):
-		from lms.lms.utils import get_quiz_with_questions
+		from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions
 
 		question = frappe.get_doc(
 			{
@@ -170,7 +170,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		quiz.insert(ignore_permissions=True)
 
 		with patch("lms.lms.access.assessment.can_access_quiz", return_value=True):
-			with patch("lms.lms.utils.is_quiz_staff", return_value=False):
+			with patch("lms.lms.doctype.lms_quiz.lms_quiz.is_quiz_staff", return_value=False):
 				with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
 					payload = get_quiz_with_questions(quiz.name)
 
@@ -227,7 +227,7 @@ class TestLMSAssignmentScheduling(unittest.TestCase):
 				submission.insert(ignore_permissions=True)
 
 	def test_get_assignment_includes_schedule_block_reason(self):
-		from lms.lms.utils import get_assignment
+		from lms.lms.doctype.lms_assignment.lms_assignment import get_assignment
 
 		assignment = frappe.get_doc(
 			{
@@ -249,7 +249,7 @@ class TestLMSAssignmentScheduling(unittest.TestCase):
 		self.assertTrue(payload["schedule_start_iso"].startswith("2026-06-16T12:00:00"))
 
 	def test_get_assignment_requires_read_permission(self):
-		from lms.lms.utils import get_assignment
+		from lms.lms.doctype.lms_assignment.lms_assignment import get_assignment
 
 		assignment = frappe.get_doc(
 			{

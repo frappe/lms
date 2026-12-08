@@ -4,9 +4,10 @@ import frappe
 
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_courses, get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_courses, get_batch_details, get_quiz_with_questions
 
 NOTES = json.dumps({"blocks": [{"type": "paragraph", "data": {"text": "a"}}] * 2})
 

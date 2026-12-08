@@ -1,4 +1,4 @@
-/** What `lms.lms.utils.get_quiz_with_questions` returns, as the quiz card reads it. */
+/** What `lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions` returns, as the quiz card reads it. */
 
 export type QuizQuestionType = 'Choices' | 'User Input' | 'Open Ended'
 

@@ -36,7 +36,8 @@ const props = defineProps({
 })
 
 const title = createResource({
-	url: 'lms.lms.utils.get_quiz_with_questions',
+	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
+	method: 'GET',
 	params: { quiz: props.quizID },
 	auto: true,
 })

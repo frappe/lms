@@ -20,7 +20,6 @@ from frappe.utils import (
 	escape_html,
 	flt,
 	fmt_money,
-	format_datetime,
 	get_datetime,
 	get_email_address,
 	get_system_timezone,
@@ -1498,11 +1497,8 @@ def can_view_batch(batch: str) -> bool:
 	return can_author_batch(batch)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(dict)
-@answers_as_student("LMS Batch")
-def get_batch_details(batch: str, student_view: str | None = None):
+def build_batch_details(batch: str) -> dict:
+	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
 	from lms.lms.access.batch import can_author_batch, can_instruct_batch, can_run_live_classes
 	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
 
@@ -1701,58 +1697,6 @@ def get_questions_by_name(names: list[str], *, explanations: bool = False) -> di
 	return {row["name"]: _rewrite_question_private_media(row) for row in rows}
 
 
-@frappe.whitelist(methods=["GET", "POST"])
-@frappe.read_only()
-def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
-	"""A quiz the caller may open. Its staff get every question with the answer key;
-	learners get the questions with their attempt (start_quiz_attempt), so here only
-	the question rows' type and marks. Outside the schedule no question is returned."""
-	from lms.lms.access.assessment import can_access_quiz
-	from lms.lms.schedule_utils import enrich_schedule_payload
-	from lms.lms.student_view import MODES
-
-	if not can_access_quiz(quiz):
-		frappe.logger("lms.security").warning(
-			"Quiz access denied: user=%s quiz=%s", frappe.session.user, quiz
-		)
-		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
-
-	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict()))
-	staff = is_quiz_staff(quiz, student_view in MODES)
-	rows = quiz_doc.get("questions") or []
-	if quiz_doc.get("schedule_block_reason") and not staff:
-		quiz_doc["questions"] = []
-		return {"quiz": quiz_doc, "questions_by_name": {}}
-	if not staff:
-		_keep_personal_questions(quiz_doc)
-		quiz_doc["questions"] = [
-			{field: row.get(field) for field in ("question", "type", "marks")}
-			for row in quiz_doc["questions"]
-		]
-		return {"quiz": quiz_doc, "questions_by_name": {}}
-
-	for row in rows:
-		if row.get("question_detail"):
-			row["question_detail"] = rewrite_private_media(
-				row["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
-			)
-	names = [row.get("question") for row in rows if row.get("question")]
-	return {"quiz": quiz_doc, "questions_by_name": get_questions_by_name(names, explanations=True)}
-
-
-def _keep_personal_questions(quiz_doc: dict) -> None:
-	"""An AI course's check shows each learner the questions picked for them; the browser's own
-	shuffle and limit then keep exactly that set."""
-	from lms.lms.ai.quiz_pick import personal_questions
-
-	picked = personal_questions(quiz_doc, frappe.session.user)
-	if picked is None:
-		return
-	# Each attempt gets a fresh pick, so the page asks again before a retake.
-	quiz_doc["personal_pick"] = 1
-	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]
-
-
 def _rewrite_question_private_media(row: dict) -> dict:
 	"""Route private images in a quiz question through serve_question_resource.
 
@@ -1768,76 +1712,6 @@ def _rewrite_question_private_media(row: dict) -> dict:
 		if row.get(field):
 			row[field] = rewrite_private_media(row[field], QUESTION_PRIVATE_MEDIA_ENDPOINT)
 	return row
-
-
-@frappe.whitelist()
-def get_assignment(name: str) -> dict:
-	"""Return an LMS Assignment with a server-computed schedule_block_reason.
-
-	For whoever may open it (``can_access_assessment``), with field-level read
-	permissions applied.
-	"""
-	from lms.lms.access.assessment import can_access_assessment
-	from lms.lms.schedule_utils import enrich_schedule_payload
-
-	if not isinstance(name, str):
-		frappe.throw(_("Assignment must be a string."))
-
-	doc = frappe.get_doc("LMS Assignment", name)
-	if not can_access_assessment(doc.doctype, doc.name):
-		raise frappe.PermissionError
-	doc.apply_fieldlevel_read_permissions()
-	return without_user_ids(enrich_schedule_payload(doc.as_dict()))
-
-
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(list)
-@answers_as_student("LMS Batch")
-def get_batch_courses(batch: str, student_view: str | None = None) -> list:
-	if not can_view_batch(batch):
-		return []
-
-	courses = []
-	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"])
-
-	for course in course_list:
-		details = build_course_details(course.course)
-		if details.get("name"):
-			details.batch_course = course.name
-			courses.append(details)
-
-	return courses
-
-
-@frappe.whitelist()
-def get_assessments(batch: str) -> list:
-	from lms.lms.access.batch import can_author_batch
-
-	member = frappe.session.user
-	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
-	if not is_enrolled and not can_author_batch(batch, user=member):
-		frappe.throw(_("You are not authorized to view the assessments of this batch."))
-
-	assessments = frappe.get_all(
-		"LMS Assessment",
-		{"parent": batch},
-		["name", "assessment_type", "assessment_name"],
-		order_by="idx",
-	)
-
-	for assessment in assessments:
-		if assessment.assessment_type == "LMS Assignment":
-			assessment = get_assignment_details(assessment, member)
-
-		elif assessment.assessment_type == "LMS Quiz":
-			assessment = get_quiz_details(assessment, member)
-
-		elif assessment.assessment_type == "LMS Programming Exercise":
-			assessment = get_exercise_details(assessment, member)
-
-	return assessments
 
 
 def get_assignment_details(assessment: dict, member: str) -> dict:
@@ -1928,66 +1802,6 @@ def get_exercise_details(assessment: dict, member: str) -> dict:
 		assessment.edit_url = f"/programming-exercise-submission/{assessment.assessment_name}/new"
 
 	return assessment
-
-
-@frappe.whitelist()
-def get_batch_student_progress(member: str, batch: str) -> dict:
-	"""`member` is the student's enrollment in this batch, a username or a User name."""
-	from lms.lms.access.batch import can_author_batch
-
-	# Staff of this batch only: a role alone says nothing about which batch.
-	if not can_author_batch(batch):
-		frappe.throw(_("You are not authorized to view the students of this batch."), frappe.PermissionError)
-	if not isinstance(member, str):
-		frappe.throw(_("Member must be a string."))
-
-	member = frappe.db.get_value(
-		"LMS Batch Enrollment", {"name": member, "batch": batch}, "member"
-	) or resolve_user(member)
-	if not member:
-		frappe.throw(_("Student not found."), frappe.DoesNotExistError)
-	# The batch's assessments may run elsewhere too; only this batch's students count.
-	if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member}):
-		frappe.throw(_("This student is not enrolled in this batch."), frappe.PermissionError)
-
-	details = get_batch_student_details(member)
-	calculate_student_progress(batch, details)
-	return hide_user_emails([details], "name")[0]
-
-
-def get_batch_student_details(student: str) -> dict:
-	details = frappe.db.get_value(
-		"User",
-		student,
-		["full_name", "username", "last_active", "user_image", "name"],
-		as_dict=True,
-	)
-	details.last_active = format_datetime(details.last_active, "dd MMM YY")
-	return details
-
-
-def calculate_student_progress(batch: str, details: dict):
-	batch_courses = frappe.get_all("Batch Course", {"parent": batch}, ["course", "title"])
-	assessments = frappe.get_all(
-		"LMS Assessment",
-		filters={"parent": batch},
-		fields=["name", "assessment_type", "assessment_name"],
-	)
-
-	calculate_course_progress(batch_courses, details)
-	calculate_assessment_progress(assessments, details)
-
-	if len(batch_courses) + len(assessments):
-		details.progress = flt(
-			(
-				(details.average_course_progress * len(batch_courses))
-				+ (details.average_assessments_progress * len(assessments))
-			)
-			/ (len(batch_courses) + len(assessments)),
-			2,
-		)
-	else:
-		details.progress = 0
 
 
 def calculate_course_progress(batch_courses: list, details: dict):

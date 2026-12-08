@@ -8,9 +8,9 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.catalog import get_batches, get_courses
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_details
 
 BIO = "<p>Teaches accounting.</p>"
 

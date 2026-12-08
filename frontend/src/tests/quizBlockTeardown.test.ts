@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
-const QUIZ_URL = 'lms.lms.utils.get_quiz_with_questions'
+const QUIZ_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
 const { submitted, called } = vi.hoisted(() => ({
 	submitted: [] as string[],

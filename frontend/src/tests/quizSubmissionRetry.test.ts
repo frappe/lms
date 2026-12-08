@@ -15,7 +15,7 @@ import Quiz from '@/components/Quiz.vue'
 import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
-const QUIZ_URL = 'lms.lms.utils.get_quiz_with_questions'
+const QUIZ_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
 
 const submitSpy = vi.fn()
 const { toastMock, routerGuards } = vi.hoisted(() => ({

@@ -403,9 +403,6 @@
  "whitelist-doc:lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.py:send_confirmation_email": 1,
  "whitelist-doc:lms/lms/embeds.py:get_embed_settings": 1,
  "whitelist-doc:lms/lms/embeds.py:save_embed_settings": 1,
- "whitelist-doc:lms/lms/utils.py:get_assessments": 1,
- "whitelist-doc:lms/lms/utils.py:get_batch_courses": 1,
- "whitelist-doc:lms/lms/utils.py:get_batch_details": 1,
  "whitelist-methods:lms/command_palette.py:search_sqlite": 1,
  "whitelist-methods:lms/lms/ai/api.py:ai_course_summary": 1,
  "whitelist-methods:lms/lms/ai/api.py:ai_providers": 1,
@@ -457,10 +454,5 @@
  "whitelist-methods:lms/lms/onboarding.py:get_setup_state": 1,
  "whitelist-methods:lms/lms/people.py:get_people_details": 1,
  "whitelist-methods:lms/lms/people.py:search_people": 1,
- "whitelist-methods:lms/lms/utils.py:get_assessments": 1,
- "whitelist-methods:lms/lms/utils.py:get_assignment": 1,
- "whitelist-methods:lms/lms/utils.py:get_batch_courses": 1,
- "whitelist-methods:lms/lms/utils.py:get_batch_details": 1,
- "whitelist-methods:lms/lms/utils.py:get_batch_student_progress": 1,
  "whitelist-methods:lms/raven_provider.py:get_raven_setup": 1
 }

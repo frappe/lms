@@ -1477,7 +1477,8 @@ const questionTextId = useId()
 const summaryHeading = ref<HTMLElement | null>(null)
 
 const quiz = createResource<QuizDetails>({
-	url: 'lms.lms.utils.get_quiz_with_questions',
+	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
+	method: 'GET',
 	makeParams() {
 		return {
 			quiz: props.quizName,

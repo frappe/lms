@@ -6,14 +6,13 @@ import json
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
-from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions, submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import (
 	check_answer,
 	get_open_attempt,
 	start_quiz_attempt,
 )
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_quiz_with_questions
 
 WRONG, RIGHT = "Option 2", "Option 1"
 

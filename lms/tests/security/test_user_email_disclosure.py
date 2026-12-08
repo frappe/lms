@@ -16,12 +16,12 @@ from lms.lms.api import get_announcements
 from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+from lms.lms.doctype.lms_batch.lms_batch import get_batch_courses, get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_courses, get_batch_details, get_batch_student_progress
 
 
 class TestUserEmailDisclosure(BaseTestUtils):
@@ -218,7 +218,6 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_admin_evals": get_admin_evals,
 			"get_notifications": api.get_notifications,
 			"get_applications": lambda: get_applications(self.job),
-			"get_batch_student_progress": lambda: get_batch_student_progress(self.other_username, self.batch),
 			"get_certification_details": lambda: api.get_certification_details(self.course),
 			"get_mentionable_people": lambda: get_mentionable_people("LMS Batch", self.batch),
 		}
@@ -305,38 +304,6 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertEqual([badge["badge"] for badge in badges], [f"Badge {self.hash}"])
 		certificates = self._as(self.student, lambda: get_user_certificates(self.other_username))
 		self.assertEqual([row["name"] for row in certificates], [self.certificate])
-
-	def test_student_progress_is_looked_up_by_username(self):
-		details = self._as(
-			self.evaluator, lambda: get_batch_student_progress(self.other_username, self.batch)
-		)
-		self.assertEqual(details["username"], self.other_username)
-		self.assertEqual(details["full_name"], "Ola Other")
-		self.assertNotIn("email", details)
-		self.assertNotIn("name", details)
-
-	def test_student_progress_is_looked_up_by_enrollment(self):
-		"""member_username is copied onto the enrollment when it is saved, so a
-		renamed user leaves it stale; the enrollment's name does not change."""
-		enrollment = frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": self.other})
-		frappe.db.set_value(
-			"LMS Batch Enrollment",
-			enrollment,
-			"member_username",
-			f"renamed-{self.hash}",
-			update_modified=False,
-		)
-		self.addCleanup(
-			frappe.db.set_value,
-			"LMS Batch Enrollment",
-			enrollment,
-			"member_username",
-			self.other_username,
-			update_modified=False,
-		)
-		details = self._as(self.evaluator, lambda: get_batch_student_progress(enrollment, self.batch))
-		self.assertEqual(details["username"], self.other_username)
-		self.assertNotIn("name", details)
 
 	def test_applicants_are_keyed_by_application(self):
 		rows = self._as(self.other, lambda: get_applications(self.job))["applications"]

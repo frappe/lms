@@ -108,7 +108,8 @@ const props = defineProps({
 })
 
 const assessments = createResource({
-	url: 'lms.lms.utils.get_assessments',
+	url: 'lms.lms.doctype.lms_batch.lms_batch.get_assessments',
+	method: 'GET',
 	params: {
 		batch: props.batch,
 	},

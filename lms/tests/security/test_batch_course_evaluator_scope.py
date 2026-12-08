@@ -5,8 +5,8 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.access.assessment import can_access_assessment
+from lms.lms.doctype.lms_batch.lms_batch import get_assessments
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_assessments
 
 
 class BatchFixtures(BaseTestUtils):
@@ -209,7 +209,7 @@ class TestBatchEvaluatorBatchScope(BatchFixtures):
 		frappe.set_user(self.evaluator.name)
 		try:
 			get_assessments(self.evaluated.name)
-			self.assertRaises(frappe.ValidationError, get_assessments, self.published.name)
-			self.assertRaises(frappe.ValidationError, get_assessments, self.hidden.name)
+			self.assertRaises(frappe.PermissionError, get_assessments, self.published.name)
+			self.assertRaises(frappe.PermissionError, get_assessments, self.hidden.name)
 		finally:
 			frappe.set_user("Administrator")

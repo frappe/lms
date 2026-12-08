@@ -6,7 +6,6 @@ import frappe.client
 
 from lms.lms.access.assessment import can_access_assessment
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_student_progress
 
 SUBMISSION_FIELDS = {
 	"LMS Quiz": ("LMS Quiz Submission", "quiz"),
@@ -379,17 +378,6 @@ class TestBatchPlacementGrantsUseOnly(BaseTestUtils):
 			frappe.has_permission("LMS Assignment Submission", "read", doc=foreign, user=self.evaluator.name)
 		)
 		self.assertFalse(lists_for("LMS Assignment Submission", foreign, self.evaluator.name))
-
-	def test_batch_progress_refuses_a_student_outside_the_batch(self):
-		"""Batch progress took any member, enrolled or not, since #2081.
-		Added for audit finding #3 on branch fix/assessment-placement-use-only."""
-		frappe.set_user(self.evaluator.name)
-		try:
-			self.assertTrue(get_batch_student_progress(self.batch_student.name, self.batch))
-			with self.assertRaises(frappe.PermissionError):
-				get_batch_student_progress(self.course_student.name, self.batch)
-		finally:
-			frappe.set_user("Administrator")
 
 	def test_students_still_reach_it_through_the_batch_and_the_course(self):
 		for student in (self.batch_student, self.course_student):

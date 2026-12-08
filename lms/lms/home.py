@@ -7,7 +7,7 @@ from frappe.utils import add_days, cint, date_diff, flt, formatdate, getdate, no
 from lms.lms.access.batch import can_author_batch
 from lms.lms.roles import Member
 from lms.lms.telemetry import demo_batch, demo_course
-from lms.lms.utils import build_course_details, get_batch_details, hide_user_emails, resolve_page_length
+from lms.lms.utils import build_batch_details, build_course_details, hide_user_emails, resolve_page_length
 
 
 @frappe.whitelist(methods=["GET"])
@@ -550,7 +550,7 @@ def get_created_batches(
 	batches = [row["name"] for row in results]
 
 	for batch in batches:
-		batch_details = get_batch_details(batch)
+		batch_details = build_batch_details(batch)
 		created_batches.append(batch_details)
 
 	return created_batches

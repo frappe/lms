@@ -134,7 +134,7 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 		"""The submission screen loads the assignment through get_assignment first,
 		so a submission the evaluator may read but whose assignment they may not
 		renders nothing."""
-		from lms.lms.utils import get_assignment
+		from lms.lms.doctype.lms_assignment.lms_assignment import get_assignment
 
 		frappe.set_user(self.evaluator.name)
 		try:

@@ -47,7 +47,8 @@ const props = withDefaults(
 )
 
 const title = createResource<{ title: string }>({
-	url: 'lms.lms.utils.get_assignment',
+	url: 'lms.lms.doctype.lms_assignment.lms_assignment.get_assignment',
+	method: 'GET',
 	params: { name: props.assignmentID },
 	auto: true,
 })

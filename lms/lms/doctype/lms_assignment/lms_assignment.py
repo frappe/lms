@@ -1,6 +1,8 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
 
+import frappe
+from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
@@ -8,7 +10,7 @@ from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.schedule_utils import validate_schedule_fields
-from lms.lms.utils import generate_slug
+from lms.lms.utils import generate_slug, without_user_ids
 
 
 class LMSAssignment(RenamableAssessment, ShareableAssessment, AuthoredDocument, Document):
@@ -52,3 +54,20 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	return assessment_query_conditions("LMS Assignment", user)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_assignment(name: str) -> dict:
+	"""An assignment its reader may open, with field-level read rules and the schedule's block reason."""
+	from lms.lms.access.assessment import can_access_assessment
+	from lms.lms.schedule_utils import enrich_schedule_payload
+
+	if not isinstance(name, str):
+		frappe.throw(_("Assignment must be a string."))
+
+	doc = frappe.get_doc("LMS Assignment", name)
+	if not can_access_assessment(doc.doctype, doc.name):
+		raise frappe.PermissionError
+	doc.apply_fieldlevel_read_permissions()
+	return without_user_ids(enrich_schedule_payload(doc.as_dict()))
