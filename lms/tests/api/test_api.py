@@ -11,10 +11,10 @@ from lms.lms.api import (
 	export_course_as_zip,
 	get_certified_participants,
 	import_course_from_zip,
-	track_video_watch_duration,
 	update_meta_info,
 )
 from lms.lms.course_import_export import sanitize_string
+from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
 from lms.lms.test_helpers import BaseTestUtils
 
 

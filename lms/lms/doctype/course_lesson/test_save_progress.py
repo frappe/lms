@@ -8,6 +8,7 @@ from frappe.model import document
 
 from lms.lms import utils
 from lms.lms.doctype.course_lesson import course_lesson
+from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
@@ -30,9 +31,9 @@ class TestSaveProgressEnrollmentLifecycle(BaseTestUtils):
 		cls._create_lesson_reference(cls.chapter.name, cls.lesson.name)
 		cls.enrollment = cls._create_enrollment(cls.student.email, cls.course.name)
 
-		original_capture = course_lesson.capture
-		course_lesson.capture = lambda *a, **k: None
-		cls.addClassCleanup(setattr, course_lesson, "capture", original_capture)
+		original_capture = lms_enrollment.capture
+		lms_enrollment.capture = lambda *a, **k: None
+		cls.addClassCleanup(setattr, lms_enrollment, "capture", original_capture)
 
 	def setUp(self):
 		super().setUp()
@@ -318,9 +319,9 @@ class TestSaveProgressProgrammingExerciseGate(BaseTestUtils):
 		cls._create_lesson_reference(cls.chapter.name, cls.lesson.name)
 		cls._create_enrollment(cls.student.email, cls.course.name)
 
-		original_capture = course_lesson.capture
-		course_lesson.capture = lambda *a, **k: None
-		cls.addClassCleanup(setattr, course_lesson, "capture", original_capture)
+		original_capture = lms_enrollment.capture
+		lms_enrollment.capture = lambda *a, **k: None
+		cls.addClassCleanup(setattr, lms_enrollment, "capture", original_capture)
 
 	def setUp(self):
 		super().setUp()

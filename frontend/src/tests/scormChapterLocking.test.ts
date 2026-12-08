@@ -140,10 +140,7 @@ const gatedOutline = [
 let wrapper: VueWrapper
 
 // What the SCORM API inlined into the sandboxed package posts to the player.
-const postFromPackage = (
-	data: Record<string, unknown>,
-	origin = 'null'
-) => {
+const postFromPackage = (data: Record<string, unknown>, origin = 'null') => {
 	const source = wrapper.find('iframe').element as HTMLIFrameElement
 	window.dispatchEvent(
 		new MessageEvent('message', {
@@ -288,8 +285,8 @@ describe('SCORMChapter.vue plays what the server says it may play', () => {
 		await flushPromises()
 
 		expect(call).toHaveBeenCalledWith(
-			'lms.lms.doctype.course_lesson.course_lesson.save_progress',
-			expect.objectContaining({ lesson: 'L-SCORM', course: 'COURSE-1' })
+			'lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress',
+			expect.objectContaining({ lesson: 'L-SCORM', is_complete: true })
 		)
 	})
 
@@ -319,7 +316,11 @@ describe('SCORMChapter.vue plays what the server says it may play', () => {
 		}
 
 		window.dispatchEvent(
-			new MessageEvent('message', { data: passed, origin: 'null', source: window })
+			new MessageEvent('message', {
+				data: passed,
+				origin: 'null',
+				source: window,
+			})
 		)
 		postFromPackage(passed, 'http://evil.example')
 		await flushPromises()

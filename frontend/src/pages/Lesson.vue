@@ -567,7 +567,6 @@ import {
 	resolveDwellSeconds,
 	isVideoComplete,
 	shouldStartDwellTimer,
-	shouldAttachVideoFallback,
 } from '@/utils/lessonProgress'
 import EditorJS from '@editorjs/editorjs'
 import LessonContent from '@/components/LessonContent.vue'
@@ -666,10 +665,10 @@ interface LessonPlayer {
 interface WatchedVideo {
 	source: string
 	watch_time: number
+	duration?: number
 }
 
 type TrackedVideo = HTMLVideoElement & {
-	_lmsErrorAttached?: boolean
 	_lmsEndedAttached?: boolean
 }
 
@@ -953,7 +952,7 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 // again. Without an in-flight guard the two save_progress requests race
 // and the second one fails with TimestampMismatchError on LMS Enrollment.
 let progressSubmitting = false
-const markProgress = () => {
+const markProgress = async () => {
 	releaseLessonCompletion()
 	if (progressSubmitting) return
 	// Only enrolled students record progress; a moderator previewing has no
@@ -971,6 +970,9 @@ const markProgress = () => {
 	// Taken before sending: the realtime event of this very save can land first
 	// and raise lessonProgress before the response is compared with it.
 	const progressBefore = lessonProgress.value
+	// The server completes an enforced-video lesson only from a recorded watch time.
+	if (Number(settingsStore.settings?.data?.enforce_video_completion ?? 0))
+		await postWatchTime(watchedVideos()).catch(() => {})
 	progress.submit(
 		{},
 		{
@@ -1312,21 +1314,25 @@ const resetLessonState = (
 		chapter: newChapterNumber,
 		lesson: newLessonNumber,
 	})
-	videoFallbackArmed = false
 	releaseLessonCompletion()
-	fallbackGeneration++
 	clearInterval(timerInterval)
 	timer.value = 0
 }
 
+const watchedVideos = (): WatchedVideo[] => [
+	...getVideoDetails(),
+	...getPlyrSourceDetails(),
+]
+
+const postWatchTime = (videos: WatchedVideo[]): Promise<unknown> =>
+	call(
+		'lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.track_video_watch_duration',
+		{ lesson: lesson.data.name, videos }
+	)
+
 const trackVideoWatchDuration = () => {
 	if (!lesson.data?.membership) return
-	let videoDetails = getVideoDetails()
-	videoDetails = videoDetails.concat(getPlyrSourceDetails())
-	call('lms.lms.api.track_video_watch_duration', {
-		lesson: lesson.data.name,
-		videos: videoDetails,
-	})
+	postWatchTime(watchedVideos())
 }
 
 const getVideoDetails = (): WatchedVideo[] => {
@@ -1338,6 +1344,7 @@ const getVideoDetails = (): WatchedVideo[] => {
 			details.push({
 				source: video.src,
 				watch_time: video.currentTime,
+				duration: video.duration,
 			})
 		})
 	}
@@ -1352,6 +1359,7 @@ const getPlyrSourceDetails = (): WatchedVideo[] => {
 		details.push({
 			source: src,
 			watch_time: source.currentTime,
+			duration: source.duration,
 		})
 	})
 	return details
@@ -1398,23 +1406,6 @@ watch(
 		}
 		// After the hold, so a video resumed at its end can release it.
 		updateVideoWatchDuration()
-		if (
-			shouldAttachVideoFallback({ hasVideo: hasVideoListener, enforceVideo })
-		) {
-			document.querySelectorAll<TrackedVideo>('video').forEach((video) => {
-				if (video._lmsErrorAttached) return
-				video._lmsErrorAttached = true
-				const gen = fallbackGeneration
-				video.addEventListener(
-					'error',
-					() => {
-						if (gen !== fallbackGeneration) return
-						fallbackToDwellTimer('html5-video-error')
-					},
-					{ once: true }
-				)
-			})
-		}
 	}
 )
 
@@ -1422,34 +1413,6 @@ const getPlyrSource = async () => {
 	await nextTick()
 	if (plyrSources.value.length == 0) {
 		plyrSources.value = [...(await enablePlyr()), ...enableBunnyPlayers()]
-		const enforceVideo = Boolean(
-			Number(settingsStore.settings?.data?.enforce_video_completion ?? 0)
-		)
-		if (
-			shouldAttachVideoFallback({
-				hasVideo: plyrSources.value.length > 0,
-				enforceVideo,
-			})
-		) {
-			plyrSources.value.forEach((player) => {
-				let readyFired = false
-				const gen = fallbackGeneration
-				player.on('ready', () => {
-					readyFired = true
-				})
-				player.on('error', (event) => {
-					if (gen !== fallbackGeneration) return
-					fallbackToDwellTimer(
-						'plyr-error: ' + (event?.detail?.message || 'unknown')
-					)
-				})
-				setTimeout(() => {
-					if (!readyFired && gen === fallbackGeneration) {
-						fallbackToDwellTimer('plyr-no-ready-15s')
-					}
-				}, 15000)
-			})
-		}
 	}
 }
 
@@ -1550,26 +1513,6 @@ const updateVideoTime = (video: WatchedVideo): void => {
 			}
 		})
 	}
-}
-
-let videoFallbackArmed = false
-let fallbackGeneration = 0
-const fallbackToDwellTimer = (reason: string): void => {
-	// The dwell fallback only matters for an enrolled learner tracking progress,
-	// including an instructor enrolled through student view.
-	if (!lesson.data?.membership) return
-	if (videoFallbackArmed) return
-	videoFallbackArmed = true
-	releaseLessonCompletion()
-	console.warn('[Lesson] video fallback engaged:', reason)
-	toast.warning(
-		__(
-			'Video failed to load. This lesson will still be marked complete after you spend some time on it.'
-		)
-	)
-	clearInterval(timerInterval)
-	timer.value = 0
-	startTimer()
 }
 
 const startTimer = () => {

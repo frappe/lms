@@ -7,7 +7,6 @@
  "complexity:lms/lms/bulk_enrollment.py:_parse_member_values": 1,
  "complexity:lms/lms/dashboard/batch.py:_batch_filter_condition": 1,
  "complexity:lms/lms/dashboard/course.py:_stage_condition": 1,
- "complexity:lms/lms/doctype/course_lesson/course_lesson.py:_save_progress": 1,
  "complexity:lms/lms/doctype/course_lesson/course_lesson.py:get_lesson_quizzes": 1,
  "complexity:lms/lms/doctype/lms_question/lms_question.py:serve_question_resource": 1,
  "complexity:lms/lms/doctype/lms_quiz/lms_quiz.py:get_question_bank": 1,

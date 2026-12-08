@@ -248,10 +248,36 @@ describe('a quiz or assignment submit on an enforced-video lesson', () => {
 
 	it('completes the lesson once the video has ended', async () => {
 		const player = await openLesson(1)
+		player.currentTime = 100
 		player.emit('ended')
+		await flushPromises()
 		expect(findResource(SAVE_PROGRESS).submit).toHaveBeenCalled()
 		markLessonProgress()
 		expect(markCalls()).toHaveLength(1)
+	})
+
+	it('records the watch time before it completes the lesson', async () => {
+		const player = await openLesson(1)
+		const submit = findResource(SAVE_PROGRESS).submit
+		const order: string[] = []
+		callMock.mockImplementation((method: unknown) => {
+			order.push(String(method).split('.').pop() as string)
+			return Promise.resolve()
+		})
+		submit.mockImplementation(() => order.push('save_progress'))
+		player.currentTime = 100
+		player.emit('ended')
+		await flushPromises()
+		expect(order.indexOf('track_video_watch_duration')).toBeLessThan(
+			order.indexOf('save_progress')
+		)
+		expect(callMock).toHaveBeenCalledWith(
+			expect.stringContaining('track_video_watch_duration'),
+			{
+				lesson: 'L1',
+				videos: [expect.objectContaining({ watch_time: 100, duration: 100 })],
+			}
+		)
 	})
 
 	it('completes the lesson straight away when video is not enforced', async () => {
@@ -281,6 +307,7 @@ describe('an enforced video resumed at its end', () => {
 		}
 		await flushPromises()
 		player.emit('ready')
+		await flushPromises()
 		return findResource(SAVE_PROGRESS).submit
 	}
 
@@ -300,6 +327,7 @@ describe('an enforced video resumed at its end', () => {
 		player.duration = 100
 		player.emit('timeupdate')
 		player.emit('timeupdate')
+		await flushPromises()
 		expect(submit).toHaveBeenCalledTimes(1)
 	})
 })
@@ -373,6 +401,7 @@ describe('a Bunny Stream lesson', () => {
 				source: iframe.contentWindow,
 			})
 		)
+		await flushPromises()
 		expect(findResource(SAVE_PROGRESS).submit).toHaveBeenCalled()
 	})
 })

@@ -5,8 +5,8 @@ import frappe
 import frappe.client
 
 from lms.lms.access.course import course_record_query_conditions
-from lms.lms.api import track_new_watch_time
 from lms.lms.doctype.lms_course_review.lms_course_review import get_own_review, save_review
+from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import record_watch_time
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -97,7 +97,7 @@ class TestCourseRecordScope(BaseTestUtils):
 		original = frappe.session.user
 		frappe.set_user(member)
 		try:
-			track_new_watch_time(lesson, {"source": source, "watch_time": watch_time})
+			record_watch_time(lesson, member, {"source": source, "watch_time": watch_time})
 			return frappe.get_last_doc("LMS Video Watch Duration", {"member": member, "lesson": lesson})
 		finally:
 			frappe.set_user(original)
@@ -207,10 +207,10 @@ class TestCourseRecordScope(BaseTestUtils):
 				self.assertIn(name, self._listed(doctype))
 
 	def test_the_learner_still_records_their_own_watch_time(self):
-		"""LMS Student holds no create DocPerm, so track_new_watch_time inserts the
+		"""LMS Student holds no create DocPerm, so record_watch_time inserts the
 		caller's own row past it."""
 		self._as(self.learner.name)
-		track_new_watch_time(self.lesson.name, {"source": "Vimeo", "watch_time": "11"})
+		record_watch_time(self.lesson.name, self.learner.name, {"source": "Vimeo", "watch_time": "11"})
 		self._as("Administrator")
 		self.assertTrue(
 			frappe.db.exists(

@@ -36,7 +36,6 @@ from lms.lms.access.assessment import assessment_has_permission, assessment_quer
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
-	video_holds_completion,
 )
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.doctype.lms_question.lms_question import (
@@ -857,9 +856,6 @@ def save_progress_after_quiz(quiz_details: dict):
 
 	course = get_lesson_course(quiz_details.lesson)
 	if not course or quiz_details.lesson in get_locked_lessons(course):
-		return
-	# The lesson page completes it once the video ends.
-	if video_holds_completion(quiz_details.lesson):
 		return
 
 	save_progress(quiz_details.lesson, course)

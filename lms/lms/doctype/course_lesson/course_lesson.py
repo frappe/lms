@@ -13,9 +13,8 @@ from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.query_builder.functions import Count, Locate
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_to_date, cint, now_datetime
+from frappe.utils import add_to_date, cint, flt, now_datetime
 from frappe.utils.response import send_private_file
-from frappe.utils.telemetry import capture
 from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import can_author_assessment, unplaceable_assessments
@@ -23,10 +22,10 @@ from lms.lms.access.course import can_author_course, courses_authored_by_each, r
 from lms.lms.access.lesson import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
-	get_locked_lessons,
 	get_locked_lessons_of,
 )
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
+	LMSEnrollment,
 	batched_enrollment_updates,
 	update_enrollment,
 )
@@ -41,7 +40,6 @@ from lms.lms.utils import (
 	get_editorjs_blocks,
 	get_ordered_lesson_rows,
 	guest_access_allowed,
-	is_demo_course,
 	recalculate_course_progress,
 	sanitize_editorjs,
 	update_lesson_count,
@@ -629,159 +627,62 @@ def submission_meets_rule(doctype: str, filters: dict, rule: str) -> bool:
 
 
 @frappe.whitelist(methods=["POST"])
-def save_progress(lesson: str, course: str | None = None, scorm_details: dict = None):
-	"""
-	Note: Pass the argument scorm_details as a dict if it is SCORM related save_progress
-	"""
+def save_progress(lesson: str, course: str | None = None) -> float:
+	"""Complete `lesson` for the caller once its quizzes, assignments, exercises and enforced
+	video are done. Returns the caller's course progress, 0 when not enrolled."""
+	# The completion writes the enrollment twice (progress recount, current_lesson): one on_update.
+	with batched_enrollment_updates():
+		enrollment = get_own_enrollment(lesson, course)
+		return enrollment.complete_lesson(lesson) if enrollment else 0
+
+
+@frappe.whitelist(methods=["POST"])
+def save_scorm_progress(lesson: str, is_complete: bool, scorm_content: str | None = None) -> float:
+	"""Keep the caller's place in a SCORM lesson, or complete it once the package reports
+	completion. Returns the caller's course progress, 0 when not enrolled."""
+	with batched_enrollment_updates():
+		enrollment = get_own_enrollment(lesson)
+		return enrollment.save_scorm_progress(lesson, is_complete, scorm_content) if enrollment else 0
+
+
+def get_own_enrollment(lesson: str, course: str | None = None) -> LMSEnrollment | None:
+	"""The caller's enrollment in the lesson's own course, locked, so their completions run in
+	turn and each recount sees the lessons the earlier ones recorded. `course`, when passed,
+	must be that course."""
 	if not isinstance(lesson, str) or not isinstance(course, str | None):
 		frappe.throw(_("Lesson and course must be strings."))
-
-	# Enrollment and the lock are checked against the course the progress row is filed
-	# under, which is the lesson's own. `course` is kept for existing callers.
 	lesson_course = get_lesson_course(lesson)
 	if not lesson_course:
 		frappe.throw(_("Invalid lesson."))
 	if course and course != lesson_course:
 		frappe.throw(_("This lesson does not belong to the course."))
-	course = lesson_course
+	name = frappe.db.get_value(
+		"LMS Enrollment", {"course": lesson_course, "member": frappe.session.user}, "name", for_update=True
+	)
+	return frappe.get_doc("LMS Enrollment", name) if name else None
 
-	if scorm_details and not is_scorm_lesson(lesson):
-		frappe.throw(_("This lesson does not play a SCORM package."), frappe.PermissionError)
 
-	# The completion path writes the enrollment twice: LMS Course Progress.on_update
-	# recalculates progress, then this advances current_lesson. Batch them so the
-	# request emits a single on_update, as the pre-regression .save() did.
-	with batched_enrollment_updates():
-		return _save_progress(lesson, course, scorm_details)
+def can_complete_lesson(lesson: str, member: str) -> bool:
+	"""The lesson's quizzes, assignments, exercises and enforced video are done."""
+	return lesson_requirements_met(lesson, member, get_completion_rules()) and not video_holds_completion(
+		lesson, member
+	)
 
 
 def is_scorm_lesson(lesson: str) -> bool:
-	"""Whether the SCORM player plays this lesson. A chapter switched to SCORM keeps its
-	other lessons, and those still complete by their own rules."""
-	# course_chapter imports this module.
-	from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
-
-	chapter, is_scorm_package = frappe.db.get_value(
-		"Course Lesson", lesson, ["chapter", "chapter.is_scorm_package"]
-	)
-	return bool(is_scorm_package) and get_scorm_lesson(chapter) == lesson
-
-
-def _save_progress(lesson: str, course: str, scorm_details: dict = None):
-	# Locked first, so completions for one enrollment run one after the other and the
-	# recount below sees the lessons the earlier ones recorded.
-	membership = frappe.db.get_value(
-		"LMS Enrollment", {"course": course, "member": frappe.session.user}, "name", for_update=True
-	)
-	if not membership:
-		return 0
-
-	# On a sequential course this endpoint writes the gate's own unlock state, so an
-	# enrolled student could otherwise complete every lesson name the outline publishes
-	# and open the whole course. The lesson a student is legitimately on is the first
-	# incomplete one, which is never locked, so the normal path never reaches this.
-	if lesson in get_locked_lessons(course):
-		frappe.throw(
-			_("Complete the previous lesson before marking this one as done."),
-			frappe.PermissionError,
-		)
-
-	progress_already_exists = frappe.db.exists(
-		"LMS Course Progress", {"lesson": lesson, "member": frappe.session.user}
-	)
-	lesson_already_completed = frappe.db.exists(
-		"LMS Course Progress",
-		{"lesson": lesson, "member": frappe.session.user, "status": "Complete"},
-	)
-
-	requirements_met = lesson_requirements_met(lesson, frappe.session.user, get_completion_rules())
-
-	if scorm_details:
-		scorm_details = frappe._dict(**scorm_details)
-		scorm_details.is_complete = cint(scorm_details.is_complete)
-
-	if not progress_already_exists and requirements_met and not scorm_details:
-		try:
-			frappe.get_doc(
-				{
-					"doctype": "LMS Course Progress",
-					"lesson": lesson,
-					"status": "Complete",
-					"member": frappe.session.user,
-				}
-			).save(ignore_permissions=True)
-		except frappe.UniqueValidationError:
-			# concurrent request created the progress doc
-			pass
-	elif scorm_details and not lesson_already_completed and not progress_already_exists:
-		# Create new SCORM progress
-		try:
-			frappe.get_doc(
-				{
-					"doctype": "LMS Course Progress",
-					"lesson": lesson,
-					"status": "Complete" if scorm_details.is_complete else "Partially Complete",
-					"member": frappe.session.user,
-					"scorm_content": "" if scorm_details.is_complete else scorm_details.scorm_content,
-				}
-			).save(ignore_permissions=True)
-		except frappe.UniqueValidationError:
-			pass
-	elif scorm_details and not lesson_already_completed and progress_already_exists:
-		# Update Existing SCORM Progress
-		frappe.db.set_value(
-			"LMS Course Progress",
-			progress_already_exists,
-			{
-				"lesson": lesson,
-				"status": "Complete" if scorm_details.is_complete else "Partially Complete",
-				"member": frappe.session.user,
-				"scorm_content": "" if scorm_details.is_complete else scorm_details.scorm_content,
-			},
-		)
-	next_lesson = None
-	if (not progress_already_exists and requirements_met and not scorm_details) or (
-		scorm_details and scorm_details.is_complete and not lesson_already_completed
-	):
-		next_lesson = get_next_lesson(course, lesson)
-
-	progress = get_course_progress(course, for_update=True)
-	if not is_demo_course(course):
-		capture("course_progress", "lms")
-
-	# Completing the lesson advances the pointer; otherwise it parks on the one opened.
-	# Both fields go through update_enrollment() in one write. The raw set_values this
-	# replaces fired no on_update, which is the webhook regression being fixed.
-	update_enrollment(membership, {"current_lesson": next_lesson or lesson, "progress": progress})
-
-	# Addressed to the member who completed the lesson, not the whole website room.
-	# Everything in this payload is theirs alone — `progress` is their course progress,
-	# which every other viewer of the course was assigning to their own progress bar —
-	# and it is the signal their outline reloads on, so a site-wide room made one
-	# student's completion refetch the outline in every concurrent viewer's browser.
-	frappe.publish_realtime(
-		event="update_lesson_progress",
-		user=frappe.session.user,
-		message={"course": course, "lesson": lesson, "progress": progress},
-		after_commit=True,
-	)
-
-	return progress
+	chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
+	return bool(chapter and frappe.db.get_value("Course Chapter", chapter, "is_scorm_package"))
 
 
 def complete_lessons_after_grading(member: str, assessment_type: str, assessment_name: str):
 	"""Complete each lesson a new grade was the last thing holding back, since the learner
-	is not on the page to ask. A lesson with an enforced video waits for their next visit:
-	only the browser sees the video."""
+	is not on the page to ask."""
 	# Progress is recorded for the session user unless a privileged role writes it.
 	if not PRIVILEGED_ROLES & set(frappe.get_roles()):
 		return
-	rules = get_completion_rules()
 	for lesson in _student_placements(assessment_type, assessment_name):
-		if video_holds_completion(lesson):
-			continue
 		course = get_lesson_course(lesson)
-		if course and _can_complete_for(course, lesson, member, rules):
+		if course and _can_complete_for(course, lesson, member):
 			_record_graded_completion(course, lesson, member)
 
 
@@ -809,12 +710,12 @@ def _student_placements(assessment_type: str, assessment_name: str) -> list[str]
 	return lessons
 
 
-def _can_complete_for(course: str, lesson: str, member: str, rules: dict) -> bool:
+def _can_complete_for(course: str, lesson: str, member: str) -> bool:
 	if not frappe.db.exists("LMS Enrollment", {"course": course, "member": member}):
 		return False
 	if frappe.db.exists("LMS Course Progress", {"lesson": lesson, "member": member}):
 		return False
-	return not is_lesson_locked_for(course, lesson, member) and lesson_requirements_met(lesson, member, rules)
+	return not is_lesson_locked_for(course, lesson, member) and can_complete_lesson(lesson, member)
 
 
 def _record_graded_completion(course: str, lesson: str, member: str):
@@ -840,13 +741,19 @@ def _record_graded_completion(course: str, lesson: str, member: str):
 	)
 
 
-def video_holds_completion(lesson: str) -> bool:
-	"""Only the browser sees an enforced video end, so a server-side write leaves the
-	lesson for the learner's own visit to complete."""
-	return bool(
-		cint(frappe.get_cached_value("LMS Settings", None, "enforce_video_completion"))
-		and lesson_has_video(lesson)
+def video_holds_completion(lesson: str, member: str) -> bool:
+	"""With enforce_video_completion, a lesson with a video waits until the member's player
+	recorded a watch time at the end of one of its videos."""
+	if not cint(frappe.get_cached_value("LMS Settings", None, "enforce_video_completion")):
+		return False
+	if not lesson_has_video(lesson):
+		return False
+	# shortcut: watch time and duration are what the browser reports, so this stops a bare
+	# completion call, not a forged watch report; a server-known video length would close that.
+	watched = frappe.get_all(
+		"LMS Video Watch Duration", {"lesson": lesson, "member": member}, ["watch_time", "duration"]
 	)
+	return not any(row.duration and flt(row.watch_time) >= row.duration - 1 for row in watched)
 
 
 VIDEO_FILE_TYPES = {"mp4", "webm", "ogg", "mov"}

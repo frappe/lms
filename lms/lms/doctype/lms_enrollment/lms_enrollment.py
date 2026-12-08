@@ -9,6 +9,7 @@ from frappe.database.database import savepoint
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.utils import ceil
+from frappe.utils.telemetry import capture
 
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.locking import locked_count
@@ -106,13 +107,6 @@ class LMSEnrollment(Document):
 		frappe.throw(_("Student is already enrolled in this course."), AlreadyEnrolledError)
 
 	def validate_course_enrollment_eligibility(self):
-		course_details = frappe.db.get_value(
-			"LMS Course",
-			self.course,
-			["published", "disable_self_learning", "paid_course", "paid_certificate"],
-			as_dict=True,
-		)
-
 		# A batch's learners take its courses through the batch, so its own checks
 		# (seats, payment) stand in for these, self-learning included.
 		if self.enrollment_from_batch:
@@ -127,30 +121,123 @@ class LMSEnrollment(Document):
 			):
 				return
 
-		managed = self.managed_by_caller()
-		if course_details.disable_self_learning and not managed:
+		if not self.managed_by_caller():
+			self.validate_open_to_learners()
+
+	def validate_open_to_learners(self):
+		course = frappe.db.get_value(
+			"LMS Course",
+			self.course,
+			["published", "upcoming", "disable_self_learning", "paid_course"],
+			as_dict=True,
+		)
+		if course.disable_self_learning:
 			frappe.throw(
 				_(
 					"You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 				)
 			)
 
-		if not course_details.published and not managed:
+		if not course.published:
 			frappe.throw(_("You cannot enroll in an unpublished course."))
 
-		if course_details.paid_course and not managed:
-			payment = frappe.db.exists(
-				"LMS Payment",
-				{
-					"payment_for_document_type": "LMS Course",
-					"payment_for_document": self.course,
-					"member": self.member,
-					"payment_received": True,
-				},
+		# A paid enrollment is let in: the learner has paid by now.
+		if course.upcoming and not self.flags.via_payment:
+			frappe.throw(_("This course is not open for enrollment yet."))
+
+		if course.paid_course and not frappe.db.exists(
+			"LMS Payment",
+			{
+				"payment_for_document_type": "LMS Course",
+				"payment_for_document": self.course,
+				"member": self.member,
+				"payment_received": True,
+				"payment_for_certificate": 0,
+			},
+		):
+			frappe.throw(_("You need to complete the payment for this course before enrolling."))
+
+	def complete_lesson(self, lesson: str) -> float:
+		"""Complete `lesson` once its quizzes, assignments, exercises and enforced video are
+		done. Returns the course progress. Acts for the session user, who is the member."""
+		from lms.lms.doctype.course_lesson.course_lesson import can_complete_lesson
+
+		self.check_lesson_open(lesson)
+		has_progress = frappe.db.exists("LMS Course Progress", {"lesson": lesson, "member": self.member})
+		completed = not has_progress and can_complete_lesson(lesson, self.member)
+		if completed:
+			self.add_progress(lesson, "Complete")
+		return self.update_progress(lesson, completed)
+
+	def save_scorm_progress(self, lesson: str, is_complete: bool, scorm_content: str | None) -> float:
+		"""Keep the member's place in a SCORM lesson, or complete it once the package reports
+		completion and the lesson's requirements are met. Returns the course progress."""
+		from lms.lms.doctype.course_lesson.course_lesson import can_complete_lesson, is_scorm_lesson
+
+		if not is_scorm_lesson(lesson):
+			frappe.throw(_("This lesson is not a SCORM package."))
+		self.check_lesson_open(lesson)
+		row = frappe.db.get_value(
+			"LMS Course Progress", {"lesson": lesson, "member": self.member}, ["name", "status"], as_dict=True
+		)
+		if row and row.status == "Complete":
+			return self.update_progress(lesson, completed=False)
+		completed = bool(is_complete) and can_complete_lesson(lesson, self.member)
+		status = "Complete" if completed else "Partially Complete"
+		scorm_content = "" if completed else scorm_content
+		if row:
+			frappe.db.set_value(
+				"LMS Course Progress", row.name, {"status": status, "scorm_content": scorm_content}
+			)
+		else:
+			self.add_progress(lesson, status, scorm_content)
+		return self.update_progress(lesson, completed)
+
+	def check_lesson_open(self, lesson: str) -> None:
+		"""A sequential course's gate is unlocked by these writes, so a locked lesson is refused
+		here; the lesson a learner is on is the first incomplete one, never locked."""
+		from lms.lms.access.lesson import get_locked_lessons
+
+		if lesson in get_locked_lessons(self.course):
+			frappe.throw(
+				_("Complete the previous lesson before marking this one as done."),
+				frappe.PermissionError,
 			)
 
-			if not payment:
-				frappe.throw(_("You need to complete the payment for this course before enrolling."))
+	def add_progress(self, lesson: str, status: str, scorm_content: str | None = None) -> None:
+		progress = frappe.get_doc(
+			{
+				"doctype": "LMS Course Progress",
+				"lesson": lesson,
+				"member": self.member,
+				"status": status,
+				"scorm_content": scorm_content,
+			}
+		)
+		try:
+			# nosemgrep: lms-unjustified-ignore-permissions - the member's own progress, after the lock, gate and requirement checks
+			progress.insert(ignore_permissions=True)
+		except frappe.UniqueValidationError:
+			pass  # a concurrent request recorded it
+
+	def update_progress(self, lesson: str, completed: bool) -> float:
+		"""Recount the progress and point current_lesson at the next lesson once this one is
+		completed, otherwise at this one."""
+		from lms.lms.doctype.course_lesson.course_lesson import get_next_lesson
+		from lms.lms.utils import get_course_progress, is_demo_course
+
+		next_lesson = get_next_lesson(self.course, lesson) if completed else None
+		progress = get_course_progress(self.course, self.member, for_update=True)
+		if not is_demo_course(self.course):
+			capture("course_progress", "lms")
+		update_enrollment(self.name, {"current_lesson": next_lesson or lesson, "progress": progress})
+		frappe.publish_realtime(
+			event="update_lesson_progress",
+			user=self.member,
+			message={"course": self.course, "lesson": lesson, "progress": progress},
+			after_commit=True,
+		)
+		return progress
 
 
 # What an AI course records about a learner: written by the server as they learn, never by them.

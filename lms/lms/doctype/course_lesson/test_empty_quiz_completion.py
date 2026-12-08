@@ -1,6 +1,7 @@
 import frappe
 
 from lms.lms.doctype.course_lesson import course_lesson
+from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -19,9 +20,9 @@ class TestEmptyQuizCompletion(BaseTestUtils):
 		cls._create_chapter_reference(cls.course.name, cls.chapter.name)
 		cls._create_enrollment(cls.student.email, cls.course.name)
 
-		original_capture = course_lesson.capture
-		course_lesson.capture = lambda *a, **k: None
-		cls.addClassCleanup(setattr, course_lesson, "capture", original_capture)
+		original_capture = lms_enrollment.capture
+		lms_enrollment.capture = lambda *a, **k: None
+		cls.addClassCleanup(setattr, lms_enrollment, "capture", original_capture)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

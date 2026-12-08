@@ -6,6 +6,7 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 	get_programming_exercise_progress,
 	get_quiz_progress,
 )
+from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_quiz.lms_quiz import save_progress_after_quiz
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -173,9 +174,9 @@ class TestGradingCompletesTheLesson(CompletionFixtures):
 			{"content": None, "body": "A markdown lesson.", "quiz_id": cls.legacy_quiz},
 		)
 
-		original_capture = course_lesson.capture
-		course_lesson.capture = lambda *a, **k: None
-		cls.addClassCleanup(setattr, course_lesson, "capture", original_capture)
+		original_capture = lms_enrollment.capture
+		lms_enrollment.capture = lambda *a, **k: None
+		cls.addClassCleanup(setattr, lms_enrollment, "capture", original_capture)
 
 	def setUp(self):
 		super().setUp()

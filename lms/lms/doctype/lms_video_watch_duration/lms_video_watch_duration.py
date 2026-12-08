@@ -1,10 +1,16 @@
 # Copyright (c) 2025, Frappe and contributors
 # For license information, please see license.txt
 
+import math
+
 import frappe
+from frappe import _
 from frappe.model.document import Document
+from frappe.utils import flt
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
+from lms.lms.access.lesson import can_access_lesson
+from lms.lms.doctype.course_lesson.course_lesson import get_lesson_course
 
 
 class LMSVideoWatchDuration(Document):
@@ -18,6 +24,7 @@ class LMSVideoWatchDuration(Document):
 
 		chapter: DF.Link | None
 		course: DF.Link | None
+		duration: DF.Float
 		lesson: DF.Link
 		member: DF.Link
 		member_image: DF.AttachImage | None
@@ -28,6 +35,53 @@ class LMSVideoWatchDuration(Document):
 	# end: auto-generated types
 
 	pass
+
+
+@frappe.whitelist(methods=["POST"])
+def track_video_watch_duration(lesson: str, videos: list[dict]) -> None:
+	"""Record how far the caller, enrolled in the lesson's course, has watched each video of
+	`lesson`. Each video is {source, watch_time, duration}, in seconds; recorded times only grow."""
+	if not can_access_lesson(lesson):
+		frappe.throw(_("You do not have access to this lesson."), frappe.PermissionError)
+	member = frappe.session.user
+	# Locked first, so two ticks for one learner run in turn and the second finds the first's row.
+	enrollment = frappe.db.get_value(
+		"LMS Enrollment", {"course": get_lesson_course(lesson), "member": member}, "name", for_update=True
+	)
+	if not enrollment:
+		return
+	for video in videos:
+		record_watch_time(lesson, member, video)
+
+
+def record_watch_time(lesson: str, member: str, video: dict) -> None:
+	watch_time, duration = _seconds(video.get("watch_time")), _seconds(video.get("duration") or 0)
+	filters = {"lesson": lesson, "member": member, "source": video.get("source")}
+	row = frappe.db.get_value(
+		"LMS Video Watch Duration", filters, ["name", "watch_time", "duration"], as_dict=True, for_update=True
+	)
+	if not row:
+		doc = frappe.get_doc(
+			{"doctype": "LMS Video Watch Duration", **filters, "watch_time": watch_time, "duration": duration}
+		)
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own row, after the lesson and enrollment checks above
+		doc.insert(ignore_permissions=True)
+		return
+	# A player reports no duration before it loads, so 0 keeps the stored one.
+	values = {"watch_time": max(watch_time, flt(row.watch_time)), "duration": duration or row.duration}
+	if values != {"watch_time": flt(row.watch_time), "duration": row.duration}:
+		frappe.db.set_value("LMS Video Watch Duration", row.name, values)
+
+
+def _seconds(value) -> float:
+	"""A finite, non-negative number of seconds."""
+	try:
+		seconds = float(value)
+	except (TypeError, ValueError):
+		seconds = -1.0
+	if not math.isfinite(seconds) or seconds < 0:
+		frappe.throw(_("Watch time and duration must be a number of seconds."))
+	return seconds
 
 
 def on_doctype_update():

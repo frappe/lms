@@ -16,7 +16,8 @@
   "section_break_fywc",
   "source",
   "column_break_uuyv",
-  "watch_time"
+  "watch_time",
+  "duration"
  ],
  "fields": [
   {
@@ -99,12 +100,18 @@
    "in_list_view": 1,
    "label": "Watch Time",
    "reqd": 1
+  },
+  {
+   "description": "Length of the video in seconds, as the learner's player reported it.",
+   "fieldname": "duration",
+   "fieldtype": "Float",
+   "label": "Duration"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 13:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Video Watch Duration",

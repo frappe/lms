@@ -4,7 +4,6 @@ import {
 	resolveDwellSeconds,
 	isVideoComplete,
 	shouldStartDwellTimer,
-	shouldAttachVideoFallback,
 } from '@/utils/lessonProgress'
 
 describe('resolveDwellSeconds', () => {
@@ -96,35 +95,6 @@ describe('shouldStartDwellTimer', () => {
 		)
 		expect(shouldStartDwellTimer({ hasVideo: true, enforceVideo: 1 })).toBe(
 			false
-		)
-	})
-})
-
-describe('shouldAttachVideoFallback', () => {
-	it('does not attach without a video', () => {
-		expect(
-			shouldAttachVideoFallback({ hasVideo: false, enforceVideo: false })
-		).toBe(false)
-		expect(
-			shouldAttachVideoFallback({ hasVideo: false, enforceVideo: true })
-		).toBe(false)
-	})
-
-	it('does not attach when enforcement is off (no recovery needed)', () => {
-		expect(
-			shouldAttachVideoFallback({ hasVideo: true, enforceVideo: false })
-		).toBe(false)
-		expect(shouldAttachVideoFallback({ hasVideo: true, enforceVideo: 0 })).toBe(
-			false
-		)
-	})
-
-	it('attaches only when both flags are true', () => {
-		expect(
-			shouldAttachVideoFallback({ hasVideo: true, enforceVideo: true })
-		).toBe(true)
-		expect(shouldAttachVideoFallback({ hasVideo: true, enforceVideo: 1 })).toBe(
-			true
 		)
 	})
 })

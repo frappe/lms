@@ -49,6 +49,12 @@
 						class="w-full"
 					/>
 				</div>
+				<Alert
+					v-else-if="course.data?.upcoming && actsAsLearner"
+					class="mb-4"
+					:icon="false"
+					:description="__('This course is not open for enrollment yet')"
+				/>
 				<Button
 					v-else-if="course.data?.paid_course && actsAsLearner"
 					variant="solid"

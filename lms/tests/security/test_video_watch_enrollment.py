@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.api import track_video_watch_duration
+from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
 from lms.lms.test_helpers import BaseTestUtils
 
 

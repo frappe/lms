@@ -253,11 +253,10 @@ const saveDataToLMS = (key, value) => {
 	}
 }
 
-const saveProgress = (scormDetails = null) => {
-	call('lms.lms.doctype.course_lesson.course_lesson.save_progress', {
+const saveProgress = (scormDetails) => {
+	call('lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress', {
 		lesson: playback.data?.lesson,
-		course: props.courseName,
-		scorm_details: scormDetails,
+		...scormDetails,
 	})
 }
 

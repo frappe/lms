@@ -3,6 +3,7 @@ import frappe
 from lms.lms.api import update_lesson_index
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.course_lesson.course_lesson import save_progress
+from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_quiz.lms_quiz import save_progress_after_quiz
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -13,9 +14,9 @@ class TestProgressCourseFromLesson(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		original_capture = course_lesson.capture
-		course_lesson.capture = lambda *a, **k: None
-		cls.addClassCleanup(setattr, course_lesson, "capture", original_capture)
+		original_capture = lms_enrollment.capture
+		lms_enrollment.capture = lambda *a, **k: None
+		cls.addClassCleanup(setattr, lms_enrollment, "capture", original_capture)
 
 		hash = frappe.generate_hash(length=6)
 		cls.author = cls._create_user(
@@ -60,12 +61,6 @@ class TestProgressCourseFromLesson(BaseTestUtils):
 		locked = self.lessons_b[1].name
 		with self.assertRaises(frappe.ValidationError):
 			self._as_student(locked, self.course_a.name)
-		self.assertEqual(self._progress_rows(locked), 0)
-
-	def test_scorm_progress_is_refused_through_another_course(self):
-		locked = self.lessons_b[1].name
-		with self.assertRaises(frappe.ValidationError):
-			self._as_student(locked, self.course_a.name, {"is_complete": True, "scorm_content": ""})
 		self.assertEqual(self._progress_rows(locked), 0)
 
 	def test_the_sequential_lock_of_the_lessons_course_applies(self):

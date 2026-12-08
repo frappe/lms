@@ -3043,52 +3043,6 @@ def update_test_cases(test_cases: list, submission: str):
 		test_case.insert(ignore_permissions=True)
 
 
-@frappe.whitelist(methods=["POST"])
-def track_video_watch_duration(lesson: str, videos: list):
-	"""
-	Track the watch duration of videos in a lesson.
-	"""
-	from lms.lms.access.lesson import can_access_lesson
-
-	if not isinstance(lesson, str):
-		frappe.throw(_("Lesson must be a string."))
-
-	if not can_access_lesson(lesson):
-		frappe.throw(_("You do not have access to this lesson."), frappe.PermissionError)
-
-	if not isinstance(videos, list):
-		videos = json.loads(videos)
-
-	for video in videos:
-		filters = {
-			"lesson": lesson,
-			"source": video.get("source"),
-			"member": frappe.session.user,
-		}
-		existing_record = frappe.db.get_value(
-			"LMS Video Watch Duration", filters, ["name", "watch_time"], as_dict=True
-		)
-		if existing_record and flt(existing_record.watch_time) < flt(video.get("watch_time")):
-			frappe.db.set_value(
-				"LMS Video Watch Duration",
-				filters,
-				"watch_time",
-				video.get("watch_time"),
-			)
-		elif not existing_record:
-			track_new_watch_time(lesson, video)
-
-
-def track_new_watch_time(lesson: str, video: dict):
-	doc = frappe.new_doc("LMS Video Watch Duration")
-	doc.lesson = lesson
-	doc.source = video.get("source")
-	doc.watch_time = video.get("watch_time")
-	doc.member = frappe.session.user
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own row, after track_video_watch_duration's lesson check
-	doc.save(ignore_permissions=True)
-
-
 BUNDLED_PWA_ICONS = [
 	{
 		"src": f"/assets/lms/frontend/manifest/manifest-icon-{size}.maskable.png",
