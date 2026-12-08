@@ -1,6 +1,6 @@
 <template>
 	<label
-		class="relative flex w-full min-w-0 flex-col gap-2.5 rounded-7 border px-4 py-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--outline-gray-3)]"
+		class="relative flex w-full min-w-0 flex-col gap-2.5 rounded-7 border px-4 py-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--outline-gray-3)]"
 		:class="rowClass"
 	>
 		<span class="flex min-w-0 items-center gap-3.5">
