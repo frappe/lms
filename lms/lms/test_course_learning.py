@@ -219,6 +219,16 @@ class TestCourseLearning(BaseTestUtils):
 		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
 		self.assertEqual(len(kept), 2)
 
+	# Guards "I got no raise" dropped as a retelling of "I got a raise".
+	def test_a_story_and_its_opposite_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "I got a raise this year.")
+		situations.remember(evidence, "I got no raise this year.")
+		situations.remember(evidence, "My manager approved my leave request for the holidays.")
+		situations.remember(evidence, "My manager never approved my leave request for the holidays.")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 4)
+
 	def test_a_story_in_another_script_told_twice_is_kept_once(self):
 		evidence = self._lumi_evidence()
 		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")

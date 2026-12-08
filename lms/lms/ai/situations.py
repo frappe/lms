@@ -22,6 +22,8 @@ def recall(assignment: Document) -> list[str]:
 
 # Two situations that share this much of their wording tell the same story.
 SAME_STORY = 0.8
+# One of these turns a story into its opposite, however much of the wording is shared.
+NEGATION = re.compile(r"\b(?:no|not|never|none|nobody|nothing|nor|neither|without|cannot)\b|n't\b")
 
 
 def _same(a: str, b: str) -> bool:
@@ -32,7 +34,13 @@ def _same(a: str, b: str) -> bool:
 	words_a, words_b = _words(a), _words(b)
 	if not words_a or not words_b:
 		return a.casefold() == b.casefold()
+	if _negations(a) != _negations(b):
+		return False
 	return len(words_a & words_b) / len(words_a | words_b) >= SAME_STORY
+
+
+def _negations(text: str) -> int:
+	return len(NEGATION.findall(text.casefold()))
 
 
 def _words(text: str) -> set[str]:
