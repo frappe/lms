@@ -61,6 +61,9 @@ test.describe("Course Creation", () => {
 		// edited in place, saved once with Save.
 		const main = page.getByRole("main");
 		await main.getByRole("textbox", { name: "Course title" }).fill(courseTitle);
+		// A new course first asks how to build it; writing it yourself opens the course page.
+		await main.getByRole("button", { name: /Write it yourself/ }).click();
+		await expect(main.getByRole("textbox", { name: "Course title" })).toHaveValue(courseTitle);
 		await addCategory(page);
 
 		// The page pre-fills the signed-in user as instructor; the course does

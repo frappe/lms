@@ -73,7 +73,7 @@ async function createOutline(
  */
 export function useCourseDraft(
 	instructor: string | null,
-	onCreated: (name: string) => void,
+	onCreated?: (name: string) => void,
 	/** The primary currency a new course is priced in. */
 	currency?: string
 ): CourseDraft {

@@ -4,10 +4,8 @@ import { getCurrentInstance, inject } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
 import { resourceErrorMessage } from '@/utils/resource'
-import { seesOnboarding } from '@/utils/onboarding'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 
 interface DialogAction {
@@ -42,7 +40,6 @@ export function useCourseActions(
 ): CourseActions {
 	const router = useRouter()
 	const { capture } = useTelemetry()
-	const onboarding = useOnboarding('learning')
 	const user = inject<SessionUser>('$user')!
 	const { $dialog } = getCurrentInstance()!.appContext.config
 		.globalProperties as { $dialog: DialogFn }
@@ -60,8 +57,6 @@ export function useCourseActions(
 			capture(published ? 'course_published' : 'course_unpublished', {
 				course: course.data?.name,
 			})
-			if (published && seesOnboarding(user.data))
-				onboarding?.updateOnboardingStep('publish_first_course')
 			toast.success(
 				published ? __('Course published') : __('Course unpublished')
 			)

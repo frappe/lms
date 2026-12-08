@@ -7,10 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
-const { invite, toast, updateOnboardingStep } = vi.hoisted(() => ({
+const { invite, toast } = vi.hoisted(() => ({
 	invite: vi.fn(),
 	toast: { success: vi.fn() },
-	updateOnboardingStep: vi.fn(),
 }))
 
 vi.mock('frappe-ui', () => ({ toast }))
@@ -23,9 +22,6 @@ vi.mock('@framework/ui/components/SetupFlow/index', () => ({
 }))
 vi.mock('@framework/ui/components/InviteUser/index', () => ({
 	useInviteUser: () => ({ invite }),
-}))
-vi.mock('@framework/ui/components/Onboarding/index', () => ({
-	useOnboarding: () => ({ updateOnboardingStep }),
 }))
 vi.mock('@/utils/basePath', () => ({ getLmsBasePath: () => 'lms' }))
 
@@ -41,7 +37,6 @@ async function mountStep(props: Record<string, unknown> = {}) {
 beforeEach(() => {
 	invite.mockReset()
 	toast.success.mockReset()
-	updateOnboardingStep.mockReset()
 })
 
 describe('SetupInvite', () => {
@@ -71,11 +66,10 @@ describe('SetupInvite', () => {
 		expect(outcome).toEqual({ invited: 1, failed: ['b@example.com'] })
 	})
 
-	it('says how many were invited, ticks the checklist and moves on', async () => {
+	it('says how many were invited and moves on', async () => {
 		const { wrapper, step } = await mountStep()
 		step.vm.$emit('done', { invited: 2, roles: ['LMS Student'] })
 		expect(toast.success).toHaveBeenCalledTimes(1)
-		expect(updateOnboardingStep).toHaveBeenCalledWith('invite_students')
 		expect(wrapper.emitted('done')?.[0]).toEqual([{ invited: 2, roles: ['LMS Student'] }])
 	})
 
@@ -83,7 +77,6 @@ describe('SetupInvite', () => {
 		const { wrapper, step } = await mountStep()
 		step.vm.$emit('done', { invited: 0, roles: ['LMS Student'] })
 		expect(toast.success).not.toHaveBeenCalled()
-		expect(updateOnboardingStep).not.toHaveBeenCalled()
 		expect(wrapper.emitted('done')).toHaveLength(1)
 	})
 })

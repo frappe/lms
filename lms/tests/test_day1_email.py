@@ -12,7 +12,10 @@ from lms.lms.day1_email import SENT_KEY, Day1Email, first_admin, send_day1_email
 from lms.lms.test_helpers import BaseTestUtils
 
 MODULE = "lms.lms.day1_email"
-ON_FC = {"fc_communication_secret": "secret"}
+PROVIDERS = "frappe.integrations.frappe_providers"
+SELF_HOSTED = {"fc_communication_secret": None, "pilot_endpoint": None, "pilot_auth_token": None}
+ON_FC = {**SELF_HOSTED, "fc_communication_secret": "secret"}
+ON_V2 = {**SELF_HOSTED, "pilot_endpoint": "https://bench.example.test", "pilot_auth_token": "token"}
 
 
 def admin_row(hours_old=24, quiet_hours=None, email="day1-admin@example.com"):
@@ -30,6 +33,11 @@ def trial(is_trial=True):
 	return {"plan": {"is_trial_plan": is_trial}}
 
 
+def v2_billing(state="Active"):
+	"""What a v2 site gets for its billing: the trial until the site pays, then none."""
+	return {"plan": {"name": "Starter"}, "trial": {"state": state, "days_left": 6} if state else None}
+
+
 class TestSendDay1Email(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
@@ -38,15 +46,20 @@ class TestSendDay1Email(BaseTestUtils):
 		# not stored no longer clears that cache, so the next test would read it.
 		clear_defaults_cache("__default")
 
-	def run_job(self, admin=None, site_info=None, conf=ON_FC, step=None):
+	def run_job(self, admin=None, site_info=None, conf=ON_FC, step=None, billing=None):
+		"""Each Frappe Cloud answers "on trial" unless told otherwise, so asking the wrong one sends."""
 		admin = admin or admin_row()
 		step = step or {"key": "create_course", "subject": "s", "message": "m", "action": "a", "link": "l"}
 		with (
 			patch.dict(frappe.conf, conf),
 			patch(f"{MODULE}.first_admin", return_value=admin),
 			patch(
-				"frappe.integrations.frappe_providers.frappecloud_billing.current_site_info",
+				f"{PROVIDERS}.frappecloud_billing.current_site_info",
 				return_value=site_info if site_info is not None else trial(),
+			),
+			patch(
+				f"{PROVIDERS}.cloud_settings.get_billing",
+				return_value=billing if billing is not None else v2_billing(),
 			),
 			patch.object(Day1Email, "next_step", return_value=step),
 			patch("frappe.sendmail") as sendmail,
@@ -62,7 +75,30 @@ class TestSendDay1Email(BaseTestUtils):
 		self.run_job().assert_not_called()
 
 	def test_self_hosted_site_is_skipped(self):
-		self.run_job(conf={"fc_communication_secret": None}).assert_not_called()
+		self.run_job(conf=SELF_HOSTED).assert_not_called()
+
+	def test_new_v2_trial_admin_gets_the_email_once(self):
+		sendmail = self.run_job(conf=ON_V2, site_info=trial(False))
+		sendmail.assert_called_once()
+		self.assertEqual(sendmail.call_args.kwargs["recipients"], "day1-admin@example.com")
+		self.run_job(conf=ON_V2).assert_not_called()
+
+	def test_v2_site_without_an_active_trial_is_skipped_and_checked_again_later(self):
+		for billing in (v2_billing(state=None), v2_billing(state="Ended"), {}):
+			with self.subTest(billing=billing):
+				self.run_job(conf=ON_V2, billing=billing).assert_not_called()
+				self.assertFalse(frappe.db.get_default(SENT_KEY))
+
+	def test_failing_v2_call_never_sends(self):
+		with (
+			patch.dict(frappe.conf, ON_V2),
+			patch(f"{MODULE}.first_admin", return_value=admin_row()),
+			patch(f"{PROVIDERS}.cloud_settings.get_billing", side_effect=frappe.ValidationError("no answer")),
+			patch("frappe.sendmail") as sendmail,
+		):
+			send_day1_email()
+		sendmail.assert_not_called()
+		self.assertFalse(frappe.db.get_default(SENT_KEY))
 
 	def test_paying_site_is_skipped_and_checked_again_later(self):
 		self.run_job(site_info=trial(False)).assert_not_called()
@@ -76,10 +112,7 @@ class TestSendDay1Email(BaseTestUtils):
 		with (
 			patch.dict(frappe.conf, ON_FC),
 			patch(f"{MODULE}.first_admin", return_value=admin_row()),
-			patch(
-				"frappe.integrations.frappe_providers.frappecloud_billing.current_site_info",
-				side_effect=Exception("timeout"),
-			),
+			patch(f"{PROVIDERS}.frappecloud_billing.current_site_info", side_effect=Exception("timeout")),
 			patch("frappe.sendmail") as sendmail,
 		):
 			send_day1_email()

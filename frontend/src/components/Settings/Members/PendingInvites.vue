@@ -70,7 +70,6 @@ import { Button, ErrorMessage, FormControl, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { onMounted, ref } from 'vue'
 import { useInviteUser } from '@framework/ui/components/InviteUser/index'
-import { useOnboarding } from '@framework/ui/components/Onboarding/index'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { ROLE_ROWS, memberError } from '@/components/Settings/Members/members'
 import { getLmsBasePath } from '@/utils/basePath'
@@ -86,7 +85,6 @@ const invites = useInviteUser({
 	appName: 'lms',
 	redirectPath: `/${getLmsBasePath()}`,
 })
-const onboarding = useOnboarding('learning')
 
 const emails = ref('')
 const role = ref('LMS Student')
@@ -135,7 +133,6 @@ const report = (result: {
 }) => {
 	if (result.invited_emails.length) {
 		toast.success(__('{0} invited').format(result.invited_emails.length))
-		onboarding?.updateOnboardingStep('invite_students')
 	}
 	const skipped = [
 		[result.pending_invite_emails, __('Already invited: {0}')],

@@ -47,7 +47,12 @@
 				     lands inside the trigger's `truncate` span, which clips a
 				     `display: block` icon mask onto its own line. -->
 				<template v-if="!isMobile || iconTabs" #tab-prefix="{ tab }">
-					<span class="size-4" :class="own(tab.data).icon" />
+					<span
+						class="size-4"
+						:class="own(tab.data).icon"
+						:title="iconTabs ? tabLabel(own(tab.data)) : undefined"
+						aria-hidden="true"
+					/>
 				</template>
 				<template #tab-label="{ tab }">
 					<span :class="iconTabs ? 'sr-only' : 'text-p-base'">{{
@@ -282,6 +287,12 @@ defineExpose({
 
 :deep([role='tab']) {
 	flex-shrink: 0;
+}
+
+/* frappe-ui draws the selected tab's underline 1px below the tab row, which the row's
+   overflow clips; drawn on the row's last pixel instead, it shows which tab is open. */
+:deep([data-slot='tab-indicator']) {
+	--tw-translate-y: 0px;
 }
 
 /* frappe-ui draws inactive tabs in ink-gray-5, under AA's 4.5:1. */

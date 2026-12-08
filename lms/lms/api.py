@@ -115,6 +115,14 @@ from lms.lms.utils import (
 )
 
 
+@frappe.whitelist(methods=["POST"])
+def hide_profile_nudge():
+	"""Stop showing the "Complete your profile" card to the caller."""
+	if frappe.session.user == "Guest":
+		return
+	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
+
+
 @frappe.whitelist()
 def get_user_info():
 	if frappe.session.user == "Guest":
@@ -123,10 +131,22 @@ def get_user_info():
 	user = frappe.db.get_value(
 		"User",
 		frappe.session.user,
-		["name", "email", "enabled", "user_image", "full_name", "user_type", "username", "bio", "headline"],
+		[
+			"name",
+			"email",
+			"enabled",
+			"user_image",
+			"full_name",
+			"user_type",
+			"username",
+			"bio",
+			"headline",
+			"last_login",
+		],
 		as_dict=1,
 	)
 	user["roles"] = frappe.get_roles(user.name)
+	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_instructor = "Course Creator" in user.roles
 	user.is_moderator = "Moderator" in user.roles
 	user.is_evaluator = "Batch Evaluator" in user.roles
@@ -340,7 +360,7 @@ def verify_billing_access(doctype, name, billing_type):
 			access = False
 			message = _("You are already enrolled for this batch.")
 
-		seat_count = frappe.get_cached_value("LMS Batch", name, "seat_count")
+		seat_count = cint(frappe.get_cached_value("LMS Batch", name, "seat_count"))
 		number_of_students = frappe.db.count("LMS Batch Enrollment", batch_learners(name))
 		# No seat count means no limit.
 		if seat_count and seat_count <= number_of_students:
@@ -1311,7 +1331,11 @@ def get_certified_participants(
 	if limit_start is not None:
 		start = cint(limit_start)
 	query = get_certification_query(filters)
-	query = query.orderby("issue_date", order=frappe.qb.desc).offset(start).limit(page_length)
+	# Many members share an issue date; ordering by member too keeps the order, and
+	# so each page, the same on every load.
+	query = (
+		query.orderby("issue_date", order=frappe.qb.desc).orderby("member").offset(start).limit(page_length)
+	)
 	participants = query.run(as_dict=True)
 	for participant in participants:
 		details = get_certified_participant_details(participant.member)
@@ -1322,7 +1346,8 @@ def get_certified_participants(
 
 
 def get_certified_participant_details(member: str):
-	count = frappe.db.count("LMS Certificate", {"member": member})
+	# Only what the list itself shows: an unpublished certificate is not public.
+	count = frappe.db.count("LMS Certificate", {"member": member, "published": 1})
 	details = frappe.db.get_value(
 		"User",
 		member,
@@ -3599,8 +3624,22 @@ def fetch_activity_dates(user: str):
 	all_dates = []
 	for dt in doctypes:
 		all_dates.extend(frappe.get_all(dt, {"member": user}, pluck="creation"))
+	all_dates.extend(_ai_lesson_activity_dates(user))
 
 	return sorted({d.date() if hasattr(d, "date") else d for d in all_dates})
+
+
+def _ai_lesson_activity_dates(user: str) -> list:
+	"""A lesson with Lumi or a role-play is a day of learning before the lesson is complete. One row
+	stands for a lesson and is reused on a retry, so its last touch is the day that counts; the
+	course authors' own student view is not learning."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	staff = frappe.get_all("LMS Enrollment", {"member": user, "member_type": STAFF_MEMBER_TYPE}, pluck="name")
+	filters = {"member": user}
+	if staff:
+		filters["enrollment"] = ["not in", staff]
+	return frappe.get_all("LMS Lesson Evidence", filters, pluck="modified")
 
 
 def calculate_streaks(all_dates: list):
@@ -3978,9 +4017,9 @@ def get_course_to_continue():
 
 
 def site_has_published_course() -> bool:
-	from lms.lms.telemetry import DEMO_COURSE_TITLE
+	from lms.lms.telemetry import own_courses
 
-	return bool(frappe.db.exists("LMS Course", {"published": 1, "title": ["!=", DEMO_COURSE_TITLE]}))
+	return bool(frappe.db.exists("LMS Course", {"published": 1, **own_courses()}))
 
 
 def last_edited_draft(user: str):
@@ -3989,13 +4028,13 @@ def last_edited_draft(user: str):
 
 	Editing a lesson does not touch the course document, so the course's own
 	`modified` alone would point at the wrong draft."""
-	from lms.lms.telemetry import DEMO_COURSE_TITLE
+	from lms.lms.telemetry import demo_course
 
 	drafts = frappe.get_all(
 		"LMS Course",
 		filters=[
 			["published", "=", 0],
-			["title", "!=", DEMO_COURSE_TITLE],
+			["name", "!=", demo_course() or ""],
 			["Course Instructor", "instructor", "=", user],
 		],
 		fields=["name", "title", "modified"],
@@ -4168,7 +4207,7 @@ def get_admin_evals(start: int = 0, limit_page_length: int | str = None):
 		],
 		start=cint(start),
 		limit=resolve_page_length(limit_page_length, default=4),
-		order_by="date asc, name asc",
+		order_by="date asc, start_time asc, name asc",
 	)
 
 	for evaluation in evals:
@@ -4611,25 +4650,9 @@ def get_user_certificates(username: str) -> list:
 @frappe.whitelist(methods=["POST"])
 def clear_demo_data():
 	frappe.only_for("Moderator")
-	quiz_title = "Do you know Frappe Learning?"
-	if frappe.db.exists("LMS Quiz", {"title": quiz_title}):
-		frappe.db.delete("LMS Quiz", {"title": quiz_title})
+	from lms.demo.demo_data import clear_demo_data as clear
 
-	batch = demo_batch()
-	if batch and frappe.db.exists("LMS Batch", batch):
-		delete_batch(batch)
-
-	demo_course = frappe.get_all("LMS Course", {"title": "A guide to Frappe Learning"}, pluck="name")
-
-	if len(demo_course):
-		delete_course(demo_course[0])
-
-	users = ["ash@ipp.com", "john.doe@example.com", "jane.smith@example.com", "jannat@example.com"]
-	for email in users:
-		if user := get_user_by_email(email):
-			frappe.delete_doc("User", user, ignore_permissions=True)
-
-	frappe.db.set_single_value("LMS Settings", "demo_data_present", False)
+	clear()
 
 
 @frappe.whitelist()

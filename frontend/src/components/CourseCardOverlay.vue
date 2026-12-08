@@ -110,13 +110,19 @@
 				:quizzes="course.data?.quiz_count"
 				:hasVideo="Boolean(course.data?.video_link)"
 				:certificate="certificateKind"
+				:passAt="
+					course.data?.built_with_ai && course.data?.require_passing_score
+						? course.data?.passing_score
+						: null
+				"
 				:evaluated="Boolean(course.data?.evaluation)"
 			/>
 		</div>
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { openFirstLessonSoon } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -155,6 +161,11 @@ const membership = computed(() => {
 })
 
 const enrolling = ref(false)
+// Leaving the page before the first lesson opens cancels the move.
+let openFirstLesson: ReturnType<typeof setTimeout> | null = null
+onBeforeUnmount(() => {
+	if (openFirstLesson) clearTimeout(openFirstLesson)
+})
 
 function enrollStudent() {
 	if (enrolling.value) return
@@ -176,17 +187,12 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
-			toast.success(__('You have been enrolled in this course'))
-			setTimeout(() => {
-				router.push({
-					name: 'Lesson',
-					params: {
-						courseName,
-						chapterNumber: 1,
-						lessonNumber: 1,
-					},
-				})
-			}, 1000)
+			openFirstLesson = openFirstLessonSoon(router, props.course.data)
+			// Nothing to open: the card shows the course as enrolled instead.
+			if (!openFirstLesson) {
+				enrolling.value = false
+				props.course.reload()
+			}
 		})
 		.catch((err: FrappeResourceError) => {
 			// Reset only on failure: success redirects after a delay.
@@ -243,12 +249,12 @@ const lessonCounts = computed(() => {
 	}
 })
 
-const lessonsCompletedLabel = computed<string>(() =>
-	__('{0} of {1} lessons completed').format(
-		lessonCounts.value.completed,
-		lessonCounts.value.total
-	)
-)
+const lessonsCompletedLabel = computed<string>(() => {
+	const { completed, total } = lessonCounts.value
+	return total === 1
+		? __('{0} of 1 lesson completed').format(completed)
+		: __('{0} of {1} lessons completed').format(completed, total)
+})
 
 // An evaluated certificate is booked from CertificationLinks instead.
 const canGetCertificate = computed<boolean>(() => {

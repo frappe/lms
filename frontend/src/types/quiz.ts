@@ -23,6 +23,8 @@ export interface QuizQuestionRow {
 
 export interface QuizDetails {
 	name: string
+	/** An AI course's check: the server picks this learner's questions afresh each attempt. */
+	personal_pick?: 0 | 1
 	title: string
 	duration: number
 	questions?: QuizQuestionRow[]
@@ -32,6 +34,7 @@ export interface QuizDetails {
 	show_submission_history?: 0 | 1
 	shuffle_questions?: 0 | 1
 	limit_questions_to?: number
+	enforce_fullscreen?: 0 | 1
 	enable_proctoring?: 0 | 1
 	max_violations: number
 	enable_negative_marking?: 0 | 1
@@ -71,6 +74,13 @@ export interface QuizSubmissionResult {
 	correct?: number
 	wrong?: number
 	unanswered?: number
+	/** Each question of the attempt, in order; `correct` is null when not answered. */
+	answers?: QuizAnswerResult[]
+}
+
+export interface QuizAnswerResult {
+	question: string
+	correct: boolean | null
 }
 
 /** 1 correct, 2 partially correct, 0 wrong; undefined for an untouched option. */

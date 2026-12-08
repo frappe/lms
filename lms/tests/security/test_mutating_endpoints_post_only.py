@@ -73,6 +73,8 @@ READ_ONLY_ENDPOINTS = (
 	# Redirects to the stored start link.
 	"lms.lms.api.start_live_class",
 	"lms.lms.api.validate_billing_access",
+	# Redirects back to the MCP gateway, stores nothing.
+	"lms.lms.connector.return_to_connector",
 	# Course and batch dashboards: staff reads and file exports, nothing stored.
 	"lms.lms.dashboard.batch.export_batch_analytics",
 	"lms.lms.dashboard.batch.get_batch_analytics_preview",
@@ -108,7 +110,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission",
 	"lms.lms.email_account.get_email_account",
 	"lms.lms.email_account.get_email_accounts",
-	"lms.lms.onboarding.get_first_course",
 	"lms.lms.onboarding.get_setup_state",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
@@ -139,6 +140,26 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_reviews",
 	"lms.lms.utils.get_roles",
 	"lms.raven_provider.get_raven_setup",
+	# Courses built with AI and the home pages: reads. found_material and outcome_state also
+	# record the flow server's latest turns, which the caller cannot steer; source_file opens a
+	# cited document from a link, so it must stay a GET.
+	"lms.lms.ai.api.ai_course_summary",
+	"lms.lms.ai.api.ai_providers",
+	"lms.lms.ai.api.course_learner_summary",
+	"lms.lms.ai.api.example_content",
+	"lms.lms.ai.api.found_material",
+	"lms.lms.ai.api.get_ai_course",
+	"lms.lms.ai.api.my_course_summary",
+	"lms.lms.ai.api.outcome_state",
+	"lms.lms.ai.api.roleplay_points",
+	"lms.lms.ai.api.source_excerpt",
+	"lms.lms.ai.api.source_file",
+	"lms.lms.ai.api.speech_providers",
+	"lms.lms.ai.api.spoken_names",
+	"lms.lms.ai.api.transcription_available",
+	"lms.lms.home.admin_home",
+	"lms.lms.home.discover_home",
+	"lms.lms.home.my_learning_home",
 )
 
 # Writes on GET because something outside LMS makes the request.

@@ -4,6 +4,7 @@ import { markRaw } from 'vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 import { Quiz } from '@/utils/quiz'
+import { AI_BLOCK_KINDS, aiLessonTool } from '@/utils/aiLessonBlock'
 import { Program } from '@/utils/program'
 import { Assignment } from '@/utils/assignment'
 import { Upload } from '@/utils/upload'
@@ -141,9 +142,16 @@ const frameTitle = (label) => `title="${escapeHTML(label)}"`
 export function getEditorTools(
 	isInstructorEditor = false,
 	uploadContext = {},
-	{ studentView = false } = {}
+	{ studentView = false, lesson = null, course = null, stepLabel = null } = {}
 ) {
+	const aiBlock = (kind) => ({
+		class: aiLessonTool(kind),
+		config: { lesson, course, stepLabel },
+	})
 	return {
+		...Object.fromEntries(
+			AI_BLOCK_KINDS.map((kind) => [kind, aiBlock(kind)])
+		),
 		header: {
 			class: Heading,
 			// Without this key EditorJS leaves tool.inlineTools empty, so the

@@ -5,7 +5,12 @@
 		</template>
 		<span>{{ __('Previous') }}</span>
 	</Button>
-	<Button v-else-if="hasNext" :route="courseRoute" data-testid="back-to-course">
+	<Button
+		v-else-if="hasNext"
+		:route="routeless ? undefined : courseRoute"
+		data-testid="back-to-course"
+		@click="routeless && emit('course')"
+	>
 		<template #prefix>
 			<span class="lucide-chevron-left size-4 rtl:rotate-180" />
 		</template>
@@ -40,9 +45,10 @@
 	</Button>
 	<Button
 		v-else
-		:route="courseRoute"
+		:route="routeless ? undefined : courseRoute"
 		class="ms-auto"
 		data-testid="back-to-course"
+		@click="routeless && emit('course')"
 	>
 		{{ __('Back to course') }}
 	</Button>
@@ -58,10 +64,13 @@ const props = defineProps<{
 	nextLocked?: boolean
 	courseName: string
 	courseQuery?: LocationQueryRaw
+	/** Inside a lesson block, which has no router: emit course instead of linking. */
+	routeless?: boolean
 }>()
 
 const emit = defineEmits<{
 	switch: [direction: 'prev' | 'next']
+	course: []
 }>()
 
 const lockedReasonId = useId()

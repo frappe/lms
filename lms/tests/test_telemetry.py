@@ -3,6 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.cache_manager import clear_defaults_cache
 
+from lms.demo import phishing
 from lms.lms import telemetry
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -44,6 +45,30 @@ class TestTelemetry(BaseTestUtils):
 			c.kwargs["properties"].get("is_first") for c in self.capture.call_args_list if c.args[0] == event
 		]
 
+	def _demo_course(self):
+		"""The example course, made the way setup makes it: nothing sent, then kept by name."""
+		frappe.flags.in_lms_demo = True
+		try:
+			course = self._course(published=1)
+		finally:
+			frappe.flags.in_lms_demo = False
+		frappe.db.set_default(telemetry.DEMO_COURSE_KEY, course.name)
+		return course
+
+	def _demo_batch(self, course):
+		frappe.flags.in_lms_demo = True
+		try:
+			batch = self._create_batch(
+				course.name,
+				instructor=self.instructor.name,
+				title=f"Telemetry Demo Batch {frappe.generate_hash(length=8)}",
+				evaluator=self.instructor.name,
+			)
+		finally:
+			frappe.flags.in_lms_demo = False
+		frappe.db.set_default(telemetry.DEMO_BATCH_KEY, batch.name)
+		return batch
+
 	def _course(self, title=None, published=0):
 		course = frappe.new_doc("LMS Course")
 		course.update(
@@ -78,16 +103,6 @@ class TestTelemetry(BaseTestUtils):
 		)
 		return batch.insert()
 
-	def _demo_batch(self, course):
-		"""The sample batch as setup leaves it: made with nothing sent, then kept by name."""
-		frappe.flags.in_lms_demo = True
-		try:
-			batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
-		finally:
-			frappe.flags.in_lms_demo = False
-		frappe.db.set_default(telemetry.DEMO_BATCH_KEY, batch.name)
-		return batch
-
 	def test_a_course_is_followed_from_draft_to_unpublished(self):
 		course = self._course()
 		self.assertEqual(self._events(), ["course_created"])
@@ -118,7 +133,7 @@ class TestTelemetry(BaseTestUtils):
 		)
 
 	def test_the_demo_course_and_its_content_are_not_sent(self):
-		course = self._course(title=telemetry.DEMO_COURSE_TITLE, published=1)
+		course = self._demo_course()
 		chapter = self._create_chapter(None, course.name)
 		self._create_lesson(f"Lesson {frappe.generate_hash(length=6)}", chapter.name, course.name)
 		self._create_enrollment(self.learner.name, course.name)
@@ -126,8 +141,7 @@ class TestTelemetry(BaseTestUtils):
 		self.assertEqual(self._events(), [])
 
 	def test_the_demo_batch_and_its_learners_are_not_sent(self):
-		course = self._course(title=telemetry.DEMO_COURSE_TITLE, published=1)
-		batch = self._demo_batch(course)
+		batch = self._demo_batch(self._demo_course())
 		self._create_batch_enrollment(self.learner.name, batch.name)
 		# Published again by its owner: still the sample.
 		batch.reload()
@@ -144,7 +158,7 @@ class TestTelemetry(BaseTestUtils):
 		self._demo_batch(course)
 		self.capture.reset_mock()
 
-		batch = self._batch(course, telemetry.DEMO_BATCH_TITLE)
+		batch = self._batch(course, phishing.BATCH_TITLE)
 		self._create_batch_enrollment(self.learner.name, batch.name)
 
 		batch_events = [event for event in self._events() if "batch" in event]

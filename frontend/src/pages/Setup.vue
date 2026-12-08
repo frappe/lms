@@ -315,9 +315,7 @@ const labels = computed(() => ({
 	back: __('Back'),
 	skip: __('Skip setup'),
 	skipTitle: __('Skip setup?'),
-	skipMessage: __(
-		'You can invite people later. The getting started checklist will guide you from here.'
-	),
+	skipMessage: __('You can invite people later from Settings.'),
 	cancel: __('Cancel'),
 	stepOf: (step, total) => __('Step {0} of {1}').format(step, total),
 }))
@@ -423,13 +421,6 @@ async function finish() {
 			e?.messages?.[0] || __('Could not save your setup. Please try again.')
 		)
 		return
-	}
-	if (answers.first_milestone) {
-		try {
-			localStorage.setItem('lmsFirstGoal', answers.first_milestone)
-		} catch {
-			// The sidebar asks the server instead.
-		}
 	}
 	if (Object.keys(answers).length) {
 		capture('onboarding_persona', { ...answers })

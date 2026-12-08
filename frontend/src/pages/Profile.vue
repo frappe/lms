@@ -20,8 +20,9 @@
 			:read-only="readOnlyMode"
 			@select="(imageUrl) => coverImage.submit({ url: imageUrl })"
 		/>
-		<div class="mx-auto -mt-10 md:-mt-4 max-w-4xl translate-x-0 px-5">
-			<div class="flex flex-col @2xl:flex-row items-center">
+		<div class="mx-auto -mt-10 max-w-4xl px-5">
+			<!-- Only the avatar overlaps the cover: the name starts below it. -->
+			<div class="flex flex-col items-center @2xl:flex-row @2xl:items-start">
 				<div>
 					<ProfileAvatar
 						:image="profile.data.user_image"
@@ -29,13 +30,15 @@
 						:open-to="profile.data.open_to"
 					/>
 				</div>
-				<div class="mt-5 md:mt-0 md:ms-6 text-center md:text-start">
+				<div
+					class="mt-5 min-w-0 text-center @2xl:mt-12 @2xl:ms-6 @2xl:text-start"
+				>
 					<h1 class="text-4xl-semibold text-ink-gray-9">
 						{{ profile.data.full_name }}
 					</h1>
 					<div
 						v-if="profile.data.headline"
-						class="text-base text-ink-gray-7 mt-1"
+						class="mt-1 text-p-base text-ink-gray-7"
 					>
 						{{ profile.data.headline }}
 					</div>
@@ -52,7 +55,7 @@
 				</div>
 				<div
 					v-if="isSessionUser() && !readOnlyMode"
-					class="mt-3 flex items-center gap-2 sm:mt-0 md:ms-auto"
+					class="mt-3 flex shrink-0 items-center gap-2 @2xl:mt-12 @2xl:ms-auto"
 				>
 					<Button @click="editProfile()">
 						<template #prefix>
@@ -83,7 +86,7 @@
 				data-testid="profile-tab-skeleton"
 			/>
 			<router-view
-				v-else-if="!onBlockedEvaluatorTab"
+				v-else-if="!onBlockedTab"
 				:profile="profile"
 				:key="profile.data.username"
 			/>
@@ -231,7 +234,15 @@ const setActiveTab = () => {
 			activeTab.value = convertToTitleCase(section)
 		}
 	})
-	if (!activeTab.value || onBlockedEvaluatorTab.value) activeTab.value = 'About'
+	if (!activeTab.value || onBlockedTab.value) activeTab.value = 'About'
+}
+
+const TAB_ROUTES = {
+	About: 'ProfileAbout',
+	Certificates: 'ProfileCertificates',
+	Roles: 'ProfileRoles',
+	Slots: 'ProfileEvaluator',
+	Schedule: 'ProfileEvaluationSchedule',
 }
 
 // The edit form is a child route, not a tab, and `edit` matches none of the tab
@@ -239,19 +250,14 @@ const setActiveTab = () => {
 // tab straight over a deep link to the form before it ever renders.
 watchEffect(() => {
 	if (!activeTab.value || route.name === 'ProfileEditForm') return
-	let target = {
-		About: { name: 'ProfileAbout' },
-		Certificates: { name: 'ProfileCertificates' },
-		Roles: { name: 'ProfileRoles' },
-		Slots: { name: 'ProfileEvaluator' },
-		Schedule: { name: 'ProfileEvaluationSchedule' },
-	}[activeTab.value]
+	const routeName = TAB_ROUTES[activeTab.value]
+	const target = routeName && { name: routeName }
 	// `route.name` is read through the router's current-route ref, so this effect
 	// re-runs on every navigation, a hash-only one included, and a bare {name}
 	// push carries no hash. That took '#settings/<slug>' straight back off the
 	// URL, so settings never opened on this page.
 	if (!target || route.name === target.name) return
-	if (onBlockedEvaluatorTab.value) router.replace(target)
+	if (onBlockedTab.value) router.replace(target)
 	else router.push(target)
 })
 
@@ -291,21 +297,6 @@ const profileCanEvaluate = () => {
 
 const showEvaluatorTabs = () => canSeeEvaluatorTabs() && profileCanEvaluate()
 
-const EVALUATOR_TABS = ['ProfileEvaluator', 'ProfileEvaluationSchedule']
-
-// A deep link to /slots or /schedule is sent to About once the profile it names
-// is known and can't show them.
-const onBlockedEvaluatorTab = computed(
-	() =>
-		EVALUATOR_TABS.includes(route.name) &&
-		profile.data?.username === props.username &&
-		!showEvaluatorTabs()
-)
-
-watch(onBlockedEvaluatorTab, (blocked) => {
-	if (blocked) activeTab.value = 'About'
-})
-
 const getTabButtons = () => {
 	let buttons = [
 		{ label: __('About'), value: 'About' },
@@ -321,6 +312,22 @@ const getTabButtons = () => {
 	}
 	return buttons
 }
+
+// A tab route is blocked when the viewer's tab strip does not offer that tab.
+const isTabBlocked = (name) => {
+	const tab = Object.keys(TAB_ROUTES).find((key) => TAB_ROUTES[key] === name)
+	return Boolean(tab) && !getTabButtons().some((button) => button.value === tab)
+}
+
+// A deep link to /roles, /slots or /schedule is sent to About once the profile
+// it names is known and can't show that tab.
+const onBlockedTab = computed(
+	() => profile.data?.username === props.username && isTabBlocked(route.name)
+)
+
+watch(onBlockedTab, (blocked) => {
+	if (blocked) activeTab.value = 'About'
+})
 
 const clearSession = createResource({ url: 'frappe.sessions.clear' })
 

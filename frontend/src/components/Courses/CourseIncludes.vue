@@ -20,6 +20,7 @@ const props = defineProps<{
 	quizzes?: number
 	hasVideo?: boolean
 	certificate?: 'free' | 'paid' | null
+	passAt?: number | null
 	/** The certificate is issued after an evaluation, not on completion. */
 	evaluated?: boolean
 }>()
@@ -41,6 +42,11 @@ function plural(count: number, one: string, many: string): string {
 
 const facts = computed<Fact[]>(() => {
 	const list: Fact[] = []
+	if (props.passAt)
+		list.push({
+			icon: 'lucide-target',
+			label: __('Pass at {0}%').format(props.passAt),
+		})
 	if (props.enrollments) {
 		list.push({
 			icon: 'lucide-users-round',

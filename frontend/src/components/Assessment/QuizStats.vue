@@ -1,34 +1,20 @@
 <template>
-	<dl
-		class="grid grid-cols-2 gap-px overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-gray-3"
-		:class="questions ? '@lg:grid-cols-4' : '@lg:grid-cols-3'"
-	>
-		<div class="space-y-0.5 bg-surface-base px-3 py-2">
-			<dt class="text-xs text-ink-gray-6">{{ __('Questions') }}</dt>
-			<dd class="text-base font-medium text-ink-gray-9">
-				{{ questions }}
-			</dd>
-		</div>
-		<div class="space-y-0.5 bg-surface-base px-3 py-2">
-			<dt class="text-xs text-ink-gray-6">{{ __('Time limit') }}</dt>
-			<dd class="text-base font-medium text-ink-gray-9">
-				{{ duration ? __('{0} min').format(duration) : __('None') }}
-			</dd>
-		</div>
-		<div v-if="questions" class="space-y-0.5 bg-surface-base px-3 py-2">
-			<dt class="text-xs text-ink-gray-6">{{ __('Pass mark') }}</dt>
-			<dd class="text-base font-medium text-ink-gray-9">
-				{{ passingPercentage || 0 }}%
-			</dd>
-		</div>
-		<div class="space-y-0.5 bg-surface-base px-3 py-2">
-			<dt class="text-xs text-ink-gray-6">{{ __('Attempts') }}</dt>
-			<dd class="text-base font-medium text-ink-gray-9">
-				<Skeleton v-if="attemptsLoading" class="mt-1 h-4 w-12 rounded-4" />
-				<template v-else>{{ attemptsValue }}</template>
-			</dd>
-		</div>
-	</dl>
+	<!-- What taking the quiz involves, as one row of facts the learner reads at a glance. -->
+	<ul class="flex flex-wrap gap-2">
+		<li
+			v-for="fact in facts"
+			:key="fact.icon"
+			class="flex items-center gap-2 rounded-full bg-surface-gray-2 px-3 py-1.5 text-p-sm text-ink-gray-8"
+		>
+			<span
+				:class="fact.icon"
+				class="size-4 text-ink-gray-6"
+				aria-hidden="true"
+			/>
+			<Skeleton v-if="fact.loading" class="h-3.5 w-16 rounded-4" />
+			<span v-else>{{ fact.label }}</span>
+		</li>
+	</ul>
 </template>
 
 <script setup lang="ts">
@@ -48,10 +34,45 @@ const props = defineProps<{
 }>()
 
 const attemptsValue = computed(() => {
-	if (props.maxAttempts) return String(props.maxAttempts)
+	if (props.maxAttempts)
+		return props.maxAttempts === 1
+			? __('1 attempt')
+			: __('{0} attempts').format(props.maxAttempts)
 	if (props.attemptsLeft != null) {
-		return __('{0} left').format(props.attemptsLeft)
+		return props.attemptsLeft === 1
+			? __('1 attempt left')
+			: __('{0} attempts left').format(props.attemptsLeft)
 	}
-	return __('Unlimited')
+	return __('Unlimited attempts')
 })
+
+const facts = computed(
+	() =>
+		[
+			{
+				icon: 'lucide-circle-help',
+				label:
+					props.questions === 1
+						? __('1 question')
+						: __('{0} questions').format(props.questions),
+			},
+			{
+				icon: 'lucide-clock',
+				label: props.duration
+					? __('{0} min').format(props.duration)
+					: __('No time limit'),
+			},
+			props.questions
+				? {
+						icon: 'lucide-target',
+						label: __('Pass mark {0}%').format(props.passingPercentage || 0),
+				  }
+				: null,
+			{
+				icon: 'lucide-repeat',
+				label: attemptsValue.value,
+				loading: props.attemptsLoading,
+			},
+		].filter(Boolean) as { icon: string; label: string; loading?: boolean }[]
+)
 </script>

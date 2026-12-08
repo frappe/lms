@@ -23,6 +23,7 @@ from frappe.utils import add_to_date, convert_utc_to_system_timezone, get_dateti
 
 from lms.lms.doctype.lms_quiz.lms_quiz import (
 	MAX_VIOLATION_EVENTS,
+	VIOLATION_EVENT_TYPES,
 	_normalise_violation_events,
 	_save_violation_events,
 	get_quiz_violation_logs,
@@ -240,8 +241,15 @@ class TestViolationEventNormalization(unittest.TestCase):
 		with self.assertRaises(frappe.ValidationError):
 			_normalise_violation_events(json.dumps({"eventType": "tab_switch"}))
 
-	def test_all_five_valid_event_types_are_accepted(self):
-		valid_types = ["tab_switch", "no_face", "multiple_faces", "focus_loss", "camera_disconnect"]
+	def test_every_valid_event_type_is_accepted(self):
+		valid_types = [
+			"tab_switch",
+			"no_face",
+			"multiple_faces",
+			"focus_loss",
+			"camera_disconnect",
+			"fullscreen_exit",
+		]
 		events = _normalise(
 			*[
 				{"eventType": t, "severity": "violation", "timestamp": "2026-01-01T00:00:00Z"}
@@ -268,6 +276,12 @@ class TestSaveViolationEventsDB(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.delete("LMS Quiz Violation Log", {"quiz_submission": self.submission.name})
+
+	def test_the_log_lists_every_event_type_the_server_accepts(self):
+		"""Rows are written without document validation, so a type missing from the options is
+		stored, but the row cannot be saved again from Desk."""
+		options = frappe.get_meta("LMS Quiz Violation Log").get_field("event_type").options.split("\n")
+		self.assertCountEqual(options, VIOLATION_EVENT_TYPES)
 
 	def test_timestamp_stored_in_site_timezone(self):
 		_save_violation_events(
@@ -428,6 +442,33 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 				)
 				counts = {key: result[key] for key in ("correct", "wrong", "unanswered")}
 				self.assertEqual(counts, expected)
+
+	# The result screen lists each question of the attempt with how it went.
+	def test_it_lists_each_question_and_how_it_went(self):
+		frappe.db.set_value("LMS Quiz", self.quiz.name, "show_answers", 1)
+		frappe.db.set_value(
+			"LMS Question", self.question.name, "question", "<p>Read it.</p><p>A &amp; B?</p>"
+		)
+		for answer, expected in ((["Correct"], True), (["Wrong"], False), ([""], None)):
+			with self.subTest(answer=answer):
+				result = submit_quiz(
+					self.quiz.name,
+					results=json.dumps([{"question_name": self.question.name, "answer": answer}]),
+				)
+				self.assertEqual(len(result["answers"]), 1)
+				self.assertIs(result["answers"][0]["correct"], expected)
+				self.assertTrue(result["answers"][0]["question"])
+				self.assertEqual(result["answers"][0]["question"], "Read it. A & B?")
+
+	# A quiz that hides answers does not say which questions were right either.
+	def test_it_lists_no_questions_when_the_quiz_hides_answers(self):
+		frappe.db.set_value("LMS Quiz", self.quiz.name, "show_answers", 0)
+		result = submit_quiz(
+			self.quiz.name,
+			results=json.dumps([{"question_name": self.question.name, "answer": ["Wrong"]}]),
+		)
+		self.assertEqual(result["answers"], [])
+		self.assertEqual(result["wrong"], 1)
 
 	# Guards a quiz drawing part of its questions per attempt counting the rest
 	# as unanswered. Added on quiz-share-link with the review of the counts.

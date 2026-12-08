@@ -101,6 +101,17 @@
 			</article>
 		</div>
 
+		<!-- Only learners of the course see the section empty, and Write a Review sits above. -->
+		<EmptyStateLayout
+			v-else-if="!isReviewsPending && !reviews.data?.length"
+			compact
+			name="Reviews"
+			icon="lucide-star"
+			width="lg"
+			:title="__('No reviews yet')"
+			:description="__('Be the first to share what you thought.')"
+		/>
+
 		<Button v-if="canShowMore" class="w-full" size="md" @click="showAll = true">
 			{{ __('View all reviews') }}
 		</Button>
@@ -116,6 +127,7 @@
 <script setup lang="ts">
 import { createResource, Button } from 'frappe-ui'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
+import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import CourseReviewSummary from '@/components/CourseReviewSummary.vue'
 import ReviewStars from '@/components/ReviewStars.vue'

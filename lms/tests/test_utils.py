@@ -680,7 +680,7 @@ class TestListEndpointPaging(BaseTestUtils):
 		filters = {"published": 1, "start_date": [">=", getdate()]}
 		expected = get_batch_count(filters=filters.copy())
 
-		with patch("lms.lms.utils.filter_batches_based_on_start_time") as walked:
+		with patch("lms.lms.utils.exclude_batches_the_clock_decides") as walked:
 			walked.side_effect = AssertionError("the count fetched and filtered the rows")
 			self.assertEqual(get_batch_count(filters=filters.copy()), expected)
 
