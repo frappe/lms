@@ -22,9 +22,9 @@ from lms.lms.api import (
 	upsert_chapter,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
+from lms.lms.doctype.lms_program.lms_program import get_program_details
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import get_members
-from lms.lms.utils import get_program_details
 
 
 class TestAgentApis(BaseTestUtils):
@@ -214,16 +214,15 @@ class TestAgentApis(BaseTestUtils):
 
 	def test_a_missing_program_gets_the_usual_refusal(self):
 		self._as(self.instructor)
-		with self.assertRaises(frappe.ValidationError) as refusal:
+		with self.assertRaises(frappe.PermissionError):
 			get_program_details(f"No Such Program {self.hash}")
-		self.assertNotIsInstance(refusal.exception, frappe.DoesNotExistError)
 
 	def test_an_author_reads_their_own_draft_program(self):
 		self._as(self.instructor)
 		program = frappe.get_doc(
 			{"doctype": "LMS Program", "title": f"Agent Program {self.hash}", "published": 0}
 		).insert()
-		self.assertEqual(get_program_details(program.name).name, program.name)
+		self.assertEqual(get_program_details(program.name)["name"], program.name)
 
 	def test_a_moderator_records_an_evaluation(self):
 		# The Moderator role alone: being a Course Evaluator would add Batch Evaluator.

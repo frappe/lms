@@ -36,7 +36,8 @@ export const useSettings = defineStore('settings', () => {
 	}
 
 	const programs = createResource({
-		url: 'lms.lms.utils.get_programs',
+		url: 'lms.lms.doctype.lms_program.lms_program.get_programs',
+		method: 'GET',
 		auto: false,
 	})
 

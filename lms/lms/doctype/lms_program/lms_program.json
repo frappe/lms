@@ -54,7 +54,8 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Published"
+   "label": "Published",
+   "search_index": 1
   },
   {
    "default": "0",

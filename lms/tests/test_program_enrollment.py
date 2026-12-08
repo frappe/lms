@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.lms.doctype.lms_program.lms_program import enroll_in_program
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import enroll_in_program
 
 
 class TestProgramSelfEnrollment(BaseTestUtils):

@@ -50,7 +50,6 @@ from lms.lms import telemetry
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	save_unless_enrolled,
 	update_enrollment,
-	update_program_progress,
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
@@ -3826,124 +3825,6 @@ def update_certificate_purchase(course: str, payment_name: str, member: str):
 	)
 
 
-@frappe.whitelist()
-def get_programs():
-	if not guest_access_allowed():
-		frappe.throw(_("Please login to view programs."))
-
-	enrolled_programs = frappe.get_all(
-		"LMS Program Member", {"member": frappe.session.user}, ["parent as name", "progress"]
-	)
-	for program in enrolled_programs:
-		program.update(
-			frappe.db.get_value(
-				"LMS Program", program.name, ["name", "course_count", "member_count"], as_dict=True
-			)
-		)
-
-	published_programs = frappe.get_all(
-		"LMS Program",
-		{
-			"published": 1,
-		},
-		["name", "course_count", "member_count"],
-	)
-
-	programs_to_remove = []
-	for program in published_programs:
-		if program.name in [p.name for p in enrolled_programs]:
-			programs_to_remove.append(program)
-	published_programs = [program for program in published_programs if program not in programs_to_remove]
-
-	return {
-		"enrolled": enrolled_programs,
-		"published": published_programs,
-	}
-
-
-@frappe.whitelist()
-def get_program_details(program_name: str) -> dict:
-	if not guest_access_allowed():
-		frappe.throw(_("Please login to view program details."))
-
-	is_published = frappe.db.get_value("LMS Program", program_name, "published")
-	is_member = frappe.db.exists(
-		"LMS Program Member", {"parent": program_name, "member": frappe.session.user}
-	)
-	if not is_published and not is_member:
-		if not frappe.db.exists("LMS Program", program_name) or not frappe.has_permission(
-			"LMS Program", "write", program_name
-		):
-			frappe.throw(_("You are not authorized to view the details of this program."))
-
-	program = frappe.db.get_value(
-		"LMS Program",
-		program_name,
-		[
-			"name",
-			"member_count",
-			"course_count",
-			"published",
-			"enforce_course_order",
-		],
-		as_dict=1,
-	)
-	# The page asks here, not the generic API: a learner can't filter the member
-	# rows by `member`, a field only the program's staff read.
-	program.is_member = bool(is_member)
-	program_courses = frappe.get_all(
-		"LMS Program Course", {"parent": program_name}, ["course"], order_by="idx"
-	)
-
-	program.courses = []
-	previous_progress = 0
-	for i, course in enumerate(program_courses):
-		details = build_course_details(course.course)
-		if i == 0:
-			details.eligible = True
-		elif previous_progress == 100:
-			details.eligible = True
-		else:
-			details.eligible = False
-
-		previous_progress = details.membership.progress if details.membership else 0
-		program.courses.append(details)
-		if frappe.session.user != "Guest":
-			program.progress = frappe.db.get_value(
-				"LMS Program Member",
-				{"parent": program_name, "member": frappe.session.user},
-				"progress",
-			)
-
-	return program
-
-
-@frappe.whitelist(methods=["POST"])
-def enroll_in_program(program: str):
-	validate_program_enrollment(program)
-
-	member = frappe.session.user
-	# The program row lock makes a concurrent enrolment wait, then see this one's row.
-	frappe.db.get_value("LMS Program", program, "name", for_update=True)
-	members = {"parent": program, "parenttype": "LMS Program", "parentfield": "program_members"}
-	if frappe.db.exists("LMS Program Member", {**members, "member": member}):
-		return
-
-	# Saving the program would rewrite every member row; insert the one row instead.
-	member_count = frappe.db.count("LMS Program Member", members) + 1
-	# nosemgrep: lms-unjustified-ignore-permissions - learners cannot write programs; the session user is enrolling only themselves in a published program
-	frappe.get_doc(
-		{"doctype": "LMS Program Member", **members, "member": member, "idx": member_count}
-	).insert(ignore_permissions=True)
-	frappe.db.set_value("LMS Program", program, "member_count", member_count)
-
-
-def validate_program_enrollment(program: str):
-	published = frappe.db.get_value("LMS Program", program, "published")
-	if not published:
-		frappe.throw(_("You cannot enroll in an unpublished program."))
-
-
 # What a batch card shows. Every list that draws batch cards reads these.
 BATCH_CARD_FIELDS = [
 	"name",
@@ -4305,8 +4186,10 @@ def recalculate_course_progress(course: str, member: str):
 		for_update=True,
 	)
 	if not membership:
+		from lms.lms.doctype.lms_program.lms_program import queue_progress_recount
+
 		# No enrollment to write, but the member's programs still need rolling up.
-		update_program_progress(member)
+		queue_progress_recount(member)
 		return
 
 	progress = get_course_progress(course, member, for_update=True)

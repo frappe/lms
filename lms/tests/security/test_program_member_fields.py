@@ -6,8 +6,8 @@ its staff: the member rows name people by their login email."""
 import frappe
 from frappe.client import get
 
+from lms.lms.doctype.lms_program.lms_program import get_program_details
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_program_details
 
 
 class TestProgramMemberFields(BaseTestUtils):

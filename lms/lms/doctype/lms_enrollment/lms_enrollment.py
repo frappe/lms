@@ -8,7 +8,6 @@ from frappe import _
 from frappe.database.database import savepoint
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import ceil
 from frappe.utils.telemetry import capture
 
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
@@ -75,7 +74,9 @@ class LMSEnrollment(Document):
 			self.owner = self.member
 
 	def on_update(self):
-		update_program_progress(self.member)
+		from lms.lms.doctype.lms_program.lms_program import queue_progress_recount
+
+		queue_progress_recount(self.member)
 
 	def after_insert(self):
 		self.validate_against_committed_rows()
@@ -156,6 +157,11 @@ class LMSEnrollment(Document):
 			},
 		):
 			frappe.throw(_("You need to complete the payment for this course before enrolling."))
+
+		if not self.flags.via_payment:
+			from lms.lms.doctype.lms_program.lms_program import check_course_order
+
+			check_course_order(self.course, self.member)
 
 	def complete_lesson(self, lesson: str) -> float:
 		"""Complete `lesson` once its quizzes, assignments, exercises and enforced video are
@@ -288,24 +294,6 @@ def save_unless_enrolled(doc: Document, **kwargs) -> bool:
 		return True
 	del frappe.local.message_log[messages:]
 	return False
-
-
-def update_program_progress(member):
-	programs = frappe.get_all("LMS Program Member", {"member": member}, ["parent", "name"])
-
-	for program in programs:
-		total_progress = 0
-		courses = frappe.get_all("LMS Program Course", {"parent": program.parent}, pluck="course")
-		if not courses:
-			continue
-
-		for course in courses:
-			progress = frappe.db.get_value("LMS Enrollment", {"course": course, "member": member}, "progress")
-			progress = progress or 0
-			total_progress += progress
-
-		average_progress = ceil(total_progress / len(courses))
-		frappe.db.set_value("LMS Program Member", program.name, "progress", average_progress)
 
 
 def _update_course_enrollments(course, increment=True):

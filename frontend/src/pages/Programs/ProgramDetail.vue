@@ -106,7 +106,8 @@ const props = defineProps<{
 
 // Members only: get_program_details says whether the viewer is one.
 const program = createResource({
-	url: 'lms.lms.utils.get_program_details',
+	url: 'lms.lms.doctype.lms_program.lms_program.get_program_details',
+	method: 'GET',
 	params: {
 		program_name: props.programName,
 	},

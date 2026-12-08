@@ -232,7 +232,7 @@ describe('ProgramDetail', () => {
 			instructors: [],
 			eligible,
 		})
-		seeds['lms.lms.utils.get_program_details'] = {
+		seeds['lms.lms.doctype.lms_program.lms_program.get_program_details'] = {
 			name: 'P1',
 			is_member: true,
 			progress: 50,
@@ -250,7 +250,7 @@ describe('ProgramDetail', () => {
 				},
 			}),
 		})
-		delete seeds['lms.lms.utils.get_program_details']
+		delete seeds['lms.lms.doctype.lms_program.lms_program.get_program_details']
 		await flushPromises()
 
 		expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({

@@ -11,13 +11,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { call, getSidebarLinks, settings } = vi.hoisted(() => ({
-	call: vi.fn(),
+const { frappeRequest, getSidebarLinks, settings } = vi.hoisted(() => ({
+	frappeRequest: vi.fn(),
 	getSidebarLinks: vi.fn(),
 	settings: { data: undefined as unknown },
 }))
 
-vi.mock('frappe-ui', () => ({ call }))
+vi.mock('frappe-ui', () => ({ frappeRequest }))
 
 vi.mock('@/utils', () => ({ getSidebarLinks }))
 
@@ -64,7 +64,7 @@ beforeEach(() => {
 	otherLinks.value = []
 	settings.data = {}
 	getSidebarLinks.mockReturnValue(structuredClone(SIDEBAR))
-	call.mockResolvedValue({ enrolled: [], published: [] })
+	frappeRequest.mockResolvedValue({ enrolled: [], published: [] })
 })
 
 describe('loadMobileNavLinks', () => {
@@ -97,18 +97,24 @@ describe('loadMobileNavLinks', () => {
 			'Batches',
 			'Jobs',
 		])
-		expect(call).not.toHaveBeenCalled()
+		expect(frappeRequest).not.toHaveBeenCalled()
 	})
 
 	it('asks once whether a learner can reach a program', async () => {
 		await loadMobileNavLinks(LEARNER)
-		expect(call).toHaveBeenCalledTimes(1)
-		expect(call).toHaveBeenCalledWith('lms.lms.utils.get_programs')
+		expect(frappeRequest).toHaveBeenCalledTimes(1)
+		expect(frappeRequest).toHaveBeenCalledWith({
+			url: 'lms.lms.doctype.lms_program.lms_program.get_programs',
+			method: 'GET',
+		})
 		expect(labels(sidebarLinks)).not.toContain('Programs')
 	})
 
 	it('adds Programs for a learner who is enrolled in one', async () => {
-		call.mockResolvedValue({ enrolled: [{ name: 'p1' }], published: [] })
+		frappeRequest.mockResolvedValue({
+			enrolled: [{ name: 'p1' }],
+			published: [],
+		})
 		await loadMobileNavLinks(LEARNER)
 		expect(labels(sidebarLinks)).toContain('Programs')
 	})
@@ -116,7 +122,7 @@ describe('loadMobileNavLinks', () => {
 	it('does not offer Programs to a signed-out visitor', async () => {
 		await loadMobileNavLinks(GUEST)
 		expect(labels(sidebarLinks)).not.toContain('Programs')
-		expect(call).not.toHaveBeenCalled()
+		expect(frappeRequest).not.toHaveBeenCalled()
 	})
 
 	it('drops Programs when the admin has switched it off', async () => {

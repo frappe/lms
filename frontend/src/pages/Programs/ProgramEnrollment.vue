@@ -146,7 +146,8 @@ onBeforeUnmount(() => {
 })
 
 const program = createResource({
-	url: 'lms.lms.utils.get_program_details',
+	url: 'lms.lms.doctype.lms_program.lms_program.get_program_details',
+	method: 'GET',
 	makeParams() {
 		return { program_name: props.programName }
 	},
@@ -173,10 +174,9 @@ const loadingAnnouncement = useLoadingAnnouncement(
 // showed it under the "Published" tab, and that split is made server-side. So
 // the gate a URL bypasses is the fetch's own: get_program_details throws for a
 // guest when guest access is off, and for an unpublished program the viewer is
-// not a member of (lms/lms/utils.py:2618-2627).
+// not a member of.
 //
-// UX gate, not an authorization boundary — enroll_in_program's own
-// validate_program_enrollment is.
+// UX gate, not an authorization boundary — LMSProgram.enroll_member is.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
 	if (!user.data) return __('Please log in to enroll in this program.')
@@ -189,7 +189,7 @@ const refusal = computed(() => {
 })
 
 const enrollment = createResource({
-	url: 'lms.lms.utils.enroll_in_program',
+	url: 'lms.lms.doctype.lms_program.lms_program.enroll_in_program',
 	makeParams() {
 		return { program: props.programName }
 	},

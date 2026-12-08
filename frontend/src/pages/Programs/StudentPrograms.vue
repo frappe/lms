@@ -84,7 +84,8 @@ const currentTab = ref('enrolled')
 const router = useRouter()
 
 const programs = createResource({
-	url: 'lms.lms.utils.get_programs',
+	url: 'lms.lms.doctype.lms_program.lms_program.get_programs',
+	method: 'GET',
 	auto: true,
 })
 

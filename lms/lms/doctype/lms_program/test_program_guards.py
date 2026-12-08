@@ -1,0 +1,121 @@
+# Copyright (c) 2026, Frappe and Contributors
+# See license.txt
+
+from unittest.mock import patch
+
+import frappe
+
+from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
+from lms.lms.doctype.lms_program.lms_program import (
+	enroll_in_program,
+	get_program_details,
+	get_programs,
+	recount_progress,
+)
+from lms.lms.test_helpers import BaseTestUtils
+
+
+class TestProgramGuards(BaseTestUtils):
+	"""Program rules a learner could step around, with users whose email is not their ID."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		suffix = frappe.generate_hash(length=6)
+		cls.instructor = cls._create_user_with_other_email("Program Instructor", ["Course Creator"]).name
+		cls.learner = cls._create_user_with_other_email("Program Learner", ["LMS Student"]).name
+		cls.other = cls._create_user_with_other_email("Program Other", ["LMS Student"]).name
+		cls._require_no_moderators(cls.instructor, cls.learner, cls.other)
+		cls.first = cls._create_course(title=f"Program First {suffix}", instructor=cls.instructor).name
+		cls.second = cls._create_course(title=f"Program Second {suffix}", instructor=cls.instructor).name
+
+	def new_program(self, **fields):
+		courses = [{"course": self.first}, {"course": self.second}]
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Program",
+				"title": f"Guard Program {frappe.generate_hash(length=6)}",
+				"published": 1,
+				"program_courses": courses,
+				**fields,
+			}
+		).insert()
+
+	def set_progress(self, course, progress):
+		enrollment = self._create_enrollment(self.learner, course)
+		frappe.db.set_value("LMS Enrollment", enrollment.name, "progress", progress)
+
+	def as_learner(self, method, *args):
+		frappe.set_user(self.learner)
+		try:
+			return method(*args)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_a_learner_cannot_enroll_someone_else(self):
+		program = self.new_program()
+		frappe.set_user(self.learner)
+
+		with self.assertRaises(frappe.PermissionError):
+			program.enroll_member(self.other)
+
+	def test_a_learner_cannot_join_an_unpublished_program(self):
+		program = self.new_program(published=0)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "unpublished"):
+			self.as_learner(enroll_in_program, program.name)
+
+	def test_joining_counts_the_courses_already_done(self):
+		# B-13: the member row started at 0 until the next course write.
+		self.set_progress(self.first, 100)
+		self.set_progress(self.second, 50)
+		program = self.new_program()
+
+		self.as_learner(enroll_in_program, program.name)
+
+		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
+		self.assertEqual(progress, 75)
+
+	def test_the_recount_reads_the_stored_course_progress(self):
+		# B-13: each request averaged its own snapshot; the queued recount reads after commit.
+		program = self.new_program(program_members=[{"member": self.learner}])
+		with patch("frappe.enqueue") as enqueue:
+			self.set_progress(self.first, 100)
+		self.assertEqual(enqueue.call_args.kwargs, {"member": self.learner, "enqueue_after_commit": True})
+
+		recount_progress(self.learner)
+
+		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
+		self.assertEqual(progress, 50)
+
+	def test_course_order_holds_on_the_server(self):
+		# B-12: the order was only a greyed-out card.
+		self.new_program(enforce_course_order=1, program_members=[{"member": self.learner}])
+
+		with self.assertRaisesRegex(frappe.PermissionError, "previous course"):
+			self.as_learner(enroll_in_course, self.second)
+
+		self.set_progress(self.first, 100)
+		self.assertTrue(self.as_learner(enroll_in_course, self.second))
+
+	def test_a_hidden_course_is_left_out_of_the_program_page(self):
+		# B-11: build_course_details returned {} and the page raised AttributeError.
+		program = self.new_program(program_members=[{"member": self.learner}])
+		frappe.db.set_value("LMS Course", self.first, "published", 0)
+
+		details = self.as_learner(get_program_details, program.name)
+
+		self.assertEqual([(c.name, c.eligible) for c in details["courses"]], [(self.second, False)])
+
+	def test_a_learner_lists_their_programs_and_the_published_ones(self):
+		mine = self.new_program(published=0, program_members=[{"member": self.learner}])
+		published = self.new_program()
+		hidden = self.new_program(published=0)
+
+		programs = self.as_learner(get_programs)
+
+		enrolled = {p["name"]: p["progress"] for p in programs["enrolled"]}
+		listed = {p["name"] for p in programs["published"]}
+		self.assertEqual(enrolled.get(mine.name), 0)
+		self.assertIn(published.name, listed)
+		self.assertNotIn(hidden.name, enrolled.keys() | listed)

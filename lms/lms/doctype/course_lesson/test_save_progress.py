@@ -2,6 +2,7 @@
 # See license.txt
 
 from contextlib import contextmanager
+from unittest.mock import patch
 
 import frappe
 from frappe.model import document
@@ -288,14 +289,10 @@ class TestSaveProgressEnrollmentLifecycle(BaseTestUtils):
 	def test_recalculate_course_progress_without_enrollment_rolls_up_programs(self):
 		"""No enrollment: skip the write, but still refresh the member's program progress."""
 		stranger = self._create_user("wh-stranger@example.com", "Web", "Stranger", ["LMS Student"])
-		calls = []
-		original = utils.update_program_progress
-		utils.update_program_progress = lambda member: calls.append(member)
-		self.addCleanup(setattr, utils, "update_program_progress", original)
+		with patch("lms.lms.doctype.lms_program.lms_program.queue_progress_recount") as recount:
+			utils.recalculate_course_progress(self.course.name, stranger.name)
 
-		utils.recalculate_course_progress(self.course.name, stranger.name)
-
-		self.assertEqual(calls, [stranger.name])
+		recount.assert_called_once_with(stranger.name)
 
 
 class TestSaveProgressProgrammingExerciseGate(BaseTestUtils):
