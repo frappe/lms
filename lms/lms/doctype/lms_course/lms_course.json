@@ -126,7 +126,7 @@
   },
   {
    "default": "0",
-   "description": "Students must complete each lesson before the next one becomes available. A lesson a student cannot complete (quiz attempts exhausted, or a SCORM package that never reports completion) will block every lesson after it.",
+   "description": "Each lesson opens only after the previous one is complete.",
    "fieldname": "enforce_lesson_completion",
    "fieldtype": "Check",
    "label": "Enforce Lesson Completion"
@@ -531,7 +531,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-04 21:00:00.000000",
+ "modified": "2026-12-08 19:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",
