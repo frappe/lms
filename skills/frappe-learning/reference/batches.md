@@ -59,6 +59,6 @@ Record an evaluation with `method call lms.lms.api.save_evaluation_details`. Pas
 Issue certificates with these calls:
 
 - One learner: `method call lms.lms.api.save_certificate_details` with `member`, `issue_date`, `template` and `course` or `batch_name`. `template` is a Print Format for `LMS Certificate`. Calling it again for the same learner updates the certificate.
-- A whole batch: `method call lms.lms.api.generate_batch_certificates -F batch=<b> -F 'details:={...}'`, where `details` holds `issue_date`, `template`, `course`, `published` and an optional `evaluator_username`. It returns how many certificates it made, and lists the students it skipped, such as those already certified.
+- A whole batch: `method call lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates -F batch=<b> -F 'details:={...}'`, where `details` holds `issue_date`, `template`, `course`, `published` and an optional `evaluator_username`. It returns how many certificates it made, and lists the students it skipped, such as those already certified.
 
 Each certificate emails the learner. A course certificate needs the learner to be enrolled in the course. When the course has `enable_certification` on, it also needs 100% progress. Otherwise Learning does not check progress, so check that the learner finished the course first, with `get_batch_student_progress` or the learner's `LMS Enrollment`.

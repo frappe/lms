@@ -4,8 +4,10 @@
 import frappe
 from frappe.utils import add_days, getdate, nowdate
 
-from lms.lms.api import get_certification_details
-from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.doctype.lms_certificate.lms_certificate import (
+	get_certification_details,
+	get_default_certificate_template,
+)
 from lms.lms.test_helpers import BaseTestUtils
 
 UNPUBLISHED_COURSE_MESSAGE = "You do not have permission to view this course."

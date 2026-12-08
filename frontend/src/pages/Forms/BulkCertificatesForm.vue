@@ -154,7 +154,7 @@ const details = reactive({
 // form never holds their addresses. On any failure the form stays open, so the
 // toasts land where the user can act on them.
 const createCertificates = createResource({
-	url: 'lms.lms.api.generate_batch_certificates',
+	url: 'lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates',
 	makeParams() {
 		return {
 			batch: props.batchName,

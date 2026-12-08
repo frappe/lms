@@ -48,8 +48,6 @@ from lms.lms.course_import_export import (
 	get_uploaded_zip_path,
 	import_course_zip,
 )
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
-from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.roles import (
 	LMS_ROLES,
 	MODERATOR_ROLES,
@@ -59,7 +57,6 @@ from lms.lms.roles import (
 )
 from lms.lms.utils import (
 	attach_file_to_doc,
-	get_evaluator_by_username,
 	get_field_meta,
 	has_message,
 	prepare_inline_images,
@@ -215,41 +212,6 @@ def get_new_gateway_fields(doctype: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def generate_batch_certificates(batch: str, details: dict) -> dict:
-	"""One certificate per student of the batch, inserted under the caller's own
-	LMS Certificate permissions. Returns the failures rather than stopping at one."""
-	if not isinstance(batch, str):
-		frappe.throw(_("Batch must be a string."))
-	if isinstance(details, str):
-		details = json.loads(details)
-	if not isinstance(details, dict):
-		frappe.throw(_("Details must be an object."))
-
-	frappe.has_permission("LMS Batch", "read", doc=batch, throw=True)
-	fields = ("issue_date", "expiry_date", "template", "published", "course")
-	values = {field: details.get(field) for field in fields}
-	values["evaluator"] = get_evaluator_by_username(details.get("evaluator_username"))
-
-	results = [_insert_batch_certificate(batch, member, values) for member in get_batch_members(batch)]
-	errors = [error for error in results if error]
-	return {"created": len(results) - len(errors), "errors": errors}
-
-
-def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | None:
-	"""The error message if the insert fails, else None."""
-	frappe.db.savepoint("batch_certificate")
-	try:
-		frappe.get_doc(
-			{"doctype": "LMS Certificate", "batch_name": batch, "member": member, **values}
-		).insert()
-	except (frappe.ValidationError, frappe.PermissionError) as e:
-		frappe.db.rollback(save_point="batch_certificate")
-		return str(e) or _("Unable to generate certificate")
-	finally:
-		frappe.clear_messages()
-
-
-@frappe.whitelist(methods=["POST"])
 def delete_course(course: str) -> None:
 	"""Delete a course with its outline and learner records, for its authors."""
 	if not can_author_course(course):
@@ -327,69 +289,6 @@ def send_contact_us_email(subject: str, content: str) -> str:
 		message_id=message_id,
 	)
 	return communication.name
-
-
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_certification_details(course: str) -> dict:
-	"""Everything the certification CTA and page need about one course.
-
-	`title` and `evaluator` are served here because LMS Student has no read
-	permission on LMS Course, so a client-side frappe.client.get_value for them
-	fails for the learner the page exists for.
-	"""
-	# Unreachable while require_type_annotated_api_methods is on, since frappe
-	# coerces the argument first. This is the guard for every other caller.
-	if not isinstance(course, str):
-		frappe.throw(_("course must be a string"))
-
-	membership = None
-	filters = {"course": course, "member": frappe.session.user}
-
-	if frappe.db.exists("LMS Enrollment", filters):
-		membership = frappe.db.get_value(
-			"LMS Enrollment",
-			filters,
-			["name", "purchased_certificate"],
-			as_dict=1,
-		)
-
-	# Same gate as get_course_details: an unenrolled, non-staff caller can only
-	# see a published course, or they can enumerate titles that were never
-	# meant to be visible. A course that doesn't exist isn't gated here.
-	is_course_published = frappe.db.get_value("LMS Course", course, "published")
-	course_exists = is_course_published is not None
-	if course_exists and not is_course_published and not can_author_course(course) and not membership:
-		frappe.throw(_("You do not have permission to view this course."), frappe.PermissionError)
-
-	details = (
-		frappe.db.get_value(
-			"LMS Course",
-			course,
-			["title", "paid_certificate", "evaluation", "evaluator"],
-			as_dict=1,
-		)
-		or frappe._dict()
-	)
-	certificate = get_latest_certificate(frappe.session.user, course)
-	# check_can_book_evaluation's rule: enrolled in a published, evaluated course, certificate bought if sold.
-	can_book_evaluation = bool(
-		membership
-		and is_course_published
-		and details.evaluation
-		and (not details.paid_certificate or membership.purchased_certificate)
-	)
-	evaluator = details.evaluator if can_book_evaluation else None
-
-	return {
-		"title": details.title,
-		"membership": membership,
-		"paid_certificate": details.paid_certificate,
-		"can_book_evaluation": can_book_evaluation,
-		"has_evaluator": bool(evaluator),
-		"evaluator": evaluator if evaluator == frappe.session.user else None,
-		"certificate": certificate,
-	}
 
 
 @frappe.whitelist(methods=["GET"])

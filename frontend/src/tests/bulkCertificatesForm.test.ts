@@ -204,7 +204,9 @@ describe('BulkCertificatesForm as a route', () => {
 			.trigger('click')
 		expect(certificateSubmit).toHaveBeenCalledTimes(1)
 		const call = createResourceMock.mock.calls.find(
-			(c) => c[0].url === 'lms.lms.api.generate_batch_certificates'
+			(c) =>
+				c[0].url ===
+				'lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates'
 		)
 		const params = call?.[0].makeParams()
 		expect(params).toMatchObject({ batch: 'B1' })

@@ -11,7 +11,6 @@ from frappe.utils import add_days, nowdate
 
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
-from lms.lms import api
 from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson
@@ -20,6 +19,10 @@ from lms.lms.doctype.lms_batch.lms_batch import (
 	get_batch_courses,
 	get_batch_details,
 	send_batch_announcement,
+)
+from lms.lms.doctype.lms_certificate.lms_certificate import (
+	generate_batch_certificates,
+	get_certification_details,
 )
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
@@ -223,7 +226,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_admin_evals": get_admin_evals,
 			"get_notifications": get_notifications,
 			"get_applications": lambda: get_applications(self.job),
-			"get_certification_details": lambda: api.get_certification_details(self.course),
+			"get_certification_details": lambda: get_certification_details(self.course),
 			"get_mentionable_people": lambda: get_mentionable_people("LMS Batch", self.batch),
 		}
 
@@ -438,13 +441,13 @@ class TestUserEmailDisclosure(BaseTestUtils):
 
 	def test_bulk_certificates_cover_every_student_and_report_failures(self):
 		details = {"issue_date": nowdate(), "template": "Certificate", "published": 1}
-		first = self._as(self.moderator, lambda: api.generate_batch_certificates(self.batch, details))
+		first = self._as(self.moderator, lambda: generate_batch_certificates(self.batch, details))
 		self.assertEqual(first, {"created": 2, "errors": []})
 		self.assertEqual(
 			set(frappe.get_all("LMS Certificate", {"batch_name": self.batch}, pluck="member")),
 			{self.student, self.other},
 		)
-		again = self._as(self.moderator, lambda: api.generate_batch_certificates(self.batch, details))
+		again = self._as(self.moderator, lambda: generate_batch_certificates(self.batch, details))
 		self.assertEqual(again["created"], 0)
 		self.assertEqual(len(again["errors"]), 2)
 		for message in again["errors"]:
@@ -454,7 +457,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			self._as(
 				self.student,
-				lambda: api.generate_batch_certificates(self.batch, {"issue_date": nowdate()}),
+				lambda: generate_batch_certificates(self.batch, {"issue_date": nowdate()}),
 			)
 		self.assertFalse(frappe.db.exists("LMS Certificate", {"batch_name": self.batch}))
 
