@@ -1066,9 +1066,7 @@ describe('Enroll Students dialog, end to end', () => {
 		await closePanel(wrapper)
 		submitAnswer = () => ({
 			added: ['a@x.com'],
-			errors: [
-				{ member: 'b@x.com', member_name: 'B', error: 'Already paid' },
-			],
+			errors: [{ member: 'b@x.com', member_name: 'B', error: 'Already paid' }],
 		})
 		await enroll(wrapper)
 		expect(toastMock.warning).toHaveBeenCalledWith(

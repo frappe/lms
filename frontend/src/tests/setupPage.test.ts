@@ -184,8 +184,8 @@ describe('Setup', () => {
 			method === 'lms.lms.onboarding.save_setup'
 				? Promise.reject({
 						messages: ['Pick one of the goals shown in setup.'],
-					})
-				: Promise.resolve(),
+				  })
+				: Promise.resolve()
 		)
 		const wrapper = await mountPage()
 		await wrapper.find('.goal').trigger('click')
@@ -193,13 +193,13 @@ describe('Setup', () => {
 		await flushPromises()
 
 		expect(toastError).toHaveBeenCalledWith(
-			'Pick one of the goals shown in setup.',
+			'Pick one of the goals shown in setup.'
 		)
 		expect(window.location.href).toBe('')
 		expect(replaceMock).not.toHaveBeenCalled()
 		expect(callMock).not.toHaveBeenCalledWith(
 			'lms.lms.onboarding.capture_user_persona',
-			expect.anything(),
+			expect.anything()
 		)
 	})
 
@@ -278,7 +278,7 @@ describe('Setup', () => {
 				url: 'lms.lms.utils.get_batches',
 				cache: ['batches', 'owner@example.com'],
 				filters: { end_date: ['>=', '2026-11-18'], published: 1 },
-			}),
+			})
 		)
 		// @ts-expect-error jsdom has no matchMedia; the other tests run as a narrow screen.
 		delete window.matchMedia

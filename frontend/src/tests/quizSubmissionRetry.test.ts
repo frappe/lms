@@ -567,7 +567,12 @@ describe('Quiz.vue result', () => {
 	])(
 		'in a lesson %s, offered %s, shows lesson buttons %s',
 		async (inLesson, offered, shown) => {
-			Object.assign(lessonNav, { offered, hasPrev: true, hasNext: true, courseName: 'posh' })
+			Object.assign(lessonNav, {
+				offered,
+				hasPrev: true,
+				hasNext: true,
+				courseName: 'posh',
+			})
 			quizOverrides = { enable_proctoring: 0 }
 			submitResult = failedWithRetries
 			const wrapper = mountQuiz({ isEmbeddedInLesson: inLesson })

@@ -25,7 +25,7 @@ const { callMock, createResourceMock, switchIds, toastMock } = vi.hoisted(
 			switchIds: { n: 0 },
 			toastMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 		}
-	},
+	}
 )
 
 // HeaderButton wraps frappe-ui's Button in a Tooltip below the mobile
@@ -95,7 +95,7 @@ vi.mock(
 			typeof import('@framework/ui/components/Onboarding/index')
 		>()),
 		useOnboarding: () => ({ updateOnboardingStep: vi.fn() }),
-	}),
+	})
 )
 vi.mock('@framework/ui/telemetry/index', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@framework/ui/telemetry/index')>()),
@@ -142,7 +142,7 @@ const makeRouter = (): Router =>
 
 const mountForm = async (
 	router: Router,
-	user: Record<string, unknown> | null = moderator,
+	user: Record<string, unknown> | null = moderator
 ) => {
 	const wrapper = mount(defineComponent({ render: () => h(RouterView) }), {
 		global: {
@@ -201,7 +201,7 @@ describe('the member form route', () => {
 			expect(fields(wrapper).exists()).toBe(false)
 			expect(save(wrapper).exists()).toBe(false)
 			expect(toastMock.warning).toHaveBeenLastCalledWith(
-				expect.stringContaining('You are not permitted to manage members.'),
+				expect.stringContaining('You are not permitted to manage members.')
 			)
 		})
 
@@ -271,7 +271,7 @@ describe('the member form route', () => {
 			// and pages, so a member it happened not to return left this form with
 			// Save disabled forever and nothing on screen explaining it.
 			expect(createResourceMock.mock.calls[0][0].url).toBe(
-				'lms.lms.user.get_member',
+				'lms.lms.user.get_member'
 			)
 			expect(createResourceMock.mock.calls[0][0].makeParams()).toEqual({
 				member: MEMBER,
@@ -290,20 +290,20 @@ describe('the member form route', () => {
 
 			expect(save(wrapper).attributes('disabled')).toBeUndefined()
 			expect(switchNamed(wrapper, 'Student').attributes('aria-checked')).toBe(
-				'true',
+				'true'
 			)
 			expect(
-				switchNamed(wrapper, 'Course Creator').attributes('aria-checked'),
+				switchNamed(wrapper, 'Course Creator').attributes('aria-checked')
 			).toBe('true')
 			expect(switchNamed(wrapper, 'Moderator').attributes('aria-checked')).toBe(
-				'false',
+				'false'
 			)
 			// The email comes from get_member, not something the parent handed over.
 			expect(
 				(
 					wrapper.find('[data-testid="field-Email"] input')
 						.element as HTMLInputElement
-				).value,
+				).value
 			).toBe(MEMBER)
 		})
 
@@ -367,7 +367,7 @@ describe('the member form route', () => {
 			const rows = wrapper.findAll('[data-testid="role-row"]')
 
 			expect(
-				rows.map((row) => row.get('[data-testid="switch-label"]').text()),
+				rows.map((row) => row.get('[data-testid="switch-label"]').text())
 			).toEqual(['Student', 'Course Creator', 'Evaluator', 'Moderator'])
 			for (const row of rows) {
 				expect(row.findAll('[data-testid="switch-label"]')).toHaveLength(1)

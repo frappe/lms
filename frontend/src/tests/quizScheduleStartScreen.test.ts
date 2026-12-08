@@ -213,7 +213,9 @@ describe('Scheduled quiz start screen', () => {
 		const notice = wrapper.find('[data-testid="quiz-schedule-notice"]')
 		expect(notice.attributes('data-state')).toBe('not_started')
 		// 18:00 at +05:30 is 12:30 in the learner's UTC browser, not 6:00 PM.
-		expect(notice.text()).toContain('Opens on Thursday, 31 December 2099 at 12:30 PM')
+		expect(notice.text()).toContain(
+			'Opens on Thursday, 31 December 2099 at 12:30 PM'
+		)
 		expect(wrapper.find('[data-testid="quiz-stats"]').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('attempts left')
 		expect(wrapper.text()).not.toContain('Before you start')
@@ -252,7 +254,7 @@ describe('Scheduled quiz start screen', () => {
 
 	// The author's own submissions load in a preview, so their count says nothing
 	// about what a student will see.
-	it('shows the configured attempts, not the author\'s, in a preview', async () => {
+	it("shows the configured attempts, not the author's, in a preview", async () => {
 		resourceState.response = scheduledQuizResponse(openWindow)
 		const wrapper = await mountQuiz({ preview: true })
 
@@ -273,7 +275,7 @@ describe('Scheduled quiz start screen', () => {
 		wrapper.unmount()
 	})
 
-	it('waits for the learner\'s attempts before offering Start', async () => {
+	it("waits for the learner's attempts before offering Start", async () => {
 		resourceState.response = scheduledQuizResponse(openWindow)
 		resourceState.attempts = null
 		const wrapper = await mountQuiz()
@@ -346,7 +348,9 @@ describe('Scheduled quiz start screen', () => {
 		const wrapper = await mountQuiz()
 
 		expect(
-			wrapper.find('[data-testid="quiz-schedule-notice"]').attributes('data-state')
+			wrapper
+				.find('[data-testid="quiz-schedule-notice"]')
+				.attributes('data-state')
 		).toBe('not_started')
 		expect(wrapper.text()).not.toContain('no questions')
 		wrapper.unmount()

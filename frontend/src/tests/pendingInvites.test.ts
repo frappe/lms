@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
+const toast = vi.hoisted(() => ({
+	success: vi.fn(),
+	error: vi.fn(),
+	info: vi.fn(),
+}))
 const invites = vi.hoisted(() => ({ store: null as any }))
 
 vi.mock('frappe-ui', () => ({
@@ -16,17 +20,19 @@ vi.mock('frappe-ui', () => ({
 	Button: defineComponent({
 		props: ['label', 'ariaLabel', 'type', 'disabled'],
 		emits: ['click'],
-		setup: (props, { emit }) => () =>
-			h(
-				'button',
-				{
-					type: props.type || 'button',
-					disabled: props.disabled,
-					'aria-label': props.ariaLabel,
-					onClick: () => emit('click'),
-				},
-				props.label
-			),
+		setup:
+			(props, { emit }) =>
+			() =>
+				h(
+					'button',
+					{
+						type: props.type || 'button',
+						disabled: props.disabled,
+						'aria-label': props.ariaLabel,
+						onClick: () => emit('click'),
+					},
+					props.label
+				),
 	}),
 	ErrorMessage: defineComponent({
 		props: ['message'],
@@ -35,20 +41,29 @@ vi.mock('frappe-ui', () => ({
 	FormControl: defineComponent({
 		props: ['modelValue', 'type', 'options'],
 		emits: ['update:modelValue'],
-		setup: (props, { emit }) => () =>
-			h(
-				props.type === 'select' ? 'select' : 'textarea',
-				{
-					value: props.modelValue,
-					onInput: (event: Event) =>
-						emit('update:modelValue', (event.target as HTMLInputElement).value),
-					onChange: (event: Event) =>
-						emit('update:modelValue', (event.target as HTMLInputElement).value),
-				},
-				(props.options || []).map((option: { value: string; label: string }) =>
-					h('option', { value: option.value }, option.label)
-				)
-			),
+		setup:
+			(props, { emit }) =>
+			() =>
+				h(
+					props.type === 'select' ? 'select' : 'textarea',
+					{
+						value: props.modelValue,
+						onInput: (event: Event) =>
+							emit(
+								'update:modelValue',
+								(event.target as HTMLInputElement).value
+							),
+						onChange: (event: Event) =>
+							emit(
+								'update:modelValue',
+								(event.target as HTMLInputElement).value
+							),
+					},
+					(props.options || []).map(
+						(option: { value: string; label: string }) =>
+							h('option', { value: option.value }, option.label)
+					)
+				),
 	}),
 }))
 vi.mock('@/utils', () => ({
@@ -63,7 +78,12 @@ vi.mock('@/components/Settings/Members/Members.vue', () => ({
 	default: defineComponent({ render: () => null }),
 }))
 vi.mock('@/components/Layouts/settings/desktop/SettingsLayout.vue', () => ({
-	default: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+	default: defineComponent({
+		setup:
+			(_, { slots }) =>
+			() =>
+				h('div', slots.default?.()),
+	}),
 }))
 
 const RESULT = {
@@ -97,7 +117,11 @@ describe('PendingInvites', () => {
 		vi.clearAllMocks()
 		invites.store = reactive({
 			pendingInvites: [
-				{ name: 'inv-1', email: 'asha@example.com', roles: ['Batch Evaluator'] },
+				{
+					name: 'inv-1',
+					email: 'asha@example.com',
+					roles: ['Batch Evaluator'],
+				},
 			],
 			inviting: false,
 			cancellingName: null,
@@ -120,14 +144,20 @@ describe('PendingInvites', () => {
 
 	it('invites every email with the chosen role and clears the box', async () => {
 		const wrapper = await mountPage()
-		await invite(wrapper, 'ravi@example.com, neha@example.com ', 'Course Creator')
+		await invite(
+			wrapper,
+			'ravi@example.com, neha@example.com ',
+			'Course Creator'
+		)
 
 		expect(invites.store.invite).toHaveBeenCalledWith(
 			'ravi@example.com, neha@example.com',
 			['Course Creator']
 		)
 		expect(toast.success).toHaveBeenCalledWith('2 invited')
-		expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('')
+		expect(
+			(wrapper.find('textarea').element as HTMLTextAreaElement).value
+		).toBe('')
 	})
 
 	it('names the emails it cannot send to, and sends nothing', async () => {
@@ -135,7 +165,9 @@ describe('PendingInvites', () => {
 		await invite(wrapper, 'ravi@example.com, not-an-email')
 
 		expect(invites.store.invite).not.toHaveBeenCalled()
-		expect(wrapper.find('.error').text()).toBe('Check these emails: not-an-email')
+		expect(wrapper.find('.error').text()).toBe(
+			'Check these emails: not-an-email'
+		)
 	})
 
 	it('says who was already invited instead of inviting them again', async () => {
@@ -166,6 +198,8 @@ describe('PendingInvites', () => {
 		await flushPromises()
 
 		expect(invites.store.cancel).toHaveBeenCalledWith('inv-1')
-		expect(toast.success).toHaveBeenCalledWith('Invite to asha@example.com cancelled')
+		expect(toast.success).toHaveBeenCalledWith(
+			'Invite to asha@example.com cancelled'
+		)
 	})
 })

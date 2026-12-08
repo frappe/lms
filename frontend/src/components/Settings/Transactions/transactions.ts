@@ -87,7 +87,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 /** The row's money, drawn identically in the list cell and on the record page. */
 export const formatAmount = (
 	amount: unknown,
-	currency: string | undefined,
+	currency: string | undefined
 ): string => {
 	if (amount === null || amount === undefined || amount === '') return ''
 	const symbol = currency ? CURRENCY_SYMBOLS[currency] || currency : ''
@@ -185,7 +185,7 @@ const confirmDeletion = (row: SettingsListRow) => {
 	dialog.confirm({
 		title: __('Delete this transaction?'),
 		message: __(
-			'This will permanently delete this payment record, including its billing details. This cannot be undone.',
+			'This will permanently delete this payment record, including its billing details. This cannot be undone.'
 		),
 		actions: [
 			{
@@ -258,7 +258,7 @@ export const columns: SettingsListColumn[] = [
 			badges.push(
 				row.payment_received
 					? { label: __('Paid'), theme: 'green' as const }
-					: { label: __('Unpaid'), theme: 'amber' as const },
+					: { label: __('Unpaid'), theme: 'amber' as const }
 			)
 			if (row.payment_for_certificate)
 				badges.push({ label: __('Certificate'), theme: 'blue' as const })
