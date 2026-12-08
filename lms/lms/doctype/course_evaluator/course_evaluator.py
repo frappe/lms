@@ -8,7 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
 
-from lms.lms.people import get_graders
+from lms.lms.people import forget_evaluator, get_graders
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
@@ -26,6 +26,7 @@ class CourseEvaluator(Document):
 	def on_trash(self):
 		# Direct row delete, not User.remove_roles: see validate_evaluator_role.
 		frappe.db.delete("Has Role", {"parent": self.evaluator, "role": "Batch Evaluator"})
+		forget_evaluator(self.evaluator)
 		frappe.clear_cache(user=self.evaluator)
 
 	def validate_evaluator_role(self):

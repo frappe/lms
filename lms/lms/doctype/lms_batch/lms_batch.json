@@ -9,40 +9,41 @@
  "engine": "InnoDB",
  "field_order": [
   "section_break_earo",
-  "published",
   "title",
+  "category",
+  "column_break_4",
   "start_date",
   "end_date",
-  "column_break_4",
-  "allow_self_enrollment",
-  "allow_late_enrollment",
-  "last_enrollment_date",
+  "column_break_schedule",
   "start_time",
   "end_time",
   "timezone",
-  "section_break_wuxt",
-  "seat_count",
-  "column_break_uamg",
-  "category",
   "section_break_cssv",
-  "evaluation",
-  "evaluation_end_date",
+  "published",
+  "seat_count",
+  "column_break_enrollment",
+  "allow_self_enrollment",
+  "allow_late_enrollment",
+  "last_enrollment_date",
   "column_break_wfkz",
   "certification",
+  "evaluation",
+  "evaluation_end_date",
+  "people_section",
+  "people",
+  "instructors",
   "section_break_6",
   "description",
-  "instructors",
-  "people",
   "column_break_hlqw",
   "batch_details",
   "section_break_rgfj",
   "medium",
   "confirmation_email_template",
   "column_break_flwy",
+  "notification_sent",
   "conferencing_provider",
   "zoom_account",
   "google_meet_account",
-  "notification_sent",
   "section_break_jedp",
   "video_link",
   "column_break_kpct",
@@ -76,6 +77,14 @@
   "custom_script"
  ],
  "fields": [
+  {
+   "fieldname": "column_break_schedule",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_enrollment",
+   "fieldtype": "Column Break"
+  },
   {
    "fieldname": "title",
    "fieldtype": "Data",
@@ -342,7 +351,7 @@
    "fieldtype": "Table MultiSelect",
    "label": "Instructors",
    "options": "Course Instructor",
-   "reqd": 1
+   "hidden": 1
   },
   {
    "fieldname": "section_break_khcn",
@@ -372,7 +381,7 @@
   {
    "fieldname": "section_break_cssv",
    "fieldtype": "Section Break",
-   "label": "Certification"
+   "label": "Batch Settings"
   },
   {
    "fieldname": "conferencing_provider",
@@ -421,16 +430,7 @@
    "label": "Evaluation"
   },
   {
-   "fieldname": "section_break_wuxt",
-   "fieldtype": "Section Break"
-  },
-  {
-   "fieldname": "column_break_uamg",
-   "fieldtype": "Column Break"
-  },
-  {
    "default": "0",
-   "description": "Learners can still enroll after the batch starts, until the last enrolment date.",
    "fieldname": "allow_late_enrollment",
    "fieldtype": "Check",
    "label": "Allow Enrolment After Start"
@@ -444,11 +444,15 @@
    "mandatory_depends_on": "allow_late_enrollment"
   },
   {
-   "description": "Who edits, grades and runs live classes. Editors are mirrored into Instructors, Graders into the evaluator fields.",
+   "description": "Editors edit the batch. Graders evaluate and grade; learners are booked with the first Grader first. Live class conductors run its live classes.",
    "fieldname": "people",
    "fieldtype": "Table",
    "label": "People",
    "options": "LMS Role Assignment"
+  },
+  {
+   "fieldname": "people_section",
+   "fieldtype": "Section Break"
   }
  ],
  "grid_page_length": 50,
@@ -471,7 +475,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-11-30 10:00:00.000000",
+ "modified": "2026-12-08 22:30:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",

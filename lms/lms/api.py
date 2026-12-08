@@ -74,11 +74,12 @@ from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificat
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.people import is_grader
+from lms.lms.people import forget_evaluator, is_grader
 from lms.lms.permissions import (
 	ASSESSMENT_DOCTYPES,
 	can_administer_assessment,
 	can_author_assessment,
+	can_author_batch,
 	can_author_course,
 	can_instruct_batch,
 	is_site_administrator,
@@ -1452,10 +1453,16 @@ def discussion_people(doctype: str, docname: str) -> set:
 		return set(members) | tagged_staff("LMS Course", course)
 
 	members = frappe.get_all("LMS Batch Enrollment", {"batch": docname}, pluck="member")
-	evaluators = frappe.get_all(
-		"Batch Course", {"parent": docname, "parenttype": "LMS Batch"}, pluck="evaluator"
+	# Every Grader and live class conductor, not just the default evaluator on the
+	# Batch Course rows. A Grader row kept after its site role was revoked opens nothing.
+	people = frappe.get_all(
+		"LMS Role Assignment",
+		{"parent": docname, "parenttype": "LMS Batch", "parentfield": "people"},
+		pluck="member",
+		distinct=True,
 	)
-	return set(members) | tagged_staff("LMS Batch", docname) | {user for user in evaluators if user}
+	staff = {user for user in people if can_author_batch(docname, user=user)}
+	return set(members) | tagged_staff("LMS Batch", docname) | staff
 
 
 def tagged_staff(doctype: str, docname: str) -> set:
@@ -3066,6 +3073,7 @@ def save_evaluator_role(user: str, value: int):
 		frappe.db.delete("Has Role", {"parent": user, "role": "Batch Evaluator"})
 		if frappe.db.exists("Course Evaluator", {"evaluator": user}):
 			frappe.db.delete("Course Evaluator", {"evaluator": user})
+			forget_evaluator(user)
 	frappe.clear_cache(user=user)
 	return True
 

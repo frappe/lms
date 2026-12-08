@@ -71,7 +71,7 @@ const courses = createListResource({
 		parent: props.batch.data?.name,
 		parenttype: 'LMS Batch',
 	},
-	fields: ['name', 'course', 'title', 'evaluator'],
+	fields: ['name', 'course', 'title'],
 	parent: 'LMS Batch',
 	orderBy: 'idx',
 	auto: true,
@@ -88,11 +88,6 @@ const courseColumns = [
 	{
 		label: __('Title'),
 		key: 'title',
-	},
-	{
-		label: __('Evaluator'),
-		key: 'evaluator',
-		width: '10rem',
 	},
 ]
 
