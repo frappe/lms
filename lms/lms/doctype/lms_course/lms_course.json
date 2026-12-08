@@ -595,10 +595,6 @@
    "write": 1
   },
   {
-   "read": 1,
-   "role": "LMS Student"
-  },
-  {
    "permlevel": 1,
    "read": 1,
    "role": "System Manager",
@@ -627,6 +623,10 @@
    "read": 1,
    "role": "Moderator",
    "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Batch Evaluator"
   }
  ],
  "row_format": "Dynamic",

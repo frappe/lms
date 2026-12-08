@@ -47,14 +47,8 @@ const props = withDefaults(
 )
 
 const title = createResource<{ title: string }>({
-	url: 'frappe.client.get_value',
-	params: {
-		doctype: 'LMS Assignment',
-		fieldname: 'title',
-		filters: {
-			name: props.assignmentID,
-		},
-	},
+	url: 'lms.lms.utils.get_assignment',
+	params: { name: props.assignmentID },
 	auto: true,
 })
 

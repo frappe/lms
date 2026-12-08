@@ -470,6 +470,19 @@ def hide_user_emails(rows: list, *fields: str) -> list:
 	return rows
 
 
+# v17: `owner` and `modified_by` may reach learners once user IDs are not emails.
+def without_user_ids(doc: dict) -> dict:
+	"""`doc` without `owner`, `modified_by` and `authors`, in it and its child rows."""
+	for field in ("owner", "modified_by", "authors"):
+		doc.pop(field, None)
+	for rows in doc.values():
+		if isinstance(rows, list):
+			for row in rows:
+				if isinstance(row, dict):
+					without_user_ids(row)
+	return doc
+
+
 def resolve_user(user_or_username: str) -> str | None:
 	"""The User name for a User name or a username, so callers can identify people
 	without holding their email."""
@@ -1563,7 +1576,7 @@ def get_courses(
 
 	`filters` takes course fields plus `enrolled`, `created`, `live` (featured first) and a
 	`title` search."""
-	from lms.lms.access.course import get_course_list
+	from lms.lms.learner_access import get_readable_list
 
 	filters = check_list_filters(filters, COURSE_LIST_FILTERS)
 	if order_by not in COURSE_LIST_ORDERS:
@@ -1595,7 +1608,8 @@ def get_courses(
 	remaining = page_length - len(courses)
 
 	if remaining > 0:
-		courses = courses + get_course_list(
+		courses = courses + get_readable_list(
+			"LMS Course",
 			filters=filters,
 			fields=fields,
 			or_filters=or_filters,
@@ -1631,9 +1645,10 @@ def get_course_count(filters: dict = None) -> int:
 
 
 def count_readable_courses(filters: dict, or_filters: list) -> int:
-	from lms.lms.access.course import get_course_list
+	from lms.lms.learner_access import get_readable_list
 
-	rows = get_course_list(
+	rows = get_readable_list(
+		"LMS Course",
 		filters=filters,
 		or_filters=or_filters,
 		fields=[{"COUNT": "*"}],
@@ -1837,10 +1852,11 @@ def get_enrollment_details(courses: list) -> list:
 def get_featured_courses(
 	filters: dict, or_filters: list, fields: list, page_length: int, order_by: str = "enrollments desc"
 ) -> list:
-	from lms.lms.access.course import get_course_list
+	from lms.lms.learner_access import get_readable_list
 
 	filters.update({"featured": 1})
-	featured_courses = get_course_list(
+	featured_courses = get_readable_list(
+		"LMS Course",
 		filters=filters,
 		fields=fields,
 		or_filters=or_filters,
@@ -2600,7 +2616,7 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 		)
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
-	quiz_doc = enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict())
+	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict()))
 	reason = quiz_doc.get("schedule_block_reason")
 
 	# Student view only drops the privileged-role bypasses, so it needs no author check.
@@ -2686,15 +2702,17 @@ def get_assignment(name: str) -> dict:
 	Mirrors ``frappe.client.get`` permission checks so callers cannot bypass
 	DocPerm by hitting this whitelist directly.
 	"""
+	from lms.lms.learner_access import can_read
 	from lms.lms.schedule_utils import enrich_schedule_payload
 
 	if not isinstance(name, str):
 		frappe.throw(_("Assignment must be a string."))
 
 	doc = frappe.get_doc("LMS Assignment", name)
-	doc.check_permission("read")
+	if not can_read(doc.doctype, doc):
+		raise frappe.PermissionError
 	doc.apply_fieldlevel_read_permissions()
-	return enrich_schedule_payload(doc.as_dict())
+	return without_user_ids(enrich_schedule_payload(doc.as_dict()))
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
@@ -4403,16 +4421,13 @@ def delete_discussions(reference_doctype: str, reference_docname: str):
 
 
 def can_read_course(course: str) -> bool:
-	"""Whether the caller may read the course, as its DocPerms and permission hooks decide.
-	Guests hold no DocPerm on it (REST would hand them `owner`), so the hook's rule answers."""
-	from lms.lms.access.course import can_access_course
+	"""Whether the caller may read the course, as its DocPerms and permission hooks decide."""
+	from lms.lms.learner_access import can_read
 
-	if frappe.session.user == "Guest":
-		return can_access_course(course)
 	return (
 		isinstance(course, str)
 		and bool(frappe.db.exists("LMS Course", course))
-		and frappe.has_permission("LMS Course", "read", doc=course)
+		and can_read("LMS Course", course)
 	)
 
 

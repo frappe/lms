@@ -196,28 +196,13 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 				f"{label} lost the model answer on get_assignment, the grading UI's path",
 			)
 
-	def test_a_control_the_student_still_reads_the_row_itself(self):
-		"""This narrows a field, not access. A student sitting the assignment reads
-		its title and its question exactly as before."""
-		doc = self._single_doc_read("student")
-		self.assertEqual(doc.get("title"), self.assignment.title)
-		self.assertEqual(doc.get("question"), self.assignment.question)
-		self.assertEqual(self._list_read("student").get("name"), self.assignment.name)
-
-	def test_a_student_gets_no_answer_on_the_single_doc_read(self):
-		self.assertEqual(
-			self._single_doc_read("student").get("answer", ABSENT),
-			ABSENT,
-			"a student read the model answer through frappe.client.get",
-		)
-
-	def test_a_student_gets_no_answer_on_a_list_read(self):
-		self.assertEqual(
-			self._list_read("student").get("answer", ABSENT),
-			ABSENT,
-			"a student read the model answer through frappe.get_list, which no "
-			"single-doc gate is consulted on",
-		)
+	def test_a_student_reads_no_assignment_over_rest(self):
+		"""Learners hold no DocPerm on LMS Assignment, since REST would hand them `owner`;
+		they sit it through get_assignment."""
+		with self.assertRaises(frappe.PermissionError):
+			self._single_doc_read("student")
+		with self.assertRaises(frappe.PermissionError):
+			self._list_read("student")
 
 	def test_a_student_gets_no_answer_from_the_get_assignment_endpoint(self):
 		"""The endpoint keeps the key and answers None -- see `_endpoint_read`."""
@@ -289,8 +274,7 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 				MODEL_ANSWER,
 				f"{label} did not get the model answer back after the reconcile patch ran",
 			)
-		self.assertEqual(
-			self._single_doc_read("student").get("answer", ABSENT),
-			ABSENT,
+		self.assertIsNone(
+			self._endpoint_read("student").get("answer"),
 			"the reconcile patch handed the model answer back to a student",
 		)

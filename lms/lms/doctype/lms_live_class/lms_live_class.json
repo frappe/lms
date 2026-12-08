@@ -98,8 +98,8 @@
    "fieldname": "start_url",
    "fieldtype": "Small Text",
    "label": "Start URL",
-   "read_only": 1,
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "fieldname": "column_break_yokr",
@@ -152,20 +152,20 @@
    "options": "Zoom\nGoogle Meet"
   },
   {
+   "depends_on": "eval:doc.conferencing_provider=='Zoom'",
    "fieldname": "zoom_account",
    "fieldtype": "Link",
    "label": "Zoom Account",
-   "options": "LMS Zoom Settings",
-   "depends_on": "eval:doc.conferencing_provider=='Zoom'",
-   "mandatory_depends_on": "eval:doc.conferencing_provider=='Zoom'"
+   "mandatory_depends_on": "eval:doc.conferencing_provider=='Zoom'",
+   "options": "LMS Zoom Settings"
   },
   {
+   "depends_on": "eval:doc.conferencing_provider=='Google Meet'",
    "fieldname": "google_meet_account",
    "fieldtype": "Link",
    "label": "Google Meet Account",
-   "options": "LMS Google Meet Settings",
-   "depends_on": "eval:doc.conferencing_provider=='Google Meet'",
-   "mandatory_depends_on": "eval:doc.conferencing_provider=='Google Meet'"
+   "mandatory_depends_on": "eval:doc.conferencing_provider=='Google Meet'",
+   "options": "LMS Google Meet Settings"
   },
   {
    "depends_on": "eval:doc.conferencing_provider=='Zoom'",
@@ -220,7 +220,7 @@
    "link_fieldname": "live_class"
   }
  ],
- "modified": "2026-12-07 18:36:09.231943",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Live Class",
@@ -249,13 +249,6 @@
    "role": "Moderator",
    "share": 1,
    "write": 1
-  },
-  {
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student"
   },
   {
    "create": 1,

@@ -178,38 +178,13 @@ class TestChapterScormFieldScope(ScormChapterFixture):
 					f"{label} lost {field} on the list read; chapter authors need it",
 				)
 
-	def test_a_control_a_student_still_reads_the_chapter_row(self):
-		"""This narrows four fields, not access to the chapter."""
-		document = self._single_doc_read("outsider")
-		self.assertEqual(document.get("title"), self.chapter.title)
-		self.assertEqual(document.get("course"), self.course.name)
-		row = self._list_read("outsider")
-		self.assertEqual(row.get("name"), self.chapter.name)
-		self.assertEqual(row.get("title"), self.chapter.title)
-
-	def test_a_student_gets_no_scorm_fields_on_the_single_doc_read(self):
-		document = self._single_doc_read("outsider")
-		for field in SCORM_FIELDS:
-			self.assertEqual(
-				document.get(field, ABSENT),
-				ABSENT,
-				f"a bare account read {field} through frappe.client.get",
-			)
-
-	def test_a_student_gets_no_scorm_fields_on_a_list_read(self):
-		row = self._list_read("outsider")
-		for field in SCORM_FIELDS:
-			self.assertEqual(
-				row.get(field, ABSENT),
-				ABSENT,
-				f"a bare account read {field} through frappe.get_list, which no "
-				"single-doc gate is consulted on",
-			)
-
-	def test_the_enrolled_student_is_refused_on_the_document_read_too(self):
-		"""And that is the point. The document read carries no lock check and no
-		enrolment check, so it cannot be the path a player reads the launch file on.
-		get_scorm_playback is."""
-		document = self._single_doc_read("learner")
-		self.assertEqual(document.get("launch_file", ABSENT), ABSENT)
-		self.assertEqual(document.get("title"), self.chapter.title)
+	def test_a_student_reads_no_chapter_over_rest(self):
+		"""Learners hold no DocPerm on chapters, since REST would hand them `owner`. The
+		document read carries no lock or enrolment check, so it cannot be the path a player
+		reads the launch file on; get_scorm_playback is."""
+		for label in ("outsider", "learner"):
+			with self.subTest(actor=label):
+				with self.assertRaises(frappe.PermissionError):
+					self._single_doc_read(label)
+				with self.assertRaises(frappe.PermissionError):
+					self._list_read(label)

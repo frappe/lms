@@ -214,28 +214,11 @@ const props = defineProps({
 // options below stay authoritative. Keep the key in step with the form's.
 const liveClasses = createListResource({
 	doctype: 'LMS Live Class',
+	url: 'lms.lms.api.get_batch_live_classes',
 	cache: ['liveClasses', props.batch.data?.name],
 	filters: {
 		batch_name: props.batch.data?.name,
 	},
-	fields: [
-		'name',
-		'title',
-		'description',
-		'time',
-		'date',
-		'duration',
-		'attendees',
-		'start_url',
-		'join_url',
-		'owner',
-		'conferencing_provider',
-		'batch_name',
-		'invite_status',
-	],
-	// Every class, in time order: nothing pages this list.
-	orderBy: 'date asc, time asc',
-	pageLength: 500,
 	auto: true,
 })
 

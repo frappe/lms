@@ -112,10 +112,8 @@ const props = defineProps<{
 
 const liveClasses = createListResource({
 	doctype: 'LMS Live Class',
+	url: 'lms.lms.api.get_batch_live_classes',
 	filters: { batch_name: props.batchName },
-	fields: ['name', 'title', 'date'],
-	orderBy: 'date asc, time asc',
-	pageLength: 500,
 	auto: Boolean(props.batchName),
 })
 

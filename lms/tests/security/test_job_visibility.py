@@ -5,7 +5,13 @@ everyone else sees open posts only, however the status filter is spelled."""
 
 import frappe
 
-from lms.lms.api import get_job_details, get_job_opportunities, get_job_opportunities_count
+from lms.lms.api import (
+	get_job_details,
+	get_job_form,
+	get_job_opportunities,
+	get_job_opportunities_count,
+	save_job_opportunity,
+)
 from lms.lms.test_helpers import BaseTestUtils
 from lms.www._lms import get_meta_from_document
 
@@ -39,9 +45,9 @@ class TestJobVisibility(BaseTestUtils):
 	def _post_job(cls, status):
 		frappe.set_user(cls.poster.name)
 		try:
-			return frappe.get_doc(
+			name = save_job_opportunity(
+				"new",
 				{
-					"doctype": "Job Opportunity",
 					"job_title": f"{status} job {cls.hash}",
 					"status": status,
 					"location": "Remote",
@@ -52,10 +58,11 @@ class TestJobVisibility(BaseTestUtils):
 					"company_email_address": cls.poster.name,
 					"company_logo": "https://example.com/logo.png",
 					"country": frappe.db.get_value("Country", {}, "name"),
-				}
-			).insert()
+				},
+			)
 		finally:
 			frappe.set_user("Administrator")
+		return frappe.get_doc("Job Opportunity", name)
 
 	def _set_guest_access(self, value):
 		"""`guest_access_allowed` reads through `frappe.get_cached_value`, so clear the cache after the write."""
@@ -160,3 +167,24 @@ class TestJobVisibility(BaseTestUtils):
 		self.assertIn(self.open_job.name, self.listed(self.student.name, "Open"))
 		details = self.as_user(self.student.name, get_job_details, self.open_job.name)
 		self.assertEqual(details.job_title, self.open_job.job_title)
+
+	def test_only_the_poster_or_a_moderator_edits_a_post(self):
+		"""Learners hold no DocPerm on Job Opportunity; LMS's job form answers by `posted_job`."""
+		for user, allowed in (
+			(self.poster.name, True),
+			(self.moderator.name, True),
+			(self.student.name, False),
+		):
+			with self.subTest(user=user):
+				if allowed:
+					form = self.as_user(user, get_job_form, self.open_job.name)
+					self.assertEqual(form.job_title, self.open_job.job_title)
+					self.as_user(user, save_job_opportunity, self.open_job.name, {"location": user})
+					self.assertEqual(
+						frappe.db.get_value("Job Opportunity", self.open_job.name, "location"), user
+					)
+					continue
+				with self.assertRaises(frappe.PermissionError):
+					self.as_user(user, get_job_form, self.open_job.name)
+				with self.assertRaises(frappe.PermissionError):
+					self.as_user(user, save_job_opportunity, self.open_job.name, {"location": "Taken"})

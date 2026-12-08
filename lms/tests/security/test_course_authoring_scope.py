@@ -9,8 +9,7 @@ since `get_all` sets `ignore_permissions=True` and would pass with no hook at al
 import frappe
 from frappe.client import set_value
 
-from lms.lms.access.course import get_course_list
-from lms.lms.doctype.lms_course.lms_course import has_permission
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -64,12 +63,11 @@ class TestCourseAuthoringScope(BaseTestUtils):
 			frappe.set_user("Administrator")
 
 	def _listed(self, user):
-		return self._as(user, lambda: get_course_list(pluck="name", limit_page_length=0))
+		return self._as(user, lambda: get_readable_list("LMS Course", pluck="name", limit_page_length=0))
 
 	def _may(self, user, course, ptype):
-		if user == "Guest":
-			# Guests hold no DocPerm here (REST would hand them `owner`), so the hook's rule answers.
-			return self._as(user, lambda: has_permission(frappe.get_doc("LMS Course", course), ptype))
+		if ptype == "read":
+			return self._as(user, lambda: can_read("LMS Course", course))
 		return self._as(user, lambda: frappe.has_permission("LMS Course", ptype, doc=course))
 
 	def _read_actors(self):

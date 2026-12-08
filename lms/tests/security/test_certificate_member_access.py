@@ -11,8 +11,8 @@ from lms.patches.v2_0.make_certificate_shares_read_only import execute as make_s
 
 
 class TestCertificateMemberAccess(BaseTestUtils):
-	"""A learner reads and prints the certificate they earned. What it says is set
-	by whoever issued it."""
+	"""A learner reads the certificate they earned through LMS and prints it. What it
+	says is set by whoever issued it. No share: REST would hand them `modified_by`."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -50,13 +50,16 @@ class TestCertificateMemberAccess(BaseTestUtils):
 			as_dict=True,
 		)
 
-	def test_the_learner_is_shared_their_certificate_to_read_only(self):
-		self.assertEqual(self._share(), {"read": 1, "write": 0, "share": 0})
+	def test_the_learner_is_not_shared_their_certificate(self):
+		self.assertIsNone(self._share())
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.get("LMS Certificate", self.certificate.name)
 
 	def test_the_learner_can_read_and_print_it(self):
-		certificate = frappe.get_doc("LMS Certificate", self.certificate.name)
-		for ptype in ("read", "print"):
-			self.assertTrue(frappe.has_permission("LMS Certificate", ptype, certificate), ptype)
+		username = frappe.db.get_value("User", self.learner.name, "username")
+		self.assertEqual([row.name for row in get_user_certificates(username)], [self.certificate.name])
+		html = frappe.get_print("LMS Certificate", self.certificate.name, self.certificate.template)
+		self.assertIn("Lee", html)
 
 	def test_the_learner_cannot_change_it(self):
 		certificate = frappe.get_doc("LMS Certificate", self.certificate.name)
@@ -78,8 +81,7 @@ class TestCertificateMemberAccess(BaseTestUtils):
 		)
 		frappe.set_user(self.learner.name)
 		certificate = frappe.get_doc("LMS Certificate", self.certificate.name)
-		for ptype in ("read", "print"):
-			self.assertTrue(frappe.has_permission("LMS Certificate", ptype, certificate), ptype)
+		self.assertTrue(frappe.has_website_permission(certificate, "print"))
 
 	def test_someone_else_cannot_read_an_unpublished_certificate(self):
 		frappe.set_user("Administrator")
@@ -90,30 +92,23 @@ class TestCertificateMemberAccess(BaseTestUtils):
 		frappe.set_user(other.name)
 		certificate = frappe.get_doc("LMS Certificate", self.certificate.name)
 		self.assertFalse(frappe.has_permission("LMS Certificate", "read", certificate))
+		self.assertFalse(frappe.has_website_permission(certificate, "print"))
 
 	def test_certificates_shared_before_are_made_read_only(self):
 		frappe.set_user("Administrator")
-		frappe.db.set_value(
-			"DocShare",
-			{
-				"share_doctype": "LMS Certificate",
-				"share_name": self.certificate.name,
-				"user": self.learner.name,
-			},
-			{"write": 1, "share": 1},
-		)
-		# One the learner passed on while they still could.
-		frappe.get_doc(
-			{
-				"doctype": "DocShare",
-				"share_doctype": "LMS Certificate",
-				"share_name": self.certificate.name,
-				"user": "Administrator",
-				"read": 1,
-				"write": 1,
-				"share": 1,
-			}
-		).insert(ignore_permissions=True)
+		# The learner's own share, and one they passed on while they still could.
+		for user in (self.learner.name, "Administrator"):
+			frappe.get_doc(
+				{
+					"doctype": "DocShare",
+					"share_doctype": "LMS Certificate",
+					"share_name": self.certificate.name,
+					"user": user,
+					"read": 1,
+					"write": 1,
+					"share": 1,
+				}
+			).insert(ignore_permissions=True)
 
 		make_shares_read_only()
 
@@ -144,12 +139,10 @@ class TestPublishedCertificateIdentity(BaseTestUtils):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
-	def test_another_learner_sees_the_name_but_no_user_id(self):
+	def test_another_learner_reads_no_certificate_over_rest(self):
 		frappe.set_user(self.other.name)
-		row = frappe.client.get("LMS Certificate", self.certificate.name)
-		self.assertEqual(row["member_name"], self.learner.full_name)
-		self.assertNotIn("member", row)
-		self.assertNotIn("evaluator", row)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.get("LMS Certificate", self.certificate.name)
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_list("LMS Certificate", filters={"member": self.learner.name})
 

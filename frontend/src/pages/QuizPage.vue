@@ -36,18 +36,12 @@ const props = defineProps({
 })
 
 const title = createResource({
-	url: 'frappe.client.get_value',
-	params: {
-		doctype: 'LMS Quiz',
-		fieldname: 'title',
-		filters: {
-			name: props.quizID,
-		},
-	},
+	url: 'lms.lms.utils.get_quiz_with_questions',
+	params: { quiz: props.quizID },
 	auto: true,
 })
 
-const quizTitle = computed(() => title.data?.title || __('Quiz'))
+const quizTitle = computed(() => title.data?.quiz?.title || __('Quiz'))
 
 const breadcrumbs = computed(() => {
 	// A learner arrives from a shared link. The authoring trail would lead to pages

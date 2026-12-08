@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
+from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import LMS_ROLES, Member
 from lms.lms.utils import hide_user_emails, resolve_user
 
@@ -86,7 +87,7 @@ def get_user_certificates(username: str) -> list[dict]:
 	if not member:
 		return []
 
-	return frappe.get_list(
+	return get_readable_list(
 		"LMS Certificate",
 		filters={"name": ["in", frappe.get_all("LMS Certificate", {"member": member}, pluck="name")]},
 		fields=["name", "course_title", "batch_title", "issue_date", "template"],

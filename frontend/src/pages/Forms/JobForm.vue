@@ -1,7 +1,7 @@
 <template>
 	<div class="">
 		<h1 class="sr-only">
-			{{ jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title }}
+			{{ jobName == 'new' ? __('New Job') : jobDetails.data?.job_title }}
 		</h1>
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
@@ -129,7 +129,6 @@
 import {
 	Badge,
 	FormControl,
-	createDocumentResource,
 	createResource,
 	usePageMeta,
 	toast,
@@ -198,32 +197,19 @@ const job = reactive({
 	company_logo: '',
 })
 
-const jobDetails = createDocumentResource({
-	doctype: 'Job Opportunity',
-	name: props.jobName != 'new' ? props.jobName : undefined,
+// Answers only the job's poster or a Moderator; anyone else goes back to Jobs.
+const jobDetails = createResource({
+	url: 'lms.lms.api.get_job_form',
+	params: { job: props.jobName },
+	onSuccess(data) {
+		Object.assign(job, data)
+		originalJobData.value = JSON.parse(JSON.stringify(data))
+	},
 	onError(err) {
 		toast.error(err.messages?.[0] || err)
-		console.error(err)
+		router.push({ name: 'Jobs' })
 	},
-	auto: props.jobName != 'new',
 })
-
-watch(
-	() => jobDetails?.doc,
-	() => {
-		if (!jobDetails.doc) return
-		if (jobDetails.doc.owner != user.data?.name && !user.data?.is_moderator) {
-			router.push({
-				name: 'Jobs',
-			})
-		}
-
-		if (jobDetails.doc) {
-			Object.assign(job, jobDetails.doc)
-			originalJobData.value = JSON.parse(JSON.stringify(jobDetails.doc))
-		}
-	}
-)
 
 watch(
 	job,
@@ -236,71 +222,29 @@ watch(
 )
 
 const isPending = computed(
-	() => jobDetails?.get.loading && !jobDetails.doc && !jobDetails.get.error
+	() => jobDetails.loading && !jobDetails.data && !jobDetails.error
 )
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => Boolean(jobDetails?.get.loading),
-	() => (jobDetails?.doc ? __('Job loaded') : '')
+	() => jobDetails.loading,
+	() => (jobDetails.data ? __('Job loaded') : '')
 )
 
-const newJob = createResource({ url: 'frappe.client.insert' })
+const saveResource = createResource({
+	url: 'lms.lms.api.save_job_opportunity',
+})
 
-// jobDetails is undefined for a new job: createDocumentResource needs a name.
-const isSaving = computed(
-	() => newJob.loading || Boolean(jobDetails?.setValue.loading)
-)
+const isSaving = computed(() => saveResource.loading)
 
 const saveJob = () => {
 	if (isSaving.value) return
 	validateJobFields()
-	if (jobDetails?.doc) editJobDetails()
-	else createNewJob()
-}
-
-const createNewJob = () => {
 	return submitResource(
-		newJob,
+		saveResource,
+		{ job: props.jobName, details: { ...job } },
 		{
-			doc: {
-				doctype: 'Job Opportunity',
-				company_logo: job.company_logo,
-				...job,
-			},
-		},
-		{
-			onSuccess(data) {
-				router.push({
-					name: 'JobDetail',
-					params: {
-						job: data.name,
-					},
-				})
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-				console.error(err)
-			},
-		}
-	)
-}
-
-const editJobDetails = () => {
-	return submitResource(
-		jobDetails.setValue,
-		{
-			company_logo: job.company_logo,
-			...job,
-		},
-		{
-			onSuccess(data) {
-				jobDetails.reload()
-				router.push({
-					name: 'JobDetail',
-					params: {
-						job: props.jobName,
-					},
-				})
+			onSuccess(name) {
+				router.push({ name: 'JobDetail', params: { job: name } })
 			},
 			onError(err) {
 				toast.error(err.messages?.[0] || err)
@@ -349,7 +293,8 @@ const breadcrumbs = computed(() => {
 			route: { name: 'Jobs' },
 		},
 		{
-			label: props.jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title,
+			label:
+				props.jobName == 'new' ? __('New Job') : jobDetails.data?.job_title,
 			route:
 				props.jobName == 'new'
 					? {}
@@ -361,7 +306,7 @@ const breadcrumbs = computed(() => {
 
 usePageMeta(() => {
 	return {
-		title: props.jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title,
+		title: props.jobName == 'new' ? __('New Job') : jobDetails.data?.job_title,
 		icon: brand.favicon,
 	}
 })

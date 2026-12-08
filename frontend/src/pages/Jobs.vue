@@ -160,24 +160,12 @@ onMounted(() => {
 	updateJobs()
 })
 
-const isModerator = computed(() => {
-	return user.data?.is_moderator
-})
-
 const getClosedJobCount = () => {
 	if (!user.data?.name) return
 
-	const filters = {
-		status: 'Closed',
-	}
-
-	if (!isModerator.value) {
-		filters.owner = user.data?.name
-	}
-
-	call('frappe.client.get_count', {
-		doctype: 'Job Opportunity',
-		filters: filters,
+	// Answers a non-Moderator for their own closed posts only.
+	call('lms.lms.api.get_job_opportunities_count', {
+		filters: { status: 'Closed' },
 	}).then((count) => {
 		closedJobs.value = count
 	})

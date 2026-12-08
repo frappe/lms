@@ -19,6 +19,7 @@ from lms.command_palette import (
 	prepare_search_results,
 	search_sqlite,
 )
+from lms.lms.learner_access import get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -143,7 +144,7 @@ class TestQuizAndAssignmentScope(BaseTestUtils):
 		condition refuses it too -- the two readings now agree."""
 		frappe.set_user(self.student.email)
 		try:
-			readable = frappe.get_list("LMS Quiz", pluck="name", limit_page_length=0)
+			readable = get_readable_list("LMS Quiz", pluck="name", limit_page_length=0)
 		finally:
 			frappe.set_user("Administrator")
 		self.assertNotIn(self.quiz.name, readable)

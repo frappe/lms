@@ -1,7 +1,7 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
 
-# import frappe
+import frappe
 from frappe.model.document import Document
 
 
@@ -18,3 +18,19 @@ class LMSSource(Document):
 	# end: auto-generated types
 
 	pass
+
+
+# v17: learners may search through Frappe's own link query once they hold a DocPerm here.
+@frappe.whitelist()
+def search_sources(
+	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict
+) -> list:
+	"""Link search on LMS Source, which learners pick at checkout but hold no DocPerm on."""
+	return frappe.get_all(
+		"LMS Source",
+		filters={"name": ["like", f"%{txt}%"]},
+		start=start,
+		page_length=page_len,
+		order_by="name",
+		as_list=True,
+	)

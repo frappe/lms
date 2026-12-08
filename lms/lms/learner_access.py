@@ -13,9 +13,10 @@ import frappe
 from frappe import _
 from frappe.core.doctype.communication import email
 from frappe.core.doctype.user.user import User
+from frappe.database.query import RawCriterion
 from frappe.desk import search
 from frappe.model.document import Document
-from frappe.permissions import AUTOMATIC_ROLES
+from frappe.permissions import AUTOMATIC_ROLES, get_role_permissions
 from frappe.utils import cint
 
 from lms.lms.roles import Member, Role
@@ -35,6 +36,34 @@ def has_permission(
 	if ptype == "email":
 		return False
 	return not (doc.doctype in READ_ONLY_FOR_LEARNERS and ptype in ("create", "write", "delete"))
+
+
+# v17: learners and guests may get read DocPerms back once user IDs are not emails;
+# these two then reduce to frappe.has_permission and frappe.get_list.
+def can_read(doctype: str, doc: str | Document, user: str | None = None) -> bool:
+	"""``frappe.has_permission(doctype, "read", doc)``. Learners and guests hold no read
+	DocPerm on LMS doctypes, since REST hands every reader `owner` and `modified_by`, so
+	for them the doctype's has_permission hooks alone answer."""
+	if get_role_permissions(doctype, user=user).get("read"):
+		return frappe.has_permission(doctype, "read", doc=doc, user=user)
+	if isinstance(doc, str):
+		doc = frappe.get_doc(doctype, doc)
+	hooks = frappe.get_hooks("has_permission").get(doctype, [])
+	return all(frappe.call(hook, doc=doc, ptype="read", user=user) for hook in hooks)
+
+
+def get_readable_list(doctype: str, **kwargs: Any) -> list:
+	"""``frappe.get_list``. Learners and guests, who hold no read DocPerm (see
+	:func:`can_read`), get the doctype's permission_query_conditions hooks instead,
+	and no permlevel filtering: ask only for fields a learner may read."""
+	if get_role_permissions(doctype).get("read"):
+		return frappe.get_list(doctype, **kwargs)
+	as_list = kwargs.pop("as_list", False)
+	query = frappe.get_all(doctype, run=False, **kwargs)
+	for hook in frappe.get_hooks("permission_query_conditions").get(doctype, []):
+		if condition := frappe.call(hook, frappe.session.user, doctype=doctype):
+			query = query.where(RawCriterion(f"({condition})"))
+	return query.run(as_dict=not as_list, pluck=kwargs.get("pluck"))
 
 
 def get_user_query_conditions(user: str | None = None) -> str:

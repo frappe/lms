@@ -74,6 +74,7 @@ from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
 from lms.lms.embeds import get_embed_config
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.people import is_grader
 from lms.lms.pricing import get_primary_currency
 from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, STAFF_ROLES, Member, Role
@@ -497,6 +498,48 @@ def posted_job(job: str) -> bool:
 	if Member().is_moderator:
 		return True
 	return bool(job) and frappe.db.get_value("Job Opportunity", job, "owner") == frappe.session.user
+
+
+JOB_FORM_FIELDS = (
+	"job_title",
+	"type",
+	"work_mode",
+	"location",
+	"country",
+	"status",
+	"description",
+	"company_name",
+	"company_website",
+	"company_email_address",
+	"company_logo",
+)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_job_form(job: str) -> dict:
+	"""The editable fields of a job post, for its poster or a Moderator."""
+	if not isinstance(job, str) or not posted_job(job):
+		frappe.throw(_("Only the job's poster can edit it."), frappe.PermissionError)
+	return frappe.db.get_value("Job Opportunity", job, JOB_FORM_FIELDS, as_dict=True)
+
+
+# v17: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
+@frappe.whitelist(methods=["POST"])
+def save_job_opportunity(job: str, details: dict) -> str:
+	"""Post a job (`job` is "new") or update one as its poster or a Moderator. Learners
+	hold no DocPerm on Job Opportunity, since REST would hand them `owner`."""
+	if not isinstance(job, str) or not isinstance(details, dict):
+		frappe.throw(_("Job must be a string and details an object."))
+	if job == "new":
+		frappe.only_for([*STAFF_ROLES, Role.STUDENT])
+		doc = frappe.new_doc("Job Opportunity")
+	elif posted_job(job):
+		doc = frappe.get_doc("Job Opportunity", job)
+	else:
+		frappe.throw(_("Only the job's poster can edit it."), frappe.PermissionError)
+	doc.update({field: details[field] for field in JOB_FORM_FIELDS if field in details})
+	doc.save(ignore_permissions=True)
+	return doc.name
 
 
 def sanitize_job_filters(filters, or_filters):
@@ -2873,7 +2916,8 @@ def get_programming_exercise(exercise: str) -> dict:
 		frappe.throw(_("exercise must be a string"))
 
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
-	doc.check_permission("read")
+	if not can_read(doc.doctype, doc):
+		raise frappe.PermissionError
 	return _exercise_for_viewer(doc, can_read_expected_output(doc))
 
 
@@ -2906,7 +2950,8 @@ def evaluate_programming_exercise(exercise: str, outputs: list) -> list[dict]:
 		frappe.throw(_("outputs must be a list"))
 
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
-	doc.check_permission("read")
+	if not can_read(doc.doctype, doc):
+		raise frappe.PermissionError
 	return _score_outputs(doc, outputs)
 
 
@@ -2949,7 +2994,8 @@ def run_submitted_code(exercise: str, code: str) -> tuple[list[dict], str]:
 	cannot save a pass it did not earn, nor store a hidden case's answer in a row
 	it can read back. Returns the scored rows and the code to store."""
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
-	doc.check_permission("read")
+	if not can_read(doc.doctype, doc):
+		raise frappe.PermissionError
 
 	outputs = run_test_cases(doc.language, code, doc.test_cases)
 	scored = _score_outputs(doc, outputs)
@@ -3389,6 +3435,36 @@ def search_users_to_enroll(
 		bool(include_enrolled),
 		max(cint(page_length), 1),
 		parse_members(names, limit=None) if names is not None else None,
+	)
+
+
+LIVE_CLASS_LIST_FIELDS = (
+	"name",
+	"title",
+	"description",
+	"date",
+	"time",
+	"duration",
+	"attendees",
+	"join_url",
+	"conferencing_provider",
+	"batch_name",
+	"invite_status",
+)
+
+
+@frappe.whitelist()
+def get_batch_live_classes(filters: dict) -> list[dict]:
+	"""The classes of `filters["batch_name"]` the caller may read, for the batch's Classes tab
+	and schedule. Takes `filters` because the page lists them with createListResource."""
+	batch = (filters or {}).get("batch_name")
+	if not isinstance(batch, str):
+		frappe.throw(_("Batch must be a string."))
+	return get_readable_list(
+		"LMS Live Class",
+		filters={"batch_name": batch},
+		fields=list(LIVE_CLASS_LIST_FIELDS),
+		order_by="date asc, time asc",
 	)
 
 

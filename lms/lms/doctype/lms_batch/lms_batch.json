@@ -535,10 +535,6 @@
    "write": 1
   },
   {
-   "read": 1,
-   "role": "LMS Student"
-  },
-  {
    "permlevel": 2,
    "read": 1,
    "role": "System Manager",

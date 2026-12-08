@@ -120,7 +120,10 @@ after_migrate = [
 # Permissions evaluated in scripted ways
 
 # User Link searches match the full name or username unless the user may read User.
-standard_queries = {"User": "lms.lms.user.user_query"}
+standard_queries = {
+	"User": "lms.lms.user.user_query",
+	"LMS Source": "lms.lms.doctype.lms_source.lms_source.search_sources",
+}
 
 permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",

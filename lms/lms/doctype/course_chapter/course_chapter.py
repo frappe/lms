@@ -13,6 +13,7 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
+from lms.lms.learner_access import can_read
 from lms.lms.scorm_player import get_play_url
 from lms.lms.utils import update_lesson_count
 
@@ -115,15 +116,11 @@ def get_scorm_playback(chapter: str) -> dict:
 		as_dict=True,
 	)
 	# Answered before the permission check so a name that resolves to nothing does not
-	# reach frappe.get_doc, and it discloses nothing: every account here holds read.
+	# reach frappe.get_doc.
 	if not row:
 		frappe.throw(_("Chapter {0} not found").format(chapter), frappe.DoesNotExistError)
-	# Guests hold no DocPerm on chapters (REST would hand them `owner`), so the hook answers.
-	if frappe.session.user == "Guest":
-		if not has_permission(frappe.get_doc("Course Chapter", row.name), "read"):
-			raise frappe.PermissionError
-	else:
-		frappe.has_permission("Course Chapter", ptype="read", doc=row.name, throw=True)
+	if not can_read("Course Chapter", row.name):
+		raise frappe.PermissionError
 
 	lesson = get_scorm_lesson(row.name)
 	return _scorm_playback_payload(row, lesson, resolve_scorm_access(row.course, lesson))

@@ -4,6 +4,7 @@ from frappe.utils import nowdate
 
 from lms.lms.access.batch import authored_batch_condition
 from lms.lms.access.course import courses_authored_by
+from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member
 
 # The categories the palette may narrow a search to. SQLiteSearch binds filter
@@ -143,7 +144,7 @@ def is_visible(row, doctype, roles, permitted, authored=None):
 def get_permitted_names(rows):
 	"""Names the session user may read, one query per doctype rather than one per row.
 
-	Going through get_list means the doctype's own role permissions decide, and a
+	Going through get_readable_list means the doctype's own role permissions decide, and a
 	permission_query_conditions hook still applies — LMS Program registers one.
 	A user with no read access to the doctype at all raises, which is that user
 	seeing none of it, not the whole search failing.
@@ -160,7 +161,7 @@ def get_permitted_names(rows):
 			continue
 		try:
 			permitted[doctype] = set(
-				frappe.get_list(
+				get_readable_list(
 					doctype,
 					filters={"name": ("in", list(names))},
 					pluck="name",

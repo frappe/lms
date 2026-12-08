@@ -53,7 +53,6 @@ OWN_RECORDS = (
 	"LMS Quiz Submission",
 	"LMS Assignment Submission",
 	"LMS Programming Exercise Submission",
-	"LMS Certificate",
 	"LMS Enrollment",
 	"LMS Certificate Request",
 	"LMS Batch Enrollment",
@@ -70,14 +69,14 @@ AUTHORED = {
 }
 # Whether a learner may reach this is a product question, not a security one.
 STAFF_ONLY = {actor: allowed for actor, allowed in AUTHORED.items() if actor != "enrolled"}
-# Guests hold no DocPerm on course content, since REST would hand them `owner`; they read
-# it only through LMS's endpoints (test_guests_reach_course_content_through_lms_endpoints).
-SIGNED_IN = dict.fromkeys(AUTHORED, ALLOW) | {"guest": DENY}
-# Course content a published course's readers reach: its authors and the enrolled learner.
-COURSE_MEMBERS = AUTHORED | {"enrolled": ALLOW}
+# Learners and guests hold no DocPerm on course content, since REST would hand them `owner`;
+# they read it only through LMS's endpoints (test_learners_reach_course_content_through_lms_endpoints).
+STAFF = dict.fromkeys(AUTHORED, ALLOW) | {"guest": DENY, "enrolled": DENY, "outsider": DENY}
 
 ROWS: list[Row] = [
 	*(row for doctype in OWN_RECORDS for action in ("read", "list") for row in staff_only(doctype, action)),
+	# Not shared with its learner either: REST would hand them `modified_by`.
+	*(row for action in ("read", "list") for row in staff_only("LMS Certificate", action, enrolled=DENY)),
 	# Course content. Variants after "+" name the target (see _targets): an unpublished
 	# course, a preview lesson, a lesson the sequential gate still locks for the learner.
 	*(
@@ -85,17 +84,17 @@ ROWS: list[Row] = [
 		for action in ("read", "list")
 		for row in (
 			*grid("LMS Course", action, **AUTHORED),
-			*grid("LMS Course", f"{action}+published", **SIGNED_IN),
-			*grid("Course Chapter", action, **SIGNED_IN),
+			*grid("LMS Course", f"{action}+published", **STAFF),
+			*grid("Course Chapter", action, **STAFF),
 			*grid("Course Chapter", f"{action}+draft", **AUTHORED),
-			*grid("Course Lesson", action, **COURSE_MEMBERS),
-			*grid("Course Lesson", f"{action}+preview", **SIGNED_IN),
+			*grid("Course Lesson", action, **AUTHORED),
+			*grid("Course Lesson", f"{action}+preview", **STAFF),
 			*grid("Course Lesson", f"{action}+draft_preview", **AUTHORED),
-			*grid("Course Lesson", f"{action}+gate_open", **COURSE_MEMBERS),
+			*grid("Course Lesson", f"{action}+gate_open", **AUTHORED),
 			*grid("Course Lesson", f"{action}+locked", **AUTHORED),
 		)
 	),
-	*grid("LMS Batch", "read", guest=DENY, enrolled=ALLOW, instructor=ALLOW, moderator=ALLOW),
+	*grid("LMS Batch", "read", guest=DENY, enrolled=DENY, instructor=ALLOW, moderator=ALLOW),
 	# create
 	*grid("LMS Quiz Submission", "create+score", guest=DENY, enrolled=DENY, outsider=DENY),
 	*grid("LMS Assignment Submission", "create", guest=DENY, enrolled=ALLOW, outsider=DENY),
@@ -844,15 +843,17 @@ class TestPermissionMatrix(BaseTestUtils):
 	def test_delete(self):
 		self.check("delete")
 
-	def test_guests_reach_course_content_through_lms_endpoints(self):
-		"""Published courses and preview lessons while the site allows guest access; nothing otherwise."""
+	def test_learners_reach_course_content_through_lms_endpoints(self):
+		"""LMS's endpoints answer learners and guests by the hooks' rule: published courses,
+		preview lessons, and the lessons of a course one is enrolled in. Guests only while
+		the site allows guest access."""
 		from lms.lms.utils import get_course_outline, get_courses, get_lesson
 
 		self.addCleanup(self._set_guest_access, 1)
 		search = {"title": self.hash}
-		for allowed in (1, 0):
+		for actor, allowed in (("guest", 1), ("guest", 0), ("outsider", 1), ("enrolled", 1)):
 			self._set_guest_access(allowed)
-			with self.subTest(guest_access=allowed), self.acting_as("guest"):
+			with self.subTest(actor=actor, guest_access=allowed), self.acting_as(actor):
 				courses = {row.name for row in get_courses(filters=dict(search), limit_page_length=50)}
 				self.assertEqual(self.course in courses, bool(allowed))
 				self.assertNotIn(self.draft_course, courses)
@@ -860,22 +861,42 @@ class TestPermissionMatrix(BaseTestUtils):
 				self.assertEqual(bool(outline), bool(allowed))
 				preview = get_lesson(self.course, 2, 1)
 				self.assertEqual(preview.get("name") == self.preview_lesson, bool(allowed))
-				self.assertNotIn("name", get_lesson(self.course, 1, 1))
+				self.assertEqual(
+					get_lesson(self.course, 1, 1).get("name") == self.lesson, actor == "enrolled"
+				)
 				self.assertEqual(get_course_outline(self.draft_course), [])
+
+	def test_learners_read_no_lms_doctype_over_rest(self):
+		"""REST hands every reader `owner` and `modified_by`, which are emails before Frappe
+		v17, so learners and guests hold no read or select DocPerm on any LMS doctype."""
+		doctypes = frappe.get_all(
+			"DocType",
+			filters={"module": ("in", frappe.get_module_list("lms")), "istable": 0, "issingle": 0},
+			pluck="name",
+		)
+		for actor in ("guest", "enrolled", "outsider"):
+			with self.subTest(actor=actor), self.acting_as(actor):
+				readable = [
+					doctype
+					for doctype in doctypes
+					if frappe.has_permission(doctype, "select") or frappe.has_permission(doctype, "read")
+				]
+				self.assertEqual(readable, [])
 
 	def test_instructor_fields_reach_only_staff(self):
 		"""instructor_content and instructor_notes are permlevel 1, which no learner role reads."""
+		from lms.lms.utils import get_lesson
+
 		fields = ("instructor_content", "instructor_notes")
-		for actor, sees in (("enrolled", False), ("instructor", True), ("moderator", True)):
+		for actor in ("instructor", "moderator"):
 			for label, path in PATHS["read"].items():
 				with self.subTest(actor=actor, path=label), self.acting_as(actor):
 					doc = path("Course Lesson", self.lesson)
-					self.assertEqual([doc.get(field) == INSTRUCTOR_ONLY for field in fields], [sees, sees])
+					self.assertEqual([doc.get(field) == INSTRUCTOR_ONLY for field in fields], [True, True])
 		with self.acting_as("enrolled"):
-			rows = frappe.client.get_list(
-				"Course Lesson", fields=["name", "instructor_content"], filters={"name": self.lesson}
-			)
-			self.assertEqual([row.get("instructor_content") for row in rows], [None])
+			lesson = get_lesson(self.course, 1, 1)
+			self.assertEqual(lesson.get("name"), self.lesson)
+			self.assertNotIn(INSTRUCTOR_ONLY, [lesson.get(field) for field in fields])
 
 	def test_instructor_rows_reach_only_moderators(self):
 		"""Instructor rows hold user IDs, which are emails on sites older than Frappe v17.
@@ -886,7 +907,11 @@ class TestPermissionMatrix(BaseTestUtils):
 				sees = actor == "moderator"
 				for label, path in PATHS["read"].items():
 					with self.subTest(doctype=doctype, actor=actor, path=label), self.acting_as(actor):
-						self.assertEqual(bool(path(doctype, name).get("instructors")), sees)
+						try:
+							seen = bool(path(doctype, name).get("instructors"))
+						except frappe.PermissionError:
+							seen = False
+						self.assertEqual(seen, sees)
 				with self.subTest(doctype=doctype, actor=actor, path="get_list"), self.acting_as(actor):
 					rows = []
 					for query in (

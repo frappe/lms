@@ -192,22 +192,12 @@ class LMSCertificate(Document):
 					)
 				)
 
-	def on_update(self):
-		# The learner sees and prints their certificate; what it says is set by
-		# whoever issued it.
-		frappe.share.add_docshare(
-			self.doctype,
-			self.name,
-			self.member,
-			read=1,
-			write=0,
-			share=0,
-			flags={"ignore_share_permission": True},
-		)
 
-
+# v17: the learner's certificate may be shared with them again once `owner` and
+# `modified_by` are not emails; until then they read it through LMS and print it here.
 def has_website_permission(doc, ptype, user, verbose=False):
-	return ptype in ["read", "print"] and bool(doc.published)
+	"""Anyone prints a published certificate; its learner prints it before that too."""
+	return ptype in ["read", "print"] and (bool(doc.published) or doc.member == user)
 
 
 def get_latest_certificate(member, course, *, for_update=False):

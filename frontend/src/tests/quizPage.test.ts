@@ -5,8 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 
+const resourceUrls = vi.hoisted((): string[] => [])
 vi.mock('frappe-ui', () => ({
-	createResource: () => ({ data: { title: 'Chart of Accounts' } }),
+	createResource: ({ url }: { url: string }) => {
+		resourceUrls.push(url)
+		return { data: { quiz: { title: 'Chart of Accounts' } } }
+	},
 	usePageMeta: vi.fn(),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
@@ -42,6 +46,11 @@ const trailFor = async (user: Record<string, unknown>) => {
 }
 
 describe('QuizPage breadcrumbs', () => {
+	it('reads the title through an LMS method, not frappe.client', async () => {
+		await trailFor({ name: 'learner@x.com', is_student: true })
+		expect(resourceUrls).toEqual(['lms.lms.utils.get_quiz_with_questions'])
+	})
+
 	it('shows a learner only the quiz title', async () => {
 		expect(await trailFor({ name: 'learner@x.com', is_student: true })).toBe(
 			'Chart of Accounts'

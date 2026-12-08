@@ -179,7 +179,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 23:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "Course Lesson",
@@ -224,10 +224,6 @@
    "write": 1
   },
   {
-   "read": 1,
-   "role": "LMS Student"
-  },
-  {
    "permlevel": 1,
    "read": 1,
    "role": "System Manager",
@@ -244,6 +240,10 @@
    "read": 1,
    "role": "Moderator",
    "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Batch Evaluator"
   }
  ],
  "row_format": "Dynamic",
