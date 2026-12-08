@@ -17,6 +17,21 @@ export interface Moment {
 export const momentKey = (moment: Moment): string =>
 	moment.keyFixed ? `${moment.id}:key-fixed` : moment.id
 
+/**
+ * The copy of an exercise the messages hold now. A caller that kept the one it showed first,
+ * as the voice stage does, would miss a key fixed since.
+ */
+export const currentMoment = (
+	messages: { moments: Moment[] }[],
+	shown: Moment | null,
+): Moment | null => {
+	if (!shown) return null
+	const current = messages
+		.flatMap((message) => message.moments)
+		.find((item) => item.id === shown.id)
+	return current ?? shown
+}
+
 export interface ChatMessage {
 	key: string
 	role: 'user' | 'assistant'
@@ -39,6 +54,8 @@ const hidden = (text: string) =>
 const SYSTEM_NOTE = '\n\n[SYSTEM NOTE] '
 // The start of a show_moment the server refused. Kept in step with tools.py.
 const NOT_SHOWN = 'NOT_SHOWN '
+// The start of a my_key_was_wrong that changed nothing. Kept in step with tools.py.
+const NOT_FIXED = 'NOT_FIXED '
 
 interface FlowRow {
 	type: string
@@ -155,7 +172,8 @@ export function useFlowChat(
 				if (block?.type !== 'tool_call' || !isTool(block.name, 'my_key_was_wrong'))
 					continue
 				const moment = (block.arguments || {}).moment
-				if (typeof moment === 'string' && toolReplies.value.has(block.id))
+				const reply = toolReplies.value.get(block.id)
+				if (typeof moment === 'string' && reply !== undefined && !reply.startsWith(NOT_FIXED))
 					ids.add(moment)
 			}
 		}

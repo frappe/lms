@@ -407,6 +407,27 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(entry["misses"], 1)
 		self.assertLessEqual(entry["sure_misses"], 1)
 
+	# Guards an exercise shown as right while its miss still counts, when Lumi names another idea.
+	def test_a_key_fix_under_the_wrong_idea_is_refused(self):
+		from frappe.flow.lib.tool import ToolContext
+
+		from lms.lms.ai import tools
+
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False, None)
+		ctx = ToolContext(session_id="key-fix-session", agent="lms/Learning Tutor", user=self.learner.name)
+
+		with patch.object(tools, "_teaching_evidence", return_value=evidence):
+			wrong_idea = tools.my_key_was_wrong.func(moment="moment-1", idea=1, ctx=ctx)
+			fixed = tools.my_key_was_wrong.func(moment="moment-1", idea=0, ctx=ctx)
+			again = tools.my_key_was_wrong.func(moment="moment-1", idea=0, ctx=ctx)
+
+		self.assertTrue(wrong_idea.startswith(tools.NOT_FIXED))
+		self.assertFalse(fixed.startswith(tools.NOT_FIXED))
+		# The exercise already shows as right, so a second call must not turn it wrong again.
+		self.assertFalse(again.startswith(tools.NOT_FIXED))
+		self.assertEqual(ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]["misses"], 0)
+
 	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
 		lesson = self.lessons["lumi"]
 		two = {"points": [{"heading": "Know two ways out"}, {"heading": "Stairs, never the lift"}]}

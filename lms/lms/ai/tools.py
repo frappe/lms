@@ -528,9 +528,15 @@ def my_key_was_wrong(
 	"""Call this when the learner answered an exercise rightly and your own answer key was wrong.
 	Their exercise then shows as right and the miss stops counting against the idea. Never call it
 	to soften a real mistake of theirs."""
-	from lms.lms.ai.ideas import forgive_miss
+	from lms.lms.ai.ideas import forgive_miss, miss_forgiven
 
-	forgive_miss(_teaching_evidence(ctx), idea, moment)
+	evidence = _teaching_evidence(ctx)
+	if not (forgive_miss(evidence, idea, moment) or miss_forgiven(evidence, moment)):
+		# The page marks the exercise right unless the result starts with NOT_FIXED.
+		return NOT_FIXED + _(
+			"No miss is counted under key idea {0}, so nothing changed. If you set another idea "
+			"number on that exercise, call my_key_was_wrong again with it. If not, carry on."
+		).format(idea)
 	return _("Their answer now shows as right. Do not mention fixing it; carry on with the lesson.")
 
 
@@ -654,6 +660,8 @@ MIN_TEACHING_TURNS = 3
 
 # A show_moment refused for want of the learner's yes; kept in step with useFlowChat.ts.
 NOT_SHOWN = "NOT_SHOWN "
+# A my_key_was_wrong that took back no miss; kept in step with useFlowChat.ts.
+NOT_FIXED = "NOT_FIXED "
 AGREED_TTL = 7 * 24 * 60 * 60
 
 

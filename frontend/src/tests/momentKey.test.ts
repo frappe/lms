@@ -1,10 +1,22 @@
 // Guards a learner marked wrong when the tutor's own answer key was the mistake.
 // Added on fix/lumi-learner-fixes.
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
-import { mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }))
+vi.mock('frappe-ui', async (original) => ({
+	...(await original<typeof import('frappe-ui')>()),
+	call: vi.fn(async () => ({ entries: log.rows, running: false })),
+}))
+
 import OrderMoment from '@/components/AI/moments/OrderMoment.vue'
-import { momentKey, type Moment } from '@/composables/useFlowChat'
+import {
+	currentMoment,
+	momentKey,
+	useFlowChat,
+	type Moment,
+} from '@/composables/useFlowChat'
 import { withLearnerKey } from '@/utils/momentKey'
 
 describe('an exercise whose key the tutor got wrong', () => {
@@ -54,6 +66,81 @@ describe('an exercise whose key the tutor got wrong', () => {
 			result: { ...result, correct: true },
 		})
 		expect(wrapper.html()).not.toContain('bg-surface-amber-1')
+	})
+
+	const fixLog = (reply: string) => [
+		{ seq: 1, type: 'user_message', content: 'BRIEF' },
+		{
+			seq: 2,
+			type: 'assistant_message',
+			content: [
+				{ type: 'tool_call', id: 'm1', name: 'lms__show_moment', arguments: { moment } },
+			],
+		},
+		{ seq: 3, type: 'tool_result', tool_call_id: 'm1', content: 'Shown to the learner.' },
+		{
+			seq: 4,
+			type: 'user_message',
+			content: `MOMENT_RESULT ${JSON.stringify({ id: 'm1', ...result })}`,
+		},
+		{
+			seq: 5,
+			type: 'assistant_message',
+			content: [
+				{
+					type: 'tool_call',
+					id: 'k1',
+					name: 'lms__my_key_was_wrong',
+					arguments: { moment: 'm1', idea: 0 },
+				},
+			],
+		},
+		{ seq: 6, type: 'tool_result', tool_call_id: 'k1', content: reply },
+	]
+	const chatWith = async (rows: Record<string, unknown>[]) => {
+		log.rows = rows
+		let chat!: ReturnType<typeof useFlowChat>
+		const socket = {
+			on: () => {},
+			off: () => {},
+			emit: (_name: string, _session: string, ack?: (a: unknown) => void) =>
+				ack?.({ subscribed: true }),
+		}
+		mount(
+			defineComponent({
+				setup() {
+					chat = useFlowChat(ref('session-1'))
+					return () => h('div')
+				},
+			}),
+			{ global: { provide: { $socket: socket } } }
+		)
+		await flushPromises()
+		return chat
+	}
+
+	it('marks the exercise right once the server took the miss back', async () => {
+		const chat = await chatWith(fixLog('Their answer now shows as right.'))
+		expect(chat.results.value.m1.correct).toBe(true)
+		expect(chat.messages.value.flatMap((m) => m.moments)[0].keyFixed).toBe(true)
+	})
+
+	// Guards an exercise shown as right while its miss still counts against the idea.
+	it('leaves the exercise as it was when the fix changed nothing', async () => {
+		const chat = await chatWith(fixLog('NOT_FIXED No miss is counted under key idea 0.'))
+		expect(chat.results.value.m1.correct).toBe(false)
+		expect(chat.messages.value.flatMap((m) => m.moments)[0].keyFixed).toBeUndefined()
+	})
+
+	// Guards Speak mode: the stage kept the exercise it showed first, so a fixed key never reached it.
+	it('gives the voice stage the copy with the fixed key', () => {
+		const shown: Moment = { id: 'm1', moment }
+		const fixed: Moment = { id: 'm1', moment: withLearnerKey(moment, result), keyFixed: true }
+		expect(currentMoment([{ moments: [fixed] }], shown)).toBe(fixed)
+		expect(momentKey(currentMoment([{ moments: [fixed] }], shown)!)).not.toBe(momentKey(shown))
+		// One the messages no longer hold stays as it was shown.
+		expect(currentMoment([{ moments: [] }], shown)).toBe(shown)
+		expect(currentMoment([{ moments: [fixed] }], null)).toBeNull()
 	})
 
 	it('marks only the picked option right for a choice', () => {
