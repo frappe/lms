@@ -127,7 +127,7 @@ function removeAssessment(row: BatchAssessment): void {
 		draft.value = draft.value.filter((current) => current.name !== row.name)
 		return
 	}
-	call('lms.lms.api.remove_batch_assessments', {
+	call('lms.lms.doctype.lms_batch.lms_batch.remove_batch_assessments', {
 		batch: props.batchName,
 		assessments: [row.name],
 	})

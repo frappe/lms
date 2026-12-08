@@ -16,7 +16,7 @@ from lms.lms.test_helpers import BaseTestUtils
 READ_ONLY_ENDPOINTS = (
 	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
-	"lms.lms.api.get_announcements",
+	"lms.lms.doctype.lms_batch.lms_batch.get_announcements",
 	"lms.lms.api.get_assessment_authors",
 	"lms.lms.api.get_assessment_access",
 	"lms.lms.profile.get_badges",

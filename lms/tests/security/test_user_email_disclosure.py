@@ -12,11 +12,15 @@ from frappe.utils import add_days, nowdate
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
 from lms.lms import api
-from lms.lms.api import get_announcements
 from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_courses, get_batch_details
+from lms.lms.doctype.lms_batch.lms_batch import (
+	get_announcements,
+	get_batch_courses,
+	get_batch_details,
+	send_batch_announcement,
+)
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
@@ -406,7 +410,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		with patch(
 			"frappe.core.doctype.communication.email._make", return_value={"name": "not-saved"}
 		) as make:
-			self._as(sender.name, lambda: api.send_batch_announcement(self.batch, "Hi", "Body"))
+			self._as(sender.name, lambda: send_batch_announcement(self.batch, "Hi", "Body"))
 		bcc = set(make.call_args.kwargs["bcc"].split(", "))
 		self.assertEqual(bcc, {self.student, self.other})
 		self.assertEqual(make.call_args.kwargs["recipients"], sender.email)
@@ -418,7 +422,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			for _ in range(2):
 				self._as(
 					self.moderator,
-					lambda: api.send_batch_announcement(self.batch, "Hi", "Body"),
+					lambda: send_batch_announcement(self.batch, "Hi", "Body"),
 				)
 		first, second = (call.kwargs for call in enqueue.call_args_list)
 		self.assertTrue(first["deduplicate"])
@@ -429,7 +433,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 	def test_a_student_cannot_send_an_announcement(self):
 		with patch("frappe.core.doctype.communication.email._make") as make:
 			with self.assertRaises(frappe.PermissionError):
-				self._as(self.student, lambda: api.send_batch_announcement(self.batch, "Hi", "Body"))
+				self._as(self.student, lambda: send_batch_announcement(self.batch, "Hi", "Body"))
 		make.assert_not_called()
 
 	def test_bulk_certificates_cover_every_student_and_report_failures(self):

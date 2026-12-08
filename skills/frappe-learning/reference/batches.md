@@ -32,7 +32,7 @@ Read the batch with `method call lms.lms.utils.get_batch_details -F batch=<b>`. 
 
 Read a student's progress with `method call lms.lms.utils.get_batch_student_progress -F member=<user> -F batch=<b>`. Read the batch as a whole with `get_batch_chart_data -F batch=<b>`.
 
-Email all students with `method call lms.lms.api.send_batch_announcement` and the arguments `batch`, `subject`, `content` (HTML) and `reply_to`. The students get it as BCC.
+Email all students with `method call lms.lms.doctype.lms_batch.lms_batch.send_batch_announcement` and the arguments `batch`, `subject`, `content` (HTML) and `reply_to`. The students get it as BCC.
 
 ## Live classes
 

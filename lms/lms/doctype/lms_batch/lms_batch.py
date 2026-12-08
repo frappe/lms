@@ -1,6 +1,7 @@
 # Copyright (c) 2022, Frappe and contributors
 # For license information, please see license.txt
 
+import hashlib
 from datetime import date, timedelta
 from typing import TypedDict
 
@@ -47,6 +48,7 @@ from lms.lms.utils import (
 	get_quiz_details,
 	guest_access_allowed,
 	guest_access_required,
+	hide_user_emails,
 	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
@@ -832,3 +834,107 @@ def get_assessments(batch: str) -> list[dict]:
 def get_batch_details(batch: str, student_view: str | None = None) -> dict:
 	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
 	return build_batch_details(batch)
+
+
+@frappe.whitelist(methods=["POST"])
+def remove_batch_assessments(batch: str, assessments: list):
+	"""Drop assessment rows through the batch's own save, so its permissions and validate decide."""
+	doc = frappe.get_doc("LMS Batch", batch)
+	doc.set("assessment", [row for row in doc.assessment if row.name not in assessments])
+	doc.save()
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_announcements(batch: str) -> list[dict]:
+	"""A batch's announcements, newest first, for its learners and staff."""
+	is_batch_student = frappe.db.exists(
+		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
+	)
+	if not (is_batch_student or can_author_batch(batch)):
+		frappe.throw(
+			_("You do not have permission to access announcements for this batch."), frappe.PermissionError
+		)
+
+	communications = frappe.get_all(
+		"Communication",
+		filters={
+			"reference_doctype": "LMS Batch",
+			"reference_name": batch,
+			"communication_type": "Communication",
+			"communication_medium": "Email",
+			"sent_or_received": "Sent",
+			# Staff mail one colleague from the batch too; only a broadcast is an announcement.
+			"lms_batch_announcement": 1,
+		},
+		fields=[
+			"subject",
+			"content",
+			"recipients",
+			"cc",
+			"communication_date",
+			"sender",
+			"sender_full_name",
+			"user",
+		],
+		order_by="communication_date desc",
+	)
+	# Only mail the batch's own staff sent is an announcement.
+	senders = {row.user for row in communications if row.user}
+	staff = {user for user in senders if can_author_batch(batch, user=user)}
+	communications = [row for row in communications if row.user in staff]
+
+	for communication in communications:
+		communication.image = frappe.get_cached_value("User", communication.pop("user"), "user_image")
+
+	return hide_user_emails(communications, "sender", "recipients", "cc")
+
+
+def get_batch_members(batch: str) -> list[str]:
+	return frappe.get_all("LMS Batch Enrollment", filters=batch_learners(batch), pluck="member")
+
+
+@frappe.whitelist(methods=["POST"])
+def send_batch_announcement(batch: str, subject: str, content: str) -> None:
+	"""Mail an announcement to a batch's learners. Batch staff only. The learners are
+	BCC'd and looked up here, so the author never holds their addresses; the To: is the
+	author's own address, so replies come back to them."""
+	for value in (batch, subject, content):
+		if not isinstance(value, str):
+			frappe.throw(_("Batch, subject and content must be strings."))
+
+	frappe.has_permission("LMS Batch", "write", doc=batch, throw=True)
+	if not get_batch_members(batch):
+		frappe.throw(_("No students in this batch"))
+
+	# Queued: saving the Communication for a large batch outlasts the proxy timeout.
+	digest = hashlib.sha256(f"{subject}\n{content}".encode()).hexdigest()[:16]
+	frappe.enqueue(
+		_send_batch_announcement,
+		queue="long",
+		job_id=f"lms-batch-announcement-{batch}-{digest}",
+		deduplicate=True,
+		now=frappe.in_test,
+		batch=batch,
+		subject=subject,
+		content=content,
+		sender=frappe.session.user,
+	)
+
+
+def _send_batch_announcement(batch: str, subject: str, content: str, sender: str):
+	from frappe.core.doctype.communication.email import _make
+
+	communication = _make(
+		doctype="LMS Batch",
+		name=batch,
+		recipients=frappe.utils.get_email_address(sender),
+		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
+		subject=subject,
+		content=content,
+		send_email=1,
+		add_signature=False,
+	)
+	frappe.db.set_value(
+		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
+	)

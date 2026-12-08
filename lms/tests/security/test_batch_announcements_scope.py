@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import get_announcements, send_batch_announcement
+from lms.lms.doctype.lms_batch.lms_batch import get_announcements, send_batch_announcement
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0 import mark_batch_announcements
 
