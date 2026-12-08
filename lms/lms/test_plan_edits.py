@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
+import json
+
 import frappe
 
 from lms.lms.ai import api, course_learning, course_plan, learner
@@ -12,8 +14,27 @@ def _add_finish(course: str) -> str:
 	"""The Finish lesson a plan added before the end steps moved to the sidebar."""
 	chapter = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter")[0]
 	count = frappe.db.count("Lesson Reference", {"parent": chapter})
-	course_plan._add_lesson(frappe.get_doc("LMS Course", course), chapter, count + 1, course_plan.FINISH)
-	return frappe.get_all("Course Lesson", {"chapter": chapter, "title": "Finish"}, pluck="name")[0]
+	content = {"blocks": [{"id": frappe.generate_hash(length=10), "type": "finish", "data": {}}]}
+	lesson = frappe.get_doc(
+		{
+			"doctype": "Course Lesson",
+			"title": "Finish",
+			"chapter": chapter,
+			"course": course,
+			"content": json.dumps(content),
+		}
+	).insert()
+	frappe.get_doc(
+		{
+			"doctype": "Lesson Reference",
+			"lesson": lesson.name,
+			"idx": count + 1,
+			"parent": chapter,
+			"parenttype": "Course Chapter",
+			"parentfield": "lessons",
+		}
+	).insert()
+	return lesson.name
 
 
 class TestPlanEdits(BaseTestUtils):

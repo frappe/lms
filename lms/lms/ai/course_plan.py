@@ -23,9 +23,6 @@ ACTIVITY_KEYS = ("activity_type", "title", "summary", "minutes")
 
 DEFAULT_PASSING_SCORE = 80
 
-# Older plans ended with this lesson; a course's end steps now sit in the lesson sidebar.
-FINISH = {"activity_type": "Finish", "title": "Finish"}
-
 
 def create(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course built with AI, owned by the person creating it. Its knowledge base is made
@@ -300,8 +297,6 @@ def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
 
 def _block_for(course, activity: dict) -> dict:
 	block_id = frappe.generate_hash(length=10)
-	if activity["activity_type"] == "Finish":
-		return {"id": block_id, "type": "finish", "data": {}}
 	if activity["activity_type"] == "Check":
 		return {"id": block_id, "type": "quiz", "data": {"quiz": _make_quiz(course, activity)}}
 	content = {
