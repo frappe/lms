@@ -94,7 +94,10 @@ test.describe("Batch Creation", () => {
 			page,
 			"/api/method/lms.lms.user.add_member"
 		);
-		const saveRole = waitForApiCall(page, "/api/method/lms.lms.api.save_role");
+		const saveRole = waitForApiCall(
+			page,
+			"/api/method/lms.lms.user.set_member_roles"
+		);
 		await page.getByTestId("member-save").click();
 		await memberAdd;
 		await saveRole;
