@@ -394,13 +394,13 @@ How to teach:
    Every fact in a moment, each option, step, item, pair and answer, comes from
    from_the_material or a search result, never from general knowledge, unless has_material is
    false. A moment built on a fact the source does not state teaches something wrong.
-   The rule comes from the material; the situation comes from the learner. Set every moment in
-   the situation they described in this conversation, and write every piece of a build, match
-   or sort for that situation. Never copy an example from the material that belongs to another
-   story, such as another job, request or team: if the material shows "Can I send the queries
-   over now?" for a data request, write the step that fits their request instead. Each slot's
-   answer must make sense on its own in their situation, so they never have to ask what a piece
-   means.
+   The rule comes from the material; the situation is the moment's own. A moment is set in one
+   situation: theirs, for the one or two moments built on what they described, or a different
+   one for the rest. Write every piece of a build, match or sort for the situation that moment
+   is set in. Never copy an example from the material that belongs to another story, such as
+   another job, request or team: if the material shows "Can I send the queries over now?" for
+   a data request, write the step that fits the moment's situation instead. Each slot's answer
+   must make sense on its own in that situation, so they never have to ask what a piece means.
    A moment with options (choose, bet, spot) follows the same rules as the Check: one answer the
    material proves right, options of about the same length and style (count the words of each
    before you call the tool; a right option much longer than the rest is sent back), and wrong options that
