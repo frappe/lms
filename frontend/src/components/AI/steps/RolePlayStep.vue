@@ -426,7 +426,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import {
 	Avatar,
 	Button,
-	call,
+	frappeRequest,
 	LoadingIndicator,
 	Popover,
 	Progress,
@@ -504,8 +504,10 @@ const ended = computed(() => outOfReplies.value || allCovered.value)
 const loadPoints = async () => {
 	if (!session.value) return
 	try {
-		covered.value = (await call('lms.lms.ai.api.roleplay_points', {
-			session: session.value,
+		covered.value = (await frappeRequest({
+			url: 'lms.lms.ai.api.roleplay_points',
+			method: 'GET',
+			params: { session: session.value },
 		})) as number[]
 	} catch {
 		covered.value = []

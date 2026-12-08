@@ -97,7 +97,7 @@ def ai_status() -> dict:
 	return state
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def ai_providers() -> list[dict]:
 	"""The services an admin can connect with one key, and which of them also cover search."""
 	_require_admin()
@@ -116,12 +116,9 @@ def connect_ai(provider: str, api_key: str, source: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_source(
-	course: str, file_url: str | None = None, file_urls: list[str] | str | None = None
-) -> list[dict]:
-	"""Read one uploaded file, or several in one go, one after another."""
-	course = _require_builder(course)
-	_refuse_material_change(course)
+def add_source(course: str, file_url: str) -> list[dict]:
+	"""Read a file the author uploaded into the course's material. Returns the course's sources."""
+	_require_builder(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
@@ -169,8 +166,10 @@ def find_material_for(course: str, query: str | None = None) -> dict:
 	return find_material.search(course, query)
 
 
-@frappe.whitelist()
+# It syncs the search's latest turns from Flow, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def found_material(session: str) -> dict:
+	"""How a web search for material is going, and the pages it found once it ends."""
 	_require_session_owner(session)
 	return find_material.state(session)
 
@@ -182,23 +181,26 @@ def suggest_outcome(course: str) -> str:
 	return outcome.suggest(course)
 
 
-@frappe.whitelist()
+# It syncs the suggestion's latest turns from Flow, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def outcome_state(session: str) -> dict:
+	"""How a suggested goal is going, and the options once it is written."""
 	_require_session_owner(session)
 	return outcome.state(session)
 
 
 @frappe.whitelist(methods=["POST"])
 def remove_source(course: str, document: str) -> list[dict]:
-	course = _require_builder(course)
-	_refuse_material_change(course)
+	"""Forget a document, so the tutor stops citing it. Returns the course's sources."""
+	_require_builder(course)
 	material.remove_source(course, document)
 	return material.course_sources(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def draft_plan(course: str) -> str:
-	course = _require_builder(course)
+	"""Draft the course's lessons. Returns the Flow Session the drafter works in."""
+	_require_builder(course)
 	return course_plan.draft(course)
 
 
@@ -207,6 +209,7 @@ def draft_plan(course: str) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def lesson_reply(session: str, message: str) -> dict:
+	"""Send the learner's reply in a lesson conversation."""
 	return conversation.lesson_reply(session, message)
 
 
@@ -216,12 +219,13 @@ def checked_turn(session: str) -> dict:
 	return conversation.checked_turn(session)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def roleplay_points(session: str) -> list[int]:
+	"""The points of the learner's role-play covered so far."""
 	return conversation.roleplay_points(session)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def source_file(document: str, course: str) -> None:
 	"""Open a cited document, for a learner of the course or someone building it."""
 	_require_citation_reader(course)
@@ -253,7 +257,7 @@ def source_file(document: str, course: str) -> None:
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def source_excerpt(
 	document: str,
 	page: int | None = None,
@@ -271,20 +275,20 @@ def _require_citation_reader(course: str) -> None:
 		course_learning.get_enrollment(course)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def speech_providers() -> list[str]:
 	"""The hosted voices this site can speak with; empty means the browser voice."""
 	return tts.providers()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def transcription_available() -> bool:
 	"""Whether this site can write speech down (the local sidecar, or DeepInfra's Whisper); without
 	either the browser's own engine does."""
 	return bool(transcripts.speech_service())
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def spoken_names(session: str) -> list[str]:
 	"""The names a conversation of the learner's uses; empty for anyone else's."""
 	return conversation.spoken_names(session, frappe.session.user)
@@ -337,6 +341,7 @@ def speech(text: str, character: str = "lumi", provider: str | None = None) -> N
 
 @frappe.whitelist(methods=["POST"])
 def roleplay_reply(session: str, message: str) -> dict:
+	"""Send the learner's reply to a role-play."""
 	return conversation.roleplay_reply(session, message)
 
 
@@ -350,7 +355,7 @@ def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
 	return course_plan.create(title, goal)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def example_content() -> dict:
 	"""The example course and batch setup made, so their pages can offer to make them the admin's
 	own, and whether the caller already teaches a course of their own, when the offer stops."""
@@ -398,6 +403,7 @@ def make_example_batch_mine(goal: str, file_url: str | None = None) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def example_copy_state(course: str, batch: str | None = None) -> dict:
+	"""Where a course made from the example is, for its builder; `batch` takes it once it has a title."""
 	from lms.lms.access.batch import can_instruct_batch
 
 	course = _require_builder(course)
@@ -425,7 +431,8 @@ AI_COURSE_FIELDS = (
 )
 
 
-@frappe.whitelist()
+# It brings the drafting state up to date, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def get_ai_course(course: str) -> dict:
 	"""What the course page's Plan and Settings tabs show for a course built with AI. A course that
 	was renamed after its title answers to its old name for a while; `name` is the new one."""
@@ -459,7 +466,8 @@ def get_ai_course(course: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_ai_course(course: str, values: dict | str) -> dict:
-	course = _require_builder(course)
+	"""Set the plan and settings fields of a course built with AI. Returns the course as get_ai_course does."""
+	_require_builder(course)
 	values = frappe.parse_json(values)
 	doc = frappe.get_doc("LMS Course", course)
 	if "title" in values:
@@ -481,30 +489,35 @@ def current_course_name(course: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def publish_ai_course(course: str) -> None:
-	course = _require_builder(course)
+	"""Publish a course built with AI, for its builders."""
+	_require_builder(course)
 	course_learning.publish(course)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def ai_course_summary(course: str) -> dict:
-	course = _require_builder(course)
+	"""How far the course's learners are, for the people who build it."""
+	_require_builder(course)
 	return course_learning.course_summary(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def sign_off_enrollment(enrollment: str) -> dict:
+	"""Confirm a learner's course was checked with them in person, for the people who build it."""
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	return course_learning.sign_off(enrollment)
 
 
 @frappe.whitelist(methods=["POST"])
 def reset_enrollment(enrollment: str) -> None:
+	"""Start a learner's enrollment over, for the people who build the course."""
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	course_learning.reset(enrollment)
 
 
 @frappe.whitelist(methods=["POST"])
 def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
+	"""Start one lesson over for a learner, for the people who build the course."""
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	course_learning.reset_lesson(enrollment, lesson)
 
@@ -515,31 +528,37 @@ def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
 # It brings the learner's course result up to date, which writes, so it takes POST only.
 @frappe.whitelist(methods=["POST"])
 def ai_lesson_state(lesson: str) -> dict:
+	"""The lesson's AI part as the learner sees it, their result so far, and the course's state."""
 	return course_learning.lesson_state(lesson)
 
 
 @frappe.whitelist(methods=["POST"])
 def submit_scenario(lesson: str, choice: int) -> dict:
+	"""Grade the learner's choice in a lesson's scenario; the first answer counts."""
 	return course_learning.submit_scenario(lesson, int(choice))
 
 
 @frappe.whitelist(methods=["POST"])
 def prepare_lesson_conversation(lesson: str, poll: int = 0) -> dict:
+	"""Open the lesson's conversation while the learner reads its start screen; a `poll` only reads."""
 	return course_learning.prepare_conversation(lesson, poll=bool(cint(poll)))
 
 
 @frappe.whitelist(methods=["POST"])
 def start_lesson_teaching(lesson: str) -> str:
+	"""Open the lesson with Lumi. Returns the session."""
 	return course_learning.start_teaching(lesson)
 
 
 @frappe.whitelist(methods=["POST"])
 def start_lesson_roleplay(lesson: str) -> str:
+	"""Open the lesson's role-play. Returns the session."""
 	return course_learning.start_roleplay(lesson)
 
 
 @frappe.whitelist(methods=["POST"])
 def finish_lesson_roleplay(lesson: str) -> None:
+	"""Send the lesson's role-play transcript to the grader."""
 	course_learning.finish_roleplay(lesson)
 
 
@@ -551,21 +570,32 @@ def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = F
 	)
 	if not evidence:
 		frappe.throw(_("Start the lesson first."), frappe.PermissionError)
-	ideas.record_moment(evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)))
+	ideas.record_moment(
+		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def course_tutor_session(course: str) -> str:
+	"""The learner's question-and-answer chat about the course, kept across visits. Returns the session."""
+	return course_learning.tutor_session(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def acknowledge_course(course: str) -> dict:
+	"""Record that the learner, done with every lesson, confirms they understand the course."""
 	return course_learning.acknowledge(course)
 
 
-@frappe.whitelist()
+# It brings the learner's course result up to date, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def my_course_summary(course: str) -> dict:
 	"""The learner's own results in the course, for its Finish lesson."""
 	return course_learning.learner_summary(course_learning.my_enrollment(course))
 
 
-@frappe.whitelist()
+# It brings the learner's course result up to date, which writes, so it takes POST only.
+@frappe.whitelist(methods=["POST"])
 def course_learner_summary(enrollment: str) -> dict:
 	"""A learner's results, for the people who build the course."""
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")

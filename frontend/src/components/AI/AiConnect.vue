@@ -116,6 +116,7 @@ const open = () => {
 const folded = computed(() => Boolean(props.foldable) && !opened.value)
 const providers = createResource({
 	url: 'lms.lms.ai.api.ai_providers',
+	method: 'GET',
 	auto: true,
 }) as { data: Provider[] | null }
 

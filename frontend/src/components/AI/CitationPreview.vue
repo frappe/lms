@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { call } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 
 // Shows the cited passage when someone hovers or focuses a citation link inside `container`.
 const props = defineProps<{ container: HTMLElement | null }>()
@@ -61,7 +61,11 @@ const show = (link: HTMLAnchorElement) => {
 		left,
 	}
 	if (cache.has(key)) return
-	call('lms.lms.ai.api.source_excerpt', params)
+	frappeRequest({
+		url: 'lms.lms.ai.api.source_excerpt',
+		method: 'GET',
+		params,
+	})
 		.then((text: string | null) => {
 			cache.set(
 				key,

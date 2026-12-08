@@ -1,5 +1,5 @@
 import { getCurrentInstance, onBeforeUnmount, ref } from 'vue'
-import { call } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import { pickVoice } from '@/composables/useVoice'
 import { VOICES, type CharacterKey } from '@/utils/characters'
 
@@ -31,7 +31,11 @@ let hostedProviders: string[] | null = null
 export async function speechProviders(): Promise<string[]> {
 	if (hostedProviders === null) {
 		try {
-			hostedProviders = (await call('lms.lms.ai.api.speech_providers')) || []
+			hostedProviders =
+				(await frappeRequest({
+					url: 'lms.lms.ai.api.speech_providers',
+					method: 'GET',
+				})) || []
 		} catch {
 			hostedProviders = []
 		}
@@ -249,7 +253,7 @@ export function useSpeech() {
 	const playBrowser = (
 		sentence: string,
 		character: CharacterKey,
-		token: number,
+		token: number
 	) =>
 		new Promise<void>((resolve) => {
 			if (!('speechSynthesis' in window) || token !== generation)

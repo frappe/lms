@@ -142,18 +142,11 @@ READ_ONLY_ENDPOINTS = (
 	# Scores outputs, stores nothing.
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs",
 	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
-	# Courses built with AI and the home pages: reads. found_material and outcome_state also
-	# record the flow server's latest turns, which the caller cannot steer; source_file opens a
-	# cited document from a link, so it must stay a GET.
+	# Courses built with AI and the home pages: reads. source_file opens a cited document from a
+	# link, so it must stay a GET.
 	"lms.lms.ai.api.ai_course_summary",
 	"lms.lms.ai.api.ai_providers",
-	"lms.lms.ai.api.course_learner_summary",
-	"lms.lms.ai.api.current_course_name",
 	"lms.lms.ai.api.example_content",
-	"lms.lms.ai.api.found_material",
-	"lms.lms.ai.api.get_ai_course",
-	"lms.lms.ai.api.my_course_summary",
-	"lms.lms.ai.api.outcome_state",
 	"lms.lms.ai.api.roleplay_points",
 	"lms.lms.ai.api.source_excerpt",
 	"lms.lms.ai.api.source_file",

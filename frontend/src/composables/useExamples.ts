@@ -14,15 +14,17 @@ let examples: {
 	fetch: () => void
 	fetched: boolean
 	loading: boolean
-} | null =
-	null
+} | null = null
 
 /** The example course and batch setup made, and whether the page on screen belongs to one. Only
  * people who build courses ask; for anyone else nothing is an example. */
 export function useExamples(canBuild: () => boolean) {
 	const route = useRoute()
 	if (!examples) {
-		examples = createResource({ url: 'lms.lms.ai.api.example_content' })
+		examples = createResource({
+			url: 'lms.lms.ai.api.example_content',
+			method: 'GET',
+		})
 	}
 	const resource = examples
 	// The user loads after the first pages mount, so ask once they turn out to build courses.
@@ -45,7 +47,8 @@ export function useExamples(canBuild: () => boolean) {
 	const hasOwnCourse = computed(() => Boolean(resource.data?.has_own_course))
 	const isExampleCourse = (name?: string) =>
 		Boolean(name && course.value === name)
-	const isExampleBatch = (name?: string) => Boolean(name && batch.value === name)
+	const isExampleBatch = (name?: string) =>
+		Boolean(name && batch.value === name)
 	return {
 		course,
 		batch,

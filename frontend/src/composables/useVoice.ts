@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
-import { call } from 'frappe-ui'
+import { frappeRequest } from 'frappe-ui'
 import type { VoiceProfile } from '@/utils/characters'
 import { withNames } from '@/utils/spokenNames'
 
@@ -71,7 +71,11 @@ export const setTranscribeSession = (session: string | null | undefined) => {
 	spokenNames = []
 	if (!transcribeSession) return
 	const asked = transcribeSession
-	call('lms.lms.ai.api.spoken_names', { session: asked })
+	frappeRequest({
+		url: 'lms.lms.ai.api.spoken_names',
+		method: 'GET',
+		params: { session: asked },
+	})
 		.then((names: string[]) => {
 			if (asked === transcribeSession) spokenNames = names || []
 		})
@@ -82,7 +86,12 @@ export const setTranscribeSession = (session: string | null | undefined) => {
 const serverSTT = async (): Promise<boolean> => {
 	if (sidecarSTT === null) {
 		try {
-			sidecarSTT = Boolean(await call('lms.lms.ai.api.transcription_available'))
+			sidecarSTT = Boolean(
+				await frappeRequest({
+					url: 'lms.lms.ai.api.transcription_available',
+					method: 'GET',
+				})
+			)
 		} catch {
 			sidecarSTT = false
 		}
@@ -107,8 +116,9 @@ export function useVoice() {
 			.SpeechRecognition ||
 		(window as unknown as { webkitSpeechRecognition?: new () => Recognition })
 			.webkitSpeechRecognition
-	const canListen =
-		Boolean(RecognitionClass || navigator.mediaDevices?.getUserMedia)
+	const canListen = Boolean(
+		RecognitionClass || navigator.mediaDevices?.getUserMedia
+	)
 	const canSpeak = 'speechSynthesis' in window
 
 	const listening = ref(false)
@@ -206,7 +216,7 @@ export function useVoice() {
 			if (heardAny && now - lastLoud > SILENCE_MS) finish(true)
 			else if (!heardAny && now - started > 6000 && !error.value)
 				error.value = __(
-					"We can't hear you. Check which microphone the browser and system are using.",
+					"We can't hear you. Check which microphone the browser and system are using."
 				)
 			if (now - started > 90000) finish(true)
 		}, 120)
@@ -224,7 +234,7 @@ export function useVoice() {
 				form.append(
 					'audio',
 					new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }),
-					'turn.webm',
+					'turn.webm'
 				)
 				if (transcribeSession) form.append('session', transcribeSession)
 				const response = await fetch('/api/method/lms.lms.ai.api.transcribe', {
@@ -248,11 +258,11 @@ export function useVoice() {
 					// Only a run of them points at the device; naming it turns "it doesn't work"
 					// into "it used the wrong mic".
 					error.value = __(
-						"We couldn't make out any words. The browser recorded from '{0}'. If that's not your mic, pick another in the address bar and try again.",
+						"We couldn't make out any words. The browser recorded from '{0}'. If that's not your mic, pick another in the address bar and try again."
 					).format(device || __('an unknown device'))
 			} catch {
 				error.value = __(
-					'We could not transcribe that. Tap the mic to try again.',
+					'We could not transcribe that. Tap the mic to try again.'
 				)
 			} finally {
 				transcribing.value = false
@@ -356,7 +366,7 @@ export function useVoice() {
 					void serverSTT().then((available) => {
 						if (available) return recordTurn(onDone)
 						error.value = __(
-							'Speech recognition failed ({0}). Check your connection and tap the mic to retry.',
+							'Speech recognition failed ({0}). Check your connection and tap the mic to retry.'
 						).format(event.error)
 						listening.value = false
 					})
@@ -365,8 +375,8 @@ export function useVoice() {
 				error.value = blocked.value
 					? __('Allow microphone access in your browser to speak.')
 					: __(
-							'Speech recognition failed ({0}). Check your connection and tap the mic to retry.',
-						).format(event.error)
+							'Speech recognition failed ({0}). Check your connection and tap the mic to retry.'
+					  ).format(event.error)
 				commit(false)
 			}
 			recognition.onend = () => {
@@ -381,7 +391,7 @@ export function useVoice() {
 				if (turnText)
 					settleTimer = setTimeout(
 						() => recognition?.stop(),
-						Math.max(lastHeard + turnPause(turnText) - Date.now(), 50),
+						Math.max(lastHeard + turnPause(turnText) - Date.now(), 50)
 					)
 			}
 			recognition.start()
@@ -399,7 +409,7 @@ export function useVoice() {
 		if (!canSpeak || !text) return
 		window.speechSynthesis.cancel()
 		const utterance = new SpeechSynthesisUtterance(
-			text.replace(/\[[^\]]*·[^\]]*\]/g, '').replace(/[*_#`>]/g, ''),
+			text.replace(/\[[^\]]*·[^\]]*\]/g, '').replace(/[*_#`>]/g, '')
 		)
 		utterance.lang = navigator.language || 'en-US'
 		if (profile) {

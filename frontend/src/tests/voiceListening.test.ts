@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent } from 'vue'
 
 const call = vi.fn(async () => true)
-vi.mock('frappe-ui', () => ({ call: (...args: unknown[]) => call(...args) }))
+vi.mock('frappe-ui', () => ({
+	frappeRequest: ({ url }: { url: string }) => call(url),
+}))
 
 // The engine of each test, so a test can drive its results and errors.
 let engines: FakeRecognition[] = []
@@ -37,7 +39,7 @@ const load = async () => {
 				voice = useVoice()
 				return () => null
 			},
-		}),
+		})
 	)
 	app.mount(document.createElement('div'))
 	return voice
