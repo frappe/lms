@@ -5,7 +5,8 @@ import frappe
 import frappe.client
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import get_batch_live_classes, get_my_live_classes, start_live_class
+from lms.lms.api import get_batch_live_classes, get_my_live_classes
+from lms.lms.doctype.lms_live_class.lms_live_class import start_live_class
 from lms.lms.test_helpers import BaseTestUtils
 
 START_URL = "https://zoom.us/s/123?zak=host-only"
@@ -106,6 +107,14 @@ class TestLiveClassHostLink(BaseTestUtils):
 			with self.subTest(user=user.name):
 				frappe.set_user(user.name)
 				self.assertRaises(frappe.PermissionError, start_live_class, self.live_class)
+
+	def test_an_untagged_batch_evaluator_neither_reads_nor_starts_the_class(self):
+		# D1-3: the Batch Evaluator role read every batch's classes, host link included.
+		evaluator = self._create_user_with_other_email("Eva", ["Batch Evaluator"])
+		with self.assertRaises(frappe.PermissionError):
+			self._document_as(evaluator)
+		self.assertEqual(frappe.get_list("LMS Live Class", fields=["start_url"]), [])
+		self.assertRaises(frappe.PermissionError, start_live_class, self.live_class)
 
 	def test_the_batch_instructor_starts_the_class_as_its_host(self):
 		frappe.set_user(self.instructor.name)

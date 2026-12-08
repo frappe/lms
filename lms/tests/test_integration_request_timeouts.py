@@ -9,85 +9,48 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from lms.lms.doctype.lms_batch.lms_batch import (
-	ZOOM_REQUEST_TIMEOUT_SECONDS,
-	authenticate,
-	create_live_class,
-	delete_zoom_meeting,
-)
-from lms.lms.doctype.lms_live_class.lms_live_class import get_attendance
+from lms.lms.services.conferencing import REQUEST_TIMEOUT_SECONDS, ZoomService
+
+SERVICE_REQUESTS = "lms.lms.services.conferencing.requests"
 
 
 class TestZoomRequestTimeouts(UnitTestCase):
-	def test_authenticate_passes_timeout(self):
-		zoom = frappe._dict(
-			enabled=1,
-			account_id="acct",
-			client_id="cid",
-			get_password=lambda **kwargs: "secret",
+	def zoom(self) -> ZoomService:
+		"""A service on an in-memory account, so no Zoom Settings row is needed."""
+		service = ZoomService.__new__(ZoomService)
+		service.account = "any-account"
+		service.settings = frappe._dict(
+			enabled=1, account_id="acct", client_id="cid", get_password=lambda **kwargs: "secret"
 		)
-		with (
-			patch("frappe.get_doc", return_value=zoom),
-			patch(
-				"lms.lms.doctype.lms_batch.lms_batch.requests.request",
-				return_value=MagicMock(json=lambda: {"access_token": "tok"}),
-			) as mock_request,
-		):
-			self.assertEqual(authenticate("any-account"), "tok")
+		service.headers = {}
+		return service
 
-		self.assertIn("timeout", mock_request.call_args.kwargs)
-
-	def test_create_live_class_passes_timeout(self):
-		# A non-201 makes create_live_class throw before it builds a doc, so the
-		# timeout assertion does not need a real batch or Zoom account.
-		with (
-			patch("lms.lms.doctype.lms_batch.lms_batch.authenticate", return_value="tok"),
-			patch("lms.lms.doctype.lms_batch.lms_batch.check_can_schedule_live_class"),
-			patch("lms.lms.doctype.lms_live_class.lms_live_class.check_class_can_use_account"),
-			patch("lms.lms.doctype.lms_live_class.lms_live_class.get_live_class_calendar"),
-			patch(
-				"lms.lms.doctype.lms_batch.lms_batch.requests.post",
-				return_value=MagicMock(status_code=500, text="upstream down"),
-			) as mock_post,
-		):
-			with self.assertRaises(frappe.exceptions.ValidationError):
-				create_live_class(
-					batch_name="any-batch",
-					zoom_account="any-account",
-					title="Class",
-					duration=30,
-					date="2026-08-04",
-					time="10:00:00",
-					timezone="Asia/Kolkata",
-					auto_recording="No Recording",
-				)
-
-		self.assertIn("timeout", mock_post.call_args.kwargs)
-
-	def test_get_attendance_passes_timeout(self):
-		live_class = frappe._dict(zoom_account="any-account", uuid="abc/==")
-		with (
-			patch("lms.lms.doctype.lms_live_class.lms_live_class.authenticate", return_value="tok"),
-			patch(
-				"lms.lms.doctype.lms_live_class.lms_live_class.requests.get",
-				return_value=MagicMock(status_code=200, json=lambda: {"participants": []}),
-			) as mock_get,
-		):
-			get_attendance(live_class)
-
-		self.assertIn("timeout", mock_get.call_args.kwargs)
+	def test_every_zoom_call_passes_the_shared_timeout(self):
+		response = MagicMock(
+			status_code=200, ok=True, **{"json.return_value": {"access_token": "tok", "participants": []}}
+		)
+		live_class = frappe._dict(
+			title="Class", date="2026-08-04", time="10:00:00", duration=30, meeting_id="1"
+		)
+		calls = {
+			"token": ("post", lambda zoom: zoom.get_access_token()),
+			"meeting": ("post", lambda zoom: zoom.create_meeting(live_class)),
+			"delete": ("delete", lambda zoom: zoom.delete_meeting(live_class)),
+			"attendance": ("get", lambda zoom: zoom.get_participants("abc/==")),
+		}
+		for name, (verb, call) in calls.items():
+			with (
+				self.subTest(call=name),
+				patch(f"{SERVICE_REQUESTS}.{verb}", return_value=response) as request,
+			):
+				try:
+					call(self.zoom())
+				except frappe.ValidationError:
+					pass  # create_meeting wants a 201; the request was still made
+				self.assertEqual(request.call_args.kwargs["timeout"], REQUEST_TIMEOUT_SECONDS)
 
 
 class TestUnsplashRequestTimeout(UnitTestCase):
-	def test_delete_zoom_meeting_uses_the_shared_timeout(self):
-		with patch(
-			"lms.lms.doctype.lms_batch.lms_batch.requests.delete",
-			return_value=MagicMock(ok=True),
-		) as mock_delete:
-			delete_zoom_meeting("123", {})
-
-		self.assertEqual(mock_delete.call_args.kwargs["timeout"], ZOOM_REQUEST_TIMEOUT_SECONDS)
-
 	def test_unsplash_request_passes_timeout(self):
 		from lms.unsplash import make_unsplash_request
 

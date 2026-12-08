@@ -6,7 +6,7 @@ from frappe.handler import is_valid_http_method
 from frappe.utils import set_request
 
 from lms.lms import api, utils
-from lms.lms.doctype.lms_batch.lms_batch import create_google_meet_live_class, create_live_class
+from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
 from lms.lms.test_helpers import BaseTestUtils
 
 # Whitelisted methods whose effects do not roll back with the request: files
@@ -24,8 +24,7 @@ STATE_CHANGING = [
 	api.cancel_evaluation,
 	api.import_course_from_zip,
 	utils.enroll_in_batch,
-	create_google_meet_live_class,
-	create_live_class,
+	schedule_live_class,
 ]
 
 MISSING = object()

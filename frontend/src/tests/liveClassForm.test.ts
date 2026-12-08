@@ -24,8 +24,7 @@ const {
 	createResourceMock,
 	createListResourceMock,
 	getCachedListResourceMock,
-	zoomSubmit,
-	meetSubmit,
+	scheduleSubmit,
 	access,
 	openSettingsMock,
 } = vi.hoisted(() => {
@@ -52,8 +51,7 @@ const {
 		})),
 		createListResourceMock: vi.fn(),
 		getCachedListResourceMock: vi.fn(),
-		zoomSubmit: vi.fn(),
-		meetSubmit: vi.fn(),
+		scheduleSubmit: vi.fn(),
 		access: { calendar: true, meet: true },
 		openSettingsMock: vi.fn(),
 	}
@@ -122,9 +120,7 @@ import LiveClassForm from '@/pages/Forms/LiveClassForm.vue'
 import LiveClass from '@/pages/Batches/components/LiveClass.vue'
 
 const BATCH_URL = 'lms.lms.utils.get_batch_details'
-const ZOOM_URL = 'lms.lms.doctype.lms_batch.lms_batch.create_live_class'
-const MEET_URL =
-	'lms.lms.doctype.lms_batch.lms_batch.create_google_meet_live_class'
+const SCHEDULE_URL = 'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
 
 const Parent = defineComponent({
 	render: () => h('div', ['BATCH', h(RouterView)]),
@@ -204,8 +200,7 @@ const norm = (text: string) =>
 
 describe('LiveClassForm as a route', () => {
 	beforeEach(() => {
-		zoomSubmit.mockReset()
-		meetSubmit.mockReset()
+		scheduleSubmit.mockReset()
 		liveClassList.reload.mockReset()
 		getCachedListResourceMock.mockReset()
 		getCachedListResourceMock.mockReturnValue(liveClassList)
@@ -214,10 +209,8 @@ describe('LiveClassForm as a route', () => {
 		createResourceMock.mockReset()
 		createResourceMock.mockImplementation((options: { url: string }) => {
 			if (options.url === BATCH_URL) return batchResource
-			if (options.url === ZOOM_URL)
-				return { submit: zoomSubmit, loading: false, data: null }
-			if (options.url === MEET_URL)
-				return { submit: meetSubmit, loading: false, data: null }
+			if (options.url === SCHEDULE_URL)
+				return { submit: scheduleSubmit, loading: false, data: null }
 			return { submit: vi.fn(), loading: false, data: null }
 		})
 		batchResource.data = {
@@ -309,19 +302,18 @@ describe('LiveClassForm as a route', () => {
 		await flushPromises()
 
 		expect(logged).toHaveBeenCalledWith('Please enter a title.')
-		expect(zoomSubmit).not.toHaveBeenCalled()
+		expect(scheduleSubmit).not.toHaveBeenCalled()
 		const { toast } = await import('frappe-ui')
 		expect(toast.error).toHaveBeenLastCalledWith('Please enter a title.')
 	})
 
-	it('submits through the endpoint the batch provider selects', async () => {
+	it('submits either provider through schedule_live_class', async () => {
 		const router = makeRouter()
 		await router.push('/batches/B1/live-class/new')
 		const wrapper = await mountForm(router, moderator)
 		await fillForm(wrapper)
 		await wrapper.find('[data-testid="live-class-save"]').trigger('click')
-		expect(zoomSubmit).toHaveBeenCalledTimes(1)
-		expect(meetSubmit).not.toHaveBeenCalled()
+		expect(scheduleSubmit).toHaveBeenCalledTimes(1)
 
 		batchResource.data = {
 			name: 'B1',
@@ -333,7 +325,7 @@ describe('LiveClassForm as a route', () => {
 		const meetWrapper = await mountForm(meetRouter, moderator)
 		await fillForm(meetWrapper)
 		await meetWrapper.find('[data-testid="live-class-save"]').trigger('click')
-		expect(meetSubmit).toHaveBeenCalledTimes(1)
+		expect(scheduleSubmit).toHaveBeenCalledTimes(2)
 	})
 
 	// Guards a missing Google Calendar flashing past as a toast, whose action sat
@@ -365,7 +357,7 @@ describe('LiveClassForm as a route', () => {
 		})
 
 		it('shows in the form and opens the Google Calendar settings', async () => {
-			calendarMissing(zoomSubmit)
+			calendarMissing(scheduleSubmit)
 			const router = makeRouter()
 			await router.push('/batches/B1/live-class/new')
 			const wrapper = await mountForm(router, moderator)
@@ -390,7 +382,7 @@ describe('LiveClassForm as a route', () => {
 				conferencing_provider: 'Google Meet',
 				google_meet_account: 'meet-1',
 			}
-			calendarMissing(meetSubmit)
+			calendarMissing(scheduleSubmit)
 			const router = makeRouter()
 			await router.push('/batches/B1/live-class/new')
 			const wrapper = await mountForm(router, moderator)
@@ -404,7 +396,7 @@ describe('LiveClassForm as a route', () => {
 
 		it('points anyone who cannot open the settings to their administrator', async () => {
 			access.calendar = false
-			calendarMissing(zoomSubmit)
+			calendarMissing(scheduleSubmit)
 			const router = makeRouter()
 			await router.push('/batches/B1/live-class/new')
 			const wrapper = await mountForm(router, moderator)
@@ -425,7 +417,7 @@ describe('LiveClassForm as a route', () => {
 				can_manage: true,
 				can_schedule_classes: true,
 			}
-			calendarMissing(zoomSubmit)
+			calendarMissing(scheduleSubmit)
 			const router = makeRouter()
 			await router.push('/batches/B1/live-class/new')
 			const wrapper = await mountForm(router, evaluator)
@@ -449,7 +441,7 @@ describe('LiveClassForm as a route', () => {
 				can_manage: true,
 				can_schedule_classes: true,
 			}
-			calendarMissing(meetSubmit)
+			calendarMissing(scheduleSubmit)
 			const router = makeRouter()
 			await router.push('/batches/B1/live-class/new')
 			const wrapper = await mountForm(router, evaluator)

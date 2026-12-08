@@ -103,7 +103,7 @@
 				data-testid="live-class-save"
 				:label="__('Create')"
 				variant="solid"
-				:loading="createLiveClass.loading || createGoogleMeetLiveClass.loading"
+				:loading="scheduleLiveClass.loading"
 				@click="submitLiveClass()"
 			/>
 		</template>
@@ -168,7 +168,7 @@ const conferencingProvider = computed(
 )
 
 // can_schedule_classes, not the Batch Evaluator role or can_manage:
-// create_live_class accepts only the batch's instructors.
+// schedule_live_class accepts only the batch's instructors.
 const isAdmin = computed(() =>
 	Boolean(user.data?.is_moderator || batch.data?.can_schedule_classes)
 )
@@ -177,7 +177,7 @@ const isAdmin = computed(() =>
 // the "Add" button. A URL does not go through a button.
 //
 // UX gate, not an authorization boundary — the server-side permission check in
-// lms_batch.create_live_class is.
+// lms_batch.schedule_live_class is.
 const hasProviderAccount = computed(() => {
 	const data = batch.data
 	if (data?.conferencing_provider === 'Zoom' && data?.zoom_account) return true
@@ -244,25 +244,19 @@ const getRecordingOptions = () => {
 	]
 }
 
-const createLiveClass = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.create_live_class',
+// The class goes on the batch's own Zoom or Google Meet account.
+const scheduleLiveClass = createResource({
+	url: 'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class',
 	makeParams(values) {
 		return {
-			doctype: 'LMS Live Class',
-			batch_name: values.batch,
-			zoom_account: batch.data?.zoom_account,
-			...values,
-		}
-	},
-})
-
-const createGoogleMeetLiveClass = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.create_google_meet_live_class',
-	makeParams(values) {
-		return {
-			batch_name: values.batch,
-			google_meet_account: batch.data?.google_meet_account,
-			...values,
+			batch: values.batch,
+			title: values.title,
+			description: values.description,
+			date: values.date,
+			time: values.time,
+			duration: values.duration,
+			timezone: values.timezone,
+			auto_recording: values.auto_recording,
 		}
 	},
 })
@@ -279,13 +273,9 @@ const reloadLiveClassList = () => {
 
 const submitLiveClass = () => {
 	if (refusal.value) return
-	if (createLiveClass.loading || createGoogleMeetLiveClass.loading) return
-	const resource =
-		conferencingProvider.value === 'Google Meet'
-			? createGoogleMeetLiveClass
-			: createLiveClass
+	if (scheduleLiveClass.loading) return
 	calendarMissing.value = null
-	return submitResource(resource, liveClass, {
+	return submitResource(scheduleLiveClass, liveClass, {
 		// Returned, so a missing field blocks the submit with its own message. It
 		// used to be discarded, and an empty duration reached the server as an
 		// Internal Server Error.

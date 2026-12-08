@@ -98,11 +98,7 @@
 						class="flex items-center gap-x-2 text-ink-gray-9 mt-auto"
 					>
 						<a
-							v-if="
-								user.data?.is_moderator ||
-								user.data?.is_evaluator ||
-								batch.data?.can_manage
-							"
+							v-if="user.data?.is_moderator || batch.data?.can_manage"
 							:href="safeUrl(startUrl(cls))"
 							v-external
 							class="cursor-pointer inline-flex items-center justify-center gap-2 transition-colors text-ink-gray-8 bg-surface-gray-2 hover:bg-surface-gray-3 active:bg-surface-gray-4 h-7 text-base px-2 rounded-4"
@@ -278,8 +274,8 @@ const hasProviderAccount = () => {
 }
 
 // Moderators and the batch's instructors: the only users the server lets
-// create a class or retry its invites. isAdmin also takes in every evaluator,
-// who would only get a permission error.
+// create a class or retry its invites. isAdmin also takes in the batch's
+// evaluators, who would only get a permission error.
 const canManageClasses = () =>
 	Boolean(user.data?.is_moderator || props.batch.data?.can_schedule_classes)
 
@@ -322,17 +318,13 @@ const emptyState = computed(() => {
 const openSettings = () => router.push({ ...route, hash: '#settings' })
 
 const isAdmin = () => {
-	return (
-		user.data?.is_moderator ||
-		user.data?.is_evaluator ||
-		Boolean(props.batch.data?.can_manage)
-	)
+	return user.data?.is_moderator || Boolean(props.batch.data?.can_manage)
 }
 
 // The start link is not sent to every instructor, so Start goes through the
 // server, which opens the class for the batch's staff.
 const startUrl = (cls) =>
-	`/api/method/lms.lms.api.start_live_class?live_class=${encodeURIComponent(
+	`/api/method/lms.lms.doctype.lms_live_class.lms_live_class.start_live_class?live_class=${encodeURIComponent(
 		cls.name
 	)}`
 

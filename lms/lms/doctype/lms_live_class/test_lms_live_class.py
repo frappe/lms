@@ -8,10 +8,12 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, now_datetime, nowdate
 
-from lms.lms.doctype.lms_live_class.lms_live_class import GoogleCalendarMissingError
+from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
+from lms.lms.services.conferencing import GoogleCalendarMissingError, ZoomService
 from lms.lms.test_helpers import BaseTestUtils
 
 GOOGLE_CALENDAR_MODULE = "frappe.integrations.doctype.google_calendar.google_calendar"
+ZOOM_REQUESTS = "lms.lms.services.conferencing.requests"
 
 
 class TestLMSLiveClass(BaseTestUtils):
@@ -181,44 +183,42 @@ class TestLMSLiveClass(BaseTestUtils):
 		with self.assertRaisesRegex(GoogleCalendarMissingError, "Google Calendar connection is needed"):
 			self._create_live_class(provider="Zoom", zoom_account=self._zoom_account())
 
+	def _schedule(self, provider: str, account: str, title: str = "Scheduled class"):
+		"""schedule_live_class on the fixture batch, set to `provider` and `account`."""
+		field = "zoom_account" if provider == "Zoom" else "google_meet_account"
+		frappe.db.set_value("LMS Batch", self.batch.name, {"conferencing_provider": provider, field: account})
+		return schedule_live_class(
+			batch=self.batch.name,
+			title=title,
+			duration=30,
+			date=add_days(nowdate(), 1),
+			time="10:00:00",
+			timezone="Asia/Kolkata",
+		)
+
 	def test_scheduling_a_zoom_class_without_a_calendar_makes_no_zoom_meeting(self):
 		"""The save would fail for want of a calendar; a meeting made first is orphaned."""
-		from lms.lms.doctype.lms_batch.lms_batch import create_live_class
-
 		calendars = frappe.get_all("Google Calendar", {"enable": 1}, pluck="name")
 		for name in calendars:
 			frappe.db.set_value("Google Calendar", name, "enable", 0)
 		self.addCleanup(lambda: [frappe.db.set_value("Google Calendar", n, "enable", 1) for n in calendars])
 
-		zoom = "lms.lms.doctype.lms_batch.lms_batch.requests"
-		token = MagicMock(**{"json.return_value": {"access_token": "test-token"}})
-		with patch(f"{zoom}.request", return_value=token), patch(f"{zoom}.post") as zoom_call:
-			with self.assertRaises(frappe.exceptions.ValidationError):
-				create_live_class(
-					batch_name=self.batch.name,
-					zoom_account=self._zoom_account(),
-					title="No calendar",
-					duration=60,
-					date=add_days(nowdate(), 1),
-					time="10:00:00",
-					timezone="Asia/Kolkata",
-					auto_recording="No Recording",
-				)
+		with patch(f"{ZOOM_REQUESTS}.post") as zoom_call:
+			with self.assertRaises(GoogleCalendarMissingError):
+				self._schedule("Zoom", self._zoom_account())
 		zoom_call.assert_not_called()
 
 	def test_a_zoom_meeting_is_deleted_when_its_class_fails_to_save(self):
 		"""The calendar can be set up yet unusable (never authorised, say); the class
 		then fails to save after the Zoom meeting exists, which must not be left behind."""
-		from lms.lms.doctype.lms_batch.lms_batch import create_live_class
 		from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
 
-		zoom = "lms.lms.doctype.lms_batch.lms_batch.requests"
-		token = MagicMock(**{"json.return_value": {"access_token": "test-token"}})
-		meeting = MagicMock(status_code=201, text='{"id": 4242, "join_url": "https://zoom.us/j/4242"}')
+		self._only_the_fixture_calendar()
+		meeting = MagicMock(status_code=201, **{"json.return_value": {"id": 4242}})
 		with (
-			patch(f"{zoom}.request", return_value=token),
-			patch(f"{zoom}.post", return_value=meeting),
-			patch(f"{zoom}.delete") as delete_call,
+			patch.object(ZoomService, "get_access_token", return_value="test-token"),
+			patch(f"{ZOOM_REQUESTS}.post", return_value=meeting),
+			patch(f"{ZOOM_REQUESTS}.delete") as delete_call,
 			patch.object(
 				LMSLiveClass,
 				"create_calendar_event",
@@ -226,16 +226,7 @@ class TestLMSLiveClass(BaseTestUtils):
 			),
 		):
 			with self.assertRaises(frappe.ValidationError):
-				create_live_class(
-					batch_name=self.batch.name,
-					zoom_account=self._zoom_account(),
-					title="Unsynced calendar",
-					duration=60,
-					date=add_days(nowdate(), 1),
-					time="10:00:00",
-					timezone="Asia/Kolkata",
-					auto_recording="No Recording",
-				)
+				self._schedule("Zoom", self._zoom_account())
 		self.assertIn("/meetings/4242", delete_call.call_args.args[0])
 
 	def test_an_unauthorised_calendar_is_reported_before_the_class_is_made(self):
@@ -276,14 +267,14 @@ class TestLMSLiveClass(BaseTestUtils):
 		self.assertNotIn(student, self._event_guests(live_class))
 
 	def test_a_zoom_meeting_that_cannot_be_deleted_is_logged(self):
-		from lms.lms.doctype.lms_batch.lms_batch import delete_zoom_meeting
-
 		refused = MagicMock(ok=False, status_code=404, text="no such meeting")
+		service = ZoomService(self._zoom_account())
+		service.headers = {}
 		with (
-			patch("lms.lms.doctype.lms_batch.lms_batch.requests.delete", return_value=refused),
-			patch("lms.lms.doctype.lms_batch.lms_batch.frappe.log_error") as log_error,
+			patch(f"{ZOOM_REQUESTS}.delete", return_value=refused),
+			patch("lms.lms.services.conferencing.frappe.log_error") as log_error,
 		):
-			delete_zoom_meeting(4242, {})
+			service.delete_meeting(frappe._dict(meeting_id=4242))
 
 		self.assertIn("404", log_error.call_args.kwargs["message"])
 		self.assertTrue(log_error.call_args.kwargs["defer_insert"])
@@ -677,33 +668,46 @@ class TestLMSLiveClass(BaseTestUtils):
 
 		self.assertFalse(frappe.db.exists("Event", event))
 
+	def test_attendance_is_recorded_past_a_class_zoom_refuses(self):
+		"""E-6: the first class Zoom refused, one not held yet say, stopped the hourly job."""
+		from lms.lms.doctype.lms_live_class.lms_live_class import update_attendance
+
+		zoom = self._zoom_account()
+		yesterday = add_days(nowdate(), -1)
+		refused = self._create_live_class(provider="Zoom", zoom_account=zoom, uuid="refused", date=yesterday)
+		held = self._create_live_class(provider="Zoom", zoom_account=zoom, uuid="held", date=yesterday)
+		learner = self._create_user_with_other_email("Attendee", ["LMS Student"])
+
+		def participants(service, uuid):
+			if uuid == "refused":
+				frappe.throw("Meeting has not ended")
+			joined = f"{yesterday} 10:00:00"
+			return [{"user_email": learner.email, "join_time": joined, "leave_time": joined, "duration": 600}]
+
+		with (
+			patch.object(ZoomService, "get_participants", autospec=True, side_effect=participants),
+			patch(f"{self.REMINDER_MODULE}.frappe.log_error") as log_error,
+		):
+			update_attendance()
+
+		self.assertEqual(frappe.db.get_value("LMS Live Class", held.name, "attendees"), 1)
+		self.assertEqual(
+			frappe.db.get_value("LMS Live Class Participant", {"live_class": held.name}, "member"),
+			learner.name,
+		)
+		self.assertFalse(frappe.db.get_value("LMS Live Class", refused.name, "attendees"))
+		log_error.assert_called_once()
+
 	def test_google_meet_disabled_account_raises_error(self):
-		"""Creating a live class with a disabled Google Meet account should raise an error."""
-		from lms.lms.doctype.lms_batch.lms_batch import create_google_meet_live_class
+		frappe.db.set_value("LMS Google Meet Settings", self.google_meet_settings.name, "enabled", 0)
 
-		self.google_meet_settings.enabled = 0
-		self.google_meet_settings.save()
-
-		with self.assertRaises(frappe.exceptions.ValidationError):
-			create_google_meet_live_class(
-				batch_name=self.batch.name,
-				google_meet_account=self.google_meet_settings.name,
-				title="Test Disabled",
-				duration=30,
-				date=add_days(nowdate(), 1),
-				time="10:00:00",
-				timezone="Asia/Kolkata",
-			)
-
-		self.google_meet_settings.enabled = 1
-		self.google_meet_settings.save()
+		with self.assertRaisesRegex(frappe.ValidationError, "enable the Google Meet account"):
+			self._schedule("Google Meet", self.google_meet_settings.name)
 
 	def test_google_meet_unauthorised_calendar_is_reported_before_the_class_is_made(self):
 		"""The Meet path checks its calendar as the Zoom path does, not only that
 		one is set."""
 		from frappe.utils.password import remove_encrypted_password, set_encrypted_password
-
-		from lms.lms.doctype.lms_batch.lms_batch import create_google_meet_live_class
 
 		token = self.google_calendar.get_password("refresh_token", raise_exception=False)
 		remove_encrypted_password("Google Calendar", self.google_calendar.name, "refresh_token")
@@ -713,39 +717,31 @@ class TestLMSLiveClass(BaseTestUtils):
 		classes_before = frappe.db.count("LMS Live Class")
 
 		with self.assertRaisesRegex(GoogleCalendarMissingError, "Authorise your Google Calendar"):
-			create_google_meet_live_class(
-				batch_name=self.batch.name,
-				google_meet_account=self.google_meet_settings.name,
-				title="Test Unauthorised Calendar",
-				duration=30,
-				date=add_days(nowdate(), 1),
-				time="10:00:00",
-				timezone="Asia/Kolkata",
-			)
+			self._schedule("Google Meet", self.google_meet_settings.name)
 		self.assertEqual(frappe.db.count("LMS Live Class"), classes_before)
 
 	def test_google_meet_missing_calendar_raises_error(self):
-		"""Creating a live class with a Google Meet account without a calendar should raise an error."""
-		from lms.lms.doctype.lms_batch.lms_batch import create_google_meet_live_class
-
-		old_calendar = self.google_meet_settings.google_calendar
-		self.google_meet_settings.google_calendar = ""
-		self.google_meet_settings.flags.ignore_mandatory = True
-		self.google_meet_settings.save()
+		frappe.db.set_value("LMS Google Meet Settings", self.google_meet_settings.name, "google_calendar", "")
 
 		with self.assertRaisesRegex(GoogleCalendarMissingError, "Add a Google Calendar"):
-			create_google_meet_live_class(
-				batch_name=self.batch.name,
-				google_meet_account=self.google_meet_settings.name,
-				title="Test No Calendar",
-				duration=30,
-				date=add_days(nowdate(), 1),
-				time="10:00:00",
-				timezone="Asia/Kolkata",
-			)
+			self._schedule("Google Meet", self.google_meet_settings.name)
 
-		self.google_meet_settings.google_calendar = old_calendar
-		self.google_meet_settings.save()
+	def test_a_google_meet_account_needs_its_members_own_calendar(self):
+		"""D1-5: classes on the account are sent with the calendar's Google sign-in."""
+		evaluator = self._create_user_with_other_email("Meet", ["Batch Evaluator"]).name
+		account = frappe.get_doc(
+			{
+				"doctype": "LMS Google Meet Settings",
+				"account_name": f"Borrowed {frappe.generate_hash(length=6)}",
+				"member": evaluator,
+				"google_calendar": self.google_calendar.name,
+				"enabled": 1,
+			}
+		)
+		frappe.set_user(evaluator)
+
+		with self.assertRaisesRegex(frappe.PermissionError, "belongs to the account's member"):
+			account.insert()
 
 	def test_updating_a_live_class_updates_its_event(self):
 		def date_change(live_class):

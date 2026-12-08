@@ -18,7 +18,6 @@ from lms.lms.api import (
 	get_admin_live_classes,
 	get_created_batches,
 	get_created_courses,
-	get_live_class_start_url,
 	save_evaluation_details,
 	upsert_chapter,
 )
@@ -185,7 +184,7 @@ class TestAgentApis(BaseTestUtils):
 				export_course_as_file(self.courses[4])
 		self.assertEqual(zips(), before)
 
-	def test_the_start_link_is_returned_to_the_instructor_only(self):
+	def test_an_instructor_lists_their_class_with_its_start_link(self):
 		live_class = frappe.get_doc(
 			{
 				"doctype": "LMS Live Class",
@@ -203,12 +202,11 @@ class TestAgentApis(BaseTestUtils):
 		)
 		live_class.db_insert()
 		self._as(self.instructor)
-		self.assertEqual(get_live_class_start_url(live_class.name), "https://example.com/start")
 		row = next(row for row in get_admin_live_classes(limit_page_length=50) if row.name == live_class.name)
-		self.assertEqual((row.batch_name, row.timezone), (self.batch, "Asia/Kolkata"))
-		frappe.set_user(self.students[2])
-		with self.assertRaises(frappe.PermissionError):
-			get_live_class_start_url(live_class.name)
+		self.assertEqual(
+			(row.batch_name, row.timezone, row.start_url),
+			(self.batch, "Asia/Kolkata", "https://example.com/start"),
+		)
 
 	def test_a_batch_instructor_reads_the_timetable(self):
 		self._as(self.instructor)

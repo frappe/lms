@@ -3,7 +3,6 @@
 
 import importlib
 import pkgutil
-from unittest.mock import patch
 
 import frappe
 from frappe.handler import execute_cmd, is_valid_http_method
@@ -44,7 +43,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_job_opportunities",
 	"lms.lms.api.get_job_opportunities_count",
 	"lms.lms.api.get_lesson_completion_stats",
-	"lms.lms.api.get_live_class_start_url",
 	"lms.lms.api.get_lms_settings",
 	"lms.lms.user.get_member",
 	"lms.lms.user.get_members",
@@ -77,7 +75,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_source.lms_source.search_sources",
 	"lms.lms.api.search_users_to_enroll",
 	# Redirects to the stored start link.
-	"lms.lms.api.start_live_class",
+	"lms.lms.doctype.lms_live_class.lms_live_class.start_live_class",
 	"lms.lms.api.validate_billing_access",
 	# Redirects back to the MCP gateway, stores nothing.
 	"lms.lms.connector.return_to_connector",
@@ -191,7 +189,7 @@ GET_WRITERS = (
 # Spot checks that the derived set really holds the mutating endpoints.
 KNOWN_MUTATING = (
 	"lms.lms.api.delete_chapter",
-	"lms.lms.doctype.lms_batch.lms_batch.create_live_class",
+	"lms.lms.doctype.lms_batch.lms_batch.schedule_live_class",
 	"lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz",
 	"lms.lms.user.sign_up",
 )
@@ -321,46 +319,3 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 		execute_cmd("lms.lms.api.delete_chapter")
 
 		self.assertFalse(frappe.db.exists("Course Chapter", chapter.name))
-
-	def test_get_to_create_live_class_never_reaches_the_body(self):
-		"""create_live_class accepted GET since #487.
-		Added for audit finding #28."""
-		self._as_request("GET", self._live_class_args())
-
-		with (
-			patch(
-				"lms.lms.doctype.lms_batch.lms_batch.check_can_schedule_live_class",
-				side_effect=frappe.PermissionError,
-			) as gate,
-			self.assertRaises(frappe.PermissionError),
-		):
-			execute_cmd("lms.lms.doctype.lms_batch.lms_batch.create_live_class")
-
-		gate.assert_not_called()
-
-	def test_post_to_create_live_class_reaches_the_body(self):
-		"""Control for the GET test above."""
-		self._as_request("POST", self._live_class_args())
-
-		with (
-			patch(
-				"lms.lms.doctype.lms_batch.lms_batch.check_can_schedule_live_class",
-				side_effect=frappe.PermissionError,
-			) as gate,
-			self.assertRaises(frappe.PermissionError),
-		):
-			execute_cmd("lms.lms.doctype.lms_batch.lms_batch.create_live_class")
-
-		gate.assert_called_once()
-
-	def _live_class_args(self):
-		return {
-			"batch_name": "any-batch",
-			"zoom_account": "any-account",
-			"title": "Injected",
-			"duration": 30,
-			"date": "2026-10-02",
-			"time": "10:00",
-			"timezone": "Asia/Kolkata",
-			"auto_recording": "No Recording",
-		}

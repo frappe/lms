@@ -1,12 +1,10 @@
 # Copyright (c) 2022, Frappe and contributors
 # For license information, please see license.txt
 
-import base64
-import json
 from datetime import date, timedelta
+from typing import TypedDict
 
 import frappe
-import requests
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
@@ -37,6 +35,7 @@ from lms.lms.access.course import courses_authored_by
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.roles import Member
+from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
@@ -54,11 +53,6 @@ from lms.lms.utils import (
 	set_instructors_by_username,
 	update_payment_record,
 )
-
-# Bounds how long a Zoom call can hold the worker if the API stops responding.
-# Generous because these are admin actions (create a class, read attendance),
-# not page renders — a spurious timeout would break a working integration.
-ZOOM_REQUEST_TIMEOUT_SECONDS = 30
 
 
 class LMSBatch(Document):
@@ -401,6 +395,75 @@ class LMSBatch(Document):
 		if payment_status in ["Authorized", "Completed"]:
 			update_payment_record("LMS Batch", self.name)
 
+	def schedule_live_class(self, details: "LiveClassDetails") -> Document:
+		"""Schedule a class on the batch's own conferencing account, which validate let
+		onto the batch. Only its editors and conductors may, checked before the provider is called."""
+		if not can_run_live_classes(self.name):
+			frappe.throw(
+				_("Only the batch's editors and live class conductors can schedule live classes."),
+				frappe.PermissionError,
+			)
+		if not frappe.has_permission("LMS Live Class", "create"):
+			frappe.throw(
+				_("You do not have permission to create a live class for this batch."), frappe.PermissionError
+			)
+
+		service = ConferencingService.for_document(self)
+		live_class = frappe.get_doc(
+			{**details, "doctype": "LMS Live Class", "batch_name": self.name, "host": frappe.session.user}
+		)
+		service.schedule(live_class)
+		return live_class
+
+
+class LiveClassDetails(TypedDict, total=False):
+	title: str
+	date: str
+	time: str
+	duration: int
+	timezone: str
+	description: str | None
+	auto_recording: str
+
+
+class ScheduledLiveClass(TypedDict):
+	name: str
+	title: str
+	date: str
+	time: str
+	join_url: str | None
+
+
+@frappe.whitelist(methods=["POST"])
+def schedule_live_class(
+	batch: str,
+	title: str,
+	date: str,
+	time: str,
+	duration: int,
+	timezone: str,
+	description: str | None = None,
+	auto_recording: str = "No Recording",
+) -> ScheduledLiveClass:
+	"""Schedule a live class on the batch's Zoom or Google Meet account. Batch instructors only."""
+	details = LiveClassDetails(
+		title=title,
+		date=date,
+		time=time,
+		duration=duration,
+		timezone=timezone,
+		description=description,
+		auto_recording=auto_recording,
+	)
+	live_class = frappe.get_doc("LMS Batch", batch).schedule_live_class(details)
+	return ScheduledLiveClass(
+		name=live_class.name,
+		title=live_class.title,
+		date=str(live_class.date),
+		time=str(live_class.time),
+		join_url=frappe.db.get_value("LMS Live Class", live_class.name, "join_url"),
+	)
+
 
 def send_notification_for_published_batch(batch):
 	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_batches")
@@ -473,194 +536,6 @@ def send_system_notification_for_published_batch(batch):
 	)
 	make_notification_logs(notification, students)
 	frappe.db.set_value("LMS Batch", batch.name, "notification_sent", 1)
-
-
-@frappe.whitelist(methods=["POST"])
-def create_live_class(
-	batch_name: str,
-	zoom_account: str,
-	title: str,
-	duration: int,
-	date: str,
-	time: str,
-	timezone: str,
-	auto_recording: str,
-	description: str = None,
-):
-	# Checked before any Zoom call, or an unauthorised request still burns a
-	# real meeting that the later save() only orphans.
-	check_can_schedule_live_class(batch_name)
-	if not zoom_account:
-		frappe.throw(_("Please select a Zoom account for this batch."))
-
-	from lms.lms.doctype.lms_live_class.lms_live_class import (
-		check_class_can_use_account,
-		get_live_class_calendar,
-	)
-
-	check_class_can_use_account("LMS Zoom Settings", zoom_account, batch_name)
-	# Also before the Zoom call: the class cannot be saved without a calendar, and
-	# a meeting made first would be left on the Zoom account with no class for it.
-	get_live_class_calendar("Zoom")
-
-	payload = {
-		"topic": title,
-		"start_time": format_datetime(f"{date} {time}", "yyyy-MM-ddTHH:mm:ssZ"),
-		"duration": duration,
-		"agenda": description,
-		"timezone": timezone,
-		"settings": {
-			"private_meeting": True,
-			"auto_recording": "none" if auto_recording == "No Recording" else auto_recording.lower(),
-		},
-	}
-	headers = {
-		"Authorization": "Bearer " + authenticate(zoom_account),
-		"content-type": "application/json",
-	}
-	response = requests.post(
-		"https://api.zoom.us/v2/users/me/meetings",
-		headers=headers,
-		data=json.dumps(payload),
-		timeout=ZOOM_REQUEST_TIMEOUT_SECONDS,
-	)
-
-	if response.status_code == 201:
-		data = json.loads(response.text)
-		payload.update(
-			{
-				"doctype": "LMS Live Class",
-				"start_url": data.get("start_url"),
-				"join_url": data.get("join_url"),
-				"meeting_id": data.get("id"),
-				"uuid": data.get("uuid"),
-				"title": title,
-				"host": frappe.session.user,
-				"date": date,
-				"time": time,
-				"batch_name": batch_name,
-				"password": data.get("password"),
-				"description": description,
-				"auto_recording": auto_recording,
-				"zoom_account": zoom_account,
-			}
-		)
-		class_details = frappe.get_doc(payload)
-		class_details.flags.conferencing_account_checked = True
-		try:
-			class_details.save()
-		except Exception:
-			# The meeting already exists on Zoom; without its class nothing points at it.
-			delete_zoom_meeting(data.get("id"), headers)
-			raise
-		return class_details
-	else:
-		frappe.throw(_("Error creating live class. Please try again. {0}").format(response.text))
-
-
-def delete_zoom_meeting(meeting_id, headers):
-	"""Best effort: the save's own error is the one to report, not this one. Logged
-	deferred, because that error rolls back the request and an Error Log written in
-	it would go with it."""
-	try:
-		response = requests.delete(
-			f"https://api.zoom.us/v2/meetings/{meeting_id}",
-			headers=headers,
-			timeout=ZOOM_REQUEST_TIMEOUT_SECONDS,
-		)
-		if response.ok:
-			return
-		detail = f"Zoom answered {response.status_code}: {response.text}"
-	except Exception:
-		detail = frappe.get_traceback()
-	frappe.log_error(
-		title=f"Could not delete orphaned Zoom meeting {meeting_id}", message=detail, defer_insert=True
-	)
-
-
-@frappe.whitelist(methods=["POST"])
-def create_google_meet_live_class(
-	batch_name: str,
-	google_meet_account: str,
-	title: str,
-	duration: int,
-	date: str,
-	time: str,
-	timezone: str,
-	description: str = None,
-):
-	check_can_schedule_live_class(batch_name)
-	if not google_meet_account:
-		frappe.throw(_("Please select a Google Meet account for this batch."))
-
-	from lms.lms.doctype.lms_live_class.lms_live_class import (
-		check_class_can_use_account,
-		get_live_class_calendar,
-	)
-
-	check_class_can_use_account("LMS Google Meet Settings", google_meet_account, batch_name)
-	google_meet_settings = frappe.get_doc("LMS Google Meet Settings", google_meet_account)
-	if not google_meet_settings.enabled:
-		frappe.throw(_("Please enable the Google Meet account to use this feature."))
-
-	# The same check as the Zoom path: a calendar that is set, authorised, and
-	# pushes to Google, before anything is made.
-	get_live_class_calendar("Google Meet", google_meet_account)
-
-	class_details = frappe.get_doc(
-		{
-			"doctype": "LMS Live Class",
-			"title": title,
-			"host": frappe.session.user,
-			"date": date,
-			"time": time,
-			"duration": duration,
-			"timezone": timezone,
-			"description": description,
-			"batch_name": batch_name,
-			"conferencing_provider": "Google Meet",
-			"google_meet_account": google_meet_account,
-		}
-	)
-	class_details.flags.conferencing_account_checked = True
-	class_details.save()
-	return class_details
-
-
-def check_can_schedule_live_class(batch_name):
-	if not can_run_live_classes(batch_name):
-		frappe.throw(
-			_("Only the batch's editors and live class conductors can schedule live classes."),
-			frappe.PermissionError,
-		)
-	if not frappe.has_permission("LMS Live Class", "create"):
-		frappe.throw(
-			_("You do not have permission to create a live class for this batch."), frappe.PermissionError
-		)
-
-
-def authenticate(zoom_account):
-	zoom = frappe.get_doc("LMS Zoom Settings", zoom_account)
-	if not zoom.enabled:
-		frappe.throw(_("Please enable the zoom account to use this feature."))
-
-	authenticate_url = (
-		f"https://zoom.us/oauth/token?grant_type=account_credentials&account_id={zoom.account_id}"
-	)
-
-	headers = {
-		"Authorization": "Basic "
-		+ base64.b64encode(
-			bytes(
-				zoom.client_id + ":" + zoom.get_password(fieldname="client_secret", raise_exception=False),
-				encoding="utf8",
-			)
-		).decode()
-	}
-	response = requests.request(
-		"POST", authenticate_url, headers=headers, timeout=ZOOM_REQUEST_TIMEOUT_SECONDS
-	)
-	return response.json()["access_token"]
 
 
 def get_enrollment_close_date(batch: str | dict) -> date | None:
