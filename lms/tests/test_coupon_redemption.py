@@ -5,6 +5,7 @@ import threading
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import get_email_address
 
 from lms.lms.doctype.lms_payment.lms_payment import (
 	UNIQUE_PAYMENT_ID,
@@ -109,7 +110,7 @@ class _CouponRedemptionFixtures:
 				"address_line1": "1 Test Street",
 				"city": "Mumbai",
 				"country": "India",
-				"email_id": frappe.session.user,
+				"email_id": get_email_address(),
 			}
 		)
 		address.save(ignore_permissions=True)
@@ -382,7 +383,7 @@ class TestCouponRedemption(_CouponRedemptionFixtures, BaseTestUtils):
 
 		self._checkout(coupon, address={**BILLING_ADDRESS, "address_line1": "42 New Street"})
 
-		address = frappe.get_last_doc("Address", filters={"email_id": frappe.session.user})
+		address = frappe.get_last_doc("Address", filters={"email_id": get_email_address()})
 		self.assertEqual(address.address_line1, "42 New Street")
 
 
