@@ -24,8 +24,9 @@ PAGES_PER_HELPER = 6
 PAGE_QUEUE = "lms_reading_pages"
 PAGES_IN_HAND = "lms_reading_in_hand"
 # How long the reading job waits on helpers with no page saved before it reads what is left
-# itself: longer than a rate-limit pause, so a helper waiting one out is not taken for dead.
-HELPERS_STALLED = 2 * 60
+# itself: longer than a helper's every rate-limit wait on one page, so one waiting is not taken
+# for dead.
+HELPERS_STALLED = RATE_LIMIT_WAITS * RATE_LIMIT_PAUSE + 60
 
 
 def add_sources(goal: str, file_urls: list[str]) -> None:
@@ -263,6 +264,7 @@ class Reader:
 
 	def read_missing(self, pending: list[tuple[str, str]], total: int) -> None:
 		"""Pages a helper took but never saved, say because its job died, read here instead."""
+		_see_helpers_saves()
 		saved = set(
 			frappe.get_all(
 				SOURCE_DOCTYPE,
@@ -336,10 +338,17 @@ def _wait_for_pages_in_hand(goal: str, document: str, kb: str) -> None:
 	# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
 	while cint(frappe.cache.get(in_hand)) > 0 and time.monotonic() - last_saved < HELPERS_STALLED:
 		time.sleep(1)
+		_see_helpers_saves()
 		if (now_read := _pages_read(kb, document)) != read:
 			read, last_saved = now_read, time.monotonic()
 	# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
 	frappe.cache.delete(in_hand)
+
+
+def _see_helpers_saves() -> None:
+	"""End this job's read snapshot, which would otherwise hide the pages helpers committed since.
+	Nothing is left to commit: every page this job saved was committed as it was saved."""
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit - only ends the read snapshot; pages are committed as saved
 
 
 def _page_queue(goal: str, document: str) -> str:

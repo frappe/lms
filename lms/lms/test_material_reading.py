@@ -24,6 +24,9 @@ class TestSharedReading(BaseTestUtils):
 		self.reader.kb = SimpleNamespace(name="Course reading-test-course")
 		self.saved: list[str] = []
 		self.addCleanup(material.clear_reading, self.goal, [self.document])
+		# A test cannot commit; the snapshot it ends is checked on its own below.
+		self.refresh = patch.object(material, "_see_helpers_saves").start()
+		self.addCleanup(patch.stopall)
 
 	def _save(self, kb, title, text=None, file_url=None):
 		self.saved.append(title)
@@ -90,6 +93,17 @@ class TestSharedReading(BaseTestUtils):
 
 		self.assertEqual(len(self.saved), 3)
 		self.assertFalse(frappe.cache.llen(material._page_queue(self.goal, self.document)))
+
+	# Guards pages saved twice: the job's old read snapshot hid pages helpers had saved.
+	def test_the_check_for_left_pages_sees_what_helpers_saved(self):
+		calls = []
+		self.refresh.side_effect = lambda: calls.append("refresh")
+		with (
+			patch.object(frappe, "get_all", side_effect=lambda *a, **k: calls.append("read") or []),
+			patch.object(material, "index_part", return_value=True),
+		):
+			self.reader.read_missing(self.pages[:1], 1)
+		self.assertEqual(calls[:2], ["refresh", "read"])
 
 	def test_a_short_file_reads_alone(self):
 		short = self.pages[: material.PAGES_PER_HELPER - 1]
