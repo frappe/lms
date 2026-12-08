@@ -4,7 +4,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests import UnitTestCase
+from frappe.tests import IntegrationTestCase
 
 from lms.command_palette import (
 	CATEGORY_DOCTYPES,
@@ -28,7 +28,7 @@ def row(doctype, name, **extra):
 	return {"id": f"{doctype}:{name}", "doctype": doctype, "name": name, **extra}
 
 
-class TestSearchCategoryValidation(UnitTestCase):
+class TestSearchCategoryValidation(IntegrationTestCase):
 	"""The category names a doctype for the index's SQL, so it can only ever come
 	from CATEGORY_DOCTYPES — a caller's own string must not reach the query."""
 
@@ -45,7 +45,7 @@ class TestSearchCategoryValidation(UnitTestCase):
 			self.assertIn(doctype, PERMISSION_CHECKED_DOCTYPES)
 
 
-class TestIndexSchema(UnitTestCase):
+class TestIndexSchema(IntegrationTestCase):
 	"""SQLiteSearch validates its schema when the class is instantiated, so a
 	doctype missing a content field fails here rather than at the next reindex."""
 
@@ -58,7 +58,7 @@ class TestIndexSchema(UnitTestCase):
 				self.assertIn(doctype, configs)
 
 
-class TestTitleOnlySearch(UnitTestCase):
+class TestTitleOnlySearch(IntegrationTestCase):
 	def test_the_search_is_restricted_to_titles(self):
 		from unittest.mock import patch
 
@@ -69,7 +69,7 @@ class TestTitleOnlySearch(UnitTestCase):
 		self.assertTrue(search.call_args.kwargs["title_only"])
 
 
-class TestResultVisibility(UnitTestCase):
+class TestResultVisibility(IntegrationTestCase):
 	def test_unmapped_doctype_is_dropped(self):
 		groups = get_grouped_results({"results": [row("User", "someone@example.com")]})
 		self.assertEqual(groups, {})
@@ -154,7 +154,7 @@ class TestQuizAndAssignmentScope(BaseTestUtils):
 		self.assertEqual(permitted["LMS Quiz"], {self.quiz.name})
 
 
-class TestGroupOrder(UnitTestCase):
+class TestGroupOrder(IntegrationTestCase):
 	def test_groups_come_back_in_the_documented_order(self):
 		result = {
 			"results": [
@@ -188,7 +188,7 @@ class TestProgramScope(BaseTestUtils):
 		self.assertEqual(permitted["LMS Program"], set())
 
 
-class TestStaleIndexRows(UnitTestCase):
+class TestStaleIndexRows(IntegrationTestCase):
 	"""Course Instructor rows were indexed and then rewritten to look like their
 	parent course, which left `id` naming the child row while `doctype` and
 	`name` named the course. They stopped being indexed, but every learning.db
@@ -226,7 +226,7 @@ class TestStaleIndexRows(UnitTestCase):
 		self.assertEqual(groups, [])
 
 
-class TestResultProjection(UnitTestCase):
+class TestResultProjection(IntegrationTestCase):
 	"""`title_only` makes frappe select the raw `content` column rather than a
 	snippet of it, so an unprojected row carries a whole course description."""
 
@@ -376,7 +376,7 @@ class TestDraftScope(BaseTestUtils):
 		)
 
 
-class TestMissingIndex(UnitTestCase):
+class TestMissingIndex(IntegrationTestCase):
 	# Regression: search 500'd while the index was missing (#3030, fixed in #3050).
 	def test_a_missing_index_returns_nothing(self):
 		with patch("lms.sqlite.LearningSearch.index_exists", return_value=False):

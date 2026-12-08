@@ -196,7 +196,7 @@ class TestRavenRuleVocabularyMigration(UnitTestCase):
 				self.assertEqual(frappe.as_json(tree), once)
 
 
-class TestConvertedConditionsEvaluate(UnitTestCase):
+class TestConvertedConditionsEvaluate(IntegrationTestCase):
 	"""The regression itself: a stored condition the provider refuses to evaluate.
 
 	Every one of these was savable on LMS v2.61-v2.62. On the current vocabulary
