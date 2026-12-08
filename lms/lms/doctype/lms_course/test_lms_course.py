@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import frappe
+from frappe.tests import change_settings
 
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -208,15 +209,33 @@ class TestCourseLaunchEmail(BaseTestUtils):
 		self.assertEqual(greetings, {self.waiting.name: "Wes", second.name: "Sam"})
 
 
-class TestPublishedCourseNotification(unittest.TestCase):
+class TestPublishedCourseNotification(BaseTestUtils):
+	MODULE = "lms.lms.doctype.lms_course.lms_course"
+
 	def test_a_course_without_instructors_is_announced_by_its_owner(self):
 		"""E-7: reading the first instructor of none stopped the daily job."""
-		from lms.lms.doctype.lms_course.lms_course import send_system_notification_for_published_courses
+		from lms.lms.doctype.lms_course.lms_course import send_system_notification_for_published_course
 
 		course = frappe._dict(name="no-instructors", title="Solo", owner="Administrator")
-		with (
-			patch("lms.lms.doctype.lms_course.lms_course.make_notification_logs") as make_logs,
-			patch("frappe.db.set_value"),
-		):
-			send_system_notification_for_published_courses([course])
+		with patch(f"{self.MODULE}.make_notification_logs") as make_logs:
+			send_system_notification_for_published_course(course)
 		self.assertEqual(make_logs.call_args.args[0].from_user, "Administrator")
+
+	def test_publishing_announces_the_course_once(self):
+		"""The daily job matched published_on to the day it ran, just after midnight, so it found none."""
+		from lms.lms.doctype.lms_course.lms_course import send_notification_for_published_course
+
+		course = _new_course(["Administrator"]).insert()
+		with (
+			change_settings("LMS Settings", send_notification_for_published_courses="In-app"),
+			patch("frappe.enqueue") as enqueue,
+			patch(f"{self.MODULE}.make_notification_logs") as make_logs,
+		):
+			course.published = 1
+			course.save()
+			enqueue.assert_any_call(
+				send_notification_for_published_course, course=course.name, enqueue_after_commit=True
+			)
+			send_notification_for_published_course(course.name)
+			send_notification_for_published_course(course.name)
+		make_logs.assert_called_once()

@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
-from frappe.utils import cint, comma_and, escape_html, flt, get_email_addresses, today
+from frappe.utils import cint, comma_and, escape_html, flt, today
 
 from lms.lms.access.authored import owns
 from lms.lms.access.course import (
@@ -22,7 +22,7 @@ from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
-from lms.lms.roles import Member
+from lms.lms.roles import Member, get_email_addresses
 
 from ...utils import (
 	generate_slug,
@@ -56,6 +56,7 @@ COURSE_OWNED_DOCTYPES = (
 
 # Counted by the server: the enrollment, review and lesson hooks.
 SERVER_COUNTED_FIELDS = ("enrollments", "lessons", "rating", "notification_sent")
+
 # Written by Learning's own code alone: see keep_ai_material.
 AI_MATERIAL_FIELDS = ("source_files", "source_urls", "knowledge_base", "drafting_session")
 
@@ -74,9 +75,16 @@ class LMSCourse(Document):
 
 		from lms.lms.doctype.chapter_reference.chapter_reference import ChapterReference
 		from lms.lms.doctype.course_instructor.course_instructor import CourseInstructor
+		from lms.lms.doctype.lms_course_source.lms_course_source import LMSCourseSource
+		from lms.lms.doctype.lms_price.lms_price import LMSPrice
+		from lms.lms.doctype.lms_role_assignment.lms_role_assignment import LMSRoleAssignment
 		from lms.lms.doctype.related_courses.related_courses import RelatedCourses
 
-		amount_usd: DF.Currency
+		acknowledgement_text: DF.SmallText | None
+		ai_goal: DF.SmallText | None
+		ai_notes: DF.SmallText | None
+		ai_status: DF.Literal["Draft", "Drafting", "Ready"]
+		built_with_ai: DF.Check
 		card_gradient: DF.Literal[
 			"Red",
 			"Blue",
@@ -93,27 +101,45 @@ class LMSCourse(Document):
 		]
 		category: DF.Link | None
 		chapters: DF.Table[ChapterReference]
+		check_questions: DF.Int
 		course_price: DF.Currency
 		currency: DF.Link | None
 		description: DF.TextEditor
 		disable_self_learning: DF.Check
+		draft_error: DF.SmallText | None
+		drafting_session: DF.Link | None
 		enable_certification: DF.Check
+		enable_country_prices: DF.Check
 		enforce_lesson_completion: DF.Check
 		enrollments: DF.Int
+		estimated_minutes: DF.Int
+		evaluation: DF.Check
 		evaluator: DF.Link | None
 		featured: DF.Check
 		icon: DF.Data | None
 		image: DF.AttachImage | None
 		instructors: DF.TableMultiSelect[CourseInstructor]
+		key_ideas: DF.Int
+		knowledge_base: DF.Link | None
 		lessons: DF.Int
 		notification_sent: DF.Check
 		paid_certificate: DF.Check
 		paid_course: DF.Check
+		passing_score: DF.Percent
+		people: DF.Table[LMSRoleAssignment]
+		prices: DF.Table[LMSPrice]
 		published: DF.Check
 		published_on: DF.Date | None
 		rating: DF.Data | None
+		recurrence: DF.Literal["Once", "Yearly"]
 		related_courses: DF.Table[RelatedCourses]
+		require_acknowledgement: DF.Check
+		require_passing_score: DF.Check
+		require_sign_off: DF.Check
 		short_introduction: DF.SmallText
+		source_courses: DF.Table[LMSCourseSource]
+		source_files: DF.JSON | None
+		source_urls: DF.JSON | None
 		status: DF.Literal["In Progress", "Under Review", "Approved"]
 		tags: DF.Data | None
 		timezone: DF.Data | None
@@ -252,6 +278,11 @@ class LMSCourse(Document):
 	def on_update(self):
 		if not self.upcoming and self.has_value_changed("upcoming"):
 			self.send_email_to_interested_users()
+		if self.published and self.has_value_changed("published") and not self.notification_sent:
+			if frappe.db.get_single_value("LMS Settings", "send_notification_for_published_courses"):
+				frappe.enqueue(
+					send_notification_for_published_course, course=self.name, enqueue_after_commit=True
+				)
 
 	def keep_ai_material(self):
 		"""Material reaches a course only through Learning's own code, which checks each file is
@@ -381,86 +412,72 @@ def get_quizzes_without_questions(course: str) -> list[str]:
 	return [row.title for row in placed if not get_valid_question_count(row.name)]
 
 
-def send_notification_for_published_courses():
+def send_notification_for_published_course(course: str) -> None:
+	"""Announce a newly published course once, by email or notification as LMS Settings asks."""
 	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_courses")
-	if not send_notification:
-		return
-
-	courses_published_today = frappe.get_all(
+	details = frappe.db.get_value(
 		"LMS Course",
-		{
-			"published": 1,
-			"published_on": today(),
-			"notification_sent": 0,
-		},
-		["name", "title", "short_introduction", "owner"],
+		course,
+		["name", "title", "short_introduction", "owner", "published", "notification_sent"],
+		as_dict=True,
 	)
-
-	if not courses_published_today:
+	if not send_notification or not details or not details.published or details.notification_sent:
 		return
-
 	if send_notification == "Email":
-		send_email_notification_for_published_courses(courses_published_today)
+		send_email_notification_for_published_course(details)
 	else:
-		send_system_notification_for_published_courses(courses_published_today)
+		send_system_notification_for_published_course(details)
+	frappe.db.set_value("LMS Course", course, "notification_sent", 1, update_modified=False)
 
 
-def send_email_notification_for_published_courses(courses):
+def send_email_notification_for_published_course(course: frappe._dict) -> None:
 	brand_name = frappe.db.get_single_value("Website Settings", "app_name")
 	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
 	subject = _("A new course has been published on {0}").format(brand_name)
-	template = "published_course_notification"
 	students = frappe.get_all(
 		"User", {"enabled": 1, "name": ("not in", frappe.STANDARD_USERS)}, pluck="email"
 	)
+	instructors = get_instructors("LMS Course", course.name)
+	args = {
+		"brand_logo": brand_logo,
+		"brand_name": brand_name,
+		"title": course.title,
+		"short_introduction": course.short_introduction,
+		"instructors": instructors,
+		"course_url": frappe.utils.get_url(get_lms_route(f"courses/{course.name}")),
+	}
+	frappe.sendmail(
+		recipients=list(get_email_addresses(instructor.name for instructor in instructors)),
+		bcc=students,
+		subject=subject,
+		template="published_course_notification",
+		args=args,
+	)
 
-	for course in courses:
-		instructors = get_instructors("LMS Course", course.name)
 
-		args = {
-			"brand_logo": brand_logo,
-			"brand_name": brand_name,
-			"title": course.title,
-			"short_introduction": course.short_introduction,
-			"instructors": instructors,
-			"course_url": frappe.utils.get_url(get_lms_route(f"courses/{course.name}")),
+def send_system_notification_for_published_course(course: frappe._dict) -> None:
+	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
+	instructors = frappe.get_all(
+		"Course Instructor", {"parent": course.name, "parenttype": "LMS Course"}, pluck="instructor"
+	)
+	publisher = instructors[0] if instructors else course.owner
+	instructor_name = frappe.db.get_value("User", publisher, "full_name")
+	notification = frappe._dict(
+		{
+			"subject": _("{0} has published a new course {1}").format(
+				frappe.bold(instructor_name), frappe.bold(course.title)
+			),
+			"email_content": _(
+				"A new course '{0}' has been published that might interest you. Check it out!"
+			).format(course.title),
+			"document_type": "LMS Course",
+			"document_name": course.name,
+			"from_user": publisher,
+			"type": "Alert",
+			"link": get_lms_route(f"courses/{course.name}"),
 		}
-
-		frappe.sendmail(
-			recipients=get_email_addresses(instructor.name for instructor in instructors),
-			bcc=students,
-			subject=subject,
-			template=template,
-			args=args,
-		)
-		frappe.db.set_value("LMS Course", course.name, "notification_sent", 1)
-
-
-def send_system_notification_for_published_courses(courses):
-	for course in courses:
-		students = frappe.get_all("User", {"enabled": 1}, pluck="name")
-		instructors = frappe.get_all(
-			"Course Instructor", {"parent": course.name, "parenttype": "LMS Course"}, pluck="instructor"
-		)
-		publisher = instructors[0] if instructors else course.owner
-		instructor_name = frappe.db.get_value("User", publisher, "full_name")
-		notification = frappe._dict(
-			{
-				"subject": _("{0} has published a new course {1}").format(
-					frappe.bold(instructor_name), frappe.bold(course.title)
-				),
-				"email_content": _(
-					"A new course '{0}' has been published that might interest you. Check it out!"
-				).format(course.title),
-				"document_type": "LMS Course",
-				"document_name": course.name,
-				"from_user": publisher,
-				"type": "Alert",
-				"link": get_lms_route(f"courses/{course.name}"),
-			}
-		)
-		make_notification_logs(notification, students)
-		frappe.db.set_value("LMS Course", course.name, "notification_sent", 1)
+	)
+	make_notification_logs(notification, students)
 
 
 def update_course_statistics():
@@ -491,6 +508,7 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 	if ptype in COURSE_READ_PTYPES:
 		return can_access_course(doc.name, user=user)
 
+	# Editors change a course; only its owner or a Moderator deletes it.
 	if ptype == "delete":
 		return owns("LMS Course", doc.name, user=user)
 
