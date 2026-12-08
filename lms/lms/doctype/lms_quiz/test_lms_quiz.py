@@ -285,15 +285,13 @@ class TestQuizResultValidation(unittest.TestCase):
 # ---------------------------------------------------------------------------
 import json  # noqa: E402 (local re-import is fine; json is stdlib)
 
-from frappe.tests.utils import FrappeTestCase
-
 from lms.lms.doctype.lms_quiz.lms_quiz import (
 	get_question_bank,
 	get_question_meta,
 )
 
 
-class TestQuizAuthoringHelpers(FrappeTestCase):
+class TestQuizAuthoringHelpers(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -377,7 +375,7 @@ class TestQuizAuthoringHelpers(FrappeTestCase):
 		self.assertEqual(by_name[self.q2.name]["default_marks"], 1)
 
 	def test_bank_offers_the_questions_own_marks_including_zero(self):
-		# FrappeTestCase rolls back once at class teardown, so a write to the shared q1
+		# IntegrationTestCase rolls back once at class teardown, so a write to the shared q1
 		# must restore itself. `marks` is non_negative, so 0 is a real choice; `or 1`
 		# used to read it as absent and offer the question as worth 1.
 		original_marks = frappe.db.get_value("LMS Question", self.q1.name, "marks")
@@ -456,7 +454,7 @@ from lms.patches.v2_0.set_question_marks_from_quizzes import (  # noqa: E402
 )
 
 
-class TestQuestionMarksBackfill(FrappeTestCase):
+class TestQuestionMarksBackfill(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		# The site this runs on has already migrated, so the patch is recorded and
