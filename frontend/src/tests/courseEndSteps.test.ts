@@ -57,13 +57,21 @@ const mountSteps = async (course: string, state: Record<string, unknown>) => {
 describe('course end steps', () => {
 	beforeEach(() => call.mockReset())
 
-	it('lists the required steps locked until every lesson is done', async () => {
-		const wrapper = await mountSteps('fire-a', { current: summary() })
-		expect(wrapper.get('[data-testid="end-step-acknowledgement"]').text()).toContain('Required')
+	it('stays hidden until every lesson is done', async () => {
+		const wrapper = await mountSteps('fire-a', {
+			current: summary({ passing_score: 80, score: 0 }),
+		})
+		expect(wrapper.find('[data-testid="course-end-steps"]').exists()).toBe(false)
+		expect(wrapper.find('[data-testid="end-step-rate"]').exists()).toBe(false)
+	})
+
+	it('keeps the sign-off locked until the learner confirms', async () => {
+		const wrapper = await mountSteps('fire-a2', {
+			current: summary({
+				requirements: { lessons: true, acknowledgement: false, sign_off: false },
+			}),
+		})
 		expect(wrapper.get('[data-testid="end-step-sign_off"]').text()).toContain('Required')
-		expect(wrapper.text()).toContain('These open when every lesson is done')
-		expect(wrapper.text()).not.toContain('I understand the fire safety policy.')
-		// Rating is open any time.
 		expect(wrapper.get('[data-testid="end-step-rate"]').text()).toContain('Optional')
 	})
 
@@ -91,7 +99,11 @@ describe('course end steps', () => {
 
 	it('shows only the rating for a course with no required steps', async () => {
 		const wrapper = await mountSteps('fire-c', {
-			current: summary({ require_acknowledgement: 0, require_sign_off: 0 }),
+			current: summary({
+				requirements: { lessons: true, acknowledgement: true, sign_off: true },
+				require_acknowledgement: 0,
+				require_sign_off: 0,
+			}),
 		})
 		expect(wrapper.find('[data-testid="end-step-acknowledgement"]').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="end-step-sign_off"]').exists()).toBe(false)
