@@ -1,6 +1,8 @@
 # Copyright (c) 2022, Frappe and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, nowdate
 
@@ -87,3 +89,15 @@ class TestLMSBatch(BaseTestUtils):
 		batch.update({"start_date": add_days(nowdate(), 1), "end_date": add_days(nowdate(), 4)})
 		with self.assertRaisesRegex(frappe.ValidationError, "Date cannot be outside"):
 			batch.save()
+
+	def test_the_published_batch_email_goes_to_instructor_addresses(self):
+		# The instructor rows themselves were passed as recipients, so the send failed.
+		from lms.lms.doctype.lms_batch.lms_batch import send_email_notification_for_published_batch
+
+		batch = self._reloaded_batch()
+
+		with patch("frappe.sendmail") as sendmail:
+			send_email_notification_for_published_batch(batch)
+
+		self.assertEqual(sendmail.call_args.kwargs["recipients"], [self.instructor.name])
+		self.assertEqual(frappe.db.get_value("LMS Batch", batch.name, "notification_sent"), 1)
