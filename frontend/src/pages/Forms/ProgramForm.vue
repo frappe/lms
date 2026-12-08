@@ -157,7 +157,7 @@
 						docked-banner
 						v-if="program.program_members?.length > 0"
 						:columns="memberColumns"
-						:rows="program.program_members"
+						:rows="memberRows"
 						row-key="member"
 						:options="{ selectable: canEdit }"
 					>
@@ -292,7 +292,7 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
 import { useCanWrite } from '@/composables/useCanWrite'
-import { getFullNames } from '@/utils/userNames'
+import { getUserDetails } from '@/utils/userNames'
 
 const showFormDialog = ref(false)
 const currentForm = ref<'course' | 'member'>('course')
@@ -425,6 +425,27 @@ const fetchCourses = () => {
 	})
 	programCourses.reload()
 }
+
+const memberEmails = ref<Record<string, string | null>>({})
+watch(
+	() => program.value.program_members.map((m: ProgramMember) => m.member),
+	async (members: string[]) => {
+		const missing = members.filter((m) => !(m in memberEmails.value))
+		if (!missing.length) return
+		const details = await getUserDetails(missing)
+		memberEmails.value = {
+			...memberEmails.value,
+			...Object.fromEntries(missing.map((m) => [m, details[m].email])),
+		}
+	},
+	{ immediate: true }
+)
+const memberRows = computed(() =>
+	program.value.program_members.map((m: ProgramMember) => ({
+		...m,
+		email: memberEmails.value[m.member],
+	}))
+)
 
 // Members come from the doc: the child list API drops permlevel-1 fields.
 const savedMembers = computed<ProgramMember[]>(() =>
@@ -576,10 +597,11 @@ const addMember = async (close: () => void) => {
 		(m: ProgramMember) => m.member === picked
 	)
 	if (!existingMember) {
-		const names = await getFullNames([picked])
+		const { [picked]: details } = await getUserDetails([picked])
+		memberEmails.value = { ...memberEmails.value, [picked]: details.email }
 		program.value.program_members.push({
 			member: picked,
-			full_name: names[picked],
+			full_name: details.full_name,
 		} as ProgramMember)
 		if (!isNew.value) {
 			dirty.value = true
@@ -666,6 +688,12 @@ const courseColumns = computed(() => {
 
 const memberColumns = computed(() => {
 	return [
+		{
+			label: __('Email'),
+			key: 'email',
+			width: 3,
+			align: 'left',
+		},
 		{
 			label: __('Full Name'),
 			key: 'full_name',
