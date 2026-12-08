@@ -5,8 +5,8 @@ import frappe
 from frappe.utils import nowdate
 
 from lms.demo.demo_data import clear_demo_data, create_demo_data
+from lms.lms.catalog import get_batch_categories, get_course_categories
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_categories, get_course_categories
 
 
 class TestTabCategories(BaseTestUtils):

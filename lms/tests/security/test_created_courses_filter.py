@@ -8,8 +8,9 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.lms.catalog import get_courses
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import generate_slug, get_courses
+from lms.lms.utils import generate_slug
 
 
 class TestCreatedCoursesFilter(BaseTestUtils):

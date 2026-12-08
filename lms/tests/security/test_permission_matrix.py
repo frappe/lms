@@ -859,7 +859,8 @@ class TestPermissionMatrix(BaseTestUtils):
 		"""LMS's endpoints answer learners and guests by the hooks' rule: published courses,
 		preview lessons, and the lessons of a course one is enrolled in. Guests only while
 		the site allows guest access."""
-		from lms.lms.utils import get_course_outline, get_courses, get_lesson
+		from lms.lms.catalog import get_courses
+		from lms.lms.utils import get_course_outline, get_lesson
 
 		self.addCleanup(self._set_guest_access, 1)
 		search = {"title": self.hash}

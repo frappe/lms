@@ -13,6 +13,7 @@ from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
 from lms.lms import api
 from lms.lms.api import get_announcements
+from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
@@ -21,9 +22,7 @@ from lms.lms.utils import (
 	get_batch_courses,
 	get_batch_details,
 	get_batch_student_progress,
-	get_batches,
 	get_course_details,
-	get_courses,
 	get_lesson,
 	get_related_courses,
 	get_reviews,

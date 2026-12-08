@@ -275,7 +275,7 @@ describe('Setup', () => {
 
 		expect(listResourceMock).toHaveBeenCalledWith(
 			expect.objectContaining({
-				url: 'lms.lms.utils.get_batches',
+				url: 'lms.lms.catalog.get_batches',
 				cache: ['batches', 'owner@example.com'],
 				filters: { end_date: ['>=', '2026-11-18'], published: 1 },
 			})

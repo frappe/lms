@@ -14,6 +14,15 @@ from frappe.tests import UnitTestCase
 from frappe.utils import escape_html, get_system_timezone, getdate, to_timedelta
 
 import lms
+from lms.lms.catalog import (
+	get_batch_count,
+	get_batch_type,
+	get_batches,
+	get_course_categories,
+	get_course_count,
+	get_courses,
+	get_featured_courses,
+)
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.test_helpers import BaseTestUtils
@@ -26,18 +35,11 @@ from lms.lms.utils import (
 	create_user,
 	format_timezone,
 	get_average_rating,
-	get_batch_count,
 	get_batch_details,
-	get_batch_type,
-	get_batches,
 	get_chapters,
-	get_course_categories,
-	get_course_count,
 	get_course_details,
-	get_courses,
 	get_evaluation_display_timezone,
 	get_evaluator,
-	get_featured_courses,
 	get_instructors,
 	get_lesson_index,
 	get_lesson_url,
@@ -572,7 +574,7 @@ class TestListEndpointPaging(BaseTestUtils):
 		"""The featured rows lead the list, but only the ones the page shows are
 		read: this is open to guests too, and there is no ceiling on how many
 		courses a site marks featured."""
-		with patch("lms.lms.utils.get_featured_courses", wraps=get_featured_courses) as read:
+		with patch("lms.lms.catalog.get_featured_courses", wraps=get_featured_courses) as read:
 			self._page(3, 3)
 		self.assertEqual(read.call_args.args[3], 6)
 
@@ -651,7 +653,7 @@ class TestListEndpointPaging(BaseTestUtils):
 		filters = {"published": 1, "start_date": [">=", getdate()]}
 		expected = get_batch_count(filters=filters.copy())
 
-		with patch("lms.lms.utils.exclude_batches_the_clock_decides") as walked:
+		with patch("lms.lms.catalog.exclude_batches_the_clock_decides") as walked:
 			walked.side_effect = AssertionError("the count fetched and filtered the rows")
 			self.assertEqual(get_batch_count(filters=filters.copy()), expected)
 
@@ -667,7 +669,8 @@ class TestListEndpointPaging(BaseTestUtils):
 
 		with (
 			patch("lms.lms.utils.getdate", side_effect=frozen_getdate),
-			patch("lms.lms.utils.nowtime", return_value=self.FROZEN_NOON),
+			patch("lms.lms.catalog.getdate", side_effect=frozen_getdate),
+			patch("lms.lms.catalog.nowtime", return_value=self.FROZEN_NOON),
 			patch("frappe.utils.nowtime", return_value=self.FROZEN_NOON),
 		):
 			yield

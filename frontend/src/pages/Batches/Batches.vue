@@ -196,13 +196,13 @@ const activeFilterCount = computed(
 )
 
 const { categories, categoryOptions, loadCategories } = useTabCategories(
-	'lms.lms.utils.get_batch_categories',
+	'lms.lms.catalog.get_batch_categories',
 	currentCategory
 )
 
 const batches = createListResource({
 	doctype: 'LMS Batch',
-	url: 'lms.lms.utils.get_batches',
+	url: 'lms.lms.catalog.get_batches',
 	cache: ['batches', user.data?.name],
 	pageLength: 24,
 	start: start.value,
@@ -222,7 +222,7 @@ const pageLength = computed({
 // rather than in the query, and `enrolled` is not a field, so only the
 // endpoint that resolves both can say how many batches a tab really holds.
 const batchCountResource = createResource({
-	url: 'lms.lms.utils.get_batch_count',
+	url: 'lms.lms.catalog.get_batch_count',
 	makeParams: () => ({ filters: filters.value }),
 	onError: (error) => {
 		console.error(error)

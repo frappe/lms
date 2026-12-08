@@ -459,7 +459,7 @@ function siteList(toBatches) {
 		? createListResource({
 				...shared,
 				doctype: 'LMS Batch',
-				url: 'lms.lms.utils.get_batches',
+				url: 'lms.lms.catalog.get_batches',
 				cache: ['batches', user.data?.name],
 				filters: {
 					end_date: ['>=', dayjs().format('YYYY-MM-DD')],
@@ -470,7 +470,7 @@ function siteList(toBatches) {
 		: createListResource({
 				...shared,
 				doctype: 'LMS Course',
-				url: 'lms.lms.utils.get_courses',
+				url: 'lms.lms.catalog.get_courses',
 				cache: ['courses', user.data?.name],
 				filters: { published: 1, upcoming: 0, live: 1 },
 		  })

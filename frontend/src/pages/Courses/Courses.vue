@@ -262,7 +262,7 @@ const setFiltersFromQuery = () => {
 
 const courses = createListResource({
 	doctype: 'LMS Course',
-	url: 'lms.lms.utils.get_courses',
+	url: 'lms.lms.catalog.get_courses',
 	cache: ['courses', user.data?.name],
 	pageLength: 24,
 	start: start.value,
@@ -273,7 +273,7 @@ const courses = createListResource({
 // resolves them can. Without it the footer can say how many rows it has but
 // not how many there are.
 const courseCountResource = createResource({
-	url: 'lms.lms.utils.get_course_count',
+	url: 'lms.lms.catalog.get_course_count',
 	makeParams: () => ({ filters: filters.value }),
 	onError: (error) => {
 		console.error(error)
@@ -281,7 +281,7 @@ const courseCountResource = createResource({
 })
 
 const upcomingCourses = createResource({
-	url: 'lms.lms.utils.get_courses',
+	url: 'lms.lms.catalog.get_courses',
 	makeParams: () => ({
 		filters: { ...fieldFilters(), published: 1, upcoming: 1 },
 		limit_page_length: 12,
@@ -349,7 +349,7 @@ const pageLength = computed({
 })
 
 const { categories, categoryOptions, loadCategories } = useTabCategories(
-	'lms.lms.utils.get_course_categories',
+	'lms.lms.catalog.get_course_categories',
 	currentCategory
 )
 

@@ -11,8 +11,8 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_opportunities, get_job_opportunities_count
+from lms.lms.catalog import get_batch_count, get_batches, get_course_count, get_courses
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_count, get_batches, get_course_count, get_courses
 
 LIST_ENDPOINTS = {
 	"get_courses": get_courses,
