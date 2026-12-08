@@ -110,7 +110,7 @@ class LMSLiveClass(Document):
 			return
 		if get_datetime(f"{self.date} {self.time}") <= now_datetime():
 			return
-		send_reminders_for_class(self)
+		try_reminding_class(self)
 
 	def get_hosts(self):
 		"""Whoever scheduled the class, its host, and the batch's instructors."""
@@ -447,12 +447,19 @@ def send_live_class_reminder() -> None:
 		["name", "batch_name", "title", "date", "time"],
 	)
 	for live_class in classes:
-		frappe.db.savepoint("live_class_reminder")
-		try:
-			send_reminders_for_class(live_class)
-		except Exception:
-			frappe.db.rollback(save_point="live_class_reminder")
-			frappe.log_error(title=f"Could not remind the learners of live class {live_class.name}")
+		try_reminding_class(live_class)
+
+
+def try_reminding_class(live_class: "LMSLiveClass | frappe._dict") -> None:
+	"""Remind the class's learners; a failure, such as no outgoing email account, is logged
+	and leaves the class unmarked for the daily run."""
+	frappe.db.savepoint("live_class_reminder")
+	try:
+		send_reminders_for_class(live_class)
+	except Exception:
+		frappe.db.rollback(save_point="live_class_reminder")
+		live_class.reminder_sent = 0
+		frappe.log_error(title=f"Could not remind the learners of live class {live_class.name}")
 
 
 def send_reminders_for_class(live_class: "LMSLiveClass | frappe._dict") -> None:
