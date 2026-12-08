@@ -254,6 +254,7 @@ const dayjs = inject<any>('$dayjs')
 
 const home = createResource({
 	url: 'lms.lms.home.admin_home',
+	method: 'GET',
 	auto: true,
 })
 

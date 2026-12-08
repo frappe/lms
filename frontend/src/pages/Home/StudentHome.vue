@@ -165,6 +165,7 @@ const tabs = [
 
 const learning = createResource({
 	url: 'lms.lms.home.my_learning_home',
+	method: 'GET',
 	auto: true,
 })
 

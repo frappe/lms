@@ -142,7 +142,8 @@ function readClosed(): boolean {
 
 const settled = ref(false)
 const toContinue = createResource({
-	url: 'lms.lms.api.get_course_to_continue',
+	url: 'lms.lms.doctype.lms_course.lms_course.get_course_to_continue',
+	method: 'GET',
 	auto: true,
 	onSuccess(data: Answer) {
 		if (data && 'done' in data) settled.value = true

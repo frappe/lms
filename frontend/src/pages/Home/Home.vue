@@ -78,17 +78,20 @@ onMounted(() => {
 })
 
 const myLiveClasses = createResource({
-	url: 'lms.lms.api.get_my_live_classes',
+	url: 'lms.lms.home.get_my_live_classes',
+	method: 'GET',
 	auto: !isAdmin.value ? true : false,
 })
 
 const adminLiveClasses = createResource({
-	url: 'lms.lms.api.get_admin_live_classes',
+	url: 'lms.lms.home.get_admin_live_classes',
+	method: 'GET',
 	auto: isAdmin.value ? true : false,
 })
 
 const adminEvals = createResource({
-	url: 'lms.lms.api.get_admin_evals',
+	url: 'lms.lms.home.get_admin_evals',
+	method: 'GET',
 	auto: isAdmin.value ? true : false,
 })
 

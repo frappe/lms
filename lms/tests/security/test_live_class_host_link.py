@@ -5,8 +5,9 @@ import frappe
 import frappe.client
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import get_batch_live_classes, get_my_live_classes
+from lms.lms.api import get_batch_live_classes
 from lms.lms.doctype.lms_live_class.lms_live_class import start_live_class
+from lms.lms.home import get_my_live_classes
 from lms.lms.test_helpers import BaseTestUtils
 
 START_URL = "https://zoom.us/s/123?zak=host-only"

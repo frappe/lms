@@ -15,14 +15,12 @@ from lms.lms.api import (
 	create_lesson,
 	delete_lesson,
 	export_course_as_file,
-	get_admin_live_classes,
-	get_created_batches,
-	get_created_courses,
 	upsert_chapter,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_program.lms_program import get_program_details
+from lms.lms.home import get_admin_live_classes, get_created_batches, get_created_courses
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import get_members
 

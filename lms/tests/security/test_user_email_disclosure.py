@@ -12,12 +12,9 @@ from frappe.utils import add_days, nowdate
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
 from lms.lms import api
-from lms.lms.api import (
-	get_admin_live_classes,
-	get_announcements,
-	get_my_live_classes,
-)
+from lms.lms.api import get_announcements
 from lms.lms.discussion import get_mentionable_people, get_replies
+from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
@@ -224,7 +221,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_announcements": lambda: get_announcements(self.batch),
 			"get_my_live_classes": get_my_live_classes,
 			"get_admin_live_classes": get_admin_live_classes,
-			"get_admin_evals": api.get_admin_evals,
+			"get_admin_evals": get_admin_evals,
 			"get_notifications": api.get_notifications,
 			"get_applications": lambda: get_applications(self.job),
 			"get_batch_student_progress": lambda: get_batch_student_progress(self.other_username, self.batch),
@@ -506,5 +503,5 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertEqual([review["owner"] for review in reviews], [self.other])
 		course = self._as(self.instructor, lambda: get_course_details(self.course))
 		self.assertEqual([row["name"] for row in course["instructors"]], [self.instructor])
-		evals = self._as(self.evaluator, api.get_admin_evals)
+		evals = self._as(self.evaluator, get_admin_evals)
 		self.assertEqual([row["evaluator"] for row in evals], [self.evaluator])

@@ -63,6 +63,7 @@ const user = inject<any>('$user')
 
 const discover = createResource({
 	url: 'lms.lms.home.discover_home',
+	method: 'GET',
 	auto: true,
 })
 

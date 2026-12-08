@@ -4,7 +4,7 @@
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
-from lms.lms.api import get_course_to_continue
+from lms.lms.doctype.lms_course.lms_course import get_course_to_continue
 from lms.lms.telemetry import DEMO_COURSE_KEY
 from lms.lms.test_helpers import BaseTestUtils
 
