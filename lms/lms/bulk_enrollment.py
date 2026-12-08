@@ -46,7 +46,7 @@ def _decode(value, label: str):
 def parse_members(members: list | str, limit: int | None = MAX_BULK_ENROLL_MEMBERS) -> list[str]:
 	members = _decode(members, _("Members"))
 	if not isinstance(members, list) or not all(isinstance(m, str) and m.strip() for m in members):
-		frappe.throw(_("Members must be a list of users. Remove empty entries and try again."))
+		frappe.throw(_("Members must be a list of usernames or emails. Remove empty entries and try again."))
 
 	seen, unique = set(), []
 	for member in members:
@@ -150,7 +150,7 @@ def parse_member_payment_details(
 		return {}
 	details = _decode(details, _("Member payment details"))
 	if not isinstance(details, dict) or not all(isinstance(m, str) for m in details):
-		frappe.throw(_("Member payment details must map each user email to an object."))
+		frappe.throw(_("Member payment details must map each member to an object."))
 	if len(details) > MAX_BULK_ENROLL_MEMBERS:
 		frappe.throw(
 			_("Member payment details can cover at most {0} students.").format(MAX_BULK_ENROLL_MEMBERS)
@@ -220,7 +220,7 @@ def parse_linked_payments(linked: dict | str | None) -> dict[str, str]:
 	if not isinstance(linked, dict) or not all(
 		isinstance(member, str) and isinstance(payment, str) for member, payment in linked.items()
 	):
-		frappe.throw(_("Linked payments must map each user email to an LMS Payment name."))
+		frappe.throw(_("Linked payments must map each member to an LMS Payment name."))
 	return linked
 
 
@@ -251,6 +251,9 @@ def get_paid_kind(doctype: str, docname: str, purchased_certificate: bool = Fals
 def enroll_each(
 	members: list[str], enroll_one: Callable[[str], str]
 ) -> tuple[dict[str, list[str]], list[dict]]:
+	"""Each member's outcome, or their error. Emails a non-Moderator gives all go to the
+	"emails" outcome, whatever happened, so the answer does not tell which have accounts."""
+	unseen = {member for member in members if is_hidden_email(member)}
 	outcomes: dict[str, list[str]] = {}
 	errors: list[dict] = []
 	for member in members:
@@ -262,31 +265,69 @@ def enroll_each(
 			frappe.db.rollback(save_point=SAVEPOINT)
 			# The row's messages are its error below, not a message for the whole request.
 			del frappe.local.message_log[messages:]
-			errors.append({"member": member, "error": str(e)})
+			if member not in unseen:
+				errors.append({"member": member, "error": str(e)})
+			outcome = None
 		else:
 			frappe.db.release_savepoint(SAVEPOINT)
+		if member in unseen:
+			del frappe.local.message_log[messages:]
+			outcome = "emails"
+		if outcome:
 			outcomes.setdefault(outcome, []).append(member)
-	if errors:
-		users = frappe.get_all(
-			"User", {"name": ("in", [error["member"] for error in errors])}, ["name", "full_name"]
-		)
-		names = {user.name.lower(): user.full_name for user in users}
-		for error in errors:
-			error["member_name"] = names.get(error["member"].lower()) or _("Unknown")
+	add_member_names(errors)
 	return outcomes, errors
 
 
+def add_member_names(errors: list[dict]) -> None:
+	"""Name each error's member, as typed, by full name."""
+	if not errors:
+		return
+	names = get_member_names([error["member"] for error in errors])
+	for error in errors:
+		error["member_name"] = names.get(error["member"].lower()) or _("Unknown")
+
+
+def get_member_names(members: list[str]) -> dict[str, str]:
+	"""Full names keyed by each lowercased username or email, and user ID for Moderators, in `members`."""
+	fields = ["username", "email", "name"] if Member().is_moderator else ["username", "email"]
+	users = frappe.get_all(
+		"User", or_filters={field: ("in", members) for field in fields}, fields=[*fields, "full_name"]
+	)
+	return {str(user[field]).lower(): user.full_name for user in users for field in fields if user[field]}
+
+
+def is_hidden_email(member: str) -> bool:
+	"""An email from a non-Moderator, which is answered the same whether or not it has an account."""
+	return "@" in member and not Member().is_moderator
+
+
+def get_member_fields(member: str) -> tuple[str, ...]:
+	"""The User fields `member` may name: an email if it holds an @, else a username.
+	Moderators may also give a user ID."""
+	field = "email" if "@" in member else "username"
+	return (field, "name") if Member().is_moderator else (field,)
+
+
 def require_user(member: str) -> frappe._dict:
-	user = frappe.db.get_value("User", member, ["name", "enabled", "full_name"], as_dict=True)
+	"""The enabled user `member`, a username or email, names."""
+	user = None
+	for field in get_member_fields(member):
+		user = frappe.db.get_value(
+			"User", {field: member}, ["name", "enabled", "full_name", "username"], as_dict=True
+		)
+		if user:
+			break
 	if not user:
-		frappe.throw(_("No user found with the email {0}.").format(member), frappe.ValidationError)
+		frappe.throw(_("No user found for {0}.").format(member), frappe.ValidationError)
 	if not user.enabled:
-		frappe.throw(_("User {0} is disabled.").format(user.full_name), frappe.ValidationError)
+		frappe.throw(_("User {0} is disabled.").format(user.full_name or member), frappe.ValidationError)
 	return user
 
 
 def resolve_payment(
 	user: frappe._dict,
+	member: str,
 	doctype: str,
 	docname: str,
 	for_certificate: bool,
@@ -294,7 +335,7 @@ def resolve_payment(
 	linked: dict[str, str],
 	member_details: dict[str, dict] | None = None,
 ) -> str | None:
-	member = user.name
+	"""The payment for `user`, whom the caller named `member`."""
 	payment = linked.get(member)
 	if payment is None:
 		payment = next((p for m, p in linked.items() if m.lower() == member.lower()), None)
@@ -318,7 +359,7 @@ def create_payment(
 	member = user.name
 	override = override or {}
 	values = {key: override.get(key, details.get(key)) for key in ("amount", "currency", "source")}
-	billing_name = override.get("billing_name", "").strip() or user.full_name or member
+	billing_name = override.get("billing_name", "").strip() or user.full_name or user.username
 	address = override["address"] if "address" in override else details.get("address", {})
 	if isinstance(address, dict):
 		address = create_billing_address(member, billing_name, address) if address else None
@@ -385,7 +426,7 @@ def validate_linked_payment(
 		frappe.throw(
 			_(
 				"Payment {0} cannot be linked to {1} for {2}. Link a received payment made by this user for this {3}."
-			).format(payment, user.full_name, docname, _(doctype)),
+			).format(payment, user.full_name or user.username, docname, _(doctype)),
 			frappe.ValidationError,
 		)
 	for enrollment_doctype in ("LMS Enrollment", "LMS Batch Enrollment"):
@@ -411,43 +452,57 @@ def get_preview(doctype: str, docname: str, members: list[str], purchased_certif
 
 	enrollment_doctype, link_field = ENROLL_TARGETS[doctype]
 	is_course = doctype == "LMS Course"
-
-	User = frappe.qb.DocType("User")
-	users = {
-		row.name.lower(): row
-		for row in frappe.qb.from_(User)
-		.select(User.name, User.enabled, User.full_name, User.user_image)
-		.where(User.name.isin(members))
-		.run(as_dict=True)
-	}
+	users = get_users_by_member(members)
 
 	Enrollment = frappe.qb.DocType(enrollment_doctype)
 	enrollment_fields = [Enrollment.member] + ([Enrollment.purchased_certificate] if is_course else [])
 	enrolled = {
-		row.member.lower(): row
+		row.member: row
 		for row in frappe.qb.from_(Enrollment)
 		.select(*enrollment_fields)
 		.where(Enrollment[link_field] == docname)
-		.where(Enrollment.member.isin(members))
+		.where(Enrollment.member.isin([user.name for user in users.values()] or [""]))
 		.run(as_dict=True)
 	}
 
+	upgrading = is_course and purchased_certificate
 	rows = []
 	for member in members:
 		user = users.get(member.lower())
-		enrollment = enrolled.get(member.lower())
 		rows.append(
 			{
 				"member": member,
 				"full_name": user.full_name if user else None,
 				"user_image": user.user_image if user else None,
-				"status": _preview_status(user, enrollment, is_course and purchased_certificate),
+				"status": "ready"
+				if is_hidden_email(member)
+				else _preview_status(user, user and enrolled.get(user.name), upgrading),
 				"linkable_payments": [],
 			}
 		)
 
 	attach_linkable_payments(doctype, docname, purchased_certificate, rows, users)
 	return {"rows": rows, **get_target_summary(doctype, docname)}
+
+
+def get_users_by_member(members: list[str]) -> dict[str, frappe._dict]:
+	"""The users `members` name (see get_member_fields), by lowercased member, in one query.
+	A non-Moderator's emails are not looked up."""
+	moderator = Member().is_moderator
+	usernames = [member for member in members if "@" not in member]
+	emails = [member for member in members if "@" in member] if moderator else []
+	User = frappe.qb.DocType("User")
+	condition = User.username.isin(usernames or [""]) | User.email.isin(emails or [""])
+	if moderator:
+		condition |= User.name.isin(members)
+	rows = (
+		frappe.qb.from_(User)
+		.select(User.name, User.username, User.email, User.enabled, User.full_name, User.user_image)
+		.where(condition)
+		.run(as_dict=True)
+	)
+	keys = ("username", "email", "name") if moderator else ("username",)
+	return {row[key].lower(): row for row in rows for key in keys if row[key]}
 
 
 def _preview_status(user, enrollment, upgrading: bool) -> str:
@@ -468,7 +523,7 @@ def attach_linkable_payments(
 	kind = get_paid_kind(doctype, docname, purchased_certificate)
 	if not kind or not can_enroll_others(doctype, docname):
 		return
-	candidates = [r for r in rows if r["status"] in ("ready", "upgrade")]
+	candidates = [r for r in rows if r["status"] in ("ready", "upgrade") and r["member"].lower() in users]
 	if not candidates:
 		return
 
@@ -495,11 +550,11 @@ def attach_linkable_payments(
 	)
 	by_member: dict[str, list[dict]] = {}
 	for payment in payments:
-		by_member.setdefault(payment.member.lower(), []).append(
+		by_member.setdefault(payment.member, []).append(
 			{key: payment[key] for key in ("name", "amount", "currency", "creation")}
 		)
 	for row in candidates:
-		row["linkable_payments"] = by_member.get(row["member"].lower(), [])
+		row["linkable_payments"] = by_member.get(users[row["member"].lower()].name, [])
 
 
 def get_target_summary(doctype: str, docname: str) -> dict:
@@ -519,35 +574,40 @@ def get_target_summary(doctype: str, docname: str) -> dict:
 def search_users(
 	doctype: str, docname: str, txt: str, include_enrolled: bool, page_length: int, names: list[str] | None
 ) -> list[dict]:
+	"""Enrollable users by username, matched on the full name or username, or exactly the
+	usernames in `names`. Moderators also match emails in `names`, and get each user's email
+	to map a pasted email to its user."""
 	if names is not None and not names:
 		return []
 
+	moderator = Member().is_moderator
 	User = frappe.qb.DocType("User")
 	query = (
 		frappe.qb.from_(User)
-		.select(User.name, User.email, User.full_name, User.user_image)
+		.select(User.username, User.email, User.full_name, User.user_image)
 		.where(User.enabled == 1)
+		.where(User.username.isnotnull())
 		.where(User.name.notin(("Administrator", "Guest")))
 	)
-	if not Member().is_moderator:
+	if not moderator:
 		query = query.where(holds_only(User.name, LMS_ROLES))
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:
-		# Pasted emails match too; the picker maps them to IDs by `email`.
-		query = query.where(User.name.isin(names) | User.email.isin(names)).orderby(User.name)
+		match = User.username.isin(names)
+		query = query.where(match | User.email.isin(names) if moderator else match).orderby(User.username)
 	else:
 		if txt:
-			query = query.where(
-				User.full_name.like(f"%{txt}%") | User.name.like(f"%{txt}%") | User.email.like(f"%{txt}%")
-			)
-		query = query.orderby(User.full_name).orderby(User.name).limit(min(page_length, MAX_SEARCH_RESULTS))
+			query = query.where(User.full_name.like(f"%{txt}%") | User.username.like(f"%{txt}%"))
+		query = (
+			query.orderby(User.full_name).orderby(User.username).limit(min(page_length, MAX_SEARCH_RESULTS))
+		)
 	return [
 		{
-			"value": user.name,
-			"label": user.full_name or user.name,
-			"description": user.email,
-			"email": user.email,
+			"value": user.username,
+			"label": user.full_name or user.username,
+			"description": user.username,
 			"image": user.user_image,
+			**({"email": user.email} if moderator else {}),
 		}
 		for user in query.run(as_dict=True)
 	]

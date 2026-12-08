@@ -17,7 +17,7 @@ A Course Creator cannot make a batch. A Moderator or a Batch Evaluator can.
 
 ## Students
 
-Add students with `method call lms.lms.api.add_students_to_batch -F batch=<b> -F 'members:=["<user>", "<user>"]'`. For each student, Learning does these things:
+Add students with `method call lms.lms.api.add_students_to_batch -F batch=<b> -F 'members:=["<username>", "<email>"]'`. For each student, Learning does these things:
 
 1. It checks the seats left.
 2. It enrolls the student in each course of the batch.

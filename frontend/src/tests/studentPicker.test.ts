@@ -8,40 +8,31 @@ const translate = (text: string, args?: unknown[]) =>
 vi.stubGlobal('__', translate)
 enableAutoUnmount(afterEach)
 
-const ENROLLED = ['eve@x.com']
-const PURCHASED = ['lisa@x.com']
+const ENROLLED = ['eve']
+const PURCHASED = ['lisa']
+
+// Rows as a Moderator gets them: named by username, with the email to map a
+// pasted address to its user.
+const user = (
+	username: string,
+	label: string,
+	image: string | null = null
+): StudentOption => ({
+	value: username,
+	label,
+	description: username,
+	email: `${username}@x.com`,
+	image,
+})
 
 const USERS: StudentOption[] = [
-	{
-		value: 'jane@x.com',
-		label: 'Jane Doe',
-		description: 'jane@x.com',
-		image: '/jane.png',
-	},
-	{
-		value: 'john@x.com',
-		label: 'John Roe',
-		description: 'john@x.com',
-		image: null,
-	},
-	{
-		value: 'lisa@x.com',
-		label: 'Lisa Smith',
-		description: 'lisa@x.com',
-		image: null,
-	},
-	{
-		value: 'zed@x.com',
-		label: 'Zed Example',
-		description: 'zed@x.com',
-		image: null,
-	},
-	...['new', 'a', 'b', 'c', 'n1', 'n2', 'n3', 'eve'].map((id) => ({
-		value: `${id}@x.com`,
-		label: id.toUpperCase(),
-		description: `${id}@x.com`,
-		image: null,
-	})),
+	user('jane', 'Jane Doe', '/jane.png'),
+	user('john', 'John Roe'),
+	user('lisa', 'Lisa Smith'),
+	user('zed', 'Zed Example'),
+	...['new', 'a', 'b', 'c', 'n1', 'n2', 'n3', 'eve'].map((id) =>
+		user(id, id.toUpperCase())
+	),
 ]
 
 const eligible = (params: Record<string, unknown>): StudentOption[] => {
@@ -54,14 +45,17 @@ const calls = vi.hoisted(() => ({
 	fail: false,
 }))
 
-// search_users_to_enroll returns only eligible users: `names` exactly those
-// that are eligible; otherwise a `txt` search, two rows per page.
+// search_users_to_enroll returns only eligible users: `names`, usernames or
+// emails, exactly those that are eligible; otherwise a `txt` search, two rows
+// per page.
 const respond = (params: Record<string, unknown>): StudentOption[] => {
 	if (params.names) {
 		const names = (JSON.parse(String(params.names)) as string[]).map((n) =>
 			n.toLowerCase()
 		)
-		return eligible(params).filter((u) => names.includes(u.value))
+		return eligible(params).filter(
+			(u) => names.includes(u.value) || names.includes(u.email ?? '')
+		)
 	}
 	const txt = String(params.txt ?? '').toLowerCase()
 	return eligible(params)
@@ -224,7 +218,7 @@ describe('StudentPicker', () => {
 		expect(calls.params).toHaveLength(0)
 		await waitForSearch()
 		expect(calls.params.at(-1)?.txt).toBe('lis')
-		expect(optionValues(wrapper)).toEqual(['lisa@x.com'])
+		expect(optionValues(wrapper)).toEqual(['lisa'])
 	})
 
 	// Regression from the bulk-enroll PR (feat/bulk-enroll): a new search replaced
@@ -232,10 +226,10 @@ describe('StudentPicker', () => {
 	it('keeps a picked student as an option and named after the next search', async () => {
 		const wrapper = mountPicker()
 		await open(wrapper)
-		await pick(wrapper, ['jane@x.com'])
+		await pick(wrapper, ['jane'])
 		await typeQuery(wrapper, 'Lisa')
 		await waitForSearch()
-		expect(optionValues(wrapper)).toEqual(['lisa@x.com', 'jane@x.com'])
+		expect(optionValues(wrapper)).toEqual(['lisa', 'jane'])
 		expect(selectedNames(wrapper)).toEqual(['Jane Doe'])
 	})
 
@@ -245,7 +239,7 @@ describe('StudentPicker', () => {
 			'Students you add will be listed here.'
 		)
 		await open(wrapper)
-		await pick(wrapper, ['jane@x.com'])
+		await pick(wrapper, ['jane'])
 		expect(wrapper.find('[data-testid="selected-empty"]').exists()).toBe(false)
 	})
 
@@ -257,44 +251,40 @@ describe('StudentPicker', () => {
 		expect(
 			calls.params.some((p) => p.names === '["zed@x.com","new@x.com"]')
 		).toBe(true)
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'new@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'new'])
 		expect(selectedNames(wrapper)).toEqual(['Zed Example', 'NEW'])
 	})
 
-	it('ignores pasted addresses that cannot be enrolled, without a note', async () => {
+	// The server answers an email the same whether or not it has an account, so
+	// one the lookup cannot match, as for a non-Moderator, stays as typed.
+	it('keeps pasted addresses the lookup cannot match as typed', async () => {
 		const wrapper = mountPicker()
 		await typeQuery(wrapper, 'zed@x.com, eve@x.com, ghost@x.com;')
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['zed@x.com'])
-		expect(selectedNames(wrapper)).toEqual(['Zed Example'])
-		expect(wrapper.find('[role="status"]').exists()).toBe(false)
-		expect(wrapper.find('[data-testid="enrolled-note"]').exists()).toBe(false)
+		expect(lastModel(wrapper)).toEqual(['zed', 'eve@x.com', 'ghost@x.com'])
+		expect(selectedNames(wrapper)).toEqual([
+			'Zed Example',
+			'eve@x.com',
+			'ghost@x.com',
+		])
 		expect(picker(wrapper).props('query')).toBe('')
-	})
-
-	it('adds nothing when no pasted address can be enrolled', async () => {
-		const wrapper = mountPicker()
-		await typeQuery(wrapper, 'eve@x.com, ghost@x.com;')
-		await flushPromises()
-		expect(wrapper.emitted('update:modelValue')).toBeUndefined()
-		expect(wrapper.find('[data-testid="selected-empty"]').exists()).toBe(true)
 	})
 
 	it('adds a pasted enrolled address while enrolled students are included', async () => {
 		const wrapper = mountPicker([], {}, true)
 		await typeQuery(wrapper, 'zed@x.com, eve@x.com, lisa@x.com;')
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'eve@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'eve', 'lisa@x.com'])
 	})
 
 	it('drops enrolled students when enrolled students stop being included', async () => {
 		const wrapper = mountPicker([], {}, true)
 		await typeQuery(wrapper, 'zed@x.com, eve@x.com;')
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'eve@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'eve'])
 		await wrapper.setProps({ includeEnrolled: false })
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['zed@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed'])
 		expect(selectedNames(wrapper)).toEqual(['Zed Example'])
 	})
 
@@ -306,7 +296,7 @@ describe('StudentPicker', () => {
 		await wrapper.setProps({ includeEnrolled: false })
 		await flushPromises()
 		calls.fail = false
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'eve@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'eve'])
 	})
 
 	it('re-checks a remembered student after the mode changes', async () => {
@@ -317,21 +307,21 @@ describe('StudentPicker', () => {
 		await flushPromises()
 		await typeQuery(wrapper, 'eve@x.com, john@x.com;')
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'john@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'eve@x.com', 'john'])
 	})
 
 	it('adds every address from a pasted column, keeping the newlines', async () => {
 		const wrapper = mountPicker()
 		const event = await paste(wrapper, 'zed@x.com\nnew@x.com\r\nb@x.com')
 		expect(event.defaultPrevented).toBe(true)
-		expect(lastModel(wrapper)).toEqual(['zed@x.com', 'new@x.com', 'b@x.com'])
+		expect(lastModel(wrapper)).toEqual(['zed', 'new', 'b'])
 		expect(picker(wrapper).props('query')).toBe('')
 	})
 
 	it('adds addresses pasted with spaces or tabs between them', async () => {
 		const wrapper = mountPicker()
 		await paste(wrapper, 'a@x.com b@x.com\tc@x.com')
-		expect(lastModel(wrapper)).toEqual(['a@x.com', 'b@x.com', 'c@x.com'])
+		expect(lastModel(wrapper)).toEqual(['a', 'b', 'c'])
 	})
 
 	it('lets a pasted name or a single address search as usual', async () => {
@@ -346,11 +336,9 @@ describe('StudentPicker', () => {
 		await typeQuery(wrapper, 'Jane@X.com,')
 		await flushPromises()
 		expect(selectedNames(wrapper)).toEqual(['Jane Doe'])
-		expect(picker(wrapper).props('modelValue')).toEqual(['jane@x.com'])
+		expect(picker(wrapper).props('modelValue')).toEqual(['jane'])
 		await open(wrapper)
-		expect(
-			optionValues(wrapper).filter((v) => v.toLowerCase() === 'jane@x.com')
-		).toEqual(['jane@x.com'])
+		expect(optionValues(wrapper).filter((v) => v === 'jane')).toEqual(['jane'])
 	})
 
 	it('ignores a name search that contains a comma', async () => {
@@ -363,7 +351,7 @@ describe('StudentPicker', () => {
 	it('adds only the valid addresses from a mixed paste', async () => {
 		const wrapper = mountPicker()
 		await typeQuery(wrapper, 'a@x.com, junk')
-		expect(lastModel(wrapper)).toEqual(['a@x.com'])
+		expect(lastModel(wrapper)).toEqual(['a'])
 	})
 
 	it('stops a paste at fifty students and says so', async () => {
@@ -380,8 +368,8 @@ describe('StudentPicker', () => {
 		const existing = Array.from({ length: 49 }, (_, i) => `s${i}@x.com`)
 		const wrapper = mountPicker(existing)
 		await open(wrapper)
-		await pick(wrapper, ['jane@x.com', 'john@x.com', ...existing])
-		expect(lastModel(wrapper)).toEqual([...existing, 'jane@x.com'])
+		await pick(wrapper, ['jane', 'john', ...existing])
+		expect(lastModel(wrapper)).toEqual([...existing, 'jane'])
 		expect(wrapper.get('[data-testid="error"]').text()).toBe(
 			'You can enroll up to 50 students at a time.'
 		)
@@ -398,10 +386,10 @@ describe('StudentPicker', () => {
 	it('removes the given students and focuses the picker', async () => {
 		const wrapper = mountPicker()
 		await open(wrapper)
-		await pick(wrapper, ['jane@x.com', 'john@x.com', 'zed@x.com'])
+		await pick(wrapper, ['jane', 'john', 'zed'])
 		await wrapper.get('[aria-label="Remove Jane Doe"]').trigger('click')
 		await flushPromises()
-		expect(lastModel(wrapper)).toEqual(['john@x.com', 'zed@x.com'])
+		expect(lastModel(wrapper)).toEqual(['john', 'zed'])
 		expect(document.activeElement).toBe(
 			wrapper.get('[data-testid="trigger"]').element
 		)

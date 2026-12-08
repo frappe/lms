@@ -3200,9 +3200,10 @@ def add_students_to_batch(
 	linked_payments: dict | str | None = None,
 	member_payment_details: dict | str | None = None,
 ) -> dict:
-	"""Enroll each member in the batch; one who cannot be added is reported in `errors`. For a paid
-	batch, `payment_details` records a received payment per member, `linked_payments` attaches
-	existing ones and `member_payment_details` overrides payment values for named members."""
+	"""Enroll each member, a username or email, in the batch; one who cannot be added is reported
+	in `errors`, except emails from a non-Moderator, which all go to `emails`. For a paid batch,
+	`payment_details` records a received payment per member, `linked_payments` attaches existing
+	ones and `member_payment_details` overrides payment values for named members."""
 	if not isinstance(batch, str) or not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("Invalid batch."))
 	if not isinstance(members, list | str):
@@ -3227,19 +3228,18 @@ def add_students_to_batch(
 
 	def enroll_one(member: str) -> str:
 		user = require_user(member)
-		member = user.name
-		payment = resolve_payment(user, "LMS Batch", batch, False, details, linked, member_details)
+		payment = resolve_payment(user, member, "LMS Batch", batch, False, details, linked, member_details)
 		if has_payments and not payment:
 			frappe.throw(
 				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
 			)
 		frappe.get_doc(
-			{"doctype": "LMS Batch Enrollment", "batch": batch, "member": member, "payment": payment}
+			{"doctype": "LMS Batch Enrollment", "batch": batch, "member": user.name, "payment": payment}
 		).insert()
 		return "added"
 
 	outcomes, errors = enroll_each(members, enroll_one)
-	return {"added": outcomes.get("added", []), "errors": errors}
+	return {"added": outcomes.get("added", []), "emails": outcomes.get("emails", []), "errors": errors}
 
 
 # Level-1 fields on LMS Enrollment that a course author sets here: can_enroll_others above authorised them for this course, which no DocPerm role can say.
@@ -3255,7 +3255,8 @@ def enroll_students_in_course(
 	linked_payments: dict | str | None = None,
 	member_payment_details: dict | str | None = None,
 ) -> dict:
-	"""Enroll each member in the course; one who cannot be enrolled is reported in `errors`. With
+	"""Enroll each member, a username or email, in the course; one who cannot be enrolled is
+	reported in `errors`, except emails from a non-Moderator, which all go to `emails`. With
 	`purchased_certificate`, members already enrolled are upgraded to the certificate instead.
 	`member_payment_details` overrides payment values and address for named members."""
 	if not isinstance(course, str) or not frappe.db.exists("LMS Course", course):
@@ -3293,12 +3294,11 @@ def enroll_students_in_course(
 
 	def enroll_one(member: str) -> str:
 		user = require_user(member)
-		member = user.name
 		# Same lock order as LMSEnrollment.validate_duplicate_enrollment: course first.
 		frappe.db.get_value("LMS Course", course, "name", for_update=True)
 		existing = frappe.db.get_value(
 			"LMS Enrollment",
-			{"course": course, "member": member},
+			{"course": course, "member": user.name},
 			["name", "purchased_certificate"],
 			as_dict=True,
 			for_update=purchased_certificate,
@@ -3307,7 +3307,7 @@ def enroll_students_in_course(
 			frappe.throw(_("Certificate already purchased by {0}.").format(user.full_name))
 
 		payment = resolve_payment(
-			user, "LMS Course", course, for_certificate, details, linked, member_details
+			user, member, "LMS Course", course, for_certificate, details, linked, member_details
 		)
 		if has_payments and not payment:
 			frappe.throw(
@@ -3327,7 +3327,7 @@ def enroll_students_in_course(
 			{
 				"doctype": "LMS Enrollment",
 				"course": course,
-				"member": member,
+				"member": user.name,
 				"purchased_certificate": int(purchased_certificate),
 				"payment": payment,
 			}
@@ -3340,6 +3340,7 @@ def enroll_students_in_course(
 	return {
 		"added": outcomes.get("added", []),
 		"upgraded": outcomes.get("upgraded", []),
+		"emails": outcomes.get("emails", []),
 		"errors": errors,
 	}
 
@@ -3368,7 +3369,8 @@ def search_users_to_enroll(
 	page_length: int = 10,
 	names: list | str | None = None,
 ) -> list[dict]:
-	"""Enabled users matching `txt` who can be enrolled, or exactly `names` to label chips."""
+	"""Enabled users matching `txt` who can be enrolled, or exactly the usernames in `names`
+	to label chips, each named by username."""
 	if not isinstance(enroll_doctype, str) or not isinstance(enroll_docname, str):
 		frappe.throw(_("Invalid course or batch."))
 	require_enroll_target(enroll_doctype, enroll_docname)

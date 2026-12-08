@@ -73,7 +73,7 @@ class TestUserIdNotEmail(BaseTestUtils):
 		frappe.set_user("frappe@example.com")
 		rows = search_users("LMS Course", self.course.name, "", False, 10, [self.learner.email])
 		self.assertEqual(
-			[(row["value"], row["email"]) for row in rows], [(self.learner.name, self.learner.email)]
+			[(row["value"], row["email"]) for row in rows], [(self.learner.username, self.learner.email)]
 		)
 
 	def test_the_caller_keeps_their_own_email_in_rows(self):

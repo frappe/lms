@@ -15,6 +15,25 @@ from lms.lms.api import (
 from lms.lms.test_helpers import BaseTestUtils
 
 
+def user_id(username: str) -> str:
+	return frappe.db.get_value("User", {"username": username})
+
+
+def create_students(cls, prefix: str, last_name: str, count: int) -> list[str]:
+	"""Students by username, which the endpoints take, each with an email other than their ID."""
+	students = []
+	for i in range(count):
+		user = cls._create_user(
+			f"{prefix}{i}-{cls.hash}@example.com", "Bulk", f"{last_name}{i}", ["LMS Student"]
+		)
+		user.db_set(
+			{"username": f"{prefix}{i}-{cls.hash}", "email": f"mail-{prefix}{i}-{cls.hash}@example.com"},
+			update_modified=False,
+		)
+		students.append(user.username)
+	return students
+
+
 class TestBatchBulkEnrollment(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
@@ -29,12 +48,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		cls.moderator = cls._create_user(
 			f"bulk-mod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
 		).name
-		cls.students = [
-			cls._create_user(
-				f"bulk-stu{i}-{cls.hash}@example.com", "Bulk", f"Student{i}", ["LMS Student"]
-			).name
-			for i in range(3)
-		]
+		cls.students = create_students(cls, "bulk-stu", "Student", 3)
 		cls._create_evaluator(cls.instructor)
 		cls.course = cls._create_course(f"Bulk Course {cls.hash}", instructor=cls.instructor)
 		cls.batch = cls._create_batch(
@@ -63,13 +77,13 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		return {"amount": 500, "currency": "INR", "source": self.source}
 
 	def _payment_count(self, member):
-		return frappe.db.count("LMS Payment", {"member": member})
+		return frappe.db.count("LMS Payment", {"member": user_id(member)})
 
 	def _make_payment(self, member, received=1, document=None):
 		payment = frappe.get_doc(
 			{
 				"doctype": "LMS Payment",
-				"member": member,
+				"member": user_id(member),
 				"billing_name": member,
 				"amount": 500,
 				"currency": "INR",
@@ -82,13 +96,13 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		return payment.name
 
 	def _enrolled(self, member):
-		return frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch, "member": member})
+		return frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch, "member": user_id(member)})
 
 	def test_plain_members_still_enroll_as_before(self):
 		free = self._create_free_batch(f"Bulk Free Batch {self.hash}")
 		self._as(self.instructor)
 		result = add_students_to_batch(free, json.dumps(self.students[:2]))
-		self.assertEqual(result, {"added": self.students[:2], "errors": []})
+		self.assertEqual(result, {"added": self.students[:2], "emails": [], "errors": []})
 
 	# Regression from the bulk-enroll PR (feat/bulk-enroll): the paid batch path skipped
 	# the fifty-student cap, so one call could write a payment row per member unbounded.
@@ -104,7 +118,27 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		emails = [f"bulk-many{i}-{self.hash}@example.com" for i in range(51)]
 		self._as(self.instructor)
 		result = add_students_to_batch(free, json.dumps(emails))
-		self.assertEqual(len(result["errors"]), 51)
+		self.assertEqual((len(result["emails"]), result["errors"]), (51, []))
+
+	def test_emails_answer_alike_for_an_instructor_whether_or_not_they_have_accounts(self):
+		free = self._create_free_batch(f"Bulk Email Batch {self.hash}")
+		emails = [
+			frappe.db.get_value("User", user_id(self.students[0]), "email"),
+			f"nobody-{self.hash}@example.com",
+		]
+		self._as(self.instructor)
+		self.assertEqual(
+			add_students_to_batch(free, json.dumps(emails)), {"added": [], "emails": emails, "errors": []}
+		)
+		self.assertTrue(
+			frappe.db.exists("LMS Batch Enrollment", {"batch": free, "member": user_id(self.students[0])})
+		)
+		self.assertEqual(
+			add_students_to_batch(free, json.dumps(emails)), {"added": [], "emails": emails, "errors": []}
+		)
+		self._as(self.moderator)
+		result = add_students_to_batch(free, json.dumps(emails))
+		self.assertEqual([error["member"] for error in result["errors"]], emails)
 
 	def test_each_student_gets_a_received_payment_and_an_enrollment(self):
 		self._as(self.instructor)
@@ -112,7 +146,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 			self.batch, json.dumps(self.students[:2]), payment_details=json.dumps(self._details())
 		)
 		self.assertEqual(result["added"], self.students[:2])
-		for s in self.students[:2]:
+		for s in map(user_id, self.students[:2]):
 			row = frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": s}, "payment")
 			pay = frappe.db.get_value(
 				"LMS Payment",
@@ -156,12 +190,14 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		)
 		self.assertEqual(result["added"], [student])
 		self.assertEqual(
-			frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": student}, "payment"),
+			frappe.db.get_value(
+				"LMS Batch Enrollment", {"batch": self.batch, "member": user_id(student)}, "payment"
+			),
 			payment,
 		)
 		self.assertEqual(self._payment_count(student), 1)
 
-	def test_a_differently_cased_email_still_matches_its_linked_payment(self):
+	def test_a_differently_cased_member_still_matches_its_linked_payment(self):
 		student = self.students[0]
 		payment = self._make_payment(student)
 		cased = student.upper()
@@ -171,7 +207,9 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		)
 		self.assertEqual(result["added"], [cased])
 		self.assertEqual(
-			frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": student}, "payment"),
+			frappe.db.get_value(
+				"LMS Batch Enrollment", {"batch": self.batch, "member": user_id(student)}, "payment"
+			),
 			payment,
 		)
 
@@ -197,7 +235,12 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		used = self._make_payment(student)
 		other_batch = self._create_free_batch(f"Bulk Used Batch {self.hash}")
 		frappe.get_doc(
-			{"doctype": "LMS Batch Enrollment", "batch": other_batch, "member": student, "payment": used}
+			{
+				"doctype": "LMS Batch Enrollment",
+				"batch": other_batch,
+				"member": user_id(student),
+				"payment": used,
+			}
 		).insert()
 		wrong_document = self._make_payment(student, document=other_batch)
 		self._as(self.instructor)
@@ -216,7 +259,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 
 	def test_a_failed_enrollment_leaves_no_payment_behind(self):
 		student = self.students[0]
-		self._create_batch_enrollment(student, self.batch)
+		self._create_batch_enrollment(user_id(student), self.batch)
 		before = self._payment_count(student)
 		self._as(self.instructor)
 		result = add_students_to_batch(
@@ -236,19 +279,19 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 
 	def test_an_unauthorised_caller_gets_permission_error_on_a_free_batch(self):
 		free = self._create_free_batch(f"Bulk Free Batch {self.hash}")
-		self._as(self.students[2])
+		self._as(user_id(self.students[2]))
 		with self.assertRaises(frappe.PermissionError):
 			add_students_to_batch(
 				free, json.dumps(self.students[:1]), payment_details=json.dumps(self._details())
 			)
 
 	def test_the_permission_check_runs_before_payment_validation(self):
-		self._as(self.students[2])
+		self._as(user_id(self.students[2]))
 		with self.assertRaises(frappe.PermissionError):
 			add_students_to_batch(self.batch, json.dumps(self.students[:1]), payment_details={"amount": "x"})
 
 	def test_who_may_record_payments(self):
-		for user in ("Guest", self.students[2], self.evaluator):
+		for user in ("Guest", user_id(self.students[2]), self.evaluator):
 			with self.subTest(user):
 				self._as(user)
 				with self.assertRaises(frappe.PermissionError):
@@ -294,7 +337,9 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		)
 
 	def _payment_of(self, member):
-		name = frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": member}, "payment")
+		name = frappe.db.get_value(
+			"LMS Batch Enrollment", {"batch": self.batch, "member": user_id(member)}, "payment"
+		)
 		return frappe.get_doc("LMS Payment", name)
 
 	def test_a_per_student_value_beats_the_common_value_beats_the_default(self):
@@ -307,7 +352,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		first, second = self._payment_of(a), self._payment_of(b)
 		self.assertEqual((first.amount, first.billing_name), (250, "Alice Pay"))
 		self.assertEqual(
-			(second.amount, second.billing_name), (500, frappe.db.get_value("User", b, "full_name"))
+			(second.amount, second.billing_name), (500, frappe.db.get_value("User", user_id(b), "full_name"))
 		)
 
 	def test_a_differently_cased_member_key_still_matches(self):
@@ -322,12 +367,13 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		names = set()
 		for s in (a, b):
 			pay = self._payment_of(s)
+			s = user_id(s)
 			self.assertTrue(pay.address)
 			names.add(pay.address)
 			addr = frappe.get_doc("Address", pay.address)
 			self.assertEqual(
 				(addr.address_type, addr.email_id, addr.address_title, addr.address_line1, addr.city),
-				("Billing", s, pay.billing_name, "1 Main St", "Pune"),
+				("Billing", frappe.db.get_value("User", s, "email"), pay.billing_name, "1 Main St", "Pune"),
 			)
 			self.assertEqual(addr.country, "India")
 			self.assertEqual([(d.link_doctype, d.link_name) for d in addr.links], [("User", s)])
@@ -614,7 +660,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 			frappe.get_doc(
 				{
 					"doctype": "LMS Payment",
-					"member": self.students[0],
+					"member": user_id(self.students[0]),
 					"billing_name": "x",
 					"amount": 1,
 					"currency": "INR",
@@ -628,7 +674,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 	def test_the_staff_flag_waives_only_the_source(self):
 		values = {
 			"doctype": "LMS Payment",
-			"member": self.students[0],
+			"member": user_id(self.students[0]),
 			"billing_name": "x",
 			"amount": 1,
 			"currency": "INR",
@@ -665,7 +711,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 	def _payment_values(self):
 		return {
 			"doctype": "LMS Payment",
-			"member": self.students[0],
+			"member": user_id(self.students[0]),
 			"billing_name": "x",
 			"amount": 1,
 			"currency": "INR",
@@ -684,7 +730,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 
 	def test_a_disabled_user_is_reported_as_disabled(self):
 		student = self.students[2]
-		frappe.db.set_value("User", student, "enabled", 0)
+		frappe.db.set_value("User", user_id(student), "enabled", 0)
 		self._as(self.moderator)
 		result = add_students_to_batch(
 			self.batch, json.dumps([student]), payment_details=json.dumps(self._details())
@@ -707,12 +753,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 		cls.moderator = cls._create_user(
 			f"cbulk-mod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
 		).name
-		cls.students = [
-			cls._create_user(
-				f"cbulk-stu{i}-{cls.hash}@example.com", "Bulk", f"Student{i}", ["LMS Student"]
-			).name
-			for i in range(4)
-		]
+		cls.students = create_students(cls, "cbulk-stu", "Student", 4)
 		cls.free_course = cls._create_course(f"Bulk Free Course {cls.hash}", instructor=cls.instructor).name
 		frappe.db.set_value(
 			"LMS Course",
@@ -738,7 +779,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 	def _enrollment(self, course, member):
 		return frappe.db.get_value(
 			"LMS Enrollment",
-			{"course": course, "member": member},
+			{"course": course, "member": user_id(member)},
 			["name", "purchased_certificate", "payment"],
 			as_dict=True,
 		)
@@ -752,7 +793,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 		before = self._counter(course) or 0
 		self._as(self.instructor)
 		result = enroll_students_in_course(course, json.dumps(self.students[:3]))
-		self.assertEqual(result, {"added": self.students[:3], "upgraded": [], "errors": []})
+		self.assertEqual(result, {"added": self.students[:3], "upgraded": [], "emails": [], "errors": []})
 		for s in self.students[:3]:
 			self.assertTrue(self._enrollment(course, s))
 		self.assertEqual(self._counter(course), before + 3)
@@ -773,7 +814,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 			)
 			self.assertEqual(
 				(pay.member, pay.payment_received, pay.payment_for_document, pay.payment_for_certificate),
-				(s, 1, self.paid_course, 0),
+				(user_id(s), 1, self.paid_course, 0),
 			)
 
 	def test_course_payments_take_per_student_values_and_addresses(self):
@@ -802,7 +843,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 		self.assertFalse(second.address)
 
 	def test_the_certificate_switch_enrolls_new_and_upgrades_enrolled(self):
-		self._create_enrollment(self.students[0], self.cert_course)
+		self._create_enrollment(user_id(self.students[0]), self.cert_course)
 		self._as(self.instructor)
 		result = enroll_students_in_course(
 			self.cert_course,
@@ -819,20 +860,20 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 
 	def test_a_student_who_already_bought_the_certificate_is_skipped(self):
 		student = self.students[0]
-		self._create_enrollment(student, self.cert_course)
+		self._create_enrollment(user_id(student), self.cert_course)
 		self._as(self.instructor)
 		kwargs = {"purchased_certificate": True, "payment_details": json.dumps(self._details(999))}
 		enroll_students_in_course(self.cert_course, json.dumps([student]), **kwargs)
-		payments = frappe.db.count("LMS Payment", {"member": student})
+		payments = frappe.db.count("LMS Payment", {"member": user_id(student)})
 		result = enroll_students_in_course(self.cert_course, json.dumps([student]), **kwargs)
 		self.assertEqual((result["added"], result["upgraded"]), ([], []))
 		self.assertEqual(result["errors"][0]["member"], student)
 		self.assertIn("already purchased", result["errors"][0]["error"])
-		self.assertEqual(frappe.db.count("LMS Payment", {"member": student}), payments)
+		self.assertEqual(frappe.db.count("LMS Payment", {"member": user_id(student)}), payments)
 
 	def test_an_enrolled_student_without_the_switch_is_skipped(self):
 		student = self.students[0]
-		self._create_enrollment(student, self.free_course)
+		self._create_enrollment(user_id(student), self.free_course)
 		self._as(self.instructor)
 		result = enroll_students_in_course(self.free_course, json.dumps([student]))
 		self.assertEqual(result["added"], [])
@@ -846,14 +887,14 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 		self.assertEqual(frappe.db.count("LMS Enrollment", {"member": ["in", emails]}), 0)
 
 	def test_only_course_staff_may_bulk_enroll(self):
-		for user in ("Guest", self.students[3], self.other_creator):
+		for user in ("Guest", user_id(self.students[3]), self.other_creator):
 			with self.subTest(user=user):
 				self._as(user)
 				with self.assertRaises(frappe.PermissionError):
 					enroll_students_in_course(self.free_course, json.dumps(self.students[:1]))
 
 	def test_the_permission_check_runs_before_member_validation(self):
-		self._as(self.students[3])
+		self._as(user_id(self.students[3]))
 		with self.assertRaises(frappe.PermissionError):
 			enroll_students_in_course(self.free_course, "not json")
 
@@ -876,9 +917,10 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 
 	def test_a_moderator_may_bulk_enroll_and_a_differently_cased_email_is_canonicalised(self):
 		student = self.students[2]
+		email = frappe.db.get_value("User", user_id(student), "email").upper()
 		self._as(self.moderator)
-		result = enroll_students_in_course(self.free_course, json.dumps([student.upper()]))
-		self.assertEqual(result["added"], [student.upper()])
+		result = enroll_students_in_course(self.free_course, json.dumps([email]))
+		self.assertEqual(result["added"], [email])
 		self.assertTrue(self._enrollment(self.free_course, student))
 
 	def _make_payment(self, member, course, for_certificate, amount=999):
@@ -886,7 +928,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 			frappe.get_doc(
 				{
 					"doctype": "LMS Payment",
-					"member": member,
+					"member": user_id(member),
 					"billing_name": member,
 					"amount": amount,
 					"currency": "INR",
@@ -903,7 +945,12 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 
 	def _enroll_with_payment(self, member, payment):
 		return frappe.get_doc(
-			{"doctype": "LMS Enrollment", "course": self.cert_course, "member": member, "payment": payment}
+			{
+				"doctype": "LMS Enrollment",
+				"course": self.cert_course,
+				"member": user_id(member),
+				"payment": payment,
+			}
 		).insert()
 
 	def test_a_paid_course_refuses_the_certificate_switch(self):
@@ -931,7 +978,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 
 	def test_an_upgrade_leaves_the_enrollment_counter_alone(self):
 		student = self.students[1]
-		self._create_enrollment(student, self.cert_course)
+		self._create_enrollment(user_id(student), self.cert_course)
 		before = self._counter(self.cert_course)
 		self._as(self.instructor)
 		enroll_students_in_course(
@@ -944,7 +991,7 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 
 	def test_a_linked_certificate_payment_is_accepted_on_upgrade(self):
 		student = self.students[2]
-		self._create_enrollment(student, self.cert_course)
+		self._create_enrollment(user_id(student), self.cert_course)
 		payment = self._make_payment(student, self.cert_course, True)
 		self._as(self.instructor)
 		result = enroll_students_in_course(
@@ -971,16 +1018,10 @@ class BulkEnrollmentQueryCase(BaseTestUtils):
 		cls.moderator = cls._create_user(
 			f"bulk-qmod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
 		).name
-		cls.students = [
-			cls._create_user(
-				f"bulk-qstu{i}-{cls.hash}@example.com", "Bulk", f"QStudent{i}", ["LMS Student"]
-			).name
-			for i in range(12)
-		]
-		cls.disabled = cls._create_user(
-			f"bulk-qdis-{cls.hash}@example.com", "Bulk", "Disabled", ["LMS Student"]
-		).name
-		frappe.db.set_value("User", cls.disabled, "enabled", 0)
+		cls.students = create_students(cls, "bulk-qstu", "QStudent", 12)
+		disabled = cls._create_user(f"bulk-qdis-{cls.hash}@example.com", "Bulk", "Disabled", ["LMS Student"])
+		frappe.db.set_value("User", disabled.name, "enabled", 0)
+		cls.disabled = disabled.username
 		cls._create_evaluator(cls.instructor)
 		cls.course = cls._create_course(f"Bulk QCourse {cls.hash}", instructor=cls.instructor).name
 		frappe.db.set_value(
@@ -1021,7 +1062,7 @@ class BulkEnrollmentQueryCase(BaseTestUtils):
 			frappe.get_doc(
 				{
 					"doctype": "LMS Payment",
-					"member": member,
+					"member": user_id(member),
 					"billing_name": member,
 					"amount": 100,
 					"currency": "INR",
@@ -1046,8 +1087,8 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		return [(r["member"], r["status"]) for r in result["rows"]]
 
 	def test_rows_report_each_status_in_member_order(self):
-		missing = f"nobody-{self.hash}@example.com"
-		self._create_enrollment(self.students[0], self.course)
+		missing = f"nobody-{self.hash}"
+		self._create_enrollment(user_id(self.students[0]), self.course)
 		self._as(self.instructor)
 		rows = self._preview([self.students[1], self.students[0], missing, self.disabled])["rows"]
 		self.assertEqual(
@@ -1063,13 +1104,26 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertIsNone(rows[2]["full_name"])
 		self.assertIn("user_image", rows[0])
 
+	def test_emails_preview_alike_for_an_instructor_whether_or_not_they_have_accounts(self):
+		enrolled = frappe.db.get_value("User", user_id(self.students[0]), "email")
+		self._create_enrollment(user_id(self.students[0]), self.course)
+		emails = [enrolled, f"nobody-{self.hash}@example.com"]
+		self._as(self.instructor)
+		rows = self._preview(emails)["rows"]
+		self.assertEqual(rows[0], {**rows[1], "member": enrolled})
+		self.assertEqual((rows[0]["status"], rows[0]["full_name"]), ("ready", None))
+		self._as(self.moderator)
+		self.assertEqual(
+			self._statuses(self._preview(emails)), [(emails[0], "enrolled"), (emails[1], "no_user")]
+		)
+
 	def test_the_certificate_switch_reports_upgrade_and_already_purchased(self):
 		enrolled, bought = self.students[0], self.students[1]
-		self._create_enrollment(enrolled, self.course)
-		self._create_enrollment(bought, self.course)
+		self._create_enrollment(user_id(enrolled), self.course)
+		self._create_enrollment(user_id(bought), self.course)
 		frappe.db.set_value(
 			"LMS Enrollment",
-			{"course": self.course, "member": bought},
+			{"course": self.course, "member": user_id(bought)},
 			"purchased_certificate",
 			1,
 		)
@@ -1089,7 +1143,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self._make_payment(other)
 		used = self._make_payment(student)
 		frappe.get_doc(
-			{"doctype": "LMS Enrollment", "course": self.course, "member": student, "payment": used}
+			{"doctype": "LMS Enrollment", "course": self.course, "member": user_id(student), "payment": used}
 		).insert()
 		self._as(self.instructor)
 		result = self._preview([student, other])
@@ -1097,7 +1151,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertEqual(result["rows"][0]["linkable_payments"], [])
 		self.assertEqual(len(result["rows"][1]["linkable_payments"]), 1)
 
-		frappe.db.delete("LMS Enrollment", {"course": self.course, "member": student})
+		frappe.db.delete("LMS Enrollment", {"course": self.course, "member": user_id(student)})
 		result = self._preview([student])
 		linkable = result["rows"][0]["linkable_payments"]
 		self.assertEqual({p["name"] for p in linkable}, {good, used})
@@ -1107,7 +1161,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		student, course = self.students[3], self.cert_course
 		self._make_payment(student, document=course)
 		cert = self._make_payment(student, document=course, for_certificate=1)
-		self._create_enrollment(student, course)
+		self._create_enrollment(user_id(student), course)
 		self._as(self.instructor)
 		row = self._preview([student], docname=course, purchased_certificate=True)["rows"][0]
 		self.assertEqual(row["status"], "upgrade")
@@ -1123,7 +1177,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 			self._preview([self.students[4]], doctype="LMS Batch")
 
 	def test_a_batch_preview_reports_seats_left_and_the_batch_price(self):
-		self._create_batch_enrollment(self.students[0], self.batch)
+		self._create_batch_enrollment(user_id(self.students[0]), self.batch)
 		self._as(self.instructor)
 		result = self._preview([self.students[1]], doctype="LMS Batch")
 		self.assertEqual((result["seats_left"], result["amount"], result["currency"]), (2, 500, "USD"))
@@ -1149,7 +1203,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertEqual(count(self.students[:2]), count(self.students[:10]))
 
 	def test_only_people_who_can_enroll_others_get_a_preview(self):
-		for user in ("Guest", self.students[5], self.other_creator):
+		for user in ("Guest", user_id(self.students[5]), self.other_creator):
 			with self.subTest(user=user):
 				self._as(user)
 				with self.assertRaises(frappe.PermissionError):
@@ -1158,7 +1212,7 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertTrue(self._preview([self.students[0]])["rows"])
 
 	def test_an_empty_member_list_previews_no_rows(self):
-		self._create_batch_enrollment(self.students[0], self.batch)
+		self._create_batch_enrollment(user_id(self.students[0]), self.batch)
 		self._as(self.instructor)
 		result = get_bulk_enrollment_preview("LMS Batch", self.batch, "[]")
 		self.assertEqual(result, {"rows": [], "seats_left": 2, "amount": 500, "currency": "USD"})
@@ -1181,9 +1235,9 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 		return [r["value"] for r in rows]
 
 	def test_enrolled_users_are_left_out_unless_asked_for(self):
-		self._create_enrollment(self.students[0], self.course)
+		self._create_enrollment(user_id(self.students[0]), self.course)
 		self._as(self.instructor)
-		txt = f"-{self.hash}@"
+		txt = f"-{self.hash}"
 		self.assertNotIn(self.students[0], self._values(self._search(txt=txt)))
 		self.assertIn(self.students[1], self._values(self._search(txt=txt)))
 		self.assertIn(self.students[0], self._values(self._search(txt=txt, include_enrolled=True)))
@@ -1197,26 +1251,30 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 				"value": self.students[1],
 				"label": "Bulk QStudent1",
 				"description": self.students[1],
-				"email": self.students[1],
 				"image": None,
 			},
 		)
 		self.assertEqual(self._search(txt="QStudent1")[0]["value"], self.students[1])
+		email = frappe.db.get_value("User", user_id(self.students[1]), "email")
+		self.assertEqual(self._search(txt=email), [])
+		self.assertEqual(self._search(names=[email]), [])
+		self._as(self.moderator)
+		self.assertEqual(self._search(names=[email]), [{**row, "email": email}])
 
 	def test_rows_carry_the_user_image(self):
-		frappe.db.set_value("User", self.students[2], "user_image", "/files/pic.png")
+		frappe.db.set_value("User", user_id(self.students[2]), "user_image", "/files/pic.png")
 		self._as(self.instructor)
 		self.assertEqual(self._search(txt=self.students[2])[0]["image"], "/files/pic.png")
 		self.assertEqual(self._search(names=[self.students[2]])[0]["image"], "/files/pic.png")
 
 	def test_batch_enrollments_are_excluded_for_a_batch(self):
-		self._create_batch_enrollment(self.students[0], self.batch)
+		self._create_batch_enrollment(user_id(self.students[0]), self.batch)
 		self._as(self.instructor)
 		rows = self._search(enroll_doctype="LMS Batch", enroll_docname=self.batch, txt=self.students[0])
 		self.assertEqual(rows, [])
 
 	def test_names_resolve_only_eligible_users(self):
-		self._create_enrollment(self.students[0], self.course)
+		self._create_enrollment(user_id(self.students[0]), self.course)
 		self._as(self.instructor)
 		names = json.dumps([self.students[0], self.students[1], self.disabled])
 		rows = self._search(names=names)
@@ -1230,13 +1288,13 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 
 	def test_certificate_mode_leaves_out_users_who_bought_the_certificate(self):
 		enrolled, bought = self.students[0], self.students[1]
-		self._create_enrollment(enrolled, self.course)
-		self._create_enrollment(bought, self.course)
+		self._create_enrollment(user_id(enrolled), self.course)
+		self._create_enrollment(user_id(bought), self.course)
 		frappe.db.set_value(
-			"LMS Enrollment", {"course": self.course, "member": bought}, "purchased_certificate", 1
+			"LMS Enrollment", {"course": self.course, "member": user_id(bought)}, "purchased_certificate", 1
 		)
 		self._as(self.instructor)
-		txt = f"-{self.hash}@"
+		txt = f"-{self.hash}"
 		values = self._values(self._search(txt=txt, include_enrolled=True))
 		self.assertIn(enrolled, values)
 		self.assertNotIn(bought, values)
@@ -1249,9 +1307,9 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 		for i in range(25):
 			self._create_user(f"bulk-cap{i}-{self.hash}@example.com", "Cap", f"Student{i}", ["LMS Student"])
 		self._as(self.instructor)
-		rows = self._search(txt="bulk-cap", page_length=500)
+		rows = self._search(txt="Cap Student", page_length=500)
 		self.assertEqual(len(rows), 20)
-		self.assertEqual(len(self._search(txt="bulk-cap", page_length=3)), 3)
+		self.assertEqual(len(self._search(txt="Cap Student", page_length=3)), 3)
 
 	def test_disabled_users_administrator_and_guest_never_appear(self):
 		self._as(self.instructor)
@@ -1261,7 +1319,7 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 				self.assertEqual(self._search(txt=txt, include_enrolled=True), [])
 
 	def test_only_people_who_can_enroll_others_may_search(self):
-		for user in ("Guest", self.students[5], self.other_creator):
+		for user in ("Guest", user_id(self.students[5]), self.other_creator):
 			with self.subTest(user=user):
 				self._as(user)
 				with self.assertRaises(frappe.PermissionError):
@@ -1277,7 +1335,7 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 		"""Everyone is a System User now; a role outside LMS is what marks desk staff."""
 		staff = self._create_user(
 			f"bulk-qsys-{self.hash}@example.com", "Bulk", "SysStaff", ["Course Creator", "Website Manager"]
-		).name
+		).username
 		for kwargs in ({"txt": "SysStaff"}, {"names": json.dumps([staff])}):
 			with self.subTest(**kwargs):
 				self._as(self.instructor)

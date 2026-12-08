@@ -11,6 +11,8 @@ const dateNow = Date.now();
 const randomEvaluator = `evaluator${dateNow}@example.com`;
 // Set by the batch test, for afterAll to clean up.
 let randomStudent: string | undefined;
+// The Enroll Students picker searches by name or username, not by email.
+let randomStudentName: string | undefined;
 let batchName: string | undefined;
 
 // Settings > Users renders its own member form, whose placeholders are not
@@ -117,7 +119,9 @@ test.describe("Batch Creation", () => {
 	test("creates and verifies a new batch", async ({ page }) => {
 		// Unique per attempt: on a retry the previous attempt's user already
 		// exists, and re-adding it leaves the member modal open (insert errors).
-		randomStudent = `testuser_${Date.now()}@example.com`;
+		const stamp = Date.now();
+		randomStudent = `testuser_${stamp}@example.com`;
+		randomStudentName = `Student${stamp}`;
 
 		await page.goto("/lms/batches");
 
@@ -132,7 +136,7 @@ test.describe("Batch Creation", () => {
 			.filter({ hasText: "New" })
 			.click();
 		await fillMemberField(page, "Email", randomStudent);
-		await fillMemberField(page, "First Name", "Student");
+		await fillMemberField(page, "First Name", randomStudentName);
 		const studentAdd = waitForApiCall(
 			page,
 			"/api/method/lms.lms.user.add_member"
@@ -287,7 +291,7 @@ test.describe("Batch Creation", () => {
 			.click();
 		await page
 			.locator('[data-slot="content-body"] [data-slot="input"]')
-			.fill(randomStudent);
+			.fill(randomStudentName!);
 		const studentOption = page.locator(
 			'[data-slot="content-body"] [role="option"]'
 		);

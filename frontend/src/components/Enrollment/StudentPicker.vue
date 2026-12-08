@@ -11,7 +11,7 @@
 			variant="outline"
 			class="w-full"
 			:label="__('Students')"
-			:placeholder="__('Search by name or email, or paste emails')"
+			:placeholder="__('Search by name or username, or paste emails')"
 			:emptyText="__('No users found')"
 			:error="capMessage"
 			@update:open="(isOpen) => onOpen(isOpen as boolean)"
@@ -121,10 +121,13 @@ const targetParams = () => ({
 
 const keyOf = (member: string): string => member.toLowerCase()
 
+const looksLikeEmail = (value: string): boolean =>
+	/^[^\s@]+@[^\s@]+$/.test(value)
+
 const remember = (rows: readonly StudentOption[]) => {
 	for (const row of rows) {
 		known.set(keyOf(row.value), row)
-		// A pasted email finds its user even when the user ID is not the email.
+		// Moderators get emails, so a pasted email becomes its user's username.
 		if (row.email) known.set(keyOf(row.email), row)
 	}
 }
@@ -168,7 +171,12 @@ const eligibleAmong = async (
 			return null
 		}
 	}
-	return emails.flatMap((email) => known.get(keyOf(email))?.value ?? [])
+	// An email the lookup did not match stays as typed: the server answers it
+	// the same way whether or not it has an account.
+	return emails.flatMap(
+		(email) =>
+			known.get(keyOf(email))?.value ?? (looksLikeEmail(email) ? email : [])
+	)
 }
 
 const runSearch = useDebounceFn(fetchStudents, 250)
@@ -240,9 +248,6 @@ const pickerModel = computed<string[]>({
 		members.value = capped
 	},
 })
-
-const looksLikeEmail = (value: string): boolean =>
-	/^[^\s@]+@[^\s@]+$/.test(value)
 
 const addEmails = (text: string): boolean => {
 	const emails = parseEmailList(text).filter(looksLikeEmail)

@@ -189,10 +189,11 @@ describe('enrollment helpers', () => {
 		expect(exceedsSeats(rows, seats)).toBe(over)
 	})
 
-	it('normalizeResult defaults upgraded to an empty list', () => {
+	it('normalizeResult defaults upgraded and emails to empty lists', () => {
 		expect(normalizeResult({ added: ['a'], errors: [] })).toEqual({
 			added: ['a'],
 			upgraded: [],
+			emails: [],
 			errors: [],
 		})
 	})
@@ -204,14 +205,36 @@ describe('enrollment helpers', () => {
 			error: 'Nope',
 		})
 		expect(
-			enrollOutcome({ added: ['a', 'b'], upgraded: ['c'], errors: [] })
+			enrollOutcome({
+				added: ['a', 'b'],
+				upgraded: ['c'],
+				emails: [],
+				errors: [],
+			})
 		).toEqual({
 			type: 'success',
 			message: '2 students enrolled, 1 student upgraded to certificate',
 			description: '',
 		})
 		expect(
-			enrollOutcome({ added: ['a'], upgraded: [], errors: [err('z')] })
+			enrollOutcome({
+				added: ['a'],
+				upgraded: [],
+				emails: ['e@x.com', 'f@x.com'],
+				errors: [],
+			})
+		).toEqual({
+			type: 'success',
+			message: '1 student enrolled, 2 email addresses processed',
+			description: 'Students with an account at these addresses are enrolled.',
+		})
+		expect(
+			enrollOutcome({
+				added: ['a'],
+				upgraded: [],
+				emails: [],
+				errors: [err('z')],
+			})
 		).toEqual({
 			type: 'warning',
 			message: '1 student enrolled, 1 student could not be enrolled',
@@ -221,6 +244,7 @@ describe('enrollment helpers', () => {
 			enrollOutcome({
 				added: [],
 				upgraded: [],
+				emails: [],
 				errors: [err('y'), err('z'), err('x')],
 			})
 		).toEqual({

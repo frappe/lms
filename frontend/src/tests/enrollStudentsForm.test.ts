@@ -1063,7 +1063,7 @@ describe('EnrollStudentsForm', () => {
 		await select(wrapper, AB)
 		respond(COURSE, { added: AB, errors: [] })
 		await click(wrapper, 'enroll-submit')
-		const result = { added: AB, upgraded: [], errors: [] }
+		const result = { added: AB, upgraded: [], emails: [], errors: [] }
 		expect(wrapper.emitted('enrolled')).toEqual([[result]])
 		expect(toastMock.success).toHaveBeenCalledWith('2 students enrolled', {
 			description: undefined,

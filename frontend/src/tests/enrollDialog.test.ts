@@ -991,7 +991,7 @@ describe('Enroll Students dialog, end to end', () => {
 		expect(submitButton(wrapper).text()).toBe('Enroll 50 students')
 	})
 
-	it('adds from the search, ignores unknown pasted emails and removes a ticked student', async () => {
+	it('adds from the search, keeps unknown pasted emails as typed and removes a ticked student', async () => {
 		const wrapper = await openDialog([], { ...paidCourse, paidKind: null })
 		expect(has(wrapper, 'selected-empty')).toBe(true)
 		await wrapper.get('[data-testid="picker-query"]').trigger('focus')
@@ -1005,21 +1005,21 @@ describe('Enroll Students dialog, end to end', () => {
 			wrapper
 				.findAll('[data-testid="student-row"]')
 				.map((row) => row.attributes('data-member'))
-		).toEqual(['b@x.com', 'a@x.com'])
+		).toEqual(['b@x.com', 'a@x.com', 'nobody@x.com'])
 		await tickRow(wrapper, 'b@x.com')
 		await press(wrapper, 'selection-remove')
 		const params = await enroll(wrapper)
-		expect(json(params, 'members')).toEqual(['a@x.com'])
+		expect(json(params, 'members')).toEqual(['a@x.com', 'nobody@x.com'])
 	})
 
-	it('enrolls a pasted email by its user ID when the ID is not the email', async () => {
+	it('enrolls an email a Moderator pastes by its username', async () => {
 		api[SEARCH] = (params) =>
 			(JSON.parse(String(params.names ?? '[]')) as string[]).includes('e@x.com')
 				? [
 						{
-							value: 'u7k2p9',
+							value: 'eve',
 							label: 'Eve',
-							description: 'e@x.com',
+							description: 'eve',
 							email: 'e@x.com',
 							image: null,
 						},
@@ -1029,9 +1029,10 @@ describe('Enroll Students dialog, end to end', () => {
 			...paidCourse,
 			paidKind: null,
 		})
-		expect(rowEl(wrapper, 'u7k2p9').text()).toContain('e@x.com')
+		expect(rowEl(wrapper, 'eve').text()).toContain('eve')
+		expect(rowEl(wrapper, 'eve').text()).not.toContain('e@x.com')
 		const params = await enroll(wrapper)
-		expect(json(params, 'members')).toEqual(['u7k2p9'])
+		expect(json(params, 'members')).toEqual(['eve'])
 	})
 
 	it('keeps Enroll disabled until every pasted list is checked', async () => {
