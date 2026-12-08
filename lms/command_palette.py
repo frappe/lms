@@ -49,8 +49,9 @@ COURSE_SCOPED_DOCTYPES = ("LMS Quiz", "LMS Assignment")
 RESULT_FIELDS = ("doctype", "name", "title", "modified")
 
 
-@frappe.whitelist()
-def search_sqlite(query: str, category: str | None = None):
+@frappe.whitelist(methods=["GET"])
+def search_sqlite(query: str, category: str | None = None) -> list[dict]:
+	"""Command palette search over what the caller may read, optionally in one category."""
 	from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 
 	from lms.sqlite import LearningSearch

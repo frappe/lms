@@ -118,6 +118,7 @@ const currentStudent = ref<CourseStudentRow | null>(null)
 // `courseDashboardStats` lets CourseEnrollmentForm refresh the counts too.
 const stats = createResource<CourseDashboardStats>({
 	url: 'lms.lms.dashboard.course.get_course_dashboard_stats',
+	method: 'GET',
 	params: { course: courseName },
 	cache: ['courseDashboardStats', courseName],
 	auto: true,

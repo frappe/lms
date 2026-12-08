@@ -124,6 +124,7 @@ const currentStudent = ref<string>('')
 // `batchDashboardStats` lets BatchStudentForm refresh the counts too.
 const stats = createResource<BatchDashboardStats>({
 	url: 'lms.lms.dashboard.batch.get_batch_dashboard_stats',
+	method: 'GET',
 	params: { batch: batchName },
 	cache: ['batchDashboardStats', batchName],
 	auto: true,

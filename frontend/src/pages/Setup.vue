@@ -250,6 +250,7 @@ let goalRoute = { name: 'Home' }
 
 const setupState = createResource({
 	url: 'lms.lms.onboarding.get_setup_state',
+	method: 'GET',
 	auto: true,
 	onSuccess(data) {
 		// The site itself is not set up yet: the desk wizard comes first.

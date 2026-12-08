@@ -97,6 +97,7 @@ const notPermitted = ref(false)
 // rethrows before onError runs. See lms.raven_provider.get_raven_setup.
 const setup = createResource<RavenSetupState>({
 	url: 'lms.raven_provider.get_raven_setup',
+	method: 'GET',
 	auto: true,
 	onError(err: FrappeResourceError) {
 		notPermitted.value = err?.exc_type === 'PermissionError'

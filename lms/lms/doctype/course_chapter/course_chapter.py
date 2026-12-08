@@ -112,7 +112,7 @@ def get_scorm_lesson(chapter: str) -> str | None:
 	return frappe.db.get_value("Lesson Reference", {"parent": chapter}, "lesson", order_by="idx asc")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_scorm_playback(chapter: str) -> dict:
 	"""What the SCORM player may render for this chapter, resolved server side. launch_file
 	is permlevel 1, so the /api/resource read the player used to make no longer carries it;

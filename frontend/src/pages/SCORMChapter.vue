@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
 // package bytes, so a URL arriving here is one this site will then serve.
 const playback = createResource({
 	url: 'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback',
+	method: 'GET',
 	makeParams() {
 		return { chapter: props.chapterName }
 	},

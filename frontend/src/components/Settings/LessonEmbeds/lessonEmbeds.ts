@@ -40,6 +40,7 @@ const toTrustedRow = ({ name, title, url_pattern, enabled }: TrustedEmbed) => ({
 export function useLessonEmbeds() {
 	const resource = createResource<EmbedSettings | null>({
 		url: 'lms.lms.embeds.get_embed_settings',
+		method: 'GET',
 		auto: true,
 	})
 
@@ -72,7 +73,10 @@ export function useLessonEmbeds() {
 	const toggle = toggleRowField(saveCurrent, 'Could not update lesson embeds')
 
 	/** Flips `rows` as one switch: the first row carries the rollback and toast. */
-	const toggleBuiltin = ([first, ...linked]: BuiltinEmbed[], value: boolean) => {
+	const toggleBuiltin = (
+		[first, ...linked]: BuiltinEmbed[],
+		value: boolean
+	) => {
 		const write = async () => {
 			const previous = linked.map((row) => row.enabled)
 			linked.forEach((row) => (row.enabled = value ? 1 : 0))

@@ -412,6 +412,7 @@ const CHAPTER_INK: Record<LessonMark, string> = {
 // A failed first load shows in the sheet, which offers to retry.
 const detail = createResource<BatchStudentDetail>({
 	url: 'lms.lms.dashboard.batch.get_batch_student_detail',
+	method: 'GET',
 })
 const loadError = computed(() => firstLoadError(detail))
 

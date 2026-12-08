@@ -295,6 +295,7 @@ const LESSON_INK: Record<LessonMark, string> = {
 // A failed first load shows in the sheet, which offers to retry.
 const detail = createResource<CourseStudentDetail>({
 	url: 'lms.lms.dashboard.course.get_course_student_detail',
+	method: 'GET',
 })
 const loadError = computed(() => firstLoadError(detail))
 

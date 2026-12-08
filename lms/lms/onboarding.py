@@ -21,7 +21,7 @@ FIRST_GOALS = (
 )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_setup_state() -> dict:
 	"""Whether to send this admin to setup, and the goal they picked there."""
 	frappe.only_for(MODERATOR_ROLES)

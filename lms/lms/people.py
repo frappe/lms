@@ -272,7 +272,7 @@ def change_owner(doctype: str, name: str, owner: str):
 	return owner
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_people_details(users: str | list, doctype: str) -> list[dict]:
 	"""Name, avatar and the People roles each user may hold on `doctype`, for the People settings."""
 	frappe.only_for([*STAFF_SITE_ROLES, *ADMIN_SITE_ROLES])
@@ -304,7 +304,7 @@ def get_eligible_site_roles(doctype: str, role: str | None = None) -> set[str]:
 	return set().union(*(role_site_roles(doctype, each) for each in roles))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def search_people(
 	doctype: str,
 	role: str | None = None,

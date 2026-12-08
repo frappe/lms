@@ -88,7 +88,7 @@ def _ai_course_scores(course: str) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_course_dashboard_stats(course: str) -> dict:
 	"""Enrollment, stage, funnel, activity and content counts for the course dashboard."""
 	_check_dashboard_access(course)
@@ -172,14 +172,14 @@ def get_course_review_list(
 	return course_review_rows(course, low_only=low_only, start=start, page_length=page_length)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_course_assessment_stats(course: str) -> dict:
 	"""Attempts and results of the course's quizzes and assignments, by its enrolled students."""
 	_check_dashboard_access(course)
 	return {"quizzes": _quiz_stats(course), "assignments": _assignment_stats(course)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_course_students(
 	course: str,
 	stage: str | None = None,
@@ -204,7 +204,7 @@ def get_course_students(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_course_student_detail(course: str, enrollment: str) -> dict:
 	"""One student's progress in the course: lessons by chapter with their quiz and assignment
 	results, the lesson up next, the certificate and recent activity."""

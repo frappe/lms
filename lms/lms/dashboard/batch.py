@@ -81,7 +81,7 @@ AGENDA_DAYS = 7
 AGENDA_EVALUATIONS = 20
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_batch_dashboard_stats(batch: str) -> dict:
 	"""Schedule, progress, attendance, funnel, agenda and feedback for the batch dashboard."""
 	context = _batch_dashboard_context(batch)
@@ -177,7 +177,7 @@ def get_batch_feedback_list(
 	return feedback_rows(batch, low_only=low_only, start=start, page_length=page_length)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_batch_assessment_stats(batch: str) -> dict:
 	"""Attempts and results of the batch's quizzes and assignments, by its enrolled students."""
 	context = _batch_dashboard_context(batch)
@@ -209,7 +209,7 @@ def get_batch_assessment_stats(batch: str) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_batch_students(
 	batch: str,
 	stage: str | None = None,
@@ -285,7 +285,7 @@ def _validate_class_filter(context: frappe._dict, live_class, attendance) -> tup
 	return live_class, attendance
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_batch_class_attendance(batch: str, live_class: str) -> dict:
 	"""Who of the batch's students attended one of its live classes, for how long, and who missed it."""
 	context = _batch_dashboard_context(batch)
@@ -474,7 +474,7 @@ def _cohort_class_attendance(context: frappe._dict, window: tuple, enrolled: int
 	]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	"""One student's progress in the batch: courses by chapter, classes, assessments, evaluation,
 	recent activity and feedback."""

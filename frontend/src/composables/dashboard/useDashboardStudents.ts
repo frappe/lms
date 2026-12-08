@@ -54,6 +54,7 @@ export function useDashboardStudents<
 	// the first mount's closure, which would read a dead instance.
 	const students = createResource<StudentsPage<Row>>({
 		url: options.url,
+		method: 'GET',
 		cache: options.cache,
 	})
 
@@ -75,7 +76,12 @@ export function useDashboardStudents<
 		const current = ++loads
 		latest = params
 		submitting = true
-		const reply = students.submit(params)
+		// A GET sends null as the string "null", so unset filters stay out.
+		const reply = students.submit(
+			Object.fromEntries(
+				Object.entries(params).filter(([, value]) => value != null)
+			)
+		)
 		submitting = false
 		reply.then(
 			(page: StudentsPage<Row> | null) => {
@@ -176,8 +182,7 @@ export function useDashboardStudents<
 		const { failed, firstError } = await bulkDeleteDocs(
 			new Set(selected.map((row) => row.enrollment))
 		)
-		if (failed.length)
-			toast.error(firstError || __('Could not remove student'))
+		if (failed.length) toast.error(firstError || __('Could not remove student'))
 		const done = selected.filter((row) => !failed.includes(row.enrollment))
 		if (!done.length) return
 		close()

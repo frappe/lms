@@ -185,7 +185,7 @@ def get_provider() -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_raven_setup() -> dict:
 	"""Whether both apps are installed and the integration is on.
 

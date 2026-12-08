@@ -231,7 +231,8 @@ def enroll_paid_member(batch: str, member: str, payment: str) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def send_confirmation_email(doc: Document | str):
+def send_confirmation_email(doc: Document | str) -> None:
+	"""Send an enrollment's confirmation mail once, from its Desk button."""
 	if isinstance(doc, str):
 		name = frappe.parse_json(doc).get("name")
 		doc = frappe.get_doc("LMS Batch Enrollment", name)

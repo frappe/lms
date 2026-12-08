@@ -901,7 +901,7 @@ def check_input_answers(question: str, answer: str):
 	return 0
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_question_meta(questions: str | list):
 	"""Return {question_name: {quizzes, type, multiple}} for the authoring UI.
 
@@ -965,7 +965,7 @@ def _name_list(value):
 	return [item for item in value if isinstance(item, str) and item]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_question_bank(
 	quiz: str | None = None,
 	search: str | None = None,

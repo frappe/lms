@@ -227,8 +227,9 @@ def get_embed_usage_counts(trusted_patterns: list[str]) -> tuple[dict[str, int],
 	return builtin, trusted
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_embed_settings() -> dict:
+	"""Which embed services are off and which sites are trusted, for Moderators."""
 	frappe.only_for(["System Manager", "Moderator"])
 	settings = frappe.get_doc("LMS Settings")
 	rows = settings.get("trusted_embeds") or []
@@ -254,6 +255,7 @@ def get_embed_settings() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_embed_settings(disabled_services: list[str], trusted_embeds: list[dict]) -> dict:
+	"""Set which embed services are off and which sites are trusted, for Moderators."""
 	frappe.only_for(["System Manager", "Moderator"])
 	settings = frappe.get_doc("LMS Settings")
 	settings.disabled_embed_services = []

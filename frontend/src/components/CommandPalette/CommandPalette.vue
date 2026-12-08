@@ -176,7 +176,10 @@ const resultsQuery = ref<string | null>(null)
 // each letter, which read as the palette tearing itself apart.
 const hasSettled = ref(false)
 
-const search = createResource({ url: 'lms.command_palette.search_sqlite' })
+const search = createResource({
+	url: 'lms.command_palette.search_sqlite',
+	method: 'GET',
+})
 
 // `getSidebarLinks()` is the list before the site's own on/off flags are applied
 // — AppSidebar filters it a second time against these — so a site with Jobs
