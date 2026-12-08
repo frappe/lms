@@ -1,6 +1,10 @@
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, validate_url
+
+from lms.lms.roles import MODERATOR_ROLES
+from lms.lms.utils import guest_access_required
 
 # Home is the SPA's landing route; switching it off leaves a signed-in user with
 # no way back. The form disables that switch and validate() is the boundary.
@@ -278,3 +282,81 @@ def sidebar_row_target(row) -> str | None:
 	if row.item_type == "External":
 		return row.url
 	return None
+
+
+# nosemgrep: security.guest-whitelisted-method - the sidebar every visitor sees; guests get a bare [] when guest access is off
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=3000, seconds=60 * 60)
+@guest_access_required(list)
+def get_sidebar_settings() -> dict:
+	"""The sidebar rows, resolved, for anyone; a hidden row carries no target."""
+	lms_settings = frappe.get_single("LMS Settings")
+	rows = get_sidebar_rows(lms_settings)
+	sidebar_items = frappe._dict()
+
+	# The seven legacy keys, derived from the rows that replaced them; the rows are the contract.
+	for field in LEGACY_VISIBILITY_FIELDS:
+		sidebar_items[field] = cint(lms_settings.get(field))
+	for row in rows:
+		if row["name1"] in LEGACY_VISIBILITY_FIELDS:
+			sidebar_items[row["name1"]] = 0 if row["hidden"] else 1
+
+	sidebar_items.sidebar_rows = rows
+	sidebar_items.web_pages = [
+		frappe._dict(
+			web_page=row["web_page"],
+			route=row["to"],
+			label=row["label"],
+			icon=row["icon"],
+			name=row["name"],
+			to=row["to"],
+		)
+		for row in rows
+		if row["item_type"] == "Web Page" and not row["hidden"]
+	]
+	return sidebar_items
+
+
+@frappe.whitelist(methods=["POST"])
+def update_sidebar_item(webpage: str, icon: str | None = None) -> dict:
+	"""Add a published Web Page to the sidebar, or re-icon one already there. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+
+	if not frappe.db.exists("Web Page", {"name": webpage, "published": 1}):
+		frappe.throw(_("{0} is not a published web page.").format(frappe.bold(webpage)))
+
+	settings = frappe.get_single("LMS Settings")
+	existing = next(
+		(row for row in settings.sidebar_items if row.item_type == "Web Page" and row.web_page == webpage),
+		None,
+	)
+	if existing:
+		existing.icon = icon
+	else:
+		settings.append("sidebar_items", {"item_type": "Web Page", "web_page": webpage, "icon": icon})
+
+	settings.save()
+	return get_sidebar_settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sidebar_items(rows: list) -> dict:
+	"""Replace the sidebar table, and nothing else on LMS Settings. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+
+	if isinstance(rows, str):
+		rows = frappe.parse_json(rows)
+	if not isinstance(rows, list):
+		frappe.throw(_("Sidebar rows must be a list."))
+
+	settings = frappe.get_single("LMS Settings")
+	settings.set("sidebar_items", [])
+	for index, row in enumerate(rows):
+		if not isinstance(row, dict):
+			frappe.throw(_("Each sidebar row must be an object."))
+		item = {field: row.get(field) for field in ROW_FIELDS}
+		item["idx"] = index + 1
+		settings.append("sidebar_items", item)
+
+	settings.save()
+	return get_sidebar_settings()

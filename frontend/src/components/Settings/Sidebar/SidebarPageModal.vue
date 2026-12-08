@@ -74,7 +74,7 @@ watch(
 )
 
 const resource = createResource({
-	url: 'lms.lms.api.update_sidebar_item',
+	url: 'lms.lms.sidebar.update_sidebar_item',
 	makeParams: () => ({ webpage: draft.web_page, icon: draft.icon }),
 })
 

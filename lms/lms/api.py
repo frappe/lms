@@ -24,7 +24,6 @@ from frappe.integrations.frappe_providers.frappecloud_billing import (
 )
 from frappe.query_builder.functions import Cast_
 from frappe.rate_limiter import rate_limit
-from frappe.translate import get_all_translations, get_user_lang
 from frappe.utils import (
 	cint,
 	cstr,
@@ -68,9 +67,7 @@ from lms.lms.course_import_export import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records, save_progress
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
-from lms.lms.embeds import get_embed_config
 from lms.lms.learner_access import can_read, get_readable_list
-from lms.lms.pricing import get_primary_currency
 from lms.lms.roles import (
 	LMS_ROLES,
 	MODERATOR_ROLES,
@@ -79,7 +76,6 @@ from lms.lms.roles import (
 	Role,
 	get_email_addresses,
 )
-from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import (
 	attach_file_to_doc,
@@ -237,13 +233,6 @@ def _doctype_permissions():
 			for ptype in ("read", "write", "create", "delete")
 		}
 	return out
-
-
-# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
-@frappe.whitelist(allow_guest=True)
-def get_translations():
-	# The user's language, else the system's, as Desk resolves it.
-	return get_all_translations(get_user_lang())
 
 
 @frappe.whitelist()
@@ -524,28 +513,6 @@ def get_branding():
 			settings.update({field: value})
 
 	return settings
-
-
-@frappe.whitelist()
-def get_unsplash_photos(keyword: str = None):
-	if keyword is not None and not isinstance(keyword, str):
-		frappe.throw(_("Keyword must be a string."))
-
-	from lms.unsplash import get_by_keyword, get_list
-
-	if keyword:
-		return get_by_keyword(keyword)
-
-	# Cache only a non-empty result. get_value(generator=...) would store the
-	# empty list an unconfigured site returns, so adding the access key later
-	# would keep serving nothing until someone cleared the cache by hand.
-	photos = frappe.cache().get_value("unsplash_photos")
-	if not photos:
-		photos = get_list()
-		if photos:
-			frappe.cache().set_value("unsplash_photos", photos)
-
-	return photos
 
 
 @frappe.whitelist()
@@ -1175,111 +1142,6 @@ def search_currencies(
 		limit_start=cint(start),
 		limit_page_length=cint(page_len),
 		as_list=True,
-	)
-
-
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (a guest on a site with allow_guest_access off gets a bare []). Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
-@guest_access_required(list)
-def get_sidebar_settings():
-	lms_settings = frappe.get_single("LMS Settings")
-	rows = get_sidebar_rows(lms_settings)
-	sidebar_items = frappe._dict()
-
-	# The seven legacy keys, derived from the rows that replaced them. Emitted
-	# for anything not updated in this change; the rows are the contract.
-	# Seeded from the Check fields first so a site whose patch has not run yet
-	# still gets an answer rather than seven missing keys.
-	for field in LEGACY_VISIBILITY_FIELDS:
-		sidebar_items[field] = cint(lms_settings.get(field))
-	for row in rows:
-		if row["name1"] in LEGACY_VISIBILITY_FIELDS:
-			sidebar_items[row["name1"]] = 0 if row["hidden"] else 1
-
-	sidebar_items.sidebar_rows = rows
-	sidebar_items.web_pages = [
-		frappe._dict(
-			web_page=row["web_page"],
-			route=row["to"],
-			label=row["label"],
-			icon=row["icon"],
-			name=row["name"],
-			to=row["to"],
-		)
-		for row in rows
-		if row["item_type"] == "Web Page" and not row["hidden"]
-	]
-
-	return sidebar_items
-
-
-@frappe.whitelist(methods=["POST"])
-def update_sidebar_item(webpage: str, icon: str | None = None):
-	"""Add a published Web Page to the sidebar, or re-icon one already there.
-
-	The only writer the "New" dialog has. It appends to LMS Settings and saves
-	the parent, so validate_sidebar_items assigns the row its id and idx and the
-	target checks run — the sidebar then folds the new row into "More" like any
-	other web page.
-	"""
-	frappe.only_for(MODERATOR_ROLES)
-
-	if not frappe.db.exists("Web Page", {"name": webpage, "published": 1}):
-		frappe.throw(_("{0} is not a published web page.").format(frappe.bold(webpage)))
-
-	settings = frappe.get_single("LMS Settings")
-	existing = next(
-		(row for row in settings.sidebar_items if row.item_type == "Web Page" and row.web_page == webpage),
-		None,
-	)
-	if existing:
-		existing.icon = icon
-	else:
-		settings.append("sidebar_items", {"item_type": "Web Page", "web_page": webpage, "icon": icon})
-
-	settings.save()
-	return get_sidebar_settings()
-
-
-@frappe.whitelist(methods=["POST"])
-def save_sidebar_items(rows: list):
-	"""Replace the sidebar table, and nothing else on LMS Settings.
-
-	The settings page edits one cached LMS Settings document shared by every
-	panel, and a document save sends every field that is dirty on it, so saving
-	the sidebar from there also commits whatever another panel left unsaved.
-	"""
-	frappe.only_for(MODERATOR_ROLES)
-
-	if isinstance(rows, str):
-		rows = frappe.parse_json(rows)
-	if not isinstance(rows, list):
-		frappe.throw(_("Sidebar rows must be a list."))
-
-	settings = frappe.get_single("LMS Settings")
-	settings.set("sidebar_items", [])
-	for index, row in enumerate(rows):
-		if not isinstance(row, dict):
-			frappe.throw(_("Each sidebar row must be an object."))
-		item = {field: row.get(field) for field in ROW_FIELDS}
-		item["idx"] = index + 1
-		settings.append("sidebar_items", item)
-
-	settings.save()
-	return get_sidebar_settings()
-
-
-@frappe.whitelist(methods=["POST"])
-def delete_sidebar_item(webpage: str):
-	frappe.only_for(MODERATOR_ROLES)
-	return frappe.db.delete(
-		"LMS Sidebar Item",
-		{
-			"web_page": webpage,
-			"parenttype": "LMS Settings",
-			"parentfield": "sidebar_items",
-			"parent": "LMS Settings",
-		},
 	)
 
 
@@ -2085,36 +1947,6 @@ def get_unread_notification_count() -> int:
 	return frappe.db.count("Notification Log", {"for_user": frappe.session.user, "read": 0})
 
 
-# nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
-def get_lms_settings():
-	allowed_fields = [
-		"allow_guest_access",
-		"prevent_skipping_videos",
-		"contact_us_email",
-		"contact_us_url",
-		"livecode_url",
-		"disable_pwa",
-		"allow_job_posting",
-		"demo_data_present",
-		"lesson_dwell_time",
-		"enforce_video_completion",
-		"enforce_quiz_completion",
-		"enforce_assignment_completion",
-		"track_video_watch_time",
-	]
-
-	settings = frappe._dict()
-	for field in allowed_fields:
-		settings[field] = frappe.get_cached_value("LMS Settings", None, field)
-
-	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
-	settings["primary_currency"] = get_primary_currency()
-	settings["embeds"] = get_embed_config()
-
-	return settings
-
-
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
 def send_contact_us_email(subject: str, content: str) -> str:
@@ -2238,20 +2070,14 @@ def get_certification_details(course: str) -> dict:
 	}
 
 
-@frappe.whitelist()
-def get_meta_info(type: str, route: str):
-	if frappe.db.exists("Website Meta Tag", {"parent": f"{type}/{route}"}):
-		meta_tags = frappe.get_all(
-			"Website Meta Tag",
-			{
-				"parent": f"{type}/{route}",
-			},
-			["name", "key", "value"],
-		)
-
-		return meta_tags
-
-	return []
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_meta_info(type: str, route: str) -> list[dict]:
+	"""The meta tags of a course or batch page, for those who may edit them."""
+	if not isinstance(type, str) or not isinstance(route, str):
+		frappe.throw(_("Meta type and route must be strings."))
+	validate_meta_data_permissions(type, route)
+	return frappe.get_all("Website Meta Tag", {"parent": f"{type}/{route}"}, ["name", "key", "value"])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2330,7 +2156,7 @@ def validate_meta_data_permissions(meta_type: str, route: str):
 		allowed = False
 
 	if not allowed:
-		frappe.throw(_("You do not have permission to update meta tags."))
+		frappe.throw(_("You do not have permission to access these meta tags."), frappe.PermissionError)
 
 
 BUNDLED_PWA_ICONS = [
@@ -3234,8 +3060,11 @@ def _average_watch_seconds(course: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def clear_demo_data():
+def clear_demo_data() -> None:
+	"""Remove the example course, batch and sample learners setup created. Moderators only."""
 	frappe.only_for(MODERATOR_ROLES)
+	if not frappe.db.get_single_value("LMS Settings", "demo_data_present"):
+		frappe.throw(_("This site has no demo data to clear."))
 	from lms.demo.demo_data import clear_demo_data as clear
 
 	clear()

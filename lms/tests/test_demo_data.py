@@ -7,6 +7,7 @@ import frappe
 
 from lms.demo import phishing
 from lms.demo.demo_data import clear_demo_data, create_demo_data
+from lms.lms import api
 from lms.lms.ai import learner
 from lms.lms.ai.tools import GoalPlan
 from lms.lms.telemetry import demo_batch, demo_course
@@ -101,6 +102,20 @@ class TestDemoData(BaseTestUtils):
 		self.assertIsNone(demo_course())
 		# A real batch made later with the demo's title would get the same name.
 		self.assertIsNone(demo_batch())
+
+	def test_clear_demo_data_keeps_a_real_account_on_a_sample_address(self):
+		"""E-21"""
+		staff = self._create_user("john.doe@example.com", "John", "Doe", ["Moderator"])
+		self._create()
+		clear_demo_data()
+
+		self.assertTrue(frappe.db.exists("User", staff.name))
+
+	def test_the_clear_endpoint_refuses_a_site_without_demo_data(self):
+		"""E-21"""
+		frappe.db.set_single_value("LMS Settings", "demo_data_present", 0)
+		with self.assertRaises(frappe.ValidationError):
+			api.clear_demo_data()
 
 	def _real_batch_with_the_demo_title(self):
 		instructor = self._create_user(

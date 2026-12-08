@@ -1,12 +1,12 @@
 import frappe
 
-from lms.lms.api import (
-	delete_sidebar_item,
+from lms.lms.sidebar import (
+	ROW_FIELDS,
 	get_sidebar_settings,
 	save_sidebar_items,
+	seed_sidebar_items,
 	update_sidebar_item,
 )
-from lms.lms.sidebar import ROW_FIELDS, seed_sidebar_items
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -127,7 +127,7 @@ class TestSidebar(BaseTestUtils):
 		self.assertIsNone(batches_row["to"])
 		self.assertIsNone(batches_row["icon"])
 
-	def test_delete_sidebar_item_removes_only_the_matching_web_page_row(self):
+	def test_update_sidebar_item_adds_a_published_page(self):
 		webpage = frappe.get_doc(
 			{
 				"doctype": "Web Page",
@@ -140,10 +140,6 @@ class TestSidebar(BaseTestUtils):
 		update_sidebar_item(webpage=webpage.name, icon="lucide-link")
 		self.settings.reload()
 		self.assertTrue(any(row.web_page == webpage.name for row in self.settings.sidebar_items))
-
-		delete_sidebar_item(webpage=webpage.name)
-		self.settings.reload()
-		self.assertFalse(any(row.web_page == webpage.name for row in self.settings.sidebar_items))
 
 	def test_icon_and_web_page_are_optional_on_a_sidebar_row(self):
 		# Moved from test_lms_settings.py::TestSidebarItemSchema: no test here

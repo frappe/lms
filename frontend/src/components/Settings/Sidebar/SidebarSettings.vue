@@ -357,7 +357,7 @@ const persist = () => {
 const write = async (token: number) => {
 	if (token !== requestToken) return
 	try {
-		await call('lms.lms.api.save_sidebar_items', {
+		await call('lms.lms.sidebar.save_sidebar_items', {
 			rows: withoutClientId(rows.value),
 		})
 		if (token !== requestToken) return

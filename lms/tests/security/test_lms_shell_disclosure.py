@@ -6,7 +6,7 @@ asked anything. What it puts into the page is readable without any permission.""
 import frappe
 
 from lms.lms.test_helpers import BaseTestUtils
-from lms.www._lms import get_boot, get_meta_from_document
+from lms.www._lms import get_boot, get_meta, get_meta_from_document
 
 
 class TestShellMetaScope(BaseTestUtils):
@@ -89,6 +89,35 @@ class TestShellMetaScope(BaseTestUtils):
 		for path in (f"batches/{self.live_batch.name}", f"batches/details/{self.live_batch.name}"):
 			with self.subTest(path=path):
 				self.assertEqual(self.meta_as("Guest", path).get("title"), self.live_batch.title)
+
+	def test_quiz_and_assignment_titles_render_only_for_their_readers(self):
+		"""E-17"""
+		quiz = self._create_quiz(self._create_quiz_questions(), title=f"Meta Quiz {self.draft.name}")
+		assignment = self._create_assignment(title=f"Meta Assignment {self.draft.name}")
+		paths = {f"quizzes/{quiz.name}": quiz.title, f"assignments/edit/{assignment.name}": assignment.title}
+		for path, title in paths.items():
+			with self.subTest(path=path):
+				self.assertEqual(self.meta_as(self.moderator.name, path).get("title"), title)
+				for user in ("Guest", self.student.name):
+					self.assertNotIn(title, str(self.meta_as(user, path)))
+
+	def test_a_profile_renders_only_for_lms_members(self):
+		"""E-17: get_profile_details' rule."""
+		path = f"user/{frappe.db.get_value('User', self.author.name, 'username')}"
+		self.assertEqual(self.meta_as("Guest", path), {})
+		self.assertEqual(self.meta_as(self.student.name, path).get("title"), self.author.full_name)
+
+	def test_guest_access_off_renders_only_the_site_defaults(self):
+		"""E-17"""
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 0)
+		frappe.clear_document_cache("LMS Settings", "LMS Settings")
+		self.addCleanup(frappe.clear_document_cache, "LMS Settings", "LMS Settings")
+		frappe.set_user("Guest")
+		try:
+			meta = get_meta(f"courses/{self.live.name}", "Site", "/favicon.png")
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(meta["title"], "Site")
 
 
 class TestShellBoot(BaseTestUtils):

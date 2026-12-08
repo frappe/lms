@@ -4,11 +4,30 @@
 from urllib.parse import quote, urlencode
 
 import frappe
+from frappe.rate_limiter import rate_limit
+from frappe.utils.password import get_decrypted_password
 
 base_url = "https://api.unsplash.com"
 
 # Bounds how long an image search can hold the worker if Unsplash stops responding.
 REQUEST_TIMEOUT_SECONDS = 10
+# Each uncached call spends one request of the site's key (50 an hour on a demo key).
+CACHE_SECONDS = 24 * 60 * 60
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60 * 60)
+def get_photos(keyword: str | None = None) -> list[dict]:
+	"""Unsplash photos for the cover image picker, matching `keyword` or the latest. Signed-in users."""
+	keyword = (keyword or "").strip().lower()
+	cache_key = f"unsplash_photos:{keyword}"
+	photos = frappe.cache.get_value(cache_key)
+	if not photos:
+		photos = get_by_keyword(keyword) if keyword else get_list()
+		# Only a non-empty result: an unconfigured site must start working once the key is added.
+		if photos:
+			frappe.cache.set_value(cache_key, photos, expires_in_sec=CACHE_SECONDS)
+	return photos
 
 
 def get_by_keyword(keyword):
@@ -28,7 +47,11 @@ def make_unsplash_request(path):
 	"""Return None when the integration is unconfigured. Callers that hand the
 	result to the UI must coerce that to an empty result; an unconfigured site
 	is the default, not an error."""
-	unsplash_access_key = frappe.db.get_single_value("LMS Settings", "unsplash_access_key")
+	if not frappe.db.get_single_value("LMS Settings", "unsplash_access_key"):
+		return
+	unsplash_access_key = get_decrypted_password(
+		"LMS Settings", "LMS Settings", "unsplash_access_key", raise_exception=False
+	)
 	if not unsplash_access_key:
 		return
 

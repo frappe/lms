@@ -9,6 +9,7 @@ from frappe.utils import flt
 
 from lms.lms.api import (
 	export_course_as_zip,
+	get_meta_info,
 	import_course_from_zip,
 	update_meta_info,
 )
@@ -259,18 +260,27 @@ class TestUpdateMetaInfo(BaseTestUtils):
 
 	def test_rejects_batch_the_user_does_not_teach(self):
 		frappe.set_user(self.outsider.email)
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.PermissionError):
 			update_meta_info("batches", self.batch.name, [{"key": "description", "value": "x"}])
 		self.assertIsNone(self._description(f"batches/{self.batch.name}"))
 
 	def test_rejects_course_the_user_does_not_teach(self):
 		frappe.set_user(self.outsider.email)
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.PermissionError):
 			update_meta_info("courses", self.course.name, [{"key": "description", "value": "x"}])
+
+	def test_only_those_who_may_edit_read_the_tags(self):
+		"""E-18"""
+		update_meta_info("courses", self.course.name, [{"key": "description", "value": "A course"}])
+		frappe.set_user(self.outsider.email)
+		with self.assertRaises(frappe.PermissionError):
+			get_meta_info("courses", self.course.name)
+		frappe.set_user(self.evaluator.email)
+		self.assertEqual(get_meta_info("courses", self.course.name)[0].value, "A course")
 
 	def test_rejects_unknown_meta_type(self):
 		frappe.set_user(self.evaluator.email)
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.PermissionError):
 			update_meta_info("about", "us", [{"key": "description", "value": "x"}])
 
 	def test_rejects_non_string_route(self):

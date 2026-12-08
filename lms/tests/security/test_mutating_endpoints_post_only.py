@@ -38,7 +38,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_job_opportunities",
 	"lms.lms.api.get_job_opportunities_count",
 	"lms.lms.api.get_lesson_completion_stats",
-	"lms.lms.api.get_lms_settings",
 	"lms.lms.user.get_member",
 	"lms.lms.user.get_members",
 	"lms.lms.api.get_meta_info",
@@ -56,15 +55,15 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_payment_gateway_details",
 	"lms.lms.profile.get_profile_details",
 	"lms.lms.api.get_pwa_manifest",
-	"lms.lms.api.get_sidebar_settings",
 	"lms.lms.profile.get_streak_info",
 	"lms.lms.api.get_system_preferences",
-	"lms.lms.api.get_translations",
-	"lms.lms.api.get_unsplash_photos",
 	"lms.lms.profile.get_user_certificates",
 	"lms.lms.api.get_user_info",
 	"lms.lms.api.search_currencies",
 	"lms.lms.api.search_users_by_role",
+	"lms.lms.doctype.lms_settings.lms_settings.get_public_settings",
+	"lms.lms.sidebar.get_sidebar_settings",
+	"lms.unsplash.get_photos",
 	# Link search queries.
 	"lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators",
 	"lms.lms.user.search_users",
@@ -191,7 +190,7 @@ KNOWN_MUTATING = (
 )
 
 # A read-only endpoint, so a check that refused GET for everything would go red here.
-READ_ONLY_CONTROL = "lms.lms.api.get_lms_settings"
+READ_ONLY_CONTROL = "lms.lms.doctype.lms_settings.lms_settings.get_public_settings"
 
 
 def lms_whitelisted_methods() -> dict:

@@ -1,4 +1,4 @@
-import { call, toast } from 'frappe-ui'
+import { call, frappeRequest, toast } from 'frappe-ui'
 import { audioUploadExtensions } from '@/utils/audio'
 import { markRaw } from 'vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
@@ -520,13 +520,15 @@ const getSidebarItems = (forMobile = false) => {
 				{
 					label: 'Contact Us',
 					icon: settings.data?.contact_us_url ? 'Headset' : 'Mail',
-					to: settings.data?.contact_us_url
-						? settings.data?.contact_us_url
-						: settings.data?.contact_us_email,
+					// The address stays on the server; the form posts to send_contact_us_email.
+					to: settings.data?.contact_us_url,
+					action: settings.data?.contact_us_url
+						? undefined
+						: 'contactForm',
 					condition: () => {
 						return (
 							(!forMobile &&
-								settings?.data?.contact_us_email &&
+								settings?.data?.has_contact_email &&
 								userResource?.data) ||
 							settings?.data?.contact_us_url
 						)
@@ -883,9 +885,10 @@ export const cleanError = (message) => {
 }
 
 export const getMetaInfo = (type, route, meta) => {
-	return call('lms.lms.api.get_meta_info', {
-		type: type,
-		route: route,
+	return frappeRequest({
+		url: 'lms.lms.api.get_meta_info',
+		method: 'GET',
+		params: { type, route },
 	}).then((data) => {
 		if (data.length) {
 			data.forEach((row) => {

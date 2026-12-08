@@ -6,11 +6,31 @@ from urllib.parse import urlsplit
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_url_to_list, validate_email_address, validate_url
 
 from lms.lms.doctype.course_lesson.course_lesson import COMPLETION_ITEMS
-from lms.lms.embeds import BUILTIN_EMBED_SERVICES, validate_url_pattern
+from lms.lms.embeds import BUILTIN_EMBED_SERVICES, get_embed_config, validate_url_pattern
+from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import validate_sidebar_items
+from lms.lms.utils import guest_access_allowed
+
+# What a guest needs to be sent to the login page when guest access is off.
+GATE_FIELDS = ("allow_guest_access", "disable_pwa")
+# Never a secret or an address: contact_us_email stays on the server (send_contact_us_email).
+PUBLIC_FIELDS = (
+	*GATE_FIELDS,
+	"prevent_skipping_videos",
+	"contact_us_url",
+	"livecode_url",
+	"allow_job_posting",
+	"demo_data_present",
+	"lesson_dwell_time",
+	"enforce_video_completion",
+	"enforce_quiz_completion",
+	"enforce_assignment_completion",
+	"track_video_watch_time",
+)
 
 
 class LMSSettings(Document):
@@ -86,7 +106,7 @@ class LMSSettings(Document):
 		text_direction: DF.Literal["Auto", "Left to Right", "Right to Left"]
 		track_video_watch_time: DF.Check
 		trusted_embeds: DF.Table[LMSTrustedEmbed]
-		unsplash_access_key: DF.Data | None
+		unsplash_access_key: DF.Password | None
 		user_category: DF.Check
 	# end: auto-generated types
 
@@ -179,3 +199,20 @@ def link_payment_gateway() -> None:
 		return
 	for prop, value in (("fieldtype", "Link"), ("options", "Payment Gateway")):
 		frappe.get_doc({"doctype": "Property Setter", **filters, "property": prop, "value": value}).insert()
+
+
+# nosemgrep: security.guest-whitelisted-method - safe fields every visitor needs; guests get only GATE_FIELDS when guest access is off
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.read_only()
+@rate_limit(limit=3000, seconds=60 * 60)
+def get_public_settings() -> dict:
+	"""The LMS Settings every visitor needs: feature switches, completion rules, currency, embeds. No secrets or addresses."""
+	if not guest_access_allowed():
+		return {field: frappe.get_cached_value("LMS Settings", None, field) for field in GATE_FIELDS}
+
+	settings = {field: frappe.get_cached_value("LMS Settings", None, field) for field in PUBLIC_FIELDS}
+	settings["has_contact_email"] = bool(frappe.get_cached_value("LMS Settings", None, "contact_us_email"))
+	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
+	settings["primary_currency"] = get_primary_currency()
+	settings["embeds"] = get_embed_config()
+	return settings

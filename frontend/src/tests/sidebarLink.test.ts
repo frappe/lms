@@ -108,8 +108,8 @@ describe('SidebarLink', () => {
 		expect(router.currentRoute.value.name).toBe('Courses')
 	})
 
-	it('opens the contact form for an address without a scheme', async () => {
-		const { wrapper } = await build({ to: 'help@example.com' })
+	it('opens the contact form for the contact action', async () => {
+		const { wrapper } = await build({ action: 'contactForm' })
 		await control(wrapper).trigger('click')
 		expect(wrapper.find('[data-contact]').attributes('data-open')).toBe('true')
 	})

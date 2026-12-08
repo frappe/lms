@@ -6,7 +6,7 @@ from pathlib import Path
 
 import frappe
 
-from lms.lms.api import get_lms_settings
+from lms.lms.doctype.lms_settings.lms_settings import get_public_settings
 from lms.lms.embeds import (
 	BUILTIN_EMBED_PREFIXES,
 	BUILTIN_EMBED_SERVICES,
@@ -143,13 +143,13 @@ class TestEmbedSettings(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			self.settings.save()
 
-	def test_get_lms_settings_exposes_enabled_patterns_only(self):
+	def test_get_public_settings_exposes_enabled_patterns_only(self):
 		self.add_trusted("https://view.genial.ly/*")
 		self.add_trusted("https://off.example.com/*", enabled=0)
 		self.settings.append("disabled_embed_services", {"service": "vimeo"})
 		self.settings.save()
 		self.assertEqual(
-			get_lms_settings()["embeds"],
+			get_public_settings()["embeds"],
 			{"disabled_services": ["vimeo"], "trusted_patterns": ["https://view.genial.ly/*"]},
 		)
 

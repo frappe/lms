@@ -108,7 +108,8 @@ const search = ref(null)
 const emit = defineEmits(['select'])
 
 const images = createResource({
-	url: 'lms.lms.api.get_unsplash_photos',
+	url: 'lms.unsplash.get_photos',
+	method: 'GET',
 	makeParams: () => {
 		return {
 			keyword: search.value,

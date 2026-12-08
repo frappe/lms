@@ -21,7 +21,6 @@ STATE_CHANGING = [
 	api.delete_batch,
 	api.delete_programming_exercise,
 	api.delete_category,
-	api.delete_sidebar_item,
 	cancel_evaluation,
 	api.import_course_from_zip,
 	enroll_in_batch,

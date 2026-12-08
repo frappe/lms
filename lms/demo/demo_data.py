@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import add_days, getdate, now, now_datetime
 
 from lms.demo import phishing
-from lms.lms.roles import get_user_by_email
+from lms.lms.roles import Member, get_user_by_email
 from lms.lms.telemetry import (
 	DEMO_BATCH_KEY,
 	DEMO_COURSE_KEY,
@@ -94,7 +94,8 @@ def clear_demo_data() -> None:
 		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)
 	for email in [spec["email"] for spec in phishing.LEARNERS] + LEGACY_USERS:
-		if user := get_user_by_email(email):
+		# A real account that took a sample address holds more than the learner role.
+		if (user := get_user_by_email(email)) and Member(user).is_learner_only:
 			# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 			frappe.delete_doc("User", user, ignore_permissions=True, force=True)
 	used = frappe.db.exists("LMS Course", {"category": phishing.CATEGORY}) or frappe.db.exists(
