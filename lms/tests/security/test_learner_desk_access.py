@@ -81,6 +81,16 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 		self.assertEqual(frappe.get_list("User", pluck="name"), [LEARNER])
 		self.assertEqual([row["value"] for row in search_link("User", "desk-access")], [LEARNER])
 
+	def test_a_learner_reads_nothing_of_a_doctype_without_permission_hooks(self):
+		from lms.lms.learner_access import can_read, get_readable_list
+
+		source = frappe.get_doc({"doctype": "LMS Source", "source": "desk-access-source"}).insert(
+			ignore_if_duplicate=True
+		)
+		frappe.set_user(LEARNER)
+		self.assertFalse(can_read("LMS Source", source.name))
+		self.assertEqual(get_readable_list("LMS Source", pluck="name"), [])
+
 	def test_staff_keep_what_desk_user_gives(self):
 		frappe.set_user(MODERATOR)
 		self.assertIn(LEARNER, frappe.get_list("User", pluck="name", limit=0))

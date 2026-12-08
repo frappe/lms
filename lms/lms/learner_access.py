@@ -61,24 +61,29 @@ def has_permission(
 def can_read(doctype: str, doc: str | Document, user: str | None = None) -> bool:
 	"""``frappe.has_permission(doctype, "read", doc)``. Learners and guests hold no read
 	DocPerm on LMS doctypes, since REST hands every reader `owner` and `modified_by`, so
-	for them the doctype's has_permission hooks alone answer."""
+	for them the doctype's has_permission hooks alone answer; no hook, no read."""
 	if get_role_permissions(doctype, user=user).get("read"):
 		return frappe.has_permission(doctype, "read", doc=doc, user=user)
 	if isinstance(doc, str):
 		doc = frappe.get_doc(doctype, doc)
 	hooks = frappe.get_hooks("has_permission").get(doctype, [])
-	return all(frappe.call(hook, doc=doc, ptype="read", user=user) for hook in hooks)
+	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - hook paths come from installed apps' hooks.py
+	return bool(hooks) and all(frappe.call(hook, doc=doc, ptype="read", user=user) for hook in hooks)
 
 
 def get_readable_list(doctype: str, **kwargs: Any) -> list:
 	"""``frappe.get_list``. Learners and guests, who hold no read DocPerm (see
 	:func:`can_read`), get the doctype's permission_query_conditions hooks instead,
-	and no permlevel filtering: ask only for fields a learner may read."""
+	and no permlevel filtering: ask only for fields a learner may read. No hook, no rows."""
 	if get_role_permissions(doctype).get("read"):
 		return frappe.get_list(doctype, **kwargs)
+	hooks = frappe.get_hooks("permission_query_conditions").get(doctype, [])
+	if not hooks:
+		return []
 	as_list = kwargs.pop("as_list", False)
 	query = frappe.get_all(doctype, run=False, **kwargs)
-	for hook in frappe.get_hooks("permission_query_conditions").get(doctype, []):
+	for hook in hooks:
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - hook paths come from installed apps' hooks.py
 		if condition := frappe.call(hook, frappe.session.user, doctype=doctype):
 			query = query.where(RawCriterion(f"({condition})"))
 	return query.run(as_dict=not as_list, pluck=kwargs.get("pluck"))
