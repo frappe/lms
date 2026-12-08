@@ -6,11 +6,12 @@ from datetime import datetime
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
+from frappe.utils import add_days, get_fullname, get_system_timezone, get_time, getdate, nowdate, nowtime
 
 from lms.lms.access.course import check_can_book_evaluation
+from lms.lms.evaluator_calendar import get_evaluator_calendar, is_google_calendar_enabled
 from lms.lms.people import forget_evaluator, get_graders
-from lms.lms.roles import STAFF_ROLES, Member, Role
+from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
@@ -351,3 +352,201 @@ def get_schedule_range_end_date(start_date, batch=None):
 			end_date = getdate(batch_end_date)
 
 	return end_date
+
+
+@frappe.whitelist(methods=["GET"])
+def get_evaluator_details(evaluator: str) -> dict:
+	"""An evaluator's slots, unavailability and calendar state, for themselves or a Moderator."""
+	# Same rule as the writes: your own, or anyone's if you are a Moderator. A
+	# role check alone let any Batch Evaluator read every other evaluator's
+	# schedule, unavailability and calendar. The profile page's redirect is
+	# client-side, so it stops nobody calling the endpoint directly.
+	evaluator = enforce_evaluator_access(evaluator)
+
+	# Reading must not write. Saving a Course Evaluator runs
+	# CourseEvaluator.on_update, which *grants* the target the
+	# Batch Evaluator role. This endpoint is reached with whatever user the
+	# profile page is showing. The record is created on the first write instead
+	# (see get_owned_evaluator_doc), where it is a deliberate act.
+	if frappe.db.exists("Course Evaluator", {"evaluator": evaluator}):
+		doc = frappe.get_doc("Course Evaluator", evaluator)
+	else:
+		doc = frappe.new_doc("Course Evaluator")
+		doc.evaluator = evaluator
+
+	return {
+		"slots": doc.as_dict(),
+		"calendar": get_evaluator_calendar(evaluator),
+		"google_enabled": is_google_calendar_enabled(),
+		# Says whether the empty state links to Google Settings or asks for an admin.
+		"can_configure_google": bool(frappe.has_permission("Google Settings", "write")),
+		# Evaluator Schedule holds bare wall-clock times and the whole booking
+		# pipeline reads them as system time, so the editor has to say so.
+		"timezone": format_timezone(get_system_timezone()),
+		# schedule_evals only puts bookings on the evaluator's calendar when this is on.
+		"evaluation_invites": bool(
+			frappe.db.get_single_value("LMS Settings", "send_calendar_invite_for_evaluations")
+		),
+		"can_configure_invites": bool(frappe.has_permission("LMS Settings", "write")),
+	}
+
+
+EVALUATOR_ROLES = ["Batch Evaluator", *MODERATOR_ROLES]
+
+
+EVALUATOR_SLOT_DAYS = {
+	"Monday",
+	"Tuesday",
+	"Wednesday",
+	"Thursday",
+	"Friday",
+	"Saturday",
+	"Sunday",
+}
+
+
+def validate_evaluator_name(evaluator: str) -> str:
+	if not isinstance(evaluator, str) or not evaluator.strip():
+		frappe.throw(_("Evaluator is required."))
+	return evaluator.strip()
+
+
+def enforce_evaluator_access(evaluator: str) -> str:
+	"""View your own availability, or anyone's as a Moderator; writes are owner-only
+	(get_owned_evaluator_doc). The role gate matters too: without it anyone could name
+	themselves and reach the write path, which provisions a Course Evaluator and its role."""
+	frappe.only_for(EVALUATOR_ROLES)
+	return check_evaluator_access(validate_evaluator_name(evaluator))
+
+
+def check_evaluator_access(evaluator: str) -> str:
+	if evaluator != frappe.session.user and not Member().is_moderator:
+		frappe.throw(_("You can only see or change your own availability."), frappe.PermissionError)
+
+	if not frappe.db.exists("User", evaluator):
+		frappe.throw(_("Evaluator {0} not found").format(evaluator), frappe.DoesNotExistError)
+
+	# Only a Batch Evaluator can be picked as a course or batch evaluator (that
+	# role and the Course Evaluator record move together), so nobody else has
+	# availability to keep. A Moderator gives the role from the Roles tab.
+	if "Batch Evaluator" not in frappe.get_roles(evaluator):
+		frappe.throw(
+			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
+				get_fullname(evaluator)
+			),
+			frappe.PermissionError,
+			title=_("Not an evaluator"),
+		)
+
+	return evaluator
+
+
+def get_owned_evaluator_doc(evaluator: str, create: bool = False):
+	"""Resolve the caller's own availability for a write; naming anyone else,
+	a Moderator included, is refused. `create` only on add/save, after their
+	arguments are validated: saving a Course Evaluator grants Batch Evaluator."""
+	evaluator = validate_evaluator_name(evaluator)
+	if evaluator != frappe.session.user:
+		frappe.throw(_("You can only change your own availability."), frappe.PermissionError)
+	frappe.only_for(EVALUATOR_ROLES)
+	evaluator = check_evaluator_access(evaluator)
+
+	if frappe.db.exists("Course Evaluator", evaluator):
+		return frappe.get_doc("Course Evaluator", evaluator)
+
+	if not create:
+		frappe.throw(
+			_("{0} has no availability set up yet.").format(get_fullname(evaluator)), frappe.DoesNotExistError
+		)
+
+	doc = frappe.new_doc("Course Evaluator")
+	doc.evaluator = evaluator
+	# `autoname: field:evaluator` makes the evaluator the primary key, so a
+	# concurrent first write is a duplicate rather than a second row.
+	frappe.db.savepoint("create_evaluator")
+	try:
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own record, checked above; Batch Evaluators hold no Course Evaluator create
+		doc.insert(ignore_permissions=True)
+	except frappe.DuplicateEntryError:
+		frappe.db.rollback(save_point="create_evaluator")
+		return frappe.get_doc("Course Evaluator", evaluator)
+
+	return doc
+
+
+def validate_slot_time(value: str) -> str:
+	"""`get_time` raises a bare ValueError from dateutil on junk, which reaches
+	the client as a 500 instead of a message."""
+	if not isinstance(value, str) or not value.strip():
+		frappe.throw(_("A time is required."))
+
+	try:
+		get_time(value.strip())
+	except Exception:
+		frappe.throw(_("{0} is not a valid time.").format(value))
+
+	return value.strip()
+
+
+def validate_unavailability_date(value: str | None) -> str | None:
+	"""Clearing a date is legitimate; an unparseable one must not reach the
+	Date column, where it fails at SQL time."""
+	if value is None or (isinstance(value, str) and not value.strip()):
+		return None
+
+	if not isinstance(value, str):
+		frappe.throw(_("A date is required."))
+
+	try:
+		getdate(value.strip())
+	except Exception:
+		frappe.throw(_("{0} is not a valid date.").format(value))
+
+	return value.strip()
+
+
+EVALUATOR_MAX_SLOTS = 100
+
+
+def validate_schedule_row(row, position: int) -> dict:
+	if not isinstance(row, dict):
+		frappe.throw(_("Row {0} of the schedule is not a time range.").format(position))
+
+	day = row.get("day")
+	if day not in EVALUATOR_SLOT_DAYS:
+		frappe.throw(_("Row {0}: {1} is not a valid day.").format(position, day))
+
+	return {
+		"day": day,
+		"start_time": validate_slot_time(row.get("start_time")),
+		"end_time": validate_slot_time(row.get("end_time")),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_evaluator_availability(
+	schedule: list, unavailable_from: str | None = None, unavailable_to: str | None = None
+):
+	"""Replace the caller's weekly schedule and time off in one save. Always the
+	caller's own: a Moderator reviews other evaluators' availability, never edits
+	it here."""
+	if not isinstance(schedule, list):
+		frappe.throw(_("Schedule must be a list of time ranges."))
+	if len(schedule) > EVALUATOR_MAX_SLOTS:
+		frappe.throw(_("Keep the schedule under {0} time ranges.").format(EVALUATOR_MAX_SLOTS))
+
+	rows = [validate_schedule_row(row, position) for position, row in enumerate(schedule, start=1)]
+	unavailable_from = validate_unavailability_date(unavailable_from)
+	unavailable_to = validate_unavailability_date(unavailable_to)
+	if bool(unavailable_from) != bool(unavailable_to):
+		frappe.throw(_("Set both dates of the time off, or clear it."), title=_("Time off incomplete"))
+
+	doc = get_owned_evaluator_doc(frappe.session.user, create=True)
+	doc.schedule = []
+	for row in rows:
+		doc.append("schedule", row)
+	doc.unavailable_from = unavailable_from
+	doc.unavailable_to = unavailable_to
+	# nosemgrep: lms-unjustified-ignore-permissions - caller's own record only (get_owned_evaluator_doc on session user); evaluators have no Course Evaluator write permission
+	doc.save(ignore_permissions=True)
+	return get_evaluator_details(frappe.session.user)

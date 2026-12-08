@@ -3,7 +3,12 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.utils import add_days
 
-from lms.lms.api import (
+from lms.lms.doctype.course_evaluator.course_evaluator import (
+	get_evaluator_details,
+	save_evaluator_availability,
+)
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import schedule_meeting
+from lms.lms.evaluator_calendar import (
 	EVALUATOR_CALENDAR_CACHE,
 	GOOGLE_REVOKE_URL,
 	GOOGLE_TOKEN_CHECK_CACHE,
@@ -11,12 +16,9 @@ from lms.lms.api import (
 	authorize_google_calendar_access,
 	disconnect_evaluator_calendar,
 	ensure_evaluator_calendar,
-	get_evaluator_details,
 	google_calendar_callback,
-	save_evaluator_availability,
 	update_evaluator_calendar,
 )
-from lms.lms.doctype.lms_certificate_request.lms_certificate_request import schedule_meeting
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -527,7 +529,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		self.addCleanup(setattr, frappe.local.flags, "commit", False)
 		# The real URI is built from the request, which tests don't have.
 		uri = patch(
-			"lms.lms.api.google_callback_uri",
+			"lms.lms.evaluator_calendar.google_callback_uri",
 			return_value="https://lms.test/api/method/frappe.integrations.doctype.google_calendar.google_calendar.google_callback",
 		)
 		uri.start()
@@ -607,7 +609,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 
 	def test_without_google_settings_the_error_says_who_can_fix_it(self):
 		frappe.session.user = self.EVALUATOR
-		with patch("lms.lms.api.is_google_calendar_enabled", return_value=False):
+		with patch("lms.lms.evaluator_calendar.is_google_calendar_enabled", return_value=False):
 			with self.assertRaises(frappe.ValidationError) as error:
 				update_evaluator_calendar("enable", 1)
 		self.assertIn("site administrator", str(error.exception))
@@ -811,7 +813,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		Added on feat/evaluator-availability-redesign (no PR yet)."""
 		frappe.session.user = self.EVALUATOR
 		settings = frappe._dict(enable=1, client_id="id", client_secret=None)
-		with patch("lms.lms.api.frappe.get_cached_doc", return_value=settings):
+		with patch("lms.lms.evaluator_calendar.frappe.get_cached_doc", return_value=settings):
 			self.assertFalse(get_evaluator_details(self.EVALUATOR)["google_enabled"])
 
 	def test_connecting_turns_the_calendar_on(self):

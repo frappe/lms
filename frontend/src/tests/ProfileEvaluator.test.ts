@@ -179,7 +179,9 @@ async function mountPanel(options: MountOptions = {}) {
 		},
 	})
 	if (!loaded) return wrapper
-	find('lms.lms.api.get_evaluator_details').data = {
+	find(
+		'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+	).data = {
 		slots: {
 			evaluator: EVALUATOR,
 			schedule,
@@ -235,7 +237,8 @@ const setTimeOff = (wrapper: VueWrapper, from: string, to: string) =>
 const writes = () =>
 	resources.value.filter(
 		(r) =>
-			r.config.url !== 'lms.lms.api.get_evaluator_details' &&
+			r.config.url !==
+				'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details' &&
 			r.submit.mock.calls.length
 	)
 
@@ -378,8 +381,12 @@ describe('ProfileEvaluator week', () => {
 
 	it('saves the whole week and the time off in one call, with one toast', async () => {
 		const wrapper = await mountPanel()
-		const details = find('lms.lms.api.get_evaluator_details')
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const details = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		)
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		const saved = { ...details.data }
 		save.submit.mockResolvedValueOnce(saved)
 		await addHours(wrapper, 'Wednesday')
@@ -406,8 +413,12 @@ describe('ProfileEvaluator week', () => {
 
 	it('keeps edits made while Save is in flight, still unsaved', async () => {
 		const wrapper = await mountPanel()
-		const details = find('lms.lms.api.get_evaluator_details')
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const details = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		)
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		let finish = (_: unknown) => {}
 		save.submit.mockReturnValueOnce(
 			new Promise((resolve) => (finish = resolve))
@@ -436,7 +447,7 @@ describe('ProfileEvaluator week', () => {
 	it('shows a server refusal inline, not as a toast', async () => {
 		const wrapper = await mountPanel()
 		find(
-			'lms.lms.api.save_evaluator_availability'
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
 		).submit.mockRejectedValueOnce({
 			messages: ['Slot Times are overlapping for some schedules.'],
 		})
@@ -480,7 +491,9 @@ describe('ProfileEvaluator week', () => {
 			const updated = day(wrapper, 'Monday').findAll('[data-testid="range"]')
 			expect(updated[1].find('[data-testid="error"]').text()).toBe(message)
 			expect(
-				find('lms.lms.api.save_evaluator_availability').submit
+				find(
+					'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+				).submit
 			).not.toHaveBeenCalled()
 		}
 	)
@@ -501,7 +514,9 @@ describe('ProfileEvaluator while loading', () => {
 
 	it('offers Retry, and no way to edit, when the week fails to load', async () => {
 		const wrapper = await mountPanel({ loaded: false })
-		const details = find('lms.lms.api.get_evaluator_details')
+		const details = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		)
 		details.error = { messages: ['Server error'] }
 		await flushPromises()
 
@@ -597,7 +612,9 @@ describe('ProfileEvaluator with no saved hours', () => {
 		await button(wrapper, 'Save')!.trigger('click')
 		await flushPromises()
 
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		expect(save.submit.mock.calls[0][0].schedule).toEqual(
 			['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].flatMap((d) =>
 				WORKDAY_HOURS.map(([start_time, end_time]) => ({
@@ -621,8 +638,12 @@ describe('ProfileEvaluator with no saved hours', () => {
 
 	it('goes back to the empty state when zero ranges are saved', async () => {
 		const wrapper = await mountPanel()
-		const details = find('lms.lms.api.get_evaluator_details')
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const details = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		)
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		save.submit.mockResolvedValueOnce({
 			...details.data,
 			slots: { ...details.data.slots, schedule: [] },
@@ -753,7 +774,9 @@ describe('ProfileEvaluator time off', () => {
 		await button(wrapper, 'Save')!.trigger('click')
 		await flushPromises()
 
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		expect(save.submit.mock.calls[0][0]).toMatchObject({
 			unavailable_from: null,
 			unavailable_to: null,
@@ -770,7 +793,9 @@ describe('ProfileEvaluator time off', () => {
 		await button(wrapper, 'Save')!.trigger('click')
 		await flushPromises()
 
-		const save = find('lms.lms.api.save_evaluator_availability')
+		const save = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+		)
 		expect(save.submit.mock.calls[0][0]).toEqual({
 			schedule: [],
 			unavailable_from: null,
@@ -1026,7 +1051,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		await button(wrapper, 'Connect')!.trigger('click')
 
 		expect(
-			find('lms.lms.api.authorize_evaluator_calendar').submit
+			find('lms.lms.evaluator_calendar.authorize_evaluator_calendar').submit
 		).toHaveBeenCalled()
 	})
 
@@ -1052,7 +1077,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 	// details, not refetched. Added on feat/evaluator-availability-redesign (no PR yet).
 	it('disconnects only after confirming, then shows the returned calendar', async () => {
 		const wrapper = await mountPanel({ calendar: CONNECTED })
-		const disconnect = find('lms.lms.api.disconnect_evaluator_calendar')
+		const disconnect = find(
+			'lms.lms.evaluator_calendar.disconnect_evaluator_calendar'
+		)
 
 		await button(wrapper, 'Disconnect')!.trigger('click')
 		expect(disconnect.submit).not.toHaveBeenCalled()
@@ -1065,7 +1092,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 
 		expect(close).toHaveBeenCalled()
 		expect(disconnect.submit).toHaveBeenCalledWith()
-		const details = find('lms.lms.api.get_evaluator_details')
+		const details = find(
+			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		)
 		const disconnected = {
 			...CONNECTED,
 			connected: false,
@@ -1097,7 +1126,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 
 	it('Disable turns the calendar off and shows the returned one', async () => {
 		const wrapper = await mountPanel({ calendar: CONNECTED })
-		const update = find('lms.lms.api.update_evaluator_calendar')
+		const update = find('lms.lms.evaluator_calendar.update_evaluator_calendar')
 		update.submit.mockResolvedValueOnce(DISABLED)
 
 		await button(wrapper, 'Disable')!.trigger('click')
@@ -1110,7 +1139,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		})
 		expect(createDialog).not.toHaveBeenCalled()
 		expect(
-			find('lms.lms.api.get_evaluator_details').reload
+			find(
+				'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			).reload
 		).not.toHaveBeenCalled()
 		expect(status(wrapper)).toBe('Disabled')
 		expect(button(wrapper, 'Enable')).toBeDefined()
@@ -1136,7 +1167,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 					push_to_google_calendar: push,
 				},
 			})
-			const update = find('lms.lms.api.update_evaluator_calendar')
+			const update = find(
+				'lms.lms.evaluator_calendar.update_evaluator_calendar'
+			)
 			update.submit.mockResolvedValue(CONNECTED)
 
 			await button(wrapper, 'Enable')!.trigger('click')
@@ -1152,7 +1185,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 
 	it('shows Connect when Enable finds the sign-in no longer works', async () => {
 		const wrapper = await mountPanel({ calendar: DISABLED })
-		find('lms.lms.api.update_evaluator_calendar').submit.mockResolvedValueOnce({
+		find(
+			'lms.lms.evaluator_calendar.update_evaluator_calendar'
+		).submit.mockResolvedValueOnce({
 			...CONNECTED,
 			connected: false,
 		})
@@ -1166,9 +1201,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 
 	it('says so when Disable fails, and keeps the calendar on', async () => {
 		const wrapper = await mountPanel({ calendar: CONNECTED })
-		find('lms.lms.api.update_evaluator_calendar').submit.mockRejectedValueOnce(
-			new Error('Google Calendar is not set up')
-		)
+		find(
+			'lms.lms.evaluator_calendar.update_evaluator_calendar'
+		).submit.mockRejectedValueOnce(new Error('Google Calendar is not set up'))
 
 		await button(wrapper, 'Disable')!.trigger('click')
 		await flushPromises()
@@ -1195,11 +1230,13 @@ describe('ProfileEvaluator Google Calendar', () => {
 			await flushPromises()
 			return wrapper
 		}
-		const update = () => find('lms.lms.api.update_evaluator_calendar')
+		const update = () =>
+			find('lms.lms.evaluator_calendar.update_evaluator_calendar')
 		const renames = () =>
 			resources.value.filter(
 				(r) =>
-					r.config.url === 'lms.lms.api.update_evaluator_calendar' &&
+					r.config.url ===
+						'lms.lms.evaluator_calendar.update_evaluator_calendar' &&
 					r.submit.mock.calls.length
 			)
 
@@ -1225,7 +1262,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		it('saves on Enter and shows the returned calendar', async () => {
 			const wrapper = await openField()
 			const rename = resources.value.filter(
-				(r) => r.config.url === 'lms.lms.api.update_evaluator_calendar'
+				(r) =>
+					r.config.url ===
+					'lms.lms.evaluator_calendar.update_evaluator_calendar'
 			)[1]
 			rename.submit.mockResolvedValueOnce(RENAMED)
 
@@ -1247,7 +1286,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		it('shows a check in place of the pencil that saves once', async () => {
 			const wrapper = await openField()
 			const rename = resources.value.filter(
-				(r) => r.config.url === 'lms.lms.api.update_evaluator_calendar'
+				(r) =>
+					r.config.url ===
+					'lms.lms.evaluator_calendar.update_evaluator_calendar'
 			)[1]
 			rename.submit.mockResolvedValueOnce(RENAMED)
 			const check = section(wrapper).find('button[aria-label="Save name"]')
@@ -1300,7 +1341,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		it('keeps the field open with the typed name when the save fails', async () => {
 			const wrapper = await openField()
 			const rename = resources.value.filter(
-				(r) => r.config.url === 'lms.lms.api.update_evaluator_calendar'
+				(r) =>
+					r.config.url ===
+					'lms.lms.evaluator_calendar.update_evaluator_calendar'
 			)[1]
 			rename.submit.mockRejectedValueOnce(
 				new Error('Another calendar already has this name.')
@@ -1319,7 +1362,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		it('disables the field while saving', async () => {
 			const wrapper = await openField()
 			const rename = resources.value.filter(
-				(r) => r.config.url === 'lms.lms.api.update_evaluator_calendar'
+				(r) =>
+					r.config.url ===
+					'lms.lms.evaluator_calendar.update_evaluator_calendar'
 			)[1]
 			rename.loading = true
 			await flushPromises()
@@ -1334,7 +1379,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		const wrapper = await mountPanel({ calendar: CONNECTED })
 		await addHours(wrapper, 'Friday')
 		const hours = timesOf(wrapper, 'Friday')
-		const update = find('lms.lms.api.update_evaluator_calendar')
+		const update = find('lms.lms.evaluator_calendar.update_evaluator_calendar')
 		update.submit.mockResolvedValueOnce(DISABLED)
 
 		expect(
@@ -1342,7 +1387,9 @@ describe('ProfileEvaluator Google Calendar', () => {
 		).toBeUndefined()
 		await button(wrapper, 'Disable')!.trigger('click')
 		await flushPromises()
-		find('lms.lms.api.disconnect_evaluator_calendar').config.onSuccess({
+		find(
+			'lms.lms.evaluator_calendar.disconnect_evaluator_calendar'
+		).config.onSuccess({
 			...DISABLED,
 			is_authorized: false,
 		})
@@ -1360,7 +1407,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		await flushPromises()
 
 		expect(writes().map((r) => r.config.url)).toEqual([
-			'lms.lms.api.save_evaluator_availability',
+			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability',
 		])
 	})
 

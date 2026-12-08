@@ -313,7 +313,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		"""The one legitimate write path: every Course Evaluator write in lms.lms.api
 		goes through ignore_permissions, so narrowing the DocPerm costs an evaluator
 		nothing."""
-		from lms.lms.api import save_evaluator_availability
+		from lms.lms.doctype.course_evaluator.course_evaluator import save_evaluator_availability
 
 		frappe.set_user(self.evaluator_a)
 		details = save_evaluator_availability(

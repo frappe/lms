@@ -200,7 +200,7 @@ export interface EvaluatorCalendar {
 	connected: boolean
 }
 
-// lms.lms.api.get_evaluator_details, also returned by save_evaluator_availability.
+// lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details, also returned by save_evaluator_availability.
 export interface EvaluatorDetails {
 	slots: Pick<
 		CourseEvaluator,

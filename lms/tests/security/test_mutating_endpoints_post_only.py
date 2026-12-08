@@ -25,8 +25,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_certification_details",
 	"lms.lms.doctype.lms_course.lms_course.get_course_to_continue",
 	"lms.lms.api.get_doc_permissions_many",
-	"lms.lms.api.get_evaluation_attempts",
-	"lms.lms.api.get_evaluator_details",
+	"lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details",
 	"lms.lms.api.get_batch_live_classes",
 	"lms.lms.api.get_lesson_completion_stats",
 	"lms.lms.user.get_member",
@@ -174,7 +173,7 @@ READ_ONLY_ENDPOINTS = (
 # Writes on GET because something outside LMS makes the request.
 GET_WRITERS = (
 	# Google's OAuth redirect lands here as a GET; the pending sign-in state guards it.
-	"lms.lms.api.google_calendar_callback",
+	"lms.lms.evaluator_calendar.google_calendar_callback",
 )
 
 # Spot checks that the derived set really holds the mutating endpoints.

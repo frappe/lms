@@ -293,7 +293,7 @@ const openInvitesSetting = () =>
 
 // Sign-in happens in this tab: Google returns to this page when it is done.
 const authorizeCalendar = createResource({
-	url: 'lms.lms.api.authorize_evaluator_calendar',
+	url: 'lms.lms.evaluator_calendar.authorize_evaluator_calendar',
 	onSuccess(data: { url?: string } | null) {
 		const href = safeUrl(data?.url)
 		if (href) window.location.href = href
@@ -304,7 +304,7 @@ const authorizeCalendar = createResource({
 }) as Resource<{ url?: string } | null>
 
 const disconnectCalendar = createResource({
-	url: 'lms.lms.api.disconnect_evaluator_calendar',
+	url: 'lms.lms.evaluator_calendar.disconnect_evaluator_calendar',
 	onSuccess(calendar: Calendar) {
 		emit('changed', calendar)
 		toast.success(__('Google Calendar disconnected'))
@@ -315,7 +315,7 @@ const disconnectCalendar = createResource({
 }) as Resource<Calendar>
 
 const updateCalendar = createResource({
-	url: 'lms.lms.api.update_evaluator_calendar',
+	url: 'lms.lms.evaluator_calendar.update_evaluator_calendar',
 }) as Resource<Calendar>
 
 const setEnabled = async (on: boolean) => {
@@ -341,7 +341,7 @@ const setEnabled = async (on: boolean) => {
 }
 
 const renameCalendar = createResource({
-	url: 'lms.lms.api.update_evaluator_calendar',
+	url: 'lms.lms.evaluator_calendar.update_evaluator_calendar',
 }) as Resource<Calendar>
 
 const renaming = ref(false)
