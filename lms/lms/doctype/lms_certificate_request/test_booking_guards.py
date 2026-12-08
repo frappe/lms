@@ -8,8 +8,10 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.api import get_evaluator_details
 from lms.lms.doctype.course_evaluator.course_evaluator import get_schedule
+from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	cancel_evaluation,
+	mark_past_evals_awaiting_result,
 	request_evaluation,
 	schedule_meeting,
 )
@@ -211,3 +213,15 @@ class TestBookingGuards(BaseTestUtils):
 				# REST and Desk: only Moderators hold a Course Evaluator DocPerm, so not even its own evaluator.
 				readable = frappe.has_permission("Course Evaluator", "read", self.evaluator, user=user)
 				self.assertEqual(readable, user == self.moderator)
+
+	def test_a_passed_ungraded_booking_awaits_its_result_until_graded(self):
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user("Administrator")
+		frappe.db.set_value("LMS Certificate Request", request, "date", add_days(nowdate(), -1))
+		mark_past_evals_awaiting_result()
+		self.assertEqual(frappe.db.get_value("LMS Certificate Request", request, "status"), "Awaiting Result")
+
+		frappe.set_user(self.evaluator)
+		grade_evaluation(request, "Fail", rating=2)
+		self.assertEqual(frappe.db.get_value("LMS Certificate Request", request, "status"), "Completed")

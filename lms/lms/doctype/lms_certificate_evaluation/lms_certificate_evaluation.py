@@ -42,6 +42,20 @@ class LMSCertificateEvaluation(Document):
 		if self.status not in ["Pending", "In Progress"] and self.rating == 0:
 			frappe.throw(_("Rating cannot be 0"))
 
+	def on_update(self):
+		"""A graded evaluation completes its booking."""
+		if self.status not in ("Pass", "Fail"):
+			return
+		booking = {
+			"member": self.member,
+			"course": self.course,
+			"batch_name": self.batch_name or ("is", "not set"),
+			"date": self.date,
+			"start_time": self.start_time,
+			"status": ("in", ("Upcoming", "Awaiting Result")),
+		}
+		frappe.db.set_value("LMS Certificate Request", booking, "status", "Completed")
+
 
 def has_website_permission(doc, ptype, user, verbose=False):
 	if Member().is_moderator or doc.member == frappe.session.user:

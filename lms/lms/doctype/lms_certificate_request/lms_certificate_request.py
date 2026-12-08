@@ -73,7 +73,7 @@ class LMSCertificateRequest(Document):
 		member: DF.Link
 		member_name: DF.Data | None
 		start_time: DF.Time
-		status: DF.Literal["Upcoming", "Completed", "Cancelled"]
+		status: DF.Literal["Upcoming", "Awaiting Result", "Completed", "Cancelled"]
 		timezone: DF.Data | None
 	# end: auto-generated types
 
@@ -305,7 +305,7 @@ class LMSCertificateRequest(Document):
 		"""The zone the stored wall clock is in, never the zone it is shown in.
 
 		date, start_time and end_time are system time: the booking checks and
-		mark_eval_as_completed compare them against now, and create_event hands
+		mark_past_evals_awaiting_result compare them against now, and create_event hands
 		Google Calendar a naive datetime. The display zone comes from the batch or
 		course at render time.
 		"""
@@ -635,18 +635,13 @@ def update_meeting_details(evaluation: dict, event: Document, calendar: str):
 	)
 
 
-def mark_eval_as_completed():
-	requests = frappe.get_all(
-		"LMS Certificate Request",
-		{
-			"status": "Upcoming",
-			"date": ["<=", getdate()],
-		},
-		["name", "end_time", "date"],
-	)
-
-	for req in requests:
-		if req.date < getdate():
-			frappe.db.set_value("LMS Certificate Request", req.name, "status", "Completed")
-		elif req.date == getdate() and get_time(req.end_time) < get_time(nowtime()):
-			frappe.db.set_value("LMS Certificate Request", req.name, "status", "Completed")
+def mark_past_evals_awaiting_result():
+	"""Hourly: a booking whose time has passed waits for its grade, which marks it Completed."""
+	request = frappe.qb.DocType("LMS Certificate Request")
+	today = getdate()
+	(
+		frappe.qb.update(request)
+		.set(request.status, "Awaiting Result")
+		.where(request.status == "Upcoming")
+		.where((request.date < today) | ((request.date == today) & (request.end_time < nowtime())))
+	).run()

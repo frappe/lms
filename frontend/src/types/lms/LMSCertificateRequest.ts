@@ -47,5 +47,5 @@ export interface LMSCertificateRequest {
 	/**	Batch Title : Data	*/
 	batch_title?: string
 	/**	Status : Select	*/
-	status?: 'Upcoming' | 'Completed' | 'Cancelled'
+	status?: 'Upcoming' | 'Awaiting Result' | 'Completed' | 'Cancelled'
 }
