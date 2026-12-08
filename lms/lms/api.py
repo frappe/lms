@@ -3453,7 +3453,7 @@ LIVE_CLASS_LIST_FIELDS = (
 )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_batch_live_classes(filters: dict) -> list[dict]:
 	"""The classes of `filters["batch_name"]` the caller may read, for the batch's Classes tab
 	and schedule. Takes `filters` because the page lists them with createListResource."""
