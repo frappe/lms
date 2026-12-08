@@ -8,23 +8,26 @@
  "engine": "InnoDB",
  "field_order": [
   "title",
-  "video_link",
+  "category",
   "tags",
   "column_break_3",
-  "instructors",
-  "people",
-  "category",
-  "status",
-  "column_break_htgn",
-  "image",
+  "video_link",
   "card_gradient",
   "icon",
+  "column_break_htgn",
+  "image",
+  "people_section",
+  "people",
+  "instructors",
+  "evaluator",
+  "status",
   "section_break_7",
   "published",
   "published_on",
   "column_break_10",
   "upcoming",
   "featured",
+  "column_break_settings",
   "disable_self_learning",
   "enforce_lesson_completion",
   "section_break_18",
@@ -47,7 +50,6 @@
   "enable_country_prices",
   "prices",
   "column_break_sflq",
-  "evaluator",
   "timezone",
   "tab_4_tab",
   "statistics_section",
@@ -81,6 +83,10 @@
   "recurrence"
  ],
  "fields": [
+  {
+   "fieldname": "column_break_settings",
+   "fieldtype": "Column Break"
+  },
   {
    "fieldname": "title",
    "fieldtype": "Data",
@@ -126,7 +132,6 @@
   },
   {
    "default": "0",
-   "description": "Students must complete each lesson before the next one becomes available. A lesson a student cannot complete (quiz attempts exhausted, or a SCORM package that never reports completion) will block every lesson after it.",
    "fieldname": "enforce_lesson_completion",
    "fieldtype": "Check",
    "label": "Enforce Lesson Completion"
@@ -160,7 +165,7 @@
    "label": "Instructors",
    "max_height": "50px",
    "options": "Course Instructor",
-   "reqd": 1
+   "hidden": 1
   },
   {
    "fieldname": "section_break_7",
@@ -322,7 +327,8 @@
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
-   "options": "Course Evaluator"
+   "options": "Course Evaluator",
+   "hidden": 1
   },
   {
    "fieldname": "card_gradient",
@@ -508,11 +514,15 @@
    "options": "Once\nYearly"
   },
   {
-   "description": "Who edits, grades and runs live classes. Editors are mirrored into Instructors, Graders into the evaluator fields.",
+   "description": "Editors edit the course. Graders evaluate and grade; learners are booked with the first Grader first.",
    "fieldname": "people",
    "fieldtype": "Table",
    "label": "People",
    "options": "LMS Role Assignment"
+  },
+  {
+   "fieldname": "people_section",
+   "fieldtype": "Section Break"
   }
  ],
  "is_published_field": "published",
@@ -531,7 +541,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-04 21:00:00.000000",
+ "modified": "2026-12-08 22:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",
