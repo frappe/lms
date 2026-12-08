@@ -13,6 +13,11 @@ vi.mock('@/utils', () => ({
 	enablePlyr: () => {},
 }))
 
+// The editor waits for embed settings before it is created.
+vi.mock('@/utils/embeds/config', () => ({
+	loadEmbedConfig: () => Promise.resolve(),
+}))
+
 declare global {
 	interface Window {
 		__: (text: string) => string

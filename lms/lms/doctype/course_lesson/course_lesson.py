@@ -20,6 +20,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
 )
+from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
@@ -67,7 +68,15 @@ class CourseLesson(Document):
 	def validate(self):
 		self.content = sanitize_editorjs(self.content)
 		self.instructor_content = sanitize_editorjs(self.instructor_content)
+		self.validate_embeds()
 		self.sync_lesson_assessments()
+
+	def validate_embeds(self):
+		rejected = get_rejected_embeds(self)
+		if rejected:
+			frappe.throw(
+				_("These embeds are turned off or not from a trusted site: {0}").format(", ".join(rejected))
+			)
 
 	def sync_lesson_assessments(self):
 		"""Rebuild this lesson's placement rows from its own content, never hand-edited.
@@ -776,7 +785,6 @@ def video_holds_completion(lesson: str) -> bool:
 
 
 VIDEO_FILE_TYPES = {"mp4", "webm", "ogg", "mov"}
-VIDEO_EMBED_SERVICES = {"youtube", "vimeo", "cloudflareStream", "bunnyStream"}
 
 
 def lesson_has_video(lesson: str) -> bool:
@@ -785,15 +793,16 @@ def lesson_has_video(lesson: str) -> bool:
 	if details.youtube:
 		return True
 	if details.content:
-		return any(_is_video_block(block) for block in get_editorjs_blocks(details.content))
+		config = get_embed_config()
+		return any(_is_video_block(block, config) for block in get_editorjs_blocks(details.content))
 	return any(name in ("YouTubeVideo", "Video") for name, _value in find_macros(details.body or ""))
 
 
-def _is_video_block(block: dict) -> bool:
+def _is_video_block(block: dict, config: dict) -> bool:
 	data = block.get("data") or {}
 	if block.get("type") == "upload":
 		return (data.get("file_type") or "").lower() in VIDEO_FILE_TYPES
-	return block.get("type") == "embed" and data.get("service") in VIDEO_EMBED_SERVICES
+	return is_tracked_video_block(block, config)
 
 
 def is_lesson_locked_for(course: str, lesson: str, member: str) -> bool:

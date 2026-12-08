@@ -25,6 +25,7 @@ vi.mock('@framework/ui/telemetry/index', () => ({}))
 vi.mock('@framework/ui/components/Onboarding/index', () => ({}))
 
 import { settingsTree } from '@/components/Settings/settings'
+import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lessonEmbeds'
 import { NEW_RECORD, useSettingsSource } from '@/composables/useSettingsSource'
 import type {
 	CheckboxOption,
@@ -83,6 +84,15 @@ describe('the settings tree', () => {
 			.map((item) => item.slug)
 
 		expect(undeclared).toEqual([])
+	})
+
+	it('lists Lesson embeds under Integrations for embed managers only', () => {
+		const integrations = settingsTree.find(
+			(group) => group.label === 'Integrations'
+		)!
+		const item = integrations.items.find((row) => row.slug === 'lesson-embeds')
+
+		expect(item?.condition).toBe(canManageLessonEmbeds)
 	})
 
 	// Regression: currency picker 403 for LMS roles (#3023, fixed in #3038).
