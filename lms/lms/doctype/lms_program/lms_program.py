@@ -281,6 +281,7 @@ class ProgramDetails(TypedDict):
 	courses: list[dict]
 
 
+# v17: learners may list and read programs through REST again once user IDs are not emails.
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_programs() -> Programs:
