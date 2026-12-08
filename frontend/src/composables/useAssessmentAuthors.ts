@@ -15,7 +15,7 @@ export function useAssessmentAuthors(
 	name: MaybeRefOrGetter<string | null>
 ): AssessmentAuthorsResource {
 	const resource = createResource<AssessmentAuthorsInfo>({
-		url: 'lms.lms.api.get_assessment_authors',
+		url: 'lms.lms.access.assessment.get_assessment_authors',
 		method: 'GET',
 		makeParams: () => ({ doctype, name: toValue(name) }),
 	})

@@ -61,7 +61,7 @@ async function openDialog() {
 		global,
 	})
 	await wrapper.get('[data-testid="assessment-share"]').trigger('click')
-	resources['lms.lms.api.get_assessment_access'].data = ACCESS
+	resources['lms.lms.access.assessment.get_assessment_access'].data = ACCESS
 	await flushPromises()
 	return wrapper
 }
@@ -71,7 +71,7 @@ describe('AssessmentShare', () => {
 		const wrapper = await openDialog()
 		await wrapper.get('[aria-label="Remove Ben"]').trigger('click')
 		expect(
-			resources['lms.lms.api.set_assessment_access'].submit
+			resources['lms.lms.access.assessment.set_assessment_access'].submit
 		).toHaveBeenCalledWith({
 			doctype: 'LMS Quiz',
 			name: 'quiz-1',
@@ -86,7 +86,7 @@ describe('AssessmentShare', () => {
 			.get('[data-testid="assessment-general-access"]')
 			.setValue('All staff')
 		expect(
-			resources['lms.lms.api.set_assessment_access'].submit
+			resources['lms.lms.access.assessment.set_assessment_access'].submit
 		).toHaveBeenCalledWith(
 			expect.objectContaining({
 				general_access: 'All staff',
@@ -104,7 +104,7 @@ describe('AssessmentShare', () => {
 			global,
 		})
 		await wrapper.get('[data-testid="assessment-share"]').trigger('click')
-		resources['lms.lms.api.get_assessment_access'].data = {
+		resources['lms.lms.access.assessment.get_assessment_access'].data = {
 			...ACCESS,
 			can_share: false,
 		}

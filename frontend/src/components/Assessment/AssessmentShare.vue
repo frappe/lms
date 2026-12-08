@@ -129,12 +129,12 @@ const open = ref(false)
 const query = ref('')
 
 const access = createResource<AssessmentAccess>({
-	url: 'lms.lms.api.get_assessment_access',
+	url: 'lms.lms.access.assessment.get_assessment_access',
 	method: 'GET',
 	makeParams: () => ({ doctype: props.doctype, name: props.name }),
 })
 const update = createResource<AssessmentAccess>({
-	url: 'lms.lms.api.set_assessment_access',
+	url: 'lms.lms.access.assessment.set_assessment_access',
 	method: 'POST',
 	onSuccess: (data: AssessmentAccess) => access.setData(data),
 	onError: (error: unknown) => toast.error(resourceErrorMessage(error)),

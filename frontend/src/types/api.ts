@@ -225,7 +225,7 @@ export interface AssessmentAuthor {
 	user_image: string | null
 }
 
-/** Response of lms.lms.api.get_assessment_authors. */
+/** Response of lms.lms.access.assessment.get_assessment_authors. */
 export interface AssessmentAuthorsInfo {
 	authors: AssessmentAuthor[]
 	can_edit: boolean
@@ -240,7 +240,7 @@ export interface SharedPerson {
 	access: ShareAccessLevel
 }
 
-/** Response of lms.lms.api.get_assessment_access and set_assessment_access. */
+/** Response of lms.lms.access.assessment.get_assessment_access and set_assessment_access. */
 export interface AssessmentAccess {
 	general_access: 'Restricted' | 'All staff'
 	people: SharedPerson[]

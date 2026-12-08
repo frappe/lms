@@ -1,19 +1,28 @@
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
-"""Who may read, administer and author LMS Quiz, LMS Assignment and LMS Programming Exercise."""
+"""Who may read, administer and author LMS Quiz, LMS Assignment and LMS Programming Exercise,
+and the endpoints that show and change their authors and shares."""
 
 import frappe
 import frappe.share
+from frappe import _
 from frappe.query_builder import Bracket
 from pypika import functions as fn
 from pypika.terms import LiteralValue
 
-from lms.lms.access.authored import is_content_author, role_parents
+from lms.lms.access.authored import is_content_author, role_parents, stored_authors
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
-from lms.lms.access.sharing import ALL_STAFF, is_open_to_staff, shared_names
+from lms.lms.access.sharing import (
+	ALL_STAFF,
+	AssessmentAccess,
+	get_access,
+	is_open_to_staff,
+	set_access,
+	shared_names,
+)
 from lms.lms.people import GRADER
 from lms.lms.roles import Member
 
@@ -570,3 +579,49 @@ def _batch_condition(doctype: str, assessment, user: str, *, include_members: bo
 		.where((la.assessment_type == LiteralValue(frappe.db.escape(doctype))) & reach)
 	)
 	return assessment.name.isin(subquery)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_assessment_authors(doctype: str, name: str) -> dict:
+	"""The authors of one assessment with their names and avatars, and whether the
+	caller may change them. Staff reach only: an enrolled learner gets nothing."""
+	if not isinstance(doctype, str) or doctype not in ASSESSMENT_DOCTYPES:
+		frappe.throw(_("Invalid assessment type"))
+	if not isinstance(name, str) or not name:
+		frappe.throw(_("Invalid assessment"))
+	if not can_administer_assessment(doctype, name):
+		frappe.throw(_("You do not have permission to view this assessment"), frappe.PermissionError)
+
+	authors = stored_authors(doctype, name) or [frappe.db.get_value(doctype, name, "owner")]
+	return {"authors": _author_rows(authors), "can_edit": can_author_assessment(doctype, name)}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_assessment_access(doctype: str, name: str) -> AssessmentAccess:
+	"""Who an assessment is shared with, by username, for anyone who may read it."""
+	_check_assessment_doctype(doctype)
+	frappe.has_permission(doctype, "read", doc=name, throw=True)
+	return get_access(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_assessment_access(doctype: str, name: str, general_access: str, people: list) -> AssessmentAccess:
+	"""Set an assessment's general access and replace its shares; for its authors,
+	editors and Moderators. `people` holds `{username, access: "read" | "write"}`."""
+	_check_assessment_doctype(doctype)
+	return set_access(doctype, name, general_access, people)
+
+
+def _check_assessment_doctype(doctype: str) -> None:
+	if doctype not in ASSESSMENT_DOCTYPES:
+		frappe.throw(_("Invalid assessment type"))
+
+
+def _author_rows(authors: list[str]) -> list[dict]:
+	"""Read through get_all so a reviewer needs no User read."""
+	fields = ["name", "full_name", "user_image"]
+	users = {user.name: user for user in frappe.get_all("User", {"name": ("in", authors)}, fields)}
+	return [
+		users.get(author) or {"name": author, "full_name": author, "user_image": None} for author in authors
+	]

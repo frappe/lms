@@ -4,7 +4,7 @@
 import frappe
 import frappe.share
 
-from lms.lms.api import get_assessment_access, set_assessment_access
+from lms.lms.access.assessment import get_assessment_access, set_assessment_access
 from lms.lms.doctype.lms_quiz.lms_quiz import get_question_bank
 from lms.lms.test_helpers import BaseTestUtils
 

@@ -4,8 +4,8 @@
 import frappe
 import frappe.client
 
+from lms.lms.access.assessment import get_assessment_authors
 from lms.lms.access.authored import stored_authors
-from lms.lms.api import get_assessment_authors
 from lms.lms.test_helpers import BaseTestUtils
 
 

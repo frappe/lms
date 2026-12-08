@@ -19,11 +19,8 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_administer_assessment, can_author_assessment
-from lms.lms.access.authored import stored_authors
 from lms.lms.access.batch import can_instruct_batch
 from lms.lms.access.course import can_author_course
-from lms.lms.access.sharing import AssessmentAccess, get_access, set_access
 from lms.lms.course_import_export import (
 	export_course_zip,
 	get_uploaded_zip_path,
@@ -228,52 +225,6 @@ def search_users_by_role(
 			"user_image": r.user_image,
 		}
 		for r in results
-	]
-
-
-@frappe.whitelist(methods=["GET"])
-def get_assessment_authors(doctype: str, name: str) -> dict:
-	"""The authors of one assessment with their names and avatars, and whether the
-	caller may change them. Staff reach only: an enrolled learner gets nothing."""
-	if not isinstance(doctype, str) or doctype not in ASSESSMENT_DOCTYPES:
-		frappe.throw(_("Invalid assessment type"))
-	if not isinstance(name, str) or not name:
-		frappe.throw(_("Invalid assessment"))
-	if not can_administer_assessment(doctype, name):
-		frappe.throw(_("You do not have permission to view this assessment"), frappe.PermissionError)
-
-	authors = stored_authors(doctype, name) or [frappe.db.get_value(doctype, name, "owner")]
-	return {"authors": _author_rows(authors), "can_edit": can_author_assessment(doctype, name)}
-
-
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_assessment_access(doctype: str, name: str) -> AssessmentAccess:
-	"""Who an assessment is shared with, by username, for anyone who may read it."""
-	_check_assessment_doctype(doctype)
-	frappe.has_permission(doctype, "read", doc=name, throw=True)
-	return get_access(doctype, name)
-
-
-@frappe.whitelist(methods=["POST"])
-def set_assessment_access(doctype: str, name: str, general_access: str, people: list) -> AssessmentAccess:
-	"""Set an assessment's general access and replace its shares; for its authors,
-	editors and Moderators. `people` holds `{username, access: "read" | "write"}`."""
-	_check_assessment_doctype(doctype)
-	return set_access(doctype, name, general_access, people)
-
-
-def _check_assessment_doctype(doctype: str) -> None:
-	if doctype not in ASSESSMENT_DOCTYPES:
-		frappe.throw(_("Invalid assessment type"))
-
-
-def _author_rows(authors: list[str]) -> list[dict]:
-	"""Read through get_all so a reviewer needs no User read."""
-	fields = ["name", "full_name", "user_image"]
-	users = {user.name: user for user in frappe.get_all("User", {"name": ("in", authors)}, fields)}
-	return [
-		users.get(author) or {"name": author, "full_name": author, "user_image": None} for author in authors
 	]
 
 
