@@ -223,7 +223,12 @@ class AuthoredContentChildRowActors(BaseTestUtils):
 				"LMS Program Member",
 				"LMS Program",
 				"program_members",
-				{"member": self.bystander.name},
+				# The seed is inserted directly and needs `member`; an author's save drops it
+				# (Moderator-only) and resolves `member_username` instead.
+				{
+					"member": self.bystander.name,
+					"member_username": frappe.db.get_value("User", self.bystander.name, "username"),
+				},
 				self._program(self.author.name, "Source Member Program"),
 				self._program(self.bystander.name, "Destination Member Program"),
 			),

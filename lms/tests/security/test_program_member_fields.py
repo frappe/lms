@@ -51,9 +51,9 @@ class TestProgramMemberFields(BaseTestUtils):
 		self.assertIsNone(doc.program_members[0].get("member"))
 
 	def test_staff_read_the_members(self):
-		for user in (self.moderator, self.creator):
-			with self.subTest(user=user):
-				self.assertEqual(self._members_seen_by(user), [(self.member, "Me Mber")])
+		"""Course Creators see who is in the program, but only Moderators read the user ID."""
+		self.assertEqual(self._members_seen_by(self.moderator), [(self.member, "Me Mber")])
+		self.assertEqual(self._members_seen_by(self.creator), [(None, "Me Mber")])
 
 	def test_the_program_page_still_works_for_a_learner(self):
 		frappe.set_user(self.learner)
