@@ -46,8 +46,21 @@ class TestSessionSync(BaseTestUtils):
 			patch.object(frappe.cache, "get_value", return_value=None),
 			patch.object(openings, "_unused_session", return_value="left-session") as unused,
 		):
-			self.assertEqual(openings.take("enrollment-x", "lesson-x", "agent", "Title", []), "left-session")
-		unused.assert_called_once_with("agent", "Title", [])
+			taken = openings.take("enrollment-x", "lesson-x", "agent", "Title", lambda: "BRIEF")
+		self.assertEqual(taken, "left-session")
+		unused.assert_called_once_with("agent", "Title", "BRIEF")
+
+	# Guards a slow Start: a brief searches the course material once per key idea.
+	def test_start_builds_no_brief_when_the_session_waits(self):
+		brief = MagicMock()
+		with (
+			patch.object(frappe.cache, "get_value", return_value="waiting-session"),
+			patch.object(frappe.cache, "delete_value"),
+			patch.object(openings, "_waiting", return_value=True),
+		):
+			taken = openings.take("enrollment-x", "lesson-x", "agent", "Title", brief)
+		self.assertEqual(taken, "waiting-session")
+		brief.assert_not_called()
 
 	# Guards Start taking a session that carries another lesson's brief, or one from before a reset.
 	def test_only_a_session_with_this_brief_is_taken(self):

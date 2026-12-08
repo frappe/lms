@@ -42,16 +42,17 @@ def waiting(assignment: str, index: int) -> str | None:
 	return name if _waiting(name) else None
 
 
-def take(assignment: str, index: int, agent: str, title: str, brief: str) -> str | None:
-	"""The waiting session, once: a second Start opens a new conversation. `brief` is the one this
-	step would send now, so a session opened for another course, or before a reset, is not taken.
+def take(assignment: str, index: int, agent: str, title: str, brief: Callable[[], str]) -> str | None:
+	"""The waiting session, once: a second Start opens a new conversation. `brief` gives the one
+	this step would send now, so a session opened for another course, or before a reset, is not
+	taken. It is built only when the cache missed: a brief searches the course material.
 	Call it before the request writes anything: a sync's retry rolls the transaction back."""
 	key = _key(assignment, index)
 	name = frappe.cache.get_value(key)
 	frappe.cache.delete_value(key)
 	if _waiting(name):
 		return name
-	if name := _unused_session(agent, title, brief):
+	if name := _unused_session(agent, title, brief()):
 		frappe.logger("lms").info(f"opening for {assignment} missed the cache; reused {name}")
 	return name
 

@@ -203,7 +203,7 @@ def start_teaching(lesson: str) -> str:
 	enrollment = get_enrollment(course)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	session = (
-		openings.take(enrollment.name, lesson, setup.TUTOR, title, _tutor_brief(enrollment, lesson))
+		openings.take(enrollment.name, lesson, setup.TUTOR, title, lambda: _tutor_brief(enrollment, lesson))
 		or _open_tutor(enrollment, lesson, data).name
 	)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
@@ -225,7 +225,9 @@ def start_roleplay(lesson: str) -> str:
 	enrollment = get_enrollment(course)
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	session = (
-		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, _roleplay_brief(enrollment, data))
+		openings.take(
+			enrollment.name, lesson, setup.ROLE_PLAY, title, lambda: _roleplay_brief(enrollment, data)
+		)
 		or _open_roleplay(enrollment, lesson, data).name
 	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
