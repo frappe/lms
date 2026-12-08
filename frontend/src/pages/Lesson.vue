@@ -749,10 +749,16 @@ onMounted(() => {
 	}
 	document.addEventListener('fullscreenchange', attachFullscreenEvent)
 	socket.on('update_lesson_progress', onLessonProgress)
+	// The page follows results, not the sidebar: on a phone the sidebar's sheet is closed.
+	stopFollowingResults = endSteps.followResults(
+		socket,
+		() => isAICourse.value && Boolean(user.data?.name)
+	)
 	stopListeningForMarkedLessons = onLessonProgressMarked(onLessonMarked)
 })
 
 let stopListeningForMarkedLessons: (() => void) | undefined
+let stopFollowingResults: (() => void) | undefined
 
 // A quiz or an assignment marks its lesson through markLessonProgress(), so
 // this unlocks the next lesson even where realtime is unavailable.
@@ -795,6 +801,7 @@ onBeforeUnmount(() => {
 	// Without this the handler outlives the page, and every revisit adds another
 	// one — so a single progress event fires one outline reload per past visit.
 	socket.off('update_lesson_progress', onLessonProgress)
+	stopFollowingResults?.()
 	stopListeningForMarkedLessons?.()
 	if (collapsedByLesson) sidebarStore.isSidebarCollapsed = false
 	releaseLessonCompletion()

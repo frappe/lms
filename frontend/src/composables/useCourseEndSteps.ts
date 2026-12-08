@@ -1,5 +1,7 @@
 import { call } from 'frappe-ui'
+import type { Socket } from 'socket.io-client'
 import { computed, reactive } from 'vue'
+import { onLessonProgressMarked } from '@/utils/markLessonProgress'
 
 /** What `my_course_summary` says about the steps that close an AI course. */
 export interface CourseEndSummary {
@@ -57,6 +59,25 @@ export function useCourseEndSteps(course: () => string) {
 		await load()
 	}
 
+	/**
+	 * Reload when a quiz is taken again or a role-play is graded: the score changes then, and the
+	 * progress does not. Returns how to stop.
+	 */
+	const followResults = (
+		socket: Socket | null | undefined,
+		when: () => boolean = () => true
+	): (() => void) => {
+		const onResult = (result: { course: string }) => {
+			if (result.course === course() && when()) load()
+		}
+		const stopMarked = onLessonProgressMarked(onResult)
+		socket?.on('lms_lesson_graded', onResult)
+		return () => {
+			stopMarked()
+			socket?.off('lms_lesson_graded', onResult)
+		}
+	}
+
 	const lessonsDone = computed(() => !!summary.value?.requirements.lessons)
 	const needsAcknowledgement = computed(
 		() =>
@@ -87,6 +108,7 @@ export function useCourseEndSteps(course: () => string) {
 		error,
 		load,
 		acknowledge,
+		followResults,
 		lessonsDone,
 		needsAcknowledgement,
 		needsSignOff,

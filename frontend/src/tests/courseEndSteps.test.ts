@@ -33,11 +33,7 @@ const summary = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 })
 
-const mountSteps = async (
-	course: string,
-	state: Record<string, unknown>,
-	socket: unknown = null
-) => {
+const mountSteps = async (course: string, state: Record<string, unknown>) => {
 	call.mockImplementation((method?: string) => {
 		if (typeof method !== 'string') return Promise.resolve(null)
 		if (method.endsWith('my_course_summary')) return Promise.resolve(state.current)
@@ -50,7 +46,7 @@ const mountSteps = async (
 	const wrapper = mount(CourseEndSteps, {
 		props: { courseName: course, progress: 50 },
 		global: {
-			provide: { $user: { data: { name: 'learner@example.com' } }, $socket: socket },
+			provide: { $user: { data: { name: 'learner@example.com' } } },
 			mocks: { __: (globalThis as any).__ },
 		},
 	})
@@ -136,6 +132,8 @@ describe('course end steps', () => {
 	it('shows the new score after a quiz is taken again', async () => {
 		const state = { current: short(60) }
 		const wrapper = await mountSteps('fire-e', state)
+		// The lesson page follows results; the sidebar's sheet is closed on a phone.
+		const stop = useCourseEndSteps(() => 'fire-e').followResults(null)
 		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain('You have 60%')
 
 		state.current = short(90)
@@ -144,6 +142,7 @@ describe('course end steps', () => {
 		await flushPromises()
 
 		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+		stop()
 	})
 
 	it('shows the new score after a role-play is graded', async () => {
@@ -153,7 +152,8 @@ describe('course end steps', () => {
 			off: vi.fn(),
 		}
 		const state = { current: short(60) }
-		const wrapper = await mountSteps('fire-f', state, socket)
+		const wrapper = await mountSteps('fire-f', state)
+		const stop = useCourseEndSteps(() => 'fire-f').followResults(socket as never)
 
 		state.current = short(90)
 		handlers.lms_lesson_graded({ course: 'another-course' })
@@ -163,6 +163,9 @@ describe('course end steps', () => {
 		handlers.lms_lesson_graded({ course: 'fire-f' })
 		await flushPromises()
 		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+
+		stop()
+		expect(socket.off).toHaveBeenCalledWith('lms_lesson_graded', expect.any(Function))
 	})
 
 	// Guards "1 step left" for a learner under the pass mark: confirming did not complete the course.
