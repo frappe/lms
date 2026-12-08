@@ -20,7 +20,6 @@
  "complexity:lms/www/_lms.py:get_meta_from_document": 1,
  "length:lms/lms/ai/course_learning.py": 1,
  "length:lms/lms/ai/tools.py": 1,
- "length:lms/lms/api.py": 1,
  "length:lms/lms/course_import_export.py": 1,
  "length:lms/lms/dashboard/batch.py": 1,
  "length:lms/lms/dashboard/course.py": 1,

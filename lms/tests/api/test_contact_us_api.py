@@ -7,7 +7,7 @@ from unittest.mock import patch
 import frappe
 from frappe.email.email_body import replace_filename_with_cid
 
-from lms.lms.api import send_contact_us_email
+from lms.lms.doctype.lms_settings.lms_settings import send_contact_us_email
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import attach_file_to_doc, has_message, prepare_inline_images
 

@@ -102,10 +102,13 @@ describe('ContactUsEmail', () => {
 	it('sends through the LMS endpoint and names no recipient', async () => {
 		await fillAndSend()
 		expect(callMock).toHaveBeenCalledTimes(1)
-		expect(callMock).toHaveBeenCalledWith('lms.lms.api.send_contact_us_email', {
-			subject: 'Broken video',
-			content: MESSAGE,
-		})
+		expect(callMock).toHaveBeenCalledWith(
+			'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email',
+			{
+				subject: 'Broken video',
+				content: MESSAGE,
+			}
+		)
 	})
 
 	it('closes and clears the form once the mail is away', async () => {

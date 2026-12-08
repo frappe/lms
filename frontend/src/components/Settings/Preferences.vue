@@ -195,13 +195,13 @@ const controlKey = reactive<Record<SystemField, number>>({
 })
 
 const preferences = createResource({
-	url: 'lms.lms.api.get_system_preferences',
+	url: 'lms.lms.doctype.lms_settings.lms_settings.get_system_preferences',
 	method: 'GET',
 	auto: true,
 })
 
 const savePreferences = createResource({
-	url: 'lms.lms.api.set_system_preferences',
+	url: 'lms.lms.doctype.lms_settings.lms_settings.set_system_preferences',
 })
 // The permission AND the answer. get_system_preferences only starts
 // fetching on mount, but the panel renders as soon as LMS Settings has a

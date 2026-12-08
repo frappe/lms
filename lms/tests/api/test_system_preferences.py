@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.api import get_system_preferences, set_system_preferences
+from lms.lms.doctype.lms_settings.lms_settings import get_system_preferences, set_system_preferences
 from lms.lms.test_helpers import BaseTestUtils
 
 

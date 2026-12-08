@@ -54,7 +54,7 @@ const message = ref('')
    itself. Its upload is private, and a /private/files/ URL in an email is
    served to nobody. */
 const contactUsEmail = createResource({
-	url: 'lms.lms.api.send_contact_us_email',
+	url: 'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email',
 })
 
 const sendMail = (close: Function) => {

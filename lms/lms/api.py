@@ -11,17 +11,11 @@ import frappe
 from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
-from frappe.email.email_body import get_message_id
 from frappe.query_builder.functions import Cast_
-from frappe.rate_limiter import rate_limit
 from frappe.utils import (
 	cint,
 	flt,
-	get_email_address,
 	get_files_path,
-	get_formatted_email,
-	get_fullname,
-	get_string_between,
 )
 from pypika import functions as fn
 
@@ -44,10 +38,7 @@ from lms.lms.roles import (
 	Role,
 )
 from lms.lms.utils import (
-	attach_file_to_doc,
 	get_field_meta,
-	has_message,
-	prepare_inline_images,
 	require_existing,
 )
 
@@ -216,67 +207,6 @@ def delete_batch(batch: str) -> None:
 	require_existing("LMS Batch", batch)
 	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
-@rate_limit(limit=10, seconds=60 * 60)
-def send_contact_us_email(subject: str, content: str) -> str:
-	"""Email the address configured in LMS Settings, images and all.
-
-	The recipient is read here rather than taken from the request, which is what
-	the browser's old call to frappe.core.doctype.communication.email.make did.
-	"""
-	if not isinstance(subject, str) or not isinstance(content, str):
-		frappe.throw(_("Subject and message must both be text."))
-
-	if not subject.strip():
-		frappe.throw(_("Please add a subject."))
-
-	if not has_message(content):
-		frappe.throw(_("Please write a message."))
-
-	recipient = frappe.db.get_single_value("LMS Settings", "contact_us_email")
-	if not recipient:
-		frappe.throw(_("This site has no contact address. Ask a moderator to set one in LMS Settings."))
-
-	subject = subject.strip()
-	message_id = get_string_between("<", get_message_id(), ">")
-	# Every field that decides where this goes is set here, not accepted from the request.
-	# nosemgrep: lms-unjustified-ignore-permissions - a student holds no create permission on Communication
-	communication = frappe.get_doc(
-		{
-			"doctype": "Communication",
-			"communication_type": "Communication",
-			"communication_medium": "Email",
-			"subject": subject,
-			"content": content,
-			"sender": get_email_address(),
-			"sender_full_name": get_fullname(frappe.session.user),
-			"recipients": recipient,
-			"sent_or_received": "Sent",
-			# Without it a reply cannot be threaded back to this record.
-			"message_id": message_id,
-		}
-	).insert(ignore_permissions=True)
-
-	# Built from the stored copy, which Communication sanitizes on save, rather
-	# than from the request. The record keeps its `src` URLs, so it still
-	# renders in Desk once the files below are attached to it; only the outgoing
-	# message carries `embed`. Same split as Helpdesk's HD Ticket.
-	body, inline_images = prepare_inline_images(communication.content)
-	for image in inline_images:
-		attach_file_to_doc(image["filename"], "Communication", communication.name)
-
-	frappe.sendmail(
-		recipients=[recipient],
-		sender=get_formatted_email(frappe.session.user),
-		subject=subject,
-		content=body,
-		inline_images=inline_images,
-		communication=communication.name,
-		message_id=message_id,
-	)
-	return communication.name
 
 
 @frappe.whitelist(methods=["POST"])
@@ -606,35 +536,3 @@ def delete_category(category: str):
 
 	frappe.delete_doc("LMS Category", category)
 	return unlinked
-
-
-@frappe.whitelist(methods=["GET"])
-def get_system_preferences() -> dict:
-	"""The site language, time zone and the time zones to choose from."""
-	from frappe.core.doctype.user.user import get_timezones
-
-	return {
-		"language": frappe.db.get_single_value("System Settings", "language"),
-		"time_zone": frappe.db.get_single_value("System Settings", "time_zone"),
-		"timezones": get_timezones().get("timezones", []),
-	}
-
-
-@frappe.whitelist(methods=["POST"])
-def set_system_preferences(language: str | None = None, time_zone: str | None = None) -> None:
-	"""Set the site language and time zone, for System Managers."""
-	from frappe.core.doctype.user.user import get_timezones
-
-	frappe.only_for("System Manager")
-
-	if language:
-		if not frappe.db.exists("Language", language):
-			frappe.throw(_("{0} is not a valid language").format(language))
-		frappe.db.set_single_value("System Settings", "language", language)
-
-	if time_zone:
-		if time_zone not in get_timezones().get("timezones", []):
-			frappe.throw(_("{0} is not a valid timezone").format(time_zone))
-		frappe.db.set_single_value("System Settings", "time_zone", time_zone)
-
-	frappe.clear_cache()
