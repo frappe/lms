@@ -95,10 +95,12 @@ class TestDemoData(BaseTestUtils):
 		self.assertFalse(frappe.db.exists("LMS Course", course))
 		self.assertFalse(frappe.db.exists("LMS Batch", batch))
 		self.assertFalse(frappe.db.exists("LMS Quiz", {"name": ["in", quizzes]}))
-		self.assertFalse(frappe.db.exists("User", phishing.LEARNERS[0]["email"]))
+		self.assertFalse(frappe.db.exists("User", {"email": phishing.LEARNERS[0]["email"]}))
 		self.assertTrue(frappe.db.exists("User", self.admin.name))
 		self.assertTrue(frappe.db.exists("User", self.real_user.name))
 		self.assertIsNone(demo_course())
+		# A real batch made later with the demo's title would get the same name.
+		self.assertIsNone(demo_batch())
 
 	def _real_batch_with_the_demo_title(self):
 		instructor = self._create_user(

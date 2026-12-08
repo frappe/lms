@@ -171,3 +171,4 @@ execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconci
 lms.patches.v2_0.revoke_learner_docperms
 lms.patches.v2_0.remove_job_application_shares
 lms.patches.v2_0.remove_learner_shares
+lms.patches.v2_0.forget_cleared_demo_batch
