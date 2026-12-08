@@ -2574,45 +2574,50 @@ def get_country_code():
 	return
 
 
+def is_quiz_staff(quiz: str, student_view: bool = False) -> bool:
+	"""Whether the caller works on this quiz (author, its course's or batch's staff, Moderator)
+	and is not viewing it as a student. Staff see every question and the answer key."""
+	from lms.lms.access.assessment import can_administer_assessment
+
+	return not student_view and can_administer_assessment("LMS Quiz", quiz)
+
+
 def can_view_quiz_answers(quiz: str, show_answers=None, student_view: bool = False) -> bool:
-	"""Whether the caller is entitled to a quiz's answer-key material.
-
-	An explanation is written per option and authors normally write one only on
-	the correct option, so shipping explanations with the question ships the
-	answer. They go out to privileged users, to a learner who has already
-	submitted (the attempt is spent), and for a quiz that reveals answers as the
-	learner goes: `Quiz.vue` renders the explanation out of this same payload
-	right after `check_answer` and never refetches, so withholding them there
-	would silently kill the feedback the setting exists for.
-	"""
-	if not student_view and PRIVILEGED_ROLES & set(frappe.get_roles()):
-		return True
-
-	if show_answers:
-		return True
-
-	return bool(frappe.db.exists("LMS Quiz Submission", {"quiz": quiz, "member": frappe.session.user}))
+	"""Whether the caller may receive explanations, the quiz's answer key: its staff, and
+	learners of a quiz that shows answers, one checked question at a time (check_answer)."""
+	return bool(show_answers) or is_quiz_staff(quiz, student_view)
 
 
-@frappe.whitelist()
-def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
-	"""Return the quiz doc plus every question's details in a single round trip.
-
-	When scheduling blocks the quiz for a non-privileged user, question content
-	is withheld so learners cannot inspect it before the window opens (or after
-	it ends). Metadata including ``schedule_block_reason`` is still returned so
-	the UI can show the availability message.
-	"""
-	from lms.lms.access.assessment import can_access_quiz
+def get_questions_by_name(names: list[str], *, explanations: bool = False) -> dict[str, dict]:
+	"""What a quiz shows of these LMS Questions: prompt, type and options, never which
+	option is correct. Explanations only when asked for. Private media goes through
+	serve_question_resource. Callers check access to the quiz first."""
 	from lms.lms.doctype.lms_question.lms_question import (
 		QUESTION_EXPLANATION_FIELDS,
 		QUESTION_OPTION_FIELDS,
 	)
+
+	if not names:
+		return {}
+	fields = ["name", "question", "type", "multiple", *QUESTION_OPTION_FIELDS]
+	if explanations:
+		fields += QUESTION_EXPLANATION_FIELDS
+	# nosemgrep: lms-unjustified-ignore-permissions - callers check access to the quiz; no correctness field is read
+	rows = frappe.get_all(
+		"LMS Question", filters=[["name", "in", names]], fields=fields, ignore_permissions=True
+	)
+	return {row["name"]: _rewrite_question_private_media(row) for row in rows}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
+	"""A quiz the caller may open. Its staff get every question with the answer key;
+	learners get the questions with their attempt (start_quiz_attempt), so here only
+	the question rows' type and marks. Outside the schedule no question is returned."""
+	from lms.lms.access.assessment import can_access_quiz
 	from lms.lms.schedule_utils import enrich_schedule_payload
 	from lms.lms.student_view import MODES
-
-	if not isinstance(quiz, str):
-		frappe.throw(_("Quiz must be a string."))
 
 	if not can_access_quiz(quiz):
 		frappe.logger("lms.security").warning(
@@ -2621,52 +2626,29 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
 	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict()))
-	reason = quiz_doc.get("schedule_block_reason")
-
-	# Student view only drops the privileged-role bypasses, so it needs no author check.
-	student_view = student_view in MODES
-	privileged = not student_view and bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
-	withhold_questions = bool(reason) and not privileged
-
-	questions_by_name = {}
-	if withhold_questions:
-		# Child rows only hold question names / marks; clearing them plus the
-		# detail map keeps prompt/options out of the response entirely.
+	staff = is_quiz_staff(quiz, student_view in MODES)
+	rows = quiz_doc.get("questions") or []
+	if quiz_doc.get("schedule_block_reason") and not staff:
 		quiz_doc["questions"] = []
-	else:
-		question_names = [
-			row.get("question") for row in quiz_doc.get("questions") or [] if row.get("question")
+		return {"quiz": quiz_doc, "questions_by_name": {}}
+	if not staff:
+		_keep_personal_questions(quiz_doc)
+		quiz_doc["questions"] = [
+			{field: row.get(field) for field in ("question", "type", "marks")}
+			for row in quiz_doc["questions"]
 		]
-		if question_names:
-			fields = [
-				"name",
-				"question",
-				"type",
-				"multiple",
-				*QUESTION_OPTION_FIELDS,
-			]
-			if can_view_quiz_answers(quiz, quiz_doc.get("show_answers"), student_view):
-				fields += QUESTION_EXPLANATION_FIELDS
-			# nosemgrep: lms-unjustified-ignore-permissions - access gated by can_access_quiz above
-			rows = frappe.get_all(
-				"LMS Question",
-				filters=[["name", "in", question_names]],
-				fields=fields,
-				ignore_permissions=True,
+		return {"quiz": quiz_doc, "questions_by_name": {}}
+
+	for row in rows:
+		if row.get("question_detail"):
+			row["question_detail"] = rewrite_private_media(
+				row["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
 			)
-			questions_by_name = {row["name"]: _rewrite_question_private_media(row) for row in rows}
-			for child in quiz_doc.get("questions") or []:
-				if child.get("question_detail"):
-					child["question_detail"] = rewrite_private_media(
-						child["question_detail"], QUESTION_PRIVATE_MEDIA_ENDPOINT
-					)
-		if not privileged:
-			_keep_personal_questions(quiz_doc, questions_by_name)
-
-	return {"quiz": quiz_doc, "questions_by_name": questions_by_name}
+	names = [row.get("question") for row in rows if row.get("question")]
+	return {"quiz": quiz_doc, "questions_by_name": get_questions_by_name(names, explanations=True)}
 
 
-def _keep_personal_questions(quiz_doc: dict, questions_by_name: dict) -> None:
+def _keep_personal_questions(quiz_doc: dict) -> None:
 	"""An AI course's check shows each learner the questions picked for them; the browser's own
 	shuffle and limit then keep exactly that set."""
 	from lms.lms.ai.quiz_pick import personal_questions
@@ -2677,9 +2659,6 @@ def _keep_personal_questions(quiz_doc: dict, questions_by_name: dict) -> None:
 	# Each attempt gets a fresh pick, so the page asks again before a retake.
 	quiz_doc["personal_pick"] = 1
 	quiz_doc["questions"] = [row for row in quiz_doc["questions"] if row.get("question") in picked]
-	for name in list(questions_by_name):
-		if name not in picked:
-			questions_by_name.pop(name)
 
 
 def _rewrite_question_private_media(row: dict) -> dict:

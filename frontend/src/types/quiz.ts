@@ -51,6 +51,21 @@ export interface QuizWithQuestions {
 	questions_by_name?: Record<string, QuizQuestionDetails>
 }
 
+/** What `lms_quiz_attempt.start_quiz_attempt` returns: the questions drawn, in order. */
+export interface QuizAttemptStart {
+	questions: string[]
+	questions_by_name: Record<string, QuizQuestionDetails>
+	/** null when the quiz has no time limit. */
+	seconds_left: number | null
+	checked: string[]
+}
+
+/** What `lms_quiz_attempt.check_answer` returns. */
+export interface AnswerCheck {
+	result: AnswerVerdict[] | AnswerVerdict
+	explanations: Record<string, string>
+}
+
 /** A past attempt, as the history list shows it. A type, not an interface, so it
  * passes as a ResponsiveListView row. */
 export type QuizAttempt = {

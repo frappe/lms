@@ -18,6 +18,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import Quiz from '@/components/Quiz.vue'
+import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
 const QUIZ_URL = 'lms.lms.utils.get_quiz_with_questions'
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
@@ -73,6 +74,8 @@ vi.mock('frappe-ui', async () => {
 				return resource.data
 			},
 			submit: (values: any, handlers: any) => {
+				if (options.url === ATTEMPT_URL)
+					return handlers?.onSuccess?.(startedAttempt(quizFixture(currentQuiz)))
 				submitSpy(options.url)
 				handlers?.onSuccess?.({})
 			},

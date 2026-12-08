@@ -10,6 +10,7 @@ from frappe.utils import cint
 
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
+	can_review_submission,
 	set_submission_scope,
 	submission_query_conditions,
 )
@@ -84,6 +85,20 @@ class LMSQuizSubmission(Document):
 		from lms.lms.doctype.course_lesson.course_lesson import complete_lessons_after_grading
 
 		complete_lessons_after_grading(self.member, "LMS Quiz", self.quiz)
+
+	def grade(self, marks: dict[str, int]) -> None:
+		"""Set the marks of open-ended answers, by result row. Choice and input answers
+		were marked on submit. grade_quiz_submission checks who may call it."""
+		rows = {row.name: row for row in self.result}
+		for name, value in marks.items():
+			row = rows.get(name)
+			if not row or row.question_type != "Open Ended":
+				frappe.throw(_("Only open-ended answers are graded by hand."))
+			if cint(value) < 0:
+				frappe.throw(_("Marks cannot be negative."))
+			row.marks = cint(value)
+		# nosemgrep: lms-unjustified-ignore-permissions - grade_quiz_submission checked the reviewer; staff hold no write DocPerm here
+		self.save(ignore_permissions=True)
 
 	def lock_member_attempts(self):
 		"""One member's attempts queue on their User row, so the count after an insert
@@ -187,8 +202,23 @@ class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 	pass
 
 
+@frappe.whitelist(methods=["POST"])
+def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
+	"""Grade the open-ended answers of a submission: marks by result row. For its reviewers,
+	never its own member. Returns the saved submission."""
+	doc = frappe.get_doc("LMS Quiz Submission", submission)
+	if doc.member == frappe.session.user:
+		frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+	if not can_review_submission(doc.doctype, doc.as_dict()):
+		frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
+	doc.grade(marks)
+	doc.apply_fieldlevel_read_permissions()
+	return doc.as_dict()
+
+
 # v17: learners may list their attempts through REST again once user IDs are not emails.
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_own_attempts(quiz: str) -> list[dict]:
 	"""The caller's attempts at `quiz`, newest first."""
 	return frappe.get_all(

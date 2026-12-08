@@ -361,7 +361,7 @@
 								<!-- A personal retake reloads for its new questions; it starts once they are in. -->
 								<Button
 									variant="solid"
-									:loading="quiz.loading"
+									:loading="quiz.loading || attempt.loading"
 									:disabled="
 										quiz.loading ||
 										(!!quiz.data.enable_proctoring && !cameraReady) ||
@@ -1168,7 +1168,7 @@ import { useQuizFullscreen } from '@/composables/useQuizFullscreen'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
-import { submitResource } from '@/utils/resource'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import router from '@/router'
@@ -1185,8 +1185,10 @@ import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
 import { attemptsLeftLabel, formatQuizSubtitle } from '@/utils/quizSummary'
 import type {
+	AnswerCheck,
 	AnswerVerdict,
 	QuizAttempt,
+	QuizAttemptStart,
 	QuizDetails,
 	QuizQuestionDetails,
 	QuizQuestionRow,
@@ -1524,11 +1526,14 @@ const populateQuestions = () => {
 	// was deleted while still referenced by the quiz). Keeping a phantom row
 	// lets questionDetails.data go null mid-quiz and crash getAnswers and the
 	// unload handlers, which, since the quiz now mounts inline in the lesson,
-	// blanks the whole lesson view.
-	const resolvable = rawQuestions.filter(
-		(row: QuizQuestionRow) =>
-			row?.question && questionsByName.value[row.question]
-	)
+	// blanks the whole lesson view. Learners get no question content until
+	// they start (the attempt draws it), so their rows only count questions.
+	const resolvable = Object.keys(questionsByName.value).length
+		? rawQuestions.filter(
+				(row: QuizQuestionRow) =>
+					row?.question && questionsByName.value[row.question]
+		  )
+		: rawQuestions
 	if (data?.shuffle_questions) {
 		let next = shuffleArray([...resolvable])
 		if (data.limit_questions_to) {
@@ -1945,6 +1950,12 @@ watch(
 	}
 )
 
+// The server draws the attempt's questions and keeps its clock; resuming an
+// open attempt returns the same draw and the time it has left.
+const attempt = createResource<QuizAttemptStart>({
+	url: 'lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.start_quiz_attempt',
+})
+
 const startQuiz = async (): Promise<void> => {
 	if (scheduleBlocked.value) return
 	if (!quiz.data || !questions.value.length || quiz.loading) return
@@ -1954,15 +1965,43 @@ const startQuiz = async (): Promise<void> => {
 			return
 		}
 	}
-	activeQuestion.value = 1
-	attemptStartedAt = Date.now()
-	localStorage.removeItem(answerStorageKey.value)
 	// Neither in an author preview. Nothing may be submitted there, so a countdown
 	// would reach zero with no way to end the attempt and the camera would stay on
 	// with it, and a violation cap would do the same.
-	if (props.preview) return
-	if (quiz.data.duration) startTimer()
-	if (quiz.data.enable_proctoring) proctoringActive.value = true
+	if (props.preview) return beginAttempt()
+	submitResource(
+		attempt,
+		{ quiz: quiz.data.name },
+		{
+			onSuccess(data) {
+				questionsByName.value = {
+					...questionsByName.value,
+					...data.questions_by_name,
+				}
+				const rows = new Map(
+					(quiz.data?.questions ?? []).map((row) => [row.question, row])
+				)
+				questions.value = data.questions
+					.filter((name) => questionsByName.value[name])
+					.map((name) => rows.get(name) ?? { question: name })
+				if (data.seconds_left !== null) timer.value = data.seconds_left
+				beginAttempt()
+				if (quiz.data?.duration) startTimer()
+				if (quiz.data?.enable_proctoring) proctoringActive.value = true
+			},
+			onError(error) {
+				toast.error(
+					resourceErrorMessage(error, __('Could not start the quiz.'))
+				)
+			},
+		}
+	)
+}
+
+const beginAttempt = () => {
+	activeQuestion.value = 1
+	attemptStartedAt = Date.now()
+	localStorage.removeItem(answerStorageKey.value)
 }
 
 // The stored log, read back after submitting. It is the same rows an instructor
@@ -2170,7 +2209,7 @@ const getAnswers = (): Answer[] => {
 }
 
 const answerCheck = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.check_answer',
+	url: 'lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.check_answer',
 })
 
 const checkAnswer = (): void => {
@@ -2183,16 +2222,16 @@ const checkAnswer = (): void => {
 		return
 	}
 
-	submitResource<AnswerVerdict[] | AnswerVerdict>(
+	submitResource<AnswerCheck>(
 		answerCheck,
 		{
 			quiz: quiz.data.name,
 			question: currentQuestion.value,
-			question_type: details.type,
-			answers: JSON.stringify(answers),
+			answers,
 		},
 		{
-			onSuccess(data) {
+			onSuccess({ result: data, explanations }) {
+				Object.assign(details, explanations)
 				if (details.type == 'Choices' && Array.isArray(data)) {
 					selectedOptions.value.forEach((option, index) => {
 						if (option) {

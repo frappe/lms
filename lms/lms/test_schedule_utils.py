@@ -119,8 +119,8 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		)
 		self.assertRaises(frappe.ValidationError, quiz.insert)
 
-	def test_submit_quiz_blocked_before_start(self):
-		from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
+	def test_quiz_attempt_blocked_before_start(self):
+		from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 
 		quiz = frappe.get_doc(
 			{
@@ -137,7 +137,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		with patch("lms.lms.access.assessment.can_access_quiz", return_value=True):
 			with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
 				with self.assertRaises(frappe.ValidationError):
-					submit_quiz(quiz=quiz.name, results="[]")
+					start_quiz_attempt(quiz.name)
 
 	def test_get_quiz_withholds_questions_before_start(self):
 		from lms.lms.utils import get_quiz_with_questions
@@ -170,7 +170,7 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		quiz.insert(ignore_permissions=True)
 
 		with patch("lms.lms.access.assessment.can_access_quiz", return_value=True):
-			with patch("lms.lms.utils.PRIVILEGED_ROLES", frozenset()):
+			with patch("lms.lms.utils.is_quiz_staff", return_value=False):
 				with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
 					payload = get_quiz_with_questions(quiz.name)
 
@@ -220,19 +220,11 @@ class TestLMSAssignmentScheduling(unittest.TestCase):
 				"answer": "late answer",
 			}
 		)
-		# Force student path: patch privileged roles empty for this user.
-		with patch(
-			"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.PRIVILEGED_ROLES",
-			frozenset(),
-		):
-			with patch(
-				"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.frappe.get_roles",
-				return_value=["LMS Student"],
-			):
-				with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
-					with self.assertRaises(frappe.ValidationError):
-						# nosemgrep: lms-unjustified-ignore-permissions - exercise validate, not DocPerm
-						submission.insert(ignore_permissions=True)
+		# The member's own answer: the schedule holds for everyone filing for themselves.
+		with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
+			with self.assertRaises(frappe.ValidationError):
+				# nosemgrep: lms-unjustified-ignore-permissions - exercise validate, not DocPerm
+				submission.insert(ignore_permissions=True)
 
 	def test_get_assignment_includes_schedule_block_reason(self):
 		from lms.lms.utils import get_assignment

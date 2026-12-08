@@ -2,7 +2,7 @@ import json
 
 import frappe
 
-from lms.lms.doctype.lms_quiz.lms_quiz import check_answer
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import check_answer, start_quiz_attempt
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_quiz_with_questions
 
@@ -54,8 +54,14 @@ class TestQuizAuthorization(BaseTestUtils):
 			frappe.session.user = "Administrator"
 
 	def test_allowed_readers_can_read_the_quiz(self):
+		frappe.session.user = self.enrolled.email
+		try:
+			self.assertEqual(
+				len(start_quiz_attempt(self.quiz.name)["questions_by_name"]), len(self.questions)
+			)
+		finally:
+			frappe.session.user = "Administrator"
 		cases = [
-			("enrolled_student_linked_quiz", self.enrolled.email, None),
 			("instructor_linked_quiz", self.instructor.email, None),
 			# Regression: an author/moderator must still reach a quiz not yet
 			# embedded anywhere.
@@ -79,7 +85,9 @@ class TestQuizAuthorization(BaseTestUtils):
 	def _check_answer(self, user):
 		frappe.session.user = user
 		try:
-			return check_answer(self.quiz.name, self.questions[0].name, "Choices", "[]")
+			if user == self.enrolled.email:
+				start_quiz_attempt(self.quiz.name)
+			return check_answer(self.quiz.name, self.questions[0].name, [])
 		finally:
 			frappe.session.user = "Administrator"
 
@@ -90,4 +98,4 @@ class TestQuizAuthorization(BaseTestUtils):
 	def test_allowed_readers_can_check_an_answer(self):
 		for case, user in (("enrolled", self.enrolled.email), ("moderator", self.instructor.email)):
 			with self.subTest(case=case):
-				self.assertEqual(len(self._check_answer(user)), 10)
+				self.assertEqual(len(self._check_answer(user)["result"]), 10)

@@ -3,6 +3,11 @@ import type { VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Quiz from '@/components/Quiz.vue'
+import {
+	ATTEMPT_URL,
+	CHECK_ANSWER_URL,
+	startedAttempt,
+} from './helpers/quizAttempt'
 
 const resourceState = vi.hoisted(() => ({
 	cache: new Map<string, any>(),
@@ -63,8 +68,14 @@ vi.mock('frappe-ui', async () => {
 			fetch: reload,
 			submit: vi.fn(async (_params: unknown, submitOptions?: any) => {
 				resourceState.submits.push(options.url)
-				if (options.url === 'lms.lms.doctype.lms_quiz.lms_quiz.check_answer') {
-					submitOptions?.onSuccess?.(resourceState.checkAnswer)
+				if (options.url === ATTEMPT_URL) {
+					submitOptions?.onSuccess?.(startedAttempt(resourceState.response))
+				}
+				if (options.url === CHECK_ANSWER_URL) {
+					submitOptions?.onSuccess?.({
+						result: resourceState.checkAnswer,
+						explanations: {},
+					})
 				}
 			}),
 			reset: vi.fn(() => {

@@ -8,6 +8,7 @@ import re
 import warnings
 from binascii import Error as BinasciiError
 from functools import partial
+from typing import TYPE_CHECKING, TypedDict
 
 import frappe
 from frappe import _, safe_decode
@@ -43,12 +44,14 @@ from lms.lms.doctype.lms_question.lms_question import (
 	QUESTION_OPTION_FIELDS,
 	QUESTION_POSSIBILITY_FIELDS,
 )
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
 from lms.lms.lesson_assessments import RenamableAssessment
-from lms.lms.roles import STAFF_ROLES, Member
+from lms.lms.roles import Member
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
-from lms.lms.utils import (
-	generate_slug,
-)
+from lms.lms.utils import generate_slug
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import LMSQuizAttempt
 
 # Quiz answers may embed inline images as data: URIs. Only raster image types are
 # permitted. A data: URI with an active-document extension (.xhtml, .xsl, .html,
@@ -177,29 +180,8 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 		if not self.name:
 			self.name = generate_slug(self.title, "LMS Quiz")
 
-	def get_last_submission_details(self):
-		"""Returns the latest submission for this user."""
-		user = frappe.session.user
-		if not user or user == "Guest":
-			return
-
-		result = frappe.get_all(
-			"LMS Quiz Submission",
-			fields="*",
-			filters={"owner": user, "quiz": self.name},
-			order_by="creation desc",
-			page_length=1,
-		)
-
-		if result:
-			return result[0]
-
-
-def set_total_marks(questions: list) -> int:
-	marks = 0
-	for question in questions:
-		marks += question.get("marks")
-	return marks
+	def on_trash(self):
+		frappe.db.delete("LMS Quiz Attempt", {"quiz": self.name})
 
 
 def _parse_json_arg(raw, label):
@@ -224,6 +206,23 @@ def _validate_quiz_results(results):
 			frappe.throw(_("Invalid quiz results submitted."), frappe.ValidationError)
 
 
+# Functional form: `pass` is a keyword.
+QuizSubmitResult = TypedDict(
+	"QuizSubmitResult",
+	{
+		"score": int,
+		"score_out_of": int,
+		"submission": str,
+		"pass": bool,
+		"percentage": float,
+		"is_open_ended": bool,
+		"correct": int,
+		"wrong": int,
+		"unanswered": int,
+	},
+)
+
+
 @frappe.whitelist(methods=["POST"])
 def submit_quiz(
 	quiz: str,
@@ -231,18 +230,33 @@ def submit_quiz(
 	violation_count: int = 0,
 	submission_reason: str = "manual",
 	violation_events: str | None = None,
-):
-	if not isinstance(quiz, str):
-		frappe.throw(_("Invalid quiz."), frappe.ValidationError)
-
+) -> QuizSubmitResult:
+	"""Submit the caller's open attempt at a quiz (start_quiz_attempt) and score it. Answers
+	checked during the attempt count over those sent here; after the time is up, only they count."""
 	results = _parse_json_arg(results, _("quiz results")) if results else []
 	if not isinstance(results, list):
 		frappe.throw(_("Invalid quiz results submitted."), frappe.ValidationError)
 	_validate_quiz_results(results)
 
+	attempt = get_open_attempt(quiz, for_update=True)
+	if not attempt:
+		frappe.throw(_("Start the quiz before you submit it."), frappe.ValidationError)
+	return record_attempt(attempt, results, violation_count, submission_reason, violation_events)
+
+
+def record_attempt(
+	attempt: "LMSQuizAttempt",
+	results: list,
+	violation_count: int,
+	submission_reason: str,
+	violation_events: str | None,
+) -> QuizSubmitResult:
+	"""Score `attempt` as a submission, record the lesson's progress, and close the attempt."""
+	from lms.lms.access.assessment import can_access_quiz
+
 	quiz_details = frappe.db.get_value(
 		"LMS Quiz",
-		quiz,
+		attempt.quiz,
 		[
 			"name",
 			"title",
@@ -254,7 +268,6 @@ def submit_quiz(
 			"marks_to_cut",
 			"enable_proctoring",
 			"max_violations",
-			"limit_questions_to",
 			"enable_scheduling",
 			"schedule_start",
 			"schedule_end",
@@ -262,62 +275,48 @@ def submit_quiz(
 		],
 		as_dict=1,
 	)
-	if not quiz_details:
-		frappe.throw(_("Invalid quiz."), frappe.ValidationError)
-
-	from lms.lms.access.assessment import can_access_quiz
-
-	if not can_access_quiz(quiz):
+	if not can_access_quiz(attempt.quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
-
 	assert_within_schedule(
 		quiz_details.enable_scheduling,
 		quiz_details.schedule_start,
 		quiz_details.schedule_end,
 		label=quiz_details.title or _("This quiz"),
 	)
+	if attempt.is_expired:
+		submission_reason = "timer_expired"
 
-	data = process_results(results, quiz_details)
-	is_open_ended = data["is_open_ended"]
-
+	data = process_results(attempt.get_results_to_score(results), quiz_details)
 	proctoring = _build_proctoring_record(quiz_details, violation_count, submission_reason, violation_events)
-
-	# Score and percentage are the submission's responsibility. Its validate()
-	# runs validate_marks() + set_percentage() on save. Read them back rather
-	# than recomputing here, so the two paths can't drift.
+	# Score and percentage are the submission's: its validate() computes them.
 	submission = create_submission(
-		quiz,
+		attempt.quiz,
 		data["results"],
 		quiz_details.total_marks,
 		quiz_details.passing_percentage,
 		violation_count=proctoring["violation_count"],
 		submission_reason=proctoring["submission_reason"],
 	)
-	percentage = submission.percentage or 0
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own attempt, now scored; learners hold no DocPerm
+	attempt.delete(ignore_permissions=True)
 	save_progress_after_quiz(quiz_details)
-
 	_save_violation_events(submission.name, proctoring["events"])
 	_attach_answer_files(data["answer_files"], submission.name)
 
+	percentage = submission.percentage or 0
 	return {
 		"score": submission.score,
 		"score_out_of": submission.score_out_of,
 		"submission": submission.name,
 		"pass": percentage >= quiz_details.passing_percentage,
 		"percentage": percentage,
-		"is_open_ended": is_open_ended,
-		**_answer_counts(data["results"], _attempt_size(quiz_details)),
+		"is_open_ended": data["is_open_ended"],
+		**_answer_counts(data["results"], len(attempt.question_names)),
 		# Which questions were right is part of the answers, so it follows the quiz's setting.
-		"answers": _answer_list(data["results"]) if quiz_details.show_answers and not is_open_ended else [],
+		"answers": _answer_list(data["results"])
+		if quiz_details.show_answers and not data["is_open_ended"]
+		else [],
 	}
-
-
-def _attempt_size(quiz_details: dict) -> int:
-	"""How many questions one attempt shows. A quiz limited to part of its questions
-	draws that many per attempt; the rest were never seen, so not unanswered."""
-	total = frappe.db.count("LMS Quiz Question", {"parent": quiz_details.name})
-	limit = cint(quiz_details.limit_questions_to)
-	return min(limit, total) if limit else total
 
 
 def _answer_counts(results: list, total_questions: int) -> dict:
@@ -601,19 +600,6 @@ def _save_violation_frame(log_name: str, data_url: str) -> bool:
 
 
 @frappe.whitelist()
-def is_open_ended_submission(submission: str) -> bool:
-	quiz, member = frappe.db.get_value("LMS Quiz Submission", submission, ["quiz", "member"]) or (None, None)
-	if not quiz:
-		return False
-	if member != frappe.session.user and not frappe.has_permission("LMS Quiz Submission", "read", submission):
-		frappe.throw(_("Insufficient Permission"), frappe.PermissionError)
-	# A quiz is open ended as a whole (validate_open_ended_questions), so its first
-	# question decides.
-	question_type = frappe.db.get_value("LMS Quiz Question", {"parent": quiz}, "type")
-	return question_type == "Open Ended"
-
-
-@frappe.whitelist()
 def get_quiz_violation_logs(submission: str):
 	if not frappe.db.exists("LMS Quiz Submission", submission):
 		frappe.throw(_("Invalid submission."), frappe.ValidationError)
@@ -784,6 +770,7 @@ def _save_file(created: list[str], match: re.Match) -> str:
 			"is_private": True,
 		}
 	)
+	# nosemgrep: lms-unjustified-ignore-permissions - the learner's own answer image; record_attempt attaches it to their submission
 	_file.save(ignore_permissions=True)
 	created.append(_file.name)
 	file_url = _file.unique_url
@@ -820,7 +807,8 @@ def create_submission(
 			"submission_reason": submission_reason,
 		}
 	)
-	submission.save(ignore_permissions=True)
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own attempt, scored on the server; learners hold no DocPerm
+	submission.insert(ignore_permissions=True)
 	return submission
 
 
@@ -859,40 +847,6 @@ def save_progress_after_quiz(quiz_details: dict):
 		return
 
 	save_progress(quiz_details.lesson, course)
-
-
-@frappe.whitelist()
-def check_answer(quiz: str, question: str, question_type: str, answers: str):
-	from lms.lms.access.assessment import can_access_quiz
-
-	if not can_access_quiz(quiz):
-		frappe.logger("lms.security").warning(
-			"Quiz answer check denied: user=%s quiz=%s", frappe.session.user, quiz
-		)
-		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
-
-	is_admin = Member().has_role(*STAFF_ROLES)
-
-	if not frappe.db.exists("LMS Quiz Question", {"parent": quiz, "question": question}):
-		frappe.throw(_("Question not found in this quiz."), frappe.PermissionError)
-
-	if not is_admin and not frappe.db.get_value("LMS Quiz", quiz, "show_answers"):
-		frappe.throw(
-			_("Live answer checking is not enabled for this quiz."),
-			frappe.PermissionError,
-		)
-
-	answers = _parse_json_arg(answers, _("answers")) if answers else []
-	if not isinstance(answers, list):
-		frappe.throw(_("Invalid answers submitted."), frappe.ValidationError)
-
-	if question_type == "Choices":
-		return check_choice_answers(question, answers)
-
-	# A blank input answer (empty list, or the [null] the UI emits for an untouched field)
-	# scores as incorrect; coerce to "" so answers[0] can't IndexError / feed None onward.
-	answer = answers[0] if answers else ""
-	return check_input_answers(question, answer if isinstance(answer, str) else "")
 
 
 def get_question_details(question: str):

@@ -580,13 +580,13 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		self._create_batch_enrollment(self.student.email, batch.name)
 		frappe.set_user(self.student.email)
 
-		from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
+		from lms.lms.test_helpers import submit_quiz_attempt
 
 		self.assertIn(self.lessons[2].name, get_locked_lessons(self.course.name))
 		# A JSON string, not a list: submit_quiz is whitelisted and `results` is typed
 		# `str | None`, so frappe coerces the argument through pydantic exactly as it
 		# would over HTTP. Every other caller in the suite passes json.dumps(...).
-		result = submit_quiz(quiz.name, json.dumps([]))
+		result = submit_quiz_attempt(quiz.name, json.dumps([]))
 
 		self.assertTrue(frappe.db.exists("LMS Quiz Submission", result["submission"]))
 		# The lesson stays locked: skipping the write must not become a way past the gate.

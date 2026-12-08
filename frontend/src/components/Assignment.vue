@@ -511,7 +511,7 @@ const addNewSubmission = () => {
 		})
 }
 
-// The learner edits their answer through LMS; staff grade over REST.
+// The learner edits their answer; a reviewer grades it.
 const saveChanges = (): Promise<unknown> => {
 	const ownAnswer = submissionDoc.value?.member == user.data?.name
 	if (ownAnswer) {
@@ -521,16 +521,10 @@ const saveChanges = (): Promise<unknown> => {
 			assignment_attachment: attachment.value,
 		})
 	}
-	return call('frappe.client.set_value', {
-		doctype: 'LMS Assignment Submission',
+	return call(`${SUBMISSION_API}.grade_submission`, {
 		name: currentSubmission.value,
-		fieldname: {
-			status: submissionDoc.value?.status,
-			evaluator: user.data?.name,
-			comments: comments.value,
-			answer: answer.value,
-			assignment_attachment: attachment.value,
-		},
+		status: submissionDoc.value?.status,
+		comments: comments.value,
 	})
 }
 

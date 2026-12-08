@@ -16,8 +16,9 @@ from lms.lms.doctype.lms_question.lms_question import (
 	_resolve_question_references,
 	serve_question_resource,
 )
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import QUESTION_PRIVATE_MEDIA_ENDPOINT, get_quiz_with_questions
+from lms.lms.utils import QUESTION_PRIVATE_MEDIA_ENDPOINT
 
 # 1x1 transparent PNG. File.insert reuses file_url for identical content_hash, so
 # each upload must carry distinct trailing bytes or "foreign" pastes collapse onto
@@ -115,10 +116,10 @@ class TestServeQuestionResource(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			self._serve_as(self.outsider.email)
 
-	def test_get_quiz_with_questions_rewrites_private_urls(self):
+	def test_quiz_questions_rewrite_private_urls(self):
 		frappe.set_user(self.student.email)
 		try:
-			payload = get_quiz_with_questions(self.quiz.name)
+			payload = start_quiz_attempt(self.quiz.name)
 		finally:
 			frappe.set_user("Administrator")
 

@@ -1,17 +1,16 @@
 # Copyright (c) 2026, FOSS United and Contributors
 # See license.txt
-"""Ticket 73298: the quiz payload must not carry the answer key to a learner.
+"""Ticket 73298, C-1, C-11: the quiz payload must not carry the answer key to a learner.
 
-`get_quiz_with_questions` is gated by `can_access_quiz`, but it returned
-`explanation_1..10` alongside the options. Authors normally write an explanation
-only on the correct option, so the mere presence of `explanation_N` named the
-answer -- before the learner had answered anything, and regardless of
-`show_answers`.
+Authors normally write an explanation only on the correct option, so the mere
+presence of `explanation_N` names the answer. Learners get their questions with
+their attempt and an explanation only with an answer they checked.
 """
 
 import frappe
 
 from lms.lms.doctype.lms_question.lms_question import QUESTION_EXPLANATION_FIELDS
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import check_answer, start_quiz_attempt
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_quiz_with_questions
 
@@ -26,7 +25,7 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 
 		cls.moderator = cls._create_user(f"qad-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.author = cls._create_user(f"qad-auth-{hash}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.student = cls._create_user(f"qad-stud-{hash}@example.com", "Sam", "Stud", ["LMS Student"])
+		cls.student = cls._create_user_with_other_email("Sam", ["LMS Student"])
 
 		cls.course = cls._create_course(title=f"Answer Disclosure Course {hash}", instructor=cls.author.name)
 		cls._create_enrollment(cls.student.name, cls.course.name)
@@ -63,9 +62,11 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 		cls._place_in_lesson(cls.course.name, "LMS Quiz", cls.quiz.name)
 
 	def _row(self, user):
+		"""What `user` gets of the question: a learner with their attempt, staff with the quiz."""
 		frappe.set_user(user)
 		try:
-			payload = get_quiz_with_questions(self.quiz.name)
+			read = start_quiz_attempt if user == self.student.name else get_quiz_with_questions
+			payload = read(self.quiz.name)
 		finally:
 			frappe.set_user("Administrator")
 		return payload["questions_by_name"][self.question.name]
@@ -117,10 +118,22 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 
 	# -- no regression ----------------------------------------------------
 
-	def test_learner_who_has_submitted_still_gets_explanations(self):
-		self._submit(self.student.name)
-		row = self._row(self.student.name)
-		self.assertEqual(row.get("explanation_2"), EXPLANATION)
+	def test_learner_who_has_submitted_gets_no_explanations(self):
+		"""On a quiz with attempts left they are the key to the next attempt."""
+		submission = self._submit(self.student.name)
+		try:
+			self.assertNotIn("explanation_2", self._row(self.student.name))
+		finally:
+			submission.delete(ignore_permissions=True)
+
+	def test_learner_reads_no_question_without_an_attempt(self):
+		frappe.set_user(self.student.name)
+		try:
+			payload = get_quiz_with_questions(self.quiz.name)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(payload["questions_by_name"], {})
+		self.assertEqual([row.get("question_detail") for row in payload["quiz"]["questions"]], [None])
 
 	def test_privileged_users_still_get_explanations(self):
 		for case, user in (("moderator", self.moderator.name), ("course_creator", self.author.name)):
@@ -131,8 +144,13 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 				)
 				self.assertEqual(self._row(user).get("explanation_2"), EXPLANATION)
 
-	def test_show_answers_quiz_still_ships_explanations_to_a_fresh_learner(self):
-		"""Quiz.vue renders these right after check_answer and never refetches."""
+	def test_show_answers_quiz_gives_the_explanations_with_a_checked_answer(self):
 		self._set_show_answers(1)
-		row = self._row(self.student.name)
-		self.assertEqual(row.get("explanation_2"), EXPLANATION)
+		try:
+			self.assertNotIn("explanation_2", self._row(self.student.name))
+			frappe.set_user(self.student.name)
+			checked = check_answer(self.quiz.name, self.question.name, ["Three"])
+		finally:
+			frappe.set_user("Administrator")
+			self._set_show_answers(0)
+		self.assertEqual(checked["explanations"].get("explanation_2"), EXPLANATION)

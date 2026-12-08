@@ -274,7 +274,7 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	and explanations are answer-key material gated by can_view_quiz_answers.
 	"""
 	from lms.lms.schedule_utils import get_schedule_block_reason
-	from lms.lms.utils import PRIVILEGED_ROLES, can_view_quiz_answers
+	from lms.lms.utils import can_view_quiz_answers, is_quiz_staff
 
 	if not can_access_quiz(quiz):
 		return False
@@ -288,11 +288,9 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	if not row:
 		return False
 
-	privileged = bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
-	if (
-		get_schedule_block_reason(row.enable_scheduling, row.schedule_start, row.schedule_end)
-		and not privileged
-	):
+	if get_schedule_block_reason(
+		row.enable_scheduling, row.schedule_start, row.schedule_end
+	) and not is_quiz_staff(quiz):
 		return False
 
 	if explanation_only and not can_view_quiz_answers(quiz, row.show_answers):

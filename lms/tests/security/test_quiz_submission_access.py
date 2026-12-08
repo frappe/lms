@@ -2,9 +2,8 @@ import json
 
 import frappe
 
-from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import MaximumAttemptsExceededError
-from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
 
 def _quiz_block_content(quiz):
@@ -47,7 +46,7 @@ class TestQuizSubmissionAccess(BaseTestUtils):
 	def _submit(self, user):
 		frappe.session.user = user
 		try:
-			return submit_quiz(self.quiz.name, json.dumps(self.results))
+			return submit_quiz_attempt(self.quiz.name, json.dumps(self.results))
 		finally:
 			frappe.session.user = "Administrator"
 
@@ -92,7 +91,7 @@ class TestQuizSubmissionAccess(BaseTestUtils):
 		]
 		frappe.session.user = self.enrolled.email
 		try:
-			result = submit_quiz(self.quiz.name, json.dumps(forged))
+			result = submit_quiz_attempt(self.quiz.name, json.dumps(forged))
 		finally:
 			frappe.session.user = "Administrator"
 		try:

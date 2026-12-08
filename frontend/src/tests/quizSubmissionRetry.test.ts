@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { lessonNav } from '@/utils/lessonNav'
 import Quiz from '@/components/Quiz.vue'
+import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
 const SUBMIT_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
 const QUIZ_URL = 'lms.lms.utils.get_quiz_with_questions'
@@ -91,6 +92,8 @@ vi.mock('frappe-ui', async () => {
 				return resource.data
 			},
 			submit: (values: any, handlers: any) => {
+				if (options.url === ATTEMPT_URL)
+					return handlers?.onSuccess?.(startedAttempt(quizFixture()))
 				submitSpy(options.url, options.makeParams?.(values))
 				if (options.url !== SUBMIT_URL) return
 				if (submitOutcome === 'succeeds') {

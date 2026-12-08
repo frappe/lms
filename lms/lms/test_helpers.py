@@ -11,6 +11,7 @@ from frappe.utils.html_utils import sanitize_html
 from lms.lms.course_import_export import get_assessment_map
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.lesson_assessments import ASSESSMENT_BLOCK_KEYS
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
@@ -23,6 +24,12 @@ ASSESSMENT_BLOCK_TYPES = {
 	doctype: (block_type, ASSESSMENT_BLOCK_KEYS[block_type])
 	for block_type, doctype in get_assessment_map().items()
 }
+
+
+def submit_quiz_attempt(quiz: str, results: str | None = None, **kwargs):
+	"""Start the caller's attempt at `quiz`, then submit `results` for it."""
+	start_quiz_attempt(quiz)
+	return submit_quiz(quiz, results, **kwargs)
 
 
 def released_sanitize_html(html, *args, always_sanitize=False, **kwargs):
@@ -627,7 +634,7 @@ class BaseTestUtils(IntegrationTestCase):
 					"answer": [question.option_1 if index % 2 == 0 else question.option_2],
 				}
 			)
-		submit_quiz(cls.quiz.name, json.dumps(results))
+		submit_quiz_attempt(cls.quiz.name, json.dumps(results))
 		frappe.session.user = original_user
 
 	@classmethod

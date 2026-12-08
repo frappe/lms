@@ -1,15 +1,13 @@
 # Copyright (c) 2026, FOSS United and contributors
 # See license.txt
 """
-Tests for quiz proctoring: violation event persistence, permission gates, and
-the is_open_ended_submission helper.
+Tests for quiz proctoring: violation event persistence and permission gates.
 
 Organised into four layers:
   1. TestViolationEventNormalization  — pure unit tests on the client payload parser
   2. TestSaveViolationEventsDB        — integration: events actually land in DB
   3. TestSubmitQuizWithViolations     — integration: submit_quiz + violations end-to-end
   4. TestGetQuizViolationLogs         — permission checks + returned data shape
-  5. TestIsOpenEndedSubmission        — boolean helper for frontend editable-marks gate
 """
 
 import json
@@ -27,9 +25,10 @@ from lms.lms.doctype.lms_quiz.lms_quiz import (
 	_normalise_violation_events,
 	_save_violation_events,
 	get_quiz_violation_logs,
-	is_open_ended_submission,
 	submit_quiz,
 )
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
+from lms.lms.test_helpers import submit_quiz_attempt
 
 # ---------------------------------------------------------------------------
 # Shared fixture builders
@@ -391,7 +390,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		]
 		for case, kwargs, expected_count, expected_log_rows in cases:
 			with self.subTest(case=case):
-				result = submit_quiz(self.quiz.name, results=self._results(), **kwargs)
+				result = submit_quiz_attempt(self.quiz.name, results=self._results(), **kwargs)
 				self.assertEqual(self._stored(result["submission"], "violation_count"), expected_count)
 				if expected_log_rows is not None:
 					self.assertEqual(len(_get_logs(result["submission"])), expected_log_rows)
@@ -423,7 +422,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		]
 		for case, kwargs, expected_reason in cases:
 			with self.subTest(case=case):
-				result = submit_quiz(self.quiz.name, results=self._results(), **kwargs)
+				result = submit_quiz_attempt(self.quiz.name, results=self._results(), **kwargs)
 				self.assertEqual(self._stored(result["submission"], "submission_reason"), expected_reason)
 
 	# Guards the result screen having only a score to show. Added on
@@ -436,7 +435,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		]
 		for answer, expected in cases:
 			with self.subTest(answer=answer):
-				result = submit_quiz(
+				result = submit_quiz_attempt(
 					self.quiz.name,
 					results=json.dumps([{"question_name": self.question.name, "answer": answer}]),
 				)
@@ -480,9 +479,9 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		quiz.limit_questions_to = 1
 		quiz.save(ignore_permissions=True)
 		try:
+			drawn = start_quiz_attempt(quiz.name)["questions"]
 			result = submit_quiz(
-				quiz.name,
-				results=json.dumps([{"question_name": self.question.name, "answer": ["Correct"]}]),
+				quiz.name, results=json.dumps([{"question_name": drawn[0], "answer": ["Correct"]}])
 			)
 			self.assertEqual(result["unanswered"], 0)
 		finally:
@@ -496,7 +495,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		quiz.enable_proctoring = 0
 		quiz.save(ignore_permissions=True)
 		try:
-			result = submit_quiz(
+			result = submit_quiz_attempt(
 				quiz.name,
 				results=json.dumps([{"question_name": question.name, "answer": ["Correct"]}]),
 				violation_count=5,
@@ -518,7 +517,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 			patch("frappe.db.bulk_insert", side_effect=Exception("boom")),
 			patch("frappe.log_error") as mock_log,
 		):
-			result = submit_quiz(
+			result = submit_quiz_attempt(
 				self.quiz.name,
 				results=self._results(),
 				violation_count=1,
@@ -537,7 +536,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 				{"eventType": "no_face", "severity": "warning", "timestamp": "2026-07-01T10:01:00Z"},
 			]
 		)
-		result = submit_quiz(
+		result = submit_quiz_attempt(
 			self.quiz.name,
 			results=self._results(),
 			violation_count=1,
@@ -554,14 +553,14 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		# than a raw 500. Only a genuinely malformed payload gets this far — a payload
 		# that parses is filtered down to what is storable instead of being rejected.
 		with self.assertRaises(frappe.ValidationError):
-			submit_quiz(
+			submit_quiz_attempt(
 				self.quiz.name,
 				results=self._results(),
 				violation_events="not-valid-json",
 			)
 
 	def test_zero_violation_count_is_stored(self):
-		result = submit_quiz(self.quiz.name, results=self._results(), violation_count=0)
+		result = submit_quiz_attempt(self.quiz.name, results=self._results(), violation_count=0)
 		count = frappe.db.get_value("LMS Quiz Submission", result["submission"], "violation_count")
 		self.assertEqual(count, 0)
 
@@ -572,7 +571,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 				{"eventType": "tab_switch", "severity": "violation", "timestamp": "2026-07-01T10:00:00Z"},
 			]
 		)
-		result = submit_quiz(
+		result = submit_quiz_attempt(
 			self.quiz.name, results=self._results(), violation_count=1, violation_events=events
 		)
 		logs = _get_logs(result["submission"])
@@ -670,57 +669,3 @@ class TestGetQuizViolationLogs(IntegrationTestCase):
 		logs = self._call("Administrator")
 		self.assertEqual(logs[0].event_type, "tab_switch")
 		self.assertEqual(logs[1].event_type, "no_face")
-
-
-# ---------------------------------------------------------------------------
-# 5. is_open_ended_submission
-# ---------------------------------------------------------------------------
-
-
-class TestIsOpenEndedSubmission(IntegrationTestCase):
-	"""is_open_ended_submission returns True/False based on the linked quiz's
-	question type, enabling the frontend to decide whether marks are editable."""
-
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.question = _make_question()  # Choices type
-		cls.quiz = _make_quiz(cls.question)
-		cls.submission = _make_submission(cls.quiz.name)
-
-	def test_choice_quiz_returns_false(self):
-		result = is_open_ended_submission(self.submission.name)
-		self.assertFalse(result)
-		# Not just falsy: the frontend gate switches on strict identity.
-		self.assertIs(result, False)
-
-	def test_nonexistent_submission_returns_false(self):
-		self.assertFalse(is_open_ended_submission("does-not-exist-xyz"))
-
-
-class TestIsOpenEndedSubmissionAccess(IntegrationTestCase):
-	"""Only the submission's owner, or someone who may read it, learns about its quiz."""
-
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.owner = _make_user("open-ended-owner@example.com", ["LMS Student"])
-		cls.other = _make_user("open-ended-other@example.com", ["LMS Student"])
-		cls.moderator = _make_user("open-ended-moderator@example.com", ["Moderator"], "System User")
-		cls.submission = _make_submission(_make_quiz(_make_question()).name, member=cls.owner)
-
-	def tearDown(self):
-		frappe.set_user("Administrator")
-
-	def test_owner_gets_the_answer(self):
-		frappe.set_user(self.owner)
-		self.assertIs(is_open_ended_submission(self.submission.name), False)
-
-	def test_another_student_is_refused(self):
-		frappe.set_user(self.other)
-		with self.assertRaises(frappe.PermissionError):
-			is_open_ended_submission(self.submission.name)
-
-	def test_moderator_reviewing_submissions_gets_the_answer(self):
-		frappe.set_user(self.moderator)
-		self.assertIs(is_open_ended_submission(self.submission.name), False)

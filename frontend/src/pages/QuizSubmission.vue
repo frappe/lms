@@ -55,7 +55,7 @@
 						:label="__('Save')"
 						icon="lucide-check"
 						variant="solid"
-						:loading="submissionDetails.save.loading"
+						:loading="grade.loading"
 						@click="saveSubmission()"
 					/>
 				</ShortcutTooltip>
@@ -449,15 +449,27 @@ const violationLog = createResource({
 	auto: true,
 })
 
-const openEndedCheck = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission',
-	makeParams() {
-		return { submission: props.submission }
-	},
-	auto: true,
-})
+// A quiz is open ended as a whole, so any row tells.
+const isOpenEnded = computed(() =>
+	(submissionDetails.doc?.result ?? []).some(
+		(row) => row.question_type === 'Open Ended'
+	)
+)
 
-const isOpenEnded = computed(() => !!openEndedCheck.data)
+// Reviewers grade through the server's grading verb, never a raw save.
+const grade = createResource({
+	url: 'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.grade_quiz_submission',
+	makeParams() {
+		return {
+			submission: props.submission,
+			marks: Object.fromEntries(
+				submissionDetails.doc.result
+					.filter((row) => row.question_type === 'Open Ended')
+					.map((row) => [row.name, Number(row.marks) || 0])
+			),
+		}
+	},
+})
 
 // Said in two places — the header spells it out, the popover carries it on a
 // phone — so it is written once.
@@ -532,11 +544,13 @@ const isOwnSubmission = computed(
 const saveSubmission = (opts = {}) => {
 	if (isOwnSubmission.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
-	if (!opts.silent && submissionDetails.save.loading) return
-	submissionDetails.save.submit(
+	if (!opts.silent && grade.loading) return
+	grade.submit(
 		{},
 		{
-			onSuccess() {
+			onSuccess(doc) {
+				submissionDetails.doc = doc
+				submissionDetails.originalDoc = JSON.parse(JSON.stringify(doc))
 				if (!opts.silent) toast.success(__('Saved'))
 			},
 			onError(err) {

@@ -16,8 +16,7 @@ import json
 
 import frappe
 
-from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
-from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
 # 1x1 transparent PNG.
 ONE_PIXEL_PNG = base64.b64decode(
@@ -71,7 +70,7 @@ class TestQuizAnswerImagePrivacy(BaseTestUtils):
 		original = frappe.session.user
 		frappe.set_user(as_user)
 		try:
-			return submit_quiz(
+			return submit_quiz_attempt(
 				self.quiz.name,
 				json.dumps([{"question_name": self.question.name, "answer": [answer]}]),
 			)
