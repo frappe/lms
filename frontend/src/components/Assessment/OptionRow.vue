@@ -1,6 +1,6 @@
 <template>
 	<label
-		class="relative flex w-full min-w-0 flex-col gap-2.5 rounded-7 border px-4 py-3.5 focus-within:ring-2 focus-within:ring-[color:var(--outline-gray-3)]"
+		class="relative flex w-full min-w-0 flex-col gap-2.5 rounded-7 border px-4 py-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--outline-gray-3)]"
 		:class="rowClass"
 	>
 		<span class="flex min-w-0 items-center gap-3.5">
@@ -53,7 +53,7 @@ const props = defineProps<{
 const rowClass = computed(() => {
 	switch (props.state) {
 		case 'selected':
-			return 'cursor-pointer border-[color:var(--ink-gray-9)] shadow-[inset_0_0_0_1px_var(--ink-gray-9)]'
+			return 'cursor-pointer border-outline-gray-5 bg-surface-gray-1'
 		case 'right':
 			return 'border-outline-green-2 bg-surface-green-1'
 		case 'wrong':

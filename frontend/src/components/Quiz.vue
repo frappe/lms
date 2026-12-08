@@ -392,7 +392,7 @@
 								</span>
 								<div
 									role="progressbar"
-									class="w-40 min-w-0"
+									class="w-40 min-w-0 [&>div>div]:bg-surface-gray-4"
 									:aria-label="__('Quiz progress')"
 									aria-valuemin="0"
 									:aria-valuemax="questions.length"
@@ -405,7 +405,7 @@
 									"
 								>
 									<Progress
-										size="sm"
+										size="md"
 										aria-hidden="true"
 										:value="(activeQuestion / questions.length) * 100"
 									/>
@@ -604,10 +604,10 @@
 						</p>
 						<template v-else>
 							<div class="flex flex-wrap items-center gap-x-7 gap-y-4">
-								<div class="relative size-24 shrink-0" :class="resultTone">
+								<div class="relative size-28 shrink-0" :class="resultTone">
 									<svg
 										viewBox="0 0 36 36"
-										class="size-24 -rotate-90"
+										class="size-28 -rotate-90"
 										aria-hidden="true"
 									>
 										<circle
@@ -615,7 +615,7 @@
 											cy="18"
 											r="16.5"
 											fill="none"
-											stroke-width="1.5"
+											stroke-width="1"
 											class="stroke-[color:var(--outline-gray-2)]"
 										/>
 										<circle
@@ -624,7 +624,7 @@
 											cy="18"
 											r="16.5"
 											fill="none"
-											stroke-width="1.5"
+											stroke-width="1"
 											stroke-linecap="round"
 											stroke="currentColor"
 											pathLength="100"
@@ -644,7 +644,7 @@
 										<span class="text-2xl font-semibold text-ink-gray-9">{{
 											quizSubmission.data.score
 										}}</span>
-										<span class="text-sm text-ink-gray-6">{{
+										<span class="text-xs text-ink-gray-6">{{
 											__('of {0} marks').format(
 												quizSubmission.data.score_out_of
 											)
