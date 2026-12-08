@@ -100,6 +100,19 @@ class TestAssessmentSharing(BaseTestUtils):
 		self.share(people, as_user=self.colleague.name)
 		self.assertTrue(self.reads(self.evaluator.name))
 
+	def test_an_edit_share_cannot_make_itself_an_author(self):
+		"""Authors may delete; an editor who added themselves would gain it."""
+		self.share([{"username": self.colleague.username, "access": "write"}])
+		frappe.set_user(self.colleague.name)
+		quiz = frappe.get_doc("LMS Quiz", self.quiz.name)
+		quiz.append("authors", {"author": self.colleague.name})
+		with self.assertRaises(frappe.PermissionError):
+			quiz.save()
+
+		quiz.reload()
+		quiz.title = f"{quiz.title} edited"
+		quiz.save()
+
 	def test_all_staff_reaches_every_staff_user_and_no_learner(self):
 		for doc in (self.quiz, self.assignment, self.exercise):
 			self.share([], "All staff", doctype=doc.doctype, name=doc.name)

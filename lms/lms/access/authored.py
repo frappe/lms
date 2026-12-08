@@ -140,6 +140,25 @@ def refuse_moving_child_rows_out_of_content_the_user_cannot_write(doc, method=No
 	for field in doc.meta.get_table_fields():
 		submitted = [row.name for row in doc.get(field.fieldname) or [] if not row.is_new()]
 		refuse_rows_taken_from_a_parent_the_user_cannot_write(field.options, submitted, doc.name, doc.doctype)
+	refuse_author_change_by_a_non_author(doc)
+
+
+def refuse_author_change_by_a_non_author(doc) -> None:
+	"""Authors may delete; someone the content is shared with to edit may not make
+	themselves one."""
+	if doc.is_new() or not doc.meta.has_field("authors"):
+		return
+	stored = stored_authors(doc.doctype, doc.name)
+	if sorted(stored) == sorted(row.author for row in doc.authors):
+		return
+	user = frappe.session.user
+	if (
+		is_content_author(doc.doctype, doc.name, user)
+		or is_site_administrator(user)
+		or Member(user).is_moderator
+	):
+		return
+	frappe.throw(_("Only an author can change who the authors are."), frappe.PermissionError)
 
 
 def refuse_rows_taken_from_a_parent_the_user_cannot_write(
