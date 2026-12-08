@@ -13,6 +13,7 @@ from lms.lms.doctype.course_evaluator.course_evaluator import (
 	get_schedule_range_end_date,
 	group_slots_by_display_date,
 )
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import set_member_roles
 
@@ -239,17 +240,8 @@ class TestTodaysSlots(BaseTestUtils):
 		slots = self._todays_slots(get_schedule(self.course.name))
 		self.assertTrue(slots)
 		for slot in slots:
-			request = frappe.new_doc("LMS Certificate Request")
-			request.update(
-				{
-					"course": self.course.name,
-					"date": slot["date"],
-					"day": slot["day"],
-					"start_time": slot["start_time"],
-					"end_time": slot["end_time"],
-				}
-			)
-			request.insert()
+			fields = [str(slot[key]) for key in ("date", "start_time", "end_time", "day")]
+			request_evaluation(self.course.name, *fields)
 
 
 @patch("lms.lms.utils.get_system_timezone", return_value="Asia/Kolkata")
