@@ -166,3 +166,4 @@ lms.patches.v2_0.revoke_staff_badge_assignment
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["Course Lesson", "LMS Course"])
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Batch", "LMS Course"])
 lms.patches.v2_0.revoke_staff_course_evaluator_read
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Certificate"])

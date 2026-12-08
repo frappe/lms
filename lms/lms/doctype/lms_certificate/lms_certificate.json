@@ -50,6 +50,7 @@
    "in_standard_filter": 1,
    "label": "Member",
    "options": "User",
+   "permlevel": 1,
    "reqd": 1,
    "set_only_once": 1
   },
@@ -99,7 +100,8 @@
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
-   "options": "Course Evaluator"
+   "options": "Course Evaluator",
+   "permlevel": 1
   },
   {
    "fetch_from": "evaluator.full_name",
@@ -128,7 +130,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 18:36:09.231943",
+ "modified": "2026-12-08 13:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Certificate",
@@ -185,6 +187,30 @@
    "read": 1,
    "report": 1,
    "role": "LMS Student"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Batch Evaluator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Course Creator",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",

@@ -344,6 +344,10 @@
 			"report",
 			"export"
 		],
+		"Batch Evaluator#1": [
+			"read",
+			"write"
+		],
 		"Course Creator#0": [
 			"read",
 			"write",
@@ -352,6 +356,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Course Creator#1": [
+			"read",
+			"write"
 		],
 		"LMS Student#0": [
 			"read",
@@ -366,6 +374,10 @@
 			"share",
 			"report",
 			"export"
+		],
+		"Moderator#1": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Certificate Evaluation": {

@@ -5,6 +5,7 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.profile import get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0.make_certificate_shares_read_only import execute as make_shares_read_only
 
@@ -123,3 +124,41 @@ class TestCertificateMemberAccess(BaseTestUtils):
 				{"share_doctype": "LMS Certificate", "share_name": self.certificate.name, "write": 1},
 			)
 		)
+
+
+class TestPublishedCertificateIdentity(BaseTestUtils):
+	"""A published certificate is public, but only staff and its member read the user IDs on it."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.learner = cls._create_user_with_other_email("Lia", ["LMS Student"])
+		cls.other = cls._create_user_with_other_email("Oz", ["LMS Student"])
+		instructor = cls._create_user_with_other_email("Ivo", ["Course Creator"])
+		course = cls._create_course(
+			title=f"Public Cert {frappe.generate_hash(length=6)}", instructor=instructor.name
+		)
+		cls._create_enrollment(cls.learner.name, course.name)
+		cls.certificate = cls._create_certificate(course.name, cls.learner.name)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_another_learner_sees_the_name_but_no_user_id(self):
+		frappe.set_user(self.other.name)
+		row = frappe.client.get("LMS Certificate", self.certificate.name)
+		self.assertEqual(row["member_name"], self.learner.full_name)
+		self.assertNotIn("member", row)
+		self.assertNotIn("evaluator", row)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list("LMS Certificate", filters={"member": self.learner.name})
+
+	def test_the_profile_still_lists_their_certificates(self):
+		frappe.set_user(self.other.name)
+		rows = get_user_certificates(self.learner.username)
+		self.assertEqual([row.name for row in rows], [self.certificate.name])
+
+	def test_a_guest_still_prints_the_certificate(self):
+		frappe.set_user("Guest")
+		html = frappe.get_print("LMS Certificate", self.certificate.name, get_default_certificate_template())
+		self.assertIn(self.learner.full_name, html)

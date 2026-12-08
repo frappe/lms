@@ -80,14 +80,15 @@ def get_badges(member: str) -> list[dict]:
 
 @frappe.whitelist(methods=["GET"])
 def get_user_certificates(username: str) -> list[dict]:
-	"""The certificates of the user with `username` that the caller may read."""
+	"""The certificates of the user with `username` that the caller may read. Learners may
+	not read or filter on `member`, so the user's certificates are found first."""
 	member = frappe.db.get_value("User", {"username": username}, "name")
 	if not member:
 		return []
 
 	return frappe.get_list(
 		"LMS Certificate",
-		filters={"member": member},
+		filters={"name": ["in", frappe.get_all("LMS Certificate", {"member": member}, pluck="name")]},
 		fields=["name", "course_title", "batch_title", "issue_date", "template"],
 	)
 
