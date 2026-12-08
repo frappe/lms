@@ -44,7 +44,7 @@ def _decode(value, label: str):
 def parse_members(members: list | str, limit: int | None = MAX_BULK_ENROLL_MEMBERS) -> list[str]:
 	members = _decode(members, _("Members"))
 	if not isinstance(members, list) or not all(isinstance(m, str) and m.strip() for m in members):
-		frappe.throw(_("Members must be a list of user emails. Remove empty entries and try again."))
+		frappe.throw(_("Members must be a list of users. Remove empty entries and try again."))
 
 	seen, unique = set(), []
 	for member in members:
