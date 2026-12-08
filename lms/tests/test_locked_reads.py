@@ -4,12 +4,14 @@ from unittest.mock import MagicMock, call, patch
 
 import frappe
 from frappe.tests import UnitTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 
 from lms.install import ensure_course_progress_unique_constraint
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.course_lesson.course_lesson import save_progress
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
 from lms.lms.doctype.lms_course_progress.lms_course_progress import LMSCourseProgress
+from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
 from lms.lms.test_helpers import BaseTestUtils
@@ -161,9 +163,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 			self._create_enrollment(member, course.name)
 		slot_date = add_days(nowdate(), 30)
 
-		errors = self._in_parallel(
-			lambda member: self._book(course.name, evaluator, member, slot_date), members
-		)
+		errors = self._in_parallel(lambda _: self._book(course.name, slot_date), members)
 
 		booked = frappe.db.count(
 			"LMS Certificate Request", {"evaluator": evaluator, "date": slot_date, "status": "Upcoming"}
@@ -325,18 +325,8 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		self.created.append(("Course Evaluator", evaluator))
 		return evaluator
 
-	def _book(self, course, evaluator, member, slot_date):
-		frappe.get_doc(
-			{
-				"doctype": "LMS Certificate Request",
-				"course": course,
-				"member": member,
-				"evaluator": evaluator,
-				"date": slot_date,
-				"start_time": "10:00:00",
-				"end_time": "11:00:00",
-			}
-		).insert()
+	def _book(self, course, slot_date):
+		request_evaluation(course, slot_date, "10:00:00", "11:00:00", getdate(slot_date).strftime("%A"))
 
 	def _parallel_payment_callbacks(self):
 		"""Two callbacks for one paid enrolment at once: (enrolments made, errors)."""
@@ -363,9 +353,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		return frappe.db.count("LMS Enrollment", {"course": course.name, "member": member}), errors
 
 	def _enrol(self, course):
-		frappe.get_doc(
-			{"doctype": "LMS Enrollment", "course": course, "member": frappe.session.user}
-		).insert()
+		lms_enrollment.enroll_in_course(course)
 
 	def _enrol_committed(self, course, member):
 		self._create_enrollment(member, course)

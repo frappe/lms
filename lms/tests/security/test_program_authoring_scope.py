@@ -24,6 +24,7 @@ import frappe.client
 from lms import hooks
 from lms.lms.access.authored import has_authored_content_permission, stored_authors
 from lms.lms.doctype.lms_program import lms_program
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 GATE = "lms.lms.doctype.lms_program.lms_program.has_permission"
@@ -267,12 +268,10 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 		unpublished = self._program(self.author.name, "Unpublished", published=0)
 
 		self.assertTrue(
-			frappe.has_permission("LMS Program", "read", doc=self.program.name, user=self.student.name),
+			can_read("LMS Program", self.program.name, user=self.student.name),
 			"a published program stopped being readable by a student",
 		)
-		self.assertFalse(
-			frappe.has_permission("LMS Program", "read", doc=unpublished.name, user=self.student.name)
-		)
+		self.assertFalse(can_read("LMS Program", unpublished.name, user=self.student.name))
 		self.assertTrue(
 			frappe.has_permission("LMS Program", "read", doc=unpublished.name, user=self.colleague.name),
 			"a non-author Course Creator lost the catalogue read this gate must not narrow",
@@ -280,12 +279,12 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 
 	def test_the_list_read_agrees_with_the_single_doc_read(self):
 		"""The pair. A has_permission hook is not consulted on a list query, so the two
-		halves are separate code and only a test holds them together."""
+		halves are separate code and only a test holds them together. Students hold no
+		DocPerm, so they read through the LMS path, and REST refuses them."""
 		unpublished = self._program(self.author.name, "Unpublished", published=0)
 
 		for user, expected in (
 			(self.colleague.name, {self.program.name: True, unpublished.name: True}),
-			(self.student.name, {self.program.name: True, unpublished.name: False}),
 			(self.moderator.name, {self.program.name: True, unpublished.name: True}),
 		):
 			with self._acting_as(user):
@@ -296,6 +295,15 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 					self.assertIs(name in listed, visible, "frappe.get_list disagrees with the hook")
 					self.assertIs(name in via_api, visible, "/api/resource disagrees with the hook")
 					self.assertIs(frappe.has_permission("LMS Program", "read", doc=name, user=user), visible)
+
+		with self._acting_as(self.student.name):
+			readable = set(get_readable_list("LMS Program", pluck="name"))
+			with self.assertRaises(frappe.PermissionError):
+				frappe.client.get_list("LMS Program")
+		for name, visible in {self.program.name: True, unpublished.name: False}.items():
+			with self.subTest(user=self.student.name, program=name):
+				self.assertIs(name in readable, visible, "get_readable_list disagrees with the hook")
+				self.assertIs(can_read("LMS Program", name, user=self.student.name), visible)
 
 	def test_both_halves_are_registered_and_read_the_same_role_list(self):
 		self.assertEqual(hooks.has_permission["LMS Program"], GATE)

@@ -20,9 +20,9 @@ class TestUserPermissionsPayload(BaseTestUtils):
 		self.assertIn("LMS Course", info["permissions"])
 		self.assertEqual(info["permissions"]["LMS Course"]["read"], 1)
 
-	def test_a_student_reads_but_never_writes_course_content(self):
-		"""LMS Student holds read on LMS Course, Course Chapter and Course Lesson;
-		the permission hooks narrow it to the courses and lessons they may open."""
+	def test_a_student_holds_no_docperm_on_course_content(self):
+		"""LMS Student holds no DocPerm on LMS Course, Course Chapter or Course Lesson
+		(REST would hand them `owner`); they read through LMS methods instead."""
 		student = self._create_user(
 			f"permread-{frappe.generate_hash(length=6)}@example.com",
 			"Perm",
@@ -31,11 +31,8 @@ class TestUserPermissionsPayload(BaseTestUtils):
 		)
 		frappe.set_user(student.name)
 		perms = get_user_info()["permissions"]
-		self.assertEqual(perms["LMS Course"]["read"], 1)
-		self.assertEqual(perms["LMS Course"]["write"], 0)
-		self.assertEqual(perms["Course Lesson"]["read"], 1)
-		self.assertEqual(perms["Course Lesson"]["write"], 0)
-		self.assertEqual(perms["Course Chapter"]["read"], 1)
+		for doctype in ("LMS Course", "Course Chapter", "Course Lesson"):
+			self.assertEqual(perms[doctype], {"read": 0, "write": 0, "create": 0, "delete": 0}, doctype)
 
 	def test_every_declared_doctype_is_answered(self):
 		"""A doctype that stops existing would otherwise drop out of the payload

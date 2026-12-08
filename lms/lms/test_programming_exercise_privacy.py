@@ -312,38 +312,29 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 		}
 		self.assertEqual(granted, {"System Manager", "Moderator", "Course Creator", "Batch Evaluator"})
 
-	def test_the_generic_read_path_strips_every_expected_output(self):
+	def test_the_generic_read_paths_refuse_an_enrolled_learner(self):
+		"""Learners hold no DocPerm, so REST never reaches the test cases; they read
+		them through get_programming_exercise, which blanks only hidden answers."""
 		student = self._student("client")
 
 		frappe.set_user(student)
 		try:
-			doc = client_get("LMS Programming Exercise", self.exercise.name)
+			with self.assertRaises(frappe.PermissionError):
+				client_get("LMS Programming Exercise", self.exercise.name)
+			with self.assertRaises(frappe.PermissionError):
+				client_get_list(
+					"LMS Test Case",
+					fields=["input", "expected_output"],
+					filters={"parent": self.exercise.name},
+					parent="LMS Programming Exercise",
+				)
+			cases = get_programming_exercise(self.exercise.name)["test_cases"]
 		finally:
 			frappe.set_user("Administrator")
 
-		# Visible as well as hidden: the field is withheld wholesale here, and
-		# the endpoint is the only place a visible answer is handed back.
-		for case in doc["test_cases"]:
-			self.assertNotIn("expected_output", case)
-		self.assertEqual([case["input"] for case in doc["test_cases"]], ["2 3", "0 0"])
-
-	def test_the_child_list_path_strips_it_too(self):
-		student = self._student("list")
-
-		frappe.set_user(student)
-		try:
-			rows = client_get_list(
-				"LMS Test Case",
-				fields=["input", "expected_output"],
-				filters={"parent": self.exercise.name},
-				parent="LMS Programming Exercise",
-			)
-		finally:
-			frappe.set_user("Administrator")
-
-		self.assertTrue(rows)
-		for row in rows:
-			self.assertNotIn("expected_output", row)
+		self.assertEqual(
+			[(case["input"], case["expected_output"]) for case in cases], [("2 3", "5"), ("0 0", None)]
+		)
 
 	def test_an_author_still_reads_and_writes_the_field(self):
 		email = f"pe-author-{frappe.generate_hash(length=8)}@example.com"

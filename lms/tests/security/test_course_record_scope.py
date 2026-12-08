@@ -5,6 +5,9 @@ import frappe
 import frappe.client
 
 from lms.lms.access.course import course_record_query_conditions
+from lms.lms.api import track_new_watch_time
+from lms.lms.doctype.lms_course_review.lms_course_review import get_own_review, save_review
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 # The three doctypes that hold one learner's record of one course, keyed to the field
@@ -41,10 +44,8 @@ class TestCourseRecordScope(BaseTestUtils):
 		cls._create_enrollment(cls.learner.name, cls.course.name)
 		cls._create_enrollment(cls.other_learner.name, cls.course.name)
 
-		# A Course Creator enrolled as a learner. LMS Student's read on these doctypes
-		# is if_owner, so a plain learner is refused another learner's row by the
-		# DocPerm before the rule is consulted -- only an unscoped read makes the
-		# member branch observable at all.
+		# A Course Creator enrolled as a learner: their read DocPerm sends them through
+		# the hook on REST, so the member branch is observable there too.
 		cls.enrolled_creator = cls._create_user(
 			f"rsenr-{hash}@example.com", "Ela", "Enrolled", ["Course Creator"]
 		)
@@ -79,9 +80,7 @@ class TestCourseRecordScope(BaseTestUtils):
 
 	@classmethod
 	def _new_progress(cls, member, lesson):
-		"""As the learner, the way _save_progress writes it: LMS Student holds no
-		`create` on LMS Course Progress, and its `read` is `if_owner`, so a row inserted
-		by anyone else is one its own learner cannot read."""
+		"""As the learner, the way _save_progress writes it: LMS Student holds no DocPerm."""
 		original = frappe.session.user
 		frappe.set_user(member)
 		try:
@@ -98,10 +97,8 @@ class TestCourseRecordScope(BaseTestUtils):
 		original = frappe.session.user
 		frappe.set_user(member)
 		try:
-			watch = frappe.new_doc("LMS Video Watch Duration")
-			watch.update({"lesson": lesson, "member": member, "source": source, "watch_time": watch_time})
-			watch.insert()
-			return watch
+			track_new_watch_time(lesson, {"source": source, "watch_time": watch_time})
+			return frappe.get_last_doc("LMS Video Watch Duration", {"member": member, "lesson": lesson})
 		finally:
 			frappe.set_user(original)
 
@@ -111,6 +108,10 @@ class TestCourseRecordScope(BaseTestUtils):
 
 	def _listed(self, doctype):
 		return {row.name for row in frappe.get_list(doctype, limit_page_length=0)}
+
+	def _readable(self, doctype):
+		"""The LMS-method list path, for actors without a read DocPerm."""
+		return set(get_readable_list(doctype, pluck="name"))
 
 	# The wrong actor, on both paths
 
@@ -206,10 +207,8 @@ class TestCourseRecordScope(BaseTestUtils):
 				self.assertIn(name, self._listed(doctype))
 
 	def test_the_learner_still_records_their_own_watch_time(self):
-		"""track_new_watch_time calls a bare doc.save() as the session user, so the
-		LMS Student create grant is load-bearing and the gate must not touch it."""
-		from lms.lms.api import track_new_watch_time
-
+		"""LMS Student holds no create DocPerm, so track_new_watch_time inserts the
+		caller's own row past it."""
 		self._as(self.learner.name)
 		track_new_watch_time(self.lesson.name, {"source": "Vimeo", "watch_time": "11"})
 		self._as("Administrator")
@@ -239,36 +238,30 @@ class TestCourseRecordScope(BaseTestUtils):
 		)
 		self._create_enrollment(self.learner.name, second_course.name)
 		self._as(self.learner.name)
-		review = frappe.new_doc("LMS Course Review")
-		review.update({"course": second_course.name, "rating": 1.0, "review": "Loved it"})
-		review.insert()
-		self.assertEqual(review.owner, self.learner.name)
+		name = save_review(second_course.name, 1.0, "Loved it")
+		self.assertEqual(frappe.db.get_value("LMS Course Review", name, "owner"), self.learner.name)
 
-	def test_the_learner_still_reads_their_own_records_on_both_paths(self):
+	def test_the_learner_still_reads_their_own_records_on_both_lms_paths(self):
 		self._as(self.learner.name)
 		for doctype, name in self.rows.items():
 			with self.subTest(doctype=doctype):
-				self.assertEqual(frappe.client.get(doctype, name)["name"], name)
-				self.assertIn(name, self._listed(doctype))
+				self.assertTrue(can_read(doctype, name))
+				self.assertIn(name, self._readable(doctype))
 
-	def test_a_learner_still_reads_their_own_progress_through_client_get_value(self):
-		"""The SCORMChapter.vue path: frappe.client.get_value runs through get_list, so
-		the query condition decides it."""
+	def test_rest_refuses_the_learner_even_their_own_records(self):
+		"""REST would hand them `owner` and `modified_by`; learners hold no DocPerm here."""
 		self._as(self.learner.name)
-		self.assertEqual(
-			frappe.client.get_value("LMS Course Progress", ["status"], {"name": self.progress.name}),
-			{"status": "Complete"},
-		)
+		for doctype, name in self.rows.items():
+			with self.subTest(doctype=doctype):
+				with self.assertRaises(frappe.PermissionError):
+					frappe.client.get(doctype, name)
+				with self.assertRaises(frappe.PermissionError):
+					frappe.client.get_value(doctype, ["name"], {"name": name})
 
-	def test_a_learner_still_counts_their_own_review_through_client_get_count(self):
+	def test_a_learner_reads_their_own_review_through_get_own_review(self):
 		"""The CourseReviews.vue path."""
 		self._as(self.learner.name)
-		self.assertEqual(
-			frappe.client.get_count(
-				"LMS Course Review", {"course": self.course.name, "owner": self.learner.name}
-			),
-			1,
-		)
+		self.assertEqual(get_own_review(self.course.name).name, self.review.name)
 
 	def test_the_member_branch_grants_only_the_learners_own_row(self):
 		"""An enrolled Course Creator authors none of these doctypes, so only the
@@ -299,9 +292,8 @@ class TestCourseRecordScope(BaseTestUtils):
 			for doctype, name in self.orphans.items():
 				with self.subTest(actor=actor, doctype=doctype):
 					self._as(actor)
-					doc = frappe.get_doc(doctype, name)
-					self.assertFalse(frappe.has_permission(doctype, "read", doc=doc, user=actor))
-					self.assertNotIn(name, self._listed(doctype))
+					self.assertFalse(can_read(doctype, name, user=actor))
+					self.assertNotIn(name, self._readable(doctype))
 
 	def test_a_saved_record_whose_course_column_is_empty_is_denied_not_shown(self):
 		"""The gate reads a saved row exactly as the query condition reads it. Resolving
@@ -349,15 +341,10 @@ class TestCourseRecordScope(BaseTestUtils):
 			for doctype, name in list(rows.items()) + list(self.orphans.items()):
 				with self.subTest(actor=actor, doctype=doctype, name=name):
 					self._as(actor)
-					try:
-						listed = name in self._listed(doctype)
-					except frappe.PermissionError:
-						# Refused at the doctype gate, before the condition is consulted.
-						continue
-					doc = frappe.get_doc(doctype, name)
+					# Without a read DocPerm (learners), LMS methods read through the hooks.
 					self.assertEqual(
-						frappe.has_permission(doctype, "read", doc=doc, user=actor),
-						listed,
+						can_read(doctype, name, user=actor),
+						name in self._readable(doctype),
 						f"{actor} disagrees on {doctype} {name}",
 					)
 
