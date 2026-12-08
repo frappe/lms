@@ -19,6 +19,7 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
+from lms.lms.doctype.lms_program.lms_program import queue_program_recount
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.roles import Member
@@ -279,6 +280,7 @@ class LMSCourse(Document):
 		for program in set(programs):
 			count = frappe.db.count("LMS Program Course", {"parent": program, "parenttype": "LMS Program"})
 			frappe.db.set_value("LMS Program", program, "course_count", count)
+			queue_program_recount(program)
 
 	def _delete_drafted_quizzes(self):
 		"""The checks Lumi drafted for a course AI built belong to it and go with it, as a rebuild

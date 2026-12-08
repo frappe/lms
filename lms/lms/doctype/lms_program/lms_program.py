@@ -91,6 +91,13 @@ class LMSProgram(AuthoredDocument, Document):
 		if self.member_count != member_count:
 			self.member_count = member_count
 
+	def on_update(self) -> None:
+		before = self.get_doc_before_save()
+		courses_before = {row.course for row in before.program_courses} if before else set()
+		# The order is irrelevant: progress is the mean over the program's courses.
+		if courses_before != {row.course for row in self.program_courses}:
+			queue_program_recount(self.name)
+
 	def enroll_member(self, member: str) -> None:
 		"""Add `member` to this published program. Learners add only themselves; adding twice is a no-op."""
 		if member != frappe.session.user:
@@ -221,6 +228,26 @@ def recount_progress(member: str) -> None:
 	)
 	for row in rows:
 		progress = get_member_progress(row.parent, member, for_update=True)
+		frappe.db.set_value("LMS Program Member", row.name, "progress", progress, update_modified=False)
+
+
+def queue_program_recount(program: str) -> None:
+	"""Recount every member of `program` after this transaction commits."""
+	if frappe.db.exists("LMS Program Member", {"parent": program, "parenttype": "LMS Program"}):
+		# Not deduplicated, as in queue_progress_recount: a running job may have read the old courses.
+		frappe.enqueue(recount_program_progress, queue="long", program=program, enqueue_after_commit=True)
+
+
+def recount_program_progress(program: str) -> None:
+	"""Job: roll each member's stored course progress up into `program`."""
+	rows = frappe.get_all(
+		"LMS Program Member",
+		{"parent": program, "parenttype": "LMS Program"},
+		["name", "member"],
+		order_by="member",
+	)
+	for row in rows:
+		progress = get_member_progress(program, row.member, for_update=True)
 		frappe.db.set_value("LMS Program Member", row.name, "progress", progress, update_modified=False)
 
 

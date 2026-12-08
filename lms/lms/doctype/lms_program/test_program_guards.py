@@ -10,6 +10,7 @@ from lms.lms.doctype.lms_program.lms_program import (
 	enroll_in_program,
 	get_program_details,
 	get_programs,
+	recount_program_progress,
 	recount_progress,
 )
 from lms.lms.test_helpers import BaseTestUtils
@@ -87,6 +88,41 @@ class TestProgramGuards(BaseTestUtils):
 
 		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
 		self.assertEqual(progress, 50)
+
+	def test_adding_a_course_recounts_the_members(self):
+		# B-13: the member row kept the average over the old courses.
+		program = self.new_program(program_courses=[{"course": self.first}])
+		self.set_progress(self.first, 100)
+		program.append("program_members", {"member": self.learner})
+		program.save()
+		recount_program_progress(program.name)
+		self.assertEqual(frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress"), 100)
+
+		program.append("program_courses", {"course": self.second})
+		with patch("frappe.enqueue") as enqueue:
+			program.save()
+		self.assertEqual(enqueue.call_args.kwargs["queue"], "long")
+		recount_program_progress(enqueue.call_args.kwargs["program"])
+
+		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
+		self.assertEqual(progress, 50)
+
+	def test_deleting_a_course_recounts_the_members(self):
+		third = self._create_course(title=f"Program Third {frappe.generate_hash(length=6)}").name
+		program = self.new_program(
+			program_courses=[{"course": self.first}, {"course": third}],
+			program_members=[{"member": self.learner}],
+		)
+		self.set_progress(self.first, 100)
+
+		with patch("frappe.enqueue") as enqueue:
+			frappe.delete_doc("LMS Course", third)
+		recounts = [c.kwargs for c in enqueue.call_args_list if c.args == (recount_program_progress,)]
+		self.assertEqual(recounts[0]["program"], program.name)
+		recount_program_progress(program.name)
+
+		progress = frappe.db.get_value("LMS Program Member", {"parent": program.name}, "progress")
+		self.assertEqual(progress, 100)
 
 	def test_course_order_holds_on_the_server(self):
 		# B-12: the order was only a greyed-out card.
