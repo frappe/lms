@@ -14,9 +14,11 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 	UNTITLED_LESSON_TITLE,
 	get_quiz_progress,
 	rename_settled_untitled_lessons,
+	video_holds_completion,
 )
 from lms.lms.permissions import can_author_course
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import get_lesson_icon
 
 IGNORE_TEST_RECORD_DEPENDENCIES = ["Course Chapter", "LMS Course"]
 
@@ -1446,3 +1448,151 @@ class TestLegacyQuizIdGatesCompletion(BaseTestUtils):
 
 	def test_quiz_id_is_ignored_when_the_lesson_has_no_body(self):
 		self.assertTrue(self._quiz_done_for("Quiz Id Empty", None, None))
+
+
+class TestEmbedEnforcement(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self.course = self._create_course(title="Embed Enforcement Course")
+		self.chapter = self._create_chapter("Embed Enforcement Chapter", self.course.name)
+		self.settings = frappe.get_single("LMS Settings")
+		self.settings.set("trusted_embeds", [])
+		self.settings.set("disabled_embed_services", [])
+		self.settings.enforce_video_completion = 0
+		self.settings.save()
+
+	def disable(self, service):
+		self.settings.append("disabled_embed_services", {"service": service})
+		self.settings.save()
+
+	def trust(self, pattern):
+		self.settings.append("trusted_embeds", {"title": pattern, "url_pattern": pattern, "enabled": 1})
+		self.settings.save()
+
+	def lesson_with(self, title, *blocks):
+		return self._create_lesson(title, self.chapter.name, self.course.name, _content(*blocks))
+
+	def trusted_block(self, url):
+		return _embed_block("trusted", url)
+
+	def test_new_disabled_builtin_embed_rejected(self):
+		self.disable("vimeo")
+		with self.assertRaises(frappe.ValidationError):
+			self.lesson_with("Disabled Vimeo", _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"]))
+
+	def test_new_untrusted_embed_rejected(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.lesson_with("Untrusted", self.trusted_block("https://evil.com/x"))
+
+	def test_unknown_service_rejected(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.lesson_with("Unknown Service", _embed_block("mystery", "https://x.com/a"))
+
+	def test_new_builtin_embed_with_foreign_host_rejected(self):
+		spoofed = {**_embed_block("codepen", "https://codepen.io/u/pen/a")}
+		spoofed["data"] = {**spoofed["data"], "embed": "https://evil.example/x"}
+		with self.assertRaises(frappe.ValidationError):
+			self.lesson_with("Spoofed Codepen", spoofed)
+
+	def test_existing_builtin_embed_with_foreign_host_survives_edit(self):
+		lesson = self.lesson_with("Old Spoofed", NON_EMBED_BLOCKS["paragraph"])
+		block = {**_embed_block("codepen", "https://codepen.io/u/pen/a")}
+		block["data"] = {**block["data"], "embed": "https://old.example/x"}
+		frappe.db.set_value("Course Lesson", lesson.name, "content", _content(block))
+		lesson.reload()
+		lesson.content = _content({**block, "data": {**block["data"], "caption": "Edited"}})
+		lesson.save()
+		self.assertIn("Edited", frappe.db.get_value("Course Lesson", lesson.name, "content"))
+
+	def test_trusted_embed_accepted(self):
+		self.trust("https://view.genial.ly/*")
+		lesson = self.lesson_with("Trusted", self.trusted_block("https://view.genial.ly/abc"))
+		self.assertTrue(frappe.db.exists("Course Lesson", lesson.name))
+
+	def test_existing_disabled_embed_survives_caption_edit(self):
+		block = _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"])
+		lesson = self.lesson_with("Caption Edit", block)
+		self.disable("vimeo")
+		lesson.content = _content({**block, "data": {**block["data"], "caption": "New caption"}})
+		lesson.save()
+		stored = json.loads(frappe.db.get_value("Course Lesson", lesson.name, "content"))
+		self.assertEqual(stored["blocks"][0]["data"]["caption"], "New caption")
+
+	def test_existing_embed_survives_move_to_instructor_content(self):
+		block = _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"])
+		lesson = self.lesson_with("Move Embed", block)
+		self.disable("vimeo")
+		lesson.instructor_content = lesson.content
+		lesson.save()
+		stored = json.loads(frappe.db.get_value("Course Lesson", lesson.name, "instructor_content"))
+		self.assertEqual(len(stored["blocks"]), 1)
+
+	def test_legacy_macro_embed_survives_conversion(self):
+		lesson = self.lesson_with("Legacy Macro", NON_EMBED_BLOCKS["paragraph"])
+		frappe.db.set_value("Course Lesson", lesson.name, "body", '{{ Embed("mystery|||https://x.com/a") }}')
+		lesson.reload()
+		lesson.content = _content(_embed_block("mystery", "https://x.com/a"))
+		lesson.save()
+		self.assertIn("mystery", frappe.db.get_value("Course Lesson", lesson.name, "content"))
+
+	def test_trusted_embed_in_legacy_body_is_not_exempt(self):
+		lesson = self.lesson_with("Body Trusted", NON_EMBED_BLOCKS["paragraph"])
+		frappe.db.set_value("Course Lesson", lesson.name, "body", '{{ Embed("trusted|||https://x.com/a") }}')
+		lesson.reload()
+		lesson.content = _content(self.trusted_block("https://x.com/a"))
+		with self.assertRaises(frappe.ValidationError):
+			lesson.save()
+
+	def test_embed_with_non_text_service_is_refused(self):
+		block = _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"])
+		block["data"] = {**block["data"], "service": ["vimeo"]}
+		with self.assertRaises(frappe.ValidationError):
+			self.lesson_with("Odd Service", block)
+
+	def test_new_disallowed_body_macro_rejected(self):
+		lesson = self.lesson_with("Body Macro", NON_EMBED_BLOCKS["paragraph"])
+		lesson.body = '{{ Embed("trusted|||https://x.com/a") }}'
+		with self.assertRaises(frappe.ValidationError):
+			lesson.save()
+
+	def test_saved_url_is_exempt_only_for_its_own_service(self):
+		block = _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"])
+		lesson = self.lesson_with("Service Swap", block)
+		lesson.content = _content(self.trusted_block(EMBED_SERVICE_URLS["vimeo"]))
+		with self.assertRaises(frappe.ValidationError):
+			lesson.save()
+
+	def test_disabled_video_provider_stops_holding_completion(self):
+		self.settings.enforce_video_completion = 1
+		self.settings.save()
+		block = _embed_block("youtube", EMBED_SERVICE_URLS["youtube"])
+		lesson = self.lesson_with("Youtube Hold", block)
+		self.assertTrue(video_holds_completion(lesson.name))
+		self.assertEqual(get_lesson_icon("", lesson.content), "icon-youtube")
+		self.disable("youtube")
+		self.assertFalse(video_holds_completion(lesson.name))
+		self.assertEqual(get_lesson_icon("", lesson.content), "icon-list")
+
+	def convert_legacy_youtube(self, title, **legacy_fields):
+		lesson = self.lesson_with(title, NON_EMBED_BLOCKS["paragraph"])
+		frappe.db.set_value("Course Lesson", lesson.name, legacy_fields)
+		lesson.reload()
+		self.disable("youtube")
+		lesson.content = _content(_embed_block("youtube", "https://www.youtube.com/embed/vid12345"))
+		lesson.save()
+		self.assertIn("vid12345", frappe.db.get_value("Course Lesson", lesson.name, "content"))
+
+	def test_youtube_macro_with_bare_id_survives_conversion(self):
+		self.convert_legacy_youtube("Legacy Macro Id", body='{{ YouTubeVideo("vid12345") }}')
+
+	def test_legacy_youtube_field_survives_conversion(self):
+		self.convert_legacy_youtube("Legacy Youtube Field", youtube="https://youtu.be/vid12345")
+
+	def test_new_disallowed_block_rejected_next_to_existing_embed(self):
+		old = _embed_block("vimeo", EMBED_SERVICE_URLS["vimeo"])
+		lesson = self.lesson_with("Mixed Embeds", old)
+		self.disable("vimeo")
+		lesson.content = _content(old, _embed_block("vimeo", "https://vimeo.com/987654321"))
+		with self.assertRaises(frappe.ValidationError):
+			lesson.save()

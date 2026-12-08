@@ -72,6 +72,7 @@ from lms.lms.doctype.course_lesson.course_lesson import save_progress
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
+from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import is_grader
 from lms.lms.permissions import (
@@ -2775,6 +2776,7 @@ def get_lms_settings():
 
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
 	settings["primary_currency"] = get_primary_currency()
+	settings["embeds"] = get_embed_config()
 
 	return settings
 

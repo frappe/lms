@@ -110,6 +110,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission",
 	"lms.lms.email_account.get_email_account",
 	"lms.lms.email_account.get_email_accounts",
+	"lms.lms.embeds.get_embed_settings",
 	"lms.lms.onboarding.get_setup_state",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",

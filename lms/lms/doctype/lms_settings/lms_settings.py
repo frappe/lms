@@ -1,12 +1,15 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
+from urllib.parse import urlsplit
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, get_url_to_list, validate_email_address, validate_url
 
 from lms.lms.doctype.course_lesson.course_lesson import COMPLETION_ITEMS
+from lms.lms.embeds import BUILTIN_EMBED_SERVICES, validate_url_pattern
 from lms.lms.sidebar import validate_sidebar_items
 
 
@@ -17,7 +20,24 @@ class LMSSettings(Document):
 		self.validate_contact_us_details()
 		self.validate_lesson_dwell_time()
 		self.validate_passing_needs_completion()
+		self.validate_embed_settings()
 		validate_sidebar_items(self)
+
+	def validate_embed_settings(self):
+		for row in self.disabled_embed_services:
+			if row.service not in BUILTIN_EMBED_SERVICES:
+				frappe.throw(_("Row {0}: {1} is not a built-in embed service").format(row.idx, row.service))
+
+		seen = set()
+		for row in self.trusted_embeds:
+			row.title = (row.title or "").strip()
+			row.url_pattern = (row.url_pattern or "").strip()
+			validate_url_pattern(row.url_pattern)
+			parts = urlsplit(row.url_pattern)
+			key = parts._replace(netloc=parts.netloc.lower()).geturl()
+			if key in seen:
+				frappe.throw(_("Row {0}: {1} is already listed").format(row.idx, row.url_pattern))
+			seen.add(key)
 
 	def validate_lesson_dwell_time(self):
 		if cint(self.lesson_dwell_time) < 1:

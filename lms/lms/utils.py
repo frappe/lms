@@ -328,7 +328,10 @@ AI_LESSON_ICONS = {
 
 
 def get_lesson_icon(body: str, content: str):
+	from lms.lms.embeds import get_embed_config, is_tracked_video_block
+
 	if content:
+		config = get_embed_config()
 		for block in get_editorjs_blocks(content):
 			data = block.get("data") or {}
 			if block.get("type") == "upload" and (data.get("file_type") or "").lower() in [
@@ -339,12 +342,7 @@ def get_lesson_icon(body: str, content: str):
 			]:
 				return "icon-youtube"
 
-			if block.get("type") == "embed" and data.get("service") in [
-				"youtube",
-				"vimeo",
-				"cloudflareStream",
-				"bunnyStream",
-			]:
+			if is_tracked_video_block(block, config):
 				return "icon-youtube"
 
 			if block.get("type") == "quiz":

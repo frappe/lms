@@ -90,7 +90,10 @@
 		"column_break_gcgv",
 		"contact_us_url",
 		"jobs_tab",
-		"allow_job_posting"
+		"allow_job_posting",
+		"embeds_tab",
+		"disabled_embed_services",
+		"trusted_embeds"
 	],
 	"fields": [
 		{
@@ -575,13 +578,32 @@
 			"fieldname": "enforce_programming_exercise_passing",
 			"fieldtype": "Check",
 			"label": "Enforce Programming Exercise Passing"
+		},
+		{
+			"fieldname": "embeds_tab",
+			"fieldtype": "Tab Break",
+			"label": "Lesson Embeds"
+		},
+		{
+			"description": "Built-in embed services listed here cannot be added to lessons.",
+			"fieldname": "disabled_embed_services",
+			"fieldtype": "Table",
+			"label": "Disabled Embed Services",
+			"options": "LMS Disabled Embed Service"
+		},
+		{
+			"description": "Extra https sources lessons may embed, for example https://view.genial.ly/*",
+			"fieldname": "trusted_embeds",
+			"fieldtype": "Table",
+			"label": "Trusted Embeds",
+			"options": "LMS Trusted Embed"
 		}
 	],
 	"grid_page_length": 50,
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-11-30 10:00:00.000000",
+	"modified": "2026-12-08 00:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",

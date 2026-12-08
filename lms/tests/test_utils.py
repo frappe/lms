@@ -455,9 +455,15 @@ class TestGetLessonIcon(unittest.TestCase):
 		self.assertEqual(get_lesson_icon("", "https://youtu.be/x"), "icon-list")
 
 	def test_video_embed_icon(self):
-		for service in ("youtube", "vimeo", "cloudflareStream", "bunnyStream"):
+		embeds = {
+			"youtube": "QhA4h6qD4wY",
+			"vimeo": "https://player.vimeo.com/video/1",
+			"cloudflareStream": "https://iframe.videodelivery.net/abc",
+			"bunnyStream": "https://player.mediadelivery.net/embed/1/abc",
+		}
+		for service, embed in embeds.items():
 			with self.subTest(service=service):
-				content = _content({"type": "embed", "data": {"service": service}})
+				content = _content({"type": "embed", "data": {"service": service, "embed": embed}})
 				self.assertEqual(get_lesson_icon("", content), "icon-youtube")
 
 	def test_video_upload_icon(self):
