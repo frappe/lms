@@ -124,6 +124,7 @@ function enrollStudents() {
 
 const communications = createResource({
 	url: 'lms.lms.api.get_announcements',
+	method: 'GET',
 	makeParams(value) {
 		return {
 			batch: props.batch.data?.name,

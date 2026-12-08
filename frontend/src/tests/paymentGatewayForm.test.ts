@@ -22,7 +22,12 @@ const { calls, dirtyChecks, failProviders } = vi.hoisted(() => ({
 
 // GoCardless as the site actually ships it: two secrets typed as Data.
 const GOCARDLESS_FIELDS = [
-	{ name: 'gateway_name', label: 'Payment Gateway Name', type: 'Data', reqd: 1 },
+	{
+		name: 'gateway_name',
+		label: 'Payment Gateway Name',
+		type: 'Data',
+		reqd: 1,
+	},
 	{ name: 'access_token', label: 'Access Token', type: 'Data', reqd: 1 },
 	{ name: 'webhooks_secret', label: 'Webhooks Secret', type: 'Data' },
 	{ name: 'use_sandbox', label: 'Use Sandbox', type: 'checkbox', default: '0' },
@@ -31,7 +36,12 @@ const GOCARDLESS_FIELDS = [
 // Stripe as the site ships it. `publishable_key` is Data and is meant to be:
 // it is published to the browser by design.
 const STRIPE_FIELDS = [
-	{ name: 'gateway_name', label: 'Payment Gateway Name', type: 'Data', reqd: 1 },
+	{
+		name: 'gateway_name',
+		label: 'Payment Gateway Name',
+		type: 'Data',
+		reqd: 1,
+	},
 	{ name: 'publishable_key', label: 'Publishable Key', type: 'Data', reqd: 1 },
 	{ name: 'secret_key', label: 'Secret Key', type: 'Password', reqd: 1 },
 ]
@@ -47,33 +57,43 @@ const MPESA_FIELDS = [
 vi.mock('frappe-ui', () => {
 	const control = (name: string) => ({
 		name,
-		props: ['modelValue', 'label', 'type', 'options', 'placeholder', 'required'],
+		props: [
+			'modelValue',
+			'label',
+			'type',
+			'options',
+			'placeholder',
+			'required',
+		],
 		emits: ['update:modelValue'],
 		template: `<div :data-control="'${name}'" :data-field="label">
 			<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />
 		</div>`,
 	})
+	const call = (method: string, args: any) => {
+		calls.value.push({ method, args })
+		if (method === 'frappe.client.get_list' && failProviders.value)
+			return Promise.reject(new Error('offline'))
+		if (method === 'frappe.client.get_list' && args.doctype === 'DocType')
+			return Promise.resolve([
+				{ name: 'GoCardless Settings', issingle: 0 },
+				{ name: 'Stripe Settings', issingle: 0 },
+				{ name: 'Mpesa Settings', issingle: 0 },
+			])
+		if (method === 'frappe.client.get_list') return Promise.resolve([])
+		if (method === 'lms.lms.api.get_new_gateway_fields')
+			return Promise.resolve(
+				{
+					'Stripe Settings': STRIPE_FIELDS,
+					'Mpesa Settings': MPESA_FIELDS,
+				}[args.doctype as string] ?? GOCARDLESS_FIELDS
+			)
+		return Promise.resolve(null)
+	}
 	return {
-		call: (method: string, args: any) => {
-			calls.value.push({ method, args })
-			if (method === 'frappe.client.get_list' && failProviders.value)
-				return Promise.reject(new Error('offline'))
-			if (method === 'frappe.client.get_list' && args.doctype === 'DocType')
-				return Promise.resolve([
-					{ name: 'GoCardless Settings', issingle: 0 },
-					{ name: 'Stripe Settings', issingle: 0 },
-					{ name: 'Mpesa Settings', issingle: 0 },
-				])
-			if (method === 'frappe.client.get_list') return Promise.resolve([])
-			if (method === 'lms.lms.api.get_new_gateway_fields')
-				return Promise.resolve(
-					{
-						'Stripe Settings': STRIPE_FIELDS,
-						'Mpesa Settings': MPESA_FIELDS,
-					}[args.doctype as string] ?? GOCARDLESS_FIELDS
-				)
-			return Promise.resolve(null)
-		},
+		call,
+		frappeRequest: ({ url, params }: { url: string; params: any }) =>
+			call(url, params),
 		createDocumentResource: () => ({ doc: {}, isDirty: false }),
 		toast: { success: vi.fn(), error: vi.fn() },
 		FormControl: control('FormControl'),
@@ -147,10 +167,9 @@ async function mountNewGateway(providerDoctype = 'GoCardless Settings') {
 	await flushPromises()
 
 	// Pick GoCardless, which loads its fields and seeds the draft.
-	wrapper.findComponent({ name: 'Combobox' }).vm.$emit(
-		'update:modelValue',
-		providerDoctype
-	)
+	wrapper
+		.findComponent({ name: 'Combobox' })
+		.vm.$emit('update:modelValue', providerDoctype)
 	await flushPromises()
 	await nextTick()
 	return wrapper
@@ -214,9 +233,9 @@ describe('PaymentGatewayForm after creating', () => {
 		await flushPromises()
 
 		// The insert happened...
-		expect(
-			calls.value.some((c) => c.method === 'frappe.client.insert')
-		).toBe(true)
+		expect(calls.value.some((c) => c.method === 'frappe.client.insert')).toBe(
+			true
+		)
 		// ...and nothing is left for the guard to stop the form over.
 		expect(isDirty()).toBe(false)
 	})

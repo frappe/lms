@@ -73,6 +73,7 @@ const props = defineProps<{ courseName: string }>()
    through frappe.client.get_value 403s for the learner this page is for. */
 const certification = createResource({
 	url: 'lms.lms.api.get_certification_details',
+	method: 'GET',
 	makeParams() {
 		return { course: props.courseName }
 	},

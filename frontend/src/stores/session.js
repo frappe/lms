@@ -37,6 +37,7 @@ export const sessionStore = defineStore('lms-session', () => {
 
 	const branding = createResource({
 		url: 'lms.lms.api.get_branding',
+		method: 'GET',
 		cache: 'brand',
 		auto: true,
 		onSuccess(data) {

@@ -104,6 +104,7 @@ import {
 	Password,
 	call,
 	createDocumentResource,
+	frappeRequest,
 	toast,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
@@ -225,10 +226,11 @@ const reportError = (err: FrappeResourceError, fallback: string) =>
 const loadGateway = async (gateway: string) => {
 	fetching.value = true
 	try {
-		const details = await call<GatewayDetails>(
-			'lms.lms.api.get_payment_gateway_details',
-			{ payment_gateway: gateway }
-		)
+		const details: GatewayDetails = await frappeRequest({
+			url: 'lms.lms.api.get_payment_gateway_details',
+			method: 'GET',
+			params: { payment_gateway: gateway },
+		})
 		fields.value = details.fields || []
 		gatewayDoctype.value = details.doctype
 		settings.value = createDocumentResource({
@@ -313,10 +315,11 @@ watch(provider, async (doctype) => {
 	if (!doctype) return
 	fetching.value = true
 	try {
-		fields.value = await call<GatewayField[]>(
-			'lms.lms.api.get_new_gateway_fields',
-			{ doctype }
-		)
+		fields.value = await frappeRequest({
+			url: 'lms.lms.api.get_new_gateway_fields',
+			method: 'GET',
+			params: { doctype },
+		})
 		seedDraft()
 	} catch (err: any) {
 		reportError(err, __('Error loading provider fields'))

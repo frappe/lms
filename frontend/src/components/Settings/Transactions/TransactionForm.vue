@@ -404,6 +404,7 @@ const title = computed(() => {
  */
 const fieldMeta = createResource({
 	url: FIELD_META_METHOD,
+	method: 'GET',
 	auto: false,
 }) as unknown as { data: FieldMeta | null; fetch: () => Promise<unknown> }
 

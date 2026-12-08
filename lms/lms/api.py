@@ -83,7 +83,7 @@ def hide_profile_nudge():
 	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_user_info() -> frappe._dict | None:
 	"""The signed-in user's profile and what LMS lets them do; None for guests."""
 	if frappe.session.user == "Guest":
@@ -158,8 +158,8 @@ PERMISSION_DOCTYPES = (
 MAX_PERMISSION_BATCH = 200
 
 
-@frappe.whitelist()
-def get_doc_permissions_many(doctype: str, names: str | list[str]):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doc_permissions_many(doctype: str, names: str | list[str]) -> dict[str, dict]:
 	"""Evaluated permissions for several documents of one doctype.
 
 	Batched because a course outline resolves affordances for every lesson on
@@ -213,8 +213,10 @@ def _doctype_permissions():
 	return out
 
 
-@frappe.whitelist()
-def get_payment_field_meta():
+@frappe.whitelist(methods=["GET"])
+def get_payment_field_meta() -> dict:
+	"""Labels and options of the LMS Payment fields the Transactions page shows, for Moderators."""
+	frappe.only_for(MODERATOR_ROLES)
 	return get_field_meta(
 		"LMS Payment",
 		[
@@ -249,9 +251,10 @@ def get_file_info(file_url):
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns the site name and logos every public page already shows
-@frappe.whitelist(allow_guest=True)
-def get_branding():
-	"""Get branding details."""
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=1000, seconds=60 * 60)
+def get_branding() -> dict:
+	"""The site's name and logos from Website Settings."""
 	fields = ["app_name"]
 	image_fields = ["banner_image", "footer_logo", "favicon", "app_logo"]
 	fields = fields + image_fields
@@ -269,7 +272,7 @@ def get_branding():
 	return settings
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def search_currencies(
 	doctype: str,
 	txt: str,
@@ -277,7 +280,7 @@ def search_currencies(
 	start: int = 0,
 	page_len: int = 10,
 	filters: dict | str | None = None,
-):
+) -> list:
 	"""search_link `query` for the pricing pickers: LMS roles cannot read Currency."""
 	frappe.only_for(STAFF_ROLES)
 	if not isinstance(txt, str):
@@ -289,7 +292,7 @@ def search_currencies(
 		fields=["name"],
 		order_by="name",
 		limit_start=cint(start),
-		limit_page_length=cint(page_len),
+		limit_page_length=min(cint(page_len) or 10, 50),
 		as_list=True,
 	)
 
@@ -310,8 +313,9 @@ def remove_batch_assessments(batch: str, assessments: list):
 	doc.save()
 
 
-@frappe.whitelist()
-def get_payment_gateway_details(payment_gateway: str):
+@frappe.whitelist(methods=["GET"])
+def get_payment_gateway_details(payment_gateway: str) -> dict:
+	"""A payment gateway's settings document and its fields, for Moderators."""
 	frappe.only_for(MODERATOR_ROLES)
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
 
@@ -378,9 +382,12 @@ def get_transformed_fields(meta: list, data: dict = None):
 	return transformed_fields
 
 
-@frappe.whitelist()
-def get_new_gateway_fields(doctype: str):
+@frappe.whitelist(methods=["GET"])
+def get_new_gateway_fields(doctype: str) -> list[dict]:
+	"""The fields of a `<Provider> Settings` doctype, for a Moderator adding that gateway."""
 	frappe.only_for(MODERATOR_ROLES)
+	if not doctype.endswith(" Settings"):
+		frappe.throw(_("Only a payment provider's settings can be set up here."), frappe.PermissionError)
 	try:
 		meta = frappe.get_meta(doctype).fields
 	except Exception:
@@ -391,7 +398,7 @@ def get_new_gateway_fields(doctype: str):
 	return transformed_fields
 
 
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_announcements(batch: str) -> list[dict]:
 	"""A batch's announcements, newest first, for its learners and staff."""
@@ -523,7 +530,8 @@ def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | No
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_course(course: str):
+def delete_course(course: str) -> None:
+	"""Delete a course with its outline and learner records, for its authors."""
 	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
 	require_existing("LMS Course", course)
@@ -531,7 +539,8 @@ def delete_course(course: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_batch(batch: str):
+def delete_batch(batch: str) -> None:
+	"""Delete a batch with its enrollments and classes, for its instructors."""
 	if not can_instruct_batch(batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
 	require_existing("LMS Batch", batch)
@@ -539,8 +548,10 @@ def delete_batch(batch: str):
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
-@frappe.whitelist()
-def get_notifications(filters: dict = None):
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_notifications(filters: dict | None = None) -> list[dict]:
+	"""The caller's latest 50 notifications, `filters` taking only `read`; senders by username."""
 	filters = frappe._dict(filters or {})
 	# Always scoped to the session user. No IDOR surface; only an optional read flag from the client is honoured.
 	query_filters = {"for_user": frappe.session.user}
@@ -640,7 +651,8 @@ def send_contact_us_email(subject: str, content: str) -> str:
 	return communication.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_certification_details(course: str) -> dict:
 	"""Everything the certification CTA and page need about one course.
 
@@ -713,7 +725,8 @@ def get_meta_info(type: str, route: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def update_meta_info(meta_type: str, route: str, meta_tags: list):
+def update_meta_info(meta_type: str, route: str, meta_tags: list) -> None:
+	"""Set a course or batch page's description and keywords, for its authors."""
 	frappe.only_for(STAFF_ROLES)
 	if not isinstance(meta_type, str) or not isinstance(route, str):
 		frappe.throw(_("Meta type and route must be strings."))
@@ -831,8 +844,9 @@ def get_app_logo_icons() -> list[dict]:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; the manifest is public by design and reads only Website Settings branding. Flagged because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
-def get_pwa_manifest():
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=1000, seconds=60 * 60)
+def get_pwa_manifest() -> Response:
 	"""Web app manifest for installing the LMS as a PWA."""
 	title = frappe.db.get_single_value("Website Settings", "app_name") or "Frappe Learning"
 	route = get_lms_route()
@@ -1029,7 +1043,7 @@ def enroll_students_in_course(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_bulk_enrollment_preview(
 	doctype: str, docname: str, members: list | str, purchased_certificate: bool = False
 ) -> dict:
@@ -1044,7 +1058,7 @@ def get_bulk_enrollment_preview(
 	return get_preview(doctype, docname, parse_members(members), bool(purchased_certificate))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def search_users_to_enroll(
 	enroll_doctype: str,
 	enroll_docname: str,
@@ -1107,7 +1121,8 @@ def get_batch_live_classes(filters: dict) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_programming_exercise(exercise: str):
+def delete_programming_exercise(exercise: str) -> None:
+	"""Delete an exercise and every submission to it, for those who may delete the exercise."""
 	frappe.has_permission("LMS Programming Exercise", "delete", doc=exercise, throw=True)
 	# The rows link to the exercise, so they go first. The exercise's authors may
 	# clear every learner's row under it; the hook on each row agrees.
@@ -1117,8 +1132,10 @@ def delete_programming_exercise(exercise: str):
 	frappe.delete_doc("LMS Programming Exercise", exercise)
 
 
-@frappe.whitelist()
-def get_lesson_completion_stats(course: str):
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_lesson_completion_stats(course: str) -> list[dict]:
+	"""Per lesson, how many learners completed it and their average watch time, for the course's authors."""
 	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access lesson completion stats."), frappe.PermissionError
@@ -1196,13 +1213,13 @@ def clear_demo_data() -> None:
 	clear()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def search_users_by_role(
 	txt: str = "",
 	roles: str | list | None = None,
 	page_length: int = 10,
 	names: str | list | None = None,
-):
+) -> list[dict]:
 	"""Users with `roles` in search_link format, each named by username, never by user ID
 	or email: for users created before Frappe v17 the ID is the email. `txt` matches the full
 	name or username; `names`, a list of usernames, skips the match and returns those users."""
@@ -1237,10 +1254,9 @@ def search_users_by_role(
 		["username", "is", "set"],
 	]
 	or_filters = None
-	limit = cint(page_length)
+	limit = min(cint(page_length) or 10, 50)
 	if names:
-		filters.append(["username", "in", names])
-		limit = len(names)
+		filters.append(["username", "in", names[:50]])
 	else:
 		or_filters = [
 			["full_name", "like", f"%{txt}%"],
@@ -1267,7 +1283,7 @@ def search_users_by_role(
 	]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_assessment_authors(doctype: str, name: str) -> dict:
 	"""The authors of one assessment with their names and avatars, and whether the
 	caller may change them. Staff reach only: an enrolled learner gets nothing."""
@@ -1314,7 +1330,8 @@ def _author_rows(authors: list[str]) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def export_course_as_zip(course_name: str):
+def export_course_as_zip(course_name: str) -> None:
+	"""Download the course as a ZIP, for System Managers."""
 	frappe.only_for(Role.SYSTEM_MANAGER)
 	export_course_zip(course_name)
 
@@ -1432,8 +1449,9 @@ def delete_category(category: str):
 	return unlinked
 
 
-@frappe.whitelist()
-def get_system_preferences():
+@frappe.whitelist(methods=["GET"])
+def get_system_preferences() -> dict:
+	"""The site language, time zone and the time zones to choose from."""
 	from frappe.core.doctype.user.user import get_timezones
 
 	return {
@@ -1444,7 +1462,8 @@ def get_system_preferences():
 
 
 @frappe.whitelist(methods=["POST"])
-def set_system_preferences(language: str = None, time_zone: str = None):
+def set_system_preferences(language: str | None = None, time_zone: str | None = None) -> None:
+	"""Set the site language and time zone, for System Managers."""
 	from frappe.core.doctype.user.user import get_timezones
 
 	frappe.only_for("System Manager")

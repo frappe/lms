@@ -196,6 +196,7 @@ const controlKey = reactive<Record<SystemField, number>>({
 
 const preferences = createResource({
 	url: 'lms.lms.api.get_system_preferences',
+	method: 'GET',
 	auto: true,
 })
 
