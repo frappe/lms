@@ -20,12 +20,16 @@ class TestLMSRolesCannotEmail(IntegrationTestCase):
 			)
 			self.assertEqual(rows, [], f"{table} rows still grant email")
 
-	def test_a_learner_cannot_email_from_a_shared_record(self):
-		"""Industry has no permission hook, so the DocPerm alone decided this before."""
+	def test_a_learner_holds_email_on_no_lms_doctype(self):
+		"""Learners hold no DocPerm on these doctypes at all, Industry included, which has
+		no permission hook. A share is covered in test_learner_desk_access."""
 		if not frappe.db.exists("User", LEARNER):
 			user = frappe.new_doc("User")
 			user.update({"email": LEARNER, "first_name": "Learner", "send_welcome_email": False})
 			user.append("roles", {"role": Role.STUDENT})
 			user.insert(ignore_permissions=True)
-		self.assertTrue(frappe.has_permission("Industry", "read", user=LEARNER))
-		self.assertFalse(frappe.has_permission("Industry", "email", user=LEARNER))
+		doctypes = frappe.get_all("DocType", {"module": ("in", ["LMS", "Job"])}, pluck="name")
+		self.assertIn("Industry", doctypes)
+		for doctype in doctypes:
+			with self.subTest(doctype=doctype):
+				self.assertFalse(frappe.has_permission(doctype, "email", user=LEARNER))

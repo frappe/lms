@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import getdate
 
+from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import get_own_feedback
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -61,6 +62,7 @@ class TestBatchEvaluatorRecordScope(BaseTestUtils):
 				self.assertFalse(frappe.has_permission(doctype, "read", other))
 
 	def test_a_learner_keeps_their_own_feedback(self):
-		frappe.set_user(self.learner.name)
 		feedback = [self.rows[tag]["LMS Batch Feedback"] for tag in ("evaluated", "other")]
-		self.assertCountEqual(frappe.get_list("LMS Batch Feedback", pluck="name", limit=0), feedback)
+		batches = [frappe.db.get_value("LMS Batch Feedback", name, "batch") for name in feedback]
+		frappe.set_user(self.learner.name)
+		self.assertEqual([get_own_feedback(batch).name for batch in batches], feedback)

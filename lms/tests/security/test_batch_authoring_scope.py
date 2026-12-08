@@ -18,8 +18,9 @@ from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.api import get_announcements, remove_batch_assessments
 from lms.lms.doctype.lms_batch import lms_batch
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
+from lms.lms.learner_access import can_read
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import get_batch_details
+from lms.lms.utils import create_enrollment, get_batch_details
 
 AUTHORING = ("write", "delete")
 
@@ -532,12 +533,12 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		)
 		frappe.db.set_value("LMS Batch", self.course_creator_batch, "allow_self_enrollment", 1)
 		frappe.set_user(member.name)
-		enrollment = frappe.new_doc(
-			"LMS Batch Enrollment", batch=self.course_creator_batch, member=member.name
-		)
-		enrollment.insert()
+		create_enrollment(self.course_creator_batch)
 		frappe.set_user("Administrator")
-		self.assertTrue(self._enrollment_can(member.name, enrollment.name, "read"))
+		enrollment = frappe.db.get_value(
+			"LMS Batch Enrollment", {"batch": self.course_creator_batch, "member": member.name}
+		)
+		self.assertTrue(can_read("LMS Batch Enrollment", enrollment, user=member.name))
 
 	def test_a_bare_system_manager_keeps_enrollment_access(self):
 		other_student = self._create_user(

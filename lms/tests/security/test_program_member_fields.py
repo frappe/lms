@@ -41,8 +41,10 @@ class TestProgramMemberFields(BaseTestUtils):
 			for row in get("LMS Program", self.program)["program_members"]
 		]
 
-	def test_a_learner_reads_the_program_without_its_members(self):
-		self.assertEqual(self._members_seen_by(self.learner), [(None, None)])
+	def test_a_learner_cannot_read_the_members_over_rest(self):
+		"""Learners hold no DocPerm on LMS Program; they read it through get_program_details."""
+		with self.assertRaises(frappe.PermissionError):
+			self._members_seen_by(self.learner)
 
 	def test_the_single_doc_read_drops_them_too(self):
 		frappe.set_user(self.learner)
