@@ -22,6 +22,7 @@ from lms.lms.ai import (
 	learner,
 	material,
 	openings,
+	quiz_pick,
 	setup,
 	situations,
 )
@@ -921,6 +922,8 @@ def save_check(lesson: str, title: str, questions: int) -> None:
 	# nosemgrep: lms-unjustified-ignore-permissions - only a quiz drafted for this course, whose builder the caller is
 	doc.save(ignore_permissions=drafted)
 	frappe.db.set_value("LMS Course", course, "check_questions", questions)
+	# An attempt opened under the old number would be held to a pick of the wrong size.
+	quiz_pick.forget(quiz)
 
 
 def plan_lessons(course: str) -> list[dict]:

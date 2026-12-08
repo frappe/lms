@@ -72,9 +72,10 @@ def replace(lesson: str, session: str, questions: list[dict]) -> int:
 	doc = frappe.get_doc("LMS Quiz", quiz)
 	old = [row.question for row in doc.questions]
 	doc.set("questions", [{"question": course_plan._make_question(q), "marks": 1} for q in complete])
-	# A limit must be below the bank's size; at or above it everyone gets every question.
-	if cint(doc.limit_questions_to) >= len(complete):
-		doc.limit_questions_to = 0
+	# The course keeps how many each learner gets, as it does for a rebuilt plan. A limit must be
+	# below the bank's size; at or above it everyone gets every question.
+	limit = cint(course.check_questions) or cint(doc.limit_questions_to)
+	doc.limit_questions_to = limit if 0 < limit < len(complete) else 0
 	# nosemgrep: lms-unjustified-ignore-permissions - the quiz was drafted for this course, whose builder asked
 	doc.save(ignore_permissions=True)
 	for question in old:

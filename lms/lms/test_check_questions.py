@@ -81,6 +81,13 @@ class TestCheckQuestions(BaseTestUtils):
 		check_questions.replace(self.check, "s8", [_question(f"Question {i}") for i in range(3)])
 		self.assertIsNone(quiz_pick.picked_for(self.quiz, "Administrator"))
 
+	def test_each_learner_still_gets_the_number_the_plan_tab_set(self):
+		# 2 of 2 turns the quiz's own limit off; the course remembers the 2.
+		course_learning.save_check(self.check, "Check", 2)
+		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz, "limit_questions_to"), 0)
+		check_questions.replace(self.check, "s9", [_question(f"Question {i}") for i in range(5)])
+		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz, "limit_questions_to"), 2)
+
 	def test_a_limit_the_new_bank_cannot_meet_is_lifted(self):
 		frappe.db.set_value("LMS Quiz", self.quiz, "limit_questions_to", 5)
 		check_questions.replace(self.check, "s3", [_question(f"Question {i}") for i in range(3)])
