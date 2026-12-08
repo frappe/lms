@@ -4,9 +4,8 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from lms.lms.api import enroll_students_in_course
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import LMSBatchEnrollment
-from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
+from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment, enroll_students_in_course
 from lms.lms.enrollment_constraints import (
 	REDUNDANT_BATCH_INDEX,
 	ensure_enrollment_unique_constraints,

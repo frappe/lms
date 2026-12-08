@@ -21,7 +21,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_assessment_access",
 	"lms.lms.profile.get_badges",
 	"lms.lms.branding.get_branding",
-	"lms.lms.api.get_bulk_enrollment_preview",
+	"lms.lms.bulk_enrollment.get_bulk_enrollment_preview",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_certification_details",
 	"lms.lms.doctype.lms_course.lms_course.get_course_to_continue",
 	"lms.lms.user.get_doc_permissions_many",
@@ -60,7 +60,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.user.search_user_ids",
 	"lms.lms.user.user_query",
 	"lms.lms.doctype.lms_source.lms_source.search_sources",
-	"lms.lms.api.search_users_to_enroll",
+	"lms.lms.bulk_enrollment.search_users_to_enroll",
 	# Redirects to the stored start link.
 	"lms.lms.doctype.lms_live_class.lms_live_class.start_live_class",
 	# Redirects back to the MCP gateway, stores nothing.

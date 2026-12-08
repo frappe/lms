@@ -195,9 +195,10 @@ vi.mock('@/utils/composables', async () => {
 
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
 
-const SEARCH = 'lms.lms.api.search_users_to_enroll'
-const PREVIEW = 'lms.lms.api.get_bulk_enrollment_preview'
-const COURSE = 'lms.lms.api.enroll_students_in_course'
+const SEARCH = 'lms.lms.bulk_enrollment.search_users_to_enroll'
+const PREVIEW = 'lms.lms.bulk_enrollment.get_bulk_enrollment_preview'
+const COURSE =
+	'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course'
 
 const NAMES: Record<string, string> = {
 	'a@x.com': 'Ann',

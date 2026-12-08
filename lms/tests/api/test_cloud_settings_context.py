@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.user import get_user_info
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import get_user_info
 
 PILOT_CONF = {"pilot_endpoint": "https://pilot.example.test", "pilot_auth_token": "token"}
 

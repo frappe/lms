@@ -304,7 +304,7 @@ test.describe("Batch Creation", () => {
 		// A free batch has no payment step, so Enroll submits straight away.
 		const enrolled = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_students_to_batch"
+			"/api/method/lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch"
 		);
 		await enrollDialog.getByTestId("enroll-submit").click();
 		await enrolled;

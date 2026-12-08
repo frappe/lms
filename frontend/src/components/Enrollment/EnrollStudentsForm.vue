@@ -284,15 +284,15 @@ const submitMembers = computed<string[]>(() =>
 )
 
 const preview = createResource({
-	url: 'lms.lms.api.get_bulk_enrollment_preview',
+	url: 'lms.lms.bulk_enrollment.get_bulk_enrollment_preview',
 }) as unknown as Resource<EnrollPreview | null>
 
 const courseSubmit = createResource({
-	url: 'lms.lms.api.enroll_students_in_course',
+	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course',
 }) as unknown as Resource<RawResult>
 
 const batchSubmit = createResource({
-	url: 'lms.lms.api.add_students_to_batch',
+	url: 'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch',
 }) as unknown as Resource<RawResult>
 
 const submitting = computed<boolean>(

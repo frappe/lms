@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.user import MAX_PERMISSION_BATCH, get_doc_permissions_many
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user import MAX_PERMISSION_BATCH, get_doc_permissions_many
 
 
 class TestDocPermissionsMany(BaseTestUtils):

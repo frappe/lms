@@ -6,12 +6,9 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import (
-	add_students_to_batch,
-	enroll_students_in_course,
-	get_bulk_enrollment_preview,
-	search_users_to_enroll,
-)
+from lms.lms.bulk_enrollment import get_bulk_enrollment_preview, search_users_to_enroll
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import add_students_to_batch
+from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_students_in_course
 from lms.lms.test_helpers import BaseTestUtils
 
 

@@ -111,9 +111,11 @@ vi.mock('@/components/Enrollment/EnrollPaymentPanel.vue', () => ({
 
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
 
-const PREVIEW = 'lms.lms.api.get_bulk_enrollment_preview'
-const COURSE = 'lms.lms.api.enroll_students_in_course'
-const BATCH = 'lms.lms.api.add_students_to_batch'
+const PREVIEW = 'lms.lms.bulk_enrollment.get_bulk_enrollment_preview'
+const COURSE =
+	'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course'
+const BATCH =
+	'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch'
 
 type FakeResource = { loading: boolean; submit: ReturnType<typeof vi.fn> }
 const resources: Record<string, FakeResource> = {
