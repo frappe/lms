@@ -25,6 +25,8 @@ import {
 } from '@/components/Settings/GoogleMeet/googleMeet'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import Services from '@/components/Settings/Services/Services.vue'
+import LessonEmbeds from '@/components/Settings/LessonEmbeds/LessonEmbeds.vue'
+import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lessonEmbeds'
 import { googleCalendarSettingsPage } from '@/components/Settings/GoogleCalendar/googleCalendar'
 import RavenSettings from '@/components/Settings/Raven/RavenSettings.vue'
 import Preferences from '@/components/Settings/Preferences.vue'
@@ -436,6 +438,13 @@ export const settingsTree: SettingsGroup[] = [
 				slug: 'services',
 				icon: 'lucide-key-round',
 				page: { kind: 'custom', component: markRaw(Services) },
+			},
+			{
+				label: __('Lesson embeds'),
+				slug: 'lesson-embeds',
+				icon: 'lucide-frame',
+				condition: canManageLessonEmbeds,
+				page: { kind: 'custom', component: markRaw(LessonEmbeds) },
 			},
 			{
 				label: __('Google Calendar'),
