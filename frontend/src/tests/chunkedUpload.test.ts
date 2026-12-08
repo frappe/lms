@@ -55,7 +55,7 @@ describe('uploadInChunks', () => {
 			return { file_url: '/files/a.zip' }
 		})
 		const result = await uploadInChunks(new File(['0123456789'], 'a.zip'), {
-			upload_endpoint: '/api/method/lms.lms.api.upload_zip',
+			upload_endpoint: '/api/method/lms.lms.course_import_export.upload_zip',
 			onProgress,
 		})
 
@@ -72,7 +72,7 @@ describe('uploadInChunks', () => {
 			'a.zip',
 		])
 		expect(calls[2][1]).toMatchObject({
-			upload_endpoint: '/api/method/lms.lms.api.upload_zip',
+			upload_endpoint: '/api/method/lms.lms.course_import_export.upload_zip',
 			params: {
 				chunk_index: 2,
 				total_chunk_count: 3,

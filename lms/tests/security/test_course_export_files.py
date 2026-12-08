@@ -12,8 +12,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import export_course_as_zip
-from lms.lms.course_import_export import asset_member_path
+from lms.lms.course_import_export import asset_member_path, export_course_as_zip
 from lms.lms.test_helpers import BaseTestUtils
 
 

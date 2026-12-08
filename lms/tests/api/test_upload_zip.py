@@ -7,7 +7,7 @@ from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from lms.lms.api import get_chunk_temp_path, upload_zip
+from lms.lms.course_import_export import get_chunk_temp_path, upload_zip
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -90,7 +90,7 @@ class TestUploadZip(BaseTestUtils):
 
 	def test_the_size_limit_applies_to_the_whole_file(self):
 		content = _zip_bytes()
-		with patch("lms.lms.api.get_max_file_size", return_value=len(content) - 1):
+		with patch("lms.lms.course_import_export.get_max_file_size", return_value=len(content) - 1):
 			with self.subTest(case="declared size"), self.assertRaises(MaxFileSizeReachedError):
 				self._upload_in_chunks(content, chunk_size=40)
 			with self.subTest(case="understated size"), self.assertRaises(MaxFileSizeReachedError):

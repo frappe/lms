@@ -1,37 +1,23 @@
 """API methods for the LMS."""
 
-import hashlib
-import io
 import json
-import os
-import zipfile
-from pathlib import Path
 
 import frappe
 from frappe import _
-from frappe.core.api.file import get_max_file_size
-from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.query_builder.functions import Cast_
 from frappe.utils import (
 	cint,
 	flt,
-	get_files_path,
 )
 from pypika import functions as fn
 
 from lms.lms.access.batch import can_instruct_batch
 from lms.lms.access.course import can_author_course
-from lms.lms.course_import_export import (
-	export_course_zip,
-	get_uploaded_zip_path,
-	import_course_zip,
-)
 from lms.lms.roles import (
 	LMS_ROLES,
 	MODERATOR_ROLES,
 	STAFF_ROLES,
 	Member,
-	Role,
 )
 from lms.lms.utils import (
 	require_existing,
@@ -226,99 +212,6 @@ def search_users_by_role(
 		}
 		for r in results
 	]
-
-
-@frappe.whitelist(methods=["POST"])
-def export_course_as_zip(course_name: str) -> None:
-	"""Download the course as a ZIP, for System Managers."""
-	frappe.only_for(Role.SYSTEM_MANAGER)
-	export_course_zip(course_name)
-
-
-# POST only: frappe rolls back a GET request, and the rollback deletes the new File and its ZIP.
-@frappe.whitelist(methods=["POST"])
-def export_course_as_file(course_name: str) -> str:
-	"""Export the course as a ZIP kept as a private File, and return its file_url, for a caller that
-	cannot take a download. The File is attached to nothing, so only the exporter can open it."""
-	frappe.only_for(Role.SYSTEM_MANAGER)
-	return export_course_zip(course_name, as_file=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def upload_zip():
-	"""Save a course archive (System Manager) or a SCORM package (course builders) as a private File.
-
-	upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so the people who build courses could not upload either."""
-	frappe.only_for([*MODERATOR_ROLES, "Course Creator"])
-	upload = frappe.request.files.get("file")
-	if not upload or not (upload.filename or "").lower().endswith(".zip"):
-		frappe.throw(_("Please upload a ZIP file."))
-
-	content = read_upload_chunk(upload)
-	if content is None:
-		return None
-	if not zipfile.is_zipfile(io.BytesIO(content)):
-		frappe.throw(_("This file is not a valid ZIP archive."))
-
-	# Inserted under the caller's own File permissions; File applies the size limit.
-	file = frappe.get_doc(
-		{"doctype": "File", "file_name": upload.filename, "is_private": 1, "content": content}
-	).insert()
-	return file.as_dict()
-
-
-def read_upload_chunk(upload) -> bytes | None:
-	"""Buffer one chunk as frappe.handler.upload_file does. Returns the whole file after the last chunk."""
-	current_chunk = cint(frappe.form_dict.chunk_index)
-	total_chunks = cint(frappe.form_dict.total_chunk_count) or 1
-	total_file_size = cint(frappe.form_dict.total_file_size)
-	check_upload_size(total_file_size)
-
-	temp_path = get_chunk_temp_path(upload.filename)
-	with temp_path.open("ab" if current_chunk > 0 else "wb") as f:
-		f.seek(cint(frappe.form_dict.chunk_byte_offset))
-		f.write(upload.stream.read())
-
-	uploaded_size = temp_path.stat().st_size
-	try:
-		check_upload_size(uploaded_size)
-	except MaxFileSizeReachedError:
-		temp_path.unlink()
-		raise
-
-	if uploaded_size < total_file_size or current_chunk != total_chunks - 1:
-		return None
-	content = temp_path.read_bytes()
-	temp_path.unlink()
-	return content
-
-
-# shortcut: copies frappe.handler.get_chunk_temp_path and frappe.storage.upload.check_declared_size,
-# which Frappe before November 2026 lacks; call those once LMS requires a Frappe that has them.
-def get_chunk_temp_path(filename: str) -> Path:
-	"""Private buffer for an unfinished chunked upload, not shared across users."""
-	key = hashlib.sha256(f"{frappe.session.user}:1:{filename}".encode()).hexdigest()[:32]
-	return Path(get_files_path(f".temp-{key}", is_private=1))
-
-
-def check_upload_size(size: int):
-	max_file_size = get_max_file_size()
-	if size > max_file_size:
-		frappe.throw(
-			_("File size exceeded the maximum allowed size of {0} MB").format(max_file_size / 1048576),
-			exc=MaxFileSizeReachedError,
-		)
-
-
-@frappe.whitelist(methods=["POST"])
-def import_course_from_zip(zip_file_path: str):
-	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read.
-
-	Returns the new course and the people it could not map to a user here."""
-	frappe.only_for(Role.SYSTEM_MANAGER)
-	zip_path = get_uploaded_zip_path(zip_file_path)
-	return import_course_zip(os.path.relpath(zip_path, frappe.get_site_path()))
 
 
 @frappe.whitelist(methods=["POST"])

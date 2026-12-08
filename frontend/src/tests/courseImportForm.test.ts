@@ -179,13 +179,13 @@ describe('CourseImportForm as a route', () => {
 		await router.push({ name: 'CourseImport' })
 		const wrapper = await mountForm(router)
 		expect(wrapper.find('[data-testid="course-import-fields"]').exists()).toBe(
-			false,
+			false
 		)
 		expect(wrapper.find('[data-testid="course-import-submit"]').exists()).toBe(
-			false,
+			false
 		)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('Only a System Manager'),
+			expect.stringContaining('Only a System Manager')
 		)
 	})
 
@@ -206,8 +206,10 @@ describe('CourseImportForm as a route', () => {
 	// response carried nothing.
 	const importError = (messages: string[]) => {
 		const error: Error & { messages: string[] } = Object.assign(
-			new Error('lms.lms.api.import_course_from_zip ValidationError'),
-			{ messages },
+			new Error(
+				'lms.lms.course_import_export.import_course_from_zip ValidationError'
+			),
+			{ messages }
 		)
 		return error
 	}
@@ -224,7 +226,7 @@ describe('CourseImportForm as a route', () => {
 		await flushPromises()
 		expect(logged).toHaveBeenCalledWith(
 			'Error importing course:',
-			expect.any(Error),
+			expect.any(Error)
 		)
 	}
 
@@ -234,7 +236,7 @@ describe('CourseImportForm as a route', () => {
 		await rejectImportWith(['Invalid course ZIP: Missing course.json'])
 
 		expect(toast.error).toHaveBeenCalledWith(
-			'Invalid course ZIP: Missing course.json',
+			'Invalid course ZIP: Missing course.json'
 		)
 	})
 
@@ -244,12 +246,15 @@ describe('CourseImportForm as a route', () => {
 		await rejectImportWith(['Internal Server Error'])
 
 		expect(toast.error).toHaveBeenCalledWith(
-			'Error importing course: lms.lms.api.import_course_from_zip ValidationError',
+			'Error importing course: lms.lms.course_import_export.import_course_from_zip ValidationError'
 		)
 	})
 
 	it('replaces rather than pushes on import, so Back reaches the list', async () => {
-		callMock.mockResolvedValue({ course: 'imported-course', skipped_people: [] })
+		callMock.mockResolvedValue({
+			course: 'imported-course',
+			skipped_people: [],
+		})
 		const router = makeRouter()
 		await router.push({ name: 'Courses' })
 		await router.push({ name: 'CourseImport', state: { lmsFormEntry: true } })

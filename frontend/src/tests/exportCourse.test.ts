@@ -30,7 +30,9 @@ describe('exportCourseAsZip', () => {
 		await exportCourseAsZip('my-course')
 
 		const [url, init] = fetchMock.mock.calls[0]
-		expect(url).toBe('/api/method/lms.lms.api.export_course_as_zip')
+		expect(url).toBe(
+			'/api/method/lms.lms.course_import_export.export_course_as_zip'
+		)
 		expect(init.method).toBe('POST')
 		expect(init.headers['X-Frappe-CSRF-Token']).toBe('token-123')
 		expect(new URLSearchParams(init.body).get('course_name')).toBe('my-course')

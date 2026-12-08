@@ -12,7 +12,7 @@ import zipfile
 import frappe
 from frappe.core.doctype.file.utils import get_content_hash
 
-from lms.lms.api import import_course_from_zip
+from lms.lms.course_import_export import import_course_from_zip
 from lms.lms.test_helpers import BaseTestUtils
 
 
