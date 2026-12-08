@@ -7,15 +7,11 @@ import zipfile
 import frappe
 from frappe.utils import flt
 
-from lms.lms.api import (
-	export_course_as_zip,
-	get_meta_info,
-	import_course_from_zip,
-	update_meta_info,
-)
+from lms.lms.api import export_course_as_zip, import_course_from_zip
 from lms.lms.course_import_export import sanitize_string
 from lms.lms.doctype.lms_certificate.lms_certificate import get_certified_participants
 from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
+from lms.lms.page_meta import get_meta_info, update_meta_info
 from lms.lms.test_helpers import BaseTestUtils
 
 

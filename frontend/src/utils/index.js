@@ -886,7 +886,7 @@ export const cleanError = (message) => {
 
 export const getMetaInfo = (type, route, meta) => {
 	return frappeRequest({
-		url: 'lms.lms.api.get_meta_info',
+		url: 'lms.lms.page_meta.get_meta_info',
 		method: 'GET',
 		params: { type, route },
 	}).then((data) => {
@@ -903,7 +903,7 @@ export const getMetaInfo = (type, route, meta) => {
 }
 
 export const updateMetaInfo = (type, route, meta) => {
-	return call('lms.lms.api.update_meta_info', {
+	return call('lms.lms.page_meta.update_meta_info', {
 		meta_type: type,
 		route: route,
 		meta_tags: [

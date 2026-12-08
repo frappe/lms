@@ -30,7 +30,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_lesson_completion_stats",
 	"lms.lms.user.get_member",
 	"lms.lms.user.get_members",
-	"lms.lms.api.get_meta_info",
+	"lms.lms.page_meta.get_meta_info",
 	"lms.lms.api.get_new_gateway_fields",
 	"lms.lms.notifications.get_notifications",
 	"lms.lms.notifications.get_unread_notification_count",
