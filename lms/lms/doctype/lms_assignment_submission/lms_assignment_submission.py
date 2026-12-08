@@ -234,7 +234,7 @@ class LMSAssignmentSubmission(Document):
 		make_notification_logs(notification, [self.member])
 
 
-# v17: learners may read and file submissions through REST again once user IDs are not emails.
+# email-ids: learners may read and file submissions through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:

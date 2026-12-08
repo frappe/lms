@@ -284,7 +284,7 @@ def enroll_in_course(course: str) -> str:
 	enrollment = frappe.get_doc(
 		{"doctype": "LMS Enrollment", "course": course, "member": frappe.session.user}
 	)
-	# v17: learners may enroll through REST again once user IDs are not emails.
+	# email-ids: learners may enroll through REST again once no user ID is an email.
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own enrollment, checked in before_insert
 	enrollment.insert(ignore_permissions=True)
 	return enrollment.name

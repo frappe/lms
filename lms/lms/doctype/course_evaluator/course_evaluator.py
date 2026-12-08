@@ -91,7 +91,7 @@ def search_evaluators(
 	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
 ) -> list[tuple[str, str]]:
 	"""A Link picker's Course Evaluators as (username, full name), matched on the full name or
-	username. The records are named by user ID, which is the email on sites older than Frappe v17."""
+	username. The records are named by user ID, which is the email for users created before Frappe v17."""
 	frappe.only_for(STAFF_ROLES)
 	CourseEvaluator = frappe.qb.DocType("Course Evaluator")
 	User = frappe.qb.DocType("User")

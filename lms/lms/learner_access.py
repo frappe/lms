@@ -5,10 +5,12 @@ Learners are System Users, so they hold Desk User and its DocPerms on core docty
 and get the daily event digest. That suits staff; here anyone who signs up gets it.
 Only accounts whose sole role is LMS Student lose anything.
 
-User IDs and Frappe v17
------------------------
-Before Frappe v17 (frappe/frappe#47933) a user's ID is their email, so any API that
-returns an ID returns an email. Rules until then:
+User IDs and emails
+-------------------
+Before Frappe v17 a user's ID is their email. v17 gives new users random IDs, but
+existing users keep their email as ID (frappe/frappe wiki "User IDs in Frappe v17"),
+so a v17 site still has users whose ID is their email, and any API that returns an ID
+may return an email. These rules hold on v16 and v17 alike:
 
 - Learners and guests hold no DocPerm on LMS doctypes. REST, Desk, frappe.client and
   MCP would hand them `owner` and `modified_by` on every row, which no hook can hide.
@@ -17,11 +19,14 @@ returns an ID returns an email. Rules until then:
 - LMS screens and LMS searches name every user by username, full name and image, and
   match on those only. Email and phone are for Moderators and System Managers.
 - Staff (Course Creator, Batch Evaluator) are invited team members and keep Desk:
-  user pickers, Assign To, Share and @mentions store and return IDs, so they see emails
-  there, as staff do in other Frappe apps.
+  user pickers, Assign To, Share and @mentions store and return IDs, so they may see
+  emails there, as staff do in other Frappe apps.
+- An ID is never an address: mail goes to `get_email_address(s)`, typed addresses are
+  looked up with `get_user_by_email`.
 
-Once IDs are not emails, `grep -rn "v17:" lms` lists each place that can relax: learners
-may get read DocPerms back, and these methods may reduce to Frappe's own.
+Only once no user's ID is an email (say, after a site renames its users) can these
+relax; `grep -rn "email-ids:" lms` lists each place: learners may get read DocPerms
+back, and these methods may reduce to Frappe's own.
 """
 
 from functools import wraps
@@ -56,7 +61,7 @@ def has_permission(
 	return not (doc.doctype in READ_ONLY_FOR_LEARNERS and ptype in ("create", "write", "delete"))
 
 
-# v17: learners and guests may get read DocPerms back once user IDs are not emails;
+# email-ids: learners and guests may get read DocPerms back once no user ID is an email;
 # these two then reduce to frappe.has_permission and frappe.get_list.
 def can_read(doctype: str, doc: str | Document, user: str | None = None) -> bool:
 	"""``frappe.has_permission(doctype, "read", doc)``. Learners and guests hold no read

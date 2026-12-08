@@ -62,7 +62,7 @@ class LMSBatchFeedback(Document):
 			frappe.throw(_("You have already given feedback on this batch."))
 
 
-# v17: learners may read and give feedback through REST again once user IDs are not emails.
+# email-ids: learners may read and give feedback through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_own_feedback(batch: str) -> dict | None:

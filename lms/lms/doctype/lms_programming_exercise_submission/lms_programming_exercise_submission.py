@@ -174,7 +174,7 @@ def submit_exercise(exercise: str, code: str) -> str:
 	return submission.name
 
 
-# v17: learners may read their submissions through REST again once user IDs are not emails.
+# email-ids: learners may read their submissions through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:

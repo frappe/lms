@@ -909,7 +909,7 @@ class TestPermissionMatrix(BaseTestUtils):
 			self.assertNotIn(INSTRUCTOR_ONLY, [lesson.get(field) for field in fields])
 
 	def test_instructor_rows_reach_only_moderators(self):
-		"""Instructor rows hold user IDs, which are emails on sites older than Frappe v17.
+		"""Instructor rows hold user IDs, which are emails for users created before Frappe v17.
 		Other staff, the course's own authors included, name instructors by username."""
 		targets = {"LMS Course": self.course, "LMS Batch": self.batch}
 		for doctype, name in targets.items():

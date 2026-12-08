@@ -59,7 +59,7 @@ class LMSCourseReview(Document):
 			frappe.throw(_("You have already reviewed this course"))
 
 
-# v17: learners may read and write their review through REST again once user IDs are not emails.
+# email-ids: learners may read and write their review through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 def get_own_review(course: str) -> dict | None:
 	"""The caller's review of `course`, rating out of 1."""

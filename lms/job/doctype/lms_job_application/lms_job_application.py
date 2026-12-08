@@ -99,7 +99,7 @@ class LMSJobApplication(Document):
 			)
 
 
-# v17: applicants and posters may use REST again once user IDs are not emails.
+# email-ids: applicants and posters may use REST again once no user ID is an email.
 @frappe.whitelist(methods=["POST"])
 def apply(job: str, resume: str) -> str:
 	"""Apply to `job` as the caller. validate checks duplicates and the resume file."""

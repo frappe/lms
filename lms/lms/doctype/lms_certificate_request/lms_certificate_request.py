@@ -440,7 +440,7 @@ class UpcomingEvaluation(TypedDict):
 	google_meet_link: str | None
 
 
-# v17: learners may book and read evaluations through REST again once user IDs are not emails.
+# email-ids: learners may book and read evaluations through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_upcoming_evaluations(
@@ -483,7 +483,7 @@ def request_evaluation(
 	return doc.name
 
 
-# v17: a learner may cancel through REST once they hold write on their own requests.
+# email-ids: a learner may cancel through REST once they hold write on their own requests.
 @frappe.whitelist(methods=["POST"])
 def cancel_evaluation(request: str) -> None:
 	"""Cancel an upcoming evaluation. Its member or its staff may call."""

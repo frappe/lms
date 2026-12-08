@@ -468,7 +468,7 @@ def get_job_form(job: str) -> dict:
 	return frappe.db.get_value("Job Opportunity", job, JOB_FORM_FIELDS, as_dict=True)
 
 
-# v17: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
+# email-ids: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
 @frappe.whitelist(methods=["POST"])
 def save_job_opportunity(job: str, details: dict) -> str:
 	"""Post a job (`job` is "new") or update one as its poster or a Moderator. Learners
@@ -3411,7 +3411,7 @@ def search_users_by_role(
 	names: str | list | None = None,
 ):
 	"""Users with `roles` in search_link format, each named by username, never by user ID
-	or email: on sites older than Frappe v17 the ID is the email. `txt` matches the full
+	or email: for users created before Frappe v17 the ID is the email. `txt` matches the full
 	name or username; `names`, a list of usernames, skips the match and returns those users."""
 	frappe.only_for(STAFF_ROLES)
 	if not roles:

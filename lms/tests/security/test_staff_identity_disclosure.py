@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 """Staff name each other by username. A Course Creator or Batch Evaluator never gets
-another user's user ID, which is their email on sites older than Frappe v17, from the
+another user's user ID, which is their email for users created before Frappe v17, from the
 staff picker, and sets instructors by username. REST reads of the instructor rows are
 in test_permission_matrix.test_instructor_rows_reach_only_moderators."""
 

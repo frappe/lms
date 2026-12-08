@@ -469,7 +469,7 @@ def hide_user_emails(rows: list, *fields: str) -> list:
 	return rows
 
 
-# v17: `owner` and `modified_by` may reach learners once user IDs are not emails.
+# email-ids: `owner` and `modified_by` may reach learners once no user ID is an email.
 def without_user_ids(doc: dict) -> dict:
 	"""`doc` without `owner`, `modified_by` and `authors`, in it and its child rows."""
 	for field in ("owner", "modified_by", "authors"):
@@ -493,7 +493,7 @@ def resolve_user(user_or_username: str) -> str | None:
 def set_instructors_by_username(doc: Document) -> None:
 	"""Replace `doc.instructors` with the users named in `doc.instructor_usernames`, a list
 	the editors send, so staff name each other without holding user IDs, which are emails
-	on sites older than Frappe v17. Runs before validate, after Frappe has reset the
+	for users created before Frappe v17. Runs before validate, after Frappe has reset the
 	instructors to what a user without their permlevel may not change."""
 	usernames = doc.get("instructor_usernames")
 	if usernames is None:

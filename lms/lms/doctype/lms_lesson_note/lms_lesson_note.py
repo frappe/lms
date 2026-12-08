@@ -32,7 +32,7 @@ class LMSLessonNote(Document):
 		self.member = self.owner
 
 
-# v17: learners may keep notes through REST again once user IDs are not emails.
+# email-ids: learners may keep notes through REST again once no user ID is an email.
 @frappe.whitelist(methods=["GET", "POST"])
 def get_notes(lesson: str) -> list[dict]:
 	"""The caller's notes and highlights on `lesson`."""

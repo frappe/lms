@@ -97,7 +97,7 @@ def get_users(
 	exact_id: str | None = None,
 ) -> list[tuple]:
 	"""Enabled users matched on the full name or username, never on the user ID or email,
-	which are the same on sites older than Frappe v17. Link `filters` are ignored, as a
+	which are the same for users created before Frappe v17. Link `filters` are ignored, as a
 	filter on email would test an address. Learners find only themselves."""
 	conditions = [
 		*(conditions or []),

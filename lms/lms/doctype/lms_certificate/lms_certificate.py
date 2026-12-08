@@ -194,7 +194,7 @@ def has_completed(course: str, member: str) -> bool:
 	return flt(frappe.db.get_value("LMS Enrollment", {"course": course, "member": member}, "progress")) >= 100
 
 
-# v17: the learner's certificate may be shared with them again once `owner` and
+# email-ids: the learner's certificate may be shared with them again once `owner` and
 # `modified_by` are not emails; until then they read it through LMS and print it here.
 def has_website_permission(doc, ptype, user, verbose=False):
 	"""Anyone prints a published certificate; its learner prints it before that too."""
