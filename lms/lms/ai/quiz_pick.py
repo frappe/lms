@@ -46,6 +46,12 @@ def picked_for(quiz: str, member: str) -> list[str] | None:
 	return frappe.cache.get_value(_key(quiz, member))
 
 
+def forget(quiz: str) -> None:
+	"""Drop every pick made for this quiz. Its questions changed, so an attempt someone opened
+	earlier would otherwise be held to questions the quiz no longer has."""
+	frappe.cache.delete_keys(f"lms:quiz-pick:{quiz}:")
+
+
 def _key(quiz: str, member: str) -> str:
 	# One pick per attempt: a new submission starts the next attempt with a fresh pick.
 	attempt = frappe.db.count("LMS Quiz Submission", {"quiz": quiz, "member": member})

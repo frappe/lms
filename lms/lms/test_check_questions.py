@@ -73,6 +73,14 @@ class TestCheckQuestions(BaseTestUtils):
 		self.assertNotIn(answered, self._bank())
 		self.assertEqual(frappe.db.count("LMS Quiz Submission", {"quiz": self.quiz}), 1)
 
+	def test_an_attempt_opened_before_the_rewrite_is_not_held_to_the_old_questions(self):
+		from lms.lms.ai import quiz_pick
+
+		key = quiz_pick._key(self.quiz, "Administrator")
+		frappe.cache.set_value(key, self._bank()[:1])
+		check_questions.replace(self.check, "s8", [_question(f"Question {i}") for i in range(3)])
+		self.assertIsNone(quiz_pick.picked_for(self.quiz, "Administrator"))
+
 	def test_a_limit_the_new_bank_cannot_meet_is_lifted(self):
 		frappe.db.set_value("LMS Quiz", self.quiz, "limit_questions_to", 5)
 		check_questions.replace(self.check, "s3", [_question(f"Question {i}") for i in range(3)])

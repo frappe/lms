@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from lms.lms.ai import course_plan, learner, material, owner, setup
+from lms.lms.ai import course_plan, learner, material, owner, quiz_pick, setup
 
 REWRITTEN = "lms_check_rewritten:{session}"
 MIN_OPTIONS = 3
@@ -79,6 +79,7 @@ def replace(lesson: str, session: str, questions: list[dict]) -> int:
 	doc.save(ignore_permissions=True)
 	for question in old:
 		_drop(question)
+	quiz_pick.forget(quiz)
 	frappe.cache.set_value(REWRITTEN.format(session=session), len(complete), expires_in_sec=60 * 60)
 	return len(complete)
 
@@ -128,12 +129,10 @@ def _complete(question: dict, ideas: int) -> bool:
 
 
 def _stands_out(question: dict) -> bool:
-	"""The right option is so much longer than every wrong one that its length gives it away."""
-	from lms.lms.ai.tools import LENGTH_TELL
+	from lms.lms.ai.tools import length_gives_away
 
-	lengths = [len(option) for option in question["options"]]
-	right = lengths.pop(cint(question["answer_index"]))
-	return right > LENGTH_TELL * max(lengths) and right - max(lengths) > 12
+	options = list(question["options"])
+	return length_gives_away(options.pop(cint(question["answer_index"])), options)
 
 
 def _drop(question: str) -> None:

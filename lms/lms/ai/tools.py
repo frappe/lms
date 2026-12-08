@@ -451,9 +451,15 @@ def _answer_stands_out(moment) -> bool:
 	if moment.get("kind") not in ("choose", "bet"):
 		return False
 	options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
-	right = [len(option.get("text") or "") for option in options if option.get("correct")]
-	wrong = [len(option.get("text") or "") for option in options if not option.get("correct")]
-	return bool(right and wrong) and right[0] > LENGTH_TELL * max(wrong) and right[0] - max(wrong) > 12
+	right = [option.get("text") or "" for option in options if option.get("correct")]
+	wrong = [option.get("text") or "" for option in options if not option.get("correct")]
+	return bool(right and wrong) and length_gives_away(right[0], wrong)
+
+
+def length_gives_away(right: str, wrong: list[str]) -> bool:
+	"""The right option is so much longer than every wrong one that its length gives it away."""
+	longest = max(len(option) for option in wrong)
+	return len(right) > LENGTH_TELL * longest and len(right) - longest > 12
 
 
 @tool
