@@ -8,7 +8,16 @@ import requests
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import cint, format_date, format_time, get_datetime, now_datetime, nowdate
+from frappe.utils import (
+	cint,
+	format_date,
+	format_time,
+	get_datetime,
+	get_email_address,
+	get_user_by_email,
+	now_datetime,
+	nowdate,
+)
 from pypika.terms import LiteralValue
 
 from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
@@ -224,15 +233,15 @@ def ensure_calendar_can_send_invites(calendar):
 		)
 
 
-def add_event_participants(event, emails):
-	for email in emails:
+def add_event_participants(event, users):
+	for user in users:
 		# nosemgrep: lms-unjustified-ignore-permissions - a self-enrolling learner has no create permission on Event Participants; the boundary is the enrollment
 		frappe.get_doc(
 			{
 				"doctype": "Event Participants",
 				"reference_doctype": "User",
-				"reference_docname": email,
-				"email": email,
+				"reference_docname": user,
+				"email": get_email_address(user),
 				"parent": event.name,
 				"parenttype": "Event",
 				"parentfield": "event_participants",
@@ -240,13 +249,13 @@ def add_event_participants(event, emails):
 		).insert(ignore_permissions=True)
 
 
-def invite_to_event(event, emails):
+def invite_to_event(event, users):
 	"""Add guests and save the event, so Frappe pushes them to Google, which sends
 	their invites. Adding the rows alone never reaches Google."""
-	emails = list(emails)
-	if not emails:
+	users = list(users)
+	if not users:
 		return
-	add_event_participants(event, emails)
+	add_event_participants(event, users)
 	event.reload()
 	# nosemgrep: lms-unjustified-ignore-permissions - the private event belongs to its creator; a self-enrolling learner's save only pushes the guest list
 	event.save(ignore_permissions=True)
@@ -274,11 +283,11 @@ def hide_guest_list(event, calendar) -> bool:
 	return True
 
 
-def invite_learners(event, emails) -> bool:
+def invite_learners(event, users) -> bool:
 	"""Returns whether Google took the invites."""
 	frappe.db.savepoint("invite_learners")
 	try:
-		invite_to_event(event, emails)
+		invite_to_event(event, users)
 	except Exception:
 		# Drop the guest rows too, or the learners would look invited and never be
 		# retried.
@@ -365,7 +374,7 @@ def invite_missing_learners(live_class: str) -> bool:
 	if event.event_type != "Private":
 		return True
 
-	invited = {guest.email for guest in event.event_participants}
+	invited = {guest.reference_docname for guest in event.event_participants}
 	learners = frappe.get_all("LMS Batch Enrollment", filters=batch_learners(batch), pluck="member")
 	missing = [learner for learner in learners if learner not in invited]
 	if not missing:
@@ -510,7 +519,7 @@ def send_mail(live_class, student):
 	}
 
 	frappe.sendmail(
-		recipients=student.member,
+		recipients=get_email_address(student.member),
 		subject=subject,
 		template=template,
 		args=args,
@@ -563,7 +572,7 @@ def create_attendance(live_class, data):
 	for participant in data:
 		doc = frappe.new_doc("LMS Live Class Participant")
 		doc.live_class = live_class.name
-		doc.member = participant.get("user_email")
+		doc.member = get_user_by_email(participant.get("user_email", ""))
 		doc.joined_at = get_datetime(participant.get("join_time"))
 		doc.left_at = get_datetime(participant.get("leave_time"))
 		doc.duration = get_minutes(participant.get("duration"))

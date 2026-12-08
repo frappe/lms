@@ -10,7 +10,13 @@ from datetime import date, datetime, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, get_files_path, validate_email_address
+from frappe.utils import (
+	escape_html,
+	get_email_address,
+	get_files_path,
+	get_user_by_email,
+	validate_email_address,
+)
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
@@ -384,7 +390,9 @@ def write_instructors_json(zip_file, instructors):
 def write_evaluator_json(zip_file, evaluator):
 	if not len(evaluator):
 		return
-	evaluator_json = frappe_json_dumps(evaluator[0].as_dict())
+	evaluator_data = evaluator[0].as_dict()
+	evaluator_data["email"] = get_email_address(evaluator_data.evaluator)
+	evaluator_json = frappe_json_dumps(evaluator_data)
 	zip_file.writestr("evaluator.json", evaluator_json)
 
 
@@ -487,10 +495,10 @@ def import_course_zip(zip_file_path):
 			frappe.throw(_("Invalid course ZIP: Missing course.json"))
 
 		create_assets(zip_file)
-		if is_moderator():
-			create_user_for_instructors(zip_file)
-			create_evaluator(zip_file)
-		course_doc = create_course_doc(course_data)
+		moderator = is_moderator()
+		instructor_ids = get_instructor_ids(zip_file, create=moderator)
+		course_data["evaluator"] = get_evaluator_id(zip_file, create=moderator)
+		course_doc = create_course_doc(course_data, instructor_ids)
 		chapter_docs = create_chapter_docs(zip_file, course_doc.name)
 		create_assessment_docs(zip_file)
 		create_lesson_docs(zip_file, course_doc.name, chapter_docs)
@@ -550,13 +558,17 @@ def record_exists(doctype, name):
 	return isinstance(name, str) and bool(name) and bool(frappe.db.exists(doctype, name))
 
 
-def create_user_for_instructors(zip_file):
-	instructors = read_json_from_zip(zip_file, "instructors.json")
-	if not instructors:
-		return
-	for instructor in instructors:
-		if not frappe.db.exists("User", instructor["email"]):
-			create_user(instructor)
+def get_instructor_ids(zip_file, create):
+	"""Map each exported instructor's user ID to this site's user with the same email,
+	creating the user when `create` is set."""
+	instructor_ids = {}
+	for instructor in read_json_from_zip(zip_file, "instructors.json") or []:
+		user = get_user_by_email(instructor["email"])
+		if not user and create:
+			user = create_user(instructor).name
+		if user:
+			instructor_ids[instructor["name"]] = user
+	return instructor_ids
 
 
 def sanitize_string(
@@ -641,25 +653,34 @@ def create_user(user):
 	return user_doc
 
 
-def create_evaluator(zip_file):
+def get_evaluator_id(zip_file, create):
+	"""This site's Course Evaluator for the exported one, matched by email, or None.
+	The user and the Course Evaluator are created when `create` is set. An export from
+	before user IDs were random has no email; its evaluator ID is the email."""
 	evaluator_data = read_json_from_zip(zip_file, "evaluator.json")
 	if not evaluator_data:
 		return
 
-	if not evaluator_data.get("evaluator") or not validate_email_address(evaluator_data.get("evaluator", "")):
+	email = evaluator_data.get("email") or evaluator_data.get("evaluator")
+	if not email or not validate_email_address(email):
 		frappe.log_error(f"Invalid evaluator data: {evaluator_data}")
 		return
 
-	if not frappe.db.exists("User", evaluator_data["evaluator"]):
-		evaluator_data["email"] = evaluator_data["evaluator"]
-		create_user(evaluator_data)
-
-	if frappe.db.exists("Course Evaluator", evaluator_data["name"]):
+	evaluator = get_user_by_email(email)
+	if not evaluator and create:
+		evaluator = create_user({**evaluator_data, "email": email}).name
+	if not evaluator:
+		return
+	if frappe.db.exists("Course Evaluator", evaluator):
+		return evaluator
+	if not create:
 		return
 
 	evaluator_doc = frappe.new_doc("Course Evaluator")
 	evaluator_doc.update(evaluator_data)
+	evaluator_doc.evaluator = evaluator
 	evaluator_doc.insert(ignore_if_duplicate=True)
+	return evaluator
 
 
 def get_course_fields():
@@ -702,12 +723,13 @@ def add_data_to_course(course_doc, course_data):
 		course_doc.append("prices", {field: row.get(field) for field in PRICE_FIELDS})
 
 
-def add_instructors_to_course(course_doc, course_data):
-	instructors = [
-		row["instructor"]
-		for row in course_data.get("instructors", [])
-		if record_exists("User", row.get("instructor"))
-	]
+def add_instructors_to_course(course_doc, course_data, instructor_ids):
+	instructors = []
+	for row in course_data.get("instructors", []):
+		exported = row.get("instructor")
+		instructor = instructor_ids.get(exported) or (exported if record_exists("User", exported) else None)
+		if instructor:
+			instructors.append(instructor)
 
 	# serve_resource only honours a lesson whose course the FILE'S OWNER authors, and
 	# every imported asset is owned by whoever ran the import -- so without this row
@@ -731,9 +753,9 @@ def verify_category(category_name):
 		category.insert(ignore_permissions=True)
 
 
-def create_course_doc(course_data):
+def create_course_doc(course_data, instructor_ids):
 	course_doc = frappe.new_doc("LMS Course")
-	add_instructors_to_course(course_doc, course_data)
+	add_instructors_to_course(course_doc, course_data, instructor_ids)
 	verify_category(course_data.get("category"))
 	course_data.pop("instructors", None)
 	course_data.pop("chapters", None)

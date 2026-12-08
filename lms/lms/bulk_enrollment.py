@@ -8,7 +8,7 @@ from typing import Literal
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, get_email_address
 from pypika.terms import ExistsCriterion
 
 from lms.lms.permissions import can_author_batch, can_author_course
@@ -44,7 +44,7 @@ def _decode(value, label: str):
 def parse_members(members: list | str, limit: int | None = MAX_BULK_ENROLL_MEMBERS) -> list[str]:
 	members = _decode(members, _("Members"))
 	if not isinstance(members, list) or not all(isinstance(m, str) and m.strip() for m in members):
-		frappe.throw(_("Members must be a list of user emails. Remove empty entries and try again."))
+		frappe.throw(_("Members must be a list of users. Remove empty entries and try again."))
 
 	seen, unique = set(), []
 	for member in members:
@@ -272,6 +272,13 @@ def enroll_each(
 		else:
 			frappe.db.release_savepoint(SAVEPOINT)
 			outcomes.setdefault(outcome, []).append(member)
+	if errors:
+		users = frappe.get_all(
+			"User", {"name": ("in", [error["member"] for error in errors])}, ["name", "full_name"]
+		)
+		names = {user.name.lower(): user.full_name for user in users}
+		for error in errors:
+			error["member_name"] = names.get(error["member"].lower()) or _("Unknown")
 	return outcomes, errors
 
 
@@ -280,7 +287,7 @@ def require_user(member: str) -> frappe._dict:
 	if not user:
 		frappe.throw(_("No user found with the email {0}.").format(member), frappe.ValidationError)
 	if not user.enabled:
-		frappe.throw(_("User {0} is disabled.").format(user.name), frappe.ValidationError)
+		frappe.throw(_("User {0} is disabled.").format(user.full_name), frappe.ValidationError)
 	return user
 
 
@@ -298,7 +305,7 @@ def resolve_payment(
 	if payment is None:
 		payment = next((p for m, p in linked.items() if m.lower() == member.lower()), None)
 	if payment is not None:
-		validate_linked_payment(payment, member, doctype, docname, for_certificate)
+		validate_linked_payment(payment, user, doctype, docname, for_certificate)
 		return payment
 	if details is not None:
 		override = (member_details or {}).get(member.lower())
@@ -347,7 +354,7 @@ def create_billing_address(member: str, billing_name: str, address: dict[str, st
 			"doctype": "Address",
 			"address_type": "Billing",
 			"address_title": billing_name,
-			"email_id": member,
+			"email_id": get_email_address(member),
 			**address,
 			"links": [{"link_doctype": "User", "link_name": member}],
 		}
@@ -358,7 +365,7 @@ def create_billing_address(member: str, billing_name: str, address: dict[str, st
 
 
 def validate_linked_payment(
-	payment: str, member: str, doctype: str, docname: str, for_certificate: bool
+	payment: str, user: frappe._dict, doctype: str, docname: str, for_certificate: bool
 ) -> None:
 	row = frappe.db.get_value(
 		"LMS Payment",
@@ -374,7 +381,7 @@ def validate_linked_payment(
 	)
 	matches = (
 		row
-		and row.member == member
+		and row.member == user.name
 		and row.payment_for_document_type == doctype
 		and row.payment_for_document == docname
 		and bool(row.payment_for_certificate) == bool(for_certificate)
@@ -384,7 +391,7 @@ def validate_linked_payment(
 		frappe.throw(
 			_(
 				"Payment {0} cannot be linked to {1} for {2}. Link a received payment made by this user for this {3}."
-			).format(payment, member, docname, _(doctype)),
+			).format(payment, user.full_name, docname, _(doctype)),
 			frappe.ValidationError,
 		)
 	for enrollment_doctype in ("LMS Enrollment", "LMS Batch Enrollment"):
@@ -524,7 +531,7 @@ def search_users(
 	User = frappe.qb.DocType("User")
 	query = (
 		frappe.qb.from_(User)
-		.select(User.name, User.full_name, User.user_image)
+		.select(User.name, User.email, User.full_name, User.user_image)
 		.where(User.enabled == 1)
 		.where(User.name.notin(("Administrator", "Guest")))
 	)
@@ -532,16 +539,17 @@ def search_users(
 		query = query.where(User.user_type != "System User")
 	query = query.where(~ExistsCriterion(_blocking_enrollment(doctype, docname, include_enrolled)))
 	if names is not None:
-		query = query.where(User.name.isin(names)).orderby(User.name)
+		query = query.where(User.name.isin(names) | User.email.isin(names)).orderby(User.name)
 	else:
 		if txt:
-			query = query.where(User.full_name.like(f"%{txt}%") | User.name.like(f"%{txt}%"))
+			query = query.where(User.full_name.like(f"%{txt}%") | User.email.like(f"%{txt}%"))
 		query = query.orderby(User.full_name).orderby(User.name).limit(min(page_length, MAX_SEARCH_RESULTS))
 	return [
 		{
 			"value": user.name,
 			"label": user.full_name or user.name,
-			"description": user.name,
+			"description": user.email,
+			"email": user.email,
 			"image": user.user_image,
 		}
 		for user in query.run(as_dict=True)

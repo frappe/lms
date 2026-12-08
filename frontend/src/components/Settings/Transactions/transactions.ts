@@ -33,6 +33,7 @@ export const transactionList: SettingsListResourceOptions = {
 	fields: [
 		'name',
 		'member',
+		'member.email as member_email',
 		'billing_name',
 		'payment_for_document_type',
 		'payment_for_document',
@@ -41,7 +42,7 @@ export const transactionList: SettingsListResourceOptions = {
 		'currency',
 		'amount',
 	],
-	searchFields: ['billing_name', 'member'],
+	searchFields: ['billing_name', 'member.email'],
 	orderBy: 'modified desc',
 }
 
@@ -232,7 +233,7 @@ export const columns: SettingsListColumn[] = [
 		},
 		type: 'stacked',
 		primary: (row) => row.billing_name,
-		secondary: (row) => row.member,
+		secondary: (row) => row.member_email,
 	},
 	{
 		key: 'amount',

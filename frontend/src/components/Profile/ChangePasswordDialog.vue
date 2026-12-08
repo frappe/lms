@@ -119,7 +119,7 @@ async function sendReset() {
 	sendingReset.value = true
 	try {
 		await call('frappe.core.doctype.user.user.reset_password', {
-			user: user.data?.name,
+			user: user.data?.email,
 		})
 		resetSent.value = true
 	} catch (e) {
