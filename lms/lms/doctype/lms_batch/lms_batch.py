@@ -196,13 +196,9 @@ class LMSBatch(Document):
 		"""Checked against rows ADDED vs the stored batch, so existing rows survive an
 		edit made by someone else. A Moderator adds anything."""
 		user = frappe.session.user
-		member = Member(user)
-		if member.is_moderator:
+		if Member(user).is_moderator:
 			return
 		self.validate_added_courses(user)
-		# Batch Evaluators and new batches still take any assessment (C-4, area 05).
-		if member.is_evaluator or self.is_new():
-			return
 
 		stored_assessments = {
 			(row.assessment_type, row.assessment_name)

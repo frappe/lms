@@ -50,6 +50,18 @@ class TestBatchGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.PermissionError, "not authorized to add"):
 			batch.save()
 
+	def test_an_evaluator_cannot_put_someone_elses_quiz_in_their_batch(self):
+		# C-4: Batch Evaluators skipped the check, and a batch's staff then read the
+		# quiz's answers and review its members' submissions.
+		questions = self._create_quiz_questions()
+		quiz = self._create_quiz(questions, title=f"Guard Quiz {frappe.generate_hash(length=6)}").name
+		batch = self.new_batch(instructors=[{"instructor": self.evaluator}]).insert()
+		batch.append("assessment", {"assessment_type": "LMS Quiz", "assessment_name": quiz})
+		frappe.set_user(self.evaluator)
+
+		with self.assertRaisesRegex(frappe.PermissionError, "not authorized to add"):
+			batch.save()
+
 	def test_a_learner_cannot_enroll_in_an_unpublished_batch(self):
 		# D1-9: only the batch page hid the Enroll button.
 		batch = self.new_batch(published=0).insert().name
