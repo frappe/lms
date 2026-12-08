@@ -125,7 +125,7 @@ const stats = createResource<CourseDashboardStats>({
 })
 
 const lessonProgress = createResource<LessonCompletionRow[]>({
-	url: 'lms.lms.api.get_lesson_completion_stats',
+	url: 'lms.lms.dashboard.course.get_lesson_completion_stats',
 	method: 'GET',
 	params: { course: courseName },
 	auto: true,

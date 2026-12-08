@@ -5,7 +5,7 @@ every holder of a role."""
 
 import frappe
 
-from lms.lms.api import get_lesson_completion_stats
+from lms.lms.dashboard.course import get_lesson_completion_stats
 from lms.lms.test_helpers import BaseTestUtils
 
 

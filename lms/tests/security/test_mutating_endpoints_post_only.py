@@ -27,7 +27,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.user.get_doc_permissions_many",
 	"lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details",
 	"lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes",
-	"lms.lms.api.get_lesson_completion_stats",
+	"lms.lms.dashboard.course.get_lesson_completion_stats",
 	"lms.lms.user.get_member",
 	"lms.lms.user.get_members",
 	"lms.lms.page_meta.get_meta_info",

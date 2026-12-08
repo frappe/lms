@@ -7,6 +7,7 @@ from datetime import timedelta
 import frappe
 from frappe import _
 from frappe.query_builder import Case
+from frappe.query_builder.functions import Cast_
 from frappe.utils import (
 	add_days,
 	cint,
@@ -965,3 +966,73 @@ def issue_course_certificate(course: str, enrollment: str) -> dict:
 		)
 	certificate = issue_completion_certificate(course, member)
 	return {"name": certificate.name, "course": course}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_lesson_completion_stats(course: str) -> list[dict]:
+	"""Per lesson, how many learners completed it and their average watch time, for the course's authors."""
+	if not can_author_course(course):
+		frappe.throw(
+			_("You do not have permission to access lesson completion stats."), frappe.PermissionError
+		)
+
+	CourseProgress = frappe.qb.DocType("LMS Course Progress")
+	LessonReference = frappe.qb.DocType("Lesson Reference")
+	ChapterReference = frappe.qb.DocType("Chapter Reference")
+	Lesson = frappe.qb.DocType("Course Lesson")
+
+	rows = (
+		frappe.qb.from_(LessonReference)
+		.join(ChapterReference)
+		.on(LessonReference.parent == ChapterReference.chapter)
+		.join(Lesson)
+		.on(LessonReference.lesson == Lesson.name)
+		.left_join(CourseProgress)
+		.on(
+			(CourseProgress.lesson == LessonReference.lesson)
+			& (CourseProgress.course == course)
+			& (CourseProgress.status == "Complete")
+		)
+		.select(
+			LessonReference.idx,
+			ChapterReference.idx.as_("chapter_idx"),
+			CourseProgress.lesson,
+			Lesson.title,
+			Lesson.name.as_("lesson_name"),
+			fn.Count(CourseProgress.name).as_("completion_count"),
+		)
+		.where(ChapterReference.parent == course)
+		.groupby(LessonReference.lesson)
+		.orderby(ChapterReference.idx, LessonReference.idx)
+		.run(as_dict=True)
+	)
+
+	watch_seconds = _average_watch_seconds(course)
+	for row in rows:
+		row.watch_seconds = watch_seconds.get(row.lesson_name)
+	return rows
+
+
+def _average_watch_seconds(course: str) -> dict:
+	"""Seconds of video a student who watched the lesson watched in it, on average.
+
+	A lesson can hold several videos, so each student's time is summed first."""
+	Watch = frappe.qb.DocType("LMS Video Watch Duration")
+	per_member = (
+		frappe.qb.from_(Watch)
+		.select(
+			Watch.lesson,
+			fn.Sum(Cast_(Watch.watch_time, "DECIMAL(12,2)")).as_("seconds"),
+		)
+		.where(Watch.course == course)
+		.groupby(Watch.lesson, Watch.member)
+		.as_("per_member")
+	)
+	return {
+		lesson: round(flt(seconds))
+		for lesson, seconds in frappe.qb.from_(per_member)
+		.select(per_member.lesson, fn.Avg(per_member.seconds))
+		.groupby(per_member.lesson)
+		.run()
+	}
