@@ -6,13 +6,13 @@ from unittest.mock import patch
 import frappe
 from frappe.search.sqlite_search import SQLiteSearch
 from frappe.search.sqlite_search import build_index as framework_build_index
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 from lms.install import build_search_index
 from lms.sqlite import LearningSearch
 
 
-class TestSearchIndexBuild(FrappeTestCase):
+class TestSearchIndexBuild(UnitTestCase):
 	"""Frappe builds, resumes and schedules the Learning index itself (issue #2859)."""
 
 	def test_frappe_can_build_and_resume_the_index(self):
