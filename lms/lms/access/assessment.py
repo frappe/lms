@@ -43,6 +43,13 @@ def can_administer_assessment(doctype: str, name: str, *, user: str | None = Non
 	return _assessment_answer(doctype, name, user, include_members=False)
 
 
+def can_read_as_staff(doctype: str, name: str, *, user: str | None = None) -> bool:
+	"""``can_access_assessment`` without enrolment: the REST read of Course Creators and
+	Batch Evaluators, who keep their course-evaluator reach. LMS learner methods call
+	``can_access_assessment`` so enrolled staff still take the assessment there."""
+	return _assessment_answer(doctype, name, user, include_members=False, include_evaluators=True)
+
+
 def can_author_assessment(doctype: str, name: str, *, user: str | None = None) -> bool:
 	"""Who may change an assessment: its `authors`, a Moderator or a site admin.
 	Placing it in a lesson or a batch never counts."""
@@ -104,7 +111,7 @@ def assessment_has_permission(doc, ptype="read", user=None):
 		# Staff read as staff, never as an enrolled learner; learners reach here
 		# only through learner_access.can_read.
 		if Member(user).is_staff:
-			return can_administer_assessment(doc.doctype, doc.name, user=user)
+			return can_read_as_staff(doc.doctype, doc.name, user=user)
 		return can_access_assessment(doc.doctype, doc.name, user=user)
 	# Frappe ORs a write share in for `write` but not for `create`, which a child
 	# row insert asks of its parent.
@@ -115,7 +122,14 @@ def assessment_has_permission(doc, ptype="read", user=None):
 	return can_author_assessment(doc.doctype, doc.name, user=user)
 
 
-def _assessment_answer(doctype: str, name: str, user: str | None, *, include_members: bool) -> bool:
+def _assessment_answer(
+	doctype: str,
+	name: str,
+	user: str | None,
+	*,
+	include_members: bool,
+	include_evaluators: bool | None = None,
+) -> bool:
 	"""Site admin, moderator or content author, then a course that places it, then
 	a batch that runs it."""
 	if doctype not in ASSESSMENT_DOCTYPES or not isinstance(name, str) or not name:
@@ -126,7 +140,7 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 	original_user = frappe.session.user
 	user = user or original_user
 	try:
-		# The helpers below read session.user.
+		# The can_modify_* / get_membership helpers read session.user.
 		frappe.session.user = user
 		if (
 			Member(user).is_moderator
@@ -135,13 +149,19 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 		):
 			return True
 		return _reaches_through_a_course(
-			doctype, name, user, include_members=include_members
+			doctype,
+			name,
+			user,
+			include_members=include_members,
+			include_evaluators=include_members if include_evaluators is None else include_evaluators,
 		) or _reaches_through_a_batch(doctype, name, user, include_members=include_members)
 	finally:
 		frappe.session.user = original_user
 
 
-def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_members: bool) -> bool:
+def _reaches_through_a_course(
+	doctype: str, name: str, user: str, *, include_members: bool, include_evaluators: bool
+) -> bool:
 	"""Whether any course this assessment is placed in grants `user`: one query for
 	every candidate course's Course Instructor row, not one per course."""
 	placements = course_placements(doctype, name)
@@ -152,15 +172,10 @@ def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_mem
 	instructor = frappe.qb.DocType("Course Instructor")
 	if taught_by("LMS Course", user).where(instructor.parent.isin(courses)).run(pluck=True):
 		return True
+	if include_evaluators and placements and _evaluates_a_course(user, set(placements)):
+		return True
 	if not include_members:
 		return False
-	batch_course = frappe.qb.DocType("Batch Course")
-	if placements and _evaluated_courses(user).where(batch_course.course.isin(set(placements))).run():
-		return True
-	# A course's Grader grades its students' submissions, so opens the assessments
-	# its student-visible lessons place, as the screens need.
-	if placements and _graded_courses(user, set(placements)):
-		return True
 
 	enrolled = enrolled_in(set(placements), user)
 	return any(
@@ -168,6 +183,15 @@ def _reaches_through_a_course(doctype: str, name: str, user: str, *, include_mem
 		for course, lessons in placements.items()
 		if course in enrolled
 	)
+
+
+def _evaluates_a_course(user: str, courses: set) -> bool:
+	"""Whether `user` grades one of `courses` in a batch, or as the course's Grader,
+	who grades its students' submissions."""
+	batch_course = frappe.qb.DocType("Batch Course")
+	if _evaluated_courses(user).where(batch_course.course.isin(courses)).run():
+		return True
+	return bool(_graded_courses(user, courses))
 
 
 def enrolled_in(courses: set, user: str) -> set:
@@ -211,8 +235,8 @@ def _member_reaches_a_placement(course: str, lessons: set) -> bool:
 
 
 def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_members: bool) -> bool:
-	"""Whether any batch running this assessment grants `user`: instructor, tagged
-	evaluator, or (when include_members) an enrolled student."""
+	"""Whether any batch running this assessment grants `user`: instructor, Grader,
+	or (when include_members) an enrolled student."""
 	batches = running_batches(doctype, name)
 	if not batches:
 		return False
@@ -326,7 +350,7 @@ def assessment_query_conditions(doctype: str, user: str | None = None) -> str:
 		return ""
 	assessment = frappe.qb.DocType(doctype)
 	condition = _assessment_reach_condition(
-		doctype, assessment, user, include_members=not Member(user).is_staff
+		doctype, assessment, user, include_members=not Member(user).is_staff, include_evaluators=True
 	)
 	return render_condition(condition)
 
@@ -340,13 +364,18 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 	return administrable_assessments(doctype, user).get_sql()
 
 
-def administrable_assessments(doctype: str, user: str | None = None):
-	"""``can_administer_assessment`` as a query selecting names, to embed as a subquery."""
+def administrable_assessments(doctype: str, user: str | None = None, *, include_evaluators: bool = False):
+	"""``can_administer_assessment`` as a query selecting names, to embed as a subquery;
+	``can_read_as_staff`` with `include_evaluators`."""
 	assessment = frappe.qb.DocType(doctype)
 	user = user or frappe.session.user
 	query = frappe.qb.from_(assessment).select(assessment.name)
 	if not is_unrestricted(user):
-		query = query.where(_assessment_reach_condition(doctype, assessment, user, include_members=False))
+		query = query.where(
+			_assessment_reach_condition(
+				doctype, assessment, user, include_members=False, include_evaluators=include_evaluators
+			)
+		)
 	return query
 
 
@@ -362,7 +391,9 @@ def _graded_courses(user: str, courses: set) -> set:
 	return set(courses) & set(role_parents("LMS Course", GRADER, user).run(pluck=True))
 
 
-def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_members: bool) -> Bracket:
+def _assessment_reach_condition(
+	doctype: str, assessment, user: str, *, include_members: bool, include_evaluators: bool = False
+) -> Bracket:
 	"""The reach sentence as one bracketed OR. The administer reading shares this
 	builder with the access reading, just with the member branches left out, so
 	the two cannot drift apart."""
@@ -370,7 +401,11 @@ def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_
 	if Member(user).is_staff:
 		conditions.append(assessment.general_access == ALL_STAFF)
 		conditions.append(assessment.name.isin(shared_names(doctype, user)))
-	conditions.extend(_course_conditions(doctype, assessment, user, include_members=include_members))
+	conditions.extend(
+		_course_conditions(
+			doctype, assessment, user, include_members=include_members, include_evaluators=include_evaluators
+		)
+	)
 	conditions.append(_batch_condition(doctype, assessment, user, include_members=include_members))
 	combined = conditions[0]
 	for condition in conditions[1:]:
@@ -401,7 +436,9 @@ def authored_condition(doctype: str, assessment, user: str):
 	return is_named_author | (has_no_authors & (assessment.owner == member))
 
 
-def _course_conditions(doctype: str, assessment, user: str, *, include_members: bool) -> list:
+def _course_conditions(
+	doctype: str, assessment, user: str, *, include_members: bool, include_evaluators: bool
+) -> list:
 	"""Every way a course reaches this assessment. Authoring sees a student
 	placement, an instructor_only one and the legacy stamp -- all author-only.
 	Enrolment sees only the student-visible placement."""
@@ -423,6 +460,7 @@ def _course_conditions(doctype: str, assessment, user: str, *, include_members: 
 		)
 		if doctype == "LMS Quiz":
 			conditions.append(_placed_by_quiz_id(assessment, _enrolled_courses(user)))
+	if include_evaluators:
 		conditions.append(
 			_placed_in_a_lesson(doctype, assessment, _evaluated_courses(user), student_visible_only=True)
 		)

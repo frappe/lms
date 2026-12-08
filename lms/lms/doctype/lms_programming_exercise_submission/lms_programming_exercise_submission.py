@@ -9,7 +9,7 @@ from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cstr
 
-from lms.lms.access.assessment import can_administer_assessment
+from lms.lms.access.assessment import can_access_assessment, can_administer_assessment
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
 	set_submission_scope,
@@ -77,8 +77,9 @@ class ScoredCase(ExerciseCase):
 
 
 def get_readable_exercise(exercise: str) -> Document:
+	"""The learner path: enrolled staff open it here too, not only through REST."""
 	doc = frappe.get_doc("LMS Programming Exercise", exercise)
-	if not can_read(doc.doctype, doc):
+	if not can_access_assessment(doc.doctype, doc.name):
 		raise frappe.PermissionError
 	return doc
 

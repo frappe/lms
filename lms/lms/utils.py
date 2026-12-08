@@ -2682,17 +2682,17 @@ def _rewrite_question_private_media(row: dict) -> dict:
 def get_assignment(name: str) -> dict:
 	"""Return an LMS Assignment with a server-computed schedule_block_reason.
 
-	Mirrors ``frappe.client.get`` permission checks so callers cannot bypass
-	DocPerm by hitting this whitelist directly.
+	For whoever may open it (``can_access_assessment``), with field-level read
+	permissions applied.
 	"""
-	from lms.lms.learner_access import can_read
+	from lms.lms.access.assessment import can_access_assessment
 	from lms.lms.schedule_utils import enrich_schedule_payload
 
 	if not isinstance(name, str):
 		frappe.throw(_("Assignment must be a string."))
 
 	doc = frappe.get_doc("LMS Assignment", name)
-	if not can_read(doc.doctype, doc):
+	if not can_access_assessment(doc.doctype, doc.name):
 		raise frappe.PermissionError
 	doc.apply_fieldlevel_read_permissions()
 	return without_user_ids(enrich_schedule_payload(doc.as_dict()))

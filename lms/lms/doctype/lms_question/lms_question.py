@@ -430,6 +430,9 @@ def readable_question_condition(user: str):
 	in_readable_quiz = (
 		frappe.qb.from_(row)
 		.select(row.question)
-		.where((row.parenttype == "LMS Quiz") & row.parent.isin(administrable_assessments("LMS Quiz", user)))
+		.where(
+			(row.parenttype == "LMS Quiz")
+			& row.parent.isin(administrable_assessments("LMS Quiz", user, include_evaluators=True))
+		)
 	)
 	return Bracket(question.name.isin(in_readable_quiz) | authored_condition("LMS Question", question, user))
