@@ -4,12 +4,15 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.query_builder import Case
+from frappe.query_builder import Bracket, Case
 from frappe.query_builder.functions import Avg, Count, NullIf, Sum
 from frappe.utils import cint, flt
+from pypika.terms import LiteralValue
 
-from lms.lms.access.course import validate_filed_for_self
+from lms.lms.access.batch import authored_batch_condition, can_author_batch
+from lms.lms.access.course import render_condition, validate_filed_for_self
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
+from lms.lms.roles import Member
 
 RATING_FIELDS = ("content", "instructors", "value")
 
@@ -46,6 +49,27 @@ class LMSBatchFeedback(Document):
 				frappe.PermissionError,
 				title=_("Not enrolled in batch"),
 			)
+
+
+def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
+	"""Staff DocPerm rows narrowed to the batches the user instructs or evaluates; a learner
+	keeps their own feedback."""
+	user = user or frappe.session.user
+	if Member(user).is_moderator or doc.get("member") == user:
+		return True
+	return can_author_batch(doc.get("batch"), user=user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`, as SQL."""
+	user = user or frappe.session.user
+	if Member(user).is_moderator:
+		return ""
+	feedback = frappe.qb.DocType("LMS Batch Feedback")
+	member = LiteralValue(frappe.db.escape(user))
+	return render_condition(
+		Bracket((feedback.member == member) | authored_batch_condition(feedback.batch, user))
+	)
 
 
 def feedback_summary(batch: str) -> dict:

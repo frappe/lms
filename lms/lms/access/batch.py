@@ -60,12 +60,6 @@ def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) ->
 	return bool(frappe.db.exists(child_doctype, {"parent": batch, "parenttype": "LMS Batch", field: user}))
 
 
-def can_read_all_live_class_attendance(user: str | None = None) -> bool:
-	"""Moderators and Batch Evaluators read every class's attendance."""
-	user = user or frappe.session.user
-	return Member(user).is_moderator or "Batch Evaluator" in frappe.get_roles(user)
-
-
 def authored_batch_condition(field, user: str):
 	"""qb condition: `field` names a batch `user` owns or is in the People of.
 	IN subqueries rather than a UNION, which MariaDB rejects inside IN."""
