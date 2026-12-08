@@ -76,12 +76,6 @@ def forgive_miss(evidence_name: str, idea: int, moment: str) -> bool:
 	return True
 
 
-def miss_forgiven(evidence_name: str, moment: str) -> bool:
-	"""Whether this exercise's miss was already taken back, under any idea."""
-	evidence, _all_ideas = _record(evidence_name)
-	return any(moment in (entry.get("forgiven") or []) for entry in progress(evidence).values())
-
-
 def weakness(entry: dict) -> int:
 	"""How much an idea needs another look: re-taught, missed, or confidently wrong."""
 	return 2 * int(bool(entry.get("taught"))) + cint(entry.get("misses")) + 2 * cint(entry.get("sure_misses"))

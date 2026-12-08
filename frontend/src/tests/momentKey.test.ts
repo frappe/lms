@@ -91,7 +91,7 @@ describe('an exercise whose key the tutor got wrong', () => {
 					type: 'tool_call',
 					id: 'k1',
 					name: 'lms__my_key_was_wrong',
-					arguments: { moment: 'm1', idea: 0 },
+					arguments: { moment: 'm1' },
 				},
 			],
 		},
@@ -125,9 +125,9 @@ describe('an exercise whose key the tutor got wrong', () => {
 		expect(chat.messages.value.flatMap((m) => m.moments)[0].keyFixed).toBe(true)
 	})
 
-	// Guards an exercise shown as right while its miss still counts against the idea.
+	// Guards an exercise shown as right when the server refused the fix.
 	it('leaves the exercise as it was when the fix changed nothing', async () => {
-		const chat = await chatWith(fixLog('NOT_FIXED No miss is counted under key idea 0.'))
+		const chat = await chatWith(fixLog('NOT_FIXED No exercise has the id m1, so nothing changed.'))
 		expect(chat.results.value.m1.correct).toBe(false)
 		expect(chat.messages.value.flatMap((m) => m.moments)[0].keyFixed).toBeUndefined()
 	})

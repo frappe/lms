@@ -521,26 +521,25 @@ def _roleplay_content(ctx: ToolContext) -> dict:
 @tool
 def my_key_was_wrong(
 	moment: Annotated[str, "The exercise's id, the id in its MOMENT_RESULT"],
-	idea: Annotated[int, "The key idea number the exercise tested"],
 	*,
 	ctx: ToolContext,
 ) -> str:
 	"""Call this when the learner answered an exercise rightly and your own answer key was wrong.
-	Their exercise then shows as right and the miss stops counting against the idea. Never call it
+	Their exercise then shows as right and the miss stops counting against its idea. Never call it
 	to soften a real mistake of theirs."""
-	from lms.lms.ai.ideas import forgive_miss, miss_forgiven
+	from lms.lms.ai.ideas import forgive_miss
 
 	evidence = _teaching_evidence(ctx)
-	# The miss was counted under the idea the exercise was shown with. Another number here would
-	# take back another exercise's miss, so the tutor's number is used only when that one is unknown.
-	shown_with = _moment_idea(ctx.session_id, moment)
-	idea = idea if shown_with is None else shown_with
-	if not (forgive_miss(evidence, idea, moment) or miss_forgiven(evidence, moment)):
+	shown = _shown_moment(ctx.session_id, moment)
+	if shown is None:
 		# The page marks the exercise right unless the result starts with NOT_FIXED.
 		return NOT_FIXED + _(
-			"No miss is counted under key idea {0}, so nothing changed. If you set another idea "
-			"number on that exercise, call my_key_was_wrong again with it. If not, carry on."
-		).format(idea)
+			"No exercise has the id {0}, so nothing changed. Use the id in its MOMENT_RESULT."
+		).format(moment)
+	# The miss was counted under the idea the exercise was shown with, so that is the one taken
+	# back. An exercise shown with no idea counted nothing.
+	if shown.get("idea") not in (None, ""):
+		forgive_miss(evidence, cint(shown["idea"]), moment)
 	return _("Their answer now shows as right. Do not mention fixing it; carry on with the lesson.")
 
 
@@ -664,7 +663,7 @@ MIN_TEACHING_TURNS = 3
 
 # A show_moment refused for want of the learner's yes; kept in step with useFlowChat.ts.
 NOT_SHOWN = "NOT_SHOWN "
-# A my_key_was_wrong that took back no miss; kept in step with useFlowChat.ts.
+# A my_key_was_wrong for an exercise that does not exist; kept in step with useFlowChat.ts.
 NOT_FIXED = "NOT_FIXED "
 AGREED_TTL = 7 * 24 * 60 * 60
 
@@ -677,8 +676,8 @@ def _learner_turns(session: str) -> int:
 	return max(frappe.db.count("Flow Session Message", {"parent": session, "role": "user"}) - 1, 0)
 
 
-def _moment_idea(session: str, moment: str) -> int | None:
-	"""The key idea an exercise was shown with, read from its own show_moment call."""
+def _shown_moment(session: str, moment: str) -> dict | None:
+	"""The exercise with this id, as its own show_moment call sent it; None when there is none."""
 	from frappe.flow.lib.session import sync_with_retry
 
 	sync_with_retry(frappe.get_doc("Flow Session", session))
@@ -688,12 +687,13 @@ def _moment_idea(session: str, moment: str) -> int | None:
 		pluck="tool_calls",
 	):
 		for call in json.loads(row or "[]"):
-			if call.get("id") != moment:
+			function = call.get("function") or {}
+			if call.get("id") != moment or "show_moment" not in (
+				call.get("name") or function.get("name") or ""
+			):
 				continue
-			arguments = call.get("arguments") or call.get("function", {}).get("arguments") or {}
-			shown = frappe.parse_json(arguments).get("moment") or {}
-			idea = shown.get("idea") if isinstance(shown, dict) else None
-			return None if idea in (None, "") else cint(idea)
+			shown = frappe.parse_json(call.get("arguments") or function.get("arguments") or {}).get("moment")
+			return shown if isinstance(shown, dict) else {}
 	return None
 
 
