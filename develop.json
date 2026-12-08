@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "develop",
-  "message": "Server failing",
+  "message": "Server, Vitest failing",
   "color": "red"
 }
