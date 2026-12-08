@@ -103,7 +103,10 @@ describe('the settings tree', () => {
 
 		expect(currencyLinks).not.toHaveLength(0)
 		for (const field of currencyLinks) {
-			expect(field).toHaveProperty('query', 'lms.lms.api.search_currencies')
+			expect(field).toHaveProperty(
+				'query',
+				'lms.lms.payments.search_currencies'
+			)
 		}
 	})
 })

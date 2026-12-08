@@ -81,7 +81,7 @@ vi.mock('frappe-ui', () => {
 				{ name: 'Mpesa Settings', issingle: 0 },
 			])
 		if (method === 'frappe.client.get_list') return Promise.resolve([])
-		if (method === 'lms.lms.api.get_new_gateway_fields')
+		if (method === 'lms.lms.payments.get_new_gateway_fields')
 			return Promise.resolve(
 				{
 					'Stripe Settings': STRIPE_FIELDS,

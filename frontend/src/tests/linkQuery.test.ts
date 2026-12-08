@@ -37,7 +37,7 @@ vi.mock('@/stores/settings', () => ({
 	useSettings: () => ({ settings: { data: {} } }),
 }))
 
-const QUERY = 'lms.lms.api.search_currencies'
+const QUERY = 'lms.lms.payments.search_currencies'
 
 // Regression: currency picker 403 for LMS roles (#3023, fixed in #3038).
 describe('Link query', () => {

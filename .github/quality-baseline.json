@@ -1,7 +1,6 @@
 {
  "complexity:lms/demo/demo_data.py:clear_demo_data": 1,
  "complexity:lms/lms/ai/transcripts.py:embedded_video": 1,
- "complexity:lms/lms/api.py:get_transformed_fields": 1,
  "complexity:lms/lms/bulk_enrollment.py:_parse_member_values": 1,
  "complexity:lms/lms/dashboard/batch.py:_batch_filter_condition": 1,
  "complexity:lms/lms/dashboard/course.py:_stage_condition": 1,
@@ -11,6 +10,7 @@
  "complexity:lms/lms/doctype/lms_enrollment/lms_enrollment.py:enroll_students_in_course": 1,
  "complexity:lms/lms/doctype/lms_question/lms_question.py:serve_question_resource": 1,
  "complexity:lms/lms/doctype/lms_quiz/lms_quiz.py:get_question_bank": 1,
+ "complexity:lms/lms/payments.py:get_transformed_fields": 1,
  "complexity:lms/lms/sidebar.py:seed_sidebar_items": 1,
  "complexity:lms/lms/sidebar.py:validate_sidebar_item_targets": 1,
  "complexity:lms/lms/user.py:sign_up": 1,

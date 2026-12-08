@@ -3,7 +3,7 @@ from frappe.desk.search import search_link
 
 from lms.lms.test_helpers import BaseTestUtils
 
-QUERY = "lms.lms.api.search_currencies"
+QUERY = "lms.lms.payments.search_currencies"
 
 
 def search_currencies(*args):
@@ -41,7 +41,7 @@ class TestCurrencySearch(BaseTestUtils):
 			search_currencies("Currency", "", "name", 0, 20, {})
 
 	def test_non_text_search_is_rejected(self):
-		from lms.lms.api import search_currencies as endpoint
+		from lms.lms.payments import search_currencies as endpoint
 
 		frappe.set_user(self.creator.name)
 		with self.assertRaises(frappe.FrappeTypeError):

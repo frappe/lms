@@ -227,7 +227,7 @@ const loadGateway = async (gateway: string) => {
 	fetching.value = true
 	try {
 		const details: GatewayDetails = await frappeRequest({
-			url: 'lms.lms.api.get_payment_gateway_details',
+			url: 'lms.lms.payments.get_payment_gateway_details',
 			method: 'GET',
 			params: { payment_gateway: gateway },
 		})
@@ -316,7 +316,7 @@ watch(provider, async (doctype) => {
 	fetching.value = true
 	try {
 		fields.value = await frappeRequest({
-			url: 'lms.lms.api.get_new_gateway_fields',
+			url: 'lms.lms.payments.get_new_gateway_fields',
 			method: 'GET',
 			params: { doctype },
 		})
