@@ -10,7 +10,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.api import get_job_opportunities, get_job_opportunities_count
+from lms.job.doctype.job_opportunity.job_opportunity import get_job_opportunities, get_job_opportunities_count
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_batch_count, get_batches, get_course_count, get_courses
 

@@ -5,7 +5,10 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder.functions import Count
+from frappe.rate_limiter import rate_limit
+from frappe.utils import get_email_address
 
+from lms.job.doctype.job_opportunity.job_opportunity import posted_job
 from lms.lms.access.course import validate_filed_for_self
 from lms.lms.locking import locked_count
 from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attachable_file
@@ -70,33 +73,26 @@ class LMSJobApplication(Document):
 		if self.resume and not get_attachable_file(self.resume, self, frappe.session.user):
 			frappe.throw(_("Please upload the resume again. The uploaded file could not be found."))
 
-	def send_email_to_employer(self):
-		company_email = frappe.get_value("Job Opportunity", self.job, "company_email_address")
-		if company_email:
-			subject = _("New Job Applicant")
-
-			args = {
+	def send_email_to_employer(self) -> None:
+		"""Mail the resume to the poster's own account, never to an address typed on the post."""
+		poster = frappe.db.get_value("Job Opportunity", self.job, "owner")
+		resume = get_attachable_file(self.resume, self, frappe.session.user)
+		if not poster or not resume:
+			return
+		subject = _("New Job Applicant")
+		resume_file = frappe.get_doc("File", resume.name)
+		frappe.sendmail(
+			recipients=get_email_address(poster),
+			subject=subject,
+			template="job_application",
+			args={
 				"full_name": frappe.db.get_value("User", self.user, "full_name"),
 				"job_title": self.job_title,
-			}
-			resume = get_attachable_file(self.resume, self, frappe.session.user)
-			if not resume:
-				return
-			resume_file = frappe.get_doc("File", resume.name)
-			frappe.sendmail(
-				recipients=company_email,
-				subject=subject,
-				template="job_application",
-				args=args,
-				attachments=[
-					{
-						"fname": resume_file.file_name,
-						"fcontent": read_file_bytes(resume_file),
-					}
-				],
-				header=[subject, "green"],
-				retry=3,
-			)
+			},
+			attachments=[{"fname": resume_file.file_name, "fcontent": read_file_bytes(resume_file)}],
+			header=[subject, "green"],
+			retry=3,
+		)
 
 
 # email-ids: applicants and posters may use REST again once no user ID is an email.
@@ -151,6 +147,31 @@ def get_applications(job: str, search: str | None = None, page_length: int = 24)
 	return {"applications": rows, "total": total}
 
 
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60 * 60)
+def email_applicant(application: str, subject: str, message: str) -> str:
+	"""Email an applicant as the job's poster or a Moderator. The address is looked up here,
+	so the caller never holds it, and the mail goes to nobody else."""
+	from frappe.core.doctype.communication.email import _make
+
+	for value in (application, subject, message):
+		if not isinstance(value, str):
+			frappe.throw(_("Application, subject and message must be strings."))
+	user, job = frappe.db.get_value("LMS Job Application", application, ["user", "job"]) or (None, None)
+	if not user or not posted_job(job):
+		frappe.throw(_("Only the job's poster can email an applicant."), frappe.PermissionError)
+	return _make(
+		doctype="LMS Job Application",
+		name=application,
+		recipients=get_email_address(user),
+		subject=subject,
+		content=message,
+		send_email=1,
+		now=True,
+		add_signature=False,
+	)["name"]
+
+
 @frappe.whitelist(methods=["GET"])
 def download_resume(application: str) -> None:
 	"""Send the job's poster an applicant's resume, a file only the applicant may read."""
@@ -166,7 +187,5 @@ def download_resume(application: str) -> None:
 
 
 def check_posted_job(job: str) -> None:
-	from lms.lms.api import posted_job
-
 	if not posted_job(job):
 		frappe.throw(_("Only the job's poster can read its applications."), frappe.PermissionError)

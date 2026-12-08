@@ -123,10 +123,11 @@
 			"report",
 			"export"
 		],
-		"Moderator#0#if_owner": [
+		"Moderator#0": [
 			"read",
 			"write",
 			"create",
+			"delete",
 			"report",
 			"export"
 		]
@@ -596,6 +597,13 @@
 			"share",
 			"report",
 			"export"
+		]
+	},
+	"LMS Job Application": {
+		"Moderator#0": [
+			"read",
+			"delete",
+			"report"
 		]
 	},
 	"LMS Lesson Evidence": {

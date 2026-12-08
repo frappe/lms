@@ -199,7 +199,8 @@ const job = reactive({
 
 // Answers only the job's poster or a Moderator; anyone else goes back to Jobs.
 const jobDetails = createResource({
-	url: 'lms.lms.api.get_job_form',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_form',
+	method: 'GET',
 	params: { job: props.jobName },
 	onSuccess(data) {
 		Object.assign(job, data)
@@ -231,7 +232,7 @@ const loadingAnnouncement = useLoadingAnnouncement(
 )
 
 const saveResource = createResource({
-	url: 'lms.lms.api.save_job_opportunity',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.save_job_opportunity',
 })
 
 const isSaving = computed(() => saveResource.loading)

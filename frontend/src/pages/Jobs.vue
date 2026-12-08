@@ -164,15 +164,18 @@ const getClosedJobCount = () => {
 	if (!user.data?.name) return
 
 	// Answers a non-Moderator for their own closed posts only.
-	call('lms.lms.api.get_job_opportunities_count', {
-		filters: { status: 'Closed' },
-	}).then((count) => {
+	call(
+		'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count',
+		{
+			filters: { status: 'Closed' },
+		}
+	).then((count) => {
 		closedJobs.value = count
 	})
 }
 
 const jobCount = createResource({
-	url: 'lms.lms.api.get_job_opportunities_count',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count',
 	makeParams() {
 		return {
 			filters: filters.value,
@@ -192,7 +195,7 @@ const setFiltersFromURL = () => {
 }
 
 const jobs = createListResource({
-	url: 'lms.lms.api.get_job_opportunities',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities',
 	doctype: 'Job Opportunity',
 	start: 0,
 	cache: ['jobs'],

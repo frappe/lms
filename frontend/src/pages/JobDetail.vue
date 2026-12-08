@@ -179,7 +179,8 @@ const props = defineProps({
 })
 
 const job = createResource({
-	url: 'lms.lms.api.get_job_details',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
+	method: 'GET',
 	params: {
 		job: props.job,
 	},

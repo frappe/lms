@@ -152,7 +152,8 @@ const props = defineProps({
 })
 
 const job = createResource({
-	url: 'lms.lms.api.get_job_details',
+	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
+	method: 'GET',
 	params: { job: props.job },
 	auto: true,
 })
@@ -177,7 +178,7 @@ watch([pageLength, search], () => applications.reload())
 
 // The applicant's address is looked up on the server; this page never holds it.
 const emailResource = createResource({
-	url: 'lms.lms.api.send_job_application_email',
+	url: 'lms.job.doctype.lms_job_application.lms_job_application.email_applicant',
 	makeParams() {
 		return {
 			application: selectedApplicant.value.name,

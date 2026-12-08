@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.job.doctype.job_opportunity.job_opportunity import save_job_opportunity
 from lms.job.doctype.lms_job_application.lms_job_application import apply
-from lms.lms.api import save_job_opportunity
 from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import validate_image

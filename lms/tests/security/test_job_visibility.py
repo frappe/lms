@@ -5,7 +5,7 @@ everyone else sees open posts only, however the status filter is spelled."""
 
 import frappe
 
-from lms.lms.api import (
+from lms.job.doctype.job_opportunity.job_opportunity import (
 	get_job_details,
 	get_job_form,
 	get_job_opportunities,

@@ -91,6 +91,11 @@ class TestResultVisibility(IntegrationTestCase):
 		job = row("Job Opportunity", "JOB-0001", status="Closed")
 		self.assertFalse(is_visible(job, "Job Opportunity", ["LMS Student"], {}))
 
+	def test_a_closed_job_stays_visible_to_its_poster(self):
+		"""The palette hid it from the poster, who still lists it on the jobs page."""
+		job = row("Job Opportunity", "JOB-0001", status="Closed", owner=frappe.session.user)
+		self.assertTrue(is_visible(job, "Job Opportunity", ["LMS Student"], {}))
+
 	# The doctypes added for the palette are gated by frappe.get_list, so what
 	# reaches `permitted` is the whole of their visibility rule.
 	def test_a_permission_checked_row_needs_its_name_permitted(self):

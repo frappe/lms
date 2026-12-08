@@ -264,7 +264,7 @@ def can_access_batch(batch, roles, authored):
 def can_access_job(job, roles):
 	if not set(roles).isdisjoint(MODERATOR_ROLES):
 		return True
-	return job.get("status") == "Open"
+	return job.get("status") == "Open" or job.get("owner") == frappe.session.user
 
 
 def can_create_batch(roles):

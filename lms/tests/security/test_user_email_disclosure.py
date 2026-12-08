@@ -9,12 +9,12 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.job.doctype.lms_job_application.lms_job_application import get_applications
+from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
+from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
 from lms.lms import api
 from lms.lms.api import (
 	get_admin_live_classes,
 	get_announcements,
-	get_job_details,
 	get_my_live_classes,
 )
 from lms.lms.discussion import get_mentionable_people, get_replies
@@ -375,7 +375,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 
 	def test_job_poster_emails_an_applicant_without_their_address(self):
 		with patch("frappe.core.doctype.communication.email._make") as make:
-			self._as(self.other, lambda: api.send_job_application_email(self.application, "Hi", "Body"))
+			self._as(self.other, lambda: email_applicant(self.application, "Hi", "Body"))
 		self.assertEqual(make.call_args.kwargs["recipients"], self.student)
 		self.assertEqual(make.call_args.kwargs["name"], self.application)
 		# Nobody is copied in: the poster's address is the sender's own.
@@ -390,18 +390,16 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		for caller in (self.student, outsider):
 			with self.subTest(caller=caller), patch("frappe.core.doctype.communication.email._make") as make:
 				with self.assertRaises(frappe.PermissionError):
-					self._as(caller, lambda: api.send_job_application_email(self.application, "Hi", "Body"))
+					self._as(caller, lambda: email_applicant(self.application, "Hi", "Body"))
 				make.assert_not_called()
 
 	def test_a_learner_poster_emails_the_applicant(self):
 		"""Not mocked: learners can't call frappe's make; LMS sends this one for them."""
 		with patch.dict(frappe.local.flags, {"mute_emails": True}):
-			sent = self._as(
-				self.other, lambda: api.send_job_application_email(self.application, "Hi", "Body")
-			)
+			sent = self._as(self.other, lambda: email_applicant(self.application, "Hi", "Body"))
 
 		communication = frappe.db.get_value(
-			"Communication", sent["name"], ["reference_doctype", "reference_name", "recipients"], as_dict=True
+			"Communication", sent, ["reference_doctype", "reference_name", "recipients"], as_dict=True
 		)
 		self.assertEqual(
 			communication,
@@ -412,21 +410,11 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			},
 		)
 
-	def test_only_the_jobs_poster_emails_an_applicant(self):
-		"""Not a Moderator, who holds no permission on LMS Job Application, nor the applicant."""
-		for caller in (self.moderator, self.student):
-			with (
-				self.subTest(caller=caller),
-				patch.dict(frappe.local.flags, {"mute_emails": True}),
-				self.assertRaises(frappe.PermissionError),
-			):
-				self._as(caller, lambda: api.send_job_application_email(self.application, "Hi", "Body"))
-		self.assertFalse(
-			frappe.db.exists(
-				"Communication",
-				{"reference_doctype": "LMS Job Application", "reference_name": self.application},
-			)
-		)
+	def test_a_moderator_emails_an_applicant(self):
+		"""posted_job let Moderators through, but the email check that followed refused them."""
+		with patch.dict(frappe.local.flags, {"mute_emails": True}):
+			sent = self._as(self.moderator, lambda: email_applicant(self.application, "Hi", "Body"))
+		self.assertEqual(frappe.db.get_value("Communication", sent, "recipients"), self.student)
 
 	def test_mentionable_people_are_the_contexts_members_and_staff_by_username(self):
 		def usernames(*users):

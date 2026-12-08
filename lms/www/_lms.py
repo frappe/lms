@@ -9,9 +9,9 @@ from frappe.utils import get_system_timezone
 from frappe.utils.data import escape_html
 from frappe.utils.telemetry import capture
 
+from lms.job.doctype.job_opportunity.job_opportunity import can_see_job
 from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_access_course
-from lms.lms.api import can_see_job
 from lms.lms.learner_access import can_read
 from lms.lms.roles import Member
 from lms.lms.utils import (

@@ -43,15 +43,15 @@ class TestResumeAttachment(IntegrationTestCase):
 				"resume": resume.file_url,
 			}
 		)
-		original_get_value = frappe.get_value
+		original_get_value = frappe.db.get_value
 
 		def get_value(doctype, *args, **kwargs):
 			if doctype == "Job Opportunity":
-				return "employer@example.com"
+				return "Administrator"
 			return original_get_value(doctype, *args, **kwargs)
 
 		with (
-			patch.object(frappe, "get_value", get_value),
+			patch.object(frappe.db, "get_value", get_value),
 			patch.object(
 				lms_job_application, "get_attachable_file", return_value=frappe._dict(name=resume.name)
 			),
@@ -61,6 +61,10 @@ class TestResumeAttachment(IntegrationTestCase):
 
 		attachment = sendmail.call_args.kwargs["attachments"][0]
 		self.assertEqual(attachment["fcontent"], pdf)
+		# The poster's own account, not the address typed on the post.
+		self.assertEqual(
+			sendmail.call_args.kwargs["recipients"], frappe.utils.get_email_address("Administrator")
+		)
 
 
 # A worker that never reaches the barrier must not hang the whole suite.
