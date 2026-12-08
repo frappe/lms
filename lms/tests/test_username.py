@@ -37,6 +37,7 @@ class TestUsername(BaseTestUtils):
 		taken = self._new_user(f"Taken{frappe.generate_hash(length=4)}")
 		for username in ("", None, taken):
 			with self.subTest(username=username):
+				# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 				user = frappe.get_doc(
 					{
 						"doctype": "User",

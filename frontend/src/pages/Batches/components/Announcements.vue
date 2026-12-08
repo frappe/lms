@@ -112,9 +112,7 @@ const route = useRoute()
 const canAnnounce = computed(
 	() =>
 		!window.read_only_mode &&
-		Boolean(
-			user.data?.is_moderator || props.batch.data?.can_manage
-		)
+		Boolean(user.data?.is_moderator || props.batch.data?.can_manage)
 )
 
 const hasStudents = computed(() => Boolean(props.batch.data?.student_count))

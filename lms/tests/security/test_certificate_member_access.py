@@ -98,6 +98,7 @@ class TestCertificateMemberAccess(BaseTestUtils):
 		frappe.set_user("Administrator")
 		# The learner's own share, and one they passed on while they still could.
 		for user in (self.learner.name, "Administrator"):
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 			frappe.get_doc(
 				{
 					"doctype": "DocShare",

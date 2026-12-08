@@ -30,7 +30,9 @@ def execute():
 		for role in shipped - customised:
 			copy = frappe.copy_doc(row)
 			copy.role = role
+			# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 			copy.insert(ignore_permissions=True)
 		# Custom DocPerm's `delete` checkbox shadows Document.delete.
+		# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 		frappe.delete_doc("Custom DocPerm", row.name, ignore_permissions=True)
 		frappe.clear_cache(doctype=row.parent)

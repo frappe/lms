@@ -166,7 +166,8 @@ const userDropdownOptions = computed(() => {
 					label: __('Apps'),
 					submenu: appMenuItems.value,
 					// Learners are System Users too, but Desk has nothing for them.
-					condition: () => isSystemUser() && !userResource.data?.is_learner_only,
+					condition: () =>
+						isSystemUser() && !userResource.data?.is_learner_only,
 				},
 				{
 					icon: 'lucide-settings',

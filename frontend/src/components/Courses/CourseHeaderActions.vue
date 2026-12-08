@@ -71,7 +71,7 @@ const menu = computed<MenuItem[]>(() => [
 					icon: 'lucide-download',
 					onClick: () => props.actions.exportCourse(),
 				},
-			]
+		  ]
 		: []),
 	{
 		label: __('Delete'),

@@ -584,7 +584,7 @@ const importMenu = computed(() => [
 						openFormRoute(router, { name: 'CourseImport' })
 					},
 				},
-			]
+		  ]
 		: []),
 ])
 

@@ -146,7 +146,7 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 			self.batch, json.dumps(self.students[:2]), payment_details=json.dumps(self._details())
 		)
 		self.assertEqual(result["added"], self.students[:2])
-		for s in map(user_id, self.students[:2]):
+		for s in [user_id(student) for student in self.students[:2]]:
 			row = frappe.db.get_value("LMS Batch Enrollment", {"batch": self.batch, "member": s}, "payment")
 			pay = frappe.db.get_value(
 				"LMS Payment",

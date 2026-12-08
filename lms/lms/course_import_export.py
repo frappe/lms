@@ -779,7 +779,7 @@ def add_data_to_course(course_doc, course_data):
 
 def add_instructors_to_course(course_doc, course_data, local_users):
 	instructors = (local_users.get(row.get("instructor")) for row in course_data.get("instructors") or [])
-	for instructor in dict.fromkeys(filter(None, instructors)):
+	for instructor in dict.fromkeys(instructor for instructor in instructors if instructor):
 		course_doc.append("instructors", {"instructor": instructor})
 
 

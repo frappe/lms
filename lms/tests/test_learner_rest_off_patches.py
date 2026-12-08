@@ -17,6 +17,7 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 
 	def test_a_customised_set_loses_the_learner_row_and_staff_keep_its_access(self):
 		for role in (Role.STUDENT, Role.SYSTEM_MANAGER):
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 			frappe.get_doc(
 				{"doctype": "Custom DocPerm", "parent": "LMS Source", "role": role, "read": 1}
 			).insert(ignore_permissions=True)
@@ -29,6 +30,7 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 		self.assertIn(Role.SYSTEM_MANAGER, roles)
 
 	def test_learner_and_everyone_shares_go_and_staff_shares_stay(self):
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 		source = frappe.get_doc({"doctype": "LMS Source", "source": "rest-off-source"}).insert(
 			ignore_permissions=True, ignore_if_duplicate=True
 		)

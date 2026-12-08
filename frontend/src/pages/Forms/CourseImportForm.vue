@@ -246,7 +246,9 @@ const warnSkippedPeople = (people: SkippedPerson[]) => {
 	if (!people.length) return
 	const names = people.map(
 		(person) =>
-			`${person.email || person.username || person.mobile_no} (${person.reason})`
+			`${person.email || person.username || person.mobile_no} (${
+				person.reason
+			})`
 	)
 	toast.warning(
 		__('These people were not added to the course: {0}').format(
