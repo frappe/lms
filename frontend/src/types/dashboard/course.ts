@@ -107,10 +107,11 @@ export type CourseStudentRow = {
 	score?: number | null
 	passed_on?: string | null
 	enrollment: string
-	member: string
+	username: string
 	member_name: string
 	member_image: string | null
-	email: string
+	// Only Moderators get the email.
+	email: string | null
 	progress: number
 	lessons_completed: number
 	stage: StudentStage

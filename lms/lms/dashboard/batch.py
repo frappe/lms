@@ -29,9 +29,9 @@ from lms.lms.dashboard.common import (
 	_analytics_report,
 	_assignment_rows,
 	_clamp_page,
+	_contact_column,
 	_count_where,
 	_enrolled_within,
-	_escape_like,
 	_lesson_assessment_results,
 	_month_ago,
 	_newest_first,
@@ -45,6 +45,8 @@ from lms.lms.dashboard.common import (
 	_review_backlog_counts,
 	_send_reminder,
 	_sheet_datetime,
+	_student_email,
+	_student_search,
 	_trend_weeks,
 	_validate_file_format,
 	_validate_search,
@@ -297,7 +299,7 @@ def get_batch_class_attendance(batch: str, live_class: str) -> dict:
 	Participant = frappe.qb.DocType("LMS Live Class Participant")
 	User = frappe.qb.DocType("User")
 	member_fields = (
-		Enrollment.member,
+		fn.Max(User.username).as_("username"),
 		fn.Max(fn.Coalesce(User.full_name, Enrollment.member_name)).as_("member_name"),
 		fn.Max(fn.Coalesce(User.user_image, Enrollment.member_image)).as_("member_image"),
 	)
@@ -395,6 +397,7 @@ def _batch_analytics(context: frappe._dict, window: tuple) -> frappe._dict:
 		)
 	track_labels = _batch_track_labels()
 	evaluation_labels = _evaluation_labels()
+	contact, contact_label = _contact_column()
 	return _analytics_report(
 		kind_label=_("Batch analytics"),
 		name=context.name,
@@ -418,11 +421,11 @@ def _batch_analytics(context: frappe._dict, window: tuple) -> frappe._dict:
 			(_("Certified"), certified),
 		),
 		classes=_cohort_class_attendance(context, window, enrolled),
-		sheet_header=_batch_sheet_header(),
-		sheet_rows=[_batch_sheet_row(row) for row in rows],
+		sheet_header=_batch_sheet_header(contact_label),
+		sheet_rows=[_batch_sheet_row(row, contact) for row in rows],
 		table_header=[
 			_("Name"),
-			_("Email"),
+			contact_label,
 			_("Progress"),
 			_("Courses"),
 			_("Classes"),
@@ -433,7 +436,7 @@ def _batch_analytics(context: frappe._dict, window: tuple) -> frappe._dict:
 		table_rows=[
 			[
 				row["member_name"],
-				row["email"],
+				row[contact],
 				f"{flt(row['progress'], 0):g}%",
 				f"{row['courses_completed']}/{row['total_courses']}",
 				f"{row['attended']}/{row['held']}",
@@ -1271,13 +1274,7 @@ def _batch_students_query(context: frappe._dict, stage: str | None, search: str 
 	if stage:
 		query = query.where(_batch_filter_condition(stage, facts))
 	if search:
-		pattern = f"%{_escape_like(search)}%"
-		query = query.where(
-			User.full_name.like(pattern)
-			| User.email.like(pattern)
-			| Enrollment.member.like(pattern)
-			| Enrollment.member_name.like(pattern)
-		)
+		query = query.where(_student_search(search, User, Enrollment))
 
 	evaluation = _evaluation_conditions(facts)
 	fields = (
@@ -1285,7 +1282,8 @@ def _batch_students_query(context: frappe._dict, stage: str | None, search: str 
 		Enrollment.member,
 		fn.Coalesce(User.full_name, Enrollment.member_name).as_("member_name"),
 		fn.Coalesce(User.user_image, Enrollment.member_image).as_("member_image"),
-		User.email,
+		User.username,
+		_student_email(User),
 		facts.progress_total.as_("progress_total"),
 		facts.courses_completed.as_("courses_completed"),
 		facts.attended.as_("attended"),
@@ -1346,7 +1344,7 @@ def _batch_student_row(row: frappe._dict, context: frappe._dict, progress: dict)
 	has_payment = bool(row.payment)
 	return {
 		"enrollment": row.enrollment,
-		"member": row.member,
+		"username": row.username,
 		"member_name": row.member_name,
 		"member_image": row.member_image,
 		"email": row.email,
@@ -1499,7 +1497,7 @@ def _batch_agenda(context: frappe._dict) -> dict:
 		.on(User.name == Request.member)
 		.select(
 			Request.name,
-			Request.member,
+			User.username,
 			fn.Coalesce(User.full_name, Request.member_name).as_("member_name"),
 			User.user_image.as_("member_image"),
 			Request.course_title,
@@ -1516,7 +1514,7 @@ def _batch_agenda(context: frappe._dict) -> dict:
 	return {
 		"classes": [
 			{
-				**{key: row[key] for key in ("name", "title", "date", "time", "join_url", "host")},
+				**{key: row[key] for key in ("name", "title", "date", "time", "join_url")},
 				"duration": cint(row.duration),
 				"timezone": row.timezone or context.timezone,
 				"host_name": host_names.get(row.host),
@@ -1528,10 +1526,10 @@ def _batch_agenda(context: frappe._dict) -> dict:
 	}
 
 
-def _batch_sheet_header() -> list[str]:
+def _batch_sheet_header(contact_label: str) -> list[str]:
 	return [
 		_("Name"),
-		_("Email"),
+		contact_label,
 		_("Progress (%)"),
 		_("Courses completed"),
 		_("Total courses"),
@@ -1570,10 +1568,10 @@ def _batch_track_labels() -> dict:
 	}
 
 
-def _batch_sheet_row(row: dict) -> list:
+def _batch_sheet_row(row: dict, contact: str) -> list:
 	return [
 		row["member_name"],
-		row["email"],
+		row[contact],
 		row["progress"],
 		row["courses_completed"],
 		row["total_courses"],

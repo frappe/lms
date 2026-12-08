@@ -18,7 +18,9 @@ from frappe.utils import (
 	nowdate,
 )
 from pypika import functions as fn
+from pypika.terms import ValueWrapper
 
+from lms.lms.roles import Member
 from lms.lms.utils import _latest_exercise_submissions
 
 DASHBOARD_STAGES = ("not_started", "in_progress", "completed", "certified")
@@ -354,6 +356,30 @@ def _escape_like(text: str) -> str:
 	return re.sub(r"([\\%_])", r"\\\1", text)
 
 
+def _student_search(search: str, User, Enrollment):
+	"""Students whose full name holds `search` or whose username starts with it; Moderators
+	also match the email. Enrollment.course or .batch bounds the rows these filters scan."""
+	text = _escape_like(search)
+	condition = (
+		User.full_name.like(f"%{text}%")
+		| Enrollment.member_name.like(f"%{text}%")
+		| User.username.like(f"{text}%")
+	)
+	if Member().is_moderator:
+		condition |= User.email.like(f"%{text}%")
+	return condition
+
+
+def _student_email(User):
+	"""The student's email for Moderators; other staff see the username alone."""
+	return (User.email if Member().is_moderator else ValueWrapper(None)).as_("email")
+
+
+def _contact_column() -> tuple[str, str]:
+	"""The export column that tells students apart: email for Moderators, else username."""
+	return ("email", _("Email")) if Member().is_moderator else ("username", _("Username"))
+
+
 def _count_where(condition):
 	return fn.Sum(Case().when(condition, 1).else_(0))
 
@@ -528,11 +554,11 @@ def _send_reminder(
 			_("A reminder already went to this student in the last day."),
 			title=_("Reminder already sent"),
 		)
-	full_name, email = frappe.db.get_value("User", member, ["full_name", "email"])
-	student_name = full_name or member
+	full_name, username = frappe.db.get_value("User", member, ["full_name", "username"])
+	student_name = full_name or username
 	try:
 		frappe.sendmail(
-			recipients=email,
+			recipients=frappe.utils.get_email_address(member),
 			subject=_("Pick up where you left off in {0}").format(title),
 			template="progress_reminder",
 			args={

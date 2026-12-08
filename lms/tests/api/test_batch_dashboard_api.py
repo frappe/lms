@@ -148,3 +148,30 @@ class TestBatchDashboardAPI(BaseTestUtils):
 		with patch("lms.lms.dashboard.batch._lesson_assessment_results", return_value=results):
 			rows = _student_course_assessments(context, lessons, "someone@example.com")
 		self.assertEqual([row["name"] for row in rows], ["EX-2"])
+
+	def test_staff_see_students_by_username_and_moderators_by_email(self):
+		student = self._create_user_with_other_email("Hidden", ["LMS Student"])
+		self._create_batch_enrollment(student.name, self.batch)
+		moderator = self._create_user(
+			f"bd-mod-{frappe.generate_hash(length=6)}@example.com", "Mo", "Derator", ["Moderator"]
+		).name
+
+		frappe.set_user(self.author)
+		rows = get_batch_students(self.batch, search=student.username)["rows"]
+		self.assertEqual([(row["username"], row["email"]) for row in rows], [(student.username, None)])
+		self.assertNotIn("member", rows[0])
+		for identifier in (student.email, student.name):
+			self.assertEqual(get_batch_students(self.batch, search=identifier)["total"], 0)
+		missed = get_batch_class_attendance(self.batch, self.live_class)["missed"]
+		self.assertIn(student.username, [row["username"] for row in missed])
+		self.assertNotIn(student.name, str(missed))
+		sheet = get_batch_analytics_preview(self.batch)["sheet"]
+		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Username")
+		self.assertNotIn(student.email, str(sheet["rows"]))
+
+		frappe.set_user(moderator)
+		rows = get_batch_students(self.batch, search=student.email)["rows"]
+		self.assertEqual([row["email"] for row in rows], [student.email])
+		sheet = get_batch_analytics_preview(self.batch)["sheet"]
+		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Email")
+		self.assertIn(student.email, str(sheet["rows"]))

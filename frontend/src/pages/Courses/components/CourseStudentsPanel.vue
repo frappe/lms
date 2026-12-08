@@ -14,7 +14,7 @@
 		:filter-label="filterLabel"
 		:filter-choices="filterChoices"
 		:filter-value="stage"
-		:empty-description="__('Try a different name, email or stage')"
+		:empty-description="__('Try a different name, username or stage')"
 		@page="showPage"
 		@retry="reload"
 		@clear-filter="stage = null"

@@ -18,10 +18,11 @@ export type StudentTrack =
 // index-signature ListRow.
 export type BatchStudentRow = {
 	enrollment: string
-	member: string
+	username: string
 	member_name: string
 	member_image: string | null
-	email: string
+	// Only Moderators get the email.
+	email: string | null
 	progress: number
 	courses: { course: string; title: string; progress: number }[]
 	courses_completed: number
@@ -58,7 +59,7 @@ export interface BatchStudentsParams {
 }
 
 export interface BatchClassAttendee {
-	member: string
+	username: string
 	member_name: string
 	member_image: string | null
 	duration?: number

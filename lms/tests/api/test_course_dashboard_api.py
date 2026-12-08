@@ -204,3 +204,26 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		)
 		untried = get_course_student_detail(self.course, self._enrollment(self.completed))
 		self.assertEqual(untried["chapters"][0]["lessons"][2]["assessments"][0]["status"], "not_attempted")
+
+	def test_staff_see_students_by_username_and_moderators_by_email(self):
+		student = self._create_user_with_other_email("Hidden", ["LMS Student"])
+		self._create_enrollment(student.name, self.course)
+		moderator = self._create_user(f"cd-mod-{self.hash}@example.com", "Mo", "Derator", ["Moderator"]).name
+
+		frappe.set_user(self.author)
+		rows = get_course_students(self.course, search=student.username)["rows"]
+		self.assertEqual([(row["username"], row["email"]) for row in rows], [(student.username, None)])
+		self.assertNotIn("member", rows[0])
+		for identifier in (student.email, student.name):
+			self.assertEqual(get_course_students(self.course, search=identifier)["total"], 0)
+		sheet = get_course_analytics_preview(self.course)["sheet"]
+		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Username")
+		self.assertIn(student.username, str(sheet["rows"]))
+		self.assertNotIn(student.email, str(sheet["rows"]))
+
+		frappe.set_user(moderator)
+		rows = get_course_students(self.course, search=student.email)["rows"]
+		self.assertEqual([row["email"] for row in rows], [student.email])
+		sheet = get_course_analytics_preview(self.course)["sheet"]
+		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Email")
+		self.assertIn(student.email, str(sheet["rows"]))

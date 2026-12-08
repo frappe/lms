@@ -75,14 +75,13 @@ export interface BatchAgendaClass {
 	time: string | null
 	duration: number
 	timezone: string | null
-	host: string | null
 	host_name: string | null
 	join_url: string | null
 }
 
 export interface BatchAgendaEvaluation {
 	name: string
-	member: string
+	username: string
 	member_name: string
 	member_image: string | null
 	course_title: string | null

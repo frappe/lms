@@ -30,9 +30,9 @@ from lms.lms.dashboard.common import (
 	_analytics_report,
 	_assignment_rows,
 	_clamp_page,
+	_contact_column,
 	_count_where,
 	_enrolled_within,
-	_escape_like,
 	_lesson_assessment_results,
 	_month_ago,
 	_newest_first,
@@ -46,6 +46,8 @@ from lms.lms.dashboard.common import (
 	_review_backlog_counts,
 	_send_reminder,
 	_sheet_datetime,
+	_student_email,
+	_student_search,
 	_trend_weeks,
 	_validate_file_format,
 	_validate_search,
@@ -218,7 +220,7 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	if not rows:
 		frappe.throw(_("This student is not enrolled in this course."), frappe.DoesNotExistError)
 	student = _student_row(rows[0], len(lessons), _scored(course))
-	member = student["member"]
+	member = rows[0].member
 
 	chapters = _course_outline(course, member)
 	flat = [lesson for chapter in chapters for lesson in chapter["lessons"]]
@@ -416,6 +418,7 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 	finished = sum(1 for row in rows if row["stage"] in ("completed", "certified"))
 	active = sum(1 for row in rows if row["last_active"] and get_datetime(row["last_active"]) >= active_since)
 	stage_labels = _course_stage_labels()
+	contact, contact_label = _contact_column()
 	return _analytics_report(
 		kind_label=_("Course analytics"),
 		name=course,
@@ -438,14 +441,20 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			(_("Finished"), finished),
 			(_("Certified"), certified),
 		),
-		lessons=_lesson_completions(course, window),
-		sheet_header=_course_sheet_header(),
-		sheet_rows=[_course_sheet_row(row, len(lessons)) for row in rows],
-		table_header=[_("Name"), _("Email"), _("Stage"), _("Progress"), _("Last active"), _("Enrolled on")],
+		sheet_header=_course_sheet_header(contact_label),
+		sheet_rows=[_course_sheet_row(row, len(lessons), contact) for row in rows],
+		table_header=[
+			_("Name"),
+			contact_label,
+			_("Stage"),
+			_("Progress"),
+			_("Last active"),
+			_("Enrolled on"),
+		],
 		table_rows=[
 			[
 				row["member_name"],
-				row["email"],
+				row[contact],
 				stage_labels[row["stage"]],
 				f"{flt(row['progress'], 0):g}%",
 				_report_date(row["last_active"]),
@@ -529,20 +538,15 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 	if stage:
 		query = query.where(_stage_condition(stage, facts, now_datetime()))
 	if search:
-		pattern = f"%{_escape_like(search)}%"
-		query = query.where(
-			User.full_name.like(pattern)
-			| User.email.like(pattern)
-			| Enrollment.member.like(pattern)
-			| Enrollment.member_name.like(pattern)
-		)
+		query = query.where(_student_search(search, User, Enrollment))
 
 	fields = (
 		Enrollment.name.as_("enrollment"),
 		Enrollment.member,
 		fn.Coalesce(User.full_name, Enrollment.member_name).as_("member_name"),
 		fn.Coalesce(User.user_image, Enrollment.member_image).as_("member_image"),
-		User.email,
+		User.username,
+		_student_email(User),
 		facts.lessons_completed.as_("lessons_completed"),
 		facts.last_active.as_("last_active"),
 		facts.certificate.as_("certificate"),
@@ -558,10 +562,10 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 	return query, fields, Enrollment
 
 
-def _course_sheet_header() -> list[str]:
+def _course_sheet_header(contact_label: str) -> list[str]:
 	return [
 		_("Name"),
-		_("Email"),
+		contact_label,
 		_("Stage"),
 		_("Lessons completed"),
 		_("Total lessons"),
@@ -584,10 +588,10 @@ def _course_stage_labels() -> dict:
 	}
 
 
-def _course_sheet_row(row: dict, total_lessons: int) -> list:
+def _course_sheet_row(row: dict, total_lessons: int, contact: str) -> list:
 	return [
 		row["member_name"],
-		row["email"],
+		row[contact],
 		_course_stage_labels()[row["stage"]],
 		row["lessons_completed"],
 		total_lessons,
@@ -904,7 +908,7 @@ def _student_row(row: frappe._dict, total_lessons: int, scored: set[str] | None 
 
 	return {
 		"enrollment": row.enrollment,
-		"member": row.member,
+		"username": row.username,
 		"member_name": row.member_name,
 		"member_image": row.member_image,
 		"email": row.email,

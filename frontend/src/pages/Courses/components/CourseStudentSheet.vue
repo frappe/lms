@@ -3,7 +3,7 @@
 		v-model="show"
 		data-course-student-sheet
 		:name="student?.member_name ?? null"
-		:subtitle="student ? student.email || student.member : ''"
+		:subtitle="student ? student.email || student.username : ''"
 		:image="student?.member_image ?? null"
 		:badge="student ? { label: stageLabel, theme: stageTheme } : null"
 		:last-active="lastActiveText"
