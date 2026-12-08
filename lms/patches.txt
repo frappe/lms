@@ -167,3 +167,4 @@ execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconci
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Batch", "LMS Course"])
 lms.patches.v2_0.revoke_staff_course_evaluator_read
 execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Certificate"])
+execute:from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile; reconcile(["LMS Program"]) #08-12-2026

@@ -776,6 +776,10 @@
 		"Moderator#1": [
 			"read",
 			"write"
+		],
+		"Moderator#2": [
+			"read",
+			"write"
 		]
 	},
 	"LMS Programming Exercise": {

@@ -635,7 +635,7 @@ const remove = (
 		program.value.program_members = withoutSelectedRows(
 			program.value.program_members,
 			selectionsArray,
-			['name', 'member', 'member_username']
+			['name', 'member_username']
 		)
 	}
 	dirty.value = true
@@ -683,11 +683,11 @@ const courseColumns = computed(() => {
 	]
 })
 
-// Saved rows by user ID, new ones by username; neither is shown.
+// Saved rows by name, new ones by username. Only Moderators read `member`.
 const memberRows = computed(() =>
 	program.value.program_members.map((row: ProgramMember) => ({
 		...row,
-		key: row.member || row.member_username,
+		key: row.name || row.member_username,
 	}))
 )
 

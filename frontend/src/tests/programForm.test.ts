@@ -236,9 +236,7 @@ const listFor = (doctype: string) =>
 const COURSE_ROWS = [
 	{ name: 'row-c1', course: 'course-a', course_title: 'Course A', idx: 1 },
 ]
-const MEMBER_ROWS = [
-	{ name: 'row-m1', member: 'member@example.com', full_name: 'A Member' },
-]
+const MEMBER_ROWS = [{ name: 'row-m1', full_name: 'A Member' }]
 
 beforeEach(() => {
 	resources.lists.length = 0

@@ -21,7 +21,8 @@ export interface ProgramCourse {
 }
 
 export interface ProgramMember {
-    member: string;
+    /** Only Moderators read it. */
+    member?: string;
     /** Set on a row added in the editor, in place of `member`. */
     member_username?: string;
     full_name: string;

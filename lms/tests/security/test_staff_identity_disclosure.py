@@ -152,6 +152,7 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 		)
 
 	def test_a_program_takes_members_by_username(self):
+		"""Only Moderators read the member's user ID; a save without it keeps the rows."""
 		frappe.set_user(self.author.name)
 		program = frappe.client.insert(
 			{
@@ -160,11 +161,24 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 				"program_members": [{"member_username": self.co_author.username}],
 			}
 		)
+		program = frappe.client.get("LMS Program", program["name"])
+		self.assertNotIn("member", program["program_members"][0])
+		program["program_members"].append({"member_username": self.other_creator.username})
+		frappe.client.save(program)
 		frappe.set_user("Administrator")
-		member = frappe.db.get_value(
-			"LMS Program Member", {"parent": program["name"]}, ["member", "full_name"], as_dict=True
+		members = frappe.get_all(
+			"LMS Program Member",
+			{"parent": program["name"]},
+			["member", "full_name"],
+			order_by="idx asc",
 		)
-		self.assertEqual(member, {"member": self.co_author.name, "full_name": self.co_author.full_name})
+		self.assertEqual(
+			members,
+			[
+				{"member": self.co_author.name, "full_name": self.co_author.full_name},
+				{"member": self.other_creator.name, "full_name": self.other_creator.full_name},
+			],
+		)
 
 	def test_a_quiz_submission_carries_the_learner_photo(self):
 		frappe.db.set_value("User", self.co_author.name, "user_image", "/files/cora.png")
