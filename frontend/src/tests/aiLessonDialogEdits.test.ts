@@ -5,13 +5,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const calls = vi.hoisted(() => [] as [string, any][])
+const replies = vi.hoisted(() => ({} as Record<string, any>))
+const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 
 vi.mock('frappe-ui', () => ({
 	call: vi.fn(async (method: string, args: any) => {
 		calls.push([method, args])
-		return { name: 'course' }
+		return replies[method] ?? { name: 'course' }
 	}),
-	toast: { error: vi.fn() },
+	toast: toasts,
+	LoadingIndicator: { template: '<span />' },
 	Button: {
 		props: ['label', 'disabled'],
 		emits: ['click'],
@@ -75,5 +78,50 @@ describe('Change dialog on the Plan tab', () => {
 		const wrapper = mountDialog()
 		await wrapper.find('input[value="5"]').setValue('17')
 		expect(buttonNamed(wrapper, 'Save').attributes('disabled')).toBeDefined()
+	})
+
+	it('writes the questions again only after the author confirms', async () => {
+		vi.useFakeTimers()
+		replies['lms.lms.ai.api.rewrite_check_questions'] = 'S1'
+		replies['lms.lms.ai.api.check_questions_state'] = { running: false, error: null }
+		const wrapper = mountDialog()
+		calls.length = 0
+
+		await buttonNamed(wrapper, 'Write them again').trigger('click')
+		expect(calls).toEqual([])
+		expect(wrapper.text()).toContain('This replaces all 16 questions.')
+
+		await buttonNamed(wrapper, 'Replace them').trigger('click')
+		await flushPromises()
+		expect(calls[0]).toEqual([
+			'lms.lms.ai.api.rewrite_check_questions',
+			{ lesson: 'L3' },
+		])
+		expect(wrapper.text()).toContain('Writing new questions')
+
+		await vi.advanceTimersByTimeAsync(2000)
+		await flushPromises()
+		expect(calls.map((c) => c[0])).toContain('lms.lms.ai.api.get_ai_course')
+		expect(toasts.success).toHaveBeenCalledWith('New questions written')
+		expect(wrapper.emitted('saved')).toHaveLength(1)
+		vi.useRealTimers()
+	})
+
+	it('says why when no questions came through', async () => {
+		vi.useFakeTimers()
+		replies['lms.lms.ai.api.check_questions_state'] = {
+			running: false,
+			error: 'No questions came through. Try again.',
+		}
+		const wrapper = mountDialog()
+		await buttonNamed(wrapper, 'Write them again').trigger('click')
+		await buttonNamed(wrapper, 'Replace them').trigger('click')
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(2000)
+		await flushPromises()
+		expect(toasts.error).toHaveBeenCalledWith('No questions came through. Try again.')
+		expect(wrapper.emitted('saved')).toBeUndefined()
+		expect(wrapper.text()).toContain('Want different questions?')
+		vi.useRealTimers()
 	})
 })

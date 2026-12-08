@@ -24,6 +24,7 @@ GRADER = "lms/Learning Grader"
 TUTOR = "lms/Learning Tutor"
 OUTCOME_WRITER = "lms/Learning Outcome Writer"
 MATERIAL_FINDER = "lms/Learning Material Finder"
+QUESTION_WRITER = "lms/Learning Question Writer"
 
 
 def _title(agent: str) -> str:
@@ -161,6 +162,18 @@ def ensure_agents() -> None:
 				instructions=prompts.OUTCOME_WRITER,
 				tools=[tools.save_suggested_outcome],
 				max_iterations=4,
+				auto_approve=True,
+			),
+			(BUILDER_ROLE, *ADMIN_ROLES),
+		),
+		(
+			Agent(
+				name=_title(QUESTION_WRITER),
+				model=model,
+				description="Writes a check's questions again, from the course's key ideas and material.",
+				instructions=prompts.QUESTION_WRITER,
+				tools=[tools.save_check_questions],
+				max_iterations=6,
 				auto_approve=True,
 			),
 			(BUILDER_ROLE, *ADMIN_ROLES),

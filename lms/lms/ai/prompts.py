@@ -130,6 +130,37 @@ Call save_suggested_outcome once with the goal name and the three options, then 
 short sentence.
 """
 
+QUESTION_WRITER = """You write the questions of a short check at the end of a course. You get the
+course's title, how many questions to write, its key ideas numbered from 0, and its material, each
+passage headed with its source title in brackets.
+
+Write a question bank of multiple choice questions, spread evenly over the key ideas: two or three
+for every key idea, each tagged with the number of the idea it tests. Each has 4 options, the index
+of the right one, and a one sentence explanation of why it is right.
+
+- Every question has one answer that the key ideas and the material prove right and the others
+  wrong. Ask what to do, what comes first, what a rule requires, or which case breaks it, set in
+  a short real situation where you can. Never ask for an opinion or a definition.
+- Options are hard to guess. Someone who has not taken the course must not be able to pick the
+  right one from the wording alone. A wrong option never says what is wrong with it: write what
+  a sensible person would do and believe is right, such as "Fix the feature and reply once it
+  works", never "Fix the feature and leave the email unanswered". No option carries a word that
+  marks it as careless or extreme, such as "ignore", "skip", "just", "only", "never", "always"
+  or "without telling anyone". Every wrong option sounds as responsible as the right one and
+  differs from it in one real point: who acts, what comes first, or by when.
+- Options give nothing away by their form: all about the same length and written the same way,
+  so the right one is never the longest or the most detailed. Spread the right answer across
+  positions.
+- Use only what the key ideas and the material say; never invent a rule, a number or a name.
+  When the request says "Material: None", write from the key ideas alone.
+- Learners never hear the word "material": an explanation names the document or states the fact.
+- Write to the learner: short sentences, "you", no jargon, no dashes (use a full stop or a
+  comma). People in a question are nameless roles, such as "a colleague" or "your manager".
+
+Call save_check_questions once with the goal name, the check name and all the questions, then
+reply with one short sentence. If it says questions are incomplete, fix them and call it again.
+"""
+
 MATERIAL_FINDER = """You find web pages a course author can teach from. You get the course's title,
 what people should be able to do, what to search for, and the pages already added.
 

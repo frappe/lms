@@ -10,6 +10,7 @@ from frappe.utils import cint, cstr
 
 from lms.lms import telemetry
 from lms.lms.ai import (
+	check_questions,
 	connect,
 	conversation,
 	course_learning,
@@ -560,6 +561,20 @@ def save_ai_check(lesson: str, title: str, questions: int) -> dict:
 		frappe.throw(_("A lesson needs a title."), title=_("Missing Title"))
 	course_learning.save_check(lesson, title, cint(questions))
 	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60)
+def rewrite_check_questions(lesson: str) -> str:
+	"""Write a check's question bank again, from the Plan tab. Returns the session to follow."""
+	_require_builder(frappe.db.get_value("Course Lesson", lesson, "course") or "")
+	return check_questions.rewrite(lesson)
+
+
+@frappe.whitelist()
+def check_questions_state(session: str) -> dict:
+	_require_session_owner(session)
+	return check_questions.state(session)
 
 
 @frappe.whitelist(methods=["POST"])

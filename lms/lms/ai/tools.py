@@ -331,6 +331,24 @@ def save_suggested_outcome(
 
 
 @tool
+def save_check_questions(
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
+	check: Annotated[str, "The lesson name, from the Check line of the request"],
+	questions: Annotated[list[Question], "The whole new question bank"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Replace the check's question bank with these questions."""
+	_require_builder(goal, ctx.user)
+	from lms.lms.ai import check_questions
+
+	if frappe.db.get_value("Course Lesson", check, "course") != goal:
+		frappe.throw(_("That check is not in this course."), frappe.PermissionError)
+	saved = check_questions.replace(check, ctx.session_id, [q.model_dump() for q in questions])
+	return _("Saved {0} questions.").format(saved)
+
+
+@tool
 def offer_material(
 	goal: Annotated[str, "The course name, from the Goal line of the request"],
 	pages: Annotated[list[FoundPage], "Five to eight pages from web_search, or none when nothing fits"],

@@ -123,6 +123,39 @@
 							{{ __('Open the quiz') }}
 						</router-link>
 					</p>
+					<!-- A new bank replaces every question, so it is asked for twice. -->
+					<p
+						v-if="rewriting"
+						class="flex items-center gap-2 text-p-base text-ink-gray-7"
+						role="status"
+					>
+						<LoadingIndicator class="size-4" />
+						{{ __('Writing new questions') }}
+					</p>
+					<div
+						v-else-if="confirmingRewrite"
+						class="flex flex-wrap items-center gap-2"
+					>
+						<span class="flex-1 text-p-base text-ink-gray-7">
+							{{ __('This replaces all {0} questions.').format(bank) }}
+						</span>
+						<Button :label="__('Cancel')" @click="confirmingRewrite = false" />
+						<Button
+							variant="subtle"
+							:label="__('Replace them')"
+							@click="rewrite"
+						/>
+					</div>
+					<p v-else class="text-p-base text-ink-gray-7">
+						{{ __('Want different questions?') }}
+						<button
+							type="button"
+							class="font-medium text-ink-gray-9 underline underline-offset-4"
+							@click="confirmingRewrite = true"
+						>
+							{{ __('Write them again') }}
+						</button>
+					</p>
 				</template>
 			</div>
 		</template>
@@ -131,7 +164,7 @@
 				:label="__('Save')"
 				variant="solid"
 				:loading="saving"
-				:disabled="!title.trim() || tooFewIdeas || badQuestions"
+				:disabled="!title.trim() || tooFewIdeas || badQuestions || rewriting"
 				@click="save"
 			/>
 		</template>
@@ -139,8 +172,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { Button, call, FormControl, toast } from 'frappe-ui'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 
@@ -169,6 +202,61 @@ const badQuestions = computed(
 		props.lesson.kind === 'quiz' &&
 		!(Number(questions.value) >= 1 && Number(questions.value) <= bank.value)
 )
+
+// A check's questions are written again by the question writer; the quiz and its scores stay.
+const confirmingRewrite = ref(false)
+const rewriting = ref(false)
+const REWRITE_POLL_MS = 2000
+const REWRITE_LIMIT_MS = 3 * 60 * 1000
+let rewritePoll: ReturnType<typeof setInterval> | null = null
+const stopRewrite = () => {
+	if (rewritePoll) clearInterval(rewritePoll)
+	rewritePoll = null
+	rewriting.value = false
+}
+onBeforeUnmount(stopRewrite)
+
+const rewrite = async () => {
+	confirmingRewrite.value = false
+	rewriting.value = true
+	try {
+		const session = await call('lms.lms.ai.api.rewrite_check_questions', {
+			lesson: props.lesson.name,
+		})
+		const gaveUpAt = Date.now() + REWRITE_LIMIT_MS
+		rewritePoll = setInterval(
+			() => followRewrite(session, gaveUpAt),
+			REWRITE_POLL_MS
+		)
+	} catch (err) {
+		stopRewrite()
+		toast.error((err as Error).message)
+	}
+}
+
+const followRewrite = async (session: string, gaveUpAt: number) => {
+	try {
+		const state = (await call('lms.lms.ai.api.check_questions_state', {
+			session,
+		})) as { running: boolean; error: string | null }
+		if (state.running && Date.now() < gaveUpAt) return
+		if (!rewritePoll) return
+		stopRewrite()
+		if (state.running)
+			return toast.error(__('The questions are taking too long. Try again.'))
+		if (state.error) return toast.error(state.error)
+		toast.success(__('New questions written'))
+		emit(
+			'saved',
+			await call('lms.lms.ai.api.get_ai_course', {
+				course: props.lesson.course,
+			})
+		)
+	} catch (err) {
+		stopRewrite()
+		toast.error((err as Error).message)
+	}
+}
 
 // A textarea is as tall as its text, about 70 characters a line, so none is cut off.
 const rowsFor = (text?: string) =>
