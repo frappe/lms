@@ -210,7 +210,7 @@ const props = defineProps({
 // options below stay authoritative. Keep the key in step with the form's.
 const liveClasses = createListResource({
 	doctype: 'LMS Live Class',
-	url: 'lms.lms.api.get_batch_live_classes',
+	url: 'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
 	cache: ['liveClasses', props.batch.data?.name],
 	filters: {
 		batch_name: props.batch.data?.name,

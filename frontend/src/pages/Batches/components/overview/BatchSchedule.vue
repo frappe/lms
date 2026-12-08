@@ -112,7 +112,7 @@ const props = defineProps<{
 
 const liveClasses = createListResource({
 	doctype: 'LMS Live Class',
-	url: 'lms.lms.api.get_batch_live_classes',
+	url: 'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
 	filters: { batch_name: props.batchName },
 	auto: Boolean(props.batchName),
 })

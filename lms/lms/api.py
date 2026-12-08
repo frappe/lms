@@ -50,7 +50,6 @@ from lms.lms.course_import_export import (
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
-from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import (
 	LMS_ROLES,
 	MODERATOR_ROLES,
@@ -680,36 +679,6 @@ def search_users_to_enroll(
 		bool(include_enrolled),
 		max(cint(page_length), 1),
 		parse_members(names, limit=None) if names is not None else None,
-	)
-
-
-LIVE_CLASS_LIST_FIELDS = (
-	"name",
-	"title",
-	"description",
-	"date",
-	"time",
-	"duration",
-	"attendees",
-	"join_url",
-	"conferencing_provider",
-	"batch_name",
-	"invite_status",
-)
-
-
-@frappe.whitelist(methods=["GET", "POST"])
-def get_batch_live_classes(filters: dict) -> list[dict]:
-	"""The classes of `filters["batch_name"]` the caller may read, for the batch's Classes tab
-	and schedule. Takes `filters` because the page lists them with createListResource."""
-	batch = (filters or {}).get("batch_name")
-	if not isinstance(batch, str):
-		frappe.throw(_("Batch must be a string."))
-	return get_readable_list(
-		"LMS Live Class",
-		filters={"batch_name": batch},
-		fields=list(LIVE_CLASS_LIST_FIELDS),
-		order_by="date asc, time asc",
 	)
 
 

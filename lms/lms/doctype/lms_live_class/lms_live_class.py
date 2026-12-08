@@ -26,6 +26,7 @@ from lms.lms.access.batch import (
 	can_run_live_classes,
 	can_use_conferencing_account,
 )
+from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import Member, get_user_by_email
 from lms.lms.services.conferencing import ConferencingService, ZoomService
 from lms.lms.student_view import batch_learners
@@ -586,3 +587,33 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 		live_class.batch_name.isin(enrolled) | authored_batch_condition(live_class.batch_name, user)
 	)
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+
+
+LIVE_CLASS_LIST_FIELDS = (
+	"name",
+	"title",
+	"description",
+	"date",
+	"time",
+	"duration",
+	"attendees",
+	"join_url",
+	"conferencing_provider",
+	"batch_name",
+	"invite_status",
+)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_batch_live_classes(filters: dict) -> list[dict]:
+	"""The classes of `filters["batch_name"]` the caller may read, for the batch's Classes tab
+	and schedule. Takes `filters` because the page lists them with createListResource."""
+	batch = (filters or {}).get("batch_name")
+	if not isinstance(batch, str):
+		frappe.throw(_("Batch must be a string."))
+	return get_readable_list(
+		"LMS Live Class",
+		filters={"batch_name": batch},
+		fields=list(LIVE_CLASS_LIST_FIELDS),
+		order_by="date asc, time asc",
+	)
