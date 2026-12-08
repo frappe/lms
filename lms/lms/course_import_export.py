@@ -10,7 +10,13 @@ from datetime import date, datetime, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, get_files_path, get_user_by_email, validate_email_address
+from frappe.utils import (
+	escape_html,
+	get_email_address,
+	get_files_path,
+	get_user_by_email,
+	validate_email_address,
+)
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
@@ -385,7 +391,7 @@ def write_evaluator_json(zip_file, evaluator):
 	if not len(evaluator):
 		return
 	evaluator_data = evaluator[0].as_dict()
-	evaluator_data["email"] = frappe.db.get_value("User", evaluator_data.evaluator, "email")
+	evaluator_data["email"] = get_email_address(evaluator_data.evaluator)
 	evaluator_json = frappe_json_dumps(evaluator_data)
 	zip_file.writestr("evaluator.json", evaluator_json)
 
