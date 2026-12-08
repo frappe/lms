@@ -263,5 +263,5 @@ class TestLMSAssignmentScheduling(unittest.TestCase):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 		assignment.insert(ignore_permissions=True)
 
-		with patch("lms.lms.learner_access.can_read", return_value=False):
+		with patch("lms.lms.access.assessment.can_access_assessment", return_value=False):
 			self.assertRaises(frappe.PermissionError, get_assignment, assignment.name)

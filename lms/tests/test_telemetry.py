@@ -201,7 +201,11 @@ class TestTelemetry(BaseTestUtils):
 		self.assertEqual(self._first("probe"), [True, False])
 
 	def test_publishing_again_is_not_a_second_first(self):
-		frappe.db.set_value("LMS Course", {"published_on": ["is", "set"]}, "published_on", None)
+		# "is set" compares the datetime with '', which strict mode refuses in an UPDATE.
+		course_table = frappe.qb.DocType("LMS Course")
+		frappe.qb.update(course_table).set(course_table.published_on, None).where(
+			course_table.published_on.isnotnull()
+		).run()
 		frappe.db.delete("DefaultValue", {"defkey": "lms_telemetry_sent:course_published"})
 		course = self._course()
 		course.published = 1
