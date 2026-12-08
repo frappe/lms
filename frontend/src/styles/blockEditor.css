@@ -332,6 +332,28 @@ iframe {
 	visibility: hidden;
 }
 
+.embed-tool--off {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	padding: 1rem;
+	border: 1px dashed var(--outline-gray-3);
+	border-radius: var(--radius-7);
+	background: var(--surface-gray-1);
+	color: var(--ink-gray-6);
+	font-size: 14px;
+}
+
+.embed-tool--off p {
+	margin: 0;
+}
+
+.embed-tool--off a {
+	color: var(--ink-gray-8);
+	text-decoration: underline;
+	overflow-wrap: anywhere;
+}
+
 :root {
 	--plyr-range-fill-background: white; /* token-exempt: range fill on the video, not the page */
 	--plyr-video-control-background-hover: transparent;

@@ -11,6 +11,10 @@ const editors = vi.hoisted(() => ({
 	nextReady: null as Promise<void> | null,
 }))
 const route = vi.hoisted(() => ({ value: null as any }))
+const settings = vi.hoisted(() => ({
+	data: {},
+	promise: Promise.resolve() as Promise<unknown>,
+}))
 const stub = vi.hoisted(() => (name: string) => ({
 	name,
 	template: `<div><slot /></div>`,
@@ -109,9 +113,7 @@ vi.mock('@/stores/sidebar', () => ({
 	useSidebar: () => ({ isSidebarCollapsed: false }),
 }))
 vi.mock('@/stores/settings', () => ({
-	useSettings: () => ({
-		settings: { data: {}, promise: Promise.resolve() },
-	}),
+	useSettings: () => ({ settings }),
 }))
 
 vi.mock('@/components/LessonContent.vue', () => ({
@@ -224,6 +226,7 @@ beforeEach(() => {
 	created.list.length = 0
 	editors.list.length = 0
 	editors.nextReady = null
+	settings.promise = Promise.resolve()
 	pushMock.mockReset()
 	route.value.params.chapterNumber = '1'
 	route.value.params.lessonNumber = '1'
@@ -288,6 +291,22 @@ describe('Lesson.vue editor teardown', () => {
 		await openLessonWithEditors()
 
 		expect(document.querySelector('#editor .rendered')).not.toBeNull()
+	})
+
+	// Settings decide which embeds render, so the editor waits for them.
+	it('creates the lesson editors only once settings load', async () => {
+		let finishLoading = () => {}
+		settings.promise = new Promise<void>((resolve) => {
+			finishLoading = resolve
+		})
+		wrapper = await mountLesson()
+		findResource('lms.lms.utils.get_lesson').data = { ...lessonWithEditors }
+		await flushPromises()
+		expect(editors.list).toHaveLength(0)
+
+		finishLoading()
+		await flushPromises()
+		expect(editors.list).toHaveLength(2)
 	})
 
 	// Guards a slow old editor's destroy() blanking the next lesson's holder.

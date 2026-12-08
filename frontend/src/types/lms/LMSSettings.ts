@@ -1,4 +1,6 @@
+import { LMSDisabledEmbedService } from './LMSDisabledEmbedService'
 import { LMSSidebarItem } from './LMSSidebarItem'
+import { LMSTrustedEmbed } from './LMSTrustedEmbed'
 
 export interface LMSSettings {
 	creation: string
@@ -115,4 +117,8 @@ export interface LMSSettings {
 	send_payment_reminders_for_batch?: 0 | 1
 	/**	Send Payment Reminders for Course : Check	*/
 	send_payment_reminders_for_course?: 0 | 1
+	/**	Disabled Embed Services : Table - LMS Disabled Embed Service	*/
+	disabled_embed_services?: LMSDisabledEmbedService[]
+	/**	Trusted Embeds : Table - LMS Trusted Embed	*/
+	trusted_embeds?: LMSTrustedEmbed[]
 }

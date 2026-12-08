@@ -1275,16 +1275,14 @@ const cleanYouTubeUrl = (url: string): string => {
 watch(
 	() => lesson.data,
 	async (data: LessonPayload) => {
-		setupLesson(data)
-		// Settings drive dwell + enforcement; if they haven't resolved yet
-		// the timer reads undefined and falls back to 30s. Await the
-		// resource so the admin-configured dwell time wins from the first
-		// lesson load.
+		// Settings drive which embeds render, dwell and enforcement; await
+		// them so the first render and timer use the admin's values.
 		if (settingsStore.settings?.promise) {
 			try {
 				await settingsStore.settings.promise
 			} catch {}
 		}
+		setupLesson(data)
 		startTimer()
 		await getPlyrSource()
 		updateNotes()
