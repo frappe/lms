@@ -9,6 +9,7 @@ from frappe.query_builder.functions import Avg, Count, NullIf, Sum
 from frappe.utils import cint, flt
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
+from lms.lms.doctype.lms_course.lms_course import update_course_rating
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
 
@@ -33,6 +34,15 @@ class LMSCourseReview(Document):
 		self.review = to_plain_text(self.review)
 		self.validate_enrollment()
 		self.validate_if_already_reviewed()
+
+	def on_update(self):
+		update_course_rating(self.course)
+		before = self.get_doc_before_save()
+		if before and before.course != self.course:
+			update_course_rating(before.course)
+
+	def after_delete(self):
+		update_course_rating(self.course)
 
 	def validate_enrollment(self):
 		enrollment = frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.owner})

@@ -2,6 +2,7 @@
 # See license.txt
 
 import frappe
+from frappe.utils import flt
 
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.html_sanitizer import sanitize_rich_text, to_plain_text
@@ -33,6 +34,12 @@ class TestLMSCourseReview(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 		return frappe.get_doc("LMS Course Review", name)
+
+	def test_the_course_rating_follows_its_reviews(self):
+		review = self._review("Fine")
+		self.assertEqual(flt(frappe.db.get_value("LMS Course", self.course, "rating")), 5)
+		review.delete()
+		self.assertEqual(flt(frappe.db.get_value("LMS Course", self.course, "rating")), 0)
 
 	def test_a_review_is_stored_as_the_text_it_was_written_as(self):
 		self.assertEqual(self._review("a & b <3 loved it").review, "a & b <3 loved it")

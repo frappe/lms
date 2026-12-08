@@ -77,6 +77,16 @@ class LMSEnrollment(Document):
 		from lms.lms.doctype.lms_program.lms_program import queue_progress_recount
 
 		queue_progress_recount(self.member)
+		self.recount_if_member_type_changed()
+
+	def recount_if_member_type_changed(self):
+		before = self.get_doc_before_save()
+		if (
+			before
+			and before.member_type != self.member_type
+			and "Student" in (before.member_type, self.member_type)
+		):
+			_update_course_enrollments(self.course, increment=self.member_type == "Student")
 
 	def after_insert(self):
 		self.validate_against_committed_rows()

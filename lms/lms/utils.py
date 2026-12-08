@@ -603,7 +603,7 @@ def get_reviews(course: str) -> list[dict]:
 
 
 def _course_reviews(course: str) -> list:
-	"""Every review row, ungated: the nightly statistics job averages courses whose
+	"""Every review row, ungated: the course rating hook averages courses whose
 	page nobody may open."""
 	reviews = frappe.get_all(
 		"LMS Course Review",

@@ -53,7 +53,7 @@ COURSE_OWNED_DOCTYPES = (
 	"Related Courses",
 )
 
-# Counted by the server: LMSEnrollment hooks and the hourly update_course_statistics.
+# Counted by the server: the enrollment, review and lesson hooks.
 SERVER_COUNTED_FIELDS = ("enrollments", "lessons", "rating", "notification_sent")
 # Written by Learning's own code alone: see keep_ai_material.
 AI_MATERIAL_FIELDS = ("source_files", "source_urls", "knowledge_base", "drafting_session")
@@ -458,19 +458,18 @@ def send_system_notification_for_published_courses(courses):
 
 
 def update_course_statistics():
-	courses = frappe.get_all("LMS Course", fields=["name"])
-
-	for course in courses:
-		lessons = get_lesson_count(course.name)
-		enrollments = frappe.db.count("LMS Enrollment", {"course": course.name, "member_type": "Student"})
-		avg_rating = get_average_rating(course.name) or 0
-		avg_rating = flt(avg_rating, frappe.get_system_settings("float_precision") or 3)
-
+	"""Recount every course's card numbers. The hooks keep them current; this repairs drift."""
+	for course in frappe.get_all("LMS Course", pluck="name"):
+		enrollments = frappe.db.count("LMS Enrollment", {"course": course, "member_type": "Student"})
 		frappe.db.set_value(
-			"LMS Course",
-			course.name,
-			{"lessons": lessons, "enrollments": enrollments, "rating": avg_rating},
+			"LMS Course", course, {"lessons": get_lesson_count(course), "enrollments": enrollments}
 		)
+		update_course_rating(course)
+
+
+def update_course_rating(course: str) -> None:
+	rating = flt(get_average_rating(course) or 0, frappe.get_system_settings("float_precision") or 3)
+	frappe.db.set_value("LMS Course", course, "rating", rating)
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

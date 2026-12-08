@@ -83,3 +83,10 @@ class TestLMSEnrollment(BaseTestUtils):
 		frappe.delete_doc("LMS Enrollment", enrollment.name, force=True)
 		after_delete = frappe.db.get_value("LMS Course", self.course.name, "enrollments")
 		self.assertEqual(after_delete, after_insert - 1)
+
+	def test_enrollment_count_follows_a_member_type_change(self):
+		enrollment = self._create_enrollment(self._new_student().email, self.course.name)
+		count = frappe.db.get_value("LMS Course", self.course.name, "enrollments")
+		enrollment.member_type = "Mentor"
+		enrollment.save()
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course.name, "enrollments"), count - 1)
