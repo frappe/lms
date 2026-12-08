@@ -150,6 +150,12 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 		)
 		frappe.clear_cache()
 
+	def _make_author(self, user):
+		"""Reads are scoped to a question's authors or its quizzes' readers."""
+		frappe.db.set_value(
+			"LMS Content Author", {"parent": self.question.name, "parenttype": "LMS Question"}, "author", user
+		)
+
 	def _read_as(self, user):
 		original = frappe.session.user
 		frappe.set_user(user)
@@ -174,7 +180,7 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 		author = self._create_user(
 			f"qfs-author-{self.suffix}@example.com", "Amy", "Author", ["Course Creator"]
 		)
-		frappe.db.set_value("LMS Question", self.question.name, "owner", author.name)
+		self._make_author(author.name)
 		doc = self._read_as(author.name)
 		self.assertEqual(doc.get("explanation_1"), f"the rationale {self.suffix}")
 		self.assertEqual(doc.get("is_correct_1"), 1)
@@ -184,7 +190,7 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 		show the permlevel works, because no shipped role is in this position."""
 		self._grant_probe_role_level_0_read()
 		probe = self._create_user(f"qfs-probe-{self.suffix}@example.com", "Pro", "Be", [PROBE_ROLE])
-		frappe.db.set_value("LMS Question", self.question.name, "owner", probe.name)
+		self._make_author(probe.name)
 		doc = self._read_as(probe.name)
 		self.assertEqual(doc.get("question"), f"Permlevel probe {self.suffix}?")
 		self.assertIsNone(doc.get("explanation_1"))

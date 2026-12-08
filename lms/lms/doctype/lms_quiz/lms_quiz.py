@@ -34,6 +34,7 @@ with warnings.catch_warnings():
 	from fuzzywuzzy import fuzz
 
 from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
+from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.access.submission import can_review_submission
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
@@ -81,7 +82,7 @@ MAX_VIOLATION_FRAME_BYTES = 250 * 1024
 MAX_VIOLATION_FRAMES = 40
 
 
-class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
+class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Document):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -99,6 +100,7 @@ class LMSQuiz(RenamableAssessment, AuthoredDocument, Document):
 		enable_negative_marking: DF.Check
 		enable_proctoring: DF.Check
 		enable_scheduling: DF.Check
+		general_access: DF.Literal["Restricted", "All staff"]
 		lesson: DF.Link | None
 		limit_questions_to: DF.Int
 		marks_to_cut: DF.Int
@@ -921,7 +923,8 @@ def get_question_meta(questions: str | list):
 		seen.setdefault(row.question, set()).add(row.parent)
 
 	meta = {}
-	for question in frappe.get_all(
+	# get_list: only questions the caller may read (lms_question.has_permission).
+	for question in frappe.get_list(
 		"LMS Question", filters={"name": ["in", questions]}, fields=["name", "type", "multiple"]
 	):
 		meta[question["name"]] = {
@@ -986,7 +989,8 @@ def get_question_bank(
 		like = f"%{search.strip()}%"
 		or_filters = {"question": ["like", like], "name": ["like", like]}
 
-	questions = frappe.get_all(
+	# get_list: the bank offers only questions the caller may read.
+	questions = frappe.get_list(
 		"LMS Question",
 		filters=filters,
 		or_filters=or_filters,

@@ -7,11 +7,19 @@ from urllib.parse import unquote
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Bracket
 from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 
-from lms.lms.access.assessment import can_access_quiz
+from lms.lms.access.assessment import (
+	ASSESSMENT_READ_PTYPES,
+	administrable_assessments,
+	authored_condition,
+	can_access_quiz,
+	is_unrestricted,
+)
 from lms.lms.access.authored import has_authored_content_permission, is_content_author
+from lms.lms.access.course import render_condition
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 
 # Each LMS Question carries up to 10 option/correctness/explanation/possibility
@@ -381,4 +389,47 @@ def serve_question_resource(file_url: str):
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""Staff read a question in a quiz they may read and write one in a quiz they may
+	edit; its authors and Moderators do both."""
+	user = user or frappe.session.user
+	if doc.is_new():
+		return True
+	if ptype in ASSESSMENT_READ_PTYPES:
+		condition = readable_question_condition(user)
+		if condition is None:
+			return True
+		question = frappe.qb.DocType("LMS Question")
+		return bool(
+			frappe.qb.from_(question)
+			.select(question.name)
+			.where((question.name == doc.name) & condition)
+			.limit(1)
+			.run()
+		)
+	if ptype == "write" and any(
+		frappe.has_permission("LMS Quiz", "write", doc=quiz, user=user)
+		for quiz in frappe.get_all(
+			"LMS Quiz Question", filters={"question": doc.name, "parenttype": "LMS Quiz"}, pluck="parent"
+		)
+	):
+		return True
 	return has_authored_content_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	condition = readable_question_condition(user or frappe.session.user)
+	return "" if condition is None else render_condition(condition)
+
+
+def readable_question_condition(user: str):
+	"""Questions `user` authors or that sit in a quiz they may read; None for Moderators."""
+	if is_unrestricted(user):
+		return None
+	question = frappe.qb.DocType("LMS Question")
+	row = frappe.qb.DocType("LMS Quiz Question")
+	in_readable_quiz = (
+		frappe.qb.from_(row)
+		.select(row.question)
+		.where((row.parenttype == "LMS Quiz") & row.parent.isin(administrable_assessments("LMS Quiz", user)))
+	)
+	return Bracket(question.name.isin(in_readable_quiz) | authored_condition("LMS Question", question, user))

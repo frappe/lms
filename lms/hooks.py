@@ -148,6 +148,7 @@ permission_query_conditions = {
 	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.get_permission_query_conditions",
 	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.get_permission_query_conditions",
 	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.get_permission_query_conditions",
+	"LMS Question": "lms.lms.doctype.lms_question.lms_question.get_permission_query_conditions",
 	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_permission_query_conditions",
 	"LMS Quiz Violation Log": "lms.lms.doctype.lms_quiz_violation_log.lms_quiz_violation_log.get_permission_query_conditions",
 	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_permission_query_conditions",
@@ -247,6 +248,7 @@ doc_events = {
 			"lms.lms.learner_access.set_learner_defaults",
 		],
 		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
+		"on_update": "lms.lms.access.sharing.unshare_from_former_staff",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},

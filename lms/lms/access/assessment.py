@@ -4,6 +4,7 @@
 """Who may read, administer and author LMS Quiz, LMS Assignment and LMS Programming Exercise."""
 
 import frappe
+import frappe.share
 from frappe.query_builder import Bracket
 from pypika import functions as fn
 from pypika.terms import LiteralValue
@@ -12,6 +13,7 @@ from lms.lms.access.authored import is_content_author, role_parents
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
+from lms.lms.access.sharing import ALL_STAFF, is_open_to_staff, shared_names
 from lms.lms.people import GRADER
 from lms.lms.roles import Member
 
@@ -28,8 +30,8 @@ NO_ASSESSMENT_NAMES = "select null from dual where 1 = 0"
 
 
 def can_access_assessment(doctype: str, name: str, *, user: str | None = None) -> bool:
-	"""Who may read an assessment: its author, a course that places it, or a batch
-	that runs it. Enrolled members are further gated by the sequential lesson lock,
+	"""Who may read an assessment: its author, staff it is shared or open with, a course
+	that places it, or a batch that runs it. Enrolled members are further gated by the sequential lesson lock,
 	which :func:`assessment_query_conditions` cannot express."""
 	return _assessment_answer(doctype, name, user, include_members=True)
 
@@ -99,7 +101,17 @@ def assessment_has_permission(doc, ptype="read", user=None):
 
 	user = user or frappe.session.user
 	if ptype in ASSESSMENT_READ_PTYPES:
+		# Staff read as staff, never as an enrolled learner; learners reach here
+		# only through learner_access.can_read.
+		if Member(user).is_staff:
+			return can_administer_assessment(doc.doctype, doc.name, user=user)
 		return can_access_assessment(doc.doctype, doc.name, user=user)
+	# Frappe ORs a write share in for `write` but not for `create`, which a child
+	# row insert asks of its parent.
+	if ptype == "create" and frappe.share.get_shared(
+		doc.doctype, user, rights=["write"], filters=[["share_name", "=", doc.name]], limit=1
+	):
+		return True
 	return can_author_assessment(doc.doctype, doc.name, user=user)
 
 
@@ -116,7 +128,11 @@ def _assessment_answer(doctype: str, name: str, user: str | None, *, include_mem
 	try:
 		# The helpers below read session.user.
 		frappe.session.user = user
-		if Member(user).is_moderator or is_content_author(doctype, name, user):
+		if (
+			Member(user).is_moderator
+			or is_content_author(doctype, name, user)
+			or is_open_to_staff(doctype, name, user)
+		):
 			return True
 		return _reaches_through_a_course(
 			doctype, name, user, include_members=include_members
@@ -297,8 +313,8 @@ def _add_legacy_stamp_course(doctype: str, name: str, courses: set):
 
 
 def assessment_query_conditions(doctype: str, user: str | None = None) -> str:
-	"""``can_access_assessment`` as SQL, for the list read a has_permission hook
-	never sees. The sequential lesson lock is deliberately absent: it is not a
+	"""``can_access_assessment`` as SQL (``can_administer_assessment`` for staff), for
+	the list read a has_permission hook never sees. The sequential lesson lock is deliberately absent: it is not a
 	WHERE fragment, so a locked assessment is listed and refused when opened."""
 	if doctype not in ASSESSMENT_DOCTYPES:
 		# "" is the list engine's spelling of "no restriction", so an ungated
@@ -309,7 +325,9 @@ def assessment_query_conditions(doctype: str, user: str | None = None) -> str:
 	if is_unrestricted(user):
 		return ""
 	assessment = frappe.qb.DocType(doctype)
-	condition = _assessment_reach_condition(doctype, assessment, user, include_members=True)
+	condition = _assessment_reach_condition(
+		doctype, assessment, user, include_members=not Member(user).is_staff
+	)
 	return render_condition(condition)
 
 
@@ -319,12 +337,17 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 	:func:`can_administer_assessment`."""
 	if doctype not in ASSESSMENT_DOCTYPES:
 		return NO_ASSESSMENT_NAMES
+	return administrable_assessments(doctype, user).get_sql()
+
+
+def administrable_assessments(doctype: str, user: str | None = None):
+	"""``can_administer_assessment`` as a query selecting names, to embed as a subquery."""
 	assessment = frappe.qb.DocType(doctype)
 	user = user or frappe.session.user
 	query = frappe.qb.from_(assessment).select(assessment.name)
 	if not is_unrestricted(user):
 		query = query.where(_assessment_reach_condition(doctype, assessment, user, include_members=False))
-	return query.get_sql()
+	return query
 
 
 def is_unrestricted(user: str) -> bool:
@@ -344,6 +367,9 @@ def _assessment_reach_condition(doctype: str, assessment, user: str, *, include_
 	builder with the access reading, just with the member branches left out, so
 	the two cannot drift apart."""
 	conditions = [authored_condition(doctype, assessment, user)]
+	if Member(user).is_staff:
+		conditions.append(assessment.general_access == ALL_STAFF)
+		conditions.append(assessment.name.isin(shared_names(doctype, user)))
 	conditions.extend(_course_conditions(doctype, assessment, user, include_members=include_members))
 	conditions.append(_batch_condition(doctype, assessment, user, include_members=include_members))
 	combined = conditions[0]

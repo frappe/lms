@@ -79,6 +79,11 @@ class Member:
 		return self.has_role(Role.EVALUATOR)
 
 	@property
+	def is_staff(self) -> bool:
+		"""Holds a STAFF_ROLES role: Course Creator, Batch Evaluator, Moderator or System Manager."""
+		return self.has_role(*STAFF_ROLES)
+
+	@property
 	def is_student(self) -> bool:
 		return self.has_role(Role.STUDENT)
 

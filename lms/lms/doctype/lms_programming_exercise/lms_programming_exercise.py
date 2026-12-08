@@ -6,12 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
+from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lesson_assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
 
 
-class LMSProgrammingExercise(RenamableAssessment, AuthoredDocument, Document):
+class LMSProgrammingExercise(RenamableAssessment, ShareableAssessment, AuthoredDocument, Document):
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
 
@@ -24,6 +25,7 @@ class LMSProgrammingExercise(RenamableAssessment, AuthoredDocument, Document):
 		from lms.lms.doctype.lms_test_case.lms_test_case import LMSTestCase
 
 		authors: DF.TableMultiSelect[LMSContentAuthor]
+		general_access: DF.Literal["Restricted", "All staff"]
 		language: DF.Literal["Python", "JavaScript", "Rust", "Go"]
 		problem_statement: DF.TextEditor
 		starter_code: DF.Code | None

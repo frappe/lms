@@ -221,14 +221,13 @@ class TestAuthoredContentScope(BaseTestUtils):
 					frappe.delete_doc(doctype, name)
 				self.assertFalse(frappe.db.exists(doctype, name))
 
-	def test_read_is_unchanged_for_lms_question(self):
-		"""LMS Question keeps has_authored_content_permission, whose read is wide."""
+	def test_an_unplaced_question_is_read_only_by_its_author(self):
+		"""C-11: another Course Creator no longer reads its answer key."""
 		name = self._insert("LMS Question", self.author.name)
-		with self.subTest(reader=self.colleague.name):
-			self.assertTrue(frappe.has_permission("LMS Question", "read", doc=name, user=self.colleague.name))
-			with self._acting_as(self.colleague.name):
-				visible = frappe.get_list("LMS Question", pluck="name", limit_page_length=0)
-			self.assertIn(name, visible)
+		self.assertFalse(frappe.has_permission("LMS Question", "read", doc=name, user=self.colleague.name))
+		with self._acting_as(self.colleague.name):
+			visible = frappe.get_list("LMS Question", pluck="name", limit_page_length=0)
+		self.assertNotIn(name, visible)
 
 	def test_an_unplaced_assessment_is_read_only_by_its_author(self):
 		"""assessment_has_permission narrows read too: a Course Creator or Batch

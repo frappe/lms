@@ -50,6 +50,7 @@ from lms.lms.access.assessment import ASSESSMENT_DOCTYPES, can_administer_assess
 from lms.lms.access.authored import is_site_administrator, stored_authors
 from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.access.course import can_author_course
+from lms.lms.access.sharing import AssessmentAccess, get_access, set_access
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	enroll_each,
@@ -3834,6 +3835,28 @@ def get_assessment_authors(doctype: str, name: str) -> dict:
 
 	authors = stored_authors(doctype, name) or [frappe.db.get_value(doctype, name, "owner")]
 	return {"authors": _author_rows(authors), "can_edit": can_author_assessment(doctype, name)}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_assessment_access(doctype: str, name: str) -> AssessmentAccess:
+	"""Who an assessment is shared with, by username, for anyone who may read it."""
+	_check_assessment_doctype(doctype)
+	frappe.has_permission(doctype, "read", doc=name, throw=True)
+	return get_access(doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def set_assessment_access(doctype: str, name: str, general_access: str, people: list) -> AssessmentAccess:
+	"""Set an assessment's general access and replace its shares; for its authors,
+	editors and Moderators. `people` holds `{username, access: "read" | "write"}`."""
+	_check_assessment_doctype(doctype)
+	return set_access(doctype, name, general_access, people)
+
+
+def _check_assessment_doctype(doctype: str) -> None:
+	if doctype not in ASSESSMENT_DOCTYPES:
+		frappe.throw(_("Invalid assessment type"))
 
 
 def _author_rows(authors: list[str]) -> list[dict]:
