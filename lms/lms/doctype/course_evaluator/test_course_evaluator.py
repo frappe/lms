@@ -131,6 +131,25 @@ class TestCourseEvaluator(BaseTestUtils):
 			self.assertEqual(row.get("display_timezone"), "Europe/Berlin")
 			self.assertTrue(row.get("display_timezone_label").startswith("Europe/Berlin (GMT"))
 
+	@patch("lms.lms.utils.get_system_timezone", return_value="Asia/Kolkata")
+	def test_course_slots_are_shown_in_the_course_timezone(self, _system_timezone):
+		frappe.db.set_value(
+			"LMS Course",
+			self.course.name,
+			{"paid_certificate": 1, "evaluator": self.evaluator.name, "timezone": "Asia/Tokyo"},
+		)
+		schedule = get_schedule(self.course.name)
+		self.assertTrue(schedule)
+		for row in schedule:
+			self.assertEqual(row.get("display_timezone"), "Asia/Tokyo")
+		monday = next(
+			slot
+			for slot in self._slots(schedule)
+			if format_time(slot.get("start_time"), "HH:mm:ss") == "10:00:00"
+		)
+		# 10:00 in Asia/Kolkata is 13:30 in Asia/Tokyo, which keeps no DST.
+		self.assertEqual(monday.get("display_start_time"), "13:30:00")
+
 	def calculated_first_date_of_schedule(self, today):
 		# Only correct while no slot today has started, which is why the caller
 		# pins the clock: once one has, the first date also depends on the

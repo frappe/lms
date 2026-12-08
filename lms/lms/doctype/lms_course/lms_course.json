@@ -364,7 +364,8 @@
    "depends_on": "evaluation",
    "fieldname": "timezone",
    "fieldtype": "Data",
-   "label": "Timezone"
+   "label": "Timezone",
+   "mandatory_depends_on": "evaluation"
   },
   {
    "default": "0",

@@ -40,7 +40,11 @@ export function useCourseOffer() {
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
 	function setField(field: keyof LMSCourse, value: unknown): void {
 		if (!resource.doc) return
-		;(resource.doc as Record<string, unknown>)[field] = value
+		const doc = resource.doc
+		;(doc as Record<string, unknown>)[field] = value
+		// Evaluation slots are shown in it, so evaluation starts with one, as a batch does.
+		if (field === 'evaluation' && value && !doc.timezone)
+			doc.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 		markDirty()
 	}
 
@@ -61,7 +65,11 @@ export function useCourseOffer() {
 		if (!doc) return
 		doc.enable_certification = on ? 1 : 0
 		if (!on) clear(doc, ['paid_certificate', 'evaluation'])
-		else restore(doc, doc.paid_course ? ['evaluation'] : ['paid_certificate', 'evaluation'])
+		else
+			restore(
+				doc,
+				doc.paid_course ? ['evaluation'] : ['paid_certificate', 'evaluation']
+			)
 		markDirty()
 	}
 

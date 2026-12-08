@@ -173,3 +173,4 @@ lms.patches.v2_0.remove_job_application_shares
 lms.patches.v2_0.remove_learner_shares
 lms.patches.v2_0.forget_cleared_demo_batch
 lms.patches.v2_0.grant_violation_log_to_reviewers
+lms.patches.v2_0.set_course_evaluation_timezone
