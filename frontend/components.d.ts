@@ -38,7 +38,6 @@ declare module 'vue' {
     BetMoment: typeof import('./src/components/AI/moments/BetMoment.vue')['default']
     BlockEditor: typeof import('./src/components/BlockEditor.vue')['default']
     BooleanSwitch: typeof import('./src/components/Controls/BooleanSwitch.vue')['default']
-    BottomSheet: typeof import('./src/components/BottomSheet.vue')['default']
     BrandSettings: typeof import('./src/components/Settings/BrandSettings.vue')['default']
     BuildMoment: typeof import('./src/components/AI/moments/BuildMoment.vue')['default']
     CardGridSkeleton: typeof import('./src/components/Skeletons/CardGridSkeleton.vue')['default']
