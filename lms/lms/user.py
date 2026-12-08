@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
 from frappe.core.doctype.user.user import user_query as frappe_user_query
+from frappe.integrations.frappe_providers.frappecloud_billing import current_site_info, is_fc_site
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string
@@ -412,3 +413,141 @@ def delete_member(user: str) -> bool:
 	frappe.delete_doc("User", user, ignore_permissions=True)
 	frappe.clear_cache(user=user)
 	return True
+
+
+@frappe.whitelist(methods=["POST"])
+def hide_profile_nudge():
+	"""Stop showing the "Complete your profile" card to the caller."""
+	if frappe.session.user == "Guest":
+		return
+	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_user_info() -> frappe._dict | None:
+	"""The signed-in user's profile and what LMS lets them do; None for guests."""
+	if frappe.session.user == "Guest":
+		return None
+
+	user = frappe._dict(
+		frappe.db.get_value(
+			"User",
+			frappe.session.user,
+			[
+				"name",
+				"email",
+				"enabled",
+				"user_image",
+				"full_name",
+				"username",
+				"bio",
+				"headline",
+				"last_login",
+			],
+			as_dict=True,
+		)
+	)
+	member = Member(user.name)
+	user.roles = sorted(member.roles)
+	user.is_instructor = member.is_course_creator
+	user.is_moderator = member.is_moderator
+	user.is_evaluator = member.is_evaluator
+	user.is_student = not (member.is_course_creator or member.is_moderator or member.is_evaluator)
+	user.is_system_manager = member.is_site_administrator
+	user.is_learner_only = member.is_learner_only
+	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
+	user.is_fc_site = is_fc_site()
+	# Someone signed in without an LMS role is treated as a guest.
+	user.has_lms_role = Member().has_lms_role or user.is_system_manager
+	user.sitename = frappe.local.site
+	user.developer_mode = frappe.conf.developer_mode
+	if user.is_fc_site and user.is_system_manager:
+		user.site_info = current_site_info()
+	user.cloud_settings = get_cloud_settings_context()
+	user.permissions = _doctype_permissions()
+	user.can_use_flow = can_use_flow()
+	return user
+
+
+def get_cloud_settings_context() -> dict:
+	try:
+		from frappe.integrations.frappe_providers.cloud_settings import get_boot_context
+	except ImportError:
+		# Frappe without Cloud Settings is older than any Frappe Cloud v2 site.
+		return {"enabled": False}
+	return get_boot_context()
+
+
+def can_use_flow() -> bool:
+	"""Matches the check Frappe's Flow launcher makes before adding its panel to the page."""
+	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
+
+
+PERMISSION_DOCTYPES = (
+	"LMS Course",
+	"Course Chapter",
+	"Course Lesson",
+	"LMS Batch",
+	"LMS Quiz",
+	"LMS Assignment",
+	"LMS Program",
+	"Job Opportunity",
+)
+
+
+MAX_PERMISSION_BATCH = 200
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_doc_permissions_many(doctype: str, names: str | list[str]) -> dict[str, dict]:
+	"""Evaluated permissions for several documents of one doctype.
+
+	Batched because a course outline resolves affordances for every lesson on
+	screen at once; one call per document behind a hide-until-known gate is one
+	flicker per document. CRM asks per document (crm/frontend/src/data/
+	document.js) because its form view opens one.
+
+	doctype/names are annotated rather than isinstance-checked because
+	require_type_annotated_api_methods is on (hooks.py), so frappe rejects a
+	wrong type before this body runs — in a request and in tests alike."""
+	if isinstance(names, str):
+		names = frappe.parse_json(names)
+
+	if not isinstance(names, list):
+		frappe.throw(_("names must be a list"))
+
+	if len(names) > MAX_PERMISSION_BATCH:
+		frappe.throw(_("At most {0} documents per request").format(MAX_PERMISSION_BATCH))
+
+	if not frappe.db.exists("DocType", doctype):
+		frappe.throw(_("Unknown doctype"))
+
+	out = {}
+	for name in names:
+		if not isinstance(name, str):
+			continue
+		try:
+			doc = frappe.get_lazy_doc(doctype, name)
+		except frappe.DoesNotExistError:
+			out[name] = {}
+			continue
+		perms = frappe.permissions.get_doc_permissions(doc)
+		# A document the caller cannot read answers exactly like one that does not
+		# exist. Anything else lets a caller submit guessed names and read the
+		# difference: a permission map means the row is real, {} means it is not.
+		# The UI needs no more than this — hide-until-known treats a missing ptype
+		# as a deny, so {} and read=0 render the same.
+		out[name] = perms if perms.get("read") else {}
+	return out
+
+
+def _doctype_permissions():
+	"""Doctype-level answers for surfaces that have no docname yet: nav items and
+	route guards. Document-level answers come from get_doc_permissions_many."""
+	out = {}
+	for doctype in PERMISSION_DOCTYPES:
+		out[doctype] = {
+			ptype: 1 if frappe.has_permission(doctype, ptype) else 0
+			for ptype in ("read", "write", "create", "delete")
+		}
+	return out

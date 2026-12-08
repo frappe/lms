@@ -80,7 +80,7 @@ vi.mock('@framework/ui/telemetry/index', () => ({
 	useTelemetry: () => ({ capture: vi.fn() }),
 }))
 
-seeds['lms.lms.api.get_user_info'] = { is_system_manager: true }
+seeds['lms.lms.user.get_user_info'] = { is_system_manager: true }
 
 import VideoBlock from '@/components/VideoBlock.vue'
 import NotificationPanel from '@/components/Notifications/NotificationPanel.vue'

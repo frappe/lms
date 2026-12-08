@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import PERMISSION_DOCTYPES, can_use_flow, get_user_info
+from lms.lms.user import PERMISSION_DOCTYPES, can_use_flow, get_user_info
 from lms.lms.test_helpers import BaseTestUtils
 
 

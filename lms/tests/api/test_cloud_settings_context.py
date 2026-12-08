@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import get_user_info
+from lms.lms.user import get_user_info
 from lms.lms.test_helpers import BaseTestUtils
 
 PILOT_CONF = {"pilot_endpoint": "https://pilot.example.test", "pilot_auth_token": "token"}
@@ -46,7 +46,7 @@ class TestCloudSettingsContext(BaseTestUtils):
 		frappe.set_user("Administrator")
 		with (
 			patch.dict(frappe.local.conf, {"fc_communication_secret": "secret"}),
-			patch("lms.lms.api.current_site_info", return_value={}),
+			patch("lms.lms.user.current_site_info", return_value={}),
 		):
 			user = get_user_info()
 		self.assertTrue(user["is_fc_site"])

@@ -3,7 +3,7 @@ import { createResource } from 'frappe-ui'
 
 export const usersStore = defineStore('lms-users', () => {
 	let userResource = createResource({
-		url: 'lms.lms.api.get_user_info',
+		url: 'lms.lms.user.get_user_info',
 		method: 'GET',
 		onError(error) {
 			if (error && error.exc_type === 'AuthenticationError') {

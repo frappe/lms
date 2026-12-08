@@ -376,7 +376,7 @@ const closeProfileNudge = () => {
 }
 const hideProfileNudgeForGood = () => {
 	closedForLogin.value = true
-	call('lms.lms.api.hide_profile_nudge').then(() => {
+	call('lms.lms.user.hide_profile_nudge').then(() => {
 		if (userResource.data) userResource.data.hide_profile_nudge = 1
 	})
 }

@@ -25,7 +25,7 @@ Read and change these documents with `frappectl`. Use the app's own methods wher
 
 ## 1. Connect
 
-Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.utils.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.api.get_user_info` shows the profile's own roles.
+Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.utils.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.user.get_user_info` shows the profile's own roles.
 
 The user needs a Learning role:
 

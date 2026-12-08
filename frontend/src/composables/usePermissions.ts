@@ -15,7 +15,7 @@ export type Permissions = Record<string, number>
 
 type Fetcher = (
 	doctype: string,
-	names: string[],
+	names: string[]
 ) => Promise<Record<string, Permissions>>
 
 export interface UsePermissionsOptions {
@@ -61,7 +61,7 @@ export function invalidateAllPermissions() {
 }
 
 const defaultFetcher: Fetcher = (doctype, names) =>
-	call('lms.lms.api.get_doc_permissions_many', { doctype, names })
+	call('lms.lms.user.get_doc_permissions_many', { doctype, names })
 
 // Names asked for in the same tick go out as one request — the reason the
 // endpoint takes a list at all.
@@ -104,7 +104,7 @@ function flush(fetcher: Fetcher) {
 function request(
 	doctype: string,
 	name: string,
-	fetcher: Fetcher,
+	fetcher: Fetcher
 ): Promise<void> {
 	const existing = inFlight.get(key(doctype, name))
 	if (existing) return existing
@@ -133,7 +133,7 @@ function request(
 export function canOnDocument(
 	doctype: string,
 	name: string,
-	ptype: string,
+	ptype: string
 ): boolean {
 	revision.value
 	if (!name) return false
@@ -154,7 +154,7 @@ export function canOnDocument(
 export function usePermissions(
 	doctype: string,
 	name?: MaybeRef<string | undefined>,
-	options: UsePermissionsOptions = {},
+	options: UsePermissionsOptions = {}
 ) {
 	const fetcher = options.fetcher ?? defaultFetcher
 	const isGuest = options.user === null
@@ -166,7 +166,7 @@ export function usePermissions(
 		? inject(IS_STUDENT_VIEW, undefined)
 		: undefined
 	const studentView = computed(() =>
-		options.studentView !== undefined ? options.studentView : !!unref(injected),
+		options.studentView !== undefined ? options.studentView : !!unref(injected)
 	)
 
 	const current = () => unref(name)
