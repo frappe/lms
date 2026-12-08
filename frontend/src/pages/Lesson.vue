@@ -1332,6 +1332,7 @@ const postWatchTime = (videos: WatchedVideo[]): Promise<unknown> =>
 
 const trackVideoWatchDuration = () => {
 	if (!lesson.data?.membership) return
+	if (!Number(settingsStore.settings?.data?.track_video_watch_time)) return
 	postWatchTime(watchedVideos())
 }
 

@@ -175,3 +175,4 @@ lms.patches.v2_0.forget_cleared_demo_batch
 lms.patches.v2_0.grant_violation_log_to_reviewers
 lms.patches.v2_0.set_course_evaluation_timezone
 lms.patches.v2_0.set_assessment_general_access
+execute:frappe.db.set_single_value("LMS Settings", "track_video_watch_time", 1) # existing sites keep tracking

@@ -138,6 +138,7 @@ export const settingsTree: SettingsGroup[] = [
 										{
 											label: __('Videos'),
 											name: 'enforce_video_completion',
+											requires: 'track_video_watch_time',
 											caution: __(
 												'A video that fails to load, or comes from Cloudflare Stream, Google Drive, Aparat or another embedded link, cannot be tracked, so its lesson completes on the completion time instead.'
 											),
@@ -202,6 +203,28 @@ export const settingsTree: SettingsGroup[] = [
 									caution: __(
 										'This is not enforced for videos from Cloudflare Stream, Google Drive, Aparat or other embedded links.'
 									),
+								},
+							],
+						},
+						{
+							label: __('Background Jobs'),
+							fields: [
+								{
+									label: __('Track'),
+									name: 'background_jobs',
+									type: 'checkboxGroup',
+									description: __(
+										'Turn off what you do not need to save server work.'
+									),
+									options: [
+										{
+											label: __('Video watch time'),
+											name: 'track_video_watch_time',
+											caution: __(
+												'Video statistics, resuming a video and enforcing video completion need this.'
+											),
+										},
+									],
 								},
 							],
 						},

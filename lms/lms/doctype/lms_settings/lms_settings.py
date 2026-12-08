@@ -22,13 +22,15 @@ class LMSSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from lms.lms.doctype.lms_disabled_embed_service.lms_disabled_embed_service import (
+			LMSDisabledEmbedService,
+		)
 		from lms.lms.doctype.lms_sidebar_item.lms_sidebar_item import LMSSidebarItem
-		from lms.lms.doctype.payment_country.payment_country import PaymentCountry
+		from lms.lms.doctype.lms_trusted_embed.lms_trusted_embed import LMSTrustedEmbed
 
 		allow_guest_access: DF.Check
 		allow_job_posting: DF.Check
 		apply_gst: DF.Check
-		apply_rounding: DF.Check
 		batch_confirmation_template: DF.Link | None
 		batches: DF.Check
 		certification_template: DF.Link | None
@@ -43,6 +45,7 @@ class LMSSettings(Document):
 		demo_data_present: DF.Check
 		disable_pwa: DF.Check
 		disable_signup: DF.Check
+		disabled_embed_services: DF.Table[LMSDisabledEmbedService]
 		enforce_assignment_completion: DF.Check
 		enforce_assignment_passing: DF.Check
 		enforce_open_ended_quiz_passing: DF.Check
@@ -51,7 +54,6 @@ class LMSSettings(Document):
 		enforce_quiz_completion: DF.Check
 		enforce_quiz_passing: DF.Check
 		enforce_video_completion: DF.Check
-		exception_country: DF.TableMultiSelect[PaymentCountry]
 		jobs: DF.Check
 		lesson_dwell_time: DF.Int
 		livecode_url: DF.Data | None
@@ -79,10 +81,11 @@ class LMSSettings(Document):
 		show_emails: DF.Check
 		show_live_class: DF.Check
 		show_students: DF.Check
-		show_usd_equivalent: DF.Check
 		sidebar_items: DF.Table[LMSSidebarItem]
 		statistics: DF.Check
 		text_direction: DF.Literal["Auto", "Left to Right", "Right to Left"]
+		track_video_watch_time: DF.Check
+		trusted_embeds: DF.Table[LMSTrustedEmbed]
 		unsplash_access_key: DF.Data | None
 		user_category: DF.Check
 	# end: auto-generated types
@@ -93,6 +96,7 @@ class LMSSettings(Document):
 		self.validate_contact_us_details()
 		self.validate_lesson_dwell_time()
 		self.validate_passing_needs_completion()
+		self.validate_video_completion_needs_tracking()
 		self.validate_embed_settings()
 		validate_sidebar_items(self)
 
@@ -120,6 +124,11 @@ class LMSSettings(Document):
 		for toggle, passing_toggle, _default in COMPLETION_ITEMS.values():
 			if not cint(self.get(toggle)):
 				self.set(passing_toggle, 0)
+
+	def validate_video_completion_needs_tracking(self):
+		# Completion is judged from the recorded watch time, so it lapses with tracking.
+		if not cint(self.track_video_watch_time):
+			self.enforce_video_completion = 0
 
 	def validate_google_settings(self):
 		if self.send_calendar_invite_for_evaluations:

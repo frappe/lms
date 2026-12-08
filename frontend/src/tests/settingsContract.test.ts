@@ -165,12 +165,14 @@ describe('the course progress descriptions', () => {
 		const page = progressItem.page as FieldsPage
 		expect(page.sections.map((section) => section.label)).toEqual([
 			'Lesson Completion',
+			'Background Jobs',
 		])
 		expect(fieldsOfItem(progressItem).map((field) => field.type)).toEqual([
 			'number',
 			'checkboxGroup',
 			'checkboxGroup',
 			'checkbox',
+			'checkboxGroup',
 		])
 		expect(writtenOf(progressItem).map((field) => field.name)).toEqual([
 			'lesson_dwell_time',
@@ -183,6 +185,7 @@ describe('the course progress descriptions', () => {
 			'enforce_assignment_passing',
 			'enforce_programming_exercise_passing',
 			'prevent_skipping_videos',
+			'track_video_watch_time',
 		])
 	})
 
@@ -195,6 +198,7 @@ describe('the course progress descriptions', () => {
 				: []
 		)
 		expect(passing).toEqual([
+			['enforce_video_completion', 'track_video_watch_time'],
 			['enforce_quiz_passing', 'enforce_quiz_completion'],
 			['enforce_open_ended_quiz_passing', 'enforce_quiz_completion'],
 			['enforce_assignment_passing', 'enforce_assignment_completion'],

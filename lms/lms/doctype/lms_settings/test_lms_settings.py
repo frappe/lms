@@ -39,3 +39,11 @@ class TestPassingNeedsCompletion(IntegrationTestCase):
 		self.assertEqual(settings.enforce_quiz_passing, 0)
 		self.assertEqual(settings.enforce_open_ended_quiz_passing, 0)
 		self.assertEqual(settings.enforce_assignment_passing, 1)
+
+
+class TestVideoCompletionNeedsTracking(IntegrationTestCase):
+	def test_turning_tracking_off_turns_video_completion_off(self):
+		settings = frappe.get_single("LMS Settings")
+		settings.update({"track_video_watch_time": 0, "enforce_video_completion": 1})
+		settings.validate_video_completion_needs_tracking()
+		self.assertEqual(settings.enforce_video_completion, 0)

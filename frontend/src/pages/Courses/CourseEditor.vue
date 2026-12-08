@@ -132,6 +132,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BottomSheet, Button, createResource } from 'frappe-ui'
 import { useSidebar } from '@/stores/sidebar'
+import { useSettings } from '@/stores/settings'
 import { useScreenSize } from '@/utils/composables'
 import CourseOutline from '@/components/CourseOutline.vue'
 import CourseEditorEmptyState from '@/components/CourseEditorEmptyState.vue'
@@ -480,8 +481,12 @@ function openChapters() {
 	showChapters.value = true
 }
 
-const lessonHasVideo = computed(() =>
-	Boolean(lessonFormRef.value?.lessonHasVideo?.())
+const settingsStore = useSettings()
+// Nothing is recorded while watch tracking is off, so there is nothing to show.
+const hasVideoStatistics = computed(
+	() =>
+		Boolean(lessonFormRef.value?.lessonHasVideo?.()) &&
+		Boolean(Number(settingsStore.settings.data?.track_video_watch_time))
 )
 const showStats = ref(false)
 const statsLessonName = computed(() => lessonFormRef.value?.lessonName?.())
@@ -525,7 +530,7 @@ function openScormUpload() {
 defineExpose({
 	saveSelectedLesson,
 	isDirty,
-	lessonHasVideo,
+	hasVideoStatistics,
 	openVideoStats,
 	outlineVisible,
 	lessonIndex,

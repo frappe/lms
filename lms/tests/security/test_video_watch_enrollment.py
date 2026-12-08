@@ -41,3 +41,12 @@ class TestVideoWatchEnrollment(BaseTestUtils):
 	def test_enrolled_user_can_track(self):
 		self._call(self.enrolled.email)
 		self.assertEqual(self._watch_records(self.enrolled.email), 1)
+
+	def test_nothing_is_recorded_while_tracking_is_off(self):
+		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.lesson.name})
+		frappe.db.set_single_value("LMS Settings", "track_video_watch_time", 0)
+		try:
+			self._call(self.enrolled.email)
+		finally:
+			frappe.db.set_single_value("LMS Settings", "track_video_watch_time", 1)
+		self.assertEqual(self._watch_records(self.enrolled.email), 0)

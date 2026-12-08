@@ -6,7 +6,7 @@ import math
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.access.lesson import can_access_lesson
@@ -40,7 +40,10 @@ class LMSVideoWatchDuration(Document):
 @frappe.whitelist(methods=["POST"])
 def track_video_watch_duration(lesson: str, videos: list[dict]) -> None:
 	"""Record how far the caller, enrolled in the lesson's course, has watched each video of
-	`lesson`. Each video is {source, watch_time, duration}, in seconds; recorded times only grow."""
+	`lesson`. Each video is {source, watch_time, duration}, in seconds; recorded times only grow.
+	Records nothing while LMS Settings has video watch tracking off."""
+	if not cint(frappe.get_cached_value("LMS Settings", None, "track_video_watch_time")):
+		return
 	if not can_access_lesson(lesson):
 		frappe.throw(_("You do not have access to this lesson."), frappe.PermissionError)
 	member = frappe.session.user

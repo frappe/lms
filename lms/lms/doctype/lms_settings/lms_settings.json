@@ -43,6 +43,8 @@
 		"enforce_programming_exercise_passing",
 		"column_break_cprg",
 		"lesson_dwell_time",
+		"background_jobs_section",
+		"track_video_watch_time",
 		"signup_settings_tab",
 		"signup_settings_section",
 		"column_break_9",
@@ -528,6 +530,18 @@
 			"non_negative": 1
 		},
 		{
+			"fieldname": "background_jobs_section",
+			"fieldtype": "Section Break",
+			"label": "Background Jobs"
+		},
+		{
+			"default": "1",
+			"description": "Record how far each learner watches a lesson's videos. Video statistics, resuming a video and enforcing video completion need this.",
+			"fieldname": "track_video_watch_time",
+			"fieldtype": "Check",
+			"label": "Track Video Watch Time"
+		},
+		{
 			"fieldname": "column_break_cprg",
 			"fieldtype": "Column Break"
 		},
@@ -603,7 +617,7 @@
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-12-08 00:00:00.000000",
+	"modified": "2026-12-08 20:20:30.647087",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",

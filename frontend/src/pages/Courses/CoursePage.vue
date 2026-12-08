@@ -59,7 +59,7 @@
 			</template>
 			<template v-if="tab?.key === 'editor' && editorSelected">
 				<Tooltip
-					v-if="isMobile && courseEditorRef?.lessonHasVideo"
+					v-if="isMobile && courseEditorRef?.hasVideoStatistics"
 					:text="__('Video Statistics')"
 				>
 					<Button
@@ -181,7 +181,7 @@
 				class="flex items-center gap-1"
 			>
 				<Tooltip
-					v-if="courseEditorRef?.lessonHasVideo"
+					v-if="courseEditorRef?.hasVideoStatistics"
 					:text="__('Video Statistics')"
 				>
 					<Button
@@ -352,7 +352,7 @@ const studentViewRoute = computed(() =>
 type CourseEditorApi = {
 	saveSelectedLesson: () => void
 	isDirty: ComputedRef<boolean>
-	lessonHasVideo: ComputedRef<boolean>
+	hasVideoStatistics: ComputedRef<boolean>
 	openVideoStats: () => void
 	outlineVisible: ComputedRef<boolean>
 	lessonIndex: ComputedRef<number>

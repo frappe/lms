@@ -85,6 +85,8 @@ export interface LMSSettings {
 	certified_members?: 0 | 1
 	/**	Prevent Skipping Videos : Check	*/
 	prevent_skipping_videos?: 0 | 1
+	/**	Track Video Watch Time : Check	*/
+	track_video_watch_time?: 0 | 1
 	/**	Enforce Programming Exercise Completion : Check	*/
 	enforce_programming_exercise_completion?: 0 | 1
 	/**	Enforce Quiz Passing : Check	*/
