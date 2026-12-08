@@ -212,6 +212,13 @@ class TestCourseLearning(BaseTestUtils):
 		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
 		self.assertEqual(len(kept), 2)
 
+	def test_two_stories_that_differ_in_one_word_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "My manager rejected my leave request.")
+		situations.remember(evidence, "My manager approved my leave request.")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
 	def test_a_story_in_another_script_told_twice_is_kept_once(self):
 		evidence = self._lumi_evidence()
 		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")

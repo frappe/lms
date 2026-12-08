@@ -21,7 +21,7 @@ def recall(assignment: Document) -> list[str]:
 
 
 # Two situations that share this much of their wording tell the same story.
-SAME_STORY = 0.6
+SAME_STORY = 0.8
 
 
 def _same(a: str, b: str) -> bool:
