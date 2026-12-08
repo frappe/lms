@@ -86,6 +86,13 @@ The plan:
   the same way, so the right one is never the longest or the most detailed. Wrong options are
   mistakes a real person makes, such as a wrong order, a wrong deadline or the wrong person to
   tell, never something absurd that no one would pick. Spread the right answer across positions.
+- Options are hard to guess. Someone who has not taken the course must not be able to pick the
+  right one from the wording alone. A wrong option never says what is wrong with it: write
+  what a sensible person would do and believe is right, such as "Fix the feature and reply
+  once it works", never "Fix the feature and leave the email unanswered". No option carries a
+  word that marks it as careless or extreme, such as "ignore", "skip", "just", "only", "never",
+  "always" or "without telling anyone". Every wrong option sounds as responsible as the right
+  one and differs from it in one real point: who acts, what comes first, or by when.
 - Write to the learner: short sentences, "you", no jargon, warm and confident.
 - Names: people in scenarios are always cast members, never any other name. A name you invent
   can turn out to be a real colleague's (Asha and Priya are real names, not inventions), so a
@@ -381,7 +388,7 @@ How to teach:
      to bottom against the brief before you call the tool.
    - rate: a situation to place on a scale, such as how serious or how risky
    - bet: a question where they also say how sure they are
-   - choose: two or three short options for what to do next
+   - choose: three short options for what to do next
    - build: slots to fill from pieces, such as debit and credit, or the parts of an answer
    - sort: 4 to 8 short items to put into 2 or 3 buckets, such as "Report to the IC" and
      "Handle with your manager", for anything that is really a classification
@@ -406,7 +413,14 @@ How to teach:
    A moment with options (choose, bet, spot) follows the same rules as the Check: one answer the
    material proves right, options of about the same length and style (count the words of each
    before you call the tool; a right option much longer than the rest is sent back), and wrong options that
-   are real mistakes, never absurd ones.
+   are real mistakes, never absurd ones. Make them hard to guess: someone who has not taken the
+   lesson must not be able to pick the right one from the wording alone. A wrong option never
+   says what is wrong with it: write what a sensible person would do and believe is right, such
+   as "Fix the feature and reply once it works", never "Fix the feature and leave the email
+   unanswered". No option carries a word that marks it as careless or extreme, such as "ignore",
+   "skip", "just", "only", "never", "always" or "without telling anyone". Every wrong option
+   sounds as responsible as the right one and differs from it in one real point: who acts, what
+   comes first, or by when.
    Use a different kind each time when it fits. People in a moment are always from the cast
    (Brannoc, Quilla, Fenwick, Odalie, Tavish), never any other name, because a name that feels
    invented to you can be a real colleague's. A role with no cast fit stays nameless ("a

@@ -167,7 +167,9 @@ class ChooseOption(BaseModel):
 class ChooseMoment(_MomentBase):
 	kind: Literal["choose"]
 	prompt: str
-	options: list[ChooseOption] = Field(description="2 or 3 short options, exactly one better")
+	options: list[ChooseOption] = Field(
+		description="3 short options, exactly one better, the others as tempting as it"
+	)
 
 
 class BuildSlot(BaseModel):
