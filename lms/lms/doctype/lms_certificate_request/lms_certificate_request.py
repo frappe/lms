@@ -14,7 +14,6 @@ from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.utils import (
 	add_to_date,
-	cint,
 	format_date,
 	format_time,
 	get_datetime,
@@ -29,8 +28,8 @@ from frappe.utils import (
 from pypika.terms import LiteralValue
 
 from lms.lms.access.course import (
-	batch_offers_course,
 	can_author_course_or_its_batch,
+	check_can_book_evaluation,
 	course_or_batch_author_condition,
 	render_condition,
 )
@@ -45,7 +44,6 @@ from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,
-	get_membership,
 )
 
 # A change to any of these moves the booking: its rules run again and its copies follow.
@@ -102,31 +100,8 @@ class LMSCertificateRequest(Document):
 		self.member = frappe.session.user
 
 	def enforce_course_membership(self) -> None:
-		"""A learner books for a course they are enrolled in: through a batch of theirs that
-		offers it, or, for the course's own evaluator, with the certificate paid for."""
-		if self.is_booked_by_staff:
-			return
-		membership = get_membership(self.course, self.member)
-		if not membership:
-			frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
-		if self.batch_name:
-			self.enforce_batch_membership()
-			return
-		course = frappe.db.get_value(
-			"LMS Course", self.course, ["evaluation", "paid_certificate"], as_dict=True
-		)
-		if not course.evaluation:
-			frappe.throw(_("This course has no evaluation."), frappe.PermissionError)
-		if course.paid_certificate and not cint(membership.purchased_certificate):
-			frappe.throw(
-				_("Purchase the certificate before you book its evaluation."), frappe.PermissionError
-			)
-
-	def enforce_batch_membership(self) -> None:
-		if not batch_offers_course(self.batch_name, self.course):
-			frappe.throw(_("This batch does not offer the course."), frappe.PermissionError)
-		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member}):
-			frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
+		if not self.is_booked_by_staff:
+			check_can_book_evaluation(self.course, self.batch_name, self.member)
 
 	def enforce_batch_membership(self):
 		"""The batch's own rules apply to the booking, so it must be the learner's batch."""

@@ -74,6 +74,28 @@ def batch_offers_course(batch: str | None, course: str) -> bool:
 	)
 
 
+def check_can_book_evaluation(course: str, batch: str | None, member: str) -> None:
+	"""Throw unless `member` may book an evaluation of `course`: enrolled, and either a
+	learner of `batch` that offers it, or, for the course alone, a published course with
+	evaluation on and the certificate paid for when it is sold."""
+	membership = get_membership(course, member)
+	if not membership:
+		frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
+	if batch:
+		if not batch_offers_course(batch, course):
+			frappe.throw(_("This batch does not offer the course."), frappe.PermissionError)
+		if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member}):
+			frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
+		return
+	details = frappe.db.get_value(
+		"LMS Course", course, ["published", "evaluation", "paid_certificate"], as_dict=True
+	)
+	if not (details.published and details.evaluation):
+		frappe.throw(_("This course has no evaluation."), frappe.PermissionError)
+	if details.paid_certificate and not membership.purchased_certificate:
+		frappe.throw(_("Purchase the certificate before you book its evaluation."), frappe.PermissionError)
+
+
 def course_or_batch_author_condition(record, user: str):
 	"""qb counterpart of :func:`can_author_course_or_its_batch` for a doctype with
 	`course` and `batch_name` fields."""

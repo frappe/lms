@@ -8,6 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
 
+from lms.lms.access.course import check_can_book_evaluation
 from lms.lms.people import forget_evaluator, get_graders
 from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.utils import (
@@ -112,7 +113,9 @@ def search_evaluators(
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_schedule(course: str, batch: str | None = None) -> list[dict]:
-	"""Every slot at least one Grader is free for, by display day; the booking picks which of them."""
+	"""The free slots of a course or batch the caller may book, by display day: times only,
+	no evaluator, booking or time off. The booking picks which Grader takes the slot."""
+	check_can_book_evaluation(course, batch, frappe.session.user)
 	start_date = nowdate()
 	end_date = get_schedule_range_end_date(start_date, batch)
 	slots = {}

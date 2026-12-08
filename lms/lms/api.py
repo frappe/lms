@@ -2381,9 +2381,10 @@ def get_certification_details(course: str) -> dict:
 		or frappe._dict()
 	)
 	certificate = get_latest_certificate(frappe.session.user, course)
-	# A learner books once enrolled in an evaluated course, after buying the certificate if it is sold.
+	# check_can_book_evaluation's rule: enrolled in a published, evaluated course, certificate bought if sold.
 	can_book_evaluation = bool(
 		membership
+		and is_course_published
 		and details.evaluation
 		and (not details.paid_certificate or membership.purchased_certificate)
 	)

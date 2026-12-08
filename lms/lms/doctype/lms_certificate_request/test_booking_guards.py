@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
+from lms.lms.api import get_evaluator_details
 from lms.lms.doctype.course_evaluator.course_evaluator import get_schedule
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	cancel_evaluation,
@@ -28,7 +29,11 @@ class TestBookingGuards(BaseTestUtils):
 		cls.other_evaluator = cls._create_user_with_other_email("Other Evaluator", ["Batch Evaluator"]).name
 		cls.learner = cls._create_user_with_other_email("Booking Learner", ["LMS Student"]).name
 		cls.other_learner = cls._create_user_with_other_email("Other Learner", ["LMS Student"]).name
-		cls._require_no_moderators(cls.evaluator, cls.other_evaluator, cls.learner, cls.other_learner)
+		cls.instructor = cls._create_user_with_other_email("Booking Instructor", ["Course Creator"]).name
+		cls.moderator = cls._create_user_with_other_email("Booking Moderator", ["Moderator"]).name
+		cls._require_no_moderators(
+			cls.evaluator, cls.other_evaluator, cls.learner, cls.other_learner, cls.instructor
+		)
 		cls._create_evaluator(cls.evaluator)
 		cls._create_evaluator(cls.other_evaluator)
 		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
@@ -157,3 +162,52 @@ class TestBookingGuards(BaseTestUtils):
 			schedule_meeting(request)
 		with self.assertRaises(frappe.DoesNotExistError):
 			schedule_meeting("no-such-request")
+
+	def test_a_learner_sees_only_the_free_slots_of_a_course_they_may_book(self):
+		frappe.set_user(self.other_learner)
+		booked = self.book()
+		frappe.set_user(self.learner)
+		slots = [slot for day in get_schedule(self.course) for slot in day["slots"]]
+		self.assertTrue(slots)
+		self.assertLessEqual(
+			set().union(*slots),
+			{
+				"date",
+				"day",
+				"start_time",
+				"end_time",
+				"display_start_time",
+				"display_end_time",
+				"display_end_date",
+			},
+		)
+		taken = frappe.db.get_value("LMS Certificate Request", booked, ["date", "start_time"])
+		self.assertNotIn(
+			(str(taken[0]), str(taken[1])), {(slot["date"], str(slot["start_time"])) for slot in slots}
+		)
+
+		frappe.set_user(self.instructor)
+		with self.assertRaises(frappe.PermissionError):
+			get_schedule(self.course)
+		frappe.db.set_value("LMS Course", self.course, "published", 0)
+		frappe.set_user(self.learner)
+		with self.assertRaises(frappe.PermissionError):
+			get_schedule(self.course)
+
+	def test_only_the_evaluator_and_moderators_read_an_evaluators_schedule(self):
+		for user, may_read in (
+			(self.evaluator, True),
+			(self.moderator, True),
+			(self.other_evaluator, False),
+			(self.instructor, False),
+			(self.learner, False),
+		):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				if may_read:
+					self.assertTrue(get_evaluator_details(self.evaluator)["slots"]["schedule"])
+				else:
+					self.assertRaises(frappe.PermissionError, get_evaluator_details, self.evaluator)
+				# REST and Desk: only Moderators hold a Course Evaluator DocPerm, so not even its own evaluator.
+				readable = frappe.has_permission("Course Evaluator", "read", self.evaluator, user=user)
+				self.assertEqual(readable, user == self.moderator)

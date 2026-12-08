@@ -47,10 +47,13 @@ class TestCourseEvaluator(BaseTestUtils):
 		cls.course = cls._create_course()
 		cls.evaluator = cls._create_evaluator()
 		cls.batch = cls._create_batch(cls.course.name)
-		cls.other_grader = cls._create_user(
-			"turn-grader@example.com", "Turn", "Grader", ["Batch Evaluator"]
-		).name
-		cls._create_evaluator(cls.other_grader)
+		cls.learner = cls._create_user_with_other_email("Schedule Learner", ["LMS Student"]).name
+		cls._create_enrollment(cls.learner, cls.course.name)
+		cls._create_batch_enrollment(cls.learner, cls.batch.name)
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user(self.learner)
 
 	def _slots(self, schedule):
 		"""Every slot, flattened. Groups are keyed by *display* date, so nothing
@@ -210,6 +213,12 @@ class TestTodaysSlots(BaseTestUtils):
 			cls.course.name,
 			{"evaluator": cls.evaluator.name, "enable_certification": 1, "evaluation": 1},
 		)
+		cls.learner = cls._create_user_with_other_email("Today Learner", ["LMS Student"]).name
+		cls._create_enrollment(cls.learner, cls.course.name)
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user(self.learner)
 
 	@classmethod
 	def _create_evaluator_working_today(cls):
@@ -247,15 +256,6 @@ class TestTodaysSlots(BaseTestUtils):
 	@patch(REQUEST_NOWTIME, return_value="12:00:00")
 	@patch(EVALUATOR_NOWTIME, return_value="12:00:00")
 	def test_every_slot_offered_for_today_can_be_booked(self, _evaluator_nowtime, _request_nowtime):
-		student = self._create_user(
-			f"today.student.{frappe.generate_hash(length=8)}@example.com",
-			"Today",
-			"Student",
-			["LMS Student"],
-		)
-		self._create_enrollment(student.name, self.course.name)
-		frappe.set_user(student.name)
-
 		slots = self._todays_slots(get_schedule(self.course.name))
 		self.assertTrue(slots)
 		for slot in slots:
