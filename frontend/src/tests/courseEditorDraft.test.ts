@@ -106,6 +106,9 @@ vi.mock('@/components/Modals/ScormUploadDialog.vue', () => ({
 vi.mock('@/stores/sidebar', () => ({
 	useSidebar: () => ({ isSidebarCollapsed: false }),
 }))
+vi.mock('@/stores/settings', () => ({
+	useSettings: () => ({ settings: { data: { track_video_watch_time: 1 } } }),
+}))
 vi.mock('@/utils/composables', async () => {
 	const { computed, ref } = await import('vue')
 	return {
