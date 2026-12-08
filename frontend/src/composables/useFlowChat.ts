@@ -6,7 +6,16 @@ import { withLearnerKey } from '@/utils/momentKey'
 export interface Moment {
 	id: string
 	moment: Record<string, any>
+	/** The tutor said its answer key was wrong, so it is keyed to the learner's answer. */
+	keyFixed?: boolean
 }
+
+/**
+ * What to key an exercise by where it is drawn. Most kinds copy the answer key once when they
+ * mount, so one whose key was fixed is drawn again.
+ */
+export const momentKey = (moment: Moment): string =>
+	moment.keyFixed ? `${moment.id}:key-fixed` : moment.id
 
 export interface ChatMessage {
 	key: string
@@ -155,7 +164,7 @@ export function useFlowChat(
 	const withFixedKey = (moment: Moment): Moment => {
 		const result = results.value[moment.id]
 		return keyFixed.value.has(moment.id) && result
-			? { ...moment, moment: withLearnerKey(moment.moment, result) }
+			? { ...moment, moment: withLearnerKey(moment.moment, result), keyFixed: true }
 			: moment
 	}
 

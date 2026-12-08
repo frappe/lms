@@ -100,7 +100,7 @@
 						</div>
 						<MomentBlock
 							v-for="item in message.moments"
-							:key="item.id"
+							:key="momentKey(item)"
 							:id="item.id"
 							:moment="item.moment"
 							:result="results[item.id]"
@@ -370,6 +370,7 @@ import MarkdownIt from 'markdown-it'
 import {
 	KEEP_GOING,
 	MOMENT_RESULT,
+	momentKey,
 	useFlowChat,
 	type ChatMessage,
 	type Moment,

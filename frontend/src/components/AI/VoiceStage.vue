@@ -50,7 +50,7 @@
 		     strip below. -->
 		<div v-if="moment" class="min-h-0 flex-1 overflow-y-auto pb-3">
 			<MomentBlock
-				:key="moment.id"
+				:key="momentKey(moment)"
 				:id="moment.id"
 				:moment="moment.moment"
 				:result="result"
@@ -67,7 +67,7 @@
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import MomentBlock from '@/components/AI/moments/MomentBlock.vue'
 import type { CharacterKey } from '@/utils/characters'
-import type { Moment } from '@/composables/useFlowChat'
+import { momentKey, type Moment } from '@/composables/useFlowChat'
 
 // Speak mode's stage: the character with live captions, and the activity at hand
 // under them instead of inside a transcript.
