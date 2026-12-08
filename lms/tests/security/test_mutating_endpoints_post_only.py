@@ -119,7 +119,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.trial_feedback.can_email_support",
 	"lms.lms.utils.get_assessments",
 	"lms.lms.utils.get_assignment",
-	"lms.lms.utils.get_batch_chart_data",
 	"lms.lms.utils.get_batch_categories",
 	"lms.lms.utils.get_batch_count",
 	"lms.lms.utils.get_batch_courses",

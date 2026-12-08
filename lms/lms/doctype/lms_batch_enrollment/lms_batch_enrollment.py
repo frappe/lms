@@ -129,13 +129,15 @@ class LMSBatchEnrollment(Document):
 		frappe.throw(_("Enrollment in this batch is restricted. Please contact the Administrator."))
 
 	def validate_enrollment_window(self):
-		"""A learner enrolls themselves only until the batch's enrolment close date.
-		Staff enrolling someone, student view and a verified payment are not held to it:
-		the payment was checked against the window before it was taken."""
+		"""A learner enrolls themselves only in a published batch, until its enrolment close
+		date. Staff enrolling someone, student view and a verified payment are not held to
+		it: the payment was checked against the window before it was taken."""
 		if not self.is_new() or self.owner != self.member or self.flags.via_payment:
 			return
 		if self.flags.student_view or can_author_batch(self.batch):
 			return
+		if not frappe.db.get_value("LMS Batch", self.batch, "published"):
+			frappe.throw(_("This batch is not open for enrollment."))
 		if not is_enrollment_open(self.batch):
 			frappe.throw(_("Enrollment for this batch is closed."))
 
@@ -206,6 +208,26 @@ class LMSBatchEnrollment(Document):
 				enrollment.flags.via_batch_enrollment = True
 				# nosemgrep: lms-unjustified-ignore-permissions - the batch enrolment saving this was already authorised; the course enrolment is part of it
 				save_unless_enrolled(enrollment, ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def enroll_in_batch(batch: str) -> None:
+	"""Enroll the caller in `batch`, and so in its courses. Enrolling twice is a no-op."""
+	if not frappe.db.exists("LMS Batch", batch):
+		frappe.throw(_("The specified batch does not exist."))
+	enrollment = frappe.new_doc("LMS Batch Enrollment", batch=batch, member=frappe.session.user)
+	# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm here; validate checks publishing, the window, seats and payment
+	save_unless_enrolled(enrollment, ignore_permissions=True)
+
+
+def enroll_paid_member(batch: str, member: str, payment: str) -> None:
+	"""Enroll the member a verified payment is for, whoever's session the callback
+	arrived in; see validate_owner."""
+	enrollment = frappe.new_doc("LMS Batch Enrollment", batch=batch, member=member, payment=payment)
+	enrollment.source = frappe.db.get_value("LMS Payment", payment, "source")
+	enrollment.flags.via_payment = True
+	# nosemgrep: lms-unjustified-ignore-permissions - the gateway verified this member's payment for this batch
+	save_unless_enrolled(enrollment, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])

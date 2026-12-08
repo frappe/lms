@@ -9,13 +9,14 @@ from frappe.utils import add_days, getdate, nowdate
 from lms.install import ensure_course_progress_unique_constraint
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.course_lesson.course_lesson import save_progress
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
 from lms.lms.doctype.lms_course_progress.lms_course_progress import LMSCourseProgress
 from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
 from lms.lms.enrollment_constraints import ensure_enrollment_unique_constraints
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import create_enrollment, enroll_in_course
+from lms.lms.utils import enroll_in_course
 
 THREAD_TIMEOUT = 60
 MEMBER_TABLES = (
@@ -55,7 +56,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		batch = self._batch(self._course(), seat_count=1)
 		members = [self._member(), self._member()]
 
-		errors = self._in_parallel(lambda member: create_enrollment(batch.name), members)
+		errors = self._in_parallel(lambda member: enroll_in_batch(batch.name), members)
 
 		self.assertEqual(frappe.db.count("LMS Batch Enrollment", {"batch": batch.name}), 1)
 		self.assertEqual(len(errors), 1, errors)
@@ -69,7 +70,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		members = [self._member(), self._member()]
 
 		errors = self._in_parallel(
-			lambda member: create_enrollment(batches[members.index(member)].name), members
+			lambda member: enroll_in_batch(batches[members.index(member)].name), members
 		)
 
 		self.assertEqual(errors, [])
@@ -80,7 +81,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		batch = self._batch(self._course())
 		member = self._member()
 
-		errors = self._in_parallel(_quietly(lambda _: create_enrollment(batch.name)), [member, member])
+		errors = self._in_parallel(_quietly(lambda _: enroll_in_batch(batch.name)), [member, member])
 
 		self.assertEqual(errors, [])
 		self.assertEqual(frappe.db.count("LMS Batch Enrollment", {"batch": batch.name}), 1)
@@ -116,7 +117,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		member = self._member()
 
 		with self._without_unique_index("LMS Batch Enrollment", "unique_batch_member"):
-			errors = self._in_parallel(_quietly(lambda _: create_enrollment(batch.name)), [member, member])
+			errors = self._in_parallel(_quietly(lambda _: enroll_in_batch(batch.name)), [member, member])
 			count = frappe.db.count("LMS Batch Enrollment", {"batch": batch.name, "member": member})
 
 		self.assertEqual(count, 1)
@@ -145,7 +146,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 
 		with patch.object(LMSEnrollment, "after_insert", after_insert):
 			errors = self._in_parallel(
-				lambda member: create_enrollment(batches[members.index(member)].name), members
+				lambda member: enroll_in_batch(batches[members.index(member)].name), members
 			)
 
 		self.assertEqual(errors, [])

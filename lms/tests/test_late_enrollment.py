@@ -5,8 +5,9 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.api import verify_billing_access
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import enroll_in_batch, get_batch_details
+from lms.lms.utils import get_batch_details
 
 
 class TestLateEnrollment(BaseTestUtils):

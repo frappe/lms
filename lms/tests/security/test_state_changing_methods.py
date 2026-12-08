@@ -7,6 +7,7 @@ from frappe.utils import set_request
 
 from lms.lms import api, utils
 from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.test_helpers import BaseTestUtils
 
 # Whitelisted methods whose effects do not roll back with the request: files
@@ -23,7 +24,7 @@ STATE_CHANGING = [
 	api.delete_sidebar_item,
 	api.cancel_evaluation,
 	api.import_course_from_zip,
-	utils.enroll_in_batch,
+	enroll_in_batch,
 	schedule_live_class,
 ]
 

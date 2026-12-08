@@ -5,8 +5,8 @@
 
 import frappe
 
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import enroll_in_batch
 
 
 class TestBatchEnrollmentPaymentScope(BaseTestUtils):

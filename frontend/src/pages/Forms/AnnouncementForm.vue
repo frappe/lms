@@ -104,7 +104,6 @@ const refusal = computed(() => {
 
 const doc = ref({
 	subject: '',
-	replyTo: '',
 	announcement: '',
 })
 
@@ -119,12 +118,6 @@ const layout = [
 								fieldname: 'subject',
 								fieldtype: 'Data',
 								label: __('Subject'),
-								reqd: true,
-							},
-							{
-								fieldname: 'replyTo',
-								fieldtype: 'Data',
-								label: __('Reply To'),
 								reqd: true,
 							},
 							{
@@ -156,7 +149,6 @@ const announcementResource = createResource({
 			batch: props.batchName,
 			subject: doc.value.subject,
 			content: doc.value.announcement,
-			reply_to: doc.value.replyTo,
 		}
 	},
 })
@@ -176,9 +168,6 @@ const makeAnnouncement = () => {
 				}
 				if (!doc.value.announcement) {
 					return __('Announcement is required')
-				}
-				if (!doc.value.replyTo) {
-					return __('Reply To is required')
 				}
 			},
 			onSuccess() {

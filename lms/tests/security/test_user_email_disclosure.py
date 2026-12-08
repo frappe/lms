@@ -453,16 +453,15 @@ class TestUserEmailDisclosure(BaseTestUtils):
 					self._as(caller, lambda: api.get_all_users(doctype, docname))
 
 	def test_announcement_bccs_the_students_on_the_server(self):
+		# D1-13: the To: was any address the caller typed; now it is the sender's own.
+		sender = self._create_user_with_other_email("Announcer", ["Moderator"])
 		with patch(
 			"frappe.core.doctype.communication.email._make", return_value={"name": "not-saved"}
 		) as make:
-			self._as(
-				self.moderator,
-				lambda: api.send_batch_announcement(self.batch, "Hi", "Body", "reply@example.com"),
-			)
+			self._as(sender.name, lambda: api.send_batch_announcement(self.batch, "Hi", "Body"))
 		bcc = set(make.call_args.kwargs["bcc"].split(", "))
 		self.assertEqual(bcc, {self.student, self.other})
-		self.assertEqual(make.call_args.kwargs["recipients"], "reply@example.com")
+		self.assertEqual(make.call_args.kwargs["recipients"], sender.email)
 
 	def test_announcement_is_queued_once_while_pending(self):
 		"""Sent in the background, so a big batch cannot time the request out, and
@@ -471,7 +470,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			for _ in range(2):
 				self._as(
 					self.moderator,
-					lambda: api.send_batch_announcement(self.batch, "Hi", "Body", "reply@example.com"),
+					lambda: api.send_batch_announcement(self.batch, "Hi", "Body"),
 				)
 		first, second = (call.kwargs for call in enqueue.call_args_list)
 		self.assertTrue(first["deduplicate"])
@@ -482,9 +481,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 	def test_a_student_cannot_send_an_announcement(self):
 		with patch("frappe.core.doctype.communication.email._make") as make:
 			with self.assertRaises(frappe.PermissionError):
-				self._as(
-					self.student, lambda: api.send_batch_announcement(self.batch, "Hi", "Body", "r@x.com")
-				)
+				self._as(self.student, lambda: api.send_batch_announcement(self.batch, "Hi", "Body"))
 		make.assert_not_called()
 
 	def test_bulk_certificates_cover_every_student_and_report_failures(self):

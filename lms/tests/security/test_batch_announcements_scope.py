@@ -112,7 +112,7 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 		frappe.set_user(self.instructor)
 		try:
 			with patch("frappe.core.doctype.communication.email._make", side_effect=make):
-				send_batch_announcement(self.batch, "Sent through the form", "Body", self.instructor)
+				send_batch_announcement(self.batch, "Sent through the form", "Body")
 		finally:
 			frappe.set_user("Administrator")
 
@@ -124,7 +124,7 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 		frappe.set_user(self.instructor)
 		try:
 			with patch.dict(frappe.local.flags, {"mute_emails": True}):
-				send_batch_announcement(self.batch, "Sent without desk access", "Body", self.instructor)
+				send_batch_announcement(self.batch, "Sent without desk access", "Body")
 		finally:
 			frappe.set_user("Administrator")
 

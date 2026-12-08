@@ -2465,10 +2465,13 @@ def get_batch_details(batch: str, student_view: str | None = None):
 		as_dict=True,
 	)
 
+	if not can_manage:
+		# Only the staff who schedule classes need the conferencing accounts.
+		batch_details.zoom_account = batch_details.google_meet_account = None
 	batch_details.instructors = get_public_instructors("LMS Batch", batch)
 	batch_details.can_manage = can_manage
 	batch_details.can_change_instructors = instructs
-	# The rule check_can_schedule_live_class applies.
+	# The rule LMSBatch.schedule_live_class applies.
 	can_create_classes = frappe.has_permission("LMS Live Class", "create")
 	batch_details.can_schedule_classes = as_staff and can_run_live_classes(batch) and can_create_classes
 	batch_details.accept_enrollments = batch_details.start_date > getdate()
@@ -2879,105 +2882,6 @@ def get_batch_student_progress(member: str, batch: str) -> dict:
 	details = get_batch_student_details(member)
 	calculate_student_progress(batch, details)
 	return hide_user_emails([details], "name")[0]
-
-
-def get_course_completion_stats(batch: str) -> list:
-	"""Get completion counts per course in batch"""
-	from lms.lms.student_view import learner_condition
-
-	BatchCourse = frappe.qb.DocType("Batch Course")
-	BatchEnrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-
-	rows = (
-		frappe.qb.from_(BatchCourse)
-		.left_join(BatchEnrollment)
-		.on((BatchEnrollment.batch == BatchCourse.parent) & learner_condition(BatchEnrollment))
-		.left_join(Enrollment)
-		.on((Enrollment.course == BatchCourse.course) & (Enrollment.member == BatchEnrollment.member))
-		.where(BatchCourse.parent == batch)
-		.groupby(BatchCourse.course, BatchCourse.title)
-		.select(
-			BatchCourse.title,
-			fn.Count(Case().when(Enrollment.progress == 100, Enrollment.member)).distinct().as_("completed"),
-		)
-	).run(as_dict=True)
-
-	return [{"task": row.title, "value": row.completed or 0} for row in rows]
-
-
-def get_assignment_pass_stats(batch: str) -> list:
-	"""Get pass counts per assignment in batch"""
-	from lms.lms.student_view import learner_condition
-
-	Assessment = frappe.qb.DocType("LMS Assessment")
-	Assignment = frappe.qb.DocType("LMS Assignment")
-	BatchEnrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	Submission = frappe.qb.DocType("LMS Assignment Submission")
-
-	rows = (
-		frappe.qb.from_(Assessment)
-		.join(Assignment)
-		.on(Assignment.name == Assessment.assessment_name)
-		.left_join(BatchEnrollment)
-		.on((BatchEnrollment.batch == Assessment.parent) & learner_condition(BatchEnrollment))
-		.left_join(Submission)
-		.on(
-			(Submission.assignment == Assessment.assessment_name)
-			& (Submission.member == BatchEnrollment.member)
-		)
-		.where((Assessment.parent == batch) & (Assessment.assessment_type == "LMS Assignment"))
-		.groupby(Assessment.assessment_name, Assignment.title)
-		.select(
-			Assignment.title,
-			fn.Count(Case().when(Submission.status == "Pass", Submission.member)).distinct().as_("passed"),
-		)
-	).run(as_dict=True)
-
-	return [{"task": row.title, "value": row.passed or 0} for row in rows]
-
-
-def get_quiz_pass_stats(batch: str) -> list:
-	"""Get pass counts per quiz in batch"""
-	from lms.lms.student_view import learner_condition
-
-	Assessment = frappe.qb.DocType("LMS Assessment")
-	Quiz = frappe.qb.DocType("LMS Quiz")
-	BatchEnrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	Submission = frappe.qb.DocType("LMS Quiz Submission")
-
-	rows = (
-		frappe.qb.from_(Assessment)
-		.join(Quiz)
-		.on(Quiz.name == Assessment.assessment_name)
-		.left_join(BatchEnrollment)
-		.on((BatchEnrollment.batch == Assessment.parent) & learner_condition(BatchEnrollment))
-		.left_join(Submission)
-		.on((Submission.quiz == Assessment.assessment_name) & (Submission.member == BatchEnrollment.member))
-		.where((Assessment.parent == batch) & (Assessment.assessment_type == "LMS Quiz"))
-		.groupby(Assessment.assessment_name, Quiz.title)
-		.select(
-			Quiz.title,
-			fn.Count(Case().when(Submission.percentage >= Submission.passing_percentage, Submission.member))
-			.distinct()
-			.as_("passed"),
-		)
-	).run(as_dict=True)
-
-	return [{"task": row.title, "value": row.passed or 0} for row in rows]
-
-
-@frappe.whitelist()
-def get_batch_chart_data(batch: str) -> list:
-	"""Get completion counts per course and assessment"""
-	from lms.lms.access.batch import can_author_batch
-
-	if not can_author_batch(batch):
-		frappe.throw(_("You are not authorized to view the chart data of this batch."))
-	if not frappe.db.exists("LMS Batch", batch):
-		frappe.throw(_("The specified batch does not exist."))
-
-	return get_course_completion_stats(batch) + get_assignment_pass_stats(batch) + get_quiz_pass_stats(batch)
 
 
 def get_batch_student_details(student: str) -> dict:
@@ -3791,7 +3695,9 @@ def complete_enrollment(payment_name: str, doctype: str, docname: str):
 	elif doctype == "LMS Course":
 		enroll_in_course(docname, payment_name, member)
 	else:
-		enroll_paid_member_in_batch(docname, get_payment_details(payment_name), member)
+		from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_paid_member
+
+		enroll_paid_member(docname, member, payment_name)
 
 	# Counted last: it locks the coupon row until the request commits, and
 	# enrolling is the slower half of this transaction.
@@ -3923,49 +3829,6 @@ def enroll_in_course(course: str, payment_name: str, member: str):
 		enrollment.flags.via_payment = True
 		# nosemgrep: lms-unjustified-ignore-permissions - the gateway verified this member's payment for this course
 		save_unless_enrolled(enrollment, ignore_permissions=True)
-
-
-@frappe.whitelist(methods=["POST"])
-def enroll_in_batch(batch: str, payment_name: str = None):
-	if not frappe.db.exists("LMS Batch", batch):
-		frappe.throw(_("The specified batch does not exist."))
-
-	payment_doc = get_payment_details(payment_name)
-	create_enrollment(batch, payment_doc)
-
-
-def get_payment_details(payment_name: str) -> dict:
-	payment_doc = None
-	if payment_name:
-		payment_doc = frappe.db.get_value(
-			"LMS Payment", payment_name, ["name", "source", "payment_received"], as_dict=True
-		)
-	return payment_doc
-
-
-def create_enrollment(batch: str, payment_doc: dict = None):
-	# Enrolling twice, as two concurrent clicks do, is a no-op.
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own enrollment; LMSBatchEnrollment.validate checks seats, payment and the enrollment window
-	save_unless_enrolled(
-		_new_batch_enrollment(batch, frappe.session.user, payment_doc), ignore_permissions=True
-	)
-
-
-def enroll_paid_member_in_batch(batch: str, payment_doc: dict, member: str):
-	"""Enroll the member a verified payment is for, whoever's session the callback
-	arrived in; see LMS Batch Enrollment's validate_owner."""
-	enrollment = _new_batch_enrollment(batch, member, payment_doc)
-	enrollment.flags.via_payment = True
-	# nosemgrep: lms-unjustified-ignore-permissions - the gateway verified this member's payment for this batch
-	save_unless_enrolled(enrollment, ignore_permissions=True)
-
-
-def _new_batch_enrollment(batch: str, member: str, payment_doc: dict | None):
-	enrollment = frappe.new_doc("LMS Batch Enrollment")
-	enrollment.update({"member": member, "batch": batch})
-	if payment_doc:
-		enrollment.update({"payment": payment_doc.name, "source": payment_doc.source})
-	return enrollment
 
 
 def update_certificate_purchase(course: str, payment_name: str, member: str):

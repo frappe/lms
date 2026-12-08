@@ -16,11 +16,12 @@ from frappe.utils import nowdate
 from lms.lms.access.batch import can_author_batch, can_instruct_batch
 from lms.lms.api import get_announcements, remove_batch_assessments
 from lms.lms.doctype.lms_batch import lms_batch
+from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
 from lms.lms.learner_access import can_read
 from lms.lms.services.conferencing import ZoomService
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import create_enrollment, get_batch_details
+from lms.lms.utils import get_batch_details
 
 SERVICE_MODULE = "lms.lms.services.conferencing"
 
@@ -474,7 +475,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		)
 		frappe.db.set_value("LMS Batch", self.course_creator_batch, "allow_self_enrollment", 1)
 		frappe.set_user(member.name)
-		create_enrollment(self.course_creator_batch)
+		enroll_in_batch(self.course_creator_batch)
 		frappe.set_user("Administrator")
 		enrollment = frappe.db.get_value(
 			"LMS Batch Enrollment", {"batch": self.course_creator_batch, "member": member.name}

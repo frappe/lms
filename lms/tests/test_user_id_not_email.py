@@ -21,7 +21,7 @@ from lms.lms.doctype.lms_payment import lms_payment
 from lms.lms.roles import get_email_addresses, get_user_by_email
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import add_member, get_members, on_login
-from lms.lms.utils import calculate_course_progress, enroll_in_batch, hide_user_emails
+from lms.lms.utils import calculate_course_progress, hide_user_emails
 
 LEARNER_RECORDS = (
 	"LMS Enrollment",
@@ -167,7 +167,7 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 
 	def test_a_learner_keeps_their_records_through_lms(self):
 		enroll_in_course(self.course)
-		enroll_in_batch(self.batch)
+		lms_batch_enrollment.enroll_in_batch(self.batch)
 
 		submission = get_submission(save_own_submission(self.assignment, "My answer"))
 		self.assertEqual((submission.member, submission.answer), (self.learner.name, "My answer"))

@@ -2026,10 +2026,10 @@ def get_new_gateway_fields(doctype: str):
 	return transformed_fields
 
 
-@frappe.whitelist()
-def get_announcements(batch: str):
-	from lms.lms.access.batch import can_author_batch
-
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_announcements(batch: str) -> list[dict]:
+	"""A batch's announcements, newest first, for its learners and staff."""
 	is_batch_student = frappe.db.exists(
 		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
 	)
@@ -2077,12 +2077,13 @@ def get_batch_members(batch: str) -> list[str]:
 
 
 @frappe.whitelist(methods=["POST"])
-def send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
-	"""BCC every student of the batch. Their addresses are looked up here, so the
-	author never holds them."""
-	for value in (batch, subject, content, reply_to):
+def send_batch_announcement(batch: str, subject: str, content: str) -> None:
+	"""Mail an announcement to a batch's learners. Batch staff only. The learners are
+	BCC'd and looked up here, so the author never holds their addresses; the To: is the
+	author's own address, so replies come back to them."""
+	for value in (batch, subject, content):
 		if not isinstance(value, str):
-			frappe.throw(_("Batch, subject, content and reply-to must be strings."))
+			frappe.throw(_("Batch, subject and content must be strings."))
 
 	frappe.has_permission("LMS Batch", "write", doc=batch, throw=True)
 	if not get_batch_members(batch):
@@ -2099,17 +2100,17 @@ def send_batch_announcement(batch: str, subject: str, content: str, reply_to: st
 		batch=batch,
 		subject=subject,
 		content=content,
-		reply_to=reply_to,
+		sender=frappe.session.user,
 	)
 
 
-def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
+def _send_batch_announcement(batch: str, subject: str, content: str, sender: str):
 	from frappe.core.doctype.communication.email import _make
 
 	communication = _make(
 		doctype="LMS Batch",
 		name=batch,
-		recipients=reply_to,
+		recipients=frappe.utils.get_email_address(sender),
 		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
 		subject=subject,
 		content=content,

@@ -193,14 +193,15 @@ class LMSBatch(Document):
 			self.name = generate_slug(self.title, "LMS Batch")
 
 	def validate_added_assessments_and_courses(self):
-		"""A tagged Course Creator may add only assessments they administer and
-		courses they author. Checked against rows ADDED vs the stored batch, so
-		existing rows survive an edit made by someone else."""
+		"""Checked against rows ADDED vs the stored batch, so existing rows survive an
+		edit made by someone else. A Moderator adds anything."""
 		user = frappe.session.user
 		member = Member(user)
-		if member.is_moderator or member.is_evaluator:
+		if member.is_moderator:
 			return
-		if self.is_new():
+		self.validate_added_courses(user)
+		# Batch Evaluators and new batches still take any assessment (C-4, area 05).
+		if member.is_evaluator or self.is_new():
 			return
 
 		stored_assessments = {
@@ -217,10 +218,6 @@ class LMSBatch(Document):
 			if (row.assessment_type, row.assessment_name) not in stored_assessments
 		]
 		self._validate_added_assessments(added_assessments, user)
-
-		stored_courses = set(frappe.get_all("Batch Course", filters={"parent": self.name}, pluck="course"))
-		added_courses = {row.course for row in self.courses if row.course not in stored_courses}
-		self._validate_added_courses(added_courses, user)
 
 	def _validate_added_assessments(self, added_assessments, user):
 		if not added_assessments:
@@ -240,12 +237,16 @@ class LMSBatch(Document):
 					frappe.PermissionError,
 				)
 
-	def _validate_added_courses(self, added_courses, user):
-		if not added_courses:
-			return
-
-		authored = courses_authored_by(user, added_courses)
-		unauthorised = added_courses - authored
+	def validate_added_courses(self, user: str) -> None:
+		"""A batch enrolls its learners in its courses past their price and publishing, so
+		only a course's own instructors add it to a batch, new or not."""
+		stored = (
+			set()
+			if self.is_new()
+			else set(frappe.get_all("Batch Course", {"parent": self.name}, pluck="course"))
+		)
+		added = {row.course for row in self.courses if row.course not in stored}
+		unauthorised = added - courses_authored_by(user, added)
 		if unauthorised:
 			title = frappe.db.get_value("LMS Course", next(iter(unauthorised)), "title")
 			frappe.throw(
@@ -560,8 +561,23 @@ def is_enrollment_open(batch: str | dict) -> bool:
 	return bool(close_date) and getdate() <= close_date
 
 
-@frappe.whitelist()
-def get_batch_timetable(batch: str):
+class TimetableEntry(TypedDict, total=False):
+	reference_doctype: str
+	reference_docname: str
+	title: str
+	date: date
+	start_time: timedelta
+	end_time: timedelta
+	milestone: int
+	url: str | None
+	completed: bool
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_batch_timetable(batch: str) -> list[TimetableEntry]:
+	"""A batch's timetable by date, with its live classes when the batch shows them. For its
+	learners and staff; each lesson, quiz and assignment carries the caller's own progress."""
 	is_batch_student = frappe.db.exists(
 		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
 	)

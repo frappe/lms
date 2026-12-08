@@ -39,9 +39,14 @@ class LMSBatchFeedback(Document):
 	def validate(self):
 		validate_filed_for_self(self, "member")
 		self.validate_member_is_enrolled()
+		self.validate_one_per_member()
 
 	def validate_member_is_enrolled(self):
-		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch, "member": self.member}):
+		# Locked, so one member's feedback saves run in turn for validate_one_per_member.
+		enrollment = frappe.db.get_value(
+			"LMS Batch Enrollment", {"batch": self.batch, "member": self.member}, "name", for_update=True
+		)
+		if not enrollment:
 			frappe.throw(
 				_("{0} is not enrolled in batch {1}, so cannot give feedback on it.").format(
 					frappe.bold(self.member_name), frappe.bold(self.batch)
@@ -50,9 +55,16 @@ class LMSBatchFeedback(Document):
 				title=_("Not enrolled in batch"),
 			)
 
+	def validate_one_per_member(self):
+		"""Each response counts in the batch's averages, so a member gives one."""
+		filters = {"batch": self.batch, "member": self.member, "name": ["!=", self.name]}
+		if frappe.db.exists("LMS Batch Feedback", filters):
+			frappe.throw(_("You have already given feedback on this batch."))
+
 
 # v17: learners may read and give feedback through REST again once user IDs are not emails.
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_own_feedback(batch: str) -> dict | None:
 	"""The caller's feedback on `batch`, ratings out of 1."""
 	return frappe.db.get_value(
@@ -159,3 +171,7 @@ def _is_low_response(feedback):
 
 def _low_response_count(feedback):
 	return Sum(Case().when(_is_low_response(feedback), 1).else_(0))
+
+
+def on_doctype_update():
+	frappe.db.add_index("LMS Batch Feedback", ["batch", "member"])

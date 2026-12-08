@@ -131,7 +131,7 @@ const billingRoute = computed(() => ({
 }))
 
 const enroll = createResource({
-	url: 'lms.lms.utils.enroll_in_batch',
+	url: 'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.enroll_in_batch',
 	makeParams() {
 		return {
 			batch: props.batch.data.name,
