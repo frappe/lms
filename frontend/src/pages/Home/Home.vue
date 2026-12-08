@@ -36,16 +36,15 @@ const currentTab = ref<'student' | 'instructor'>('student')
 const showStreakModal = ref(false)
 
 const fetchEvalCount = () => {
-	call('frappe.client.get_count', {
-		doctype: 'LMS Certificate Request',
-		filters: {
-			member: user?.data?.name,
-			status: 'Upcoming',
-			date: ['>=', inject<any>('$dayjs')().format('YYYY-MM-DD')],
-		},
-	}).then((data: any) => {
-		evalCount.value = data
-	})
+	call<unknown[]>(
+		'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations'
+	)
+		.then((data) => {
+			evalCount.value = data.length
+		})
+		.catch(() => {
+			evalCount.value = 0
+		})
 }
 
 // The same people the server counts as running Learning (LEARNING_ADMIN_ROLES), plus

@@ -5,12 +5,12 @@
 		</div>
 		<div v-if="user.data?.is_student">
 			<LoadError
-				v-if="feedbackList.list.error && !feedbackList.data"
+				v-if="ownFeedback.error"
 				compact
-				:error="feedbackList.list.error"
-				@retry="feedbackList.reload()"
+				:error="ownFeedback.error"
+				@retry="ownFeedback.reload()"
 			/>
-			<PanelSkeleton v-else-if="!feedbackList.data" kind="rows" />
+			<PanelSkeleton v-else-if="!ownFeedback.fetched" kind="rows" />
 			<div v-else>
 				<div class="leading-5 mb-4 text-ink-gray-7">
 					<div v-if="readOnly">
@@ -48,7 +48,7 @@
 					/>
 					<Button
 						v-if="!readOnly"
-						:loading="feedbackList.insert.loading"
+						:loading="saveFeedback.loading"
 						@click="submitFeedback"
 					>
 						{{ __('Submit Feedback') }}
@@ -65,7 +65,7 @@
 <script setup>
 import { inject, onMounted, reactive, ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
-import { Button, createListResource, FormControl, Rating } from 'frappe-ui'
+import { Button, createResource, FormControl, Rating } from 'frappe-ui'
 import LoadError from '@/components/LoadError.vue'
 import PanelSkeleton from '@/components/Dashboard/PanelSkeleton.vue'
 
@@ -82,63 +82,44 @@ const props = defineProps({
 	},
 })
 
-// Staff read every response on the admin dashboard; this list is only the
+// Staff read every response on the admin dashboard; this is only the
 // student's own.
 onMounted(() => {
-	if (!user.data?.is_student) return
-	feedbackList.update({
-		filters: { batch: props.batch, member: user.data.name },
-	})
-	feedbackList.reload()
+	if (user.data?.is_student) ownFeedback.reload()
 })
 
-const feedbackList = createListResource({
-	doctype: 'LMS Batch Feedback',
-	filters: {
-		batch: props.batch,
-	},
-	fields: [
-		'content',
-		'instructors',
-		'value',
-		'feedback',
-		'name',
-		'member',
-		'member_name',
-		'member_image',
-	],
-	cache: ['feedbackList', props.batch, user.data?.name],
+const ownFeedback = createResource({
+	url: 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback',
+	makeParams: () => ({ batch: props.batch }),
+	cache: ['ownBatchFeedback', props.batch, user.data?.name],
 })
 
 watch(
-	() => feedbackList.data,
-	() => {
-		if (feedbackList.data?.length) {
-			readOnly.value = true
-			showFeedbackForm.value = false
-
-			const row = feedbackList.data[0]
-			Object.keys(row).forEach((key) => {
-				feedback[key] = ratingKeys.includes(key) ? row[key] * 5 : row[key]
-			})
-		}
+	() => ownFeedback.data,
+	(row) => {
+		if (!row) return
+		readOnly.value = true
+		showFeedbackForm.value = false
+		Object.keys(row).forEach((key) => {
+			feedback[key] = ratingKeys.includes(key) ? row[key] * 5 : row[key]
+		})
 	}
 )
 
+const saveFeedback = createResource({
+	url: 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.submit_feedback',
+})
+
 const submitFeedback = () => {
-	if (feedbackList.insert.loading) return
-	ratingKeys.forEach((key) => {
-		feedback[key] = feedback[key] / 5
-	})
-	feedbackList.insert.submit(
-		{
-			member: user.data?.name,
-			batch: props.batch,
-			...feedback,
-		},
+	if (saveFeedback.loading) return
+	const ratings = Object.fromEntries(
+		ratingKeys.map((key) => [key, (feedback[key] || 0) / 5])
+	)
+	saveFeedback.submit(
+		{ batch: props.batch, feedback: feedback.feedback, ...ratings },
 		{
 			onSuccess: () => {
-				feedbackList.reload()
+				ownFeedback.reload()
 				showFeedbackForm.value = false
 				readOnly.value = true
 			},

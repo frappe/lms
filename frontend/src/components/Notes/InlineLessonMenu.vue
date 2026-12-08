@@ -58,26 +58,29 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Note, Notes } from '@/types'
-import type { FrappeResourceError } from 'frappe-ui'
+import { call } from 'frappe-ui'
 import { blockQuotesClick, highlightText } from '@/utils'
 import { isRtl } from '@/utils/textDirection'
 
-const user = inject<any>('$user')
 const show = defineModel()
 const notes = defineModel<Notes>('notes')
 const top = ref(0)
 const left = ref(0)
 const currentSelection = ref<Selection | null>(null)
 const selectedText = ref('')
-const saving = computed(() =>
-	Boolean(
-		notes.value?.insert.loading ||
-			notes.value?.setValue.loading ||
-			notes.value?.delete.loading
-	)
-)
+const saving = ref(false)
+
+const callNotes = <T>(method: string, params: Record<string, unknown>) => {
+	saving.value = true
+	return call<T>(
+		`lms.lms.doctype.lms_lesson_note.lms_lesson_note.${method}`,
+		params
+	).finally(() => {
+		saving.value = false
+	})
+}
 const emit = defineEmits<{
 	(e: 'updateNotes'): void
 }>()
@@ -137,26 +140,20 @@ const highlightExists = () => {
 const saveHighLight = (color: string) => {
 	if (saving.value || !selectedText.value) return
 
-	notes.value?.insert.submit(
-		{
-			lesson: props.lesson,
-			member: user?.data?.name,
-			highlighted_text: selectedText.value,
-			color: color,
-			name: '',
-		},
-		{
-			onSuccess(data: Note) {
-				highlightText(data)
-				resetStates()
-				emit('updateNotes')
-			},
-			onError(err: FrappeResourceError) {
-				console.error('Error saving highlight:', err)
-				resetStates()
-			},
-		}
-	)
+	callNotes<Note>('save_note', {
+		lesson: props.lesson,
+		highlighted_text: selectedText.value,
+		color: color,
+	})
+		.then((data) => {
+			highlightText(data)
+			resetStates()
+			emit('updateNotes')
+		})
+		.catch((err) => {
+			console.error('Error saving highlight:', err)
+			resetStates()
+		})
 }
 
 const deleteHighlight = () => {
@@ -165,21 +162,21 @@ const deleteHighlight = () => {
 		(note: Note) => note.highlighted_text === selectedText.value
 	)
 	if (!notesToDelete) return
-	notes.value?.delete.submit(notesToDelete.name, {
-		onSuccess() {
+	callNotes('delete_note', { name: notesToDelete.name })
+		.then(() => {
 			resetStates()
+			emit('updateNotes')
 			document.querySelectorAll('.highlighted-text').forEach((el) => {
 				const element = el as HTMLElement
 				if (element.dataset.name === notesToDelete.name) {
 					element.style.backgroundColor = 'transparent'
 				}
 			})
-		},
-		onError(err: FrappeResourceError) {
+		})
+		.catch((err) => {
 			console.error('Error deleting highlight:', err)
 			resetStates()
-		},
-	})
+		})
 }
 
 const addToNotes = () => {
@@ -195,52 +192,38 @@ const addToNotes = () => {
 }
 
 const createNote = () => {
-	notes.value?.insert.submit(
-		{
-			lesson: props.lesson,
-			member: user?.data?.name,
-			note: `<blockquote><p>${selectedText.value}</p></blockquote><br>`,
-			color: 'Yellow',
-			name: '',
-		},
-		{
-			onSuccess(data: Note) {
-				emit('updateNotes')
-				setTimeout(() => {
-					scrollToText(selectedText.value)
-					blockQuotesClick()
-					resetStates()
-				}, 100)
-			},
-			onError(err: FrappeResourceError) {
-				console.error('Error creating note:', err)
-				resetStates()
-			},
-		}
-	)
+	callNotes('save_note', {
+		lesson: props.lesson,
+		note: `<blockquote><p>${selectedText.value}</p></blockquote><br>`,
+		color: 'Yellow',
+	})
+		.then(afterNoteSaved)
+		.catch((err) => {
+			console.error('Error creating note:', err)
+			resetStates()
+		})
 }
 
 const updateNote = (noteToUpdate: Note) => {
-	notes.value?.setValue.submit(
-		{
-			name: noteToUpdate.name,
-			note: `${noteToUpdate.note}\n\n<blockquote><p>${selectedText.value}</p></blockquote><br>`,
-		},
-		{
-			onSuccess(data: Note) {
-				emit('updateNotes')
-				setTimeout(() => {
-					scrollToText(selectedText.value)
-					blockQuotesClick()
-					resetStates()
-				}, 100)
-			},
-			onError(err: FrappeResourceError) {
-				console.error('Error updating note:', err)
-				resetStates()
-			},
-		}
-	)
+	callNotes('save_note', {
+		lesson: props.lesson,
+		name: noteToUpdate.name,
+		note: `${noteToUpdate.note}\n\n<blockquote><p>${selectedText.value}</p></blockquote><br>`,
+	})
+		.then(afterNoteSaved)
+		.catch((err) => {
+			console.error('Error updating note:', err)
+			resetStates()
+		})
+}
+
+const afterNoteSaved = () => {
+	emit('updateNotes')
+	setTimeout(() => {
+		scrollToText(selectedText.value)
+		blockQuotesClick()
+		resetStates()
+	}, 100)
 }
 
 const scrollToText = (text: string) => {

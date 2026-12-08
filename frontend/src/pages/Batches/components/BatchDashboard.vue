@@ -28,14 +28,8 @@
 							:options="courseListOptions"
 						>
 							<template #cell="{ column, row, value }">
-								<span
-									v-if="column.key === 'progress' && isProgressPending"
-									class="inline-block h-[0.7em] w-8 rounded-4 bg-surface-gray-2 align-middle motion-safe:animate-pulse"
-									aria-hidden="true"
-									data-testid="progress-skeleton"
-								/>
-								<span v-else-if="column.key === 'progress'">
-									{{ getProgress(row.course) }}%
+								<span v-if="column.key === 'progress'">
+									{{ Math.round(value || 0) }}%
 								</span>
 								<span v-else>{{ value }}</span>
 							</template>
@@ -74,7 +68,6 @@
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { computed, inject } from 'vue'
-import { createListResource } from 'frappe-ui'
 import Assessments from '@/pages/Batches/components/Assessments.vue'
 import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
@@ -92,25 +85,6 @@ const props = defineProps({
 		default: false,
 	},
 })
-
-const progressList = createListResource({
-	doctype: 'LMS Enrollment',
-	filters: {
-		member: user.data?.name,
-		course: ['in', props.batch.data?.courses?.map((c) => c.course)],
-	},
-	fields: ['course', 'progress', 'name'],
-	auto: true,
-})
-
-const isProgressPending = computed(
-	() => progressList.list.loading && !progressList.data
-)
-
-const getProgress = (course) => {
-	const progress = progressList.data?.find((p) => p.course === course)
-	return progress ? Math.round(progress.progress) : 0
-}
 
 const courseColumns = [
 	{

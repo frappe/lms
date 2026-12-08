@@ -170,31 +170,11 @@ describe('CourseReviews list rendering', () => {
 	})
 })
 
-describe('CourseReviews permission gate (#2538)', () => {
+// Learners hold no DocPerm on LMS Course Review; LMS methods read and save theirs.
+describe('CourseReviews visibility', () => {
 	const membership = { name: 'M1', member: 'a@b.c' }
 
-	it('renders nothing and skips the fetch without read on reviews', async () => {
-		const wrapper = mountReviews(
-			{ membership },
-			studentWith({ ...REVIEW_PERMS, read: 0, create: 0 })
-		)
-		await flushPromises()
-		expect(wrapper.find('article').exists()).toBe(false)
-		expect(wrapper.text()).not.toContain('Write a Review')
-		expect(lastReviewsResourceOpts?.auto).toBe(false)
-	})
-
-	it('hides "Write a Review" without create on reviews', async () => {
-		const wrapper = mountReviews(
-			{ membership },
-			studentWith({ ...REVIEW_PERMS, create: 0 })
-		)
-		await flushPromises()
-		expect(wrapper.findAll('article').length).toBeGreaterThan(0)
-		expect(wrapper.text()).not.toContain('Write a Review')
-	})
-
-	it('offers "Write a Review" to a member with create', async () => {
+	it('offers "Write a Review" to a member', async () => {
 		const wrapper = mountReviews({ membership })
 		await flushPromises()
 		expect(wrapper.text()).toContain('Write a Review')

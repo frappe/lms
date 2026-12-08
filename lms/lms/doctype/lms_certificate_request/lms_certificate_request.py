@@ -343,7 +343,7 @@ def is_request_staff(doc, user: str | None = None) -> bool:
 
 
 # v17: learners may book and read evaluations through REST again once user IDs are not emails.
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_upcoming_evaluations(courses: list | None = None, batch: str | None = None) -> list[dict]:
 	"""The caller's upcoming evaluations, in `courses` or `batch` when given. The
 	evaluator is named, not identified."""

@@ -60,7 +60,7 @@
 import {
 	Button,
 	call,
-	createDocumentResource,
+	createResource,
 	dialog,
 	toast,
 	usePageMeta,
@@ -264,10 +264,9 @@ const loading = computed<boolean>(
 )
 
 const submissionFor = (name: string) =>
-	createDocumentResource({
-		doctype: 'LMS Programming Exercise Submission',
-		name,
-		auto: false,
+	createResource({
+		url: 'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission',
+		params: { name },
 		onError: onSubmissionError,
 	})
 
@@ -291,12 +290,13 @@ const onSubmissionError = (error: FrappeResourceError) => {
 const submission = shallowRef(
 	props.submissionID === 'new' ? null : submissionFor(props.submissionID)
 )
-const submissionDoc = computed(() => submission.value?.doc ?? null)
+const submissionDoc = computed(() => submission.value?.data ?? null)
 
 // Viewing someone else's submission neither reads nor writes this viewer's draft.
 const ownsSubmission = computed<boolean>(
 	() =>
-		submissionID.value == 'new' || user.data?.name == submissionDoc.value?.owner
+		submissionID.value == 'new' ||
+		user.data?.name == submissionDoc.value?.member
 )
 
 const boilerplate = computed<string>(() =>
@@ -389,7 +389,7 @@ const checkIfUserIsPermitted = (doc: any = null) => {
 
 	if (!doc) return
 	if (
-		doc.owner != user.data?.name &&
+		doc.member != user.data?.name &&
 		!user.data?.is_instructor &&
 		!user.data?.is_moderator &&
 		!user.data?.is_evaluator

@@ -1,6 +1,6 @@
 <template>
 	<SubmissionsPage
-		:config="config"
+		:config="isStudent ? studentConfig : config"
 		:locked-filters="lockedFilters"
 		:can-delete="!isStudent"
 	>
@@ -143,5 +143,14 @@ const config: SubmissionsConfig = {
 			...row,
 			modified: serverTime(row.modified as string).fromNow(),
 		})),
+}
+
+// Learners hold no read on submissions; their own come from LMS methods.
+const SUBMISSION_API =
+	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
+const studentConfig: SubmissionsConfig = {
+	...config,
+	listUrl: `${SUBMISSION_API}.get_own_submissions`,
+	countUrl: `${SUBMISSION_API}.get_own_submission_count`,
 }
 </script>

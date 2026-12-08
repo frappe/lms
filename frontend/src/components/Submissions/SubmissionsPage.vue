@@ -155,6 +155,7 @@ const setFilter = (key: string, value: string): void => {
 }
 
 const submissions = createListResource({
+	url: props.config.listUrl,
 	doctype: props.config.doctype,
 	fields: props.config.fields,
 	orderBy: props.config.orderBy,
@@ -165,7 +166,7 @@ const submissions = createListResource({
 })
 
 const totalSubmissions = createResource({
-	url: 'frappe.client.get_count',
+	url: props.config.countUrl || 'frappe.client.get_count',
 	makeParams: () => ({
 		doctype: props.config.doctype,
 		filters: activeFilters(),

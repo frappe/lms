@@ -52,7 +52,7 @@ class LMSBatchFeedback(Document):
 
 
 # v17: learners may read and give feedback through REST again once user IDs are not emails.
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_own_feedback(batch: str) -> dict | None:
 	"""The caller's feedback on `batch`, ratings out of 1."""
 	return frappe.db.get_value(
@@ -64,7 +64,9 @@ def get_own_feedback(batch: str) -> dict | None:
 
 
 @frappe.whitelist(methods=["POST"])
-def submit_feedback(batch: str, feedback: str, content: float, instructors: float, value: float) -> str:
+def submit_feedback(
+	batch: str, content: float, instructors: float, value: float, feedback: str | None = None
+) -> str:
 	"""Record the caller's feedback on `batch`. validate requires a batch enrollment."""
 	doc = frappe.get_doc(
 		{

@@ -1810,25 +1810,8 @@ const shuffleArray = <T>(array: T[]): T[] => {
 }
 
 const attempts = createResource<QuizAttempt[]>({
-	url: 'frappe.client.get_list',
-	makeParams() {
-		return {
-			doctype: 'LMS Quiz Submission',
-			filters: {
-				member: user.data?.name,
-				quiz: quiz.data?.name,
-			},
-			fields: [
-				'name',
-				'creation',
-				'score',
-				'score_out_of',
-				'percentage',
-				'passing_percentage',
-			],
-			order_by: 'creation desc',
-		}
-	},
+	url: 'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts',
+	makeParams: () => ({ quiz: quiz.data?.name }),
 	transform(data: QuizAttempt[]) {
 		data.forEach((submission, index) => {
 			submission.creation = timeAgo(submission.creation)

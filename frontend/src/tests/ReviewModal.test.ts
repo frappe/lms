@@ -104,11 +104,11 @@ describe('ReviewModal submit', () => {
 		await wrapper.get('[data-testid="review"]').setValue('Great course')
 		await wrapper.get('[data-testid="action"]').trigger('click')
 
-		const doc = resourceConfigs['frappe.client.insert'].makeParams().doc
-		expect(doc.rating).toBe(1)
-		expect(doc.review).toBe('Great course')
-		expect(doc.course).toBe('C1')
-		expect(doc.doctype).toBe('LMS Course Review')
+		expect(resourceConfigs['lms.lms.doctype.lms_course_review.lms_course_review.save_review'].makeParams()).toEqual({
+			course: 'C1',
+			rating: 1,
+			review: 'Great course',
+		})
 		expect(wrapper.emitted('saved')).toHaveLength(1)
 	})
 
@@ -123,10 +123,10 @@ describe('ReviewModal submit', () => {
 		await wrapper.get('[data-testid="rating"]').setValue('4')
 		await wrapper.get('[data-testid="action"]').trigger('click')
 
-		expect(resourceConfigs['frappe.client.set_value'].makeParams()).toEqual({
-			doctype: 'LMS Course Review',
-			name: 'REV-1',
-			fieldname: { review: 'Good', rating: 0.8 },
+		expect(resourceConfigs['lms.lms.doctype.lms_course_review.lms_course_review.save_review'].makeParams()).toEqual({
+			course: 'C1',
+			review: 'Good',
+			rating: 0.8,
 		})
 		expect(wrapper.get('[data-testid="action"]').text()).toBe('Save')
 	})

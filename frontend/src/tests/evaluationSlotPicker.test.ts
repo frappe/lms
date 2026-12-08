@@ -168,10 +168,11 @@ describe('evaluation slot picker', () => {
 		await wrapper.find('.dialog-action').trigger('click')
 
 		expect(calls.value).toHaveLength(1)
-		expect(calls.value[0].method).toBe('frappe.client.insert')
-		expect(calls.value[0].args.doc).toMatchObject({
-			doctype: 'LMS Certificate Request',
-			batch_name: 'batch-1',
+		expect(calls.value[0].method).toBe(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.request_evaluation'
+		)
+		expect(calls.value[0].args).toEqual({
+			batch: 'batch-1',
 			course: COURSE,
 			date: '2026-08-03',
 			day: 'Monday',

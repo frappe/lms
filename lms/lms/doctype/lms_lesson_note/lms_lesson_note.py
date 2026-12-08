@@ -33,7 +33,7 @@ class LMSLessonNote(Document):
 
 
 # v17: learners may keep notes through REST again once user IDs are not emails.
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_notes(lesson: str) -> list[dict]:
 	"""The caller's notes and highlights on `lesson`."""
 	return frappe.get_all(
@@ -65,6 +65,7 @@ def save_note(
 
 @frappe.whitelist(methods=["POST"])
 def delete_note(name: str) -> None:
+	"""Delete one of the caller's notes."""
 	# nosemgrep: lms-unjustified-ignore-permissions - get_own_note checks the caller owns it
 	get_own_note(name).delete(ignore_permissions=True)
 

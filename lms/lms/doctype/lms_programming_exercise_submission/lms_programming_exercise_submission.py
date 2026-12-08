@@ -44,7 +44,7 @@ class LMSProgrammingExerciseSubmission(Document):
 
 
 # v17: learners may read their submissions through REST again once user IDs are not emails.
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_submission(name: str) -> dict:
 	"""A submission the caller may read: their own, or one they review."""
 	if not can_read("LMS Programming Exercise Submission", name):
@@ -62,7 +62,7 @@ def get_submission(name: str) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_own_submission(exercise: str) -> str | None:
 	"""The name of the caller's submission to `exercise`."""
 	return frappe.db.get_value(
@@ -70,7 +70,7 @@ def get_own_submission(exercise: str) -> str | None:
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_own_submissions(
 	filters: dict | None = None, limit_start: int = 0, limit_page_length: int = 24
 ) -> list[dict]:
@@ -85,8 +85,9 @@ def get_own_submissions(
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_own_submission_count(filters: dict | None = None) -> int:
+	"""The count get_own_submissions pages through."""
 	return frappe.db.count("LMS Programming Exercise Submission", own_filters(filters))
 
 

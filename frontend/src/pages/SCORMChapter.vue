@@ -63,14 +63,7 @@ import {
 	toast,
 	usePageMeta,
 } from 'frappe-ui'
-import {
-	computed,
-	inject,
-	onBeforeMount,
-	onBeforeUnmount,
-	ref,
-	watch,
-} from 'vue'
+import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
@@ -82,7 +75,6 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 const router = useRouter()
 const { brand } = sessionStore()
 const sidebarStore = useSidebar()
-const user = inject('$user')
 const isSuccessfullyCompleted = ref(false)
 
 // If courseRestartOnFailure is true, student has to restart the whole course if failed.
@@ -213,20 +205,10 @@ const goToCurrentLesson = () => {
 	})
 }
 
-// An insert and nothing else, the shape Lesson.vue enrols with. A list resource read no
-// row here — get_scorm_playback says who may play — and frappe-ui refetches it on
-// insert.onSuccess, so enrolling issued an unfiltered LMS Enrollment read on the way out.
+// The shape Lesson.vue enrols with; get_scorm_playback says who may play.
 const enrollment = createResource({
-	url: 'frappe.client.insert',
-	makeParams() {
-		return {
-			doc: {
-				doctype: 'LMS Enrollment',
-				course: props.courseName,
-				member: user.data?.name,
-			},
-		}
-	},
+	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course',
+	makeParams: () => ({ course: props.courseName }),
 })
 
 let saveTimeout = null

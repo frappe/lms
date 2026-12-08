@@ -188,12 +188,8 @@ function enrollStudent() {
 	const courseName = props.course.data?.name
 	if (!courseName) return
 	enrolling.value = true
-	call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Enrollment',
-			course: courseName,
-			member: user.data.name,
-		},
+	call('lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course', {
+		course: courseName,
 	})
 		.then(() => {
 			if (left) return

@@ -59,28 +59,13 @@ watch(
 
 const fields = () => ({ review: review.review, rating: review.rating / 5 })
 
-const createReview = createResource({
-	url: 'frappe.client.insert',
-	makeParams: () => ({
-		doc: {
-			doctype: 'LMS Course Review',
-			course: props.courseName,
-			...fields(),
-		},
-	}),
-})
-
-const updateReview = createResource({
-	url: 'frappe.client.set_value',
-	makeParams: () => ({
-		doctype: 'LMS Course Review',
-		name: props.ownReview?.name,
-		fieldname: fields(),
-	}),
+const saveReview = createResource({
+	url: 'lms.lms.doctype.lms_course_review.lms_course_review.save_review',
+	makeParams: () => ({ course: props.courseName, ...fields() }),
 })
 
 function submitReview(close: () => void) {
-	return submitResource(props.ownReview ? updateReview : createReview, review, {
+	return submitResource(saveReview, review, {
 		validate() {
 			if (!review.rating) {
 				return __('Please enter a rating.')

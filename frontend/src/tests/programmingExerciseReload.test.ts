@@ -22,8 +22,8 @@ vi.mock('frappe-ui', () => ({
 				h('button', slots.default?.()),
 	}),
 	call: (...args: unknown[]) => call(...args),
-	createDocumentResource: ({ name }: { name: string }) =>
-		reactive({ doc: null, reload: () => loadedSubmissions.push(name) }),
+	createResource: ({ params }: { params: { name: string } }) =>
+		reactive({ data: null, reload: () => loadedSubmissions.push(params.name) }),
 	Skeleton: defineComponent({ render: () => h('div') }),
 	toast: { error: vi.fn(), success: vi.fn() },
 	usePageMeta: vi.fn(),

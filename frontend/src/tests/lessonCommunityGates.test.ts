@@ -1,5 +1,6 @@
-// Lesson.vue gates its Notes tab, inline notes menu and Community tab on the
-// session user's doctype permissions, so a role stripped of them sees nothing.
+// Lesson.vue gates its Community tab on the session user's doctype permissions,
+// so a role stripped of them sees nothing. Notes follow the enrolment alone:
+// learners keep them through LMS methods, not DocPerms.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
@@ -164,7 +165,6 @@ const studentWith = (
 })
 
 const everything = {
-	'LMS Lesson Note': ALL,
 	'Discussion Topic': ALL,
 	'Discussion Reply': ALL,
 }
@@ -233,20 +233,11 @@ describe('lesson community tabs follow doctype permissions (#2538)', () => {
 		expect(rendered('Discussions')).toBe(false)
 	})
 
-	it('drops notes and the inline menu without LMS Lesson Note perms', async () => {
-		await openLesson({ ...everything, 'LMS Lesson Note': NONE })
-		const tabs = (wrapper!.vm as any).tabs.map((t: any) => t.value)
-		expect(tabs).toEqual(['Community'])
-		expect(rendered('Notes')).toBe(false)
-		expect(rendered('InlineLessonMenu')).toBe(false)
-		expect(rendered('Discussions')).toBe(true)
-	})
-
-	it('renders no community section when every doctype is denied', async () => {
+	it('keeps notes for an enrolled learner when every doctype is denied', async () => {
 		await openLesson({})
-		expect(rendered('Notes')).toBe(false)
+		expect(rendered('Notes')).toBe(true)
+		expect(rendered('InlineLessonMenu')).toBe(true)
 		expect(rendered('Discussions')).toBe(false)
-		expect(rendered('InlineLessonMenu')).toBe(false)
 		expect(rendered('TabButtons')).toBe(false)
 	})
 

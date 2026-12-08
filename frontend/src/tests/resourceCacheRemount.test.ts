@@ -34,7 +34,7 @@ describe('resources that write component state declare no cache', () => {
 			'components/Modals/VideoStatistics.vue',
 			"doctype: 'LMS Video Watch Duration'",
 		],
-		['pages/Lesson.vue', "doctype: 'LMS Lesson Note'"],
+		['pages/Lesson.vue', "lms_lesson_note.get_notes'"],
 		['pages/Forms/ProgramForm.vue', "doctype: 'LMS Program Course'"],
 	]
 

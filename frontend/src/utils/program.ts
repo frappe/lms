@@ -98,19 +98,15 @@ export class Program {
 				this.mountSubmission(exercise, 'new')
 				return
 			}
-			call<{ name?: string } | null>('frappe.client.get_value', {
-				doctype: 'LMS Programming Exercise Submission',
-				filters: {
-					exercise: exercise,
-					member: userResource.data.name,
-				},
-				fieldname: ['name'],
-			})
+			call<string | null>(
+				'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission',
+				{ exercise }
+			)
 				.catch(() => null)
-				.then((data) => {
+				.then((name) => {
 					// The block can be destroyed before the lookup answers.
 					if (this.destroyed) return
-					this.mountSubmission(exercise, data?.name || 'new')
+					this.mountSubmission(exercise, name || 'new')
 				})
 			return
 		}

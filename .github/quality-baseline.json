@@ -446,7 +446,6 @@
  "whitelist-methods:lms/lms/api.py:get_admin_live_classes": 1,
  "whitelist-methods:lms/lms/api.py:get_all_users": 1,
  "whitelist-methods:lms/lms/api.py:get_announcements": 1,
- "whitelist-methods:lms/lms/api.py:get_application_users": 1,
  "whitelist-methods:lms/lms/api.py:get_assessment_authors": 1,
  "whitelist-methods:lms/lms/api.py:get_branding": 1,
  "whitelist-methods:lms/lms/api.py:get_bulk_enrollment_preview": 1,

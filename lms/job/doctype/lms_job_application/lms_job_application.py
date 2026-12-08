@@ -111,12 +111,13 @@ def apply(job: str, resume: str) -> str:
 	return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def has_applied(job: str) -> bool:
+	"""Whether the caller applied to `job`."""
 	return bool(frappe.db.exists("LMS Job Application", {"job": job, "user": frappe.session.user}))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_applications(job: str, search: str | None = None, page_length: int = 24) -> dict:
 	"""The first `page_length` applications to a job the caller posted, newest first,
 	applicants by name, and the total. `search` matches the applicant's name or username."""
@@ -150,7 +151,7 @@ def get_applications(job: str, search: str | None = None, page_length: int = 24)
 	return {"applications": rows, "total": total}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def download_resume(application: str) -> None:
 	"""Send the job's poster an applicant's resume, a file only the applicant may read."""
 	doc = frappe.get_doc("LMS Job Application", application)

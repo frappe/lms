@@ -5,11 +5,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 
-const { call, setValue, routerPush, currentRoute, documentCache } = vi.hoisted(
+const { call, routerPush, currentRoute, documentCache } = vi.hoisted(
 	() => ({
 		documentCache: new Map<string, unknown>(),
 		call: vi.fn(),
-		setValue: vi.fn(),
 		routerPush: vi.fn(),
 		currentRoute: { value: { name: 'AssignmentSubmission', query: {} } },
 	})
@@ -56,31 +55,30 @@ vi.mock('frappe-ui', () => {
 		KeyboardShortcut: passthrough('span'),
 		call: (...args: unknown[]) => call(...args),
 		toast: { error: vi.fn(), success: vi.fn() },
-		createResource: () =>
-			reactive({
-				data: { title: 'Portfolio', type: 'URL', question: '<p>Link.</p>' },
-				loading: false,
-				reload: vi.fn(),
-			}),
-		// Cached by name, as frappe-ui's documentResource.js does.
-		createDocumentResource: (options: { name: string }) => {
-			if (documentCache.has(options.name))
-				return documentCache.get(options.name)
+		// get_submission answers for one name; anything else is the assignment.
+		createResource: (options: { url: string; params?: { name: string } }) => {
+			if (!options.url.endsWith('.get_submission'))
+				return reactive({
+					data: { title: 'Portfolio', type: 'URL', question: '<p>Link.</p>' },
+					loading: false,
+					reload: vi.fn(),
+				})
+			const name = options.params!.name
+			if (documentCache.has(name)) return documentCache.get(name)
 			const resource = reactive({
-				name: options.name,
-				doc: null as Record<string, unknown> | null,
+				name,
+				data: null as Record<string, unknown> | null,
 				reload: () => {},
-				setValue: { submit: setValue },
 			})
 			resource.reload = () => {
-				resource.doc = {
+				resource.data = {
 					name: resource.name,
-					owner: 'learner@example.com',
+					member: 'learner@example.com',
 					status: 'Not Graded',
 					answer: 'https://example.com/one',
 				}
 			}
-			documentCache.set(options.name, resource)
+			documentCache.set(name, resource)
 			return resource
 		},
 	}
@@ -129,24 +127,25 @@ const save = async (wrapper: Awaited<ReturnType<typeof mountAssignment>>) => {
 beforeEach(() => {
 	documentCache.clear()
 	call.mockReset()
-	call.mockResolvedValue({ name: 'SUB-1' })
-	setValue.mockReset()
+	call.mockResolvedValue('SUB-1')
 	routerPush.mockReset()
 })
 
 describe('the assignment mounted inline in a lesson', () => {
-	it('updates the submission on the second save instead of inserting another', async () => {
+	it("saves the learner's answer through LMS both times, never over REST", async () => {
 		const wrapper = await mountAssignment({ embedded: true })
 		await wrapper.get('[data-testid="control"]').setValue('https://a.dev')
 
 		await save(wrapper)
 		await save(wrapper)
 
-		const inserts = call.mock.calls.filter(
-			([method]) => method === 'frappe.client.insert'
+		const methods = call.mock.calls.map(([method]) => method)
+		expect(
+			methods.filter((method) => method.endsWith('.save_own_submission'))
+		).toHaveLength(2)
+		expect(methods.some((method) => method.startsWith('frappe.client'))).toBe(
+			false
 		)
-		expect(inserts).toHaveLength(1)
-		expect(setValue).toHaveBeenCalledTimes(1)
 	})
 
 	// Guards unsaved cards sharing frappe-ui's cached 'new' resource, so saving

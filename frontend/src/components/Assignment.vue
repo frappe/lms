@@ -187,7 +187,7 @@
 							v-if="
 								currentSubmission != 'new' &&
 								!['Pass', 'Fail'].includes(submissionDoc?.status ?? '') &&
-								submissionDoc?.owner == user.data?.name
+								submissionDoc?.member == user.data?.name
 							"
 							class="flex items-start gap-x-2"
 						>
@@ -209,7 +209,7 @@
 
 						<div
 							v-if="
-								user.data?.name == submissionDoc?.owner &&
+								user.data?.name == submissionDoc?.member &&
 								submissionDoc?.comments
 							"
 							class="space-y-2 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3"
@@ -303,7 +303,6 @@ import {
 	Button,
 	call,
 	createResource,
-	createDocumentResource,
 	ErrorMessage,
 	FileUploader,
 	FormControl,
@@ -345,7 +344,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 
 interface SubmissionDoc {
 	name: string
-	owner: string
+	member: string
 	member_name?: string
 	status: SubmissionStatus
 	answer?: string | null
@@ -353,13 +352,14 @@ interface SubmissionDoc {
 	comments?: string | null
 }
 
-interface NewSubmission {
-	doctype: 'LMS Assignment Submission'
+interface OwnAnswer {
 	assignment: string
-	member?: string
 	answer?: string | null
 	assignment_attachment?: string | null
 }
+
+const SUBMISSION_API =
+	'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission'
 
 const answer = ref<string | null>(null)
 const attachment = ref<string | null>(null)
@@ -418,10 +418,9 @@ const assignment = createResource<AssignmentDetails>({
 })
 
 const submissionFor = (name: string) =>
-	createDocumentResource<SubmissionDoc>({
-		doctype: 'LMS Assignment Submission',
-		name,
-		auto: false,
+	createResource<SubmissionDoc>({
+		url: `${SUBMISSION_API}.get_submission`,
+		params: { name },
 	})
 
 // frappe-ui caches document resources per name, so every card holding 'new'
@@ -429,7 +428,7 @@ const submissionFor = (name: string) =>
 const submissionResource = shallowRef(
 	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
 )
-const submissionDoc = computed(() => submissionResource.value?.doc ?? null)
+const submissionDoc = computed(() => submissionResource.value?.data ?? null)
 
 const loadError = computed(
 	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)
@@ -463,11 +462,9 @@ const submitAssignment = () => {
 	}
 }
 
-const prepareSubmissionDoc = (): NewSubmission => {
-	const doc: NewSubmission = {
-		doctype: 'LMS Assignment Submission',
+const prepareSubmissionDoc = (): OwnAnswer => {
+	const doc: OwnAnswer = {
 		assignment: props.assignmentID,
-		member: user.data?.name,
 	}
 	if (!showUploader()) {
 		doc.answer = answer.value
@@ -486,25 +483,23 @@ const addNewSubmission = () => {
 		isSubmitting.value = false
 		return
 	}
-	call<{ name: string }>('frappe.client.insert', {
-		doc: doc,
-	})
-		.then((data) => {
+	call<string>(`${SUBMISSION_API}.save_own_submission`, doc)
+		.then((name) => {
 			toast.success(__('Assignment submitted successfully'))
-			currentSubmission.value = data.name
+			currentSubmission.value = name
 			if (!props.embedded) {
 				router.push({
 					name: 'AssignmentSubmission',
 					params: {
 						assignmentID: props.assignmentID,
-						submissionName: data.name,
+						submissionName: name,
 					},
 					query: { fromLesson: router.currentRoute.value.query.fromLesson },
 				})
 			}
 			markLessonProgress()
 			isDirty.value = false
-			submissionResource.value = submissionFor(data.name)
+			submissionResource.value = submissionFor(name)
 			submissionResource.value.reload()
 		})
 		.catch((err: FrappeResourceError) => {
@@ -516,33 +511,43 @@ const addNewSubmission = () => {
 		})
 }
 
-const updateSubmission = () => {
-	const evaluator =
-		submissionDoc.value && submissionDoc.value.owner != user.data?.name
-			? user.data?.name
-			: null
-
-	submissionResource.value?.setValue.submit(
-		{
-			...submissionDoc.value,
-			evaluator: evaluator,
+// The learner edits their answer through LMS; staff grade over REST.
+const saveChanges = (): Promise<unknown> => {
+	const ownAnswer = submissionDoc.value?.member == user.data?.name
+	if (ownAnswer) {
+		return call(`${SUBMISSION_API}.save_own_submission`, {
+			assignment: props.assignmentID,
+			answer: answer.value,
+			assignment_attachment: attachment.value,
+		})
+	}
+	return call('frappe.client.set_value', {
+		doctype: 'LMS Assignment Submission',
+		name: currentSubmission.value,
+		fieldname: {
+			status: submissionDoc.value?.status,
+			evaluator: user.data?.name,
 			comments: comments.value,
 			answer: answer.value,
 			assignment_attachment: attachment.value,
 		},
-		{
-			onSuccess() {
-				isDirty.value = false
-				isSubmitting.value = false
-				toast.success(__('Changes saved successfully'))
-			},
-			onError(err: FrappeResourceError) {
-				isSubmitting.value = false
-				toast.error(err.messages?.[0] || err.message)
-				console.error(err)
-			},
-		}
-	)
+	})
+}
+
+const updateSubmission = () => {
+	saveChanges()
+		.then(() => {
+			isDirty.value = false
+			toast.success(__('Changes saved successfully'))
+			submissionResource.value?.reload()
+		})
+		.catch((err: FrappeResourceError) => {
+			toast.error(err.messages?.[0] || err.message)
+			console.error(err)
+		})
+		.finally(() => {
+			isSubmitting.value = false
+		})
 }
 
 const saveSubmission = (file: { file_url: string }): void => {
@@ -598,7 +603,7 @@ const canModifyAssignment = computed(() => {
 	if (currentSubmission.value == 'new') {
 		return true
 	} else if (
-		submissionDoc.value?.owner == user.data?.name &&
+		submissionDoc.value?.member == user.data?.name &&
 		submissionDoc.value?.status == 'Not Graded'
 	) {
 		return true

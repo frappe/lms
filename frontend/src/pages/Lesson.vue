@@ -533,7 +533,6 @@ import { completesByItsWork } from '@/utils/lessonKind'
 import {
 	Button,
 	call,
-	createListResource,
 	createResource,
 	TabButtons,
 	Tooltip,
@@ -596,10 +595,7 @@ import { keepSelectAllInField } from '@/utils/selectAllInField'
 import { textDirection } from '@/utils/textDirection'
 import { getLmsRoute } from '@/utils/basePath'
 import { redirectToLogin } from '@/utils/login'
-import {
-	canReadDiscussions,
-	hasDoctypePermission,
-} from '@/utils/doctypePermissions'
+import { canReadDiscussions } from '@/utils/doctypePermissions'
 import {
 	provideStudentView,
 	studentViewMode,
@@ -716,15 +712,9 @@ const showDiscussions = computed(
 // A lesson of an AI course fills the page with its conversation or exercise: no notes under it.
 const canReadNotes = computed(
 	() =>
-		!completesByItsWork(lesson.data?.icon) &&
-		Boolean(lesson.data?.membership) &&
-		hasDoctypePermission(user, 'LMS Lesson Note')
+		!completesByItsWork(lesson.data?.icon) && Boolean(lesson.data?.membership)
 )
-const canCreateNotes = computed(
-	() =>
-		Boolean(lesson.data?.membership) &&
-		hasDoctypePermission(user, 'LMS Lesson Note', 'create')
-)
+const canCreateNotes = computed(() => Boolean(lesson.data?.membership))
 const editor = ref<EditorJS | null>(null)
 const instructorEditor = ref<EditorJS | null>(null)
 const lessonProgress = ref(0)
@@ -1017,15 +1007,9 @@ const progress = createResource({
 	},
 })
 
-const notes = createListResource({
-	doctype: 'LMS Lesson Note',
-	filters: {
-		lesson: lesson.data?.name,
-		member: user.data?.name,
-	},
-	fields: ['name', 'color', 'highlighted_text', 'note'],
-	// Every highlight, not the default page of 20.
-	pageLength: 10000,
+const notes = createResource({
+	url: 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes',
+	makeParams: () => ({ lesson: lesson.data?.name }),
 	onSuccess(data: Note[]) {
 		data.forEach((note) => {
 			setTimeout(() => {
@@ -1701,16 +1685,8 @@ const allowInstructorContent = () => {
 }
 
 const enrollment = createResource({
-	url: 'frappe.client.insert',
-	makeParams() {
-		return {
-			doc: {
-				doctype: 'LMS Enrollment',
-				course: props.courseName,
-				member: user.data?.name,
-			},
-		}
-	},
+	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course',
+	makeParams: () => ({ course: props.courseName }),
 })
 
 const enrollStudent = () => {
@@ -1790,12 +1766,6 @@ const scrollDiscussionsIntoView = () => {
 
 const updateNotes = () => {
 	if (!user.data || !canReadNotes.value) return
-	notes.update({
-		filters: {
-			lesson: lesson.data?.name,
-			member: user.data?.name,
-		},
-	})
 	notes.reload()
 }
 

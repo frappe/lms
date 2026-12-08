@@ -28,7 +28,7 @@ window.matchMedia ??= (() => ({
 vi.mock('frappe-ui', () => ({
 	call: (method: string, args: any) => {
 		calls.value.push({ method, args })
-		return Promise.resolve({ name: 'SUB-0001' })
+		return Promise.resolve('SUB-0001')
 	},
 	toast: {},
 }))

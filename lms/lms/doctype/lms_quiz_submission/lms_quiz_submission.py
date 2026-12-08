@@ -188,7 +188,7 @@ class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 
 
 # v17: learners may list their attempts through REST again once user IDs are not emails.
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
 def get_own_attempts(quiz: str) -> list[dict]:
 	"""The caller's attempts at `quiz`, newest first."""
 	return frappe.get_all(

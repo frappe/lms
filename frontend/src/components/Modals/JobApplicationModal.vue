@@ -70,13 +70,12 @@
 </template>
 <script setup>
 import { Dialog, FileUploader, Button, createResource, toast } from 'frappe-ui'
-import { ref, inject } from 'vue'
+import { ref } from 'vue'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 
 const resume = ref(null)
 const show = defineModel()
-const user = inject('$user')
 const application = defineModel('application')
 
 const props = defineProps({
@@ -94,17 +93,8 @@ const validateFile = (file) => {
 }
 
 const jobApplication = createResource({
-	url: 'frappe.client.insert',
-	makeParams(values) {
-		return {
-			doc: {
-				doctype: 'LMS Job Application',
-				user: user.data?.name,
-				resume: resume.value?.file_url,
-				job: props.job,
-			},
-		}
-	},
+	url: 'lms.job.doctype.lms_job_application.lms_job_application.apply',
+	makeParams: () => ({ job: props.job, resume: resume.value?.file_url }),
 })
 
 const submitResume = (close) =>

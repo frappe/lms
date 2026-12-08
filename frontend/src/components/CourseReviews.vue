@@ -1,8 +1,6 @@
 <template>
 	<section
-		v-if="
-			canReadReviews && (reviews.data?.length || membership || isReviewsPending)
-		"
+		v-if="reviews.data?.length || membership || isReviewsPending"
 		class="space-y-6"
 	>
 		<div class="flex items-center justify-between gap-3">
@@ -10,7 +8,7 @@
 				{{ __('Reviews') }}
 			</h2>
 			<Button
-				v-if="membership && !ownReview && canCreateReview"
+				v-if="membership && !ownReview"
 				iconLeft="lucide-star"
 				data-testid="write-review"
 				@click="showReviewModal = true"
@@ -137,7 +135,6 @@ import { computed, inject, reactive, ref, watch } from 'vue'
 import CourseReviewSummary from '@/components/CourseReviewSummary.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { starBucket } from '@/utils/reviews'
-import { hasDoctypePermission, hasLmsRole } from '@/utils/doctypePermissions'
 import ReviewModal from '@/components/Modals/ReviewModal.vue'
 import type dayjsType from 'dayjs'
 import type {
@@ -145,10 +142,8 @@ import type {
 	Membership,
 	OwnCourseReview,
 	Resource,
-	SessionUser,
 } from '@/types'
 
-const user = inject<SessionUser>('$user')!
 const dayjs = inject<typeof dayjsType>('$dayjs')!
 
 const PREVIEW_LIMIT = 4
@@ -159,32 +154,15 @@ const props = defineProps<{
 	membership?: Membership | null
 }>()
 
-// Guests, and anyone without an LMS role, get the public list get_reviews serves
-// when the site allows guest access. An LMS role is gated on its LMS Course
-// Review DocPerms, so a site can turn reviews off for students.
-const canReadReviews = computed(
-	() => !hasLmsRole(user) || hasDoctypePermission(user, 'LMS Course Review')
-)
-const canCreateReview = computed(() =>
-	hasDoctypePermission(user, 'LMS Course Review', 'create')
-)
-
-// Only the signed-in member's own row comes back: students read and write
-// reviews `if_owner`.
 const ownReviewResource = createResource({
-	url: 'frappe.client.get_list',
+	url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
 	cache: ['own_course_review', props.courseName, props.membership?.member],
-	params: {
-		doctype: 'LMS Course Review',
-		filters: { course: props.courseName, owner: props.membership?.member },
-		fields: ['name', 'rating', 'review'],
-		limit_page_length: 1,
-	},
-	auto: Boolean(props.membership?.member && canReadReviews.value),
-}) as Resource<OwnCourseReview[] | null>
+	params: { course: props.courseName },
+	auto: Boolean(props.membership?.member),
+}) as Resource<OwnCourseReview | null>
 
 const ownReview = computed<OwnCourseReview | null>(
-	() => ownReviewResource.data?.[0] || null
+	() => ownReviewResource.data || null
 )
 
 const reviews = createResource({
@@ -193,7 +171,7 @@ const reviews = createResource({
 	makeParams() {
 		return { course: props.courseName }
 	},
-	auto: Boolean(props.courseName && canReadReviews.value),
+	auto: Boolean(props.courseName),
 }) as Resource<CourseReviewInfo[] | null>
 
 const isReviewsPending = computed(() => reviews.loading && !reviews.data)
@@ -201,7 +179,7 @@ const isReviewsPending = computed(() => reviews.loading && !reviews.data)
 watch(
 	() => props.courseName,
 	() => {
-		if (props.courseName && canReadReviews.value) reviews.reload()
+		if (props.courseName) reviews.reload()
 	}
 )
 

@@ -47,4 +47,7 @@ export interface SubmissionsConfig {
 	emptyTitle?: string
 	emptyDescription?: string
 	transform?: (rows: ListRow[]) => ListRow[]
+	/** Methods that answer like frappe.client.get_list and get_count, for learners. */
+	listUrl?: string
+	countUrl?: string
 }

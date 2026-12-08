@@ -98,7 +98,6 @@ import { computed, ref, watch, inject } from 'vue'
 import { formatTime } from '@/utils'
 
 const dayjs = inject('$dayjs')
-const user = inject('$user')
 const show = defineModel()
 const evaluations = defineModel('reloadEvals')
 
@@ -124,7 +123,6 @@ const evaluation = ref({
 	end_time: '',
 	day: '',
 	batch: props.batch,
-	member: user.data.name,
 })
 
 function submitEvaluation(close) {
@@ -134,13 +132,11 @@ function submitEvaluation(close) {
 		})
 		return
 	}
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Certificate Request',
-			batch_name: evaluation.value.batch,
-			...evaluation.value,
-		},
-	})
+	const { course, date, start_time, end_time, day, batch } = evaluation.value
+	return call(
+		'lms.lms.doctype.lms_certificate_request.lms_certificate_request.request_evaluation',
+		{ course, date, start_time, end_time, day, batch }
+	)
 		.then(() => {
 			evaluations.value.reload()
 			close()

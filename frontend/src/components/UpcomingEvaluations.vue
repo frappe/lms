@@ -124,8 +124,8 @@ import { formatTimezone } from '@/utils/timezone'
 import {
 	Alert,
 	Button,
-	createListResource,
 	call,
+	createResource,
 	dialog,
 	Dropdown,
 	toast,
@@ -134,7 +134,6 @@ import EvaluationModal from '@/components/Modals/EvaluationModal.vue'
 import { openExternal } from '@/utils/openExternal'
 
 const dayjs = inject('$dayjs')
-const user = inject('$user')
 const showEvalModal = ref(false)
 
 const props = defineProps({
@@ -161,29 +160,12 @@ const props = defineProps({
 	},
 })
 
-const upcoming_evals = createListResource({
-	doctype: 'LMS Certificate Request',
-	filters: {
-		course: props.courses?.length
-			? ['in', props.courses.map((course) => course.course)]
-			: undefined,
-		batch_name: props.batch || undefined,
-		status: 'Upcoming',
-		member: user?.data?.name,
-		date: ['>=', dayjs().format('YYYY-MM-DD')],
-	},
-	fields: [
-		'name',
-		'date',
-		'start_time',
-		'timezone',
-		'evaluator_name',
-		'course_title',
-		'member',
-		'member_name',
-		'google_meet_link',
-	],
-	orderBy: 'date asc, start_time asc, name asc',
+const upcoming_evals = createResource({
+	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations',
+	makeParams: () => ({
+		courses: props.courses?.map((course) => course.course),
+		batch: props.batch || undefined,
+	}),
 	auto: true,
 })
 

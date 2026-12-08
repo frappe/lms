@@ -8,7 +8,7 @@ import { defineComponent, h, reactive } from 'vue'
 const state = vi.hoisted(() => ({
 	assignment: null as Record<string, unknown> | null,
 	loading: false,
-	submission: null as { doc: Record<string, unknown> | null } | null,
+	submission: null as { data: Record<string, unknown> | null } | null,
 }))
 
 vi.mock('frappe-ui', () => {
@@ -60,17 +60,17 @@ vi.mock('frappe-ui', () => {
 		KeyboardShortcut: passthrough('span'),
 		call: vi.fn(),
 		toast: { error: vi.fn(), success: vi.fn() },
-		createResource: () =>
-			reactive({
-				data: state.assignment,
-				loading: state.loading,
-				reload: vi.fn(),
-			}),
-		createDocumentResource: () => {
+		// get_submission answers for the submission; anything else is the assignment.
+		createResource: (options: { url: string }) => {
+			if (!options.url.endsWith('.get_submission'))
+				return reactive({
+					data: state.assignment,
+					loading: state.loading,
+					reload: vi.fn(),
+				})
 			const resource = reactive({
-				doc: null as Record<string, unknown> | null,
+				data: null as Record<string, unknown> | null,
 				reload: vi.fn(),
-				setValue: { submit: vi.fn() },
 			})
 			state.submission = resource
 			return resource
@@ -125,7 +125,7 @@ const mountAssignment = async (
 			mocks: { __: translate },
 		},
 	})
-	if (submission && state.submission) state.submission.doc = submission
+	if (submission && state.submission) state.submission.data = submission
 	await flushPromises()
 	return wrapper
 }
@@ -137,7 +137,7 @@ const ended = {
 
 const learnerSubmission = (fields: Record<string, unknown>) => ({
 	name: 'SUB-1',
-	owner: learner.name,
+	member: learner.name,
 	status: 'Not Graded',
 	...fields,
 })

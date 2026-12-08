@@ -34,7 +34,7 @@ vi.mock('frappe-ui', async () => {
 				const transformed = options.transform?.(raw)
 				resource.data = transformed == null ? raw : transformed
 				options.onSuccess?.(raw)
-			} else if (options.url === 'frappe.client.get_list') {
+			} else if (options.url.endsWith('.get_own_attempts')) {
 				// null leaves the request in flight.
 				if (resourceState.attemptsFail) resource.error = new Error('failed')
 				else resource.data = structuredClone(resourceState.attempts)

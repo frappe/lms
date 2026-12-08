@@ -44,26 +44,27 @@ vi.mock('frappe-ui', () => ({
 				h('button', slots.default?.()),
 	}),
 	call: (...args: unknown[]) => call(...args),
-	// reload() lands the saved row, owned by the learner, as the server would.
-	// Cached by name, as frappe-ui's documentResource.js does.
-	createDocumentResource: (options: { name: string }) => {
-		if (documentCache.has(options.name)) return documentCache.get(options.name)
+	// reload() lands the saved row, filed by the learner, as get_submission would.
+	// Kept by name so a test can reach the resource a block made.
+	createResource: (options: { params: { name: string } }) => {
+		const name = options.params.name
+		if (documentCache.has(name)) return documentCache.get(name)
 		const resource = reactive({
-			doc: null as Record<string, unknown> | null,
-			name: options.name,
+			data: null as Record<string, unknown> | null,
+			name,
 			reload: () => {},
 		})
 		resource.reload = () => {
-			resource.doc = {
+			resource.data = {
 				name: resource.name,
-				owner: 'learner@example.com',
+				member: 'learner@example.com',
 				status: 'Passed',
 				code: 'print(1)',
 				test_cases: saved.rows,
 				...saved.doc,
 			}
 		}
-		documentCache.set(options.name, resource)
+		documentCache.set(name, resource)
 		return resource
 	},
 	Skeleton: defineComponent({ render: () => h('div') }),

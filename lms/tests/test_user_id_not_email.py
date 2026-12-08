@@ -181,7 +181,7 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 		self.assertEqual(save_review(self.course, 1, "Great"), get_own_review(self.course).name)
 		self.assertEqual(get_own_review(self.course).review, "Great")
 
-		submit_feedback(self.batch, "Useful", 1, 0.8, 0.6)
+		submit_feedback(self.batch, 1, 0.8, 0.6, "Useful")
 		self.assertEqual(get_own_feedback(self.batch).feedback, "Useful")
 
 		date = frappe.utils.add_days(frappe.utils.getdate(), 1)

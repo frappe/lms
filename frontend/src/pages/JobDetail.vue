@@ -33,13 +33,13 @@
 						@click="redirectToWebsite(job.data?.company_website)"
 					/>
 					<div
-						v-if="!jobApplication.data && !jobApplication.error"
+						v-if="!jobApplication.fetched && !jobApplication.error"
 						class="h-7 w-7 rounded-4 bg-surface-gray-2 motion-safe:animate-pulse sm:w-20"
 						aria-hidden="true"
 						data-testid="apply-skeleton"
 					/>
 					<HeaderButton
-						v-else-if="!jobApplication.data?.length"
+						v-else-if="!jobApplication.data"
 						:label="__('Apply')"
 						icon="lucide-send-horizonal"
 						variant="solid"
@@ -193,16 +193,8 @@ useFlowChanges({
 })
 
 const jobApplication = createResource({
-	url: 'frappe.client.get_list',
-	makeParams() {
-		return {
-			doctype: 'LMS Job Application',
-			filters: {
-				job: job.data?.name,
-				user: user.data?.name,
-			},
-		}
-	},
+	url: 'lms.job.doctype.lms_job_application.lms_job_application.has_applied',
+	makeParams: () => ({ job: job.data?.name }),
 })
 
 const isPending = computed(() => job.loading && !job.data)

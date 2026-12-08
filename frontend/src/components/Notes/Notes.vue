@@ -18,16 +18,15 @@
 </template>
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
-import { inject, ref, onMounted, useId, watch } from 'vue'
+import { ref, onMounted, useId, watch } from 'vue'
 import type { Note, Notes } from '@/types'
-import type { FrappeResourceError } from 'frappe-ui'
+import { call } from 'frappe-ui'
 import { blockQuotesClick } from '@/utils/'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 
 const notesLabelId = useId()
 const note = ref<string | null>(null)
 const currentNoteName = ref<string | null>(null)
-const user = inject<any>('$user')
 const notes = defineModel<Notes>('notes')
 const emit = defineEmits<{
 	(e: 'updateNotes'): void
@@ -36,6 +35,8 @@ const emit = defineEmits<{
 const props = defineProps<{
 	lesson: string
 }>()
+
+const SAVE_NOTE = 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.save_note'
 
 onMounted(() => {
 	updateCurrentNote()
@@ -98,45 +99,27 @@ const finishCreate = () => {
 
 const createNote = () => {
 	creating.value = true
-	notes.value?.insert.submit(
-		{
-			lesson: props.lesson,
-			member: user?.data?.name,
-			note: note.value,
-			color: 'Yellow',
-			name: '',
-		},
-		{
-			onSuccess(data: Note) {
-				currentNoteName.value = data.name || null
-				emit('updateNotes')
-				finishCreate()
-			},
-			onError(err: FrappeResourceError) {
-				console.error('Error creating note:', err)
-				finishCreate()
-			},
-		}
-	)
+	call<Note>(SAVE_NOTE, {
+		lesson: props.lesson,
+		note: note.value,
+		color: 'Yellow',
+	})
+		.then((data) => {
+			currentNoteName.value = data.name || null
+			emit('updateNotes')
+		})
+		.catch((err) => console.error('Error creating note:', err))
+		.finally(finishCreate)
 }
 
 const updateNote = () => {
 	if (!currentNoteName.value) return
-	notes.value?.setValue.submit(
-		{
-			name: currentNoteName.value,
-			lesson: props.lesson,
-			member: user?.data?.name,
-			note: note.value,
-		},
-		{
-			onSuccess(data: Note) {
-				emit('updateNotes')
-			},
-			onError(err: FrappeResourceError) {
-				console.error('Error updating note:', err)
-			},
-		}
-	)
+	call<Note>(SAVE_NOTE, {
+		lesson: props.lesson,
+		name: currentNoteName.value,
+		note: note.value,
+	})
+		.then(() => emit('updateNotes'))
+		.catch((err) => console.error('Error updating note:', err))
 }
 </script>
