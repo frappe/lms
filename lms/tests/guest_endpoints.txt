@@ -2,7 +2,7 @@
 # Adding a line here is a security decision. Regenerate deliberately, never blindly.
 #
 # Baselining an entry is not a judgement that it is safe. Every entry below that
-# looked questionable on review -- get_own_assignment_submission, serve_resource,
+# looked questionable on review -- serve_resource,
 # get_chart_details, get_chart_data, get_course_completion_data, get_batch_details,
 # get_job_details, get_sidebar_settings -- already carries a finding in the
 # 2026-08-06 audit (apps/lms-security-audit.md). This file freezes the surface so a
@@ -13,7 +13,6 @@ lms.lms.api.get_job_details
 lms.lms.api.get_job_opportunities
 lms.lms.api.get_job_opportunities_count
 lms.lms.api.get_lms_settings
-lms.lms.api.get_own_assignment_submission
 lms.lms.api.get_pwa_manifest
 lms.lms.api.get_sidebar_settings
 lms.lms.api.get_translations

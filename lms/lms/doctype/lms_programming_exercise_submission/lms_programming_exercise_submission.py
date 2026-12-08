@@ -1,15 +1,21 @@
 # Copyright (c) 2025, Frappe and contributors
 # For license information, please see license.txt
 
+from typing import TypedDict
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cstr
 
+from lms.lms.access.assessment import can_administer_assessment
 from lms.lms.access.submission import (
 	assessment_submission_has_permission,
 	set_submission_scope,
 	submission_query_conditions,
 )
+from lms.lms.code_runner import code_to_store, run_test_cases
 from lms.lms.learner_access import can_read
 
 LIST_FIELDS = ("name", "exercise", "exercise_title", "member_name", "member_image", "status", "modified")
@@ -42,9 +48,134 @@ class LMSProgrammingExerciseSubmission(Document):
 	def before_insert(self):
 		set_submission_scope(self)
 
+	def record_run(self, rows: list[dict], code: str) -> None:
+		"""Store a run the server made and scored: its rows, status and code."""
+		self.set("test_cases", rows)
+		self.status = "Passed" if rows and all(row["status"] == "Passed" for row in rows) else "Failed"
+		self.code = code
+
+
+class ExerciseCase(TypedDict):
+	idx: int
+	input: str | None
+	hidden: int
+	expected_output: str | None
+
+
+class ExercisePayload(TypedDict):
+	name: str
+	title: str
+	language: str
+	problem_statement: str | None
+	starter_code: str | None
+	test_cases: list[ExerciseCase]
+
+
+class ScoredCase(ExerciseCase):
+	status: str
+	output: str
+
+
+def get_readable_exercise(exercise: str) -> Document:
+	doc = frappe.get_doc("LMS Programming Exercise", exercise)
+	if not can_read(doc.doctype, doc):
+		raise frappe.PermissionError
+	return doc
+
+
+def is_exercise_staff(exercise: str) -> bool:
+	"""Whether the caller works on this exercise, and so may see its hidden answers."""
+	return can_administer_assessment("LMS Programming Exercise", exercise)
+
+
+def redact_expected(case: Document, staff: bool) -> str | None:
+	"""A hidden case's answer goes to the exercise's staff only."""
+	return None if case.hidden and not staff else case.expected_output
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_exercise(exercise: str) -> ExercisePayload:
+	"""An exercise the caller may open, with hidden cases' expected output blanked unless
+	they work on it."""
+	doc = get_readable_exercise(exercise)
+	staff = is_exercise_staff(exercise)
+	return {
+		"name": doc.name,
+		"title": doc.title,
+		"language": doc.language,
+		"problem_statement": doc.problem_statement,
+		"starter_code": doc.starter_code,
+		"test_cases": [
+			{
+				"idx": case.idx,
+				"input": case.input,
+				"hidden": case.hidden,
+				"expected_output": redact_expected(case, staff),
+			}
+			for case in doc.test_cases
+		],
+	}
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+@rate_limit(limit=300, seconds=60 * 60)
+def score_outputs(exercise: str, outputs: list) -> list[ScoredCase]:
+	"""Score the outputs of a run made in the browser, one per test case, without storing it.
+	For anyone who may open the exercise; rate limited, as it tells pass or fail per case."""
+	return get_scored_cases(get_readable_exercise(exercise), outputs)
+
+
+def get_scored_cases(doc: Document, outputs: list) -> list[ScoredCase]:
+	if len(outputs) != len(doc.test_cases):
+		frappe.throw(_("Expected {0} outputs, got {1}").format(len(doc.test_cases), len(outputs)))
+	staff = is_exercise_staff(doc.name)
+	return [
+		{
+			"idx": case.idx,
+			"input": case.input,
+			"hidden": case.hidden,
+			"status": "Passed" if cstr(output).strip() == cstr(case.expected_output).strip() else "Failed",
+			"output": cstr(output).strip(),
+			"expected_output": redact_expected(case, staff),
+		}
+		for case, output in zip(doc.test_cases, outputs, strict=True)
+	]
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=60, seconds=60 * 60)
+def submit_exercise(exercise: str, code: str) -> str:
+	"""Run the caller's code on the code runner against every test case, and store the
+	verdict as their submission to the exercise. Returns the submission's name."""
+	doc = get_readable_exercise(exercise)
+	scored = get_scored_cases(doc, run_test_cases(doc.language, code, doc.test_cases))
+	rows = [
+		{field: row[field] for field in ("input", "output", "expected_output", "status")} for row in scored
+	]
+	stored_code = code_to_store(doc.language, doc.starter_code, code)
+
+	member = frappe.session.user
+	name = frappe.db.get_value(
+		"LMS Programming Exercise Submission", {"exercise": exercise, "member": member}
+	)
+	submission = (
+		frappe.get_doc("LMS Programming Exercise Submission", name)
+		if name
+		else frappe.new_doc("LMS Programming Exercise Submission", exercise=exercise, member=member)
+	)
+	submission.record_run(rows, stored_code)
+	# Nothing stripped: tells the page not to add the boilerplate back on load.
+	submission.full_code = stored_code == code
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own row, graded on the server just above; learners hold no DocPerm
+	submission.save(ignore_permissions=True)
+	return submission.name
+
 
 # v17: learners may read their submissions through REST again once user IDs are not emails.
 @frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 def get_submission(name: str) -> dict:
 	"""A submission the caller may read: their own, or one they review."""
 	if not can_read("LMS Programming Exercise Submission", name):

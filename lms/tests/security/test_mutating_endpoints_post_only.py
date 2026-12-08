@@ -16,8 +16,6 @@ from lms.lms.test_helpers import BaseTestUtils
 READ_ONLY_ENDPOINTS = (
 	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
-	# Scores outputs, stores nothing.
-	"lms.lms.api.evaluate_programming_exercise",
 	"lms.lms.api.get_admin_evals",
 	"lms.lms.api.get_admin_live_classes",
 	"lms.lms.api.get_all_users",
@@ -52,11 +50,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_my_live_classes",
 	"lms.lms.api.get_new_gateway_fields",
 	"lms.lms.api.get_notifications",
-	"lms.lms.api.get_own_assignment_submission",
 	"lms.lms.api.get_payment_field_meta",
 	"lms.lms.api.get_payment_gateway_details",
 	"lms.lms.profile.get_profile_details",
-	"lms.lms.api.get_programming_exercise",
 	"lms.lms.api.get_pwa_manifest",
 	"lms.lms.api.get_sidebar_settings",
 	"lms.lms.profile.get_streak_info",
@@ -165,6 +161,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.job.doctype.lms_job_application.lms_job_application.download_resume",
 	"lms.job.doctype.lms_job_application.lms_job_application.get_applications",
 	"lms.job.doctype.lms_job_application.lms_job_application.has_applied",
+	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission",
 	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_submission",
 	"lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback",
 	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations",
@@ -174,6 +171,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission_count",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submissions",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise",
+	# Scores outputs, stores nothing.
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs",
 	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
 )
 

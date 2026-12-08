@@ -2,7 +2,9 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.api import create_programming_exercise_submission
+from lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission import (
+	submit_exercise,
+)
 from lms.lms.test_helpers import BaseTestUtils
 
 SUBMISSION = "LMS Programming Exercise Submission"
@@ -49,10 +51,13 @@ class TestProgrammingExerciseSubmissionIntegrity(BaseTestUtils):
 		return frappe.new_doc(SUBMISSION, **data).insert()
 
 	def _save_through_endpoint(self, output):
-		with patch("lms.lms.api.run_test_cases", return_value=[output]):
+		with patch(
+			"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.run_test_cases",
+			return_value=[output],
+		):
 			return self._as(
 				self.student,
-				lambda: create_programming_exercise_submission(self.exercise.name, "new", "print(input())"),
+				lambda: submit_exercise(self.exercise.name, "print(input())"),
 			)
 
 	def test_a_learner_cannot_post_a_result_directly(self):

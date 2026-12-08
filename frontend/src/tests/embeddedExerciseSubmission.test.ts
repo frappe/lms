@@ -149,7 +149,8 @@ const exercise = {
 	test_cases: [{ idx: 1, input: '2 3', hidden: 0, expected_output: '5' }],
 }
 
-const CREATE = 'lms.lms.api.create_programming_exercise_submission'
+const CREATE =
+	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.submit_exercise'
 
 let wrappers: VueWrapper[] = []
 let block: HTMLDivElement
@@ -193,10 +194,16 @@ beforeEach(() => {
 	toast.warning.mockClear()
 	call.mockReset()
 	call.mockImplementation((method: string) => {
-		if (method === 'lms.lms.api.get_programming_exercise')
+		if (
+			method ===
+			'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise'
+		)
 			return Promise.resolve(exercise)
 		if (method === CREATE) return Promise.resolve('SUB-1')
-		if (method === 'lms.lms.api.evaluate_programming_exercise')
+		if (
+			method ===
+			'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs'
+		)
 			return Promise.resolve(scoredRun)
 		return Promise.resolve()
 	})
@@ -219,18 +226,6 @@ afterEach(() => {
 })
 
 describe('the programming exercise mounted inline in a lesson', () => {
-	it('saves the second run into the submission the first one created', async () => {
-		const wrapper = await mountEmbedded()
-
-		await runCode(wrapper)
-		await runCode(wrapper)
-
-		const submissions = call.mock.calls
-			.filter(([method]) => method === CREATE)
-			.map(([, args]) => args.submission)
-		expect(submissions).toEqual(['new', 'SUB-1'])
-	})
-
 	// Guards unsaved blocks sharing frappe-ui's cached 'new' resource, so a run
 	// in one showed in the others. Broke with this branch's inline exercise.
 	// Added on feat/assessment-visual-redesign when a lesson could hold several.
@@ -301,11 +296,17 @@ describe('the programming exercise mounted inline in a lesson', () => {
 	it('locks the editor until the save finishes', async () => {
 		let finishSave: (name: string) => void = () => {}
 		call.mockImplementation((method: string) => {
-			if (method === 'lms.lms.api.get_programming_exercise')
+			if (
+				method ===
+				'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise'
+			)
 				return Promise.resolve(exercise)
 			if (method === CREATE)
 				return new Promise((resolve) => (finishSave = resolve))
-			if (method === 'lms.lms.api.evaluate_programming_exercise')
+			if (
+				method ===
+				'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.score_outputs'
+			)
 				return Promise.resolve(scoredRun)
 			return Promise.resolve()
 		})
@@ -350,7 +351,8 @@ describe('the programming exercise mounted inline in a lesson', () => {
 	// Added on feat/assessment-visual-redesign with the fix.
 	it('reopens a starter-code submission without the boilerplate', async () => {
 		call.mockImplementation((method: string) =>
-			method === 'lms.lms.api.get_programming_exercise'
+			method ===
+			'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_exercise'
 				? Promise.resolve({ ...exercise, starter_code: 'x = 1\n' })
 				: Promise.resolve()
 		)

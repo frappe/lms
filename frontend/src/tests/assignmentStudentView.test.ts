@@ -46,7 +46,7 @@ async function renderInLesson(config: Record<string, unknown> | undefined) {
 		config,
 	})
 	const wrapper = tool.render()
-	// let the get_own_assignment_submission promise settle
+	// let the get_own_submission promise settle
 	await new Promise((resolve) => setTimeout(resolve, 0))
 	return { tool, wrapper }
 }

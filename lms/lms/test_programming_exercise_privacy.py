@@ -6,14 +6,14 @@ import requests
 from frappe.client import get as client_get
 from frappe.client import get_list as client_get_list
 
-from lms.lms.api import (
-	_redact_expected,
-	create_programming_exercise_submission,
-	evaluate_programming_exercise,
-	get_programming_exercise,
-)
 from lms.lms.code_runner import BOILERPLATE, RunnerUnavailable, read_stdout
 from lms.lms.course_import_export import build_assessment_doc
+from lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission import (
+	get_exercise,
+	redact_expected,
+	score_outputs,
+	submit_exercise,
+)
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0 import unhide_existing_test_cases as unhide_patch
 
@@ -153,7 +153,7 @@ class TestProgrammingExerciseRead(BaseTestUtils):
 
 		frappe.set_user(student.name)
 		try:
-			result = get_programming_exercise(self.exercise.name)
+			result = get_exercise(self.exercise.name)
 		finally:
 			frappe.set_user("Administrator")
 
@@ -162,18 +162,28 @@ class TestProgrammingExerciseRead(BaseTestUtils):
 		self.assertIsNone(hidden["expected_output"])
 		self.assertEqual(hidden["input"], "0 0")
 
+	def test_staff_enrolled_as_a_learner_get_no_hidden_expected_output(self):
+		# C-11: permlevel-1 read is role-wide, so any Course Creator got every answer.
+		creator = self._create_user_with_other_email("PE Creator", ["Course Creator"]).name
+		self._create_enrollment(creator, self.course.name)
+
+		frappe.set_user(creator)
+		try:
+			result = get_exercise(self.exercise.name)
+		finally:
+			frappe.set_user("Administrator")
+
+		self.assertIsNone(result["test_cases"][1]["expected_output"])
+
 	def test_an_author_receives_every_expected_output(self):
-		result = get_programming_exercise(self.exercise.name)
+		result = get_exercise(self.exercise.name)
 
 		self.assertEqual(result["test_cases"][1]["expected_output"], "0")
 
 	def test_a_non_string_exercise_is_rejected(self):
-		# The type annotation rejects this before the body's isinstance check.
-		self.assertRaises(
-			frappe.exceptions.FrappeTypeError,
-			get_programming_exercise,
-			["not", "a", "string"],
-		)
+		# The type annotation rejects it. By keyword, as over HTTP: Frappe maps positional
+		# arguments by the outermost wrapper's signature, which read_only hides.
+		self.assertRaises(frappe.exceptions.FrappeTypeError, get_exercise, exercise=["not", "a", "string"])
 
 
 # Guards server-side scoring and its hidden-answer withholding for learners.
@@ -208,13 +218,13 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 		self._place_in_lesson(self.course.name, "LMS Programming Exercise", self.exercise.name)
 
 	def test_it_scores_a_mix_of_hidden_and_visible_cases(self):
-		result = evaluate_programming_exercise(self.exercise.name, ["5", "0.0"])
+		result = score_outputs(self.exercise.name, ["5", "0.0"])
 
 		self.assertEqual(result[0]["status"], "Passed")
 		self.assertEqual(result[1]["status"], "Failed")
 
 	def test_it_compares_on_trimmed_output(self):
-		result = evaluate_programming_exercise(self.exercise.name, ["  5\n", " 0 "])
+		result = score_outputs(self.exercise.name, ["  5\n", " 0 "])
 
 		self.assertEqual([case["status"] for case in result], ["Passed", "Passed"])
 
@@ -228,7 +238,7 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 
 		frappe.set_user(student.name)
 		try:
-			result = evaluate_programming_exercise(self.exercise.name, ["5", "9"])
+			result = score_outputs(self.exercise.name, ["5", "9"])
 		finally:
 			frappe.set_user("Administrator")
 
@@ -236,12 +246,12 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 		self.assertIsNone(result[1]["expected_output"])
 
 	def test_non_list_outputs_are_rejected(self):
-		# The `list` annotation rejects this before the body's isinstance check.
+		# The `list` annotation rejects this, by keyword as over HTTP.
 		self.assertRaises(
 			frappe.exceptions.FrappeTypeError,
-			evaluate_programming_exercise,
-			self.exercise.name,
-			"5",
+			score_outputs,
+			exercise=self.exercise.name,
+			outputs="5",
 		)
 
 	def test_a_wrong_length_outputs_list_is_rejected(self):
@@ -249,7 +259,7 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 		# hits frappe.throw rather than the annotation gate.
 		self.assertRaises(
 			frappe.ValidationError,
-			evaluate_programming_exercise,
+			score_outputs,
 			self.exercise.name,
 			["5"],
 		)
@@ -314,7 +324,7 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 
 	def test_the_generic_read_paths_refuse_an_enrolled_learner(self):
 		"""Learners hold no DocPerm, so REST never reaches the test cases; they read
-		them through get_programming_exercise, which blanks only hidden answers."""
+		them through get_exercise, which blanks only hidden answers."""
 		student = self._student("client")
 
 		frappe.set_user(student)
@@ -328,7 +338,7 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 					filters={"parent": self.exercise.name},
 					parent="LMS Programming Exercise",
 				)
-			cases = get_programming_exercise(self.exercise.name)["test_cases"]
+			cases = get_exercise(self.exercise.name)["test_cases"]
 		finally:
 			frappe.set_user("Administrator")
 
@@ -368,13 +378,13 @@ class TestRedactExpected(BaseTestUtils):
 		return frappe._dict({"hidden": hidden, "expected_output": "5"})
 
 	def test_a_hidden_case_is_withheld_from_a_learner(self):
-		self.assertIsNone(_redact_expected(self._case(1), author=False))
+		self.assertIsNone(redact_expected(self._case(1), staff=False))
 
 	def test_a_visible_case_is_not(self):
-		self.assertEqual(_redact_expected(self._case(0), author=False), "5")
+		self.assertEqual(redact_expected(self._case(0), staff=False), "5")
 
 	def test_an_author_sees_a_hidden_case(self):
-		self.assertEqual(_redact_expected(self._case(1), author=True), "5")
+		self.assertEqual(redact_expected(self._case(1), staff=True), "5")
 
 
 # Guards #2856: learners got 403 on save, empty output failed, and the browser's
@@ -414,12 +424,15 @@ class TestProgrammingExerciseSubmissionSave(BaseTestUtils):
 		)
 		self._create_enrollment(self.student.name, course.name)
 
-	def _save_as_student(self, outputs, submission="new", code="print(input())"):
+	def _save_as_student(self, outputs, code="print(input())"):
 		"""Save as the learner, with the code runner answering `outputs`, one per case."""
 		frappe.set_user(self.student.name)
 		try:
-			with patch("lms.lms.api.run_test_cases", return_value=outputs) as runner:
-				name = create_programming_exercise_submission(self.exercise.name, submission, code)
+			with patch(
+				"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.run_test_cases",
+				return_value=outputs,
+			) as runner:
+				name = submit_exercise(self.exercise.name, code)
 		finally:
 			frappe.set_user("Administrator")
 		self.runner_calls = runner.call_args_list
@@ -463,7 +476,7 @@ class TestProgrammingExerciseSubmissionSave(BaseTestUtils):
 	def test_an_update_resets_the_full_code_flag(self):
 		name = self._save_as_student(["5", "0"], code="import sys\nprint(sys.stdin.read())")
 
-		self._save_as_student(["5", "0"], submission=name, code=BOILERPLATE["python"] + "print(1)\n")
+		self._save_as_student(["5", "0"], code=BOILERPLATE["python"] + "print(1)\n")
 
 		self.assertFalse(self._stored(name).full_code)
 
@@ -493,7 +506,7 @@ class TestProgrammingExerciseSubmissionSave(BaseTestUtils):
 	def test_an_update_is_run_again(self):
 		name = self._save_as_student(["5", "0"])
 
-		returned = self._save_as_student(["1", "0"], submission=name)
+		returned = self._save_as_student(["1", "0"])
 
 		self.assertEqual(self._stored(name).status, "Failed")
 		# The page saves its next run under whatever name this returns.
@@ -506,9 +519,8 @@ class TestProgrammingExerciseSubmissionSave(BaseTestUtils):
 			with patch("lms.lms.code_runner.requests.post", side_effect=requests.ConnectionError):
 				self.assertRaises(
 					frappe.ValidationError,
-					create_programming_exercise_submission,
+					submit_exercise,
 					self.exercise.name,
-					"new",
 					"print(input())",
 				)
 		finally:

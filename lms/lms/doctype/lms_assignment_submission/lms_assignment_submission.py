@@ -258,6 +258,15 @@ def get_submission(name: str) -> dict:
 	)
 
 
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
+def get_own_submission(assignment: str) -> str | None:
+	"""The name of the caller's submission to `assignment`, if any."""
+	return frappe.db.get_value(
+		"LMS Assignment Submission", {"assignment": assignment, "member": frappe.session.user}
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def save_own_submission(
 	assignment: str, answer: str | None = None, assignment_attachment: str | None = None

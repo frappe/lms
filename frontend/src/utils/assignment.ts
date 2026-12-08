@@ -77,9 +77,12 @@ export class Assignment {
 				if (this.destroyed) return
 				this.mountSubmission(assignment, submission || 'new')
 			}
-			call<string | null>('lms.lms.api.get_own_assignment_submission', {
-				assignment: assignment,
-			})
+			call<string | null>(
+				'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission',
+				{
+					assignment: assignment,
+				}
+			)
 				.then(renderSubmission)
 				.catch(() => renderSubmission('new'))
 			return

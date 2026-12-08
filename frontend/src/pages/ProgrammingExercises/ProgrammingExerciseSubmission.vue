@@ -224,13 +224,16 @@ const fetchSubmission = (name: string = '') => {
 	return submission.value?.reload()
 }
 
+const SUBMISSION_API =
+	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
+
 // Not createDocumentResource: a learner must never receive a hidden case's
 // expected output, and only this endpoint withholds it.
 const loadExercise = async () => {
 	const requested = props.exerciseID
 	exerciseLoading.value = true
 	try {
-		const data: Exercise = await call('lms.lms.api.get_programming_exercise', {
+		const data: Exercise = await call(`${SUBMISSION_API}.get_exercise`, {
 			exercise: requested,
 		})
 		// The page can be pointed at another exercise without remounting, so a
@@ -265,7 +268,7 @@ const loading = computed<boolean>(
 
 const submissionFor = (name: string) =>
 	createResource({
-		url: 'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission',
+		url: `${SUBMISSION_API}.get_submission`,
 		params: { name },
 		onError: onSubmissionError,
 	})
@@ -492,7 +495,7 @@ const runCode = async () => {
 	// must never hold a hidden case's answer to compare against.
 	let scored: ScoredCase[]
 	try {
-		scored = await call('lms.lms.api.evaluate_programming_exercise', {
+		scored = await call(`${SUBMISSION_API}.score_outputs`, {
 			exercise: props.exerciseID,
 			outputs,
 		})
@@ -570,9 +573,8 @@ const createSubmission = async () => {
 	const lessonPath = window.location.pathname
 	// Sent whole: the server runs the code the run here used and scores it itself
 	// rather than taking these results on trust, then strips the boilerplate to store.
-	return call<string>('lms.lms.api.create_programming_exercise_submission', {
+	return call<string>(`${SUBMISSION_API}.submit_exercise`, {
 		exercise: props.exerciseID,
-		submission: submissionID.value,
 		code: code.value,
 	})
 		.then(async (name) => {
