@@ -77,11 +77,12 @@ class TestSubmissionScopeFields(BaseTestUtils):
 		stored = frappe.db.get_value(ASSIGNMENT, name, ["status", "comments", "answer"], as_dict=True)
 		self.assertEqual(stored, {"status": "Not Graded", "comments": None, "answer": "b"})
 
-	def test_the_course_instructor_grades_it(self):
+	def test_the_course_instructor_manages_it_but_grades_only_as_an_evaluator(self):
 		name = self._file()
 		frappe.set_user(self.instructor)
-		frappe.client.set_value(ASSIGNMENT, name, "status", "Pass")
-		self.assertEqual(frappe.db.get_value(ASSIGNMENT, name, "status"), "Pass")
+		with self.assertRaisesRegex(frappe.PermissionError, "Only evaluators"):
+			frappe.client.set_value(ASSIGNMENT, name, "status", "Pass")
+		self.assertEqual(frappe.db.get_value(ASSIGNMENT, name, "status"), "Not Graded")
 
 	def test_a_learner_cannot_score_a_quiz_submission(self):
 		quiz = self._create_quiz(self._create_quiz_questions(), title=f"SSF Quiz {self.course}").name

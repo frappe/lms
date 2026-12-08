@@ -342,7 +342,9 @@ class TestCourseLearning(BaseTestUtils):
 		self._as_learner()
 		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
 		enrollment.update({"score": 100, "signed_off_by": "Administrator", "passed_on": frappe.utils.now()})
-		enrollment.save()
+		# Learners hold no DocPerm on LMS Enrollment (lms.lms.learner_access).
+		with self.assertRaises(frappe.PermissionError):
+			enrollment.save()
 		saved = frappe.db.get_value(
 			"LMS Enrollment", self.enrollment, ["score", "signed_off_by", "passed_on"], as_dict=True
 		)
@@ -539,7 +541,8 @@ class TestCourseLearning(BaseTestUtils):
 		self._as_learner()
 		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
 		enrollment.member_type = STAFF_MEMBER_TYPE
-		enrollment.save()
+		with self.assertRaises(frappe.PermissionError):
+			enrollment.save()
 		self.assertNotEqual(
 			frappe.db.get_value("LMS Enrollment", self.enrollment, "member_type"), STAFF_MEMBER_TYPE
 		)

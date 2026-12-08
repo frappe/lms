@@ -212,7 +212,8 @@ ROWS: list[Row] = [
 	*grid(
 		"LMS Assignment Submission",
 		"write+status",
-		**(AUTHORED | {"guest": DENY, "enrolled": DENY}),
+		# Only a Batch Evaluator grades; the course's Course Creator manages submissions only.
+		**(AUTHORED | {"guest": DENY, "enrolled": DENY, "instructor": DENY}),
 	),
 	*grid("LMS Programming Exercise Submission", "write+status", **AUTHORED),
 	*grid("LMS Certificate", "write", **AUTHORED),
@@ -242,7 +243,8 @@ ROWS: list[Row] = [
 	*grid("LMS Certificate Request", "delete", **AUTHORED),
 	*grid("LMS Batch Enrollment", "delete", **AUTHORED),
 	*grid("LMS Course Progress", "delete", **AUTHORED),
-	*grid("LMS Course", "delete", **AUTHORED),
+	# Its owner deletes a course, not its Editors.
+	*grid("LMS Course", "delete", **(AUTHORED | {"instructor": DENY})),
 	*grid("Course Lesson", "delete", enrolled=DENY, other_creator=DENY, evaluator=DENY, moderator=ALLOW),
 	*grid("LMS Batch", "delete", **(STAFF_ONLY | {"instructor": DENY})),
 ]

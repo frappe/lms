@@ -147,7 +147,8 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 		self.course = self._create_course(
 			title=f"LRL Course {frappe.generate_hash(length=6)}", instructor="Administrator"
 		).name
-		frappe.db.set_value("LMS Course", self.course, "evaluator", self.evaluator.name)
+		self._set_evaluator(self.course, self.evaluator.name)
+		frappe.db.set_value("LMS Course", self.course, "evaluation", 1)
 		self.assignment = self._create_assignment(f"LRL Assignment {self.course}").name
 		self.lesson = self._place_in_lesson(self.course, "LMS Assignment", self.assignment).name
 		batch = self._create_batch(

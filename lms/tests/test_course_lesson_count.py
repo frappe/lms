@@ -22,5 +22,6 @@ class TestCourseLessonCount(BaseTestUtils):
 
 		create_lesson(chapter, "The first lesson")
 
-		self.assertEqual(frappe.db.get_value("LMS Course", course, "lessons"), 0)
+		# The stored count follows a change too, not only the hourly job.
+		self.assertEqual(frappe.db.get_value("LMS Course", course, "lessons"), 1)
 		self.assertEqual(get_course_details(course).lessons, 1)

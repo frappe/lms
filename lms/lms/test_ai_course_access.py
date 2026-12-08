@@ -4,6 +4,7 @@ import frappe
 
 from lms.lms.ai import api, course_learning, course_plan, learner, quiz_pick
 from lms.lms.ai.course_learning import plan_lessons
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_quiz_with_questions
@@ -126,7 +127,10 @@ class TestAICourseAccess(BaseTestUtils):
 		self.assertEqual(len(names), 4)
 		self.assertEqual(sorted(set(ideas_shown)), [0, 1, 2])
 		self.assertEqual(ideas_shown.count(1), 2)
-		self.assertEqual(set(shown["questions_by_name"]), set(names))
+		# Learners get the questions from their attempt, which draws the same pick.
+		started = start_quiz_attempt(quiz)
+		self.assertEqual(set(started["questions"]), set(names))
+		self.assertEqual(set(started["questions_by_name"]), set(names))
 		# The page reloads a picked quiz before a retake, for the next attempt's pick.
 		self.assertEqual(shown["quiz"].get("personal_pick"), 1)
 		# The same attempt shows the same questions.

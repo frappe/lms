@@ -36,7 +36,8 @@ class TestAICourseGuards(BaseTestUtils):
 
 	def test_a_learner_with_nothing_graded_has_no_score(self):
 		frappe.set_user(self.admin.email)
-		rows = {row["member"]: row for row in get_course_students(self.course, page_length=50)["rows"]}
+		# Rows name students by username; a Moderator also gets their email.
+		rows = {row["email"]: row for row in get_course_students(self.course, page_length=50)["rows"]}
 		self.assertIsNone(rows["kabir.shah@example.com"]["score"])
 		self.assertIsNotNone(rows["anika.rao@example.com"]["score"])
 

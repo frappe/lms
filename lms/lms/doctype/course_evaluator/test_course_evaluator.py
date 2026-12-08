@@ -136,7 +136,7 @@ class TestCourseEvaluator(BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"paid_certificate": 1, "evaluator": self.evaluator.name, "timezone": "Asia/Tokyo"},
+			{"evaluation": 1, "evaluator": self.evaluator.name, "timezone": "Asia/Tokyo"},
 		)
 		schedule = get_schedule(self.course.name)
 		self.assertTrue(schedule)

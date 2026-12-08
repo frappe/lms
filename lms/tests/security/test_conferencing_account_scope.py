@@ -111,7 +111,7 @@ class TestConferencingAccountScope(BaseTestUtils):
 
 	def test_only_instructors_schedule_classes(self):
 		frappe.set_user(self.evaluator.name)
-		with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's instructors"):
+		with self.assertRaisesRegex(frappe.PermissionError, "Only the batch's editors"):
 			self._schedule(self.batch, "Zoom")
 		self.assertEqual(self.zoom_calls, 0)
 

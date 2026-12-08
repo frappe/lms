@@ -450,7 +450,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 		)
 		for answer, expected in ((["Correct"], True), (["Wrong"], False), ([""], None)):
 			with self.subTest(answer=answer):
-				result = submit_quiz(
+				result = submit_quiz_attempt(
 					self.quiz.name,
 					results=json.dumps([{"question_name": self.question.name, "answer": answer}]),
 				)
@@ -462,7 +462,7 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 	# A quiz that hides answers does not say which questions were right either.
 	def test_it_lists_no_questions_when_the_quiz_hides_answers(self):
 		frappe.db.set_value("LMS Quiz", self.quiz.name, "show_answers", 0)
-		result = submit_quiz(
+		result = submit_quiz_attempt(
 			self.quiz.name,
 			results=json.dumps([{"question_name": self.question.name, "answer": ["Wrong"]}]),
 		)

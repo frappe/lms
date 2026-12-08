@@ -33,7 +33,8 @@ class TestBookingGuards(BaseTestUtils):
 		cls._create_evaluator(cls.other_evaluator)
 		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
 		cls.course = cls._create_course(title=f"Booking Course {suffix}").name
-		frappe.db.set_value("LMS Course", cls.course, "evaluator", cls.evaluator)
+		cls._set_evaluator(cls.course, cls.evaluator)
+		frappe.db.set_value("LMS Course", cls.course, "evaluation", 1)
 		for learner in (cls.learner, cls.other_learner):
 			cls._create_enrollment(learner, cls.course)
 
@@ -85,6 +86,7 @@ class TestBookingGuards(BaseTestUtils):
 
 	def test_a_course_without_an_evaluator_offers_and_books_nothing(self):
 		# D2-13: both crashed on the missing Course Evaluator.
+		frappe.db.delete("LMS Role Assignment", {"parenttype": "LMS Course", "parent": self.course})
 		frappe.db.set_value("LMS Course", self.course, "evaluator", None)
 		frappe.set_user(self.learner)
 		self.assertEqual(get_schedule(self.course), [])

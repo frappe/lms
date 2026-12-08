@@ -1567,10 +1567,10 @@ class TestEmbedEnforcement(BaseTestUtils):
 		self.settings.save()
 		block = _embed_block("youtube", EMBED_SERVICE_URLS["youtube"])
 		lesson = self.lesson_with("Youtube Hold", block)
-		self.assertTrue(video_holds_completion(lesson.name))
+		self.assertTrue(video_holds_completion(lesson.name, "Administrator"))
 		self.assertEqual(get_lesson_icon("", lesson.content), "icon-youtube")
 		self.disable("youtube")
-		self.assertFalse(video_holds_completion(lesson.name))
+		self.assertFalse(video_holds_completion(lesson.name, "Administrator"))
 		self.assertEqual(get_lesson_icon("", lesson.content), "icon-list")
 
 	def convert_legacy_youtube(self, title, **legacy_fields):
