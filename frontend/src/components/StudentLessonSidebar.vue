@@ -37,8 +37,27 @@
 					class="flex items-center gap-2 text-sm text-ink-gray-7"
 					:class="{ 'mt-4': !hideHeader }"
 				>
-					<Cloud class="size-4 stroke-1.5" />
-					<span>{{ __('{0}% completed').format(displayedProgress) }}</span>
+					<template v-if="aiCourse && passed">
+						<CircleCheck class="size-4 stroke-1.5 text-ink-green-8" />
+						<span class="font-medium text-ink-green-8">{{
+							__('Course complete')
+						}}</span>
+					</template>
+					<template v-else>
+						<Cloud class="size-4 stroke-1.5" />
+						<span>{{ __('{0}% completed').format(displayedProgress) }}</span>
+					</template>
+					<span
+						v-if="aiCourse && acknowledgementDue"
+						class="ms-auto flex items-center gap-1.5 font-medium text-ink-amber-7"
+						data-testid="end-steps-left"
+					>
+						<span
+							class="size-2 rounded-full bg-surface-amber-7"
+							aria-hidden="true"
+						/>
+						{{ __('1 step left') }}
+					</span>
 				</div>
 				<div
 					class="h-1 w-full rounded-full bg-surface-gray-2 overflow-hidden mt-2"
@@ -57,102 +76,111 @@
 			:rows="8"
 			class="flex-1 px-2 py-3"
 		/>
-		<ul v-else class="flex-1 overflow-y-auto px-2 py-3 list-none">
-			<li v-for="chapter in outline.data || []" :key="chapter.name">
-				<Disclosure
-					v-slot="{ open }"
-					:defaultOpen="chapterDefaultOpen(chapter)"
-				>
-					<DisclosureButton
-						class="w-full flex items-center justify-between rounded-4 px-3 py-2 hover:bg-surface-gray-2 text-start"
+		<div v-else class="flex-1 overflow-y-auto px-2 py-3">
+			<ul class="list-none">
+				<li v-for="chapter in outline.data || []" :key="chapter.name">
+					<Disclosure
+						v-slot="{ open }"
+						:defaultOpen="chapterDefaultOpen(chapter)"
 					>
-						<div
-							class="flex items-center gap-2 text-base-medium leading-5 text-ink-gray-9 min-w-0"
+						<DisclosureButton
+							class="w-full flex items-center justify-between rounded-4 px-3 py-2 hover:bg-surface-gray-2 text-start"
 						>
-							<ChevronDown
-								class="size-4 stroke-1.5 shrink-0 transition-transform"
-								:class="{ '-rotate-90': !open }"
-							/>
-							<span class="truncate">{{ chapter.title }}</span>
-						</div>
-						<span
-							v-if="chapter.lessons?.length"
-							class="text-sm text-ink-gray-6 shrink-0"
-						>
-							{{ chapter.lessons.length }}
-						</span>
-					</DisclosureButton>
-					<DisclosurePanel>
-						<ul class="list-none">
-							<li v-for="lesson in chapter.lessons || []" :key="lesson.name">
-								<component
-									:is="
-										lesson.locked
-											? 'div'
-											: inlineSelect
-											? 'button'
-											: 'router-link'
-									"
-									:type="!lesson.locked && inlineSelect ? 'button' : undefined"
-									:to="
-										lesson.locked || inlineSelect
-											? undefined
-											: {
-													name: 'Lesson',
-													params: {
-														courseName,
-														chapterNumber: lesson.number.split('-')[0],
-														lessonNumber: lesson.number.split('-')[1],
-													},
-													query: previewQuery,
-											  }
-									"
-									class="flex w-full items-center gap-3 rounded-4 ps-9 pe-3 py-2 text-start text-sm leading-5 text-ink-gray-8 hover:bg-surface-gray-2"
-									:class="[
-										lesson.locked
-											? 'cursor-not-allowed opacity-60'
-											: inlineSelect
-											? 'cursor-pointer'
-											: '',
-										isActive(lesson.number)
-											? 'bg-surface-gray-2 text-ink-gray-9'
-											: '',
-									]"
-									@click="onLessonClick(lesson)"
-								>
+							<div
+								class="flex items-center gap-2 text-base-medium leading-5 text-ink-gray-9 min-w-0"
+							>
+								<ChevronDown
+									class="size-4 stroke-1.5 shrink-0 transition-transform"
+									:class="{ '-rotate-90': !open }"
+								/>
+								<span class="truncate">{{ chapter.title }}</span>
+							</div>
+							<span
+								v-if="chapter.lessons?.length"
+								class="text-sm text-ink-gray-6 shrink-0"
+							>
+								{{ chapter.lessons.length }}
+							</span>
+						</DisclosureButton>
+						<DisclosurePanel>
+							<ul class="list-none">
+								<li v-for="lesson in chapter.lessons || []" :key="lesson.name">
 									<component
-										:is="iconFor(lesson.icon)"
-										class="size-4 stroke-1.5 shrink-0 text-ink-gray-7"
-									/>
-									<span class="truncate flex-1">{{ lesson.title }}</span>
-									<template v-if="lesson.locked">
-										<Tooltip :text="lockReason">
-											<LockKeyhole
-												class="size-4 stroke-1.5 shrink-0 text-ink-gray-4"
+										:is="
+											lesson.locked
+												? 'div'
+												: inlineSelect
+												? 'button'
+												: 'router-link'
+										"
+										:type="
+											!lesson.locked && inlineSelect ? 'button' : undefined
+										"
+										:to="
+											lesson.locked || inlineSelect
+												? undefined
+												: {
+														name: 'Lesson',
+														params: {
+															courseName,
+															chapterNumber: lesson.number.split('-')[0],
+															lessonNumber: lesson.number.split('-')[1],
+														},
+														query: previewQuery,
+												  }
+										"
+										class="flex w-full items-center gap-3 rounded-4 ps-9 pe-3 py-2 text-start text-sm leading-5 text-ink-gray-8 hover:bg-surface-gray-2"
+										:class="[
+											lesson.locked
+												? 'cursor-not-allowed opacity-60'
+												: inlineSelect
+												? 'cursor-pointer'
+												: '',
+											isActive(lesson.number)
+												? 'bg-surface-gray-2 text-ink-gray-9'
+												: '',
+										]"
+										@click="onLessonClick(lesson)"
+									>
+										<component
+											:is="iconFor(lesson.icon)"
+											class="size-4 stroke-1.5 shrink-0 text-ink-gray-7"
+										/>
+										<span class="truncate flex-1">{{ lesson.title }}</span>
+										<template v-if="lesson.locked">
+											<Tooltip :text="lockReason">
+												<LockKeyhole
+													class="size-4 stroke-1.5 shrink-0 text-ink-gray-4"
+													aria-hidden="true"
+												/>
+											</Tooltip>
+											<span class="sr-only">{{ __('Locked') }}</span>
+											<span class="sr-only">{{ lockReason }}</span>
+										</template>
+										<template v-else-if="withProgress && lesson.is_complete">
+											<CircleCheck
+												class="size-4 stroke-1.5 shrink-0 text-ink-green-8 fill-none"
 												aria-hidden="true"
 											/>
-										</Tooltip>
-										<span class="sr-only">{{ __('Locked') }}</span>
-										<span class="sr-only">{{ lockReason }}</span>
-									</template>
-									<template v-else-if="withProgress && lesson.is_complete">
-										<CircleCheck
-											class="size-4 stroke-1.5 shrink-0 text-ink-green-8 fill-none"
-											aria-hidden="true"
+											<span class="sr-only">{{ __('Completed') }}</span>
+										</template>
+										<Circle
+											v-else-if="withProgress"
+											class="size-4 stroke-1.5 shrink-0 text-ink-gray-4"
 										/>
-										<span class="sr-only">{{ __('Completed') }}</span>
-									</template>
-									<Circle
-										v-else-if="withProgress"
-										class="size-4 stroke-1.5 shrink-0 text-ink-gray-4"
-									/>
-								</component>
-							</li>
-						</ul>
-					</DisclosurePanel>
-				</Disclosure>
-			</li>
-		</ul>
+									</component>
+								</li>
+							</ul>
+						</DisclosurePanel>
+					</Disclosure>
+				</li>
+			</ul>
+			<CourseEndSteps
+				v-if="aiCourse && withProgress"
+				:courseName="courseName"
+				:progress="displayedProgress"
+			/>
+		</div>
 	</div>
 </template>
 
@@ -161,6 +189,9 @@ import { computed, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, createResource, Tooltip } from 'frappe-ui'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
+import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
+import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
+import { completesByItsWork } from '@/utils/lessonKind'
 import { studentViewMode, studentViewQuery } from '@/composables/useStudentView'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
 import {
@@ -243,6 +274,14 @@ watchEffect(() => {
 const lockReason = __('Complete the previous lessons to unlock this one')
 
 const displayedProgress = computed(() => Math.ceil(props.progress || 0))
+
+// An AI course ends with steps under its lessons instead of a Finish lesson.
+const aiCourse = computed(() =>
+	(outline.data || []).some((chapter) =>
+		chapter.lessons?.some((lesson) => completesByItsWork(lesson.icon))
+	)
+)
+const { acknowledgementDue, passed } = useCourseEndSteps(() => props.courseName)
 
 function iconFor(icon) {
 	switch (icon) {
