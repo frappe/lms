@@ -15,6 +15,7 @@ from frappe.utils import escape_html, get_system_timezone, getdate, to_timedelta
 
 import lms
 from lms.lms.doctype.lms_certificate.lms_certificate import is_certified
+from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
 	DEFAULT_PAGE_LENGTH,
@@ -164,11 +165,7 @@ class TestLMSUtils(BaseTestUtils):
 		student3 = self._create_user("student3@example.com", "Emily", "Cooper", ["LMS Student"])
 		with self.assertRaises(frappe.exceptions.ValidationError):
 			frappe.session.user = student3.email
-			review = frappe.new_doc("LMS Course Review")
-			review.course = self.course.name
-			review.rating = -0.5
-			review.review = "Bad course"
-			review.save()
+			save_review(self.course.name, -0.5, "Bad course")
 		frappe.session.user = "Administrator"
 
 	def test_update_own_review(self):
@@ -179,9 +176,7 @@ class TestLMSUtils(BaseTestUtils):
 		review = self._add_rating(self.course.name, reviewer.email, 0.8, "First take")
 
 		frappe.session.user = reviewer.email
-		review.review = "Updated my mind, great course"
-		review.rating = 0.6
-		review.save()
+		save_review(self.course.name, 0.6, "Updated my mind, great course")
 		frappe.session.user = "Administrator"
 
 		review.reload()
@@ -196,7 +191,8 @@ class TestLMSUtils(BaseTestUtils):
 			frappe.session.user = reviewer.email
 			duplicate = frappe.new_doc("LMS Course Review")
 			duplicate.update({"course": self.course.name, "rating": 0.5, "review": "Reviewing again"})
-			duplicate.save()
+			# nosemgrep: lms-unjustified-ignore-permissions - the controller's own check is under test
+			duplicate.save(ignore_permissions=True)
 		frappe.session.user = "Administrator"
 
 	def test_review_cannot_move_onto_a_reviewed_course(self):
@@ -210,7 +206,8 @@ class TestLMSUtils(BaseTestUtils):
 		with self.assertRaises(frappe.exceptions.ValidationError):
 			frappe.session.user = reviewer.email
 			review.course = self.course.name
-			review.save()
+			# nosemgrep: lms-unjustified-ignore-permissions - the controller's own check is under test
+			review.save(ignore_permissions=True)
 		frappe.session.user = "Administrator"
 
 	def test_get_evaluator(self):
