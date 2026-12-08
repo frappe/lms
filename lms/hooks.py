@@ -149,6 +149,7 @@ permission_query_conditions = {
 	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.get_permission_query_conditions",
 	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.get_permission_query_conditions",
 	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_permission_query_conditions",
+	"LMS Quiz Violation Log": "lms.lms.doctype.lms_quiz_violation_log.lms_quiz_violation_log.get_permission_query_conditions",
 	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_permission_query_conditions",
 	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_permission_query_conditions",
 }
@@ -179,6 +180,7 @@ has_permission = {
 	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.has_permission",
 	"LMS Question": "lms.lms.doctype.lms_question.lms_question.has_permission",
 	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.has_permission",
+	"LMS Quiz Violation Log": "lms.lms.doctype.lms_quiz_violation_log.lms_quiz_violation_log.has_permission",
 	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.has_permission",
 	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.has_permission",
 }

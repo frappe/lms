@@ -28,7 +28,7 @@ from lms.lms.doctype.lms_quiz.lms_quiz import (
 	submit_quiz,
 )
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
-from lms.lms.test_helpers import submit_quiz_attempt
+from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
 # ---------------------------------------------------------------------------
 # Shared fixture builders
@@ -584,88 +584,76 @@ class TestSubmitQuizWithViolations(IntegrationTestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestGetQuizViolationLogs(IntegrationTestCase):
-	"""get_quiz_violation_logs enforces that only the submission owner (or a
-	privileged user) can read violation logs."""
+# A 1x1 PNG, the smallest frame the server stores.
+FRAME = (
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+	"+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+class TestGetQuizViolationLogs(BaseTestUtils):
+	"""Violation logs and their frames belong to the submission's reviewers."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		hash_ = frappe.generate_hash(length=6)
+		cls.student = cls._create_user_with_other_email("Proctored", ["LMS Student"]).name
+		cls.grader = cls._create_user_with_other_email("Grader", ["Course Creator"]).name
+		cls.unrelated_creator = cls._create_user_with_other_email("Unrelated", ["Course Creator"]).name
+		cls._require_no_moderators(cls.student, cls.grader, cls.unrelated_creator)
 
-		cls.student = frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": f"proc-student-{hash_}@test.com",
-				"first_name": "Proctor",
-				"last_name": "Student",
-				"send_welcome_email": 0,
-				"roles": [{"role": "LMS Student"}],
-			}
-		).insert(ignore_permissions=True)
-
-		cls.outsider = frappe.get_doc(
-			{
-				"doctype": "User",
-				"email": f"proc-outsider-{hash_}@test.com",
-				"first_name": "Proctor",
-				"last_name": "Outsider",
-				"send_welcome_email": 0,
-				"roles": [{"role": "LMS Student"}],
-			}
-		).insert(ignore_permissions=True)
-
-		cls.question = _make_question()
-		cls.quiz = _make_quiz(cls.question)
-		cls.submission = _make_submission(cls.quiz.name, member=cls.student.name)
+		cls.quiz = _make_quiz(_make_question())
+		cls.quiz.append("authors", {"author": cls.grader})
+		cls.quiz.save(ignore_permissions=True)
+		cls.submission = _make_submission(cls.quiz.name, member=cls.student)
 
 		_save_violation_events(
 			cls.submission.name,
 			_normalise(
-				{"eventType": "tab_switch", "severity": "violation", "timestamp": "2026-07-01T09:00:00Z"},
+				{
+					"eventType": "tab_switch",
+					"severity": "violation",
+					"timestamp": "2026-07-01T09:00:00Z",
+					"frame": FRAME,
+				},
 				{"eventType": "no_face", "severity": "warning", "timestamp": "2026-07-01T09:01:00Z"},
 			),
 		)
+		cls.log = frappe.db.get_value(
+			"LMS Quiz Violation Log", {"quiz_submission": cls.submission.name, "event_type": "tab_switch"}
+		)
+		cls.frame = frappe.get_doc(
+			"File", {"attached_to_doctype": "LMS Quiz Violation Log", "attached_to_name": cls.log}
+		)
 
 	def _call(self, user):
-		original = frappe.session.user
-		frappe.session.user = user
-		try:
-			return get_quiz_violation_logs(self.submission.name)
-		finally:
-			frappe.session.user = original
+		frappe.set_user(user)
+		return get_quiz_violation_logs(self.submission.name)
 
-	def test_authorised_readers_can_read_logs(self):
-		cases = [
-			("submission_owner", self.student.name),
-			("system_manager", "Administrator"),
-		]
-		for case, user in cases:
-			with self.subTest(case=case):
-				logs = self._call(user)
-				self.assertEqual(len(logs), 2)
+	def test_grader_reads_the_log_and_its_frame(self):
+		logs = self._call(self.grader)
+		self.assertEqual([log.event_type for log in logs], ["tab_switch", "no_face"])
+		self.assertEqual(logs[0].frame, self.frame.file_url)
+		self.assertTrue(frappe.has_permission("File", "read", doc=self.frame, user=self.grader))
+		self.assertEqual(
+			len(frappe.get_list("LMS Quiz Violation Log", {"quiz_submission": self.submission.name})), 2
+		)
 
-	def test_unrelated_student_is_rejected(self):
-		with self.assertRaises(frappe.PermissionError):
-			self._call(self.outsider.name)
+	def test_others_read_neither_the_log_nor_the_frame(self):
+		for user in (self.unrelated_creator, self.student):
+			with self.subTest(user=user):
+				with self.assertRaises(frappe.PermissionError):
+					self._call(user)
+				frappe.set_user(user)
+				self.assertFalse(frappe.has_permission("LMS Quiz Violation Log", "read", self.log))
+		frappe.set_user(self.unrelated_creator)
+		self.assertEqual(frappe.get_list("LMS Quiz Violation Log"), [])
+		self.assertFalse(frappe.has_permission("File", "read", doc=self.frame))
 
 	def test_nonexistent_submission_raises_validation_error(self):
-		original = frappe.session.user
-		frappe.session.user = "Administrator"
-		try:
-			with self.assertRaises(frappe.ValidationError):
-				get_quiz_violation_logs("nonexistent-submission-xyz")
-		finally:
-			frappe.session.user = original
+		with self.assertRaises(frappe.ValidationError):
+			get_quiz_violation_logs("nonexistent-submission-xyz")
 
-	def test_each_event_keeps_its_own_severity(self):
-		# The only severity assertion in this file that reaches the database; the rest
-		# read the in-memory normaliser output. Restored after f43db06b1 (this branch)
-		# deleted all three DB-level severity tests at once.
+	def test_each_event_keeps_its_own_severity_in_timestamp_order(self):
 		logs = self._call("Administrator")
 		self.assertEqual([log.severity for log in logs], ["violation", "warning"])
-
-	def test_logs_returned_in_ascending_timestamp_order(self):
-		logs = self._call("Administrator")
-		self.assertEqual(logs[0].event_type, "tab_switch")
-		self.assertEqual(logs[1].event_type, "no_face")

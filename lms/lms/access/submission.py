@@ -101,6 +101,15 @@ def can_review_submission(doctype: str, values: dict, *, user: str | None = None
 	return bool(frappe.qb.select(LiteralValue("1")).where(_review_condition(doctype, columns, user)).run())
 
 
+def reviewed_submissions(doctype: str, user: str):
+	"""Subquery of the `doctype` submissions `user` reviews. Callers skip it for
+	unrestricted users, whom it would not narrow."""
+	table = frappe.qb.DocType(doctype)
+	field = SUBMISSION_ASSESSMENT_FIELDS[doctype][1]
+	columns = (table.member, getattr(table, field), table.course, table.batch)
+	return frappe.qb.from_(table).select(table.name).where(_review_condition(doctype, columns, user))
+
+
 def _literal(value: str | None) -> LiteralValue:
 	return LiteralValue(frappe.db.escape(value) if value else "NULL")
 

@@ -34,6 +34,7 @@ with warnings.catch_warnings():
 	from fuzzywuzzy import fuzz
 
 from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
+from lms.lms.access.submission import can_review_submission
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_lesson_course,
 	save_progress,
@@ -580,8 +581,8 @@ def _save_violation_frame(log_name: str, data_url: str) -> bool:
 		return False
 
 	# The learner is writing evidence against their own attempt: File checks write on the
-	# doctype it is attached to, and a student holds nothing on LMS Quiz Violation Log — only
-	# System Manager and Instructor do. Without the bypass the attachment fails for exactly the
+	# doctype it is attached to, and a student holds nothing on LMS Quiz Violation Log; its
+	# reviewers only read it. Without the bypass the attachment fails for exactly the
 	# person it is meant to record. The row it hangs off was created by this same call chain a
 	# moment earlier, and the frame reaches nobody the row does not.
 	# nosemgrep: lms-unjustified-ignore-permissions - proctoring evidence written by the learner it records
@@ -599,34 +600,39 @@ def _save_violation_frame(log_name: str, data_url: str) -> bool:
 	return True
 
 
-@frappe.whitelist()
-def get_quiz_violation_logs(submission: str):
-	if not frappe.db.exists("LMS Quiz Submission", submission):
+class ViolationLogRow(TypedDict):
+	name: str
+	event_type: str
+	severity: str
+	timestamp: str | None
+	frame: str | None
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_quiz_violation_logs(submission: str) -> list[ViolationLogRow]:
+	"""A quiz submission's proctoring log with each event's camera frame. For its reviewers."""
+	stored = frappe.db.get_value(
+		"LMS Quiz Submission", submission, ["member", "quiz", "course", "batch"], as_dict=True
+	)
+	if not stored:
 		frappe.throw(_("Invalid submission."), frappe.ValidationError)
-	if not (
-		frappe.db.get_value("LMS Quiz Submission", submission, "member") == frappe.session.user
-		or frappe.has_permission("LMS Quiz Submission", "read", submission)
-	):
+	frappe.has_permission("LMS Quiz Violation Log", "read", throw=True)
+	if not can_review_submission("LMS Quiz Submission", stored):
 		frappe.throw(_("Insufficient Permission"), frappe.PermissionError)
-	# The caller is already authorised above, against the parent submission: either they
-	# own it or they hold read on it. The log rows carry no permissions of their own —
-	# they are only ever read through this endpoint — so reading them under the check
-	# already made is the access rule, not a bypass of one.
-	# nosemgrep: lms-unjustified-ignore-permissions - access is gated on the parent submission above
-	logs = frappe.get_all(
+	logs = frappe.get_list(
 		"LMS Quiz Violation Log",
 		filters={"quiz_submission": submission},
 		fields=["name", "event_type", "severity", "timestamp"],
 		order_by="timestamp asc",
-		ignore_permissions=True,
 	)
 	_attach_frame_urls(logs)
 	return logs
 
 
 def _attach_frame_urls(logs: list[dict]):
-	"""Fold each row's camera still onto the row. One query for the lot rather than one per
-	row, and the caller has already been authorised for every row it is given."""
+	"""Fold each row's camera still onto the row, in one query. Every row given was read
+	through get_list, so its frame is the caller's to see."""
 	if not logs:
 		return
 

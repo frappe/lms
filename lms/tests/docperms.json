@@ -871,6 +871,20 @@
 			"export"
 		]
 	},
+	"LMS Quiz Violation Log": {
+		"Batch Evaluator#0": [
+			"read",
+			"report"
+		],
+		"Course Creator#0": [
+			"read",
+			"report"
+		],
+		"Moderator#0": [
+			"read",
+			"report"
+		]
+	},
 	"LMS Settings": {
 		"Moderator#0": [
 			"read",
