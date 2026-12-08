@@ -206,3 +206,17 @@ class TestCourseLaunchEmail(BaseTestUtils):
 			call.kwargs["recipients"]: call.kwargs["args"]["first_name"] for call in sendmail.call_args_list
 		}
 		self.assertEqual(greetings, {self.waiting.name: "Wes", second.name: "Sam"})
+
+
+class TestPublishedCourseNotification(unittest.TestCase):
+	def test_a_course_without_instructors_is_announced_by_its_owner(self):
+		"""E-7: reading the first instructor of none stopped the daily job."""
+		from lms.lms.doctype.lms_course.lms_course import send_system_notification_for_published_courses
+
+		course = frappe._dict(name="no-instructors", title="Solo", owner="Administrator")
+		with (
+			patch("lms.lms.doctype.lms_course.lms_course.make_notification_logs") as make_logs,
+			patch("frappe.db.set_value"),
+		):
+			send_system_notification_for_published_courses([course])
+		self.assertEqual(make_logs.call_args.args[0].from_user, "Administrator")

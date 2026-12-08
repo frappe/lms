@@ -514,8 +514,11 @@ def send_email_notification_for_published_batch(batch):
 
 def send_system_notification_for_published_batch(batch):
 	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
-	instructors = frappe.get_all("Course Instructor", {"parent": batch.name}, pluck="instructor")
-	instructor_name = frappe.db.get_value("User", instructors[0], "full_name")
+	instructors = frappe.get_all(
+		"Course Instructor", {"parent": batch.name, "parenttype": "LMS Batch"}, pluck="instructor"
+	)
+	publisher = instructors[0] if instructors else batch.owner
+	instructor_name = frappe.db.get_value("User", publisher, "full_name")
 	notification = frappe._dict(
 		{
 			"subject": _("{0} has published a new batch {1}").format(
@@ -526,7 +529,7 @@ def send_system_notification_for_published_batch(batch):
 			).format(batch.title),
 			"document_type": "LMS Batch",
 			"document_name": batch.name,
-			"from_user": instructors[0] if instructors else None,
+			"from_user": publisher,
 			"type": "Alert",
 			"link": get_lms_route(f"batches/{batch.name}"),
 		}

@@ -389,10 +389,11 @@ def send_notification_for_published_courses():
 	courses_published_today = frappe.get_all(
 		"LMS Course",
 		{
+			"published": 1,
 			"published_on": today(),
 			"notification_sent": 0,
 		},
-		["name", "title", "short_introduction"],
+		["name", "title", "short_introduction", "owner"],
 	)
 
 	if not courses_published_today:
@@ -438,8 +439,11 @@ def send_email_notification_for_published_courses(courses):
 def send_system_notification_for_published_courses(courses):
 	for course in courses:
 		students = frappe.get_all("User", {"enabled": 1}, pluck="name")
-		instructors = frappe.get_all("Course Instructor", {"parent": course.name}, pluck="instructor")
-		instructor_name = frappe.db.get_value("User", instructors[0], "full_name")
+		instructors = frappe.get_all(
+			"Course Instructor", {"parent": course.name, "parenttype": "LMS Course"}, pluck="instructor"
+		)
+		publisher = instructors[0] if instructors else course.owner
+		instructor_name = frappe.db.get_value("User", publisher, "full_name")
 		notification = frappe._dict(
 			{
 				"subject": _("{0} has published a new course {1}").format(
@@ -450,7 +454,7 @@ def send_system_notification_for_published_courses(courses):
 				).format(course.title),
 				"document_type": "LMS Course",
 				"document_name": course.name,
-				"from_user": instructors[0] if instructors else None,
+				"from_user": publisher,
 				"type": "Alert",
 				"link": get_lms_route(f"courses/{course.name}"),
 			}
