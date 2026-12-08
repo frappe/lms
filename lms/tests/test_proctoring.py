@@ -639,8 +639,15 @@ class TestGetQuizViolationLogs(BaseTestUtils):
 			len(frappe.get_list("LMS Quiz Violation Log", {"quiz_submission": self.submission.name})), 2
 		)
 
+	def test_the_learner_reads_their_own_log_but_not_over_rest(self):
+		"""The quiz summary shows the learner their own violations after submitting."""
+		logs = self._call(self.student)
+		self.assertEqual([log.event_type for log in logs], ["tab_switch", "no_face"])
+		self.assertFalse(frappe.has_permission("LMS Quiz Violation Log", "read", self.log))
+
 	def test_others_read_neither_the_log_nor_the_frame(self):
-		for user in (self.unrelated_creator, self.student):
+		other_learner = self._create_user_with_other_email("Other Proctored", ["LMS Student"]).name
+		for user in (self.unrelated_creator, other_learner):
 			with self.subTest(user=user):
 				with self.assertRaises(frappe.PermissionError):
 					self._call(user)

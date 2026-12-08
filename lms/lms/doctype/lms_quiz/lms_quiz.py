@@ -613,21 +613,27 @@ class ViolationLogRow(TypedDict):
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_quiz_violation_logs(submission: str) -> list[ViolationLogRow]:
-	"""A quiz submission's proctoring log with each event's camera frame. For its reviewers."""
+	"""A quiz submission's proctoring log with each event's camera frame. For the learner
+	who took it, and its reviewers."""
 	stored = frappe.db.get_value(
 		"LMS Quiz Submission", submission, ["member", "quiz", "course", "batch"], as_dict=True
 	)
 	if not stored:
 		frappe.throw(_("Invalid submission."), frappe.ValidationError)
-	frappe.has_permission("LMS Quiz Violation Log", "read", throw=True)
-	if not can_review_submission("LMS Quiz Submission", stored):
-		frappe.throw(_("Insufficient Permission"), frappe.PermissionError)
-	logs = frappe.get_list(
-		"LMS Quiz Violation Log",
-		filters={"quiz_submission": submission},
-		fields=["name", "event_type", "severity", "timestamp"],
-		order_by="timestamp asc",
-	)
+	query = {
+		"filters": {"quiz_submission": submission},
+		"fields": ["name", "event_type", "severity", "timestamp"],
+		"order_by": "timestamp asc",
+	}
+	if stored.member == frappe.session.user:
+		# The learner reads their own log; they hold no DocPerm on it (learner_access.py).
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller is the submission's own member
+		logs = frappe.get_all("LMS Quiz Violation Log", **query)
+	else:
+		frappe.has_permission("LMS Quiz Violation Log", "read", throw=True)
+		if not can_review_submission("LMS Quiz Submission", stored):
+			frappe.throw(_("Insufficient Permission"), frappe.PermissionError)
+		logs = frappe.get_list("LMS Quiz Violation Log", **query)
 	_attach_frame_urls(logs)
 	return logs
 
