@@ -439,7 +439,7 @@
 									v-if="questionDetails.data.type == 'Choices'"
 									:role="questionDetails.data.multiple ? 'group' : 'radiogroup'"
 									:aria-labelledby="questionTextId"
-									class="flex flex-col gap-2"
+									class="flex flex-col gap-1.5"
 								>
 									<template v-for="index in MAX_OPTIONS" :key="index">
 										<template v-if="questionDetails.data[`option_${index}`]">
