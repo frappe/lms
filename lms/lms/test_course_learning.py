@@ -137,8 +137,6 @@ class TestCourseLearning(BaseTestUtils):
 
 		self._as_learner()
 		save_progress(self.lessons["quiz"], self.course)
-		# The Finish lesson completes when it is opened, like any lesson without a task.
-		save_progress(self.lessons["finish"], self.course)
 
 		state = course_learning.refresh_enrollment(self.enrollment)
 		self.assertEqual(state["status"], "Passed", state)
@@ -201,6 +199,56 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(len(kept), situations.MAX_SITUATIONS)
 		self.assertEqual(kept[-1], f"Situation {situations.MAX_SITUATIONS - 1}")
 		self.assertNotIn("A visitor shouted at me at the front desk.", kept)
+
+	# Guards one story kept again and again in new words, which Lumi then kept bringing up.
+	def test_a_situation_told_again_in_other_words_is_kept_once(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "A colleague stared at me in the weekly meetings with the apps team.")
+		situations.remember(
+			evidence, "A colleague has stared at me, including in weekly meetings with the apps team."
+		)
+		situations.remember(evidence, "A client shouted at me on a video call.")
+
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
+	def test_two_stories_that_differ_in_one_word_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "My manager rejected my leave request.")
+		situations.remember(evidence, "My manager approved my leave request.")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
+	# Guards "I got no raise" dropped as a retelling of "I got a raise".
+	def test_a_story_and_its_opposite_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "I got a raise this year.")
+		situations.remember(evidence, "I got no raise this year.")
+		situations.remember(evidence, "My manager approved my leave request for the holidays.")
+		situations.remember(evidence, "My manager never approved my leave request for the holidays.")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 4)
+
+	def test_a_story_in_another_script_told_twice_is_kept_once(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")
+		situations.remember(evidence, "एक सहकर्मी मीटिंग में घूरता है।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 1)
+
+	def test_two_different_stories_in_another_script_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "मेरे सहकर्मी ने मेरे कपड़ों पर टिप्पणी की।")
+		situations.remember(evidence, "मेरे सहकर्मी ने मेरी शक्ल पर टिप्पणी की।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
+
+	def test_two_stories_in_another_script_that_share_an_english_word_are_both_kept(self):
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "मैंने IC को शिकायत भेजी।")
+		situations.remember(evidence, "मेरे मैनेजर ने IC की बैठक रद्द कर दी।")
+		kept = situations.recall(frappe.get_doc("LMS Enrollment", self.enrollment))
+		self.assertEqual(len(kept), 2)
 
 	def test_the_role_play_brief_carries_their_situations(self):
 		brief = conversation.roleplay_brief(
@@ -312,8 +360,23 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertTrue(outline.quizzes())
 		self.assertEqual(outline.key_ideas(self.lessons["roleplay"])[0]["heading"], "Know two ways out")
 
+	# Guards confirming the course before its lessons are done, now the step sits in the sidebar.
+	def test_confirming_the_course_waits_for_every_lesson(self):
+		frappe.db.set_value("LMS Course", self.course, "require_acknowledgement", 1)
+		self._as_learner()
+		self.assertRaises(frappe.ValidationError, course_learning.acknowledge, self.course)
+		self.assertFalse(frappe.db.get_value("LMS Enrollment", self.enrollment, "acknowledged_on"))
+
+		frappe.db.set_value("LMS Enrollment", self.enrollment, "progress", 100)
+		course_learning.acknowledge(self.course)
+		self.assertTrue(frappe.db.get_value("LMS Enrollment", self.enrollment, "acknowledged_on"))
+
 	def test_finish_waits_for_every_other_lesson_and_then_completes_itself(self):
 		from lms.lms.doctype.course_lesson.course_lesson import save_progress
+		from lms.lms.test_plan_edits import _add_finish
+
+		# A plan no longer adds Finish; a course drafted before still has one.
+		self.lessons["finish"] = _add_finish(self.course)
 
 		self._as_learner()
 		# Opening Finish early, and the page's timer after it, completes nothing.
@@ -331,6 +394,125 @@ class TestCourseLearning(BaseTestUtils):
 		frappe.db.set_value("Course Lesson", others[-1], "content", None)
 		save_progress(others[-1], self.course)
 		self.assertTrue(self._completed(self.lessons["finish"]))
+
+	# Guards a learner sent back to an idea because the tutor's own answer key was wrong.
+	def test_a_miss_from_a_wrong_key_is_taken_back_once(self):
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False, "certain")
+		ideas.record_moment(evidence, 0, False, None)
+
+		self.assertTrue(ideas.forgive_miss(evidence, 0, "moment-1"))
+		self.assertFalse(ideas.forgive_miss(evidence, 0, "moment-1"))
+		entry = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]
+		self.assertEqual(entry["misses"], 1)
+		self.assertLessEqual(entry["sure_misses"], 1)
+
+	# Guards a slow retake: with no session waiting, Start built the brief to look for a lost one and
+	# again to open a new one, and each build searches the course material.
+	def test_start_builds_the_brief_once_when_no_session_waits(self):
+		self._as_learner()
+		with (
+			patch.object(course_learning.openings, "take", side_effect=lambda *args: args[-1]() and None),
+			patch.object(course_learning, "_tutor_brief", return_value="BRIEF") as brief,
+			patch.object(course_learning.conversation, "open_tutor") as open_tutor,
+			patch.object(course_learning, "_save_evidence"),
+			patch.object(course_learning.ideas, "forget_confirmations"),
+		):
+			open_tutor.return_value.name = "new-session"
+			self.assertEqual(course_learning.start_teaching(self.lessons["lumi"]), "new-session")
+		brief.assert_called_once()
+		self.assertEqual(open_tutor.call_args.args[-1], "BRIEF")
+
+	def _fix_key(self, evidence: str, moment: str, result: dict | None) -> str:
+		from frappe.flow.lib.tool import ToolContext
+
+		from lms.lms.ai import tools
+
+		ctx = ToolContext(session_id="key-fix-session", agent="lms/Learning Tutor", user=self.learner.name)
+		with (
+			patch.object(tools, "_teaching_evidence", return_value=evidence),
+			patch.object(tools, "_moment_result", return_value=result),
+		):
+			return tools.my_key_was_wrong.func(moment=moment, ctx=ctx)
+
+	def _two_misses(self) -> str:
+		headings = ("Know two ways out", "Stairs, never the lift", "Meet at the point")
+		points = {"points": [{"heading": heading} for heading in headings]}
+		course_learning.save_lesson_block(self.lessons["lumi"], None, points)
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False, None)
+		ideas.record_moment(evidence, 1, False, None)
+		return evidence
+
+	def _misses(self, evidence: str) -> list[int]:
+		state = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))
+		return [state[0]["misses"], state[1]["misses"]]
+
+	# Guards a key fix taking back another exercise's miss: the idea is the one the answer carries.
+	def test_a_key_fix_takes_back_the_miss_of_its_own_exercise(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		missed = {"id": "moment-1", "idea": 0, "correct": False}
+		fixed = self._fix_key(evidence, "moment-1", missed)
+		# The exercise already shows as right, so a second call must not turn it wrong again.
+		again = self._fix_key(evidence, "moment-1", missed)
+
+		self.assertFalse(fixed.startswith(tools.NOT_FIXED))
+		self.assertFalse(again.startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [0, 1])
+
+	# Guards real misses taken back one by one with ids that match no exercise, such as a typo.
+	def test_a_key_fix_for_an_unknown_exercise_is_refused(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		for moment in ("typo-1", "typo-2"):
+			self.assertTrue(self._fix_key(evidence, moment, None).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
+	# Guards a real miss taken back through the id of another exercise the learner got right.
+	def test_a_key_fix_for_an_exercise_they_got_right_is_refused(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		right = {"id": "moment-2", "idea": 0, "correct": True}
+		self.assertTrue(self._fix_key(evidence, "moment-2", right).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
+	# Guards the same through a reply exercise: it has no answer key, so its answer has no verdict.
+	def test_a_key_fix_for_a_reply_exercise_is_refused(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		reply = {"id": "moment-3", "kind": "reply", "idea": 0, "correct": None}
+		self.assertTrue(self._fix_key(evidence, "moment-3", reply).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
+	def test_a_key_fix_for_an_exercise_with_no_idea_takes_back_nothing(self):
+		from lms.lms.ai import tools
+
+		evidence = self._two_misses()
+		no_idea = {"id": "moment-1", "correct": False}
+		self.assertFalse(self._fix_key(evidence, "moment-1", no_idea).startswith(tools.NOT_FIXED))
+		self.assertEqual(self._misses(evidence), [1, 1])
+
+	def test_the_answer_to_an_exercise_is_read_from_the_session(self):
+		from lms.lms.ai import tools
+
+		answer = {"id": "call-b", "kind": "order", "idea": 2, "correct": False}
+		messages = [
+			'MOMENT_RESULT {"id": "call-a", "note": "mentions call-b"}',
+			"MOMENT_RESULT not json call-b",
+			f"MOMENT_RESULT {json.dumps(answer)}\n\n[SYSTEM NOTE] One exercise per turn.",
+		]
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch.object(frappe, "get_doc"),
+			patch.object(frappe, "get_all", return_value=messages),
+		):
+			self.assertEqual(tools._moment_result("session-x", "call-b"), answer)
+			self.assertIsNone(tools._moment_result("session-x", "call-z"))
 
 	def test_a_lesson_with_lumi_keeps_at_least_three_key_ideas(self):
 		lesson = self.lessons["lumi"]

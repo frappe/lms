@@ -23,9 +23,6 @@ ACTIVITY_KEYS = ("activity_type", "title", "summary", "minutes")
 
 DEFAULT_PASSING_SCORE = 80
 
-# The last lesson: how it went, and the acknowledgement when the course asks for one.
-FINISH = {"activity_type": "Finish", "title": "Finish"}
-
 
 def create(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course built with AI, owned by the person creating it. Its knowledge base is made
@@ -201,7 +198,6 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	chapter = _add_chapter(course)
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
-	_add_lesson(course, chapter, len(plan["activities"]) + 1, FINISH)
 
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
 
@@ -301,8 +297,6 @@ def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
 
 def _block_for(course, activity: dict) -> dict:
 	block_id = frappe.generate_hash(length=10)
-	if activity["activity_type"] == "Finish":
-		return {"id": block_id, "type": "finish", "data": {}}
 	if activity["activity_type"] == "Check":
 		return {"id": block_id, "type": "quiz", "data": {"quiz": _make_quiz(course, activity)}}
 	content = {

@@ -9,6 +9,8 @@ const POLLS = 30
 
 interface Prepared {
 	opening: string | null
+	/** Start took the session: a poll only reads, so it found nothing left to wait for. */
+	taken?: boolean
 }
 
 /**
@@ -24,8 +26,10 @@ export function useOpening(
 	let asked: Promise<Prepared | null> | null = null
 	let stopped = false
 
-	const ask = () =>
-		lessonApi.prepare(lesson()).catch(() => null) as Promise<Prepared | null>
+	// Only the first ask may open the session. A poll still in flight when Start takes it would
+	// otherwise open a second one.
+	const ask = (poll = false) =>
+		lessonApi.prepare(lesson(), poll).catch(() => null) as Promise<Prepared | null>
 
 	const prepare = () => {
 		stopped = false
@@ -35,10 +39,14 @@ export function useOpening(
 
 	const waitForOpening = async (first: Promise<Prepared | null>) => {
 		let reply = await first
-		for (let poll = 0; reply && !reply.opening && poll < POLLS; poll++) {
+		for (
+			let poll = 0;
+			reply && !reply.opening && !reply.taken && poll < POLLS;
+			poll++
+		) {
 			await new Promise((resolve) => setTimeout(resolve, POLL_MS))
 			if (stopped) return
-			reply = await ask()
+			reply = await ask(true)
 		}
 		if (!stopped && reply?.opening && listens())
 			warmSpeech(reply.opening, character())

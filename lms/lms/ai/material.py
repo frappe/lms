@@ -17,6 +17,16 @@ READING_CACHE = "lms_course_reading"
 RATE_LIMIT_WAITS = 6
 RATE_LIMIT_PAUSE = 30
 RATE_LIMITED = re.compile(r"429|rate.?limit|quota", re.IGNORECASE)
+# Saving one page costs about two seconds, mostly the embedding round trip, so a long PDF's
+# pages are shared with this many helper jobs. A file shorter than PAGES_PER_HELPER reads alone.
+READING_HELPERS = 3
+PAGES_PER_HELPER = 6
+PAGE_QUEUE = "lms_reading_pages"
+PAGES_IN_HAND = "lms_reading_in_hand"
+# How long the reading job waits on helpers with no page saved before it reads what is left
+# itself: longer than a helper's every rate-limit wait on one page, so one waiting is not taken
+# for dead.
+HELPERS_STALLED = RATE_LIMIT_WAITS * RATE_LIMIT_PAUSE + 60
 
 
 def add_sources(goal: str, file_urls: list[str]) -> None:
@@ -212,12 +222,62 @@ class Reader:
 				pluck="title",
 			)
 		)
+		pending = [(title, text) for title, text in parts if title not in done]
+		if len(pending) >= PAGES_PER_HELPER and all(text for _title, text in pending):
+			self.read_shared(pending, len(parts))
+			return
 		for index, (title, text) in enumerate(parts, 1):
 			set_reading(self.goal, self.document, index, len(parts))
 			if title in done:
 				continue
 			if not self.add(title, text):
 				return
+
+	def read_shared(self, pending: list[tuple[str, str]], total: int) -> None:
+		"""Read a long PDF's pages with helper jobs: all take pages from one list until it is
+		empty. With no worker free, this job reads them all itself, one after another."""
+		queue = _page_queue(self.goal, self.document)
+		frappe.cache.delete_value([queue, _reading_stopped(self.goal, self.document)])
+		for page in pending:
+			frappe.cache.rpush(queue, json.dumps(page))
+		frappe.cache.expire_key(queue, 2 * 60 * 60)
+		helpers = min(READING_HELPERS, len(pending) // PAGES_PER_HELPER)
+		for _helper in range(helpers):
+			# After commit: the knowledge base may be new in this job, and a helper must find it.
+			# The first page saved commits it.
+			frappe.enqueue(
+				"lms.lms.ai.material.read_shared_pages",
+				queue="long",
+				timeout=60 * 60,
+				enqueue_after_commit=True,
+				goal=self.goal,
+				document=self.document,
+				total=total,
+			)
+		read_pages_from(self.goal, self.document, self.kb, total)
+		_wait_for_pages_in_hand(self.goal, self.document, self.kb.name)
+		stopped = _reading_stopped(self.goal, self.document)
+		if frappe.cache.get_value(stopped, use_local_cache=False):
+			frappe.cache.delete_value(stopped)
+			return
+		self.read_missing(pending, total)
+
+	def read_missing(self, pending: list[tuple[str, str]], total: int) -> None:
+		"""Pages a helper took but never saved, say because its job died, read here instead."""
+		_see_helpers_saves()
+		saved = set(
+			frappe.get_all(
+				SOURCE_DOCTYPE,
+				filters={"knowledge_base": self.kb.name, "status": "Completed"},
+				pluck="title",
+			)
+		)
+		for title, text in pending:
+			if title in saved:
+				continue
+			if not index_part(self.kb, title, text=text):
+				return
+			set_reading(self.goal, self.document, _pages_read(self.kb.name, self.document), total)
 
 	def parts(self) -> list[tuple[str, str | None]]:
 		if not self.file.file_name.lower().endswith(".pdf"):
@@ -229,6 +289,85 @@ class Reader:
 
 	def add(self, title: str, text: str | None) -> bool:
 		return index_part(self.kb, title, text=text, file_url=None if text else self.file.file_url)
+
+
+def read_shared_pages(goal: str, document: str, total: int) -> None:
+	"""Helper job: save pages of a long PDF that the reading job shared, until none are left."""
+	# A job: nobody to put back. Flow's knowledge records are written as the system.
+	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
+	frappe.set_user("Administrator")
+	read_pages_from(goal, document, knowledge_base(goal), total)
+
+
+def read_pages_from(goal: str, document: str, kb, total: int) -> None:
+	"""Take pages off the shared list and save each, until it is empty. A page the provider keeps
+	refusing empties the list, so every reader stops, as a single reader did."""
+	queue, in_hand = _page_queue(goal, document), _pages_in_hand(goal, document)
+	while True:
+		# Counted before the page leaves the list, so the list and the count are never both empty
+		# while a page is being saved.
+		# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+		frappe.cache.incr(in_hand)
+		# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+		frappe.cache.expire(in_hand, 2 * 60 * 60)
+		page = frappe.cache.lpop(queue)
+		if not page:
+			# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+			frappe.cache.decr(in_hand)
+			return
+		title, text = json.loads(page)
+		try:
+			saved = index_part(kb, title, text=text)
+			# Before the page is let go: once none is in hand the reading job clears the panel.
+			set_reading(goal, document, _pages_read(kb.name, document), total)
+		finally:
+			# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+			frappe.cache.decr(in_hand)
+		if not saved:
+			frappe.cache.set_value(_reading_stopped(goal, document), 1, expires_in_sec=2 * 60 * 60)
+			frappe.cache.delete_value(queue)
+			return
+
+
+def _wait_for_pages_in_hand(goal: str, document: str, kb: str) -> None:
+	"""Reading ends once helpers have saved the pages they took, so the panel never says a file is
+	read while pages of it are still being saved. A helper that saves nothing for a while is taken
+	for dead, and the pages it held are read again."""
+	in_hand = _pages_in_hand(goal, document)
+	read, last_saved = _pages_read(kb, document), time.monotonic()
+	# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+	while cint(frappe.cache.get(in_hand)) > 0 and time.monotonic() - last_saved < HELPERS_STALLED:
+		time.sleep(1)
+		_see_helpers_saves()
+		if (now_read := _pages_read(kb, document)) != read:
+			read, last_saved = now_read, time.monotonic()
+	# nosemgrep: frappe-cache-breaks-multitenancy - _pages_in_hand is made with make_key
+	frappe.cache.delete(in_hand)
+
+
+def _see_helpers_saves() -> None:
+	"""End this job's read snapshot, which would otherwise hide the pages helpers committed since.
+	Nothing is left to commit: every page this job saved was committed as it was saved."""
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit - only ends the read snapshot; pages are committed as saved
+
+
+def _page_queue(goal: str, document: str) -> str:
+	"""The list's name; the cache's list calls add the site to it themselves."""
+	return f"{PAGE_QUEUE}:{goal}:{document}"
+
+
+def _reading_stopped(goal: str, document: str) -> str:
+	"""Set when the provider keeps refusing a page, so no reader goes on with the rest."""
+	return f"lms_reading_stopped:{goal}:{document}"
+
+
+def _pages_in_hand(goal: str, document: str) -> str:
+	return frappe.cache.make_key(f"{PAGES_IN_HAND}:{goal}:{document}")
+
+
+def _pages_read(kb: str, document: str) -> int:
+	prefix = PAGE_TITLE.format(file=document, page="")
+	return frappe.db.count(SOURCE_DOCTYPE, {"knowledge_base": kb, "title": ("like", f"{prefix}%")})
 
 
 def index_part(kb, title: str, text: str | None = None, file_url: str | None = None) -> bool:

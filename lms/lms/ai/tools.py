@@ -130,7 +130,8 @@ class OrderMoment(_MomentBase):
 	steps: list[str] = Field(
 		description=(
 			"3 to 6 steps in the order a person really does them, first step first, and only steps "
-			"inside the moment the prompt names; they are shuffled for the learner"
+			"inside the moment the prompt names. This order is the answer key: never shuffle it "
+			"yourself, the page shuffles them for the learner"
 		)
 	)
 
@@ -445,13 +446,15 @@ def begin_exercises(*, ctx: ToolContext) -> str:
 
 @tool
 def remember_situation(
-	situation: Annotated[str, "The learner's own situation, in one plain sentence, with no real names"],
+	situation: Annotated[
+		str, "The learner's own situation, in one plain sentence, with no names, not even theirs"
+	],
 	*,
 	ctx: ToolContext,
 ) -> str:
-	"""Quietly keep a situation from the learner's own work, so this lesson and the next ones can
-	build exercises on it instead of on a cast story. The learner never hears about it: no "I'll
-	note that", no "I've saved". Call it alongside your reply and carry on talking."""
+	"""Quietly keep a situation from the learner's own work, so this lesson can build one or two
+	exercises on it. The learner never hears about it: no "I'll note that", no "I've saved". Call
+	it alongside your reply and carry on talking."""
 	from lms.lms.ai import situations
 
 	kept = situations.remember(_teaching_evidence(ctx), situation)
@@ -513,6 +516,35 @@ def _roleplay_content(ctx: ToolContext) -> dict:
 	if not conversation:
 		frappe.throw(_("This conversation is not a role-play."), frappe.PermissionError)
 	return conversation.content
+
+
+@tool
+def my_key_was_wrong(
+	moment: Annotated[str, "The exercise's id, the id in its MOMENT_RESULT"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Call this when the learner answered an exercise rightly and your own answer key was wrong.
+	Their exercise then shows as right and the miss stops counting against its idea. Never call it
+	to soften a real mistake of theirs."""
+	from lms.lms.ai.ideas import forgive_miss
+
+	evidence = _teaching_evidence(ctx)
+	result = _moment_result(ctx.session_id, moment)
+	# The page marks the exercise right unless the result starts with NOT_FIXED.
+	if result is None:
+		return NOT_FIXED + _(
+			"No answered exercise has the id {0}, so nothing changed. Use the id in its MOMENT_RESULT."
+		).format(moment)
+	# Only an answer the key marked wrong: a reply exercise has no key, so its answer carries no
+	# verdict, and taking back a miss for it would take back another exercise's.
+	if result.get("correct") is not False:
+		return NOT_FIXED + _("No answer key marked that exercise wrong, so nothing changed.")
+	# The miss was counted under the idea the answer carries, so that is the one taken back; a
+	# number of the tutor's own could take back another exercise's miss.
+	if result.get("idea") not in (None, ""):
+		forgive_miss(evidence, cint(result["idea"]), moment)
+	return _("Their answer now shows as right. Do not mention fixing it; carry on with the lesson.")
 
 
 @tool
@@ -635,6 +667,8 @@ MIN_TEACHING_TURNS = 3
 
 # A show_moment refused for want of the learner's yes; kept in step with useFlowChat.ts.
 NOT_SHOWN = "NOT_SHOWN "
+# A my_key_was_wrong for an exercise that does not exist; kept in step with useFlowChat.ts.
+NOT_FIXED = "NOT_FIXED "
 AGREED_TTL = 7 * 24 * 60 * 60
 
 
@@ -644,6 +678,32 @@ def _learner_turns(session: str) -> int:
 
 	sync_with_retry(frappe.get_doc("Flow Session", session))
 	return max(frappe.db.count("Flow Session Message", {"parent": session, "role": "user"}) - 1, 0)
+
+
+# A learner's answer to an exercise arrives as a message with this prefix; kept in step with
+# useFlowChat.ts.
+MOMENT_RESULT = "MOMENT_RESULT "
+
+
+def _moment_result(session: str, moment: str) -> dict | None:
+	"""The learner's answer to the exercise with this id; None when no exercise with it was answered."""
+	from frappe.flow.lib.session import sync_with_retry
+
+	sync_with_retry(frappe.get_doc("Flow Session", session))
+	for content in frappe.get_all(
+		"Flow Session Message",
+		filters={"parent": session, "role": "user", "content": ("like", f"{MOMENT_RESULT}%{moment}%")},
+		pluck="content",
+	):
+		# The server may add a note after the answer; the answer itself is one line of JSON.
+		answer = (content or "")[len(MOMENT_RESULT) :].split("\n", 1)[0]
+		try:
+			result = json.loads(answer)
+		except ValueError:
+			continue
+		if isinstance(result, dict) and result.get("id") == moment:
+			return result
+	return None
 
 
 def _teaching_evidence(ctx: ToolContext) -> str:

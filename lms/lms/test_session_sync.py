@@ -4,6 +4,7 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
 from lms.lms.ai import conversation, openings
 from lms.lms.test_helpers import BaseTestUtils
@@ -14,11 +15,64 @@ class TestSessionSync(BaseTestUtils):
 
 	def test_an_opening_still_being_written_is_not_synced(self):
 		with (
-			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(frappe.db, "get_value", return_value=now_datetime()),
+			patch.object(conversation, "sync_session") as sync,
 			patch.object(conversation, "transcript") as transcript,
 		):
 			self.assertIsNone(conversation.opening("some-session"))
+		sync.assert_not_called()
 		transcript.assert_not_called()
+
+	# Guards a slow Start: a run that ended without telling this site stayed open for minutes.
+	def test_an_opening_open_past_a_few_seconds_is_synced_once(self):
+		started = add_to_date(now_datetime(), seconds=-conversation.OPENING_STALLED_AFTER - 1)
+		frappe.cache.delete_value(frappe.cache.make_key("lms:opening-sync:stalled-session"), make_keys=False)
+		with (
+			patch.object(frappe.db, "get_value", return_value=started),
+			patch.object(frappe.db, "exists", return_value=True),
+			patch.object(conversation, "sync_session") as sync,
+		):
+			self.assertIsNone(conversation.opening("stalled-session"))
+			self.assertIsNone(conversation.opening("stalled-session"))
+		sync.assert_called_once_with("stalled-session")
+
+	# Guards a second session per Start: a poll that lands after Start took the session opened another.
+	def test_a_poll_never_opens_a_session(self):
+		with patch.object(openings, "_waiting", return_value=False):
+			self.assertIsNone(openings.waiting("enrollment-x", "lesson-x"))
+
+	def test_start_takes_a_session_the_cache_lost(self):
+		with (
+			patch.object(frappe.cache, "get_value", return_value=None),
+			patch.object(openings, "_unused_session", return_value="left-session") as unused,
+		):
+			taken = openings.take("enrollment-x", "lesson-x", "agent", "Title", lambda: "BRIEF")
+		self.assertEqual(taken, "left-session")
+		unused.assert_called_once_with("agent", "Title", "BRIEF")
+
+	# Guards a slow Start: a brief searches the course material once per key idea.
+	def test_start_builds_no_brief_when_the_session_waits(self):
+		brief = MagicMock()
+		with (
+			patch.object(frappe.cache, "get_value", return_value="waiting-session"),
+			patch.object(frappe.cache, "delete_value"),
+			patch.object(openings, "_waiting", return_value=True),
+		):
+			taken = openings.take("enrollment-x", "lesson-x", "agent", "Title", brief)
+		self.assertEqual(taken, "waiting-session")
+		brief.assert_not_called()
+
+	# Guards Start taking a session that carries another lesson's brief, or one from before a reset.
+	def test_only_a_session_with_this_brief_is_taken(self):
+		with (
+			patch.object(
+				frappe, "get_all", side_effect=[["other", "this"], ["BRIEF\nother"], ["BRIEF\nthis"]]
+			),
+			patch.object(frappe.db, "exists", return_value=False),
+			patch.object(openings, "_sync") as sync,
+		):
+			self.assertEqual(openings._unused_session("agent", "Title", "BRIEF\nthis"), "this")
+		self.assertEqual(sync.call_count, 2)
 
 	def test_a_sync_that_finds_the_session_changed_tries_again(self):
 		session = MagicMock()

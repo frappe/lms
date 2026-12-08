@@ -17,7 +17,7 @@
 				:aria-label="moment.prompt"
 			/>
 			<span
-				v-if="result"
+				v-if="result?.correct"
 				class="absolute -top-4 -translate-x-1/2 text-p-xs text-ink-green-7"
 				:style="{ insetInlineStart: `${moment.answer}%` }"
 			>
@@ -37,7 +37,7 @@
 			{{
 				result.correct
 					? __('Spot on, you read it the way the policy does.')
-					: __('The marker shows where the material puts it.')
+					: __('Not quite where the policy puts it. Your tutor will ask.')
 			}}
 		</p>
 	</div>

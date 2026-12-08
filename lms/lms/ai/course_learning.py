@@ -7,6 +7,7 @@ as complete once its block has a result, through the same progress rows as any o
 course counts as passed once every lesson is complete and the course's own rules are met."""
 
 import json
+from functools import cache
 
 import frappe
 from frappe import _
@@ -182,12 +183,16 @@ def submit_scenario(lesson: str, choice: int) -> dict:
 	return result | {"course": refresh_enrollment(enrollment.name)}
 
 
-def prepare_conversation(lesson: str) -> dict:
-	"""Open the lesson with Lumi or the role-play while the learner reads its start screen."""
+def prepare_conversation(lesson: str, poll: bool = False) -> dict:
+	"""Open the lesson with Lumi or the role-play while the learner reads its start screen. A poll
+	only reads: one that lands after Start took the session must not open another."""
 	course, kind, data = _lesson(lesson)
 	if kind not in ("lumi", "roleplay"):
 		frappe.throw(_("Only a lesson with Lumi or a role-play starts a conversation."))
 	enrollment = get_enrollment(course)
+	if poll:
+		name = openings.waiting(enrollment.name, lesson)
+		return {"opening": conversation.opening(name) if name else None, "taken": not name}
 	opener = _open_tutor if kind == "lumi" else _open_roleplay
 	name = openings.prepared(enrollment.name, lesson, lambda: opener(enrollment, lesson, data))
 	return {"opening": conversation.opening(name)}
@@ -197,8 +202,15 @@ def start_teaching(lesson: str) -> str:
 	course, kind, data = _lesson(lesson)
 	_require_kind(kind, "lumi")
 	enrollment = get_enrollment(course)
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	# Built once at most: a brief searches the course material, and Start needs it only when no
+	# session waits, first to look for one the cache lost and then to open a new one.
+	brief = cache(lambda: _tutor_brief(enrollment, lesson))
+	session = (
+		openings.take(enrollment.name, lesson, setup.TUTOR, title, brief)
+		or conversation.open_tutor(title, enrollment.member, brief()).name
+	)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
-	session = openings.take(enrollment.name, lesson) or _open_tutor(enrollment, lesson, data).name
 	telemetry.ai_lesson_started(enrollment, "lumi")
 	# A lesson left before it was finished counts for nothing: the new conversation starts clean,
 	# key ideas unticked. A finished lesson taken again stays finished.
@@ -215,7 +227,12 @@ def start_roleplay(lesson: str) -> str:
 	course, kind, data = _lesson(lesson)
 	_require_kind(kind, "roleplay")
 	enrollment = get_enrollment(course)
-	session = openings.take(enrollment.name, lesson) or _open_roleplay(enrollment, lesson, data).name
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	brief = cache(lambda: _roleplay_brief(enrollment, data))
+	session = (
+		openings.take(enrollment.name, lesson, setup.ROLE_PLAY, title, brief)
+		or conversation.learner_session(setup.ROLE_PLAY, title, enrollment.member, brief()).name
+	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
 	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
 	# over and walking away cannot take a low score out of the course score.
@@ -228,11 +245,14 @@ def start_roleplay(lesson: str) -> str:
 
 
 def _open_tutor(enrollment, lesson: str, data: dict):
-	course = frappe.get_doc("LMS Course", enrollment.course)
-	return conversation.open_tutor(
-		course,
+	title = frappe.db.get_value("Course Lesson", lesson, "title")
+	return conversation.open_tutor(title, enrollment.member, _tutor_brief(enrollment, lesson))
+
+
+def _tutor_brief(enrollment, lesson: str) -> str:
+	return conversation.tutor_brief(
+		frappe.get_doc("LMS Course", enrollment.course),
 		enrollment.member,
-		frappe.db.get_value("Course Lesson", lesson, "title"),
 		learner.lesson_key_ideas(lesson, enrollment.course),
 		_practice_tests(enrollment.course),
 		situations.recall(enrollment),
@@ -244,8 +264,12 @@ def _open_roleplay(enrollment, lesson: str, data: dict):
 		setup.ROLE_PLAY,
 		frappe.db.get_value("Course Lesson", lesson, "title"),
 		enrollment.member,
-		conversation.roleplay_brief(data, situations.recall(enrollment)),
+		_roleplay_brief(enrollment, data),
 	)
+
+
+def _roleplay_brief(enrollment, data: dict) -> str:
+	return conversation.roleplay_brief(data, situations.recall(enrollment))
 
 
 def _practice_tests(course: str) -> dict:
@@ -494,6 +518,11 @@ def tutor_session(course: str) -> str:
 
 def acknowledge(course: str) -> dict:
 	enrollment = get_enrollment(course)
+	if cint(enrollment.progress) < 100:
+		frappe.throw(
+			_("Finish every lesson before you confirm you understand the course."),
+			title=_("Lessons Not Done"),
+		)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "acknowledged_on", now_datetime())
 	return refresh_enrollment(enrollment.name)
 
@@ -548,8 +577,11 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 
 	progress = get_course_progress(enrollment.course, enrollment.member)
 	# Cleared first, so the recount decides afresh whether they still pass.
+	# What they told Lumi goes too: a lesson started over must not recall their earlier answers.
 	frappe.db.set_value(
-		"LMS Enrollment", enrollment.name, {"progress": progress, "passed_on": None, "current_lesson": lesson}
+		"LMS Enrollment",
+		enrollment.name,
+		{"progress": progress, "passed_on": None, "current_lesson": lesson, "learner_situations": None},
 	)
 	refresh_enrollment(enrollment.name)
 

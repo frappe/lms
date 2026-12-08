@@ -27,7 +27,15 @@
 								</Button>
 							</span>
 						</Tooltip>
-						<Tooltip :text="nextTooltip">
+						<Button
+							v-if="outlineReady && !hasNext"
+							variant="subtle"
+							:route="courseRoute"
+							data-testid="header-back-to-course"
+						>
+							{{ __('Back to course') }}
+						</Button>
+						<Tooltip v-else :text="nextTooltip">
 							<span class="inline-flex" tabindex="-1">
 								<Button
 									variant="subtle"
@@ -106,6 +114,11 @@
 			>
 				<span class="lucide-layers size-3.5" aria-hidden="true" />
 				{{ lessonIndex }} / {{ lessonTotal }}
+				<span
+					v-if="endStepDue"
+					class="size-2 rounded-full bg-surface-amber-7"
+					aria-hidden="true"
+				/>
 			</button>
 			<div
 				v-else
@@ -368,6 +381,23 @@
 								:quizId="lesson.data.quiz_id"
 							/>
 						</div>
+						<button
+							v-if="endStepDue && isLastLesson"
+							type="button"
+							class="mt-6 flex w-full items-center gap-2.5 rounded-6 bg-surface-amber-1 px-3 py-2.5 text-start text-p-sm text-ink-gray-8 hover:bg-surface-amber-2"
+							data-testid="end-step-notice"
+							@click="openEndSteps()"
+						>
+							<span
+								class="size-2 shrink-0 rounded-full bg-surface-amber-7"
+								aria-hidden="true"
+							/>
+							<span class="flex-1">{{ endStepNotice }}</span>
+							<span
+								class="lucide-arrow-right size-4 shrink-0 text-ink-gray-6 rtl:rotate-180"
+								aria-hidden="true"
+							/>
+						</button>
 						<div
 							v-if="!zenModeEnabled && !(isAILesson && lessonTotal)"
 							class="mt-10 flex items-center"
@@ -533,6 +563,7 @@ import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
 import LessonTitle from '@/components/LessonTitle.vue'
 import StudentLessonSidebar from '@/components/StudentLessonSidebar.vue'
+import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
 import StudentViewBar from '@/components/StudentViewBar.vue'
 import BottomSheet from '@/components/BottomSheet.vue'
 import LessonPageSkeleton from '@/components/Skeletons/LessonPageSkeleton.vue'
@@ -591,7 +622,12 @@ interface LessonPayload {
 }
 
 interface OutlineChapter {
-	lessons?: { number: string; title?: string; locked?: boolean }[]
+	lessons?: {
+		number: string
+		title?: string
+		locked?: boolean
+		icon?: string | null
+	}[]
 }
 
 interface PlayerEvent {
@@ -713,10 +749,16 @@ onMounted(() => {
 	}
 	document.addEventListener('fullscreenchange', attachFullscreenEvent)
 	socket.on('update_lesson_progress', onLessonProgress)
+	// The page follows results, not the sidebar: on a phone the sidebar's sheet is closed.
+	stopFollowingResults = endSteps.followResults(
+		socket,
+		() => isAICourse.value && Boolean(user.data?.name)
+	)
 	stopListeningForMarkedLessons = onLessonProgressMarked(onLessonMarked)
 })
 
 let stopListeningForMarkedLessons: (() => void) | undefined
+let stopFollowingResults: (() => void) | undefined
 
 // A quiz or an assignment marks its lesson through markLessonProgress(), so
 // this unlocks the next lesson even where realtime is unavailable.
@@ -759,6 +801,7 @@ onBeforeUnmount(() => {
 	// Without this the handler outlives the page, and every revisit adds another
 	// one — so a single progress event fires one outline reload per past visit.
 	socket.off('update_lesson_progress', onLessonProgress)
+	stopFollowingResults?.()
 	stopListeningForMarkedLessons?.()
 	if (collapsedByLesson) sidebarStore.isSidebarCollapsed = false
 	releaseLessonCompletion()
@@ -1088,6 +1131,43 @@ const nextLessonLocked = computed(
 	() => !!outlineLessons.value[currentIndex.value + 1]?.locked
 )
 const outlineReady = computed(() => Array.isArray(outline.data))
+const isLastLesson = computed(
+	() => outlineReady.value && lessonTotal.value > 0 && !hasNext.value
+)
+const courseRoute = computed(() => ({
+	name: 'CourseDetail',
+	params: { courseName: props.courseName },
+	query: previewQuery.value,
+}))
+
+// An AI course closes with steps in the lesson sidebar; the last lesson points to one that waits.
+const isAICourse = computed(() =>
+	outlineLessons.value.some((row) => completesByItsWork(row.icon))
+)
+const endSteps = useCourseEndSteps(() => props.courseName)
+watch(
+	[isAICourse, lessonProgress, () => user.data?.name],
+	([ai, , member]) => {
+		if (ai && member) endSteps.load()
+	},
+	{ immediate: true }
+)
+const endStepDue = computed(
+	() => isAICourse.value && endSteps.stepsDue.value > 0
+)
+// Names every step that waits on the learner, so taking one never reads as the last.
+const endStepNotice = computed(() => {
+	const passMark = endSteps.summary.value?.passing_score
+	if (!endSteps.scoreShort.value)
+		return __('One step left. Confirm you understand.')
+	if (!endSteps.acknowledgementDue.value)
+		return __('One step left. Score {0}% or more.').format(passMark)
+	return __('Two steps left. Score {0}%, then confirm.').format(passMark)
+})
+const openEndSteps = (): void => {
+	if (isCompact.value) showChapters.value = true
+	else openChapters()
+}
 // The header arrows of an AI lesson name the lesson they lead to.
 const prevTooltip = computed(() =>
 	hasPrev.value

@@ -55,6 +55,27 @@ def record_moment(evidence_name: str, idea: int | None, correct: bool, confidenc
 	)
 
 
+def forgive_miss(evidence_name: str, idea: int, moment: str) -> bool:
+	"""Take back the miss an exercise counted when its own answer key was wrong, once per exercise,
+	so the tutor's mistake does not send the learner back to an idea they had right."""
+	evidence, all_ideas = _record(evidence_name)
+	if not 0 <= cint(idea) < len(all_ideas):
+		return False
+	entry = progress(evidence).get(cint(idea), {})
+	forgiven = entry.get("forgiven") or []
+	if moment in forgiven or not cint(entry.get("misses")):
+		return False
+	misses = cint(entry.get("misses")) - 1
+	_update(
+		evidence,
+		cint(idea),
+		misses=misses,
+		sure_misses=min(cint(entry.get("sure_misses")), misses),
+		forgiven=[*forgiven, moment],
+	)
+	return True
+
+
 def weakness(entry: dict) -> int:
 	"""How much an idea needs another look: re-taught, missed, or confidently wrong."""
 	return 2 * int(bool(entry.get("taught"))) + cint(entry.get("misses")) + 2 * cint(entry.get("sure_misses"))

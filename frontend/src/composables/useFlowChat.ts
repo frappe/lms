@@ -1,10 +1,35 @@
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { call } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
+import { withLearnerKey } from '@/utils/momentKey'
 
 export interface Moment {
 	id: string
 	moment: Record<string, any>
+	/** The tutor said its answer key was wrong, so it is keyed to the learner's answer. */
+	keyFixed?: boolean
+}
+
+/**
+ * What to key an exercise by where it is drawn. Most kinds copy the answer key once when they
+ * mount, so one whose key was fixed is drawn again.
+ */
+export const momentKey = (moment: Moment): string =>
+	moment.keyFixed ? `${moment.id}:key-fixed` : moment.id
+
+/**
+ * The copy of an exercise the messages hold now. A caller that kept the one it showed first,
+ * as the voice stage does, would miss a key fixed since.
+ */
+export const currentMoment = (
+	messages: { moments: Moment[] }[],
+	shown: Moment | null,
+): Moment | null => {
+	if (!shown) return null
+	const current = messages
+		.flatMap((message) => message.moments)
+		.find((item) => item.id === shown.id)
+	return current ?? shown
 }
 
 export interface ChatMessage {
@@ -29,6 +54,8 @@ const hidden = (text: string) =>
 const SYSTEM_NOTE = '\n\n[SYSTEM NOTE] '
 // The start of a show_moment the server refused. Kept in step with tools.py.
 const NOT_SHOWN = 'NOT_SHOWN '
+// The start of a my_key_was_wrong that changed nothing. Kept in step with tools.py.
+const NOT_FIXED = 'NOT_FIXED '
 
 interface FlowRow {
 	type: string
@@ -136,6 +163,29 @@ export function useFlowChat(
 		return reply !== undefined && !reply.startsWith(NOT_SHOWN)
 	}
 
+	// Exercises whose answer key the tutor said was wrong: the learner's answer stands.
+	const keyFixed = computed(() => {
+		const ids = new Set<string>()
+		for (const row of rows.value) {
+			if (row.type !== 'assistant_message' || !Array.isArray(row.content)) continue
+			for (const block of row.content) {
+				if (block?.type !== 'tool_call' || !isTool(block.name, 'my_key_was_wrong'))
+					continue
+				const moment = (block.arguments || {}).moment
+				const reply = toolReplies.value.get(block.id)
+				if (typeof moment === 'string' && reply !== undefined && !reply.startsWith(NOT_FIXED))
+					ids.add(moment)
+			}
+		}
+		return ids
+	})
+	const withFixedKey = (moment: Moment): Moment => {
+		const result = results.value[moment.id]
+		return keyFixed.value.has(moment.id) && result
+			? { ...moment, moment: withLearnerKey(moment.moment, result), keyFixed: true }
+			: moment
+	}
+
 	const messages = computed<ChatMessage[]>(() => {
 		const out: ChatMessage[] = []
 		let firstUserSkipped = !hideFirstMessage
@@ -175,7 +225,7 @@ export function useFlowChat(
 				if (mergeable && last?.role === 'assistant' && !last.text) {
 					last.text = text
 					last.tools.push(...toolsOf(row.content))
-					last.moments.push(...momentsOf(row.content).filter(shown))
+					last.moments.push(...momentsOf(row.content).filter(shown).map(withFixedKey))
 				} else {
 					mergeable = true
 					out.push({
@@ -183,7 +233,7 @@ export function useFlowChat(
 						role: 'assistant',
 						text,
 						tools: toolsOf(row.content),
-						moments: momentsOf(row.content).filter(shown),
+						moments: momentsOf(row.content).filter(shown).map(withFixedKey),
 						turn,
 						ts: row.ts,
 					})
@@ -212,7 +262,10 @@ export function useFlowChat(
 			if (!text.startsWith(MOMENT_RESULT)) continue
 			try {
 				const result = JSON.parse(text.slice(MOMENT_RESULT.length))
-				if (result.id) found[result.id] = result
+				if (result.id)
+					found[result.id] = keyFixed.value.has(result.id)
+						? { ...result, correct: true }
+						: result
 			} catch {
 				// a malformed result is just not shown as answered
 			}

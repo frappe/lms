@@ -24,14 +24,6 @@
 				</button>
 			</template>
 		</p>
-		<ul
-			v-if="result && wrongBlanks.length"
-			class="mt-2 space-y-0.5 text-p-xs text-ink-gray-7"
-		>
-			<li v-for="row in wrongBlanks" :key="row.blank">
-				{{ __('Blank {0}: {1}').format(row.blank, row.right) }}
-			</li>
-		</ul>
 		<div v-if="!result" class="mt-3 flex flex-wrap gap-2">
 			<Button
 				v-for="(piece, i) in pieces"

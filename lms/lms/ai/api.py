@@ -484,8 +484,8 @@ def submit_scenario(lesson: str, choice: int) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def prepare_lesson_conversation(lesson: str) -> dict:
-	return course_learning.prepare_conversation(lesson)
+def prepare_lesson_conversation(lesson: str, poll: int = 0) -> dict:
+	return course_learning.prepare_conversation(lesson, poll=bool(cint(poll)))
 
 
 @frappe.whitelist(methods=["POST"])

@@ -7,6 +7,7 @@ when that screen shows, and Start takes the session whose opening is already wri
 from collections.abc import Callable
 
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
 # A screen left open longer than this gets a fresh opening, so the brief stays current.
 WAITING_FOR = 30 * 60
@@ -35,12 +36,55 @@ def prepared(assignment: str, index: int, open_session: Callable) -> str:
 	return name
 
 
-def take(assignment: str, index: int) -> str | None:
-	"""The waiting session, once: a second Start opens a new conversation."""
+def waiting(assignment: str, index: int) -> str | None:
+	"""The session waiting for this step, if there is one; never opens one."""
+	name = frappe.cache.get_value(_key(assignment, index))
+	return name if _waiting(name) else None
+
+
+def take(assignment: str, index: int, agent: str, title: str, brief: Callable[[], str]) -> str | None:
+	"""The waiting session, once: a second Start opens a new conversation. `brief` gives the one
+	this step would send now, so a session opened for another course, or before a reset, is not
+	taken. It is built only when the cache missed: a brief searches the course material.
+	Call it before the request writes anything: a sync's retry rolls the transaction back."""
 	key = _key(assignment, index)
 	name = frappe.cache.get_value(key)
 	frappe.cache.delete_value(key)
-	return name if _waiting(name) else None
+	if _waiting(name):
+		return name
+	if name := _unused_session(agent, title, brief()):
+		frappe.logger("lms").info(f"opening for {assignment} missed the cache; reused {name}")
+	return name
+
+
+def _unused_session(agent: str, title: str, brief: str) -> str | None:
+	"""A session opened for this step that the cache lost: the learner's newest one with this
+	brief and nothing else in it, that no lesson has taken."""
+	since = add_to_date(now_datetime(), seconds=-WAITING_FOR)
+	for name in frappe.get_all(
+		"Flow Session",
+		filters={"owner": frappe.session.user, "agent": agent, "title": title, "creation": (">", since)},
+		pluck="name",
+		order_by="creation desc",
+		limit=3,
+	):
+		if frappe.db.exists("LMS Lesson Evidence", {"flow_session": name}):
+			continue
+		_sync(name)
+		briefs = frappe.get_all(
+			"Flow Session Message", filters={"parent": name, "role": "user"}, pluck="content", limit=2
+		)
+		if briefs == [brief]:
+			return name
+	return None
+
+
+def _sync(session: str) -> None:
+	"""Its messages reach this site only on a sync, which may not have happened yet."""
+	from lms.lms.ai import conversation, owner
+
+	with owner.as_system():
+		conversation.sync_session(session)
 
 
 def forget(assignment: str) -> None:

@@ -8,8 +8,8 @@
 			:speaking="speech.speaking.value"
 			:running="running"
 			:thinking-label="toolLabel"
-			:moment="shownMoment"
-			:result="shownMoment ? results[shownMoment.id] : undefined"
+			:moment="stageMoment"
+			:result="stageMoment ? results[stageMoment.id] : undefined"
 			@answer="answerMoment"
 		>
 			<!-- What comes after the last reply, such as the way on to practice, belongs on
@@ -100,7 +100,7 @@
 						</div>
 						<MomentBlock
 							v-for="item in message.moments"
-							:key="item.id"
+							:key="momentKey(item)"
 							:id="item.id"
 							:moment="item.moment"
 							:result="results[item.id]"
@@ -370,6 +370,8 @@ import MarkdownIt from 'markdown-it'
 import {
 	KEEP_GOING,
 	MOMENT_RESULT,
+	currentMoment as currentMomentCopy,
+	momentKey,
 	useFlowChat,
 	type ChatMessage,
 	type Moment,
@@ -871,6 +873,12 @@ watch(
 			shownMoment.value = target
 	},
 	{ immediate: true }
+)
+
+// The stage keeps the exercise it showed first; its copy in the messages is the current one,
+// which carries a key Lumi fixed since.
+const stageMoment = computed(() =>
+	currentMomentCopy(messages.value, shownMoment.value)
 )
 
 // An exercise is answered by tapping, so the mic waits instead of recording silence.

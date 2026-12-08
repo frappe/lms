@@ -121,6 +121,7 @@ def ensure_agents() -> None:
 					tools.remember_situation,
 					tools.judge_reply,
 					tools.confirm_idea,
+					tools.my_key_was_wrong,
 					tools.finish_teaching,
 				],
 				max_iterations=12,

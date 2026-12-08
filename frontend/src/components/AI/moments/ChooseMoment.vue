@@ -35,7 +35,7 @@
 						optionText(moment.options[i])
 					}}</span>
 					<span
-						v-if="result && (moment.options[i].correct || result.picked === i)"
+						v-if="result?.correct && result.picked === i"
 						class="mt-1 block text-p-xs text-ink-gray-7"
 					>
 						{{ moment.options[i].why }}
@@ -122,17 +122,20 @@ const cardClass = (i: number) => {
 		return picked.value === i
 			? 'border-outline-gray-5 bg-surface-gray-1'
 			: 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-4 hover:bg-surface-gray-1'
-	if (option.correct) return 'border-outline-green-2 bg-surface-green-1'
 	if (props.result.picked === i)
-		return 'border-outline-amber-2 bg-surface-amber-1'
+		return option.correct
+			? 'border-outline-green-2 bg-surface-green-1'
+			: 'border-outline-amber-2 bg-surface-amber-1'
 	return 'border-outline-gray-1 bg-surface-base opacity-60'
 }
 
 const optionIcon = (i: number) => {
 	const option = props.moment.options[i]
 	if (!props.result) return 'lucide-circle text-ink-gray-6'
-	if (option.correct) return 'lucide-circle-check text-ink-green-6'
-	if (props.result.picked === i) return 'lucide-circle-x text-ink-amber-6'
+	if (props.result.picked === i)
+		return option.correct
+			? 'lucide-circle-check text-ink-green-6'
+			: 'lucide-circle-x text-ink-amber-6'
 	return 'lucide-circle text-ink-gray-4'
 }
 
