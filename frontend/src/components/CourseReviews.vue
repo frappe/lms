@@ -156,6 +156,7 @@ const props = defineProps<{
 
 const ownReviewResource = createResource({
 	url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
+	method: 'GET',
 	cache: ['own_course_review', props.courseName, props.membership?.member],
 	params: { course: props.courseName },
 	auto: Boolean(props.membership?.member),

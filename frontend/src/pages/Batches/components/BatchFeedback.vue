@@ -90,6 +90,7 @@ onMounted(() => {
 
 const ownFeedback = createResource({
 	url: 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback',
+	method: 'GET',
 	makeParams: () => ({ batch: props.batch }),
 	cache: ['ownBatchFeedback', props.batch, user.data?.name],
 })

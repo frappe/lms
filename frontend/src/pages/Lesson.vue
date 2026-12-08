@@ -1010,6 +1010,7 @@ const progress = createResource({
 
 const notes = createResource({
 	url: 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes',
+	method: 'GET',
 	makeParams: () => ({ lesson: lesson.data?.name }),
 	onSuccess(data: Note[]) {
 		data.forEach((note) => {

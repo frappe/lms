@@ -1817,6 +1817,7 @@ const shuffleArray = <T>(array: T[]): T[] => {
 
 const attempts = createResource<QuizAttempt[]>({
 	url: 'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts',
+	method: 'GET',
 	makeParams: () => ({ quiz: quiz.data?.name }),
 	transform(data: QuizAttempt[]) {
 		data.forEach((submission, index) => {

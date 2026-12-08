@@ -63,7 +63,7 @@ class LMSBatchFeedback(Document):
 
 
 # email-ids: learners may read and give feedback through REST again once no user ID is an email.
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_feedback(batch: str) -> dict | None:
 	"""The caller's feedback on `batch`, ratings out of 1."""

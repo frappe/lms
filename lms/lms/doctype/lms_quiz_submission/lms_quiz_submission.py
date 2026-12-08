@@ -228,7 +228,7 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 
 
 # email-ids: learners may list their attempts through REST again once no user ID is an email.
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_attempts(quiz: str) -> list[dict]:
 	"""The caller's attempts at `quiz`, newest first."""

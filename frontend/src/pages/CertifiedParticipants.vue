@@ -222,6 +222,7 @@ const setHiring = (value) => {
 const categories = createListResource({
 	doctype: 'LMS Certificate',
 	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certification_categories',
+	method: 'GET',
 	cache: ['certification_categories'],
 	auto: user.data ? true : false,
 	transform(data) {

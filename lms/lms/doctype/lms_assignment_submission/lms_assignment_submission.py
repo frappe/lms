@@ -235,7 +235,7 @@ class LMSAssignmentSubmission(Document):
 
 
 # email-ids: learners may read and file submissions through REST again once no user ID is an email.
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:
 	"""A submission the caller may read: their own, or one they review."""
@@ -258,7 +258,7 @@ def get_submission(name: str) -> dict:
 	)
 
 
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_submission(assignment: str) -> str | None:
 	"""The name of the caller's submission to `assignment`, if any."""

@@ -22,6 +22,8 @@ vi.mock('frappe-ui', () => ({
 				h('button', slots.default?.()),
 	}),
 	call: (...args: unknown[]) => call(...args),
+	frappeRequest: ({ url, params }: { url: string; params: unknown }) =>
+		call(url, params),
 	createResource: ({ params }: { params: { name: string } }) =>
 		reactive({ data: null, reload: () => loadedSubmissions.push(params.name) }),
 	Skeleton: defineComponent({ render: () => h('div') }),

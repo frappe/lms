@@ -421,6 +421,7 @@ const assignment = createResource<AssignmentDetails>({
 const submissionFor = (name: string) =>
 	createResource<SubmissionDoc>({
 		url: `${SUBMISSION_API}.get_submission`,
+		method: 'GET',
 		params: { name },
 	})
 

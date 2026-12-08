@@ -163,6 +163,7 @@ const jobTitle = computed(() => job.data?.job_title || '')
 // Applicants come by name and username; their user IDs stay on the server.
 const applications = createResource({
 	url: 'lms.job.doctype.lms_job_application.lms_job_application.get_applications',
+	method: 'GET',
 	makeParams: () => ({
 		job: props.job,
 		search: search.value,

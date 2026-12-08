@@ -44,6 +44,8 @@ vi.mock('frappe-ui', () => ({
 				h('button', slots.default?.()),
 	}),
 	call: (...args: unknown[]) => call(...args),
+	frappeRequest: ({ url, params }: { url: string; params: unknown }) =>
+		call(url, params),
 	// reload() lands the saved row, filed by the learner, as get_submission would.
 	// Kept by name so a test can reach the resource a block made.
 	createResource: (options: { params: { name: string } }) => {

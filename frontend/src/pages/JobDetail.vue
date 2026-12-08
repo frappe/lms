@@ -195,6 +195,7 @@ useFlowChanges({
 
 const jobApplication = createResource({
 	url: 'lms.job.doctype.lms_job_application.lms_job_application.has_applied',
+	method: 'GET',
 	makeParams: () => ({ job: job.data?.name }),
 })
 

@@ -94,7 +94,7 @@ def redact_expected(case: Document, staff: bool) -> str | None:
 	return None if case.hidden and not staff else case.expected_output
 
 
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_exercise(exercise: str) -> ExercisePayload:
 	"""An exercise the caller may open, with hidden cases' expected output blanked unless
@@ -175,7 +175,7 @@ def submit_exercise(exercise: str, code: str) -> str:
 
 
 # email-ids: learners may read their submissions through REST again once no user ID is an email.
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:
 	"""A submission the caller may read: their own, or one they review."""
@@ -194,7 +194,7 @@ def get_submission(name: str) -> dict:
 	}
 
 
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 def get_own_submission(exercise: str) -> str | None:
 	"""The name of the caller's submission to `exercise`."""
 	return frappe.db.get_value(

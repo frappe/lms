@@ -17,8 +17,8 @@ window.matchMedia ??= (() => ({
 })) as unknown as typeof window.matchMedia
 
 vi.mock('frappe-ui', () => ({
-	call: (method: string, args: unknown) => {
-		calls.value.push({ method, args })
+	frappeRequest: ({ url, params }: { url: string; params: unknown }) => {
+		calls.value.push({ method: url, args: params })
 		return Promise.resolve(lookup.value)
 	},
 	toast: {},

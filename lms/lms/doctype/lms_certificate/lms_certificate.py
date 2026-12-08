@@ -444,7 +444,7 @@ def get_certification_query(filters: dict | None = None):
 
 
 # POST too: frappe-ui list resources and call() post.
-@frappe.whitelist(methods=["GET", "POST"])
+@frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_certification_categories() -> list[CertificationCategory]:
 	"""The live titles of the courses and batches published certificates are for."""

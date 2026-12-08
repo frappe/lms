@@ -60,6 +60,7 @@
 import {
 	Button,
 	call,
+	frappeRequest,
 	createResource,
 	dialog,
 	toast,
@@ -233,8 +234,10 @@ const loadExercise = async () => {
 	const requested = props.exerciseID
 	exerciseLoading.value = true
 	try {
-		const data: Exercise = await call(`${SUBMISSION_API}.get_exercise`, {
-			exercise: requested,
+		const data: Exercise = await frappeRequest({
+			url: `${SUBMISSION_API}.get_exercise`,
+			method: 'GET',
+			params: { exercise: requested },
 		})
 		// The page can be pointed at another exercise without remounting, so a
 		// late reply for the one the learner has left must not land.
@@ -269,6 +272,7 @@ const loading = computed<boolean>(
 const submissionFor = (name: string) =>
 	createResource({
 		url: `${SUBMISSION_API}.get_submission`,
+		method: 'GET',
 		params: { name },
 		onError: onSubmissionError,
 	})

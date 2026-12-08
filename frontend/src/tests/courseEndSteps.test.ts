@@ -13,6 +13,8 @@ vi.mock('frappe-ui', () => ({
 	FormControl: { template: '<textarea />' },
 	Rating: { template: '<div />' },
 	call: (...args: unknown[]) => call(...args),
+	frappeRequest: ({ url, params }: { url: string; params: unknown }) =>
+		call(url, params),
 	toast: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('@/utils/doctypePermissions', () => ({ hasDoctypePermission: () => true }))
