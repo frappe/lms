@@ -3,6 +3,7 @@
 
 import frappe
 
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import (
 	BaseTestUtils,
 	MemberOwnershipTestMixin,
@@ -57,31 +58,21 @@ class TestLMSAssignmentSubmission(MemberOwnershipTestMixin, BaseTestUtils):
 		return self._new_submission(member=member)
 
 	def _audio_submission(self, attachment):
-		doc = frappe.new_doc("LMS Assignment Submission")
-		doc.update(
-			{
-				"assignment": self.audio_assignment.name,
-				"member": self.student_a.name,
-				"assignment_attachment": attachment,
-			}
-		)
-		return doc
+		name = save_own_submission(self.audio_assignment.name, assignment_attachment=attachment)
+		return frappe.get_doc("LMS Assignment Submission", name)
 
 	def test_an_audio_assignment_takes_an_m4a_recording(self):
 		frappe.set_user(self.student_a.name)
-		doc = self._audio_submission("/files/pitch.m4a")
-		doc.insert()
-		self.assertEqual(doc.type, "Audio")
+		self.assertEqual(self._audio_submission("/files/pitch.m4a").type, "Audio")
 
 	def test_an_audio_assignment_refuses_a_file_that_is_not_audio(self):
 		frappe.set_user(self.student_a.name)
 		with self.assertRaises(frappe.ValidationError):
-			self._audio_submission("/files/notes.pdf").insert()
+			self._audio_submission("/files/notes.pdf")
 
 	def test_student_cannot_reassign_member_on_update(self):
 		frappe.set_user(self.student_a.name)
-		doc = self._new_submission(member=self.student_a.name)
-		doc.insert()
+		doc = frappe.get_doc("LMS Assignment Submission", save_own_submission(self.assignment.name, "Mine"))
 		doc.member = self.student_b.name
 		with self.assertRaises(frappe.PermissionError):
 			doc.save()

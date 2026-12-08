@@ -3,6 +3,7 @@
 
 import frappe
 
+from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.html_sanitizer import sanitize_rich_text, to_plain_text
 from lms.lms.test_helpers import BaseTestUtils
 from lms.widgets import Widgets
@@ -28,12 +29,10 @@ class TestLMSCourseReview(BaseTestUtils):
 		frappe.db.delete("LMS Course Review", {"course": self.course, "owner": self.learner})
 		frappe.set_user(self.learner)
 		try:
-			doc = frappe.get_doc(
-				{"doctype": "LMS Course Review", "course": self.course, "review": text, "rating": 1}
-			).insert()
+			name = save_review(self.course, 1, text)
 		finally:
 			frappe.set_user("Administrator")
-		return doc
+		return frappe.get_doc("LMS Course Review", name)
 
 	def test_a_review_is_stored_as_the_text_it_was_written_as(self):
 		self.assertEqual(self._review("a & b <3 loved it").review, "a & b <3 loved it")

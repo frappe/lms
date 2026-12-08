@@ -180,8 +180,6 @@ PERMISSION_DOCTYPES = (
 	"LMS Assignment",
 	"LMS Program",
 	"Job Opportunity",
-	"LMS Course Review",
-	"LMS Lesson Note",
 	"Discussion Topic",
 	"Discussion Reply",
 )
@@ -436,36 +434,6 @@ def get_own_assignment_submission(assignment: str):
 	)
 
 
-@frappe.whitelist()
-def get_application_users(applications: list | str) -> list:
-	"""Applicant display details per application the caller may read. Applicants are
-	identified by application, not by email; send_job_application_email reaches them."""
-	if isinstance(applications, str):
-		applications = json.loads(applications)
-	if not isinstance(applications, list) or not all(isinstance(name, str) for name in applications):
-		frappe.throw(_("Applications must be a list of names."))
-	if not applications:
-		return []
-
-	visible = frappe.get_list(
-		"LMS Job Application",
-		filters={"name": ["in", applications]},
-		fields=["name", "user"],
-	)
-	if not visible:
-		return []
-
-	users = {
-		user.pop("name"): user
-		for user in frappe.get_all(
-			"User",
-			filters={"name": ["in", list({row.user for row in visible})]},
-			fields=["name", "username", "full_name", "user_image"],
-		)
-	}
-	return [{"application": row.name, **users.get(row.user, {})} for row in visible]
-
-
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def send_job_application_email(application: str, subject: str, message: str):
@@ -478,9 +446,8 @@ def send_job_application_email(application: str, subject: str, message: str):
 			frappe.throw(_("Application, subject and message must be strings."))
 
 	row = frappe.db.get_value("LMS Job Application", application, ["job", "user"], as_dict=True)
-	if not row or not posted_job(row.job):
+	if not row or frappe.db.get_value("Job Opportunity", row.job, "owner") != frappe.session.user:
 		frappe.throw(_("Only the job's poster can email an applicant."), frappe.PermissionError)
-	frappe.has_permission("LMS Job Application", "read", doc=application, throw=True)
 	return _make(
 		doctype="LMS Job Application",
 		name=application,
@@ -3118,7 +3085,8 @@ def track_new_watch_time(lesson: str, video: dict):
 	doc.source = video.get("source")
 	doc.watch_time = video.get("watch_time")
 	doc.member = frappe.session.user
-	doc.save()
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own row, after track_video_watch_duration's lesson check
+	doc.save(ignore_permissions=True)
 
 
 BUNDLED_PWA_ICONS = [

@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import add_days, nowdate
 
+from lms.lms.doctype.lms_lesson_note.lms_lesson_note import delete_note, get_notes, save_note
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -72,7 +73,10 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 		return frappe.has_permission(doctype, ptype, frappe.get_doc(doctype, name))
 
 	def _listed(self, doctype, name):
-		return name in frappe.get_list(doctype, pluck="name", limit_page_length=0)
+		try:
+			return name in frappe.get_list(doctype, pluck="name", limit_page_length=0)
+		except frappe.PermissionError:
+			return False
 
 	def test_a_course_creator_who_does_not_teach_the_course_is_shut_out(self):
 		self._as(self.outsider)
@@ -93,11 +97,20 @@ class TestEnrollmentAndNoteScope(BaseTestUtils):
 		self.assertTrue(self._listed("LMS Enrollment", self.enrollment.name))
 		self.assertTrue(self._can("LMS Enrollment", self.enrollment.name, "write"))
 
-	def test_the_learner_keeps_their_own_enrolment_and_notes(self):
+	def test_the_learner_keeps_their_notes_through_lms_only(self):
 		self._as(self.learner)
-		self.assertTrue(self._listed("LMS Enrollment", self.enrollment.name))
-		self.assertTrue(self._listed("LMS Lesson Note", self.note.name))
-		self.assertTrue(self._can("LMS Lesson Note", self.note.name, "write"))
+		self.assertFalse(self._listed("LMS Enrollment", self.enrollment.name))
+		self.assertFalse(self._listed("LMS Lesson Note", self.note.name))
+		self.assertEqual([row.name for row in get_notes(self.lesson.name)], [self.note.name])
+		self.assertEqual(save_note(self.lesson.name, name=self.note.name, note="Edited")["note"], "Edited")
+
+	def test_another_learner_cannot_change_a_note_through_lms(self):
+		self._as(self.other_learner)
+		self.assertEqual(get_notes(self.lesson.name), [])
+		with self.assertRaises(frappe.PermissionError):
+			save_note(self.lesson.name, name=self.note.name, note="Mine now")
+		with self.assertRaises(frappe.PermissionError):
+			delete_note(self.note.name)
 
 	def test_another_learner_cannot_take_a_note_by_relabelling_it(self):
 		"""The if_owner DocPerm reads the submitted `owner`; Frappe refuses to change it."""

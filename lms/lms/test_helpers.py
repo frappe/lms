@@ -341,19 +341,15 @@ class BaseTestUtils(IntegrationTestCase):
 		if existing:
 			return frappe.get_doc("LMS Course Review", existing)
 
+		from lms.lms.doctype.lms_course_review.lms_course_review import save_review
+
 		original_user = frappe.session.user
 		frappe.session.user = member
-		review_doc = frappe.new_doc("LMS Course Review")
-		review_doc.update(
-			{
-				"course": course,
-				"rating": rating,
-				"review": review_text,
-			}
-		)
-		review_doc.save()
-		frappe.session.user = original_user
-		return review_doc
+		try:
+			name = save_review(course, rating, review_text)
+		finally:
+			frappe.session.user = original_user
+		return frappe.get_doc("LMS Course Review", name)
 
 	@classmethod
 	def _create_certificate(cls, course, member):
@@ -704,13 +700,16 @@ class MemberOwnershipTestMixin:
 	on their own `member` row unless privileged (Moderator etc.). Concrete
 	classes provide `_new_doc(member=None, variant=0)`; `variant` lets a
 	subclass avoid colliding with itself across the rows below when its
-	fixtures dedupe on some other field (e.g. a booking slot)."""
+	fixtures dedupe on some other field (e.g. a booking slot). Students hold no
+	DocPerm here and insert through LMS methods with ignore_permissions, so the
+	student rows below check the controller alone."""
 
 	def test_student_cannot_act_for_another_member(self):
 		frappe.set_user(self.student_a.name)
 		doc = self._new_doc(member=self.student_b.name, variant=1)
 		with self.assertRaises(frappe.PermissionError):
-			doc.insert()
+			# nosemgrep: lms-unjustified-ignore-permissions - the controller's own check is under test
+			doc.insert(ignore_permissions=True)
 
 	def test_student_member_defaults_to_or_matches_session_user(self):
 		frappe.set_user(self.student_a.name)
@@ -721,7 +720,8 @@ class MemberOwnershipTestMixin:
 		for case, member, variant in cases:
 			with self.subTest(case=case):
 				doc = self._new_doc(member=member, variant=variant)
-				doc.insert()
+				# nosemgrep: lms-unjustified-ignore-permissions - the controller's own check is under test
+				doc.insert(ignore_permissions=True)
 				self.assertEqual(doc.member, self.student_a.name)
 				# Both rows hit the same (member, record) pair, so the duplicate
 				# guard would reject the second one. Separate test methods never

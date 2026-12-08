@@ -164,14 +164,7 @@ class TestParallelApplications(BaseTestUtils):
 				frappe.set_user(self.student.name)
 				try:
 					barrier.wait(timeout=THREAD_TIMEOUT)
-					frappe.get_doc(
-						{
-							"doctype": "LMS Job Application",
-							"job": self.job.name,
-							"user": self.student.name,
-							"resume": self.resume.file_url,
-						}
-					).insert()
+					lms_job_application.apply(self.job.name, self.resume.file_url)
 					frappe.db.commit()  # nosemgrep
 				except Exception:
 					frappe.db.rollback()

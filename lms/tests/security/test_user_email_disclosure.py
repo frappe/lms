@@ -9,6 +9,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
+from lms.job.doctype.lms_job_application.lms_job_application import get_applications
 from lms.lms import api
 from lms.lms.api import (
 	get_admin_live_classes,
@@ -175,9 +176,6 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		cls.application = cls._insert_raw(
 			"LMS Job Application", owner=cls.student, user=cls.student, job=cls.job
 		)
-		frappe.share.add_docshare(
-			"LMS Job Application", cls.application, cls.other, read=1, flags={"ignore_share_permission": 1}
-		)
 		cls.certificate = cls._insert_raw(
 			"LMS Certificate",
 			member=cls.other,
@@ -228,7 +226,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			"get_admin_live_classes": get_admin_live_classes,
 			"get_admin_evals": api.get_admin_evals,
 			"get_notifications": api.get_notifications,
-			"get_application_users": lambda: api.get_application_users([self.application]),
+			"get_applications": lambda: get_applications(self.job),
 			"get_batch_student_progress": lambda: get_batch_student_progress(self.other_username, self.batch),
 			"get_certification_details": lambda: api.get_certification_details(self.course),
 			"get_all_users": lambda: api.get_all_users("LMS Batch", self.batch),
@@ -350,11 +348,10 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		self.assertNotIn("name", details)
 
 	def test_applicants_are_keyed_by_application(self):
-		rows = self._as(self.other, lambda: api.get_application_users([self.application]))
-		self.assertEqual(len(rows), 1)
-		self.assertEqual(rows[0]["application"], self.application)
+		rows = self._as(self.other, lambda: get_applications(self.job))["applications"]
+		self.assertEqual([row["name"] for row in rows], [self.application])
 		self.assertEqual(rows[0]["full_name"], "Sam Stud")
-		self.assertNotIn("name", rows[0])
+		self.assertNotIn("user", rows[0])
 		self.assertNotIn("email", rows[0])
 
 	def test_notifications_keep_the_senders_display_details(self):
@@ -415,26 +412,19 @@ class TestUserEmailDisclosure(BaseTestUtils):
 			},
 		)
 
-	def test_a_caller_without_email_permission_on_the_application_is_refused(self):
-		"""The email permission make checked: a poster the application is not shared
-		with, and a Moderator, who holds no permission on LMS Job Application."""
-		unshared = self._insert_raw(
-			"LMS Job Application", owner=self.student, user=self.student, job=self.job
-		)
-		for caller, application in ((self.other, unshared), (self.moderator, self.application)):
+	def test_only_the_jobs_poster_emails_an_applicant(self):
+		"""Not a Moderator, who holds no permission on LMS Job Application, nor the applicant."""
+		for caller in (self.moderator, self.student):
 			with (
 				self.subTest(caller=caller),
 				patch.dict(frappe.local.flags, {"mute_emails": True}),
 				self.assertRaises(frappe.PermissionError),
 			):
-				self._as(caller, lambda: api.send_job_application_email(application, "Hi", "Body"))
+				self._as(caller, lambda: api.send_job_application_email(self.application, "Hi", "Body"))
 		self.assertFalse(
 			frappe.db.exists(
 				"Communication",
-				{
-					"reference_doctype": "LMS Job Application",
-					"reference_name": ["in", [unshared, self.application]],
-				},
+				{"reference_doctype": "LMS Job Application", "reference_name": self.application},
 			)
 		)
 

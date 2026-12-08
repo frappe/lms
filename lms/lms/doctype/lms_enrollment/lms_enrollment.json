@@ -239,7 +239,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 18:36:09.231943",
+ "modified": "2026-12-08 13:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",
@@ -255,17 +255,6 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "export": 1,
-   "if_owner": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "select": 1,
    "write": 1
   },
   {
@@ -297,12 +286,6 @@
    "read": 1,
    "role": "System Manager",
    "write": 1
-  },
-  {
-   "doctype": "DocPerm",
-   "permlevel": 1,
-   "read": 1,
-   "role": "LMS Student"
   },
   {
    "doctype": "DocPerm",

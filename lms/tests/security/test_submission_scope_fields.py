@@ -1,6 +1,7 @@
 import frappe
 import frappe.client
 
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import BaseTestUtils
 
 ASSIGNMENT = "LMS Assignment Submission"
@@ -33,16 +34,26 @@ class TestSubmissionScopeFields(BaseTestUtils):
 		frappe.set_user("Administrator")
 		super().tearDown()
 
-	def _file(self, **values):
+	def _file(self, answer="a"):
 		frappe.set_user(self.learner)
-		doc = frappe.client.insert(
-			{"doctype": ASSIGNMENT, "assignment": self.assignment, "answer": "a", **values}
-		)
+		name = save_own_submission(self.assignment, answer)
 		frappe.set_user("Administrator")
-		return doc["name"]
+		return name
 
 	def test_a_learner_cannot_pick_the_course_batch_or_grade_on_create(self):
-		name = self._file(course=self.other_course, batch=self.other_batch, status="Pass", comments="mine")
+		"""Their REST insert is refused, and save_own_submission takes none of them."""
+		frappe.set_user(self.learner)
+		values = {
+			"course": self.other_course,
+			"batch": self.other_batch,
+			"status": "Pass",
+			"comments": "mine",
+		}
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.insert(
+				{"doctype": ASSIGNMENT, "assignment": self.assignment, "answer": "a", **values}
+			)
+		name = self._file()
 		stored = frappe.db.get_value(
 			ASSIGNMENT, name, ["course", "batch", "status", "comments"], as_dict=True
 		)
@@ -54,13 +65,15 @@ class TestSubmissionScopeFields(BaseTestUtils):
 		name = self._file()
 		frappe.set_user(self.learner)
 		for field, value in (("course", self.other_course), ("batch", self.other_batch)):
-			with self.subTest(field=field), self.assertRaises(frappe.CannotChangeConstantError):
+			with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
 				frappe.client.set_value(ASSIGNMENT, name, field, value)
 
 	def test_a_learner_cannot_grade_their_own_row(self):
 		name = self._file()
 		frappe.set_user(self.learner)
-		frappe.client.set_value(ASSIGNMENT, name, {"status": "Pass", "comments": "mine", "answer": "b"})
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.set_value(ASSIGNMENT, name, {"status": "Pass", "comments": "mine", "answer": "b"})
+		self._file("b")
 		stored = frappe.db.get_value(ASSIGNMENT, name, ["status", "comments", "answer"], as_dict=True)
 		self.assertEqual(stored, {"status": "Not Graded", "comments": None, "answer": "b"})
 

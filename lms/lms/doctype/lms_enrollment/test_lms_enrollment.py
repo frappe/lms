@@ -4,6 +4,7 @@ import unittest
 
 import frappe
 
+from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -40,8 +41,8 @@ class TestLMSEnrollment(BaseTestUtils):
 	def test_a_student_enrols_only_themselves(self):
 		frappe.set_user(self.student_a.name)
 		with self.assertRaises(frappe.PermissionError):
-			self._new_doc(self.student_b.name).insert()
-		doc = self._new_doc(self.student_a.name).insert()
+			self._new_doc(self.student_a.name).insert()
+		doc = frappe.get_doc("LMS Enrollment", enroll_in_course(self.course.name))
 		self.assertEqual(doc.member, self.student_a.name)
 		self.assertEqual(doc.owner, self.student_a.name)
 

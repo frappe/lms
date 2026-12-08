@@ -15,7 +15,7 @@ from lms.lms.access.submission import (
 	submission_query_conditions,
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.people import ADMIN_SITE_ROLES, can_grade
+from lms.lms.learner_access import can_read
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import PRIVILEGED_ROLES, get_attachable_files, get_lms_route, validate_attachable_file
 
@@ -201,6 +201,49 @@ class LMSAssignmentSubmission(Document):
 			}
 		)
 		make_notification_logs(notification, [self.member])
+
+
+# v17: learners may read and file submissions through REST again once user IDs are not emails.
+@frappe.whitelist()
+def get_submission(name: str) -> dict:
+	"""A submission the caller may read: their own, or one they review."""
+	if not can_read("LMS Assignment Submission", name):
+		frappe.throw(_("You cannot read this submission."), frappe.PermissionError)
+	return frappe.db.get_value(
+		"LMS Assignment Submission",
+		name,
+		[
+			"name",
+			"assignment",
+			"member",
+			"member_name",
+			"status",
+			"answer",
+			"assignment_attachment",
+			"comments",
+		],
+		as_dict=True,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_own_submission(
+	assignment: str, answer: str | None = None, assignment_attachment: str | None = None
+) -> str:
+	"""File or edit the caller's answer to `assignment`. validate checks access, the
+	schedule and the attachment; grading fields stay with reviewers."""
+	name = frappe.db.get_value(
+		"LMS Assignment Submission", {"assignment": assignment, "member": frappe.session.user}
+	)
+	doc = (
+		frappe.get_doc("LMS Assignment Submission", name)
+		if name
+		else frappe.new_doc("LMS Assignment Submission", assignment=assignment, member=frappe.session.user)
+	)
+	doc.update({"answer": answer, "assignment_attachment": assignment_attachment})
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own submission; validate checks it
+	doc.save(ignore_permissions=True)
+	return doc.name
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:

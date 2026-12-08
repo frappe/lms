@@ -2487,6 +2487,7 @@ def get_batch_details(batch: str, student_view: str | None = None):
 	for course in batch_details.courses:
 		course.has_evaluator = bool(course.evaluator)
 		course.evaluator = get_public_user(course.evaluator)
+		course.progress = (get_membership(course.course) or {}).get("progress") or 0
 	batch_details.assessments = frappe.get_all(
 		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
 	)
@@ -3944,7 +3945,10 @@ def get_payment_details(payment_name: str) -> dict:
 
 def create_enrollment(batch: str, payment_doc: dict = None):
 	# Enrolling twice, as two concurrent clicks do, is a no-op.
-	save_unless_enrolled(_new_batch_enrollment(batch, frappe.session.user, payment_doc))
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own enrollment; LMSBatchEnrollment.validate checks seats, payment and the enrollment window
+	save_unless_enrolled(
+		_new_batch_enrollment(batch, frappe.session.user, payment_doc), ignore_permissions=True
+	)
 
 
 def enroll_paid_member_in_batch(batch: str, payment_doc: dict, member: str):

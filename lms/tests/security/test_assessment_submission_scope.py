@@ -4,6 +4,7 @@
 import frappe
 
 from lms.lms.access.submission import assessment_submission_has_permission
+from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -64,21 +65,15 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 				self.assertIsNotNone(hooks.permission_query_conditions.get(doctype))
 
 	def test_the_owning_member_reads_it_and_an_outsider_does_not(self):
-		self.assertTrue(
-			frappe.has_permission("LMS Assignment Submission", "read", self.submission, user=self.member.name)
-		)
-		self.assertFalse(
-			frappe.has_permission(
-				"LMS Assignment Submission", "read", self.submission, user=self.outsider.name
-			)
-		)
+		self.assertTrue(can_read("LMS Assignment Submission", self.submission, user=self.member.name))
+		self.assertFalse(can_read("LMS Assignment Submission", self.submission, user=self.outsider.name))
 
 	def test_the_query_condition_narrows_get_list_the_same_way(self):
 		frappe.set_user(self.member.name)
 		try:
 			self.assertIn(
 				self.submission.name,
-				frappe.get_list("LMS Assignment Submission", pluck="name", limit_page_length=0),
+				get_readable_list("LMS Assignment Submission", pluck="name", limit_page_length=0),
 			)
 		finally:
 			frappe.set_user("Administrator")
@@ -86,7 +81,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 		try:
 			self.assertNotIn(
 				self.submission.name,
-				frappe.get_list("LMS Assignment Submission", pluck="name", limit_page_length=0),
+				get_readable_list("LMS Assignment Submission", pluck="name", limit_page_length=0),
 			)
 		finally:
 			frappe.set_user("Administrator")

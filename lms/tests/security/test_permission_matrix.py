@@ -36,10 +36,11 @@ def grid(doctype: str, action: str, **expected: bool) -> list[Row]:
 
 
 def staff_only(doctype: str, action: str, **overrides: bool) -> list[Row]:
-	"""The learner's own record: they and course A's staff reach it, nobody unrelated does."""
+	"""The learner's own record: course A's staff reach it over REST, nobody unrelated does.
+	The learner reaches it only through LMS methods, since REST would hand them `modified_by`."""
 	expected = {
 		"guest": DENY,
-		"enrolled": ALLOW,
+		"enrolled": DENY,
 		"outsider": DENY,
 		"instructor": ALLOW,
 		"other_creator": DENY,
@@ -97,7 +98,7 @@ ROWS: list[Row] = [
 	*grid("LMS Batch", "read", guest=DENY, enrolled=DENY, instructor=ALLOW, moderator=ALLOW),
 	# create
 	*grid("LMS Quiz Submission", "create+score", guest=DENY, enrolled=DENY, outsider=DENY),
-	*grid("LMS Assignment Submission", "create", guest=DENY, enrolled=ALLOW, outsider=DENY),
+	*grid("LMS Assignment Submission", "create", guest=DENY, enrolled=DENY, outsider=DENY),
 	*grid("LMS Assignment Submission", "create+status", enrolled=DENY),
 	*grid(
 		"LMS Assignment Submission",
@@ -138,7 +139,7 @@ ROWS: list[Row] = [
 		evaluator=DENY,
 		moderator=ALLOW,
 	),
-	*grid("LMS Enrollment", "create", guest=DENY, outsider=ALLOW),
+	*grid("LMS Enrollment", "create", guest=DENY, outsider=DENY),
 	*grid("LMS Enrollment", "create+purchased_certificate", outsider=DENY),
 	*grid("LMS Enrollment", "create+payment", outsider=DENY),
 	*grid(
@@ -150,7 +151,7 @@ ROWS: list[Row] = [
 		instructor=ALLOW,
 		moderator=ALLOW,
 	),
-	*grid("LMS Certificate Request", "create", guest=DENY, enrolled=ALLOW, outsider=DENY),
+	*grid("LMS Certificate Request", "create", guest=DENY, enrolled=DENY, outsider=DENY),
 	*grid("LMS Certificate Request", "create+status", enrolled=DENY),
 	*grid("LMS Certificate Request", "create+evaluator", enrolled=DENY),
 	*grid(
@@ -207,7 +208,7 @@ ROWS: list[Row] = [
 	),
 	# write
 	*grid("LMS Quiz Submission", "write+score", enrolled=DENY, outsider=DENY, other_creator=DENY),
-	*grid("LMS Assignment Submission", "write", **(STAFF_ONLY | {"enrolled": ALLOW})),
+	*grid("LMS Assignment Submission", "write", **AUTHORED),
 	*grid(
 		"LMS Assignment Submission",
 		"write+status",
@@ -215,7 +216,7 @@ ROWS: list[Row] = [
 	),
 	*grid("LMS Programming Exercise Submission", "write+status", **AUTHORED),
 	*grid("LMS Certificate", "write", **AUTHORED),
-	*grid("LMS Enrollment", "write", **(AUTHORED | {"enrolled": ALLOW})),
+	*grid("LMS Enrollment", "write", **AUTHORED),
 	*grid("LMS Enrollment", "write+purchased_certificate", enrolled=DENY, other_creator=DENY),
 	*grid("LMS Enrollment", "write+progress", enrolled=DENY, other_creator=DENY),
 	*grid("LMS Enrollment", "write+payment", enrolled=DENY, other_creator=DENY),

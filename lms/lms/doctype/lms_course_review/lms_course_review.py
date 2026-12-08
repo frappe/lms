@@ -49,6 +49,29 @@ class LMSCourseReview(Document):
 			frappe.throw(_("You have already reviewed this course"))
 
 
+# v17: learners may read and write their review through REST again once user IDs are not emails.
+@frappe.whitelist()
+def get_own_review(course: str) -> dict | None:
+	"""The caller's review of `course`, rating out of 1."""
+	return frappe.db.get_value(
+		"LMS Course Review",
+		{"course": course, "owner": frappe.session.user},
+		["name", "rating", "review"],
+		as_dict=True,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_review(course: str, rating: float, review: str | None = None) -> str:
+	"""Create or update the caller's review of `course`. validate requires an enrollment."""
+	name = frappe.db.get_value("LMS Course Review", {"course": course, "owner": frappe.session.user})
+	doc = frappe.get_doc("LMS Course Review", name) if name else frappe.new_doc("LMS Course Review")
+	doc.update({"course": course, "rating": rating, "review": review})
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own review; validate checks the enrollment
+	doc.save(ignore_permissions=True)
+	return doc.name
+
+
 def course_review_summary(course: str) -> dict:
 	"""The average rating, the low-rated count and the latest reviews of a course.
 	The caller checks access, as get_course_dashboard_stats does."""

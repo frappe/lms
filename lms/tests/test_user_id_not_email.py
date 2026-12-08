@@ -1,14 +1,43 @@
 from unittest.mock import patch
 
 import frappe
+import frappe.client
 
 from lms.lms.bulk_enrollment import search_users
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import (
+	get_submission,
+	save_own_submission,
+)
 from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
+from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import get_own_feedback, submit_feedback
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
+	get_upcoming_evaluations,
+	request_evaluation,
+)
+from lms.lms.doctype.lms_course_review.lms_course_review import get_own_review, save_review
+from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
+from lms.lms.doctype.lms_lesson_note.lms_lesson_note import delete_note, get_notes, save_note
 from lms.lms.doctype.lms_payment import lms_payment
 from lms.lms.roles import get_email_addresses, get_user_by_email
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import add_member, get_members, on_login
-from lms.lms.utils import calculate_course_progress, hide_user_emails
+from lms.lms.utils import calculate_course_progress, enroll_in_batch, hide_user_emails
+
+LEARNER_RECORDS = (
+	"LMS Enrollment",
+	"LMS Batch Enrollment",
+	"LMS Course Progress",
+	"LMS Video Watch Duration",
+	"LMS Quiz Submission",
+	"LMS Assignment Submission",
+	"LMS Programming Exercise Submission",
+	"LMS Certificate Request",
+	"LMS Course Review",
+	"LMS Lesson Note",
+	"LMS Batch Feedback",
+	"LMS Badge Assignment",
+	"LMS Job Application",
+)
 
 
 class TestUserIdNotEmail(BaseTestUtils):
@@ -103,3 +132,69 @@ class TestUserIdNotEmail(BaseTestUtils):
 			mail = self.sent_mail(request.send_notification)
 		self.assertEqual(mail["recipients"], self.learner.email)
 		self.assertEqual(mail["cc"], self.instructor.email)
+
+
+class TestLearnerRecordsThroughLMS(BaseTestUtils):
+	"""Until Frappe v17, a user ID is an email. REST hands every reader `owner` and
+	`modified_by`, so learners hold no DocPerm on their own records and keep them
+	through LMS methods, which name other people but never identify them."""
+
+	def setUp(self):
+		super().setUp()
+		self.learner = self._create_user_with_other_email("Learner", ["LMS Student"])
+		self.evaluator = self._create_user_with_other_email("Evaluator", ["Batch Evaluator"])
+		self._create_evaluator(self.evaluator.name)
+		self.course = self._create_course(
+			title=f"LRL Course {frappe.generate_hash(length=6)}", instructor="Administrator"
+		).name
+		frappe.db.set_value("LMS Course", self.course, "evaluator", self.evaluator.name)
+		self.assignment = self._create_assignment(f"LRL Assignment {self.course}").name
+		self.lesson = self._place_in_lesson(self.course, "LMS Assignment", self.assignment).name
+		batch = self._create_batch(
+			self.course, "Administrator", f"LRL Batch {self.course}", self.evaluator.name
+		)
+		frappe.db.set_value(
+			"LMS Batch",
+			batch.name,
+			{"allow_self_enrollment": 1, "start_date": frappe.utils.add_days(None, 2)},
+		)
+		self.batch = batch.name
+		frappe.set_user(self.learner.name)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		super().tearDown()
+
+	def test_a_learner_keeps_their_records_through_lms(self):
+		enroll_in_course(self.course)
+		enroll_in_batch(self.batch)
+
+		submission = get_submission(save_own_submission(self.assignment, "My answer"))
+		self.assertEqual((submission.member, submission.answer), (self.learner.name, "My answer"))
+
+		note = save_note(self.lesson, note="Remember this")
+		self.assertEqual([row.name for row in get_notes(self.lesson)], [note["name"]])
+		delete_note(note["name"])
+		self.assertEqual(get_notes(self.lesson), [])
+
+		save_review(self.course, 0.8, "Good")
+		self.assertEqual(save_review(self.course, 1, "Great"), get_own_review(self.course).name)
+		self.assertEqual(get_own_review(self.course).review, "Great")
+
+		submit_feedback(self.batch, "Useful", 1, 0.8, 0.6)
+		self.assertEqual(get_own_feedback(self.batch).feedback, "Useful")
+
+		date = frappe.utils.add_days(frappe.utils.getdate(), 1)
+		request_evaluation(self.course, str(date), "10:00:00", "10:30:00", date.strftime("%A"))
+		evaluation = get_upcoming_evaluations([self.course])[0]
+		self.assertEqual(evaluation.evaluator_name, "Evaluator Tester")
+		self.assertNotIn(self.evaluator.name, frappe.as_json(evaluation))
+
+	def test_a_learner_gets_no_rest_read_on_their_records(self):
+		enrollment = enroll_in_course(self.course)
+		save_own_submission(self.assignment, "My answer")
+		for doctype in LEARNER_RECORDS:
+			with self.subTest(doctype=doctype), self.assertRaises(frappe.PermissionError):
+				frappe.client.get_list(doctype, fields=["name", "owner", "modified_by"])
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.get("LMS Enrollment", enrollment)

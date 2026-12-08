@@ -6,6 +6,7 @@
 import frappe
 
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import enroll_in_batch
 
 
 class TestBatchEnrollmentPaymentScope(BaseTestUtils):
@@ -110,6 +111,8 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 		"""Control for the payment rule #2311 loosened, added in #2847. A recorded
 		payment still admits the member and gets linked on the enrollment."""
 		self._create_payment(self.student.email)
-		doc = self._enroll(self.student.email)
-		self.assertTrue(self._enrolled(doc.member))
+		frappe.set_user(self.student.email)
+		enroll_in_batch(self.batch)
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("LMS Batch Enrollment", {"batch": self.batch, "member": self.student.email})
 		self.assertTrue(doc.payment)

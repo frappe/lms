@@ -11,7 +11,9 @@ from unittest.mock import patch
 
 import frappe
 
+from lms.job.doctype.lms_job_application.lms_job_application import apply
 from lms.lms.api import save_job_opportunity
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import validate_image
 
@@ -59,18 +61,13 @@ class TestPrivateFileReattach(BaseTestUtils):
 	def _student_can_read(self, file):
 		return frappe.has_permission("File", "read", doc=frappe.get_doc("File", file.name), user=self.student)
 
-	def _submit(self, **values):
+	def _submit(self, answer="<p>answer</p>", assignment_attachment=None):
 		frappe.set_user(self.student)
-		submission = frappe.get_doc(
-			{
-				"doctype": "LMS Assignment Submission",
-				"assignment": self.assignment,
-				"answer": "<p>answer</p>",
-				**values,
-			}
-		).insert()
-		frappe.set_user("Administrator")
-		return submission
+		try:
+			name = save_own_submission(self.assignment, answer, assignment_attachment)
+		finally:
+			frappe.set_user("Administrator")
+		return frappe.get_doc("LMS Assignment Submission", name)
 
 	def _submit_answer_image(self, src):
 		return self._submit(answer=f'<p>answer</p><img src="{src}">')
@@ -207,9 +204,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		self.sendmail = self.enterContext(patch("frappe.sendmail"))
 		frappe.set_user(self.student)
 		try:
-			frappe.get_doc(
-				{"doctype": "LMS Job Application", "job": job.name, "user": self.student, "resume": resume}
-			).insert()
+			apply(job.name, resume)
 		finally:
 			frappe.set_user("Administrator")
 

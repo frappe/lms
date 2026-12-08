@@ -1,5 +1,6 @@
 import frappe
 
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -31,25 +32,27 @@ class TestAssignmentSelfGrading(BaseTestUtils):
 		# Batch staff grade only the batch's own students.
 		cls._create_batch_enrollment(cls.student.name, batch.name)
 
-	def _make_submission(self, user, status="Not Graded"):
+	def _make_submission(self, user):
 		frappe.session.user = user
 		try:
-			doc = frappe.get_doc(
-				{
-					"doctype": "LMS Assignment Submission",
-					"assignment": self.assignment.name,
-					"member": user,
-					"answer": "my submission text",
-					"status": status,
-				}
-			)
-			doc.insert()
-			return doc.name
+			return save_own_submission(self.assignment.name, "my submission text")
 		finally:
 			frappe.session.user = "Administrator"
 
 	def test_student_cannot_pass_own_submission_on_create(self):
-		name = self._make_submission(self.student.email, status="Pass")
+		frappe.session.user = self.student.email
+		try:
+			submission = {
+				"doctype": "LMS Assignment Submission",
+				"assignment": self.assignment.name,
+				"answer": "my submission text",
+				"status": "Pass",
+			}
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_doc(submission).insert()
+		finally:
+			frappe.session.user = "Administrator"
+		name = self._make_submission(self.student.email)
 		self.assertEqual(frappe.db.get_value("LMS Assignment Submission", name, "status"), "Not Graded")
 
 	def test_student_cannot_grade_own_submission_on_update(self):
@@ -59,7 +62,8 @@ class TestAssignmentSelfGrading(BaseTestUtils):
 			doc = frappe.get_doc("LMS Assignment Submission", name)
 			doc.status = "Pass"
 			doc.comments = "grading myself"
-			doc.save()
+			with self.assertRaises(frappe.PermissionError):
+				doc.save()
 		finally:
 			frappe.session.user = "Administrator"
 		self.assertEqual(frappe.db.get_value("LMS Assignment Submission", name, "status"), "Not Graded")

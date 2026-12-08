@@ -5,6 +5,7 @@
 
 import frappe
 
+from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -68,10 +69,7 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 
 	def _enroll_in_course(self, user, course):
 		frappe.set_user(user)
-		doc = frappe.new_doc("LMS Enrollment")
-		doc.update({"member": user, "course": course})
-		doc.insert()
-		return doc
+		return frappe.get_doc("LMS Enrollment", enroll_in_course(course))
 
 	def _enroll_in_batch(self, member, batch, owner=None):
 		frappe.set_user(owner or member)
@@ -139,16 +137,11 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 			)
 
 	def test_client_flags_cannot_skip_course_checks(self):
-		"""via_batch_enrollment is set only by the server; a client insert carrying it still gets the course checks."""
-		refusals = {
-			"paid_course": "complete the payment",
-			"unpublished": "unpublished course",
-			"disable_self_learning": "self-learning is disabled",
-		}
+		"""via_batch_enrollment is set only by the server; a learner's client insert is refused outright."""
 		frappe.set_user(self.student.email)
-		for state, refusal in refusals.items():
+		for state in self.courses:
 			with self.subTest(state=state):
-				with self.assertRaisesRegex(frappe.ValidationError, refusal):
+				with self.assertRaises(frappe.PermissionError):
 					frappe.client.insert(
 						{
 							"doctype": "LMS Enrollment",

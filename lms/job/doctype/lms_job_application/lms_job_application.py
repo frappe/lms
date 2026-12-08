@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder.functions import Count
 
 from lms.lms.access.course import validate_filed_for_self
 from lms.lms.locking import locked_count
@@ -34,17 +35,6 @@ class LMSJobApplication(Document):
 
 	def after_insert(self):
 		self.validate_against_committed_rows()
-		job_owner = frappe.get_value("Job Opportunity", self.job, "owner")
-		if job_owner:
-			# The applicant holds no share right; the poster reading applications is the point.
-			frappe.share.add_docshare(
-				"LMS Job Application",
-				self.name,
-				job_owner,
-				read=1,
-				flags={"ignore_share_permission": True},
-			)
-
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
@@ -107,3 +97,75 @@ class LMSJobApplication(Document):
 				header=[subject, "green"],
 				retry=3,
 			)
+
+
+# v17: applicants and posters may use REST again once user IDs are not emails.
+@frappe.whitelist(methods=["POST"])
+def apply(job: str, resume: str) -> str:
+	"""Apply to `job` as the caller. validate checks duplicates and the resume file."""
+	doc = frappe.get_doc(
+		{"doctype": "LMS Job Application", "job": job, "user": frappe.session.user, "resume": resume}
+	)
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own application; validate checks it
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+@frappe.whitelist()
+def has_applied(job: str) -> bool:
+	return bool(frappe.db.exists("LMS Job Application", {"job": job, "user": frappe.session.user}))
+
+
+@frappe.whitelist()
+def get_applications(job: str, search: str | None = None, page_length: int = 24) -> dict:
+	"""The first `page_length` applications to a job the caller posted, newest first,
+	applicants by name, and the total. `search` matches the applicant's name or username."""
+	check_posted_job(job)
+	application = frappe.qb.DocType("LMS Job Application")
+	user = frappe.qb.DocType("User")
+	query = (
+		frappe.qb.from_(application)
+		.join(user)
+		.on(user.name == application.user)
+		.where(application.job == job)
+	)
+	if search:
+		query = query.where(user.full_name.like(f"%{search}%") | user.username.like(f"%{search}%"))
+
+	rows = (
+		query.select(
+			application.name,
+			application.creation,
+			application.resume,
+			application.job_title,
+			user.username,
+			user.full_name,
+			user.user_image,
+		)
+		.orderby(application.creation, order=frappe.qb.desc)
+		.limit(page_length)
+		.run(as_dict=True)
+	)
+	total = query.select(Count("*")).run()[0][0]
+	return {"applications": rows, "total": total}
+
+
+@frappe.whitelist()
+def download_resume(application: str) -> None:
+	"""Send the job's poster an applicant's resume, a file only the applicant may read."""
+	doc = frappe.get_doc("LMS Job Application", application)
+	check_posted_job(doc.job)
+	resume = get_attachable_file(doc.resume, doc, doc.user)
+	if not resume:
+		frappe.throw(_("The resume could not be found."), frappe.DoesNotExistError)
+	resume_file = frappe.get_doc("File", resume.name)
+	frappe.local.response.update(
+		{"type": "download", "filename": resume_file.file_name, "filecontent": read_file_bytes(resume_file)}
+	)
+
+
+def check_posted_job(job: str) -> None:
+	from lms.lms.api import posted_job
+
+	if not posted_job(job):
+		frappe.throw(_("Only the job's poster can read its applications."), frappe.PermissionError)

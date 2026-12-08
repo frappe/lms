@@ -173,6 +173,20 @@ class AlreadyEnrolledError(frappe.ValidationError):
 	"""The member already has this enrolment."""
 
 
+@frappe.whitelist(methods=["POST"])
+def enroll_in_course(course: str) -> str:
+	"""Enroll the caller in `course`. before_insert checks publishing, self-learning and payment."""
+	if not frappe.db.exists("LMS Course", course):
+		frappe.throw(_("Course not found."), frappe.DoesNotExistError)
+	enrollment = frappe.get_doc(
+		{"doctype": "LMS Enrollment", "course": course, "member": frappe.session.user}
+	)
+	# v17: learners may enroll through REST again once user IDs are not emails.
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own enrollment, checked in before_insert
+	enrollment.insert(ignore_permissions=True)
+	return enrollment.name
+
+
 def save_unless_enrolled(doc: Document, **kwargs) -> bool:
 	"""Save a new course or batch enrolment, or do nothing if the member already has it.
 

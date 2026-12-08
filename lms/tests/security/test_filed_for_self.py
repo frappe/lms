@@ -69,15 +69,17 @@ class TestFiledForSelf(BaseTestUtils):
 		job = self._post_job()
 		resume = self._resume()
 		frappe.set_user(self.student.name)
+		# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm; the controller's check is under test
 		return frappe.get_doc(
 			{"doctype": "LMS Job Application", "job": job, "user": user, "resume": resume}
-		).insert()
+		).insert(ignore_permissions=True)
 
 	def _feedback(self, as_user, member):
 		frappe.set_user(as_user)
+		# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm; the controller's check is under test
 		return frappe.get_doc(
 			{"doctype": "LMS Batch Feedback", "batch": self.batch, "member": member, "feedback": "Good"}
-		).insert()
+		).insert(ignore_permissions=True)
 
 	def test_a_student_cannot_apply_in_another_users_name(self):
 		with self.assertRaises(frappe.PermissionError):

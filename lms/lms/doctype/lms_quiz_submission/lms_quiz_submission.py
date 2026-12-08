@@ -187,6 +187,18 @@ class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 	pass
 
 
+# v17: learners may list their attempts through REST again once user IDs are not emails.
+@frappe.whitelist()
+def get_own_attempts(quiz: str) -> list[dict]:
+	"""The caller's attempts at `quiz`, newest first."""
+	return frappe.get_all(
+		"LMS Quiz Submission",
+		{"quiz": quiz, "member": frappe.session.user},
+		["name", "creation", "score", "score_out_of", "percentage", "passing_percentage"],
+		order_by="creation desc",
+	)
+
+
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
 	return assessment_submission_has_permission(doc, ptype, user)
 

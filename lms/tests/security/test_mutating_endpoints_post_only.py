@@ -23,7 +23,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_admin_live_classes",
 	"lms.lms.api.get_all_users",
 	"lms.lms.api.get_announcements",
-	"lms.lms.api.get_application_users",
 	"lms.lms.api.get_assessment_authors",
 	"lms.lms.profile.get_badges",
 	"lms.lms.api.get_branding",
@@ -167,6 +166,20 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.home.admin_home",
 	"lms.lms.home.discover_home",
 	"lms.lms.home.my_learning_home",
+	# A learner's own records, read through LMS instead of REST.
+	"lms.job.doctype.lms_job_application.lms_job_application.download_resume",
+	"lms.job.doctype.lms_job_application.lms_job_application.get_applications",
+	"lms.job.doctype.lms_job_application.lms_job_application.has_applied",
+	"lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_submission",
+	"lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback",
+	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations",
+	"lms.lms.doctype.lms_course_review.lms_course_review.get_own_review",
+	"lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission_count",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submissions",
+	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",
+	"lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts",
 )
 
 # Writes on GET because something outside LMS makes the request.

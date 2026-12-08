@@ -51,6 +51,37 @@ class LMSBatchFeedback(Document):
 			)
 
 
+# v17: learners may read and give feedback through REST again once user IDs are not emails.
+@frappe.whitelist()
+def get_own_feedback(batch: str) -> dict | None:
+	"""The caller's feedback on `batch`, ratings out of 1."""
+	return frappe.db.get_value(
+		"LMS Batch Feedback",
+		{"batch": batch, "member": frappe.session.user},
+		["name", "feedback", *RATING_FIELDS],
+		as_dict=True,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_feedback(batch: str, feedback: str, content: float, instructors: float, value: float) -> str:
+	"""Record the caller's feedback on `batch`. validate requires a batch enrollment."""
+	doc = frappe.get_doc(
+		{
+			"doctype": "LMS Batch Feedback",
+			"batch": batch,
+			"member": frappe.session.user,
+			"feedback": feedback,
+			"content": content,
+			"instructors": instructors,
+			"value": value,
+		}
+	)
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own feedback; validate checks the enrollment
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
 def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	"""Staff DocPerm rows narrowed to the batches the user instructs or evaluates; a learner
 	keeps their own feedback."""

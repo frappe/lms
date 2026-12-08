@@ -342,6 +342,47 @@ def is_request_staff(doc, user: str | None = None) -> bool:
 	return can_author_course_or_its_batch(doc.course, doc.batch_name, user=user)
 
 
+# v17: learners may book and read evaluations through REST again once user IDs are not emails.
+@frappe.whitelist()
+def get_upcoming_evaluations(courses: list | None = None, batch: str | None = None) -> list[dict]:
+	"""The caller's upcoming evaluations, in `courses` or `batch` when given. The
+	evaluator is named, not identified."""
+	filters = {"member": frappe.session.user, "status": "Upcoming", "date": [">=", getdate()]}
+	if courses:
+		filters["course"] = ["in", courses]
+	if batch:
+		filters["batch_name"] = batch
+	return frappe.get_all(
+		"LMS Certificate Request",
+		filters,
+		["name", "date", "start_time", "timezone", "evaluator_name", "course_title", "google_meet_link"],
+		order_by="date asc, name asc",
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def request_evaluation(
+	course: str, date: str, start_time: str, end_time: str, day: str, batch: str | None = None
+) -> str:
+	"""Book an evaluation slot for the caller. validate checks the enrollment, the
+	evaluator's availability and the slot."""
+	doc = frappe.get_doc(
+		{
+			"doctype": "LMS Certificate Request",
+			"member": frappe.session.user,
+			"course": course,
+			"batch_name": batch,
+			"date": date,
+			"start_time": start_time,
+			"end_time": end_time,
+			"day": day,
+		}
+	)
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own request; validate checks it
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
 def has_permission(doc, ptype="read", user=None):
 	"""The member books and reads their own requests; :func:`is_request_staff` runs them."""
 	user = user or frappe.session.user

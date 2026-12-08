@@ -7,14 +7,13 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestCourseProgressPermissionJSON(unittest.TestCase):
-	def test_lms_student_role_json_grants_no_create(self):
-		# Defense-in-depth: the doctype JSON must not grant LMS Student create (syncs to
-		# the DB permission layer on migrate). Read from disk to avoid mutating the site.
+	def test_lms_student_role_json_grants_nothing(self):
+		# The doctype JSON gives LMS Student no row (syncs to the DB permission layer on
+		# migrate): progress is written by save_progress. Read from disk to avoid mutating the site.
 		path = frappe.get_app_path("lms", "lms", "doctype", "lms_course_progress", "lms_course_progress.json")
 		with open(path) as f:
 			perms = json.load(f)["permissions"]
-		student = next(p for p in perms if p["role"] == "LMS Student")
-		self.assertNotEqual(student.get("create"), 1)
+		self.assertFalse([p for p in perms if p["role"] == "LMS Student"])
 
 
 class TestCourseProgressIDOR(BaseTestUtils):

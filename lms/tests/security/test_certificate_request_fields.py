@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import add_days, getdate
 
+from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -54,9 +55,17 @@ class TestCertificateRequestFields(BaseTestUtils):
 		)
 		return doc
 
+	def _book(self, day_offset, course=None):
+		"""Book as the learner does, through request_evaluation."""
+		date = add_days(getdate(), day_offset)
+		name = request_evaluation(
+			course or self.course, str(date), "10:00:00", "10:30:00", date.strftime("%A")
+		)
+		return frappe.get_doc("LMS Certificate Request", name)
+
 	def test_a_learner_gets_the_courses_evaluator(self):
 		frappe.set_user(self.student)
-		doc = self._request(1).insert()
+		doc = self._book(1)
 		self.assertEqual(doc.evaluator, self.evaluator)
 		self.assertEqual(doc.evaluator_name, "Eve Eval")
 		self.assertEqual(doc.status, "Upcoming")
@@ -71,31 +80,27 @@ class TestCertificateRequestFields(BaseTestUtils):
 		)
 		frappe.set_user(self.student)
 		with self.assertRaises(frappe.PermissionError):
-			self._request(4, course=other_course.name).insert()
+			self._book(4, course=other_course.name)
 		# Staff still book a slot on a learner's behalf.
 		frappe.set_user(self.moderator)
 		doc = self._request(4, course=other_course.name, member=self.student).insert()
 		self.assertEqual(doc.course, other_course.name)
 
-	def test_a_learner_cannot_pick_the_evaluator(self):
+	def test_a_learner_cannot_pick_the_evaluator_link_or_status(self):
+		"""request_evaluation takes none of them, and a learner's REST insert is refused."""
 		frappe.set_user(self.student)
-		doc = self._request(2, evaluator=self.other_evaluator).insert()
-		self.assertEqual(
-			frappe.db.get_value("LMS Certificate Request", doc.name, "evaluator"), self.evaluator
+		request = self._request(
+			2,
+			evaluator=self.other_evaluator,
+			google_meet_link="https://example.com/not-the-meeting",
+			status="Completed",
 		)
-
-	def test_a_learners_link_and_status_are_dropped(self):
-		frappe.set_user(self.student)
-		doc = self._request(
-			3, google_meet_link="https://example.com/not-the-meeting", status="Completed"
-		).insert()
-		self.assertFalse(doc.google_meet_link)
-		self.assertEqual(doc.status, "Upcoming")
-		self.assertEqual(frappe.db.get_value("LMS Certificate Request", doc.name, "status"), "Upcoming")
+		with self.assertRaises(frappe.PermissionError):
+			request.insert()
 
 	def test_a_learner_cannot_change_them_on_a_saved_request(self):
 		frappe.set_user(self.student)
-		doc = self._request(4).insert()
+		doc = self._book(4)
 		frappe.db.set_value(
 			"LMS Certificate Request", doc.name, "google_meet_link", "https://meet.example.com/real"
 		)

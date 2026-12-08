@@ -41,9 +41,7 @@ class TestEnrollmentIdentityFields(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		frappe.set_user(self.student.email)
 		self.enrollment = self._create_enrollment(self.student.email, self.free_course.name)
-		frappe.set_user("Administrator")
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -57,19 +55,18 @@ class TestEnrollmentIdentityFields(BaseTestUtils):
 		return frappe.db.get_value("LMS Enrollment", self.enrollment.name, field)
 
 	def test_student_cannot_repoint_free_enrollment_to_paid_course(self):
-		with self.assertRaises(frappe.CannotChangeConstantError):
+		# A learner holds no write on LMS Enrollment at all.
+		with self.assertRaises(frappe.PermissionError):
 			self._set_enrollment(self.student.email, "course", self.paid_course.name)
 		self.assertEqual(self._stored("course"), self.free_course.name)
 
 	def test_student_cannot_hand_enrollment_to_another_member(self):
-		# Refused by the permission check now (the row would leave the student's
-		# reach), before the identity check is reached. Either refusal will do.
-		with self.assertRaises((frappe.CannotChangeConstantError, frappe.PermissionError)):
+		with self.assertRaises(frappe.PermissionError):
 			self._set_enrollment(self.student.email, "member", self.other.email)
 		self.assertEqual(self._stored("member"), self.student.email)
 
 	def test_student_cannot_attach_enrollment_to_a_batch(self):
-		with self.assertRaises(frappe.CannotChangeConstantError):
+		with self.assertRaises(frappe.PermissionError):
 			self._set_enrollment(self.student.email, "enrollment_from_batch", self.paid_batch.name)
 		self.assertIsNone(self._stored("enrollment_from_batch"))
 
@@ -94,13 +91,11 @@ class TestEnrollmentIdentityFields(BaseTestUtils):
 			update_enrollment(self.enrollment.name, {"course": self.paid_course.name})
 		self.assertEqual(self._stored("course"), self.free_course.name)
 
-	def test_student_can_still_resave_unchanged_enrollment(self):
-		before = self._stored("modified")
+	def test_student_cannot_resave_their_enrollment_through_rest(self):
 		frappe.set_user(self.student.email)
 		doc = frappe.get_doc("LMS Enrollment", self.enrollment.name).as_dict()
-		save(doc)
-		self.assertNotEqual(self._stored("modified"), before)
-		self.assertEqual(self._stored("course"), self.free_course.name)
+		with self.assertRaises(frappe.PermissionError):
+			save(doc)
 
 	def test_evaluator_cannot_move_batch_enrollment_to_paid_batch(self):
 		batch_enrollment = self._create_batch_enrollment(self.student.email, self.free_batch.name)

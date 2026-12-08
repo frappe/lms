@@ -33,14 +33,16 @@ class TestEnrollmentFieldGuard(BaseTestUtils):
 		def mutate(doc):
 			doc.progress = 100
 
-		self._as(self.student.email, mutate)
+		with self.assertRaises(frappe.PermissionError):
+			self._as(self.student.email, mutate)
 		self.assertEqual(self._stored("progress"), 0)
 
 	def test_student_cannot_set_purchased_certificate(self):
 		def mutate(doc):
 			doc.purchased_certificate = 1
 
-		self._as(self.student.email, mutate)
+		with self.assertRaises(frappe.PermissionError):
+			self._as(self.student.email, mutate)
 		self.assertEqual(self._stored("purchased_certificate"), 0)
 
 	def test_moderator_can_set_progress(self):

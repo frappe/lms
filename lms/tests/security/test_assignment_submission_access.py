@@ -5,6 +5,7 @@ it. The fetch_from fields would otherwise copy any assignment's question back.""
 
 import frappe
 
+from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -41,30 +42,24 @@ class TestAssignmentSubmissionAccess(BaseTestUtils):
 		batch.save()
 		cls._create_batch_enrollment(cls.batch_learner, batch.name)
 
-	def _submission(self, assignment):
-		return frappe.get_doc(
-			{
-				"doctype": "LMS Assignment Submission",
-				"assignment": assignment,
-				"answer": "My answer.",
-			}
-		)
+	def _submit(self, assignment):
+		return frappe.get_doc("LMS Assignment Submission", save_own_submission(assignment, "My answer."))
 
 	def test_a_member_of_a_course_that_places_it_submits(self):
 		frappe.set_user(self.course_learner)
-		doc = self._submission(self.assignment).insert()
+		doc = self._submit(self.assignment)
 		self.assertEqual(doc.member, self.course_learner)
 		self.assertTrue(doc.question)
 
 	def test_a_member_of_a_batch_that_runs_it_submits(self):
 		frappe.set_user(self.batch_learner)
-		doc = self._submission(self.assignment).insert()
+		doc = self._submit(self.assignment)
 		self.assertEqual(doc.member, self.batch_learner)
 
 	def test_an_unrelated_learner_cannot_submit(self):
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
-			self._submission(self.assignment).insert()
+			self._submit(self.assignment)
 		self.assertFalse(
 			frappe.db.exists(
 				"LMS Assignment Submission", {"assignment": self.assignment, "member": self.outsider}
@@ -73,7 +68,7 @@ class TestAssignmentSubmissionAccess(BaseTestUtils):
 
 	def test_a_saved_submission_cannot_be_repointed_at_an_unreachable_assignment(self):
 		frappe.set_user(self.course_learner)
-		doc = self._submission(self.assignment).insert()
+		doc = self._submit(self.assignment)
 		doc.assignment = self.unplaced
 		with self.assertRaises(frappe.PermissionError):
 			doc.save()
