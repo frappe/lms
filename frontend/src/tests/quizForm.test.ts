@@ -339,6 +339,10 @@ vi.mock('@/components/Quiz.vue', () => ({
 	},
 }))
 
+vi.mock('@/components/Assessment/AssessmentShare.vue', () => ({
+	default: { name: 'AssessmentShare', render: () => null },
+}))
+
 vi.mock('@/components/Quiz/QuestionBankPanel.vue', () => ({
 	default: {
 		name: 'QuestionBankPanel',

@@ -29,6 +29,11 @@
 						:label="__('Submissions')"
 						@click="goToSubmissions"
 					/>
+					<AssessmentShare
+						doctype="LMS Quiz"
+						:name="doc.name"
+						:title="doc.title"
+					/>
 					<HeaderButton
 						v-if="!locked"
 						variant="subtle"
@@ -402,6 +407,7 @@ import {
 } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'

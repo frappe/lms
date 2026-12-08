@@ -230,3 +230,19 @@ export interface AssessmentAuthorsInfo {
 	authors: AssessmentAuthor[]
 	can_edit: boolean
 }
+
+export type ShareAccessLevel = 'read' | 'write'
+
+export interface SharedPerson {
+	username: string
+	full_name: string
+	user_image: string | null
+	access: ShareAccessLevel
+}
+
+/** Response of lms.lms.api.get_assessment_access and set_assessment_access. */
+export interface AssessmentAccess {
+	general_access: 'Restricted' | 'All staff'
+	people: SharedPerson[]
+	can_share: boolean
+}

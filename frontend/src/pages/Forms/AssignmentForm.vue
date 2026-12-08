@@ -100,6 +100,12 @@
 				:label="__('Check Submissions')"
 				icon="lucide-clipboard-list"
 			/>
+			<AssessmentShare
+				v-if="assignmentID !== 'new'"
+				doctype="LMS Assignment"
+				:name="assignmentID"
+				:title="assignment.title"
+			/>
 			<HeaderButton
 				v-if="canEdit"
 				data-testid="assignment-save"
@@ -123,6 +129,7 @@ import { computed, inject, reactive, useId, watch } from 'vue'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'

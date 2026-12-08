@@ -22,6 +22,11 @@
 						:label="__('Submissions')"
 						@click="goToSubmissions()"
 					/>
+					<AssessmentShare
+						doctype="LMS Programming Exercise"
+						:name="exerciseID"
+						:title="exercise.title"
+					/>
 					<HeaderButton
 						v-if="canEdit"
 						data-testid="programming-exercise-delete"
@@ -167,6 +172,7 @@ import { ProgrammingExercise, TestCase } from '@/types'
 import ChildTable from '@/components/Controls/ChildTable.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import ProgrammingExerciseSubmission from '@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'

@@ -60,6 +60,10 @@ createDocumentResourceMock.mockImplementation(documentResourceStub(null))
 // breakpoint, and the hand-written frappe-ui mock here has no Tooltip. Stub it
 // down to the bare button so the fallthrough attrs the assertions use
 // (data-testid, the click handler) still land where they did before.
+vi.mock('@/components/Assessment/AssessmentShare.vue', () => ({
+	default: { name: 'AssessmentShare', render: () => null },
+}))
+
 vi.mock('@/components/HeaderButton.vue', () => ({
 	default: {
 		inheritAttrs: false,
