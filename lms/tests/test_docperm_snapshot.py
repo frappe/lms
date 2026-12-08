@@ -5,12 +5,7 @@ import json
 from pathlib import Path
 
 import frappe
-<<<<<<< HEAD
-from frappe.tests.utils import FrappeTestCase
-=======
-from frappe.modules.utils import get_module_list
 from frappe.tests import UnitTestCase
->>>>>>> 5cf496b (refactor: move tests off deprecated FrappeTestCase)
 
 BASELINE = Path(__file__).parent / "docperms.json"
 
