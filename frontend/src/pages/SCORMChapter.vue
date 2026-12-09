@@ -54,8 +54,17 @@
 		v-else-if="isProcessing"
 		class="flex flex-col items-center gap-3 pt-10 px-5 md:px-0 pb-10 text-ink-gray-7"
 	>
-		<LoadingIndicator class="size-5 text-ink-gray-5" />
-		{{ __('Processing the SCORM package…') }}
+		<template v-if="hasStoppedPolling">
+			{{
+				__(
+					'The SCORM package is still processing. Reload the page to check again.'
+				)
+			}}
+		</template>
+		<template v-else>
+			<LoadingIndicator class="size-5 text-ink-gray-5" />
+			{{ __('Processing the SCORM package…') }}
+		</template>
 	</div>
 	<div v-else-if="isFailed" class="text-center pt-10 px-5 md:px-0 pb-10">
 		<div>{{ __('This SCORM package could not be opened.') }}</div>
@@ -114,7 +123,10 @@ onBeforeUnmount(() => {
 // `launch_file` is permlevel 1, so the Course Chapter read this page used to make no
 // longer carries it. The server answers instead, on the same rule that refuses the
 // package bytes, so a URL arriving here is one this site will then serve.
+const PROCESSING_MAX_POLLS = 8
 let processingTimeout = null
+let processingPolls = 0
+const hasStoppedPolling = ref(false)
 const playback = createResource({
 	url: 'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback',
 	method: 'GET',
@@ -124,10 +136,7 @@ const playback = createResource({
 	auto: true,
 	onSuccess(data) {
 		if (data?.locked) outline.fetch()
-		// Extraction runs in the background; ask again until it is done.
-		if (data?.status === 'Processing') {
-			processingTimeout = setTimeout(() => playback.reload(), 3000)
-		}
+		pollWhileProcessing(data)
 	},
 	// `/learn/:chapterName` also matches a lesson URL with no lesson number, so a
 	// mistyped or tampered address resolves to a chapter that does not exist. Without
@@ -136,6 +145,22 @@ const playback = createResource({
 		leaveForCourse()
 	},
 })
+
+// Extraction runs in the background: ask again, less often each time, then stop.
+function pollWhileProcessing(data) {
+	clearTimeout(processingTimeout)
+	if (data?.status !== 'Processing') {
+		processingPolls = 0
+		return
+	}
+	if (processingPolls >= PROCESSING_MAX_POLLS) {
+		hasStoppedPolling.value = true
+		return
+	}
+	const delay = Math.min(3000 * 2 ** processingPolls, 30000)
+	processingPolls += 1
+	processingTimeout = setTimeout(() => playback.reload(), delay)
+}
 
 // Four states, and only the server tells them apart: locked, not entitled, no lesson,
 // playing. The page renders what it is told and derives none of them itself.

@@ -397,3 +397,35 @@ describe('SCORMChapter.vue plays what the server says it may play', () => {
 		})
 	})
 })
+
+describe('SCORMChapter.vue while the package is processing', () => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('asks again less often each time, then stops and says so', async () => {
+		vi.useFakeTimers()
+		wrapper = await mountChapter()
+		const playback = findResource(PLAYBACK_URL)
+		const delays: number[] = []
+		for (let poll = 0; poll < 10; poll++) {
+			const before = playback.reload.mock.calls.length
+			await answerPlayback(
+				playbackAnswer({ status: 'Processing', launch_file: null })
+			)
+			const started = Date.now()
+			while (
+				playback.reload.mock.calls.length === before &&
+				Date.now() - started < 60000
+			)
+				vi.advanceTimersByTime(1000)
+			if (playback.reload.mock.calls.length === before) break
+			delays.push(Date.now() - started)
+		}
+
+		expect(delays).toEqual([
+			3000, 6000, 12000, 24000, 30000, 30000, 30000, 30000,
+		])
+		expect(wrapper.text()).toContain('still processing')
+	})
+})
