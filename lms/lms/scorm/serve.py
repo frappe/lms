@@ -179,7 +179,9 @@ def find_file(package_dir: str, relpath: str) -> str | None:
 def find_by_name(root: str, name: str) -> str | None:
 	"""Packages that reference an asset by a wrong relative path still play: the first
 	file of that name anywhere in the package is served."""
-	for folder, _dirs, files in sorted(os.walk(root)):
+	for folder, dirs, files in os.walk(root):
+		# Sorted in place: the walk stays lazy and stops at the first match.
+		dirs.sort()
 		if name in files:
 			return os.path.join(folder, name)
 	return None
