@@ -265,10 +265,10 @@ def request_arguments(arguments: dict | None = None):
 		frappe.local.form_dict, frappe.local.response = original
 
 
-def mcp_tool(name: str, **arguments) -> Any:
+def mcp_tool(tool: str, **arguments) -> Any:
 	from frappe.mcp import tools
 
-	return tools.call({"name": name, "arguments": arguments})["structuredContent"]
+	return tools.call({"name": tool, "arguments": arguments})["structuredContent"]
 
 
 def v2_read(doctype, name):
