@@ -1,0 +1,323 @@
+import json
+
+import frappe
+import frappe.client
+from frappe.utils import escape_html
+
+from lms.lms.access.lesson import resolve_lesson_course
+from lms.lms.catalog import get_batches, get_courses
+from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
+from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+from lms.lms.doctype.lms_course.lms_course import delete_course, get_course_details
+from lms.lms.outline import create_lesson, delete_chapter, delete_lesson, update_lesson_index
+from lms.lms.roles import Role
+from lms.lms.test_helpers import BaseTestUtils
+
+
+def editor_content(*blocks):
+	return json.dumps({"time": 0, "version": "2.30.0", "blocks": list(blocks)})
+
+
+def embed(service, url):
+	return {"type": "embed", "data": {"service": service, "source": url, "embed": url, "caption": ""}}
+
+
+class CourseTestCase(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.instructor = cls._user("Instructor", Role.INSTRUCTOR)
+		cls.other_instructor = cls._user("Other Instructor", Role.INSTRUCTOR)
+		cls.moderator = cls._user("Moderator", Role.MODERATOR)
+		cls.student = cls._user("Student")
+
+
+class TestAuthoring(CourseTestCase):
+	def setUp(self):
+		super().setUp()
+		self.course = self._course_with_lessons(self.instructor, lessons=2)
+		self.other_course = self._course_with_lessons(self.other_instructor)
+
+	def test_only_the_courses_authors_change_its_outline(self):
+		for user, allowed in (
+			(self.instructor, True),
+			(self.moderator, True),
+			(self.other_instructor, False),
+		):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				if allowed:
+					self.assertTrue(create_lesson(self.course.chapter, "Added"))
+				else:
+					with self.assertRaises(frappe.PermissionError):
+						create_lesson(self.course.chapter, "Added")
+					with self.assertRaises(frappe.PermissionError):
+						delete_chapter(self.course.chapter)
+					chapter = frappe.get_doc("Course Chapter", self.course.chapter)
+					chapter.title = "Taken"
+					with self.assertRaises(frappe.PermissionError):
+						chapter.save()
+
+	def test_a_lesson_title_is_checked_before_anything_is_inserted(self):
+		frappe.set_user(self.instructor)
+		lessons = frappe.db.count("Course Lesson")
+		for title in ("   ", "x" * 200):
+			with self.subTest(title=title), self.assertRaises(frappe.ValidationError):
+				create_lesson(self.course.chapter, title)
+		self.assertEqual(frappe.db.count("Course Lesson"), lessons)
+
+	def test_a_lesson_moves_only_between_courses_the_mover_authors(self):
+		"""B-4: a lesson moved to another course takes its progress with it."""
+		lesson = self.course.lessons[0]
+		self._create_enrollment(self.student, self.course.name)
+		self._create_progress(self.student, self.course.name, lesson)
+		frappe.set_user(self.instructor)
+		with self.assertRaises(frappe.PermissionError):
+			update_lesson_index(lesson, self.course.chapter, self.other_course.chapter, 0)
+		self.assertEqual(frappe.db.get_value("Course Lesson", lesson, "course"), self.course.name)
+
+		frappe.set_user(self.moderator)
+		update_lesson_index(lesson, self.course.chapter, self.other_course.chapter, 0)
+		self.assertEqual(
+			frappe.db.get_value("Course Lesson", lesson, ["chapter", "course"]),
+			(self.other_course.chapter, self.other_course.name),
+		)
+		progress = frappe.db.get_value("LMS Course Progress", {"lesson": lesson}, "course")
+		self.assertEqual(progress, self.other_course.name)
+
+	def test_a_lessons_course_follows_its_chapter_not_the_stored_mirror(self):
+		"""B-5: gates read the chapter's course, since `Course Lesson.course` goes stale."""
+		lesson = self.course.lessons[0]
+		frappe.db.set_value("Course Chapter", self.course.chapter, "course", self.other_course.name)
+		self.assertEqual(frappe.db.get_value("Course Lesson", lesson, "course"), self.course.name)
+		self.assertEqual(resolve_lesson_course(lesson), self.other_course.name)
+
+	def test_the_lesson_count_follows_the_outline_at_once(self):
+		"""B-19: the hourly job used to be the only writer of the count."""
+		frappe.set_user(self.instructor)
+		create_lesson(self.course.chapter, "Third")
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course.name, "lessons"), 3)
+		delete_lesson(self.course.lessons[0], self.course.chapter)
+		self.assertEqual(get_course_details(self.course.name).lessons, 2)
+
+	def test_an_author_cannot_set_the_fields_the_server_computes(self):
+		"""B-18."""
+		status = frappe.db.get_value("LMS Course", self.course.name, "status")
+		frappe.set_user(self.instructor)
+		course = frappe.get_doc("LMS Course", self.course.name)
+		course.update(
+			{"enrollments": 999, "lessons": 99, "rating": "1", "featured": 1, "status": "Under Review"}
+		)
+		course.save()
+		stored = frappe.db.get_value(
+			"LMS Course", course.name, ["enrollments", "lessons", "featured", "status"], as_dict=True
+		)
+		self.assertEqual(stored, {"enrollments": 0, "lessons": 2, "featured": 0, "status": status})
+
+
+class TestPublishAndPrice(CourseTestCase):
+	"""Only a Moderator publishes or prices a course or batch, even its own instructor, even over REST."""
+
+	def setUp(self):
+		super().setUp()
+		self.course = self._create_course(f"Priced {frappe.generate_hash(length=6)}", self.instructor).name
+		frappe.db.set_value("LMS Course", self.course, "published", 0)
+		self.batch = self._create_batch(
+			self.course, self.instructor, f"Priced {frappe.generate_hash(length=6)}", evaluator=None
+		).name
+		frappe.db.set_value("LMS Batch", self.batch, "published", 0)
+
+	def test_an_instructor_cannot_publish_or_price(self):
+		frappe.set_user(self.instructor)
+		for doctype, name, values in (
+			("LMS Course", self.course, {"published": 1}),
+			("LMS Course", self.course, {"paid_course": 1}),
+			("LMS Course", self.course, {"course_price": 100}),
+			("LMS Course", self.course, {"paid_certificate": 1}),
+			("LMS Batch", self.batch, {"published": 1}),
+			("LMS Batch", self.batch, {"amount": 50}),
+		):
+			with self.subTest(doctype=doctype, values=values), self.assertRaises(frappe.PermissionError):
+				frappe.client.set_value(doctype, name, values)
+		frappe.client.set_value("LMS Course", self.course, "short_introduction", "Still editable")
+
+	def test_a_new_course_cannot_start_published(self):
+		frappe.set_user(self.instructor)
+		course = frappe.get_doc(
+			{
+				"doctype": "LMS Course",
+				"title": f"Born Published {frappe.generate_hash(length=6)}",
+				"short_introduction": "x",
+				"description": "x",
+				"published": 1,
+				"instructors": [{"instructor": self.instructor}],
+			}
+		)
+		with self.assertRaises(frappe.PermissionError):
+			course.insert()
+
+	def test_an_instructor_cannot_make_a_paid_certificate_free(self):
+		frappe.db.set_value(
+			"LMS Course",
+			self.course,
+			{"enable_certification": 1, "paid_certificate": 1, "course_price": 100, "currency": "INR"},
+		)
+		frappe.set_user(self.instructor)
+		for values in ({"enable_certification": 0}, {"paid_certificate": 0}):
+			with self.subTest(values=values), self.assertRaises(frappe.PermissionError):
+				frappe.client.set_value("LMS Course", self.course, values)
+		frappe.set_user(self.moderator)
+		frappe.client.set_value("LMS Course", self.course, {"enable_certification": 0, "paid_certificate": 0})
+		frappe.client.set_value("LMS Batch", self.batch, {"published": 1, "amount": 10})
+		self.assertEqual(frappe.db.get_value("LMS Batch", self.batch, "published"), 1)
+
+
+class TestDeleteCourse(CourseTestCase):
+	def test_deleting_a_course_keeps_its_certificates(self):
+		"""B-17: learners' certificates outlive the course, which they name by title."""
+		course = self._course_with_lessons(self.instructor)
+		title = frappe.db.get_value("LMS Course", course.name, "title")
+		self._create_enrollment(self.student, course.name)
+		self._create_progress(self.student, course.name, course.lesson)
+		self._add_rating(course.name, self.student, 0.8, "Good")
+		certificate = self._create_certificate(course.name, self.student).name
+
+		frappe.set_user(self.student)
+		with self.assertRaises(frappe.PermissionError):
+			delete_course(course.name)
+		frappe.set_user(self.moderator)
+		delete_course(course.name)
+
+		for doctype in ("LMS Enrollment", "LMS Course Progress", "LMS Course Review", "Course Lesson"):
+			with self.subTest(doctype=doctype):
+				self.assertFalse(frappe.db.exists(doctype, {"course": course.name}))
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate, ["course", "course_title"]), (None, title)
+		)
+
+
+class TestCatalog(CourseTestCase):
+	"""get_courses and get_batches are guest endpoints that take caller-supplied filters."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.addClassCleanup(frappe.db.set_single_value, "LMS Settings", "allow_guest_access", 0)
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 1)
+		cls.live = cls._course_with_lessons(cls.instructor).name
+		cls.draft = cls._course_with_lessons(cls.instructor, published=0).name
+		cls.enrolled_draft = cls._course_with_lessons(cls.instructor, published=0).name
+		cls._create_enrollment(cls.student, cls.enrolled_draft)
+		cls.draft_batch = cls._create_batch(cls.live, cls.instructor, "Draft Batch", evaluator=None).name
+		frappe.db.set_value("LMS Batch", cls.draft_batch, "published", 0)
+
+	def test_unpublished_courses_and_batches_reach_only_their_people(self):
+		"""F-39: `{"published": 0}` used to list every draft on the site."""
+		for user in ("Guest", self.student):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				filters = {"published": 0, "title": ("like", "Course %")}
+				courses = {row.name for row in get_courses(filters=filters, limit_page_length=500)}
+				self.assertNotIn(self.draft, courses)
+				self.assertEqual(self.enrolled_draft in courses, user == self.student)
+				batches = {row.name for row in get_batches(filters={"published": 0}, limit_page_length=500)}
+				self.assertNotIn(self.draft_batch, batches)
+				self.assertEqual(get_course_outline(self.draft), [])
+				self.assertTrue(get_course_outline(self.live))
+		frappe.set_user(self.instructor)
+		self.assertIn(self.draft, {row.name for row in get_courses(filters={"created": 1})})
+
+	def test_a_draft_lesson_is_described_only_to_its_people(self):
+		lesson = get_lesson  # the lesson endpoint answers by course, chapter and lesson number
+		frappe.db.set_value("Course Lesson", {"course": self.draft}, "include_in_preview", 1)
+		for user, sees in (("Guest", False), (self.other_instructor, False), (self.instructor, True)):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertEqual(bool(lesson(self.draft, 1, 1).get("name")), sees)
+
+	def test_guests_see_nothing_when_guest_access_is_off(self):
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 0)
+		self.addCleanup(frappe.db.set_single_value, "LMS Settings", "allow_guest_access", 1)
+		frappe.set_user("Guest")
+		self.assertEqual(get_course_outline(self.live), [])
+
+
+class TestLessonContent(CourseTestCase):
+	"""Lesson content is Editor.js JSON rendered as HTML, so the save cleans it."""
+
+	def setUp(self):
+		super().setUp()
+		self.course = self._course_with_lessons(self.instructor)
+		settings = frappe.get_single("LMS Settings")
+		settings.set("trusted_embeds", [])
+		settings.set("disabled_embed_services", [])
+		settings.save()
+
+	def save(self, content, instructor_content=None):
+		lesson = frappe.get_doc("Course Lesson", self.course.lesson)
+		lesson.content = content
+		lesson.instructor_content = instructor_content
+		lesson.save()
+		return lesson
+
+	def stored(self, field="content"):
+		return frappe.db.get_value("Course Lesson", self.course.lesson, field)
+
+	def test_markup_is_cleaned_from_values_and_keys(self):
+		self.save(
+			editor_content({"type": "paragraph", "data": {"text": "<img src=x onerror=alert(1)><b>ok</b>"}})
+		)
+		self.assertNotIn("onerror", self.stored())
+		self.assertIn("<b>ok</b>", self.stored())
+		self.save(json.dumps({"<svg onload=alert(1)>": "x", "blocks": []}))
+		self.assertNotIn("onload", self.stored())
+
+	def test_markup_that_is_not_json_is_escaped_once(self):
+		markup = "<img src=x onerror=alert(1)>"
+		lesson = self.save(markup, markup)
+		self.assertEqual([self.stored(), self.stored("instructor_content")], [escape_html(markup)] * 2)
+		lesson.reload()
+		lesson.save()
+		self.assertEqual(self.stored(), escape_html(markup))
+
+	def test_an_embed_with_a_script_url_is_dropped(self):
+		good = embed("drive", "https://drive.google.com/file/d/1A2B3C4D5E/view")
+		bad = {**good, "data": {**good["data"], "embed": "javascript:alert(document.domain)//x"}}
+		self.save(editor_content(bad, good))
+		self.assertEqual(json.loads(self.stored())["blocks"], [good])
+
+	def test_only_enabled_or_trusted_embeds_are_saved(self):
+		for block in (
+			embed("trusted", "https://evil.example/x"),
+			embed("mystery", "https://x.com/a"),
+			{
+				**embed("codepen", "https://codepen.io/u/pen/a"),
+				"data": {"service": "codepen", "embed": "https://evil.example/x"},
+			},
+		):
+			with self.subTest(block=block), self.assertRaises(frappe.ValidationError):
+				self.save(editor_content(block))
+		settings = frappe.get_single("LMS Settings")
+		settings.append(
+			"trusted_embeds", {"title": "Genially", "url_pattern": "https://view.genial.ly/*", "enabled": 1}
+		)
+		settings.save()
+		self.save(editor_content(embed("trusted", "https://view.genial.ly/abc")))
+
+	def test_an_embed_saved_before_its_service_was_disabled_survives_an_edit(self):
+		vimeo = embed("vimeo", "https://vimeo.com/123456789")
+		self.save(editor_content(vimeo))
+		settings = frappe.get_single("LMS Settings")
+		settings.append("disabled_embed_services", {"service": "vimeo"})
+		settings.save()
+		self.save(editor_content({**vimeo, "data": {**vimeo["data"], "caption": "New"}}))
+		self.assertEqual(json.loads(self.stored())["blocks"][0]["data"]["caption"], "New")
+		with self.assertRaises(frappe.ValidationError):
+			self.save(editor_content(vimeo, embed("vimeo", "https://vimeo.com/987654321")))
+
+	def test_a_lesson_cannot_place_an_assessment_its_editor_cannot_use(self):
+		quiz = self._create_quiz(self._create_quiz_questions(), title="Someone Elses Quiz").name
+		self._set_authors("LMS Quiz", quiz, [self.other_instructor])
+		frappe.set_user(self.instructor)
+		with self.assertRaises(frappe.PermissionError):
+			self.save(editor_content({"type": "quiz", "data": {"quiz": quiz}}))
