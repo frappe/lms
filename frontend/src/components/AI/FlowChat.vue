@@ -369,6 +369,7 @@ import { useMediaQuery } from '@vueuse/core'
 import MarkdownIt from 'markdown-it'
 import {
 	KEEP_GOING,
+	SENDING,
 	MOMENT_RESULT,
 	currentMoment as currentMomentCopy,
 	momentKey,
@@ -532,11 +533,13 @@ const comesWithWords = (id: string) => {
 	const own = savedMessages.value.find((message) =>
 		message.moments.some((item) => item.id === id)
 	)
+	// By what the chat shows: a line it hides, such as a handover to the exercise, is nothing
+	// to read, so the exercise does not wait for it.
 	return savedMessages.value.some(
 		(message) =>
 			message.role === 'assistant' &&
 			message.turn === own?.turn &&
-			message.text.trim()
+			(shownText.value.get(message.key) ?? message.text).trim()
 	)
 }
 watch(
@@ -1044,15 +1047,23 @@ watch(running, (busy) => {
 	send(text)
 })
 
+// The replies the server holds. One still on its way is on screen but not counted: a role-play
+// that counted it could offer its grade before the last reply was part of the conversation.
+const taken = computed(() =>
+	messages.value
+		.filter((message) => message.role === 'user' && message.key !== SENDING)
+		.map((message) => message.text)
+)
 watch(
-	() => [messages.value.length, partial.value, running.value, props.done],
+	() => [
+		messages.value.length,
+		taken.value.length,
+		partial.value,
+		running.value,
+		props.done,
+	],
 	async () => {
-		emit(
-			'messages',
-			messages.value
-				.filter((message) => message.role === 'user')
-				.map((message) => message.text)
-		)
+		emit('messages', taken.value)
 		await nextTick()
 		scroller.value?.scrollTo({ top: scroller.value.scrollHeight })
 	}

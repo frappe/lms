@@ -84,13 +84,14 @@ class TestAISearchSetup(BaseTestUtils):
 	def test_the_sites_drafts_show_only_when_nothing_is_published(self):
 		author = self._create_user("site.author2@example.com", "Site", "Author", ["Course Creator"])
 		admin = self._create_user("site.admin2@example.com", "Site", "Admin", ["Moderator"])
+		live = self._create_course(title="A Published Course", instructor=author.name)
+		frappe.db.set_value("LMS Course", live.name, "published", 1)
 		draft = self._create_course(title="A Newer Draft", instructor=author.name)
 		frappe.db.set_value("LMS Course", draft.name, "published", 0)
 		frappe.set_user(admin.name)
 		with patch.object(home, "_batch_items", return_value=[]):
-			published = frappe.get_all("LMS Course", {"published": 1}, pluck="name")
 			courses = [item["name"] for item in home.admin_home()["items"] if item["type"] == "Course"]
-			self.assertTrue(set(courses) & set(published))
+			self.assertIn(live.name, courses)
 			self.assertNotIn(draft.name, courses)
 
 			frappe.db.set_value("LMS Course", {"published": 1}, "published", 0)

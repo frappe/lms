@@ -63,3 +63,17 @@ class TestMomentKinds(BaseTestUtils):
 	def test_an_unknown_kind_is_refused(self):
 		with self.assertRaises(ValidationError):
 			TypeAdapter(Moment).validate_python({"kind": "dance", "idea": 0, "prompt": "x"})
+
+	# Guards a lesson begun before the bet exercise was retired: it still holds the tool as it
+	# was, and a bet call the validator refused would leave the learner with no exercise.
+	def test_a_bet_from_a_lesson_already_running_is_still_taken(self):
+		from lms.lms.ai import prompts
+
+		bet = {
+			"kind": "bet",
+			"idea": 0,
+			"question": "Within what period must a complaint be filed?",
+			"options": [{"text": "One month", "correct": False}, {"text": "Three months", "correct": True}],
+		}
+		self.assertEqual(TypeAdapter(Moment).validate_python(bet).kind, "bet")
+		self.assertNotIn("- bet:", prompts.TUTOR)

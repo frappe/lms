@@ -153,6 +153,20 @@ class RateMoment(_MomentBase):
 	answer: int = Field(description="Where the material puts it, from 0 to 100")
 
 
+class BetOption(BaseModel):
+	text: str
+	correct: bool
+
+
+class BetMoment(_MomentBase):
+	"""No longer set: the prompt does not name it. A lesson begun before that still holds the
+	tool as it was, so a call of this kind is taken and shown as a plain choice."""
+
+	kind: Literal["bet"]
+	question: str
+	options: list[BetOption] = Field(description="Retired. Use choose instead.")
+
+
 class ChooseOption(BaseModel):
 	text: str
 	correct: bool
@@ -238,6 +252,7 @@ Moment = Annotated[
 	SpotMoment
 	| OrderMoment
 	| RateMoment
+	| BetMoment
 	| ChooseMoment
 	| BuildMoment
 	| SortMoment
@@ -441,7 +456,7 @@ LENGTH_TELL = 1.25
 
 def _answer_stands_out(moment) -> bool:
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
-	if moment.get("kind") != "choose":
+	if moment.get("kind") not in ("choose", "bet"):
 		return False
 	options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
 	right = [option.get("text") or "" for option in options if option.get("correct")]

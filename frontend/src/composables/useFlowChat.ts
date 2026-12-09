@@ -48,6 +48,8 @@ export interface ChatMessage {
 export const MOMENT_RESULT = 'MOMENT_RESULT '
 /** Sent, never shown, when a lesson turn left the learner nothing to answer. Kept in step with goals.py. */
 export const KEEP_GOING = 'KEEP_GOING'
+/** The key of a message shown while the server has not yet sent its copy back. */
+export const SENDING = 'sending'
 const hidden = (text: string) =>
 	text.startsWith(MOMENT_RESULT) || text.startsWith(KEEP_GOING)
 // The server's note on a role-play's last reply; never shown. Kept in step with goals.py.
@@ -246,7 +248,7 @@ export function useFlowChat(
 		}
 		if (justSent.value !== null && !hidden(justSent.value))
 			out.push({
-				key: 'sending',
+				key: SENDING,
 				role: 'user',
 				text: justSent.value,
 				tools: [],

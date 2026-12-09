@@ -23,7 +23,7 @@ vi.mock('frappe-ui', () => ({
 	),
 }))
 
-import { MOMENT_RESULT, useFlowChat } from '@/composables/useFlowChat'
+import { MOMENT_RESULT, SENDING, useFlowChat } from '@/composables/useFlowChat'
 
 const mountChat = async () => {
 	let chat!: ReturnType<typeof useFlowChat>
@@ -61,6 +61,8 @@ describe('a sent message', () => {
 			'assistant: What is your role?',
 			'user: I am a product engineer',
 		])
+		// Marked as on its way, so a role-play does not count it as a reply the server holds.
+		expect(chat.messages.value.at(-1)?.key).toBe(SENDING)
 
 		handlers['flow:event']({
 			session_id: 'session-1',
@@ -75,6 +77,7 @@ describe('a sent message', () => {
 			'assistant: What is your role?',
 			'user: I am a product engineer',
 		])
+		expect(chat.messages.value.at(-1)?.key).not.toBe(SENDING)
 	})
 
 	it('goes away when the server refuses it', async () => {
