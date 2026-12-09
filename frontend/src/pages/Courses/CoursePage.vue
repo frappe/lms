@@ -36,7 +36,7 @@
 					@click="openStudentView"
 				/>
 				<Button
-					v-if="!course.data?.published"
+					v-if="!course.data?.published && user.data?.is_moderator"
 					variant="solid"
 					:loading="publishing"
 					@click="publishAI"
