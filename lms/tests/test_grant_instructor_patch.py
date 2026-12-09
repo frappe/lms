@@ -15,10 +15,11 @@ class TestGrantInstructorPatch(BaseTestUtils):
 		batch = self._create_batch(
 			course.name, title=f"Grant Batch {frappe.generate_hash(length=6)}", evaluator=None
 		)
-		editor, quiz_owner, grader = (
+		editor, quiz_owner, grader, self_enrolled = (
 			self._create_user_with_other_email(name, [Role.EVALUATOR]).name
-			for name in ("Batch Editor", "Quiz Owner", "Only Grader")
+			for name in ("Batch Editor", "Quiz Owner", "Only Grader", "Self Enrolled")
 		)
+		self._create_batch_enrollment(self_enrolled, batch.name).db_set("owner", self_enrolled)
 		add_missing_rows("LMS Batch", batch.name, [(editor, EDITOR)])
 		quiz = self._create_quiz([], title=f"Grant Quiz {frappe.generate_hash(length=6)}")
 		quiz.db_set("owner", quiz_owner)
@@ -29,4 +30,5 @@ class TestGrantInstructorPatch(BaseTestUtils):
 		self.assertTrue(Member(editor).is_instructor)
 		self.assertTrue(Member(quiz_owner).is_instructor)
 		self.assertFalse(Member(grader).is_instructor)
+		self.assertFalse(Member(self_enrolled).is_instructor)
 		self.assertTrue(Member(editor).is_evaluator)

@@ -32,5 +32,12 @@ def runs_batch_work(user: str) -> bool:
 			"LMS Role Assignment",
 			{"parenttype": "LMS Batch", "member": user, "role": ("in", (EDITOR, LIVE_CLASS_CONDUCTOR))},
 		)
-		or any(frappe.db.exists(doctype, {"owner": user}) for doctype in CREATED_DOCTYPES)
+		or any(frappe.db.exists(doctype, created_by(doctype, user)) for doctype in CREATED_DOCTYPES)
 	)
+
+
+def created_by(doctype: str, user: str) -> dict:
+	# A self-enrolment is not batch work.
+	if doctype == "LMS Batch Enrollment":
+		return {"owner": user, "member": ("!=", user)}
+	return {"owner": user}
