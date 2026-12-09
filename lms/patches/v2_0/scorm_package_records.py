@@ -98,17 +98,18 @@ def get_tree_size(root: str) -> int:
 
 def migrate(chapter: frappe._dict) -> None:
 	legacy_path = get_legacy_path(chapter.scorm_package_path, chapter.course)
-	if chapter.scorm_package_path and not legacy_path:
-		frappe.log_error(
-			f"SCORM migration: chapter {chapter.name} needs its package uploaded again",
-			f"Its stored path {chapter.scorm_package_path} is not a folder of its course {chapter.course},"
-			" so its files were not moved.",
-		)
 	record = find_record(legacy_path)
 	if not record:
 		record = create_record(chapter, legacy_path)
 		# Committed before the folder moves, so a crash leaves a record that names it.
 		frappe.db.commit()  # nosemgrep - see above
+	if chapter.scorm_package_path and not legacy_path:
+		outcome = "is rebuilt from its ZIP" if record.package_file else "needs its package uploaded again"
+		frappe.log_error(
+			f"SCORM migration: chapter {chapter.name} {outcome}",
+			f"Its stored path {chapter.scorm_package_path} is not a folder of its course {chapter.course},"
+			" so its files were not moved.",
+		)
 	if record.status == "Processing":
 		settle(record)
 	frappe.db.set_value("Course Chapter", chapter.name, "scorm", record.name, update_modified=False)

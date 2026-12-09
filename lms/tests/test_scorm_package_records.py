@@ -175,6 +175,19 @@ class TestScormPackageRecords(BaseTestUtils):
 		self.assertEqual(self._package_of(chapter).status, "Missing")
 		logged = [str(call.args) for call in log_error.call_args_list]
 		self.assertTrue(any(chapter in entry and borrowed in entry for entry in logged), logged)
+		self.assertTrue(any("uploaded again" in entry for entry in logged), logged)
+
+	def test_a_chapter_pointing_into_another_courses_folder_with_a_zip_is_logged_as_rebuilt(self):
+		chapter = self._chapter("Borrowed", "Borrowed", zip_file=self._zip_file().name)
+		frappe.db.set_value("Course Chapter", chapter, "scorm_package_path", "/scorm/other-course/Borrowed")
+
+		with patch.object(frappe, "log_error") as log_error:
+			patch_module.execute()
+
+		self.assertEqual(self._package_of(chapter).status, "Processing")
+		titles = [call.args[0] for call in log_error.call_args_list]
+		self.assertIn(f"SCORM migration: chapter {chapter} is rebuilt from its ZIP", titles)
+		self.assertFalse(any("uploaded again" in title for title in titles), titles)
 
 	def test_a_missing_folder_is_extracted_again_from_its_zip(self):
 		chapter = self._chapter("Gone", "Gone", zip_file=self._zip_file().name)
