@@ -2,6 +2,7 @@ import type { BillingTrial } from '@frappe/cloud-sdk'
 import { getBilling } from '@frappe/cloud-sdk/api'
 import { computed, ref, watch, type ComputedRef } from 'vue'
 import { hasCloudSettings } from '@/composables/cloudSettings'
+import { useTelemetry } from '@framework/ui/telemetry/index'
 
 interface CachedTrial {
 	trial: BillingTrial | null
@@ -76,4 +77,13 @@ export function useTrialCard(): {
 	const visibleTrial = computed(() => (enabled.value ? trial.value : null))
 
 	return { trial: visibleTrial }
+}
+
+/** True during a running trial; feedback goes through Pulse, so it needs telemetry on. */
+export function useCanSendTrialFeedback(): ComputedRef<boolean> {
+	const { trial } = useTrialCard()
+	const telemetry = useTelemetry()
+	return computed(
+		() => !!trial.value && trial.value.state !== 'Ended' && telemetry.isEnabled
+	)
 }
