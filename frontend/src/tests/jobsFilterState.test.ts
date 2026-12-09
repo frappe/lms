@@ -42,15 +42,13 @@ vi.mock('@/components/JobCard.vue', () => ({
 vi.mock('@/components/EmptyStateActions.vue', () => ({
 	default: { template: '<div />' },
 }))
-vi.mock('@/components/Layouts/pages/ListPage.vue', () => ({
+vi.mock('@/components/Layouts/ListPage.vue', () => ({
 	default: { template: '<div><slot name="filters" /></div>' },
 }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
 vi.mock('@/stores/settings', () => ({
 	useSettings: () => ({ settings: {} }),
 }))
-
-vi.stubGlobal('__', (s: string) => s)
 
 // @ts-expect-error a JS SFC has no generated types (TS7016)
 import Jobs from '@/pages/Jobs.vue'
@@ -59,7 +57,8 @@ const mountJobs = () =>
 	mount(Jobs, {
 		global: {
 			provide: { $user: { data: null } },
-			mocks: { __: (s: string) => s },
+			// setup.ts's __, which returns { format } for a {0} message like the app's
+			mocks: { __ },
 			stubs: { 'router-link': true },
 		},
 	})
