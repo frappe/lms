@@ -156,8 +156,16 @@ export function useBatchForm(
 	)
 
 	async function submit(): Promise<boolean> {
-		if (isSaving.value || !checkRequired()) return false
+		if (isSaving.value || stillLoading() || !checkRequired()) return false
 		return isDirty.value ? updateBatch() : true
+	}
+
+	// Until the server has answered, the form shows the browser's copy and a save would send all
+	// of it. The load replaces that copy when it lands, so the save waits for it.
+	function stillLoading(): boolean {
+		if (fromServer()) return false
+		toast.warning(__('Still loading this batch. Save again in a moment.'))
+		return true
 	}
 
 	// Only what was changed in the form: its copy is older than a publish from the header.
