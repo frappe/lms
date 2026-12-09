@@ -311,7 +311,7 @@ def record_attempt(
 		submission_reason=proctoring["submission_reason"],
 	)
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own attempt, now scored; learners hold no DocPerm
-	attempt.delete(ignore_permissions=True)
+	attempt.delete(ignore_permissions=True, delete_permanently=True)
 	save_progress_after_quiz(quiz_details)
 	_save_violation_events(submission.name, proctoring["events"])
 	_attach_answer_files(data["answer_files"], submission.name)

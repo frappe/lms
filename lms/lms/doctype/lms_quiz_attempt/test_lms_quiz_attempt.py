@@ -96,6 +96,18 @@ class TestQuizAttempt(BaseTestUtils):
 		)
 		self.assertIsNone(get_open_attempt(self.quiz))
 
+	def test_a_submitted_attempt_leaves_no_deleted_document(self):
+		drawn = start_quiz_attempt(self.quiz)["questions"]
+		attempt = get_open_attempt(self.quiz).name
+
+		self.submit(dict.fromkeys(drawn, RIGHT))
+
+		self.assertFalse(
+			frappe.db.exists(
+				"Deleted Document", {"deleted_doctype": "LMS Quiz Attempt", "deleted_name": attempt}
+			)
+		)
+
 	def test_a_resumed_attempt_keeps_its_draw_and_clock(self):
 		first = start_quiz_attempt(self.quiz)
 		again = start_quiz_attempt(self.quiz)
