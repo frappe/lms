@@ -54,6 +54,8 @@ def draft(course_name: str) -> str:
 
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
+	# Asked before the drafter works, so the plan in place stays on the page and nothing is spent.
+	refuse_if_started(course.name)
 	if material.is_reading(course.name):
 		frappe.throw(
 			_("Still reading your material. Build the plan once it's done."), title=_("Still Reading")
@@ -113,8 +115,10 @@ def drafting_state(course_name: str) -> frappe._dict:
 		)
 		if run and run.status in ("Completed", "Failed", "Denied"):
 			error = setup.friendly_error(run.error) or _("The plan did not come through. Press Build again.")
-			frappe.db.set_value("LMS Course", course_name, {"ai_status": "Draft", "draft_error": error})
-			course.ai_status, course.draft_error = "Draft", error
+			# A rebuild that failed left the earlier lessons in place, so that plan is still ready.
+			status = "Ready" if frappe.db.exists("Course Lesson", {"course": course_name}) else "Draft"
+			frappe.db.set_value("LMS Course", course_name, {"ai_status": status, "draft_error": error})
+			course.ai_status, course.draft_error = status, error
 			telemetry.ai_course_draft_failed()
 	return frappe._dict(status=course.ai_status, draft_error=course.draft_error)
 
@@ -202,18 +206,22 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
 
 
-def refuse_if_started(course: str) -> None:
+def has_started(course: str) -> bool:
+	"""Whether a learner has done anything in the course. The authors' own student view runs do
+	not count: they rebuild while trying it out."""
 	from lms.lms.student_view import STAFF_MEMBER_TYPE
 
-	# The authors' own student view runs do not count: they rebuild while trying it out.
 	staff = frappe.get_all(
 		"LMS Enrollment", {"course": course, "member_type": STAFF_MEMBER_TYPE}, pluck="member"
 	)
 	learners = {"course": course, "member": ("not in", staff or [""])}
-	started = frappe.db.exists("LMS Course Progress", learners) or frappe.db.exists(
-		"LMS Lesson Evidence", learners
+	return bool(
+		frappe.db.exists("LMS Course Progress", learners) or frappe.db.exists("LMS Lesson Evidence", learners)
 	)
-	if started:
+
+
+def refuse_if_started(course: str) -> None:
+	if has_started(course):
 		frappe.throw(
 			_(
 				"Learners have started this course, so its plan can't be rebuilt. Change its lessons one at a time instead."

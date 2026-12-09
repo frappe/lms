@@ -52,6 +52,14 @@
 							</span>
 						</div>
 
+						<!-- A failed draft says so above the lessons it left in place, never instead of them. -->
+						<p
+							v-if="ai.draft_error && planLessons.length && !drafting"
+							class="pt-4 text-p-sm text-ink-red-6"
+							data-testid="draft-error-kept"
+						>
+							{{ ai.draft_error }}
+						</p>
 						<div v-if="drafting" class="py-6">
 							<p class="flex items-center gap-2 text-p-base text-ink-gray-7">
 								<LoadingIndicator class="size-3.5" />
@@ -77,7 +85,7 @@
 							</div>
 						</div>
 						<p
-							v-else-if="ai.draft_error"
+							v-else-if="ai.draft_error && !planLessons.length"
 							class="py-6 text-p-base text-ink-red-6"
 						>
 							{{ ai.draft_error }}
@@ -234,7 +242,15 @@
 							:rows="goalRows"
 							:aria-label="__('What should learners be able to do?')"
 						/>
+						<p
+							v-if="ai.started"
+							class="mt-3 text-p-sm text-ink-gray-6"
+							data-testid="plan-kept"
+						>
+							{{ __('Learners have started, so the plan stays.') }}
+						</p>
 						<Button
+							v-else
 							class="mt-3"
 							:loading="rebuilding"
 							:disabled="drafting || !goal.trim()"

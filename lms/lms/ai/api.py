@@ -414,6 +414,8 @@ def get_ai_course(course: str) -> dict:
 			"estimated_minutes": doc.estimated_minutes,
 			"status": state.status,
 			"draft_error": state.draft_error,
+			# A course learners have started keeps its plan: its lessons change one at a time.
+			"started": course_plan.has_started(course),
 			"sources": material.course_sources(course),
 			"documents": material.documents(doc),
 			# Each uploaded file's address by its name, so the author can open it or read it again.
