@@ -1,15 +1,15 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="__('{0} Assignments').format(totalAssignments.data || 0)"
+		:title="__('{0} Assignments').format(count.data || 0)"
 		layout="list"
 		:columns="assignmentColumns"
 		:rows="assignments.data || []"
 		:list-options="listOptions"
-		:total-count="totalAssignments.data ?? 0"
-		:loading="assignments.list.loading"
+		:total-count="count.data ?? 0"
+		:loading="assignments.loading"
 		:has-next-page="assignments.hasNextPage"
-		v-model:page-length="pageLength"
+		v-model:page-length="limit"
 		:empty-name="__('Assignments')"
 		empty-icon="lucide-clipboard-list"
 		:empty-title="emptyState?.title"
@@ -18,16 +18,14 @@
 	>
 		<template #name>
 			<SkeletonText
-				v-if="totalAssignments.data == null"
+				v-if="count.data == null"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
 				aria-hidden="true"
 				data-testid="count-skeleton"
 			/>
-			<template v-else>{{
-				__('{0} Assignments').format(totalAssignments.data)
-			}}</template>
+			<template v-else>{{ __('{0} Assignments').format(count.data) }}</template>
 		</template>
 
 		<template v-if="emptyState" #empty-actions>
@@ -101,14 +99,7 @@
 	<router-view @created="onAssignmentCreated" />
 </template>
 <script setup>
-import {
-	Button,
-	createListResource,
-	createResource,
-	FormControl,
-	toast,
-	usePageMeta,
-} from 'frappe-ui'
+import { Button, FormControl, toast, usePageMeta } from 'frappe-ui'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -116,16 +107,17 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useCount, useList } from '@/data'
 import { sessionStore } from '../stores/session'
 import { openFormRoute } from '@/composables/useFormRoute'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
-const titleFilter = ref('')
-const typeFilter = ref('')
 const { brand } = sessionStore()
 const router = useRouter()
+const titleFilter = ref(router.currentRoute.value.query.title || '')
+const typeFilter = ref(router.currentRoute.value.query.type || '')
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
@@ -145,8 +137,8 @@ onMounted(() => {
 		router.push({ name: 'Courses' })
 		return
 	}
-	titleFilter.value = router.currentRoute.value.query.title
-	typeFilter.value = router.currentRoute.value.query.type
+	assignments.reload()
+	count.reload()
 })
 
 // openFormRoute rather than a bare router.push: it stamps the history entry so
@@ -165,13 +157,7 @@ const openAssignmentForm = (assignmentID) => {
 // The form does not share this page's list resource — see the comment in
 // AssignmentForm.vue — so a created assignment reaches the list only through
 // this handler.
-const onAssignmentCreated = () => {
-	reloadAssignments()
-	// The header count is its own resource and nothing else refetches it, so
-	// without this a created assignment left "N Assignments" stale until the
-	// next filter change.
-	totalAssignments.reload()
-}
+const onAssignmentCreated = () => reloadAssignments()
 
 watch([titleFilter, typeFilter], () => {
 	router.push({
@@ -180,18 +166,13 @@ watch([titleFilter, typeFilter], () => {
 			type: typeFilter.value,
 		},
 	})
-	reloadAssignments()
-	totalAssignments.update({
-		filters: assignmentFilter.value,
-	})
-	totalAssignments.reload()
 })
 
+// Past the first page, going back to it refetches by itself.
 const reloadAssignments = () => {
-	assignments.update({
-		filters: assignmentFilter.value,
-	})
-	assignments.reload()
+	if (start.value) start.value = 0
+	else assignments.reload()
+	count.reload()
 }
 
 const assignmentFilter = computed(() => {
@@ -205,12 +186,22 @@ const assignmentFilter = computed(() => {
 	return filters
 })
 
-const assignments = createListResource({
+const start = ref(0)
+const limit = ref(24)
+
+// A new filter or page size starts from the first page, in the same fetch.
+watch([assignmentFilter, limit], () => (start.value = 0), { flush: 'sync' })
+
+// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
+// upgrade once frappe-ui's useList takes MaybeRef start and limit.
+const assignments = useList({
 	doctype: 'LMS Assignment',
 	fields: ['name', 'title', 'type', 'modified', 'question', 'course'],
+	filters: assignmentFilter,
 	orderBy: 'modified desc',
-	cache: ['assignments'],
-	pageLength: 24,
+	start,
+	limit,
+	immediate: false,
 	transform(data) {
 		return data.map((row) => {
 			return {
@@ -218,16 +209,6 @@ const assignments = createListResource({
 				modified: dayjs(row.modified).format('DD MMM YYYY'),
 			}
 		})
-	},
-})
-
-const pageLength = computed({
-	get: () => assignments.pageLength,
-	set: (value) => {
-		// reload() ignores a new pageLength while start > 0: it refetches the
-		// already loaded rows instead, so paging must be reset for it to apply.
-		assignments.update({ pageLength: value, start: 0 })
-		assignments.reload()
 	},
 })
 
@@ -240,18 +221,10 @@ const listOptions = computed(() => ({
 	},
 }))
 
-const totalAssignments = createResource({
-	url: 'frappe.client.get_count',
-	params: {
-		doctype: 'LMS Assignment',
-		filters: assignmentFilter.value,
-	},
-	auto: true,
-	cache: ['assignments_count', user.data?.name],
-	onError(err) {
-		toast.error(err.messages?.[0] || err)
-		console.error(err)
-	},
+const count = useCount('LMS Assignment', assignmentFilter, {
+	immediate: false,
+	onError: (error) =>
+		toast.error(error.message || __('Could not count the list')),
 })
 
 const assignmentColumns = computed(() => {
@@ -292,10 +265,7 @@ const assignmentTypes = computed(() => {
 const { deleting, run: deleteAssignments } = useBulkDeleteAction(
 	'LMS Assignment',
 	{
-		onDeleted: () => {
-			assignments.reload()
-			totalAssignments.reload()
-		},
+		onDeleted: reloadAssignments,
 		success: (deleted) =>
 			deleted === 1
 				? __('Assignment deleted successfully')
