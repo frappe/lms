@@ -1,6 +1,6 @@
 /**
- * Enrolling, for a learner or in Student view, says so and opens the first lesson three seconds
- * later, rather than leaving a Start learning button to press next.
+ * Enrolling, for a learner or in Student view, says so and opens the first lesson at once,
+ * rather than leaving a Start learning button on screen, to press or to wait beside.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 	push: vi.fn(),
 	success: vi.fn(),
 	call: vi.fn(async () => ({})),
+	error: vi.fn(),
 }))
 
 vi.mock('frappe-ui', () => ({
@@ -21,7 +22,7 @@ vi.mock('frappe-ui', () => ({
 	Tooltip: { template: '<div><slot /></div>' },
 	call: state.call,
 	createResource: () => ({ data: null, reload: () => {}, submit: vi.fn() }),
-	toast: { success: state.success, warning: vi.fn(), error: vi.fn() },
+	toast: { success: state.success, warning: vi.fn(), error: state.error },
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }))
 vi.mock('@/components/CertificationLinks.vue', () => ({ default: { render: () => null } }))
@@ -59,11 +60,13 @@ beforeEach(() => {
 	vi.useFakeTimers()
 	state.push.mockReset()
 	state.success.mockReset()
+	state.error.mockReset()
+	state.call.mockClear()
 })
 afterEach(() => vi.useRealTimers())
 
 describe('Enroll Now for a learner', () => {
-	it('says they are enrolled and opens the first lesson three seconds later', async () => {
+	it('says they are enrolled and opens the first lesson at once', async () => {
 		const wrapper = mount(CourseCardOverlay, {
 			props: { course: reactive({ data: { name: 'posh', lessons: 3 } }) } as never,
 			global: {
@@ -75,10 +78,7 @@ describe('Enroll Now for a learner', () => {
 		await enroll!.trigger('click')
 		await flushPromises()
 
-		expect(state.success).toHaveBeenCalledWith('You are enrolled. Opening the first lesson.')
-		await vi.advanceTimersByTimeAsync(2900)
-		expect(state.push).not.toHaveBeenCalled()
-		await vi.advanceTimersByTimeAsync(100)
+		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).toHaveBeenCalledWith(firstLesson())
 	})
 })
@@ -112,19 +112,23 @@ describe('Enroll Now in Student view', () => {
 			},
 			global: { mocks: { __: (globalThis as any).__ } },
 		})
+	const shownAs = (wrapper: ReturnType<typeof mountView>) =>
+		wrapper.findComponent({ name: 'CourseOverview' }).props('preview')
 
-	it('opens the first lesson, still as a learner, once enrolled', async () => {
+	it('enrolls the author and opens the first lesson at once, still as a learner', async () => {
 		const wrapper = mountView()
 		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
+		// While it enrolls the course still shows as not enrolled, with no Start Learning.
+		expect(shownAs(wrapper)).toBe('not-enrolled')
 		await flushPromises()
-		expect(wrapper.findComponent({ name: 'StudentViewBar' }).props('modelValue')).toBe(
-			'enrolled'
-		)
-		// The bar enrolls, then reports the change.
-		wrapper.findComponent({ name: 'StudentViewBar' }).vm.$emit('change')
-		expect(state.success).toHaveBeenCalledWith('You are enrolled. Opening the first lesson.')
-		await vi.advanceTimersByTimeAsync(3000)
+
+		expect(state.call).toHaveBeenCalledWith('lms.lms.student_view.enroll_self', {
+			doctype: 'LMS Course',
+			name: 'posh',
+		})
+		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).toHaveBeenCalledWith(firstLesson({ studentView: 1 }))
+		expect(shownAs(wrapper)).toBe('not-enrolled')
 	})
 
 	it('only shows the enrolled course when the bar is switched by hand', async () => {
@@ -132,28 +136,28 @@ describe('Enroll Now in Student view', () => {
 		const bar = wrapper.findComponent({ name: 'StudentViewBar' })
 		bar.vm.$emit('update:modelValue', 'enrolled')
 		bar.vm.$emit('change')
-		await vi.advanceTimersByTimeAsync(3000)
+		await flushPromises()
+		expect(shownAs(wrapper)).toBe('enrolled')
 		expect(state.success).not.toHaveBeenCalled()
 		expect(state.push).not.toHaveBeenCalled()
 	})
 
-	it('stays on a course that has no lessons yet', async () => {
+	it('shows a course with no lessons as enrolled, and stays on it', async () => {
 		const wrapper = mountView(0)
 		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
 		await flushPromises()
-		wrapper.findComponent({ name: 'StudentViewBar' }).vm.$emit('change')
-		await vi.advanceTimersByTimeAsync(3000)
 		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).not.toHaveBeenCalled()
+		expect(shownAs(wrapper)).toBe('enrolled')
 	})
 
-	it('does not leave the page after it is closed', async () => {
+	it('says why when the author cannot be enrolled, and stays as it was', async () => {
+		state.call.mockRejectedValueOnce(new Error('Only instructors of this course can use student view.'))
 		const wrapper = mountView()
 		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
 		await flushPromises()
-		wrapper.findComponent({ name: 'StudentViewBar' }).vm.$emit('change')
-		wrapper.unmount()
-		await vi.advanceTimersByTimeAsync(3000)
+		expect(state.error).toHaveBeenCalled()
 		expect(state.push).not.toHaveBeenCalled()
+		expect(shownAs(wrapper)).toBe('not-enrolled')
 	})
 })

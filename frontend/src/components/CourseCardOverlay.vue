@@ -121,8 +121,8 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
-import { openFirstLessonSoon } from '@/utils/firstLesson'
+import { computed, inject, ref, watch } from 'vue'
+import { openFirstLesson } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -162,11 +162,6 @@ const membership = computed(() => {
 
 const enrolling = ref(false)
 // Leaving the page before the first lesson opens cancels the move.
-let openFirstLesson: ReturnType<typeof setTimeout> | null = null
-onBeforeUnmount(() => {
-	if (openFirstLesson) clearTimeout(openFirstLesson)
-})
-
 function enrollStudent() {
 	if (enrolling.value) return
 	if (!user.data) {
@@ -187,15 +182,14 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
-			openFirstLesson = openFirstLessonSoon(router, props.course.data)
 			// Nothing to open: the card shows the course as enrolled instead.
-			if (!openFirstLesson) {
+			if (!openFirstLesson(router, props.course.data)) {
 				enrolling.value = false
 				props.course.reload()
 			}
 		})
 		.catch((err: FrappeResourceError) => {
-			// Reset only on failure: success redirects after a delay.
+			// Reset only on failure: success opens the first lesson.
 			enrolling.value = false
 			const msg = resourceErrorMessage(err, 'Error')
 			toast.warning(__(msg))

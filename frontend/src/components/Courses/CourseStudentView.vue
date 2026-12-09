@@ -18,12 +18,14 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref } from 'vue'
+import { call, toast } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { openFirstLessonSoon } from '@/utils/firstLesson'
+import { openFirstLesson } from '@/utils/firstLesson'
 import StudentViewBar from '@/components/StudentViewBar.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
+import { resourceErrorMessage } from '@/utils/resource'
 import type { Breadcrumb, CourseDetails, Resource } from '@/types'
 
 type PreviewMode = 'not-enrolled' | 'enrolled'
@@ -47,27 +49,28 @@ function refresh(): void {
 
 // Enroll Now opens the first lesson once enrolled, as it does for a learner. Switching the bar
 // to Enrolled only shows the course as an enrolled learner sees it.
+// The page stays as it is until the lesson opens. Switched to Enrolled first, it showed a Start
+// Learning button for a lesson that was about to open by itself.
 const router = useRouter()
-let starting = false
-let openFirstLesson: ReturnType<typeof setTimeout> | null = null
+let enrolling = false
 
-function enroll(): void {
-	starting = true
-	mode.value = 'enrolled'
+async function enroll(): Promise<void> {
+	if (enrolling) return
+	enrolling = true
+	try {
+		await call('lms.lms.student_view.enroll_self', {
+			doctype: 'LMS Course',
+			name: props.course.data?.name,
+		})
+		// A course with no lessons has nothing to open, and shows as enrolled instead.
+		if (!openFirstLesson(router, props.course.data, 'enrolled'))
+			mode.value = 'enrolled'
+	} catch (error) {
+		toast.error(resourceErrorMessage(error))
+	} finally {
+		enrolling = false
+	}
 }
-// An enrollment that fails puts the bar back to Not enrolled: nothing is opening then.
-watch(mode, (value) => {
-	if (value !== 'enrolled') starting = false
-})
 
-function onChange(): void {
-	refresh()
-	if (!starting || mode.value !== 'enrolled') return
-	starting = false
-	openFirstLesson = openFirstLessonSoon(router, props.course.data, 'enrolled')
-}
-
-onBeforeUnmount(() => {
-	if (openFirstLesson) clearTimeout(openFirstLesson)
-})
+const onChange = refresh
 </script>
