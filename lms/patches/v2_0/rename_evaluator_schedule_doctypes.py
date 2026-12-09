@@ -8,21 +8,37 @@ def execute():
 	becomes Evaluator Slot. Every conflict stops the migration before anything is renamed."""
 	if not frappe.db.exists("DocType", "Course Evaluator"):
 		return
-	check_conflicts()
+	# A rerun after the second rename failed finds the first one done.
+	slot_renamed = is_slot_renamed()
+	check_conflicts(slot_renamed)
+	in_import = frappe.flags.in_import
 	frappe.flags.ignore_route_conflict_validation = True
+	# Developer-mode benches would otherwise write the renamed doctypes over the repo's JSON.
+	frappe.flags.in_import = True
 	try:
-		rename_doc("DocType", "Evaluator Schedule", "Evaluator Slot", force=True)
+		if not slot_renamed:
+			rename_doc("DocType", "Evaluator Schedule", "Evaluator Slot", force=True)
 		rename_doc("DocType", "Course Evaluator", "Evaluator Schedule", force=True)
 	finally:
 		frappe.flags.ignore_route_conflict_validation = False
+		frappe.flags.in_import = in_import
 
 
-def check_conflicts():
-	if frappe.db.exists("DocType", "Evaluator Slot"):
+def is_slot_renamed() -> bool:
+	return bool(
+		frappe.db.exists(
+			"DocField",
+			{"parent": "Course Evaluator", "fieldtype": "Table", "options": "Evaluator Slot"},
+		)
+	)
+
+
+def check_conflicts(slot_renamed: bool):
+	if not slot_renamed and frappe.db.exists("DocType", "Evaluator Slot"):
 		frappe.throw(
 			_("A DocType named Evaluator Slot already exists. Rename or delete it, then migrate again.")
 		)
-	if not frappe.db.get_value("DocType", "Evaluator Schedule", "istable"):
+	if not slot_renamed and not frappe.db.get_value("DocType", "Evaluator Schedule", "istable"):
 		frappe.throw(
 			_(
 				"Evaluator Schedule is not the Course Evaluator child table. Rename or delete it, then migrate again."
