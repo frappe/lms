@@ -493,7 +493,7 @@ def send_mail(live_class, student):
 		subject=subject,
 		template=template,
 		args=args,
-		header=[_(f"Class Reminder: {live_class.title}"), "orange"],
+		header=[_("Class Reminder: {0}").format(live_class.title), "orange"],
 	)
 
 

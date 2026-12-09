@@ -140,5 +140,5 @@ def send_mail(batch, student):
 		subject=subject,
 		template=template,
 		args=args,
-		header=[_(f"Batch Start Reminder: {batch.title}"), "orange"],
+		header=[_("Batch Start Reminder: {0}").format(batch.title), "orange"],
 	)
