@@ -216,7 +216,7 @@ import {
 import { buildSidebarRows } from '@/utils/sidebarRows'
 import LMSLogo from '@/components/Icons/LMSLogo.vue'
 import { useRouter } from 'vue-router'
-import { ref, onMounted, inject, watch, onUnmounted, computed } from 'vue'
+import { ref, onMounted, watch, onUnmounted, computed } from 'vue'
 import { TrialBanner } from '@framework/ui/components/TrialBanner/index'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import UserDropdown from '@/components/Sidebar/UserDropdown.vue'
@@ -229,10 +229,10 @@ import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import { loadUnreadCount, unreadCount } from '@/stores/notifications'
+import { useRealtimeEvent } from '@/data'
 
 const { userResource } = usersStore()
 let sidebarStore = useSidebar()
-const socket = inject('$socket')
 const sidebarLinks = ref(null)
 const { capture } = useTelemetry()
 const canSendFeedback = useCanSendTrialFeedback()
@@ -261,8 +261,8 @@ onMounted(() => {
 	addKeyboardShortcut()
 	updateSidebarLinks()
 	loadUnreadCount()
-	socket.on('notification', loadUnreadCount)
 })
+useRealtimeEvent('notification', loadUnreadCount)
 
 // The count lives in stores/notifications now, so the badge follows it rather
 // than being written from the resource's onSuccess.
@@ -399,7 +399,6 @@ const profileIsComplete = computed(() => {
 })
 
 onUnmounted(() => {
-	socket.off('notification', loadUnreadCount)
 	window.removeEventListener('keydown', onKeyboardShortcut)
 })
 </script>

@@ -11,6 +11,7 @@ import { FrappeUI, setConfig, frappeRequest } from 'frappe-ui'
 import { telemetryPlugin } from '@framework/ui/telemetry/index'
 import { registerDirectives } from './directives'
 import { dedupeToasts } from '@/utils/toastDedupe'
+import { dropUnsetGetParams } from '@/utils/resource'
 import { keepFlowUsableBesideDialogs } from '@/utils/flowBesideDialogs'
 import { uploadBigFilesInChunks } from '@/utils/chunkedUpload'
 import { routeFlowLinks } from '@/utils/flowLinks'
@@ -19,7 +20,9 @@ import { canEditPrograms } from '@/utils/recordRoutes'
 
 let pinia = createPinia()
 let app = createApp(App)
-setConfig('resourceFetcher', frappeRequest)
+setConfig('resourceFetcher', (options) =>
+	frappeRequest(dropUnsetGetParams(options))
+)
 dedupeToasts()
 keepFlowUsableBesideDialogs()
 setConfig('maxFileSize', window.max_file_size)

@@ -150,3 +150,17 @@ export async function submitResource<T>(
 	await settled
 	if (successError) throw successError
 }
+
+interface FetchOptions {
+	method?: string
+	params?: Record<string, unknown> | null
+}
+
+/** A GET sends null as the text "null", so leave unset params out, as useCall does. */
+export function dropUnsetGetParams<T extends FetchOptions>(options: T): T {
+	if (options.method !== 'GET' || !options.params) return options
+	const params = Object.fromEntries(
+		Object.entries(options.params).filter(([, value]) => value != null)
+	)
+	return { ...options, params }
+}
