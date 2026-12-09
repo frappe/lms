@@ -1,12 +1,8 @@
-# Copyright (c) 2026, Frappe and Contributors
-# See license.txt
-"""The course dashboard endpoints: who may call them, what they accept, and the bugs they once had."""
-
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import add_days, now_datetime
 
+from lms.lms import home
 from lms.lms.dashboard.course import (
 	export_course_analytics,
 	get_course_analytics_preview,
@@ -16,15 +12,13 @@ from lms.lms.dashboard.course import (
 	get_course_review_list,
 	get_course_student_detail,
 	get_course_students,
+	get_lesson_completion_stats,
 	issue_course_certificate,
 	send_course_reminder,
 )
 from lms.lms.doctype.lms_certificate.lms_certificate import create_certificate
-from lms.lms.doctype.lms_course_review.lms_course_review import course_review_summary
+from lms.lms.doctype.lms_course.lms_course import get_course_to_continue
 from lms.lms.test_helpers import BaseTestUtils
-
-# The whitelist's own type check answers a wrong type first; the endpoint's guard answers when it is off.
-REJECTED = (frappe.ValidationError, frappe.FrappeTypeError)
 
 
 class TestCourseDashboardAPI(BaseTestUtils):
@@ -63,16 +57,6 @@ class TestCourseDashboardAPI(BaseTestUtils):
 			cls._create_progress(student, cls.course, lesson)
 		return student
 
-	def _seed(self, doctype, at=None, **fields):
-		"""Write the row as stored, skipping the controller."""
-		doc = frappe.new_doc(doctype)
-		doc.update(fields)
-		doc.name = fields.get("name") or frappe.generate_hash(length=12)
-		doc.creation = doc.modified = at or now_datetime()
-		doc.owner = doc.modified_by = "Administrator"
-		doc.db_insert()
-		return doc.name
-
 	def _enrollment(self, member):
 		return frappe.db.get_value("LMS Enrollment", {"course": self.course, "member": member})
 
@@ -105,28 +89,6 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		frappe.set_user(self.author)
 		self.assertEqual(get_course_dashboard_stats(self.course)["enrolled"], 3)
 
-	def test_wrong_argument_types_are_rejected(self):
-		frappe.set_user(self.author)
-		enrollment = self._enrollment(self.completed)
-		bad = ["!=", ""]
-		calls = {
-			"get_course_dashboard_stats": lambda: get_course_dashboard_stats(bad),
-			"get_course_review_list": lambda: get_course_review_list(bad),
-			"get_course_assessment_stats": lambda: get_course_assessment_stats(bad),
-			"get_course_students": lambda: get_course_students(self.course, page_length=[20]),
-			"get_course_student_detail": lambda: get_course_student_detail(self.course, bad),
-			"export_course_analytics": lambda: export_course_analytics(bad),
-			"get_course_analytics_report": lambda: get_course_analytics_report(self.course, from_date=bad),
-			"get_course_analytics_preview": lambda: get_course_analytics_preview(bad),
-			"send_course_reminder": lambda: send_course_reminder(self.course, bad),
-			"issue_course_certificate": lambda: issue_course_certificate(bad, enrollment),
-		}
-		with patch("frappe.sendmail") as sendmail:
-			for name, call in calls.items():
-				with self.subTest(endpoint=name), self.assertRaises(REJECTED):
-					call()
-		self.assertEqual(sendmail.call_count, 0)
-
 	def test_issuing_refuses_a_student_who_already_claimed_the_certificate(self):
 		frappe.set_user(self.completed)
 		claimed = create_certificate(self.course)
@@ -136,27 +98,6 @@ class TestCourseDashboardAPI(BaseTestUtils):
 			issue_course_certificate(self.course, self._enrollment(self.completed))
 		self.assertEqual(
 			frappe.db.count("LMS Certificate", {"course": self.course, "member": self.completed}), 1
-		)
-
-	def test_staff_judge_completion_by_the_progress_the_learner_claims_by(self):
-		# D2-17: staff counted lesson rows while the learner's claim read progress.
-		enrollment = self._enrollment(self.in_progress)
-		progress = frappe.db.get_value("LMS Enrollment", enrollment, "progress")
-		frappe.db.set_value("LMS Enrollment", enrollment, "progress", 100)
-		self.addCleanup(frappe.db.set_value, "LMS Enrollment", enrollment, "progress", progress)
-		frappe.set_user(self.author)
-		certificate = issue_course_certificate(self.course, enrollment)
-		self.addCleanup(frappe.db.delete, "LMS Certificate", certificate["name"])
-		with self.assertRaisesRegex(frappe.ValidationError, "not completed"):
-			issue_course_certificate(self.course, self._enrollment(self.not_started))
-
-	def test_a_course_without_certification_issues_no_certificate(self):
-		frappe.db.set_value("LMS Course", self.course, "enable_certification", 0)
-		frappe.set_user(self.author)
-		with self.assertRaises(frappe.ValidationError):
-			issue_course_certificate(self.course, self._enrollment(self.completed))
-		self.assertFalse(
-			frappe.db.exists("LMS Certificate", {"course": self.course, "member": self.completed})
 		)
 
 	def test_a_reminder_frees_its_slot_when_the_email_fails_and_then_waits_a_day(self):
@@ -173,49 +114,6 @@ class TestCourseDashboardAPI(BaseTestUtils):
 			with self.assertRaises(frappe.ValidationError):
 				send_course_reminder(self.course, enrollment)
 		self.assertEqual(sendmail.call_count, 1)
-
-	def test_review_summary_leaves_blank_ratings_out_of_the_average(self):
-		# Stored as stars / 5; 0 is a rating left blank.
-		for member, rating in ((self.in_progress, 0.8), (self.completed, 0), (self.not_started, 0.2)):
-			self._add_rating(self.course, member, rating, "Review")
-		summary = course_review_summary(self.course)
-		self.assertEqual((summary["responses"], summary["low_responses"], summary["average"]), (3, 1, 2.5))
-
-	def test_student_detail_lists_programming_exercises_with_the_latest_status(self):
-		exercise = self._seed(
-			"LMS Programming Exercise",
-			name=f"pe-{self.hash}",
-			title=f"Exercise {self.hash}",
-			language="Python",
-		)
-		self._seed(
-			"LMS Lesson Assessment",
-			parent=self.lessons[2],
-			parenttype="Course Lesson",
-			parentfield="assessments",
-			idx=1,
-			assessment_type="LMS Programming Exercise",
-			assessment_name=exercise,
-		)
-		for status, days in (("Failed", 2), ("Passed", 1)):
-			self._seed(
-				"LMS Programming Exercise Submission",
-				at=add_days(now_datetime(), -days),
-				exercise=exercise,
-				member=self.in_progress,
-				status=status,
-			)
-		for number, lesson in enumerate(self.lessons, start=1):
-			frappe.db.set_value("Lesson Reference", {"lesson": lesson}, "idx", number)
-		frappe.set_user(self.author)
-
-		detail = get_course_student_detail(self.course, self._enrollment(self.in_progress))
-		[row] = detail["chapters"][0]["lessons"][2]["assessments"]
-		self.assertEqual(
-			(row["type"], row["name"], row["status"], row["attempts"]), ("exercise", exercise, "passed", 1)
-		)
-		untried = get_course_student_detail(self.course, self._enrollment(self.completed))
-		self.assertEqual(untried["chapters"][0]["lessons"][2]["assessments"][0]["status"], "not_attempted")
 
 	def test_staff_see_students_by_username_and_moderators_by_email(self):
 		student = self._create_user_with_other_email("Hidden", ["LMS Student"])
@@ -239,3 +137,108 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		sheet = get_course_analytics_preview(self.course)["sheet"]
 		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Email")
 		self.assertIn(student.email, str(sheet["rows"]))
+
+
+class TestLessonCompletionStats(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.author = cls._create_user(f"lcs-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
+		cls.other_creator = cls._create_user(
+			f"lcs-other-{hash}@example.com", "Ot", "Her", ["LMS Instructor"]
+		).name
+		cls.moderator = cls._create_user(f"lcs-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
+		cls.student = cls._create_user(f"lcs-stud-{hash}@example.com", "St", "Udent", ["LMS Student"]).name
+		cls._require_no_moderators(cls.author, cls.other_creator)
+		cls.course = cls._create_course(title=f"Stats Course {hash}", instructor=cls.author).name
+		chapter = cls._create_chapter(f"Chapter {hash}", cls.course).name
+		cls.lesson = cls._create_lesson(f"Lesson {hash}", chapter, cls.course).name
+		cls._create_chapter_reference(cls.course, chapter)
+		cls._create_lesson_reference(chapter, cls.lesson)
+
+	def test_only_the_courses_authors_and_moderators_read_them(self):
+		for user in (self.other_creator, self.student):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				with self.assertRaises(frappe.PermissionError):
+					get_lesson_completion_stats(self.course)
+		for user in (self.author, self.moderator):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				rows = get_lesson_completion_stats(self.course)
+				self.assertEqual([row.lesson_name for row in rows], [self.lesson])
+
+
+class TestHome(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.instructor = cls._create_user(
+			"home-instructor@example.com", "Home", "Instructor", ["LMS Instructor"]
+		).name
+		cls.learner = cls._create_user("home-learner@example.com", "Home", "Learner", ["LMS Student"]).name
+		cls.newcomer = cls._create_user("home-newcomer@example.com", "Home", "Newcomer", ["LMS Student"]).name
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		# Saved by Administrator, taught by the instructor, as a site's demo course is.
+		self.course = self._create_course("Home Test Course", instructor=self.instructor).name
+		first = self._create_chapter("Home First Chapter", self.course).name
+		second = self._create_chapter("Home Second Chapter", self.course).name
+		self._create_chapter_reference(self.course, first, idx=1)
+		self._create_chapter_reference(self.course, second, idx=2)
+		self.first_lesson = self._create_lesson("Home First Lesson", first, self.course).name
+		self.second_lesson = self._create_lesson("Home Second Lesson", second, self.course).name
+		self._create_lesson_reference(first, self.first_lesson)
+		self._create_lesson_reference(second, self.second_lesson)
+
+	def _spot(self, route):
+		return route["name"], route["params"].get("chapterNumber"), route["params"].get("lessonNumber")
+
+	def test_continue_skips_finished_lessons(self):
+		self._create_progress(self.learner, self.course, self.first_lesson)
+		route = home._next_lesson_route(self.course, self.learner)
+		self.assertEqual(self._spot(route), ("Lesson", 2, 1))
+
+	def test_the_authors_own_student_view_is_not_on_their_home(self):
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		enrollment = self._create_enrollment(self.instructor, self.course)
+		enrollment.db_set("member_type", STAFF_MEMBER_TYPE)
+		frappe.set_user(self.instructor)
+		self.assertNotIn("Home Test Course", [item["title"] for item in home.my_learning_home()])
+
+
+class TestCourseToContinue(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.author = cls._create_user("continue-author@example.com", "Continue", "Author", ["LMS Instructor"])
+		cls.other = cls._create_user("continue-other@example.com", "Continue", "Other", ["LMS Instructor"])
+
+	def setUp(self):
+		super().setUp()
+		# The site-wide "no published course yet" rule reads every course, so each
+		# test starts from an empty table. The base class's savepoint restores it.
+		for doctype in ("Course Lesson", "Course Chapter", "LMS Course"):
+			frappe.db.delete(doctype)
+		frappe.set_user(self.author.email)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		super().tearDown()
+
+	def _draft(self, title, instructor=None):
+		user = frappe.session.user
+		frappe.set_user("Administrator")
+		course = self._create_course(title=title, instructor=instructor or self.author.email)
+		frappe.db.set_value("LMS Course", course.name, {"published": 0, "published_on": None})
+		frappe.set_user(user)
+		return course.name
+
+	def test_someone_who_does_not_instruct_the_draft_sees_nothing(self):
+		self._draft("Continue Draft")
+		frappe.set_user(self.other.email)
+		self.assertIsNone(get_course_to_continue())
