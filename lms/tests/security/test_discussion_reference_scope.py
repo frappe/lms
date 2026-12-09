@@ -5,8 +5,8 @@ other record is closed to everyone, staff included."""
 
 import frappe
 
-from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.discussion import can_participate, get_topics
+from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestDiscussionReferenceScope(BaseTestUtils):

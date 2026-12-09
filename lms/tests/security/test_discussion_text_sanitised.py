@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer, released_sanitize_html
 from lms.lms.discussion import ReplyNotifier, get_topic
+from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer, released_sanitize_html
 
 JSON_SHAPED_XSS = '{"a":"<img src=x onerror=alert(1)>"}'
 

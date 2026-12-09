@@ -4,8 +4,8 @@
 import frappe
 from frappe.client import set_value
 
-from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.discussion import get_topics
+from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestDiscussionTopics(BaseTestUtils):
