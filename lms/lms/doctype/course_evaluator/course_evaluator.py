@@ -10,7 +10,7 @@ from frappe.utils import add_days, get_fullname, get_system_timezone, get_time, 
 
 from lms.lms.access.course import check_can_book_evaluation
 from lms.lms.evaluator_calendar import get_evaluator_calendar, is_google_calendar_enabled
-from lms.lms.people import forget_evaluator, get_graders
+from lms.lms.people import can_grade, forget_evaluator, get_graders
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.utils import (
 	convert_from_system_timezone,
@@ -144,7 +144,7 @@ def slots_overlap(slot: dict, other: dict) -> bool:
 
 
 def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
-	"""Graders with a Course Evaluator schedule, the default evaluator first."""
+	"""Graders who can still grade and have a Course Evaluator schedule, the default evaluator first."""
 	graders = dict.fromkeys(
 		grader for grader in [get_evaluator(course, batch), *get_graders(course, batch)] if grader
 	)

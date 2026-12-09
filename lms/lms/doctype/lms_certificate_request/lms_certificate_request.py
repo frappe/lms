@@ -39,6 +39,7 @@ from lms.lms.doctype.course_evaluator.course_evaluator import (
 	slot_has_started,
 )
 from lms.lms.locking import locked_count
+from lms.lms.people import can_grade
 from lms.lms.roles import Member, get_email_addresses
 from lms.lms.utils import (
 	convert_from_system_timezone,
@@ -204,6 +205,10 @@ class LMSCertificateRequest(Document):
 	def validate_booking(self) -> None:
 		"""Every rule the slot picker shows, held for every path that books."""
 		self.validate_slot_times()
+		if self.evaluator and not can_grade(self.evaluator):
+			frappe.throw(
+				_("{0} can no longer grade, so they can't take this evaluation.").format(self.evaluator_name)
+			)
 		self.validate_unavailability()
 		if not self.is_booked_by_staff and not offers_slot(
 			self.evaluator, self.day, self.start_time, self.end_time

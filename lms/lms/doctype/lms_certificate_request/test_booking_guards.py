@@ -99,6 +99,20 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "no evaluator"):
 			self.book()
 
+	def test_a_revoked_grader_is_no_longer_offered_or_booked(self):
+		revoked = self._create_user_with_other_email("Revoked Evaluator", ["Batch Evaluator"]).name
+		self._create_evaluator(revoked)
+		course = self._create_course(title=f"Revoked Grader {frappe.generate_hash(length=6)}").name
+		self._set_evaluator(course, revoked)
+		frappe.db.set_value("LMS Course", course, "evaluation", 1)
+		self._create_enrollment(self.learner, course)
+		frappe.get_doc("User", revoked).remove_roles("Batch Evaluator")
+
+		frappe.set_user(self.learner)
+		self.assertEqual(get_schedule(course), [])
+		with self.assertRaisesRegex(frappe.ValidationError, "can no longer grade"):
+			self.book(course=course)
+
 	def test_cancelling_drops_only_the_evaluations_own_event(self):
 		# D2-1, D2-2: events were picked by the caller's date and name, and the linked one
 		# could not be deleted, which left the request Upcoming after Google cancelled it.
