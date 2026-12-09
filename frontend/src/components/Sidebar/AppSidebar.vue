@@ -116,6 +116,13 @@
 				:active="false"
 				:onClick="toggleHelp"
 			/>
+			<SidebarItem
+				v-if="canSendFeedback"
+				:label="__('Feedback')"
+				icon="lucide-message-square"
+				:active="false"
+				:onClick="() => (showFeedbackModal = true)"
+			/>
 			<SidebarCollapseButton class="mt-1" />
 		</div>
 		<!-- Fades in, so landing from setup does not end on a panel popping up. -->
@@ -145,6 +152,11 @@
 		<IntermediateStepModal
 			v-model="showIntermediateModal"
 			:currentStep="currentStep"
+		/>
+		<TrialFeedbackModal
+			v-if="showFeedbackModal"
+			v-model="showFeedbackModal"
+			:content="trialFeedbackContent()"
 		/>
 	</Sidebar>
 	<CommandPalette v-model="settingsStore.isCommandPaletteOpen" />
@@ -197,6 +209,9 @@ import { setFormSource } from '@/composables/formTracking'
 import InviteIcon from '@/components/Icons/InviteIcon.vue'
 import UserDropdown from '@/components/Sidebar/UserDropdown.vue'
 import TrialCard from '@/components/Sidebar/TrialCard.vue'
+import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
+import { useCanSendTrialFeedback } from '@/composables/useTrialCard'
+import { trialFeedbackContent } from '@/utils/trialFeedback'
 import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
@@ -213,6 +228,8 @@ let sidebarStore = useSidebar()
 const socket = inject('$socket')
 const sidebarLinks = ref(null)
 const { capture } = useTelemetry()
+const canSendFeedback = useCanSendTrialFeedback()
+const showFeedbackModal = ref(false)
 const isInstructor = ref(false)
 const { sidebarSettings, programs, loadSidebarSettings } = useSettings()
 const settingsStore = useSettings()
