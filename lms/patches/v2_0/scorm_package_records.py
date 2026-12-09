@@ -278,6 +278,7 @@ def repack(record: frappe._dict) -> tuple[str, str]:
 def hash_file(path: str) -> tuple[str, str]:
 	"""SHA-256 for the package and MD5 for File.content_hash, read in chunks."""
 	sha256, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
+	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - a File's own path, or the ZIP repack named from the package id
 	with open(path, "rb") as file:
 		while chunk := file.read(storage.CHUNK_BYTES):
 			sha256.update(chunk)
