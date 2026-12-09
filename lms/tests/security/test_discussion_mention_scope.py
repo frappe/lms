@@ -41,7 +41,7 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		cls._create_chapter_reference(cls.course.name, chapter.name)
 		cls.lesson = cls._create_lesson(f"Mention Scope {hash} lesson", chapter.name, cls.course.name)
 		cls._create_lesson_reference(chapter.name, cls.lesson.name)
-		cls.course.db_set("evaluator", cls.evaluator.name)
+		cls._set_evaluator(cls.course.name, cls.evaluator.name)
 		for user in (cls.poster, cls.peer, cls.muted):
 			cls._create_enrollment(user.name, cls.course.name)
 
