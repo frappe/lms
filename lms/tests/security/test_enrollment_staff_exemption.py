@@ -102,10 +102,11 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 	def test_unrelated_staff_roles_cannot_self_enroll_in_restricted_batch(self):
 		"""#1937 let any LMS Instructor or LMS Evaluator self-enroll in a batch closed
 		to self-enrollment. Added in this PR (ticket 78761)."""
-		for user in (self.creator, self.evaluator):
-			with self.subTest(user=user.email):
-				with self.assertRaisesRegex(frappe.ValidationError, "restricted"):
-					self._enroll_in_batch(user.email, self.restricted_batch)
+		with self.assertRaisesRegex(frappe.ValidationError, "restricted"):
+			self._enroll_in_batch(self.creator.email, self.restricted_batch)
+		# An evaluator holds no enrolment grant at all now.
+		with self.assertRaises(frappe.PermissionError):
+			self._enroll_in_batch(self.evaluator.email, self.restricted_batch)
 
 	def test_batch_staff_self_enroll_in_restricted_batch(self):
 		"""Narrowing #1937's role list must keep the batch's tagged staff exempt. Added in this PR."""

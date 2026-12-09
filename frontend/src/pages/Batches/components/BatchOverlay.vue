@@ -178,12 +178,10 @@ const canAccessBatch = computed(() => {
 	if (!user.data) {
 		return false
 	}
-	// can_manage is per-batch: an LMS Instructor only manages a batch they are
-	// tagged an instructor/evaluator on, unlike the global moderator/evaluator.
+	// can_manage is per-batch: an instructor only manages a batch they own or edit.
 	return (
 		user.data?.is_moderator ||
 		isStudent.value ||
-		user.data?.is_evaluator ||
 		Boolean(props.batch.data?.can_manage)
 	)
 })

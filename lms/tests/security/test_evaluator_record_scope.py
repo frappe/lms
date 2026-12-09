@@ -106,15 +106,13 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 		listed = set(frappe.get_list(doctype, pluck="name", limit=0, user=user))
 		return frappe.has_permission(doctype, ptype, name, user=user), name in listed
 
-	def test_the_batch_evaluator_reaches_its_enrollments(self):
-		self.assertEqual(
-			self.reaches(self.batch_evaluator, "LMS Batch Enrollment", self.enrollment), (True, True)
-		)
-		self.assertTrue(
-			frappe.has_permission(
-				"LMS Batch Enrollment", "delete", self.enrollment, user=self.batch_evaluator
-			)
-		)
+	def test_evaluators_do_not_manage_enrollments(self):
+		# Batch enrolments are an instructor's job now.
+		for user in (self.batch_evaluator, self.bystander):
+			with self.subTest(user=user):
+				self.assertFalse(
+					frappe.has_permission("LMS Batch Enrollment", "read", self.enrollment, user=user)
+				)
 
 	def test_the_batch_evaluator_reaches_its_requests_and_certificates(self):
 		for doctype, name in (
@@ -142,7 +140,6 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 
 	def test_the_role_alone_reaches_none_of_them(self):
 		for doctype, name in (
-			("LMS Batch Enrollment", self.enrollment),
 			("LMS Certificate Request", self.batch_request),
 			("LMS Certificate Request", self.named_request),
 			("LMS Certificate", self.named_certificate),

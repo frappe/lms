@@ -424,7 +424,7 @@ watch(batchTabs, (tabs) => {
 
 const canCreateBatch = () => {
 	if (readOnlyMode) return false
-	return Boolean(user.data?.is_moderator || user.data?.is_evaluator)
+	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
 }
 
 const openNewBatch = () => {

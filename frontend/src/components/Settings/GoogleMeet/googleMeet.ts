@@ -48,7 +48,7 @@ export const memberScope = (): Record<string, unknown> => {
 export const canManageGoogleMeet = (): boolean => {
 	const { userResource } = usersStore()
 	const user = userResource?.data
-	return Boolean(user?.is_moderator || user?.is_evaluator)
+	return Boolean(user?.is_moderator || user?.is_instructor || user?.is_evaluator)
 }
 
 /**

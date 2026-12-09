@@ -359,9 +359,9 @@
   {
    "fieldname": "instructors",
    "fieldtype": "Table MultiSelect",
+   "hidden": 1,
    "label": "Instructors",
    "options": "Course Instructor",
-   "hidden": 1,
    "permlevel": 2
   },
   {
@@ -525,17 +525,12 @@
    "write": 1
   },
   {
-   "create": 1,
-   "delete": 1,
-   "export": 1,
-   "print": 1,
    "read": 1,
-   "report": 1,
-   "role": "LMS Evaluator",
-   "share": 1,
-   "write": 1
+   "role": "LMS Evaluator"
   },
   {
+   "create": 1,
+   "delete": 1,
    "export": 1,
    "print": 1,
    "read": 1,

@@ -109,11 +109,11 @@ class TestLiveClassHostLink(BaseTestUtils):
 				self.assertRaises(frappe.PermissionError, start_live_class, self.live_class)
 
 	def test_an_untagged_batch_evaluator_neither_reads_nor_starts_the_class(self):
-		# D1-3: the LMS Evaluator role read every batch's classes, host link included.
+		# D1-3: the evaluator role read every batch's classes, host link included.
 		evaluator = self._create_user_with_other_email("Eva", ["LMS Evaluator"])
 		with self.assertRaises(frappe.PermissionError):
 			self._document_as(evaluator)
-		self.assertEqual(frappe.get_list("LMS Live Class", fields=["start_url"]), [])
+		self.assertRaises(frappe.PermissionError, frappe.get_list, "LMS Live Class", fields=["start_url"])
 		self.assertRaises(frappe.PermissionError, start_live_class, self.live_class)
 
 	def test_the_batch_instructor_starts_the_class_as_its_host(self):

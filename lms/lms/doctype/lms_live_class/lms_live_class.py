@@ -549,7 +549,7 @@ def record_attendance(live_class) -> None:
 
 @frappe.whitelist(methods=["GET"])
 def start_live_class(live_class: str) -> None:
-	"""Open a class as its host: redirects the batch's instructors and evaluators to its start link."""
+	"""Open a class as its host: redirects the batch's staff to its start link."""
 	details = frappe.db.get_value(
 		"LMS Live Class", live_class, ["batch_name", "start_url", "join_url"], as_dict=True
 	)
@@ -573,7 +573,7 @@ def has_permission(doc: Document, ptype: str = "read", user: str | None = None) 
 		stored = None if doc.is_new() else frappe.db.get_value("LMS Live Class", doc.name, "batch_name")
 		return not stored or can_run_live_classes(stored, user=user)
 
-	# Staff hold permlevel 1, the host link, so the LMS Evaluator role reads only its batches' classes.
+	# Batch staff read the class; the host link stays at permlevel 1 for Moderators.
 	if can_author_batch(doc.batch_name, user=user):
 		return True
 	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": doc.batch_name, "member": user}))

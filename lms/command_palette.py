@@ -269,4 +269,4 @@ def can_access_job(job, roles):
 
 
 def can_create_batch(roles):
-	return not set(roles).isdisjoint([Role.EVALUATOR, *MODERATOR_ROLES])
+	return not set(roles).isdisjoint([Role.INSTRUCTOR, *MODERATOR_ROLES])

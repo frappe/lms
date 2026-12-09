@@ -105,16 +105,13 @@ const { close, saveAndReplace } = useFormRoute(
 	batchRouteLocation('BatchDetail', props.batchName, route.hash)
 )
 
-// The modal had no gate of its own — it was unreachable except through
-// BatchDetail's settings tab, which is `is_moderator || is_evaluator`
-// (BatchDetail.vue:178-180). A URL does not go through that tab, so the tab's
-// check has to be restated here.
+// A URL skips BatchDetail's settings tab, so its gate is restated here.
 //
 // UX gate, not an authorization boundary — Email Template's server-side
 // permission check is.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (!user.data?.is_moderator && !user.data?.is_evaluator) {
+	if (!user.data?.is_moderator && !user.data?.is_instructor) {
 		return __('You do not have permission to create email templates.')
 	}
 	return ''

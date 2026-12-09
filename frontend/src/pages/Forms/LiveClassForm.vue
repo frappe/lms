@@ -167,7 +167,7 @@ const conferencingProvider = computed(
 	() => batch.data?.conferencing_provider || null
 )
 
-// can_schedule_classes, not the LMS Evaluator role or can_manage:
+// can_schedule_classes, not a role or can_manage:
 // schedule_live_class accepts only the batch's instructors.
 const isAdmin = computed(() =>
 	Boolean(user.data?.is_moderator || batch.data?.can_schedule_classes)

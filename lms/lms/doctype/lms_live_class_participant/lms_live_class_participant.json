@@ -127,13 +127,9 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "LMS Evaluator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
-  },
-  {
-   "read": 1,
-   "role": "LMS Instructor"
   }
  ],
  "row_format": "Dynamic",

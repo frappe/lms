@@ -104,6 +104,8 @@ class TestCouponScope(BaseTestUtils):
 		return user
 
 	def _listed(self):
+		if not frappe.has_permission("LMS Coupon", "read"):
+			return set()  # no grant at all, as for an evaluator
 		return {row.name for row in frappe.get_list("LMS Coupon", limit_page_length=0)}
 
 	def _mint(self, course):

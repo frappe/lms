@@ -78,7 +78,8 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 		where self-enrollment skips it only for a site admin or Moderator."""
 		for user in (self.creator, self.untagged_evaluator, self.tagged_instructor):
 			with self.subTest(user=user.email):
-				with self.assertRaises(frappe.ValidationError):
+				# An evaluator holds no enrolment grant at all now, so the DocPerm refuses first.
+				with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):
 					self._enroll(user.email)
 				self.assertFalse(self._enrolled(user.email))
 

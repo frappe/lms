@@ -163,12 +163,12 @@ class TestCourseRecordScope(BaseTestUtils):
 			progress.insert()
 
 	def test_a_batch_evaluator_unrelated_to_the_course_cannot_reach_a_review(self):
-		"""LMS Evaluator holds read+write+create+delete on LMS Course Review and
-		nothing on the two progress doctypes, so the review is its whole surface."""
+		"""LMS Evaluator holds no grant on LMS Course Review or the two progress doctypes."""
 		self._as(self.evaluator.name)
 		with self.assertRaises(frappe.PermissionError):
 			frappe.client.get("LMS Course Review", self.review.name)
-		self.assertNotIn(self.review.name, self._listed("LMS Course Review"))
+		with self.assertRaises(frappe.PermissionError):
+			self._listed("LMS Course Review")
 		with self.assertRaises(frappe.PermissionError):
 			frappe.delete_doc("LMS Course Review", self.review.name)
 		self._as("Administrator")

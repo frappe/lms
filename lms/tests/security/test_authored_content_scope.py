@@ -190,11 +190,12 @@ class TestAuthoredContentScope(BaseTestUtils):
 				name = self._insert(doctype, self.author.name)
 				self._assert_refused(doctype, name, self.colleague.name)
 
-	def test_a_batch_evaluator_who_is_not_an_author_may_not_write_or_delete(self):
+	def test_an_evaluator_only_reads_assessments(self):
+		# Evaluators grade; instructors author.
 		for doctype in EVALUATOR_DOCTYPES:
-			with self.subTest(doctype=doctype):
-				name = self._insert(doctype, self.author.name)
-				self._assert_refused(doctype, name, self.evaluator.name)
+			for ptype in ("write", "create", "delete"):
+				with self.subTest(doctype=doctype, ptype=ptype):
+					self.assertFalse(frappe.has_permission(doctype, ptype, user=self.evaluator.name))
 
 	def test_lms_question_still_grants_a_batch_evaluator_nothing(self):
 		"""The grant was decided and never written, and this commit did not write it.
@@ -285,18 +286,16 @@ class TestAuthoredContentScope(BaseTestUtils):
 		anything to narrow. Both halves are asserted: the grant, doctype-level,
 		which skips the hook; and the gate, on a row each actor did not author.
 		"""
-		for actor in (self.author, self.evaluator):
-			with self.subTest(actor=actor.name):
-				self.assertTrue(
-					frappe.has_permission("LMS Assignment", "delete", user=actor.name),
-					f"{actor.name} holds no delete grant on LMS Assignment",
-				)
+		self.assertTrue(
+			frappe.has_permission("LMS Assignment", "delete", user=self.author.name),
+			f"{self.author.name} holds no delete grant on LMS Assignment",
+		)
 
-		name = self._insert("LMS Assignment", self.evaluator.name)
-		self.assertEqual(stored_authors("LMS Assignment", name), [self.evaluator.name])
+		name = self._insert("LMS Assignment", self.author.name)
+		self.assertEqual(stored_authors("LMS Assignment", name), [self.author.name])
 		self._assert_refused("LMS Assignment", name, self.colleague.name)
 
-		with self._acting_as(self.evaluator.name):
+		with self._acting_as(self.author.name):
 			frappe.delete_doc("LMS Assignment", name)
 		self.assertFalse(frappe.db.exists("LMS Assignment", name))
 

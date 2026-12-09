@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
-"""The LMS Evaluator role grants batch authoring; the batch's own tags decide which batch.
+"""The LMS Instructor role grants batch authoring; the batch's own tags decide which batch.
 
 Every check passes the document: frappe.has_permission without one never reaches the
 has_permission hook.
@@ -206,10 +206,9 @@ class TestBatchAuthoringScope(BaseTestUtils):
 			with self.subTest(user=user):
 				self.assertTrue(self._can(user, "LMS Live Class", self.live_class, "write"))
 
-	def test_a_tagged_evaluator_reads_but_cannot_author_a_live_class(self):
-		# Only the batch's instructors schedule and change its classes.
-		self.assertTrue(self._can(self.evaluator.name, "LMS Live Class", self.live_class, "read"))
-		for ptype in AUTHORING:
+	def test_a_tagged_evaluator_neither_reads_nor_authors_a_live_class(self):
+		# Evaluators grade; only the batch's instructors run its classes.
+		for ptype in ("read", *AUTHORING):
 			with self.subTest(ptype=ptype):
 				self.assertFalse(self._can(self.evaluator.name, "LMS Live Class", self.live_class, ptype))
 
@@ -373,13 +372,13 @@ class TestBatchAuthoringScope(BaseTestUtils):
 			frappe.get_list("LMS Batch", filters={"name": self.outsider_batch}, user=self.system_manager.name)
 		)
 
-	def test_a_course_creator_cannot_create_a_batch(self):
+	def test_an_instructor_can_create_a_batch(self):
 		doc = frappe.new_doc("LMS Batch")
-		self.assertFalse(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.course_author.name))
+		self.assertTrue(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.course_author.name))
 
-	def test_an_evaluator_can_create_a_batch(self):
+	def test_an_evaluator_cannot_create_a_batch(self):
 		doc = frappe.new_doc("LMS Batch")
-		self.assertTrue(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.outsider.name))
+		self.assertFalse(frappe.has_permission("LMS Batch", "create", doc=doc, user=self.evaluator.name))
 
 	def test_an_untagged_evaluator_cannot_create_a_zoom_class_before_the_meeting_is_booked(self):
 		frappe.db.set_value("LMS Batch", self.batch, "zoom_account", self.zoom_account)

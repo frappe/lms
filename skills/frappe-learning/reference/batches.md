@@ -13,7 +13,7 @@ Add courses with `courses` `[{"course": "<course>", "evaluator_username": "<user
 
 Learning refuses a batch whose end is before its start, a course or instructor listed twice, or a seat count below the students already in it.
 
-An LMS Instructor cannot make a batch. A Moderator or an LMS Evaluator can.
+An LMS Instructor or a Moderator can make a batch. An LMS Evaluator cannot.
 
 ## Students
 

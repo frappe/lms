@@ -122,7 +122,7 @@ const makeRouter = (): Router =>
 	})
 
 const moderator = { name: 'mod@example.com', is_moderator: true }
-const evaluator = { name: 'eval@example.com', is_evaluator: true }
+const instructor = { name: 'teach@example.com', is_instructor: true }
 const outsider = { name: 'someone@example.com' }
 
 // The Link that opens this form lives on BatchForm, which is the settings tab.
@@ -207,13 +207,11 @@ describe('EmailTemplateForm as a route', () => {
 		)
 	})
 
-	// The settings tab that hosted the modal was gated on moderator OR
-	// evaluator, both from $user alone — so this page needs no batch fetch to
-	// judge the visitor.
-	it('lets a batch evaluator through', async () => {
+	// Judged from $user alone, so this page needs no batch fetch.
+	it('lets an instructor through', async () => {
 		const router = makeRouter()
 		await openForm(router)
-		const wrapper = await mountForm(router, evaluator)
+		const wrapper = await mountForm(router, instructor)
 
 		expect(fields(wrapper).exists()).toBe(true)
 	})

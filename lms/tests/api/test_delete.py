@@ -746,7 +746,7 @@ class TestBatchDeletion(EmptyOrUnknownNameMixin, DeletionTestBase):
 
 	def test_an_editor_who_does_not_own_the_batch_cannot_delete(self):
 		editor = self._create_user(
-			f"batch-editor-{frappe.generate_hash(length=8)}@example.com", "Ed", "Itor", ["LMS Evaluator"]
+			f"batch-editor-{frappe.generate_hash(length=8)}@example.com", "Ed", "Itor", ["LMS Instructor"]
 		)
 		self.batch.append("instructors", {"instructor": editor.name})
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test

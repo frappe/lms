@@ -134,17 +134,10 @@
 	},
 	"LMS Assignment": {
 		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
+			"read"
 		],
 		"LMS Evaluator#1": [
-			"read",
-			"write"
+			"read"
 		],
 		"LMS Instructor#0": [
 			"read",
@@ -236,17 +229,13 @@
 	},
 	"LMS Batch": {
 		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
+			"read"
 		],
 		"LMS Instructor#0": [
 			"read",
 			"write",
+			"create",
+			"delete",
 			"share",
 			"report",
 			"export"
@@ -266,15 +255,6 @@
 		]
 	},
 	"LMS Batch Enrollment": {
-		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
-		],
 		"LMS Instructor#0": [
 			"read",
 			"write",
@@ -295,7 +275,7 @@
 		]
 	},
 	"LMS Batch Feedback": {
-		"LMS Evaluator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -440,15 +420,6 @@
 		]
 	},
 	"LMS Coupon": {
-		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
-		],
 		"LMS Instructor#0": [
 			"read",
 			"write",
@@ -524,15 +495,6 @@
 		]
 	},
 	"LMS Course Review": {
-		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
-		],
 		"LMS Instructor#0": [
 			"read",
 			"write",
@@ -589,6 +551,15 @@
 			"report",
 			"export"
 		],
+		"LMS Instructor#0#if_owner": [
+			"read",
+			"write",
+			"create",
+			"delete",
+			"share",
+			"report",
+			"export"
+		],
 		"Moderator#0": [
 			"read",
 			"write",
@@ -629,19 +600,6 @@
 		]
 	},
 	"LMS Live Class": {
-		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
-		],
-		"LMS Evaluator#1": [
-			"read",
-			"write"
-		],
 		"LMS Instructor#0": [
 			"read",
 			"write",
@@ -666,7 +624,7 @@
 		]
 	},
 	"LMS Live Class Participant": {
-		"LMS Evaluator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -674,9 +632,6 @@
 			"share",
 			"report",
 			"export"
-		],
-		"LMS Instructor#0": [
-			"read"
 		],
 		"Moderator#0": [
 			"read",
@@ -736,17 +691,10 @@
 	},
 	"LMS Programming Exercise": {
 		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
+			"read"
 		],
 		"LMS Evaluator#1": [
-			"read",
-			"write"
+			"read"
 		],
 		"LMS Instructor#0": [
 			"read",
@@ -832,13 +780,7 @@
 	},
 	"LMS Quiz": {
 		"LMS Evaluator#0": [
-			"read",
-			"write",
-			"create",
-			"delete",
-			"share",
-			"report",
-			"export"
+			"read"
 		],
 		"LMS Instructor#0": [
 			"read",
@@ -962,6 +904,15 @@
 	},
 	"LMS Zoom Settings": {
 		"LMS Evaluator#0#if_owner": [
+			"read",
+			"write",
+			"create",
+			"delete",
+			"share",
+			"report",
+			"export"
+		],
+		"LMS Instructor#0#if_owner": [
 			"read",
 			"write",
 			"create",

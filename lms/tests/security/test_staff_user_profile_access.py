@@ -20,7 +20,7 @@ class TestStaffUserProfileAccess(BaseTestUtils):
 		frappe.db.set_value("User", cls.student.name, {"mobile_no": "+911234567890", "location": "Pune"})
 		cls.staff = {
 			role: cls._create_user(
-				f"supa-{role[:6].lower().strip()}-{hash}@example.com", "Supa", role, [role]
+				f"supa-{role.lower().replace(' ', '-')}-{hash}@example.com", "Supa", role, [role]
 			)
 			for role in SELECT_ONLY_ROLES
 		}

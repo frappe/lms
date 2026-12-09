@@ -250,11 +250,7 @@ const exerciseCount = createResource({
 const canManageExercise = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
 		return false
-	return Boolean(
-		user.data?.is_moderator ||
-			user.data?.is_instructor ||
-			user.data?.is_evaluator
-	)
+	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
 })
 
 // Only the fields this form edits. Deliberately NOT the whole fetched doc: the

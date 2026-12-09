@@ -50,16 +50,14 @@ class TestBatchEvaluatorRecordScope(BaseTestUtils):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
-	def test_an_evaluator_reads_only_the_batches_they_evaluate(self):
+	def test_an_evaluator_reads_no_batch_feedback_or_attendance(self):
+		# Evaluators grade; batch feedback and attendance are the instructors'.
 		frappe.set_user(self.evaluator.name)
 		for doctype in ("LMS Batch Feedback", "LMS Live Class Participant"):
 			with self.subTest(doctype=doctype):
-				evaluated, other = self.rows["evaluated"][doctype], self.rows["other"][doctype]
-				names = frappe.get_list(doctype, pluck="name", limit=0)
-				self.assertIn(evaluated, names)
-				self.assertNotIn(other, names)
-				self.assertTrue(frappe.has_permission(doctype, "read", evaluated))
-				self.assertFalse(frappe.has_permission(doctype, "read", other))
+				self.assertRaises(frappe.PermissionError, frappe.get_list, doctype)
+				for tag in ("evaluated", "other"):
+					self.assertFalse(frappe.has_permission(doctype, "read", self.rows[tag][doctype]))
 
 	def test_a_learner_keeps_their_own_feedback(self):
 		feedback = [self.rows[tag]["LMS Batch Feedback"] for tag in ("evaluated", "other")]

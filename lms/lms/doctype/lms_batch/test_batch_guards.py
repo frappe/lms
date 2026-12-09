@@ -10,16 +10,16 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestBatchGuards(BaseTestUtils):
-	"""The batch rules a learner or evaluator could step around, with users whose email is not their ID."""
+	"""The batch rules a learner or another editor could step around, with users whose email is not their ID."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user_with_other_email("Guard Instructor", ["LMS Instructor"]).name
-		cls.evaluator = cls._create_user_with_other_email("Guard Evaluator", ["LMS Evaluator"]).name
+		cls.editor = cls._create_user_with_other_email("Guard Editor", ["LMS Instructor"]).name
 		cls.learner = cls._create_user_with_other_email("Guard Learner", ["LMS Student"]).name
-		cls._require_no_moderators(cls.instructor, cls.evaluator, cls.learner)
+		cls._require_no_moderators(cls.instructor, cls.editor, cls.learner)
 		cls.course = cls._create_course(title=f"Guard Course {suffix}", instructor=cls.instructor).name
 
 	def new_batch(self, **fields):
@@ -41,23 +41,23 @@ class TestBatchGuards(BaseTestUtils):
 			}
 		)
 
-	def test_an_evaluator_cannot_wrap_someone_elses_course_in_their_batch(self):
+	def test_another_editor_cannot_wrap_someone_elses_course_in_their_batch(self):
 		# D1-4: a batch enrolls its learners in its courses past their price and publishing.
-		batch = self.new_batch(instructors=[{"instructor": self.evaluator}]).insert()
+		batch = self.new_batch(instructors=[{"instructor": self.editor}]).insert()
 		batch.append("courses", {"course": self.course})
-		frappe.set_user(self.evaluator)
+		frappe.set_user(self.editor)
 
 		with self.assertRaisesRegex(frappe.PermissionError, "not authorized to add"):
 			batch.save()
 
-	def test_an_evaluator_cannot_put_someone_elses_quiz_in_their_batch(self):
-		# C-4: LMS Evaluators skipped the check, and a batch's staff then read the
+	def test_another_editor_cannot_put_someone_elses_quiz_in_their_batch(self):
+		# C-4: batch editors skipped the check, and a batch's staff then read the
 		# quiz's answers and review its members' submissions.
 		questions = self._create_quiz_questions()
 		quiz = self._create_quiz(questions, title=f"Guard Quiz {frappe.generate_hash(length=6)}").name
-		batch = self.new_batch(instructors=[{"instructor": self.evaluator}]).insert()
+		batch = self.new_batch(instructors=[{"instructor": self.editor}]).insert()
 		batch.append("assessment", {"assessment_type": "LMS Quiz", "assessment_name": quiz})
-		frappe.set_user(self.evaluator)
+		frappe.set_user(self.editor)
 
 		with self.assertRaisesRegex(frappe.PermissionError, "not authorized to add"):
 			batch.save()

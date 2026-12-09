@@ -55,13 +55,13 @@ export const ROLE_ROWS = [
 		key: 'course_creator',
 		role: 'LMS Instructor',
 		label: () => __('Instructor'),
-		description: () => __('Build and manage courses, chapters, and lessons'),
+		description: () => __('Build courses and run batches'),
 	},
 	{
 		key: 'batch_evaluator',
 		role: 'LMS Evaluator',
 		label: () => __('Evaluator'),
-		description: () => __('Manage batches, review and grade submissions'),
+		description: () => __('Grade submissions and run evaluations'),
 	},
 	{
 		key: 'moderator',

@@ -47,11 +47,7 @@ const loadingBatch = computed(() => !batch.data && batch.loading)
 // Enrollment is, and it now also passes a tagged LMS Instructor via can_author_batch.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (
-		!user.data?.is_moderator &&
-		!user.data?.is_evaluator &&
-		!batch.data?.can_manage
-	) {
+	if (!user.data?.is_moderator && !batch.data?.can_manage) {
 		return __('You do not have permission to enroll students in this batch.')
 	}
 	return ''

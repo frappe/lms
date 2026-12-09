@@ -95,9 +95,9 @@ class TestEnrollmentIdentityFields(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			save(doc)
 
-	def test_evaluator_cannot_move_batch_enrollment_to_paid_batch(self):
+	def test_moderator_cannot_move_batch_enrollment_to_paid_batch(self):
 		batch_enrollment = self._create_batch_enrollment(self.student.email, self.free_batch.name)
-		frappe.set_user(self.evaluator.email)
+		frappe.set_user(self.moderator.email)
 		with self.assertRaises(frappe.CannotChangeConstantError):
 			set_value("LMS Batch Enrollment", batch_enrollment.name, "batch", self.paid_batch.name)
 		frappe.set_user("Administrator")

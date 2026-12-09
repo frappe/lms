@@ -84,7 +84,7 @@ const failedBatch = computed(() => !batch.data && Boolean(batch.error))
 
 const isAdmin = computed(() =>
 	Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
+		user.data?.is_moderator || batch.data?.can_manage
 	)
 )
 
