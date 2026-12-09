@@ -78,6 +78,21 @@ function normalize(doc: LMSBatch): void {
 }
 
 /**
+ * The server's copy with its times written as the form writes them, so a time the form only
+ * padded (9:30:00 to 09:30) does not count as changed and get saved over a newer one.
+ */
+export function asTheFormHoldsIt(
+	original: LMSBatch | null | undefined
+): LMSBatch | null {
+	if (!original) return null
+	return {
+		...original,
+		start_time: pad(original.start_time),
+		end_time: pad(original.end_time),
+	}
+}
+
+/**
  * The batch's editable state, shared by the Overview and Settings tabs.
  * Loads only while `enabled` is true, so learners never fetch the raw doc.
  */
@@ -170,9 +185,9 @@ export function useBatchForm(
 
 	// Only what was changed in the form: its copy is older than a publish from the header.
 	function payload(): Record<string, unknown> {
-		const original = (resource.value as { originalDoc?: object | null })
+		const original = (resource.value as { originalDoc?: LMSBatch | null })
 			.originalDoc
-		return changedFields(toRaw(doc.value), original, UNSAVED_KEYS)
+		return changedFields(toRaw(doc.value), asTheFormHoldsIt(original), UNSAVED_KEYS)
 	}
 
 	async function updateBatch(): Promise<boolean> {

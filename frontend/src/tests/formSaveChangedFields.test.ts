@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { changedFields } from '@/utils/formSave'
+import { asTheFormHoldsIt } from '@/pages/Batches/composables/useBatchForm'
 
 const original = {
 	name: 'batch-1',
@@ -36,5 +37,24 @@ describe('what a form saves', () => {
 
 	it('treats a missing value and null as the same', () => {
 		expect(changedFields({ ...original, end_date: null }, original)).toEqual({})
+	})
+})
+
+describe('what the batch form saves', () => {
+	it('does not send a time it only padded', () => {
+		// The server sends 9:30:00 and the form holds 09:30; another tab may have moved it since.
+		const server = { name: 'batch-1', start_time: '9:30:00', end_time: '17:00:00' }
+		const form = { ...server, start_time: '09:30', end_time: '17:00', title: 'New' }
+		expect(changedFields(form, asTheFormHoldsIt(server as never))).toEqual({
+			title: 'New',
+		})
+	})
+
+	it('sends a time the form changed', () => {
+		const server = { name: 'batch-1', start_time: '9:30:00', end_time: '17:00:00' }
+		const form = { ...server, start_time: '08:45', end_time: '17:00' }
+		expect(changedFields(form, asTheFormHoldsIt(server as never))).toEqual({
+			start_time: '08:45',
+		})
 	})
 })
