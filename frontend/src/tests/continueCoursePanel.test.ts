@@ -183,6 +183,19 @@ describe('the continue-your-course panel', () => {
 		expect(wrapper.find('aside').exists()).toBe(true)
 	})
 
+	it('stays hidden on the pages that take a quiz or a lesson', async () => {
+		state.resource.data = draft([false, false, false])
+		const wrapper = mountPanel()
+		for (const name of ['QuizPage', 'Lesson', 'SCORMChapter']) {
+			state.route.name = name
+			await nextTick()
+			expect(wrapper.find('aside').exists()).toBe(false)
+		}
+		state.route.name = 'Courses'
+		await nextTick()
+		expect(wrapper.find('aside').exists()).toBe(true)
+	})
+
 	it('asks again after every navigation, and once more for one that lands mid-call', async () => {
 		state.resource.data = draft([false, false, false])
 		mountPanel()

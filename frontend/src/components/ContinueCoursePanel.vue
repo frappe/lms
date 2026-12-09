@@ -191,8 +191,17 @@ const underPhoneCoursePage = computed(
 	() => isMobile.value && route.name === 'CourseDetail'
 )
 
+// Pages for taking content keep their own actions in this corner, like Start Quiz.
+const TAKING_ROUTES = ['QuizPage', 'Lesson', 'SCORMChapter']
+const onTakingPage = computed(() =>
+	TAKING_ROUTES.includes(route.name as string)
+)
+
 const course = computed(() =>
-	closed.value || onOwnCourse.value || underPhoneCoursePage.value
+	closed.value ||
+	onOwnCourse.value ||
+	underPhoneCoursePage.value ||
+	onTakingPage.value
 		? null
 		: draft.value
 )
