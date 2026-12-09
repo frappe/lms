@@ -8,6 +8,8 @@ def execute():
 		"LMS Certificate Evaluation",
 		filters={"status": "Pass", "evaluator": ("is", "set")},
 		fields=["member", "course", "batch_name", "evaluator", "evaluator_name"],
+		# The latest pass is written last, so it wins.
+		order_by="creation asc",
 	)
 	for evaluation in passed:
 		frappe.db.set_value(
