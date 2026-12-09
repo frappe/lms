@@ -77,14 +77,17 @@ test.describe("Batch Creation", () => {
 		// The instructor picker matches names, not emails: this makes the name unique.
 		await fillMemberField(page, "Last Name", String(dateNow));
 
-		// Toggle Evaluator role. frappe-ui's Switch renders a <label for=id>
-		// linked to the switch button's id, so toggle via that association
-		// (the role name is not wrapped in a <label> ancestor).
-		const roleForId = await page
-			.locator("[data-dismissable-layer]")
-			.locator("label", { hasText: "Evaluator" })
-			.getAttribute("for");
-		await page.locator(`[id="${roleForId}"]`).click();
+		// Toggle the Evaluator and Instructor roles: only an Instructor can be a
+		// batch's instructor. frappe-ui's Switch renders a <label for=id> linked
+		// to the switch button's id, so toggle via that association (the role
+		// name is not wrapped in a <label> ancestor).
+		for (const role of ["Evaluator", "Instructor"]) {
+			const roleForId = await page
+				.locator("[data-dismissable-layer]")
+				.locator("label", { hasText: role })
+				.getAttribute("for");
+			await page.locator(`[id="${roleForId}"]`).click();
+		}
 
 		// The member form is its own route now (MemberForm.vue), rendered as a
 		// second dialog on top of the settings one, and its submit says "Create".
