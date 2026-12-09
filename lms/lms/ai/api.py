@@ -631,8 +631,10 @@ def rewrite_check_questions(lesson: str) -> str:
 	return check_questions.rewrite(lesson)
 
 
+# It syncs the question writer's latest turns from Flow, which writes, so it takes POST only.
 @frappe.whitelist(methods=["POST"])
 def check_questions_state(session: str) -> dict:
+	"""Whether the rewritten questions are still being written, and a plain error if none came."""
 	_require_session_owner(session)
 	return check_questions.state(session)
 
