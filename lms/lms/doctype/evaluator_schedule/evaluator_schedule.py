@@ -447,7 +447,10 @@ def ensure_evaluator_schedule(user: str) -> "EvaluatorSchedule":
 def sync_evaluator_schedule(user: User, method: str | None = None) -> None:
 	"""User hook: every holder of the evaluator role has a schedule. Revoking the role keeps
 	it, as certificates may name the evaluator; can_grade makes it unbookable."""
-	if Role.EVALUATOR in {row.role for row in user.roles}:
+	# Every User save runs this: an existing schedule costs one query, not a document load.
+	if Role.EVALUATOR in {row.role for row in user.roles} and not frappe.db.exists(
+		"Evaluator Schedule", user.name
+	):
 		ensure_evaluator_schedule(user.name)
 
 

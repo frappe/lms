@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, format_time, getdate, to_timedelta
 
+from lms.lms.doctype.evaluator_schedule import evaluator_schedule
 from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	get_schedule,
 	get_schedule_range_end_date,
@@ -388,6 +389,13 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 
 		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
 		self.assertTrue(self._has_schedule(self.test_user.email))
+
+	def test_saving_an_evaluator_with_a_schedule_does_not_load_it(self):
+		holder = self._create_user_with_other_email("Saved", ["LMS Evaluator"])
+		self.assertTrue(self._has_schedule(holder.name))
+		with patch.object(evaluator_schedule, "ensure_evaluator_schedule") as ensure:
+			holder.save()
+		ensure.assert_not_called()
 
 	def test_the_backfill_gives_every_holder_a_schedule(self):
 		holder = self._create_user_with_other_email("Backfill", ["LMS Evaluator"]).name
