@@ -51,7 +51,7 @@
 
 				<div class="flex flex-col gap-1.5">
 					<Checkbox v-model="contact" :label="content.contactLabel" />
-					<p v-if="contact" class="ps-6 text-p-sm text-ink-gray-5">
+					<p v-if="contact" class="ps-6 text-p-sm text-ink-gray-6">
 						{{ content.contactHint }}
 					</p>
 				</div>
@@ -98,6 +98,7 @@
 			<RichTextEditor
 				:content="issue"
 				:fixedMenu="true"
+				:uploadArgs="{ private: true }"
 				minHeight="200px"
 				maxHeight="18rem"
 				:placeholder="content.issuePlaceholder"
