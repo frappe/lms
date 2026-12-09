@@ -166,6 +166,27 @@ class TestCourseAuthoringScope(BaseTestUtils):
 		self.assertTrue(frappe.db.exists("LMS Course", self.author_draft))
 		self.assertEqual(frappe.db.get_value("LMS Course", self.author_draft, "title"), before)
 
+	def test_a_course_creator_cannot_take_another_authors_outline_rows(self):
+		"""A parent save db_updates every submitted child row by name, wherever it is stored."""
+		from frappe.client import save
+
+		chapter = self._create_chapter(f"CAS Taken {frappe.generate_hash(length=6)}", self.author_draft)
+		self._create_chapter_reference(self.author_draft, chapter.name)
+		lesson = self._create_lesson("CAS Taken Lesson", chapter.name, self.author_draft)
+		self._create_lesson_reference(chapter.name, lesson.name)
+		own_chapter = self._create_chapter(f"CAS Own {frappe.generate_hash(length=6)}", self.outsider_draft)
+		taken = {
+			"LMS Course": (self.outsider_draft, "chapters", "Chapter Reference", self.author_draft),
+			"Course Chapter": (own_chapter.name, "lessons", "Lesson Reference", chapter.name),
+		}
+		for doctype, (name, field, child, victim) in taken.items():
+			row = frappe.get_all(child, {"parent": victim}, ["name", field[:-1]], limit=1)[0]
+			doc = self._as("Administrator", lambda: frappe.get_doc(doctype, name).as_dict())
+			doc[field] = [row]
+			with self.subTest(doctype=doctype), self.assertRaises(frappe.PermissionError):
+				self._as(self.outsider.name, lambda: save(doc))
+			self.assertEqual(frappe.db.get_value(child, row.name, "parent"), victim)
+
 	def test_a_non_instructor_course_creator_cannot_delete_another_authors_course(self):
 		with self.assertRaises(frappe.PermissionError):
 			self._as(self.outsider.name, lambda: frappe.delete_doc("LMS Course", self.author_spare))

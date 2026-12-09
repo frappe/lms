@@ -255,8 +255,8 @@ doc_events = {
 		"on_update": "lms.lms.access.sharing.unshare_from_former_staff",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
-	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
+	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
 		"after_insert": "lms.lms.telemetry.lesson_created",
