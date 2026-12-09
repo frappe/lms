@@ -1,16 +1,23 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""Only the people of a lesson's course or of a batch read and post in its discussions.
-Learners hold no DocPerm on either doctype and go through lms.lms.discussion."""
 
 from unittest.mock import patch
 
 import frappe
+from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.realtime import get_website_room
 
 from lms.lms import discussion
+from lms.lms.discussion import ReplyNotifier, get_topic
 from lms.lms.learner_access import can_read, get_readable_list
-from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer
+
+JSON_SHAPED_XSS = '{"a":"<img src=x onerror=alert(1)>"}'
+
+
+def mention(user):
+	username = frappe.db.get_value("User", user, "username")
+	return f'<span class="mention" data-id="{username}">@{username}</span>'
 
 
 class TestDiscussionParticipants(BaseTestUtils):
@@ -162,3 +169,53 @@ class TestDiscussionParticipants(BaseTestUtils):
 
 		self.assertEqual(get_unread_notification_count(), 1)
 		self.assertNotIn("from_user", get_notifications()[0])
+
+	def test_a_json_shaped_reply_is_sanitised(self):
+		"""Ticket 68647: released Frappe returns JSON-shaped strings from sanitize_html untouched."""
+		topic = self.ask(self.learner)
+		with released_frappe_sanitizer():
+			reply = self.as_user(self.learner, discussion.post_reply, topic, JSON_SHAPED_XSS)
+		stored = frappe.db.get_value("Discussion Reply", reply, "reply")
+		self.assertNotIn("onerror", stored)
+
+	def test_mentions_reach_only_participants_who_accept_them_up_to_the_cap(self):
+		peer, muted = self._user("Peer"), self._user("Muted")
+		frappe.db.set_value("User", muted, "allowed_in_mentions", 0)
+		cap = discussion.MAX_MENTIONS_PER_REPLY
+		crowd = [self._user(f"Crowd {i}") for i in range(cap + 1)]
+		for user in (peer, muted, *crowd):
+			self._create_enrollment(user, self.course)
+		topic = self.ask(self.learner)
+
+		def notified(people):
+			reply = self.as_user(
+				self.learner, discussion.post_reply, topic, "".join(mention(person) for person in people)
+			)
+			with (
+				patch.dict(frappe.conf, {"mail_login": None}),
+				patch.object(EmailAccount, "find_outgoing", return_value=frappe._dict(name="Outgoing")),
+				patch("frappe.sendmail") as sendmail,
+			):
+				discussion.notify_participants(reply)
+			logs = frappe.get_all(
+				"Notification Log", {"type": "Mention", "for_user": ("in", people)}, pluck="for_user"
+			)
+			return set(logs), [call.kwargs["recipients"] for call in sendmail.call_args_list]
+
+		users, mailed = notified([peer, muted, self.outsider, self.teacher])
+		self.assertEqual(users, {peer, self.teacher})
+		self.assertNotIn(frappe.db.get_value("User", self.outsider, "email"), mailed)
+		self.assertEqual(notified(crowd)[0], set(crowd[:cap]))
+
+	def test_a_notification_escapes_the_topic_title(self):
+		frappe.set_user("Administrator")
+		with released_frappe_sanitizer():
+			topic = self.ask(self.learner)
+		frappe.db.set_value("Discussion Topic", topic, "title", JSON_SHAPED_XSS)
+		reply = frappe._dict(owner=self.teacher, reply="<p>hi</p>")
+		with patch("lms.lms.discussion.make_notification_logs") as make_logs:
+			ReplyNotifier(reply, get_topic(topic)).notify_mentioned([self.learner])
+		subjects = [call.args[0]["subject"] for call in make_logs.call_args_list]
+		self.assertTrue(subjects)
+		for subject in subjects:
+			self.assertNotIn("<img", subject)
