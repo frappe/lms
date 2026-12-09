@@ -303,7 +303,8 @@ const submissionDoc = computed(() => submission.value?.data ?? null)
 const ownsSubmission = computed<boolean>(
 	() =>
 		submissionID.value == 'new' ||
-		user.data?.name == submissionDoc.value?.member
+		(Boolean(user.data?.username) &&
+			user.data?.username === submissionDoc.value?.username)
 )
 
 const boilerplate = computed<string>(() =>
@@ -396,7 +397,7 @@ const checkIfUserIsPermitted = (doc: any = null) => {
 
 	if (!doc) return
 	if (
-		doc.member != user.data?.name &&
+		doc.username !== user.data?.username &&
 		!user.data?.is_instructor &&
 		!user.data?.is_moderator &&
 		!user.data?.is_evaluator

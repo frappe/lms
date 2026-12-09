@@ -618,10 +618,9 @@ def _check_assessment_doctype(doctype: str) -> None:
 		frappe.throw(_("Invalid assessment type"))
 
 
+# email-ids: authors may be named by user ID again once no user ID is an email.
 def _author_rows(authors: list[str]) -> list[dict]:
-	"""Read through get_all so a reviewer needs no User read."""
-	fields = ["name", "full_name", "user_image"]
-	users = {user.name: user for user in frappe.get_all("User", {"name": ("in", authors)}, fields)}
-	return [
-		users.get(author) or {"name": author, "full_name": author, "user_image": None} for author in authors
-	]
+	"""By username, never user ID. Read through get_all so a reviewer needs no User read."""
+	fields = ["name", "username", "full_name", "user_image"]
+	users = {user.pop("name"): user for user in frappe.get_all("User", {"name": ("in", authors)}, fields)}
+	return [users[author] for author in authors if author in users]

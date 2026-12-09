@@ -246,7 +246,7 @@ def get_submission(name: str) -> dict:
 	"""A submission the caller may read: their own, or one they review."""
 	if not can_read("LMS Assignment Submission", name):
 		frappe.throw(_("You cannot read this submission."), frappe.PermissionError)
-	return frappe.db.get_value(
+	submission = frappe.db.get_value(
 		"LMS Assignment Submission",
 		name,
 		[
@@ -261,6 +261,9 @@ def get_submission(name: str) -> dict:
 		],
 		as_dict=True,
 	)
+	# email-ids: reviewers may get `member` again once no user ID is an email.
+	submission.username = frappe.db.get_value("User", submission.pop("member"), "username")
+	return submission
 
 
 @frappe.whitelist(methods=["GET"])

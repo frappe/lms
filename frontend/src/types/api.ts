@@ -218,7 +218,7 @@ export type AssessmentDoctype =
 	| 'LMS Programming Exercise'
 
 export interface AssessmentAuthor {
-	name: string
+	username: string
 	full_name: string
 	user_image: string | null
 }

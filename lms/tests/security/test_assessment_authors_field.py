@@ -102,7 +102,7 @@ class TestGetAssessmentAuthors(BaseTestUtils):
 		result = self._read_as(self.placer.name)
 		self.assertEqual(
 			result["authors"],
-			[{"name": self.author.name, "full_name": "Ann Author", "user_image": None}],
+			[{"username": self.author.username, "full_name": "Ann Author", "user_image": None}],
 		)
 		self.assertFalse(result["can_edit"])
 
@@ -115,7 +115,7 @@ class TestGetAssessmentAuthors(BaseTestUtils):
 		self._set_authors("LMS Quiz", self.quiz, [])
 		frappe.db.set_value("LMS Quiz", self.quiz, "owner", self.author.name)
 		result = self._read_as(self.author.name)
-		self.assertEqual([a["name"] for a in result["authors"]], [self.author.name])
+		self.assertEqual([a["username"] for a in result["authors"]], [self.author.username])
 		self.assertTrue(result["can_edit"])
 
 	def test_a_bystander_or_a_student_is_refused(self):

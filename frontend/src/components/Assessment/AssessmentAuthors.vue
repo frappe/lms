@@ -12,7 +12,7 @@
 		>
 			<Avatar
 				v-for="author in authors"
-				:key="author.name"
+				:key="author.username"
 				:image="author.user_image || ''"
 				:label="author.full_name"
 				size="sm"

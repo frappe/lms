@@ -17,6 +17,7 @@ from lms.lms.access.submission import (
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import can_grade
 from lms.lms.roles import Member
+from lms.lms.utils import without_user_ids
 
 
 class LMSQuizSubmission(Document):
@@ -229,7 +230,10 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 		frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
 	doc.grade(marks)
 	doc.apply_fieldlevel_read_permissions()
-	return doc.as_dict()
+	# email-ids: graders may get `member`, `owner` and `modified_by` again once no user ID is an email.
+	submission = without_user_ids(doc.as_dict())
+	submission["username"] = frappe.db.get_value("User", submission.pop("member"), "username")
+	return submission
 
 
 # email-ids: learners may list their attempts through REST again once no user ID is an email.

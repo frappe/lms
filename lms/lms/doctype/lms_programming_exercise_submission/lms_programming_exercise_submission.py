@@ -185,8 +185,10 @@ def get_submission(name: str) -> dict:
 	return {
 		**{
 			field: doc.get(field)
-			for field in ("name", "exercise", "member", "member_name", "status", "code", "full_code")
+			for field in ("name", "exercise", "member_name", "status", "code", "full_code")
 		},
+		# email-ids: reviewers may get `member` again once no user ID is an email.
+		"username": frappe.db.get_value("User", doc.member, "username"),
 		"test_cases": [
 			{field: row.get(field) for field in ("input", "output", "expected_output", "status")}
 			for row in doc.test_cases

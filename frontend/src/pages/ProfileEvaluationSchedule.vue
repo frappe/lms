@@ -111,7 +111,6 @@ const evaluations = createListResource({
 	fields: [
 		'name',
 		'member_name',
-		'member',
 		'course',
 		'course_title',
 		'batch_name',

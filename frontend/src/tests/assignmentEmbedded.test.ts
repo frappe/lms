@@ -73,7 +73,7 @@ vi.mock('frappe-ui', () => {
 			resource.reload = () => {
 				resource.data = {
 					name: resource.name,
-					member: 'learner@example.com',
+					username: 'learner',
 					status: 'Not Graded',
 					answer: 'https://example.com/one',
 				}
@@ -98,12 +98,12 @@ vi.mock('@/utils', () => ({ validateFile: vi.fn() }))
 import Assignment from '@/components/Assignment.vue'
 
 const moderator = {
-	data: { name: 'learner@example.com', is_moderator: true },
+	data: { name: 'learner@example.com', username: 'learner', is_moderator: true },
 }
 
 const mountAssignment = async (
 	props: Record<string, unknown>,
-	user: unknown = { data: { name: 'learner@example.com' } }
+	user: unknown = { data: { name: 'learner@example.com', username: 'learner' } }
 ) => {
 	const wrapper = mount(Assignment, {
 		props: { assignmentID: 'ASG-1', showTitle: false, ...props },

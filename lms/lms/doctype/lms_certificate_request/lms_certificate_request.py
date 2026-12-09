@@ -650,3 +650,31 @@ def mark_past_evals_awaiting_result():
 		.where(request.status == "Upcoming")
 		.where((request.date < today) | ((request.date == today) & (request.end_time < nowtime())))
 	).run()
+
+
+# email-ids: the page may look these up by member through REST again once no user ID is an email.
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_evaluation_outcome(request: str) -> dict:
+	"""The evaluation and certificate of a booked request, for anyone who may read it,
+	found from the request so the page holds no member user ID."""
+	frappe.has_permission("LMS Certificate Request", "read", doc=request, throw=True)
+	booking = frappe.db.get_value(
+		"LMS Certificate Request", request, ["member", "course", "batch_name"], as_dict=True
+	)
+	key = {
+		"member": booking.member,
+		"course": booking.course,
+		"batch_name": booking.batch_name or ("is", "not set"),
+	}
+	return {
+		"evaluation": frappe.db.get_value(
+			"LMS Certificate Evaluation", key, ["name", "status", "rating", "summary"], as_dict=True
+		),
+		"certificate": frappe.db.get_value(
+			"LMS Certificate",
+			key,
+			["name", "published", "issue_date", "expiry_date", "template"],
+			as_dict=True,
+		),
+	}

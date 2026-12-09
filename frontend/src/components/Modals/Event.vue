@@ -306,26 +306,27 @@ const evaluationResource = createResource({
 	},
 })
 
-const evaluationDetails = createResource({
-	url: 'frappe.client.get',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Certificate Evaluation',
-			filters: {
-				member: props.event.member,
-				course: props.event.course,
-				batch_name: props.event.batch_name || ['is', 'not set'],
-				date: props.event.date,
-				start_time: props.event.start_time,
-			},
-		}
+// Found from the request, so the page holds no member user ID.
+const outcome = createResource({
+	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome',
+	makeParams() {
+		return { request: props.event.name }
 	},
 	onSuccess(data) {
-		for (const key in data) {
-			if (key in evaluation) evaluation[key] = data[key]
-			if (key == 'rating') evaluation.rating = data.rating * 5
+		for (const key in data.evaluation) {
+			if (key in evaluation) evaluation[key] = data.evaluation[key]
+			if (key == 'rating') evaluation.rating = data.evaluation.rating * 5
 			if (evaluation.status == 'Pass') showCertification.value = true
 		}
+		if (!data.certificate) {
+			certificate.template = defaultTemplate.data?.value
+			return
+		}
+		for (const key in data.certificate) {
+			if (key in certificate) certificate[key] = data.certificate[key]
+		}
+		certificate.name = data.certificate.name
+		showCertification.value = true
 	},
 	auto: false,
 })
@@ -403,31 +404,6 @@ const certificateResource = createResource({
 	},
 })
 
-const certificateDetails = createResource({
-	url: 'frappe.client.get',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Certificate',
-			filters: {
-				member: props.event.member,
-				course: props.event.course,
-				batch_name: props.event.batch_name || ['is', 'not set'],
-			},
-		}
-	},
-	onSuccess(data) {
-		for (const key in data) {
-			if (key in certificate) certificate[key] = data[key]
-			certificate.name = data.name
-			showCertification.value = true
-		}
-	},
-	onError(err) {
-		certificate.template = defaultTemplate.data?.value
-	},
-	auto: false,
-})
-
 const saveCertificate = () => {
 	if (certificateResource.loading) return
 	certificateResource.submit(
@@ -451,18 +427,13 @@ watch(show, () => {
 		evaluation.rating = 0
 		evaluation.status = 'Pending'
 		evaluation.summary = ''
-		evaluationDetails.reload()
-		// The last learner's attempts must not show while these load.
-		attempts.reset()
-		// Someone only viewing the schedule may not see them.
-		attempts.reload().catch(() => {})
 
 		certificate.published = true
 		certificate.issue_date = dayjs().format('YYYY-MM-DD')
 		certificate.expiry_date = null
 		certificate.template = null
 		certificate.name = null
-		certificateDetails.reload()
+		outcome.reload()
 	}
 })
 

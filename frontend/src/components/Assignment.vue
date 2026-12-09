@@ -187,7 +187,7 @@
 							v-if="
 								currentSubmission != 'new' &&
 								!['Pass', 'Fail'].includes(submissionDoc?.status ?? '') &&
-								submissionDoc?.member == user.data?.name
+								isOwnSubmission
 							"
 							class="flex items-start gap-x-2"
 						>
@@ -208,10 +208,7 @@
 						</div>
 
 						<div
-							v-if="
-								user.data?.name == submissionDoc?.member &&
-								submissionDoc?.comments
-							"
+							v-if="isOwnSubmission && submissionDoc?.comments"
 							class="space-y-2 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3"
 						>
 							<div class="text-sm text-ink-gray-6">
@@ -344,7 +341,7 @@ interface AssignmentDetails extends ScheduledAssessment {
 
 interface SubmissionDoc {
 	name: string
-	member: string
+	username: string
 	member_name?: string
 	status: SubmissionStatus
 	answer?: string | null
@@ -431,6 +428,11 @@ const submissionResource = shallowRef(
 	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
 )
 const submissionDoc = computed(() => submissionResource.value?.data ?? null)
+const isOwnSubmission = computed<boolean>(
+	() =>
+		Boolean(user.data?.username) &&
+		submissionDoc.value?.username === user.data?.username
+)
 
 const loadError = computed(
 	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)
@@ -515,8 +517,7 @@ const addNewSubmission = () => {
 
 // The learner edits their answer; a reviewer grades it.
 const saveChanges = (): Promise<unknown> => {
-	const ownAnswer = submissionDoc.value?.member == user.data?.name
-	if (ownAnswer) {
+	if (isOwnSubmission.value) {
 		return call(`${SUBMISSION_API}.save_own_submission`, {
 			assignment: props.assignmentID,
 			answer: answer.value,
@@ -599,7 +600,7 @@ const canModifyAssignment = computed(() => {
 	if (currentSubmission.value == 'new') {
 		return true
 	} else if (
-		submissionDoc.value?.member == user.data?.name &&
+		isOwnSubmission.value &&
 		submissionDoc.value?.status == 'Not Graded'
 	) {
 		return true

@@ -107,8 +107,12 @@ const translate = (message: string) => {
 	}
 }
 
-const learner = { name: 'learner@example.com' }
-const evaluator = { name: 'evaluator@example.com', is_evaluator: true }
+const learner = { name: 'learner@example.com', username: 'learner' }
+const evaluator = {
+	name: 'evaluator@example.com',
+	username: 'evaluator',
+	is_evaluator: true,
+}
 
 const mountAssignment = async (
 	user: Record<string, unknown> = learner,
@@ -137,7 +141,7 @@ const ended = {
 
 const learnerSubmission = (fields: Record<string, unknown>) => ({
 	name: 'SUB-1',
-	member: learner.name,
+	username: learner.username,
 	status: 'Not Graded',
 	...fields,
 })

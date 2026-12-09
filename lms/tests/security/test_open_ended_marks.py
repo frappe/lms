@@ -90,6 +90,14 @@ class TestOpenEndedMarks(BaseTestUtils):
 			)
 		)
 
+	def test_the_graded_submission_names_the_learner_by_username(self):
+		graded = self.grade(self.instructor, self.answer(self.learner), 4)
+
+		self.assertEqual(graded["username"], frappe.db.get_value("User", self.learner, "username"))
+		payload = json.dumps(graded, default=str)
+		for user_id in (self.learner, self.instructor):
+			self.assertNotIn(user_id, payload)
+
 	def test_a_grader_cannot_grade_their_own_submission(self):
 		self._create_enrollment(self.instructor, self.course)
 		submission = self.answer(self.instructor)

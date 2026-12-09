@@ -171,7 +171,7 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 		lms_batch_enrollment.enroll_in_batch(self.batch)
 
 		submission = get_submission(save_own_submission(self.assignment, "My answer"))
-		self.assertEqual((submission.member, submission.answer), (self.learner.name, "My answer"))
+		self.assertEqual((submission.username, submission.answer), (self.learner.username, "My answer"))
 
 		note = save_note(self.lesson, note="Remember this")
 		self.assertEqual([row.name for row in get_notes(self.lesson)], [note["name"]])

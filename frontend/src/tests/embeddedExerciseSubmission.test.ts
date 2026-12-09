@@ -59,7 +59,7 @@ vi.mock('frappe-ui', () => ({
 		resource.reload = () => {
 			resource.data = {
 				name: resource.name,
-				member: 'learner@example.com',
+				username: 'learner',
 				status: 'Passed',
 				code: 'print(1)',
 				test_cases: saved.rows,
@@ -158,7 +158,7 @@ let wrappers: VueWrapper[] = []
 let block: HTMLDivElement
 
 const mountEmbedded = async (
-	user: unknown = { data: { name: 'learner@example.com' } },
+	user: unknown = { data: { name: 'learner@example.com', username: 'learner' } },
 	embedded = true,
 	submissionID = 'new'
 ) => {
