@@ -13,6 +13,8 @@ dependencies = [
     "beautifulsoup4>=4.12,<4.16",
     "cairocffi==1.5.1",
     "fuzzywuzzy~=0.18.0",
+    # SCORM manifests are parsed with entities and external references refused.
+    "defusedxml~=0.7.1",
     # Learning v3: video lessons become material for Lumi through their captions.
     "youtube-transcript-api~=1.2.5",
 ]

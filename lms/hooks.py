@@ -110,6 +110,8 @@ after_migrate = [
 	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
 	"lms.lms.connector.ensure_gateway_client",
 	"lms.lms.discussion.add_discussion_indexes",
+	# Site backups keep a package's ZIP, not its extracted folder; a restore rebuilds it.
+	"lms.lms.scorm.package.rebuild_missing",
 ]
 
 # Desk Notifications
@@ -136,6 +138,7 @@ permission_query_conditions = {
 	"Discussion Reply": "lms.lms.discussion.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.get_permission_query_conditions",
+	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.get_permission_query_conditions",
 	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.get_permission_query_conditions",
 	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.get_permission_query_conditions",
 	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.get_permission_query_conditions",
@@ -167,6 +170,7 @@ has_permission = {
 	"Discussion Reply": "lms.lms.discussion.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.has_permission",
+	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.has_permission",
 	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.has_permission",
 	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.has_permission",
 	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.has_permission",

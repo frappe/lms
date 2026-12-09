@@ -1,0 +1,180 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 12:00:00.000000",
+ "description": "One uploaded SCORM package: its ZIP, what its manifest says and where it is extracted. Chapters link it.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "course",
+  "package_file",
+  "status",
+  "error",
+  "column_break_main",
+  "sha256",
+  "expanded_bytes",
+  "file_count",
+  "legacy_path",
+  "section_break_manifest",
+  "scorm_version",
+  "manifest_path",
+  "launch_path",
+  "column_break_manifest",
+  "mastery_score",
+  "data_from_lms"
+ ],
+ "fields": [
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Course",
+   "options": "LMS Course",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "The uploaded ZIP. The extracted folder is rebuilt from it when it is missing.",
+   "fieldname": "package_file",
+   "fieldtype": "Link",
+   "label": "Package File",
+   "options": "File",
+   "read_only": 1
+  },
+  {
+   "default": "Processing",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Processing\nReady\nFailed\nMissing",
+   "read_only": 1
+  },
+  {
+   "depends_on": "error",
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256",
+   "read_only": 1
+  },
+  {
+   "fieldname": "expanded_bytes",
+   "fieldtype": "Int",
+   "label": "Extracted Size (Bytes)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "file_count",
+   "fieldtype": "Int",
+   "label": "File Count",
+   "read_only": 1
+  },
+  {
+   "description": "The folder this package had before it got its own record, like /scorm/<course>/<chapter>. Old URLs under it redirect here.",
+   "fieldname": "legacy_path",
+   "fieldtype": "Data",
+   "label": "Legacy Path",
+   "length": 500,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "section_break_manifest",
+   "fieldtype": "Section Break",
+   "label": "Manifest"
+  },
+  {
+   "fieldname": "scorm_version",
+   "fieldtype": "Select",
+   "label": "SCORM Version",
+   "options": "\n1.2\n2004\nUnknown",
+   "read_only": 1
+  },
+  {
+   "description": "Relative to the package folder.",
+   "fieldname": "manifest_path",
+   "fieldtype": "Small Text",
+   "label": "Manifest Path",
+   "read_only": 1
+  },
+  {
+   "description": "Relative to the package folder, with its query string.",
+   "fieldname": "launch_path",
+   "fieldtype": "Small Text",
+   "label": "Launch Path",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_manifest",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The score, out of 100, the manifest asks for before the lesson completes.",
+   "fieldname": "mastery_score",
+   "fieldtype": "Float",
+   "label": "Mastery Score",
+   "read_only": 1
+  },
+  {
+   "fieldname": "data_from_lms",
+   "fieldtype": "Small Text",
+   "label": "Launch Data",
+   "read_only": 1
+  }
+ ],
+ "links": [
+  {
+   "link_doctype": "Course Chapter",
+   "link_fieldname": "scorm"
+  }
+ ],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "LMS",
+ "name": "LMS SCORM Package",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "LMS Instructor"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "course"
+}

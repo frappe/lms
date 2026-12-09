@@ -14,6 +14,7 @@
   "course_title",
   "scorm_section",
   "is_scorm_package",
+  "scorm",
   "scorm_package",
   "scorm_package_path",
   "column_break_dlnw",
@@ -64,6 +65,7 @@
    "depends_on": "is_scorm_package",
    "fieldname": "manifest_file",
    "fieldtype": "Code",
+   "hidden": 1,
    "label": "Manifest File",
    "permlevel": 1,
    "read_only": 1
@@ -72,7 +74,17 @@
    "depends_on": "is_scorm_package",
    "fieldname": "launch_file",
    "fieldtype": "Code",
+   "hidden": 1,
    "label": "Launch File",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "is_scorm_package",
+   "fieldname": "scorm",
+   "fieldtype": "Link",
+   "label": "SCORM Package",
+   "options": "LMS SCORM Package",
    "permlevel": 1,
    "read_only": 1
   },
@@ -82,9 +94,11 @@
    "label": "SCORM"
   },
   {
+   "description": "Before LMS SCORM Package. Kept for the migration.",
    "fieldname": "scorm_package",
    "fieldtype": "Link",
-   "label": "SCORM Package",
+   "hidden": 1,
+   "label": "SCORM Package File",
    "options": "File",
    "permlevel": 1,
    "read_only": 1
@@ -97,6 +111,7 @@
    "depends_on": "is_scorm_package",
    "fieldname": "scorm_package_path",
    "fieldtype": "Code",
+   "hidden": 1,
    "label": "SCORM Package Path",
    "permlevel": 1,
    "read_only": 1
@@ -118,7 +133,7 @@
    "link_fieldname": "chapter"
   }
  ],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "Course Chapter",
