@@ -4,6 +4,7 @@
 """The patch that gives every SCORM chapter an LMS SCORM Package and moves its folder from
 private/scorm/<course>/<folder> to private/scorm/<package-id>, against a temp site folder."""
 
+import hashlib
 import io
 import os
 import tarfile
@@ -119,6 +120,31 @@ class TestScormPackageRecords(BaseTestUtils):
 		self.assertTrue(file.is_private)
 		with zipfile.ZipFile(io.BytesIO(file.get_content())) as archive:
 			self.assertEqual(archive.read("index.html"), b"<p>kept</p>")
+
+	def test_a_package_larger_than_a_chunk_is_repacked_and_hashed_without_reading_it_whole(self):
+		body = os.urandom(storage.CHUNK_BYTES * 3 + 7)
+		self._folder("Big", {"index.html": "x"})
+		with open(
+			os.path.join(self._tmp.name, "private", "scorm", self.course, "Big", "media.bin"), "wb"
+		) as f:
+			f.write(body)
+		chapter = self._chapter("Big", "Big")
+
+		with patch("frappe.core.doctype.file.file_v1.FileV1._read_content", side_effect=AssertionError):
+			patch_module.execute()
+			patch_module.execute()
+
+		package = self._package_of(chapter)
+		self.assertEqual(package.status, "Ready")
+		file = frappe.get_doc("File", package.package_file)
+		with open(file.get_full_path(), "rb") as f:
+			stored = f.read()
+		self.assertEqual(package.sha256, hashlib.sha256(stored).hexdigest())
+		self.assertEqual(file.content_hash, hashlib.md5(stored, usedforsecurity=False).hexdigest())
+		self.assertEqual(file.file_size, len(stored))
+		with zipfile.ZipFile(io.BytesIO(stored)) as archive:
+			self.assertEqual(archive.read("media.bin"), body)
+		self.assertEqual(frappe.db.count("File", {"file_url": file.file_url}), 1)
 
 	def test_a_missing_folder_is_extracted_again_from_its_zip(self):
 		chapter = self._chapter("Gone", "Gone", zip_file=self._zip_file().name)

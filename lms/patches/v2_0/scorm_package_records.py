@@ -11,7 +11,6 @@ resumes it. A chapter that fails is logged, the rest still migrate, and the
 patch then raises, naming the failed chapters."""
 
 import hashlib
-import io
 import os
 import shutil
 import tarfile
@@ -20,6 +19,7 @@ import zipfile
 
 import frappe
 from frappe import _
+from frappe.utils import get_files_path
 
 from lms.lms.scorm import package, storage
 
@@ -221,11 +221,15 @@ def finish(record: frappe._dict) -> None:
 			log(f"{record.legacy_path}: {e}")
 			frappe.db.set_value("LMS SCORM Package", record.name, {"status": "Failed", "error": str(e)})
 			return
-	package_file = record.package_file or repack(record)
+	if record.package_file:
+		package_file = record.package_file
+		sha256 = hash_file(frappe.get_doc("File", package_file).get_full_path())[0]
+	else:
+		package_file, sha256 = repack(record)
 	expanded_bytes, file_count = storage.get_folder_stats(record.name)
 	values.update(
 		package_file=package_file,
-		sha256=package_file and hashlib.sha256(storage.read_file(package_file)).hexdigest(),
+		sha256=sha256,
 		expanded_bytes=expanded_bytes,
 		file_count=file_count,
 		status="Ready",
@@ -233,29 +237,46 @@ def finish(record: frappe._dict) -> None:
 	frappe.db.set_value("LMS SCORM Package", record.name, values)
 
 
-def repack(record: frappe._dict) -> str | None:
-	"""A private File holding the folder, so a restore can rebuild it."""
+def repack(record: frappe._dict) -> tuple[str, str]:
+	"""A private File holding the folder, so a restore can rebuild it, and its SHA-256.
+	The ZIP goes straight to disk: a package can be gigabytes."""
 	root = storage.get_package_dir(record.name)
-	buffer = io.BytesIO()
-	with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+	file_name = f"scorm-{record.name}.zip"
+	path = get_files_path(file_name, is_private=1)
+	# A run that stopped before its commit left this; writing it again is safe.
+	with zipfile.ZipFile(f"{path}.partial", "w", zipfile.ZIP_DEFLATED) as archive:
 		for folder, _dirs, files in os.walk(root):
 			for name in sorted(files):
-				path = os.path.join(folder, name)
-				if not os.path.islink(path):
-					archive.write(path, os.path.relpath(path, root))
+				member = os.path.join(folder, name)
+				if not os.path.islink(member):
+					archive.write(member, os.path.relpath(member, root))
+	os.replace(f"{path}.partial", path)
+	sha256, md5 = hash_file(path)
 	file = frappe.get_doc(
 		{
 			"doctype": "File",
-			"file_name": f"scorm-{record.name}.zip",
+			"file_name": file_name,
+			"file_url": f"/private/files/{file_name}",
 			"is_private": 1,
-			"content": buffer.getvalue(),
+			"file_size": os.path.getsize(path),
+			"content_hash": md5,
 		}
 	)
-	# The bytes are already on this site; the upload limit is for new uploads.
-	file.flags.skip_file_size_check = True
+	# The bytes are in place: insert the row without reading them into memory.
+	file.flags.copy_from_existing_file = True
 	file.insert()
 	log(f"{record.legacy_path}: had no ZIP, repacked it into {file.file_url}")
-	return file.name
+	return file.name, sha256
+
+
+def hash_file(path: str) -> tuple[str, str]:
+	"""SHA-256 for the package and MD5 for File.content_hash, read in chunks."""
+	sha256, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
+	with open(path, "rb") as file:
+		while chunk := file.read(storage.CHUNK_BYTES):
+			sha256.update(chunk)
+			md5.update(chunk)
+	return sha256.hexdigest(), md5.hexdigest()
 
 
 def prune() -> None:
