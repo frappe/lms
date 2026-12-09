@@ -151,6 +151,34 @@ describe('Enroll Now in Student view', () => {
 		expect(shownAs(wrapper)).toBe('enrolled')
 	})
 
+	// Guards a click that seemed to do nothing: the page waits for the server, so the button loads.
+	it('tells the button when it ended without opening a lesson, and not when one opened', async () => {
+		const done = vi.fn()
+		mountView().findComponent({ name: 'CourseOverview' }).vm.$emit('enroll', done)
+		await flushPromises()
+		expect(done).not.toHaveBeenCalled()
+
+		mountView(0).findComponent({ name: 'CourseOverview' }).vm.$emit('enroll', done)
+		await flushPromises()
+		expect(done).toHaveBeenCalledTimes(1)
+	})
+
+	it('loads the Enroll Now button while Student view enrolls its author', async () => {
+		const wrapper = mount(CourseCardOverlay, {
+			props: { course: reactive({ data: { name: 'posh', lessons: 3 } }), preview: 'not-enrolled' } as never,
+			global: {
+				provide: { $user: { data: { name: 'author@example.com' } } },
+				mocks: { __: (globalThis as any).__ },
+			},
+		})
+		const enroll = wrapper.findAll('button').find((b) => b.text().includes('Enroll Now'))
+		await enroll!.trigger('click')
+		await enroll!.trigger('click')
+		const sent = wrapper.emitted('enroll')!
+		expect(sent).toHaveLength(1)
+		expect(typeof sent[0][0]).toBe('function')
+	})
+
 	it('says why when the author cannot be enrolled, and stays as it was', async () => {
 		state.call.mockRejectedValueOnce(new Error('Only instructors of this course can use student view.'))
 		const wrapper = mountView()

@@ -54,21 +54,24 @@ function refresh(): void {
 const router = useRouter()
 let enrolling = false
 
-async function enroll(): Promise<void> {
+// `done` stops the button's loading when no lesson opens: the page stays, so it must settle.
+async function enroll(done?: () => void): Promise<void> {
 	if (enrolling) return
 	enrolling = true
+	let opened = false
 	try {
 		await call('lms.lms.student_view.enroll_self', {
 			doctype: 'LMS Course',
 			name: props.course.data?.name,
 		})
 		// A course with no lessons has nothing to open, and shows as enrolled instead.
-		if (!openFirstLesson(router, props.course.data, 'enrolled'))
-			mode.value = 'enrolled'
+		opened = openFirstLesson(router, props.course.data, 'enrolled')
+		if (!opened) mode.value = 'enrolled'
 	} catch (error) {
 		toast.error(resourceErrorMessage(error))
 	} finally {
 		enrolling = false
+		if (!opened) done?.()
 	}
 }
 

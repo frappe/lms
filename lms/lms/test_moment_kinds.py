@@ -79,8 +79,11 @@ class TestMomentKinds(BaseTestUtils):
 		self.assertNotIn("- bet:", prompts.TUTOR)
 
 	# Guards a chat thread of unrelated lines: the other person's replies are part of it, and
-	# they are never what the learner taps.
+	# they are never what the learner taps. Checked in show_moment, which keeps a refused
+	# exercise off the page; one the schema refused still reached the learner.
 	def test_a_reply_belongs_to_a_chat_and_is_never_an_issue(self):
+		from lms.lms.ai.tools import _reply_out_of_place
+
 		def spot(cast, reply):
 			return {
 				"kind": "spot",
@@ -93,38 +96,50 @@ class TestMomentKinds(BaseTestUtils):
 				],
 			}
 
-		adapter = TypeAdapter(Moment)
-		taken = adapter.validate_python(spot("fenwick", {"is_issue": False, "reply_from": "odalie"}))
-		self.assertEqual(taken.segments[1].reply_from, "odalie")
+		good = spot("fenwick", {"is_issue": False, "reply_from": "odalie"})
+		self.assertEqual(TypeAdapter(Moment).validate_python(good).segments[1].reply_from, "odalie")
+		self.assertIsNone(_reply_out_of_place(good))
 		for cast, reply in (
 			(None, {"is_issue": False, "reply_from": "odalie"}),
 			("fenwick", {"is_issue": False, "reply_from": "fenwick"}),
 			("fenwick", {"is_issue": True, "reply_from": "odalie"}),
 		):
-			with self.assertRaises(ValidationError):
-				adapter.validate_python(spot(cast, reply))
+			self.assertTrue(_reply_out_of_place(spot(cast, reply)))
 		self.assertIn("one conversation", prompts_text())
 
-	# Guards a fill that marks a right answer wrong: "ninety days" was offered against "three
+	# Guards an exercise that marks a right answer wrong: "ninety days" was offered against "three
 	# months", and the learner who picked it was sent back to an idea they had.
-	def test_a_fill_never_offers_the_answer_in_other_units(self):
-		from lms.lms.ai.tools import days_in
+	def test_no_wrong_piece_is_the_answer_in_other_units(self):
+		from lms.lms.ai.tools import _answer_in_other_words, days_in, says_the_same
 
-		def fill(extra):
-			return {
-				"kind": "fill",
-				"idea": 0,
-				"prompt": "Complete the rule",
-				"text": "A complaint goes to the IC within ___.",
-				"answers": ["three months"],
-				"extra_pieces": extra,
-			}
+		def fill(extra, answer="three months"):
+			return {"kind": "fill", "answers": [answer], "extra_pieces": extra}
 
-		adapter = TypeAdapter(Moment)
 		for same in ("ninety days", "90 days", "3 Months"):
-			with self.assertRaises(ValidationError):
-				adapter.validate_python(fill(["one month", same]))
-		adapter.validate_python(fill(["one month", "six months", "three weeks", "the Presiding Officer"]))
+			self.assertTrue(_answer_in_other_words(fill(["one month", same])))
+		self.assertIsNone(_answer_in_other_words(fill(["one month", "six months", "the Presiding Officer"])))
+		# A wrong piece may differ in when, with the same length: that is a real mistake to offer.
+		self.assertIsNone(_answer_in_other_words(fill(["after three months"], "within three months")))
+		self.assertTrue(says_the_same("within 90 days", "within three months"))
+
+		build = {
+			"kind": "build",
+			"slots": [{"label": "Deadline", "answer": "two weeks"}],
+			"extra_pieces": ["14 days"],
+		}
+		self.assertTrue(_answer_in_other_words(build))
+		choose = {
+			"kind": "choose",
+			"options": [
+				{"text": "File it within three months", "correct": True},
+				{"text": "File it within ninety days", "correct": False},
+				{"text": "File it within one month", "correct": False},
+			],
+		}
+		self.assertTrue(_answer_in_other_words(choose))
+		choose["options"][1]["text"] = "File it within six months"
+		self.assertIsNone(_answer_in_other_words(choose))
+
 		read = {
 			"two weeks": 14,
 			"14 days": 14,
@@ -137,6 +152,36 @@ class TestMomentKinds(BaseTestUtils):
 		self.assertEqual([days_in(text) for text in unread], [None] * len(unread))
 		for rule in ("the right answer said another way", "itself be the conduct", "what they find hard"):
 			self.assertIn(rule, prompts_text())
+
+	# Guards the learner seeing an exercise that was sent back: show_moment says NOT_SHOWN, which
+	# the page keeps off screen.
+	def test_a_refused_exercise_is_not_shown(self):
+		from unittest.mock import patch
+
+		from lms.lms.ai import tools
+
+		fill = {
+			"kind": "fill",
+			"idea": 0,
+			"prompt": "Complete the rule",
+			"text": "A complaint goes to the IC within ___.",
+			"answers": ["three months"],
+			"extra_pieces": ["ninety days"],
+		}
+		moment = TypeAdapter(Moment).validate_python(fill)
+		ctx = frappe._dict(session_id="session-x")
+		call = (
+			getattr(tools.show_moment, "fn", None)
+			or getattr(tools.show_moment, "func", None)
+			or tools.show_moment
+		)
+		with (
+			patch.object(tools, "_exercises_agreed", return_value=True),
+			patch.object(tools, "_claim_turn_moment", return_value=True) as claimed,
+		):
+			answer = call(moment, ctx=ctx)
+		self.assertTrue(answer.startswith(tools.NOT_SHOWN))
+		claimed.assert_not_called()
 
 
 def prompts_text() -> str:

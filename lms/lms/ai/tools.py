@@ -124,10 +124,25 @@ _TIME_SPAN = re.compile(r"(\d+|[a-z]+(?:[- ][a-z]+)?)\s+(day|week|month|year)s?\
 def days_in(text: str) -> int | None:
 	"""The length of time a short piece names, in days: "ninety days" and "3 months" are both 90.
 	None when it names none, or one this cannot read, such as a range or a number past 99."""
-	found = _TIME_SPAN.search(text.lower())
+	span = _time_span(text)
+	return span[0] if span else None
+
+
+def says_the_same(one: str, other: str) -> bool:
+	"""Whether two pieces give the same length of time in other words or units, with the same
+	words around it: "ninety days" and "three months", but not "within" and "after" three months."""
+	first, second = _time_span(one), _time_span(other)
+	return bool(first and second) and first == second and one.strip().lower() != other.strip().lower()
+
+
+def _time_span(text: str) -> tuple[int, str] | None:
+	"""The days a piece's length of time comes to, and the piece's other words."""
+	text = text.lower()
+	found = _TIME_SPAN.search(text)
 	if not found:
 		return None
 	amount, unit = found.groups()
+	start = found.start()
 	if amount.isdigit():
 		number = int(amount)
 	elif amount in _NUMBER_WORDS:
@@ -138,12 +153,11 @@ def days_in(text: str) -> int | None:
 		before, _, last = amount.rpartition(" ")
 		unread = before in _NUMBER_WORDS or before in ("to", "or", "and", "hundred", "thousand")
 		number = None if unread or not before else _NUMBER_WORDS.get(last)
-	return number * _DAYS_IN[unit] if number else None
-
-
-def same_length_of_time(one: str, other: str) -> bool:
-	"""Whether two pieces name the same length of time in different words or units."""
-	return days_in(one) is not None and days_in(one) == days_in(other)
+		start += len(before) + 1
+	if not number:
+		return None
+	around = " ".join((text[:start] + " " + text[found.end() :]).split()).strip(" .")
+	return number * _DAYS_IN[unit], around
 
 
 class _MomentBase(BaseModel):
@@ -166,29 +180,18 @@ class SpotMoment(_MomentBase):
 		description="What to look for, e.g. Tap every part of this message that crosses the line"
 	)
 	segments: list[Segment] = Field(
-		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues"
+		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
+		"In a chat thread the other person's replies come on top of those and are not counted"
 	)
 	cast: CastKey | None = Field(
 		None,
-		description="Only when every part is a chat or text message one cast member sent: that member. "
-		"The parts then show as a chat thread, one message each. Leave out for a scene, an email or a document.",
+		description="Only when the parts are chat or text messages one cast member sent: that member. "
+		"They then show as a chat thread, one message each, with any reply from the other person "
+		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
 	)
 	channel: str | None = Field(
 		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
 	)
-
-	@model_validator(mode="after")
-	def replies_belong_to_a_chat(self):
-		for segment in self.segments:
-			if not segment.reply_from:
-				continue
-			if not self.cast:
-				raise ValueError("reply_from needs cast: only a chat thread has replies")
-			if segment.reply_from == self.cast:
-				raise ValueError("reply_from is the other person, never the cast member who sends the rest")
-			if segment.is_issue:
-				raise ValueError("a reply is never an issue: the learner taps only what the cast member sent")
-		return self
 
 
 class OrderMoment(_MomentBase):
@@ -294,17 +297,6 @@ class FillMoment(_MomentBase):
 		blanks = len(re.findall(r"_{3,}", self.text))
 		if not blanks or blanks != len(self.answers):
 			raise ValueError(f"text has {blanks} blanks written as ___ but {len(self.answers)} answers")
-		return self
-
-	@model_validator(mode="after")
-	def _no_piece_is_an_answer_in_other_words(self):
-		for wrong in self.extra_pieces:
-			for right in self.answers:
-				if wrong.strip().lower() != right.strip().lower() and same_length_of_time(wrong, right):
-					raise ValueError(
-						f'"{wrong}" is as long as the answer "{right}", so a learner who picks it is right. '
-						"Use a wrong piece that is really different."
-					)
 		return self
 
 
@@ -495,6 +487,18 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"detail to the others, then call show_moment again straight away. Write no text before "
 			"it: the learner has already heard your line."
 		)
+	if refusal := _reply_out_of_place(moment) or _answer_in_other_words(moment):
+		# Refused here, not by the model's schema: a call the schema refuses still reaches the page,
+		# and the learner would see the exercise that is being sent back.
+		return (
+			NOT_SHOWN
+			+ refusal
+			+ " "
+			+ _(
+				"Call show_moment again straight away with that put right. Write no text before it: the "
+				"learner has already heard your line."
+			)
+		)
 	if not _claim_turn_moment(ctx.session_id):
 		# A second exercise in one turn would replace the first on screen before it is answered.
 		return NOT_SHOWN + _(
@@ -532,6 +536,50 @@ def _answer_stands_out(moment) -> bool:
 	right = [option.get("text") or "" for option in options if option.get("correct")]
 	wrong = [option.get("text") or "" for option in options if not option.get("correct")]
 	return bool(right and wrong) and length_gives_away(right[0], wrong)
+
+
+def _reply_out_of_place(moment) -> str | None:
+	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, come
+	from the other person, and are never what the learner taps."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	if moment.get("kind") != "spot":
+		return None
+	for segment in moment.get("segments") or []:
+		if not segment.get("reply_from"):
+			continue
+		if not moment.get("cast"):
+			return _("reply_from needs cast: only a chat thread has replies.")
+		if segment["reply_from"] == moment["cast"]:
+			return _("reply_from is the other person, never the cast member who sends the rest.")
+		if segment.get("is_issue"):
+			return _("A reply is never an issue: the learner taps only what the cast member sent.")
+	return None
+
+
+def _answer_in_other_words(moment) -> str | None:
+	"""The wrong piece or option that is the right answer said another way, if a moment has one:
+	the learner who picks it is right, and would be marked wrong."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	kind = moment.get("kind")
+	if kind == "fill":
+		right, wrong = moment.get("answers") or [], moment.get("extra_pieces") or []
+	elif kind == "build":
+		right = [slot.get("answer") or "" for slot in moment.get("slots") or []]
+		wrong = moment.get("extra_pieces") or []
+	elif kind in ("choose", "bet"):
+		options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
+		right = [option.get("text") or "" for option in options if option.get("correct")]
+		wrong = [option.get("text") or "" for option in options if not option.get("correct")]
+	else:
+		return None
+	for piece in wrong:
+		for answer in right:
+			if says_the_same(piece, answer):
+				return _(
+					'"{0}" is the same length of time as the answer "{1}", so a learner who picks it '
+					"is right. Use a wrong one that is really different."
+				).format(piece, answer)
+	return None
 
 
 def length_gives_away(right: str, wrong: list[str]) -> bool:

@@ -78,7 +78,7 @@
 				<Button
 					v-else-if="actsAsLearner"
 					:loading="enrolling"
-					@click="preview ? emit('enroll') : enrollStudent()"
+					@click="preview ? enrollInPreview() : enrollStudent()"
 					variant="solid"
 					class="w-full mb-8"
 					size="md"
@@ -149,7 +149,8 @@ const props = defineProps<{
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
 
-const emit = defineEmits<{ enroll: [] }>()
+// `done` is called when the enrollment ended without opening a lesson, so the button stops loading.
+const emit = defineEmits<{ enroll: [done: () => void] }>()
 
 // The server answers a preview as a learner in that mode; an enrolled preview
 // shows as enrolled while its own enrollment is still being created.
@@ -161,7 +162,14 @@ const membership = computed(() => {
 })
 
 const enrolling = ref(false)
-// Leaving the page before the first lesson opens cancels the move.
+
+// Student view enrolls its author itself; the button loads meanwhile, as it does for a learner.
+function enrollInPreview() {
+	if (enrolling.value) return
+	enrolling.value = true
+	emit('enroll', () => (enrolling.value = false))
+}
+
 function enrollStudent() {
 	if (enrolling.value) return
 	if (!user.data) {

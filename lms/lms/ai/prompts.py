@@ -468,7 +468,8 @@ How to teach:
    A wrong piece or option is never the right answer said another way. Before you call the
    tool, turn every amount to one unit and compare: "ninety days" beside "three months", "two
    weeks" beside "14 days" or "half" beside "50%" are the same answer, and the learner who
-   picks one is right. A fill that does this is sent back. Take a wrong amount that is really
+   picks one is right. A fill, build or choose that does this with a length of time is sent
+   back. Take a wrong amount that is really
    different, such as one month beside three months.
    When they told you what they find hard about the topic, such as knowing the rule but
    finding it scary to act on, at least two moments practise exactly that, in a situation
