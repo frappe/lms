@@ -142,6 +142,8 @@ import { ref, inject, onMounted, onUnmounted } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { submitResource } from '@/utils/resource'
+import { useRealtimeEvent } from '@/data'
+import { subscribeToDoc } from '@framework/ui/socket'
 
 const showTopics = defineModel('showTopics')
 const newReply = ref('')
@@ -177,9 +179,15 @@ const onReplyChange = (data) => {
 	if (data?.topic === props.topic.name) replies.reload()
 }
 
+useRealtimeEvent('lms_discussion_reply', onReplyChange)
+const leaveTopicRoom = subscribeToDoc(
+	socket,
+	'Discussion Topic',
+	props.topic.name
+)
+onUnmounted(leaveTopicRoom)
+
 onMounted(() => {
-	socket.emit('doc_subscribe', 'Discussion Topic', props.topic.name)
-	socket.on('lms_discussion_reply', onReplyChange)
 	fetchMentionUsers()
 })
 
@@ -272,9 +280,4 @@ const deleteReply = (reply) => {
 			console.error(err)
 		})
 }
-
-onUnmounted(() => {
-	socket.off('lms_discussion_reply', onReplyChange)
-	socket.emit('doc_unsubscribe', 'Discussion Topic', props.topic.name)
-})
 </script>

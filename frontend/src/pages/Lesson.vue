@@ -553,6 +553,7 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
+import type { Socket } from 'socket.io-client'
 import {
 	getEditorTools,
 	enablePlyr,
@@ -576,6 +577,7 @@ import CertificationLinks from '@/components/CertificationLinks.vue'
 import CourseOutline from '@/components/CourseOutline.vue'
 import { useFoldablePanel } from '@/composables/useFoldablePanel'
 import { useFlowChanges } from '@/composables/useFlowChanges'
+import { useRealtimeEvent } from '@/data'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
@@ -619,11 +621,6 @@ interface LessonProgressEvent {
 	course: string
 	lesson: string
 	progress: number
-}
-
-interface LessonSocket {
-	on: (event: string, handler: (data: LessonProgressEvent) => void) => void
-	off: (event: string, handler: (data: LessonProgressEvent) => void) => void
 }
 
 interface LessonPayload {
@@ -691,7 +688,7 @@ const studentMode = computed<StudentViewMode>({
 // Shadows every user.data read below and in every child, so the page renders
 // exactly what a student sees.
 const user = mockedUser
-const socket = inject<LessonSocket>('$socket')!
+const socket = inject<Socket>('$socket')!
 const allowDiscussions = ref(false)
 // The learners of this course and the people who run it, as can_participate
 // allows: previewing a lesson is not joining its community. Shared by the
@@ -755,7 +752,6 @@ onMounted(() => {
 		collapsedByLesson = true
 	}
 	document.addEventListener('fullscreenchange', attachFullscreenEvent)
-	socket.on('update_lesson_progress', onLessonProgress)
 	// The page follows results, not the sidebar: on a phone the sidebar's sheet is closed.
 	stopFollowingResults = endSteps.followResults(
 		socket,
@@ -790,6 +786,7 @@ const onLessonProgress = (data: LessonProgressEvent): void => {
 	// Skip the ones the progress resource already reloaded for.
 	if (data.lesson !== completedLesson.value) outline.reload()
 }
+useRealtimeEvent('update_lesson_progress', onLessonProgress)
 
 const attachFullscreenEvent = () => {
 	if (document.fullscreenElement) {
@@ -805,9 +802,6 @@ const attachFullscreenEvent = () => {
 
 onBeforeUnmount(() => {
 	document.removeEventListener('fullscreenchange', attachFullscreenEvent)
-	// Without this the handler outlives the page, and every revisit adds another
-	// one — so a single progress event fires one outline reload per past visit.
-	socket.off('update_lesson_progress', onLessonProgress)
 	stopFollowingResults?.()
 	stopListeningForMarkedLessons?.()
 	if (collapsedByLesson) sidebarStore.isSidebarCollapsed = false
