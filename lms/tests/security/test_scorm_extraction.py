@@ -92,13 +92,33 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 			"nested_slip": "a/../../evil.html",
 			"absolute": "/tmp/evil.html",
 			"drive_letter": "C:/evil.html",
-			"backslash": "..\\..\\evil.html",
+			"windows_slip": "..\\..\\evil.html",
+			"windows_nested_slip": "player\\..\\..\\evil.html",
+			"windows_drive": "C:\\evil.html",
 			"dot_segment": "a/./b.html",
 		}.items():
 			with self.subTest(case=case):
 				self._assert_failed(
 					make_package_zip(extra=[(name, "<script>pwn</script>")]), "Invalid file path"
 				)
+
+	def test_a_windows_made_package_extracts_into_folders(self):
+		"""Windows zip tools write "\\" between folders (GH 1198); assets must land where the
+		package's pages ask for them."""
+		manifest = MANIFEST_12.format(href="player/index.html")
+		doc = self._process(
+			make_zip(
+				[
+					("imsmanifest.xml", manifest),
+					("player\\index.html", "<script src=assets/app.js></script>"),
+					("player\\assets\\app.js", "1"),
+				]
+			)
+		)
+		folder = storage.get_package_dir(doc.name)
+		self.assertEqual(doc.status, "Ready", doc.error)
+		self.assertEqual(doc.launch_path, "player/index.html")
+		self.assertTrue(os.path.isfile(os.path.join(folder, "player", "assets", "app.js")))
 
 	def test_symlinks_and_device_files_are_refused(self):
 		fifo = zipfile.ZipInfo("pipe")

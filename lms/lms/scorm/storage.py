@@ -97,8 +97,8 @@ def check_archive(archive: zipfile.ZipFile) -> list[tuple[str, zipfile.ZipInfo]]
 
 
 def get_member_name(info: zipfile.ZipInfo) -> str | None:
-	"""The member's path as NFC UTF-8, or None for macOS metadata. Anything that could
-	leave the folder or mean something else on another system is refused."""
+	"""The member's path as NFC UTF-8 with "/" separators, or None for macOS metadata.
+	Anything that could leave the folder is refused."""
 	name = info.filename
 	if not info.flag_bits & UTF8_FLAG:
 		# zipfile decoded it as cp437; most tools without the flag wrote UTF-8 anyway.
@@ -106,11 +106,11 @@ def get_member_name(info: zipfile.ZipInfo) -> str | None:
 			name = name.encode("cp437").decode("utf-8")
 		except UnicodeError:
 			pass
-	name = unicodedata.normalize("NFC", name)
+	# Windows tools write "\\" between folders; the checks below then apply to the real path.
+	name = unicodedata.normalize("NFC", name).replace("\\", "/")
 	parts = name.removesuffix("/").split("/")
 	if (
-		"\\" in name
-		or "\0" in name
+		"\0" in name
 		or name.startswith("/")
 		or DRIVE_LETTER.match(name)
 		or any(part in ("", ".", "..") for part in parts)
