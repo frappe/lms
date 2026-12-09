@@ -148,6 +148,10 @@ export function useFlowChat(
 	let sending = false
 	let lastEventAt = 0
 	let watchdog: ReturnType<typeof setInterval> | null = null
+	// What the learner just sent, shown at once. The server's copy of it comes back a moment
+	// later, sometimes seconds, and until then the chat looked as if nothing was sent.
+	const justSent = ref<string | null>(null)
+	let justSentAt = 0
 
 	// What the server said to each tool call. A moment shows only once the server took it:
 	// one refused, because the learner has not agreed to exercises yet, never appears.
@@ -240,6 +244,16 @@ export function useFlowChat(
 				}
 			}
 		}
+		if (justSent.value !== null && !hidden(justSent.value))
+			out.push({
+				key: 'sending',
+				role: 'user',
+				text: justSent.value,
+				tools: [],
+				moments: [],
+				turn: turn + 1,
+				ts: justSentAt,
+			})
 		return out.filter(
 			(message) =>
 				message.text || message.moments.length || message.role === 'user',
@@ -288,6 +302,8 @@ export function useFlowChat(
 			if (row.seq <= cursor) return
 			cursor = row.seq
 			rows.value.push(row)
+			// The server's copy has arrived: it takes the place of the one shown meanwhile.
+			if (row.type === 'user_message') justSent.value = null
 		}
 		switch (row.type) {
 			case 'run_started':
@@ -379,6 +395,7 @@ export function useFlowChat(
 	const start = async (name: string | null | undefined) => {
 		unsubscribe()
 		rows.value = []
+		justSent.value = null
 		partial.value = ''
 		cursor = 0
 		running.value = false
@@ -421,11 +438,16 @@ export function useFlowChat(
 		running.value = true
 		error.value = null
 		sending = true
+		justSentAt = Date.now() / 1000
+		justSent.value = text
 		try {
 			await call(runMethod, { session: session.value, message: text })
 			sending = false
 			await load()
 		} catch (err) {
+			// Refused by the server: it was never sent. A failed read after it was taken is not
+			// that, and the message stays until the server's copy comes.
+			if (sending) justSent.value = null
 			running.value = false
 			error.value = (err as Error)?.message ?? String(err)
 		} finally {
