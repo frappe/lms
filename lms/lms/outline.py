@@ -204,7 +204,7 @@ def upsert_chapter(
 		replaced = chapter.get("scorm") if scorm != chapter.get("scorm") else None
 		chapter.scorm = scorm
 	chapter.save()
-	package.supersede(replaced, chapter.scorm)
+	package.supersede(replaced, chapter.name, chapter.scorm)
 
 	if not name:
 		# Link the new chapter into the outline here (was client-side frappe.client.insert in ChapterModal.vue, which didn't reliably persist on CI); keeps the Chapter Reference atomic with the chapter.

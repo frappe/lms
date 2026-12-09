@@ -210,6 +210,15 @@ class TestScormUploads(ScormChapterTestBase):
 		self.assertEqual(renamed.scorm, chapter.scorm)
 		self.enqueue.assert_not_called()
 
+	def test_a_re_upload_leaves_a_package_another_chapter_plays(self):
+		chapter = self._upsert("Shared")
+		other = self._upsert("Sharer")
+		frappe.db.set_value("Course Chapter", other.name, "scorm", chapter.scorm)
+		frappe.set_user(self.creator.name)
+		replacement = self._make_file(make_package_zip("start.html"), "v2.zip")
+		self._upsert("Shared", replacement, name=chapter.name)
+		self.assertNotEqual(frappe.db.get_value("LMS SCORM Package", chapter.scorm, "status"), "Superseded")
+
 	def test_a_re_upload_keeps_the_old_package_for_a_day_then_removes_it(self):
 		"""Tabs already playing the old package keep working until the daily cleanup."""
 		chapter = self._upsert("Replace")

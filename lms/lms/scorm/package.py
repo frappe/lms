@@ -213,18 +213,22 @@ def child_text(element: Element | None, name: str, deep: bool = False) -> str | 
 	return (found.text or "").strip() or None
 
 
+def is_linked_elsewhere(package: str, chapter: str) -> bool:
+	return bool(frappe.db.exists("Course Chapter", {"scorm": package, "name": ["!=", chapter]}))
+
+
 def release(package: str | None, chapter: str) -> None:
 	"""Drop `package` and, after commit, its folder, unless a chapter other than `chapter` links it."""
-	if not package or frappe.db.exists("Course Chapter", {"scorm": package, "name": ["!=", chapter]}):
+	if not package or is_linked_elsewhere(package, chapter):
 		return
 	frappe.db.delete(DOCTYPE, package)
 	storage.remove_after_commit(package)
 
 
-def supersede(package: str | None, replaced_by: str) -> None:
-	"""Keep a replaced package for SUPERSEDED_HOURS, so player tabs already open on it keep
-	working; remove_superseded deletes it after that."""
-	if package:
+def supersede(package: str | None, chapter: str, replaced_by: str) -> None:
+	"""Keep a package `chapter` replaced for SUPERSEDED_HOURS, so player tabs already open on it
+	keep working; remove_superseded deletes it after that. One another chapter links stays as is."""
+	if package and not is_linked_elsewhere(package, chapter):
 		frappe.db.set_value(DOCTYPE, package, {"status": "Superseded", "replaced_by": replaced_by})
 
 
