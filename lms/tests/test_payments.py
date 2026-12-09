@@ -1,0 +1,310 @@
+from unittest.mock import patch
+
+import frappe
+import frappe.client
+from frappe.utils import set_request
+
+from lms.lms import payments as payments_module
+from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
+from lms.lms.payments import Checkout, apply_coupon
+from lms.lms.roles import Role
+from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import update_payment_record
+from lms.tests.fixtures.gateway import record_gateway_request
+from lms.tests.fixtures.razorpay import mock_razorpay
+
+PRICE = 500
+BILLING = {
+	"billing_name": "Buyer",
+	"address_line1": "1 Test Street",
+	"city": "Mumbai",
+	"country": "India",
+	"source": "Website",
+	"member_consent": 1,
+}
+
+
+class FakeController:
+	"""The payments app's gateway controller: it makes the order and the checkout page."""
+
+	def __init__(self):
+		self.orders, self.payment_urls = [], []
+
+	def get_payment_url(self, **kwargs):
+		self.payment_urls.append(kwargs)
+		self.orders.append({"receipt": kwargs.get("receipt"), "amount": kwargs["amount"]})
+		return "https://example.test/checkout"
+
+
+class PaymentTestCase(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.instructor = cls._user("Instructor", Role.INSTRUCTOR)
+		cls.buyer = cls._user("Buyer")
+		cls.other = cls._user("Other Buyer")
+		cls.course = cls._course_with_lessons(
+			cls.instructor, paid_course=1, course_price=PRICE, currency="INR"
+		).name
+		# nosemgrep: lms-exists-then-insert - test fixture; a duplicate fails on the primary key
+		if not frappe.db.exists("LMS Source", "Website"):
+			frappe.get_doc({"doctype": "LMS Source", "source": "Website"}).insert()
+
+	def setUp(self):
+		super().setUp()
+		self.controller = FakeController()
+		patcher = patch.object(payments_module, "get_controller", return_value=self.controller)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		self.razorpay = self.enter(mock_razorpay())
+
+	def enter(self, context):
+		value = context.__enter__()
+		self.addCleanup(context.__exit__, None, None, None)
+		return value
+
+	def payment(self, member=None, amount=PRICE, currency="INR", **values):
+		payment = frappe.new_doc("LMS Payment")
+		payment.update(
+			{
+				"member": member or self.buyer,
+				"billing_name": "Buyer",
+				"amount": amount,
+				"currency": currency,
+				"payment_for_document_type": "LMS Course",
+				"payment_for_document": self.course,
+				**values,
+			}
+		)
+		payment.flags.ignore_mandatory = True
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+		return payment.insert(ignore_permissions=True)
+
+	def callback(self, payment, **data):
+		frappe.flags.data = {
+			"payment": payment.name,
+			"payment_gateway": "Razorpay",
+			"razorpay_payment_id": "pay_x",
+			**data,
+		}
+		try:
+			update_payment_record("LMS Course", self.course)
+		finally:
+			frappe.flags.data = None
+
+	def paid(self, payment):
+		return frappe.db.get_value("LMS Payment", payment.name, "payment_received")
+
+	def enrolled(self, member=None):
+		return bool(
+			frappe.db.exists("LMS Enrollment", {"course": self.course, "member": member or self.buyer})
+		)
+
+
+class TestCheckout(PaymentTestCase):
+	def setUp(self):
+		super().setUp()
+		frappe.db.set_single_value("LMS Settings", "payment_gateway", "Razorpay")
+
+	def buy(self, country="India", located_in=None):
+		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
+		frappe.set_user(self.buyer)
+		with patch("lms.lms.payments.get_country_code", return_value=located_in):
+			checkout("course", self.course, {**BILLING, "country": country})
+		frappe.set_user("Administrator")
+		return frappe.get_last_doc("LMS Payment", filters={"member": self.buyer})
+
+	def test_the_gateway_makes_the_order_with_the_payment_as_its_receipt(self):
+		"""The callback accepts a gateway payment only for the order of the LMS Payment credited."""
+		payment = self.buy()
+		self.assertEqual(len(self.controller.payment_urls), 1)
+		self.assertIsNone(self.controller.payment_urls[0].get("order_id"))
+		self.assertEqual(
+			frappe.db.get_value("LMS Payment", payment.name, "payment_for_document"), self.course
+		)
+
+	def test_gst_follows_the_billing_country_or_where_the_buyer_is(self):
+		"""D1-6: the price and GST followed a country the learner typed."""
+		for country, located_in, charged in (
+			("India", None, 590),
+			("Nepal", None, 500),
+			("Nepal", "India", 590),
+		):
+			with self.subTest(country=country, located_in=located_in):
+				self.controller.payment_urls.clear()
+				payment = self.buy(country, located_in)
+				self.assertEqual(self.controller.payment_urls[0]["amount"], charged)
+				self.assertEqual(payment.amount_with_gst or PRICE, charged)
+
+	def test_checkout_refuses_what_is_not_for_sale(self):
+		"""D1-7: unpublished, started or sold-out items, and the wrong purchase kind."""
+		frappe.set_user(self.buyer)
+		self.assertRaises(frappe.ValidationError, Checkout("certificate", self.course).check_for_sale)
+		frappe.db.set_value("LMS Course", self.course, "published", 0)
+		with self.assertRaisesRegex(frappe.ValidationError, "not for sale"):
+			get_order_summary("course", self.course)
+		with self.assertRaises(frappe.ValidationError):
+			checkout("course", self.course, {**BILLING, "country": None})
+		self.assertEqual(self.controller.payment_urls, [])
+
+	def test_checkout_is_rate_limited_so_coupons_cannot_be_guessed(self):
+		"""D1-15: the order summary and checkout were a coupon-code oracle."""
+		set_request(method="POST", path="/api/method/lms.lms.doctype.lms_payment.lms_payment.checkout")
+		self.addCleanup(delattr, frappe.local, "request")
+		frappe.local.request_ip = f"10.1.0.{frappe.generate_hash(length=4)}"
+		frappe.set_user(self.buyer)
+		for _attempt in range(120):
+			with self.assertRaises(frappe.ValidationError):
+				checkout("no-such-kind", "x", {})
+		with self.assertRaises(frappe.RateLimitExceededError):
+			checkout("no-such-kind", "x", {})
+
+
+class TestPaymentCallback(PaymentTestCase):
+	def test_a_matching_gateway_payment_enrolls_the_member_who_paid(self):
+		payment = self.payment()
+		self.razorpay.add_payment("pay_x", receipt=payment.name, amount=PRICE * 100)
+		frappe.set_user("Guest")
+		self.callback(payment, order_id="order_forged")
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 1)
+		self.assertTrue(self.enrolled())
+		self.assertFalse(self.enrolled("Guest"))
+		self.assertEqual(frappe.db.get_value("LMS Payment", payment.name, "order_id"), "order_pay_x")
+
+	def test_a_gateway_payment_that_does_not_match_is_refused(self):
+		for case, receipt_of_other, gateway in (
+			("another checkout", True, {}),
+			("lower amount", False, {"amount": 10 * 100}),
+			("other currency", False, {"currency": "USD"}),
+			("not captured", False, {"status": "failed"}),
+		):
+			with self.subTest(case=case):
+				payment, other = self.payment(), self.payment(amount=10)
+				gateway_id = f"pay_{frappe.generate_hash(length=6)}"
+				receipt = other.name if receipt_of_other else payment.name
+				self.razorpay.add_payment(gateway_id, receipt=receipt, **{"amount": PRICE * 100, **gateway})
+				self.callback(payment, razorpay_payment_id=gateway_id)
+				self.assertEqual(self.paid(payment), 0)
+		self.callback(self.payment(), razorpay_payment_id="pay_unknown")
+		self.assertFalse(self.enrolled())
+
+	def test_an_unreachable_gateway_is_checked_again_later(self):
+		payment = self.payment()
+
+		def unreachable(_payment_id):
+			from razorpay.errors import ServerError
+
+			raise ServerError("down")
+
+		self.razorpay.payment.fetch = unreachable
+		with patch("time.sleep"), patch("frappe.enqueue") as enqueue:
+			self.callback(payment)
+		self.assertEqual(self.paid(payment), 0)
+		self.assertEqual(enqueue.call_args.args, ("lms.lms.utils.recheck_payment",))
+
+	def test_without_a_gateway_lookup_only_the_payments_own_member_completes_it(self):
+		payment = self.payment(member=self.other)
+		frappe.set_user(self.buyer)
+		self.callback(payment, payment_gateway="PayPal", razorpay_payment_id=None)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 0)
+
+	def test_a_checkout_page_charge_must_cover_the_price(self):
+		"""The page posts the amount the gateway charges, so a buyer could pay a fraction."""
+		for amount, paid in ((PRICE, 1), (1, 0), (f"{PRICE - 0.001:.3f}", 0)):
+			with self.subTest(amount=amount):
+				frappe.set_user(self.buyer)
+				payment = self.payment()
+				record_gateway_request(payment, amount=amount)
+				self.callback(
+					payment, payment_gateway="Stripe", razorpay_payment_id=None, stripe_token_id="tok"
+				)
+				frappe.set_user("Administrator")
+				self.assertEqual(self.paid(payment), paid)
+
+
+class TestCoupons(PaymentTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.other_instructor = cls._user("Other Instructor", Role.INSTRUCTOR)
+
+	def coupon(self, **values):
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+		return frappe.get_doc(
+			{
+				"doctype": "LMS Coupon",
+				"code": f"C{frappe.generate_hash(length=8)}".upper(),
+				"discount_type": "Percentage",
+				"percentage_discount": 10,
+				"enabled": 1,
+				"applicable_items": [{"reference_doctype": "LMS Course", "reference_name": self.course}],
+				**values,
+			}
+		).insert(ignore_permissions=True)
+
+	def redemptions(self, coupon):
+		return frappe.db.get_value("LMS Coupon", coupon.name, "redemption_count")
+
+	def test_a_discount_stays_between_nothing_and_the_price(self):
+		for values in (
+			{"discount_type": "Fixed Amount", "fixed_amount_discount": -200},
+			{"percentage_discount": 150},
+		):
+			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
+				self.coupon(**values)
+		coupon = self.coupon(discount_type="Fixed Amount", fixed_amount_discount=1500)
+		self.assertEqual(
+			apply_coupon("LMS Course", self.course, coupon.code, PRICE, "INR", "INR")[:2], (PRICE, 0)
+		)
+
+	def test_a_free_checkout_enrolls_and_counts_one_redemption_however_often_it_is_sent(self):
+		coupon = self.coupon(percentage_discount=100)
+		frappe.set_user(self.buyer)
+		for _ in range(3):
+			checkout("course", self.course, BILLING, coupon=coupon.code)
+		frappe.set_user("Administrator")
+		self.assertTrue(self.enrolled())
+		self.assertEqual(self.redemptions(coupon), 1)
+		self.assertEqual(frappe.db.count("LMS Payment", {"coupon": coupon.name}), 1)
+
+	def test_a_free_redemption_past_the_usage_limit_is_refused(self):
+		coupon = self.coupon(percentage_discount=100, usage_limit=1)
+		frappe.db.set_value("LMS Coupon", coupon.name, "redemption_count", 1)
+		frappe.set_user(self.buyer)
+		with self.assertRaises(frappe.ValidationError):
+			checkout("course", self.course, BILLING, coupon=coupon.code)
+		self.assertFalse(self.enrolled())
+
+	def test_a_replayed_callback_credits_one_payment_and_one_redemption(self):
+		coupon = self.coupon()
+		paid = self.payment(coupon=coupon.name, amount=450)
+		self.razorpay.add_payment("pay_first", receipt=paid.name, amount=450 * 100)
+		self.callback(paid, razorpay_payment_id="pay_first")
+		open_checkout = self.payment(coupon=coupon.name, amount=450)
+		self.callback(open_checkout, razorpay_payment_id="pay_first")
+		self.assertEqual((self.paid(paid), self.paid(open_checkout)), (1, 0))
+		self.assertEqual(self.redemptions(coupon), 1)
+
+	def test_coupons_belong_to_the_authors_of_what_they_discount(self):
+		coupon = self.coupon()
+		for user in (self.other_instructor, self.buyer, "Guest"):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				with self.assertRaises(frappe.PermissionError):
+					frappe.client.get("LMS Coupon", coupon.name)
+				with self.assertRaises(frappe.PermissionError):
+					frappe.client.insert(
+						{
+							"doctype": "LMS Coupon",
+							"code": f"M{frappe.generate_hash(length=6)}".upper(),
+							"discount_type": "Percentage",
+							"percentage_discount": 90,
+							"applicable_items": [
+								{"reference_doctype": "LMS Course", "reference_name": self.course}
+							],
+						}
+					)
+		frappe.set_user(self.instructor)
+		self.assertEqual(frappe.client.get("LMS Coupon", coupon.name)["name"], coupon.name)
