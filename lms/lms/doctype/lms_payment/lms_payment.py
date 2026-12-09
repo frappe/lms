@@ -107,6 +107,7 @@ def get_order_summary(
 
 
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60 * 60)
 def checkout(kind: Kind, name: str, address: dict, coupon: str | None = None) -> str:
 	"""Buy a course, batch or certificate as the caller: the gateway URL, or where to go when nothing is due."""
 	return Checkout(kind, name).start(address, coupon)

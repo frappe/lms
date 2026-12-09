@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import set_request
 
 from lms.lms import payments as payments_module
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
@@ -238,6 +239,25 @@ class TestPaymentLink(BaseTestUtils):
 		self.assertEqual(len(self.controller.integration_requests), 2)
 		self.assertNotIn("order_id", self.controller.integration_requests[0])
 		self.assertEqual(self.controller.integration_requests[-1]["order_id"], "order_TEST123")
+
+
+class TestCheckoutRateLimit(BaseTestUtils):
+	def test_checkout_is_rate_limited_so_coupons_cannot_be_guessed(self):
+		buyer = self._create_user(
+			f"rl-buyer-{frappe.generate_hash(length=6)}@example.com", "Rate", "Limited", ["LMS Student"]
+		)
+		set_request(method="POST", path="/api/method/lms.lms.doctype.lms_payment.lms_payment.checkout")
+		frappe.local.request_ip = f"10.1.0.{frappe.generate_hash(length=4)}"
+		frappe.set_user(buyer.name)
+		try:
+			for _attempt in range(120):
+				with self.assertRaises(frappe.ValidationError):
+					checkout("no-such-kind", "x", {})
+			with self.assertRaises(frappe.RateLimitExceededError):
+				checkout("no-such-kind", "x", {})
+		finally:
+			frappe.set_user("Administrator")
+			del frappe.local.request
 
 
 class TestPaymentsModuleShape(unittest.TestCase):
