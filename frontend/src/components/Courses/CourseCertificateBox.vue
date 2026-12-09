@@ -74,6 +74,7 @@ const {
 	setCertificate,
 	setPaidCertificate,
 	isCertificateLocked,
+	isModerator,
 } = useCourseOffer()
 
 const kind = computed<Kind>(() => certificateOffer(resource.doc) ?? 'none')
@@ -91,11 +92,11 @@ const labels: Record<Kind, string> = {
 	paid: __('Paid'),
 }
 
-// A paid course already charges, so its certificate can only be free.
+// A paid course already charges, so its certificate can only be free; only a Moderator prices one.
 const options = computed(() => {
-	const kinds: Kind[] = resource.doc?.paid_course
-		? ['none', 'free']
-		: ['none', 'free', 'paid']
+	const canPrice =
+		!resource.doc?.paid_course && (isModerator.value || kind.value === 'paid')
+	const kinds: Kind[] = canPrice ? ['none', 'free', 'paid'] : ['none', 'free']
 	return kinds.map((value) => ({ label: labels[value], value }))
 })
 

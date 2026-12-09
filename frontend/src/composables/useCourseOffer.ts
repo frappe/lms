@@ -41,6 +41,7 @@ export function useCourseOffer() {
 	const { resource, evaluator, markDirty, isMissing } = injectCourseForm()!
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
 	const user = inject<SessionUser>('$user')
+	const isModerator = computed(() => Boolean(user?.data?.is_moderator))
 	// Switching a stored paid certificate changes what is sold, so only a Moderator may.
 	const isCertificateLocked = computed(
 		() =>
@@ -101,5 +102,6 @@ export function useCourseOffer() {
 		setCertificate,
 		setPaidCertificate,
 		isCertificateLocked,
+		isModerator,
 	}
 }

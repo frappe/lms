@@ -42,6 +42,11 @@ function setUp(stored: Partial<LMSCourse>, isModerator: boolean) {
 const PAID = { enable_certification: 1, paid_certificate: 1 } as const
 
 describe('useCourseOffer certificate lock', () => {
+	it('tells the certificate box who may price a certificate', () => {
+		expect(setUp({}, false).offer.isModerator.value).toBe(false)
+		expect(setUp({}, true).offer.isModerator.value).toBe(true)
+	})
+
 	it('keeps a paid certificate on for an instructor', () => {
 		const { offer, doc } = setUp(PAID, false)
 		expect(offer.isCertificateLocked.value).toBe(true)
