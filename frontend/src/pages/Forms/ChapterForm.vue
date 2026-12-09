@@ -66,7 +66,7 @@
 								<span
 									v-if="scormStatus === 'Processing'"
 									data-testid="scorm-status"
-									class="text-sm text-ink-gray-5 mt-1"
+									class="text-sm text-ink-gray-6 mt-1"
 								>
 									{{ __('Processing… The chapter plays once this is done.') }}
 								</span>
