@@ -198,3 +198,19 @@ class TestCourseLaunchEmail(BaseTestUtils):
 			call.kwargs["recipients"]: call.kwargs["args"]["first_name"] for call in sendmail.call_args_list
 		}
 		self.assertEqual(greetings, {self.waiting.name: "Wes", second.name: "Sam"})
+
+
+class TestPublishedCourseEmail(BaseTestUtils):
+	def test_the_published_course_email_goes_to_instructor_addresses(self):
+		# The instructor rows themselves were passed as recipients, so the send failed.
+		from lms.lms.doctype.lms_course.lms_course import send_email_notification_for_published_courses
+
+		hash = frappe.generate_hash(length=6)
+		instructor = self._create_user(f"published-{hash}@example.com", "Pia", "Instr", ["Course Creator"])
+		course = self._create_course(title=f"Published Course {hash}", instructor=instructor.email)
+
+		with patch("frappe.sendmail") as sendmail:
+			send_email_notification_for_published_courses([course])
+
+		self.assertEqual(sendmail.call_args.kwargs["recipients"], [instructor.name])
+		self.assertEqual(frappe.db.get_value("LMS Course", course.name, "notification_sent"), 1)

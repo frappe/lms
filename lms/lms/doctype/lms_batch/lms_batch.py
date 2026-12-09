@@ -365,7 +365,7 @@ def send_email_notification_for_published_batch(batch):
 	}
 
 	frappe.sendmail(
-		recipients=instructors,
+		recipients=[instructor.name for instructor in instructors],
 		bcc=students,
 		subject=subject,
 		template=template,

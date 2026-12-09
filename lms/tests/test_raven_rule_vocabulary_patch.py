@@ -1,8 +1,7 @@
 import json
 
 import frappe
-from frappe.tests import UnitTestCase
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from lms.patches.v2_0.migrate_raven_rule_vocabulary import execute, migrate_tree
 from lms.raven_provider import ProviderDataError, default_evaluator
@@ -197,7 +196,7 @@ class TestRavenRuleVocabularyMigration(UnitTestCase):
 				self.assertEqual(frappe.as_json(tree), once)
 
 
-class TestConvertedConditionsEvaluate(FrappeTestCase):
+class TestConvertedConditionsEvaluate(UnitTestCase):
 	"""The regression itself: a stored condition the provider refuses to evaluate.
 
 	Every one of these was savable on LMS v2.61-v2.62. On the current vocabulary
@@ -238,7 +237,7 @@ class TestConvertedConditionsEvaluate(FrappeTestCase):
 			default_evaluator({"rule_type": leaf["rule_type"], **leaf["config"]})
 
 
-class TestExecuteAgainstStoredMappings(FrappeTestCase):
+class TestExecuteAgainstStoredMappings(IntegrationTestCase):
 	"""The database half: `execute()` reading and writing `member_rules_json`.
 
 	Only runs where the doctype exists. It belongs to raven_integration, an

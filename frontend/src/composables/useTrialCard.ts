@@ -77,3 +77,9 @@ export function useTrialCard(): {
 
 	return { trial: visibleTrial }
 }
+
+/** True during a running trial. Feedback goes to Frappe through the framework, so telemetry can be off. */
+export function useCanSendTrialFeedback(): ComputedRef<boolean> {
+	const { trial } = useTrialCard()
+	return computed(() => !!trial.value && trial.value.state !== 'Ended')
+}

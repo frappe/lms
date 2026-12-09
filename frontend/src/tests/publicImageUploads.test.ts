@@ -304,6 +304,8 @@ const MANIFEST: Record<string, Privacy[]> = {
 	// Deliberately not readable by other users.
 	'components/Assignment.vue': ['private', 'private', 'private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
+	// A trial admin's screenshot for Frappe support travels inside the email.
+	'components/Modals/TrialFeedbackModal.vue': ['private'],
 	'pages/Forms/ChapterForm.vue': ['private'],
 	'components/Notes/Notes.vue': ['private'],
 	// A gateway's attachment keeps the privacy SettingsFields gave it before the
