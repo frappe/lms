@@ -156,5 +156,5 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 	def test_a_published_certificate_stays_public(self):
 		frappe.db.set_value("LMS Certificate", self.named_certificate, "published", 1)
 		self.assertEqual(
-			self.reaches(self.bystander, "LMS Certificate", self.named_certificate), (True, True)
+			self.reaches(self.bystander, "LMS Certificate", self.named_certificate), (True, False)
 		)

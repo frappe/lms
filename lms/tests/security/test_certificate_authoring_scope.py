@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""An LMS Instructor reads and prints every certificate; issuing, changing and
+"""An LMS Instructor reads and prints a published certificate by name; issuing, changing and
 deleting one is for the authors of its course or, for a batch certificate, of
 its batch. course, batch_name and member are set_only_once, so a save cannot re-home it."""
 
@@ -65,8 +65,9 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 	def test_every_course_creator_reads_and_prints_it(self):
 		for ptype in ("read", "select", "print"):
 			self.assertTrue(self._can(self.other_creator, ptype))
+		# Opened by name, never listed: the list would name every certified learner.
 		frappe.set_user(self.other_creator)
-		self.assertIn(self.certificate.name, frappe.get_list("LMS Certificate", pluck="name"))
+		self.assertNotIn(self.certificate.name, frappe.get_list("LMS Certificate", pluck="name"))
 
 	def test_only_the_courses_authors_change_it(self):
 		for ptype in ("write", "delete"):
