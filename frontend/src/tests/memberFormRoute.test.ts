@@ -284,7 +284,7 @@ describe('the member form route', () => {
 			lookup.data = {
 				name: MEMBER,
 				email: MEMBER,
-				roles: ['LMS Student', 'Course Creator'],
+				roles: ['LMS Student', 'LMS Instructor'],
 			}
 			await flushPromises()
 
@@ -293,7 +293,7 @@ describe('the member form route', () => {
 				'true'
 			)
 			expect(
-				switchNamed(wrapper, 'Course Creator').attributes('aria-checked')
+				switchNamed(wrapper, 'Instructor').attributes('aria-checked')
 			).toBe('true')
 			expect(switchNamed(wrapper, 'Moderator').attributes('aria-checked')).toBe(
 				'false'
@@ -368,7 +368,7 @@ describe('the member form route', () => {
 
 			expect(
 				rows.map((row) => row.get('[data-testid="switch-label"]').text())
-			).toEqual(['Student', 'Course Creator', 'Evaluator', 'Moderator'])
+			).toEqual(['Student', 'Instructor', 'Evaluator', 'Moderator'])
 			for (const row of rows) {
 				expect(row.findAll('[data-testid="switch-label"]')).toHaveLength(1)
 				expect(row.findAll('[role="switch"]')).toHaveLength(1)
@@ -379,7 +379,7 @@ describe('the member form route', () => {
 			const wrapper = await mountAdd()
 			for (const role of [
 				'Student',
-				'Course Creator',
+				'Instructor',
 				'Evaluator',
 				'Moderator',
 			])
@@ -399,7 +399,7 @@ describe('the member form route', () => {
 			expect(callMock.mock.calls.slice(1)).toEqual([
 				[
 					'lms.lms.user.set_member_roles',
-					{ member: MEMBER, roles: ['LMS Student', 'Batch Evaluator'] },
+					{ member: MEMBER, roles: ['LMS Student', 'LMS Evaluator'] },
 				],
 			])
 		})

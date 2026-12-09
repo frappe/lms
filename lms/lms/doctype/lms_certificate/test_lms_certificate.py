@@ -16,7 +16,7 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestLMSCertificate(BaseTestUtils):
-	"""The Batch Evaluator DocPerm grants CRUD on the whole doctype, so these pin
+	"""The LMS Evaluator DocPerm grants CRUD on the whole doctype, so these pin
 	one evaluator out of another batch's certificates and evaluations."""
 
 	@classmethod
@@ -26,10 +26,10 @@ class TestLMSCertificate(BaseTestUtils):
 		# user compares unequal to its own row and fakes a denial.
 		hash = frappe.generate_hash(length=6).lower()
 		cls.evaluator_a = cls._create_user(
-			f"cert-eval-a-{hash}@example.com", "Eval", "Ay", ["Batch Evaluator"]
+			f"cert-eval-a-{hash}@example.com", "Eval", "Ay", ["LMS Evaluator"]
 		).name
 		cls.evaluator_b = cls._create_user(
-			f"cert-eval-b-{hash}@example.com", "Eval", "Bee", ["Batch Evaluator"]
+			f"cert-eval-b-{hash}@example.com", "Eval", "Bee", ["LMS Evaluator"]
 		).name
 		cls.member_a = cls._create_user(
 			f"cert-member-a-{hash}@example.com", "Member", "Ay", ["LMS Student"]
@@ -38,7 +38,7 @@ class TestLMSCertificate(BaseTestUtils):
 			f"cert-member-b-{hash}@example.com", "Member", "Bee", ["LMS Student"]
 		).name
 		cls.instructor = cls._create_user(
-			f"cert-instructor-{hash}@example.com", "Cert", "Instructor", ["Course Creator"]
+			f"cert-instructor-{hash}@example.com", "Cert", "Instructor", ["LMS Instructor"]
 		).name
 		cls._create_evaluator(cls.evaluator_a)
 		cls._create_evaluator(cls.evaluator_b)
@@ -248,7 +248,7 @@ class TestLMSCertificate(BaseTestUtils):
 			f"cert-mod-{frappe.generate_hash(length=6).lower()}@example.com",
 			"Cert",
 			"Mod",
-			["Moderator", "Batch Evaluator"],
+			["Moderator", "LMS Evaluator"],
 		).name
 		frappe.set_user(moderator)
 		frappe.client.set_value("LMS Certificate", self.certificate_b.name, "published", 1)
@@ -364,7 +364,7 @@ class TestLMSCertificate(BaseTestUtils):
 			f"eval-mod-{frappe.generate_hash(length=6).lower()}@example.com",
 			"Eval",
 			"Mod",
-			["Moderator", "Batch Evaluator"],
+			["Moderator", "LMS Evaluator"],
 		).name
 
 		frappe.set_user(moderator)

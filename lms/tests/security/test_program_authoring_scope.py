@@ -38,9 +38,9 @@ class ProgramAuthoringActors(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"pas-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"pas-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.colleague = self._create_user(
-			f"pas-c-{self.hash}@example.com", "Bo", "Colleague", ["Course Creator"]
+			f"pas-c-{self.hash}@example.com", "Bo", "Colleague", ["LMS Instructor"]
 		)
 		self.moderator = self._create_user(f"pas-m-{self.hash}@example.com", "Di", "Moderator", ["Moderator"])
 		self.student = self._create_user(f"pas-s-{self.hash}@example.com", "Ed", "Student", [])
@@ -59,8 +59,8 @@ class ProgramAuthoringActors(BaseTestUtils):
 		gate, and every refusal below would then be measuring nothing.
 		"""
 		for user, role in (
-			(self.author, "Course Creator"),
-			(self.colleague, "Course Creator"),
+			(self.author, "LMS Instructor"),
+			(self.colleague, "LMS Instructor"),
 			(self.moderator, "Moderator"),
 		):
 			self.assertIn(role, frappe.get_roles(user.name), f"{user.name} does not hold {role}")
@@ -69,7 +69,7 @@ class ProgramAuthoringActors(BaseTestUtils):
 		self.assertNotIn("Moderator", colleague_roles)
 		self.assertNotIn("System Manager", colleague_roles)
 		student_roles = set(frappe.get_roles(self.student.name))
-		self.assertNotIn("Course Creator", student_roles)
+		self.assertNotIn("LMS Instructor", student_roles)
 		self.assertNotIn("Moderator", student_roles)
 
 	@contextmanager
@@ -162,7 +162,7 @@ class TestProgramAuthoringScope(ProgramAuthoringActors):
 		manager = self._create_user(
 			f"pas-sm-{self.hash}@example.com", "Sy", "Manager", ["System Manager"], user_type="System User"
 		)
-		self.assertFalse({"Moderator", "Course Creator"} & set(frappe.get_roles(manager.name)))
+		self.assertFalse({"Moderator", "LMS Instructor"} & set(frappe.get_roles(manager.name)))
 		for ptype in ("write", "delete"):
 			with self.subTest(ptype=ptype):
 				self.assertTrue(
@@ -170,7 +170,7 @@ class TestProgramAuthoringScope(ProgramAuthoringActors):
 				)
 
 	def test_another_course_creator_may_not_write_or_delete_a_program_they_did_not_make(self):
-		"""The finding: LMS Program's hook admitted the whole Course Creator role."""
+		"""The finding: LMS Program's hook admitted the whole LMS Instructor role."""
 		self._assert_write_and_delete_refused(self.program.name, self.colleague.name)
 
 	def test_another_course_creator_may_not_write_through_the_api_resource_path(self):
@@ -274,7 +274,7 @@ class TestProgramReadIsNotNarrowed(ProgramAuthoringActors):
 		self.assertFalse(can_read("LMS Program", unpublished.name, user=self.student.name))
 		self.assertTrue(
 			frappe.has_permission("LMS Program", "read", doc=unpublished.name, user=self.colleague.name),
-			"a non-author Course Creator lost the catalogue read this gate must not narrow",
+			"a non-author LMS Instructor lost the catalogue read this gate must not narrow",
 		)
 
 	def test_the_list_read_agrees_with_the_single_doc_read(self):
@@ -339,7 +339,7 @@ class TestProgramCompositionDidNotWiden(ProgramAuthoringActors):
 					lms_program.has_permission(
 						frappe.get_doc("LMS Program", self.program.name), ptype, self.colleague.name
 					),
-					f"a non-author Course Creator lost {ptype}, which this gate does not narrow",
+					f"a non-author LMS Instructor lost {ptype}, which this gate does not narrow",
 				)
 		self.assertTrue(
 			lms_program.has_permission(

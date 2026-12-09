@@ -10,7 +10,7 @@ from lms.www import certificate as certificate_page
 class TestCertificatePdfUrl(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		course = self._create_course(title="Certificate PDF Course")
 		student = self._create_user("cert-pdf@example.com", "Cert", "Pdf", ["LMS Student"])
 		self._create_enrollment(student.name, course.name)

@@ -494,7 +494,7 @@ class BaseTestUtils(IntegrationTestCase):
 		cls.student1 = cls._create_user("student1@example.com", "Ashley", "Smith", ["LMS Student"])
 		cls.student2 = cls._create_user("student2@example.com", "John", "Doe", ["LMS Student"])
 		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		cls.course = cls._create_course()
 		cls._setup_quiz()

@@ -63,7 +63,7 @@ def create_lms_roles():
 
 
 def create_course_creator_role():
-	create_lms_role(Role.COURSE_CREATOR)
+	create_lms_role(Role.INSTRUCTOR)
 
 
 def create_moderator_role():
@@ -148,7 +148,7 @@ def create_batch_source():
 
 
 def give_lms_roles_to_admin():
-	roles = ["Course Creator", "Moderator", "Batch Evaluator"]
+	roles = [Role.INSTRUCTOR, Role.MODERATOR, Role.EVALUATOR]
 	for role in roles:
 		if not frappe.db.exists("Has Role", {"parent": "Administrator", "role": role}):
 			doc = frappe.new_doc("Has Role")
@@ -163,7 +163,7 @@ def give_user_list_permission():
 	doctype = "User"
 	create_role(doctype, "Moderator", 0)
 	# Select resolves User links and pickers without opening anyone's profile.
-	for role in ["Course Creator", "Batch Evaluator"]:
+	for role in [Role.INSTRUCTOR, Role.EVALUATOR]:
 		create_role(doctype, role, 0, read=0)
 	create_role(doctype, "System Manager", 1, write=1)
 
@@ -177,7 +177,7 @@ def give_discussion_permission():
 			"Custom DocPerm",
 			{
 				"parent": doctype,
-				"role": ("in", (Role.STUDENT, Role.COURSE_CREATOR, Role.EVALUATOR, "Class Evaluator")),
+				"role": ("in", (Role.STUDENT, Role.INSTRUCTOR, Role.EVALUATOR, "Class Evaluator")),
 			},
 		)
 		for role in (Role.MODERATOR, Role.SYSTEM_MANAGER):
@@ -188,7 +188,7 @@ def give_discussion_permission():
 
 def give_event_permission():
 	doctype = "Event"
-	roles = ["Moderator", "Batch Evaluator"]
+	roles = [Role.MODERATOR, Role.EVALUATOR]
 	for role in roles:
 		permlevel = 0
 		create_role(doctype, role, permlevel, 1, 1)
@@ -213,7 +213,7 @@ def create_role(doctype, role, permlevel, write=0, create=0, read=1):
 
 
 def delete_lms_roles():
-	roles = ["Course Creator", "Moderator", "Batch Evaluator", "LMS Student"]
+	roles = [Role.INSTRUCTOR, Role.MODERATOR, Role.EVALUATOR, Role.STUDENT]
 	for role in roles:
 		if frappe.db.exists("Role", role):
 			frappe.db.delete("Has Role", {"role": role})

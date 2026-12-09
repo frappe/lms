@@ -103,7 +103,7 @@ class TestSyncLessonAssessments(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
 		self.author = self._create_user(
-			f"sync-author-{self.hash}@example.com", "Sync", "Author", ["Course Creator"]
+			f"sync-author-{self.hash}@example.com", "Sync", "Author", ["LMS Instructor"]
 		)
 		self.course = self._create_course(f"Sync course {self.hash}", self.author.email)
 		self.chapter = self._create_chapter(f"Sync chapter {self.hash}", self.course.name)

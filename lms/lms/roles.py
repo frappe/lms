@@ -34,16 +34,16 @@ class Role(StrEnum):
 	"""Roles LMS grants. System Manager is Frappe's, listed because LMS checks it."""
 
 	MODERATOR = "Moderator"
-	COURSE_CREATOR = "Course Creator"
-	EVALUATOR = "Batch Evaluator"
+	INSTRUCTOR = "LMS Instructor"
+	EVALUATOR = "LMS Evaluator"
 	STUDENT = "LMS Student"
 	SYSTEM_MANAGER = "System Manager"
 
 
-LMS_ROLES = (Role.MODERATOR, Role.COURSE_CREATOR, Role.EVALUATOR, Role.STUDENT)
+LMS_ROLES = (Role.MODERATOR, Role.INSTRUCTOR, Role.EVALUATOR, Role.STUDENT)
 # A System Manager holds every right a Moderator holds, as in DocPerms.
 MODERATOR_ROLES = (Role.MODERATOR, Role.SYSTEM_MANAGER)
-STAFF_ROLES = (*MODERATOR_ROLES, Role.COURSE_CREATOR, Role.EVALUATOR)
+STAFF_ROLES = (*MODERATOR_ROLES, Role.INSTRUCTOR, Role.EVALUATOR)
 
 
 class Member:
@@ -71,8 +71,8 @@ class Member:
 		return self.has_role(*MODERATOR_ROLES)
 
 	@property
-	def is_course_creator(self) -> bool:
-		return self.has_role(Role.COURSE_CREATOR)
+	def is_instructor(self) -> bool:
+		return self.has_role(Role.INSTRUCTOR)
 
 	@property
 	def is_evaluator(self) -> bool:
@@ -80,7 +80,7 @@ class Member:
 
 	@property
 	def is_staff(self) -> bool:
-		"""Holds a STAFF_ROLES role: Course Creator, Batch Evaluator, Moderator or System Manager."""
+		"""Holds a STAFF_ROLES role: LMS Instructor, LMS Evaluator, Moderator or System Manager."""
 		return self.has_role(*STAFF_ROLES)
 
 	@property

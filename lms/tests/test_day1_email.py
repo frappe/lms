@@ -151,7 +151,7 @@ class TestNextStep(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"day1-instructor@example.com", "Day", "One", ["Course Creator"], "System User"
+			"day1-instructor@example.com", "Day", "One", ["LMS Instructor"], "System User"
 		)
 
 	def email_for(self, *courses):

@@ -28,7 +28,7 @@ class TestLessonInstructorContentLeak(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"instr-{hash}@example.com", "Ada", "Instr", ["Course Creator", "Moderator"]
+			f"instr-{hash}@example.com", "Ada", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user(f"stud-{hash}@example.com", "Sam", "Student", ["LMS Student"])
 
@@ -70,7 +70,7 @@ class TestLessonInstructorContentLeak(BaseTestUtils):
 
 	def test_only_the_courses_authors_get_the_lesson_creation_details(self):
 		other = self._create_user(
-			f"other-instr-{frappe.generate_hash(length=6)}@example.com", "Ot", "Her", ["Course Creator"]
+			f"other-instr-{frappe.generate_hash(length=6)}@example.com", "Ot", "Her", ["LMS Instructor"]
 		).email
 		frappe.set_user(other)
 		with self.assertRaises(frappe.PermissionError):

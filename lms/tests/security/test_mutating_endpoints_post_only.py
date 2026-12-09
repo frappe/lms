@@ -272,7 +272,7 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"]
+			"frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"]
 		)
 
 	def _chapter_on_course(self):

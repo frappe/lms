@@ -31,9 +31,9 @@ class TestChapterAuthoringScope(BaseTestUtils):
 		# Narrowest users that satisfy each role: a Moderator that also carried
 		# System Manager would hide every gap these tests exist to find.
 		cls.moderator = cls._create_user(f"chs-mod-{hash}@example.com", "Mia", "Mod", ["Moderator"])
-		cls.author = cls._create_user(f"chs-author-{hash}@example.com", "Ana", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"chs-author-{hash}@example.com", "Ana", "Author", ["LMS Instructor"])
 		cls.outsider = cls._create_user(
-			f"chs-outsider-{hash}@example.com", "Otto", "Outsider", ["Course Creator"]
+			f"chs-outsider-{hash}@example.com", "Otto", "Outsider", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user(f"chs-student-{hash}@example.com", "Sam", "Student", ["LMS Student"])
 		cls.enrolled = cls._create_user(
@@ -323,7 +323,7 @@ class TestChapterAuthoringScope(BaseTestUtils):
 
 		_validate_mandatory only runs on a row still being saved, so a row already on
 		disk gets no second chance -- it is denied, like the orphan course above. An
-		unconditional deferral handed an unrelated Course Creator `write` on it.
+		unconditional deferral handed an unrelated LMS Instructor `write` on it.
 		"""
 		for label, user in self._actors():
 			if label == "moderator":

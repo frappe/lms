@@ -13,8 +13,8 @@ import { resetDoctypeMeta } from '@/data/useDoctypeMeta'
 const meta = {
 	name: 'LMS Question',
 	permissions: [
-		{ role: 'Course Creator', permlevel: 0, read: 1, create: 1 },
-		{ role: 'Batch Evaluator', permlevel: 1, read: 1, write: 1 },
+		{ role: 'LMS Instructor', permlevel: 0, read: 1, create: 1 },
+		{ role: 'LMS Evaluator', permlevel: 1, read: 1, write: 1 },
 	],
 }
 
@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('can', () => {
 	it('is false until both roles and meta have loaded', async () => {
 		expect(can('LMS Question', 'create')).toBe(false)
-		roles.value = ['Course Creator']
+		roles.value = ['LMS Instructor']
 		expect(can('LMS Question', 'create')).toBe(false)
 		await flushPromises()
 		releaseMeta()
@@ -53,7 +53,7 @@ describe('can', () => {
 	})
 
 	it('ignores rows of other roles and of higher permlevels', async () => {
-		roles.value = ['Batch Evaluator']
+		roles.value = ['LMS Evaluator']
 		can('LMS Question', 'write')
 		await flushPromises()
 		releaseMeta()

@@ -139,8 +139,8 @@ class TestStaffUserSearch(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.creator = cls._create_user_with_other_email("Cass", [Role.COURSE_CREATOR])
-		cls.colleague = cls._create_user_with_other_email("Quill", [Role.COURSE_CREATOR])
+		cls.creator = cls._create_user_with_other_email("Cass", [Role.INSTRUCTOR])
+		cls.colleague = cls._create_user_with_other_email("Quill", [Role.INSTRUCTOR])
 		cls.colleague.db_set("user_type", "System User")
 
 	def tearDown(self):

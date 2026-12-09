@@ -65,13 +65,13 @@ class TestAISearchSetup(BaseTestUtils):
 			self.assertEqual(connect._search_providers(None), ["openrouter", "grove"])
 
 	def test_a_course_creator_can_read_whether_ai_is_on(self):
-		creator = self._create_user("ai.creator@example.com", "AI", "Creator", ["Course Creator"])
+		creator = self._create_user("ai.creator@example.com", "AI", "Creator", ["LMS Instructor"])
 		frappe.set_user(creator.name)
 		with patch.object(setup, "chat_model", return_value="Claude Haiku 5.5"):
 			self.assertTrue(api.ai_status()["ready"])
 
 	def test_an_admin_who_teaches_nothing_sees_the_sites_courses(self):
-		author = self._create_user("site.author@example.com", "Site", "Author", ["Course Creator"])
+		author = self._create_user("site.author@example.com", "Site", "Author", ["LMS Instructor"])
 		admin = self._create_user("site.admin@example.com", "Site", "Admin", ["Moderator"])
 		course = self._create_course(title="Someone Else's Course", instructor=author.name)
 		frappe.set_user(admin.name)
@@ -130,7 +130,7 @@ class TestAISearchSetup(BaseTestUtils):
 
 	def test_authors_still_open_sessions_of_their_own(self):
 		setup.ensure_learner_access()
-		author = self._create_user("ai.author@example.com", "AI", "Author", ["Course Creator"])
+		author = self._create_user("ai.author@example.com", "AI", "Author", ["LMS Instructor"])
 		frappe.set_user(author.name)
 		self.assertTrue(frappe.has_permission("Flow Session", "create"))
 		self.assertTrue(frappe.has_permission("Flow Agent", "read"))

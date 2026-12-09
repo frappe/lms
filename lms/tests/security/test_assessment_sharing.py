@@ -19,9 +19,9 @@ class TestAssessmentSharing(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		frappe.set_user("Administrator")
-		cls.author = cls._create_user_with_other_email("Author", ["Course Creator"])
-		cls.colleague = cls._create_user_with_other_email("Colleague", ["Course Creator"])
-		cls.evaluator = cls._create_user_with_other_email("Evaluator", ["Batch Evaluator"])
+		cls.author = cls._create_user_with_other_email("Author", ["LMS Instructor"])
+		cls.colleague = cls._create_user_with_other_email("Colleague", ["LMS Instructor"])
+		cls.evaluator = cls._create_user_with_other_email("Evaluator", ["LMS Evaluator"])
 		cls.learner = cls._create_user_with_other_email("Learner", ["LMS Student"])
 		cls.moderator = cls._create_user_with_other_email("Moderator", ["Moderator"])
 
@@ -180,8 +180,8 @@ class TestAssessmentSharing(BaseTestUtils):
 		self.assertFalse(self.reads(self.colleague.name, "LMS Question", other.name))
 
 	def test_losing_the_staff_role_drops_the_share(self):
-		former = self._create_user_with_other_email("Former", ["Course Creator"])
+		former = self._create_user_with_other_email("Former", ["LMS Instructor"])
 		self.share([{"username": former.username, "access": "read"}])
-		former.remove_roles("Course Creator")
+		former.remove_roles("LMS Instructor")
 		self.assertFalse(frappe.db.exists("DocShare", {"share_name": self.quiz.name, "user": former.name}))
 		self.assertFalse(frappe.has_permission("LMS Quiz", "read", doc=self.quiz.name, user=former.name))

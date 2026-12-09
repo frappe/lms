@@ -32,7 +32,7 @@ def capture_queue_pushes():
 class TestBackgroundJobOrdering(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self._create_evaluator()
 		with capture_queue_pushes():
 			self.course = self._create_course(f"Ordering Course {frappe.generate_hash()}")

@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""Staff name each other by username. A Course Creator or Batch Evaluator never gets
+"""Staff name each other by username. An LMS Instructor or LMS Evaluator never gets
 another user's user ID, which is their email for users created before Frappe v17, from the
 staff picker, and sets instructors by username. REST reads of the instructor rows are
 in test_permission_matrix.test_instructor_rows_reach_only_moderators."""
@@ -16,16 +16,16 @@ from lms.lms.test_helpers import BaseTestUtils
 
 EVALUATOR_QUERY = "lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
 
-STAFF = ["Course Creator", "Batch Evaluator", "Moderator"]
+STAFF = ["LMS Instructor", "LMS Evaluator", "Moderator"]
 
 
 class TestStaffIdentityDisclosure(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.author = cls._create_user_with_other_email("Ada", ["Course Creator"])
-		cls.co_author = cls._create_user_with_other_email("Cora", ["Course Creator"])
-		cls.other_creator = cls._create_user_with_other_email("Otto", ["Course Creator"])
+		cls.author = cls._create_user_with_other_email("Ada", ["LMS Instructor"])
+		cls.co_author = cls._create_user_with_other_email("Cora", ["LMS Instructor"])
+		cls.other_creator = cls._create_user_with_other_email("Otto", ["LMS Instructor"])
 		cls.course = cls._create_course(
 			f"Staff Identity {frappe.generate_hash(length=6)}", instructor=cls.author.name
 		).name
@@ -37,7 +37,7 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 			f"Staff Identity {frappe.generate_hash(length=6)}", instructor=cls.author.name
 		).name
 		frappe.db.set_value("LMS Course", cls.other_course, "published", 1)
-		cls.evaluator = cls._create_user_with_other_email("Eve", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user_with_other_email("Eve", ["LMS Evaluator"])
 		cls._create_evaluator(cls.evaluator.name)
 
 	def identifiers(self, user) -> set[str]:

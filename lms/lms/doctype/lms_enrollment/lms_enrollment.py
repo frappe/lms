@@ -69,7 +69,7 @@ class LMSEnrollment(Document):
 
 	def managed_by_caller(self) -> bool:
 		"""A Moderator, a site administrator or an author of this course. A site-wide
-		role alone (Course Creator, Batch Evaluator) does not make someone staff of
+		role alone (LMS Instructor, LMS Evaluator) does not make someone staff of
 		every course, and neither does naming a batch: anyone may create one."""
 		from lms.lms.access.course import can_author_course
 

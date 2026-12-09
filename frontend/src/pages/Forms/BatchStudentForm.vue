@@ -44,7 +44,7 @@ const loadingBatch = computed(() => !batch.data && batch.loading)
 // converted form checks it and a read-only site cannot insert.
 //
 // UX gate, not an authorization boundary — validate_owner() on LMS Batch
-// Enrollment is, and it now also passes a tagged Course Creator via can_author_batch.
+// Enrollment is, and it now also passes a tagged LMS Instructor via can_author_batch.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
 	if (

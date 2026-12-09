@@ -47,7 +47,7 @@ from lms.lms.roles import get_user_by_email
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
-PRIVILEGED_ROLES = {"Moderator", "Course Creator", "Batch Evaluator", "System Manager"}
+PRIVILEGED_ROLES = {"Moderator", "LMS Instructor", "LMS Evaluator", "System Manager"}
 
 
 def get_lms_path():

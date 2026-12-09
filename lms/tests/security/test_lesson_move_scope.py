@@ -16,10 +16,10 @@ class TestLessonMoveScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		hash = frappe.generate_hash(length=6)
 		cls.author = cls._create_user(
-			f"lms-mv-author-{hash}@example.com", "Ana", "Author", ["Course Creator"]
+			f"lms-mv-author-{hash}@example.com", "Ana", "Author", ["LMS Instructor"]
 		)
 		cls.victim = cls._create_user(
-			f"lms-mv-victim-{hash}@example.com", "Vic", "Victim", ["Course Creator"]
+			f"lms-mv-victim-{hash}@example.com", "Vic", "Victim", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user(
 			f"lms-mv-student-{hash}@example.com", "Sam", "Student", ["LMS Student"]

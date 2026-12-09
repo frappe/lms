@@ -49,9 +49,9 @@ class TestAuthoredContentChildRows(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"acr-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"acr-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.colleague = self._create_user(
-			f"acr-c-{self.hash}@example.com", "Bo", "Colleague", ["Course Creator"]
+			f"acr-c-{self.hash}@example.com", "Bo", "Colleague", ["LMS Instructor"]
 		)
 		self._assert_the_actors_are_who_this_suite_needs()
 
@@ -68,7 +68,7 @@ class TestAuthoredContentChildRows(BaseTestUtils):
 		"""
 		for user in (self.author, self.colleague):
 			roles = set(frappe.get_roles(user.name))
-			self.assertIn("Course Creator", roles, f"{user.name} does not hold Course Creator")
+			self.assertIn("LMS Instructor", roles, f"{user.name} does not hold LMS Instructor")
 		bystander_roles = set(frappe.get_roles(self.colleague.name))
 		self.assertNotIn("Moderator", bystander_roles)
 		self.assertNotIn("System Manager", bystander_roles)

@@ -3,7 +3,7 @@
 
 """Course Lesson authoring is scoped to the authors of the lesson's course.
 
-The has_permission hook let any Course Creator author any lesson, so the document API
+The has_permission hook let any LMS Instructor author any lesson, so the document API
 inserted lessons into other instructors' courses that the per-course endpoints refuse.
 """
 
@@ -18,9 +18,9 @@ class TestLessonAuthoringScope(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"las-author-{hash}@example.com", "Ana", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"las-author-{hash}@example.com", "Ana", "Author", ["LMS Instructor"])
 		cls.outsider = cls._create_user(
-			f"las-outsider-{hash}@example.com", "Otto", "Outsider", ["Course Creator"]
+			f"las-outsider-{hash}@example.com", "Otto", "Outsider", ["LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"las-mod-{hash}@example.com", "Mia", "Mod", ["Moderator"])
 		cls._require_no_moderators(cls.author.name, cls.outsider.name)

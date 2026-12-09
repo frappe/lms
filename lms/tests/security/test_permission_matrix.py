@@ -212,7 +212,7 @@ ROWS: list[Row] = [
 	*grid(
 		"LMS Assignment Submission",
 		"write+status",
-		# Only a Batch Evaluator grades; the course's Course Creator manages submissions only.
+		# Only an LMS Evaluator grades; the course's LMS Instructor manages submissions only.
 		**(AUTHORED | {"guest": DENY, "enrolled": DENY, "instructor": DENY}),
 	),
 	*grid("LMS Programming Exercise Submission", "write+status", **AUTHORED),
@@ -375,9 +375,9 @@ class TestPermissionMatrix(BaseTestUtils):
 		roles = {
 			"enrolled": "LMS Student",
 			"outsider": "LMS Student",
-			"instructor": "Course Creator",
-			"other_creator": "Course Creator",
-			"evaluator": "Batch Evaluator",
+			"instructor": "LMS Instructor",
+			"other_creator": "LMS Instructor",
+			"evaluator": "LMS Evaluator",
 			"moderator": "Moderator",
 		}
 		cls.users = {"guest": "Guest"}
@@ -418,7 +418,7 @@ class TestPermissionMatrix(BaseTestUtils):
 	def _create_courses(cls):
 		cls.course = cls._course("A")
 		# Bookings need an evaluator with a schedule; not one of the actors.
-		cls.course_evaluator = cls._create_user_with_other_email("PM Evaluator", ["Batch Evaluator"]).name
+		cls.course_evaluator = cls._create_user_with_other_email("PM Evaluator", ["LMS Evaluator"]).name
 		cls._create_evaluator(cls.course_evaluator)
 		frappe.db.set_value("LMS Course", cls.course, "evaluator", cls.course_evaluator)
 		cls.paid_course = cls._course("Paid", paid_course=1, course_price=100, currency="INR")

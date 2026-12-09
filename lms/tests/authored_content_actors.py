@@ -61,12 +61,12 @@ class AuthoredContentChildRowActors(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")  # nosemgrep: frappe-setuser
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"acr-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"acr-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.bystander = self._create_user(
-			f"acr-b-{self.hash}@example.com", "Bo", "Bystander", ["Course Creator"]
+			f"acr-b-{self.hash}@example.com", "Bo", "Bystander", ["LMS Instructor"]
 		)
 		self.moderator = self._create_user(
-			f"acr-m-{self.hash}@example.com", "Mo", "Moderator", ["Course Creator", "Moderator"]
+			f"acr-m-{self.hash}@example.com", "Mo", "Moderator", ["LMS Instructor", "Moderator"]
 		)
 		self.site_manager = self._create_user(
 			f"acr-s-{self.hash}@example.com", "Sam", "Manager", ["System Manager"], user_type="System User"
@@ -84,7 +84,7 @@ class AuthoredContentChildRowActors(BaseTestUtils):
 		every refusal below would then be measuring nothing.
 		"""
 		for user in (self.author, self.bystander, self.moderator):
-			self.assertIn("Course Creator", frappe.get_roles(user.name))
+			self.assertIn("LMS Instructor", frappe.get_roles(user.name))
 		bystander_roles = set(frappe.get_roles(self.bystander.name))
 		self.assertNotIn("Moderator", bystander_roles)
 		self.assertNotIn("System Manager", bystander_roles)
@@ -236,7 +236,7 @@ class AuthoredContentChildRowActors(BaseTestUtils):
 
 	def _course_for_a_program(self):
 		"""A course for a program row to point at, made by the author through the
-		ordinary permission path -- a Course Creator holds create on LMS Course."""
+		ordinary permission path -- an LMS Instructor holds create on LMS Course."""
 		with self._acting_as(self.author.name):
 			course = frappe.get_doc(
 				{

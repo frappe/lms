@@ -24,7 +24,7 @@ class TestDiscussionTextSanitised(BaseTestUtils):
 		hash = frappe.generate_hash(length=6)
 		cls.moderator = cls._create_user(f"dts-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.instructor = cls._create_user(
-			f"dts-instr-{hash}@example.com", "In", "Str", ["Course Creator"]
+			f"dts-instr-{hash}@example.com", "In", "Str", ["LMS Instructor"]
 		).name
 		course = cls._create_course(title=f"DTS Course {hash}", instructor=cls.instructor).name
 		chapter = cls._create_chapter(f"DTS Chapter {hash}", course).name

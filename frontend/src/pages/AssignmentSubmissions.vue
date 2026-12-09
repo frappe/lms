@@ -32,7 +32,7 @@ onMounted(() => {
 	}
 })
 
-// Course Creators can read LMS Assignment Submission but not delete it.
+// LMS Instructors can read LMS Assignment Submission but not delete it.
 const canDelete = computed(() => can('LMS Assignment Submission', 'delete'))
 
 const statusTheme = (status: string): BadgeProps['theme'] => {

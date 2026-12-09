@@ -19,7 +19,7 @@ class TestCertificateMemberAccess(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.learner = cls._create_user(f"cmlrn-{hash}@example.com", "Lee", "Learner", ["LMS Student"])
-		instructor = cls._create_user(f"cminst-{hash}@example.com", "Ian", "Instructor", ["Course Creator"])
+		instructor = cls._create_user(f"cminst-{hash}@example.com", "Ian", "Instructor", ["LMS Instructor"])
 		cls.course = cls._create_course(title=f"Cert Course {hash}", instructor=instructor.name)
 		cls.other_course = cls._create_course(title=f"Other Cert Course {hash}", instructor=instructor.name)
 		cls._create_enrollment(cls.learner.name, cls.course.name)
@@ -130,7 +130,7 @@ class TestPublishedCertificateIdentity(BaseTestUtils):
 		super().setUpClass()
 		cls.learner = cls._create_user_with_other_email("Lia", ["LMS Student"])
 		cls.other = cls._create_user_with_other_email("Oz", ["LMS Student"])
-		instructor = cls._create_user_with_other_email("Ivo", ["Course Creator"])
+		instructor = cls._create_user_with_other_email("Ivo", ["LMS Instructor"])
 		course = cls._create_course(
 			title=f"Public Cert {frappe.generate_hash(length=6)}", instructor=instructor.name
 		)
@@ -148,9 +148,7 @@ class TestPublishedCertificateIdentity(BaseTestUtils):
 			frappe.get_list("LMS Certificate", filters={"member": self.learner.name})
 
 	def test_staff_of_another_course_do_not_list_it(self):
-		frappe.set_user(
-			self._create_user_with_other_email("Cleo", ["Course Creator", "Batch Evaluator"]).name
-		)
+		frappe.set_user(self._create_user_with_other_email("Cleo", ["LMS Instructor", "LMS Evaluator"]).name)
 		self.assertTrue(frappe.has_permission("LMS Certificate", "read", self.certificate.name))
 		self.assertEqual(frappe.get_list("LMS Certificate", filters={"member": self.learner.name}), [])
 

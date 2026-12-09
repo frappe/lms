@@ -18,7 +18,7 @@ may return an email. These rules hold on v16 and v17 alike:
   people as username, full name and image.
 - LMS screens and LMS searches name every user by username, full name and image, and
   match on those only. Email and phone are for Moderators and System Managers.
-- Staff (Course Creator, Batch Evaluator) are invited team members and keep Desk:
+- Staff (LMS Instructor, LMS Evaluator) are invited team members and keep Desk:
   user pickers, Assign To, Share and @mentions store and return IDs, so they may see
   emails there, as staff do in other Frappe apps.
 - An ID is never an address: mail goes to `get_email_address(s)`, typed addresses are

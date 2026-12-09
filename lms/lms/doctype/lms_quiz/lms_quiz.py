@@ -912,7 +912,7 @@ def get_question_meta(questions: str | list):
 	column, so a collapsed card reading the row alone badges every multiple choice
 	question as single until it is opened.
 	"""
-	if not (Member().is_moderator or Member().is_course_creator):
+	if not (Member().is_moderator or Member().is_instructor):
 		frappe.throw(_("You are not permitted to read question details."), frappe.PermissionError)
 
 	if isinstance(questions, str):
@@ -977,7 +977,7 @@ def get_question_bank(
 	allowed_types: list | str | None = None,
 ):
 	"""List reusable LMS Questions for the bank picker, flagged for `quiz`."""
-	if not (Member().is_moderator or Member().is_course_creator):
+	if not (Member().is_moderator or Member().is_instructor):
 		frappe.throw(_("You are not permitted to access the question bank."), frappe.PermissionError)
 
 	filters = {}

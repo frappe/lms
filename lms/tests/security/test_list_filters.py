@@ -57,7 +57,7 @@ class TestListFilters(BaseTestUtils):
 		frappe.get_doc({"doctype": "LMS Category", "category": cls.category}).insert()
 
 		cls.instructor = cls._create_user(
-			f"filters-instr-{hash}@example.com", "Ina", "Instr", ["Course Creator"]
+			f"filters-instr-{hash}@example.com", "Ina", "Instr", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user(f"filters-stud-{hash}@example.com", "Stu", "Dent", ["LMS Student"])
 

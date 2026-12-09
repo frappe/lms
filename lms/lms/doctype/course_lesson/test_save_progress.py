@@ -22,7 +22,7 @@ class TestSaveProgressEnrollmentLifecycle(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"wh-instructor@example.com", "Webhook", "Instructor", ["Course Creator"]
+			"wh-instructor@example.com", "Webhook", "Instructor", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user("wh-student@example.com", "Webhook", "Student", ["LMS Student"])
 		cls.course = cls._create_course(instructor=cls.instructor.email)
@@ -302,7 +302,7 @@ class TestSaveProgressProgrammingExerciseGate(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"pe-instructor@example.com", "Exercise", "Instructor", ["Course Creator"]
+			"pe-instructor@example.com", "Exercise", "Instructor", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user("pe-student@example.com", "Exercise", "Student", ["LMS Student"])
 		cls.exercise = cls._create_programming_exercise("Gate Exercise")

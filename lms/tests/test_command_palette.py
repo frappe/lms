@@ -261,13 +261,13 @@ class TestResultProjection(IntegrationTestCase):
 class TestAuthoredScope(BaseTestUtils):
 	"""`course` is optional on LMS Quiz and LMS Assignment and the quiz form never
 	asks for it, so scoping by course alone lost an author the quiz they had just
-	made — and a Batch Evaluator, who instructs no courses, had no way in at all."""
+	made — and an LMS Evaluator, who instructs no courses, had no way in at all."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.author = cls._create_user("palette-author@example.com", "Pal", "Author", ["Course Creator"])
-		cls.evaluator = cls._create_user("palette-evaluator@example.com", "Pal", "Eval", ["Batch Evaluator"])
+		cls.author = cls._create_user("palette-author@example.com", "Pal", "Author", ["LMS Instructor"])
+		cls.evaluator = cls._create_user("palette-evaluator@example.com", "Pal", "Eval", ["LMS Evaluator"])
 		cls.questions = cls._create_quiz_questions()
 		cls.quiz = cls._create_quiz(cls.questions, title="Palette Authored Quiz")
 
@@ -295,20 +295,20 @@ class TestAuthoredScope(BaseTestUtils):
 
 
 class TestDraftScope(BaseTestUtils):
-	"""An unpublished course or batch is authoring-only. Holding Course Creator or
-	Batch Evaluator lets a user author their own, not read everyone else's drafts."""
+	"""An unpublished course or batch is authoring-only. Holding LMS Instructor or
+	LMS Evaluator lets a user author their own, not read everyone else's drafts."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"pal-author-{hash}@example.com", "Pal", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"pal-author-{hash}@example.com", "Pal", "Author", ["LMS Instructor"])
 		cls.other_author = cls._create_user(
-			f"pal-other-{hash}@example.com", "Pal", "Other", ["Course Creator", "Batch Evaluator"]
+			f"pal-other-{hash}@example.com", "Pal", "Other", ["LMS Instructor", "LMS Evaluator"]
 		)
 		cls.moderator = cls._create_user(f"pal-mod-{hash}@example.com", "Pal", "Mod", ["Moderator"])
 		cls.student = cls._create_user(f"pal-stud-{hash}@example.com", "Pal", "Stud", ["LMS Student"])
-		cls.evaluator = cls._create_user(f"pal-eval-{hash}@example.com", "Pal", "Eval", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"pal-eval-{hash}@example.com", "Pal", "Eval", ["LMS Evaluator"])
 		cls._create_evaluator(cls.evaluator.name)
 
 		cls.draft = cls._create_course(f"Palette Draft {hash}", instructor=cls.author.name)
@@ -340,7 +340,7 @@ class TestDraftScope(BaseTestUtils):
 			frappe.set_user("Administrator")
 
 	def test_a_draft_is_hidden_from_other_authors_students_and_guest(self):
-		"""Any Course Creator or Batch Evaluator found every draft since #1895.
+		"""Any LMS Instructor or LMS Evaluator found every draft since #1895.
 		Added for audit finding #91 on branch fix/draft-and-guest-disclosure."""
 		for user in ("Guest", self.student.name, self.other_author.name):
 			with self.subTest(user=user):
@@ -370,7 +370,7 @@ class TestDraftScope(BaseTestUtils):
 
 	def test_published_rows_keep_their_existing_rules(self):
 		self.assertTrue(self.visible_as(self.other_author.name, "LMS Course", "any-course", published=1))
-		# A Batch Evaluator still finds published batches that have already started.
+		# An LMS Evaluator still finds published batches that have already started.
 		self.assertTrue(
 			self.visible_as(
 				self.other_author.name, "LMS Batch", "any-batch", published=1, start_date="2000-01-01"

@@ -24,10 +24,10 @@ class TestCreatedCoursesFilter(BaseTestUtils):
 		cls.addClassCleanup(country_patch.stop)
 
 		cls.creator = cls._create_user(
-			f"ccf-creator-{hash}@example.com", "Cr", "Eator", ["Course Creator"]
+			f"ccf-creator-{hash}@example.com", "Cr", "Eator", ["LMS Instructor"]
 		).name
 		cls.bystander = cls._create_user(
-			f"ccf-by-{hash}@example.com", "By", "Stander", ["Course Creator"]
+			f"ccf-by-{hash}@example.com", "By", "Stander", ["LMS Instructor"]
 		).name
 		cls._require_no_moderators(cls.creator, cls.bystander)
 		cls.title = f"Shared Name {hash}"
@@ -57,9 +57,7 @@ class TestCreatedCoursesFilter(BaseTestUtils):
 
 	def test_a_course_and_a_batch_never_take_the_same_name(self):
 		self.assertNotEqual(generate_slug(self.title, "LMS Batch"), self.course)
-		evaluator = self._create_user(
-			f"ccf-eval-{self.hash}@example.com", "Ev", "Al", ["Batch Evaluator"]
-		).name
+		evaluator = self._create_user(f"ccf-eval-{self.hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		self._create_evaluator(evaluator)
 		batch = self._create_batch(
 			self.course, instructor=self.bystander, title=f"Batch Name {self.hash}", evaluator=evaluator

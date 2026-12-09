@@ -222,7 +222,7 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 	doc = frappe.get_doc("LMS Quiz Submission", submission)
 	if doc.member == frappe.session.user:
 		frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
-	# A Course Creator manages submissions but grades none.
+	# An LMS Instructor manages submissions but grades none.
 	if not (can_grade() or Member().is_moderator):
 		frappe.throw(_("Only evaluators can grade submissions."), frappe.PermissionError)
 	if not can_review_submission(doc.doctype, doc.as_dict()):

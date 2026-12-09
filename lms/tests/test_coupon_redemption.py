@@ -59,7 +59,7 @@ class _CouponRedemptionFixtures:
 	def _new_course_fixture(self):
 		hash = frappe.generate_hash(length=6)
 		self.instructor = self._create_user(
-			f"cinstr-{hash}@example.com", "Ida", "Instr", ["Course Creator", "Moderator"]
+			f"cinstr-{hash}@example.com", "Ida", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		self.course = self._new_course_for_instructor(self.instructor)
 		self.extra_courses = []
@@ -209,7 +209,7 @@ class TestCouponRedemption(_CouponRedemptionFixtures, BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"cinstr-{hash}@example.com", "Ida", "Instr", ["Course Creator", "Moderator"]
+			f"cinstr-{hash}@example.com", "Ida", "Instr", ["LMS Instructor", "Moderator"]
 		)
 
 	def setUp(self):

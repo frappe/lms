@@ -17,9 +17,9 @@ class TestShellMetaScope(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"meta-author-{hash}@example.com", "Meta", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"meta-author-{hash}@example.com", "Meta", "Author", ["LMS Instructor"])
 		cls.other_author = cls._create_user(
-			f"meta-other-{hash}@example.com", "Other", "Author", ["Course Creator"]
+			f"meta-other-{hash}@example.com", "Other", "Author", ["LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"meta-mod-{hash}@example.com", "Meta", "Mod", ["Moderator"])
 		cls.student = cls._create_user(f"meta-stud-{hash}@example.com", "Meta", "Stud", ["LMS Student"])

@@ -30,7 +30,7 @@ class TestShareEnrollmentPatch(BaseTestUtils):
 			"share-enrollment-patch-instructor@example.com",
 			"Instructor",
 			"Test",
-			["Course Creator", "Moderator"],
+			["LMS Instructor", "Moderator"],
 		)
 		cls.course = cls._create_course(
 			title="Share Enrollment Patch Course", instructor=cls.instructor.email

@@ -27,7 +27,7 @@ class TestAgentApis(BaseTestUtils):
 		super().setUpClass()
 		cls.hash = frappe.generate_hash(length=6).lower()
 		cls.instructor = cls._create_user(
-			f"agent-ins-{cls.hash}@example.com", "Agent", "Instructor", ["Course Creator"]
+			f"agent-ins-{cls.hash}@example.com", "Agent", "Instructor", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(
 			f"agent-mod-{cls.hash}@example.com", "Agent", "Moderator", ["Moderator"]
@@ -46,7 +46,7 @@ class TestAgentApis(BaseTestUtils):
 			for i in range(5)
 		]
 		cls.evaluator = cls._create_user(
-			f"agent-eval-{cls.hash}@example.com", "Agent", "Evaluator", ["Batch Evaluator"]
+			f"agent-eval-{cls.hash}@example.com", "Agent", "Evaluator", ["LMS Evaluator"]
 		).name
 		cls._create_evaluator(cls.evaluator)
 		cls.batch = cls._create_batch(
@@ -219,8 +219,8 @@ class TestAgentApis(BaseTestUtils):
 		self.assertEqual(get_program_details(program.name)["name"], program.name)
 
 	def test_a_moderator_records_an_evaluation(self):
-		# The Moderator role alone: being a Course Evaluator would add Batch Evaluator.
-		self.assertEqual(set(frappe.get_roles(self.moderator)) & {"Batch Evaluator", "System Manager"}, set())
+		# The Moderator role alone: being a Course Evaluator would add LMS Evaluator.
+		self.assertEqual(set(frappe.get_roles(self.moderator)) & {"LMS Evaluator", "System Manager"}, set())
 		member = self.students[2]
 		self._create_enrollment(member, self.courses[0])
 		self._as(self.moderator)

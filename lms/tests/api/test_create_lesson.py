@@ -9,10 +9,10 @@ class TestCreateLesson(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"]
+			"frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"]
 		)
 		cls.other_creator = cls._create_user(
-			"create-lesson-other@example.com", "Other", "Creator", ["Course Creator"]
+			"create-lesson-other@example.com", "Other", "Creator", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user("student1@example.com", "Ashley", "Smith", ["LMS Student"])
 		cls.course = cls._create_course(title=f"Create Lesson Course {frappe.generate_hash(length=6)}")

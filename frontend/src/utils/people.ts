@@ -105,10 +105,10 @@ export function roleLabel(role: PeopleRole): string {
 export function roleDescription(role: PeopleRole, eligible: boolean): string {
 	if (!eligible) {
 		return {
-			Editor: __('Needs the Course Creator role'),
+			Editor: __('Needs the Instructor role'),
 			Grader: __('Only evaluators can grade'),
 			'Live class conductor': __(
-				'Needs the Course Creator or Batch Evaluator role'
+				'Needs the Instructor or Evaluator role'
 			),
 		}[role]
 	}

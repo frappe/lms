@@ -200,8 +200,8 @@ class TestImportFindsPeopleByEmail(BaseTestUtils):
 		return frappe.get_doc("LMS Course", imported["course"])
 
 	def test_instructors_and_the_evaluator_are_found_by_email(self):
-		author = self._create_user_with_other_email("Author", ["Course Creator"])
-		evaluator = self._create_user_with_other_email("Evaluator", ["Batch Evaluator"])
+		author = self._create_user_with_other_email("Author", ["LMS Instructor"])
+		evaluator = self._create_user_with_other_email("Evaluator", ["LMS Evaluator"])
 		self._create_evaluator(evaluator.name)
 
 		course = self._import(

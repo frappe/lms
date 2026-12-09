@@ -48,7 +48,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		cls.addClassCleanup(gcal_patcher.stop)
 
 		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		cls.course = cls._create_course()
 		cls._create_evaluator()
@@ -729,7 +729,7 @@ class TestLMSLiveClass(BaseTestUtils):
 
 	def test_a_google_meet_account_needs_its_members_own_calendar(self):
 		"""D1-5: classes on the account are sent with the calendar's Google sign-in."""
-		evaluator = self._create_user_with_other_email("Meet", ["Batch Evaluator"]).name
+		evaluator = self._create_user_with_other_email("Meet", ["LMS Evaluator"]).name
 		account = frappe.get_doc(
 			{
 				"doctype": "LMS Google Meet Settings",

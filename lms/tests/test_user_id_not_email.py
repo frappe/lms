@@ -46,9 +46,9 @@ class TestUserIdNotEmail(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.learner = self._create_user_with_other_email("Learner", ["LMS Student"])
-		self.instructor = self._create_user_with_other_email("Teacher", ["Course Creator"])
+		self.instructor = self._create_user_with_other_email("Teacher", ["LMS Instructor"])
 		self.course = self._create_course(
 			title=f"UID Course {frappe.generate_hash(length=6)}", instructor=self.instructor.name
 		)
@@ -142,7 +142,7 @@ class TestLearnerRecordsThroughLMS(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		self.learner = self._create_user_with_other_email("Learner", ["LMS Student"])
-		self.evaluator = self._create_user_with_other_email("Evaluator", ["Batch Evaluator"])
+		self.evaluator = self._create_user_with_other_email("Evaluator", ["LMS Evaluator"])
 		self._create_evaluator(self.evaluator.name)
 		self.course = self._create_course(
 			title=f"LRL Course {frappe.generate_hash(length=6)}", instructor="Administrator"

@@ -28,7 +28,7 @@ class TestBackfillLessonAssessmentPlacements(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
 		self.author = self._create_user(
-			f"backfill-author-{self.hash}@example.com", "Backfill", "Author", ["Course Creator"]
+			f"backfill-author-{self.hash}@example.com", "Backfill", "Author", ["LMS Instructor"]
 		)
 		self.course = self._create_course(f"Backfill course {self.hash}", self.author.email)
 		self.chapter = self._create_chapter(f"Backfill chapter {self.hash}", self.course.name)

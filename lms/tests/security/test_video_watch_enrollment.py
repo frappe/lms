@@ -12,7 +12,7 @@ class TestVideoWatchEnrollment(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"vinstr-{hash}@example.com", "Ida", "Instr", ["Course Creator", "Moderator"]
+			f"vinstr-{hash}@example.com", "Ida", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.enrolled = cls._create_user(f"venr-{hash}@example.com", "Ed", "Enrolled", ["LMS Student"])
 		cls.outsider = cls._create_user(f"vout-{hash}@example.com", "Ozzy", "Outsider", ["LMS Student"])

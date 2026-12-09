@@ -21,7 +21,7 @@ class TestGetCertificationDetails(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"]
 		)
 		cls.student = cls._create_user(
 			f"cert.learner.{frappe.generate_hash(length=8)}@example.com",

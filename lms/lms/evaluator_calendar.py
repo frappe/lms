@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import cint, cstr, get_email_address
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
+from lms.lms.roles import Role
 from lms.lms.utils import get_lms_route
 
 
@@ -393,12 +394,12 @@ def revoke_google_token(token: str) -> None:
 def ensure_evaluator_calendar() -> str:
 	"""Create the caller's own Google Calendar record, on demand.
 
-	Batch Evaluators are portal users without create permission on Google
+	LMS Evaluators are portal users without create permission on Google
 	Calendar (only System Manager / Desk User have it), so it is provisioned on
 	their behalf, but only for themselves, and only when they ask for it by
 	starting the authorisation flow.
 	"""
-	frappe.only_for("Batch Evaluator")
+	frappe.only_for(Role.EVALUATOR)
 	user = frappe.session.user
 
 	existing = frappe.db.get_value("Google Calendar", {"user": user}, "name")

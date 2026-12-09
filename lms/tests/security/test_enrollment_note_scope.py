@@ -11,16 +11,16 @@ from lms.lms.test_helpers import BaseTestUtils
 class TestEnrollmentAndNoteScope(BaseTestUtils):
 	"""An enrolment belongs to its learner, the authors of its course and the
 	instructors of the batch it came from; a lesson note to its learner alone.
-	Course Creators are staff of the courses they teach, not of every course."""
+	LMS Instructors are staff of the courses they teach, not of every course."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"esauth-{hash}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.outsider = cls._create_user(f"esout-{hash}@example.com", "Otto", "Outside", ["Course Creator"])
+		cls.author = cls._create_user(f"esauth-{hash}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.outsider = cls._create_user(f"esout-{hash}@example.com", "Otto", "Outside", ["LMS Instructor"])
 		cls.batch_teacher = cls._create_user(
-			f"esbatch-{hash}@example.com", "Bea", "Batch", ["Course Creator"]
+			f"esbatch-{hash}@example.com", "Bea", "Batch", ["LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"esmod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.learner = cls._create_user(f"eslrn-{hash}@example.com", "Lee", "Learner", ["LMS Student"])

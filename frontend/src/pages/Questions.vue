@@ -141,7 +141,7 @@ const typeFilter = ref<QuestionTypeFilter>('')
 
 onMounted(() => {
 	// Evaluators are deliberately out: LMS Question grants read to System Manager,
-	// Moderator and Course Creator only, and both quiz endpoints reject them, so an
+	// Moderator and LMS Instructor only, and both quiz endpoints reject them, so an
 	// evaluator would land on an empty list behind a New question button that 403s.
 	if (!user.data?.is_moderator && !user.data?.is_instructor) {
 		router.push({ name: 'Courses' })

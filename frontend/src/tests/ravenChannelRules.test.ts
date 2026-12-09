@@ -409,7 +409,7 @@ describe('useChannelRules: why a condition cannot be saved', () => {
 			condition: 'a key the declared type does not name',
 			rule: studentRule({
 				rule_type: 'Staff',
-				config: { staff_role: 'Course Creator' },
+				config: { staff_role: 'LMS Instructor' },
 			}),
 			kind: 'undeclared',
 		},

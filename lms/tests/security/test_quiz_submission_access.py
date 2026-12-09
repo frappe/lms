@@ -25,7 +25,7 @@ class TestQuizSubmissionAccess(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"sqinstr-{hash}@example.com", "Iris", "Instr", ["Course Creator", "Moderator"]
+			f"sqinstr-{hash}@example.com", "Iris", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.enrolled = cls._create_user(f"sqenr-{hash}@example.com", "Ela", "Enrolled", ["LMS Student"])
 		cls.outsider = cls._create_user(f"sqout-{hash}@example.com", "Otis", "Outsider", ["LMS Student"])

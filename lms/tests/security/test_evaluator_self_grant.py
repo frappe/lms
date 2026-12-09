@@ -48,15 +48,15 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 	`Course Evaluator` row, and no save of one touches roles."""
 
 	USERS = {
-		"course_creator": ("self-grant-cc@example.com", ["Course Creator"]),
-		"batch_evaluator": ("self-grant-be@example.com", ["Batch Evaluator"]),
+		"course_creator": ("self-grant-cc@example.com", ["LMS Instructor"]),
+		"batch_evaluator": ("self-grant-be@example.com", ["LMS Evaluator"]),
 		"moderator": ("self-grant-mod@example.com", ["Moderator"]),
 		"student": ("self-grant-stu@example.com", ["LMS Student"]),
 		# Never mentioned by the actor under test: the point of the escalation is
 		# that a role can grant standing to someone it has nothing to do with.
 		"outsider": ("self-grant-outsider@example.com", ["LMS Student"]),
 		# Owns a Course Evaluator row, so write/delete/share have a target.
-		"target_evaluator": ("self-grant-target@example.com", ["Batch Evaluator"]),
+		"target_evaluator": ("self-grant-target@example.com", ["LMS Evaluator"]),
 	}
 
 	@classmethod
@@ -92,8 +92,8 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 			perm.role: {p for p in ("read", "write", "create", "delete", "share") if perm.get(p)}
 			for perm in frappe.get_meta("Course Evaluator").permissions
 		}
-		self.assertNotIn("Batch Evaluator", granted)
-		self.assertNotIn("Course Creator", granted)
+		self.assertNotIn("LMS Evaluator", granted)
+		self.assertNotIn("LMS Instructor", granted)
 		self.assertEqual(granted["Moderator"], {"read", "write", "create", "delete", "share"}, "the control")
 
 	def test_neither_role_may_create_a_course_evaluator_row(self):
@@ -118,21 +118,21 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 
 	def test_a_refused_insert_grants_the_outsider_no_role(self):
 		"""The escalation itself: inserting a row for an unrelated user used to hand
-		that user the `Batch Evaluator` role, because every save runs
+		that user the `LMS Evaluator` role, because every save runs
 		`CourseEvaluator.on_update`."""
-		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "LMS Evaluator"}))
 		self._as("batch_evaluator")
 		with self.assertRaises(frappe.PermissionError):
 			client_insert({"doctype": "Course Evaluator", "evaluator": self.outsider})
 		frappe.set_user("Administrator")
-		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "LMS Evaluator"}))
 
 	def test_a_permitted_insert_grants_no_role_either(self):
 		"""The role owns "is an evaluator"; the schedule is plain data."""
 		self._as("moderator")
 		client_insert({"doctype": "Course Evaluator", "evaluator": self.outsider})
 		frappe.set_user("Administrator")
-		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "LMS Evaluator"}))
 
 	def test_neither_role_may_write_another_evaluators_row(self):
 		for role_key in SELF_SERVICE_ROLES:
@@ -157,7 +157,7 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertTrue(frappe.db.exists("Course Evaluator", self.target_evaluator))
 		self.assertTrue(
-			frappe.db.exists("Has Role", {"parent": self.target_evaluator, "role": "Batch Evaluator"})
+			frappe.db.exists("Has Role", {"parent": self.target_evaluator, "role": "LMS Evaluator"})
 		)
 
 	def test_neither_role_may_share_their_way_back_to_write(self):

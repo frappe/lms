@@ -61,7 +61,7 @@ class TestEnrollmentRaces(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"race-instr-{hash}@example.com", "Race", "Instr", ["Course Creator", "Moderator"]
+			f"race-instr-{hash}@example.com", "Race", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls._create_evaluator(cls.instructor.email)
 		cls.course = cls._create_course(title=f"Race Course {hash}", instructor=cls.instructor.email)

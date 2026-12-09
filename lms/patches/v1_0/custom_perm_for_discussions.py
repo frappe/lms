@@ -2,7 +2,7 @@ import frappe
 
 
 def execute():
-	roles = ["LMS Student", "Moderator", "Course Creator", "Class Evaluator"]
+	roles = ["LMS Student", "Moderator", "LMS Instructor", "Class Evaluator"]
 	for role in roles:
 		add_perm_for_discussion_topic(role)
 		add_perm_for_discussion_reply(role)

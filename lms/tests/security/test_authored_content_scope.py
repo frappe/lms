@@ -38,7 +38,7 @@ ASSESSMENT_DOCTYPES = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment")
 # that the field never reaches a doctype whose gate does not read it.
 COMPOSED_CARRIERS = {"LMS Program": "lms.lms.doctype.lms_program.lms_program.has_permission"}
 
-# LMS Question carries no Batch Evaluator DocPerm row. The grant was decided and
+# LMS Question carries no LMS Evaluator DocPerm row. The grant was decided and
 # never written, and it is to be treated as not existing — so an evaluator is not
 # an actor on that doctype and a refusal there would prove the missing row, not
 # this gate.
@@ -65,12 +65,12 @@ class TestAuthoredContentScope(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"acs-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"acs-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.colleague = self._create_user(
-			f"acs-c-{self.hash}@example.com", "Bo", "Colleague", ["Course Creator"]
+			f"acs-c-{self.hash}@example.com", "Bo", "Colleague", ["LMS Instructor"]
 		)
 		self.evaluator = self._create_user(
-			f"acs-e-{self.hash}@example.com", "Cy", "Evaluator", ["Batch Evaluator"]
+			f"acs-e-{self.hash}@example.com", "Cy", "Evaluator", ["LMS Evaluator"]
 		)
 		self.moderator = self._create_user(f"acs-m-{self.hash}@example.com", "Di", "Moderator", ["Moderator"])
 		self._assert_the_actors_are_who_this_suite_needs()
@@ -88,9 +88,9 @@ class TestAuthoredContentScope(BaseTestUtils):
 		below would then be measuring nothing.
 		"""
 		for user, role in (
-			(self.author, "Course Creator"),
-			(self.colleague, "Course Creator"),
-			(self.evaluator, "Batch Evaluator"),
+			(self.author, "LMS Instructor"),
+			(self.colleague, "LMS Instructor"),
+			(self.evaluator, "LMS Evaluator"),
 			(self.moderator, "Moderator"),
 		):
 			roles = frappe.get_roles(user.name)
@@ -200,14 +200,14 @@ class TestAuthoredContentScope(BaseTestUtils):
 		"""The grant was decided and never written, and this commit did not write it.
 
 		is_correct_1..10 live on LMS Question, so a site-wide row there would hand
-		every Batch Evaluator every answer key on the site off /api/resource, with
+		every LMS Evaluator every answer key on the site off /api/resource, with
 		no batch and no tag bounding it.
 		"""
 		for ptype in ("read", "write", "create", "delete"):
 			with self.subTest(ptype=ptype):
 				self.assertFalse(
 					frappe.has_permission("LMS Question", ptype, user=self.evaluator.name),
-					f"LMS Question granted a Batch Evaluator {ptype}",
+					f"LMS Question granted an LMS Evaluator {ptype}",
 				)
 
 	def test_a_moderator_writes_and_deletes_content_they_did_not_author(self):
@@ -222,7 +222,7 @@ class TestAuthoredContentScope(BaseTestUtils):
 				self.assertFalse(frappe.db.exists(doctype, name))
 
 	def test_an_unplaced_question_is_read_only_by_its_author(self):
-		"""C-11: another Course Creator no longer reads its answer key."""
+		"""C-11: another LMS Instructor no longer reads its answer key."""
 		name = self._insert("LMS Question", self.author.name)
 		self.assertFalse(frappe.has_permission("LMS Question", "read", doc=name, user=self.colleague.name))
 		with self._acting_as(self.colleague.name):
@@ -230,7 +230,7 @@ class TestAuthoredContentScope(BaseTestUtils):
 		self.assertNotIn(name, visible)
 
 	def test_an_unplaced_assessment_is_read_only_by_its_author(self):
-		"""assessment_has_permission narrows read too: a Course Creator or Batch
+		"""assessment_has_permission narrows read too: an LMS Instructor or Batch
 		Evaluator with no course/batch relationship to this row no longer reads it."""
 		for doctype in ASSESSMENT_DOCTYPES:
 			readers = [self.colleague] + ([self.evaluator] if doctype in EVALUATOR_DOCTYPES else [])

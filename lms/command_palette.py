@@ -5,7 +5,7 @@ from frappe.utils import nowdate
 from lms.lms.access.batch import authored_batch_condition
 from lms.lms.access.course import courses_authored_by
 from lms.lms.learner_access import get_readable_list
-from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member
+from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
 
 # The categories the palette may narrow a search to. SQLiteSearch binds filter
 # *values* but interpolates the column name, so the doctype has to come from this
@@ -221,7 +221,7 @@ def get_authored_names(doctype, names):
 	)
 	# `course` is optional on both doctypes and the quiz form never asks for it,
 	# so course alone loses an author the quiz they have just made. It is also
-	# the only way in for a Batch Evaluator, who instructs no courses at all.
+	# the only way in for an LMS Evaluator, who instructs no courses at all.
 	return {
 		row.name for row in rows if row.owner == frappe.session.user or (row.course and row.course in courses)
 	}
@@ -250,7 +250,7 @@ def remove_duplicates(items):
 def can_access_course(course, authored):
 	if course.get("published"):
 		return True
-	# A draft is authoring-only: holding Course Creator is not authoring this one.
+	# A draft is authoring-only: holding LMS Instructor is not authoring this one.
 	return course.get("name") in authored
 
 
@@ -269,4 +269,4 @@ def can_access_job(job, roles):
 
 
 def can_create_batch(roles):
-	return not set(roles).isdisjoint(["Batch Evaluator", *MODERATOR_ROLES])
+	return not set(roles).isdisjoint([Role.EVALUATOR, *MODERATOR_ROLES])

@@ -72,7 +72,7 @@
   },
   {
    "default": "Restricted",
-   "description": "Restricted: its authors, the people it is shared with, and the staff of the courses and batches it is placed in. All staff: every Course Creator, Batch Evaluator and Moderator.",
+   "description": "Restricted: its authors, the people it is shared with, and the staff of the courses and batches it is placed in. All staff: every LMS Instructor, LMS Evaluator and Moderator.",
    "fieldname": "general_access",
    "fieldtype": "Select",
    "label": "General Access",
@@ -126,7 +126,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
@@ -138,7 +138,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "share": 1,
    "write": 1
   },
@@ -157,13 +157,13 @@
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "write": 1
   },
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "write": 1
   }
  ],

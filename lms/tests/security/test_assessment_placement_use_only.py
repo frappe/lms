@@ -24,7 +24,7 @@ def lists_for(doctype: str, name: str, user: str) -> bool:
 
 
 class TestAssessmentPlacementGrantsUseOnly(BaseTestUtils):
-	"""Course Creator B, who already runs A's assessments in a batch with no students,
+	"""LMS Instructor B, who already runs A's assessments in a batch with no students,
 	embeds them in B's own lesson. B may use them; A stays their only author, and B
 	reaches only B's students' work."""
 
@@ -33,8 +33,8 @@ class TestAssessmentPlacementGrantsUseOnly(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"apu-a-{suffix}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.placer = cls._create_user(f"apu-b-{suffix}@example.com", "Ben", "Placer", ["Course Creator"])
+		cls.author = cls._create_user(f"apu-a-{suffix}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.placer = cls._create_user(f"apu-b-{suffix}@example.com", "Ben", "Placer", ["LMS Instructor"])
 		cls.moderator = cls._create_user(f"apu-mod-{suffix}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.student_a = cls._create_user(f"apu-sa-{suffix}@example.com", "Sal", "A", ["LMS Student"])
 		cls.student_b = cls._create_user(f"apu-sb-{suffix}@example.com", "Sid", "B", ["LMS Student"])
@@ -226,8 +226,8 @@ class TestPlacingNeedsExistingUse(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"apn-a-{suffix}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.placer = cls._create_user(f"apn-b-{suffix}@example.com", "Ben", "Placer", ["Course Creator"])
+		cls.author = cls._create_user(f"apn-a-{suffix}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.placer = cls._create_user(f"apn-b-{suffix}@example.com", "Ben", "Placer", ["LMS Instructor"])
 		course_a = cls._create_course(f"APN Author Course {suffix}", instructor=cls.author.name)
 		course_b = cls._create_course(f"APN Placer Course {suffix}", instructor=cls.placer.name)
 		cls.chapter_b = cls._create_chapter(f"APN Placer Chapter {suffix}", course_b.name)
@@ -322,10 +322,8 @@ class TestBatchPlacementGrantsUseOnly(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"apb-a-{suffix}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.evaluator = cls._create_user(
-			f"apb-e-{suffix}@example.com", "Eve", "Evaluator", ["Batch Evaluator"]
-		)
+		cls.author = cls._create_user(f"apb-a-{suffix}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.evaluator = cls._create_user(f"apb-e-{suffix}@example.com", "Eve", "Evaluator", ["LMS Evaluator"])
 		cls.batch_student = cls._create_user(f"apb-sb-{suffix}@example.com", "Bo", "Batch", ["LMS Student"])
 		cls.course_student = cls._create_user(f"apb-sc-{suffix}@example.com", "Cy", "Course", ["LMS Student"])
 

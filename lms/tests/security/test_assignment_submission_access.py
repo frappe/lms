@@ -14,7 +14,7 @@ class TestAssignmentSubmissionAccess(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		instructor = cls._create_user(f"asa-instr-{hash}@example.com", "In", "Str", ["Course Creator"]).name
+		instructor = cls._create_user(f"asa-instr-{hash}@example.com", "In", "Str", ["LMS Instructor"]).name
 		cls.course_learner = cls._create_user(
 			f"asa-course-{hash}@example.com", "Co", "Urse", ["LMS Student"]
 		).name
@@ -22,7 +22,7 @@ class TestAssignmentSubmissionAccess(BaseTestUtils):
 			f"asa-batch-{hash}@example.com", "Ba", "Tch", ["LMS Student"]
 		).name
 		cls.outsider = cls._create_user(f"asa-out-{hash}@example.com", "Ou", "Tsider", ["LMS Student"]).name
-		evaluator = cls._create_user(f"asa-eval-{hash}@example.com", "Ev", "Al", ["Batch Evaluator"]).name
+		evaluator = cls._create_user(f"asa-eval-{hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		cls._create_evaluator(evaluator)
 
 		cls.assignment = cls._create_assignment(f"Reachable Assignment {hash}").name

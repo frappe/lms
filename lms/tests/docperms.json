@@ -1,11 +1,11 @@
 {
 	"Course Chapter": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -14,7 +14,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -44,10 +44,10 @@
 		]
 	},
 	"Course Lesson": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -56,7 +56,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -75,12 +75,12 @@
 		]
 	},
 	"Function": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"report",
 			"export"
@@ -92,12 +92,12 @@
 		]
 	},
 	"Industry": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"report",
 			"export"
@@ -109,14 +109,14 @@
 		]
 	},
 	"Job Opportunity": {
-		"Batch Evaluator#0#if_owner": [
+		"LMS Evaluator#0#if_owner": [
 			"read",
 			"write",
 			"create",
 			"report",
 			"export"
 		],
-		"Course Creator#0#if_owner": [
+		"LMS Instructor#0#if_owner": [
 			"read",
 			"write",
 			"create",
@@ -133,7 +133,7 @@
 		]
 	},
 	"LMS Assignment": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -142,11 +142,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -155,7 +155,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -174,7 +174,7 @@
 		]
 	},
 	"LMS Assignment Submission": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -182,11 +182,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -194,7 +194,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -235,7 +235,7 @@
 		]
 	},
 	"LMS Batch": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -244,7 +244,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"share",
@@ -266,7 +266,7 @@
 		]
 	},
 	"LMS Batch Enrollment": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -275,7 +275,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -295,7 +295,7 @@
 		]
 	},
 	"LMS Batch Feedback": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -315,13 +315,13 @@
 		]
 	},
 	"LMS Category": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"share",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"share",
 			"report",
@@ -338,7 +338,7 @@
 		]
 	},
 	"LMS Certificate": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -347,11 +347,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -360,7 +360,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -379,7 +379,7 @@
 		]
 	},
 	"LMS Certificate Evaluation": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -399,7 +399,7 @@
 		]
 	},
 	"LMS Certificate Request": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -408,11 +408,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -421,7 +421,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -440,7 +440,7 @@
 		]
 	},
 	"LMS Coupon": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -449,7 +449,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -469,10 +469,10 @@
 		]
 	},
 	"LMS Course": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -481,7 +481,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -504,7 +504,7 @@
 		]
 	},
 	"LMS Course Progress": {
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -524,7 +524,7 @@
 		]
 	},
 	"LMS Course Review": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -533,7 +533,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -553,7 +553,7 @@
 		]
 	},
 	"LMS Enrollment": {
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -562,7 +562,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read"
 		],
 		"Moderator#0": [
@@ -580,7 +580,7 @@
 		]
 	},
 	"LMS Google Meet Settings": {
-		"Batch Evaluator#0#if_owner": [
+		"LMS Evaluator#0#if_owner": [
 			"read",
 			"write",
 			"create",
@@ -629,7 +629,7 @@
 		]
 	},
 	"LMS Live Class": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -638,11 +638,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -666,7 +666,7 @@
 		]
 	},
 	"LMS Live Class Participant": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -675,7 +675,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read"
 		],
 		"Moderator#0": [
@@ -700,10 +700,10 @@
 		]
 	},
 	"LMS Program": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -712,7 +712,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -735,7 +735,7 @@
 		]
 	},
 	"LMS Programming Exercise": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -744,11 +744,11 @@
 			"report",
 			"export"
 		],
-		"Batch Evaluator#1": [
+		"LMS Evaluator#1": [
 			"read",
 			"write"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -757,7 +757,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -776,7 +776,7 @@
 		]
 	},
 	"LMS Programming Exercise Submission": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"delete",
@@ -784,7 +784,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"delete",
@@ -803,7 +803,7 @@
 		]
 	},
 	"LMS Question": {
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -812,7 +812,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#1": [
+		"LMS Instructor#1": [
 			"read",
 			"write"
 		],
@@ -831,7 +831,7 @@
 		]
 	},
 	"LMS Quiz": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"write",
 			"create",
@@ -840,7 +840,7 @@
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -860,13 +860,13 @@
 		]
 	},
 	"LMS Quiz Submission": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"share",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"share",
 			"report",
@@ -880,11 +880,11 @@
 		]
 	},
 	"LMS Quiz Violation Log": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"report"
 		],
@@ -903,12 +903,12 @@
 		]
 	},
 	"LMS Source": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"report",
 			"export"
@@ -941,7 +941,7 @@
 		]
 	},
 	"LMS Video Watch Duration": {
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"write",
 			"create",
@@ -961,7 +961,7 @@
 		]
 	},
 	"LMS Zoom Settings": {
-		"Batch Evaluator#0#if_owner": [
+		"LMS Evaluator#0#if_owner": [
 			"read",
 			"write",
 			"create",
@@ -981,12 +981,12 @@
 		]
 	},
 	"User Skill": {
-		"Batch Evaluator#0": [
+		"LMS Evaluator#0": [
 			"read",
 			"report",
 			"export"
 		],
-		"Course Creator#0": [
+		"LMS Instructor#0": [
 			"read",
 			"report",
 			"export"

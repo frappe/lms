@@ -279,7 +279,7 @@ describe('MultiLink saved values on a custom search endpoint', () => {
 			doctype: 'User',
 			url: SEARCH_USERS,
 			placeholder: 'Instructors',
-			searchParams: { roles: JSON.stringify(['Course Creator']) },
+			searchParams: { roles: JSON.stringify(['LMS Instructor']) },
 		})
 	}
 

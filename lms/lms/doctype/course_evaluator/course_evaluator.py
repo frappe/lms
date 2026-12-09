@@ -353,7 +353,7 @@ def get_schedule_range_end_date(start_date, batch=None):
 def get_evaluator_details(evaluator: str) -> dict:
 	"""An evaluator's slots, unavailability and calendar state, for themselves or a Moderator."""
 	# Same rule as the writes: your own, or anyone's if you are a Moderator. A
-	# role check alone let any Batch Evaluator read every other evaluator's
+	# role check alone let any LMS Evaluator read every other evaluator's
 	# schedule, unavailability and calendar. The profile page's redirect is
 	# client-side, so it stops nobody calling the endpoint directly.
 	evaluator = enforce_evaluator_access(evaluator)
@@ -382,7 +382,7 @@ def get_evaluator_details(evaluator: str) -> dict:
 	}
 
 
-EVALUATOR_ROLES = ["Batch Evaluator", *MODERATOR_ROLES]
+EVALUATOR_ROLES = [Role.EVALUATOR, *MODERATOR_ROLES]
 
 
 EVALUATOR_SLOT_DAYS = {
@@ -417,10 +417,10 @@ def check_evaluator_access(evaluator: str) -> str:
 	if not frappe.db.exists("User", evaluator):
 		frappe.throw(_("Evaluator {0} not found").format(evaluator), frappe.DoesNotExistError)
 
-	# Only a Batch Evaluator grades, so nobody else has availability to keep.
-	if "Batch Evaluator" not in frappe.get_roles(evaluator):
+	# Only an LMS Evaluator grades, so nobody else has availability to keep.
+	if Role.EVALUATOR not in frappe.get_roles(evaluator):
 		frappe.throw(
-			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
+			_("{0} doesn't have the Evaluator role, so they have no availability to set.").format(
 				get_fullname(evaluator)
 			),
 			frappe.PermissionError,
@@ -454,7 +454,7 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 	# concurrent first write is a duplicate rather than a second row.
 	frappe.db.savepoint("create_evaluator")
 	try:
-		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own record, checked above; Batch Evaluators hold no Course Evaluator create
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own record, checked above; LMS Evaluators hold no Course Evaluator create
 		doc.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback(save_point="create_evaluator")

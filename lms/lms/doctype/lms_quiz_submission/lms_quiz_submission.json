@@ -186,7 +186,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1
   },
   {
@@ -194,7 +194,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "share": 1
   }
  ],

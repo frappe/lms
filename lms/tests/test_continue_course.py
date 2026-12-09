@@ -16,8 +16,8 @@ class TestCourseToContinue(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.author = cls._create_user("continue-author@example.com", "Continue", "Author", ["Course Creator"])
-		cls.other = cls._create_user("continue-other@example.com", "Continue", "Other", ["Course Creator"])
+		cls.author = cls._create_user("continue-author@example.com", "Continue", "Author", ["LMS Instructor"])
+		cls.other = cls._create_user("continue-other@example.com", "Continue", "Other", ["LMS Instructor"])
 
 	def setUp(self):
 		super().setUp()

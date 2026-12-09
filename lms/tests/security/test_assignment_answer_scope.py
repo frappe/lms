@@ -18,8 +18,8 @@ from lms.patches.v2_0 import reconcile_custom_docperm_permlevels
 # proves it.
 ACTOR_ROLES = {
 	"student": {"All", "Desk User", "Guest", "LMS Student"},
-	"creator": {"All", "Desk User", "Course Creator", "Guest", "LMS Student"},
-	"evaluator": {"All", "Desk User", "Batch Evaluator", "Guest", "LMS Student"},
+	"creator": {"All", "Desk User", "LMS Instructor", "Guest", "LMS Student"},
+	"evaluator": {"All", "Desk User", "LMS Evaluator", "Guest", "LMS Student"},
 	"moderator": {"All", "Desk User", "Guest", "LMS Student", "Moderator"},
 	"sysmanager": {"All", "Desk User", "Guest", "LMS Student", "System Manager"},
 }
@@ -67,10 +67,8 @@ class TestAssignmentAnswerScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		hash = frappe.generate_hash(length=6)
 		self.student = self._create_user(f"aas-s-{hash}@example.com", "Sam", "Student", ["LMS Student"])
-		self.creator = self._create_user(f"aas-c-{hash}@example.com", "Cara", "Creator", ["Course Creator"])
-		self.evaluator = self._create_user(
-			f"aas-e-{hash}@example.com", "Eli", "Evaluator", ["Batch Evaluator"]
-		)
+		self.creator = self._create_user(f"aas-c-{hash}@example.com", "Cara", "Creator", ["LMS Instructor"])
+		self.evaluator = self._create_user(f"aas-e-{hash}@example.com", "Eli", "Evaluator", ["LMS Evaluator"])
 		self.moderator = self._create_user(f"aas-m-{hash}@example.com", "Mo", "Moderator", ["Moderator"])
 		self.sysmanager = self._create_user(
 			f"aas-sm-{hash}@example.com",

@@ -17,8 +17,8 @@ class TestLessonDraftDisclosure(BaseTestUtils):
 		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 1)
 		frappe.clear_document_cache("LMS Settings", "LMS Settings")
 
-		cls.author = cls._create_user(f"ld-author-{hash}@example.com", "Ld", "Author", ["Course Creator"])
-		cls.other_author = cls._create_user(f"ld-other-{hash}@example.com", "Ld", "Other", ["Course Creator"])
+		cls.author = cls._create_user(f"ld-author-{hash}@example.com", "Ld", "Author", ["LMS Instructor"])
+		cls.other_author = cls._create_user(f"ld-other-{hash}@example.com", "Ld", "Other", ["LMS Instructor"])
 		cls.moderator = cls._create_user(f"ld-mod-{hash}@example.com", "Ld", "Mod", ["Moderator"])
 		cls.student = cls._create_user(f"ld-stud-{hash}@example.com", "Ld", "Stud", ["LMS Student"])
 		cls.enrolled = cls._create_user(f"ld-enr-{hash}@example.com", "Ld", "Enr", ["LMS Student"])

@@ -172,7 +172,7 @@ def get_reply_query_conditions(user: str | None = None, **kwargs) -> str:
 
 def participant_topics_condition(topic, user: str):
 	"""SQL counterpart of :func:`can_participate`.
-	shortcut: a course owner counts without the Course Creator role can_author_course asks for."""
+	shortcut: a course owner counts without the LMS Instructor role can_author_course asks for."""
 	member = LiteralValue(frappe.db.escape(user))
 	lesson = frappe.qb.DocType("Course Lesson")
 	course = frappe.qb.DocType("LMS Course")

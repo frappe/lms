@@ -16,7 +16,7 @@ class TestTelemetry(BaseTestUtils):
 			f"telemetry-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"Telemetry",
 			"Instructor",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 		cls.learner = cls._create_user(
 			f"telemetry-learner-{frappe.generate_hash(length=8)}@example.com",

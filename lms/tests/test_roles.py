@@ -64,7 +64,7 @@ class TestRoleGrants(IntegrationTestCase):
 		super().setUpClass()
 		for email, roles in (
 			(MODERATOR, [Role.MODERATOR]),
-			(SYSTEM_MANAGER, [Role.SYSTEM_MANAGER, Role.COURSE_CREATOR]),
+			(SYSTEM_MANAGER, [Role.SYSTEM_MANAGER, Role.INSTRUCTOR]),
 			(LEARNER, [Role.STUDENT]),
 		):
 			if frappe.db.exists("User", email):
@@ -81,19 +81,19 @@ class TestRoleGrants(IntegrationTestCase):
 
 	def test_a_grant_is_seen_at_once(self):
 		"""The grant saves the User, whose on_update clears the cached roles."""
-		self.assertFalse(Member(LEARNER).is_course_creator)
+		self.assertFalse(Member(LEARNER).is_instructor)
 		frappe.set_user(MODERATOR)
-		set_member_roles(LEARNER, [Role.STUDENT, Role.COURSE_CREATOR])
-		self.assertIn(Role.COURSE_CREATOR, frappe.get_roles(LEARNER))
+		set_member_roles(LEARNER, [Role.STUDENT, Role.INSTRUCTOR])
+		self.assertIn(Role.INSTRUCTOR, frappe.get_roles(LEARNER))
 
 		set_member_roles(LEARNER, [Role.STUDENT])
-		self.assertNotIn(Role.COURSE_CREATOR, frappe.get_roles(LEARNER))
+		self.assertNotIn(Role.INSTRUCTOR, frappe.get_roles(LEARNER))
 
 	def test_a_moderator_cannot_change_a_system_manager(self):
 		frappe.set_user(MODERATOR)
 		with self.assertRaises(frappe.PermissionError):
 			set_member_roles(SYSTEM_MANAGER, [Role.STUDENT])
-		self.assertIn(Role.COURSE_CREATOR, frappe.get_roles(SYSTEM_MANAGER))
+		self.assertIn(Role.INSTRUCTOR, frappe.get_roles(SYSTEM_MANAGER))
 
 	def test_no_role_for_an_account_that_does_not_exist(self):
 		"""A role row for a missing user would make whoever signs up with that email a Moderator."""
@@ -104,7 +104,7 @@ class TestRoleGrants(IntegrationTestCase):
 
 	def test_one_call_grants_and_revokes_together(self):
 		frappe.set_user(MODERATOR)
-		set_member_roles(LEARNER, [Role.STUDENT, Role.COURSE_CREATOR])
+		set_member_roles(LEARNER, [Role.STUDENT, Role.INSTRUCTOR])
 		self.assertEqual(set_member_roles(LEARNER, [Role.MODERATOR]), [Role.MODERATOR])
 		set_member_roles(LEARNER, [Role.STUDENT])
 
@@ -150,8 +150,8 @@ class TestSystemManagerModerates(IntegrationTestCase):
 	def test_they_pass_a_moderator_only_endpoint(self):
 		frappe.set_user(BARE_SYSTEM_MANAGER)
 		self.assertEqual(
-			set_member_roles(LEARNER, [Role.STUDENT, Role.COURSE_CREATOR]),
-			[Role.COURSE_CREATOR, Role.STUDENT],
+			set_member_roles(LEARNER, [Role.STUDENT, Role.INSTRUCTOR]),
+			[Role.INSTRUCTOR, Role.STUDENT],
 		)
 		set_member_roles(LEARNER, [Role.STUDENT])
 

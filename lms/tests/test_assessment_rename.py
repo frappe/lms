@@ -24,7 +24,7 @@ class TestAssessmentRename(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
 		self.author = self._create_user(
-			f"rename-author-{self.hash}@example.com", "Rename", "Author", ["Course Creator"]
+			f"rename-author-{self.hash}@example.com", "Rename", "Author", ["LMS Instructor"]
 		)
 		self.course = self._create_course(f"Rename course {self.hash}", self.author.email)
 		self.chapter = self._create_chapter(f"Rename chapter {self.hash}", self.course.name)

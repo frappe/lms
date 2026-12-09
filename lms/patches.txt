@@ -77,6 +77,7 @@ lms.patches.v1_0.create_quiz_questions
 lms.patches.v1_0.add_default_marks #16-10-2023
 lms.patches.v1_0.add_certificate_template #26-10-2023
 lms.patches.v1_0.create_batch_source
+lms.patches.v2_0.rename_staff_roles
 
 [post_model_sync]
 lms.patches.v1_0.batch_tabs_settings

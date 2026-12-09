@@ -10,7 +10,7 @@ def execute():
 		{
 			"parent": "LMS Programming Exercise Submission",
 			"permlevel": 0,
-			"role": ["in", ("LMS Student", "Course Creator", "Batch Evaluator")],
+			"role": ["in", ("LMS Student", "LMS Instructor", "LMS Evaluator")],
 		},
 		["name", "role"],
 	)

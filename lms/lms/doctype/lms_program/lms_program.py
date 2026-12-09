@@ -16,7 +16,7 @@ from lms.lms.utils import build_course_details, get_user_by_username, guest_acce
 
 # The roles this doctype has always treated as its authoring population. The role
 # still admits them to the question; `authors` now decides the answer.
-PROGRAM_AUTHORING_ROLES = (*MODERATOR_ROLES, Role.COURSE_CREATOR)
+PROGRAM_AUTHORING_ROLES = (*MODERATOR_ROLES, Role.INSTRUCTOR)
 
 # The types the published-or-enrolled rule answers. Everything else -- `email` and
 # `share` included -- is an authoring ask, exactly as before this change.

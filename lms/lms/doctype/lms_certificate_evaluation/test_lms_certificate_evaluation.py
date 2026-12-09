@@ -19,7 +19,7 @@ COURSE_EVALUATOR_JSON = os.path.join(
 
 
 class TestLMSCertificateEvaluation(BaseTestUtils):
-	"""Ticket 68758. The Batch Evaluator DocPerm grants CRUD on the whole doctype, so every
+	"""Ticket 68758. The LMS Evaluator DocPerm grants CRUD on the whole doctype, so every
 	assertion here is about the has_permission / query-condition pair keeping one
 	evaluator out of another's evaluations."""
 
@@ -31,10 +31,10 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		# own row and fakes a denial.
 		hash = frappe.generate_hash(length=6).lower()
 		cls.evaluator_a = cls._create_user(
-			f"certeval-a-{hash}@example.com", "Eval", "Ay", ["Batch Evaluator"]
+			f"certeval-a-{hash}@example.com", "Eval", "Ay", ["LMS Evaluator"]
 		).name
 		cls.evaluator_b = cls._create_user(
-			f"certeval-b-{hash}@example.com", "Eval", "Bee", ["Batch Evaluator"]
+			f"certeval-b-{hash}@example.com", "Eval", "Bee", ["LMS Evaluator"]
 		).name
 		cls.member = cls._create_user(
 			f"certeval-member-{hash}@example.com", "Cert", "Member", ["LMS Student"]
@@ -56,9 +56,9 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self.assertIn("Batch Evaluator", frappe.get_roles(self.evaluator_a))
-		self.assertIn("Batch Evaluator", frappe.get_roles(self.evaluator_b))
-		self.assertNotIn("Batch Evaluator", frappe.get_roles(self.student))
+		self.assertIn("LMS Evaluator", frappe.get_roles(self.evaluator_a))
+		self.assertIn("LMS Evaluator", frappe.get_roles(self.evaluator_b))
+		self.assertNotIn("LMS Evaluator", frappe.get_roles(self.student))
 		self.evaluation = self._create_evaluation(self.evaluator_b, self.member)
 
 	def _create_evaluation(self, evaluator, member, start_time="10:00:00"):
@@ -236,7 +236,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 			self._grade(request)
 
 	def test_only_the_requests_evaluator_grades_it(self):
-		# D2-5: any Batch Evaluator could grade any member, and took the evaluation over.
+		# D2-5: any LMS Evaluator could grade any member, and took the evaluation over.
 		request = self._create_request(self.evaluator_a, self.student)
 
 		frappe.set_user(self.evaluator_b)
@@ -248,7 +248,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 			f"certeval-mod-{frappe.generate_hash(length=6).lower()}@example.com",
 			"Cert",
 			"Mod",
-			["Moderator", "Batch Evaluator"],
+			["Moderator", "LMS Evaluator"],
 		).name
 		frappe.set_user(moderator)
 
@@ -264,7 +264,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 			frappe.client.set_value("LMS Certificate Evaluation", self.evaluation.name, "summary", "tampered")
 
 	def test_course_evaluator_is_not_self_assignable(self):
-		"""Inserting a Course Evaluator row *grants* its subject the Batch Evaluator
+		"""Inserting a Course Evaluator row *grants* its subject the LMS Evaluator
 		role (CourseEvaluator.on_update writes the Has Role with
 		ignore_permissions), so create on that doctype is a role grant. The shipped
 		permissions are the fix; tabDocPerm only catches up at `bench migrate`, so
@@ -273,7 +273,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		with open(COURSE_EVALUATOR_JSON) as f:
 			shipped = {p["role"]: p for p in json.load(f)["permissions"]}
 
-		for role in ("Batch Evaluator", "Course Creator"):
+		for role in ("LMS Evaluator", "LMS Instructor"):
 			for ptype in ("create", "write", "delete"):
 				self.assertFalse(
 					shipped.get(role, {}).get(ptype),
@@ -282,7 +282,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 
 		rows = frappe.get_all(
 			"DocPerm",
-			filters={"parent": "Course Evaluator", "role": ["in", ["Batch Evaluator", "Course Creator"]]},
+			filters={"parent": "Course Evaluator", "role": ["in", ["LMS Evaluator", "LMS Instructor"]]},
 			fields=["name", "role", "create", "write", "delete"],
 		)
 		try:

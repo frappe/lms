@@ -136,7 +136,7 @@ class TestProgrammingExerciseRead(BaseTestUtils):
 			f"pe-read-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"PE",
 			"Instructor",
-			roles=["Course Creator"],
+			roles=["LMS Instructor"],
 		)
 		self.course = self._create_course(
 			title=f"PE Read Course {frappe.generate_hash(length=8)}", instructor=instructor.name
@@ -148,7 +148,7 @@ class TestProgrammingExerciseRead(BaseTestUtils):
 		student = self._create_user(email, "PE", "Student", roles=["LMS Student"], user_type="Website User")
 		roles = frappe.get_roles(student.name)
 		self.assertIn("LMS Student", roles)
-		self.assertFalse({"Moderator", "Course Creator", "Batch Evaluator"} & set(roles))
+		self.assertFalse({"Moderator", "LMS Instructor", "LMS Evaluator"} & set(roles))
 		self._create_enrollment(student.name, self.course.name)
 
 		frappe.set_user(student.name)
@@ -163,8 +163,8 @@ class TestProgrammingExerciseRead(BaseTestUtils):
 		self.assertEqual(hidden["input"], "0 0")
 
 	def test_staff_enrolled_as_a_learner_get_no_hidden_expected_output(self):
-		# C-11: permlevel-1 read is role-wide, so any Course Creator got every answer.
-		creator = self._create_user_with_other_email("PE Creator", ["Course Creator"]).name
+		# C-11: permlevel-1 read is role-wide, so any LMS Instructor got every answer.
+		creator = self._create_user_with_other_email("PE Creator", ["LMS Instructor"]).name
 		self._create_enrollment(creator, self.course.name)
 
 		frappe.set_user(creator)
@@ -210,7 +210,7 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 			f"pe-eval-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"PE",
 			"Instructor",
-			roles=["Course Creator"],
+			roles=["LMS Instructor"],
 		)
 		self.course = self._create_course(
 			title=f"PE Eval Course {frappe.generate_hash(length=8)}", instructor=instructor.name
@@ -233,7 +233,7 @@ class TestProgrammingExerciseEvaluate(BaseTestUtils):
 		student = self._create_user(email, "PE", "Eval", roles=["LMS Student"], user_type="Website User")
 		roles = frappe.get_roles(student.name)
 		self.assertIn("LMS Student", roles)
-		self.assertFalse({"Moderator", "Course Creator", "Batch Evaluator"} & set(roles))
+		self.assertFalse({"Moderator", "LMS Instructor", "LMS Evaluator"} & set(roles))
 		self._create_enrollment(student.name, self.course.name)
 
 		frappe.set_user(student.name)
@@ -290,7 +290,7 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 			f"pe-perm-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"PE",
 			"Instructor",
-			roles=["Course Creator"],
+			roles=["LMS Instructor"],
 		)
 		self.course = self._create_course(
 			title=f"PE Perm Course {frappe.generate_hash(length=8)}", instructor=instructor.name
@@ -302,7 +302,7 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 		student = self._create_user(email, "PE", "Perm", roles=["LMS Student"], user_type="Website User")
 		roles = frappe.get_roles(student.name)
 		self.assertIn("LMS Student", roles)
-		self.assertFalse({"Moderator", "Course Creator", "Batch Evaluator"} & set(roles))
+		self.assertFalse({"Moderator", "LMS Instructor", "LMS Evaluator"} & set(roles))
 		self._create_enrollment(student.name, self.course.name)
 		return student.name
 
@@ -320,7 +320,7 @@ class TestProgrammingExerciseFieldPermissions(BaseTestUtils):
 			for perm in frappe.get_meta("LMS Programming Exercise").permissions
 			if perm.permlevel == 1 and perm.read
 		}
-		self.assertEqual(granted, {"System Manager", "Moderator", "Course Creator", "Batch Evaluator"})
+		self.assertEqual(granted, {"System Manager", "Moderator", "LMS Instructor", "LMS Evaluator"})
 
 	def test_the_generic_read_paths_refuse_an_enrolled_learner(self):
 		"""Learners hold no DocPerm, so REST never reaches the test cases; they read
@@ -409,7 +409,7 @@ class TestProgrammingExerciseSubmissionSave(BaseTestUtils):
 			f"pe-save-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"PE",
 			"Instructor",
-			roles=["Course Creator"],
+			roles=["LMS Instructor"],
 		)
 		course = self._create_course(
 			title=f"PE Save Course {frappe.generate_hash(length=8)}", instructor=instructor.name

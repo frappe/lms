@@ -46,7 +46,7 @@ class TestCourseListingDisclosure(BaseTestUtils):
 		# Deliberately NOT a Moderator: the `created` tab has to keep working for a
 		# plain author, which is the regression a blanket published=1 would cause.
 		cls.instructor = cls._create_user(
-			f"disc-instr-{hash}@example.com", "Ira", "Instr", ["Course Creator"]
+			f"disc-instr-{hash}@example.com", "Ira", "Instr", ["LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"disc-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.student = cls._create_user(f"disc-stud-{hash}@example.com", "Sam", "Stud", ["LMS Student"])

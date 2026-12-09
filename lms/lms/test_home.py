@@ -12,7 +12,7 @@ class TestHome(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"home-instructor@example.com", "Home", "Instructor", ["Course Creator"]
+			"home-instructor@example.com", "Home", "Instructor", ["LMS Instructor"]
 		).name
 		cls.learner = cls._create_user("home-learner@example.com", "Home", "Learner", ["LMS Student"]).name
 		cls.newcomer = cls._create_user("home-newcomer@example.com", "Home", "Newcomer", ["LMS Student"]).name
@@ -79,7 +79,7 @@ class TestHome(BaseTestUtils):
 		from lms.lms.telemetry import DEMO_COURSE_KEY
 
 		demo_admin = self._create_user(
-			"home-demo-admin@example.com", "Home", "Demo Admin", ["Course Creator"]
+			"home-demo-admin@example.com", "Home", "Demo Admin", ["LMS Instructor"]
 		).name
 		demo = self._create_course("Home Demo Course", instructor=demo_admin).name
 		frappe.db.set_default(DEMO_COURSE_KEY, demo)

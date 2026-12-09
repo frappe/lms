@@ -23,15 +23,15 @@ class TestDiscussionMentionScope(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.hash = hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"dms-author-{hash}@example.com", "Dms", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"dms-author-{hash}@example.com", "Dms", "Author", ["LMS Instructor"])
 		cls.poster = cls._create_user(f"dms-poster-{hash}@example.com", "Dms", "Poster", ["LMS Student"])
 		cls.peer = cls._create_user(f"dms-peer-{hash}@example.com", "Dms", "Peer", ["LMS Student"])
 		cls.muted = cls._create_user(f"dms-muted-{hash}@example.com", "Dms", "Muted", ["LMS Student"])
 		cls.outsider = cls._create_user(f"dms-out-{hash}@example.com", "Dms", "Out", ["LMS Student"])
 		frappe.db.set_value("User", cls.muted.name, "allowed_in_mentions", 0)
-		cls.evaluator = cls._create_user(f"dms-eval-{hash}@example.com", "Dms", "Eval", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"dms-eval-{hash}@example.com", "Dms", "Eval", ["LMS Evaluator"])
 		cls.other_evaluator = cls._create_user(
-			f"dms-oeval-{hash}@example.com", "Dms", "Oeval", ["Batch Evaluator"]
+			f"dms-oeval-{hash}@example.com", "Dms", "Oeval", ["LMS Evaluator"]
 		)
 		cls._create_evaluator(cls.evaluator.name)
 		cls._create_evaluator(cls.other_evaluator.name)
@@ -152,7 +152,7 @@ class TestDiscussionMentionScope(BaseTestUtils):
 			evaluator=self.evaluator.name,
 		)
 		conductor = self._create_user(
-			f"dms-conductor-{self.hash}@example.com", "Dms", "Conductor", ["Course Creator"]
+			f"dms-conductor-{self.hash}@example.com", "Dms", "Conductor", ["LMS Instructor"]
 		)
 		batch.append("people", {"member": self.other_evaluator.name, "role": GRADER})
 		batch.append("people", {"member": conductor.name, "role": LIVE_CLASS_CONDUCTOR})

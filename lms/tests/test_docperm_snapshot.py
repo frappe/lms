@@ -12,7 +12,7 @@ BASELINE = Path(__file__).parent / "docperms.json"
 
 # Roles a self-signup user can hold, or an authoring user can be given without
 # an administrator's involvement. A grant to any of these is the interesting case.
-WATCHED_ROLES = ("LMS Student", "Course Creator", "Batch Evaluator", "Moderator", "All", "Guest")
+WATCHED_ROLES = ("LMS Student", "LMS Instructor", "LMS Evaluator", "Moderator", "All", "Guest")
 
 PTYPES = ("read", "write", "create", "delete", "submit", "cancel", "share", "report", "export")
 

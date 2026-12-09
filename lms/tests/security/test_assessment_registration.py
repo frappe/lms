@@ -78,10 +78,10 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls.suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"areg-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"areg-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
 		cls.author = cls._create_user(
-			f"areg-author-{cls.suffix}@example.com", "Amy", "Author", ["Course Creator"]
+			f"areg-author-{cls.suffix}@example.com", "Amy", "Author", ["LMS Instructor"]
 		)
 		cls.member = cls._create_user(
 			f"areg-member-{cls.suffix}@example.com", "Mel", "Member", ["LMS Student"]
@@ -213,10 +213,10 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 		self.assertFalse(framework_allows("LMS Quiz", self.quiz.name, self.instructor.name, "write"))
 
 	def test_a_course_creator_with_no_relationship_may_no_longer_write_it(self):
-		"""Course Creator holds write on all three site-wide; after registration it
+		"""LMS Instructor holds write on all three site-wide; after registration it
 		reaches only what it can administer, and the row is still there afterwards."""
 		stranger = self._create_user(
-			f"areg-stranger-{self.suffix}@example.com", "Sid", "Stranger", ["Course Creator"]
+			f"areg-stranger-{self.suffix}@example.com", "Sid", "Stranger", ["LMS Instructor"]
 		)
 		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
 		self.assertTrue(frappe.has_permission("LMS Quiz", "write", user=stranger.name))
@@ -227,9 +227,9 @@ class TestAssessmentRegistrationAgreement(BaseTestUtils):
 	def test_create_returns_no_opinion_and_the_docperm_grant_governs(self):
 		"""An assessment's scope lives in rows that name it, and a document being
 		inserted has no name for them to point at. So create is the DocPerm's to
-		answer, and a Course Creator who is nobody's instructor still creates one."""
+		answer, and an LMS Instructor who is nobody's instructor still creates one."""
 		stranger = self._create_user(
-			f"areg-maker-{self.suffix}@example.com", "Cal", "Creator", ["Course Creator"]
+			f"areg-maker-{self.suffix}@example.com", "Cal", "Creator", ["LMS Instructor"]
 		)
 		frappe.set_user(stranger.name)
 		try:
@@ -262,7 +262,7 @@ class TestSequentialLockDivergence(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls.suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"alock-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"alock-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
 		cls.member = cls._create_user(
 			f"alock-member-{cls.suffix}@example.com", "Mel", "Member", ["LMS Student"]

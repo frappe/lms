@@ -25,7 +25,7 @@ class TestQuizAuthorization(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"qinstr-{hash}@example.com", "Ivy", "Instr", ["Course Creator", "Moderator"]
+			f"qinstr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.enrolled = cls._create_user(f"qstud-{hash}@example.com", "Ed", "Enrolled", ["LMS Student"])
 		cls.outsider = cls._create_user(f"qout-{hash}@example.com", "Ove", "Outsider", ["LMS Student"])

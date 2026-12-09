@@ -40,9 +40,9 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"aps-instr-{suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"aps-instr-{suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
-		cls.author = cls._create_user(f"aps-author-{suffix}@example.com", "Amy", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"aps-author-{suffix}@example.com", "Amy", "Author", ["LMS Instructor"])
 		cls.member = cls._create_user(f"aps-member-{suffix}@example.com", "Mel", "Member", ["LMS Student"])
 		cls.outsider = cls._create_user(
 			f"aps-outsider-{suffix}@example.com", "Ove", "Outsider", ["LMS Student"]
@@ -86,7 +86,7 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 			f"aps-successor-{frappe.generate_hash(length=6)}@example.com",
 			"Sue",
 			"Successor",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 		self._set_authors("LMS Quiz", self.quiz.name, [successor.name])
 		self.assertEqual(
@@ -104,7 +104,7 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 			f"aps-coauthor-{frappe.generate_hash(length=6)}@example.com",
 			"Cody",
 			"CoAuthor",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 		self._set_authors("LMS Quiz", self.quiz.name, [self.author.name, co_author.name])
 		self.assertTrue(can_access_assessment("LMS Quiz", self.quiz.name, user=co_author.name))
@@ -240,7 +240,7 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		re-pointed at another course leaves every lesson under it naming the departed
 		course, and reading placements off that mirror would grant the wrong author."""
 		arrived_instructor = self._create_user(
-			f"aps-arrived-{frappe.generate_hash(length=6)}@example.com", "Ben", "Arrived", ["Course Creator"]
+			f"aps-arrived-{frappe.generate_hash(length=6)}@example.com", "Ben", "Arrived", ["LMS Instructor"]
 		)
 		arrived_course = self._create_course(
 			title=f"Arrived {self.course.name}", instructor=arrived_instructor.name
@@ -297,16 +297,16 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		# validate_instructor_roles requires the Batch Evaluator role of a batch
+		# validate_instructor_roles requires the LMS Evaluator role of a batch
 		# instructor. The tag, not the role, is what can_modify_batch reads.
 		cls.instructor = cls._create_user(
-			f"abs-instr-{suffix}@example.com", "Ivo", "Instructor", ["Course Creator", "Batch Evaluator"]
+			f"abs-instr-{suffix}@example.com", "Ivo", "Instructor", ["LMS Instructor", "LMS Evaluator"]
 		)
 		cls.evaluator = cls._create_user(
-			f"abs-eval-{suffix}@example.com", "Eve", "Evaluator", ["Batch Evaluator"]
+			f"abs-eval-{suffix}@example.com", "Eve", "Evaluator", ["LMS Evaluator"]
 		)
 		cls.other_evaluator = cls._create_user(
-			f"abs-other-{suffix}@example.com", "Oli", "Other", ["Batch Evaluator"]
+			f"abs-other-{suffix}@example.com", "Oli", "Other", ["LMS Evaluator"]
 		)
 		cls.questions = cls._create_quiz_questions()
 		cls.quiz = cls._create_quiz(cls.questions, title=f"Batch Quiz {suffix}")
@@ -369,7 +369,7 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		)
 
 	def test_an_evaluator_of_a_batch_that_does_not_run_it_is_refused(self):
-		"""The grant is the batch's assessment list, not the Batch Evaluator role."""
+		"""The grant is the batch's assessment list, not the LMS Evaluator role."""
 		self.assertTrue(
 			frappe.db.exists(
 				"Batch Course",
@@ -435,10 +435,10 @@ class TestAssessmentListScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls.suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"als-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"als-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
 		cls.author = cls._create_user(
-			f"als-author-{cls.suffix}@example.com", "Amy", "Author", ["Course Creator"]
+			f"als-author-{cls.suffix}@example.com", "Amy", "Author", ["LMS Instructor"]
 		)
 		cls.member = cls._create_user(
 			f"als-member-{cls.suffix}@example.com", "Mel", "Member", ["LMS Student"]
@@ -548,7 +548,7 @@ class TestAssessmentListScope(BaseTestUtils):
 		leaves naming the departed course, so a join through it would list the
 		assessment for the wrong course."""
 		arrived_instructor = self._create_user(
-			f"als-arrived-{self.suffix}@example.com", "Ben", "Arrived", ["Course Creator"]
+			f"als-arrived-{self.suffix}@example.com", "Ben", "Arrived", ["LMS Instructor"]
 		)
 		arrived_course = self._create_course(
 			title=f"Arrived {self.suffix}", instructor=arrived_instructor.name
@@ -597,7 +597,7 @@ class TestAssessmentListScope(BaseTestUtils):
 		instructors an answer key the lesson took with it: the stamped course is the
 		fallback, not an addition."""
 		arrived_instructor = self._create_user(
-			f"als-legacy-instr-{self.suffix}@example.com", "Lee", "Legacy", ["Course Creator"]
+			f"als-legacy-instr-{self.suffix}@example.com", "Lee", "Legacy", ["LMS Instructor"]
 		)
 		arrived_course = self._create_course(
 			title=f"Legacy Arrived {self.suffix}", instructor=arrived_instructor.name
@@ -734,10 +734,10 @@ class TestAssessmentAdministerScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls.suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"aad-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"aad-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
 		cls.author = cls._create_user(
-			f"aad-author-{cls.suffix}@example.com", "Amy", "Author", ["Course Creator"]
+			f"aad-author-{cls.suffix}@example.com", "Amy", "Author", ["LMS Instructor"]
 		)
 		cls.member = cls._create_user(
 			f"aad-member-{cls.suffix}@example.com", "Mel", "Member", ["LMS Student"]
@@ -794,11 +794,11 @@ class TestAssessmentAdministerScope(BaseTestUtils):
 		"""The other member branch. A batch enrolment reaches the assessment and
 		administers nothing."""
 		evaluator = self._create_user(
-			f"aad-beval-{self.suffix}@example.com", "Ela", "Evaluator", ["Batch Evaluator"]
+			f"aad-beval-{self.suffix}@example.com", "Ela", "Evaluator", ["LMS Evaluator"]
 		)
 		self._create_evaluator(evaluator.name)
 		batch_instructor = self._create_user(
-			f"aad-bmi-{self.suffix}@example.com", "Bud", "Instructor", ["Course Creator", "Batch Evaluator"]
+			f"aad-bmi-{self.suffix}@example.com", "Bud", "Instructor", ["LMS Instructor", "LMS Evaluator"]
 		)
 		batch = self._create_batch(
 			self.course.name,
@@ -830,14 +830,14 @@ class TestAssessmentAdministerScope(BaseTestUtils):
 		"""can_modify_batch answers the instructor list; the evaluator tag is a separate
 		probe because develop's can_modify_batch has no evaluator branch."""
 		evaluator = self._create_user(
-			f"aad-eval-{self.suffix}@example.com", "Eve", "Evaluator", ["Batch Evaluator"]
+			f"aad-eval-{self.suffix}@example.com", "Eve", "Evaluator", ["LMS Evaluator"]
 		)
 		self._create_evaluator(evaluator.name)
 		batch_instructor = self._create_user(
 			f"aad-binstr-{self.suffix}@example.com",
 			"Bob",
 			"Instructor",
-			["Course Creator", "Batch Evaluator"],
+			["LMS Instructor", "LMS Evaluator"],
 		)
 		batch = self._create_batch(
 			self.course.name,

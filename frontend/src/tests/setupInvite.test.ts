@@ -41,15 +41,15 @@ beforeEach(() => {
 
 describe('SetupInvite', () => {
 	it('offers Learning’s roles, with students by default and the goal’s role first', async () => {
-		const { step } = await mountStep({ firstRole: 'Batch Evaluator' })
+		const { step } = await mountStep({ firstRole: 'LMS Evaluator' })
 		expect(step.props('roles').map((role: { value: string }) => role.value)).toEqual([
 			'LMS Student',
-			'Course Creator',
-			'Batch Evaluator',
+			'LMS Instructor',
+			'LMS Evaluator',
 			'Moderator',
 		])
 		expect(step.props('defaultRole')).toBe('LMS Student')
-		expect(step.props('firstRole')).toBe('Batch Evaluator')
+		expect(step.props('firstRole')).toBe('LMS Evaluator')
 	})
 
 	it('sends through the framework invitation and reports disabled accounts as failed', async () => {
@@ -58,11 +58,11 @@ describe('SetupInvite', () => {
 			disabled_user_emails: ['b@example.com'],
 		})
 		const { step } = await mountStep()
-		const outcome = await step.props('send')('Course Creator', [
+		const outcome = await step.props('send')('LMS Instructor', [
 			'a@example.com',
 			'b@example.com',
 		])
-		expect(invite).toHaveBeenCalledWith('a@example.com, b@example.com', ['Course Creator'])
+		expect(invite).toHaveBeenCalledWith('a@example.com, b@example.com', ['LMS Instructor'])
 		expect(outcome).toEqual({ invited: 1, failed: ['b@example.com'] })
 	})
 

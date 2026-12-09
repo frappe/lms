@@ -1,5 +1,5 @@
 /**
- * Slots and Schedule show only on Batch Evaluator profiles; a deep link falls back to About.
+ * Slots and Schedule show only on LMS Evaluator profiles; a deep link falls back to About.
  * Regression from #1823, which showed them on any Moderator profile. Added on
  * feat/evaluator-availability-redesign (no PR yet) with the Profile.vue fix.
  */
@@ -155,14 +155,14 @@ const cases: Array<{
 		who: 'an evaluator on their own profile',
 		viewer: EVALUATOR,
 		username: 'eve',
-		roles: ['Batch Evaluator', 'LMS Student'],
+		roles: ['LMS Evaluator', 'LMS Student'],
 		shown: true,
 	},
 	{
 		who: 'a moderator on an evaluator profile',
 		viewer: MODERATOR,
 		username: 'eve',
-		roles: ['Batch Evaluator'],
+		roles: ['LMS Evaluator'],
 		shown: true,
 	},
 	{
@@ -183,7 +183,7 @@ const cases: Array<{
 		who: 'an evaluator on another evaluator profile',
 		viewer: EVALUATOR,
 		username: 'ola',
-		roles: ['Batch Evaluator'],
+		roles: ['LMS Evaluator'],
 		shown: false,
 	},
 	{

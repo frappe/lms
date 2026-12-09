@@ -188,7 +188,7 @@ const DECLARATIONS = [
 						label: 'Roles',
 						// Declared on purpose: the row has to ignore it.
 						description: 'A role granted across the site.',
-						options: ['Course Creator', 'Evaluator', 'Moderator'],
+						options: ['LMS Instructor', 'Evaluator', 'Moderator'],
 						reqd: 1,
 						depends_on: { field: 'staff_kind', value_in: ['Platform role'] },
 					},
@@ -912,7 +912,7 @@ describe('a condition row', () => {
 		expect(w.findComponent({ name: 'MultiLink' }).exists()).toBe(false)
 		expect(
 			(control.props('options') as { value: string }[]).map((o) => o.value)
-		).toEqual(['Course Creator', 'Evaluator', 'Moderator'])
+		).toEqual(['LMS Instructor', 'Evaluator', 'Moderator'])
 
 		control.vm.$emit('update:modelValue', ['Moderator', 'Evaluator'])
 		await nextTick()

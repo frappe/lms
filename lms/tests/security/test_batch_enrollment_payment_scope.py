@@ -28,11 +28,11 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 
 	@classmethod
 	def _create_users(cls, suffix):
-		author_roles = ["Batch Evaluator", "Course Creator"]
+		author_roles = ["LMS Evaluator", "LMS Instructor"]
 		cls.student = cls._bep_user(suffix, "stu", ["LMS Student"])
 		cls.other_student = cls._bep_user(suffix, "oth", ["LMS Student"])
-		cls.creator = cls._bep_user(suffix, "cc", ["LMS Student", "Course Creator"])
-		cls.untagged_evaluator = cls._bep_user(suffix, "ute", ["LMS Student", "Batch Evaluator"])
+		cls.creator = cls._bep_user(suffix, "cc", ["LMS Student", "LMS Instructor"])
+		cls.untagged_evaluator = cls._bep_user(suffix, "ute", ["LMS Student", "LMS Evaluator"])
 		cls.tagged_instructor = cls._bep_user(suffix, "ti", author_roles)
 		cls.tagged_evaluator = cls._bep_user(suffix, "tev", author_roles)
 		cls.moderator = cls._bep_user(suffix, "mod", ["Moderator"])
@@ -74,7 +74,7 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 		return frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch, "member": member})
 
 	def test_author_roles_do_not_skip_payment_on_self_enrollment(self):
-		"""#2311 let any Course Creator or Batch Evaluator skip payment. Added in #2847,
+		"""#2311 let any LMS Instructor or LMS Evaluator skip payment. Added in #2847,
 		where self-enrollment skips it only for a site admin or Moderator."""
 		for user in (self.creator, self.untagged_evaluator, self.tagged_instructor):
 			with self.subTest(user=user.email):
@@ -100,7 +100,7 @@ class TestBatchEnrollmentPaymentScope(BaseTestUtils):
 				self.assertTrue(self._enrolled(self._enroll(member.email, owner=owner.email).member))
 
 	def test_untagged_batch_evaluator_cannot_enroll_another_member_without_payment(self):
-		"""#2311 let any Batch Evaluator enroll others for free. Added in #2847,
+		"""#2311 let any LMS Evaluator enroll others for free. Added in #2847,
 		where only an evaluator or instructor tagged on this batch can. The
 		enrollment's permission hook now refuses it before validate does."""
 		with self.assertRaises((frappe.PermissionError, frappe.ValidationError)):

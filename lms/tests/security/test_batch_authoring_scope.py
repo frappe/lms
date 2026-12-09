@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
-"""The Batch Evaluator role grants batch authoring; the batch's own tags decide which batch.
+"""The LMS Evaluator role grants batch authoring; the batch's own tags decide which batch.
 
 Every check passes the document: frappe.has_permission without one never reaches the
 has_permission hook.
@@ -36,16 +36,16 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"bas-inst-{hash}@example.com", "Ina", "Instr", ["Batch Evaluator", "Course Creator"]
+			f"bas-inst-{hash}@example.com", "Ina", "Instr", ["LMS Evaluator", "LMS Instructor"]
 		)
-		cls.evaluator = cls._create_user(f"bas-eval-{hash}@example.com", "Eva", "Eval", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"bas-eval-{hash}@example.com", "Eva", "Eval", ["LMS Evaluator"])
 		cls.outsider = cls._create_user(
-			f"bas-out-{hash}@example.com", "Otto", "Out", ["Batch Evaluator", "Course Creator"]
+			f"bas-out-{hash}@example.com", "Otto", "Out", ["LMS Evaluator", "LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"bas-mod-{hash}@example.com", "Mia", "Mod", ["Moderator"])
 		cls.student = cls._create_user(f"bas-stu-{hash}@example.com", "Sam", "Stu", ["LMS Student"])
 		cls.course_author = cls._create_user(
-			f"bas-ca-{hash}@example.com", "Cai", "Author", ["Course Creator"]
+			f"bas-ca-{hash}@example.com", "Cai", "Author", ["LMS Instructor"]
 		)
 		cls.system_manager = cls._create_user(
 			f"bas-sm-{hash}@example.com", "Sy", "Manager", ["System Manager"], user_type="System User"
@@ -68,16 +68,16 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		cls.course_creator_batch = cls._create_batch(
 			course=course,
 			instructor=cls.course_author.name,
-			title=f"BAS Course Creator Batch {hash}",
+			title=f"BAS LMS Instructor Batch {hash}",
 			evaluator=cls.evaluator.name,
 		).name
 		# A separate user: tagged as a Batch Course *evaluator* only, no Course
 		# Instructor row -- the path can_instruct_batch() cannot see but
 		# can_author_batch() can. A distinct user from course_author, because
-		# _create_evaluator grants the global Batch Evaluator role as a side
-		# effect and would otherwise stop testing a *scoped* Course Creator.
+		# _create_evaluator grants the global LMS Evaluator role as a side
+		# effect and would otherwise stop testing a *scoped* LMS Instructor.
 		cls.evaluator_tagged_creator = cls._create_user(
-			f"bas-etc-{hash}@example.com", "Eve", "Tag", ["Course Creator"]
+			f"bas-etc-{hash}@example.com", "Eve", "Tag", ["LMS Instructor"]
 		)
 		cls._create_evaluator(cls.evaluator_tagged_creator.name)
 		cls.evaluator_only_batch = cls._create_batch(
@@ -88,7 +88,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		).name
 		frappe.db.set_value("LMS Batch", cls.evaluator_only_batch, "published", 0)
 
-		cls.other_author = cls._create_user(f"bas-oa-{hash}@example.com", "Oli", "Author", ["Course Creator"])
+		cls.other_author = cls._create_user(f"bas-oa-{hash}@example.com", "Oli", "Author", ["LMS Instructor"])
 		cls.other_course = cls._create_course(
 			title=f"BAS Other Course {hash}", instructor=cls.other_author.name
 		).name
@@ -600,7 +600,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		self.assertIn("student_count", details)
 
 	def test_an_outsider_gets_no_details_for_an_unpublished_batch(self):
-		# A plain student: unlike self.outsider, holds no Batch Evaluator role.
+		# A plain student: unlike self.outsider, holds no LMS Evaluator role.
 		frappe.set_user(self.student.name)
 		details = get_batch_details(self.evaluator_only_batch)
 		frappe.set_user("Administrator")
@@ -610,7 +610,7 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		self.assertTrue(can_author_batch(self.evaluator_only_batch, user=self.evaluator_tagged_creator.name))
 
 	def test_an_untagged_evaluator_gets_no_roster_for_an_unpublished_batch(self):
-		"""The global Batch Evaluator role must not open another batch's roster;
+		"""The global LMS Evaluator role must not open another batch's roster;
 		only a tag on the batch (can_author_batch) does."""
 		frappe.db.set_value("LMS Batch", self.batch, "published", 0)
 		frappe.set_user(self.outsider.name)

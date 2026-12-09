@@ -28,7 +28,7 @@ class TestInstructorBioDisclosure(BaseTestUtils):
 		cls.addClassCleanup(country_patch.stop)
 
 		cls.instructor = cls._create_user(
-			f"bio-instr-{hash}@example.com", "Bea", "Instr", ["Course Creator"]
+			f"bio-instr-{hash}@example.com", "Bea", "Instr", ["LMS Instructor"]
 		).name
 		frappe.db.set_value("User", cls.instructor, "bio", BIO)
 		cls.student = cls._create_user(f"bio-stud-{hash}@example.com", "Sid", "Stud", ["LMS Student"]).name

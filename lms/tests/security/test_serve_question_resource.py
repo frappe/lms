@@ -38,7 +38,7 @@ class TestServeQuestionResource(BaseTestUtils):
 		super().setUpClass()
 		h = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"qmedia-instr-{h}@example.com", "Ada", "Instr", ["Course Creator", "Moderator"]
+			f"qmedia-instr-{h}@example.com", "Ada", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user(f"qmedia-stud-{h}@example.com", "Sam", "Student", ["LMS Student"])
 		cls.outsider = cls._create_user(f"qmedia-out-{h}@example.com", "Otto", "Outsider", ["LMS Student"])
@@ -130,7 +130,7 @@ class TestServeQuestionResource(BaseTestUtils):
 	def test_foreign_private_url_pasted_into_question_is_denied(self):
 		"""Pasting another user's private file url into a question must not open it."""
 		h = frappe.generate_hash(length=6)
-		other = self._create_user(f"qmedia-other-{h}@example.com", "Oth", "Er", ["Course Creator"])
+		other = self._create_user(f"qmedia-other-{h}@example.com", "Oth", "Er", ["LMS Instructor"])
 		frappe.set_user(other.email)
 		try:
 			secret = frappe.get_doc(
@@ -174,9 +174,9 @@ class TestServeQuestionResource(BaseTestUtils):
 		"""A Moderator-owned private file is not open just because its owner is a Mod."""
 		h = frappe.generate_hash(length=6)
 		mod = self._create_user(
-			f"qmedia-mod-{h}@example.com", "Mo", "Derator", ["Course Creator", "Moderator"]
+			f"qmedia-mod-{h}@example.com", "Mo", "Derator", ["LMS Instructor", "Moderator"]
 		)
-		author = self._create_user(f"qmedia-auth-{h}@example.com", "Au", "Thor", ["Course Creator"])
+		author = self._create_user(f"qmedia-auth-{h}@example.com", "Au", "Thor", ["LMS Instructor"])
 
 		frappe.set_user(mod.email)
 		try:

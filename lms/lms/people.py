@@ -7,13 +7,13 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from lms.lms.roles import LMS_ROLES, STAFF_ROLES, Member
+from lms.lms.roles import LMS_ROLES, STAFF_ROLES, Member, Role
 
 EDITOR = "Editor"
 GRADER = "Grader"
 LIVE_CLASS_CONDUCTOR = "Live class conductor"
 
-GRADER_SITE_ROLE = "Batch Evaluator"
+GRADER_SITE_ROLE = Role.EVALUATOR
 
 ROLES_BY_DOCTYPE = {
 	"LMS Course": (EDITOR, GRADER),
@@ -22,26 +22,26 @@ ROLES_BY_DOCTYPE = {
 
 # The site roles a user needs to hold each People role. A Moderator may hold any.
 ELIGIBLE_SITE_ROLES = {
-	EDITOR: {"Course Creator"},
+	EDITOR: {Role.INSTRUCTOR},
 	GRADER: {GRADER_SITE_ROLE},
-	LIVE_CLASS_CONDUCTOR: {"Course Creator", "Batch Evaluator"},
+	LIVE_CLASS_CONDUCTOR: {Role.INSTRUCTOR, Role.EVALUATOR},
 }
 
-# A batch's Editors are its instructors, which a Batch Evaluator could always be.
-BATCH_EDITOR_SITE_ROLES = {"Course Creator", "Batch Evaluator"}
+# A batch's Editors are its instructors, which an LMS Evaluator could always be.
+BATCH_EDITOR_SITE_ROLES = {Role.INSTRUCTOR, Role.EVALUATOR}
 
-OWNER_SITE_ROLE = {"LMS Course": "Course Creator", "LMS Batch": "Batch Evaluator"}
+OWNER_SITE_ROLE = {"LMS Course": Role.INSTRUCTOR, "LMS Batch": Role.EVALUATOR}
 
-STAFF_SITE_ROLES = ("Moderator", "Course Creator", "Batch Evaluator")
+STAFF_SITE_ROLES = (Role.MODERATOR, Role.INSTRUCTOR, Role.EVALUATOR)
 
 # May hold any People role and own anything.
-ADMIN_SITE_ROLES = {"Moderator", "System Manager"}
+ADMIN_SITE_ROLES = {Role.MODERATOR, Role.SYSTEM_MANAGER}
 
 
 def role_site_roles(doctype: str, role: str) -> set[str]:
 	"""The site roles that may hold the People `role` on `doctype`."""
 	if role == GRADER:
-		# Only a Batch Evaluator grades (see can_grade), a Moderator included.
+		# Only an LMS Evaluator grades (see can_grade), a Moderator included.
 		return {GRADER_SITE_ROLE}
 	needed = (
 		BATCH_EDITOR_SITE_ROLES if (doctype, role) == ("LMS Batch", EDITOR) else ELIGIBLE_SITE_ROLES[role]
@@ -59,16 +59,14 @@ def can_own(doctype: str, user: str) -> bool:
 
 
 def can_grade(user: str | None = None) -> bool:
-	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
-	user = user or frappe.session.user
-	# A disabled user keeps their roles.
-	return GRADER_SITE_ROLE in frappe.get_roles(user) and bool(frappe.db.get_value("User", user, "enabled"))
+	"""Only an LMS Evaluator grades; an LMS Instructor manages submissions but grades none."""
+	return GRADER_SITE_ROLE in frappe.get_roles(user or frappe.session.user)
 
 
 def owner_message(doctype: str) -> str:
 	if doctype == "LMS Batch":
-		return _("Only a Batch Evaluator or a Moderator can own a batch.")
-	return _("Only a Course Creator or a Moderator can own a course.")
+		return _("Only an Evaluator or a Moderator can own a batch.")
+	return _("Only an Instructor or a Moderator can own a course.")
 
 
 def has_role(doctype: str, name: str | None, role: str, user: str) -> bool:
@@ -94,7 +92,7 @@ def get_graders(course: str, batch: str | None = None) -> list[str]:
 
 
 def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
-	"""A Grader row held by a Batch Evaluator, so a revoked site role ends grading."""
+	"""A Grader row held by an LMS Evaluator, so a revoked site role ends grading."""
 	if not user or not can_grade(user):
 		return False
 	if not batch:
@@ -251,17 +249,17 @@ def member_name(user: str) -> str:
 def eligibility_message(user: str, role: str, doctype: str) -> str:
 	name = frappe.bold(member_name(user))
 	if role == GRADER:
-		return _("{0} can't grade: only users with the Batch Evaluator role can.").format(name)
+		return _("{0} can't grade: only users with the Evaluator role can.").format(name)
 	if role == EDITOR and doctype == "LMS Batch":
-		return _("{0} can't be an editor: they need the Course Creator or Batch Evaluator role.").format(name)
+		return _("{0} can't be an editor: they need the Instructor or Evaluator role.").format(name)
 	if role == EDITOR:
-		return _("{0} can't be an editor: they need the Course Creator role.").format(name)
-	return _("{0} can't run live classes: they need the Course Creator or Batch Evaluator role.").format(name)
+		return _("{0} can't be an editor: they need the Instructor role.").format(name)
+	return _("{0} can't run live classes: they need the Instructor or Evaluator role.").format(name)
 
 
 @frappe.whitelist(methods=["POST"])
 def change_owner(doctype: str, name: str, owner: str):
-	"""Hands a course to another Course Creator, or a batch to another Batch Evaluator."""
+	"""Hands a course to another LMS Instructor, or a batch to another LMS Evaluator."""
 	from lms.lms.access.authored import owns
 
 	if doctype not in ROLES_BY_DOCTYPE or not frappe.db.exists(doctype, name):

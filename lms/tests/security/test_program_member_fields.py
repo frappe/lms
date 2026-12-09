@@ -19,7 +19,7 @@ class TestProgramMemberFields(BaseTestUtils):
 		cls.member = cls._create_user(f"pmf-member-{hash}@example.com", "Me", "Mber", ["LMS Student"]).name
 		cls.moderator = cls._create_user(f"pmf-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.creator = cls._create_user(
-			f"pmf-creator-{hash}@example.com", "Cr", "Eator", ["Course Creator"]
+			f"pmf-creator-{hash}@example.com", "Cr", "Eator", ["LMS Instructor"]
 		).name
 		cls.program = (
 			frappe.get_doc(
@@ -53,7 +53,7 @@ class TestProgramMemberFields(BaseTestUtils):
 		self.assertIsNone(doc.program_members[0].get("member"))
 
 	def test_staff_read_the_members(self):
-		"""Course Creators see who is in the program, but only Moderators read the user ID."""
+		"""LMS Instructors see who is in the program, but only Moderators read the user ID."""
 		self.assertEqual(self._members_seen_by(self.moderator), [(self.member, "Me Mber")])
 		self.assertEqual(self._members_seen_by(self.creator), [(None, "Me Mber")])
 

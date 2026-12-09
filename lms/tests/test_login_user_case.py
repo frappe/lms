@@ -11,7 +11,7 @@ class TestLoginUserCase(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		suffix = frappe.generate_hash(length=8)
 		self.student = self._create_user(f"case-{suffix}@example.com", "Case", "Student", ["LMS Student"])
 		self.course = self._create_course(title=f"Case Course {suffix}")

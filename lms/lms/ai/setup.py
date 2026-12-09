@@ -10,7 +10,7 @@ from frappe.permissions import add_permission, update_permission_property
 
 LEARNER_ROLE = "LMS Student"
 # Anyone who builds courses drafts them with AI; Learning checks each course is theirs.
-BUILDER_ROLE = "Course Creator"
+BUILDER_ROLE = "LMS Instructor"
 from lms.lms.roles import MODERATOR_ROLES as ADMIN_ROLES  # noqa: E402 - one definition of who runs Learning
 from lms.lms.roles import is_learning_admin  # noqa: E402
 

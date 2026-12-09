@@ -17,9 +17,7 @@ class TestOpenEndedMarks(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.learner = cls._create_user_with_other_email("Learner", ["LMS Student"]).name
-		cls.instructor = cls._create_user_with_other_email(
-			"Grader", ["Course Creator", "Batch Evaluator"]
-		).name
+		cls.instructor = cls._create_user_with_other_email("Grader", ["LMS Instructor", "LMS Evaluator"]).name
 		cls.course = cls._create_course(title=f"Open Ended Course {hash}", instructor=cls.instructor).name
 
 		question = frappe.new_doc("LMS Question")
@@ -100,7 +98,7 @@ class TestOpenEndedMarks(BaseTestUtils):
 			self.grade(self.instructor, submission, 5)
 
 	def test_staff_of_another_course_cannot_grade(self):
-		outsider = self._create_user_with_other_email("Other Grader", ["Course Creator"]).name
+		outsider = self._create_user_with_other_email("Other Grader", ["LMS Instructor"]).name
 		submission = self.answer(self.learner)
 
 		with self.assertRaises(frappe.PermissionError):
@@ -109,10 +107,10 @@ class TestOpenEndedMarks(BaseTestUtils):
 	def test_an_instructor_who_is_not_a_batch_evaluator_cannot_grade(self):
 		submission = self.answer(self.learner)
 		user = frappe.get_doc("User", self.instructor)
-		user.remove_roles("Batch Evaluator")
+		user.remove_roles("LMS Evaluator")
 		try:
 			with self.assertRaisesRegex(frappe.PermissionError, "Only evaluators"):
 				self.grade(self.instructor, submission, 5)
 		finally:
 			frappe.set_user("Administrator")
-			user.add_roles("Batch Evaluator")
+			user.add_roles("LMS Evaluator")

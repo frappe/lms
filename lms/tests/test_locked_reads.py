@@ -38,7 +38,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		self.hash = frappe.generate_hash(length=6)
 		self.created = []
 		self.members = []
-		self.instructor = self._user("instr", ["Course Creator", "Moderator"])
+		self.instructor = self._user("instr", ["LMS Instructor", "Moderator"])
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -321,7 +321,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 			)
 
 	def _evaluator(self):
-		evaluator = self._user("eval", ["Batch Evaluator"])
+		evaluator = self._user("eval", ["LMS Evaluator"])
 		self._create_evaluator(evaluator)
 		self.created.append(("Course Evaluator", evaluator))
 		return evaluator
@@ -365,7 +365,7 @@ class TestCourseProgressLockOrder(BaseTestUtils):
 	def test_a_progress_row_locks_its_enrolment_before_it_is_written(self):
 		"""Review finding c5: on_update and after_delete locked the progress row, then the
 		enrolment; _save_progress takes them the other way round."""
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"])
 		course = self._create_course(title=f"Lock Order {frappe.generate_hash(length=6)}")
 		chapter = self._create_chapter("Lock Order Chapter", course.name)
 		lesson = self._create_lesson("Lock Order Lesson", chapter.name, course.name)
@@ -442,9 +442,9 @@ class TestCourseProgressUniqueOnInstall(UnitTestCase):
 class TestSlotBookingLock(BaseTestUtils):
 	def test_a_booking_locks_the_course_evaluator_not_the_user(self):
 		"""Review finding D3: the User row is written by every request the evaluator makes."""
-		evaluator = self._create_user("slot-lock@example.com", "Slot", "Lock", ["Batch Evaluator"])
+		evaluator = self._create_user("slot-lock@example.com", "Slot", "Lock", ["LMS Evaluator"])
 		self._create_evaluator(evaluator.name)
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"])
 		course = self._create_course(title=f"Slot Lock {frappe.generate_hash(length=6)}")
 		frappe.db.set_value("LMS Course", course.name, "evaluator", evaluator.name)
 		student = self._create_user("slot-lock-student@example.com", "Slot", "Student", ["LMS Student"])

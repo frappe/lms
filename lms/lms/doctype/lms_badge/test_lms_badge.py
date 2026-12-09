@@ -11,7 +11,7 @@ class TestBadgeOnCourseSave(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.addCleanup(frappe.cache_manager.clear_doctype_map, "LMS Badge", "LMS Course")
 
 	def _create_badge(self, event, user_field, condition):

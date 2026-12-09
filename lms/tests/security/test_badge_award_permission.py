@@ -71,7 +71,7 @@ class TestBadgeAwardPermission(BaseTestUtils):
 		)
 
 	def test_only_badge_editors_assign_a_manual_badge(self):
-		"""Course Creators and Batch Evaluators could award any manual badge to anyone."""
+		"""LMS Instructors and LMS Evaluators could award any manual badge to anyone."""
 		badge = frappe.get_doc(
 			{
 				"doctype": "LMS Badge",
@@ -86,7 +86,7 @@ class TestBadgeAwardPermission(BaseTestUtils):
 			}
 		).insert()
 		creator = self._create_user(
-			f"bawd-cc-{frappe.generate_hash(length=6)}@example.com", "Cy", "Creator", ["Course Creator"]
+			f"bawd-cc-{frappe.generate_hash(length=6)}@example.com", "Cy", "Creator", ["LMS Instructor"]
 		)
 		frappe.set_user(creator.name)
 		try:

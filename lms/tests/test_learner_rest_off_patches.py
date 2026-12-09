@@ -10,7 +10,7 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.learner = cls._create_user("rest-off-learner@example.com", "Rest", "Learner", [Role.STUDENT])
-		cls.staff = cls._create_user("rest-off-staff@example.com", "Rest", "Staff", [Role.COURSE_CREATOR])
+		cls.staff = cls._create_user("rest-off-staff@example.com", "Rest", "Staff", [Role.INSTRUCTOR])
 
 	def _custom_roles(self, doctype: str) -> set[str]:
 		return set(frappe.get_all("Custom DocPerm", {"parent": doctype}, pluck="role"))
@@ -26,7 +26,7 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 
 		roles = self._custom_roles("LMS Source")
 		self.assertNotIn(Role.STUDENT, roles)
-		self.assertIn(Role.COURSE_CREATOR, roles)
+		self.assertIn(Role.INSTRUCTOR, roles)
 		self.assertIn(Role.SYSTEM_MANAGER, roles)
 
 	def test_learner_and_everyone_shares_go_and_staff_shares_stay(self):

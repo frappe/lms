@@ -16,13 +16,11 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"ces-instr-{suffix}@example.com", "Ivo", "Instructor", ["Course Creator"]
+			f"ces-instr-{suffix}@example.com", "Ivo", "Instructor", ["LMS Instructor"]
 		)
-		cls.evaluator = cls._create_user(f"ces-eval-{suffix}@example.com", "Eve", "Eval", ["Batch Evaluator"])
-		cls.lapsed = cls._create_user(
-			f"ces-lapsed-{suffix}@example.com", "Lin", "Lapsed", ["Batch Evaluator"]
-		)
-		cls.bystander = cls._create_user(f"ces-role-{suffix}@example.com", "Rob", "Role", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"ces-eval-{suffix}@example.com", "Eve", "Eval", ["LMS Evaluator"])
+		cls.lapsed = cls._create_user(f"ces-lapsed-{suffix}@example.com", "Lin", "Lapsed", ["LMS Evaluator"])
+		cls.bystander = cls._create_user(f"ces-role-{suffix}@example.com", "Rob", "Role", ["LMS Evaluator"])
 		cls._require_no_moderators(cls.evaluator.name, cls.lapsed.name, cls.bystander.name)
 		for user in (cls.evaluator, cls.lapsed, cls.bystander):
 			cls._create_evaluator(user.name)
@@ -161,11 +159,11 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 
 	def test_a_grader_moved_to_course_creator_reaches_nothing_through_the_grader_row(self):
 		user = frappe.get_doc("User", self.evaluator.name)
-		user.add_roles("Course Creator")
-		user.remove_roles("Batch Evaluator")
+		user.add_roles("LMS Instructor")
+		user.remove_roles("LMS Evaluator")
 		try:
 			self.assertFalse(self._reads(self.enrolled_sub, self.evaluator.name))
 			self.assertNotIn(self.enrolled_sub.name, self._listed(self.evaluator.name))
 		finally:
-			user.add_roles("Batch Evaluator")
-			user.remove_roles("Course Creator")
+			user.add_roles("LMS Evaluator")
+			user.remove_roles("LMS Instructor")

@@ -50,13 +50,13 @@ class TestBatchCourseEvaluatorQuizScope(BatchFixtures):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"bce-instr-{suffix}@example.com", "Ivo", "Instructor", ["Course Creator", "Batch Evaluator"]
+			f"bce-instr-{suffix}@example.com", "Ivo", "Instructor", ["LMS Instructor", "LMS Evaluator"]
 		)
-		cls.evaluator = cls._create_user(f"bce-eval-{suffix}@example.com", "Eve", "Eval", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"bce-eval-{suffix}@example.com", "Eve", "Eval", ["LMS Evaluator"])
 		cls.other_evaluator = cls._create_user(
-			f"bce-other-{suffix}@example.com", "Oli", "Other", ["Batch Evaluator"]
+			f"bce-other-{suffix}@example.com", "Oli", "Other", ["LMS Evaluator"]
 		)
-		cls.bystander = cls._create_user(f"bce-role-{suffix}@example.com", "Rob", "Role", ["Batch Evaluator"])
+		cls.bystander = cls._create_user(f"bce-role-{suffix}@example.com", "Rob", "Role", ["LMS Evaluator"])
 		cls._require_no_moderators(cls.evaluator.name, cls.other_evaluator.name, cls.bystander.name)
 		cls._create_evaluator(cls.evaluator.name)
 		cls._create_evaluator(cls.other_evaluator.name)
@@ -153,11 +153,11 @@ class TestBatchEvaluatorBatchScope(BatchFixtures):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"bbs-instr-{suffix}@example.com", "Ivo", "Instructor", ["Course Creator", "Batch Evaluator"]
+			f"bbs-instr-{suffix}@example.com", "Ivo", "Instructor", ["LMS Instructor", "LMS Evaluator"]
 		)
-		cls.evaluator = cls._create_user(f"bbs-eval-{suffix}@example.com", "Eve", "Eval", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"bbs-eval-{suffix}@example.com", "Eve", "Eval", ["LMS Evaluator"])
 		cls.other_evaluator = cls._create_user(
-			f"bbs-other-{suffix}@example.com", "Oli", "Other", ["Batch Evaluator"]
+			f"bbs-other-{suffix}@example.com", "Oli", "Other", ["LMS Evaluator"]
 		)
 		cls._require_no_moderators(cls.evaluator.name, cls.instructor.name)
 		cls._create_evaluator(cls.evaluator.name)

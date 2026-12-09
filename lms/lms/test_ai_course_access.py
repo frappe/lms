@@ -36,8 +36,8 @@ class TestAICourseAccess(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		frappe.set_user("Administrator")
-		self.creator = self._create_user("ai.creator@example.com", "AI", "Creator", roles=["Course Creator"])
-		self.other = self._create_user("ai.other@example.com", "Other", "Creator", roles=["Course Creator"])
+		self.creator = self._create_user("ai.creator@example.com", "AI", "Creator", roles=["LMS Instructor"])
+		self.other = self._create_user("ai.other@example.com", "Other", "Creator", roles=["LMS Instructor"])
 		self.learner = self._create_user("ai.learner@example.com", "AI", "Learner", roles=["LMS Student"])
 
 	def tearDown(self):

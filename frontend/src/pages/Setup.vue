@@ -43,8 +43,8 @@
 						:can-go-back="canGoBack"
 						:first-role="
 							answers.first_milestone === 'Onboard my existing learners'
-								? 'Batch Evaluator'
-								: 'Course Creator'
+								? 'LMS Evaluator'
+								: 'LMS Instructor'
 						"
 						@invitees="(emails) => (invitees = emails)"
 						@done="done"

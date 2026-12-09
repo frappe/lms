@@ -20,7 +20,7 @@ class TestLateEnrollment(BaseTestUtils):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"late-ins-{suffix}@example.com", "In", "Structor", ["Course Creator"]
+			f"late-ins-{suffix}@example.com", "In", "Structor", ["LMS Instructor"]
 		)
 		cls.course = cls._create_course(title=f"Late Course {suffix}", instructor=cls.instructor.name)
 

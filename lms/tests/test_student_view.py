@@ -16,9 +16,9 @@ class TestStudentView(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		cls.instructor = cls._create_user(f"sv-ins-{suffix}@example.com", "Ins", suffix, ["Course Creator"])
+		cls.instructor = cls._create_user(f"sv-ins-{suffix}@example.com", "Ins", suffix, ["LMS Instructor"])
 		cls.other_instructor = cls._create_user(
-			f"sv-other-{suffix}@example.com", "Other", suffix, ["Course Creator"]
+			f"sv-other-{suffix}@example.com", "Other", suffix, ["LMS Instructor"]
 		)
 		cls.learner = cls._create_user(f"sv-stu-{suffix}@example.com", "Stu", suffix, ["LMS Student"])
 		cls._require_no_moderators(cls.instructor.name, cls.other_instructor.name, cls.learner.name)

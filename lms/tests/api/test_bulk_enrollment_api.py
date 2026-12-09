@@ -37,10 +37,10 @@ class TestBatchBulkEnrollment(BaseTestUtils):
 		super().setUpClass()
 		cls.hash = frappe.generate_hash(length=6).lower()
 		cls.instructor = cls._create_user(
-			f"bulk-ins-{cls.hash}@example.com", "Bulk", "Instructor", ["Course Creator"]
+			f"bulk-ins-{cls.hash}@example.com", "Bulk", "Instructor", ["LMS Instructor"]
 		).name
 		cls.evaluator = cls._create_user(
-			f"bulk-eval-{cls.hash}@example.com", "Bulk", "Evaluator", ["Batch Evaluator"]
+			f"bulk-eval-{cls.hash}@example.com", "Bulk", "Evaluator", ["LMS Evaluator"]
 		).name
 		cls.moderator = cls._create_user(
 			f"bulk-mod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
@@ -751,10 +751,10 @@ class TestCourseBulkEnrollment(BaseTestUtils):
 		super().setUpClass()
 		cls.hash = frappe.generate_hash(length=6).lower()
 		cls.instructor = cls._create_user(
-			f"cbulk-ins-{cls.hash}@example.com", "Bulk", "Instructor", ["Course Creator"]
+			f"cbulk-ins-{cls.hash}@example.com", "Bulk", "Instructor", ["LMS Instructor"]
 		).name
 		cls.other_creator = cls._create_user(
-			f"cbulk-oth-{cls.hash}@example.com", "Bulk", "Other", ["Course Creator"]
+			f"cbulk-oth-{cls.hash}@example.com", "Bulk", "Other", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(
 			f"cbulk-mod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
@@ -1016,10 +1016,10 @@ class BulkEnrollmentQueryCase(BaseTestUtils):
 		super().setUpClass()
 		cls.hash = frappe.generate_hash(length=6).lower()
 		cls.instructor = cls._create_user(
-			f"bulk-qins-{cls.hash}@example.com", "Bulk", "Instructor", ["Course Creator"]
+			f"bulk-qins-{cls.hash}@example.com", "Bulk", "Instructor", ["LMS Instructor"]
 		).name
 		cls.other_creator = cls._create_user(
-			f"bulk-qoth-{cls.hash}@example.com", "Bulk", "Other", ["Course Creator"]
+			f"bulk-qoth-{cls.hash}@example.com", "Bulk", "Other", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(
 			f"bulk-qmod-{cls.hash}@example.com", "Bulk", "Moderator", ["Moderator"]
@@ -1174,9 +1174,9 @@ class TestBulkEnrollmentPreview(BulkEnrollmentQueryCase):
 		self.assertEqual([p["name"] for p in row["linkable_payments"]], [cert])
 
 	def test_an_evaluator_the_batch_does_not_tag_gets_no_preview(self):
-		"""The Batch Evaluator role alone used to reach every batch's learners and payments."""
+		"""The LMS Evaluator role alone used to reach every batch's learners and payments."""
 		evaluator = self._create_user(
-			f"bulk-qeval-{self.hash}@example.com", "Bulk", "Evaluator", ["Batch Evaluator"]
+			f"bulk-qeval-{self.hash}@example.com", "Bulk", "Evaluator", ["LMS Evaluator"]
 		).name
 		self._as(evaluator)
 		with self.assertRaises(frappe.PermissionError):
@@ -1340,7 +1340,7 @@ class TestSearchUsersToEnroll(BulkEnrollmentQueryCase):
 	def test_desk_staff_are_listed_only_for_moderators_and_system_managers(self):
 		"""Everyone is a System User now; a role outside LMS is what marks desk staff."""
 		staff = self._create_user(
-			f"bulk-qsys-{self.hash}@example.com", "Bulk", "SysStaff", ["Course Creator", "Website Manager"]
+			f"bulk-qsys-{self.hash}@example.com", "Bulk", "SysStaff", ["LMS Instructor", "Website Manager"]
 		).username
 		for kwargs in ({"txt": "SysStaff"}, {"names": json.dumps([staff])}):
 			with self.subTest(**kwargs):

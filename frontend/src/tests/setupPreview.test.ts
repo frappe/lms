@@ -197,10 +197,10 @@ describe('SetupPreview', () => {
 		const wrapper = await preview({
 			answers: { usage_context: 'School' },
 			invitees: [
-				{ email: 'asha.pillai@example.com', role: 'Course Creator' },
+				{ email: 'asha.pillai@example.com', role: 'LMS Instructor' },
 				{ email: 'ravi@example.com', role: 'Moderator' },
 				{ email: 'meena@example.com', role: 'LMS Student' },
-				{ email: 'kiran@example.com', role: 'Batch Evaluator' },
+				{ email: 'kiran@example.com', role: 'LMS Evaluator' },
 			],
 		})
 
@@ -216,7 +216,7 @@ describe('SetupPreview', () => {
 		const wrapper = await preview({
 			answers: { usage_context: 'School', first_milestone: 'Onboard my existing learners' },
 			invitees: [
-				{ email: 'raiza@example.com', role: 'Batch Evaluator' },
+				{ email: 'raiza@example.com', role: 'LMS Evaluator' },
 				{ email: 'meena@example.com', role: 'LMS Student' },
 			],
 		})
@@ -303,7 +303,7 @@ describe('SetupPreview', () => {
 		expect(await highlighted()).toBe(false)
 
 		await wrapper.setProps({
-			invitees: [{ email: 'asha.pillai@example.com', role: 'Course Creator' }],
+			invitees: [{ email: 'asha.pillai@example.com', role: 'LMS Instructor' }],
 		})
 		expect(await highlighted()).toBe(true)
 	})

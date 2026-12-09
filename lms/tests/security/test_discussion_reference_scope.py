@@ -16,7 +16,7 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 		hash = frappe.generate_hash(length=6)
 		cls.moderator = cls._create_user(f"drs-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.student = cls._create_user(f"drs-stud-{hash}@example.com", "St", "Udent", ["LMS Student"]).name
-		instructor = cls._create_user(f"drs-instr-{hash}@example.com", "In", "Str", ["Course Creator"]).name
+		instructor = cls._create_user(f"drs-instr-{hash}@example.com", "In", "Str", ["LMS Instructor"]).name
 		cls.course = cls._create_course(title=f"Reference Course {hash}", instructor=instructor).name
 		chapter = cls._create_chapter(f"Chapter {hash}", cls.course).name
 		cls.lesson = cls._create_lesson(f"Lesson {hash}", chapter, cls.course).name

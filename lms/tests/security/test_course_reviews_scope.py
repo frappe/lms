@@ -27,7 +27,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 
 		cls.moderator = cls._create_user(f"rev-mod-{suffix}@example.com", "Rev", "Mod", ["Moderator"]).name
 		cls.evaluator = cls._create_user(
-			f"rev-eval-{suffix}@example.com", "Rev", "Eval", ["Batch Evaluator"]
+			f"rev-eval-{suffix}@example.com", "Rev", "Eval", ["LMS Evaluator"]
 		).name
 		cls.outsider = cls._create_user(
 			f"rev-outsider-{suffix}@example.com", "Rev", "Outsider", ["LMS Student"]
@@ -36,7 +36,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 			f"rev-author-{suffix}@example.com", "Rev", "Author", ["LMS Student"]
 		).name
 		cls.instructor = cls._create_user(
-			f"rev-instructor-{suffix}@example.com", "Rev", "Instructor", ["Course Creator"]
+			f"rev-instructor-{suffix}@example.com", "Rev", "Instructor", ["LMS Instructor"]
 		).name
 
 		cls.secret = f"SECRET REVIEW BODY {suffix}"
@@ -49,7 +49,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 			"student": cls.outsider,
 			"batch_evaluator": cls.evaluator,
 			"unlisted_course_creator": cls._create_user(
-				f"rev-creator-{suffix}@example.com", "Rev", "Creator", ["Course Creator"]
+				f"rev-creator-{suffix}@example.com", "Rev", "Creator", ["LMS Instructor"]
 			).name,
 		}
 
@@ -91,7 +91,7 @@ class TestTheCourseReviewsScope(BaseTestUtils):
 	@GUEST_ACCESS_ON
 	def test_the_courses_own_instructor_still_reads_them(self) -> None:
 		"""CONTROL. can_author_course is the same predicate its three siblings ask, and
-		it passes for being listed on the course, not for the Course Creator role."""
+		it passes for being listed on the course, not for the LMS Instructor role."""
 		self._as(self.instructor)
 		self.assertIn(self.secret, self._payload(self.draft))
 

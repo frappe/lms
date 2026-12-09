@@ -24,7 +24,7 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 		hash = frappe.generate_hash(length=6)
 
 		cls.moderator = cls._create_user(f"qad-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
-		cls.author = cls._create_user(f"qad-auth-{hash}@example.com", "Ann", "Author", ["Course Creator"])
+		cls.author = cls._create_user(f"qad-auth-{hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		cls.student = cls._create_user_with_other_email("Sam", ["LMS Student"])
 
 		cls.course = cls._create_course(title=f"Answer Disclosure Course {hash}", instructor=cls.author.name)
@@ -97,7 +97,7 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 
 	def test_learner_who_has_not_submitted_gets_no_explanations(self):
 		self.assertNotIn("Moderator", frappe.get_roles(self.student.name))
-		self.assertNotIn("Course Creator", frappe.get_roles(self.student.name))
+		self.assertNotIn("LMS Instructor", frappe.get_roles(self.student.name))
 		self.assertFalse(
 			frappe.db.exists("LMS Quiz Submission", {"quiz": self.quiz.name, "member": self.student.name})
 		)
@@ -140,7 +140,7 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 		for case, user in (("moderator", self.moderator.name), ("course_creator", self.author.name)):
 			with self.subTest(case=case):
 				self.assertTrue(
-					{"Moderator", "Course Creator"} & set(frappe.get_roles(user)),
+					{"Moderator", "LMS Instructor"} & set(frappe.get_roles(user)),
 					"this case is only meaningful for a privileged role",
 				)
 				self.assertEqual(self._row(user).get("explanation_2"), EXPLANATION)

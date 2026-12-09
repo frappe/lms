@@ -26,13 +26,13 @@ class TestLMSCertificateRequest(MemberOwnershipTestMixin, BaseTestUtils):
 		cls.student_b = cls._create_user("rtv.cr.student.b@example.com", "Student", "Bravo", ["LMS Student"])
 		cls.moderator = cls._create_user("rtv.cr.moderator@example.com", "Mod", "Erator", ["Moderator"])
 		cls.evaluator_user = cls._create_user(
-			"rtv.cr.evaluator@example.com", "Eval", "Uator", ["Batch Evaluator"]
+			"rtv.cr.evaluator@example.com", "Eval", "Uator", ["LMS Evaluator"]
 		)
 		cls._create_evaluator("rtv.cr.evaluator@example.com")
 		# _create_course() defaults instructor="frappe@example.com"; create it so the
 		# course's instructor Link resolves on a fresh DB (mirrors TestLMSCourse.setUp).
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"]
 		)
 		cls.course = cls._create_course()
 		# A learner's request takes the course's evaluator; naming another is refused.
@@ -69,10 +69,10 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 		cls.student_a = cls._create_user("rtv.ce.student.a@example.com", "Student", "Alpha", ["LMS Student"])
 		cls.student_b = cls._create_user("rtv.ce.student.b@example.com", "Student", "Bravo", ["LMS Student"])
 		cls.evaluator_user = cls._create_user(
-			"rtv.ce.evaluator@example.com", "Eval", "Uator", ["Batch Evaluator"]
+			"rtv.ce.evaluator@example.com", "Eval", "Uator", ["LMS Evaluator"]
 		)
 		cls._create_evaluator(cls.evaluator_user.name)
-		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		cls.course = cls._create_course(title="Calendar Event Course")
 		frappe.db.set_value(
 			"LMS Course",

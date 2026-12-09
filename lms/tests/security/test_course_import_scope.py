@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""Regressions from #2286 (a4a0a76ad): a Course Creator's course archive created users and a
-Course Evaluator (granting Batch Evaluator) and added test cases to any exercise.
+"""Regressions from #2286 (a4a0a76ad): an LMS Instructor's course archive created users and a
+Course Evaluator (granting LMS Evaluator) and added test cases to any exercise.
 Added for audit findings #2 and #23 on branch fix/course-import-scope. Only a System Manager
 imports now; the people an archive names map onto local users."""
 
@@ -25,10 +25,10 @@ class TestCourseImportScope(BaseTestUtils):
 			f"cis-sm-{cls.hash}@example.com", "Sam", "Importer", ["System Manager"]
 		).name
 		cls.course_creator = cls._create_user(
-			f"cis-cc-{cls.hash}@example.com", "Course", "Creator", ["Course Creator"]
+			f"cis-cc-{cls.hash}@example.com", "Course", "Creator", ["LMS Instructor"]
 		).name
 		cls.exercise_author = cls._create_user(
-			f"cis-author-{cls.hash}@example.com", "Exercise", "Author", ["Course Creator"]
+			f"cis-author-{cls.hash}@example.com", "Exercise", "Author", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(
 			f"cis-mod-{cls.hash}@example.com", "Mod", "Erator", ["Moderator", "LMS Student"]
@@ -120,7 +120,7 @@ class TestCourseImportScope(BaseTestUtils):
 		return frappe.get_all("Course Instructor", {"parent": course}, pluck="instructor")
 
 	def _is_batch_evaluator(self, user):
-		return bool(frappe.db.exists("Has Role", {"parent": user, "role": "Batch Evaluator"}))
+		return bool(frappe.db.exists("Has Role", {"parent": user, "role": "LMS Evaluator"}))
 
 	def _upload_as(self, user, zip_path):
 		"""With the bytes, as an upload sends them. A File inserted by url alone is

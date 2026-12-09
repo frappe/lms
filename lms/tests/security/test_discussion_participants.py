@@ -18,11 +18,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.teacher = cls._create_user(f"dp-teach-{hash}@example.com", "Dp", "Teach", ["Course Creator"]).name
-		cls.other_creator = cls._create_user(f"dp-cc-{hash}@example.com", "Dp", "Cc", ["Course Creator"]).name
-		cls.evaluator = cls._create_user(
-			f"dp-eval-{hash}@example.com", "Dp", "Eval", ["Batch Evaluator"]
-		).name
+		cls.teacher = cls._create_user(f"dp-teach-{hash}@example.com", "Dp", "Teach", ["LMS Instructor"]).name
+		cls.other_creator = cls._create_user(f"dp-cc-{hash}@example.com", "Dp", "Cc", ["LMS Instructor"]).name
+		cls.evaluator = cls._create_user(f"dp-eval-{hash}@example.com", "Dp", "Eval", ["LMS Evaluator"]).name
 		cls.learner = cls._create_user(f"dp-learn-{hash}@example.com", "Dp", "Learn", ["LMS Student"]).name
 		cls.outsider = cls._create_user(f"dp-out-{hash}@example.com", "Dp", "Out", ["LMS Student"]).name
 		cls._require_no_moderators(cls.teacher, cls.other_creator, cls.evaluator, cls.learner, cls.outsider)
@@ -68,7 +66,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 		self.assertEqual(replies[0]["user"]["full_name"], "Dp Learn")
 
 	def test_outsiders_neither_read_nor_post(self):
-		"""E-9 (topics anywhere) and E-11 (any Course Creator or Batch Evaluator posts)."""
+		"""E-9 (topics anywhere) and E-11 (any LMS Instructor or LMS Evaluator posts)."""
 		topic = self.ask(self.learner)
 		for user, doctype, docname in (
 			(self.outsider, "Course Lesson", self.lesson),

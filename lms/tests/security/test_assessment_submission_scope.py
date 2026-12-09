@@ -18,7 +18,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		cls.suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"asub-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["Course Creator"]
+			f"asub-instr-{cls.suffix}@example.com", "Ivy", "Instructor", ["LMS Instructor"]
 		)
 		cls.member = cls._create_user(
 			f"asub-member-{cls.suffix}@example.com", "Mel", "Member", ["LMS Student"]
@@ -92,7 +92,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 		the Batch Course row tagging them on a batch that runs it; the role alone --
 		which a Course Evaluator insert hands out -- leaves them a bystander."""
 		bystander = self._create_user(
-			f"asub-eval-{self.suffix}@example.com", "Bea", "Bystander", ["Batch Evaluator"]
+			f"asub-eval-{self.suffix}@example.com", "Bea", "Bystander", ["LMS Evaluator"]
 		)
 		self.assertFalse(
 			frappe.has_permission("LMS Assignment Submission", "write", self.submission, user=bystander.name)
@@ -175,7 +175,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 		the stored assignment is the one that must be administered too."""
 		other_course = self._create_course(title=f"Stranger Course {self.suffix}", instructor="Administrator")
 		stranger = self._create_user(
-			f"asub-stranger-{self.suffix}@example.com", "Sid", "Stranger", ["Course Creator"]
+			f"asub-stranger-{self.suffix}@example.com", "Sid", "Stranger", ["LMS Instructor"]
 		)
 		other_assignment = self._create_assignment(title=f"Stranger Assignment {self.suffix}")
 		self._place_in_lesson(other_course.name, "LMS Assignment", other_assignment.name)

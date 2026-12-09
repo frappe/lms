@@ -20,10 +20,10 @@ class TestResolveLessonCourse(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.departed_author = cls._create_user(
-			f"rlc-a-{hash}@example.com", "Ada", "Departs", ["Course Creator"]
+			f"rlc-a-{hash}@example.com", "Ada", "Departs", ["LMS Instructor"]
 		)
 		cls.arrived_author = cls._create_user(
-			f"rlc-b-{hash}@example.com", "Bo", "Arrives", ["Course Creator"]
+			f"rlc-b-{hash}@example.com", "Bo", "Arrives", ["LMS Instructor"]
 		)
 		cls.departed_course = cls._create_course(f"Resolve Source {hash}", cls.departed_author.email)
 		cls.arrived_course = cls._create_course(f"Resolve Target {hash}", cls.arrived_author.email)

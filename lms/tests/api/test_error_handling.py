@@ -15,7 +15,7 @@ class TestCertificationMemberNameFilter(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.member = cls._create_user(f"cert-filter-{hash}@example.com", "Zed", f"Q{hash}", ["LMS Student"])
-		instructor = cls._create_user(f"cert-filter-i-{hash}@example.com", "Ivy", "Instr", ["Course Creator"])
+		instructor = cls._create_user(f"cert-filter-i-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"])
 		cls.course = cls._create_course(title=f"Filter Course {hash}", instructor=instructor.email)
 		cls._create_enrollment(cls.member.email, cls.course.name)
 		cls._create_certificate(cls.course.name, cls.member.email)

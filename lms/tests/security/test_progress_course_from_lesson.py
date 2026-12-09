@@ -20,7 +20,7 @@ class TestProgressCourseFromLesson(BaseTestUtils):
 
 		hash = frappe.generate_hash(length=6)
 		cls.author = cls._create_user(
-			f"pcl-author-{hash}@example.com", "Pat", "Author", ["Course Creator", "Moderator"]
+			f"pcl-author-{hash}@example.com", "Pat", "Author", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user(f"pcl-student-{hash}@example.com", "Sam", "Student", ["LMS Student"])
 
@@ -167,8 +167,8 @@ class TestUpdateLessonIndexCourseMove(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6)
-		self.owner_a = self._create_user(f"pcl-owner-a-{hash}@example.com", "Owner", "A", ["Course Creator"])
-		self.owner_b = self._create_user(f"pcl-owner-b-{hash}@example.com", "Owner", "B", ["Course Creator"])
+		self.owner_a = self._create_user(f"pcl-owner-a-{hash}@example.com", "Owner", "A", ["LMS Instructor"])
+		self.owner_b = self._create_user(f"pcl-owner-b-{hash}@example.com", "Owner", "B", ["LMS Instructor"])
 		self.moderator = self._create_user(f"pcl-mod-{hash}@example.com", "Mod", "Erator", ["Moderator"])
 
 		self.course_a = self._create_course(title=f"PCL Move A {hash}", instructor=self.owner_a.email)

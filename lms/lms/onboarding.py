@@ -6,7 +6,7 @@ from frappe.utils import today
 from lms.lms.roles import MODERATOR_ROLES
 
 # What the admin who answers setup is given, so they can create courses and batches.
-SETUP_ROLES = ("Moderator", "Course Creator")
+SETUP_ROLES = ("Moderator", "LMS Instructor")
 
 
 # The goal an admin picks in setup.

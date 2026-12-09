@@ -14,7 +14,7 @@ class TestLMSEnrollment(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"instr-{hash}@example.com", "Instr", "Test", ["Course Creator", "Moderator"]
+			f"instr-{hash}@example.com", "Instr", "Test", ["LMS Instructor", "Moderator"]
 		)
 		cls.course = cls._create_course(title=f"Test Course {hash}", instructor=cls.instructor.email)
 		# For the ownership rules: a member is the caller unless the caller
@@ -23,10 +23,10 @@ class TestLMSEnrollment(BaseTestUtils):
 		cls.student_b = cls._create_user(f"student-b-{hash}@example.com", "Student", "Bravo", ["LMS Student"])
 		cls.moderator = cls._create_user(f"mod-{hash}@example.com", "Mod", "Erator", ["Moderator"])
 		cls.course_instructor = cls._create_user(
-			f"course-instr-{hash}@example.com", "Only", "Instr", ["Course Creator"]
+			f"course-instr-{hash}@example.com", "Only", "Instr", ["LMS Instructor"]
 		)
 		cls.other_creator = cls._create_user(
-			f"other-creator-{hash}@example.com", "Other", "Creator", ["Course Creator"]
+			f"other-creator-{hash}@example.com", "Other", "Creator", ["LMS Instructor"]
 		)
 		cls.instructed_course = cls._create_course(
 			title=f"Instructed Course {hash}", instructor=cls.course_instructor.email
@@ -57,7 +57,7 @@ class TestLMSEnrollment(BaseTestUtils):
 		self.assertEqual(doc.member, self.student_b.name)
 		self.assertEqual(doc.owner, self.student_b.name)
 
-		# Holding Course Creator is not teaching this course.
+		# Holding LMS Instructor is not teaching this course.
 		frappe.set_user(self.other_creator.name)
 		with self.assertRaises(frappe.PermissionError):
 			self._new_doc(self.student_a.name, self.instructed_course.name).insert()

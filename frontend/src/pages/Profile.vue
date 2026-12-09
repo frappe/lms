@@ -290,10 +290,10 @@ const canSeeEvaluatorTabs = () => {
 	return $user.data?.is_evaluator && isSessionUser()
 }
 
-// Only a Batch Evaluator can be picked as a course or batch evaluator, so only
+// Only an LMS Evaluator can be picked as a course or batch evaluator, so only
 // their profile has availability. Moderator alone lets you edit it, not have it.
 const profileCanEvaluate = () => {
-	return Boolean(profile.data?.roles?.includes('Batch Evaluator'))
+	return Boolean(profile.data?.roles?.includes('LMS Evaluator'))
 }
 
 const showEvaluatorTabs = () => canSeeEvaluatorTabs() && profileCanEvaluate()

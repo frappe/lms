@@ -36,8 +36,8 @@ const INSTRUCTOR_FLAGS = [
 
 const INSTRUCTOR_ROLES = [
 	'Moderator',
-	'Course Creator',
-	'Batch Evaluator',
+	'LMS Instructor',
+	'LMS Evaluator',
 	'System Manager',
 ]
 

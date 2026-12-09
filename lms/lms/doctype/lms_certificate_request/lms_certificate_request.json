@@ -211,7 +211,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "share": 1,
    "write": 1
   },
@@ -222,7 +222,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
@@ -244,14 +244,14 @@
    "doctype": "DocPerm",
    "permlevel": 1,
    "read": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "write": 1
   },
   {
    "doctype": "DocPerm",
    "permlevel": 1,
    "read": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "write": 1
   }
  ],

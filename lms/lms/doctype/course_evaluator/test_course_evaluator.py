@@ -42,7 +42,7 @@ class TestCourseEvaluator(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		cls.course = cls._create_course()
 		cls.evaluator = cls._create_evaluator()
@@ -204,7 +204,7 @@ class TestTodaysSlots(BaseTestUtils):
 			patcher.start()
 			cls.addClassCleanup(patcher.stop)
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"]
 		)
 		cls.course = cls._create_course()
 		cls.evaluator = cls._create_evaluator_working_today()
@@ -225,7 +225,7 @@ class TestTodaysSlots(BaseTestUtils):
 		# Built once per class: the schedule is keyed to today's weekday, so a
 		# fixture left behind by an earlier day carries the wrong one.
 		email = f"today.evaluator.{frappe.generate_hash(length=8)}@example.com"
-		cls._create_user(email, "Today", "Evaluator", ["Batch Evaluator"])
+		cls._create_user(email, "Today", "Evaluator", ["LMS Evaluator"])
 		evaluator = frappe.new_doc("Course Evaluator")
 		evaluator.evaluator = email
 		today = cls.today.strftime("%A")
@@ -365,12 +365,12 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		cls.test_user = cls._create_user("eval_test@example.com", "Eval", "Tester", ["LMS Student"])
 
 	def _has_batch_evaluator_role(self, user):
-		return frappe.db.exists("Has Role", {"parent": user, "role": "Batch Evaluator"})
+		return frappe.db.exists("Has Role", {"parent": user, "role": "LMS Evaluator"})
 
 	def _has_course_evaluator(self, user):
 		return frappe.db.exists("Course Evaluator", {"evaluator": user})
@@ -379,7 +379,7 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 		"""The schedule is history a certificate may link; only the role says who grades."""
 		self._create_evaluator(self.test_user.email)
 		frappe.set_user("frappe@example.com")
-		set_member_roles(self.test_user.email, ["LMS Student", "Batch Evaluator"])
+		set_member_roles(self.test_user.email, ["LMS Student", "LMS Evaluator"])
 		set_member_roles(self.test_user.email, ["LMS Student"])
 		frappe.set_user("Administrator")
 
@@ -410,5 +410,5 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 	def test_non_moderator_cannot_save_role(self):
 		"""[A non-moderator user should not be able to assign roles.]"""
 		frappe.set_user(self.test_user.email)
-		self.assertRaises(frappe.PermissionError, set_member_roles, self.test_user.email, ["Course Creator"])
+		self.assertRaises(frappe.PermissionError, set_member_roles, self.test_user.email, ["LMS Instructor"])
 		frappe.set_user("Administrator")

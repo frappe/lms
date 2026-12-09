@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""A Course Creator reads and prints every certificate; issuing, changing and
+"""An LMS Instructor reads and prints every certificate; issuing, changing and
 deleting one is for the authors of its course or, for a batch certificate, of
 its batch. course, batch_name and member are set_only_once, so a save cannot re-home it."""
 
@@ -16,16 +16,16 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"cas-auth-{hash}@example.com", "Au", "Thor", ["Course Creator"]).name
+		cls.author = cls._create_user(f"cas-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
 		cls.other_creator = cls._create_user(
-			f"cas-other-{hash}@example.com", "Ot", "Her", ["Course Creator"]
+			f"cas-other-{hash}@example.com", "Ot", "Her", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(f"cas-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.learner = cls._create_user(f"cas-learn-{hash}@example.com", "Le", "Arner", ["LMS Student"]).name
-		evaluator = cls._create_user(f"cas-eval-{hash}@example.com", "Ev", "Al", ["Batch Evaluator"]).name
+		evaluator = cls._create_user(f"cas-eval-{hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		cls._create_evaluator(evaluator)
 		cls.batch_author = cls._create_user(
-			f"cas-batch-{hash}@example.com", "Ba", "Tch", ["Course Creator"]
+			f"cas-batch-{hash}@example.com", "Ba", "Tch", ["LMS Instructor"]
 		).name
 		cls._require_no_moderators(cls.author, cls.other_creator, cls.batch_author)
 

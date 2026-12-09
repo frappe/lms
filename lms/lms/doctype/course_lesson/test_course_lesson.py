@@ -327,7 +327,7 @@ class TestRenameSettledUntitledLessons(BaseTestUtils):
 		# _create_course() defaults instructor="frappe@example.com"; create it so the
 		# course's instructor Link resolves on a fresh DB (mirrors TestLMSCourse.setUp).
 		self.instructor = self._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"]
 		)
 		self.course = self._create_course(title=f"Rename Untitled Course {frappe.generate_hash(length=6)}")
 		self.chapter = self._create_chapter("Rename Chapter", self.course.name)
@@ -417,7 +417,7 @@ class TestLessonContentSurvivesSave(BaseTestUtils):
 		super().setUp()
 		# _create_course() defaults instructor="frappe@example.com"; create it so the
 		# course's instructor Link resolves on a fresh DB.
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.course = self._create_course(title="Inline Markup Course")
 		self.chapter = self._create_chapter("Inline Markup Chapter", self.course.name)
 
@@ -527,7 +527,7 @@ class TestLessonPrint(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.course = self._create_course(title="Print Course")
 		self.chapter = self._create_chapter("Print Chapter", self.course.name)
 
@@ -582,7 +582,7 @@ class TestServeResourceFileOwnership(BaseTestUtils):
 		self._embed(self.lesson_a, self.file_url)
 
 	def _creator(self, email, first_name, last_name):
-		return self._create_user(email, first_name, last_name, ["Course Creator"]).name
+		return self._create_user(email, first_name, last_name, ["LMS Instructor"]).name
 
 	def _course_with_lesson(self, label, instructor):
 		course = self._create_course(title=f"{label} Course", instructor=instructor).name
@@ -593,7 +593,7 @@ class TestServeResourceFileOwnership(BaseTestUtils):
 		"""A private File carrying real bytes, owned by `owner` and attached to `lesson`."""
 		frappe.set_user(owner)
 		try:
-			# Fixture setup, not the thing under test: this site's Course Creator
+			# Fixture setup, not the thing under test: this site's LMS Instructor
 			# DocPerm on Course Lesson is if_owner.
 			# nosemgrep: lms-unjustified-ignore-permissions
 			file = frappe.get_doc(
@@ -624,7 +624,7 @@ class TestServeResourceFileOwnership(BaseTestUtils):
 
 	def _embed(self, lesson, url):
 		"""Put the url in the lesson body, bypassing the form (fixture setup, not the
-		thing under test — on this site a Course Creator's DocPerm is if_owner)."""
+		thing under test — on this site an LMS Instructor's DocPerm is if_owner)."""
 		content = _content({"type": "paragraph", "data": {"text": f'<img src="{url}">'}})
 		frappe.db.set_value("Course Lesson", lesson, "content", content, update_modified=False)
 
@@ -688,7 +688,7 @@ class TestServeResourceFileOwnership(BaseTestUtils):
 			f"lesson-file-mod-{frappe.generate_hash(length=6)}@example.com",
 			"Mod",
 			"Erator",
-			["Moderator", "Course Creator"],
+			["Moderator", "LMS Instructor"],
 		).name
 		self.file_url = self._private_file(owner=moderator, lesson=self.lesson_b)
 		self._embed(self.lesson_b, self.file_url)
@@ -703,7 +703,7 @@ class TestServeResourceAfterInstructorChange(BaseTestUtils):
 	alone then denied the file to everyone -- the enrolled learners the lesson was
 	written for included -- because no surviving reference vouched for it.
 
-	The lesson the owner created still vouches for it: Course Creator write on
+	The lesson the owner created still vouches for it: LMS Instructor write on
 	Course Lesson is if_owner, so nobody but the lesson's own author (or a
 	moderator, who vouches for every course anyway) could have put the file there,
 	and `owner` is stamped from the session on insert and cannot be reassigned by an
@@ -719,10 +719,10 @@ class TestServeResourceAfterInstructorChange(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 
 		self.author = self._create_user(
-			f"left-course-author-{suffix}@example.com", "Gone", "Author", ["Course Creator"]
+			f"left-course-author-{suffix}@example.com", "Gone", "Author", ["LMS Instructor"]
 		).name
 		self.attacker = self._create_user(
-			f"left-course-attacker-{suffix}@example.com", "Other", "Creator", ["Course Creator"]
+			f"left-course-attacker-{suffix}@example.com", "Other", "Creator", ["LMS Instructor"]
 		).name
 		self.student = self._create_user(
 			f"left-course-student-{suffix}@example.com", "Enrolled", "Student", ["LMS Student"]
@@ -814,7 +814,7 @@ class TestServeResourceAfterInstructorChange(BaseTestUtils):
 			f"left-course-replacement-{frappe.generate_hash(length=6)}@example.com",
 			"New",
 			"Instructor",
-			["Course Creator"],
+			["LMS Instructor"],
 		).name
 		course = frappe.get_doc("LMS Course", self.course)
 		course.append("instructors", {"instructor": replacement})
@@ -895,7 +895,7 @@ class TestServeResourceAfterInstructorChange(BaseTestUtils):
 
 
 class TestServeResourceModeratorPlacedMedia(BaseTestUtils):
-	"""Course Creator write on Course Lesson is if_owner, so a Moderator is the one
+	"""LMS Instructor write on Course Lesson is if_owner, so a Moderator is the one
 	real way media not uploaded by the lesson's own owner gets genuinely attached
 	to it. Losing the Moderator role later must not retroactively deny it."""
 
@@ -907,10 +907,10 @@ class TestServeResourceModeratorPlacedMedia(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 
 		self.owner = self._create_user(
-			f"mod-placed-owner-{suffix}@example.com", "Lesson", "Owner", ["Course Creator"]
+			f"mod-placed-owner-{suffix}@example.com", "Lesson", "Owner", ["LMS Instructor"]
 		).name
 		self.moderator = self._create_user(
-			f"mod-placed-mod-{suffix}@example.com", "Former", "Moderator", ["Course Creator", "Moderator"]
+			f"mod-placed-mod-{suffix}@example.com", "Former", "Moderator", ["LMS Instructor", "Moderator"]
 		).name
 		self.student = self._create_user(
 			f"mod-placed-student-{suffix}@example.com", "Enrolled", "Student", ["LMS Student"]
@@ -1019,10 +1019,10 @@ class TestServeResourceSecondFileRowForExistingUrl(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 
 		self.author = self._create_user(
-			f"row1-author-{suffix}@example.com", "Row", "One", ["Course Creator"]
+			f"row1-author-{suffix}@example.com", "Row", "One", ["LMS Instructor"]
 		).name
 		self.co_instructor = self._create_user(
-			f"row2-co-{suffix}@example.com", "Row", "Two", ["Course Creator"]
+			f"row2-co-{suffix}@example.com", "Row", "Two", ["LMS Instructor"]
 		).name
 
 		self.course1 = self._create_course(title=f"Row1 Course {suffix}", instructor=self.author).name
@@ -1047,7 +1047,7 @@ class TestServeResourceSecondFileRowForExistingUrl(BaseTestUtils):
 	def _file(self, owner, lesson):
 		frappe.set_user(owner)
 		try:
-			# Fixture setup: this site's Course Creator DocPerm is if_owner.
+			# Fixture setup: this site's LMS Instructor DocPerm is if_owner.
 			# nosemgrep: lms-unjustified-ignore-permissions
 			file = frappe.get_doc(
 				{
@@ -1178,10 +1178,10 @@ class TestServeResourceCoInstructorUpload(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 
 		self.lesson_author = self._create_user(
-			f"co-lesson-author-{suffix}@example.com", "Lesson", "Author", ["Course Creator"]
+			f"co-lesson-author-{suffix}@example.com", "Lesson", "Author", ["LMS Instructor"]
 		).name
 		self.uploader = self._create_user(
-			f"co-uploader-{suffix}@example.com", "Co", "Instructor", ["Course Creator"]
+			f"co-uploader-{suffix}@example.com", "Co", "Instructor", ["LMS Instructor"]
 		).name
 		self.student = self._create_user(
 			f"co-student-{suffix}@example.com", "Enrolled", "Student", ["LMS Student"]
@@ -1298,7 +1298,7 @@ class TestServeResourceOwnerLookupIsBatched(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 
 		self.author = self._create_user(
-			f"budget-author-{suffix}@example.com", "Budget", "Author", ["Course Creator"]
+			f"budget-author-{suffix}@example.com", "Budget", "Author", ["LMS Instructor"]
 		).name
 		self.course = self._create_course(title=f"Budget Course {suffix}", instructor=self.author).name
 		chapter = self._create_chapter(f"Budget Chapter {suffix}", self.course).name
@@ -1344,7 +1344,7 @@ class TestServeResourceOwnerLookupIsBatched(BaseTestUtils):
 		for _i in range(count):
 			suffix = frappe.generate_hash(length=8)
 			moderator = self._create_user(
-				f"budget-mod-{suffix}@example.com", "Budget", "Moderator", ["Course Creator", "Moderator"]
+				f"budget-mod-{suffix}@example.com", "Budget", "Moderator", ["LMS Instructor", "Moderator"]
 			).name
 			frappe.set_user(moderator)
 			try:
@@ -1419,7 +1419,7 @@ class TestLegacyQuizIdGatesCompletion(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"qid-instructor@example.com", "Qid", "Instructor", ["Course Creator"]
+			"qid-instructor@example.com", "Qid", "Instructor", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user("qid-student@example.com", "Qid", "Student", ["LMS Student"])
 		cls.course = cls._create_course("Quiz Id Course", instructor=cls.instructor.email)
@@ -1452,7 +1452,7 @@ class TestLegacyQuizIdGatesCompletion(BaseTestUtils):
 class TestEmbedEnforcement(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.course = self._create_course(title="Embed Enforcement Course")
 		self.chapter = self._create_chapter("Embed Enforcement Chapter", self.course.name)
 		self.settings = frappe.get_single("LMS Settings")

@@ -24,9 +24,9 @@ class TestBatchCoursesScope(BaseTestUtils):
 		cls.addClassCleanup(country_patch.stop)
 
 		cls.instructor = cls._create_user(
-			f"bcs-instr-{hash}@example.com", "In", "Str", ["Course Creator"]
+			f"bcs-instr-{hash}@example.com", "In", "Str", ["LMS Instructor"]
 		).name
-		cls.evaluator = cls._create_user(f"bcs-eval-{hash}@example.com", "Ev", "Al", ["Batch Evaluator"]).name
+		cls.evaluator = cls._create_user(f"bcs-eval-{hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		cls.student = cls._create_user(f"bcs-stud-{hash}@example.com", "St", "Udent", ["LMS Student"]).name
 		cls.outsider = cls._create_user(f"bcs-out-{hash}@example.com", "Ou", "Tsider", ["LMS Student"]).name
 		cls._create_evaluator(cls.evaluator)

@@ -31,16 +31,16 @@ class TestEvaluatorAvailability(BaseTestUtils):
 	# Users are made once for the class: frappe throttles User creation, and
 	# re-creating five of them per test method trips it.
 	USERS = {
-		"evaluator": ("availability-eval@example.com", ["Batch Evaluator", "LMS Student"]),
-		"other_evaluator": ("availability-eval2@example.com", ["Batch Evaluator", "LMS Student"]),
-		"course_creator": ("availability-cc@example.com", ["Course Creator"]),
+		"evaluator": ("availability-eval@example.com", ["LMS Evaluator", "LMS Student"]),
+		"other_evaluator": ("availability-eval2@example.com", ["LMS Evaluator", "LMS Student"]),
+		"course_creator": ("availability-cc@example.com", ["LMS Instructor"]),
 		"moderator": ("availability-mod@example.com", ["Moderator"]),
-		# A Moderator with no Batch Evaluator role: not bookable, so they have
+		# A Moderator with no LMS Evaluator role: not bookable, so they have
 		# no availability for anyone to read or write.
 		"plain_moderator": ("availability-mod2@example.com", ["Moderator"]),
 		"student": ("availability-stu@example.com", ["LMS Student"]),
 		# Holds the role but has never saved a slot, so no Course Evaluator row.
-		"fresh_evaluator": ("availability-eval3@example.com", ["Batch Evaluator"]),
+		"fresh_evaluator": ("availability-eval3@example.com", ["LMS Evaluator"]),
 	}
 
 	@classmethod
@@ -126,9 +126,9 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		if frappe.db.exists("Course Evaluator", evaluator):
 			frappe.delete_doc("Course Evaluator", evaluator, force=True, ignore_permissions=True)
 		if drop_role:
-			frappe.db.delete("Has Role", {"parent": evaluator, "role": "Batch Evaluator"})
+			frappe.db.delete("Has Role", {"parent": evaluator, "role": "LMS Evaluator"})
 		else:
-			frappe.get_doc("User", evaluator).add_roles("Batch Evaluator")
+			frappe.get_doc("User", evaluator).add_roles("LMS Evaluator")
 		frappe.clear_cache(user=evaluator)
 
 	def test_reading_details_does_not_create_a_record_for_the_target(self):
@@ -146,7 +146,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def test_reading_details_does_not_grant_the_target_the_evaluator_role(self):
 		"""Saving a Course Evaluator runs CourseEvaluator.on_update, which adds
-		`Batch Evaluator` to the target. The grant only lands when the *caller*
+		`LMS Evaluator` to the target. The grant only lands when the *caller*
 		may write User docs (a portal Moderator's role write is silently
 		dropped), so an admin-level reader is what made this an escalation."""
 		self._reset_target(self.plain_moderator.email)
@@ -157,8 +157,8 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 		frappe.clear_cache(user=self.plain_moderator.email)
 		self.assertFalse(
-			frappe.db.exists("Has Role", {"parent": self.plain_moderator.email, "role": "Batch Evaluator"}),
-			"reading availability granted Batch Evaluator",
+			frappe.db.exists("Has Role", {"parent": self.plain_moderator.email, "role": "LMS Evaluator"}),
+			"reading availability granted LMS Evaluator",
 		)
 
 	def test_reading_details_of_a_new_evaluator_returns_an_empty_schedule(self):
@@ -174,7 +174,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		self.assertIsNone(details["slots"]["unavailable_to"])
 
 	def test_reading_your_own_details_still_does_not_write(self):
-		"""A Batch Evaluator who has never set a slot has no Course Evaluator
+		"""An LMS Evaluator who has never set a slot has no Course Evaluator
 		record; opening their own Slots tab must not conjure one either."""
 		self._reset_target(self.fresh_evaluator.email, drop_role=False)
 		frappe.session.user = self.fresh_evaluator.email
@@ -213,7 +213,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def test_a_moderator_who_cannot_evaluate_gets_no_evaluator_calendar(self):
 		"""Regression from #2613: EVALUATOR_ROLES let a plain Moderator provision one. Added on
-		feat/evaluator-availability-redesign (no PR yet) with the Batch Evaluator gate."""
+		feat/evaluator-availability-redesign (no PR yet) with the LMS Evaluator gate."""
 		frappe.db.delete("Google Calendar", {"user": self.plain_moderator.email})
 		self._reset_target(self.plain_moderator.email)
 		frappe.session.user = self.plain_moderator.email
@@ -234,7 +234,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 	# --- reads are owner-gated too ----------------------------------------
 
 	def test_an_evaluator_cannot_read_another_evaluators_schedule(self):
-		"""`only_for` is a role gate, not an owner gate. Every Batch Evaluator
+		"""`only_for` is a role gate, not an owner gate. Every LMS Evaluator
 		could read every other one's schedule, unavailability and calendar."""
 		frappe.session.user = self.evaluator.email
 
@@ -487,8 +487,8 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		frappe.flags.in_import = True
 		try:
 			for email, role in (
-				(cls.EVALUATOR, "Batch Evaluator"),
-				(cls.OTHER, "Batch Evaluator"),
+				(cls.EVALUATOR, "LMS Evaluator"),
+				(cls.OTHER, "LMS Evaluator"),
 				(cls.STUDENT, "LMS Student"),
 			):
 				# nosemgrep: lms-exists-then-insert - test fixture setup

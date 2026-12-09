@@ -78,7 +78,7 @@ class TestScormPackageDeletion(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6).lower()
-		self.creator = self._create_user(f"spc-c-{hash}@example.com", "Cara", "Creator", ["Course Creator"])
+		self.creator = self._create_user(f"spc-c-{hash}@example.com", "Cara", "Creator", ["LMS Instructor"])
 		self.course = self._create_course(title=f"SCORM Path Delete {hash}", instructor=self.creator.name)
 
 		self._tmp = tempfile.TemporaryDirectory()
@@ -199,7 +199,7 @@ class TestScormExtractionStaysOneSegmentDeep(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6).lower()
-		instructor = self._create_user(f"spc-e-{hash}@example.com", "Eva", "Extract", ["Course Creator"])
+		instructor = self._create_user(f"spc-e-{hash}@example.com", "Eva", "Extract", ["LMS Instructor"])
 		self.course = self._create_course(title=f"SCORM Extract Path {hash}", instructor=instructor.name)
 
 	def test_a_slash_in_the_title_does_not_nest_the_extraction(self):
@@ -216,7 +216,7 @@ class TestScormExtractionDirIsUniquePerChapter(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6).lower()
-		self.instructor = self._create_user(f"spc-k-{hash}@example.com", "Kai", "Keyed", ["Course Creator"])
+		self.instructor = self._create_user(f"spc-k-{hash}@example.com", "Kai", "Keyed", ["LMS Instructor"])
 		self.course = self._create_course(
 			title=f"SCORM Keyed Extract {hash}", instructor=self.instructor.name
 		)
@@ -303,7 +303,7 @@ class TestRejectedScormReplacementPreservesWorkingFiles(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6).lower()
-		self.instructor = self._create_user(f"spc-r-{hash}@example.com", "Rae", "Reject", ["Course Creator"])
+		self.instructor = self._create_user(f"spc-r-{hash}@example.com", "Rae", "Reject", ["LMS Instructor"])
 		self.course = self._create_course(
 			title=f"SCORM Reject Replace {hash}", instructor=self.instructor.name
 		)

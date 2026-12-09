@@ -26,7 +26,7 @@ class TestProgrammingExerciseSubmissionIntegrity(BaseTestUtils):
 			}
 		).insert()
 		self.instructor = self._create_user(
-			f"pei-instr-{hash}@example.com", "Ivy", "Instr", ["Course Creator"]
+			f"pei-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
 		).name
 		self.moderator = self._create_user(f"pei-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		self.student = self._create_user(f"pei-stud-{hash}@example.com", "Stu", "Dent", ["LMS Student"]).name

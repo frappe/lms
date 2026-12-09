@@ -14,11 +14,11 @@ class TestProgrammingExerciseDelete(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"ped-auth-{hash}@example.com", "Au", "Thor", ["Course Creator"]).name
+		cls.author = cls._create_user(f"ped-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
 		cls.other_creator = cls._create_user(
-			f"ped-other-{hash}@example.com", "Ot", "Her", ["Course Creator"]
+			f"ped-other-{hash}@example.com", "Ot", "Her", ["LMS Instructor"]
 		).name
-		cls.evaluator = cls._create_user(f"ped-eval-{hash}@example.com", "Ev", "Al", ["Batch Evaluator"]).name
+		cls.evaluator = cls._create_user(f"ped-eval-{hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		cls.moderator = cls._create_user(f"ped-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.learner = cls._create_user(f"ped-learn-{hash}@example.com", "Le", "Arner", ["LMS Student"]).name
 		cls._require_no_moderators(cls.author, cls.other_creator, cls.evaluator)

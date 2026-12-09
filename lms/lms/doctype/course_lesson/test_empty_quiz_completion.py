@@ -12,7 +12,7 @@ class TestEmptyQuizCompletion(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"eq-instructor@example.com", "Empty", "Instructor", ["Course Creator"]
+			"eq-instructor@example.com", "Empty", "Instructor", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user("eq-student@example.com", "Empty", "Student", ["LMS Student"])
 		cls.course = cls._create_course("Empty Quiz Course", instructor=cls.instructor.email)

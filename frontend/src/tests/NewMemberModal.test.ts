@@ -166,12 +166,12 @@ describe('NewMemberModal: add mode', () => {
 		callMock.mockResolvedValueOnce({ name: 'x@y.com' })
 		await w.get('[data-testid="field-Email"]').setValue('x@y.com')
 		await w.get('[data-testid="role-Moderator"]').trigger('click')
-		await w.get('[data-testid="role-Course Creator"]').trigger('click')
+		await w.get('[data-testid="role-Instructor"]').trigger('click')
 		await clickAction(w, 'Create')
 		expect(setRolesCalls()).toHaveLength(1)
 		expect(setRolesCalls()[0][1].roles).toEqual([
 			'LMS Student',
-			'Course Creator',
+			'LMS Instructor',
 			'Moderator',
 		])
 	})
@@ -228,7 +228,7 @@ describe('NewMemberModal: edit mode', () => {
 
 	it('reflects the member current roles in the switches', async () => {
 		const w = mountModal({
-			editMember: editMember(['Moderator', 'Batch Evaluator']),
+			editMember: editMember(['Moderator', 'LMS Evaluator']),
 		})
 		await open(w)
 		expect(
@@ -238,7 +238,7 @@ describe('NewMemberModal: edit mode', () => {
 			w.get('[data-testid="role-Evaluator"]').attributes('data-checked')
 		).toBe('true')
 		expect(
-			w.get('[data-testid="role-Course Creator"]').attributes('data-checked')
+			w.get('[data-testid="role-Instructor"]').attributes('data-checked')
 		).toBe('false')
 	})
 
@@ -254,12 +254,12 @@ describe('NewMemberModal: edit mode', () => {
 	it('adding a role sends the full set, kept roles included', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
-		await w.get('[data-testid="role-Course Creator"]').trigger('click')
+		await w.get('[data-testid="role-Instructor"]').trigger('click')
 		await clickAction(w, 'Save')
 		expect(setRolesCalls()).toHaveLength(1)
 		expect(setRolesCalls()[0][1]).toEqual({
 			member: 'mod@x.com',
-			roles: ['Course Creator', 'Moderator'],
+			roles: ['LMS Instructor', 'Moderator'],
 		})
 	})
 
@@ -286,17 +286,17 @@ describe('NewMemberModal: edit mode', () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await w.get('[data-testid="role-Moderator"]').trigger('click') // remove
-		await w.get('[data-testid="role-Course Creator"]').trigger('click') // add
+		await w.get('[data-testid="role-Instructor"]').trigger('click') // add
 		await clickAction(w, 'Save')
 		expect(setRolesCalls()).toHaveLength(1)
-		expect(setRolesCalls()[0][1].roles).toEqual(['Course Creator'])
+		expect(setRolesCalls()[0][1].roles).toEqual(['LMS Instructor'])
 	})
 
 	it('reloads roles when reopened for a different member', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		await w.setProps({ modelValue: false })
-		await w.setProps({ editMember: editMember(['Batch Evaluator']) })
+		await w.setProps({ editMember: editMember(['LMS Evaluator']) })
 		await open(w)
 		expect(
 			w.get('[data-testid="role-Moderator"]').attributes('data-checked')
@@ -310,7 +310,7 @@ describe('NewMemberModal: edit mode', () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
 		callMock.mockRejectedValueOnce({ messages: ['nope'] })
-		await w.get('[data-testid="role-Course Creator"]').trigger('click')
+		await w.get('[data-testid="role-Instructor"]').trigger('click')
 		await clickAction(w, 'Save')
 		expect(toastMock.error).toHaveBeenCalledWith('nope')
 		expect(closeMock).not.toHaveBeenCalled()
@@ -366,7 +366,7 @@ describe('NewMemberModal: adversarial / state isolation', () => {
 	it('does not double-submit role changes when Save is clicked twice', async () => {
 		const w = mountModal({ editMember: editMember(['Moderator']) })
 		await open(w)
-		await w.get('[data-testid="role-Course Creator"]').trigger('click')
+		await w.get('[data-testid="role-Instructor"]').trigger('click')
 		// fire both clicks synchronously so the 2nd lands while the 1st is
 		// still in-flight (submitting === true)
 		const btn = w.get('[data-testid="action-Save"]')

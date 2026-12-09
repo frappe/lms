@@ -28,9 +28,9 @@ class TestBlankAuthorRow(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"bar-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"bar-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.moderator = self._create_user(
-			f"bar-m-{self.hash}@example.com", "Mo", "Moderator", ["Course Creator", "Moderator"]
+			f"bar-m-{self.hash}@example.com", "Mo", "Moderator", ["LMS Instructor", "Moderator"]
 		)
 		self._assert_the_actors_are_who_this_suite_needs()
 
@@ -45,7 +45,7 @@ class TestBlankAuthorRow(BaseTestUtils):
 		ever reads `authors`, and every assertion below would then measure nothing.
 		"""
 		author_roles = set(frappe.get_roles(self.author.name))
-		self.assertIn("Course Creator", author_roles)
+		self.assertIn("LMS Instructor", author_roles)
 		self.assertNotIn("Moderator", author_roles)
 		self.assertNotIn("System Manager", author_roles)
 		self.assertIn("Moderator", frappe.get_roles(self.moderator.name))
@@ -111,7 +111,7 @@ class TestBlankAuthorRow(BaseTestUtils):
 		Moderator above is readmitted by role. Nobody else arrives.
 		"""
 		quiz = self._quiz_with_blank_author_row()
-		bystander = self._create_user(f"bar-b-{self.hash}@example.com", "Bo", "Bystander", ["Course Creator"])
+		bystander = self._create_user(f"bar-b-{self.hash}@example.com", "Bo", "Bystander", ["LMS Instructor"])
 		self.assertNotIn("Moderator", frappe.get_roles(bystander.name))
 
 		self.assertFalse(is_content_author("LMS Quiz", quiz.name, bystander.name))

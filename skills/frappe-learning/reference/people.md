@@ -2,12 +2,12 @@
 
 ## Members
 
-These calls need the Moderator role, except `search_users_by_role`, which a Course Creator or Batch Evaluator can also call.
+These calls need the Moderator role, except `search_users_by_role`, which an LMS Instructor or LMS Evaluator can also call.
 
 | Task | Call |
 |---|---|
 | Find members | `method call lms.lms.user.get_members -F search=<text> -F role=<role or All>`. It returns 13 at a time. Pass `start` for the next page, or `limit_page_length` for a bigger page. |
-| Find people to make instructors | `method call lms.lms.people.search_users_by_role -F txt=<name or username> -F 'roles:=["Course Creator", "Moderator"]'`. Each `value` is a username. |
+| Find people to make instructors | `method call lms.lms.people.search_users_by_role -F txt=<name or username> -F 'roles:=["LMS Instructor", "Moderator"]'`. Each `value` is a username. |
 | Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n> -F last_name=<n>` |
 | Change a profile | `method call lms.lms.user.update_member -F member=<user> -F 'profile:={"bio": "..."}'` |
 | Remove a member | `method call lms.lms.user.delete_member -F user=<user>` |
@@ -21,8 +21,8 @@ Learning has four roles. A Moderator reads a user's Learning roles with `method 
 | Role | What it allows |
 |---|---|
 | Moderator | Everything in Learning: all courses, batches, members and roles. |
-| Course Creator | Make courses and programs. Edit only the courses where they are an instructor. Edit a batch only where they are tagged. Cannot make a batch. |
-| Batch Evaluator | Make and edit batches, add students, record evaluations and issue certificates. Making someone a Batch Evaluator also makes their evaluator record. Removing the role deletes the record and its slots. |
+| LMS Instructor | Make courses and programs. Edit only the courses where they are an instructor. Edit a batch only where they are tagged. Cannot make a batch. |
+| LMS Evaluator | Make and edit batches, add students, record evaluations and issue certificates. Making someone an LMS Evaluator also makes their evaluator record. Removing the role deletes the record and its slots. |
 | LMS Student | Every new user has it. Read published content and enroll themselves. |
 
 An instructor on a course can edit that course whatever their role is.

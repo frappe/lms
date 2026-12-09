@@ -15,10 +15,10 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		cls.instructor = cls._ese_user(suffix, "ins", ["Course Creator"])
-		cls.creator = cls._ese_user(suffix, "cc", ["Course Creator"])
-		cls.evaluator = cls._ese_user(suffix, "ev", ["LMS Student", "Batch Evaluator"])
-		cls.batch_staff = cls._ese_user(suffix, "bs", ["Course Creator", "Batch Evaluator"])
+		cls.instructor = cls._ese_user(suffix, "ins", ["LMS Instructor"])
+		cls.creator = cls._ese_user(suffix, "cc", ["LMS Instructor"])
+		cls.evaluator = cls._ese_user(suffix, "ev", ["LMS Student", "LMS Evaluator"])
+		cls.batch_staff = cls._ese_user(suffix, "bs", ["LMS Instructor", "LMS Evaluator"])
 		cls.moderator = cls._ese_user(suffix, "mod", ["Moderator"])
 		cls.student = cls._ese_user(suffix, "stu", ["LMS Student"])
 		cls.other_student = cls._ese_user(suffix, "stu2", ["LMS Student"])
@@ -79,7 +79,7 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 		return doc
 
 	def test_unrelated_staff_roles_do_not_skip_course_checks(self):
-		"""#1922 let any Course Creator or Batch Evaluator skip the paid, published and
+		"""#1922 let any LMS Instructor or LMS Evaluator skip the paid, published and
 		self-learning checks on every course. Added in this PR (ticket 78761)."""
 		refusals = {
 			"paid_course": "complete the payment",
@@ -100,7 +100,7 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 					self.assertEqual(self._enroll_in_course(user.email, course).member, user.email)
 
 	def test_unrelated_staff_roles_cannot_self_enroll_in_restricted_batch(self):
-		"""#1937 let any Course Creator or Batch Evaluator self-enroll in a batch closed
+		"""#1937 let any LMS Instructor or LMS Evaluator self-enroll in a batch closed
 		to self-enrollment. Added in this PR (ticket 78761)."""
 		for user in (self.creator, self.evaluator):
 			with self.subTest(user=user.email):

@@ -80,7 +80,7 @@ const props = defineProps({
 		type: String,
 		required: true,
 	},
-	// Per-batch: a Course Creator only manages a batch they author, unlike the
+	// Per-batch: an LMS Instructor only manages a batch they author, unlike the
 	// session-wide user.data.is_instructor.
 	canManage: {
 		type: Boolean,

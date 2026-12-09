@@ -30,7 +30,7 @@ class LMSGoogleMeetSettings(Document):
 		self.validate_calendar_owner()
 
 	def validate_member(self):
-		"""A Batch Evaluator files accounts for themselves; a Moderator for anyone."""
+		"""An LMS Evaluator files accounts for themselves; a Moderator for anyone."""
 		if (
 			self.has_value_changed("member")
 			and self.member != frappe.session.user

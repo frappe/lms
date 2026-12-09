@@ -45,7 +45,7 @@ class TestAssignmentFileTypePatch(BaseTestUtils):
 
 	def test_clears_file_type_only_on_lessons_without_a_question(self):
 		instructor = self._create_user(
-			"file-type-patch-instructor@example.com", "Instructor", "Test", ["Course Creator"]
+			"file-type-patch-instructor@example.com", "Instructor", "Test", ["LMS Instructor"]
 		)
 		course = self._create_course(
 			title=f"File Type Patch {frappe.generate_hash(length=6)}", instructor=instructor.email

@@ -56,7 +56,7 @@ class TestLMSCourseInstructors(BaseTestUtils):
 			f"course-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"Chandru",
 			"Course",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 
 	def test_single_instructor_is_accepted(self):
@@ -132,7 +132,7 @@ class TestCourseLaunchEmail(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6)
-		instructor = self._create_user(f"launch-{hash}@example.com", "Lia", "Instr", ["Course Creator"])
+		instructor = self._create_user(f"launch-{hash}@example.com", "Lia", "Instr", ["LMS Instructor"])
 		self.notified = self._create_user(f"notified-{hash}@example.com", "Nia", "Old", ["LMS Student"])
 		self.waiting = self._create_user(f"waiting-{hash}@example.com", "Wes", "New", ["LMS Student"])
 		self.course = self._create_course(title=f"Launch Course {hash}", instructor=instructor.email)
@@ -247,7 +247,7 @@ class TestServerOwnedCourseFields(BaseTestUtils):
 			f"course-counts-{frappe.generate_hash(length=8)}@example.com",
 			"Cora",
 			"Counts",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 		course = _new_course([author.name]).insert()
 		frappe.set_user(author.name)

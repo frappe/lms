@@ -68,7 +68,7 @@ def is_evaluation_admin(user=None):
 
 
 def has_permission(doc, ptype="read", user=None):
-	"""The Batch Evaluator DocPerm grants CRUD on the whole doctype, so without
+	"""The LMS Evaluator DocPerm grants CRUD on the whole doctype, so without
 	this every evaluator could grade, retitle or delete any other evaluator's
 	evaluations over the generic REST path. Returning False is what denies them.
 
@@ -121,7 +121,7 @@ def is_assigned_evaluator(evaluation, user):
 
 def can_evaluate(user: str, member: str, course: str, batch_name: str | None = None) -> bool:
 	"""A Grader of the course/batch, or the evaluator on the member's live certificate
-	request (only the request's staff set it). Either way only a Batch Evaluator grades."""
+	request (only the request's staff set it). Either way only an LMS Evaluator grades."""
 	if is_grader(user, course, batch_name):
 		return True
 	if not (member and course) or not can_grade(user):

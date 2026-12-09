@@ -120,7 +120,7 @@ describe('PendingInvites', () => {
 				{
 					name: 'inv-1',
 					email: 'asha@example.com',
-					roles: ['Batch Evaluator'],
+					roles: ['LMS Evaluator'],
 				},
 			],
 			inviting: false,
@@ -147,12 +147,12 @@ describe('PendingInvites', () => {
 		await invite(
 			wrapper,
 			'ravi@example.com, neha@example.com ',
-			'Course Creator'
+			'LMS Instructor'
 		)
 
 		expect(invites.store.invite).toHaveBeenCalledWith(
 			'ravi@example.com, neha@example.com',
-			['Course Creator']
+			['LMS Instructor']
 		)
 		expect(toast.success).toHaveBeenCalledWith('2 invited')
 		expect(

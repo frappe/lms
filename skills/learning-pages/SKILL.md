@@ -20,7 +20,7 @@ Put the record's name in the link as it is, with spaces as `%20`. When a page ne
 | LMS Batch | `/lms/batches/<name>` |
 | LMS Batch Enrollment | `/lms/batches/<batch>#dashboard` |
 | LMS Live Class | `/lms/batches/<batch_name>#classes` |
-| LMS Program | `/lms/programs/<name>/edit` for a Moderator or Course Creator, `/lms/programs/<name>` for a member |
+| LMS Program | `/lms/programs/<name>/edit` for a Moderator or LMS Instructor, `/lms/programs/<name>` for a member |
 | LMS Quiz | `/lms/quizzes/edit/<name>` |
 | LMS Quiz Submission | `/lms/quiz-submission/<name>` |
 | LMS Assignment | `/lms/assignments/edit/<name>` |

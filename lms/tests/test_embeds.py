@@ -171,7 +171,7 @@ class TestEmbedSettings(BaseTestUtils):
 		return builtin, trusted
 
 	def test_embed_settings_counts_lessons(self):
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		course = self._create_course()
 		chapter = self._create_chapter("Embed Chapter", course.name)
 		self.add_trusted("https://view.genial.ly/*")

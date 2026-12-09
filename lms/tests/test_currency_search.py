@@ -14,7 +14,7 @@ class TestCurrencySearch(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.creator = cls._create_user("currency-creator@example.com", "Cur", "Creator", ["Course Creator"])
+		cls.creator = cls._create_user("currency-creator@example.com", "Cur", "Creator", ["LMS Instructor"])
 		cls.moderator = cls._create_user("currency-moderator@example.com", "Cur", "Moderator", ["Moderator"])
 		cls.student = cls._create_user("currency-student@example.com", "Cur", "Student", ["LMS Student"])
 
@@ -28,7 +28,7 @@ class TestCurrencySearch(BaseTestUtils):
 		return [row["value"] for row in search_link("Currency", txt, query=QUERY, page_length=200)]
 
 	def test_lms_authors_can_search_enabled_currencies(self):
-		# Regression: currency picker 403 for Moderator and Course Creator (#3023, fixed in #3038).
+		# Regression: currency picker 403 for Moderator and LMS Instructor (#3023, fixed in #3038).
 		for user in (self.creator, self.moderator):
 			with self.subTest(user=user.name):
 				currencies = self._search(user)

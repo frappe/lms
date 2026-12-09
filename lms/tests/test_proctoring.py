@@ -598,8 +598,8 @@ class TestGetQuizViolationLogs(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.student = cls._create_user_with_other_email("Proctored", ["LMS Student"]).name
-		cls.grader = cls._create_user_with_other_email("Grader", ["Course Creator"]).name
-		cls.unrelated_creator = cls._create_user_with_other_email("Unrelated", ["Course Creator"]).name
+		cls.grader = cls._create_user_with_other_email("Grader", ["LMS Instructor"]).name
+		cls.unrelated_creator = cls._create_user_with_other_email("Unrelated", ["LMS Instructor"]).name
 		cls._require_no_moderators(cls.student, cls.grader, cls.unrelated_creator)
 
 		cls.quiz = _make_quiz(_make_question())

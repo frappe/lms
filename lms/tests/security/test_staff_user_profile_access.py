@@ -6,11 +6,11 @@ from lms.install import give_user_list_permission
 from lms.lms.people import search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils
 
-SELECT_ONLY_ROLES = ("Course Creator", "Batch Evaluator")
+SELECT_ONLY_ROLES = ("LMS Instructor", "LMS Evaluator")
 
 
 class TestStaffUserProfileAccess(BaseTestUtils):
-	"""Course Creators and Batch Evaluators pick users; they do not read profiles."""
+	"""LMS Instructors and LMS Evaluators pick users; they do not read profiles."""
 
 	@classmethod
 	def setUpClass(cls):

@@ -23,7 +23,7 @@ class TestAITelemetry(BaseTestUtils):
 		enabled.start()
 		self.addCleanup(enabled.stop)
 		self.instructor = self._create_user(
-			"ai-telemetry-instructor@example.com", "AI", "Instructor", ["Course Creator"]
+			"ai-telemetry-instructor@example.com", "AI", "Instructor", ["LMS Instructor"]
 		)
 
 	def _sent(self, event: str) -> list[dict]:

@@ -26,7 +26,7 @@ class TestCourseProgressIDOR(BaseTestUtils):
 		cls.attacker = cls._create_user(f"atk-{hash}@example.com", "At", "Tacker", ["LMS Student"])
 		cls.victim = cls._create_user(f"vic-{hash}@example.com", "Vic", "Tim", ["LMS Student"])
 		cls.instructor = cls._create_user(
-			f"pinstr-{hash}@example.com", "Pat", "Instr", ["Course Creator", "Moderator"]
+			f"pinstr-{hash}@example.com", "Pat", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.course = cls._create_course(title=f"Progress Course {hash}", instructor=cls.instructor.email)
 		cls.chapter = cls._create_chapter(f"PChapter {hash}", cls.course.name)

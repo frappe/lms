@@ -16,7 +16,7 @@ from lms.patches.v2_0.reconcile_custom_docperm_permlevels import reconcile
 
 ASSIGNMENT_DOCTYPE = "LMS Assignment"
 ASSIGNMENT_FIELD = "answer"
-ASSIGNMENT_PERMLEVEL_ROLES = ("System Manager", "Moderator", "Course Creator", "Batch Evaluator")
+ASSIGNMENT_PERMLEVEL_ROLES = ("System Manager", "Moderator", "LMS Instructor", "LMS Evaluator")
 TEST_MODERATOR_EMAIL = "reconcile-permlevels-test-moderator@example.com"
 
 
@@ -85,8 +85,8 @@ class TestReconcileCustomDocPermPermlevels(IntegrationTestCase):
 
 	def ensure_shipped_assignment_permlevel(self) -> None:
 		"""Arrange (and remember to undo) LMS Assignment.answer at permlevel 1 with its
-		four shipped permlevel-1 DocPerm rows (System Manager, Moderator, Course Creator,
-		Batch Evaluator), in case this site predates PR 2778. f38 already carries both,
+		four shipped permlevel-1 DocPerm rows (System Manager, Moderator, LMS Instructor,
+		LMS Evaluator), in case this site predates PR 2778. f38 already carries both,
 		so this is a no-op there; a fresh CI site does not, so this test must not assume
 		either -- it arranges the precondition itself and restores it."""
 		field = frappe.db.get_value(

@@ -74,7 +74,7 @@ class TestLiveClassListRead(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		instructor = self._create_user(
-			"pairtest-instructor@example.com", "Pair", "Instructor", ["Course Creator"]
+			"pairtest-instructor@example.com", "Pair", "Instructor", ["LMS Instructor"]
 		)
 		course = self._create_course(title="Pair Test Course", instructor=instructor.name)
 		self._create_evaluator(evaluator_email=instructor.name)
@@ -120,7 +120,7 @@ class TestLiveClassListRead(BaseTestUtils):
 		frappe.set_user(outsider.name)
 		roles = frappe.get_roles(outsider.name)
 		self.assertNotIn("Moderator", roles)
-		self.assertNotIn("Batch Evaluator", roles)
+		self.assertNotIn("LMS Evaluator", roles)
 		self.assertFalse(
 			frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch.name, "member": outsider.name})
 		)

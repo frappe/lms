@@ -17,11 +17,11 @@ class TestAssessmentAuthorsField(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"aaf-a-{suffix}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"aaf-a-{suffix}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.co_author = self._create_user(
-			f"aaf-c-{suffix}@example.com", "Cal", "Coauthor", ["Course Creator"]
+			f"aaf-c-{suffix}@example.com", "Cal", "Coauthor", ["LMS Instructor"]
 		)
-		self.placer = self._create_user(f"aaf-p-{suffix}@example.com", "Pat", "Placer", ["Course Creator"])
+		self.placer = self._create_user(f"aaf-p-{suffix}@example.com", "Pat", "Placer", ["LMS Instructor"])
 		self.moderator = self._create_user(f"aaf-m-{suffix}@example.com", "Mo", "Derator", ["Moderator"])
 
 		self.assessments = {
@@ -74,10 +74,10 @@ class TestGetAssessmentAuthors(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"gaa-a-{suffix}@example.com", "Ann", "Author", ["Course Creator"])
-		self.placer = self._create_user(f"gaa-p-{suffix}@example.com", "Pat", "Placer", ["Course Creator"])
+		self.author = self._create_user(f"gaa-a-{suffix}@example.com", "Ann", "Author", ["LMS Instructor"])
+		self.placer = self._create_user(f"gaa-p-{suffix}@example.com", "Pat", "Placer", ["LMS Instructor"])
 		self.bystander = self._create_user(
-			f"gaa-b-{suffix}@example.com", "Bo", "Bystander", ["Course Creator"]
+			f"gaa-b-{suffix}@example.com", "Bo", "Bystander", ["LMS Instructor"]
 		)
 		self.moderator = self._create_user(f"gaa-m-{suffix}@example.com", "Mo", "Derator", ["Moderator"])
 		self.student = self._create_user(f"gaa-s-{suffix}@example.com", "Sal", "Student", ["LMS Student"])

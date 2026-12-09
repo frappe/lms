@@ -73,9 +73,9 @@ class TestContentAuthors(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
-		self.author = self._create_user(f"ca-a-{self.hash}@example.com", "Ann", "Author", ["Course Creator"])
+		self.author = self._create_user(f"ca-a-{self.hash}@example.com", "Ann", "Author", ["LMS Instructor"])
 		self.colleague = self._create_user(
-			f"ca-b-{self.hash}@example.com", "Bo", "Colleague", ["Course Creator"]
+			f"ca-b-{self.hash}@example.com", "Bo", "Colleague", ["LMS Instructor"]
 		)
 
 	def tearDown(self):
@@ -85,7 +85,7 @@ class TestContentAuthors(BaseTestUtils):
 	def _insert(self, doctype, as_user, authors=None):
 		"""Inserted as the actor, through the ordinary permission path.
 
-		Both actors hold Course Creator, which grants create and write on all four,
+		Both actors hold LMS Instructor, which grants create and write on all four,
 		so nothing here needs ignore_permissions — and a save that stopped working
 		for a legitimate author would fail rather than be waved through.
 		"""
@@ -199,10 +199,10 @@ class TestImportedContentAuthors(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.hash = frappe.generate_hash(length=6)
 		self.source_author = self._create_user(
-			f"ica-s-{self.hash}@example.com", "Sam", "Source", ["Course Creator"]
+			f"ica-s-{self.hash}@example.com", "Sam", "Source", ["LMS Instructor"]
 		)
 		self.importer = self._create_user(
-			f"ica-i-{self.hash}@example.com", "Iris", "Importer", ["Course Creator"]
+			f"ica-i-{self.hash}@example.com", "Iris", "Importer", ["LMS Instructor"]
 		)
 		# Deliberately never created: the source-site account a target site has no row for.
 		self.absent_author = f"ica-absent-{self.hash}@example.com"

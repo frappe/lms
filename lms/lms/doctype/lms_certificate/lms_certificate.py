@@ -25,7 +25,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
 from lms.lms.people import GRADER, is_grader
-from lms.lms.roles import STAFF_ROLES, Member
+from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.utils import get_evaluator, get_evaluator_by_username
 
 
@@ -481,9 +481,9 @@ def has_permission(doc, ptype="read", user=None):
 		return is_assigned_evaluator(doc, user)
 	roles = frappe.get_roles(user)
 	# member, course and batch_name are set_only_once, so a save cannot re-home the row.
-	if "Course Creator" in roles and certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
+	if "LMS Instructor" in roles and certifies_course_or_its_batch(doc.course, doc.batch_name, user=user):
 		return True
-	return "Batch Evaluator" in roles and is_assigned_evaluator(doc, user)
+	return Role.EVALUATOR in roles and is_assigned_evaluator(doc, user)
 
 
 def certifies_course_or_its_batch(course, batch_name, user) -> bool:

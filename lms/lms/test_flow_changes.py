@@ -16,7 +16,7 @@ class TestFlowChanges(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		self.learner = self._create_user("flow.changes@example.com", "Flow", "Changes", ["LMS Student"])
-		author = self._create_user("flow.author@example.com", "Flow", "Author", ["Course Creator"])
+		author = self._create_user("flow.author@example.com", "Flow", "Author", ["LMS Instructor"])
 		self.course = self._create_course(title="Flow Changes Course", instructor=author.name)
 		self.enrollment = self._create_enrollment(self.learner.name, self.course.name)
 		self.addCleanup(lambda: frappe.session.data.pop("agent", None))

@@ -7,7 +7,7 @@ from lms.lms.test_helpers import BaseTestUtils
 
 EXPLANATION_FIELDS = tuple(f"explanation_{i}" for i in range(1, 11))
 CORRECTNESS_FIELDS = tuple(f"is_correct_{i}" for i in range(1, 11))
-LEVEL_1_ROLES = ("System Manager", "Moderator", "Course Creator")
+LEVEL_1_ROLES = ("System Manager", "Moderator", "LMS Instructor")
 
 # A role that holds permlevel-0 read on LMS Question and no permlevel-1 row, which is
 # the shape the permlevel exists to refuse. No such role ships with the app -- see
@@ -178,7 +178,7 @@ class TestTheLevel1RowsAreWhatMakeItInert(DocPermFixture):
 
 	def test_a_course_creator_still_reads_the_explanation(self):
 		author = self._create_user(
-			f"qfs-author-{self.suffix}@example.com", "Amy", "Author", ["Course Creator"]
+			f"qfs-author-{self.suffix}@example.com", "Amy", "Author", ["LMS Instructor"]
 		)
 		self._make_author(author.name)
 		doc = self._read_as(author.name)
@@ -211,7 +211,7 @@ class TestTheLevel1WriteRowIsLoadBearing(DocPermFixture):
 		frappe.set_user("Administrator")
 		self.suffix = frappe.generate_hash(length=6)
 		self.author = self._create_user(
-			f"qfw-author-{self.suffix}@example.com", "Amy", "Author", ["Course Creator"]
+			f"qfw-author-{self.suffix}@example.com", "Amy", "Author", ["LMS Instructor"]
 		)
 
 	def tearDown(self):
@@ -244,7 +244,7 @@ class TestTheLevel1WriteRowIsLoadBearing(DocPermFixture):
 			frappe.set_user("Administrator")
 
 	def _revoke_level_1_write(self):
-		row = next(r for r in docperm_rows() if r.permlevel == 1 and r.role == "Course Creator")
+		row = next(r for r in docperm_rows() if r.permlevel == 1 and r.role == "LMS Instructor")
 		frappe.db.set_value("DocPerm", row.name, "write", 0, update_modified=False)
 		frappe.clear_cache()
 

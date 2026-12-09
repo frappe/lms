@@ -32,7 +32,7 @@ class TestLMSBatch(BaseTestUtils):
 			f"batch-instructor-{frappe.generate_hash(length=8)}@example.com",
 			"Chandru",
 			"Batch",
-			["Course Creator"],
+			["LMS Instructor"],
 		)
 
 	def test_single_instructor_is_accepted(self):

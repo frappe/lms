@@ -27,9 +27,9 @@ export const MEMBERS_DOCTYPE = 'User'
 // this map is not one of them.
 const ROLE_LABELS: Record<string, () => string> = {
 	'LMS Student': () => __('Student'),
-	'Course Creator': () => __('Instructor'),
+	'LMS Instructor': () => __('Instructor'),
 	Moderator: () => __('Moderator'),
-	'Batch Evaluator': () => __('Evaluator'),
+	'LMS Evaluator': () => __('Evaluator'),
 }
 
 export const roleOptions = (): SelectOption[] => [
@@ -43,7 +43,6 @@ export const roleOptions = (): SelectOption[] => [
 /**
  * The four roles the form grants, in order. `role` is the server's name
  * (`lms.lms.user.set_member_roles` takes it); `label` is what the row reads.
- * Course Creator keeps its own name here, not the badge's "Instructor".
  */
 export const ROLE_ROWS = [
 	{
@@ -54,13 +53,13 @@ export const ROLE_ROWS = [
 	},
 	{
 		key: 'course_creator',
-		role: 'Course Creator',
-		label: () => __('Course Creator'),
+		role: 'LMS Instructor',
+		label: () => __('Instructor'),
 		description: () => __('Build and manage courses, chapters, and lessons'),
 	},
 	{
 		key: 'batch_evaluator',
-		role: 'Batch Evaluator',
+		role: 'LMS Evaluator',
 		label: () => __('Evaluator'),
 		description: () => __('Manage batches, review and grade submissions'),
 	},

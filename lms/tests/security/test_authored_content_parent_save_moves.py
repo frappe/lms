@@ -7,7 +7,7 @@ The sibling suite test_authored_content_child_row_moves.py covers the door where
 row is saved on its own. This one covers the door where no child is ever saved:
 Document.update_child_table calls db_update() on every submitted row, db_update
 issues `UPDATE ... WHERE name=%s` with no ownership check, and _init_child leaves
-`__islocal` unset whenever the payload carries a `name`. So a Course Creator posts
+`__islocal` unset whenever the payload carries a `name`. So an LMS Instructor posts
 frappe.client.save for their OWN quiz with `questions: [{"name": "<a row of
 somebody else's quiz>"}]`, passes check_permission("write") on their own quiz, and
 the row is re-parented. has_child_permission is never consulted, and doc_events on

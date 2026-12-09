@@ -558,8 +558,8 @@ class TestStaffRule(IntegrationTestCase):
 				}
 			).insert()
 
-		cls.users["creator"].add_roles("Course Creator")
-		cls.users["evaluator"].add_roles("Batch Evaluator")
+		cls.users["creator"].add_roles("LMS Instructor")
+		cls.users["evaluator"].add_roles("LMS Evaluator")
 		cls.users["moderator"].add_roles("Moderator")
 
 		# Holds the role but is switched off: the sync cannot link a member row to a
@@ -573,7 +573,7 @@ class TestStaffRule(IntegrationTestCase):
 		# The other per-record tagging: a Grader in the course's People. A different
 		# user from the platform-role evaluator, so a test naming one cannot pass by
 		# accident on the other.
-		cls.users["assigned_evaluator"].add_roles("Batch Evaluator")
+		cls.users["assigned_evaluator"].add_roles("LMS Evaluator")
 		add_missing_rows("LMS Course", cls.course, [(cls.users["assigned_evaluator"].name, GRADER)])
 
 	def _rule(self, **kwargs) -> dict:
@@ -624,7 +624,7 @@ class TestStaffRule(IntegrationTestCase):
 
 	def test_assigned_evaluator_is_not_the_platform_evaluator_role(self):
 		"""The two "Evaluator"s name different people, which is the whole reason
-		they are separate branches. `evaluator` holds the Batch Evaluator role and
+		they are separate branches. `evaluator` holds the LMS Evaluator role and
 		is a Grader nowhere; `assigned_evaluator` also is a Grader on the course."""
 		assigned = default_evaluator(self._assigned(assigned_as="Evaluator"))
 		self.assertNotIn(self.users["evaluator"].name, assigned)
@@ -705,7 +705,7 @@ class TestStaffRule(IntegrationTestCase):
 	# --- Platform role: a site-wide Frappe role ---
 
 	def test_each_platform_role_returns_only_its_own_holders(self):
-		# "Evaluator" on screen is the `Batch Evaluator` role, a different population
+		# "Evaluator" on screen is the `LMS Evaluator` role, a different population
 		# from an assigned evaluator (whoever a course or batch names in its own
 		# evaluator field). They overlap only partly, hence two branches.
 		cases = [
@@ -759,7 +759,7 @@ class TestStaffRule(IntegrationTestCase):
 		#
 		# "Evaluator" is the one that matters. It does not fail on its own terms,
 		# it used to mean every Course Evaluator record and would now mean holders
-		# of the Batch Evaluator role, populations that only partly overlap. Left
+		# of the LMS Evaluator role, populations that only partly overlap. Left
 		# to resolve, it would change a channel's membership with no error anywhere.
 		for gone in ("Instructor", "Evaluator", "Mentor", "Any", ""):
 			with self.assertRaises(ProviderDataError):
@@ -798,7 +798,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 			{
 				"doctype": "User",
 				"email": "raven-batch-evaluator@example.com",
-				"first_name": "Batch Evaluator",
+				"first_name": "LMS Evaluator",
 				"send_welcome_email": 0,
 			}
 		).insert()
@@ -818,8 +818,8 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 				"send_welcome_email": 0,
 			}
 		).insert()
-		cls.evaluator.add_roles("Batch Evaluator")
-		cls.second_grader.add_roles("Batch Evaluator")
+		cls.evaluator.add_roles("LMS Evaluator")
+		cls.second_grader.add_roles("LMS Evaluator")
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
 		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": cls.evaluator.name}).insert(
 			ignore_permissions=True
@@ -844,7 +844,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 		frappe.db.delete("Course Instructor", {"parent": cls.batch.name, "parenttype": "LMS Batch"})
 		_tag_legacy_instructor("LMS Batch", cls.batch.name, cls.instructor.name)
 		# Two Graders; the Batch Course row names only the first, as the default. The
-		# third row's user no longer holds Batch Evaluator, so no longer grades.
+		# third row's user no longer holds LMS Evaluator, so no longer grades.
 		add_missing_rows(
 			"LMS Batch",
 			cls.batch.name,

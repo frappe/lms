@@ -28,7 +28,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 		).name
 		self.assignment = self._create_assignment(f"PFR Assignment {self.hash}").name
 		# A learner answers only an assignment a course of theirs places.
-		instructor = self._create_user(f"pfr-i-{self.hash}@example.com", "In", "Str", ["Course Creator"]).name
+		instructor = self._create_user(f"pfr-i-{self.hash}@example.com", "In", "Str", ["LMS Instructor"]).name
 		course = self._create_course(title=f"PFR Course {self.hash}", instructor=instructor).name
 		self._place_in_lesson(course, "LMS Assignment", self.assignment)
 		self._create_enrollment(self.student, course)
@@ -142,12 +142,12 @@ class TestPrivateFileReattach(BaseTestUtils):
 	def _evaluator_for_the_assignment(self):
 		"""An evaluator the way production makes one: tagged on a batch that runs it.
 
-		The Batch Evaluator role tags nobody by itself -- a Course Evaluator insert is
+		The LMS Evaluator role tags nobody by itself -- a Course Evaluator insert is
 		what grants it -- and assessment_submission_has_permission reads the Batch
 		Course row rather than the role, so a bare role holder reaches no submission.
 		"""
 		evaluator = self._create_user(
-			f"pfr-e-{self.hash}@example.com", "Eva", "Luator", ["Batch Evaluator"]
+			f"pfr-e-{self.hash}@example.com", "Eva", "Luator", ["LMS Evaluator"]
 		).name
 		course = self._create_course(title=f"PFR Grading Course {self.hash}", instructor="Administrator")
 		self._create_evaluator(evaluator)
@@ -261,7 +261,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 
 	def test_course_image_cannot_name_another_users_file(self):
 		creator = self._create_user(
-			f"pfr-c-{self.hash}@example.com", "Cy", "Creator", ["Course Creator"]
+			f"pfr-c-{self.hash}@example.com", "Cy", "Creator", ["LMS Instructor"]
 		).name
 		secret = self._upload(self.victim, f"cover-{self.hash}.png")
 		course = frappe.get_doc(

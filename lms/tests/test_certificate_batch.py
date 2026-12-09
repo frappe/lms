@@ -11,7 +11,7 @@ class TestCertificateBatch(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self._create_evaluator("frappe@example.com")
 		self.student = self._create_user("cert-batch@example.com", "Cert", "Batch", ["LMS Student"])
 		self.course = self._create_course(title="Certificate Batch Course")

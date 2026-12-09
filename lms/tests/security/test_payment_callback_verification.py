@@ -22,7 +22,7 @@ class TestPaymentCallbackVerification(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
-		instructor = cls._create_user(f"pcv-instr-{suffix}@example.com", "Pcv", "Instr", ["Course Creator"])
+		instructor = cls._create_user(f"pcv-instr-{suffix}@example.com", "Pcv", "Instr", ["LMS Instructor"])
 		cls.instructor = instructor
 		cls.buyer = cls._create_user(f"pcv-buyer-{suffix}@example.com", "Pcv", "Buyer", ["LMS Student"])
 		cls.other = cls._create_user(f"pcv-other-{suffix}@example.com", "Pcv", "Other", ["LMS Student"])

@@ -21,7 +21,7 @@ class TestModeratorUserAccess(BaseTestUtils):
 		hash = frappe.generate_hash(length=6)
 		cls.hash = hash
 		cls.moderator = cls._create_user(f"muamod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
-		cls.creator = cls._create_user(f"muacc-{hash}@example.com", "Cy", "Creator", ["Course Creator"])
+		cls.creator = cls._create_user(f"muacc-{hash}@example.com", "Cy", "Creator", ["LMS Instructor"])
 		cls.admin = cls._create_user(
 			f"muasm-{hash}@example.com", "Sam", "Manager", ["System Manager"], user_type="System User"
 		)

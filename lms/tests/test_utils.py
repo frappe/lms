@@ -287,7 +287,7 @@ class TestLMSUtils(BaseTestUtils):
 			self.assertEqual(categories[0], {"label": "", "value": None})
 
 		with self.subTest(case="independent_of_active_filter"):
-			other = self._create_user("creator2@example.com", "Cat", "Two", ["Course Creator"])
+			other = self._create_user("creator2@example.com", "Cat", "Two", ["LMS Instructor"])
 			if not frappe.db.exists("LMS Category", "Marketing"):
 				frappe.get_doc({"doctype": "LMS Category", "category": "Marketing"}).insert(
 					ignore_permissions=True
@@ -344,12 +344,12 @@ class TestLMSUtils(BaseTestUtils):
 
 	def test_create_user_with_full_name(self):
 		user = create_user(
-			email="fullnameuser@example.com", full_name="John Michael Doe", roles=["Course Creator"]
+			email="fullnameuser@example.com", full_name="John Michael Doe", roles=["LMS Instructor"]
 		)
 		self.assertEqual(user.first_name, "John")
 		self.assertEqual(user.last_name, "Michael Doe")
 		self.assertEqual(user.full_name, "John Michael Doe")
-		self.assertIn("Course Creator", [role.role for role in user.roles])
+		self.assertIn("LMS Instructor", [role.role for role in user.roles])
 
 
 # Fixture-free (no DB) coverage for the lesson-content EditorJS-JSON guard.
@@ -770,7 +770,7 @@ class TestEvaluationDisplayTimezone(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		cls.evaluator = cls._create_evaluator()
 		cls.course = cls._create_course(title="Display Timezone Course")

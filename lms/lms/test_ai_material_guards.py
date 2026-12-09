@@ -20,7 +20,7 @@ class TestAIMaterialGuards(BaseTestUtils):
 		super().setUp()
 		clear_demo_data()
 		self.admin = self._create_user("guards.material@example.com", "Material", "Admin", ["Moderator"])
-		self.author = self._create_user("guards.author@example.com", "Course", "Author", ["Course Creator"])
+		self.author = self._create_user("guards.author@example.com", "Course", "Author", ["LMS Instructor"])
 		self.stranger = self._create_user("guards.stranger@example.com", "Some", "One", ["LMS Student"])
 		create_demo_data({"email": self.admin.email})
 		self.course = demo_course()

@@ -242,7 +242,7 @@ describe('lesson community tabs follow enrollment', () => {
 	})
 
 	it("keeps a course creator out of another course's lesson community", async () => {
-		// is_instructor is the site-wide Course Creator role, not this course's.
+		// is_instructor is the site-wide LMS Instructor role, not this course's.
 		await openLesson(everything, {
 			membership: null,
 			user: { is_instructor: true, username: 'creator' },

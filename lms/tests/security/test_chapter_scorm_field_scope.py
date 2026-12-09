@@ -12,7 +12,7 @@ from lms.lms.test_helpers import BaseTestUtils
 ACTOR_ROLES = {
 	"outsider": {"All", "Desk User", "Guest", "LMS Student"},
 	"learner": {"All", "Desk User", "Guest", "LMS Student"},
-	"creator": {"All", "Desk User", "Course Creator", "Guest", "LMS Student"},
+	"creator": {"All", "Desk User", "LMS Instructor", "Guest", "LMS Student"},
 	"moderator": {"All", "Desk User", "Guest", "LMS Student", "Moderator"},
 }
 
@@ -44,7 +44,7 @@ class ScormChapterFixture(BaseTestUtils):
 		hash = frappe.generate_hash(length=6)
 		cls.outsider = cls._create_user(f"csf-o-{hash}@example.com", "Ossie", "Outsider", [])
 		cls.learner = cls._create_user(f"csf-l-{hash}@example.com", "Lena", "Learner", [])
-		cls.creator = cls._create_user(f"csf-c-{hash}@example.com", "Cara", "Creator", ["Course Creator"])
+		cls.creator = cls._create_user(f"csf-c-{hash}@example.com", "Cara", "Creator", ["LMS Instructor"])
 		cls.moderator = cls._create_user(f"csf-m-{hash}@example.com", "Mo", "Moderator", ["Moderator"])
 		cls.manager = cls._create_user(
 			f"csf-a-{hash}@example.com", "Sam", "Manager", ["System Manager"], user_type="System User"
@@ -125,7 +125,7 @@ class ScormChapterFixture(BaseTestUtils):
 		manager_roles = set(frappe.get_roles(cls.manager.name))
 		cls._require("System Manager" in manager_roles, "manager: lacks System Manager")
 		cls._require("Moderator" not in manager_roles, "manager: holds Moderator")
-		cls._require("Course Creator" not in manager_roles, "manager: holds Course Creator")
+		cls._require("LMS Instructor" not in manager_roles, "manager: holds LMS Instructor")
 
 	def _single_doc_read(self, label):
 		"""The REST single-doc path. `frappe.get_doc` runs no permission check at all,

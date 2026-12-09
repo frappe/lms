@@ -14,9 +14,9 @@ class TestLessonCompletionStats(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"lcs-auth-{hash}@example.com", "Au", "Thor", ["Course Creator"]).name
+		cls.author = cls._create_user(f"lcs-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
 		cls.other_creator = cls._create_user(
-			f"lcs-other-{hash}@example.com", "Ot", "Her", ["Course Creator"]
+			f"lcs-other-{hash}@example.com", "Ot", "Her", ["LMS Instructor"]
 		).name
 		cls.moderator = cls._create_user(f"lcs-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.student = cls._create_user(f"lcs-stud-{hash}@example.com", "St", "Udent", ["LMS Student"]).name

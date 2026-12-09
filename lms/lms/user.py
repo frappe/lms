@@ -420,10 +420,10 @@ def get_user_info() -> frappe._dict | None:
 	)
 	member = Member(user.name)
 	user.roles = sorted(member.roles)
-	user.is_instructor = member.is_course_creator
+	user.is_instructor = member.is_instructor
 	user.is_moderator = member.is_moderator
 	user.is_evaluator = member.is_evaluator
-	user.is_student = not (member.is_course_creator or member.is_moderator or member.is_evaluator)
+	user.is_student = not (member.is_instructor or member.is_moderator or member.is_evaluator)
 	user.is_system_manager = member.is_site_administrator
 	user.is_learner_only = member.is_learner_only
 	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))

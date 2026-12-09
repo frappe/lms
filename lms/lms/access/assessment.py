@@ -53,8 +53,8 @@ def can_administer_assessment(doctype: str, name: str, *, user: str | None = Non
 
 
 def can_read_as_staff(doctype: str, name: str, *, user: str | None = None) -> bool:
-	"""``can_access_assessment`` without enrolment: the REST read of Course Creators and
-	Batch Evaluators, who keep their course-evaluator reach. LMS learner methods call
+	"""``can_access_assessment`` without enrolment: the REST read of LMS Instructors and
+	LMS Evaluators, who keep their course-evaluator reach. LMS learner methods call
 	``can_access_assessment`` so enrolled staff still take the assessment there."""
 	return _assessment_answer(doctype, name, user, include_members=False, include_evaluators=True)
 

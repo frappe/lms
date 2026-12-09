@@ -687,7 +687,7 @@ def get_user_names(user):
 
 
 def create_user(person, skipped):
-	"""A Course Creator made from an exported person; returns the user ID.
+	"""An LMS Instructor made from an exported person; returns the user ID.
 
 	A username or mobile number another user holds is left empty and noted in `skipped`."""
 	frappe.only_for(Role.SYSTEM_MANAGER, message=True)
@@ -703,7 +703,7 @@ def create_user(person, skipped):
 		last_name=last_name,
 		full_name=full_name,
 		user_image=person.get("user_image"),
-		roles=["Course Creator"],
+		roles=["LMS Instructor"],
 	)
 	free = {field: value for field, value in identity.items() if value and field not in held}
 	if free:
@@ -1267,7 +1267,7 @@ def upload_zip():
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
 	role, so the people who build courses could not upload either."""
-	frappe.only_for([*MODERATOR_ROLES, "Course Creator"])
+	frappe.only_for([*MODERATOR_ROLES, "LMS Instructor"])
 	upload = frappe.request.files.get("file")
 	if not upload or not (upload.filename or "").lower().endswith(".zip"):
 		frappe.throw(_("Please upload a ZIP file."))

@@ -18,7 +18,7 @@ class TestSubmissionScopeFields(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 		cls.learner = cls._create_user(f"ssf-l-{suffix}@example.com", "Lea", "Learner", ["LMS Student"]).name
 		cls.instructor = cls._create_user(
-			f"ssf-i-{suffix}@example.com", "Ian", "Instructor", ["Course Creator"]
+			f"ssf-i-{suffix}@example.com", "Ian", "Instructor", ["LMS Instructor"]
 		).name
 		cls.course = cls._create_course(f"SSF Course {suffix}", cls.instructor).name
 		cls.other_course = cls._create_course(f"SSF Other {suffix}", "Administrator").name

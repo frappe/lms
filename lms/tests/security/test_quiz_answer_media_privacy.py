@@ -35,7 +35,7 @@ class TestQuizAnswerImagePrivacy(BaseTestUtils):
 		hash = frappe.generate_hash(length=6).lower()
 		cls.learner = cls._create_user(f"mp-learner-{hash}@example.com", "Lea", "Rner", ["LMS Student"]).name
 		cls.onlooker = cls._create_user(f"mp-other-{hash}@example.com", "On", "Looker", ["LMS Student"]).name
-		cls.author = cls._create_user(f"mp-qauth-{hash}@example.com", "Qu", "Author", ["Course Creator"]).name
+		cls.author = cls._create_user(f"mp-qauth-{hash}@example.com", "Qu", "Author", ["LMS Instructor"]).name
 
 		question = frappe.new_doc("LMS Question")
 		question.update({"question": f"Show your working {hash}", "type": "Open Ended"})

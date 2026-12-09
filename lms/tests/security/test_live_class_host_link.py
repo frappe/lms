@@ -22,13 +22,13 @@ class TestLiveClassHostLink(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"lhinst-{hash}@example.com", "Ian", "Instructor", ["Course Creator"]
+			f"lhinst-{hash}@example.com", "Ian", "Instructor", ["LMS Instructor"]
 		)
 		cls.moderator = cls._create_user(f"lhmod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.student = cls._create_user(f"lhlrn-{hash}@example.com", "Lee", "Learner", ["LMS Student"])
 		# Creates courses of their own, and learns in a batch someone else teaches.
 		cls.creator = cls._create_user(
-			f"lhcre-{hash}@example.com", "Cora", "Creator", ["LMS Student", "Course Creator"]
+			f"lhcre-{hash}@example.com", "Cora", "Creator", ["LMS Student", "LMS Instructor"]
 		)
 
 		cls.batch = frappe.get_doc(
@@ -109,8 +109,8 @@ class TestLiveClassHostLink(BaseTestUtils):
 				self.assertRaises(frappe.PermissionError, start_live_class, self.live_class)
 
 	def test_an_untagged_batch_evaluator_neither_reads_nor_starts_the_class(self):
-		# D1-3: the Batch Evaluator role read every batch's classes, host link included.
-		evaluator = self._create_user_with_other_email("Eva", ["Batch Evaluator"])
+		# D1-3: the LMS Evaluator role read every batch's classes, host link included.
+		evaluator = self._create_user_with_other_email("Eva", ["LMS Evaluator"])
 		with self.assertRaises(frappe.PermissionError):
 			self._document_as(evaluator)
 		self.assertEqual(frappe.get_list("LMS Live Class", fields=["start_url"]), [])

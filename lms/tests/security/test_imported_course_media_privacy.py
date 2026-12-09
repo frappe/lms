@@ -59,7 +59,7 @@ class TestImportedCourseMediaPrivacy(BaseTestUtils):
 			f"mp-importer-{hash}@example.com", "Im", "Porter", ["System Manager"]
 		).name
 		cls.listed_author = cls._create_user(
-			f"mp-author-{hash}@example.com", "Au", "Thor", ["Course Creator"]
+			f"mp-author-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]
 		).name
 
 	def setUp(self):

@@ -63,7 +63,7 @@ class TestPaymentLink(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"payinstr-{hash}@example.com", "Ina", "Instructor", ["Course Creator"]
+			f"payinstr-{hash}@example.com", "Ina", "Instructor", ["LMS Instructor"]
 		)
 		cls.course = cls._create_course(title=f"Paid Payments Course {hash}", instructor=cls.instructor.email)
 		cls.course.db_set({"paid_course": 1, "course_price": 500, "currency": "INR"}, update_modified=False)
@@ -279,7 +279,7 @@ class TestRecordPaymentAddress(BaseTestUtils):
 			f"pay-addr-{cls.hash}@example.com", "Pay", "Student", ["LMS Student"]
 		).name
 		instructor = cls._create_user(
-			f"pay-addr-ins-{cls.hash}@example.com", "Pay", "Instructor", ["Course Creator"]
+			f"pay-addr-ins-{cls.hash}@example.com", "Pay", "Instructor", ["LMS Instructor"]
 		).name
 		cls.course = cls._create_course(f"Pay Addr Course {cls.hash}", instructor=instructor).name
 		frappe.db.set_value(

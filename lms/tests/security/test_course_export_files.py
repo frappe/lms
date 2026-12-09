@@ -21,10 +21,10 @@ class TestCourseExportFiles(BaseTestUtils):
 		super().setUp()
 		self.hash = frappe.generate_hash(length=8).lower()
 		self.creator = self._create_user(
-			f"cef-c-{self.hash}@example.com", "Cora", "Creator", ["Course Creator", "System Manager"]
+			f"cef-c-{self.hash}@example.com", "Cora", "Creator", ["LMS Instructor", "System Manager"]
 		).name
 		self.co_instructor = self._create_user(
-			f"cef-i-{self.hash}@example.com", "Ian", "Structor", ["Course Creator"]
+			f"cef-i-{self.hash}@example.com", "Ian", "Structor", ["LMS Instructor"]
 		).name
 		self.victim = self._create_user(f"cef-v-{self.hash}@example.com", "Vic", "Tim", ["LMS Student"]).name
 		self.course = self._create_course(f"CEF Course {self.hash}", instructor=self.creator)
@@ -32,7 +32,7 @@ class TestCourseExportFiles(BaseTestUtils):
 		self.course.save()
 		self.chapter = self._create_chapter(f"CEF Chapter {self.hash}", self.course.name)
 		self.lesson = self._create_lesson(f"CEF Lesson {self.hash}", self.chapter.name, self.course.name)
-		# Course Creator writes only lessons it owns, and frappe checks write before attaching a file.
+		# LMS Instructor writes only lessons it owns, and frappe checks write before attaching a file.
 		frappe.db.set_value("Course Lesson", self.lesson.name, "owner", self.creator)
 
 	def _upload(self, owner, file_name, **attached_to):

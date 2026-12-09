@@ -111,7 +111,7 @@ const props = defineProps<{
 	title?: string
 }>()
 
-const STAFF_ROLES = ['Course Creator', 'Batch Evaluator', 'Moderator']
+const STAFF_ROLES = ['LMS Instructor', 'LMS Evaluator', 'Moderator']
 const GENERAL_ACCESS = [
 	{ value: 'Restricted', label: __('Restricted'), icon: 'lucide-lock' },
 	{

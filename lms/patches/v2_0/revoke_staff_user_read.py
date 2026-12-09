@@ -2,7 +2,7 @@ import frappe
 
 
 def execute():
-	"""Course Creators and Batch Evaluators pick users through select; they do not
+	"""LMS Instructors and LMS Evaluators pick users through select; they do not
 	open profiles. Earlier installs gave them read on User, and create_role never
 	revisits a row that exists, so take read back here. At most one row per role."""
 	rows = frappe.get_all(
@@ -10,7 +10,7 @@ def execute():
 		{
 			"parent": "User",
 			"permlevel": 0,
-			"role": ["in", ("Course Creator", "Batch Evaluator")],
+			"role": ["in", ("LMS Instructor", "LMS Evaluator")],
 			"read": 1,
 		},
 		pluck="name",

@@ -42,10 +42,10 @@ class TestUserEmailDisclosure(BaseTestUtils):
 		cls.addClassCleanup(country_patch.stop)
 
 		cls.instructor = cls._create_user(
-			f"ued-instr-{hash}@example.com", "Ivy", "Instr", ["Course Creator"]
+			f"ued-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
 		).name
 		cls.evaluator = cls._create_user(
-			f"ued-eval-{hash}@example.com", "Eve", "Eval", ["Batch Evaluator"]
+			f"ued-eval-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"]
 		).name
 		cls.moderator = cls._create_user(f"ued-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.system_manager = cls._create_user(
@@ -397,7 +397,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 
 	def test_mentions_are_refused_outside_the_callers_courses_and_batches(self):
 		bystander = self._create_user(
-			f"ued-bystander-{self.hash}@example.com", "By", "Stander", ["Course Creator"]
+			f"ued-bystander-{self.hash}@example.com", "By", "Stander", ["LMS Instructor"]
 		).name
 		for caller in (self.student, bystander):
 			for doctype, docname in (("LMS Batch", self.batch), ("Course Lesson", self.lesson)):

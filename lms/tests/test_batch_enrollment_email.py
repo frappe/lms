@@ -10,7 +10,7 @@ class TestBatchEnrollmentConfirmationEmail(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		self._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
+			"frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor", "LMS Evaluator"]
 		)
 		self._create_evaluator()
 		course = self._create_course(title="Batch Email Course 2452")

@@ -268,7 +268,7 @@ class TestLegacyScormUrls(BaseTestUtils):
 		"""Chapters uploaded Nov-Dec 2024 stored /files/scorm/ URLs. Once their files
 		move under private/scorm, only /scorm/ serves them."""
 		instructor = self._create_user(
-			"legacy-scorm-instructor@example.com", "Legacy", "Scorm", ["Course Creator"]
+			"legacy-scorm-instructor@example.com", "Legacy", "Scorm", ["LMS Instructor"]
 		)
 		course = self._create_course(f"Legacy SCORM {frappe.generate_hash(length=6)}", instructor.name)
 		chapter = self._create_chapter(None, course.name)

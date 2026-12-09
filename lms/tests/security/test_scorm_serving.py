@@ -22,7 +22,7 @@ class TestScormServing(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		hash = frappe.generate_hash(length=6)
-		self.instructor = self._create_user(f"ss-i-{hash}@example.com", "Ina", "Instr", ["Course Creator"])
+		self.instructor = self._create_user(f"ss-i-{hash}@example.com", "Ina", "Instr", ["LMS Instructor"])
 		self.learner = self._create_user(f"ss-l-{hash}@example.com", "Lee", "Learner", [])
 		self.course_a = self._create_course(title=f"SCORM Serve A {hash}", instructor=self.instructor.name)
 		self.course_b = self._create_course(title=f"SCORM Serve B {hash}", instructor=self.instructor.name)

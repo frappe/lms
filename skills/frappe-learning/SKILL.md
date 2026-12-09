@@ -30,8 +30,8 @@ Ask the human for a frappectl profile with write access, and pass it as `-s <p>`
 The user needs a Learning role:
 
 - **Moderator** manages everything: all courses, batches, members and roles.
-- **Course Creator** makes courses and edits only the courses where they are an instructor. They cannot make batches.
-- **Batch Evaluator** makes batches, adds students, and records evaluations and certificates for the courses they evaluate.
+- **LMS Instructor** makes courses and edits only the courses where they are an instructor. They cannot make batches.
+- **LMS Evaluator** makes batches, adds students, and records evaluations and certificates for the courses they evaluate.
 - **LMS Student** is the role every new user gets. A student reads published content, enrolls themselves, and takes quizzes, assignments and exercises. Methods that act only for the signed-in user, such as `enroll_in_batch` and `mark_lesson_progress`, work only when the frappectl profile is the student's own.
 
 System Manager alone is not enough. The course and batch methods check for the Moderator role or an instructor row, not for System Manager. Administrator counts as a Moderator only when it has the Moderator role, so work as a named user.
@@ -77,7 +77,7 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Export a course | `method call lms.lms.course_import_export.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
 | Issue a certificate | `method call lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate` (one learner, after a passed evaluation) or `lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
 | Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n>` |
-| Set a member's roles | `method call lms.lms.user.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "Course Creator"]'`. Send every role they should keep: any left out is taken away. |
+| Set a member's roles | `method call lms.lms.user.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "LMS Instructor"]'`. Send every role they should keep: any left out is taken away. |
 
 Courses, programs, lesson content, quizzes, assignments and exercises: `reference/courses.md`. Batches, live classes and certificates: `reference/batches.md`. Members and roles: `reference/people.md`.
 

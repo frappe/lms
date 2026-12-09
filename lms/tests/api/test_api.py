@@ -170,7 +170,7 @@ class TestTrackVideoWatchDuration(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"]
+			"frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user("student1@example.com", "Ashley", "Smith", ["LMS Student"])
 		cls.course = cls._create_course()
@@ -219,10 +219,10 @@ class TestUpdateMetaInfo(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.evaluator = cls._create_user(
-			"meta-evaluator@example.com", "Meta", "Evaluator", ["Batch Evaluator", "Course Creator"]
+			"meta-evaluator@example.com", "Meta", "Evaluator", ["LMS Evaluator", "LMS Instructor"]
 		)
 		cls.outsider = cls._create_user(
-			"meta-outsider@example.com", "Meta", "Outsider", ["Batch Evaluator", "Course Creator"]
+			"meta-outsider@example.com", "Meta", "Outsider", ["LMS Evaluator", "LMS Instructor"]
 		)
 		# _create_batch defaults the batch course's evaluator to frappe@example.com,
 		# a Course Evaluator only a site with leftover fixtures has. Name one this

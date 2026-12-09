@@ -17,7 +17,7 @@ class CompletionFixtures(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		instructor = cls._create_user(
-			f"cr-instr-{hash}@example.com", "Rule", "Instructor", ["Course Creator"]
+			f"cr-instr-{hash}@example.com", "Rule", "Instructor", ["LMS Instructor"]
 		)
 		cls.student = cls._create_user(
 			f"cr-student-{hash}@example.com", "Rule", "Student", ["LMS Student"]

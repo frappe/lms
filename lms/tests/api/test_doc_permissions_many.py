@@ -12,7 +12,7 @@ class TestDocPermissionsMany(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"permmany-instr-{hash}@example.com", "Perm", "Many", ["Course Creator", "Moderator"]
+			f"permmany-instr-{hash}@example.com", "Perm", "Many", ["LMS Instructor", "Moderator"]
 		)
 		cls.course = cls._create_course(title=f"Perm Many Course {hash}", instructor=cls.instructor.email)
 

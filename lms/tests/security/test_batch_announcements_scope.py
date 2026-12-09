@@ -21,16 +21,16 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 
 		hash = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"ann-instr-{hash}@example.com", "Ivy", "Instr", ["Course Creator"]
+			f"ann-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
 		).name
 		cls.evaluator = cls._create_user(
-			f"ann-eval-{hash}@example.com", "Eve", "Eval", ["Batch Evaluator"]
+			f"ann-eval-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"]
 		).name
 		cls.other_evaluator = cls._create_user(
-			f"ann-oeval-{hash}@example.com", "Oz", "Eval", ["Batch Evaluator"]
+			f"ann-oeval-{hash}@example.com", "Oz", "Eval", ["LMS Evaluator"]
 		).name
 		cls.other_creator = cls._create_user(
-			f"ann-ocreator-{hash}@example.com", "Oc", "Creator", ["Course Creator"]
+			f"ann-ocreator-{hash}@example.com", "Oc", "Creator", ["LMS Instructor"]
 		).name
 		cls.student = cls._create_user(f"ann-stud-{hash}@example.com", "Sam", "Stud", ["LMS Student"]).name
 		cls.outsider = cls._create_user(f"ann-out-{hash}@example.com", "Out", "Sider", ["LMS Student"]).name

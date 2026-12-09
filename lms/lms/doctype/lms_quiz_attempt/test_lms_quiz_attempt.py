@@ -25,7 +25,7 @@ class TestQuizAttempt(BaseTestUtils):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
 		cls.student = cls._create_user_with_other_email("Attempt", ["LMS Student"]).name
-		instructor = cls._create_user_with_other_email("Quiz Instructor", ["Course Creator"]).name
+		instructor = cls._create_user_with_other_email("Quiz Instructor", ["LMS Instructor"]).name
 		cls.questions = [question.name for question in cls._create_quiz_questions()]
 		quiz = cls._create_quiz([frappe._dict(name=name) for name in cls.questions], f"Attempt Quiz {suffix}")
 		quiz.update({"show_answers": 1, "duration": "10", "shuffle_questions": 1, "limit_questions_to": 2})
@@ -116,9 +116,9 @@ class TestQuizAttempt(BaseTestUtils):
 		self.assertLessEqual(again["seconds_left"], 600)
 
 	def test_a_staff_member_enrolled_elsewhere_gets_no_answer_key(self):
-		# C-11: explanations went to every Course Creator, whatever quiz it was.
+		# C-11: explanations went to every LMS Instructor, whatever quiz it was.
 		frappe.set_user("Administrator")
-		creator = self._create_user_with_other_email("Enrolled Creator", ["Course Creator"]).name
+		creator = self._create_user_with_other_email("Enrolled Creator", ["LMS Instructor"]).name
 		course = frappe.db.get_value("LMS Enrollment", {"member": self.student}, "course")
 		self._create_enrollment(creator, course)
 		frappe.set_user(creator)

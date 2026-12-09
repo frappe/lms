@@ -20,15 +20,15 @@ class TestCertificateRequestFields(BaseTestUtils):
 		cls.student = cls._create_user(f"crf-stud-{hash}@example.com", "Sam", "Stud", ["LMS Student"]).name
 		cls.moderator = cls._create_user(f"crf-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
 		cls.evaluator = cls._create_user(
-			f"crf-eval-{hash}@example.com", "Eve", "Eval", ["Batch Evaluator"]
+			f"crf-eval-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"]
 		).name
 		cls.other_evaluator = cls._create_user(
-			f"crf-other-{hash}@example.com", "Oona", "Eval", ["Batch Evaluator"]
+			f"crf-other-{hash}@example.com", "Oona", "Eval", ["LMS Evaluator"]
 		).name
 		cls._create_evaluator(cls.evaluator)
 		cls._create_evaluator(cls.other_evaluator)
 		instructor = cls._create_user(
-			f"crf-instr-{hash}@example.com", "Ivy", "Instr", ["Course Creator"]
+			f"crf-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
 		).name
 		cls.course = cls._create_course(f"Certificate Fields {hash}", instructor=instructor).name
 		frappe.db.set_value(

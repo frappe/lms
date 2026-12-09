@@ -10,7 +10,7 @@ class TestLMSCourseProgress(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.admin = cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		cls.admin = cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		cls.student = cls._create_user("student@example.com", "Test", "Student", ["LMS Student"])
 		cls.course = cls._create_course()
 

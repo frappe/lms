@@ -6,7 +6,7 @@ from frappe.desk.search import search_link
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0.revoke_staff_user_read import execute
 
-SELECT_ONLY_ROLES = ("Course Creator", "Batch Evaluator")
+SELECT_ONLY_ROLES = ("LMS Instructor", "LMS Evaluator")
 PTYPES = ("read", "select", "write", "create", "delete", "if_owner")
 ROW_FILTERS = {"parent": "User", "permlevel": 0, "role": ["in", (*SELECT_ONLY_ROLES, "Moderator")]}
 

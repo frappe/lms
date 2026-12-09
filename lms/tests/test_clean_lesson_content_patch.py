@@ -20,7 +20,7 @@ class TestCleanLessonContentPatch(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		self.course = self._create_course(title="Clean Content Course")
 		self.chapter = self._create_chapter("Clean Content Chapter", self.course.name)
 

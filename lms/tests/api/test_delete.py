@@ -16,7 +16,7 @@ class DeletionTestBase(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.instructor = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Course Creator", "Moderator"]
+			"frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user("student1@example.com", "Ashley", "Smith", ["LMS Student"])
 
@@ -719,7 +719,7 @@ class TestBatchDeletion(EmptyOrUnknownNameMixin, DeletionTestBase):
 		frappe.set_user("Administrator")
 
 		newcomer = self._create_user(
-			f"batch-newcomer-{frappe.generate_hash(length=8)}@example.com", "New", "Comer", ["Course Creator"]
+			f"batch-newcomer-{frappe.generate_hash(length=8)}@example.com", "New", "Comer", ["LMS Instructor"]
 		)
 		recreated = self._create_batch(self.course.name, instructor=newcomer.name, title=self.title)
 
@@ -746,7 +746,7 @@ class TestBatchDeletion(EmptyOrUnknownNameMixin, DeletionTestBase):
 
 	def test_an_editor_who_does_not_own_the_batch_cannot_delete(self):
 		editor = self._create_user(
-			f"batch-editor-{frappe.generate_hash(length=8)}@example.com", "Ed", "Itor", ["Batch Evaluator"]
+			f"batch-editor-{frappe.generate_hash(length=8)}@example.com", "Ed", "Itor", ["LMS Evaluator"]
 		)
 		self.batch.append("instructors", {"instructor": editor.name})
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test

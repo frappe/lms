@@ -16,8 +16,8 @@ class TestBatchGuards(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
-		cls.instructor = cls._create_user_with_other_email("Guard Instructor", ["Course Creator"]).name
-		cls.evaluator = cls._create_user_with_other_email("Guard Evaluator", ["Batch Evaluator"]).name
+		cls.instructor = cls._create_user_with_other_email("Guard Instructor", ["LMS Instructor"]).name
+		cls.evaluator = cls._create_user_with_other_email("Guard Evaluator", ["LMS Evaluator"]).name
 		cls.learner = cls._create_user_with_other_email("Guard Learner", ["LMS Student"]).name
 		cls._require_no_moderators(cls.instructor, cls.evaluator, cls.learner)
 		cls.course = cls._create_course(title=f"Guard Course {suffix}", instructor=cls.instructor).name
@@ -51,7 +51,7 @@ class TestBatchGuards(BaseTestUtils):
 			batch.save()
 
 	def test_an_evaluator_cannot_put_someone_elses_quiz_in_their_batch(self):
-		# C-4: Batch Evaluators skipped the check, and a batch's staff then read the
+		# C-4: LMS Evaluators skipped the check, and a batch's staff then read the
 		# quiz's answers and review its members' submissions.
 		questions = self._create_quiz_questions()
 		quiz = self._create_quiz(questions, title=f"Guard Quiz {frappe.generate_hash(length=6)}").name

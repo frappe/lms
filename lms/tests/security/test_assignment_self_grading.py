@@ -16,7 +16,7 @@ class TestAssignmentSelfGrading(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.student = cls._create_user(f"astud-{hash}@example.com", "Ann", "Student", ["LMS Student"])
-		cls.evaluator = cls._create_user(f"aeval-{hash}@example.com", "Eve", "Aluator", ["Batch Evaluator"])
+		cls.evaluator = cls._create_user(f"aeval-{hash}@example.com", "Eve", "Aluator", ["LMS Evaluator"])
 		cls.assignment = cls._create_assignment(title=f"Grade Assignment {hash}")
 
 		# assessment_submission_has_permission requires an evaluator to be tagged on
@@ -85,7 +85,7 @@ class TestAssignmentSelfGrading(BaseTestUtils):
 
 	def test_enrolled_staff_cannot_grade_their_own_submission(self):
 		# C-3: staff hold permlevel-1 write, so an enrolled one passed their own answer.
-		staff = self._create_user_with_other_email("Enrolled Evaluator", ["Batch Evaluator"]).name
+		staff = self._create_user_with_other_email("Enrolled Evaluator", ["LMS Evaluator"]).name
 		batch = frappe.db.get_value("LMS Batch Enrollment", {"member": self.student.name}, "batch")
 		self._create_batch_enrollment(staff, batch)
 		name = self._make_submission(staff)

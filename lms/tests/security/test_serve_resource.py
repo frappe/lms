@@ -36,7 +36,7 @@ class TestServeResourceUnderscoreFilename(BaseTestUtils):
 		super().setUpClass()
 		h = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"instr-{h}@example.com", "Ada", "Instr", ["Course Creator", "Moderator"]
+			f"instr-{h}@example.com", "Ada", "Instr", ["LMS Instructor", "Moderator"]
 		)
 		cls.student = cls._create_user(f"stud-{h}@example.com", "Sam", "Student", ["LMS Student"])
 		cls.outsider = cls._create_user(f"out-{h}@example.com", "Otto", "Outsider", ["LMS Student"])
@@ -187,7 +187,7 @@ class TestServeResourceExactUrl(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		h = frappe.generate_hash(length=6)
-		cls.instructor = cls._create_user(f"sx-i-{h}@example.com", "Ivy", "Instr", ["Course Creator"])
+		cls.instructor = cls._create_user(f"sx-i-{h}@example.com", "Ivy", "Instr", ["LMS Instructor"])
 		cls.student = cls._create_user(f"sx-s-{h}@example.com", "Stu", "Dent", ["LMS Student"])
 		cls.victim = cls._create_user(f"sx-v-{h}@example.com", "Vic", "Tim", ["LMS Student"])
 

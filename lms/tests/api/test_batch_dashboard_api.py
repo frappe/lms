@@ -31,9 +31,9 @@ class TestBatchDashboardAPI(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
-		cls.author = cls._create_user(f"bd-auth-{hash}@example.com", "Au", "Thor", ["Course Creator"]).name
+		cls.author = cls._create_user(f"bd-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
 		cls.other_creator = cls._create_user(
-			f"bd-other-{hash}@example.com", "Ot", "Her", ["Course Creator"]
+			f"bd-other-{hash}@example.com", "Ot", "Her", ["LMS Instructor"]
 		).name
 		cls._require_no_moderators(cls.author, cls.other_creator)
 

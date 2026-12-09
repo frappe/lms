@@ -8,7 +8,7 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestEvaluatorRecordScope(BaseTestUtils):
-	"""A Batch Evaluator reaches the enrolments, evaluation requests and unpublished
+	"""An LMS Evaluator reaches the enrolments, evaluation requests and unpublished
 	certificates of the batches they evaluate, and the requests and certificates
 	that name them. The role alone reaches none of them."""
 
@@ -17,15 +17,15 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 		super().setUpClass()
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
-		instructor = cls._create_user(f"ers-instr-{suffix}@example.com", "Ivy", "Instr", ["Course Creator"])
+		instructor = cls._create_user(f"ers-instr-{suffix}@example.com", "Ivy", "Instr", ["LMS Instructor"])
 		cls.batch_evaluator = cls._create_user(
-			f"ers-batch-{suffix}@example.com", "Bea", "Batch", ["Batch Evaluator"]
+			f"ers-batch-{suffix}@example.com", "Bea", "Batch", ["LMS Evaluator"]
 		).name
 		cls.request_evaluator = cls._create_user(
-			f"ers-request-{suffix}@example.com", "Rae", "Request", ["Batch Evaluator"]
+			f"ers-request-{suffix}@example.com", "Rae", "Request", ["LMS Evaluator"]
 		).name
 		cls.bystander = cls._create_user(
-			f"ers-role-{suffix}@example.com", "Rob", "Role", ["Batch Evaluator"]
+			f"ers-role-{suffix}@example.com", "Rob", "Role", ["LMS Evaluator"]
 		).name
 		cls._require_no_moderators(cls.batch_evaluator, cls.request_evaluator, cls.bystander)
 		for evaluator in (cls.batch_evaluator, cls.request_evaluator):

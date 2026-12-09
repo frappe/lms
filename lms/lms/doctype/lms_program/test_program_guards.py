@@ -23,7 +23,7 @@ class TestProgramGuards(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
-		cls.instructor = cls._create_user_with_other_email("Program Instructor", ["Course Creator"]).name
+		cls.instructor = cls._create_user_with_other_email("Program Instructor", ["LMS Instructor"]).name
 		cls.learner = cls._create_user_with_other_email("Program Learner", ["LMS Student"]).name
 		cls.other = cls._create_user_with_other_email("Program Other", ["LMS Student"]).name
 		cls._require_no_moderators(cls.instructor, cls.learner, cls.other)

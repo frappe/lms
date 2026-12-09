@@ -12,6 +12,6 @@ def execute():
 	if not frappe.db.exists("Custom DocPerm", {"parent": DOCTYPE}):
 		return
 	frappe.db.delete("Custom DocPerm", {"parent": DOCTYPE, "role": "Instructor"})
-	for role in (Role.COURSE_CREATOR, Role.EVALUATOR, Role.MODERATOR):
+	for role in (Role.INSTRUCTOR, Role.EVALUATOR, Role.MODERATOR):
 		add_missing_custom_docperm(DOCTYPE, role, 0)
 	frappe.clear_cache(doctype=DOCTYPE)

@@ -18,14 +18,14 @@ except ImportError:
 
 
 # The staff choices that are a Frappe role, mapped to the role that backs them.
-# "Evaluator" is the wording the LMS uses on screen; the role behind it is
-# `Batch Evaluator`, which is what LMS itself checks (see lms/command_palette.py).
+# Saved rules hold these keys, so they keep their old wording: "Course Creator" is
+# the LMS Instructor role, and "Evaluator" the LMS Evaluator role.
 #
 # An *assigned* evaluator is narrower: a role holder whom a course or a batch also
 # lists as a Grader in its People. Same word, two branches.
 PLATFORM_ROLES = {
-	"Course Creator": "Course Creator",
-	"Evaluator": "Batch Evaluator",
+	"Course Creator": "LMS Instructor",
+	"Evaluator": "LMS Evaluator",
 	"Moderator": "Moderator",
 }
 
@@ -421,7 +421,7 @@ def _assigned_evaluator_users(
 	scope_courses: list[str], scope_batches: list[str], *, unscoped: bool
 ) -> set[str]:
 	"""The Graders in the People of the scoped courses and batches, or of any of them when unscoped."""
-	# Grader rows, not the `Batch Evaluator` role: that is the Platform role branch,
+	# Grader rows, not the `LMS Evaluator` role: that is the Platform role branch,
 	# and the two populations only partly overlap. Not the evaluator fields either:
 	# they hold one default Grader each, so a second Grader would be left out.
 	if unscoped:

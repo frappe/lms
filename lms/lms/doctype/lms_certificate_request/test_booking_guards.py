@@ -26,18 +26,18 @@ class TestBookingGuards(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
-		cls.evaluator = cls._create_user_with_other_email("Booking Evaluator", ["Batch Evaluator"]).name
-		cls.other_evaluator = cls._create_user_with_other_email("Other Evaluator", ["Batch Evaluator"]).name
+		cls.evaluator = cls._create_user_with_other_email("Booking Evaluator", ["LMS Evaluator"]).name
+		cls.other_evaluator = cls._create_user_with_other_email("Other Evaluator", ["LMS Evaluator"]).name
 		cls.learner = cls._create_user_with_other_email("Booking Learner", ["LMS Student"]).name
 		cls.other_learner = cls._create_user_with_other_email("Other Learner", ["LMS Student"]).name
-		cls.instructor = cls._create_user_with_other_email("Booking Instructor", ["Course Creator"]).name
+		cls.instructor = cls._create_user_with_other_email("Booking Instructor", ["LMS Instructor"]).name
 		cls.moderator = cls._create_user_with_other_email("Booking Moderator", ["Moderator"]).name
 		cls._require_no_moderators(
 			cls.evaluator, cls.other_evaluator, cls.learner, cls.other_learner, cls.instructor
 		)
 		cls._create_evaluator(cls.evaluator)
 		cls._create_evaluator(cls.other_evaluator)
-		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
 		cls.course = cls._create_course(title=f"Booking Course {suffix}").name
 		cls._set_evaluator(cls.course, cls.evaluator)
 		frappe.db.set_value("LMS Course", cls.course, "evaluation", 1)
@@ -100,13 +100,13 @@ class TestBookingGuards(BaseTestUtils):
 			self.book()
 
 	def test_a_revoked_grader_is_no_longer_offered_or_booked(self):
-		revoked = self._create_user_with_other_email("Revoked Evaluator", ["Batch Evaluator"]).name
+		revoked = self._create_user_with_other_email("Revoked Evaluator", ["LMS Evaluator"]).name
 		self._create_evaluator(revoked)
 		course = self._create_course(title=f"Revoked Grader {frappe.generate_hash(length=6)}").name
 		self._set_evaluator(course, revoked)
 		frappe.db.set_value("LMS Course", course, "evaluation", 1)
 		self._create_enrollment(self.learner, course)
-		frappe.get_doc("User", revoked).remove_roles("Batch Evaluator")
+		frappe.get_doc("User", revoked).remove_roles("LMS Evaluator")
 
 		frappe.set_user(self.learner)
 		self.assertEqual(get_schedule(course), [])
@@ -169,7 +169,7 @@ class TestBookingGuards(BaseTestUtils):
 		self.assertEqual((evaluation.evaluator, str(evaluation.date)), (self.other_evaluator, date))
 
 	def test_only_the_requests_staff_schedule_its_meeting(self):
-		# D2-11: any Batch Evaluator could put a meeting on another evaluator's calendar.
+		# D2-11: any LMS Evaluator could put a meeting on another evaluator's calendar.
 		frappe.set_user(self.learner)
 		request = self.book()
 		frappe.set_user(self.other_evaluator)

@@ -22,7 +22,7 @@ RECORD_DOCTYPES = {
 class TestCourseRecordScope(BaseTestUtils):
 	"""A learner record belongs to its learner and to the authors of its course.
 
-	Before this rule, any Course Creator could read, rewrite, delete and enumerate
+	Before this rule, any LMS Instructor could read, rewrite, delete and enumerate
 	every learner's completion, watch time and review on the site."""
 
 	@classmethod
@@ -30,9 +30,9 @@ class TestCourseRecordScope(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.hash = hash
-		cls.author = cls._create_user(f"rsauth-{hash}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.outsider = cls._create_user(f"rsout-{hash}@example.com", "Otto", "Outside", ["Course Creator"])
-		cls.evaluator = cls._create_user(f"rseval-{hash}@example.com", "Eve", "Eval", ["Batch Evaluator"])
+		cls.author = cls._create_user(f"rsauth-{hash}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.outsider = cls._create_user(f"rsout-{hash}@example.com", "Otto", "Outside", ["LMS Instructor"])
+		cls.evaluator = cls._create_user(f"rseval-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"])
 		cls.moderator = cls._create_user(f"rsmod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.learner = cls._create_user(f"rslrn-{hash}@example.com", "Lee", "Learner", ["LMS Student"])
 		cls.other_learner = cls._create_user(f"rsoth-{hash}@example.com", "Ola", "Other", ["LMS Student"])
@@ -44,10 +44,10 @@ class TestCourseRecordScope(BaseTestUtils):
 		cls._create_enrollment(cls.learner.name, cls.course.name)
 		cls._create_enrollment(cls.other_learner.name, cls.course.name)
 
-		# A Course Creator enrolled as a learner: their read DocPerm sends them through
+		# An LMS Instructor enrolled as a learner: their read DocPerm sends them through
 		# the hook on REST, so the member branch is observable there too.
 		cls.enrolled_creator = cls._create_user(
-			f"rsenr-{hash}@example.com", "Ela", "Enrolled", ["Course Creator"]
+			f"rsenr-{hash}@example.com", "Ela", "Enrolled", ["LMS Instructor"]
 		)
 		cls._create_enrollment(cls.enrolled_creator.name, cls.course.name)
 
@@ -163,7 +163,7 @@ class TestCourseRecordScope(BaseTestUtils):
 			progress.insert()
 
 	def test_a_batch_evaluator_unrelated_to_the_course_cannot_reach_a_review(self):
-		"""Batch Evaluator holds read+write+create+delete on LMS Course Review and
+		"""LMS Evaluator holds read+write+create+delete on LMS Course Review and
 		nothing on the two progress doctypes, so the review is its whole surface."""
 		self._as(self.evaluator.name)
 		with self.assertRaises(frappe.PermissionError):
@@ -264,7 +264,7 @@ class TestCourseRecordScope(BaseTestUtils):
 		self.assertEqual(get_own_review(self.course.name).name, self.review.name)
 
 	def test_the_member_branch_grants_only_the_learners_own_row(self):
-		"""An enrolled Course Creator authors none of these doctypes, so only the
+		"""An enrolled LMS Instructor authors none of these doctypes, so only the
 		member branch can grant their own row, isolated from if_owner and the
 		unresolvable-course branch."""
 		self._as("Administrator")

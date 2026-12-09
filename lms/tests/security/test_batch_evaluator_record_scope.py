@@ -9,14 +9,14 @@ from lms.lms.test_helpers import BaseTestUtils
 
 
 class TestBatchEvaluatorRecordScope(BaseTestUtils):
-	"""A Batch Evaluator reads batch feedback and live class attendance only of the batches
+	"""An LMS Evaluator reads batch feedback and live class attendance only of the batches
 	they evaluate; a learner keeps their own feedback."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		instructor = cls._create_user_with_other_email("Ines", ["Course Creator"])
-		cls.evaluator = cls._create_user_with_other_email("Evan", ["Batch Evaluator"])
+		instructor = cls._create_user_with_other_email("Ines", ["LMS Instructor"])
+		cls.evaluator = cls._create_user_with_other_email("Evan", ["LMS Evaluator"])
 		cls._create_evaluator(cls.evaluator.name)
 		cls.learner = cls._create_user_with_other_email("Lou", ["LMS Student"])
 		course = cls._create_course(

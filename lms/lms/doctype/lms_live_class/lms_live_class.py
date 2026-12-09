@@ -573,7 +573,7 @@ def has_permission(doc: Document, ptype: str = "read", user: str | None = None) 
 		stored = None if doc.is_new() else frappe.db.get_value("LMS Live Class", doc.name, "batch_name")
 		return not stored or can_run_live_classes(stored, user=user)
 
-	# Staff hold permlevel 1, the host link, so the Batch Evaluator role reads only its batches' classes.
+	# Staff hold permlevel 1, the host link, so the LMS Evaluator role reads only its batches' classes.
 	if can_author_batch(doc.batch_name, user=user):
 		return True
 	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": doc.batch_name, "member": user}))

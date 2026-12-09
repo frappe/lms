@@ -55,12 +55,12 @@ class TestLessonLockingIntegration(BaseTestUtils):
 
 		cls.student = cls._create_user("locking-student@example.com", "Lock", "Student", ["LMS Student"])
 		cls.author = cls._create_user(
-			"locking-author@example.com", "Lock", "Author", ["Course Creator", "Moderator"]
+			"locking-author@example.com", "Lock", "Author", ["LMS Instructor", "Moderator"]
 		)
 		# Non-Moderator, so tests that must not pass on the Moderator bypass have an
 		# actor that reaches a course only by authoring it.
 		cls.non_moderator_author = cls._create_user(
-			"locking-non-moderator-author@example.com", "Lock", "NonModeratorAuthor", ["Course Creator"]
+			"locking-non-moderator-author@example.com", "Lock", "NonModeratorAuthor", ["LMS Instructor"]
 		)
 		cls.course = cls._create_course(title="Locking Course", instructor=cls.author.email)
 		course_doc = frappe.get_doc("LMS Course", cls.course.name)

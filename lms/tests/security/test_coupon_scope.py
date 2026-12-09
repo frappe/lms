@@ -14,7 +14,7 @@ COURSE_PRICE = 1000
 class TestCouponScope(BaseTestUtils):
 	"""A coupon belongs to the authors of every course and batch it applies to.
 
-	Before this rule, a Course Creator or Batch Evaluator with no relationship to a
+	Before this rule, an LMS Instructor or LMS Evaluator with no relationship to a
 	course minted a 100%-off code for it, repointed the merchant's live code at it, and
 	deleted the merchant's code -- all through the generic REST surface, reachable
 	because the list read was unscoped too.
@@ -25,9 +25,9 @@ class TestCouponScope(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6)
 		cls.hash = hash
-		cls.author = cls._create_user(f"cpsa-{hash}@example.com", "Ann", "Author", ["Course Creator"])
-		cls.outsider = cls._create_user(f"cpso-{hash}@example.com", "Otto", "Outside", ["Course Creator"])
-		cls.evaluator = cls._create_user(f"cpse-{hash}@example.com", "Eve", "Eval", ["Batch Evaluator"])
+		cls.author = cls._create_user(f"cpsa-{hash}@example.com", "Ann", "Author", ["LMS Instructor"])
+		cls.outsider = cls._create_user(f"cpso-{hash}@example.com", "Otto", "Outside", ["LMS Instructor"])
+		cls.evaluator = cls._create_user(f"cpse-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"])
 		cls.moderator = cls._create_user(f"cpsm-{hash}@example.com", "Mo", "Derator", ["Moderator"])
 		cls.learner = cls._create_user(f"cpsl-{hash}@example.com", "Lee", "Learner", ["LMS Student"])
 

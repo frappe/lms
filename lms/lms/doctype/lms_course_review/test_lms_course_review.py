@@ -18,7 +18,7 @@ class TestLMSCourseReview(BaseTestUtils):
 		super().setUpClass()
 		hash = frappe.generate_hash(length=6).lower()
 		cls.instructor = cls._create_user(
-			f"review-ins-{hash}@example.com", "Review", "Instructor", ["Course Creator"]
+			f"review-ins-{hash}@example.com", "Review", "Instructor", ["LMS Instructor"]
 		).name
 		cls.learner = cls._create_user(
 			f"review-stu-{hash}@example.com", "Review", "Learner", ["LMS Student"]

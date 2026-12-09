@@ -59,7 +59,7 @@ def _refuse_material_change(course: str) -> None:
 
 
 def _require_course_creator() -> None:
-	if not (Member().is_course_creator or is_learning_admin()):
+	if not (Member().is_instructor or is_learning_admin()):
 		frappe.throw(_("Only course creators can build courses."), frappe.PermissionError)
 
 

@@ -20,7 +20,7 @@ class TestBatchSoldOut(BaseTestUtils):
 		frappe.set_user("Administrator")
 		suffix = frappe.generate_hash(length=6)
 		cls.instructor = cls._create_user(
-			f"seat-ins-{suffix}@example.com", "In", "Structor", ["Course Creator"]
+			f"seat-ins-{suffix}@example.com", "In", "Structor", ["LMS Instructor"]
 		).name
 		cls.course = cls._create_course(title=f"Seat Course {suffix}", instructor=cls.instructor).name
 

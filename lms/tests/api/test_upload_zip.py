@@ -24,7 +24,7 @@ class TestUploadZip(BaseTestUtils):
 
 	def setUp(self):
 		super().setUp()
-		self.creator = self._create_user("zip-creator@example.com", "Zip", "Creator", ["Course Creator"])
+		self.creator = self._create_user("zip-creator@example.com", "Zip", "Creator", ["LMS Instructor"])
 		self.moderator = self._create_user("zip-moderator@example.com", "Zip", "Moderator", ["Moderator"])
 		self.student = self._create_user("zip-student@example.com", "Zip", "Student", ["LMS Student"])
 		self._previous_request = getattr(frappe.local, "request", None)

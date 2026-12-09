@@ -16,9 +16,7 @@ class TestEnrollmentIdentityFields(BaseTestUtils):
 		cls.student = cls._create_user(f"eif-stud-{suffix}@example.com", "Ida", "Student", ["LMS Student"])
 		cls.other = cls._create_user(f"eif-other-{suffix}@example.com", "Oto", "Student", ["LMS Student"])
 		cls.moderator = cls._create_user(f"eif-mod-{suffix}@example.com", "Mo", "Derator", ["Moderator"])
-		cls.evaluator = cls._create_user(
-			f"eif-eval-{suffix}@example.com", "Eva", "Luator", ["Batch Evaluator"]
-		)
+		cls.evaluator = cls._create_user(f"eif-eval-{suffix}@example.com", "Eva", "Luator", ["LMS Evaluator"])
 		cls._create_evaluator(cls.evaluator.email)
 		cls.free_course = cls._create_course(f"Free Course {suffix}", cls.moderator.email)
 		cls.paid_course = cls._create_course(f"Paid Course {suffix}", cls.moderator.email)

@@ -22,7 +22,7 @@ class TestStudentViewMimicsAStudent(BaseTestUtils):
 		suffix = frappe.generate_hash(length=6)
 		user = cls._create_user
 		cls.moderator = user(f"svm-mod-{suffix}@example.com", "Mod", suffix, ["Moderator"]).name
-		cls.instructor = user(f"svm-ins-{suffix}@example.com", "Ins", suffix, ["Course Creator"]).name
+		cls.instructor = user(f"svm-ins-{suffix}@example.com", "Ins", suffix, ["LMS Instructor"]).name
 		cls.student = user(f"svm-stu-{suffix}@example.com", "Stu", suffix, ["LMS Student"]).name
 		cls.visitor = user(f"svm-vis-{suffix}@example.com", "Vis", suffix, ["LMS Student"]).name
 		cls._require_no_moderators(cls.instructor, cls.student, cls.visitor)

@@ -16,9 +16,9 @@ class TestPeopleTable(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.suffix = suffix = frappe.generate_hash(length=6)
-		cls.editor = cls._create_user(f"pt-editor-{suffix}@example.com", "Pt", "Editor", ["Course Creator"])
-		cls.first = cls._create_user(f"pt-first-{suffix}@example.com", "Pt", "First", ["Batch Evaluator"])
-		cls.second = cls._create_user(f"pt-second-{suffix}@example.com", "Pt", "Second", ["Batch Evaluator"])
+		cls.editor = cls._create_user(f"pt-editor-{suffix}@example.com", "Pt", "Editor", ["LMS Instructor"])
+		cls.first = cls._create_user(f"pt-first-{suffix}@example.com", "Pt", "First", ["LMS Evaluator"])
+		cls.second = cls._create_user(f"pt-second-{suffix}@example.com", "Pt", "Second", ["LMS Evaluator"])
 		cls.course = cls._create_course(f"People Table {suffix}", instructor=cls.editor.name)
 		cls.batch = cls._create_batch(
 			cls.course.name, instructor=cls.editor.name, title=f"People Table {suffix}", evaluator=None
@@ -86,7 +86,7 @@ class TestPeopleTable(BaseTestUtils):
 
 	def test_a_revoked_grader_is_skipped_and_not_given_the_role_back(self):
 		revoked = self._create_user(
-			f"pt-revoked-{self.suffix}@example.com", "Pt", "Revoked", ["Batch Evaluator"]
+			f"pt-revoked-{self.suffix}@example.com", "Pt", "Revoked", ["LMS Evaluator"]
 		)
 		people = [(self.editor.name, EDITOR), (revoked.name, GRADER), (self.first.name, GRADER)]
 		docs = [self.set_people(doc, people) for doc in (self.course, self.batch)]
@@ -95,7 +95,7 @@ class TestPeopleTable(BaseTestUtils):
 		Member(revoked.name).revoke(Role.EVALUATOR)
 		self.set_people(self.course, people)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course.name, "evaluator"), self.first.name)
-		self.assertFalse(frappe.db.exists("Has Role", {"parent": revoked.name, "role": "Batch Evaluator"}))
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": revoked.name, "role": "LMS Evaluator"}))
 
 	def test_deleting_the_default_evaluator_moves_to_the_next_grader(self):
 		people = [(self.editor.name, EDITOR), (self.second.name, GRADER), (self.first.name, GRADER)]
@@ -111,7 +111,7 @@ class TestPeopleTable(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			self.set_people(self.course, people)
 
-		frappe.get_doc("User", moderator.name).add_roles("Batch Evaluator")
+		frappe.get_doc("User", moderator.name).add_roles("LMS Evaluator")
 		self.assertEqual(self.set_people(self.course, people).evaluator, moderator.name)
 
 	def test_the_patch_sets_the_first_grader_on_records_not_saved_since(self):

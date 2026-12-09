@@ -15,7 +15,7 @@ class TestLessonProgressGuards(BaseTestUtils):
 		super().setUpClass()
 		suffix = frappe.generate_hash(length=6)
 		cls.student = cls._create_user_with_other_email("Progress", ["LMS Student"]).name
-		instructor = cls._create_user_with_other_email("Instructor", ["Course Creator"]).name
+		instructor = cls._create_user_with_other_email("Instructor", ["LMS Instructor"]).name
 		cls.course = cls._create_course(title=f"Progress Guards {suffix}", instructor=instructor).name
 		chapter = cls._create_chapter(f"Progress Chapter {suffix}", cls.course).name
 		cls._create_chapter_reference(cls.course, chapter)
@@ -88,7 +88,7 @@ class TestEnrollmentEligibility(BaseTestUtils):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.student = cls._create_user_with_other_email("Eligible", ["LMS Student"]).name
-		cls.instructor = cls._create_user_with_other_email("Instructor", ["Course Creator"]).name
+		cls.instructor = cls._create_user_with_other_email("Instructor", ["LMS Instructor"]).name
 
 	def tearDown(self):
 		frappe.set_user("Administrator")

@@ -27,7 +27,7 @@ const MODERATOR = {
 	is_evaluator: true,
 	is_system_manager: true,
 	is_student: false,
-	roles: ['Moderator', 'Course Creator', 'Batch Evaluator', 'LMS Student'],
+	roles: ['Moderator', 'LMS Instructor', 'LMS Evaluator', 'LMS Student'],
 }
 
 describe('asStudent', () => {
