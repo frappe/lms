@@ -513,7 +513,7 @@ def judge_reply(
 	missed tap does and the final check comes back to it."""
 	from lms.lms.ai.ideas import record_moment
 
-	record_moment(_teaching_evidence(ctx), idea, met, None)
+	record_moment(_teaching_evidence(ctx), idea, met)
 	return _("Recorded.")
 
 

@@ -510,18 +510,14 @@ def finish_lesson_roleplay(lesson: str) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def record_lesson_moment(
-	lesson: str, idea: int | None = None, correct: bool = False, confidence: str | None = None
-) -> None:
+def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = False) -> None:
 	"""Count a moment the learner answered in a lesson with Lumi against its key idea."""
 	evidence = frappe.db.get_value(
 		"LMS Lesson Evidence", {"lesson": lesson, "member": frappe.session.user}, "name"
 	)
 	if not evidence:
 		frappe.throw(_("Start the lesson first."), frappe.PermissionError)
-	ideas.record_moment(
-		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
-	)
+	ideas.record_moment(evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)))
 
 
 @frappe.whitelist(methods=["POST"])
