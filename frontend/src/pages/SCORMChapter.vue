@@ -50,6 +50,19 @@
 			{{ __('Start Learning') }}
 		</Button>
 	</div>
+	<div
+		v-else-if="isProcessing"
+		class="flex flex-col items-center gap-3 pt-10 px-5 md:px-0 pb-10 text-ink-gray-7"
+	>
+		<LoadingIndicator class="size-5 text-ink-gray-5" />
+		{{ __('Processing the SCORM package…') }}
+	</div>
+	<div v-else-if="isFailed" class="text-center pt-10 px-5 md:px-0 pb-10">
+		<div>{{ __('This SCORM package could not be opened.') }}</div>
+		<div v-if="playback.data.error" class="mt-2 text-p-sm text-ink-red-5">
+			{{ playback.data.error }}
+		</div>
+	</div>
 	<div v-else-if="hasNoPackage" class="text-center pt-10 px-5 md:px-0 pb-10">
 		{{ __('This lesson has no content to play yet.') }}
 	</div>
@@ -75,12 +88,6 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 const router = useRouter()
 const { brand } = sessionStore()
 const sidebarStore = useSidebar()
-const isSuccessfullyCompleted = ref(false)
-
-// If courseRestartOnFailure is true, student has to restart the whole course if failed.
-// Otherwise, student could retake the final quiz portion.
-// Ideally, this should be configurable along with `Number of failures before course should restart`.
-const courseRestartOnFailure = false
 
 const props = defineProps({
 	courseName: {
@@ -100,11 +107,14 @@ onBeforeMount(() => {
 
 onBeforeUnmount(() => {
 	window.removeEventListener('message', onPackageMessage)
+	clearTimeout(processingTimeout)
+	flushProgress()
 })
 
 // `launch_file` is permlevel 1, so the Course Chapter read this page used to make no
 // longer carries it. The server answers instead, on the same rule that refuses the
 // package bytes, so a URL arriving here is one this site will then serve.
+let processingTimeout = null
 const playback = createResource({
 	url: 'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback',
 	method: 'GET',
@@ -114,6 +124,10 @@ const playback = createResource({
 	auto: true,
 	onSuccess(data) {
 		if (data?.locked) outline.fetch()
+		// Extraction runs in the background; ask again until it is done.
+		if (data?.status === 'Processing') {
+			processingTimeout = setTimeout(() => playback.reload(), 3000)
+		}
 	},
 	// `/learn/:chapterName` also matches a lesson URL with no lesson number, so a
 	// mistyped or tampered address resolves to a chapter that does not exist. Without
@@ -148,15 +162,27 @@ const isNotEntitled = computed(
 // through to hasNoPackage instead of mounting an iframe with no src.
 const launchFile = computed(() => safeUrl(playback.data?.launch_file))
 
-// A chapter the student may play whose package never finished uploading. Saying so
-// beats the blank frame an empty iframe src leaves behind.
-const hasNoPackage = computed(
+const mayPlay = computed(
 	() =>
 		!!playback.data &&
 		!isLocked.value &&
 		!hasNoLesson.value &&
 		!isNotEntitled.value &&
 		!launchFile.value
+)
+
+const isProcessing = computed(
+	() => mayPlay.value && playback.data.status === 'Processing'
+)
+
+const isFailed = computed(
+	() => mayPlay.value && playback.data.status === 'Failed'
+)
+
+// A chapter the student may play whose package never finished uploading. Saying so
+// beats the blank frame an empty iframe src leaves behind.
+const hasNoPackage = computed(
+	() => mayPlay.value && !isProcessing.value && !isFailed.value
 )
 
 const frameLoading = ref(true)
@@ -213,53 +239,34 @@ const enrollment = createResource({
 	makeParams: () => ({ course: props.courseName }),
 })
 
+// Every value the package sets goes to the server, which keeps what completion and
+// resuming need and decides from it whether the lesson is complete. Status changes go
+// at once; the rest is batched.
+const STATUS_KEYS = new Set([
+	'cmi.core.lesson_status',
+	'cmi.completion_status',
+	'cmi.success_status',
+])
+let pendingValues = {}
 let saveTimeout = null
-const debouncedSaveProgress = (scormDetails) => {
-	if (isSuccessfullyCompleted.value) return
+
+const flushProgress = () => {
 	clearTimeout(saveTimeout)
-	saveTimeout = setTimeout(() => {
-		if (!isSuccessfullyCompleted.value) saveProgress(scormDetails)
-	}, 300)
+	if (!Object.keys(pendingValues).length || !playback.data?.lesson) return
+	const values = pendingValues
+	pendingValues = {}
+	call('lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress', {
+		lesson: playback.data.lesson,
+		values,
+	})
 }
 
 const saveDataToLMS = (key, value) => {
-	const isLessonStatus = key === 'cmi.core.lesson_status' && value === 'passed'
-	const isCompletionStatus =
-		key === 'cmi.completion_status' && value === 'completed'
-	const shouldRestart =
-		(key === 'cmi.core.lesson_status' && value === 'failed') ||
-		(key === 'cmi.completion_status' && value === 'incomplete')
-
-	if (isLessonStatus || isCompletionStatus) {
-		if (isSuccessfullyCompleted.value) return
-		isSuccessfullyCompleted.value = true
-	}
-
-	if (
-		isLessonStatus ||
-		isCompletionStatus ||
-		(shouldRestart && courseRestartOnFailure)
-	) {
-		saveProgress({
-			is_complete: isSuccessfullyCompleted.value,
-			scorm_content: '',
-		})
-		return
-	}
-
-	if (key === 'cmi.suspend_data' && !isSuccessfullyCompleted.value) {
-		debouncedSaveProgress({
-			is_complete: false,
-			scorm_content: value,
-		})
-	}
-}
-
-const saveProgress = (scormDetails) => {
-	call('lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress', {
-		lesson: playback.data?.lesson,
-		...scormDetails,
-	})
+	if (!key.startsWith('cmi.')) return
+	pendingValues[key] = value
+	clearTimeout(saveTimeout)
+	if (STATUS_KEYS.has(key)) flushProgress()
+	else saveTimeout = setTimeout(flushProgress, 1000)
 }
 
 const enrollStudent = () => {

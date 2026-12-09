@@ -13,6 +13,10 @@ vi.mock('vue-router', () => ({
 }))
 
 vi.mock('frappe-ui', () => ({
+	Badge: {
+		props: ['label', 'theme'],
+		template: `<span data-testid="badge" :data-theme="theme">{{ label }}</span>`,
+	},
 	Button: {
 		template: `<button><slot name="prefix" /><slot /></button>`,
 	},
@@ -242,6 +246,37 @@ describe('ChapterRow locked lesson', () => {
 		await wrapper.get('.cursor-not-allowed').trigger('click')
 
 		expect(wrapper.emitted('select-lesson')).toBeUndefined()
+	})
+})
+
+describe('ChapterRow SCORM package status', () => {
+	const scorm = (over: Partial<OutlineChapter>): OutlineChapter => ({
+		...chapter,
+		is_scorm_package: 1,
+		lessons: [],
+		...over,
+	})
+
+	it('tells authors a package is still processing or failed', () => {
+		expect(
+			mountRow(scorm({ scorm_status: 'Processing' }))
+				.get('[data-testid="badge"]')
+				.text()
+		).toBe('Processing…')
+		const failed = mountRow(
+			scorm({ scorm_status: 'Failed', scorm_error: 'No manifest' })
+		)
+		expect(failed.get('[data-testid="badge"]').attributes('data-theme')).toBe(
+			'red'
+		)
+	})
+
+	it('shows nothing once the package is ready', () => {
+		expect(
+			mountRow(scorm({ scorm_status: 'Ready' }))
+				.find('[data-testid="badge"]')
+				.exists()
+		).toBe(false)
 	})
 })
 

@@ -287,8 +287,63 @@ describe('SCORMChapter.vue plays what the server says it may play', () => {
 
 		expect(call).toHaveBeenCalledWith(
 			'lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress',
-			expect.objectContaining({ lesson: 'L-SCORM', is_complete: true })
+			{ lesson: 'L-SCORM', values: { 'cmi.core.lesson_status': 'passed' } }
 		)
+	})
+
+	it('batches the other values and never claims completion itself', async () => {
+		// The server decides completion from the stored values, so the page sends
+		// what the package set and no is_complete flag.
+		const { call } = (await import('frappe-ui')) as any
+		call.mockClear()
+		vi.useFakeTimers()
+		wrapper = await mountChapter()
+		await answerPlayback(playbackAnswer())
+		postFromPackage({ key: 'cmi.suspend_data', value: 'slide-3' })
+		postFromPackage({ key: 'cmi.core.lesson_location', value: '3' })
+		expect(call).not.toHaveBeenCalled()
+		vi.advanceTimersByTime(1000)
+		vi.useRealTimers()
+
+		expect(call).toHaveBeenCalledTimes(1)
+		expect(call).toHaveBeenCalledWith(
+			'lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress',
+			{
+				lesson: 'L-SCORM',
+				values: {
+					'cmi.suspend_data': 'slide-3',
+					'cmi.core.lesson_location': '3',
+				},
+			}
+		)
+	})
+
+	it('says the package is processing and asks again', async () => {
+		vi.useFakeTimers()
+		wrapper = await mountChapter()
+		await answerPlayback(
+			playbackAnswer({ launch_file: null, status: 'Processing' })
+		)
+
+		expect(wrapper.text()).toContain('Processing the SCORM package')
+		expect(wrapper.find('iframe').exists()).toBe(false)
+		vi.advanceTimersByTime(3000)
+		vi.useRealTimers()
+		expect(findResource(PLAYBACK_URL).reload).toHaveBeenCalled()
+	})
+
+	it('shows why a package failed to the people the server tells', async () => {
+		wrapper = await mountChapter()
+		await answerPlayback(
+			playbackAnswer({
+				launch_file: null,
+				status: 'Failed',
+				error: 'The package has no imsmanifest.xml.',
+			})
+		)
+
+		expect(wrapper.text()).toContain('could not be opened')
+		expect(wrapper.text()).toContain('The package has no imsmanifest.xml.')
 	})
 
 	it('plays the package in a sandbox without the site origin', async () => {

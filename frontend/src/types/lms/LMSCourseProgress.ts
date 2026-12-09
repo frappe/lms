@@ -25,4 +25,6 @@ export interface LMSCourseProgress {
 	is_scorm_chapter?: 0 | 1
 	/**	SCORM Content : Long Text	*/
 	scorm_content?: string
+	/**	SCORM State : JSON	*/
+	scorm_state?: any
 }

@@ -63,6 +63,23 @@
 								>
 									{{ getFileSize(chapter.scorm_package.file_size) }}
 								</span>
+								<span
+									v-if="scormStatus === 'Processing'"
+									data-testid="scorm-status"
+									class="text-sm text-ink-gray-5 mt-1"
+								>
+									{{ __('Processing… The chapter plays once this is done.') }}
+								</span>
+								<span
+									v-else-if="scormStatus === 'Failed'"
+									data-testid="scorm-status"
+									class="text-sm text-ink-red-5 mt-1"
+								>
+									{{
+										chapterDetail?.scorm_error ||
+										__('This package could not be opened.')
+									}}
+								</span>
 							</div>
 							<button
 								type="button"
@@ -123,12 +140,8 @@ import type { OutlineChapter, Resource, SessionUser } from '@/types'
 const uploadLabel = (uploading: boolean, progress: number): string =>
 	uploading ? __('Uploading {0}%').format(progress) : __('Upload a ZIP file')
 
-// build_outline expands scorm_package into {name, file_name, file_size,
-// file_url} only while the File row still exists; once it is deleted the raw
-// Course Chapter.scorm_package DOCNAME comes through instead (utils.py
-// build_outline). Both shapes have to survive as far as makeParams, which must
-// always post an object — upsert_chapter does frappe._dict(scorm_package or {})
-// and a string there is a ValueError, i.e. a 500 on renaming the chapter.
+// The package's ZIP File, from build_outline. upsert_chapter keeps the chapter's
+// package when the same File comes back, and makes a new package otherwise.
 type ScormPackage = {
 	name?: string
 	file_name?: string
@@ -235,11 +248,15 @@ const chapterDetail = computed<OutlineChapter | null>(() => {
 // A bare docname is all that survives a deleted File; keep it as the name so
 // the save still identifies the package, and show it in place of a filename
 // rather than rendering "undefined".
-const toScormPackage = (value: unknown): ScormPackage => {
-	if (!value) return null
-	if (typeof value === 'string') return { name: value, file_name: value }
-	return value as ScormPackage
-}
+const toScormPackage = (value: unknown): ScormPackage =>
+	value ? (value as ScormPackage) : null
+
+// The stored package's extraction state, while the form still shows that package.
+const scormStatus = computed(() =>
+	chapterDetail.value?.scorm_package?.name === chapter.scorm_package?.name
+		? chapterDetail.value?.scorm_status
+		: null
+)
 
 watch(
 	chapterDetail,

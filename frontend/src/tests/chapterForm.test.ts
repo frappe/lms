@@ -336,6 +336,29 @@ describe('ChapterForm as a route', () => {
 		expect(outlineResource.reload).not.toHaveBeenCalled()
 	})
 
+	it.each([
+		['Processing', 'Processing…'],
+		['Failed', 'The package has no imsmanifest.xml.'],
+	])('shows a %s package to its author', async (status, text) => {
+		outlineResource.data = [
+			chapterRow({
+				is_scorm_package: 1,
+				scorm_package: {
+					name: 'FILE-1',
+					file_name: 'pkg.zip',
+					file_size: 10,
+				} as any,
+				scorm_status: status as any,
+				scorm_error: status === 'Failed' ? text : null,
+			}),
+		]
+		const router = makeRouter()
+		await openForm(router, 'CHAPTER-1')
+		const wrapper = await mountForm(router)
+
+		expect(wrapper.find('[data-testid="scorm-status"]').text()).toContain(text)
+	})
+
 	// A rejected SCORM zip (validation or a 413) showed nothing: the custom slot
 	// hides FileUploader's own error and nothing handled @failure (428d364db).
 	it.each([

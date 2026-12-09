@@ -131,6 +131,9 @@ export interface OutlineChapter {
 	idx: number
 	is_scorm_package?: 0 | 1
 	scorm_package?: { file_name: string; file_size: number } | null
+	/** Authors only: the package's extraction state, and why it failed. */
+	scorm_status?: 'Processing' | 'Ready' | 'Failed' | 'Missing'
+	scorm_error?: string | null
 	lessons?: OutlineLesson[]
 }
 
@@ -156,16 +159,14 @@ export interface ChapterDetailInput {
 	name?: string
 	title?: string
 	is_scorm_package?: 0 | 1
-	/**
-	 * build_outline expands this into the File's details only while that File row
-	 * still exists; once it is deleted the raw Course Chapter.scorm_package
-	 * DOCNAME comes through instead. Declaring only the object shape made every
-	 * consumer assume `.file_name` was there.
-	 */
-	scorm_package?:
-		| string
-		| { name?: string; file_name?: string; file_size?: number }
-		| null
+	/** The package's ZIP File, for the course's authors. */
+	scorm_package?: {
+		name?: string
+		file_name?: string
+		file_size?: number
+	} | null
+	scorm_status?: 'Processing' | 'Ready' | 'Failed' | 'Missing'
+	scorm_error?: string | null
 }
 
 export interface CourseFormMeta {
