@@ -494,20 +494,20 @@ def get_user_by_username(username: str) -> str:
 
 def set_evaluator_by_username(doc: Document) -> None:
 	"""Set `doc.evaluator` from `doc.evaluator_username`, which the editors send in place of
-	the Course Evaluator, named by user ID. An empty username clears the evaluator."""
+	the Evaluator Schedule, named by user ID. An empty username clears the evaluator."""
 	username = doc.get("evaluator_username")
 	if username is not None:
 		doc.evaluator = get_evaluator_by_username(username)
 
 
 def get_evaluator_by_username(username: str | None) -> str | None:
-	"""The Course Evaluator with `username`, or None for no username."""
+	"""The Evaluator Schedule with `username`, or None for no username."""
 	if not username:
 		return None
 	if not isinstance(username, str):
 		frappe.throw(_("The evaluator must be a username."))
 	evaluator = get_user_by_username(username)
-	if not frappe.db.exists("Course Evaluator", evaluator):
+	if not frappe.db.exists("Evaluator Schedule", evaluator):
 		frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(username)))
 	return evaluator
 

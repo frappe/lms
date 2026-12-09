@@ -120,7 +120,7 @@ async function mountPicker(schedule = SCHEDULE) {
 	)
 
 	const slots = findResource(
-		'lms.lms.doctype.course_evaluator.course_evaluator.get_schedule'
+		'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule'
 	)
 	slots.data = schedule
 	await flushPromises()

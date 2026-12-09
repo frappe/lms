@@ -40,7 +40,7 @@ class BatchFixtures(BaseTestUtils):
 			frappe.set_user("Administrator")
 
 
-class TestBatchCourseEvaluatorQuizScope(BatchFixtures):
+class TestBatchEvaluatorScheduleQuizScope(BatchFixtures):
 	"""The evaluator on Batch Course (B, C) reaches the quizzes C's lessons place,
 	and the submissions of those quizzes by B's students only."""
 

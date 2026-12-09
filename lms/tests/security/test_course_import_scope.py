@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 """Regressions from #2286 (a4a0a76ad): an LMS Instructor's course archive created users and a
-Course Evaluator (granting LMS Evaluator) and added test cases to any exercise.
+Evaluator Schedule (granting LMS Evaluator) and added test cases to any exercise.
 Added for audit findings #2 and #23 on branch fix/course-import-scope. Only a System Manager
 imports now; the people an archive names map onto local users."""
 
@@ -77,7 +77,7 @@ class TestCourseImportScope(BaseTestUtils):
 					"evaluator.json",
 					json.dumps(
 						{
-							"doctype": "Course Evaluator",
+							"doctype": "Evaluator Schedule",
 							"name": evaluator,
 							"evaluator": evaluator,
 							**(evaluator_fields or {}),
@@ -249,13 +249,13 @@ class TestCourseImportScope(BaseTestUtils):
 
 		self.assertTrue(frappe.db.exists("User", new_instructor))
 		self.assertIn(new_instructor, self._instructors(course))
-		self.assertTrue(frappe.db.exists("Course Evaluator", self.student))
+		self.assertTrue(frappe.db.exists("Evaluator Schedule", self.student))
 		self.assertTrue(self._is_batch_evaluator(self.student))
 		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
 
 	def test_an_import_skips_an_existing_evaluator(self):
 		"""An archived evaluator that already exists is skipped, so its bad schedule can't abort the import."""
-		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": self.student}).insert(
+		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": self.student}).insert(
 			ignore_if_duplicate=True
 		)
 		frappe.get_doc("User", self.student).add_roles("LMS Evaluator")
@@ -267,7 +267,7 @@ class TestCourseImportScope(BaseTestUtils):
 		course = self._import(archive)
 
 		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
-		self.assertFalse(frappe.db.get_value("Course Evaluator", self.student, "unavailable_from"))
+		self.assertFalse(frappe.db.get_value("Evaluator Schedule", self.student, "unavailable_from"))
 
 	def test_an_ambiguous_person_is_skipped_and_reported(self):
 		"""The archive's username belongs to someone here with another email: do not guess."""

@@ -12,11 +12,11 @@ def execute():
 
 	for instructor in batch_instructors:
 		if not frappe.db.exists(
-			"Course Evaluator",
+			"Evaluator Schedule",
 			{
 				"evaluator": instructor.instructor,
 			},
 		):
-			doc = frappe.new_doc("Course Evaluator")
+			doc = frappe.new_doc("Evaluator Schedule")
 			doc.evaluator = instructor.instructor
 			doc.insert()

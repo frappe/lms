@@ -2,7 +2,7 @@ import type { CloudContext } from '@frappe/cloud-sdk'
 import type { Ref } from 'vue'
 import type { LMSCourse } from './lms/LMSCourse'
 import type { LMSBatch } from './lms/LMSBatch'
-import type { CourseEvaluator } from './lms/CourseEvaluator'
+import type { EvaluatorSchedule } from './lms/EvaluatorSchedule'
 
 export interface Resource<T = unknown> {
 	data: T
@@ -201,10 +201,10 @@ export interface EvaluatorCalendar {
 	connected: boolean
 }
 
-// lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details, also returned by save_evaluator_availability.
+// lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details, also returned by save_evaluator_availability.
 export interface EvaluatorDetails {
 	slots: Pick<
-		CourseEvaluator,
+		EvaluatorSchedule,
 		'evaluator' | 'schedule' | 'unavailable_from' | 'unavailable_to'
 	>
 	calendar: EvaluatorCalendar | null

@@ -142,7 +142,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 	def _evaluator_for_the_assignment(self):
 		"""An evaluator the way production makes one: tagged on a batch that runs it.
 
-		The LMS Evaluator role tags nobody by itself -- a Course Evaluator insert is
+		The LMS Evaluator role tags nobody by itself -- an Evaluator Schedule insert is
 		what grants it -- and assessment_submission_has_permission reads the Batch
 		Course row rather than the role, so a bare role holder reaches no submission.
 		"""

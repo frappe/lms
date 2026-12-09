@@ -181,7 +181,7 @@ class TestLMSCertificate(BaseTestUtils):
 			frappe.client.set_value("LMS Certificate", self.certificate_a.name, "published", 1)
 
 	def test_a_moderator_issues_on_a_course_without_an_evaluator(self):
-		# D2-15: the session user went into a Link to Course Evaluator.
+		# D2-15: the session user went into a Link to Evaluator Schedule.
 		request = self._passed(self.member_b, self.batch_a, self.evaluator_a)
 		self._reassign_evaluator(self.batch_a, None)
 		moderator = self._create_user_with_other_email("Cert Mod", ["Moderator"]).name

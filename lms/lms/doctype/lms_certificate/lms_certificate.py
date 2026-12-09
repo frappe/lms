@@ -311,7 +311,7 @@ def issue_certificate(
 				"member": member,
 				"course": course,
 				"batch_name": batch,
-				# The Course Evaluator record, which a Moderator issuing may not have.
+				# The Evaluator Schedule record, which a Moderator issuing may not have.
 				"evaluator": get_evaluator(course, batch),
 			}
 		)

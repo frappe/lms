@@ -193,14 +193,14 @@ class PeopleTable:
 
 def first_grader(graders: list[str]) -> str | None:
 	"""The default evaluator, booked first: the first Grader in People who can still grade.
-	A revoked Grader is skipped, so no Course Evaluator (and so no role) is made for them."""
+	A revoked Grader is skipped, so no Evaluator Schedule (and so no role) is made for them."""
 	graders = [grader for grader in graders if can_grade(grader)]
 	if not graders:
 		return None
-	# nosemgrep: lms-exists-then-insert - Course Evaluator autonames from `evaluator`, so a duplicate insert fails on the PK
-	if not frappe.db.exists("Course Evaluator", graders[0]):
-		# The legacy evaluator fields link Course Evaluator, so a Grader needs one.
-		evaluator = frappe.new_doc("Course Evaluator")
+	# nosemgrep: lms-exists-then-insert - Evaluator Schedule autonames from `evaluator`, so a duplicate insert fails on the PK
+	if not frappe.db.exists("Evaluator Schedule", graders[0]):
+		# The legacy evaluator fields link Evaluator Schedule, so a Grader needs one.
+		evaluator = frappe.new_doc("Evaluator Schedule")
 		evaluator.evaluator = graders[0]
 		# nosemgrep: lms-unjustified-ignore-permissions - an eligible Grader's empty schedule; the People edit was authorised
 		evaluator.insert(ignore_permissions=True)
@@ -223,7 +223,7 @@ def set_default_evaluator(
 
 
 def forget_evaluator(user: str):
-	"""Moves the hidden evaluator fields off a removed Course Evaluator, to the next eligible
+	"""Moves the hidden evaluator fields off a removed Evaluator Schedule, to the next eligible
 	Grader. Desk cannot clear them, so a stale link would block every save."""
 	for course in frappe.get_all("LMS Course", {"evaluator": user}, pluck="name"):
 		# A newer `modified` makes a Desk form opened before this fail on save instead of

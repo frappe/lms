@@ -1,6 +1,6 @@
 /**
  * ProfileEvaluator.vue: edits stay local until one Save through the own-record
- * `lms.lms.api` endpoint, never `frappe.client.*` (Course Evaluator role perms).
+ * `lms.lms.api` endpoint, never `frappe.client.*` (Evaluator Schedule role perms).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -180,7 +180,7 @@ async function mountPanel(options: MountOptions = {}) {
 	})
 	if (!loaded) return wrapper
 	find(
-		'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+		'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 	).data = {
 		slots: {
 			evaluator: EVALUATOR,
@@ -238,7 +238,7 @@ const writes = () =>
 	resources.value.filter(
 		(r) =>
 			r.config.url !==
-				'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details' &&
+				'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details' &&
 			r.submit.mock.calls.length
 	)
 
@@ -382,10 +382,10 @@ describe('ProfileEvaluator week', () => {
 	it('saves the whole week and the time off in one call, with one toast', async () => {
 		const wrapper = await mountPanel()
 		const details = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 		)
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		const saved = { ...details.data }
 		save.submit.mockResolvedValueOnce(saved)
@@ -414,10 +414,10 @@ describe('ProfileEvaluator week', () => {
 	it('keeps edits made while Save is in flight, still unsaved', async () => {
 		const wrapper = await mountPanel()
 		const details = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 		)
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		let finish = (_: unknown) => {}
 		save.submit.mockReturnValueOnce(
@@ -447,7 +447,7 @@ describe('ProfileEvaluator week', () => {
 	it('shows a server refusal inline, not as a toast', async () => {
 		const wrapper = await mountPanel()
 		find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		).submit.mockRejectedValueOnce({
 			messages: ['Slot Times are overlapping for some schedules.'],
 		})
@@ -492,7 +492,7 @@ describe('ProfileEvaluator week', () => {
 			expect(updated[1].find('[data-testid="error"]').text()).toBe(message)
 			expect(
 				find(
-					'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+					'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 				).submit
 			).not.toHaveBeenCalled()
 		}
@@ -515,7 +515,7 @@ describe('ProfileEvaluator while loading', () => {
 	it('offers Retry, and no way to edit, when the week fails to load', async () => {
 		const wrapper = await mountPanel({ loaded: false })
 		const details = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 		)
 		details.error = { messages: ['Server error'] }
 		await flushPromises()
@@ -613,7 +613,7 @@ describe('ProfileEvaluator with no saved hours', () => {
 		await flushPromises()
 
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		expect(save.submit.mock.calls[0][0].schedule).toEqual(
 			['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].flatMap((d) =>
@@ -639,10 +639,10 @@ describe('ProfileEvaluator with no saved hours', () => {
 	it('goes back to the empty state when zero ranges are saved', async () => {
 		const wrapper = await mountPanel()
 		const details = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 		)
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		save.submit.mockResolvedValueOnce({
 			...details.data,
@@ -775,7 +775,7 @@ describe('ProfileEvaluator time off', () => {
 		await flushPromises()
 
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		expect(save.submit.mock.calls[0][0]).toMatchObject({
 			unavailable_from: null,
@@ -794,7 +794,7 @@ describe('ProfileEvaluator time off', () => {
 		await flushPromises()
 
 		const save = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability'
 		)
 		expect(save.submit.mock.calls[0][0]).toEqual({
 			schedule: [],
@@ -1093,7 +1093,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		expect(close).toHaveBeenCalled()
 		expect(disconnect.submit).toHaveBeenCalledWith()
 		const details = find(
-			'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 		)
 		const disconnected = {
 			...CONNECTED,
@@ -1140,7 +1140,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		expect(createDialog).not.toHaveBeenCalled()
 		expect(
 			find(
-				'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details'
+				'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details'
 			).reload
 		).not.toHaveBeenCalled()
 		expect(status(wrapper)).toBe('Disabled')
@@ -1407,7 +1407,7 @@ describe('ProfileEvaluator Google Calendar', () => {
 		await flushPromises()
 
 		expect(writes().map((r) => r.config.url)).toEqual([
-			'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability',
+			'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability',
 		])
 	})
 

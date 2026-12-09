@@ -7,8 +7,7 @@ import frappe
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, format_time, getdate, to_timedelta
 
-from lms.lms.doctype.course_evaluator.course_evaluator import (
-	get_next_in_turn,
+from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	get_schedule,
 	get_schedule_range_end_date,
 	group_slots_by_display_date,
@@ -17,14 +16,14 @@ from lms.lms.doctype.lms_certificate_request.lms_certificate_request import requ
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import set_member_roles
 
-EVALUATOR_NOWTIME = "lms.lms.doctype.course_evaluator.course_evaluator.nowtime"
+EVALUATOR_NOWTIME = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.nowtime"
 REQUEST_NOWTIME = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.nowtime"
-EVALUATOR_GETDATE = "lms.lms.doctype.course_evaluator.course_evaluator.getdate"
+EVALUATOR_GETDATE = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.getdate"
 REQUEST_GETDATE = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.getdate"
 # get_schedule anchors its window on nowdate() and then walks it with
 # getdate(). Pinning one clock and not the other leaves a test that starts
 # just before midnight asserting against two different days.
-EVALUATOR_NOWDATE = "lms.lms.doctype.course_evaluator.course_evaluator.nowdate"
+EVALUATOR_NOWDATE = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.nowdate"
 
 
 def _frozen_getdate(frozen_date):
@@ -37,7 +36,7 @@ def _frozen_getdate(frozen_date):
 	return _getdate
 
 
-class TestCourseEvaluator(BaseTestUtils):
+class TestEvaluatorSchedule(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -226,7 +225,7 @@ class TestTodaysSlots(BaseTestUtils):
 		# fixture left behind by an earlier day carries the wrong one.
 		email = f"today.evaluator.{frappe.generate_hash(length=8)}@example.com"
 		cls._create_user(email, "Today", "Evaluator", ["LMS Evaluator"])
-		evaluator = frappe.new_doc("Course Evaluator")
+		evaluator = frappe.new_doc("Evaluator Schedule")
 		evaluator.evaluator = email
 		today = cls.today.strftime("%A")
 		evaluator.append("schedule", {"day": today, "start_time": "09:00:00", "end_time": "10:00:00"})
@@ -373,7 +372,7 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 		return frappe.db.exists("Has Role", {"parent": user, "role": "LMS Evaluator"})
 
 	def _has_course_evaluator(self, user):
-		return frappe.db.exists("Course Evaluator", {"evaluator": user})
+		return frappe.db.exists("Evaluator Schedule", {"evaluator": user})
 
 	def test_revoking_the_role_keeps_the_schedule(self):
 		"""The schedule is history a certificate may link; only the role says who grades."""
@@ -390,8 +389,8 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 		frappe.set_user("frappe@example.com")
 		set_member_roles(self.test_user.email, ["LMS Student"])
 		frappe.set_user("Administrator")
-		frappe.delete_doc("Course Evaluator", self.test_user.email, ignore_missing=True)
-		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": self.test_user.email}).insert()
+		frappe.delete_doc("Evaluator Schedule", self.test_user.email, ignore_missing=True)
+		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": self.test_user.email}).insert()
 		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
 
 	def test_remove_evaluator_role_no_error_when_missing(self):

@@ -323,7 +323,7 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 	def _evaluator(self):
 		evaluator = self._user("eval", ["LMS Evaluator"])
 		self._create_evaluator(evaluator)
-		self.created.append(("Course Evaluator", evaluator))
+		self.created.append(("Evaluator Schedule", evaluator))
 		return evaluator
 
 	def _book(self, course, slot_date):
@@ -471,7 +471,7 @@ class TestSlotBookingLock(BaseTestUtils):
 				}
 			).insert(ignore_permissions=True)
 
-		self.assertIn("Course Evaluator", locked)
+		self.assertIn("Evaluator Schedule", locked)
 		self.assertNotIn("User", locked)
 
 

@@ -75,7 +75,7 @@ export interface LMSCourse {
 	rating?: string
 	/**	Paid Certificate : Check	*/
 	paid_certificate?: 0 | 1
-	/**	Evaluator : Link - Course Evaluator	*/
+	/**	Evaluator : Link - Evaluator Schedule	*/
 	evaluator?: string
 	/**	Color : Select	*/
 	card_gradient?:

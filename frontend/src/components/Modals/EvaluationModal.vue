@@ -165,7 +165,7 @@ const getCourses = () => {
 }
 
 const slots = createResource({
-	url: 'lms.lms.doctype.course_evaluator.course_evaluator.get_schedule',
+	url: 'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule',
 	method: 'GET',
 	makeParams(values) {
 		return {

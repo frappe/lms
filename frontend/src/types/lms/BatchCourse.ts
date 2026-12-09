@@ -13,6 +13,6 @@ export interface BatchCourse {
 	course: string
 	/**	Course Title : Data	*/
 	title?: string
-	/**	Evaluator : Link - Course Evaluator	*/
+	/**	Evaluator : Link - Evaluator Schedule	*/
 	evaluator?: string
 }

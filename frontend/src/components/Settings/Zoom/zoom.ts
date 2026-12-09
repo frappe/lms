@@ -119,7 +119,7 @@ const form = recordForm({
 						'The evaluator whose meetings these credentials host'
 					),
 					type: 'link',
-					doctype: 'Course Evaluator',
+					doctype: 'Evaluator Schedule',
 					query: 'lms.lms.user.search_user_ids',
 					titleOnly: true,
 					reqd: true,

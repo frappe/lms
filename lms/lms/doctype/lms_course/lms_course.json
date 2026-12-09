@@ -329,7 +329,7 @@
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
-   "options": "Course Evaluator",
+   "options": "Evaluator Schedule",
    "hidden": 1,
    "permlevel": 2
   },

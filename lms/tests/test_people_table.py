@@ -100,7 +100,7 @@ class TestPeopleTable(BaseTestUtils):
 	def test_deleting_the_default_evaluator_moves_to_the_next_grader(self):
 		people = [(self.editor.name, EDITOR), (self.second.name, GRADER), (self.first.name, GRADER)]
 		docs = [self.set_people(doc, people) for doc in (self.course, self.batch)]
-		frappe.delete_doc("Course Evaluator", self.second.name)
+		frappe.delete_doc("Evaluator Schedule", self.second.name)
 		for doc in docs:
 			doc.reload()
 			self.assertEqual(default_evaluators(doc), {self.first.name}, doc.doctype)

@@ -758,7 +758,7 @@ class TestStaffRule(IntegrationTestCase):
 		# path raises before it can act on it.
 		#
 		# "Evaluator" is the one that matters. It does not fail on its own terms,
-		# it used to mean every Course Evaluator record and would now mean holders
+		# it used to mean every Evaluator Schedule record and would now mean holders
 		# of the LMS Evaluator role, populations that only partly overlap. Left
 		# to resolve, it would change a channel's membership with no error anywhere.
 		for gone in ("Instructor", "Evaluator", "Mentor", "Any", ""):
@@ -821,7 +821,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 		cls.evaluator.add_roles("LMS Evaluator")
 		cls.second_grader.add_roles("LMS Evaluator")
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
-		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": cls.evaluator.name}).insert(
+		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": cls.evaluator.name}).insert(
 			ignore_permissions=True
 		)
 

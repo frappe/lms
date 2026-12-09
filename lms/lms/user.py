@@ -69,12 +69,12 @@ def search_user_ids(
 	doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None
 ) -> list[tuple[str, str, str]]:
 	"""Users as (user ID, full name, username), for Link fields that store user IDs: Desk's,
-	and the Moderator settings pickers. A Course Evaluator search lists evaluators only.
+	and the Moderator settings pickers. An Evaluator Schedule search lists evaluators only.
 	Matched as in get_users; those who may read User also find a user by exact ID, which is
 	how a picker shows the name of the user it holds."""
 	conditions = []
-	if doctype == "Course Evaluator":
-		conditions.append(["name", "in", frappe.get_all("Course Evaluator", pluck="name")])
+	if doctype == "Evaluator Schedule":
+		conditions.append(["name", "in", frappe.get_all("Evaluator Schedule", pluck="name")])
 	exact_id = None if frappe.only_has_select_perm("User") else txt
 	return get_users(txt, start, page_len, ["name", "full_name", "username"], conditions, exact_id)
 

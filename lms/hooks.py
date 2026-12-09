@@ -304,7 +304,7 @@ scheduler_events = {
 		"lms.lms.batch_notifications.send_batch_start_reminder",
 		"lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder",
 		"lms.lms.doctype.course_lesson.course_lesson.rename_settled_untitled_lessons",
-		"lms.lms.doctype.course_evaluator.course_evaluator.clear_expired_time_off",
+		"lms.lms.doctype.evaluator_schedule.evaluator_schedule.clear_expired_time_off",
 	],
 }
 

@@ -562,7 +562,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		# submission counts as a pass and the flow actually reaches the progress
 		# write, which is where the rollback happened.
 		frappe.db.set_value("LMS Quiz", quiz.name, "passing_percentage", 0)
-		# _create_batch links its courses row to a Course Evaluator, and that in turn
+		# _create_batch links its courses row to an Evaluator Schedule, and that in turn
 		# links a User. Both helpers default to frappe@example.com, which nothing in
 		# this suite seeds — a site carrying either from an earlier run hides that,
 		# CI's fresh one does not. Build both off this suite's own author instead, so

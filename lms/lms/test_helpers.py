@@ -267,8 +267,8 @@ class BaseTestUtils(IntegrationTestCase):
 	@classmethod
 	def _create_evaluator(cls, evaluator_email="frappe@example.com"):
 		Member(evaluator_email).grant(Role.EVALUATOR)
-		if frappe.db.exists("Course Evaluator", evaluator_email):
-			evaluator = frappe.get_doc("Course Evaluator", evaluator_email)
+		if frappe.db.exists("Evaluator Schedule", evaluator_email):
+			evaluator = frappe.get_doc("Evaluator Schedule", evaluator_email)
 			# The window is relative to the day it was written, and this doc
 			# outlives the run that made it. Left stale, it swallows the dates
 			# callers compute from today and the failure looks like a date bug.
@@ -277,7 +277,7 @@ class BaseTestUtils(IntegrationTestCase):
 			evaluator.save()
 			return evaluator
 
-		evaluator = frappe.new_doc("Course Evaluator")
+		evaluator = frappe.new_doc("Evaluator Schedule")
 		evaluator.update(
 			{
 				"evaluator": evaluator_email,

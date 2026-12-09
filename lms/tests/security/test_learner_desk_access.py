@@ -190,7 +190,7 @@ class TestStaffUserSearch(BaseTestUtils):
 			[row["value"] for row in search_link("User", self.colleague.name, query=query)],
 			[self.colleague.name],
 		)
-		self.assertEqual(search_link("Course Evaluator", self.colleague.username, query=query), [])
+		self.assertEqual(search_link("Evaluator Schedule", self.colleague.username, query=query), [])
 
 	def test_a_system_manager_keeps_the_full_user_search(self):
 		self.assertIn(self.colleague.name, [row["value"] for row in search_link("User", self.colleague.name)])

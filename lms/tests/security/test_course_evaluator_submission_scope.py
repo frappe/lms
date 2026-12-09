@@ -6,7 +6,7 @@ import frappe
 from lms.lms.test_helpers import BaseTestUtils
 
 
-class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
+class TestEvaluatorScheduleSubmissionScope(BaseTestUtils):
 	"""A course's Grader reads the submissions its enrolled students make on
 	assessments the course's lessons place, with no batch in between."""
 

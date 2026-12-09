@@ -22,8 +22,8 @@
 				<Link
 					v-model="details.evaluator"
 					:label="__('Evaluator')"
-					doctype="Course Evaluator"
-					query="lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
+					doctype="Evaluator Schedule"
+					query="lms.lms.doctype.evaluator_schedule.evaluator_schedule.search_evaluators"
 				/>
 				<FormControl
 					type="date"

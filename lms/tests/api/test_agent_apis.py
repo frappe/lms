@@ -219,7 +219,7 @@ class TestAgentApis(BaseTestUtils):
 		self.assertEqual(get_program_details(program.name)["name"], program.name)
 
 	def test_a_moderator_records_an_evaluation(self):
-		# The Moderator role alone: being a Course Evaluator would add LMS Evaluator.
+		# The Moderator role alone: being an Evaluator Schedule would add LMS Evaluator.
 		self.assertEqual(set(frappe.get_roles(self.moderator)) & {"LMS Evaluator", "System Manager"}, set())
 		member = self.students[2]
 		self._create_enrollment(member, self.courses[0])

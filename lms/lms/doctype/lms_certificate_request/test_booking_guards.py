@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.doctype.course_evaluator.course_evaluator import get_evaluator_details, get_schedule
+from lms.lms.doctype.evaluator_schedule.evaluator_schedule import get_evaluator_details, get_schedule
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	cancel_evaluation,
@@ -91,7 +91,7 @@ class TestBookingGuards(BaseTestUtils):
 			self.book(batch=batch.name)
 
 	def test_a_course_without_an_evaluator_offers_and_books_nothing(self):
-		# D2-13: both crashed on the missing Course Evaluator.
+		# D2-13: both crashed on the missing Evaluator Schedule.
 		frappe.db.delete("LMS Role Assignment", {"parenttype": "LMS Course", "parent": self.course})
 		frappe.db.set_value("LMS Course", self.course, "evaluator", None)
 		frappe.set_user(self.learner)
@@ -223,8 +223,8 @@ class TestBookingGuards(BaseTestUtils):
 					self.assertTrue(get_evaluator_details(self.evaluator)["slots"]["schedule"])
 				else:
 					self.assertRaises(frappe.PermissionError, get_evaluator_details, self.evaluator)
-				# REST and Desk: only Moderators hold a Course Evaluator DocPerm, so not even its own evaluator.
-				readable = frappe.has_permission("Course Evaluator", "read", self.evaluator, user=user)
+				# REST and Desk: only Moderators hold an Evaluator Schedule DocPerm, so not even its own evaluator.
+				readable = frappe.has_permission("Evaluator Schedule", "read", self.evaluator, user=user)
 				self.assertEqual(readable, user == self.moderator)
 
 	def test_a_passed_ungraded_booking_awaits_its_result_until_graded(self):

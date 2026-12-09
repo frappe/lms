@@ -136,7 +136,7 @@ const form = recordForm({
 					label: __('Member'),
 					description: __('The evaluator whose meetings this account books'),
 					type: 'link',
-					doctype: 'Course Evaluator',
+					doctype: 'Evaluator Schedule',
 					query: 'lms.lms.user.search_user_ids',
 					titleOnly: true,
 					reqd: true,

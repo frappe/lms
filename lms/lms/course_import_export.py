@@ -173,10 +173,10 @@ def get_course_instructors(course):
 
 
 def get_course_evaluator(course):
-	"""The evaluator as a person, with the Course Evaluator fields an import copies."""
-	if not course.evaluator or not frappe.db.exists("Course Evaluator", course.evaluator):
+	"""The evaluator as a person, with the Evaluator Schedule fields an import copies."""
+	if not course.evaluator or not frappe.db.exists("Evaluator Schedule", course.evaluator):
 		return None
-	evaluator = frappe.get_doc("Course Evaluator", course.evaluator)
+	evaluator = frappe.get_doc("Evaluator Schedule", course.evaluator)
 	person = get_person(evaluator.evaluator)
 	if person:
 		person.update(
@@ -717,12 +717,12 @@ def create_user(person, skipped):
 
 def create_evaluator(user, evaluator):
 	"""Make `user` an evaluator with the exported schedule, unless they have a schedule already."""
-	if frappe.db.exists("Course Evaluator", user):
+	if frappe.db.exists("Evaluator Schedule", user):
 		return
 	schedule = evaluator.get("schedule")
 	frappe.get_doc(
 		{
-			"doctype": "Course Evaluator",
+			"doctype": "Evaluator Schedule",
 			"evaluator": user,
 			"unavailable_from": evaluator.get("unavailable_from"),
 			"unavailable_to": evaluator.get("unavailable_to"),
@@ -733,7 +733,7 @@ def create_evaluator(user, evaluator):
 			],
 		}
 	).insert()
-	# The insert needs the Moderator's Course Evaluator create, so this grant is theirs to make.
+	# The insert needs the Moderator's Evaluator Schedule create, so this grant is theirs to make.
 	Member(user).grant(Role.EVALUATOR)
 
 
@@ -798,7 +798,7 @@ def create_course_doc(course_data, local_users):
 	course_data.pop("instructors", None)
 	course_data.pop("chapters", None)
 	course_data["evaluator"] = local_users.get(course_data.get("evaluator"))
-	if not record_exists("Course Evaluator", course_data["evaluator"]):
+	if not record_exists("Evaluator Schedule", course_data["evaluator"]):
 		course_data.pop("evaluator")
 	add_data_to_course(course_doc, course_data)
 	course_doc.insert(ignore_permissions=True)

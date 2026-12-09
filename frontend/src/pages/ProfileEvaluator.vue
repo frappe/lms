@@ -143,7 +143,7 @@ const canEdit = computed(() => isSessionUser.value && !readOnlyMode)
 const showCalendar = computed(() => isSessionUser.value && !readOnlyMode)
 
 const evaluator = createResource({
-	url: 'lms.lms.doctype.course_evaluator.course_evaluator.get_evaluator_details',
+	url: 'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details',
 	method: 'GET',
 	params: { evaluator: props.profile.data?.name },
 	auto: true,
@@ -224,7 +224,7 @@ const timeOffDescription = computed(() =>
 const discard = () => load(evaluator.data)
 
 const saveAvailability = createResource({
-	url: 'lms.lms.doctype.course_evaluator.course_evaluator.save_evaluator_availability',
+	url: 'lms.lms.doctype.evaluator_schedule.evaluator_schedule.save_evaluator_availability',
 }) as Resource<EvaluatorDetails>
 
 const save = async () => {

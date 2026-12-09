@@ -100,7 +100,7 @@
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
-   "options": "Course Evaluator",
+   "options": "Evaluator Schedule",
    "permlevel": 1
   },
   {

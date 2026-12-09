@@ -54,7 +54,7 @@ test.describe("Batch Creation", () => {
 		await deleteLeftovers([
 			{ doctype: "LMS Batch Enrollment", filters: { batch: batchName } },
 			{ doctype: "LMS Batch", name: batchName },
-			{ doctype: "Course Evaluator", name: randomEvaluator },
+			{ doctype: "Evaluator Schedule", name: randomEvaluator },
 			{ doctype: "User", name: randomEvaluator },
 			{ doctype: "User", name: randomStudent },
 		]);

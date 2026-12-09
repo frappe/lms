@@ -1,6 +1,6 @@
-import type { EvaluatorSchedule } from '@/types/lms/EvaluatorSchedule'
+import type { EvaluatorSlot } from '@/types/lms/EvaluatorSlot'
 
-export type Weekday = EvaluatorSchedule['day']
+export type Weekday = EvaluatorSlot['day']
 
 export const WEEKDAYS: Weekday[] = [
 	'Monday',

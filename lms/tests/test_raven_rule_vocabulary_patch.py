@@ -109,7 +109,7 @@ class TestRavenRuleVocabularyMigration(UnitTestCase):
 	def test_the_staff_roles_with_no_equivalent_are_left_unevaluable(self):
 		"""The ones that must keep raising rather than be guessed at.
 
-		"Evaluator" used to mean every Course Evaluator record; the nearest thing
+		"Evaluator" used to mean every Evaluator Schedule record; the nearest thing
 		now is whoever a course or a batch names in its own evaluator field, a
 		population that only partly overlaps. "Mentor" has no successor at all, and
 		"Any" was the union of all three. Membership sync is authoritative, so a

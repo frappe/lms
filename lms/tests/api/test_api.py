@@ -225,7 +225,7 @@ class TestUpdateMetaInfo(BaseTestUtils):
 			"meta-outsider@example.com", "Meta", "Outsider", ["LMS Evaluator", "LMS Instructor"]
 		)
 		# _create_batch defaults the batch course's evaluator to frappe@example.com,
-		# a Course Evaluator only a site with leftover fixtures has. Name one this
+		# an Evaluator Schedule only a site with leftover fixtures has. Name one this
 		# class creates, so the link validates on a fresh site too.
 		cls._create_evaluator(cls.evaluator.email)
 		cls.course = cls._create_course(title="Meta Course", instructor=cls.evaluator.email)

@@ -11,10 +11,10 @@ from frappe.utils import nowdate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 
-COURSE_EVALUATOR_JSON = os.path.join(
+EVALUATOR_SCHEDULE_JSON = os.path.join(
 	os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-	"course_evaluator",
-	"course_evaluator.json",
+	"evaluator_schedule",
+	"evaluator_schedule.json",
 )
 
 
@@ -46,10 +46,10 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 		# evaluator_b is the evaluator ASSIGNED to this course. The create rule asks
 		# get_evaluator(), not the row's own field, so a course with no assigned
 		# evaluator would deny everyone and the no-regression tests would pass vacuously.
-		# Course Evaluator autonames field:evaluator, so the row is unique in the DB and
+		# Evaluator Schedule autonames field:evaluator, so the row is unique in the DB and
 		# ignore_if_duplicate leans on that instead of an exists()-then-insert race.
 		# nosemgrep: lms-unjustified-ignore-permissions
-		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": cls.evaluator_b}).insert(
+		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": cls.evaluator_b}).insert(
 			ignore_permissions=True, ignore_if_duplicate=True
 		)
 		cls._set_evaluator(cls.course.name, cls.evaluator_b)
@@ -264,25 +264,23 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 			frappe.client.set_value("LMS Certificate Evaluation", self.evaluation.name, "summary", "tampered")
 
 	def test_course_evaluator_is_not_self_assignable(self):
-		"""Inserting a Course Evaluator row *grants* its subject the LMS Evaluator
-		role (CourseEvaluator.on_update writes the Has Role with
-		ignore_permissions), so create on that doctype is a role grant. The shipped
+		"""Only Moderators create Evaluator Schedule rows. The shipped
 		permissions are the fix; tabDocPerm only catches up at `bench migrate`, so
 		apply them here rather than assert against whatever this site last synced.
 		"""
-		with open(COURSE_EVALUATOR_JSON) as f:
+		with open(EVALUATOR_SCHEDULE_JSON) as f:
 			shipped = {p["role"]: p for p in json.load(f)["permissions"]}
 
 		for role in ("LMS Evaluator", "LMS Instructor"):
 			for ptype in ("create", "write", "delete"):
 				self.assertFalse(
 					shipped.get(role, {}).get(ptype),
-					f"Course Evaluator must not grant {ptype} to {role}",
+					f"Evaluator Schedule must not grant {ptype} to {role}",
 				)
 
 		rows = frappe.get_all(
 			"DocPerm",
-			filters={"parent": "Course Evaluator", "role": ["in", ["LMS Evaluator", "LMS Instructor"]]},
+			filters={"parent": "Evaluator Schedule", "role": ["in", ["LMS Evaluator", "LMS Instructor"]]},
 			fields=["name", "role", "create", "write", "delete"],
 		)
 		try:
@@ -297,7 +295,7 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 
 			frappe.set_user(self.evaluator_a)
 			with self.assertRaises(frappe.PermissionError):
-				frappe.client.insert({"doctype": "Course Evaluator", "evaluator": self.evaluator_a})
+				frappe.client.insert({"doctype": "Evaluator Schedule", "evaluator": self.evaluator_a})
 		finally:
 			frappe.set_user("Administrator")
 			for row in rows:
@@ -310,10 +308,10 @@ class TestLMSCertificateEvaluation(BaseTestUtils):
 			frappe.clear_cache()
 
 	def test_setting_availability_still_works_without_the_docperm(self):
-		"""The one legitimate write path: every Course Evaluator write in lms.lms.api
+		"""The one legitimate write path: every Evaluator Schedule write in lms.lms.api
 		goes through ignore_permissions, so narrowing the DocPerm costs an evaluator
 		nothing."""
-		from lms.lms.doctype.course_evaluator.course_evaluator import save_evaluator_availability
+		from lms.lms.doctype.evaluator_schedule.evaluator_schedule import save_evaluator_availability
 
 		frappe.set_user(self.evaluator_a)
 		details = save_evaluator_availability(

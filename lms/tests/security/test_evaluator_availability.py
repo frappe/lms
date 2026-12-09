@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.utils import add_days
 
-from lms.lms.doctype.course_evaluator.course_evaluator import (
+from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	get_evaluator_details,
 	save_evaluator_availability,
 )
@@ -24,7 +24,7 @@ from lms.lms.test_helpers import BaseTestUtils
 
 class TestEvaluatorAvailability(BaseTestUtils):
 	"""`ProfileEvaluator.vue` writes availability through `lms.lms.api`, not raw
-	`frappe.client.*` (would fall back to `Course Evaluator`'s role perms; see
+	`frappe.client.*` (would fall back to `Evaluator Schedule`'s role perms; see
 	`test_evaluator_self_grant.py`). Rule: edit only your own; a Moderator reads anyone's.
 	"""
 
@@ -39,7 +39,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		# no availability for anyone to read or write.
 		"plain_moderator": ("availability-mod2@example.com", ["Moderator"]),
 		"student": ("availability-stu@example.com", ["LMS Student"]),
-		# Holds the role but has never saved a slot, so no Course Evaluator row.
+		# Holds the role but has never saved a slot, so no Evaluator Schedule row.
 		"fresh_evaluator": ("availability-eval3@example.com", ["LMS Evaluator"]),
 	}
 
@@ -96,11 +96,11 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def _reset_evaluator_doc(self, evaluator):
 		"""One known slot per test. The tests add, edit and delete rows."""
-		if frappe.db.exists("Course Evaluator", evaluator):
-			doc = frappe.get_doc("Course Evaluator", evaluator)
+		if frappe.db.exists("Evaluator Schedule", evaluator):
+			doc = frappe.get_doc("Evaluator Schedule", evaluator)
 			doc.schedule = []
 		else:
-			doc = frappe.new_doc("Course Evaluator")
+			doc = frappe.new_doc("Evaluator Schedule")
 			doc.evaluator = evaluator
 		doc.unavailable_from = None
 		doc.unavailable_to = None
@@ -123,8 +123,8 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		the role is put back. Runs as the
 		test's own user, since a subtest leaves the last caller set."""
 		frappe.session.user = self.original_user
-		if frappe.db.exists("Course Evaluator", evaluator):
-			frappe.delete_doc("Course Evaluator", evaluator, force=True, ignore_permissions=True)
+		if frappe.db.exists("Evaluator Schedule", evaluator):
+			frappe.delete_doc("Evaluator Schedule", evaluator, force=True, ignore_permissions=True)
 		if drop_role:
 			frappe.db.delete("Has Role", {"parent": evaluator, "role": "LMS Evaluator"})
 		else:
@@ -132,7 +132,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		frappe.clear_cache(user=evaluator)
 
 	def test_reading_details_does_not_create_a_record_for_the_target(self):
-		"""`get_evaluator_details` used to insert a Course Evaluator for whoever
+		"""`get_evaluator_details` used to insert an Evaluator Schedule for whoever
 		it was asked about, and the resource fires on the Slots tab's mount."""
 		self._reset_target(self.fresh_evaluator.email, drop_role=False)
 		frappe.session.user = self.moderator.email
@@ -140,15 +140,13 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		get_evaluator_details(self.fresh_evaluator.email)
 
 		self.assertFalse(
-			frappe.db.exists("Course Evaluator", self.fresh_evaluator.email),
-			"reading availability created a Course Evaluator",
+			frappe.db.exists("Evaluator Schedule", self.fresh_evaluator.email),
+			"reading availability created an Evaluator Schedule",
 		)
 
 	def test_reading_details_does_not_grant_the_target_the_evaluator_role(self):
-		"""Saving a Course Evaluator runs CourseEvaluator.on_update, which adds
-		`LMS Evaluator` to the target. The grant only lands when the *caller*
-		may write User docs (a portal Moderator's role write is silently
-		dropped), so an admin-level reader is what made this an escalation."""
+		"""Saving a schedule used to add `LMS Evaluator` to the target; reading
+		must not grant it either."""
 		self._reset_target(self.plain_moderator.email)
 		frappe.session.user = "Administrator"
 
@@ -163,7 +161,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def test_reading_details_of_a_new_evaluator_returns_an_empty_schedule(self):
 		"""The UI iterates `slots.schedule` unguarded, so the empty case still
-		has to come back shaped like a Course Evaluator."""
+		has to come back shaped like an Evaluator Schedule."""
 		self._reset_target(self.fresh_evaluator.email, drop_role=False)
 		frappe.session.user = self.moderator.email
 
@@ -174,14 +172,14 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		self.assertIsNone(details["slots"]["unavailable_to"])
 
 	def test_reading_your_own_details_still_does_not_write(self):
-		"""An LMS Evaluator who has never set a slot has no Course Evaluator
+		"""An LMS Evaluator who has never set a slot has no Evaluator Schedule
 		record; opening their own Slots tab must not conjure one either."""
 		self._reset_target(self.fresh_evaluator.email, drop_role=False)
 		frappe.session.user = self.fresh_evaluator.email
 
 		get_evaluator_details(self.fresh_evaluator.email)
 
-		self.assertFalse(frappe.db.exists("Course Evaluator", self.fresh_evaluator.email))
+		self.assertFalse(frappe.db.exists("Evaluator Schedule", self.fresh_evaluator.email))
 
 	def test_existing_availability_reads_back_for_owner_and_moderator(self):
 		cases = [
@@ -271,19 +269,19 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def _time_off_of(self, evaluator):
 		time_off = frappe.db.get_value(
-			"Course Evaluator", evaluator, ["unavailable_from", "unavailable_to"], as_dict=1
+			"Evaluator Schedule", evaluator, ["unavailable_from", "unavailable_to"], as_dict=1
 		)
 		if not time_off.unavailable_from:
 			return None
 		return (str(time_off.unavailable_from), str(time_off.unavailable_to))
 
 	def _schedule_of(self, evaluator):
-		doc = frappe.get_doc("Course Evaluator", evaluator)
+		doc = frappe.get_doc("Evaluator Schedule", evaluator)
 		return [(row.day, str(row.start_time), str(row.end_time)) for row in doc.schedule]
 
 	def _set_time_off(self, evaluator, from_date, to_date):
 		frappe.db.set_value(
-			"Course Evaluator", evaluator, {"unavailable_from": from_date, "unavailable_to": to_date}
+			"Evaluator Schedule", evaluator, {"unavailable_from": from_date, "unavailable_to": to_date}
 		)
 
 	def _booking(self, evaluator, date):
@@ -305,7 +303,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		self._booking(self.evaluator.email, "2030-03-05").validate_unavailability()
 
 	def test_time_off_days_include_both_ends(self):
-		from lms.lms.doctype.course_evaluator.course_evaluator import get_unavailable_dates
+		from lms.lms.doctype.evaluator_schedule.evaluator_schedule import get_unavailable_dates
 
 		self._set_time_off(self.evaluator.email, "2030-05-01", "2030-05-03")
 
@@ -315,7 +313,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 	# --- daily clear of past time off -------------------------------------------
 
 	def test_time_off_that_ended_before_today_is_cleared(self):
-		from lms.lms.doctype.course_evaluator.course_evaluator import clear_expired_time_off
+		from lms.lms.doctype.evaluator_schedule.evaluator_schedule import clear_expired_time_off
 
 		today = frappe.utils.getdate()
 		self._reset_evaluator_doc(self.other_evaluator.email)
@@ -331,7 +329,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		)
 
 	def test_future_and_unset_time_off_are_left_alone(self):
-		from lms.lms.doctype.course_evaluator.course_evaluator import clear_expired_time_off
+		from lms.lms.doctype.evaluator_schedule.evaluator_schedule import clear_expired_time_off
 
 		today = frappe.utils.getdate()
 		self._reset_evaluator_doc(self.other_evaluator.email)
@@ -447,7 +445,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 					save_evaluator_availability(self.WEEK)
 
 				frappe.session.user = self.original_user
-				self.assertFalse(frappe.db.exists("Course Evaluator", caller))
+				self.assertFalse(frappe.db.exists("Evaluator Schedule", caller))
 
 	def test_it_only_ever_writes_the_callers_own_record(self):
 		"""There is no evaluator parameter, so a peer's record is out of reach."""

@@ -33,7 +33,7 @@ from lms.lms.access.course import (
 	course_or_batch_author_condition,
 	render_condition,
 )
-from lms.lms.doctype.course_evaluator.course_evaluator import (
+from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	get_free_grader,
 	offers_slot,
 	slot_has_started,
@@ -230,7 +230,7 @@ class LMSCertificateRequest(Document):
 		if not self.evaluator:
 			frappe.throw(_("This course has no evaluator to book."))
 		availability = frappe.db.get_value(
-			"Course Evaluator", self.evaluator, ["unavailable_from", "unavailable_to"], as_dict=True
+			"Evaluator Schedule", self.evaluator, ["unavailable_from", "unavailable_to"], as_dict=True
 		)
 		if not availability:
 			frappe.throw(_("{0} has no evaluation schedule.").format(self.evaluator_name))
@@ -255,7 +255,7 @@ class LMSCertificateRequest(Document):
 	def validate_slot(self) -> None:
 		# One evaluator's bookings run one after the other from here on, which
 		# validate_slot_against_committed_rows relies on.
-		frappe.db.get_value("Course Evaluator", self.evaluator, "name", for_update=True)
+		frappe.db.get_value("Evaluator Schedule", self.evaluator, "name", for_update=True)
 		if frappe.db.exists("LMS Certificate Request", self.slot_filters()):
 			self.throw_slot_booked()
 

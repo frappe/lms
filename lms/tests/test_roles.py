@@ -110,14 +110,14 @@ class TestRoleGrants(IntegrationTestCase):
 
 	def test_removing_an_evaluator_keeps_their_schedule(self):
 		"""A certificate may still name them, so only the role goes."""
-		if not frappe.db.exists("Course Evaluator", LEARNER):
-			frappe.get_doc({"doctype": "Course Evaluator", "evaluator": LEARNER}).insert()
+		if not frappe.db.exists("Evaluator Schedule", LEARNER):
+			frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": LEARNER}).insert()
 		frappe.set_user(MODERATOR)
 		set_member_roles(LEARNER, [Role.STUDENT, Role.EVALUATOR])
 		self.assertTrue(Member(LEARNER).is_evaluator)
 		set_member_roles(LEARNER, [Role.STUDENT])
 		self.assertFalse(Member(LEARNER).is_evaluator)
-		self.assertTrue(frappe.db.exists("Course Evaluator", LEARNER))
+		self.assertTrue(frappe.db.exists("Evaluator Schedule", LEARNER))
 
 
 BARE_SYSTEM_MANAGER = "roles-bare-sysmanager@example.com"

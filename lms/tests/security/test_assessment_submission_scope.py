@@ -90,7 +90,7 @@ class TestAssessmentSubmissionScope(BaseTestUtils):
 		"""The role's DocPerm row grants write site-wide (if_owner=0), which is the
 		grant this pair narrows. What makes someone an evaluator *of* an assessment is
 		the Batch Course row tagging them on a batch that runs it; the role alone --
-		which a Course Evaluator insert hands out -- leaves them a bystander."""
+		which an Evaluator Schedule insert hands out -- leaves them a bystander."""
 		bystander = self._create_user(
 			f"asub-eval-{self.suffix}@example.com", "Bea", "Bystander", ["LMS Evaluator"]
 		)

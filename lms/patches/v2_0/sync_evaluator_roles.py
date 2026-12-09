@@ -2,9 +2,9 @@ import frappe
 
 
 def execute():
-	evaluator_users = frappe.get_all("Course Evaluator", pluck="evaluator")
+	evaluator_users = frappe.get_all("Evaluator Schedule", pluck="evaluator")
 
-	# Add LMS Evaluator role to all Course Evaluator users
+	# Add LMS Evaluator role to all Evaluator Schedule users
 	for user in evaluator_users:
 		if not frappe.db.exists("Has Role", {"parent": user, "role": "LMS Evaluator"}):
 			doc = frappe.new_doc("Has Role")
@@ -14,7 +14,7 @@ def execute():
 			doc.role = "LMS Evaluator"
 			doc.save(ignore_permissions=True)
 
-	# Remove LMS Evaluator role from users who are not in Course Evaluator
+	# Remove LMS Evaluator role from users who are not in Evaluator Schedule
 	stale_users = frappe.get_all(
 		"Has Role",
 		filters={

@@ -14,7 +14,7 @@ from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.people import search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils
 
-EVALUATOR_QUERY = "lms.lms.doctype.course_evaluator.course_evaluator.search_evaluators"
+EVALUATOR_QUERY = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.search_evaluators"
 
 STAFF = ["LMS Instructor", "LMS Evaluator", "Moderator"]
 
@@ -103,19 +103,19 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 
 	def test_the_evaluator_picker_names_evaluators_by_username(self):
 		frappe.set_user(self.other_creator.name)
-		rows = search_link("Course Evaluator", self.evaluator.username, query=EVALUATOR_QUERY)
+		rows = search_link("Evaluator Schedule", self.evaluator.username, query=EVALUATOR_QUERY)
 		self.assertEqual(
 			[(row["value"], row["description"]) for row in rows],
 			[(self.evaluator.username, self.evaluator.full_name)],
 		)
 		for identifier in self.identifiers(self.evaluator):
 			with self.subTest(identifier=identifier):
-				self.assertEqual(search_link("Course Evaluator", identifier, query=EVALUATOR_QUERY), [])
+				self.assertEqual(search_link("Evaluator Schedule", identifier, query=EVALUATOR_QUERY), [])
 
 	def test_staff_cannot_list_evaluator_records_named_by_user_id(self):
 		frappe.set_user(self.other_creator.name)
 		with self.assertRaises(frappe.PermissionError):
-			frappe.get_list("Course Evaluator")
+			frappe.get_list("Evaluator Schedule")
 
 	def test_an_author_sets_the_course_evaluator_by_username(self):
 		frappe.set_user(self.author.name)
