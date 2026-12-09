@@ -6,7 +6,7 @@ from frappe.utils import getdate
 
 from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import LMS_ROLES, Member
-from lms.lms.utils import hide_user_emails, resolve_user
+from lms.lms.utils import hide_user_emails
 
 PROFILE_FIELDS = [
 	"first_name",
@@ -62,12 +62,13 @@ def get_profile_details(username: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
-def get_badges(member: str) -> list[dict]:
-	"""Badges awarded to `member` (a User name or a username). Callers need an LMS role."""
+def get_badges(username: str) -> list[dict]:
+	"""Badges awarded to the user with `username`. Callers need an LMS role."""
 	if not Member().has_lms_role:
 		frappe.throw(_("You do not have permission to access badges."), frappe.PermissionError)
 
-	member = resolve_user(member)
+	# email-ids: by username only, so a user ID (an email) can't be tested for an account.
+	member = frappe.db.get_value("User", {"username": username}, "name")
 	if not member:
 		return []
 

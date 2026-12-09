@@ -142,7 +142,7 @@ const badges = createResource({
 	url: 'lms.lms.profile.get_badges',
 	method: 'GET',
 	params: {
-		member: props.profile.data.username,
+		username: props.profile.data.username,
 	},
 	auto: true,
 	transform(data) {

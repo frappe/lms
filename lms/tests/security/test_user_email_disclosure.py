@@ -306,6 +306,7 @@ class TestUserEmailDisclosure(BaseTestUtils):
 	def test_badges_and_certificates_resolve_a_username(self):
 		badges = self._as(self.student, lambda: get_badges(self.other_username))
 		self.assertEqual([badge["badge"] for badge in badges], [f"Badge {self.hash}"])
+		self.assertEqual(self._as(self.student, lambda: get_badges(self.other)), [])
 		certificates = self._as(self.student, lambda: get_user_certificates(self.other_username))
 		self.assertEqual([row["name"] for row in certificates], [self.certificate])
 

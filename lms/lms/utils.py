@@ -471,14 +471,6 @@ def without_user_ids(doc: dict) -> dict:
 	return doc
 
 
-def resolve_user(user_or_username: str) -> str | None:
-	"""The User name for a User name or a username, so callers can identify people
-	without holding their email."""
-	if frappe.db.exists("User", user_or_username):
-		return user_or_username
-	return frappe.db.get_value("User", {"username": user_or_username}, "name")
-
-
 def set_instructors_by_username(doc: Document) -> None:
 	"""Replace `doc.instructors` with the users named in `doc.instructor_usernames`, a list
 	the editors send, so staff name each other without holding user IDs, which are emails
