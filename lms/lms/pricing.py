@@ -102,9 +102,6 @@ def check_moderator_fields(doc) -> None:
 		return
 	stored = None if doc.is_new() else doc.get_doc_before_save()
 	changed = [field for field in MODERATOR_FIELDS[doc.doctype] if is_changed(doc, stored, field)]
-	# Turning certificates off takes their price with them.
-	if not doc.get("enable_certification") and not doc.get("paid_certificate"):
-		changed = [field for field in changed if field != "paid_certificate"]
 	if price_rows(doc) != price_rows(stored):
 		changed.append("prices")
 	if changed:

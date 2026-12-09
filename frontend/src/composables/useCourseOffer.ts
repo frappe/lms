@@ -59,12 +59,15 @@ export function useCourseOffer() {
 		markDirty()
 	}
 
-	/** Selling and evaluating are parts of the certificate, so they go with it. */
+	/**
+	 * Evaluating is part of the certificate, so it goes with it. Its price stays stored
+	 * and dormant: only a Moderator may clear it, and the server does not sell it while off.
+	 */
 	function setCertificate(on: boolean): void {
 		const doc = resource.doc
 		if (!doc) return
 		doc.enable_certification = on ? 1 : 0
-		if (!on) clear(doc, ['paid_certificate', 'evaluation'])
+		if (!on) clear(doc, ['evaluation'])
 		else
 			restore(
 				doc,
