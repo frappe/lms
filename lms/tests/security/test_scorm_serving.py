@@ -172,12 +172,23 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 		# Within ACCESS_TTL the package's other files still load, without the full check.
 		with patch.object(serve, "check_access", side_effect=AssertionError):
 			self.assertEqual(self._body(self._render_as("Guest", asset)), "var a = 1;")
+		# The refused launch drops the cached check, so the files stop with it.
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", launch)
-		token = launch.removeprefix(serve.PLAY_PREFIX).split("/")[0]
-		frappe.cache.delete_value(f"{serve.get_cache_key(token)}:access")
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", asset)
+
+	def test_every_path_to_the_launch_file_gets_the_full_check(self):
+		"""The folder or a name without .html serves the launch HTML too, so a cached check
+		must not let them past lost access."""
+		launch = self._play_path()
+		token = launch.removeprefix(serve.PLAY_PREFIX).split("/")[0]
+		self._render_as("Guest", launch)
+		frappe.db.delete("LMS Enrollment", {"member": self.learner.name, "course": self.course_a.name})
+		for relpath in ("", "index", "res/../index.html"):
+			frappe.cache.set_value(f"{serve.get_cache_key(token)}:access", 1, expires_in_sec=60)
+			with self.subTest(relpath=relpath), self.assertRaises(frappe.PermissionError):
+				self._render_as("Guest", launch.removesuffix("index.html") + relpath)
 
 	def test_a_symlink_out_of_the_package_is_refused(self):
 		outside = tempfile.mkdtemp()

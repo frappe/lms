@@ -7,7 +7,7 @@ import os
 import re
 from contextlib import contextmanager
 from functools import cache
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import frappe
 import werkzeug.utils
@@ -94,10 +94,15 @@ def serve_play_path(path: str) -> Response:
 	claims = read_play_token(token)
 	if not claims or claims.package != package:
 		raise frappe.PermissionError
+	package_dir = storage.get_package_dir(package)
+	file_path = find_file(package_dir, relpath)
+	# Any path that resolves to the launch file ("", "index", its folder) is the launch.
 	launch_path = frappe.db.get_value("LMS SCORM Package", package, "launch_path") or ""
-	is_launch = relpath == launch_path.split("?")[0].split("#")[0]
+	launch_file = os.path.realpath(
+		os.path.join(package_dir, unquote(launch_path.split("?")[0].split("#")[0]))
+	)
+	is_launch = bool(launch_path) and file_path == launch_file
 	check_token_access(token, claims, is_launch)
-	file_path = find_file(storage.get_package_dir(package), relpath)
 	if not file_path:
 		# A cached 404 would outlive the rebuild that brings this file back.
 		frappe.local.no_cache = 1
@@ -111,8 +116,13 @@ def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> Non
 	key = f"{get_cache_key(token)}:access"
 	if not is_launch and frappe.cache.get_value(key):
 		return
-	with acting_as(claims.user):
-		check_access(claims.package, [claims.lesson])
+	try:
+		with acting_as(claims.user):
+			check_access(claims.package, [claims.lesson])
+	except frappe.PermissionError:
+		# Lost access stops the package's other files now, not when the cached check expires.
+		frappe.cache.delete_value(key)
+		raise
 	frappe.cache.set_value(key, 1, expires_in_sec=ACCESS_TTL)
 
 
