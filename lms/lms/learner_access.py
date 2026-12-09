@@ -52,7 +52,8 @@ READ_ONLY_FOR_LEARNERS = frozenset(
 	{"Event", "Google Calendar", "Google Contacts", "Desktop Icon", "Workspace Sidebar"}
 )
 # Notification Log: `from_user` names another user. Learners read theirs through lms.lms.notifications.get_notifications.
-HIDDEN_FROM_LEARNERS = frozenset({"Notification Log"})
+# User Group: lists its members by user ID.
+HIDDEN_FROM_LEARNERS = frozenset({"Notification Log", "User Group"})
 
 
 def has_permission(
@@ -108,9 +109,9 @@ def get_user_query_conditions(user: str | None = None) -> str:
 	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
 
 
-# email-ids: learners may list their notifications through REST once no user ID is an email.
-def get_notification_log_query_conditions(user: str | None = None, **kwargs: Any) -> str:
-	"""Learners list no Notification Log through Frappe; see HIDDEN_FROM_LEARNERS."""
+# email-ids: learners may list their notifications and user groups through REST once no user ID is an email.
+def get_hidden_query_conditions(user: str | None = None, **kwargs: Any) -> str:
+	"""Learners list nothing of HIDDEN_FROM_LEARNERS through Frappe."""
 	return "1 = 0" if Member(user or frappe.session.user).is_learner_only else ""
 
 

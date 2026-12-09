@@ -129,7 +129,8 @@ standard_queries = {
 
 permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
-	"Notification Log": "lms.lms.learner_access.get_notification_log_query_conditions",
+	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
+	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Discussion Topic": "lms.lms.discussion.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussion.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",

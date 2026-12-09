@@ -97,6 +97,21 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 			with self.subTest(doctype=doctype):
 				self.assertFalse(frappe.has_permission(doctype, "delete", frappe.new_doc(doctype)))
 
+	def test_a_learner_reads_no_user_group(self):
+		"""A group lists its members by user ID."""
+		group = frappe.get_doc(
+			{
+				"doctype": "User Group",
+				"name": "desk-access-group",
+				"user_group_members": [{"user": MODERATOR}],
+			}
+		).insert(ignore_if_duplicate=True)
+		frappe.set_user(LEARNER)
+		self.assertFalse(frappe.has_permission("User Group", "read", group.name))
+		self.assertEqual(frappe.get_list("User Group", pluck="name"), [])
+		frappe.set_user(MODERATOR)
+		self.assertIn(group.name, frappe.get_list("User Group", pluck="name"))
+
 	def test_a_learner_joins_no_doctype_room(self):
 		"""A doctype room's list_update names whoever saved each row by user ID."""
 		from lms.lms.discussion import can_join_room
