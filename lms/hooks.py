@@ -14,6 +14,10 @@ app_email = "jannat@frappe.io"
 app_license = "AGPL"
 required_apps = ["frappe/payments"]
 
+# Frappe gives new users a random ID. The tests still use a user's email as their ID, so new
+# test users keep it; see frappe/frappe#47933.
+email_as_user_id_in_tests = True
+
 
 def get_lms_path():
 	"""Bench-wide: read once at import. Set lms_path in common_site_config.json."""
