@@ -17,9 +17,6 @@ vi.mock('frappe-ui', () => ({
 		call(url, params),
 	toast: { success: vi.fn(), error: vi.fn() },
 }))
-vi.mock('@/utils/doctypePermissions', () => ({
-	hasDoctypePermission: () => true,
-}))
 
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import CourseFinish from '@/components/Courses/CourseFinish.vue'

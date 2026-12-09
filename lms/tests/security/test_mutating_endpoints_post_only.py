@@ -24,7 +24,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.bulk_enrollment.get_bulk_enrollment_preview",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_certification_details",
 	"lms.lms.doctype.lms_course.lms_course.get_course_to_continue",
-	"lms.lms.user.get_doc_permissions_many",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details",
 	"lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes",
 	"lms.lms.dashboard.course.get_lesson_completion_stats",

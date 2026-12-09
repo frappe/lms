@@ -3,20 +3,13 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.user import PERMISSION_DOCTYPES, can_use_flow, get_user_info
+from lms.lms.user import can_use_flow, get_user_info
 
 
 class TestUserPermissionsPayload(BaseTestUtils):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		super().tearDown()
-
-	def test_payload_carries_doctype_level_permissions(self):
-		frappe.set_user("Administrator")
-		info = get_user_info()
-		self.assertIn("permissions", info)
-		self.assertIn("LMS Course", info["permissions"])
-		self.assertEqual(info["permissions"]["LMS Course"]["read"], 1)
 
 	def test_a_student_holds_no_docperm_on_course_content(self):
 		"""LMS Student holds no DocPerm on LMS Course, Course Chapter or Course Lesson
@@ -27,19 +20,9 @@ class TestUserPermissionsPayload(BaseTestUtils):
 			"Reader",
 			["LMS Student"],
 		)
-		frappe.set_user(student.name)
-		perms = get_user_info()["permissions"]
 		for doctype in ("LMS Course", "Course Chapter", "Course Lesson"):
-			self.assertEqual(perms[doctype], {"read": 0, "write": 0, "create": 0, "delete": 0}, doctype)
-
-	def test_every_declared_doctype_is_answered(self):
-		"""A doctype that stops existing would otherwise drop out of the payload
-		silently and every UI affordance keyed on it would go dark."""
-		frappe.set_user("Administrator")
-		info = get_user_info()
-		self.assertEqual(set(info["permissions"]), set(PERMISSION_DOCTYPES))
-		for doctype in PERMISSION_DOCTYPES:
-			self.assertEqual(set(info["permissions"][doctype]), {"read", "write", "create", "delete"})
+			for ptype in ("read", "write", "create", "delete"):
+				self.assertFalse(frappe.has_permission(doctype, ptype, user=student.name), (doctype, ptype))
 
 	def test_flow_follows_flow_session_read_permission(self):
 		"""The sidebar shows Flow only where Frappe's launcher adds its panel:

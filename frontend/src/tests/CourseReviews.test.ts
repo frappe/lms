@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import dayjs from 'dayjs'
 import CourseReviews from '@/components/CourseReviews.vue'
-import type { DoctypePermissionType, SessionUser } from '@/types'
+import type { SessionUser } from '@/types'
 import { translate } from './helpers/translate'
 
 const fmt = (d: dayjs.Dayjs) => d.format('YYYY-MM-DD HH:mm:ss')
@@ -96,21 +96,11 @@ vi.mock('@/utils', () => ({ formatRating: (r: string) => String(r) }))
 
 vi.stubGlobal('__', translate)
 
-const REVIEW_PERMS = { read: 1, write: 1, create: 1, delete: 0 } as const
-
-const studentWith = (
-	perms: Record<DoctypePermissionType, 0 | 1>
-): SessionUser => ({
-	data: {
-		name: 'a@b.c',
-		has_lms_role: true,
-		permissions: { 'LMS Course Review': perms },
-	},
-})
+const student: SessionUser = { data: { name: 'a@b.c', has_lms_role: true } }
 
 const mountReviews = (
 	props: Record<string, unknown> = {},
-	user: unknown = studentWith(REVIEW_PERMS)
+	user: unknown = student
 ) =>
 	mount(CourseReviews, {
 		props: { courseName: 'C1', ...props },
@@ -187,7 +177,7 @@ describe('CourseReviews visibility', () => {
 		// Treated as a guest: get_reviews decides, by the site's guest access.
 		const wrapper = mountReviews(
 			{},
-			{ data: { name: 'a@b.c', has_lms_role: false, permissions: {} } }
+			{ data: { name: 'a@b.c', has_lms_role: false } }
 		)
 		await flushPromises()
 		expect(wrapper.findAll('article').length).toBeGreaterThan(0)

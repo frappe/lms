@@ -1,6 +1,5 @@
-// Lesson.vue gates its Community tab on the session user's doctype permissions,
-// so a role stripped of them sees nothing. Notes follow the enrolment alone:
-// learners keep them through LMS methods, not DocPerms.
+// Lesson.vue shows Notes and Community to enrolled learners only; they reach
+// both through LMS methods, not DocPerms.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
@@ -147,27 +146,14 @@ const translateStub = (s: string) =>
 vi.stubGlobal('__', translateStub)
 
 import Lesson from '@/pages/Lesson.vue'
-import type { DoctypePermissionType, SessionUser } from '@/types'
+import type { SessionUser } from '@/types'
 
 const findResource = (url: string) =>
 	created.list.find((resource) => resource._config.url === url)
 
-type Perms = Record<DoctypePermissionType, 0 | 1>
-
-const ALL: Perms = { read: 1, write: 1, create: 1, delete: 1 }
-const NONE: Perms = { read: 0, write: 0, create: 0, delete: 0 }
-
-const studentWith = (
-	perms: Record<string, Perms>,
-	extra: Record<string, unknown> = {}
-): SessionUser => ({
-	data: { name: 'student@example.com', permissions: perms, ...extra },
+const studentWith = (extra: Record<string, unknown> = {}): SessionUser => ({
+	data: { name: 'student@example.com', ...extra },
 })
-
-const everything = {
-	'Discussion Topic': ALL,
-	'Discussion Reply': ALL,
-}
 
 let wrapper: VueWrapper | undefined
 
@@ -180,19 +166,16 @@ afterEach(() => {
 	wrapper = undefined
 })
 
-async function openLesson(
-	perms: Record<string, Perms>,
-	{
-		membership = { name: 'M1', progress: 0 } as object | null,
-		user = {} as Record<string, unknown>,
-	} = {}
-) {
+async function openLesson({
+	membership = { name: 'M1', progress: 0 } as object | null,
+	user = {} as Record<string, unknown>,
+} = {}) {
 	wrapper = mount(Lesson, {
 		props: { courseName: 'COURSE-1', chapterNumber: '1', lessonNumber: '1' },
 		global: {
 			mocks: { __: translateStub },
 			provide: {
-				$user: studentWith(perms, user),
+				$user: studentWith(user),
 				$socket: { on: socketOnMock, off: socketOffMock },
 			},
 		},
@@ -218,23 +201,17 @@ async function openLesson(
 const rendered = (name: string) => wrapper!.findComponent({ name }).exists()
 
 describe('lesson community tabs follow enrollment', () => {
-	it('shows notes and discussions to a student holding both', async () => {
-		await openLesson(everything)
+	// Learners hold no DocPerm on discussions; the server checks who takes part.
+	it('shows notes and discussions to an enrolled learner', async () => {
+		await openLesson()
 		expect(rendered('Notes')).toBe(true)
 		expect(rendered('InlineLessonMenu')).toBe(true)
 		const tabs = (wrapper!.vm as any).tabs.map((t: any) => t.value)
 		expect(tabs).toEqual(['Notes', 'Community'])
 	})
 
-	// Learners hold no DocPerm on discussions; the server checks who takes part.
-	it('shows notes and discussions to an enrolled learner holding no DocPerm', async () => {
-		await openLesson({})
-		const tabs = (wrapper!.vm as any).tabs.map((t: any) => t.value)
-		expect(tabs).toEqual(['Notes', 'Community'])
-	})
-
 	it('keeps notes and discussions out of a lesson previewed without enrolling', async () => {
-		await openLesson(everything, { membership: null })
+		await openLesson({ membership: null })
 		expect((wrapper!.vm as any).tabs).toEqual([])
 		expect(rendered('Notes')).toBe(false)
 		expect(rendered('InlineLessonMenu')).toBe(false)
@@ -243,7 +220,7 @@ describe('lesson community tabs follow enrollment', () => {
 
 	it("keeps a course creator out of another course's lesson community", async () => {
 		// is_instructor is the site-wide LMS Instructor role, not this course's.
-		await openLesson(everything, {
+		await openLesson({
 			membership: null,
 			user: { is_instructor: true, username: 'creator' },
 		})
