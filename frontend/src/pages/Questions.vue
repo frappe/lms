@@ -5,9 +5,10 @@
 		layout="list"
 		:columns="columns"
 		:rows="questions.data || []"
-		:loading="questions.list.loading"
-		:list-resource="questions"
+		:loading="questions.loading"
+		:total-count="count.data ?? 0"
 		:has-next-page="questions.hasNextPage"
+		v-model:page-length="limit"
 		:list-options="listOptions"
 		v-model:search="search"
 		:empty-name="__('Questions')"
@@ -89,21 +90,17 @@
 	<QuestionDialog
 		v-model:open="dialogOpen"
 		:questionName="editing"
-		@saved="questions.reload()"
+		@saved="reloadQuestions"
 	/>
 </template>
 
 <script setup lang="ts">
-import {
-	Badge,
-	Button,
-	createListResource,
-	FormControl,
-	usePageMeta,
-} from 'frappe-ui'
+import { Badge, Button, FormControl, toast, usePageMeta } from 'frappe-ui'
+import type { Filters } from 'frappe-ui'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDebounceFn } from '@vueuse/core'
+import { refDebounced } from '@vueuse/core'
+import { useCount, useList } from '@/data'
 import { sessionStore } from '@/stores/session'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -151,11 +148,12 @@ onMounted(() => {
 		return
 	}
 	questions.reload()
+	count.reload()
 })
 
 // 'Choices' alone can't tell single from multiple; only these two filter
 // values add `multiple` on top of `type`.
-function typeDbFilters(): Record<string, unknown> {
+function typeDbFilters(): Filters {
 	switch (typeFilter.value) {
 		case 'single':
 			return { type: 'Choices', multiple: 0 }
@@ -176,27 +174,31 @@ function escapeLike(value: string): string {
 	return value.replace(/[\\%_]/g, (match) => `\\${match}`)
 }
 
-function activeFilters(): Record<string, unknown> {
-	const active: Record<string, unknown> = { ...typeDbFilters() }
+function activeFilters(): Filters {
+	const active: Filters = { ...typeDbFilters() }
 	if (search.value) active.question = ['like', `%${escapeLike(search.value)}%`]
 	return active
 }
 
 // Debounced at the same 300ms as the question bank's own search box, which is the
 // other place in this feature an author types into a list.
-const reloadQuestions = useDebounceFn(() => {
-	questions.update({ filters: activeFilters(), start: 0 })
-	questions.reload()
-}, 300)
+const filters = refDebounced(computed(activeFilters), 300)
+const start = ref(0)
+const limit = ref(24)
 
-watch([search, typeFilter], reloadQuestions)
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, limit], () => (start.value = 0), { flush: 'sync' })
 
-const questions = createListResource<LmsQuestionListRow>({
+// shortcut: useList keeps a ref passed as start/limit (`ref(ref)` is the same
+// ref); upgrade once frappe-ui's useList takes MaybeRef start and limit.
+const questions = useList<LmsQuestionListRow>({
 	doctype: 'LMS Question',
 	fields: ['name', 'question', 'type', 'multiple', 'owner', 'modified'],
+	filters,
 	orderBy: 'modified desc',
-	pageLength: 24,
-	auto: false,
+	start: start as unknown as number,
+	limit: limit as unknown as number,
+	immediate: false,
 	transform(data: LmsQuestionListRow[]) {
 		return data.map((row) => ({
 			...row,
@@ -204,6 +206,19 @@ const questions = createListResource<LmsQuestionListRow>({
 		}))
 	},
 })
+
+const count = useCount('LMS Question', filters, {
+	immediate: false,
+	onError: (error) =>
+		toast.error(error.message || __('Could not count the list')),
+})
+
+// Past the first page, going back to it refetches by itself.
+function reloadQuestions() {
+	if (start.value) start.value = 0
+	else questions.reload()
+	count.reload()
+}
 
 const authorNames = ref<Record<string, string>>({})
 
@@ -280,9 +295,7 @@ const {
 	run: deleteQuestions,
 } = useBulkDeleteAction('LMS Question', {
 	announcement: () => __('Deleting questions…'),
-	onDeleted: () => {
-		questions.reload()
-	},
+	onDeleted: reloadQuestions,
 	success: (deleted) =>
 		deleted === 1
 			? __('Question deleted successfully')
