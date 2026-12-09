@@ -663,7 +663,8 @@ def save_scorm_progress(
 			"SCORM is_complete ignored: user=%s lesson=%s", frappe.session.user, lesson
 		)
 	values = dict(values or {})
-	if scorm_content is not None:
+	# Those players also post an empty scorm_content with is_complete, which would erase the place.
+	if scorm_content is not None and not is_complete:
 		values.setdefault(SUSPEND_DATA, scorm_content)
 	with batched_enrollment_updates():
 		enrollment = get_own_enrollment(lesson)

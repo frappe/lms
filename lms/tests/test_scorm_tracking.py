@@ -66,6 +66,16 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 		save_scorm_progress(self.lesson, is_complete=True)
 		self.assertEqual(self._progress().status, "Partially Complete")
 
+	def test_a_player_tab_from_before_the_update_saves_its_place_quietly(self):
+		"""What the old SCORMChapter.vue posted: no error, no message to show, its place kept."""
+		frappe.local.message_log = []
+		save_scorm_progress(self.lesson, is_complete=False, scorm_content="slide-9")
+		save_scorm_progress(self.lesson, is_complete=True, scorm_content="")
+		self.assertEqual(frappe.local.message_log, [])
+		progress = self._progress()
+		self.assertEqual(progress.status, "Partially Complete")
+		self.assertEqual(progress.scorm_content, "slide-9")
+
 	def test_a_score_below_mastery_does_not_complete_and_one_above_does(self):
 		save_scorm_progress(
 			self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "60"}
