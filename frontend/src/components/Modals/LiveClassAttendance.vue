@@ -64,23 +64,24 @@
 </template>
 <script setup lang="ts">
 import ModalLoading from '@/components/ModalLoading.vue'
-import { Avatar, createListResource, Dialog } from 'frappe-ui'
+import { Avatar, Dialog } from 'frappe-ui'
 import { inject } from 'vue'
 import { profileRoute } from '@/utils/routes'
+import { useList } from '@/data'
 
 const show = defineModel()
 const dayjs = inject('$dayjs')
 
 interface LiveClass {
-	name: String
-	title: String
+	name: string
+	title: string
 }
 
 const props = defineProps<{
 	live_class: LiveClass | null
 }>()
 
-const participants = createListResource({
+const participants = useList({
 	doctype: 'LMS Live Class Participant',
 	filters: {
 		live_class: props.live_class?.name,
@@ -95,7 +96,6 @@ const participants = createListResource({
 		'duration',
 	],
 	// Everyone who attended, not the default page of 20.
-	pageLength: 10000,
-	auto: true,
+	limit: 10000,
 })
 </script>
