@@ -653,9 +653,8 @@ def block_has_data(block: dict) -> bool:
 	return any(value for value in (block.get("data") or {}).values())
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")

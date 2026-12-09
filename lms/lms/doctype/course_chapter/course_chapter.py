@@ -202,9 +202,8 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	return render_condition(chapter.course.isin(readable))
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=1000, seconds=60 * 60)
 @guest_access_required(list)
 @answers_as_student("LMS Course")

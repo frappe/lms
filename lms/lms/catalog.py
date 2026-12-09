@@ -20,9 +20,8 @@ from lms.lms.utils import (
 )
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET", "POST"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_courses(
@@ -82,9 +81,8 @@ def get_courses(
 	return courses
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET", "POST"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(int)
 def get_course_count(filters: dict | None = None) -> int:
@@ -160,9 +158,8 @@ def get_batch_categories(filters: dict | None = None) -> list:
 	)
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET", "POST"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_batches(
@@ -198,9 +195,8 @@ def get_batches(
 	return batches
 
 
-@frappe.whitelist(
-	allow_guest=True, methods=["GET", "POST"]
-)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(int)
 def get_batch_count(filters: dict | None = None) -> int:
