@@ -86,6 +86,10 @@ The plan:
   the same way, so the right one is never the longest or the most detailed. Wrong options are
   mistakes a real person makes, such as a wrong order, a wrong deadline or the wrong person to
   tell, never something absurd that no one would pick. Spread the right answer across positions.
+- A wrong option is never the right answer said another way. Turn every amount to one unit
+  and compare before you save: "within 90 days" beside "within three months", or "two weeks"
+  beside "14 days", are the same answer, and the learner who picks one is right. Take a wrong
+  amount that is really different, such as one month beside three months.
 - Options are hard to guess. Someone who has not taken the course must not be able to pick the
   right one from the wording alone. A wrong option never says what is wrong with it: write
   what a sensible person would do and believe is right, such as "Fix the feature and reply
@@ -151,6 +155,10 @@ of the right one, and a one sentence explanation of why it is right.
 - Options give nothing away by their form: all about the same length and written the same way,
   so the right one is never the longest or the most detailed. Spread the right answer across
   positions.
+- A wrong option is never the right answer said another way. Turn every amount to one unit
+  and compare before you save; a question that does this with a length of time is sent back: "within 90 days" beside "within three months", or "two weeks"
+  beside "14 days", are the same answer, and the learner who picks one is right. Take a wrong
+  amount that is really different, such as one month beside three months.
 - Use only what the key ideas and the material say; never invent a rule, a number or a name.
   When the request says "Material: None", write from the key ideas alone.
 - Learners never hear the word "material": an explanation names the document or states the fact.

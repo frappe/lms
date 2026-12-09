@@ -125,6 +125,29 @@ class TestCheckQuestions(BaseTestUtils):
 		)
 		self.assertEqual(self._bank(), old)
 
+	# Guards a graded check that marks a right answer wrong: "within 90 days" offered against
+	# "within three months".
+	def test_a_wrong_option_that_is_the_answer_in_other_units_is_sent_back(self):
+		old = self._bank()
+		twice = _question(
+			"By when must a complaint be filed?",
+			options=["Within three months", "Within 90 days", "Within one month", "After three months"],
+		)
+		questions = [twice, _question("One"), _question("Two"), _question("Three")]
+		self.assertRaisesRegex(
+			frappe.ValidationError,
+			"By when must a complaint be filed",
+			check_questions.replace,
+			self.check,
+			"s8",
+			questions,
+		)
+		self.assertEqual(self._bank(), old)
+		# A deadline that is really different, or that differs in when, is a fair wrong option.
+		twice["options"][1] = "Within six months"
+		check_questions.replace(self.check, "s9", questions)
+		self.assertNotEqual(self._bank(), old)
+
 	def test_only_a_check_the_plan_wrote_is_rewritten(self):
 		frappe.db.set_value("LMS Quiz", self.quiz, "drafted_for_course", None)
 		self.assertRaises(

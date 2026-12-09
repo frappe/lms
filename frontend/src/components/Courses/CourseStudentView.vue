@@ -11,16 +11,16 @@
 		<CourseOverview
 			:key="version"
 			:course="course"
-			:preview="mode"
+			:preview="opening ? 'not-enrolled' : mode"
 			@enroll="enroll"
 		/>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { call, toast } from 'frappe-ui'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { openFirstLesson } from '@/utils/firstLesson'
 import StudentViewBar from '@/components/StudentViewBar.vue'
@@ -54,6 +54,25 @@ function refresh(): void {
 const router = useRouter()
 let enrolling = false
 
+// Back from the first lesson returns to this page, which must then show as enrolled, so the
+// bar is switched before the lesson opens. Until it has opened, the course is still drawn as
+// not enrolled: drawn as enrolled, it showed a Start Learning button on the way.
+const opening = ref(false)
+const route = useRoute()
+
+/** Resolves once the address says Enrolled, or shortly after: the lesson opens either way. */
+function addressSaysEnrolled(): Promise<void> {
+	return new Promise((resolve) => {
+		const settle = () => {
+			stop()
+			clearTimeout(giveUp)
+			resolve()
+		}
+		const stop = watch(() => route.query.studentView, settle)
+		const giveUp = setTimeout(settle, 1000)
+	})
+}
+
 // `done` stops the button's loading when no lesson opens: the page stays, so it must settle.
 async function enroll(done?: () => void): Promise<void> {
 	if (enrolling) return
@@ -65,15 +84,24 @@ async function enroll(done?: () => void): Promise<void> {
 			name: props.course.data?.name,
 		})
 		// A course with no lessons has nothing to open, and shows as enrolled instead.
+		opening.value = Boolean(props.course.data?.lessons)
+		const switched = opening.value ? addressSaysEnrolled() : null
+		mode.value = 'enrolled'
+		await switched
 		opened = openFirstLesson(router, props.course.data, 'enrolled')
-		if (!opened) mode.value = 'enrolled'
 	} catch (error) {
 		toast.error(resourceErrorMessage(error))
 	} finally {
 		enrolling = false
-		if (!opened) done?.()
+		if (!opened) {
+			opening.value = false
+			done?.()
+		}
 	}
 }
 
-const onChange = refresh
+// While the lesson opens the page is left alone: a refresh would draw it as enrolled.
+function onChange(): void {
+	if (!opening.value) refresh()
+}
 </script>

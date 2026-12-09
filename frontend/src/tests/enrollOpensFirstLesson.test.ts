@@ -24,7 +24,11 @@ vi.mock('frappe-ui', () => ({
 	createResource: () => ({ data: null, reload: () => {}, submit: vi.fn() }),
 	toast: { success: state.success, warning: vi.fn(), error: state.error },
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: state.push }) }))
+vi.mock('vue-router', () => ({
+	useRouter: () => ({ push: state.push }),
+	// The address never changes here, so Student view opens the lesson after its short wait.
+	useRoute: () => ({ query: { studentView: 'not-enrolled' } }),
+}))
 vi.mock('@/components/CertificationLinks.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/VideoPreview.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
@@ -121,6 +125,7 @@ describe('Enroll Now in Student view', () => {
 		// While it enrolls the course still shows as not enrolled, with no Start Learning.
 		expect(shownAs(wrapper)).toBe('not-enrolled')
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 
 		expect(state.call).toHaveBeenCalledWith('lms.lms.student_view.enroll_self', {
 			doctype: 'LMS Course',
@@ -131,12 +136,33 @@ describe('Enroll Now in Student view', () => {
 		expect(shownAs(wrapper)).toBe('not-enrolled')
 	})
 
+	// Guards Back from the first lesson: the course came back as not enrolled, with Enroll Now
+	// again. The bar is switched before the lesson opens, and the page is not drawn so meanwhile.
+	it('switches the bar to Enrolled before the lesson opens, without drawing the page so', async () => {
+		const wrapper = mountView()
+		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
+		await flushPromises()
+		expect(wrapper.findComponent({ name: 'StudentViewBar' }).props('modelValue')).toBe('enrolled')
+		expect(shownAs(wrapper)).toBe('not-enrolled')
+		expect(state.push).not.toHaveBeenCalled()
+
+		// The bar reports its own enrollment meanwhile: the page is not refreshed under the click.
+		const reload = (wrapper.props('course') as any).reload
+		wrapper.findComponent({ name: 'StudentViewBar' }).vm.$emit('change')
+		expect(reload).not.toHaveBeenCalled()
+
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(state.push).toHaveBeenCalledWith(firstLesson({ studentView: 1 }))
+		expect(shownAs(wrapper)).toBe('not-enrolled')
+	})
+
 	it('only shows the enrolled course when the bar is switched by hand', async () => {
 		const wrapper = mountView()
 		const bar = wrapper.findComponent({ name: 'StudentViewBar' })
 		bar.vm.$emit('update:modelValue', 'enrolled')
 		bar.vm.$emit('change')
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(shownAs(wrapper)).toBe('enrolled')
 		expect(state.success).not.toHaveBeenCalled()
 		expect(state.push).not.toHaveBeenCalled()
@@ -146,6 +172,7 @@ describe('Enroll Now in Student view', () => {
 		const wrapper = mountView(0)
 		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(state.success).toHaveBeenCalledWith('You are enrolled.')
 		expect(state.push).not.toHaveBeenCalled()
 		expect(shownAs(wrapper)).toBe('enrolled')
@@ -156,10 +183,12 @@ describe('Enroll Now in Student view', () => {
 		const done = vi.fn()
 		mountView().findComponent({ name: 'CourseOverview' }).vm.$emit('enroll', done)
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(done).not.toHaveBeenCalled()
 
 		mountView(0).findComponent({ name: 'CourseOverview' }).vm.$emit('enroll', done)
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(done).toHaveBeenCalledTimes(1)
 	})
 
@@ -184,6 +213,7 @@ describe('Enroll Now in Student view', () => {
 		const wrapper = mountView()
 		wrapper.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
 		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
 		expect(state.error).toHaveBeenCalled()
 		expect(state.push).not.toHaveBeenCalled()
 		expect(shownAs(wrapper)).toBe('not-enrolled')
