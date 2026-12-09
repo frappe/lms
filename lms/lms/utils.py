@@ -664,25 +664,6 @@ def is_instructor(course: str) -> bool:
 	return False
 
 
-def get_courses_under_review():
-	return frappe.get_all(
-		"LMS Course",
-		{"status": "Under Review"},
-		[
-			"name",
-			"upcoming",
-			"title",
-			"short_introduction",
-			"image",
-			"paid_course",
-			"course_price",
-			"currency",
-			"status",
-			"published",
-		],
-	)
-
-
 def validate_image(path: str) -> str:
 	"""Make the session user's own uploaded image public; leave anyone else's file private."""
 	if not path or "/private" not in path:

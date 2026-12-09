@@ -225,8 +225,8 @@ class LMSCourse(Document):
 		return
 
 	def validate_status(self):
-		if self.published:
-			self.status = "Approved"
+		"""Follows `published`: nothing reviews a course, so authors never set it."""
+		self.status = "Approved" if self.published else "In Progress"
 
 	def validate_payments_app(self):
 		if self.paid_course:

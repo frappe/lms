@@ -239,3 +239,28 @@ class TestPublishedCourseNotification(BaseTestUtils):
 			send_notification_for_published_course(course.name)
 			send_notification_for_published_course(course.name)
 		make_logs.assert_called_once()
+
+
+class TestServerOwnedCourseFields(BaseTestUtils):
+	def test_an_author_cannot_set_counts_featured_or_status(self):
+		author = self._create_user(
+			f"course-counts-{frappe.generate_hash(length=8)}@example.com",
+			"Cora",
+			"Counts",
+			["Course Creator"],
+		)
+		course = _new_course([author.name]).insert()
+		frappe.set_user(author.name)
+		course.reload()
+		course.update({"enrollments": 999, "lessons": 99, "rating": "1", "featured": 1, "status": "Approved"})
+		course.save()
+
+		stored = frappe.db.get_value(
+			"LMS Course",
+			course.name,
+			["enrollments", "lessons", "rating", "featured", "status"],
+			as_dict=True,
+		)
+		self.assertEqual(
+			stored, {"enrollments": 0, "lessons": 0, "rating": None, "featured": 0, "status": "In Progress"}
+		)
