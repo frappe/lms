@@ -301,6 +301,8 @@ const MANIFEST: Record<string, Privacy[]> = {
 	// Deliberately not readable by other users.
 	'components/Assignment.vue': ['private', 'private', 'private'],
 	'components/Modals/JobApplicationModal.vue': ['private'],
+	// A trial admin's screenshot for Frappe support travels inside the email.
+	'components/Modals/TrialFeedbackModal.vue': ['private'],
 	// An AI course's material, which only its builders and the AI read.
 	'components/Courses/AddMaterialMenu.vue': ['private'],
 	// The document a new course is drafted from when the example becomes the admin's own.
