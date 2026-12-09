@@ -27,7 +27,7 @@ export interface LMSCertificate {
 	template: string
 	/**	Course Title : Data	*/
 	course_title?: string
-	/**	Evaluator : Link - Evaluator Schedule	*/
+	/**	Evaluator : Link - User	*/
 	evaluator?: string
 	/**	Evaluator Name : Data	*/
 	evaluator_name?: string

@@ -12,7 +12,9 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 	issue_certificate,
 )
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
+from lms.lms.people import GRADER, add_missing_rows
 from lms.lms.test_helpers import BaseTestUtils
+from lms.patches.v2_0 import set_certificate_evaluator_from_evaluation
 
 
 class TestLMSCertificate(BaseTestUtils):
@@ -181,13 +183,13 @@ class TestLMSCertificate(BaseTestUtils):
 			frappe.client.set_value("LMS Certificate", self.certificate_a.name, "published", 1)
 
 	def test_a_moderator_issues_on_a_course_without_an_evaluator(self):
-		# D2-15: the session user went into a Link to Evaluator Schedule.
+		# D2-15: the session user went into the evaluator Link. It names who passed the learner.
 		request = self._passed(self.member_b, self.batch_a, self.evaluator_a)
 		self._reassign_evaluator(self.batch_a, None)
 		moderator = self._create_user_with_other_email("Cert Mod", ["Moderator"]).name
 		frappe.set_user(moderator)
 		name = self._issue(request)
-		self.assertIsNone(frappe.db.get_value("LMS Certificate", name, "evaluator"))
+		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "evaluator"), self.evaluator_a)
 
 	def _batch_certificate_payload(self, member, batch):
 		payload = self._certificate_payload(member, batch, self.evaluator_a)
@@ -320,6 +322,26 @@ class TestLMSCertificate(BaseTestUtils):
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "template"),
 			get_default_certificate_template(),
+		)
+
+	def test_the_certificate_names_who_passed_the_learner(self):
+		"""Not the batch's first Grader."""
+		add_missing_rows("LMS Batch", self.batch_a, [(self.evaluator_b, GRADER)])
+		self.addCleanup(self._reassign_evaluator, self.batch_a, self.evaluator_a)
+		request = self._passed(self.member_a, self.batch_a, self.evaluator_b)
+
+		frappe.set_user(self.evaluator_b)
+		certificate = self._issue(request)
+
+		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate, "evaluator"), self.evaluator_b)
+		self.assertEqual(frappe.get_meta("LMS Certificate").get_field("evaluator").options, "User")
+
+	def test_the_patch_names_who_passed_the_learner_on_old_certificates(self):
+		self._passed(self.member_a, self.batch_a, self.evaluator_a)
+		frappe.db.set_value("LMS Certificate", self.certificate_a.name, "evaluator", self.evaluator_b)
+		set_certificate_evaluator_from_evaluation.execute()
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "evaluator"), self.evaluator_a
 		)
 
 	def _reassign_evaluator(self, batch, evaluator):

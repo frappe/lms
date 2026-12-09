@@ -494,7 +494,7 @@ def get_user_by_username(username: str) -> str:
 
 
 def get_evaluator_by_username(username: str | None) -> str | None:
-	"""The Evaluator Schedule with `username`, or None for no username."""
+	"""The evaluator with `username`, who has a schedule, or None for no username."""
 	if not username:
 		return None
 	if not isinstance(username, str):
