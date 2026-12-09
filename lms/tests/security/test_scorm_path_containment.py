@@ -219,10 +219,27 @@ class TestScormUploads(ScormChapterTestBase):
 		self._upsert("Shared", replacement, name=chapter.name)
 		self.assertNotEqual(frappe.db.get_value("LMS SCORM Package", chapter.scorm, "status"), "Superseded")
 
+	def test_deleting_a_chapter_deletes_its_package_and_zip_unless_linked_elsewhere(self):
+		kept = self._upsert("Kept")
+		other = self._upsert("Sharer")
+		frappe.db.set_value("Course Chapter", other.name, "scorm", kept.scorm)
+		frappe.set_user(self.creator.name)
+		dropped = self._upsert("Dropped", self._make_file(make_package_zip("start.html"), "v2.zip"))
+		dropped_file = frappe.db.get_value("LMS SCORM Package", dropped.scorm, "package_file")
+
+		frappe.delete_doc("Course Chapter", kept.name)
+		frappe.delete_doc("Course Chapter", dropped.name)
+
+		self.assertTrue(frappe.db.exists("LMS SCORM Package", kept.scorm))
+		self.assertTrue(frappe.db.exists("File", self.file.name))
+		self.assertFalse(frappe.db.exists("LMS SCORM Package", dropped.scorm))
+		self.assertFalse(frappe.db.exists("File", dropped_file))
+
 	def test_a_re_upload_keeps_the_old_package_for_a_day_then_removes_it(self):
 		"""Tabs already playing the old package keep working until the daily cleanup."""
 		chapter = self._upsert("Replace")
 		old = chapter.scorm
+		old_file = frappe.db.get_value("LMS SCORM Package", old, "package_file")
 		os.makedirs(self._folder(old))
 		self.addCleanup(shutil.rmtree, self._folder(old), True)
 		lesson = frappe.db.get_value("Lesson Reference", {"parent": chapter.name}, "lesson")
@@ -252,6 +269,7 @@ class TestScormUploads(ScormChapterTestBase):
 		package.remove_superseded()
 		frappe.db.after_commit.run()
 		self.assertFalse(frappe.db.exists("LMS SCORM Package", old))
+		self.assertFalse(frappe.db.exists("File", old_file), "the old ZIP outlived its package")
 		self.assertFalse(os.path.exists(self._folder(old)))
 		self.assertTrue(frappe.db.exists("LMS SCORM Package", replaced.scorm))
 

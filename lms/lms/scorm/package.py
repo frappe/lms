@@ -221,8 +221,7 @@ def release(package: str | None, chapter: str) -> None:
 	"""Drop `package` and, after commit, its folder, unless a chapter other than `chapter` links it."""
 	if not package or is_linked_elsewhere(package, chapter):
 		return
-	frappe.db.delete(DOCTYPE, package)
-	storage.remove_after_commit(package)
+	delete(package)
 
 
 def supersede(package: str | None, chapter: str, replaced_by: str) -> None:
@@ -237,8 +236,21 @@ def remove_superseded() -> None:
 	cutoff = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-SUPERSEDED_HOURS)
 	for name in frappe.get_all(DOCTYPE, {"status": "Superseded", "modified": ["<", cutoff]}, pluck="name"):
 		if not frappe.db.exists("Course Chapter", {"scorm": name}):
-			frappe.db.delete(DOCTYPE, name)
-			storage.remove_after_commit(name)
+			delete(name)
+
+
+def delete(package: str) -> None:
+	"""Drop the record, its ZIP unless another package or a chapter links it, and, after
+	commit, its folder."""
+	package_file = frappe.db.get_value(DOCTYPE, package, "package_file")
+	frappe.db.delete(DOCTYPE, package)
+	storage.remove_after_commit(package)
+	if not package_file or frappe.db.exists(DOCTYPE, {"package_file": package_file}):
+		return
+	if frappe.db.exists("Course Chapter", {"scorm_package": package_file}):
+		return
+	# nosemgrep: lms-unjustified-ignore-permissions - the package's own ZIP, which nothing links any more; the caller was allowed to drop the package
+	frappe.delete_doc("File", package_file, ignore_permissions=True, force=True, ignore_missing=True)
 
 
 def ensure_extracted(package: frappe._dict) -> str:
