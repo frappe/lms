@@ -1,9 +1,13 @@
 import frappe
 
+from lms.lms.roles import LMS_ROLES
+
 
 def execute():
-	roles = ["LMS Student", "Moderator", "LMS Instructor", "Class Evaluator"]
-	for role in roles:
+	# Current names: rename_staff_roles runs before this patch.
+	for role in LMS_ROLES:
+		if not frappe.db.exists("Role", role):
+			continue
 		add_perm_for_discussion_topic(role)
 		add_perm_for_discussion_reply(role)
 
