@@ -420,7 +420,7 @@ class TestPermissionMatrix(BaseTestUtils):
 		# Bookings need an evaluator with a schedule; not one of the actors.
 		cls.course_evaluator = cls._create_user_with_other_email("PM Evaluator", ["LMS Evaluator"]).name
 		cls._create_evaluator(cls.course_evaluator)
-		frappe.db.set_value("LMS Course", cls.course, "evaluator", cls.course_evaluator)
+		cls._set_evaluator(cls.course, cls.course_evaluator)
 		cls.paid_course = cls._course("Paid", paid_course=1, course_price=100, currency="INR")
 		cls.open_course = cls._course("Open")
 		cls.draft_course = cls._course("Draft", published=0)

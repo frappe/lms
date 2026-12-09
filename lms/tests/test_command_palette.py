@@ -326,7 +326,8 @@ class TestDraftScope(BaseTestUtils):
 				"description": "description",
 				"batch_details": "details",
 				"instructors": [{"instructor": cls.author.name}],
-				"courses": [{"course": cls.draft.name, "evaluator": cls.evaluator.name}],
+				"courses": [{"course": cls.draft.name}],
+				"people": [{"member": cls.evaluator.name, "role": "Grader"}],
 			}
 		)
 		cls.draft_batch.save()

@@ -53,9 +53,7 @@ class TestEnrollmentStaffExemption(BaseTestUtils):
 			cls.batch_staff.email,
 		)
 		for state in ("unpublished", "disable_self_learning"):
-			all_courses_batch.append(
-				"courses", {"course": cls.courses[state], "evaluator": cls.batch_staff.email}
-			)
+			all_courses_batch.append("courses", {"course": cls.courses[state]})
 		all_courses_batch.save()
 		cls.all_courses_batch = all_courses_batch.name
 

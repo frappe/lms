@@ -20,6 +20,7 @@ from lms.lms.course_import_export import (
 	read_json_from_zip,
 	replace_assessment_names,
 )
+from lms.lms.people import get_active_graders
 from lms.lms.test_helpers import BaseTestUtils
 
 RAW_URL = "https://www.youtube.com/watch?v=htpg8CuD1Ec"
@@ -210,4 +211,4 @@ class TestImportFindsPeopleByEmail(BaseTestUtils):
 		)
 
 		self.assertIn(author.name, [row.instructor for row in course.instructors])
-		self.assertEqual(course.evaluator, evaluator.name)
+		self.assertEqual(get_active_graders(course.name), [evaluator.name])

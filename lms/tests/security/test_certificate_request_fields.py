@@ -31,9 +31,8 @@ class TestCertificateRequestFields(BaseTestUtils):
 			f"crf-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
 		).name
 		cls.course = cls._create_course(f"Certificate Fields {hash}", instructor=instructor).name
-		frappe.db.set_value(
-			"LMS Course", cls.course, {"evaluator": cls.evaluator, "enable_certification": 1, "evaluation": 1}
-		)
+		frappe.db.set_value("LMS Course", cls.course, {"enable_certification": 1, "evaluation": 1})
+		cls._set_evaluator(cls.course, cls.evaluator)
 		cls._create_enrollment(cls.student, cls.course)
 
 	def tearDown(self):
@@ -73,8 +72,9 @@ class TestCertificateRequestFields(BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			other_course.name,
-			{"evaluator": self.evaluator, "enable_certification": 1, "evaluation": 1},
+			{"enable_certification": 1, "evaluation": 1},
 		)
+		self._set_evaluator(other_course.name, self.evaluator)
 		frappe.set_user(self.student)
 		with self.assertRaises(frappe.PermissionError):
 			self._book(4, course=other_course.name)
@@ -117,13 +117,13 @@ class TestCertificateRequestFields(BaseTestUtils):
 
 	def test_a_saved_request_keeps_the_evaluator_it_was_given(self):
 		"""Staff may book a learner with another evaluator; a later change to the
-		course's default does not reassign it."""
+		course's Graders does not reassign it."""
 		frappe.set_user(self.moderator)
 		doc = self._request(
 			3, start_time="12:00:00", end_time="12:30:00", member=self.student, evaluator=self.other_evaluator
 		).insert()
-		frappe.db.set_value("LMS Course", self.course, "evaluator", self.other_evaluator)
-		self.addCleanup(frappe.db.set_value, "LMS Course", self.course, "evaluator", self.evaluator)
+		frappe.db.delete("LMS Role Assignment", {"parent": self.course, "member": self.evaluator})
+		self.addCleanup(self._set_evaluator, self.course, self.evaluator)
 		doc.reload()
 		doc.date = add_days(getdate(), 4)
 		doc.save()

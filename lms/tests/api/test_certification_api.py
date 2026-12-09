@@ -44,9 +44,9 @@ class TestGetCertificationDetails(BaseTestUtils):
 				"enable_certification": 1,
 				"evaluation": 1,
 				"paid_certificate": 1,
-				"evaluator": cls.evaluator.name,
 			},
 		)
+		cls._set_evaluator(cls.course.name, cls.evaluator.name)
 		cls._create_enrollment(cls.student.name, cls.course.name)
 		frappe.db.set_value(
 			"LMS Enrollment",

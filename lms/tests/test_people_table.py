@@ -1,14 +1,14 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""People is the one structure Desk and the LMS edit. The hidden instructor and evaluator
-fields follow it, and the default evaluator is the first Grader who can still grade."""
+"""People is the one structure Desk and the LMS edit, and the only record of who grades.
+The hidden instructors field follows it."""
 
 import frappe
 
-from lms.lms.people import EDITOR, GRADER
+from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
-from lms.patches.v2_0 import derive_default_evaluators
+from lms.patches.v2_0 import move_evaluator_fields_to_people
 
 
 class TestPeopleTable(BaseTestUtils):
@@ -31,28 +31,29 @@ class TestPeopleTable(BaseTestUtils):
 		doc.save()
 		return doc
 
-	def test_desk_shows_people_and_hides_the_derived_fields(self):
-		for doctype, derived in (
-			("LMS Course", ("instructors", "evaluator")),
-			("LMS Batch", ("instructors",)),
-		):
+	def test_desk_shows_people_and_hides_the_instructors(self):
+		for doctype in ("LMS Course", "LMS Batch"):
 			meta = frappe.get_meta(doctype)
 			self.assertFalse(meta.get_field("people").hidden, doctype)
-			for fieldname in derived:
-				field = meta.get_field(fieldname)
-				self.assertTrue(field.hidden and not field.reqd, (doctype, fieldname))
-		self.assertTrue(frappe.get_meta("Batch Course").get_field("evaluator").hidden)
+			field = meta.get_field("instructors")
+			self.assertTrue(field.hidden and not field.reqd, doctype)
+		self.assertIsNone(frappe.get_meta("LMS Course").get_field("evaluator"))
+		self.assertIsNone(frappe.get_meta("Batch Course").get_field("evaluator"))
 
-	def test_the_first_grader_is_the_default_evaluator(self):
+	def test_graders_are_booked_in_people_order(self):
 		for doc in (self.course, self.batch):
 			with self.subTest(doctype=doc.doctype):
 				people = [(self.editor.name, EDITOR), (self.first.name, GRADER), (self.second.name, GRADER)]
 				doc = self.set_people(doc, people)
 				self.assertEqual([row.instructor for row in doc.instructors], [self.editor.name])
-				self.assertEqual(default_evaluators(doc), {self.first.name})
+				self.assertEqual(self.active_graders(doc), [self.first.name, self.second.name])
 
 				doc = self.set_people(doc, [people[0], people[2], people[1]])
-				self.assertEqual(default_evaluators(doc), {self.second.name})
+				self.assertEqual(self.active_graders(doc), [self.second.name, self.first.name])
+
+	def active_graders(self, doc):
+		course, batch = (doc.name, None) if doc.doctype == "LMS Course" else (None, doc.name)
+		return get_active_graders(course, batch)
 
 	def test_a_course_or_batch_needs_an_editor(self):
 		for doc in (self.course, self.batch):
@@ -64,72 +65,42 @@ class TestPeopleTable(BaseTestUtils):
 		self.assertEqual(doc.instructors, [])
 		self.set_people(self.course, [(self.editor.name, EDITOR)])
 
-	def test_a_writer_setting_the_batch_course_evaluator_makes_them_the_first_grader(self):
-		batch = self.set_people(self.batch, [(self.editor.name, EDITOR), (self.first.name, GRADER)])
-		self._create_evaluator(self.second.name)
-		batch.courses[0].evaluator = self.second.name
-		batch.save()
-		graders = [row.member for row in batch.people if row.role == GRADER]
-		self.assertEqual(graders, [self.second.name, self.first.name])
-		self.assertEqual(default_evaluators(batch), {self.second.name})
-
-	def test_adding_a_course_brings_its_graders_and_the_batch_can_remove_them(self):
-		self.set_people(self.course, [(self.editor.name, EDITOR), (self.first.name, GRADER)])
-		batch = self._create_batch(
-			self.course.name, instructor=self.editor.name, title=f"Brings {self.suffix}", evaluator=None
-		)
-		self.assertIn((self.first.name, GRADER), [(row.member, row.role) for row in batch.people])
-
-		batch = self.set_people(batch, [(self.editor.name, EDITOR), (self.second.name, GRADER)])
-		graders = [row.member for row in batch.people if row.role == GRADER]
-		self.assertEqual(graders, [self.second.name])
-
 	def test_a_revoked_grader_is_skipped_and_not_given_the_role_back(self):
 		revoked = self._create_user(
 			f"pt-revoked-{self.suffix}@example.com", "Pt", "Revoked", ["LMS Evaluator"]
 		)
 		people = [(self.editor.name, EDITOR), (revoked.name, GRADER), (self.first.name, GRADER)]
-		docs = [self.set_people(doc, people) for doc in (self.course, self.batch)]
-		self.assertEqual(default_evaluators(docs[0]), {revoked.name})
-
+		self.set_people(self.course, people)
 		Member(revoked.name).revoke(Role.EVALUATOR)
 		self.set_people(self.course, people)
-		self.assertEqual(frappe.db.get_value("LMS Course", self.course.name, "evaluator"), self.first.name)
+		self.assertEqual(get_active_graders(self.course.name), [self.first.name])
 		self.assertFalse(frappe.db.exists("Has Role", {"parent": revoked.name, "role": "LMS Evaluator"}))
 
-	def test_deleting_the_default_evaluator_moves_to_the_next_grader(self):
-		people = [(self.editor.name, EDITOR), (self.second.name, GRADER), (self.first.name, GRADER)]
-		docs = [self.set_people(doc, people) for doc in (self.course, self.batch)]
-		frappe.delete_doc("Evaluator Schedule", self.second.name)
-		for doc in docs:
-			doc.reload()
-			self.assertEqual(default_evaluators(doc), {self.first.name}, doc.doctype)
-
-	def test_a_moderator_grades_only_with_the_batch_evaluator_role(self):
+	def test_a_moderator_grades_only_with_the_evaluator_role(self):
 		moderator = self._create_user(f"pt-moderator-{self.suffix}@example.com", "Pt", "Mod", ["Moderator"])
 		people = [(self.editor.name, EDITOR), (moderator.name, GRADER)]
 		with self.assertRaises(frappe.ValidationError):
 			self.set_people(self.course, people)
 
 		frappe.get_doc("User", moderator.name).add_roles("LMS Evaluator")
-		self.assertEqual(self.set_people(self.course, people).evaluator, moderator.name)
-
-	def test_the_patch_sets_the_first_grader_on_records_not_saved_since(self):
-		people = [(self.editor.name, EDITOR), (self.first.name, GRADER), (self.second.name, GRADER)]
 		self.set_people(self.course, people)
-		self.set_people(self.batch, people)
-		self._create_evaluator(self.second.name)
-		frappe.db.set_value("LMS Course", self.course.name, "evaluator", self.second.name)
-		frappe.db.set_value("Batch Course", {"parent": self.batch.name}, "evaluator", self.second.name)
+		self.assertEqual(get_active_graders(self.course.name), [moderator.name])
 
-		derive_default_evaluators.execute()
+	def test_the_patch_turns_old_evaluator_values_into_grader_rows(self):
+		if not frappe.db.has_column("LMS Course", "evaluator"):
+			self.skipTest("a site created after the fields were removed has no old column")
+		self.set_people(self.course, [(self.editor.name, EDITOR), (self.first.name, GRADER)])
+		self.set_people(self.batch, [(self.editor.name, EDITOR)])
+		frappe.db.sql(
+			"update `tabLMS Course` set evaluator = %s where name = %s", (self.second.name, self.course.name)
+		)
+		frappe.db.sql(
+			"update `tabBatch Course` set evaluator = %s where parent = %s",
+			(self.second.name, self.batch.name),
+		)
 
-		for doc in (self.course, self.batch):
-			doc.reload()
-			self.assertEqual(default_evaluators(doc), {self.first.name}, doc.doctype)
+		move_evaluator_fields_to_people.execute()
+		move_evaluator_fields_to_people.execute()
 
-
-def default_evaluators(doc) -> set:
-	if doc.doctype == "LMS Course":
-		return {doc.evaluator}
-	return {row.evaluator for row in doc.courses}
+		self.assertEqual(get_active_graders(self.course.name), [self.first.name, self.second.name])
+		self.assertEqual(get_active_graders(None, self.batch.name), [self.second.name])

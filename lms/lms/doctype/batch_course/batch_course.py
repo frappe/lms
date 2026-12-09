@@ -15,7 +15,6 @@ class BatchCourse(Document):
 		from frappe.types import DF
 
 		course: DF.Link
-		evaluator: DF.Link | None
 		name: DF.Int | None
 		parent: DF.Data
 		parentfield: DF.Data

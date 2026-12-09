@@ -139,8 +139,9 @@ class TestEvaluatorSchedule(BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"evaluation": 1, "evaluator": self.evaluator.name, "timezone": "Asia/Tokyo"},
+			{"evaluation": 1, "timezone": "Asia/Tokyo"},
 		)
+		self._set_evaluator(self.course.name, self.evaluator.name)
 		schedule = get_schedule(self.course.name)
 		self.assertTrue(schedule)
 		for row in schedule:
@@ -211,8 +212,9 @@ class TestTodaysSlots(BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			cls.course.name,
-			{"evaluator": cls.evaluator.name, "enable_certification": 1, "evaluation": 1},
+			{"enable_certification": 1, "evaluation": 1},
 		)
+		cls._set_evaluator(cls.course.name, cls.evaluator.name)
 		cls.learner = cls._create_user_with_other_email("Today Learner", ["LMS Student"]).name
 		cls._create_enrollment(cls.learner, cls.course.name)
 

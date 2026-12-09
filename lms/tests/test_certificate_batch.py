@@ -19,7 +19,7 @@ class TestCertificateBatch(BaseTestUtils):
 		for course in (self.course, self.second_course):
 			course.db_set("enable_certification", 1)
 		self.batch = self._create_batch(self.course.name, title="Certificate Batch")
-		self.batch.append("courses", {"course": self.second_course.name, "evaluator": "frappe@example.com"})
+		self.batch.append("courses", {"course": self.second_course.name})
 		self.batch.save()
 		self._create_batch_enrollment(self.student.name, self.batch.name)
 

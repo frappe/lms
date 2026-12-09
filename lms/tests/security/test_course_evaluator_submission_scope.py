@@ -57,8 +57,13 @@ class TestEvaluatorScheduleSubmissionScope(BaseTestUtils):
 			course.save()
 		# Set directly: a paid certificate's price and timezone validation is not what is measured.
 		frappe.db.set_value(
-			"LMS Course", course.name, {"paid_certificate": paid_certificate, "evaluator": evaluator}
+			"LMS Course",
+			course.name,
+			{
+				"paid_certificate": paid_certificate,
+			},
 		)
+		cls._set_evaluator(course.name, evaluator)
 		return course
 
 	@classmethod

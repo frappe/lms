@@ -156,9 +156,8 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		Added for audit finding #45."""
 		course = self._course()
 		evaluator = self._evaluator()
-		frappe.db.set_value(
-			"LMS Course", course.name, {"evaluator": evaluator, "enable_certification": 1, "evaluation": 1}
-		)
+		frappe.db.set_value("LMS Course", course.name, {"enable_certification": 1, "evaluation": 1})
+		self._set_evaluator(course.name, evaluator)
 		members = [self._member(), self._member()]
 		for member in members:
 			self._create_enrollment(member, course.name)
@@ -446,7 +445,7 @@ class TestSlotBookingLock(BaseTestUtils):
 		self._create_evaluator(evaluator.name)
 		self._create_user("frappe@example.com", "Frappe", "Admin", ["LMS Instructor", "Moderator"])
 		course = self._create_course(title=f"Slot Lock {frappe.generate_hash(length=6)}")
-		frappe.db.set_value("LMS Course", course.name, "evaluator", evaluator.name)
+		self._set_evaluator(course.name, evaluator.name)
 		student = self._create_user("slot-lock-student@example.com", "Slot", "Student", ["LMS Student"])
 		self._create_enrollment(student.name, course.name)
 

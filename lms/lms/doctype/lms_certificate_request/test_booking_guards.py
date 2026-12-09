@@ -93,7 +93,6 @@ class TestBookingGuards(BaseTestUtils):
 	def test_a_course_without_an_evaluator_offers_and_books_nothing(self):
 		# D2-13: both crashed on the missing Evaluator Schedule.
 		frappe.db.delete("LMS Role Assignment", {"parenttype": "LMS Course", "parent": self.course})
-		frappe.db.set_value("LMS Course", self.course, "evaluator", None)
 		frappe.set_user(self.learner)
 		self.assertEqual(get_schedule(self.course), [])
 		with self.assertRaisesRegex(frappe.ValidationError, "no evaluator"):
@@ -110,8 +109,22 @@ class TestBookingGuards(BaseTestUtils):
 
 		frappe.set_user(self.learner)
 		self.assertEqual(get_schedule(course), [])
-		with self.assertRaisesRegex(frappe.ValidationError, "can no longer grade"):
+		with self.assertRaisesRegex(frappe.ValidationError, "no evaluator"):
 			self.book(course=course)
+		# Staff naming the evaluator outright are refused too.
+		frappe.set_user(self.moderator)
+		date, start_time, end_time = self._evaluator_slot(0)
+		request = {"member": self.learner, "course": course, "evaluator": revoked}
+		with self.assertRaisesRegex(frappe.ValidationError, "can no longer grade"):
+			frappe.get_doc(
+				{
+					"doctype": "LMS Certificate Request",
+					"date": date,
+					"start_time": start_time,
+					"end_time": end_time,
+					**request,
+				}
+			).insert()
 
 	def test_cancelling_drops_only_the_evaluations_own_event(self):
 		# D2-1, D2-2: events were picked by the caller's date and name, and the linked one

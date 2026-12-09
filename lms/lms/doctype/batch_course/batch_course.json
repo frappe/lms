@@ -7,8 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "course",
-  "title",
-  "evaluator"
+  "title"
  ],
  "fields": [
   {
@@ -27,15 +26,6 @@
    "in_list_view": 1,
    "label": "Course Title",
    "read_only": 1
-  },
-  {
-   "fieldname": "evaluator",
-   "fieldtype": "Link",
-   "label": "Evaluator",
-   "options": "Evaluator Schedule",
-   "hidden": 1,
-   "permlevel": 2,
-   "search_index": 1
   }
  ],
  "index_web_pages_for_search": 1,

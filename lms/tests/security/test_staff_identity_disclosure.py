@@ -11,7 +11,7 @@ from frappe.desk.search import search_link
 
 from lms.lms.batch_details import get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details
-from lms.lms.people import search_users_by_role
+from lms.lms.people import GRADER, add_missing_rows, search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils
 
 EVALUATOR_QUERY = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.search_evaluators"
@@ -117,40 +117,16 @@ class TestStaffIdentityDisclosure(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_list("Evaluator Schedule")
 
-	def test_an_author_sets_the_course_evaluator_by_username(self):
+	def test_the_course_and_batch_name_their_first_grader_by_username(self):
+		self._set_evaluator(self.course, self.evaluator.name)
+		add_missing_rows("LMS Batch", self.batch, [(self.evaluator.name, GRADER)])
 		frappe.set_user(self.author.name)
-		frappe.client.set_value("LMS Course", self.course, {"evaluator_username": self.evaluator.username})
-		self.assertEqual(get_course_details(self.course)["evaluator"]["username"], self.evaluator.username)
-		with self.assertRaises(frappe.ValidationError):
-			frappe.client.set_value(
-				"LMS Course", self.course, {"evaluator_username": self.co_author.username}
-			)
-		frappe.set_user("Administrator")
-		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "evaluator"), self.evaluator.name)
-
-	def test_a_batch_course_takes_its_evaluator_by_username(self):
-		frappe.set_user(self.author.name)
-		frappe.client.insert(
-			{
-				"doctype": "Batch Course",
-				"parent": self.batch,
-				"parenttype": "LMS Batch",
-				"parentfield": "courses",
-				"course": self.other_course,
-				"evaluator_username": self.evaluator.username,
-			}
-		)
-		courses = get_batch_details(self.batch).courses
-		evaluator = next(row.evaluator for row in courses if row.course == self.other_course)
+		evaluator = get_course_details(self.course)["evaluator"]
 		self.assertEqual(set(evaluator), {"username", "full_name", "user_image"})
 		self.assertEqual(evaluator.username, self.evaluator.username)
-		frappe.set_user("Administrator")
-		self.assertEqual(
-			frappe.db.get_value(
-				"Batch Course", {"parent": self.batch, "course": self.other_course}, "evaluator"
-			),
-			self.evaluator.name,
-		)
+		for row in get_batch_details(self.batch).courses:
+			self.assertEqual(set(row.evaluator), {"username", "full_name", "user_image"})
+			self.assertEqual(row.evaluator.username, self.evaluator.username)
 
 	def test_a_program_takes_members_by_username(self):
 		"""Only Moderators read the member's user ID; a save without it keeps the rows."""

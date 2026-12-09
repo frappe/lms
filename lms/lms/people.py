@@ -85,6 +85,11 @@ def get_graders(course: str, batch: str | None = None) -> list[str]:
 	)
 
 
+def get_active_graders(course: str, batch: str | None = None) -> list[str]:
+	"""The Graders who can still grade, in People order: the first is booked first."""
+	return [grader for grader in get_graders(course, batch) if can_grade(grader)]
+
+
 def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
 	"""A Grader row held by an LMS Evaluator, so a revoked site role ends grading."""
 	if not user or not can_grade(user):
@@ -99,17 +104,15 @@ def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
 
 
 class PeopleTable:
-	"""Keeps a course's or batch's `people` valid and derives the instructor and evaluator
-	fields from it. People is what Desk and the LMS edit; the derived fields are hidden."""
+	"""Keeps a course's or batch's `people` valid and derives the hidden instructors field
+	from it. People is what Desk and the LMS edit, and the only record of who grades."""
 
 	def __init__(self, doc):
 		self.doc = doc
 		self.stored = None if doc.is_new() else doc.get_doc_before_save()
 
 	def sync(self):
-		if self.rows(self.stored) == self.rows(self.doc):
-			self.adopt_legacy_fields()
-		self.add_course_graders()
+		self.adopt_legacy_fields()
 		self.validate_added_rows()
 		self.validate_rows()
 		self.validate_has_editor()
@@ -123,24 +126,11 @@ class PeopleTable:
 		return [member for member, row_role in self.rows(self.doc) if row_role == role]
 
 	def adopt_legacy_fields(self):
-		"""A writer that only sets the old fields (an import, a test) still lands in People."""
+		"""A writer that only sets the old instructors field (an import, a test) still lands in People."""
 		instructors = [row.instructor for row in self.doc.get("instructors") or [] if row.instructor]
 		stored_instructors = [row.instructor for row in self.stored.get("instructors")] if self.stored else []
-		if instructors != stored_instructors:
+		if instructors not in (stored_instructors, self.members(EDITOR)):
 			self.replace_members(EDITOR, instructors)
-		if self.doc.doctype == "LMS Course":
-			previous = self.stored.evaluator if self.stored else None
-			if self.doc.evaluator != previous:
-				graders = [grader for grader in self.members(GRADER) if grader != previous]
-				self.replace_members(
-					GRADER, list(dict.fromkeys(grader for grader in [self.doc.evaluator, *graders] if grader))
-				)
-			return
-		stored = {row.evaluator for row in self.stored.get("courses")} if self.stored else set()
-		named = [row.evaluator for row in self.doc.get("courses") or [] if row.evaluator]
-		added = [evaluator for evaluator in named if evaluator not in stored]
-		if added:
-			self.replace_members(GRADER, list(dict.fromkeys([*added, *self.members(GRADER)])))
 
 	def add_course_graders(self):
 		"""A course added to a batch brings its Graders along. Only when it is added, so the
@@ -183,57 +173,6 @@ class PeopleTable:
 
 	def derive_legacy_fields(self):
 		self.doc.set("instructors", [{"instructor": editor} for editor in self.members(EDITOR)])
-		evaluator = first_grader(self.members(GRADER))
-		if self.doc.doctype == "LMS Course":
-			self.doc.evaluator = evaluator
-			return
-		for row in self.doc.get("courses") or []:
-			row.evaluator = evaluator
-
-
-def first_grader(graders: list[str]) -> str | None:
-	"""The default evaluator, booked first: the first Grader in People who can still grade.
-	A revoked Grader is skipped, so no Evaluator Schedule (and so no role) is made for them."""
-	graders = [grader for grader in graders if can_grade(grader)]
-	if not graders:
-		return None
-	# nosemgrep: lms-exists-then-insert - Evaluator Schedule autonames from `evaluator`, so a duplicate insert fails on the PK
-	if not frappe.db.exists("Evaluator Schedule", graders[0]):
-		# The legacy evaluator fields link Evaluator Schedule, so a Grader needs one.
-		evaluator = frappe.new_doc("Evaluator Schedule")
-		evaluator.evaluator = graders[0]
-		# nosemgrep: lms-unjustified-ignore-permissions - an eligible Grader's empty schedule; the People edit was authorised
-		evaluator.insert(ignore_permissions=True)
-	return graders[0]
-
-
-def set_default_evaluator(
-	doctype: str, name: str, skip: str | None = None, update_modified: bool = False
-) -> str | None:
-	"""Writes the first eligible Grader, other than `skip`, to the hidden evaluator fields
-	without saving the course or batch."""
-	course, batch = (name, None) if doctype == "LMS Course" else (None, name)
-	evaluator = first_grader([grader for grader in get_graders(course, batch) if grader != skip])
-	if batch:
-		filters = {"parent": batch, "parenttype": "LMS Batch"}
-		frappe.db.set_value("Batch Course", filters, "evaluator", evaluator, update_modified=False)
-	else:
-		frappe.db.set_value("LMS Course", course, "evaluator", evaluator, update_modified=update_modified)
-	return evaluator
-
-
-def forget_evaluator(user: str):
-	"""Moves the hidden evaluator fields off a removed Evaluator Schedule, to the next eligible
-	Grader. Desk cannot clear them, so a stale link would block every save."""
-	for course in frappe.get_all("LMS Course", {"evaluator": user}, pluck="name"):
-		# A newer `modified` makes a Desk form opened before this fail on save instead of
-		# writing the removed evaluator back, which would drop the new default Grader.
-		set_default_evaluator("LMS Course", course, skip=user, update_modified=True)
-	batches = frappe.get_all(
-		"Batch Course", {"evaluator": user, "parenttype": "LMS Batch"}, pluck="parent", distinct=True
-	)
-	for batch in batches:
-		set_default_evaluator("LMS Batch", batch, skip=user)
 
 
 def member_name(user: str) -> str:

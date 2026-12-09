@@ -58,7 +58,8 @@ class TestEvaluatorRecordScope(BaseTestUtils):
 				"description": "Evaluator scope batch",
 				"batch_details": "Evaluator scope batch",
 				"instructors": [{"instructor": instructor}],
-				"courses": [{"course": cls.course, "evaluator": cls.batch_evaluator}],
+				"courses": [{"course": cls.course}],
+				"people": [{"member": cls.batch_evaluator, "role": "Grader"}],
 			}
 		)
 		batch.insert()

@@ -300,12 +300,11 @@ class BaseTestUtils(IntegrationTestCase):
 
 	@classmethod
 	def _set_evaluator(cls, course: str, evaluator: str):
-		"""Makes `evaluator` the course's Grader and legacy evaluator without saving
+		"""Makes `evaluator` the course's Grader without saving
 		the course, so a fixture skips the paid-certificate validation."""
 		from lms.lms.people import GRADER, add_missing_rows
 
 		add_missing_rows("LMS Course", course, [(evaluator, GRADER)])
-		frappe.db.set_value("LMS Course", course, "evaluator", evaluator)
 
 	@classmethod
 	def _create_batch(
@@ -335,7 +334,8 @@ class BaseTestUtils(IntegrationTestCase):
 				"batch_details": "This batch is created to test utility functions.",
 				"evaluation_end_date": add_days(nowdate(), 120),
 				"instructors": [{"instructor": instructor}],
-				"courses": [{"course": course, "evaluator": evaluator}],
+				"courses": [{"course": course}],
+				"people": [{"member": evaluator, "role": "Grader"}] if evaluator else [],
 			}
 		)
 		batch.save()

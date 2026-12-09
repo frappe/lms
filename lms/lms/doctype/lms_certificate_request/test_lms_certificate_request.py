@@ -39,8 +39,9 @@ class TestLMSCertificateRequest(MemberOwnershipTestMixin, BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			cls.course.name,
-			{"evaluator": cls.evaluator_user.name, "enable_certification": 1, "evaluation": 1},
+			{"enable_certification": 1, "evaluation": 1},
 		)
+		cls._set_evaluator(cls.course.name, cls.evaluator_user.name)
 		# A learner books an evaluation only for a course they are enrolled in.
 		cls._create_enrollment(cls.student_a.name, cls.course.name)
 		cls._create_enrollment(cls.student_b.name, cls.course.name)
@@ -77,8 +78,9 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 		frappe.db.set_value(
 			"LMS Course",
 			cls.course.name,
-			{"evaluator": cls.evaluator_user.name, "enable_certification": 1, "evaluation": 1},
+			{"enable_certification": 1, "evaluation": 1},
 		)
+		cls._set_evaluator(cls.course.name, cls.evaluator_user.name)
 
 		google_settings = frappe.get_doc("Google Settings")
 		google_settings.update({"enable": 1, "client_id": "test-client-id", "client_secret": "test-secret"})

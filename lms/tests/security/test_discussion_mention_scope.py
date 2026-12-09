@@ -159,7 +159,6 @@ class TestDiscussionMentionScope(BaseTestUtils):
 		batch.save()
 		revoked = self._create_user(f"dms-revoked-{self.hash}@example.com", "Dms", "Revoked", ["LMS Student"])
 		add_missing_rows("LMS Batch", batch.name, [(revoked.name, GRADER)])
-		self.assertEqual(batch.courses[0].evaluator, self.evaluator.name)
 
 		people = discussion.get_mentionable_people("LMS Batch", batch.name)
 

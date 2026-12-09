@@ -19,7 +19,6 @@
   "people_section",
   "people",
   "instructors",
-  "evaluator",
   "status",
   "section_break_7",
   "published",
@@ -323,15 +322,6 @@
    "fieldname": "paid_certificate",
    "fieldtype": "Check",
    "label": "Paid Certificate"
-  },
-  {
-   "depends_on": "evaluation",
-   "fieldname": "evaluator",
-   "fieldtype": "Link",
-   "label": "Evaluator",
-   "options": "Evaluator Schedule",
-   "hidden": 1,
-   "permlevel": 2
   },
   {
    "fieldname": "card_gradient",

@@ -98,7 +98,8 @@ class TestTelemetry(BaseTestUtils):
 				"batch_details": "A batch for telemetry tests",
 				"evaluation_end_date": frappe.utils.add_days(frappe.utils.today(), 120),
 				"instructors": [{"instructor": self.instructor.name}],
-				"courses": [{"course": course.name, "evaluator": self.instructor.name}],
+				"courses": [{"course": course.name}],
+				"people": [{"member": self.instructor.name, "role": "Grader"}],
 			}
 		)
 		return batch.insert()

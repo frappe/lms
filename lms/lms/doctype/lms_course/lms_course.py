@@ -21,7 +21,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
-from lms.lms.people import PeopleTable
+from lms.lms.people import GRADER, PeopleTable, can_grade
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.roles import Member, get_email_addresses
 
@@ -37,7 +37,6 @@ from ...utils import (
 	get_lms_route,
 	guest_access_required,
 	require_existing,
-	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
 	validate_attachable_file,
@@ -121,7 +120,6 @@ class LMSCourse(Document):
 		enrollments: DF.Int
 		estimated_minutes: DF.Int
 		evaluation: DF.Check
-		evaluator: DF.Link | None
 		featured: DF.Check
 		icon: DF.Data | None
 		image: DF.AttachImage | None
@@ -162,7 +160,6 @@ class LMSCourse(Document):
 
 	def before_validate(self):
 		set_instructors_by_username(self)
-		set_evaluator_by_username(self)
 
 	def validate(self):
 		self.keep_server_owned_fields()
@@ -246,7 +243,7 @@ class LMSCourse(Document):
 		if self.paid_certificate and self.paid_course:
 			frappe.throw(_("A paid course includes its certificate, so it cannot be sold separately."))
 
-		if self.evaluation and not self.evaluator:
+		if self.evaluation and not any(row.role == GRADER and can_grade(row.member) for row in self.people):
 			frappe.throw(_("Add a Grader under People to turn on evaluation."))
 
 		if self.evaluation and not self.timezone:

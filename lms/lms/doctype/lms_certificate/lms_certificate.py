@@ -24,9 +24,9 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
-from lms.lms.people import GRADER, is_grader
+from lms.lms.people import GRADER, get_active_graders, is_grader
 from lms.lms.roles import STAFF_ROLES, Member, Role
-from lms.lms.utils import get_evaluator, get_evaluator_by_username
+from lms.lms.utils import get_evaluator_by_username
 
 
 class LMSCertificate(Document):
@@ -311,8 +311,7 @@ def issue_certificate(
 				"member": member,
 				"course": course,
 				"batch_name": batch,
-				# The Evaluator Schedule record, which a Moderator issuing may not have.
-				"evaluator": get_evaluator(course, batch),
+				"evaluator": next(iter(get_active_graders(course, batch)), None),
 			}
 		)
 	)
@@ -614,7 +613,7 @@ def get_certification_details(course: str) -> dict:
 		frappe.db.get_value(
 			"LMS Course",
 			course,
-			["title", "paid_certificate", "evaluation", "evaluator"],
+			["title", "paid_certificate", "evaluation"],
 			as_dict=1,
 		)
 		or frappe._dict()
@@ -627,14 +626,14 @@ def get_certification_details(course: str) -> dict:
 		and details.evaluation
 		and (not details.paid_certificate or membership.purchased_certificate)
 	)
-	evaluator = details.evaluator if can_book_evaluation else None
+	graders = get_active_graders(course) if can_book_evaluation else []
 
 	return {
 		"title": details.title,
 		"membership": membership,
 		"paid_certificate": details.paid_certificate,
 		"can_book_evaluation": can_book_evaluation,
-		"has_evaluator": bool(evaluator),
-		"evaluator": evaluator if evaluator == frappe.session.user else None,
+		"has_evaluator": bool(graders),
+		"evaluator": frappe.session.user if frappe.session.user in graders else None,
 		"certificate": certificate,
 	}

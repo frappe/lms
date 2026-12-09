@@ -13,6 +13,7 @@ import frappe
 from frappe.core.doctype.file.utils import get_content_hash
 
 from lms.lms.course_import_export import import_course_from_zip
+from lms.lms.people import get_active_graders
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -251,7 +252,7 @@ class TestCourseImportScope(BaseTestUtils):
 		self.assertIn(new_instructor, self._instructors(course))
 		self.assertTrue(frappe.db.exists("Evaluator Schedule", self.student))
 		self.assertTrue(self._is_batch_evaluator(self.student))
-		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
+		self.assertEqual(get_active_graders(course), [self.student])
 
 	def test_an_import_skips_an_existing_evaluator(self):
 		"""An archived evaluator that already exists is skipped, so its bad schedule can't abort the import."""
@@ -266,7 +267,7 @@ class TestCourseImportScope(BaseTestUtils):
 
 		course = self._import(archive)
 
-		self.assertEqual(frappe.db.get_value("LMS Course", course, "evaluator"), self.student)
+		self.assertEqual(get_active_graders(course), [self.student])
 		self.assertFalse(frappe.db.get_value("Evaluator Schedule", self.student, "unavailable_from"))
 
 	def test_an_ambiguous_person_is_skipped_and_reported(self):

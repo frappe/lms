@@ -16,6 +16,7 @@ from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.utils import cint, escape_html, get_files_path, validate_email_address
 from frappe.utils.file_manager import is_safe_path
 
+from lms.lms.people import EDITOR, GRADER, can_grade, get_active_graders
 from lms.lms.pricing import PRICE_FIELDS
 from lms.lms.roles import MODERATOR_ROLES, Member, Role, get_user_by_email
 from lms.lms.utils import create_user as create_lms_user
@@ -173,10 +174,11 @@ def get_course_instructors(course):
 
 
 def get_course_evaluator(course):
-	"""The evaluator as a person, with the Evaluator Schedule fields an import copies."""
-	if not course.evaluator or not frappe.db.exists("Evaluator Schedule", course.evaluator):
+	"""The first active Grader as a person, with the schedule fields an import copies."""
+	grader = next(iter(get_active_graders(course.name)), None)
+	if not grader or not frappe.db.exists("Evaluator Schedule", grader):
 		return None
-	evaluator = frappe.get_doc("Evaluator Schedule", course.evaluator)
+	evaluator = frappe.get_doc("Evaluator Schedule", grader)
 	person = get_person(evaluator.evaluator)
 	if person:
 		person.update(
@@ -311,7 +313,7 @@ def build_course_zip(
 	tmp_path, course, chapters, lessons, assets, assessments, questions, test_cases, instructors, evaluator
 ):
 	with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
-		write_course_json(zip_file, course)
+		write_course_json(zip_file, course, evaluator)
 		write_chapters_json(zip_file, chapters)
 		write_lessons_json(zip_file, lessons)
 		write_assessments_json(zip_file, assessments, questions, test_cases)
@@ -320,8 +322,10 @@ def build_course_zip(
 		write_evaluator_json(zip_file, evaluator)
 
 
-def write_course_json(zip_file, course):
-	zip_file.writestr("course.json", frappe.as_json(course.as_dict()))
+def write_course_json(zip_file, course, evaluator=None):
+	# `evaluator` keeps the archive format: importers read the Grader from it.
+	course_json = {**course.as_dict(), "evaluator": evaluator and evaluator.get("name")}
+	zip_file.writestr("course.json", frappe.as_json(course_json))
 
 
 def write_chapters_json(zip_file, chapters):
@@ -548,10 +552,6 @@ def read_json_from_zip(zip_file, filename):
 		return None
 
 
-def record_exists(doctype, name):
-	return isinstance(name, str) and bool(name) and bool(frappe.db.exists(doctype, name))
-
-
 class AmbiguousPersonError(frappe.ValidationError):
 	pass
 
@@ -754,7 +754,6 @@ def get_course_fields():
 		"enforce_lesson_completion",
 		"published_on",
 		"category",
-		"evaluator",
 		"timezone",
 		"paid_course",
 		"paid_certificate",
@@ -797,10 +796,12 @@ def create_course_doc(course_data, local_users):
 	verify_category(course_data.get("category"))
 	course_data.pop("instructors", None)
 	course_data.pop("chapters", None)
-	course_data["evaluator"] = local_users.get(course_data.get("evaluator"))
-	if not record_exists("Evaluator Schedule", course_data["evaluator"]):
-		course_data.pop("evaluator")
+	evaluator = course_data.pop("evaluator", None)
+	grader = local_users.get(evaluator) if isinstance(evaluator, str) else None
 	add_data_to_course(course_doc, course_data)
+	if grader and can_grade(grader):
+		editors = [{"member": row.instructor, "role": EDITOR} for row in course_doc.instructors]
+		course_doc.set("people", [*editors, {"member": grader, "role": GRADER}])
 	course_doc.insert(ignore_permissions=True)
 	return course_doc
 

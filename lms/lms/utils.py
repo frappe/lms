@@ -42,6 +42,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
+from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.roles import get_user_by_email
 
@@ -492,14 +493,6 @@ def get_user_by_username(username: str) -> str:
 	return user
 
 
-def set_evaluator_by_username(doc: Document) -> None:
-	"""Set `doc.evaluator` from `doc.evaluator_username`, which the editors send in place of
-	the Evaluator Schedule, named by user ID. An empty username clears the evaluator."""
-	username = doc.get("evaluator_username")
-	if username is not None:
-		doc.evaluator = get_evaluator_by_username(username)
-
-
 def get_evaluator_by_username(username: str | None) -> str | None:
 	"""The Evaluator Schedule with `username`, or None for no username."""
 	if not username:
@@ -764,19 +757,6 @@ def update_lesson_count(course: str | None) -> None:
 	"""Store the course's lesson count, which its card shows."""
 	if course:
 		frappe.db.set_value("LMS Course", course, "lessons", get_lesson_count(course))
-
-
-def get_evaluator(course: str, batch: str = None):
-	evaluator = None
-	if batch:
-		evaluator = frappe.db.get_value(
-			"Batch Course",
-			{"parent": batch, "course": course},
-			"evaluator",
-		)
-	else:
-		evaluator = frappe.db.get_value("LMS Course", course, "evaluator")
-	return evaluator
 
 
 def get_zone(timezone: str) -> ZoneInfo | None:
@@ -1174,7 +1154,7 @@ def build_course_details(course: str) -> dict:
 	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
 	membership = get_membership(course)
 	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
-	course_details.evaluator = get_public_user(frappe.db.get_value("LMS Course", course, "evaluator"))
+	course_details.evaluator = get_public_user(next(iter(get_active_graders(course)), None))
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
 	course_details.update(get_course_content_stats(course))
@@ -1547,11 +1527,12 @@ def build_batch_details(batch: str) -> dict:
 	set_late_enrollment(batch_details)
 
 	batch_details.courses = frappe.get_all(
-		"Batch Course", filters={"parent": batch}, fields=["course", "title", "evaluator"]
+		"Batch Course", filters={"parent": batch}, fields=["course", "title"]
 	)
+	graders = get_active_graders(None, batch)
 	for course in batch_details.courses:
-		course.has_evaluator = bool(course.evaluator)
-		course.evaluator = get_public_user(course.evaluator)
+		course.has_evaluator = bool(graders)
+		course.evaluator = get_public_user(next(iter(graders), None))
 		course.progress = (get_membership(course.course) or {}).get("progress") or 0
 	batch_details.assessments = frappe.get_all(
 		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]

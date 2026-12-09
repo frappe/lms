@@ -29,7 +29,9 @@ class TestLMSCourse(unittest.TestCase):
 
 	def test_evaluation_requires_a_timezone(self):
 		course = frappe.new_doc("LMS Course")
-		course.update({"enable_certification": 1, "evaluation": 1, "evaluator": "evaluator@example.com"})
+		evaluator = BaseTestUtils._create_user_with_other_email("Timezone Evaluator", ["LMS Evaluator"]).name
+		course.update({"enable_certification": 1, "evaluation": 1})
+		course.append("people", {"member": evaluator, "role": "Grader"})
 		with self.assertRaises(frappe.ValidationError):
 			course.validate_certification()
 		course.timezone = "Europe/Berlin"

@@ -34,7 +34,6 @@ from lms.lms.utils import (
 	generate_slug,
 	guest_access_allowed,
 	require_existing,
-	set_evaluator_by_username,
 	set_instructors_by_username,
 	update_payment_record,
 )
@@ -109,8 +108,6 @@ class LMSBatch(Document):
 
 	def before_validate(self):
 		set_instructors_by_username(self)
-		for course in self.courses:
-			set_evaluator_by_username(course)
 
 	def validate(self):
 		self._validate_mandatory()

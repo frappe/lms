@@ -1,0 +1,19 @@
+import frappe
+
+from lms.lms.people import GRADER, add_missing_rows
+
+
+def execute():
+	"""Each LMS Course.evaluator and Batch Course.evaluator becomes a Grader row in People, if it
+	is not one already. Frappe keeps the dropped columns, so they are read with SQL."""
+	if frappe.db.has_column("LMS Course", "evaluator"):
+		for course, evaluator in frappe.db.sql(
+			"select name, evaluator from `tabLMS Course` where coalesce(evaluator, '') != ''"
+		):
+			add_missing_rows("LMS Course", course, [(evaluator, GRADER)])
+	if frappe.db.has_column("Batch Course", "evaluator"):
+		for batch, evaluator in frappe.db.sql(
+			"""select parent, evaluator from `tabBatch Course`
+			where parenttype = 'LMS Batch' and coalesce(evaluator, '') != ''"""
+		):
+			add_missing_rows("LMS Batch", batch, [(evaluator, GRADER)])

@@ -348,8 +348,7 @@ def _all_enrolled(rule: dict) -> set[str]:
 #                      parent=course/batch name, parenttype='LMS Course'|'LMS Batch'.
 #                      user field: `instructor`.
 # LMS Role Assignment: the `people` child table of LMS Course and LMS Batch. Its
-#                      Grader rows are the evaluators. LMS Course.evaluator and
-#                      Batch Course.evaluator hold only the default one of them.
+#                      Grader rows are the evaluators.
 # Has Role           : child table of User, one row per granted role. The other three
 #                      choices read it; a role is site-wide, so they take no scope.
 

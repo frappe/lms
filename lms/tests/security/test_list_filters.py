@@ -23,8 +23,8 @@ LIST_ENDPOINTS = {
 
 # A key that names a field of a linked record, one per list.
 LINKED_FIELD_KEYS = {
-	"get_courses": "evaluator.evaluator",
-	"get_course_count": "evaluator.evaluator",
+	"get_courses": "category.category",
+	"get_course_count": "category.category",
 	"get_batches": "zoom_account.account_id",
 	"get_batch_count": "zoom_account.account_id",
 }

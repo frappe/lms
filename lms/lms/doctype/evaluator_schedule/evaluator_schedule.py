@@ -11,13 +11,12 @@ from frappe.utils import add_days, get_fullname, get_system_timezone, get_time, 
 
 from lms.lms.access.course import check_can_book_evaluation
 from lms.lms.evaluator_calendar import get_evaluator_calendar, is_google_calendar_enabled
-from lms.lms.people import can_grade, forget_evaluator, get_graders
+from lms.lms.people import get_active_graders
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,
-	get_evaluator,
 )
 
 
@@ -44,9 +43,6 @@ class EvaluatorSchedule(Document):
 	def validate(self):
 		self.validate_time_slots()
 		self.validate_unavailability()
-
-	def on_trash(self):
-		forget_evaluator(self.evaluator)
 
 	def validate_unavailability(self):
 		if (
@@ -140,12 +136,11 @@ def slots_overlap(slot: dict, other: dict) -> bool:
 
 
 def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
-	"""Graders who can still grade and have an Evaluator Schedule schedule, the default evaluator first."""
-	graders = dict.fromkeys(
-		grader for grader in [get_evaluator(course, batch), *get_graders(course, batch)] if grader
-	)
+	"""People Graders who can still grade and have a schedule, in People order."""
 	return [
-		grader for grader in graders if can_grade(grader) and frappe.db.exists("Evaluator Schedule", grader)
+		grader
+		for grader in get_active_graders(course, batch)
+		if frappe.db.exists("Evaluator Schedule", grader)
 	]
 
 
@@ -155,16 +150,17 @@ def get_open_slots(evaluator: str, start_date, end_date) -> list:
 
 
 def get_free_grader(course: str, batch: str | None, date, start_time, end_time) -> str | None:
-	"""The first Grader free at this slot, else the default evaluator so the slot
-	checks name who is busy."""
-	for evaluator in get_schedulable_graders(course, batch):
+	"""The first Grader free at this slot, else the first Grader, so the slot checks
+	name who is busy."""
+	graders = get_schedulable_graders(course, batch)
+	for evaluator in graders:
 		for slot in get_open_slots(evaluator, date, date):
 			if (get_time(slot.start_time), get_time(slot.end_time)) == (
 				get_time(start_time),
 				get_time(end_time),
 			):
 				return evaluator
-	return get_evaluator(course, batch)
+	return next(iter(graders), None)
 
 
 def get_all_slots(evaluator, start_date, end_date):

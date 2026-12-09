@@ -25,7 +25,8 @@ class BatchFixtures(BaseTestUtils):
 				"description": f"A batch for {title}",
 				"batch_details": f"Details of {title}",
 				"instructors": [{"instructor": instructor or cls.instructor.name}],
-				"courses": [{"course": course, "evaluator": evaluator}],
+				"courses": [{"course": course}],
+				"people": [{"member": evaluator, "role": "Grader"}],
 			}
 		)
 		# nosemgrep: lms-unjustified-ignore-permissions - fixture setup as Administrator; the batch gate is what the tests measure afterwards

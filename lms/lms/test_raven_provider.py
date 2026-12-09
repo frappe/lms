@@ -850,7 +850,6 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 				(cls.revoked_grader.name, GRADER),
 			],
 		)
-		frappe.db.set_value("Batch Course", cls.batch.courses[0].name, "evaluator", cls.evaluator.name)
 		cls.elsewhere = frappe.get_doc(
 			{
 				"doctype": "LMS Batch",

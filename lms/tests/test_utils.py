@@ -39,7 +39,6 @@ from lms.lms.utils import (
 	get_average_rating,
 	get_chapters,
 	get_evaluation_display_timezone,
-	get_evaluator,
 	get_instructors,
 	get_lesson_index,
 	get_lesson_url,
@@ -207,10 +206,6 @@ class TestLMSUtils(BaseTestUtils):
 			# nosemgrep: lms-unjustified-ignore-permissions - the controller's own check is under test
 			review.save(ignore_permissions=True)
 		frappe.session.user = "Administrator"
-
-	def test_get_evaluator(self):
-		evaluator_email = get_evaluator(self.course.name, self.batch.name)
-		self.assertEqual(evaluator_email, self.evaluator.evaluator)
 
 	def test_get_course_details(self):
 		# Shrunk to the returned key set plus counts: get_course_fields() plus what

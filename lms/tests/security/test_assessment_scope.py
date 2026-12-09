@@ -339,7 +339,8 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 				"description": f"A batch for {title}",
 				"batch_details": f"Details of {title}",
 				"instructors": [{"instructor": cls.instructor.name}],
-				"courses": [{"course": cls.course.name, "evaluator": evaluator}],
+				"courses": [{"course": cls.course.name}],
+				"people": [{"member": evaluator, "role": "Grader"}],
 				"assessment": assessments if assessed else [],
 			}
 		)
@@ -353,8 +354,8 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		self.assertNotIn("Moderator", frappe.get_roles(self.evaluator.name))
 		self.assertTrue(
 			frappe.db.exists(
-				"Batch Course",
-				{"evaluator": self.evaluator.name, "parent": self.batch.name, "parenttype": "LMS Batch"},
+				"LMS Role Assignment",
+				{"member": self.evaluator.name, "parent": self.batch.name, "role": "Grader"},
 			)
 		)
 
@@ -372,12 +373,8 @@ class TestAssessmentBatchAccess(BaseTestUtils):
 		"""The grant is the batch's assessment list, not the LMS Evaluator role."""
 		self.assertTrue(
 			frappe.db.exists(
-				"Batch Course",
-				{
-					"evaluator": self.other_evaluator.name,
-					"parent": self.other_batch.name,
-					"parenttype": "LMS Batch",
-				},
+				"LMS Role Assignment",
+				{"member": self.other_evaluator.name, "parent": self.other_batch.name, "role": "Grader"},
 			),
 			"the other evaluator is tagged on no batch, so the refusal proves nothing",
 		)
