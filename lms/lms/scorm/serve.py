@@ -110,9 +110,14 @@ def check_access(package: str, lessons: list[str | None]) -> str:
 	now. Sequential courses gate the bytes too, or the package would route around the gate."""
 	from lms.lms.doctype.course_chapter.course_chapter import resolve_scorm_access
 
+	# A replaced package still plays, for a day, in the tabs its chapter had open.
+	replaced_by = frappe.db.get_value(
+		"LMS SCORM Package", {"name": package, "status": "Superseded"}, "replaced_by"
+	)
+	plays = {package, replaced_by} - {None}
 	for lesson in lessons:
 		chapter = lesson and frappe.db.get_value("Course Lesson", lesson, ["chapter", "course"], as_dict=True)
-		if not chapter or frappe.db.get_value("Course Chapter", chapter.chapter, "scorm") != package:
+		if not chapter or frappe.db.get_value("Course Chapter", chapter.chapter, "scorm") not in plays:
 			continue
 		access = resolve_scorm_access(chapter.course, lesson)
 		if access.can_access and not access.locked:

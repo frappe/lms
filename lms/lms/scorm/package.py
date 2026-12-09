@@ -20,6 +20,7 @@ from lms.lms.scorm import storage
 DOCTYPE = "LMS SCORM Package"
 MANIFEST = "imsmanifest.xml"
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
+SUPERSEDED_HOURS = 24
 
 
 def attach(course: str, file_name: str | None, current: str | None = None) -> str:
@@ -218,6 +219,22 @@ def release(package: str | None, chapter: str) -> None:
 		return
 	frappe.db.delete(DOCTYPE, package)
 	storage.remove_after_commit(package)
+
+
+def supersede(package: str | None, replaced_by: str) -> None:
+	"""Keep a replaced package for SUPERSEDED_HOURS, so player tabs already open on it keep
+	working; remove_superseded deletes it after that."""
+	if package:
+		frappe.db.set_value(DOCTYPE, package, {"status": "Superseded", "replaced_by": replaced_by})
+
+
+def remove_superseded() -> None:
+	"""Daily: delete Superseded packages older than SUPERSEDED_HOURS that no chapter links."""
+	cutoff = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-SUPERSEDED_HOURS)
+	for name in frappe.get_all(DOCTYPE, {"status": "Superseded", "modified": ["<", cutoff]}, pluck="name"):
+		if not frappe.db.exists("Course Chapter", {"scorm": name}):
+			frappe.db.delete(DOCTYPE, name)
+			storage.remove_after_commit(name)
 
 
 def ensure_extracted(package: frappe._dict) -> str:

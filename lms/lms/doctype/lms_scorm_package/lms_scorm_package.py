@@ -30,9 +30,10 @@ class LMSSCORMPackage(Document):
 		manifest_path: DF.SmallText | None
 		mastery_score: DF.Float
 		package_file: DF.Link | None
+		replaced_by: DF.Link | None
 		scorm_version: DF.Literal["", "1.2", "2004", "Unknown"]
 		sha256: DF.Data | None
-		status: DF.Literal["Processing", "Ready", "Failed", "Missing"]
+		status: DF.Literal["Processing", "Ready", "Failed", "Missing", "Superseded"]
 	# end: auto-generated types
 
 	def autoname(self):

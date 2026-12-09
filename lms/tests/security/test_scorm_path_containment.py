@@ -15,7 +15,7 @@ import frappe
 
 from lms.lms.course_import_export import import_course_zip
 from lms.lms.outline import delete_chapter, upsert_chapter
-from lms.lms.scorm import storage
+from lms.lms.scorm import package, serve, storage
 from lms.lms.test_helpers import BaseTestUtils
 from lms.tests.scorm_helpers import ScormPackageMixin, make_package_zip, make_zip
 
@@ -210,20 +210,41 @@ class TestScormUploads(ScormChapterTestBase):
 		self.assertEqual(renamed.scorm, chapter.scorm)
 		self.enqueue.assert_not_called()
 
-	def test_a_re_upload_makes_a_new_package_and_removes_the_old_one_after_commit(self):
+	def test_a_re_upload_keeps_the_old_package_for_a_day_then_removes_it(self):
+		"""Tabs already playing the old package keep working until the daily cleanup."""
 		chapter = self._upsert("Replace")
 		old = chapter.scorm
 		os.makedirs(self._folder(old))
 		self.addCleanup(shutil.rmtree, self._folder(old), True)
+		lesson = frappe.db.get_value("Lesson Reference", {"parent": chapter.name}, "lesson")
 		frappe.set_user(self.creator.name)
 		replacement = self._make_file(make_package_zip("start.html"), "v2.zip")
 		replaced = self._upsert("Replace", replacement, name=chapter.name)
 
 		self.assertNotEqual(replaced.scorm, old)
-		self.assertTrue(os.path.isdir(self._folder(old)), "the old folder went before the commit")
 		frappe.db.after_commit.run()
-		self.assertFalse(os.path.exists(self._folder(old)))
+		self.assertTrue(os.path.isdir(self._folder(old)))
+		self.assertEqual(frappe.db.get_value("LMS SCORM Package", old, "status"), "Superseded")
+		frappe.set_user(self.creator.name)
+		self.assertEqual(serve.check_access(old, [lesson]), lesson, "an open tab lost the old package")
+		frappe.set_user("Administrator")
+
+		package.remove_superseded()
+		frappe.db.after_commit.run()
+		self.assertTrue(frappe.db.exists("LMS SCORM Package", old), "removed before a day had passed")
+
+		frappe.db.set_value(
+			"LMS SCORM Package",
+			old,
+			"modified",
+			frappe.utils.add_to_date(None, hours=-25),
+			update_modified=False,
+		)
+		package.remove_superseded()
+		frappe.db.after_commit.run()
 		self.assertFalse(frappe.db.exists("LMS SCORM Package", old))
+		self.assertFalse(os.path.exists(self._folder(old)))
+		self.assertTrue(frappe.db.exists("LMS SCORM Package", replaced.scorm))
 
 	def test_a_hostile_replacement_is_refused_and_the_working_package_stays(self):
 		chapter = self._upsert("Working")
