@@ -30,7 +30,7 @@ Put the record's name in the link as it is, with spaces as `%20`. When a page ne
 | Job Opportunity | `/lms/job-openings/<name>` |
 | User | `/lms/user/<username>`, with the user's `username`, not their email |
 
-A learner reads a lesson at `/lms/courses/<course>/learn/<number>`, where `<number>` is the lesson's `number` (such as `2-3`) in `lms.lms.utils.get_course_outline` for the course. Link that page only when the user asks for the learner's view.
+A learner reads a lesson at `/lms/courses/<course>/learn/<number>`, where `<number>` is the lesson's `number` (such as `2-3`) in `lms.lms.doctype.course_chapter.course_chapter.get_course_outline` for the course. Link that page only when the user asks for the learner's view.
 
 ## Lists
 
