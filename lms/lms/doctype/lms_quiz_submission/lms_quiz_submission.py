@@ -15,6 +15,8 @@ from lms.lms.access.submission import (
 	submission_query_conditions,
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.people import can_grade
+from lms.lms.roles import Member
 
 
 class LMSQuizSubmission(Document):
@@ -220,6 +222,9 @@ def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
 	doc = frappe.get_doc("LMS Quiz Submission", submission)
 	if doc.member == frappe.session.user:
 		frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+	# A Course Creator manages submissions but grades none.
+	if not (can_grade() or Member().is_moderator):
+		frappe.throw(_("Only evaluators can grade submissions."), frappe.PermissionError)
 	if not can_review_submission(doc.doctype, doc.as_dict()):
 		frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
 	doc.grade(marks)

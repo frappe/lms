@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from pypika.terms import LiteralValue
 
-from lms.lms.people import can_own
+from lms.lms.people import can_own, is_eligible
 from lms.lms.roles import Member
 
 # LMS Quiz, LMS Programming Exercise, LMS Assignment and LMS Question are one
@@ -58,9 +58,10 @@ def is_record_owner(doctype: str, name: str | None, *, user: str | None = None) 
 
 
 def role_parents(doctype: str, role: str, user: str):
-	"""Courses or batches whose People give `user` the `role`, as a subquery."""
+	"""Courses or batches whose People give `user` the `role`, as a subquery. Empty once
+	`user` loses the site role the People role needs, as for a demoted Grader."""
 	assignment = frappe.qb.DocType("LMS Role Assignment")
-	return (
+	query = (
 		frappe.qb.from_(assignment)
 		.select(assignment.parent)
 		.where(
@@ -70,6 +71,7 @@ def role_parents(doctype: str, role: str, user: str):
 			& (assignment.role == role)
 		)
 	)
+	return query if is_eligible(user, role, doctype) else query.where(LiteralValue("1 = 0"))
 
 
 def stored_authors(doctype: str, name: str) -> list[str]:

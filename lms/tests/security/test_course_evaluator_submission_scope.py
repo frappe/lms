@@ -158,3 +158,14 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 			for sub in subs:
 				with self.subTest(user=user, submission=sub.name):
 					self.assertEqual(self._reads(sub, user), sub.name in listed)
+
+	def test_a_grader_moved_to_course_creator_reaches_nothing_through_the_grader_row(self):
+		user = frappe.get_doc("User", self.evaluator.name)
+		user.add_roles("Course Creator")
+		user.remove_roles("Batch Evaluator")
+		try:
+			self.assertFalse(self._reads(self.enrolled_sub, self.evaluator.name))
+			self.assertNotIn(self.enrolled_sub.name, self._listed(self.evaluator.name))
+		finally:
+			user.add_roles("Batch Evaluator")
+			user.remove_roles("Course Creator")
