@@ -1,6 +1,3 @@
-# Copyright (c) 2026, Frappe and Contributors
-# See license.txt
-
 from unittest.mock import patch
 
 import frappe
@@ -157,3 +154,34 @@ class TestProgramGuards(BaseTestUtils):
 		self.assertEqual(enrolled.get(mine.name), 0)
 		self.assertIn(published.name, listed)
 		self.assertNotIn(hidden.name, enrolled.keys() | listed)
+
+	def test_joining_twice_keeps_one_member_row(self):
+		program = self.new_program()
+		for _ in range(2):
+			self.as_learner(enroll_in_program, program.name)
+		self.assertEqual(frappe.db.count("LMS Program Member", {"parent": program.name}), 1)
+		program.reload()
+		program.append("program_members", {"member": self.learner})
+		with self.assertRaises(frappe.ValidationError):
+			program.save()
+
+	def test_learners_tell_membership_from_the_program_page_not_rest(self):
+		program = self.new_program(program_members=[{"member": self.learner}])
+		for user, member in ((self.learner, True), (self.other, False)):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertIs(get_program_details(program.name)["is_member"], member)
+				with self.assertRaises(frappe.PermissionError):
+					frappe.get_list("LMS Program", fields=["program_members.member"])
+
+	def test_only_a_programs_authors_and_moderators_change_it(self):
+		program = self.new_program().name
+		self._set_authors("LMS Program", program, [self.instructor])
+		other_author = self._user("Other Author", "LMS Instructor")
+		moderator = self._user("Moderator", "Moderator")
+		for user, allowed in ((self.instructor, True), (moderator, True), (other_author, False)):
+			with self.subTest(user=user):
+				for ptype in ("write", "delete"):
+					self.assertEqual(
+						frappe.has_permission("LMS Program", ptype, doc=program, user=user), allowed
+					)
