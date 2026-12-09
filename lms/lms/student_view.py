@@ -34,14 +34,14 @@ def batch_learners(batch: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def enroll_self(doctype: str, name: str) -> None:
+def enroll_self(doctype: str, name: str) -> bool:
 	"""Enroll the caller in a course or batch they author, so student view records
-	their own progress like a learner's."""
+	their own progress like a learner's. Says whether it enrolled them now: the page
+	loads again only then, not on every visit of someone already enrolled."""
 	check_can_preview(doctype, name)
 	if doctype == "LMS Course":
-		enroll_in_course(name)
-	else:
-		enroll_in_batch(name)
+		return enroll_in_course(name)
+	return enroll_in_batch(name)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -113,22 +113,24 @@ def check_can_preview(doctype: str, name: str) -> None:
 		)
 
 
-def enroll_in_course(course: str) -> None:
+def enroll_in_course(course: str) -> bool:
 	if frappe.db.exists("LMS Enrollment", {"course": course, "member": frappe.session.user}):
-		return
+		return False
 	enrollment = frappe.new_doc("LMS Enrollment")
 	enrollment.update({"course": course, "member": frappe.session.user, "member_type": STAFF_MEMBER_TYPE})
 	enrollment.insert()
+	return True
 
 
-def enroll_in_batch(batch: str) -> None:
+def enroll_in_batch(batch: str) -> bool:
 	"""A batch enrollment, which brings the batch's course enrollments with it."""
 	if frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
-		return
+		return False
 	enrollment = frappe.new_doc("LMS Batch Enrollment")
 	enrollment.update({"batch": batch, "member": frappe.session.user, "member_type": STAFF_MEMBER_TYPE})
 	enrollment.flags.student_view = True
 	enrollment.insert()
+	return True
 
 
 def reset_course_progress(course: str) -> None:

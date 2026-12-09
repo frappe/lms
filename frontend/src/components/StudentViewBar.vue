@@ -116,7 +116,7 @@ const params = () => ({ doctype: props.doctype, name: props.name })
 const enroll = createResource({
 	url: 'lms.lms.student_view.enroll_self',
 	makeParams: params,
-}) as Resource<null>
+}) as Resource<boolean>
 
 const reset = createResource({
 	url: 'lms.lms.student_view.reset_own_progress',
@@ -131,13 +131,21 @@ function failed(error: unknown): void {
 // its course yet, and enrolling into nothing fails back to not enrolled.
 watch(
 	[mode, () => props.name],
-	([value, name]) => {
+	([value, name], before) => {
 		if (value !== 'enrolled' || !name) return
+		// Arriving on Enrolled is not a switch to it, also when the name comes after the page.
+		const was = before?.[0]
+		const switched = was !== undefined && was !== value
 		submitResource(
 			enroll,
 			{},
 			{
-				onSuccess: () => emit('change'),
+				// Someone already enrolled who arrives on Enrolled got the page as a learner on
+				// its first load. Loading it again made a lesson with Lumi open twice, and Start
+				// then waited for both. A switch to Enrolled always tells the page.
+				onSuccess: (enrolled: boolean) => {
+					if (enrolled || switched) emit('change')
+				},
 				onError(error) {
 					mode.value = 'not-enrolled'
 					failed(error)
