@@ -165,6 +165,42 @@ class TestLMSCertificate(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "passed"):
 			self._issue(request)
 
+	def _retake(self, request, status):
+		"""A later evaluation of the same member, course and batch, as Desk or an old site keeps."""
+		first = frappe.get_last_doc(
+			"LMS Certificate Evaluation", {"member": request.member, "batch_name": request.batch_name}
+		)
+		frappe.db.set_value(
+			"LMS Certificate Evaluation",
+			first.name,
+			"creation",
+			frappe.utils.add_to_date(None, hours=-1),
+			update_modified=False,
+		)
+		retake = frappe.copy_doc(first)
+		retake.status = status
+		# nosemgrep: lms-unjustified-ignore-permissions - seeding the evaluation history under test
+		retake.insert(ignore_permissions=True)
+
+	def test_a_later_failed_evaluation_refuses_the_certificate(self):
+		frappe.db.delete("LMS Certificate", {"name": self.certificate_b.name})
+		request = self._passed(self.member_b, self.batch_b, self.evaluator_b)
+		self._retake(request, "Fail")
+		frappe.set_user(self.evaluator_b)
+		with self.assertRaisesRegex(frappe.ValidationError, "passed"):
+			self._issue(request)
+
+	def test_a_retake_that_passed_issues_the_certificate(self):
+		frappe.db.delete("LMS Certificate", {"name": self.certificate_b.name})
+		request = self._request(self.member_b, self.batch_b, self.evaluator_b)
+		frappe.set_user(self.evaluator_b)
+		grade_evaluation(request.name, "Fail", 1)
+		frappe.set_user("Administrator")
+		self._retake(request, "Pass")
+		frappe.set_user(self.evaluator_b)
+		name = self._issue(request)
+		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "member"), self.member_b)
+
 	def test_a_member_certified_in_two_batches_of_a_course_holds_both(self):
 		request = self._passed(self.member_a, self.batch_b, self.evaluator_b)
 		frappe.set_user(self.evaluator_b)
