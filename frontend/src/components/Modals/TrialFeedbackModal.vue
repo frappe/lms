@@ -164,6 +164,7 @@ import { CircleCheck } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RichTextEditor from '@/components/RichTextEditor.vue'
+import { resourceErrorMessage } from '@/utils/resource'
 import type { TrialFeedbackContent } from '@/utils/trialFeedback'
 
 const props = defineProps<{ content: TrialFeedbackContent }>()
@@ -177,7 +178,6 @@ const issue = ref('')
 const sending = ref(false)
 const step = ref<'reasons' | 'issue' | 'sent'>('reasons')
 const issueEmailed = ref(false)
-const feedbackSent = ref(false)
 
 const support = createResource({
 	url: 'lms.lms.trial_feedback.can_email_support',
@@ -237,8 +237,9 @@ function next() {
 	else submit()
 }
 
-// Reaches Frappe's sales CRM even with telemetry off; Pulse only gets a copy.
-// A retry skips whatever already went through, so nothing is sent twice.
+// The support email is the only step that can fail the send, and it goes first, so a
+// retry repeats nothing. Frappe's sales CRM gets the feedback through the framework
+// where it has frappe/frappe#49220; Pulse always gets it, as before that existed.
 async function submit() {
 	if (sending.value || (emailsIssue.value && !hasIssue.value)) return
 	const feedback = {
@@ -247,27 +248,27 @@ async function submit() {
 		contact_requested: contact.value,
 	}
 	sending.value = true
-	try {
-		if (!feedbackSent.value) {
-			await call(
-				'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
-				{ ...feedback, app: 'lms' }
+	if (emailsIssue.value) {
+		try {
+			await call('lms.lms.trial_feedback.email_support', { issue: issue.value })
+		} catch (error) {
+			toast.error(
+				resourceErrorMessage(
+					error,
+					__('Could not email Frappe support. Try again.')
+				)
 			)
-			feedbackSent.value = true
+			sending.value = false
+			return
 		}
-		if (emailsIssue.value && !issueEmailed.value) {
-			await call('lms.lms.trial_feedback.email_support', {
-				issue: issue.value,
-			})
-			issueEmailed.value = true
-		}
-	} catch {
-		toast.error(__('Could not send your feedback. Try again.'))
-		return
-	} finally {
-		sending.value = false
+		issueEmailed.value = true
 	}
+	await call(
+		'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
+		{ ...feedback, app: 'lms' }
+	).catch(() => {})
 	capture('trial_feedback', feedback)
+	sending.value = false
 	step.value = 'sent'
 }
 </script>
