@@ -9,7 +9,7 @@
 		:breadcrumbs="breadcrumbs"
 		:title="__('All Programs')"
 		:rows="programs.data || []"
-		:total-count="programCount"
+		:total-count="count.data ?? 0"
 		:loading="programs.list.loading || reloading"
 		:has-next-page="programs.hasNextPage"
 		v-model:page-length="pageLength"
@@ -102,13 +102,12 @@
 
 	<router-view
 		:key="String($route.params.programName || '')"
-		@saved="updatePrograms"
+		@saved="onSaved"
 	/>
 </template>
 <script setup>
 import {
 	Button,
-	createResource,
 	FormControl,
 	TabButtons,
 	usePageMeta,
@@ -117,6 +116,7 @@ import {
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
+import { useCount } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -203,35 +203,23 @@ const updatePrograms = () => {
 		filters: filters.value,
 	})
 	reloadPrograms()
-	getProgramCount()
+}
+
+// A save leaves the filters as they were, so the count does not refetch by itself.
+const onSaved = () => {
+	updatePrograms()
+	count.reload()
 }
 
 // @input fires on every keystroke, so an undebounced search costs one list
 // fetch and one count fetch per character typed.
 const debouncedUpdatePrograms = useDebounceFn(updatePrograms, 300)
 
-// LMS Program is a plain doctype filtered by plain fields, so the footer can
-// say how many programs the filters actually match.
-const programCountResource = createResource({
-	url: 'frappe.client.get_count',
-	makeParams: () => ({
-		doctype: 'LMS Program',
-		filters: filters.value,
-	}),
-	onError: (error) => {
-		console.error(error)
-	},
+// Refetches whenever updatePrograms changes the filters; a newer fetch aborts the older.
+const count = useCount('LMS Program', filters, {
+	immediate: false,
+	onError: (error) => console.error(error),
 })
-
-const programCount = computed(() => programCountResource.data || 0)
-
-const getProgramCount = () => {
-	// Same sequencing hazard as the list: nothing orders the responses, so a
-	// slow count for filters the user has left would overwrite the current
-	// total. An aborted fetch is swallowed and never assigns data.
-	programCountResource.abort()
-	programCountResource.submit()
-}
 
 const updateFilters = () => {
 	updateTitleFilter()

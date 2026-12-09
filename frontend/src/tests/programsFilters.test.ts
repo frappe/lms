@@ -71,10 +71,17 @@ function makeProgramsResource() {
 	return { resource, requests }
 }
 
-const { programsResource, requests, countAborts } = vi.hoisted(() => ({
+const { programsResource, requests, countFilters } = vi.hoisted(() => ({
 	programsResource: { current: null as any },
 	requests: { current: [] as any[] },
-	countAborts: { value: 0 },
+	countFilters: { current: null as any },
+}))
+
+vi.mock('@/data', () => ({
+	useCount: (_doctype: string, filters: unknown) => {
+		countFilters.current = filters
+		return { data: 0, reload: vi.fn() }
+	},
 }))
 
 // HeaderButton wraps frappe-ui's Button in a Tooltip below the mobile
@@ -91,14 +98,6 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 vi.mock('frappe-ui', () => ({
 	usePageMeta: vi.fn(),
 	createListResource: () => programsResource.current,
-	createResource: () =>
-		reactive({
-			data: 0,
-			abort: () => {
-				countAborts.value += 1
-			},
-			submit: vi.fn(),
-		}),
 	Button: { template: '<button><slot /></button>' },
 	FormControl: {
 		inheritAttrs: false,
@@ -193,7 +192,7 @@ beforeEach(() => {
 	const fake = makeProgramsResource()
 	programsResource.current = fake.resource
 	requests.current = fake.requests
-	countAborts.value = 0
+	countFilters.current = null
 	vi.resetModules()
 })
 
@@ -261,12 +260,12 @@ describe('Programs list', () => {
 		expect(window.history.state).toMatchObject({ lmsFormEntry: true })
 	})
 
-	it('cancels the in-flight count before asking for a new one', async () => {
+	it('counts with the filters the list uses', async () => {
 		const wrapper = await mountPrograms()
-		expect(countAborts.value).toBe(1)
+		expect(countFilters.current.value).toMatchObject({ published: 1 })
 
 		await wrapper.find('[data-testid="tab-unpublished"]').trigger('click')
 		await nextTick()
-		expect(countAborts.value).toBe(2)
+		expect(countFilters.current.value).toMatchObject({ published: 0 })
 	})
 })
