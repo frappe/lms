@@ -114,12 +114,15 @@ vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
 	default: { props: ['modelValue', 'label'], template: `<div />` },
 }))
 // The server's write answer for the assignment, read at mount.
-const authorship = vi.hoisted(() => ({ canWrite: true as boolean | null }))
-vi.mock('@/composables/useCanWrite', async () => {
+const authorship = vi.hoisted(() => ({ canWrite: true as boolean | undefined }))
+vi.mock('@/data/can', async () => {
 	const { ref } = await import('vue')
 	return {
-		useCanWrite: (_doctype: string, name: () => string | undefined) =>
-			ref(name() ? authorship.canWrite : true),
+		useCan: (
+			_doctype: string,
+			_action: string,
+			name: () => string | undefined
+		) => ({ data: ref(name() ? authorship.canWrite : true) }),
 	}
 })
 

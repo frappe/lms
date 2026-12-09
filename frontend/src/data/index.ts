@@ -1,6 +1,6 @@
 export { useCall, useDoc, useList, useNewDoc, useFileUpload } from 'frappe-ui'
-export { can, resetPermissions } from './can'
-export type { Action } from './can'
+export { can, useCan, resetPermissions } from './can'
+export type { Action, CanQuery } from './can'
 export { useCount } from './useCount'
 export { useSearch } from './useSearch'
 export type { SearchResult, SearchOptions } from './useSearch'

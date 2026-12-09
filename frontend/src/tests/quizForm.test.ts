@@ -383,10 +383,10 @@ vi.mock('@/stores/session', () => ({
 	sessionStore: () => ({ brand: { favicon: '' } }),
 }))
 // The server's write answer for the quiz, read at mount.
-const authorship = vi.hoisted(() => ({ canWrite: true as boolean | null }))
-vi.mock('@/composables/useCanWrite', async () => {
+const authorship = vi.hoisted(() => ({ canWrite: true as boolean | undefined }))
+vi.mock('@/data/can', async () => {
 	const { ref } = await import('vue')
-	return { useCanWrite: () => ref(authorship.canWrite) }
+	return { useCan: () => ({ data: ref(authorship.canWrite) }) }
 })
 vi.mock('@/composables/useKeyboardShortcuts', () => ({
 	useKeyboardShortcuts: vi.fn(),
@@ -705,7 +705,7 @@ describe('QuizForm: authorship', () => {
 	})
 
 	it('stays read-only until the server has answered', async () => {
-		authorship.canWrite = null
+		authorship.canWrite = undefined
 		const { wrapper } = await mountForm([CHOICE_ROW])
 		expect(wrapper.find('[data-testid="question-toolbar"]').exists()).toBe(
 			false

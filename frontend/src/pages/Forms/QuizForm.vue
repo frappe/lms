@@ -447,7 +447,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { getLmsRoute } from '@/utils/basePath'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { useCan } from '@/data/can'
 
 const { brand } = sessionStore()
 const rightPanel = ref('settings') // 'settings' | 'bank'
@@ -537,7 +537,7 @@ const props = defineProps({
 const isNew = computed(() => !props.quizID)
 
 // Placing a quiz in a lesson grants use only, so a non-author opens it read-only.
-const canWrite = useCanWrite('LMS Quiz', () => props.quizID)
+const { data: canWrite } = useCan('LMS Quiz', 'write', () => props.quizID)
 const locked = computed(() => readOnlyMode || canWrite.value !== true)
 const notAuthor = computed(() => !readOnlyMode && canWrite.value === false)
 const newQuiz = reactive({ title: '', passing_percentage: 100 })

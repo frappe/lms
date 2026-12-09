@@ -181,7 +181,7 @@ import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { useAutosaveDoc } from '@/composables/useAutosaveDoc'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { useCan } from '@/data/can'
 import {
 	saveShortcut,
 	useKeyboardShortcuts,
@@ -209,7 +209,7 @@ const props = withDefaults(
 const isNew = computed(() => props.exerciseID === 'new')
 
 // Placing an exercise grants use only, so a non-author opens it read-only.
-const canWrite = useCanWrite('LMS Programming Exercise', () =>
+const { data: canWrite } = useCan('LMS Programming Exercise', 'write', () =>
 	isNew.value ? undefined : props.exerciseID
 )
 const canEdit = computed(() => canWrite.value === true)

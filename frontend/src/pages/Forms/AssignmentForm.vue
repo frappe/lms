@@ -139,7 +139,7 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import { InputLabel } from 'frappe-ui/experimental'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { useCan } from '@/data/can'
 
 const questionLabelId = useId()
 
@@ -158,7 +158,7 @@ const { close, saveAndReplace } = useFormRoute({ name: 'Assignments' })
 const isNew = computed(() => props.assignmentID === 'new')
 
 // Placing an assignment grants use only, so a non-author opens it read-only.
-const canWrite = useCanWrite('LMS Assignment', () =>
+const { data: canWrite } = useCan('LMS Assignment', 'write', () =>
 	isNew.value ? undefined : props.assignmentID
 )
 const canEdit = computed(() => canWrite.value === true)

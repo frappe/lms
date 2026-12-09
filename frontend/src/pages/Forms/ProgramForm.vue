@@ -290,7 +290,7 @@ import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { useCan } from '@/data/can'
 
 const showFormDialog = ref(false)
 const currentForm = ref<'course' | 'member'>('course')
@@ -337,7 +337,7 @@ const canManageProgram = computed(() => {
 })
 
 // Non-authors can read a program but the server refuses their writes.
-const canWrite = useCanWrite('LMS Program', () =>
+const { data: canWrite } = useCan('LMS Program', 'write', () =>
 	isNew.value ? undefined : programId.value
 )
 const canEdit = computed(() => canWrite.value === true)
