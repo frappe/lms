@@ -148,6 +148,20 @@ class TestBatchAuthoringScope(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertNotEqual(frappe.db.get_value("LMS Batch", self.batch, "title"), "Taken over")
 
+	def test_an_instructor_cannot_take_another_batchs_rows(self):
+		"""A parent save db_updates every submitted child row by name, wherever it is stored."""
+		from frappe.client import save
+
+		frappe.set_user("Administrator")
+		row = frappe.get_all("Batch Course", {"parent": self.batch}, ["name", "course"], limit=1)[0]
+		doc = frappe.get_doc("LMS Batch", self.outsider_batch).as_dict()
+		doc["courses"] = [row]
+		frappe.set_user(self.outsider.name)
+		with self.assertRaises(frappe.PermissionError):
+			save(doc)
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Batch Course", row.name, "parent"), self.batch)
+
 	def test_adding_yourself_as_instructor_does_not_authorise_the_save(self):
 		frappe.set_user(self.outsider.name)
 		batch = frappe.get_doc("LMS Batch", self.batch)
