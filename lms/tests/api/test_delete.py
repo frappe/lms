@@ -352,18 +352,54 @@ class TestCourseDeletion(DeletionTestBase):
 		self.assertFalse(frappe.db.exists("LMS Enrollment", {"course": self.course.name}))
 		self.assertFalse(frappe.db.exists("LMS Course Progress", {"course": self.course.name}))
 
-	def test_cascades_reviews_certificates_and_discussions(self):
+	def test_cascades_reviews_and_discussions_but_keeps_certificates_and_badges(self):
 		self._create_enrollment(self.student.email, self.course.name)
 		self._add_rating(self.course.name, self.student.email, 4, "Great course")
-		self._create_certificate(self.course.name, self.student.email)
+		certificate = self._create_certificate(self.course.name, self.student.email)
+		badge = self._award_course_badge(self.student.email)
 		topic, reply = self._create_discussion("Course Lesson", self.lesson.name)
 
 		delete_course(self.course.name)
 
 		self.assertFalse(frappe.db.exists("LMS Course Review", {"course": self.course.name}))
-		self.assertFalse(frappe.db.exists("LMS Certificate", {"course": self.course.name}))
 		self.assertFalse(frappe.db.exists("Discussion Topic", topic.name))
 		self.assertFalse(frappe.db.exists("Discussion Reply", reply.name))
+		kept = frappe.db.get_value(
+			"LMS Certificate", certificate.name, ["course", "course_title"], as_dict=True
+		)
+		self.assertEqual(kept, {"course": None, "course_title": self.course.title})
+		self.assertTrue(frappe.db.exists("LMS Badge Assignment", badge))
+
+	def _award_course_badge(self, member):
+		frappe.set_user("Administrator")
+		badge = frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"Course Badge {frappe.generate_hash(length=6)}",
+				"image": "/files/badge.png",
+				"reference_doctype": "LMS Course",
+				"event": "Manual Assignment",
+				"condition": "{}",
+				"description": "For the course",
+				"user_field": "owner",
+			}
+		)
+		badge.flags.ignore_validate = True
+		badge.insert()
+		assignment = frappe.get_doc(
+			{
+				"doctype": "LMS Badge Assignment",
+				"member": member,
+				"badge": badge.name,
+				"issued_on": frappe.utils.nowdate(),
+				"badge_image": "/files/badge.png",
+				"badge_description": "For the course",
+			}
+		)
+		assignment.flags.ignore_validate = True
+		assignment.insert()
+		frappe.set_user(self.instructor.email)
+		return assignment.name
 
 	def test_unlinks_lesson_backreferences(self):
 		quiz = self._create_quiz_for_lesson(self.lesson.name)

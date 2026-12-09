@@ -88,7 +88,7 @@ Several methods act only for the signed-in user: `enroll_in_batch`, `enroll_in_p
 ## 4. Traps
 
 - **Deletes cannot be undone.** There is no trash and no prompt. Ask the human first, and name what will go:
-  - `delete_course` removes its chapters, lessons, enrollments, progress, evaluations, certificates, reviews and discussions. It keeps its quizzes, assignments and their submissions, and clears their link to the course.
+  - `delete_course` removes its chapters, lessons, enrollments, progress, evaluations, reviews and discussions. It keeps its certificates (with the course title), badges, quizzes, assignments and their submissions, and clears their link to the course.
   - `delete_chapter` removes its lessons, their progress and their discussions.
   - `delete_batch` removes its student list, timetable, feedback and discussions. It keeps the batch certificates and the students' course enrollments.
 - **Publishing can notify everyone.** When the site's notification setting is Email or In-app, every enabled user gets an email or an in-app notification. A batch sends it as soon as it is published. A course sends it in the daily job, for the courses published that day. Clearing `upcoming` on a course emails each user who asked to be told. Ask before you publish.

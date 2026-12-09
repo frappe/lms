@@ -44,12 +44,12 @@ from ...utils import (
 )
 
 # Rows that die with the course; each one links it, so a leftover blocks the delete.
+# Certificates are not here: they outlive the course (see _unlink_authored_work).
 COURSE_OWNED_DOCTYPES = (
 	"LMS Lesson Evidence",
 	"LMS Enrollment",
 	"LMS Course Progress",
 	"LMS Video Watch Duration",
-	"LMS Certificate",
 	"LMS Certificate Request",
 	"LMS Certificate Evaluation",
 	"LMS Course Interest",
@@ -327,7 +327,9 @@ class LMSCourse(Document):
 			course_plan.delete_quiz(quiz)
 
 	def _unlink_authored_work(self):
-		"""Authored assessments and graded work outlive the course."""
+		"""Authored assessments, graded work and certificates outlive the course. A certificate
+		keeps the course title it stored; badges never link a course."""
+		frappe.db.set_value("LMS Certificate", {"course": self.name}, "course", None)
 		frappe.db.set_value("LMS Quiz", {"course": self.name}, {"course": None, "lesson": None})
 		frappe.db.set_value("LMS Quiz", {"drafted_for_course": self.name}, "drafted_for_course", None)
 		frappe.db.set_value("LMS Quiz Submission", {"course": self.name}, "course", None)
