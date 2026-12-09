@@ -70,6 +70,7 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 	def tearDownClass(cls):
 		for email, _roles in cls.USERS.values():
 			if frappe.db.exists("Evaluator Schedule", email):
+				# nosemgrep: lms-unjustified-ignore-permissions - test fixture reset
 				frappe.delete_doc("Evaluator Schedule", email, force=True, ignore_permissions=True)
 		super().tearDownClass()
 
@@ -77,7 +78,9 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 		super().setUp()
 		for email, _roles in self.USERS.values():
 			if frappe.db.exists("Evaluator Schedule", email):
+				# nosemgrep: lms-unjustified-ignore-permissions - test fixture reset
 				frappe.delete_doc("Evaluator Schedule", email, force=True, ignore_permissions=True)
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture: the target's schedule the cases act on
 		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": self.target_evaluator}).insert(
 			ignore_permissions=True
 		)

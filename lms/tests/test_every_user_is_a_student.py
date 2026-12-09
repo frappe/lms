@@ -45,6 +45,7 @@ class TestEveryUserIsAStudent(BaseTestUtils):
 		add_member(added, "Added")
 		frappe.set_user("Administrator")
 		imported = self.email("import")
+		# nosemgrep: lms-unjustified-ignore-permissions - the course import's own call, made as Administrator
 		create_user(imported, "Imported", roles=[Role.INSTRUCTOR], ignore_permissions=True)
 		for email in (added, imported):
 			self.assert_student(email)

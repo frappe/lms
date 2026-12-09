@@ -110,6 +110,7 @@ class TestRoleGrants(IntegrationTestCase):
 
 	def test_removing_an_evaluator_keeps_their_schedule(self):
 		"""A certificate may still name them, so only the role goes."""
+		# nosemgrep: lms-exists-then-insert - test fixture; the name is the evaluator, so a duplicate fails on the PK
 		if not frappe.db.exists("Evaluator Schedule", LEARNER):
 			frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": LEARNER}).insert()
 		frappe.set_user(MODERATOR)

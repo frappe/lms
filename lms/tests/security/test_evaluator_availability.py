@@ -129,6 +129,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 			frappe.get_doc("User", evaluator).add_roles("LMS Evaluator")
 		# After the grant, which makes one: these cases are about a holder without a schedule.
 		if frappe.db.exists("Evaluator Schedule", evaluator):
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture reset as the test's own user
 			frappe.delete_doc("Evaluator Schedule", evaluator, force=True, ignore_permissions=True)
 		frappe.clear_cache(user=evaluator)
 

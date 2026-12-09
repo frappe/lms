@@ -83,9 +83,7 @@ const loadingBatch = computed(() => !batch.data && batch.loading)
 const failedBatch = computed(() => !batch.data && Boolean(batch.error))
 
 const isAdmin = computed(() =>
-	Boolean(
-		user.data?.is_moderator || batch.data?.can_manage
-	)
+	Boolean(user.data?.is_moderator || batch.data?.can_manage)
 )
 
 // Lifted off BatchDetail.vue's "Make Announcement" button, which renders only

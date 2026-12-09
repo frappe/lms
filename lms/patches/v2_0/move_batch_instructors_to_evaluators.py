@@ -11,6 +11,7 @@ def execute():
 	)
 
 	for instructor in batch_instructors:
+		# nosemgrep: lms-exists-then-insert - a one-off patch; Evaluator Schedule autonames from `evaluator`, so a duplicate fails on the PK
 		if not frappe.db.exists(
 			"Evaluator Schedule",
 			{
