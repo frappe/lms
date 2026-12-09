@@ -174,6 +174,19 @@ class TestSessionSync(BaseTestUtils):
 		self.assertEqual(first, {0: ["[Policy] Within three months."]})
 		search.assert_called_once()
 
+	# Guards Lumi quoting material that was removed or read again since the passages were kept.
+	def test_changed_material_is_searched_again(self):
+		course = frappe._dict(name="course-x", knowledge_base="kb-x")
+		key_ideas = [{"idea": 0, "heading": "Deadline", "body": "Three months."}]
+		indexed = [
+			[frappe._dict(parts=4, changed="2026-12-09 10:00:00")],
+			[frappe._dict(parts=3, changed="2026-12-09 11:00:00")],
+		]
+		with patch.object(conversation.frappe, "get_all", side_effect=indexed):
+			before = conversation._passages_key(course, key_ideas)
+			after = conversation._passages_key(course, key_ideas)
+		self.assertNotEqual(before, after)
+
 	# Guards a second session per lesson: an ask that waited while another opened the session read
 	# the database as it was before, saw no session, and opened its own.
 	def test_a_session_saved_after_this_request_began_is_seen(self):
