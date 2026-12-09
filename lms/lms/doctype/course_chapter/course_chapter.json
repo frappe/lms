@@ -86,7 +86,8 @@
    "label": "SCORM Package",
    "options": "LMS SCORM Package",
    "permlevel": 1,
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "scorm_section",
@@ -133,7 +134,7 @@
    "link_fieldname": "chapter"
   }
  ],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-09 21:45:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "Course Chapter",
