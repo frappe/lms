@@ -9,7 +9,7 @@ from frappe.utils import nowdate
 
 from lms import hooks
 from lms.lms.doctype.lms_live_class.lms_live_class import LMSLiveClass
-from lms.lms.learner_access import get_readable_list
+from lms.lms.learner_access import HIDDEN_FROM_LEARNERS, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils
 
 # Doctypes deliberately registered in only one hook. Adding a name here is a
@@ -17,8 +17,8 @@ from lms.lms.test_helpers import BaseTestUtils
 PAIR_EXEMPT = {
 	# File is a framework doctype; its list surface is governed by frappe core.
 	"File",
-	# The "*" hook (learner_access.has_permission) already hides each log from learners.
-	"Notification Log",
+	# The "*" hook (learner_access.has_permission) already hides these from learners.
+	*HIDDEN_FROM_LEARNERS,
 	# The four doctypes carrying `authors` narrow write, delete and child-row create
 	# to the people named on the row and pass every read ptype straight through, so
 	# there is no read rule for a query condition to mirror. Read is wide on purpose
