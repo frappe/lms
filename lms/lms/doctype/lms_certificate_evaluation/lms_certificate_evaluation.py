@@ -178,6 +178,7 @@ def grade_evaluation(request: str, status: str, rating: float = 0, summary: str 
 		"LMS Certificate Evaluation",
 		{**key, "batch_name": booking.batch_name or ("is", "not set")},
 		"name",
+		order_by="creation desc",
 		for_update=True,
 	)
 	doc = (
