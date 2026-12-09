@@ -1187,6 +1187,7 @@ import { attemptsLeftLabel, formatQuizSubtitle } from '@/utils/quizSummary'
 import type {
 	AnswerCheck,
 	AnswerVerdict,
+	ExpiredQuizAttempt,
 	QuizAttempt,
 	QuizAttemptStart,
 	QuizDetails,
@@ -1954,7 +1955,7 @@ watch(
 
 // The server draws the attempt's questions and keeps its clock; resuming an
 // open attempt returns the same draw and the time it has left.
-const attempt = createResource<QuizAttemptStart>({
+const attempt = createResource<QuizAttemptStart | ExpiredQuizAttempt>({
 	url: 'lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.start_quiz_attempt',
 })
 
@@ -1976,6 +1977,13 @@ const startQuiz = async (): Promise<void> => {
 		{ quiz: quiz.data.name },
 		{
 			onSuccess(data) {
+				if (data && 'expired_result' in data) {
+					quizSubmission.setData(data.expired_result)
+					activeQuestion.value = 1
+					if (quiz.data?.max_attempts) attempts.reload()
+					void exitFullscreenSafe()
+					return
+				}
 				questionsByName.value = {
 					...questionsByName.value,
 					...data.questions_by_name,

@@ -25,6 +25,10 @@ class QuizAttemptStart(TypedDict):
 	checked: list[str]
 
 
+class ExpiredQuizAttempt(TypedDict):
+	expired_result: dict
+
+
 class AnswerCheck(TypedDict):
 	result: list[int] | int
 	explanations: dict[str, str]
@@ -195,17 +199,17 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 
 
 @frappe.whitelist(methods=["POST"])
-def start_quiz_attempt(quiz: str) -> QuizAttemptStart:
+def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 	"""Start or resume the caller's attempt at a quiz they may take: its questions and time left.
-	An attempt whose time is up is submitted first, with the answers checked in time."""
+	An attempt whose time is up is submitted instead, with the answers checked in time, and
+	its result returned. Starting another then could exceed max_attempts and roll it back."""
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to take this quiz."), frappe.PermissionError)
 	attempt = get_open_attempt(quiz, for_update=True)
 	if attempt and attempt.is_expired:
 		from lms.lms.doctype.lms_quiz.lms_quiz import record_attempt
 
-		record_attempt(attempt, [], 0, "timer_expired", None)
-		attempt = None
+		return {"expired_result": record_attempt(attempt, [], 0, "timer_expired", None)}
 	return (attempt or new_attempt(quiz)).get_start_payload()
 
 

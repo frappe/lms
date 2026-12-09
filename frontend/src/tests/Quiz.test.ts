@@ -19,6 +19,8 @@ const resourceState = vi.hoisted(() => ({
 	quizError: null as any,
 	// Per-option verdict check_answer returns: 1 correct, 2 partial, 0 wrong.
 	checkAnswer: [] as unknown[],
+	// When set, start_quiz_attempt answers this instead of a fresh attempt.
+	startResponse: null as any,
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -72,7 +74,10 @@ vi.mock('frappe-ui', async () => {
 			submit: vi.fn(async (_params: unknown, submitOptions?: any) => {
 				resourceState.submits.push(options.url)
 				if (options.url === ATTEMPT_URL) {
-					submitOptions?.onSuccess?.(startedAttempt(resourceState.response))
+					submitOptions?.onSuccess?.(
+						resourceState.startResponse ??
+							startedAttempt(resourceState.response)
+					)
 				}
 				if (options.url === CHECK_ANSWER_URL) {
 					submitOptions?.onSuccess?.({
@@ -83,6 +88,9 @@ vi.mock('frappe-ui', async () => {
 			}),
 			reset: vi.fn(() => {
 				resource.data = null
+			}),
+			setData: vi.fn((data: unknown) => {
+				resource.data = data
 			}),
 		})
 
@@ -209,6 +217,7 @@ beforeEach(() => {
 	resourceState.response = quizResponse()
 	resourceState.checkAnswer = []
 	resourceState.quizError = null
+	resourceState.startResponse = null
 	localStorage.clear()
 })
 
@@ -626,6 +635,29 @@ describe('Quiz for screen readers', () => {
 		;(wrapper.vm as any).submitQuiz()
 		await flushPromises()
 		expect(document.activeElement?.textContent?.trim()).toBe('Quiz result')
+	})
+})
+
+// Guards an expired last attempt: the server records it and starts none, so the
+// page shows its result instead of a new attempt.
+describe('Quiz with an attempt whose time ran out', () => {
+	it('shows the recorded result and starts no attempt', async () => {
+		resourceState.response = choicesQuizResponse(1)
+		resourceState.startResponse = {
+			expired_result: {
+				is_open_ended: 0,
+				percentage: 0,
+				score: 0,
+				score_out_of: 1,
+			},
+		}
+		const wrapper = mountQuiz()
+		await flushPromises()
+
+		await startQuiz(wrapper)
+
+		expect(wrapper.text()).toContain('Quiz result')
+		expect(wrapper.find('nav').exists()).toBe(false)
 	})
 })
 

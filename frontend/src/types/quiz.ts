@@ -60,6 +60,12 @@ export interface QuizAttemptStart {
 	checked: string[]
 }
 
+/** What `start_quiz_attempt` returns when the open attempt's time was up: it is
+ * submitted, and no new attempt starts. */
+export interface ExpiredQuizAttempt {
+	expired_result: QuizSubmissionResult
+}
+
 /** What `lms_quiz_attempt.check_answer` returns. */
 export interface AnswerCheck {
 	result: AnswerVerdict[] | AnswerVerdict

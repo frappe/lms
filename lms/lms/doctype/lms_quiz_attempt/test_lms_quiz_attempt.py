@@ -82,6 +82,20 @@ class TestQuizAttempt(BaseTestUtils):
 		submission = frappe.db.get_value("LMS Quiz Submission", result["submission"], "submission_reason")
 		self.assertEqual((result["score"], submission), (5, "timer_expired"))
 
+	def test_an_expired_last_attempt_is_recorded_and_no_new_one_starts(self):
+		frappe.db.set_value("LMS Quiz", self.quiz, "max_attempts", 1)
+		start_quiz_attempt(self.quiz)
+		attempt = get_open_attempt(self.quiz).name
+		frappe.db.set_value("LMS Quiz Attempt", attempt, "deadline", add_to_date(now_datetime(), hours=-1))
+
+		started = start_quiz_attempt(self.quiz)
+
+		submission = started["expired_result"]["submission"]
+		self.assertEqual(
+			frappe.db.get_value("LMS Quiz Submission", submission, "submission_reason"), "timer_expired"
+		)
+		self.assertIsNone(get_open_attempt(self.quiz))
+
 	def test_a_resumed_attempt_keeps_its_draw_and_clock(self):
 		first = start_quiz_attempt(self.quiz)
 		again = start_quiz_attempt(self.quiz)
