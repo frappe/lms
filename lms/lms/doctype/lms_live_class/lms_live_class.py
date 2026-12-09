@@ -112,6 +112,12 @@ class LMSLiveClass(Document):
 		if get_datetime(f"{self.date} {self.time}") <= now_datetime():
 			return
 		try_reminding_class(self)
+		if not self.reminder_sent:
+			frappe.msgprint(
+				_("The class is saved, but its learners could not be sent a reminder."),
+				indicator="orange",
+				alert=True,
+			)
 
 	def get_hosts(self):
 		"""Whoever scheduled the class, its host, and the batch's instructors."""

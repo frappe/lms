@@ -848,6 +848,18 @@ class TestLMSLiveClass(BaseTestUtils):
 		self.assertIn(student, self._reminded(send_mail))
 		self.assertNotIn(student, self._reminded(self._run_daily()))
 
+	def test_a_failed_same_day_reminder_warns_the_scheduler(self):
+		if self._later_today() < now_datetime().strftime("%H:%M:%S"):
+			self.skipTest("two hours from now is tomorrow")
+		self._enrol_learner()
+		with (
+			patch(f"{self.REMINDER_MODULE}.send_mail", side_effect=frappe.OutgoingEmailError),
+			patch(f"{self.REMINDER_MODULE}.frappe.log_error"),
+			patch(f"{self.REMINDER_MODULE}.frappe.msgprint") as msgprint,
+		):
+			self._create_live_class(date=nowdate(), time=self._later_today())
+		self.assertIn("could not be sent a reminder", msgprint.call_args.args[0])
+
 	def test_daily_run_reminds_each_learner_once(self):
 		student = self._enrol_learner()
 		self._create_with(date=nowdate(), time="00:00:01")
