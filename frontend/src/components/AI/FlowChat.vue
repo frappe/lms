@@ -520,21 +520,33 @@ const shownText = computed(() => {
 	}
 	return shown
 })
-// After an answer, the feedback on it gets the screen to itself for a while: the next
-// exercise waits, so the learner reads why before they are asked again. Only the typed chat
-// holds it; the voice stage already waits for the voice to finish.
+// What Lumi writes before an exercise gets the screen to itself for a while: the exercise
+// waits, so the learner reads the explanation before they are asked again. That holds after
+// an exercise answer and after a typed one alike. Only the typed chat holds it; the voice
+// stage already waits for the voice to finish.
 const NEXT_EXERCISE_WAIT_MS = 7000
 const heldMoments = ref<Set<string>>(new Set())
 const seenMoments = new Set<string>()
-let afterAnswer = false
 const holdTimers: number[] = []
+const comesWithWords = (id: string) => {
+	const own = savedMessages.value.find((message) =>
+		message.moments.some((item) => item.id === id)
+	)
+	return savedMessages.value.some(
+		(message) =>
+			message.role === 'assistant' &&
+			message.turn === own?.turn &&
+			message.text.trim()
+	)
+}
 watch(
 	() => savedMessages.value.flatMap((m) => m.moments.map((item) => item.id)),
 	(ids) => {
 		for (const id of ids) {
 			if (seenMoments.has(id)) continue
 			seenMoments.add(id)
-			if (!primed.value || !afterAnswer || mode.value === 'speak') continue
+			if (!primed.value || mode.value === 'speak' || !comesWithWords(id))
+				continue
 			heldMoments.value = new Set(heldMoments.value).add(id)
 			holdTimers.push(
 				window.setTimeout(() => {
@@ -798,7 +810,6 @@ watch(mode, (value) => {
 // A keep-going nudge continues the same turn, so it goes straight out.
 const send = (text: string) => {
 	cancelNudge()
-	afterAnswer = text.startsWith(MOMENT_RESULT)
 	feed.newTurn(messages.value.map((message) => message.key))
 	timing.start()
 	return sendRaw(text)
