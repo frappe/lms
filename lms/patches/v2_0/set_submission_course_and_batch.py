@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 import frappe
+from frappe.query_builder.functions import Coalesce
 
 from lms.lms.access.assessment import course_placements, running_batches
 from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS
@@ -10,8 +11,8 @@ CHUNK_SIZE = 1000
 
 def execute():
 	"""Store on every submission the course and batch its reviewers are found through,
-	resolved as get_submission_scope does. A stored course that does not resolve is
-	cleared; such a row is left to its member and unrestricted roles."""
+	resolved as get_submission_scope does. A stored course or batch that does not resolve
+	is kept: a stale one reaches no reviewer, and clearing it would lose history."""
 	for doctype in SUBMISSION_ASSESSMENT_FIELDS:
 		backfill(doctype)
 
@@ -44,9 +45,9 @@ def backfill(doctype: str) -> None:
 			scopes[(course, pick(row.member, batches, in_batches))].append(row.name)
 		for (course, batch), names in scopes.items():
 			table = frappe.qb.DocType(doctype)
-			frappe.qb.update(table).set(table.course, course).set(table.batch, batch).where(
-				table.name.isin(names)
-			).run()
+			frappe.qb.update(table).set(table.course, Coalesce(course, table.course)).set(
+				table.batch, Coalesce(batch, table.batch)
+			).where(table.name.isin(names)).run()
 
 
 def get_enrolments(doctype: str, field: str, members: list) -> set:

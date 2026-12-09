@@ -8,7 +8,7 @@ ASSIGNMENT = "LMS Assignment Submission"
 
 class TestSetSubmissionCourseAndBatchPatch(BaseTestUtils):
 	"""Existing submissions get the course and batch their reviewers are found
-	through; a row that resolves to neither is left empty."""
+	through; a stored value that does not resolve is kept."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -62,12 +62,12 @@ class TestSetSubmissionCourseAndBatchPatch(BaseTestUtils):
 		execute()
 		self.assertEqual(self._scope(ASSIGNMENT, name)[0], self.course)
 
-	def test_a_row_that_resolves_to_nothing_is_left_empty(self):
+	def test_a_row_that_resolves_to_nothing_keeps_what_it_stores(self):
 		exercise = "LMS Programming Exercise Submission"
 		name = self._submission(exercise, self.stranger, exercise=self.exercise, code="print(1)")
-		frappe.db.set_value(exercise, name, "course", self.course)
+		frappe.db.set_value(exercise, name, {"course": self.course, "batch": self.batch.name})
 		execute()
-		self.assertEqual(self._scope(exercise, name), (None, None))
+		self.assertEqual(self._scope(exercise, name), (self.course, self.batch.name))
 
 	def test_a_programming_exercise_row_gets_its_course(self):
 		exercise = "LMS Programming Exercise Submission"
