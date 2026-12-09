@@ -108,7 +108,9 @@ class TestProgramGuards(BaseTestUtils):
 		self.assertEqual(progress, 50)
 
 	def test_deleting_a_course_recounts_the_members(self):
-		third = self._create_course(title=f"Program Third {frappe.generate_hash(length=6)}").name
+		third = self._create_course(
+			title=f"Program Third {frappe.generate_hash(length=6)}", instructor=self.instructor
+		).name
 		program = self.new_program(
 			program_courses=[{"course": self.first}, {"course": third}],
 			program_members=[{"member": self.learner}],

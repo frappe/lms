@@ -45,10 +45,10 @@ class TestDocPermShadow(IntegrationTestCase):
 		super().tearDown()
 
 	def ship_permlevel_row(self, doctype: str, permlevel: int = 1) -> tuple[str, int]:
-		"""Move one shipped DocPerm row up a permlevel, the way Tier 2 will ship it."""
+		"""Move one shipped DocPerm row that grants write up a permlevel, the way Tier 2 will ship it."""
 		row = frappe.db.get_value(
 			"DocPerm",
-			{"parent": doctype, "parenttype": "DocType", "permlevel": 0},
+			{"parent": doctype, "parenttype": "DocType", "permlevel": 0, "write": 1},
 			["name", "role"],
 			as_dict=True,
 		)
