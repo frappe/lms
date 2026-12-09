@@ -41,6 +41,14 @@ class TestModeratorOnlyPublishAndPrice(BaseTestUtils):
 				frappe.client.set_value("LMS Course", self.course, values)
 		frappe.client.set_value("LMS Course", self.course, "short_introduction", "Still editable")
 
+	def test_an_instructor_turns_a_paid_certificate_off(self):
+		frappe.db.set_value("LMS Course", self.course, {"enable_certification": 1, "paid_certificate": 1})
+		frappe.set_user(self.instructor)
+		with self.assertRaisesRegex(frappe.PermissionError, "Moderator"):
+			frappe.client.set_value("LMS Course", self.course, "paid_certificate", 0)
+		frappe.client.set_value("LMS Course", self.course, {"enable_certification": 0, "paid_certificate": 0})
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "paid_certificate"), 0)
+
 	def test_an_instructor_cannot_add_a_country_price(self):
 		frappe.set_user(self.instructor)
 		course = frappe.get_doc("LMS Course", self.course)
