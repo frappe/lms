@@ -98,12 +98,13 @@ def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
 def _passages_key(course, key_ideas: list[dict]) -> str:
 	"""One key for the same ideas over the same material, so only the first lesson searches.
 	It was built with `frappe.generate_hash`, which is random: every lesson searched again.
-	The material is counted by what is indexed now, with its last change: a page read, a web
-	page tried again or a source removed each make a new key, so Lumi never quotes what is gone."""
+	The material is counted by what has been read in full, with its last change: a page that
+	finishes reading, a web page tried again or a source removed each make a new key, so Lumi
+	never quotes what is gone and never misses what was still being read."""
 	ideas = "|".join(f"{idea.get('heading') or ''}:{idea.get('body') or ''}" for idea in key_ideas)
 	indexed = frappe.get_all(
 		material.SOURCE_DOCTYPE,
-		filters={"knowledge_base": course.knowledge_base},
+		filters={"knowledge_base": course.knowledge_base, "status": "Completed"},
 		fields=[{"COUNT": "*", "as": "parts"}, {"MAX": "modified", "as": "changed"}],
 	)[0]
 	sources = f"{course.knowledge_base}|{indexed.parts}|{indexed.changed}"

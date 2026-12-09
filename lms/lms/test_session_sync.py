@@ -182,10 +182,12 @@ class TestSessionSync(BaseTestUtils):
 			[frappe._dict(parts=4, changed="2026-12-09 10:00:00")],
 			[frappe._dict(parts=3, changed="2026-12-09 11:00:00")],
 		]
-		with patch.object(conversation.frappe, "get_all", side_effect=indexed):
+		with patch.object(conversation.frappe, "get_all", side_effect=indexed) as asked:
 			before = conversation._passages_key(course, key_ideas)
 			after = conversation._passages_key(course, key_ideas)
 		self.assertNotEqual(before, after)
+		# Only what is read in full counts: a source still being read changes the key when it ends.
+		self.assertEqual(asked.call_args.kwargs["filters"]["status"], "Completed")
 
 	# Guards a second session per lesson: an ask that waited while another opened the session read
 	# the database as it was before, saw no session, and opened its own.
