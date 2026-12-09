@@ -238,9 +238,8 @@ class LMSCourse(Document):
 				)
 
 	def validate_certification(self):
-		# A paid flag stays stored, and dormant, while the certificate is off.
-		if self.evaluation and not self.enable_certification:
-			frappe.throw(_("Turn on the certificate to evaluate learners for it."))
+		if (self.paid_certificate or self.evaluation) and not self.enable_certification:
+			frappe.throw(_("Turn on the certificate to sell it or to evaluate learners for it."))
 
 		if self.paid_certificate and self.paid_course:
 			frappe.throw(_("A paid course includes its certificate, so it cannot be sold separately."))

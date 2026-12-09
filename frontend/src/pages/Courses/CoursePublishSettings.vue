@@ -44,6 +44,7 @@
 		<SettingSwitch
 			:label="__('Certificate')"
 			:summary="certificateSummary"
+			:disabled="isCertificateLocked"
 			:modelValue="Boolean(doc.enable_certification)"
 			@update:modelValue="setCertificate"
 		/>
@@ -146,6 +147,7 @@ const {
 	setPaidCourse,
 	setCertificate,
 	setPaidCertificate,
+	isCertificateLocked,
 } = useCourseOffer()
 const user = inject<SessionUser>('$user')
 const isModerator = computed(() => Boolean(user?.data?.is_moderator))
@@ -208,6 +210,8 @@ const accessRows = computed(() => [
 ])
 
 const certificateSummary = computed<string>(() => {
+	if (isCertificateLocked.value)
+		return __('The certificate is paid. Only a Moderator can turn it off.')
 	if (!doc.value.enable_certification) return __('No certificate.')
 	return doc.value.evaluation
 		? __('Learners book an evaluation; an evaluator passing them issues it.')

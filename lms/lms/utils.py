@@ -1152,8 +1152,6 @@ def build_course_details(course: str) -> dict:
 		return {}
 
 	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
-	# A paid flag left from a certificate that was turned off stays dormant.
-	course_details.paid_certificate = course_details.paid_certificate and course_details.enable_certification
 	membership = get_membership(course)
 	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
 	course_details.evaluator = get_public_user(next(iter(get_active_graders(course)), None))

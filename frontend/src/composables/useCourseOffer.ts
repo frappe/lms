@@ -1,5 +1,7 @@
+import { computed, inject } from 'vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
+import type { SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 type Fields = Record<string, unknown>
@@ -38,6 +40,16 @@ function restore(doc: LMSCourse, fields: (keyof LMSCourse)[]): void {
 export function useCourseOffer() {
 	const { resource, evaluator, markDirty, isMissing } = injectCourseForm()!
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
+	const user = inject<SessionUser>('$user')
+	// Switching a stored paid certificate changes what is sold, so only a Moderator may.
+	const isCertificateLocked = computed(
+		() =>
+			!user?.data?.is_moderator &&
+			Boolean(
+				(resource as { originalDoc?: LMSCourse | null }).originalDoc
+					?.paid_certificate
+			)
+	)
 	function setField(field: keyof LMSCourse, value: unknown): void {
 		if (!resource.doc) return
 		const doc = resource.doc
@@ -59,15 +71,12 @@ export function useCourseOffer() {
 		markDirty()
 	}
 
-	/**
-	 * Evaluating is part of the certificate, so it goes with it. Its price stays stored
-	 * and dormant: only a Moderator may clear it, and the server does not sell it while off.
-	 */
+	/** Selling and evaluating are parts of the certificate, so they go with it. */
 	function setCertificate(on: boolean): void {
 		const doc = resource.doc
-		if (!doc) return
+		if (!doc || isCertificateLocked.value) return
 		doc.enable_certification = on ? 1 : 0
-		if (!on) clear(doc, ['evaluation'])
+		if (!on) clear(doc, ['paid_certificate', 'evaluation'])
 		else
 			restore(
 				doc,
@@ -91,5 +100,6 @@ export function useCourseOffer() {
 		setPaidCourse,
 		setCertificate,
 		setPaidCertificate,
+		isCertificateLocked,
 	}
 }

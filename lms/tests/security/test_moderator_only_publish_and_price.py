@@ -1,7 +1,6 @@
 import frappe
 import frappe.client
 
-from lms.lms.payments import Checkout
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -42,22 +41,66 @@ class TestModeratorOnlyPublishAndPrice(BaseTestUtils):
 				frappe.client.set_value("LMS Course", self.course, values)
 		frappe.client.set_value("LMS Course", self.course, "short_introduction", "Still editable")
 
-	def test_an_instructor_cannot_make_a_paid_certificate_free_in_two_saves(self):
+	def _sell_certificate(self):
 		frappe.db.set_value(
 			"LMS Course",
 			self.course,
 			{"enable_certification": 1, "paid_certificate": 1, "course_price": 100, "currency": "INR"},
 		)
+
+	def test_an_instructor_cannot_turn_a_paid_certificate_off(self):
+		self._sell_certificate()
 		frappe.set_user(self.instructor)
-		with self.assertRaisesRegex(frappe.PermissionError, "Moderator"):
+		for values in (
+			{"enable_certification": 0, "paid_certificate": 0},
+			{"enable_certification": 0},
+			{"paid_certificate": 0},
+		):
+			with self.subTest(values=values), self.assertRaisesRegex(frappe.PermissionError, "Moderator"):
+				frappe.client.set_value("LMS Course", self.course, values)
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "paid_certificate"), 1)
+
+	def test_an_instructor_cannot_turn_a_paid_certificate_back_on(self):
+		# Only a site that ran the unreleased dormant-price change stores this.
+		self._sell_certificate()
+		frappe.db.set_value("LMS Course", self.course, "enable_certification", 0)
+		frappe.set_user(self.instructor)
+		with self.assertRaisesRegex(frappe.PermissionError, "paid certificate"):
+			frappe.client.set_value("LMS Course", self.course, "enable_certification", 1)
+
+	def test_an_instructor_cannot_make_a_paid_certificate_free_in_two_saves(self):
+		self._sell_certificate()
+		frappe.set_user(self.instructor)
+		with self.assertRaisesRegex(frappe.PermissionError, "paid certificate"):
 			frappe.client.set_value(
 				"LMS Course", self.course, {"enable_certification": 0, "paid_certificate": 0}
 			)
+		with self.assertRaisesRegex(frappe.PermissionError, "paid certificate"):
+			frappe.client.set_value("LMS Course", self.course, "enable_certification", 0)
+		self.assertEqual(
+			frappe.db.get_value("LMS Course", self.course, ["enable_certification", "paid_certificate"]),
+			(1, 1),
+		)
+
+	def test_a_moderator_turning_a_paid_certificate_off_clears_its_price(self):
+		self._sell_certificate()
+		frappe.set_user(self.moderator)
+		with self.assertRaisesRegex(frappe.ValidationError, "Turn on the certificate"):
+			frappe.client.set_value("LMS Course", self.course, "enable_certification", 0)
+		frappe.client.set_value("LMS Course", self.course, {"enable_certification": 0, "paid_certificate": 0})
+		self.assertEqual(
+			frappe.db.get_value("LMS Course", self.course, ["enable_certification", "paid_certificate"]),
+			(0, 0),
+		)
+		frappe.client.set_value("LMS Course", self.course, {"enable_certification": 1, "paid_certificate": 1})
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "paid_certificate"), 1)
+
+	def test_an_instructor_toggles_a_free_certificate(self):
+		frappe.db.set_value("LMS Course", self.course, {"enable_certification": 1, "paid_certificate": 0})
+		frappe.set_user(self.instructor)
 		frappe.client.set_value("LMS Course", self.course, "enable_certification", 0)
-		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "paid_certificate"), 1)
-		self.assertFalse(Checkout("certificate", self.course).is_for_sale)
 		frappe.client.set_value("LMS Course", self.course, "enable_certification", 1)
-		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "paid_certificate"), 1)
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "enable_certification"), 1)
 
 	def test_an_instructor_cannot_add_a_country_price(self):
 		frappe.set_user(self.instructor)

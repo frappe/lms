@@ -34,7 +34,6 @@ COURSE_FIELDS = [
 	"published",
 	"paid_course",
 	"paid_certificate",
-	"enable_certification",
 	"course_price as amount",
 	"currency",
 	"enable_country_prices",
@@ -121,9 +120,6 @@ class Checkout:
 	def is_for_sale(self) -> bool:
 		paid_field = {"course": "paid_course", "certificate": "paid_certificate", "batch": "paid_batch"}
 		if not self.item.get(paid_field[self.kind]):
-			return False
-		# A paid flag left from a certificate that was turned off does not sell.
-		if self.for_certificate and not self.item.enable_certification:
 			return False
 		# An author previews their own draft checkout.
 		is_author = can_author_batch(self.name) if self.kind == "batch" else can_author_course(self.name)

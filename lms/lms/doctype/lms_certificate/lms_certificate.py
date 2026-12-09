@@ -645,12 +645,11 @@ def get_certification_details(course: str) -> dict:
 		frappe.db.get_value(
 			"LMS Course",
 			course,
-			["title", "paid_certificate", "evaluation", "enable_certification"],
+			["title", "paid_certificate", "evaluation"],
 			as_dict=1,
 		)
 		or frappe._dict()
 	)
-	details.paid_certificate = details.paid_certificate and details.enable_certification
 	certificate = get_latest_certificate(frappe.session.user, course)
 	# check_can_book_evaluation's rule: enrolled in a published, evaluated course, certificate bought if sold.
 	can_book_evaluation = bool(

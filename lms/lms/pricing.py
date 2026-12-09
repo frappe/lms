@@ -101,6 +101,9 @@ def check_moderator_fields(doc) -> None:
 	if Member().is_moderator:
 		return
 	stored = None if doc.is_new() else doc.get_doc_before_save()
+	# The certificate is what a paid certificate sells, so switching it changes the sale.
+	if stored and stored.get("paid_certificate") and is_changed(doc, stored, "enable_certification"):
+		frappe.throw(_("Only a Moderator can turn a paid certificate on or off."), frappe.PermissionError)
 	changed = [field for field in MODERATOR_FIELDS[doc.doctype] if is_changed(doc, stored, field)]
 	if price_rows(doc) != price_rows(stored):
 		changed.append("prices")

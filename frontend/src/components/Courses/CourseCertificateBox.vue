@@ -11,6 +11,12 @@
 				variant="ghost"
 				size="sm"
 				:aria-label="__('Certificate')"
+				:disabled="isCertificateLocked"
+				:title="
+					isCertificateLocked
+						? __('Only a Moderator can change a paid certificate.')
+						: undefined
+				"
 				class="-me-2 w-24"
 				@update:modelValue="(value) => setKind(value as Kind)"
 			/>
@@ -67,6 +73,7 @@ const {
 	setField,
 	setCertificate,
 	setPaidCertificate,
+	isCertificateLocked,
 } = useCourseOffer()
 
 const kind = computed<Kind>(() => certificateOffer(resource.doc) ?? 'none')
