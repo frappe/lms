@@ -36,8 +36,6 @@ def grid(doctype: str, action: str, **expected: bool) -> list[Row]:
 
 
 def staff_only(doctype: str, action: str, **overrides: bool) -> list[Row]:
-	"""The learner's own record: course A's staff reach it over REST, nobody unrelated does.
-	The learner reaches it only through LMS methods, since REST would hand them `modified_by`."""
 	expected = {
 		"guest": DENY,
 		"enrolled": DENY,
@@ -345,9 +343,6 @@ def same_value(stored, wanted) -> bool:
 
 
 class TestPermissionMatrix(BaseTestUtils):
-	"""Doctype x actor x action, driven through what Frappe's MCP document tools call:
-	frappe.api.v2 read_doc/document_list/create_doc/update_doc/delete_doc, plus frappe.client.*."""
-
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -856,9 +851,6 @@ class TestPermissionMatrix(BaseTestUtils):
 		self.check("delete")
 
 	def test_learners_reach_course_content_through_lms_endpoints(self):
-		"""LMS's endpoints answer learners and guests by the hooks' rule: published courses,
-		preview lessons, and the lessons of a course one is enrolled in. Guests only while
-		the site allows guest access."""
 		from lms.lms.catalog import get_courses
 		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
@@ -881,8 +873,6 @@ class TestPermissionMatrix(BaseTestUtils):
 				self.assertEqual(get_course_outline(self.draft_course), [])
 
 	def test_learners_read_no_lms_doctype_over_rest(self):
-		"""REST hands every reader `owner` and `modified_by`, which are emails before Frappe
-		v17, so learners and guests hold no read or select DocPerm on any LMS doctype."""
 		doctypes = frappe.get_all(
 			"DocType",
 			filters={"module": ("in", frappe.get_module_list("lms")), "istable": 0, "issingle": 0},
@@ -913,8 +903,6 @@ class TestPermissionMatrix(BaseTestUtils):
 			self.assertNotIn(INSTRUCTOR_ONLY, [lesson.get(field) for field in fields])
 
 	def test_instructor_rows_reach_only_moderators(self):
-		"""Instructor rows hold user IDs, which are emails for users created before Frappe v17.
-		Other staff, the course's own authors included, name instructors by username."""
 		targets = {"LMS Course": self.course, "LMS Batch": self.batch}
 		for doctype, name in targets.items():
 			for actor in ("enrolled", "instructor", "other_creator", "evaluator", "moderator"):
