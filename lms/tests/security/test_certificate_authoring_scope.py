@@ -8,7 +8,9 @@ import frappe
 from frappe.utils import nowdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.utils import get_evaluator_by_username
 
 
 class TestCertificateAuthoringScope(BaseTestUtils):
@@ -24,6 +26,12 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		cls.learner = cls._create_user(f"cas-learn-{hash}@example.com", "Le", "Arner", ["LMS Student"]).name
 		evaluator = cls._create_user(f"cas-eval-{hash}@example.com", "Ev", "Al", ["LMS Evaluator"]).name
 		cls._create_evaluator(evaluator)
+		cls.evaluator = evaluator
+		cls.former_evaluator = cls._create_user(
+			f"cas-former-{hash}@example.com", "Fo", "Rmer", ["LMS Evaluator"]
+		).name
+		cls._create_evaluator(cls.former_evaluator)
+		Member(cls.former_evaluator).revoke(Role.EVALUATOR)
 		cls.batch_author = cls._create_user(
 			f"cas-batch-{hash}@example.com", "Ba", "Tch", ["LMS Instructor"]
 		).name
@@ -112,3 +120,16 @@ class TestCertificateAuthoringScope(BaseTestUtils):
 		self.assertTrue(self._can(self.batch_author, "create", in_batch))
 		self.assertFalse(self._can(self.batch_author, "create", outside))
 		self.assertFalse(self._can(self.author, "create", outside))
+
+	def test_its_evaluator_must_grade(self):
+		for user in (self.other_creator, self.former_evaluator):
+			with self.subTest(user=user), self.assertRaisesRegex(frappe.ValidationError, "not an evaluator"):
+				self._certificate(course=self.other_course, evaluator=user).insert()
+		self._certificate(course=self.other_course, evaluator=self.evaluator).insert()
+
+	def test_a_batch_certificate_names_only_a_grading_evaluator(self):
+		username = frappe.db.get_value("User", self.former_evaluator, "username")
+		with self.assertRaisesRegex(frappe.ValidationError, "not an evaluator"):
+			get_evaluator_by_username(username)
+		username = frappe.db.get_value("User", self.evaluator, "username")
+		self.assertEqual(get_evaluator_by_username(username), self.evaluator)

@@ -24,7 +24,7 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
-from lms.lms.people import GRADER, get_active_graders, is_grader
+from lms.lms.people import GRADER, can_grade, get_active_graders, is_grader
 from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.utils import get_evaluator_by_username
 
@@ -60,7 +60,14 @@ class LMSCertificate(Document):
 			self.has_value_changed(field) for field in ("member", "course", "batch_name")
 		):
 			self.validate_criteria()
+		self.validate_evaluator()
 		self.validate_duplicate_certificate()
+
+	def validate_evaluator(self):
+		if not self.evaluator or not (self.is_new() or self.has_value_changed("evaluator")):
+			return
+		if not can_grade(self.evaluator):
+			frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(self.evaluator)))
 
 	def autoname(self):
 		self.name = make_autoname("hash", self.doctype)

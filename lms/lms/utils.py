@@ -42,7 +42,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
-from lms.lms.people import get_active_graders
+from lms.lms.people import can_grade, get_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.roles import get_user_by_email
 
@@ -500,7 +500,7 @@ def get_evaluator_by_username(username: str | None) -> str | None:
 	if not isinstance(username, str):
 		frappe.throw(_("The evaluator must be a username."))
 	evaluator = get_user_by_username(username)
-	if not frappe.db.exists("Evaluator Schedule", evaluator):
+	if not (frappe.db.exists("Evaluator Schedule", evaluator) and can_grade(evaluator)):
 		frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(username)))
 	return evaluator
 
