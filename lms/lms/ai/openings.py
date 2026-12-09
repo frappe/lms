@@ -5,9 +5,11 @@ role-play each show a screen with a Start button first, so the page asks for the
 when that screen shows, and Start takes the session whose opening is already written."""
 
 from collections.abc import Callable
+from contextlib import suppress
 
 import frappe
 from frappe.utils import add_to_date, now_datetime
+from redis.exceptions import LockError
 
 # A screen left open longer than this gets a fresh opening, so the brief stays current.
 WAITING_FOR = 30 * 60
@@ -22,11 +24,8 @@ def prepared(assignment: str, index: int, open_session: Callable) -> str:
 	The page can ask twice at once, say when Student view mounts the step again: one opens it,
 	the other waits and takes the same session, so a learner never has two."""
 	key = _key(assignment, index)
-	with frappe.cache.lock(
-		frappe.cache.make_key(f"{key}:lock"),
-		timeout=OPENING_LOCK_SECONDS,
-		blocking_timeout=OPENING_LOCK_SECONDS,
-	):
+	with _opening(key):
+		_read_afresh()
 		name = frappe.cache.get_value(key)
 		if not _waiting(name):
 			name = open_session().name
@@ -48,13 +47,32 @@ def take(assignment: str, index: int, agent: str, title: str, brief: Callable[[]
 	taken. It is built only when the cache missed: a brief searches the course material.
 	Call it before the request writes anything: a sync's retry rolls the transaction back."""
 	key = _key(assignment, index)
-	name = frappe.cache.get_value(key)
-	frappe.cache.delete_value(key)
+	# A Start that lands while the session is still being opened waits for it, and takes it.
+	# One still opening after the wait is left behind: Start goes on and opens its own.
+	lock = _opening(key)
+	held = lock.acquire()
+	try:
+		_read_afresh()
+		name = frappe.cache.get_value(key)
+		frappe.cache.delete_value(key)
+	finally:
+		if held:
+			with suppress(LockError):  # it ran out while this held it; nothing left to free
+				lock.release()
 	if _waiting(name):
 		return name
 	if name := _unused_session(agent, title, brief()):
 		frappe.logger("lms").info(f"opening for {assignment} missed the cache; reused {name}")
 	return name
+
+
+def _opening(key: str):
+	"""Held while a step's session is opened, and while Start takes it."""
+	return frappe.cache.lock(
+		frappe.cache.make_key(f"{key}:lock"),
+		timeout=OPENING_LOCK_SECONDS,
+		blocking_timeout=OPENING_LOCK_SECONDS,
+	)
 
 
 def _unused_session(agent: str, title: str, brief: str) -> str | None:
@@ -98,3 +116,13 @@ def _key(assignment: str, index: int) -> str:
 
 def _waiting(name: str | None) -> bool:
 	return bool(name) and frappe.db.exists("Flow Session", {"name": name, "owner": frappe.session.user})
+
+
+def _read_afresh() -> None:
+	"""An ask that waited for the lock reads the database as it was when its request began, before
+	the first ask saved the session: it found none and opened a second, which took as long again.
+	Ending the transaction makes its next read current. The ask has written nothing yet, and a
+	locking read is no way round it: MariaDB refuses one on a row changed since the first read."""
+	if frappe.flags.in_test:
+		return  # a test's transaction is the test's to end
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit - read-only so far, see above

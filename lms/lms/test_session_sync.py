@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
+import time
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -111,3 +112,98 @@ class TestSessionSync(BaseTestUtils):
 		frappe.cache.delete_value(openings._key("enrollment-x", "lesson-x"))
 		self.assertEqual((first, second), ("opened-session", "opened-session"))
 		open_session.assert_called_once()
+
+	# Guards a second session per Start: one pressed while the page's ask still opened the session
+	# found nothing waiting and opened another.
+	def test_start_waits_for_a_session_still_being_opened(self):
+		import threading
+
+		opening, taken = threading.Event(), []
+		site, user = frappe.local.site, frappe.session.user
+		opened = MagicMock()
+		opened.name = "opened-session"
+
+		def open_session():
+			opening.set()
+			time.sleep(0.5)
+			return opened
+
+		def ask():
+			frappe.init(site)
+			frappe.connect()
+			frappe.set_user(user)
+			try:
+				openings.prepared("enrollment-x", "lesson-slow", open_session)
+			finally:
+				frappe.destroy()
+
+		# Patched once for both threads: nothing waits until the page's ask has opened the session.
+		with patch.object(openings, "_waiting", side_effect=lambda name: name == "opened-session"):
+			page = threading.Thread(target=ask)
+			page.start()
+			opening.wait(5)
+			taken.append(openings.take("enrollment-x", "lesson-slow", "agent", "Title", lambda: "BRIEF"))
+			page.join()
+		self.assertEqual(taken, ["opened-session"])
+
+	# Guards Start failing outright when the page's ask is still opening the session after the wait.
+	def test_start_goes_on_when_the_wait_runs_out(self):
+		lock = MagicMock()
+		lock.acquire.return_value = False
+		with (
+			patch.object(openings, "_opening", return_value=lock),
+			patch.object(frappe.cache, "get_value", return_value=None),
+			patch.object(openings, "_unused_session", return_value=None),
+		):
+			self.assertIsNone(openings.take("enrollment-x", "lesson-x", "agent", "Title", lambda: "BRIEF"))
+		lock.release.assert_not_called()
+
+	# Guards a slow lesson start: the key was random, so every lesson searched the material again.
+	def test_the_passages_for_a_plan_are_searched_once(self):
+		course = frappe._dict(name="course-x", knowledge_base="kb-x", source_files="[]", source_urls="[]")
+		key_ideas = [{"idea": 0, "heading": "Deadline", "body": "Three months."}]
+		hit = [{"source": "Policy", "content": "Within three months."}]
+		with (
+			patch.object(conversation.material, "has_material", return_value=True),
+			patch("lms.lms.ai.tools._search", return_value=hit) as search,
+		):
+			first = conversation._idea_passages(course, key_ideas)
+			second = conversation._idea_passages(course, key_ideas)
+		frappe.cache.delete_value(conversation._passages_key(course, key_ideas))
+		self.assertEqual(first, second)
+		self.assertEqual(first, {0: ["[Policy] Within three months."]})
+		search.assert_called_once()
+
+	# Guards a second session per lesson: an ask that waited while another opened the session read
+	# the database as it was before, saw no session, and opened its own.
+	def test_a_session_saved_after_this_request_began_is_seen(self):
+		import threading
+
+		site, user, name = frappe.local.site, frappe.session.user, "saved-by-the-first-ask"
+
+		def elsewhere(query: str):
+			def run():
+				frappe.init(site)
+				frappe.connect()
+				try:
+					frappe.db.sql(query, (name, user))
+					frappe.db.commit()  # nosemgrep: frappe-manual-commit - another request's save
+				finally:
+					frappe.destroy()
+
+			thread = threading.Thread(target=run)
+			thread.start()
+			thread.join()
+
+		frappe.db.count("Flow Session")  # this request's reads begin here
+		elsewhere("insert into `tabFlow Session` (name, owner) values (%s, %s)")
+		self.addCleanup(elsewhere, "delete from `tabFlow Session` where name = %s and owner = %s")
+		self.assertFalse(openings._waiting(name))
+		# As in a request: there the read ends the transaction, which a test otherwise keeps.
+		frappe.flags.in_test = False
+		try:
+			openings._read_afresh()
+		finally:
+			frappe.flags.in_test = True
+		frappe.db.savepoint("lms_test")  # what the class rolls back to after the test
+		self.assertTrue(openings._waiting(name))

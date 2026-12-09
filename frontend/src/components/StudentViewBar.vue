@@ -116,7 +116,7 @@ const params = () => ({ doctype: props.doctype, name: props.name })
 const enroll = createResource({
 	url: 'lms.lms.student_view.enroll_self',
 	makeParams: params,
-}) as Resource<null>
+}) as Resource<boolean | null>
 
 const reset = createResource({
 	url: 'lms.lms.student_view.reset_own_progress',
@@ -137,7 +137,11 @@ watch(
 			enroll,
 			{},
 			{
-				onSuccess: () => emit('change'),
+				// Someone already enrolled got the page as a learner on its first load. Loading it
+				// again made a lesson with Lumi open twice, and Start then waited for both.
+				onSuccess: (enrolled: boolean | null) => {
+					if (enrolled !== false) emit('change')
+				},
 				onError(error) {
 					mode.value = 'not-enrolled'
 					failed(error)

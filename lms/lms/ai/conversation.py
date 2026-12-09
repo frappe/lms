@@ -1,6 +1,7 @@
 """A learner's conversation with Lumi or a role-play character: opening it with its brief, sending
 their replies, holding each turn to one question, and reading the transcript back."""
 
+import hashlib
 import json
 import re
 import time
@@ -81,8 +82,7 @@ def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
 	search made the learner wait, so it is found once per plan, before the lesson, and kept."""
 	if not material.has_material(course.name):
 		return {}
-	headings = "|".join(idea["heading"] or "" for idea in key_ideas)
-	key = f"lms:idea-passages:{course.name}:{course.modified}:{frappe.generate_hash(headings, 10)}"
+	key = _passages_key(course, key_ideas)
 	found = frappe.cache.get_value(key)
 	if found is None:
 		from lms.lms.ai.tools import _search
@@ -93,6 +93,15 @@ def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
 			found[idea["idea"]] = [f"[{hit['source']}] {hit['content'][:PASSAGE_CHARS]}" for hit in hits]
 		frappe.cache.set_value(key, found, expires_in_sec=7 * 24 * 60 * 60)
 	return found
+
+
+def _passages_key(course, key_ideas: list[dict]) -> str:
+	"""One key for the same ideas over the same material, so only the first lesson searches.
+	It was built with `frappe.generate_hash`, which is random: every lesson searched again."""
+	ideas = "|".join(f"{idea.get('heading') or ''}:{idea.get('body') or ''}" for idea in key_ideas)
+	sources = f"{course.knowledge_base}|{course.get('source_files')}|{course.get('source_urls')}"
+	digest = hashlib.sha256(f"{sources}|{ideas}".encode()).hexdigest()[:16]
+	return f"lms:idea-passages:{course.name}:{digest}"
 
 
 def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
