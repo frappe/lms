@@ -337,6 +337,22 @@ class TestLMSCertificate(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate, "evaluator"), self.evaluator_b)
 		self.assertEqual(frappe.get_meta("LMS Certificate").get_field("evaluator").options, "User")
 
+	def test_a_retake_pass_issues_after_an_earlier_fail(self):
+		"""The latest Pass counts, whatever other evaluations the learner has."""
+		request = self._request(self.member_b, self.batch_a, self.evaluator_a)
+		frappe.set_user(self.evaluator_a)
+		failed = grade_evaluation(request.name, "Fail", 1)
+		frappe.set_user("Administrator")
+		retake = frappe.copy_doc(frappe.get_doc("LMS Certificate Evaluation", failed))
+		retake.update({"status": "Pass", "rating": 1})
+		# nosemgrep: lms-unjustified-ignore-permissions - seeding a second evaluation, as Desk would
+		retake.insert(ignore_permissions=True)
+
+		frappe.set_user(self.evaluator_a)
+		certificate = self._issue(request)
+
+		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate, "evaluator"), self.evaluator_a)
+
 	def test_the_patch_names_who_passed_the_learner_on_old_certificates(self):
 		self._passed(self.member_a, self.batch_a, self.evaluator_a)
 		frappe.db.set_value("LMS Certificate", self.certificate_a.name, "evaluator", self.evaluator_b)

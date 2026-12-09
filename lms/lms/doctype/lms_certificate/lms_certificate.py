@@ -304,8 +304,14 @@ def issue_certificate(
 			_("You are not the assigned evaluator for this course and batch."), frappe.PermissionError
 		)
 	key = {"member": member, "course": course, "batch_name": batch or ("is", "not set")}
-	evaluation = frappe.db.get_value("LMS Certificate Evaluation", key, ["status", "evaluator"], as_dict=True)
-	if not evaluation or evaluation.status != "Pass":
+	evaluation = frappe.db.get_value(
+		"LMS Certificate Evaluation",
+		{**key, "status": "Pass"},
+		["name", "evaluator"],
+		as_dict=True,
+		order_by="creation desc",
+	)
+	if not evaluation:
 		frappe.throw(_("Issue a certificate once the evaluation has passed."))
 
 	frappe.db.get_value("User", member, "name", for_update=True)
