@@ -681,7 +681,7 @@ class TestLMSLiveClass(BaseTestUtils):
 
 		def participants(service, uuid):
 			if uuid == "refused":
-				frappe.throw("Meeting has not ended")
+				frappe.throw(_("Meeting has not ended"))
 			joined = f"{yesterday} 10:00:00"
 			return [{"user_email": learner.email, "join_time": joined, "leave_time": joined, "duration": 600}]
 

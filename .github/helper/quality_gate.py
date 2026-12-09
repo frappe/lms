@@ -56,7 +56,7 @@ def complexity_violations(files: list[Path]) -> Counter:
 			"--output-format",
 			"json",
 			"--exit-zero",
-			*map(str, files),
+			*[str(file) for file in files],
 		],
 		capture_output=True,
 		text=True,

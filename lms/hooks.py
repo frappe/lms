@@ -197,6 +197,7 @@ has_permission = {
 # ---------------
 # Override standard doctype classes
 
+# nosemgrep: override-doctype-class - each extends the frappe class: Web Template adds LMS widgets to its context, Discussion Topic keeps its reference fixed, Discussion Reply sanitises its HTML
 override_doctype_class = {
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
 	"Discussion Topic": "lms.lms.discussion.LMSDiscussionTopic",

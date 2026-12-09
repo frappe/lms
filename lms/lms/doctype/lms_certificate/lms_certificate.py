@@ -464,7 +464,7 @@ def get_certification_categories() -> list[CertificationCategory]:
 		.distinct()
 		.where(Certificate.published == 1)
 	).run(pluck=True)
-	return [{"label": title, "value": title} for title in sorted(filter(None, titles))]
+	return [{"label": title, "value": title} for title in sorted(title for title in titles if title)]
 
 
 def has_permission(doc, ptype="read", user=None):
