@@ -529,9 +529,8 @@ def get_batch_members(batch: str) -> list[str]:
 
 @frappe.whitelist(methods=["POST"])
 def delete_batch(batch: str) -> None:
-	"""Delete a batch with its enrollments and classes, for its instructors."""
-	if not can_instruct_batch(batch):
+	"""Delete a batch with its enrollments and classes, for its owner or a Moderator."""
+	if not owns("LMS Batch", batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
 	require_existing("LMS Batch", batch)
-	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
-	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
+	frappe.delete_doc("LMS Batch", batch)

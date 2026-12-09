@@ -743,6 +743,19 @@ class TestBatchDeletion(EmptyOrUnknownNameMixin, DeletionTestBase):
 		frappe.set_user(self.instructor.name)
 		self.assert_refuses_blank_and_unknown_names(delete_batch, "LMS Batch", self.batch.name)
 
+	def test_an_editor_who_does_not_own_the_batch_cannot_delete(self):
+		editor = self._create_user(
+			f"batch-editor-{frappe.generate_hash(length=8)}@example.com", "Ed", "Itor", ["Batch Evaluator"]
+		)
+		self.batch.append("instructors", {"instructor": editor.name})
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+		self.batch.save(ignore_permissions=True)
+		frappe.set_user(editor.name)
+
+		with self.assertRaises(frappe.PermissionError):
+			delete_batch(self.batch.name)
+		self.assertTrue(frappe.db.exists("LMS Batch", self.batch.name))
+
 
 class TestBlankNamesOnCourseContent(EmptyOrUnknownNameMixin, DeletionTestBase):
 	def setUp(self):
