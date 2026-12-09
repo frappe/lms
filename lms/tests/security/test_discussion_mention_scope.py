@@ -6,6 +6,7 @@ or batch and accept mentions, up to a fixed number per reply."""
 from unittest.mock import patch
 
 import frappe
+from frappe.email.doctype.email_account.email_account import EmailAccount
 
 from lms.lms import discussion
 from lms.lms.people import GRADER, LIVE_CLASS_CONDUCTOR, add_missing_rows
@@ -112,7 +113,12 @@ class TestDiscussionMentionScope(BaseTestUtils):
 			reply = discussion.post_reply(self.topic, mention(self.peer.name) + mention(self.outsider.name))
 		finally:
 			frappe.set_user("Administrator")
-		with patch.dict(frappe.conf, {"mail_login": None}), patch("frappe.sendmail") as sendmail:
+		# Frappe mails a Notification Log only when an outgoing account exists; a fresh site has none.
+		with (
+			patch.dict(frappe.conf, {"mail_login": None}),
+			patch.object(EmailAccount, "find_outgoing", return_value=frappe._dict(name="Outgoing")),
+			patch("frappe.sendmail") as sendmail,
+		):
 			discussion.notify_participants(reply)
 
 		self.assertEqual([call.kwargs["recipients"] for call in sendmail.call_args_list], [self.peer.email])
