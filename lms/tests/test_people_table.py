@@ -3,6 +3,8 @@
 """People is the one structure Desk and the LMS edit, and the only record of who grades.
 The hidden instructors field follows it."""
 
+from unittest.mock import patch
+
 import frappe
 
 from lms.lms.people import EDITOR, GRADER, get_active_graders
@@ -86,13 +88,33 @@ class TestPeopleTable(BaseTestUtils):
 		self.set_people(self.course, people)
 		self.assertEqual(get_active_graders(self.course.name), [moderator.name])
 
+	def test_the_patch_makes_a_course_evaluator_a_grader_only_of_a_paid_certificate(self):
+		free = self._create_course(f"People Table Free {self.suffix}", instructor=self.editor.name).name
+		rows = [(self.course.name, self.first.name, 1), (free, self.second.name, 0)]
+		real_sql = frappe.db.sql
+
+		def sql(query, *args, **kwargs):
+			return rows if "from `tabLMS Course`" in query else real_sql(query, *args, **kwargs)
+
+		with (
+			patch.object(
+				frappe.db, "has_column", side_effect=lambda doctype, _column: doctype == "LMS Course"
+			),
+			patch.object(frappe.db, "sql", side_effect=sql),
+		):
+			move_evaluator_fields_to_people.execute()
+
+		self.assertIn(self.first.name, get_active_graders(self.course.name))
+		self.assertEqual(get_active_graders(free), [])
+
 	def test_the_patch_turns_old_evaluator_values_into_grader_rows(self):
 		if not frappe.db.has_column("LMS Course", "evaluator"):
 			self.skipTest("a site created after the fields were removed has no old column")
 		self.set_people(self.course, [(self.editor.name, EDITOR), (self.first.name, GRADER)])
 		self.set_people(self.batch, [(self.editor.name, EDITOR)])
 		frappe.db.sql(
-			"update `tabLMS Course` set evaluator = %s where name = %s", (self.second.name, self.course.name)
+			"update `tabLMS Course` set evaluator = %s, paid_certificate = 1 where name = %s",
+			(self.second.name, self.course.name),
 		)
 		frappe.db.sql(
 			"update `tabBatch Course` set evaluator = %s where parent = %s",
