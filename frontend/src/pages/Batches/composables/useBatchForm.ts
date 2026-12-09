@@ -15,6 +15,7 @@ import { missingBatchFields } from '@/utils/batchForm'
 import { useRequiredRings, type RecordForm } from '@/composables/useRecordForm'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { changedFields } from '@/utils/formSave'
 import { editorsOf } from '@/utils/people'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import type { BatchAssessment } from '@/pages/Batches/components/overview/assessmentTypes'
@@ -30,7 +31,7 @@ const CHECKBOXES = [
 	'enable_country_prices',
 ] as const
 
-// Child tables other forms own: a whole-doc save must not overwrite them.
+// Child tables other forms own: this form never saves them.
 const UNSAVED_KEYS = [
 	'modified',
 	'courses',
@@ -155,10 +156,11 @@ export function useBatchForm(
 		return isDirty.value ? updateBatch() : true
 	}
 
+	// Only what was changed in the form: its copy is older than a publish from the header.
 	function payload(): Record<string, unknown> {
-		const fields: Record<string, unknown> = { ...toRaw(doc.value) }
-		for (const key of UNSAVED_KEYS) delete fields[key]
-		return fields
+		const original = (resource.value as { originalDoc?: object | null })
+			.originalDoc
+		return changedFields(toRaw(doc.value), original, UNSAVED_KEYS)
 	}
 
 	async function updateBatch(): Promise<boolean> {
