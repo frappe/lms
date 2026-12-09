@@ -108,13 +108,14 @@ class TestRoleGrants(IntegrationTestCase):
 		self.assertEqual(set_member_roles(LEARNER, [Role.MODERATOR]), [Role.MODERATOR])
 		set_member_roles(LEARNER, [Role.STUDENT])
 
-	def test_removing_an_evaluator_with_history_keeps_the_record(self):
-		"""A course still names them, so the record stays; only the role goes."""
+	def test_removing_an_evaluator_keeps_their_schedule(self):
+		"""A certificate may still name them, so only the role goes."""
+		if not frappe.db.exists("Course Evaluator", LEARNER):
+			frappe.get_doc({"doctype": "Course Evaluator", "evaluator": LEARNER}).insert()
 		frappe.set_user(MODERATOR)
 		set_member_roles(LEARNER, [Role.STUDENT, Role.EVALUATOR])
 		self.assertTrue(Member(LEARNER).is_evaluator)
-		with patch("frappe.delete_doc", side_effect=frappe.LinkExistsError):
-			set_member_roles(LEARNER, [Role.STUDENT])
+		set_member_roles(LEARNER, [Role.STUDENT])
 		self.assertFalse(Member(LEARNER).is_evaluator)
 		self.assertTrue(frappe.db.exists("Course Evaluator", LEARNER))
 

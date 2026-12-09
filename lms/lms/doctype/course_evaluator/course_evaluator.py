@@ -44,12 +44,7 @@ class CourseEvaluator(Document):
 		self.validate_time_slots()
 		self.validate_unavailability()
 
-	def on_update(self):
-		"""Being a Course Evaluator is holding the Batch Evaluator role."""
-		Member(self.evaluator).grant(Role.EVALUATOR)
-
 	def on_trash(self):
-		Member(self.evaluator).revoke(Role.EVALUATOR)
 		forget_evaluator(self.evaluator)
 
 	def validate_unavailability(self):
@@ -363,11 +358,7 @@ def get_evaluator_details(evaluator: str) -> dict:
 	# client-side, so it stops nobody calling the endpoint directly.
 	evaluator = enforce_evaluator_access(evaluator)
 
-	# Reading must not write. Saving a Course Evaluator runs
-	# CourseEvaluator.on_update, which *grants* the target the
-	# Batch Evaluator role. This endpoint is reached with whatever user the
-	# profile page is showing. The record is created on the first write instead
-	# (see get_owned_evaluator_doc), where it is a deliberate act.
+	# Reading must not write: the record is created on the first save of hours.
 	if frappe.db.exists("Course Evaluator", {"evaluator": evaluator}):
 		doc = frappe.get_doc("Course Evaluator", evaluator)
 	else:
@@ -426,9 +417,7 @@ def check_evaluator_access(evaluator: str) -> str:
 	if not frappe.db.exists("User", evaluator):
 		frappe.throw(_("Evaluator {0} not found").format(evaluator), frappe.DoesNotExistError)
 
-	# Only a Batch Evaluator can be picked as a course or batch evaluator (that
-	# role and the Course Evaluator record move together), so nobody else has
-	# availability to keep. A Moderator gives the role from the Roles tab.
+	# Only a Batch Evaluator grades, so nobody else has availability to keep.
 	if "Batch Evaluator" not in frappe.get_roles(evaluator):
 		frappe.throw(
 			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
@@ -443,8 +432,8 @@ def check_evaluator_access(evaluator: str) -> str:
 
 def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 	"""Resolve the caller's own availability for a write; naming anyone else,
-	a Moderator included, is refused. `create` only on add/save, after their
-	arguments are validated: saving a Course Evaluator grants Batch Evaluator."""
+	a Moderator included, is refused. `create` only on save, after its
+	arguments are validated."""
 	evaluator = validate_evaluator_name(evaluator)
 	if evaluator != frappe.session.user:
 		frappe.throw(_("You can only change your own availability."), frappe.PermissionError)

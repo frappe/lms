@@ -13,7 +13,6 @@ from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
 from lms.lms.access.authored import is_site_administrator
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.people import forget_evaluator
 from lms.lms.roles import LMS_ROLES, MODERATOR_ROLES, Member, Role, get_user_by_email
 from lms.lms.utils import get_country_code, get_lms_route, resolve_page_length
 
@@ -367,38 +366,9 @@ def set_member_roles(member: str, roles: list[str]) -> list[str]:
 		frappe.throw(_("You do not have permission to modify this role."), frappe.PermissionError)
 	check_can_manage_member(member)
 
-	held = set(Member(member).lms_roles)
-	if (Role.EVALUATOR in wanted) != (Role.EVALUATOR in held):
-		set_course_evaluator(member, Role.EVALUATOR in wanted)
-	others = [Role(role) for role in LMS_ROLES if role != Role.EVALUATOR]
-	Member(member).grant(*[role for role in others if role in wanted])
-	Member(member).revoke(*[role for role in others if role not in wanted])
+	Member(member).grant(*[role for role in LMS_ROLES if role in wanted])
+	Member(member).revoke(*[role for role in LMS_ROLES if role not in wanted])
 	return Member(member).lms_roles
-
-
-def set_course_evaluator(user: str, enabled: bool) -> None:
-	"""Being an evaluator is having a Course Evaluator record, which grants and revokes the role."""
-	if not enabled:
-		frappe.db.savepoint("remove_evaluator")
-		try:
-			frappe.delete_doc("Course Evaluator", user)
-		except (frappe.DoesNotExistError, frappe.LinkExistsError):
-			# Courses, batches or certificates still name them: keep the record as history.
-			frappe.db.rollback(save_point="remove_evaluator")
-		Member(user).revoke(Role.EVALUATOR)
-		# The rollback undid on_trash's move of the default evaluator fields.
-		forget_evaluator(user)
-		return
-
-	evaluator = frappe.new_doc("Course Evaluator")
-	evaluator.evaluator = user
-	frappe.db.savepoint("save_evaluator")
-	try:
-		evaluator.insert()
-	except frappe.DuplicateEntryError:
-		# The record exists (its name is the evaluator); make sure the role does too.
-		frappe.db.rollback(save_point="save_evaluator")
-		Member(user).grant(Role.EVALUATOR)
 
 
 @frappe.whitelist(methods=["POST"])

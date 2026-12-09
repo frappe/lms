@@ -375,24 +375,23 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 	def _has_course_evaluator(self, user):
 		return frappe.db.exists("Course Evaluator", {"evaluator": user})
 
-	def test_add_evaluator_role_creates_both(self):
-		"""Granting Batch Evaluator creates Has Role AND Course Evaluator."""
-		frappe.set_user("frappe@example.com")
-		set_member_roles(self.test_user.email, ["LMS Student", "Batch Evaluator"])
-		frappe.set_user("Administrator")
-
-		self.assertTrue(self._has_batch_evaluator_role(self.test_user.email))
-		self.assertTrue(self._has_course_evaluator(self.test_user.email))
-
-	def test_remove_evaluator_role_removes_both(self):
-		"""Taking Batch Evaluator away removes Has Role AND Course Evaluator."""
+	def test_revoking_the_role_keeps_the_schedule(self):
+		"""The schedule is history a certificate may link; only the role says who grades."""
+		self._create_evaluator(self.test_user.email)
 		frappe.set_user("frappe@example.com")
 		set_member_roles(self.test_user.email, ["LMS Student", "Batch Evaluator"])
 		set_member_roles(self.test_user.email, ["LMS Student"])
 		frappe.set_user("Administrator")
 
 		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
-		self.assertFalse(self._has_course_evaluator(self.test_user.email))
+		self.assertTrue(self._has_course_evaluator(self.test_user.email))
+
+	def test_saving_a_schedule_grants_no_role(self):
+		frappe.set_user("frappe@example.com")
+		set_member_roles(self.test_user.email, ["LMS Student"])
+		frappe.set_user("Administrator")
+		self._create_evaluator(self.test_user.email)
+		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
 
 	def test_remove_evaluator_role_no_error_when_missing(self):
 		"""Removing role that doesn't exist should not raise an error."""

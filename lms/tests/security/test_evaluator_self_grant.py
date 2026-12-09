@@ -44,9 +44,8 @@ def _ensure_user(email, first_name, roles):
 
 
 class TestEvaluatorSelfGrant(BaseTestUtils):
-	"""Saving a `Course Evaluator` row grants its subject the `Batch Evaluator`
-	role and trashing it revokes the role, so `create` and `delete` here were
-	role assignment handed to two self-service roles."""
+	"""Neither self-service role may create, change or delete another person's
+	`Course Evaluator` row, and no save of one touches roles."""
 
 	USERS = {
 		"course_creator": ("self-grant-cc@example.com", ["Course Creator"]),
@@ -128,13 +127,12 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
 
-	def test_the_role_grant_still_happens_on_a_permitted_insert(self):
-		"""The control the fix cannot move: the mechanism above is real, not a
-		test that passes because nothing grants roles any more."""
+	def test_a_permitted_insert_grants_no_role_either(self):
+		"""The role owns "is an evaluator"; the schedule is plain data."""
 		self._as("moderator")
 		client_insert({"doctype": "Course Evaluator", "evaluator": self.outsider})
 		frappe.set_user("Administrator")
-		self.assertTrue(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
+		self.assertFalse(frappe.db.exists("Has Role", {"parent": self.outsider, "role": "Batch Evaluator"}))
 
 	def test_neither_role_may_write_another_evaluators_row(self):
 		for role_key in SELF_SERVICE_ROLES:
@@ -151,8 +149,6 @@ class TestEvaluatorSelfGrant(BaseTestUtils):
 		self.assertIsNone(frappe.db.get_value("Course Evaluator", self.target_evaluator, "unavailable_from"))
 
 	def test_neither_role_may_delete_another_evaluators_row(self):
-		"""Deleting the row revokes the target's `Batch Evaluator` role via
-		`on_trash`, so `delete` here is denial of standing, not just data loss."""
 		for role_key in SELF_SERVICE_ROLES:
 			with self.subTest(role=role_key):
 				self._as(role_key)

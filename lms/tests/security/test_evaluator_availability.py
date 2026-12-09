@@ -120,7 +120,7 @@ class TestEvaluatorAvailability(BaseTestUtils):
 
 	def _reset_target(self, evaluator, drop_role=True):
 		"""A pre-fix run leaves the record (and the granted role) behind. With `drop_role` off,
-		the role that deleting the record strips (`on_trash`) is put back. Runs as the
+		the role is put back. Runs as the
 		test's own user, since a subtest leaves the last caller set."""
 		frappe.session.user = self.original_user
 		if frappe.db.exists("Course Evaluator", evaluator):
