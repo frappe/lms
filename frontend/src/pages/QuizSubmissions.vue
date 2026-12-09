@@ -5,9 +5,10 @@
 		layout="list"
 		:columns="columns"
 		:rows="submissions.data || []"
-		:loading="submissions.list.loading"
-		:list-resource="submissions"
+		:loading="submissions.loading"
+		:total-count="count.data ?? 0"
 		:has-next-page="submissions.hasNextPage"
+		v-model:page-length="limit"
 		:list-options="listOptions"
 		:empty-name="__('Quiz Submissions')"
 		empty-icon="lucide-file-check"
@@ -74,9 +75,10 @@
 </template>
 
 <script setup lang="ts">
-import { Button, createListResource, usePageMeta } from 'frappe-ui'
+import { Button, toast, usePageMeta } from 'frappe-ui'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useCount, useList } from '@/data'
 import { sessionStore } from '@/stores/session'
 import Link from '@/components/Controls/Link.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
@@ -121,6 +123,7 @@ onMounted(() => {
 		return
 	}
 	submissions.reload()
+	count.reload()
 })
 
 function setFiltersFromRoute(): void {
@@ -130,7 +133,39 @@ function setFiltersFromRoute(): void {
 	})
 }
 
-const submissions = createListResource<LMSQuizSubmission>({
+const activeFilters = computed(() => {
+	const active: Record<string, string> = {}
+	filterFields.forEach((field) => {
+		if (!filters.value[field]) return
+		// The member picker holds a username, never the user ID.
+		active[field === 'member' ? 'member.username' : field] =
+			filters.value[field]
+	})
+	return active
+})
+const start = ref(0)
+const limit = ref(24)
+
+// A new filter or page size starts from the first page, in the same fetch.
+watch([activeFilters, limit], () => (start.value = 0), { flush: 'sync' })
+
+// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
+// upgrade once frappe-ui's useList takes MaybeRef start and limit.
+// A Pick, not the interface: ListPage's rows need an index signature.
+type SubmissionRow = Pick<
+	LMSQuizSubmission,
+	| 'name'
+	| 'quiz'
+	| 'quiz_title'
+	| 'member_name'
+	| 'score'
+	| 'score_out_of'
+	| 'percentage'
+	| 'course'
+	| 'creation'
+>
+
+const submissions = useList<SubmissionRow>({
 	doctype: 'LMS Quiz Submission',
 	fields: [
 		'name',
@@ -144,10 +179,11 @@ const submissions = createListResource<LMSQuizSubmission>({
 		'creation',
 	],
 	orderBy: 'creation desc',
-	pageLength: 24,
-	filters: activeFilters(),
-	auto: false,
-	transform(data: LMSQuizSubmission[]) {
+	filters: activeFilters,
+	start: start as unknown as number,
+	limit: limit as unknown as number,
+	immediate: false,
+	transform(data: SubmissionRow[]) {
 		return data.map((row) => ({
 			...row,
 			creation: dayjs(row.creation).format('DD MMM YYYY'),
@@ -155,15 +191,17 @@ const submissions = createListResource<LMSQuizSubmission>({
 	},
 })
 
-function activeFilters(): Record<string, string> {
-	const active: Record<string, string> = {}
-	filterFields.forEach((field) => {
-		if (!filters.value[field]) return
-		// The member picker holds a username, never the user ID.
-		active[field === 'member' ? 'member.username' : field] =
-			filters.value[field]
-	})
-	return active
+const count = useCount('LMS Quiz Submission', activeFilters, {
+	immediate: false,
+	onError: (error) =>
+		toast.error(error.message || __('Could not count the list')),
+})
+
+// Past the first page, going back to it refetches by itself.
+function reloadSubmissions() {
+	if (start.value) start.value = 0
+	else submissions.reload()
+	count.reload()
 }
 
 watch(
@@ -175,9 +213,6 @@ watch(
 			else delete query[field]
 		})
 		router.push({ query })
-
-		submissions.update({ filters: activeFilters(), start: 0 })
-		submissions.reload()
 	},
 	{ deep: true }
 )
@@ -185,9 +220,7 @@ watch(
 const { deleting, run: deleteSubmissions } = useBulkDeleteAction(
 	'LMS Quiz Submission',
 	{
-		onDeleted: () => {
-			submissions.reload()
-		},
+		onDeleted: reloadSubmissions,
 		success: () => __('Submissions deleted successfully'),
 		partial: ({ failed, total, error }) =>
 			__('{0} of {1} submissions could not be deleted: {2}').format(

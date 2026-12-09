@@ -18,6 +18,7 @@ import type { BadgeProps } from 'frappe-ui'
 import { computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
+import { can } from '@/data'
 import type { ListRow, SessionUser, SubmissionsConfig } from '@/types'
 import { serverTime } from '@/utils/dayjs'
 
@@ -31,9 +32,8 @@ onMounted(() => {
 	}
 })
 
-// Course Creators (is_instructor) can read LMS Assignment Submission but not
-// delete it, and DocPerm is the only gate.
-const canDelete = computed<boolean>(() => Boolean(user.data?.is_moderator))
+// Course Creators can read LMS Assignment Submission but not delete it.
+const canDelete = computed(() => can('LMS Assignment Submission', 'delete'))
 
 const statusTheme = (status: string): BadgeProps['theme'] => {
 	if (status === 'Pass') return 'green'

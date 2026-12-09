@@ -38,6 +38,13 @@ vi.mock('@/components/Submissions/SubmissionsPage.vue', () => ({
 	}),
 }))
 
+// DocPerm grants delete on LMS Assignment Submission to Moderator only.
+const roles = { delete: false }
+vi.mock('@/data', () => ({
+	can: (_doctype: string, action: string) =>
+		action === 'delete' && roles.delete,
+}))
+
 vi.mock('frappe-ui', () => ({
 	Badge: defineComponent({
 		props: ['theme'],
@@ -71,6 +78,7 @@ const mountPage = async (userData: {
 	is_instructor?: boolean
 	is_moderator?: boolean
 }) => {
+	roles.delete = Boolean(userData.is_moderator)
 	const router = makeRouter()
 	await router.push('/assignments/submissions')
 	await router.isReady()
