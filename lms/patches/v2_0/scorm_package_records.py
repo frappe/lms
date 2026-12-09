@@ -228,7 +228,9 @@ def finish(record: frappe._dict) -> None:
 			return
 	if record.package_file:
 		package_file = record.package_file
-		sha256 = storage.hash_file(frappe.get_doc("File", package_file).get_full_path())[0]
+		# A remote storage driver has no full path; local_copy reads it through the driver.
+		with storage.local_copy(package_file) as path:
+			sha256 = storage.hash_file(path)[0]
 	else:
 		package_file, sha256 = repack(record)
 	expanded_bytes, file_count = storage.get_folder_stats(record.name)

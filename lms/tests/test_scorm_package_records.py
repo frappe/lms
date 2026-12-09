@@ -146,6 +146,24 @@ class TestScormPackageRecords(BaseTestUtils):
 			self.assertEqual(archive.read("media.bin"), body)
 		self.assertEqual(frappe.db.count("File", {"file_url": file.file_url}), 1)
 
+	def test_a_moved_folders_zip_is_hashed_through_its_storage_driver(self):
+		"""A File on a remote driver has no full path, so the hash must not ask for one."""
+		self._folder("Remote", {"index.html": "x"})
+		zip_file = self._zip_file()
+		content = zip_file.get_content()
+		chapter = self._chapter("Remote", "Remote", zip_file=zip_file.name)
+
+		with (
+			patch.object(storage, "get_disk_path", return_value=None),
+			patch.object(storage, "open_stored_bytes", side_effect=lambda file: io.BytesIO(content)) as read,
+		):
+			patch_module.execute()
+
+		read.assert_called_once()
+		package = self._package_of(chapter)
+		self.assertEqual(package.status, "Ready")
+		self.assertEqual(package.sha256, hashlib.sha256(content).hexdigest())
+
 	def test_a_chapter_pointing_into_another_courses_folder_is_logged_for_a_re_upload(self):
 		chapter = self._chapter("Borrowed", "Borrowed")
 		borrowed = "/scorm/other-course/Borrowed"
