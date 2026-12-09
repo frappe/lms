@@ -91,11 +91,28 @@ class TestLearnerDeskAccess(IntegrationTestCase):
 		self.assertFalse(can_read("LMS Source", source.name))
 		self.assertEqual(get_readable_list("LMS Source", pluck="name"), [])
 
+	def test_a_learner_changes_no_one_elses_desk(self):
+		frappe.set_user(LEARNER)
+		for doctype in ("Desktop Icon", "Workspace Sidebar"):
+			with self.subTest(doctype=doctype):
+				self.assertFalse(frappe.has_permission(doctype, "delete", frappe.new_doc(doctype)))
+
+	def test_a_learner_joins_no_doctype_room(self):
+		"""A doctype room's list_update names whoever saved each row by user ID."""
+		from lms.lms.discussion import can_join_room
+
+		frappe.set_user(LEARNER)
+		with self.assertRaises(frappe.PermissionError):
+			can_join_room("Event", "")
+		frappe.set_user(MODERATOR)
+		self.assertTrue(can_join_room("Event", ""))
+
 	def test_staff_keep_what_desk_user_gives(self):
 		frappe.set_user(MODERATOR)
 		self.assertIn(LEARNER, frappe.get_list("User", pluck="name", limit=0))
 		event = self.new_event().insert()
 		self.assertTrue(frappe.has_permission("Event", "email", event))
+		self.assertTrue(frappe.has_permission("Desktop Icon", "delete", frappe.new_doc("Desktop Icon")))
 
 
 class TestStaffUserSearch(BaseTestUtils):
