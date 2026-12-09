@@ -2011,6 +2011,7 @@ const beginAttempt = () => {
 // rather than data: URIs.
 const storedViolationLog = createResource<StoredViolationRow[]>({
 	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_violation_logs',
+	method: 'GET',
 	makeParams() {
 		return { submission: quizSubmission.data?.submission }
 	},
