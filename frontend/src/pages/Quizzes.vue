@@ -5,9 +5,10 @@
 		:columns="quizColumns"
 		:rows="quizzes.data || []"
 		:list-options="listOptions"
-		:list-resource="quizzes"
-		:loading="quizzes.list.loading"
+		:loading="quizzes.loading"
+		:total-count="count.data ?? 0"
 		:has-next-page="quizzes.hasNextPage"
+		v-model:page-length="limit"
 		v-model:search="search"
 		:empty-name="__('Quizzes')"
 		empty-icon="lucide-circle-help"
@@ -17,7 +18,7 @@
 	>
 		<template #name="{ totalCount }">
 			<SkeletonText
-				v-if="quizzes.list.loading && !quizzes.data"
+				v-if="quizzes.loading && !quizzes.data"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
@@ -90,13 +91,15 @@
 	</ListPage>
 </template>
 <script setup>
-import { Button, Checkbox, createListResource, usePageMeta } from 'frappe-ui'
+import { Button, Checkbox, toast, usePageMeta } from 'frappe-ui'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useRouter } from 'vue-router'
 import { computed, inject, onMounted, ref, watch } from 'vue'
+import { refDebounced } from '@vueuse/core'
+import { useCount, useList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -119,7 +122,6 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
-const quizFilters = ref({})
 
 onMounted(() => {
 	if (
@@ -128,20 +130,29 @@ onMounted(() => {
 		!user.data?.is_evaluator
 	) {
 		router.push({ name: 'Courses' })
+		return
 	}
-})
-
-watch(search, () => {
-	quizFilters.value['title'] = ['like', `%${search.value}%`]
-	quizzes.update({
-		filters: quizFilters.value,
-	})
 	quizzes.reload()
+	count.reload()
 })
 
-const quizzes = createListResource({
+const filters = refDebounced(
+	computed(() =>
+		search.value ? { title: ['like', `%${search.value}%`] } : {}
+	),
+	300
+)
+const start = ref(0)
+const limit = ref(24)
+
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, limit], () => (start.value = 0), { flush: 'sync' })
+
+// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
+// upgrade once frappe-ui's useList takes MaybeRef start and limit.
+const quizzes = useList({
 	doctype: 'LMS Quiz',
-	filters: quizFilters,
+	filters,
 	fields: [
 		'name',
 		'title',
@@ -151,10 +162,10 @@ const quizzes = createListResource({
 		'max_attempts',
 		'modified',
 	],
-	auto: true,
-	cache: ['quizzes', user.data?.name],
 	orderBy: 'modified desc',
-	pageLength: 24,
+	start,
+	limit,
+	immediate: false,
 	transform(data) {
 		return data.map((quiz) => {
 			return {
@@ -164,6 +175,19 @@ const quizzes = createListResource({
 		})
 	},
 })
+
+const count = useCount('LMS Quiz', filters, {
+	immediate: false,
+	onError: (error) =>
+		toast.error(error.message || __('Could not count the list')),
+})
+
+// Past the first page, going back to it refetches by itself.
+function reloadQuizzes() {
+	if (start.value) start.value = 0
+	else quizzes.reload()
+	count.reload()
+}
 
 const listOptions = computed(() => ({
 	showTooltip: false,
@@ -184,12 +208,7 @@ const {
 	run: deleteQuiz,
 } = useBulkDeleteAction('LMS Quiz', {
 	announcement: () => __('Deleting quizzes…'),
-	onDeleted: () => {
-		// Nothing refetches on its own now that `quizzes.delete` is not what
-		// deletes. `reload()` rather than `list.fetch()`: past the first page the
-		// latter appends the refetch onto the rows it just refetched.
-		quizzes.reload()
-	},
+	onDeleted: reloadQuizzes,
 	success: (deleted) =>
 		deleted === 1
 			? __('Quiz deleted successfully')
