@@ -233,9 +233,12 @@ class TestScormExtractionDirIsUniquePerChapter(BaseTestUtils):
 				'<resource adlcp:scormtype="sco" href="index.html"/></manifest>',
 			)
 		with open(zip_path, "rb") as f:
-			self.package = frappe.get_doc(
-				{"doctype": "File", "file_name": f"spc-k-{hash}.zip", "is_private": 1, "content": f.read()}
-			).insert()
+			self.zip_bytes = f.read()
+		frappe.set_user(self.instructor.name)
+		self.package = frappe.get_doc(
+			{"doctype": "File", "file_name": f"spc-k-{hash}.zip", "is_private": 1, "content": self.zip_bytes}
+		).insert()
+		frappe.set_user("Administrator")
 
 		course_scorm_dir = os.path.join(
 			os.path.realpath(frappe.get_site_path("private", "scorm")), self.course.name
@@ -247,6 +250,21 @@ class TestScormExtractionDirIsUniquePerChapter(BaseTestUtils):
 		chapter = upsert_chapter(title, self.course.name, True, {"name": self.package.name})
 		frappe.set_user("Administrator")
 		return chapter
+
+	def test_a_package_the_author_cannot_read_is_not_extracted(self):
+		others = frappe.get_doc(
+			{"doctype": "File", "file_name": "someone-elses.zip", "is_private": 1, "content": self.zip_bytes}
+		).insert()
+		frappe.set_user(self.instructor.name)
+		with self.assertRaises(frappe.PermissionError):
+			upsert_chapter("Borrowed", self.course.name, True, {"name": others.name})
+
+	def test_a_chapter_is_saved_only_under_its_own_course(self):
+		chapter = self._upsert("Own Course")
+		other = self._create_course(title=f"SCORM Other {chapter.name}", instructor=self.instructor.name)
+		frappe.set_user(self.instructor.name)
+		with self.assertRaises(frappe.CannotChangeConstantError):
+			upsert_chapter("Moved", other.name, True, {"name": self.package.name}, name=chapter.name)
 
 	def test_colliding_titles_get_different_extraction_dirs(self):
 		first = self._upsert("Module/Intro")
@@ -303,10 +321,13 @@ class TestRejectedScormReplacementPreservesWorkingFiles(BaseTestUtils):
 		with zipfile.ZipFile(zip_path, "w") as zf:
 			for entry_name, content in entries:
 				zf.writestr(entry_name, content)
+		frappe.set_user(self.instructor.name)
 		with open(zip_path, "rb") as f:
-			return frappe.get_doc(
+			package = frappe.get_doc(
 				{"doctype": "File", "file_name": file_name, "is_private": 1, "content": f.read()}
 			).insert()
+		frappe.set_user("Administrator")
+		return package
 
 	def test_a_rejected_replacement_leaves_the_working_package_intact(self):
 		good_package = self._upload(

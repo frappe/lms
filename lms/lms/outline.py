@@ -204,7 +204,7 @@ def upsert_chapter(
 	values = frappe._dict({"title": title, "course": course, "is_scorm_package": is_scorm_package})
 
 	if name:
-		chapter = frappe.get_doc("Course Chapter", name)
+		chapter = get_editable_chapter(name, course)
 	elif is_scorm_package:
 		# extract_package keys the extraction dir off this chapter's own docname
 		# (not its title, so two titles can't collide), which a fresh chapter needs
@@ -235,6 +235,15 @@ def upsert_chapter(
 	return chapter
 
 
+def get_editable_chapter(name: str, course: str) -> Document:
+	"""Chapter `name` of `course`, checked before the SCORM extraction, whose files outlive a rollback."""
+	chapter = frappe.get_doc("Course Chapter", name)
+	if chapter.course != course:
+		frappe.throw(_("A chapter cannot move to another course."), frappe.CannotChangeConstantError)
+	chapter.check_permission("write")
+	return chapter
+
+
 def get_scorm_values(course: str, chapter: str, name: str | None, scorm_package: dict | None) -> dict:
 	"""The chapter's SCORM fields after extracting the posted package, or its stored ones on a rename."""
 	scorm_package = frappe._dict(scorm_package or {})
@@ -256,6 +265,9 @@ def get_scorm_values(course: str, chapter: str, name: str | None, scorm_package:
 		# LinkValidationError. The chapter stays playable off scorm_package_path.
 		return {**stored, "scorm_package": None}
 
+	if scorm_package.name != (name and frappe.db.get_value("Course Chapter", name, "scorm_package")):
+		# Learners get the extracted files, so a new package must be a File the author may read.
+		frappe.get_doc("File", scorm_package.name).check_permission("read")
 	extract_path = extract_package(course, chapter, scorm_package)
 	return {
 		"scorm_package": scorm_package.name,
