@@ -1,18 +1,27 @@
-# Copyright (c) 2026, Frappe and Contributors
-# See license.txt
-
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.utils import add_days, nowdate
+import frappe.client
+from frappe.tests import UnitTestCase
+from frappe.utils import add_days, getdate, nowdate, to_timedelta
 
-from lms.lms.doctype.evaluator_schedule.evaluator_schedule import get_evaluator_details, get_schedule
+from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
+	get_evaluator_details,
+	get_schedule,
+	group_slots_by_display_date,
+	save_evaluator_availability,
+)
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	cancel_evaluation,
 	mark_past_evals_awaiting_result,
 	request_evaluation,
 	schedule_meeting,
+)
+from lms.lms.evaluator_calendar import (
+	EVALUATOR_CALENDAR_CACHE,
+	authorize_evaluator_calendar,
+	google_calendar_callback,
 )
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -251,3 +260,219 @@ class TestBookingGuards(BaseTestUtils):
 		frappe.set_user(self.evaluator)
 		grade_evaluation(request, "Fail", rating=2)
 		self.assertEqual(frappe.db.get_value("LMS Certificate Request", request, "status"), "Completed")
+
+
+class TestEvaluationScope(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.grader = cls._user("Grader", "LMS Evaluator")
+		cls.other_grader = cls._user("Other Grader", "LMS Evaluator")
+		cls.member = cls._user("Member")
+		instructor = cls._user("Instructor", "LMS Instructor")
+		cls.course = cls._course_with_lessons(instructor).name
+		cls.other_course = cls._course_with_lessons(instructor).name
+		cls._set_evaluator(cls.course, cls.grader)
+		cls._set_evaluator(cls.other_course, cls.other_grader)
+
+	def evaluation(self, evaluator, **values):
+		return {
+			"doctype": "LMS Certificate Evaluation",
+			"course": self.course,
+			"member": self.member,
+			"evaluator": evaluator,
+			"date": nowdate(),
+			"start_time": "10:00:00",
+			"status": "Pending",
+			**values,
+		}
+
+	def request(self, status="Upcoming", date=None):
+		request = frappe.get_doc(
+			{
+				"doctype": "LMS Certificate Request",
+				"course": self.course,
+				"member": self.member,
+				"evaluator": self.grader,
+				"date": date or nowdate(),
+				"start_time": "10:00:00",
+				"end_time": "11:00:00",
+				"status": status,
+			}
+		)
+		request.flags.ignore_validate = True
+		return request.insert().name
+
+	def test_an_evaluator_reaches_only_the_evaluations_of_courses_they_grade(self):
+		"""D2-5: any Batch Evaluator graded any learner on any course."""
+		evaluation = frappe.get_doc(self.evaluation(self.grader)).insert().name
+		frappe.set_user(self.other_grader)
+		for attempt in (
+			lambda: frappe.client.set_value("LMS Certificate Evaluation", evaluation, "summary", "x"),
+			lambda: frappe.client.insert(self.evaluation(self.other_grader, start_time="12:00:00")),
+			lambda: frappe.delete_doc("LMS Certificate Evaluation", evaluation),
+		):
+			with self.assertRaises(frappe.PermissionError):
+				attempt()
+		self.assertEqual(frappe.get_list("LMS Certificate Evaluation", {"name": evaluation}), [])
+
+		frappe.set_user(self.grader)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.set_value("LMS Certificate Evaluation", evaluation, "course", self.other_course)
+		frappe.client.set_value("LMS Certificate Evaluation", evaluation, {"status": "Pass", "rating": 0.8})
+
+	def test_only_the_requests_evaluator_grades_an_open_request(self):
+		request = self.request()
+		frappe.set_user(self.other_grader)
+		with self.assertRaises(frappe.PermissionError):
+			grade_evaluation(request, "Pass", rating=4)
+		frappe.set_user(self.grader)
+		first = grade_evaluation(request, "Fail", rating=2)
+		self.assertEqual(grade_evaluation(request, "Pass", rating=4), first)
+		self.assertEqual(frappe.db.get_value("LMS Certificate Evaluation", first, "status"), "Pass")
+		frappe.set_user("Administrator")
+		cancelled = self.request("Cancelled", add_days(nowdate(), -1))
+		frappe.set_user(self.grader)
+		with self.assertRaisesRegex(frappe.ValidationError, "cancelled"):
+			grade_evaluation(cancelled, "Pass", rating=4)
+
+	def test_a_learner_picks_neither_the_evaluator_nor_the_status_of_a_request(self):
+		self._create_enrollment(self.member, self.course)
+		frappe.set_user(self.member)
+		for values in ({"evaluator": self.other_grader}, {"status": "Completed"}):
+			with self.subTest(values=values), self.assertRaises(frappe.PermissionError):
+				frappe.client.insert(
+					{
+						"doctype": "LMS Certificate Request",
+						"course": self.course,
+						"member": self.member,
+						"date": add_days(nowdate(), 20),
+						"start_time": "10:00:00",
+						"end_time": "11:00:00",
+						**values,
+					}
+				)
+
+
+class TestEvaluatorAvailability(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.evaluator = cls._user("Evaluator", "LMS Evaluator")
+		cls.other = cls._user("Other Evaluator", "LMS Evaluator")
+		cls.moderator = cls._user("Moderator", "Moderator")
+		cls.student = cls._user("Student")
+
+	def schedule(self, evaluator):
+		return frappe.get_all("Evaluator Slot", {"parent": evaluator}, ["day", "start_time"], order_by="idx")
+
+	def test_an_evaluator_writes_only_their_own_week_and_never_an_overlap(self):
+		other_week = self.schedule(self.other)
+		frappe.set_user(self.evaluator)
+		with self.assertRaises(frappe.ValidationError):
+			save_evaluator_availability(
+				[
+					{"day": "Friday", "start_time": "09:00", "end_time": "12:00"},
+					{"day": "Friday", "start_time": "11:00", "end_time": "13:00"},
+				]
+			)
+		save_evaluator_availability([{"day": "Monday", "start_time": "09:00", "end_time": "10:00"}])
+		frappe.set_user("Administrator")
+		self.assertEqual(len(self.schedule(self.evaluator)), 1)
+		self.assertEqual(self.schedule(self.other), other_week)
+		frappe.set_user(self.student)
+		with self.assertRaises(frappe.PermissionError):
+			save_evaluator_availability([])
+
+	def test_reading_availability_creates_nothing_and_grants_nothing(self):
+		learner = self._user("Not An Evaluator")
+		frappe.set_user(self.moderator)
+		with self.assertRaises(frappe.PermissionError):
+			get_evaluator_details(learner)
+		self.assertFalse(frappe.db.exists("Evaluator Schedule", learner))
+		self.assertNotIn("LMS Evaluator", frappe.get_roles(learner))
+
+	def test_evaluators_cannot_make_or_change_evaluator_records(self):
+		frappe.set_user(self.evaluator)
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.insert({"doctype": "Evaluator Schedule", "evaluator": self.student})
+		with self.assertRaises(frappe.PermissionError):
+			frappe.client.set_value("Evaluator Schedule", self.other, "unavailable_from", nowdate())
+
+
+class TestEvaluatorCalendarSignIn(BaseTestUtils):
+	"""D2-10: Google's callback must finish only the sign-in the caller started."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.evaluator = cls._user("Calendar Evaluator", "LMS Evaluator")
+		settings = frappe.get_doc("Google Settings")
+		settings.update({"enable": 1, "client_id": "test-client-id", "client_secret": "test-client-secret"})
+		settings.save()
+
+	def setUp(self):
+		super().setUp()
+		frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.evaluator}")
+		frappe.local.response = frappe._dict()
+		self.addCleanup(setattr, frappe.local.flags, "commit", False)
+		uri = patch(
+			"lms.lms.evaluator_calendar.google_callback_uri", return_value="https://lms.test/callback"
+		)
+		uri.start()
+		self.addCleanup(uri.stop)
+
+	def token(self, body):
+		return patch("requests.post", return_value=MagicMock(**{"json.return_value": body}))
+
+	def test_a_code_from_another_sign_in_is_refused_and_the_real_one_finishes(self):
+		frappe.set_user(self.evaluator)
+		authorize_evaluator_calendar()
+		pending = frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.evaluator}")
+		for state in (None, "forged-state"):
+			with self.token({"refresh_token": "attackers"}) as token_request:
+				with self.assertRaises(frappe.PermissionError):
+					google_calendar_callback(code="attackers-code", state=state)
+			token_request.assert_not_called()
+		with self.token({"refresh_token": "fresh"}):
+			google_calendar_callback(code="code", state=pending["state"])
+		calendar = frappe.get_doc("Google Calendar", {"user": self.evaluator})
+		self.assertEqual(calendar.get_password("refresh_token"), "fresh")
+
+
+@patch("lms.lms.utils.get_system_timezone", return_value="Asia/Kolkata")
+class TestSlotGrouping(UnitTestCase):
+	def _slot(self, date, start, end, day):
+		return frappe._dict(
+			{
+				"day": day,
+				"date": getdate(date),
+				"start_time": to_timedelta(start),
+				"end_time": to_timedelta(end),
+			}
+		)
+
+	def test_monday_slots_land_on_sunday_for_us_west(self, _system_timezone):
+		groups = group_slots_by_display_date(
+			[self._slot("2026-08-03", "09:00:00", "10:00:00", "Monday")], "America/Los_Angeles"
+		)
+		self.assertEqual(groups[0]["display_date"], "2026-08-02")
+		self.assertEqual(groups[0]["display_day"], "Sunday")
+		self.assertEqual(groups[0]["display_timezone_label"], "America/Los_Angeles (GMT-7:00)")
+
+		slot = groups[0]["slots"][0]
+		self.assertEqual(slot["display_start_time"], "20:30:00")
+		# Untouched: this is what the booking submits.
+		self.assertEqual(slot["date"], "2026-08-03")
+		self.assertEqual(slot["day"], "Monday")
+
+	def test_end_carries_its_own_display_date_when_it_crosses_midnight(self, _system_timezone):
+		groups = group_slots_by_display_date(
+			[self._slot("2026-08-03", "17:00:00", "19:00:00", "Monday")], "Pacific/Auckland"
+		)
+		self.assertEqual(groups[0]["display_date"], "2026-08-03")
+
+		slot = groups[0]["slots"][0]
+		self.assertEqual(slot["display_start_time"], "23:30:00")
+		self.assertEqual(slot["display_end_time"], "01:30:00")
+		self.assertEqual(slot["display_end_date"], "2026-08-04")
