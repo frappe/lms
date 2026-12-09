@@ -82,6 +82,17 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 		self.assertEqual(len(doc.sha256), 64)
 		self.assertTrue(os.path.isfile(os.path.join(storage.get_package_dir(doc.name), "player/index.html")))
 
+	def test_extraction_computes_only_the_sha256_it_stores(self):
+		"""An MD5 of a gigabyte ZIP that nothing reads would double the hashing time."""
+		content = make_package_zip()
+		doc = self._record(content)
+		with patch.object(storage.hashlib, "new", wraps=hashlib.new) as new:
+			package.process(doc.name)
+		self.assertEqual([call.args[0] for call in new.call_args_list], ["sha256"])
+		self.assertEqual(
+			frappe.db.get_value(package.DOCTYPE, doc.name, "sha256"), hashlib.sha256(content).hexdigest()
+		)
+
 	def test_the_id_comes_from_no_title_or_file_name(self):
 		doc = self._record(make_package_zip())
 		self.assertRegex(doc.name, r"^[0-9a-f]{20}$")

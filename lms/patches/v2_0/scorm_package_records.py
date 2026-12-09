@@ -259,7 +259,7 @@ def repack(record: frappe._dict) -> tuple[str, str]:
 				if not os.path.islink(member):
 					archive.write(member, os.path.relpath(member, root))
 	os.replace(f"{path}.partial", path)
-	sha256, md5 = storage.hash_file(path)
+	sha256, md5 = storage.hash_file(path, ("sha256", "md5"))
 	file = frappe.get_doc(
 		{
 			"doctype": "File",

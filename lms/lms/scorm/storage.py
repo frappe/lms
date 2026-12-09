@@ -102,15 +102,16 @@ def open_stored_bytes(file: Document) -> io.BufferedIOBase:
 	return io.BytesIO(content.encode() if isinstance(content, str) else content)
 
 
-def hash_file(path: str) -> tuple[str, str]:
-	"""SHA-256 for the package and MD5 for File.content_hash, read in chunks."""
-	sha256, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
+def hash_file(path: str, algorithms: tuple[str, ...] = ("sha256",)) -> tuple[str, ...]:
+	"""The hex digests of `algorithms`, read in chunks: SHA-256 for the package, plus MD5
+	for File.content_hash when a File is made."""
+	hashes = [hashlib.new(name, usedforsecurity=False) for name in algorithms]
 	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - a File's own path, a temp copy of it, or the ZIP the patch repacked
 	with open(path, "rb") as file:
 		while chunk := file.read(CHUNK_BYTES):
-			sha256.update(chunk)
-			md5.update(chunk)
-	return sha256.hexdigest(), md5.hexdigest()
+			for digest in hashes:
+				digest.update(chunk)
+	return tuple(digest.hexdigest() for digest in hashes)
 
 
 def open_archive(path: str) -> zipfile.ZipFile:
