@@ -3,7 +3,11 @@ import frappe
 from lms.lms.people import EDITOR, add_missing_rows
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
-from lms.patches.v2_0.grant_instructor_to_batch_evaluators import execute
+from lms.patches.v2_0.grant_instructor_to_batch_evaluators import (
+	CREATED_DOCTYPES,
+	execute,
+	get_batch_workers,
+)
 
 
 class TestGrantInstructorPatch(BaseTestUtils):
@@ -24,6 +28,9 @@ class TestGrantInstructorPatch(BaseTestUtils):
 		quiz = self._create_quiz([], title=f"Grant Quiz {frappe.generate_hash(length=6)}")
 		quiz.db_set("owner", quiz_owner)
 
+		users = [editor, quiz_owner, grader, self_enrolled]
+		with self.assertQueryCount(1 + len(CREATED_DOCTYPES)):
+			self.assertEqual(get_batch_workers(users), {editor, quiz_owner})
 		execute()
 		execute()
 

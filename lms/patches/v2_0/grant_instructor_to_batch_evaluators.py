@@ -20,24 +20,34 @@ def execute():
 	evaluators = frappe.get_all(
 		"Has Role", {"role": Role.EVALUATOR, "parenttype": "User"}, pluck="parent", distinct=True
 	)
-	granted = sorted(user for user in evaluators if not Member(user).is_instructor and runs_batch_work(user))
+	candidates = [user for user in evaluators if not Member(user).is_instructor]
+	granted = sorted(get_batch_workers(candidates))
 	for user in granted:
 		Member(user).grant(Role.INSTRUCTOR)
 	print(f"Gave {Role.INSTRUCTOR} to {len(granted)} evaluators: {', '.join(granted) or 'none'}")
 
 
-def runs_batch_work(user: str) -> bool:
-	return bool(
-		frappe.db.exists(
+def get_batch_workers(users: list[str]) -> set[str]:
+	"""Those of `users` who run a batch or made batch or assessment records: one query a doctype."""
+	if not users:
+		return set()
+	workers = set(
+		frappe.get_all(
 			"LMS Role Assignment",
-			{"parenttype": "LMS Batch", "member": user, "role": ("in", (EDITOR, LIVE_CLASS_CONDUCTOR))},
+			{
+				"parenttype": "LMS Batch",
+				"member": ("in", users),
+				"role": ("in", (EDITOR, LIVE_CLASS_CONDUCTOR)),
+			},
+			pluck="member",
+			distinct=True,
 		)
-		or any(frappe.db.exists(doctype, created_by(doctype, user)) for doctype in CREATED_DOCTYPES)
 	)
-
-
-def created_by(doctype: str, user: str) -> dict:
-	# A self-enrolment is not batch work.
-	if doctype == "LMS Batch Enrollment":
-		return {"owner": user, "member": ("!=", user)}
-	return {"owner": user}
+	for doctype in CREATED_DOCTYPES:
+		table = frappe.qb.DocType(doctype)
+		condition = table.owner.isin(users)
+		if doctype == "LMS Batch Enrollment":
+			# A self-enrolment is not batch work.
+			condition &= table.owner != table.member
+		workers.update(frappe.qb.from_(table).select(table.owner).distinct().where(condition).run(pluck=True))
+	return workers
