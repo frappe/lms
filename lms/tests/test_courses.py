@@ -196,6 +196,16 @@ class TestDeleteCourse(CourseTestCase):
 		)
 
 
+class TestReviews(CourseTestCase):
+	def test_a_rating_must_be_between_one_star_and_five(self):
+		course = self._course_with_lessons(self.instructor)
+		self._create_enrollment(self.student, course.name)
+		for rating in (0, -0.2, 1.5, 5):
+			with self.subTest(rating=rating), self.assertRaises(frappe.ValidationError):
+				self._add_rating(course.name, self.student, rating, "Out of range")
+		self.assertEqual(self._add_rating(course.name, self.student, 0.8, "Good").rating, 0.8)
+
+
 class TestCatalog(CourseTestCase):
 	"""get_courses and get_batches are guest endpoints that take caller-supplied filters."""
 

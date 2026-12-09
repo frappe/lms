@@ -34,6 +34,7 @@ class LMSCourseReview(Document):
 		# A review is plain text: the app shows it as text, and the testimonials web
 		# template prints it into a page.
 		self.review = to_plain_text(self.review)
+		self.validate_rating()
 		self.validate_enrollment()
 		self.validate_if_already_reviewed()
 
@@ -45,6 +46,11 @@ class LMSCourseReview(Document):
 
 	def after_delete(self):
 		update_course_rating(self.course)
+
+	def validate_rating(self):
+		# Stored out of 1, so a raw 5 or a negative would skew the course average.
+		if not 0 < flt(self.rating) <= 1:
+			frappe.throw(_("Pick a rating from 1 to 5 stars."))
 
 	def validate_enrollment(self):
 		enrollment = frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.owner})
