@@ -147,6 +147,13 @@ def has_permission(doc: Document, ptype: str | None = None, user: str | None = N
 	return ptype not in ("write", "delete") or doc.owner == user
 
 
+def add_discussion_indexes() -> None:
+	"""Frappe ships no index on the columns the Discussion permission queries filter on.
+	After migrate, as these are Frappe's doctypes; add_index skips an index that exists."""
+	frappe.db.add_index("Discussion Reply", ["topic"])
+	frappe.db.add_index("Discussion Topic", ["reference_doctype", "reference_docname"])
+
+
 def get_topic_query_conditions(user: str | None = None, **kwargs) -> str:
 	user = user or frappe.session.user
 	if Member(user).is_moderator:

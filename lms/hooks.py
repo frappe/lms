@@ -109,6 +109,7 @@ after_migrate = [
 	# Also on migrate: a site that already has Learning gets the client from an update, and a
 	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
 	"lms.lms.connector.ensure_gateway_client",
+	"lms.lms.discussion.add_discussion_indexes",
 ]
 
 # Desk Notifications
