@@ -576,7 +576,7 @@ def rewrite_check_questions(lesson: str) -> str:
 	return check_questions.rewrite(lesson)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def check_questions_state(session: str) -> dict:
 	_require_session_owner(session)
 	return check_questions.state(session)
