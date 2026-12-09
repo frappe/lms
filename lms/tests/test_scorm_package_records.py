@@ -146,6 +146,18 @@ class TestScormPackageRecords(BaseTestUtils):
 			self.assertEqual(archive.read("media.bin"), body)
 		self.assertEqual(frappe.db.count("File", {"file_url": file.file_url}), 1)
 
+	def test_a_chapter_pointing_into_another_courses_folder_is_logged_for_a_re_upload(self):
+		chapter = self._chapter("Borrowed", "Borrowed")
+		borrowed = "/scorm/other-course/Borrowed"
+		frappe.db.set_value("Course Chapter", chapter, "scorm_package_path", borrowed)
+
+		with patch.object(frappe, "log_error") as log_error:
+			patch_module.execute()
+
+		self.assertEqual(self._package_of(chapter).status, "Missing")
+		logged = [str(call.args) for call in log_error.call_args_list]
+		self.assertTrue(any(chapter in entry and borrowed in entry for entry in logged), logged)
+
 	def test_a_missing_folder_is_extracted_again_from_its_zip(self):
 		chapter = self._chapter("Gone", "Gone", zip_file=self._zip_file().name)
 

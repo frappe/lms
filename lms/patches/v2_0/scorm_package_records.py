@@ -99,6 +99,12 @@ def get_tree_size(root: str) -> int:
 
 def migrate(chapter: frappe._dict) -> None:
 	legacy_path = get_legacy_path(chapter.scorm_package_path, chapter.course)
+	if chapter.scorm_package_path and not legacy_path:
+		frappe.log_error(
+			f"SCORM migration: chapter {chapter.name} needs its package uploaded again",
+			f"Its stored path {chapter.scorm_package_path} is not a folder of its course {chapter.course},"
+			" so its files were not moved.",
+		)
 	record = find_record(legacy_path)
 	if not record:
 		record = create_record(chapter, legacy_path)
