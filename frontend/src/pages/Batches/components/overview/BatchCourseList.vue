@@ -137,7 +137,7 @@ const count = defineModel<number>('count')
 const pickerOpen = ref<boolean>(false)
 
 const courses = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.get_batch_courses',
+	url: 'lms.lms.batch_details.get_batch_courses',
 	method: 'GET',
 	makeParams: () => ({
 		batch: props.batchName,

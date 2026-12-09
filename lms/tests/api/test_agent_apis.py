@@ -10,8 +10,8 @@ import zipfile
 import frappe
 from frappe.utils import add_days, nowdate
 
+from lms.lms.batch_timetable import get_batch_timetable
 from lms.lms.course_import_export import export_course_as_file
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_timetable
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import add_students_to_batch
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.doctype.lms_program.lms_program import get_program_details

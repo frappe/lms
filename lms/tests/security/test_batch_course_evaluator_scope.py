@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.access.assessment import can_access_assessment
-from lms.lms.doctype.lms_batch.lms_batch import get_assessments
+from lms.lms.batch_assessments import get_assessments
 from lms.lms.test_helpers import BaseTestUtils
 
 

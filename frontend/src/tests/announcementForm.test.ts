@@ -66,8 +66,8 @@ vi.mock('@/components/RichTextEditor.vue', () => ({
 // every test importing a non-`lang="ts"` component in this suite hits.
 import AnnouncementForm from '@/pages/Forms/AnnouncementForm.vue'
 
-const BATCH_URL = 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details'
-const EMAIL_URL = 'lms.lms.doctype.lms_batch.lms_batch.send_batch_announcement'
+const BATCH_URL = 'lms.lms.batch_details.get_batch_details'
+const EMAIL_URL = 'lms.lms.batch_announcements.send_batch_announcement'
 
 const Parent = defineComponent({
 	render: () => h('div', ['BATCH', h(RouterView)]),

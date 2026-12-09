@@ -10,6 +10,8 @@
 lms.job.doctype.job_opportunity.job_opportunity.get_job_details
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities
 lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count
+lms.lms.batch_details.get_batch_courses
+lms.lms.batch_details.get_batch_details
 lms.lms.branding.get_branding
 lms.lms.branding.get_pwa_manifest
 lms.lms.catalog.get_batch_categories
@@ -21,8 +23,6 @@ lms.lms.catalog.get_courses
 lms.lms.doctype.course_chapter.course_chapter.get_course_outline
 lms.lms.doctype.course_lesson.course_lesson.get_lesson
 lms.lms.doctype.course_lesson.course_lesson.serve_resource
-lms.lms.doctype.lms_batch.lms_batch.get_batch_courses
-lms.lms.doctype.lms_batch.lms_batch.get_batch_details
 lms.lms.doctype.lms_course.lms_course.get_course_details
 lms.lms.doctype.lms_course.lms_course.get_related_courses
 lms.lms.doctype.lms_course_review.lms_course_review.get_reviews

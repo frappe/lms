@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_courses
+from lms.lms.batch_details import get_batch_courses
 from lms.lms.test_helpers import BaseTestUtils
 
 

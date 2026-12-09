@@ -4,7 +4,7 @@
 import frappe
 from frappe.utils import add_days, nowdate
 
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
+from lms.lms.batch_details import get_batch_details
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.payments import Checkout
 from lms.lms.test_helpers import BaseTestUtils

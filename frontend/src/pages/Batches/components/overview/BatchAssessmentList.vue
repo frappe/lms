@@ -95,7 +95,7 @@ const props = defineProps<{
 const draft = defineModel<BatchAssessment[]>('draft')
 
 const assessments = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.get_assessments',
+	url: 'lms.lms.batch_assessments.get_assessments',
 	method: 'GET',
 	params: { batch: props.batchName },
 	auto: Boolean(props.batchName),
@@ -127,7 +127,7 @@ function removeAssessment(row: BatchAssessment): void {
 		draft.value = draft.value.filter((current) => current.name !== row.name)
 		return
 	}
-	call('lms.lms.doctype.lms_batch.lms_batch.remove_batch_assessments', {
+	call('lms.lms.batch_assessments.remove_batch_assessments', {
 		batch: props.batchName,
 		assessments: [row.name],
 	})

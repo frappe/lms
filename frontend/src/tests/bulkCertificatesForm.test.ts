@@ -83,7 +83,7 @@ vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
 // every test importing a non-`lang="ts"` component in this suite hits.
 import BulkCertificatesForm from '@/pages/Forms/BulkCertificatesForm.vue'
 
-const BATCH_URL = 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details'
+const BATCH_URL = 'lms.lms.batch_details.get_batch_details'
 
 const Parent = defineComponent({
 	render: () => h('div', ['BATCH', h(RouterView)]),

@@ -168,7 +168,7 @@ const props = defineProps({
 })
 
 const batch = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details',
+	url: 'lms.lms.batch_details.get_batch_details',
 	method: 'GET',
 	makeParams: () => ({
 		batch: props.batchName,

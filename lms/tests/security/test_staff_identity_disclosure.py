@@ -9,7 +9,7 @@ import frappe
 import frappe.client
 from frappe.desk.search import search_link
 
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
+from lms.lms.batch_details import get_batch_details
 from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.people import search_users_by_role
 from lms.lms.test_helpers import BaseTestUtils

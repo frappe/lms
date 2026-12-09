@@ -14,6 +14,7 @@ from frappe.tests import UnitTestCase
 from frappe.utils import escape_html, get_system_timezone, getdate, to_timedelta
 
 import lms
+from lms.lms.batch_details import get_batch_details
 from lms.lms.catalog import (
 	get_batch_count,
 	get_batch_type,
@@ -23,7 +24,6 @@ from lms.lms.catalog import (
 	get_courses,
 	get_featured_courses,
 )
-from lms.lms.doctype.lms_batch.lms_batch import get_batch_details
 from lms.lms.doctype.lms_certificate.lms_certificate import get_latest_certificate
 from lms.lms.doctype.lms_course.lms_course import get_course_details
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews, save_review

@@ -1,17 +1,14 @@
 # Copyright (c) 2022, Frappe and contributors
 # For license information, please see license.txt
 
-import hashlib
-from datetime import date, timedelta
+from datetime import date
 from typing import TypedDict
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.rate_limiter import rate_limit
-from frappe.utils import add_days, cint, get_email_address, get_time, getdate, nowdate
+from frappe.utils import cint, get_time, getdate
 from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment import administrable_assessment_names
@@ -25,30 +22,17 @@ from lms.lms.access.batch import (
 	can_use_conferencing_account,
 )
 from lms.lms.access.course import courses_authored_by
+from lms.lms.batch_notifications import send_notification_for_published_batch
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import get_primary_currency, validate_prices
-from lms.lms.roles import Member, get_email_addresses
+from lms.lms.roles import Member
 from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.utils import (
-	answers_as_student,
-	build_batch_details,
-	build_course_details,
-	can_view_batch,
 	delete_discussions,
-	format_timezone,
 	generate_slug,
-	get_assignment_details,
-	get_exercise_details,
-	get_instructors,
-	get_lesson_index,
-	get_lesson_url,
-	get_lms_route,
-	get_quiz_details,
 	guest_access_allowed,
-	guest_access_required,
-	hide_user_emails,
 	require_existing,
 	set_evaluator_by_username,
 	set_instructors_by_username,
@@ -470,82 +454,6 @@ def schedule_live_class(
 	)
 
 
-def send_notification_for_published_batch(batch):
-	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_batches")
-	if not send_notification:
-		return
-
-	if not batch.published:
-		return
-	if batch.notification_sent:
-		return
-
-	if send_notification == "Email":
-		send_email_notification_for_published_batch(batch)
-	else:
-		send_system_notification_for_published_batch(batch)
-
-
-def send_email_notification_for_published_batch(batch):
-	brand_name = frappe.db.get_single_value("Website Settings", "app_name")
-	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
-	subject = _("A new course has been published on {0}").format(brand_name)
-	template = "published_batch_notification"
-	students = frappe.get_all(
-		"User", {"enabled": 1, "name": ("not in", frappe.STANDARD_USERS)}, pluck="email"
-	)
-	instructors = get_instructors("LMS Batch", batch.name)
-
-	args = {
-		"brand_logo": brand_logo,
-		"brand_name": brand_name,
-		"title": batch.title,
-		"short_introduction": batch.description,
-		"start_date": batch.start_date,
-		"end_date": batch.end_date,
-		"start_time": batch.start_time,
-		"medium": batch.medium,
-		"timezone": format_timezone(batch.timezone, batch.start_date),
-		"instructors": instructors,
-		"batch_url": frappe.utils.get_url(get_lms_route(f"batches/{batch.name}")),
-	}
-
-	frappe.sendmail(
-		recipients=list(get_email_addresses(instructor.name for instructor in instructors)),
-		bcc=students,
-		subject=subject,
-		template=template,
-		args=args,
-	)
-	frappe.db.set_value("LMS Batch", batch.name, "notification_sent", 1)
-
-
-def send_system_notification_for_published_batch(batch):
-	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
-	instructors = frappe.get_all(
-		"Course Instructor", {"parent": batch.name, "parenttype": "LMS Batch"}, pluck="instructor"
-	)
-	publisher = instructors[0] if instructors else batch.owner
-	instructor_name = frappe.db.get_value("User", publisher, "full_name")
-	notification = frappe._dict(
-		{
-			"subject": _("{0} has published a new batch {1}").format(
-				frappe.bold(instructor_name), frappe.bold(batch.title)
-			),
-			"email_content": _(
-				"A new batch '{0}' has been published that might interest you. Check it out!"
-			).format(batch.title),
-			"document_type": "LMS Batch",
-			"document_name": batch.name,
-			"from_user": publisher,
-			"type": "Alert",
-			"link": get_lms_route(f"batches/{batch.name}"),
-		}
-	)
-	make_notification_logs(notification, students)
-	frappe.db.set_value("LMS Batch", batch.name, "notification_sent", 1)
-
-
 def get_enrollment_close_date(batch: str | dict) -> date | None:
 	"""The last day, in the site's timezone, a learner can enroll: the start date, or
 	the last enrolment date when late enrolment is on. `batch` is a name or a row
@@ -566,166 +474,6 @@ def is_enrollment_open(batch: str | dict) -> bool:
 	start date always has been. Seats are checked separately."""
 	close_date = get_enrollment_close_date(batch)
 	return bool(close_date) and getdate() <= close_date
-
-
-class TimetableEntry(TypedDict, total=False):
-	reference_doctype: str
-	reference_docname: str
-	title: str
-	date: date
-	start_time: timedelta
-	end_time: timedelta
-	milestone: int
-	url: str | None
-	completed: bool
-
-
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_batch_timetable(batch: str) -> list[TimetableEntry]:
-	"""A batch's timetable by date, with its live classes when the batch shows them. For its
-	learners and staff; each lesson, quiz and assignment carries the caller's own progress."""
-	is_batch_student = frappe.db.exists(
-		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
-	)
-	if not (is_batch_student or can_author_batch(batch)):
-		frappe.throw(_("You do not have permission to see this batch's timetable."), frappe.PermissionError)
-
-	timetable = frappe.get_all(
-		"LMS Batch Timetable",
-		filters={"parent": batch},
-		fields=[
-			"reference_doctype",
-			"reference_docname",
-			"date",
-			"start_time",
-			"end_time",
-			"milestone",
-			"name",
-			"idx",
-			"parent",
-		],
-		order_by="date",
-	)
-
-	show_live_class = frappe.db.get_value("LMS Batch", batch, "show_live_class")
-	if show_live_class:
-		live_classes = get_live_classes(batch)
-		timetable.extend(live_classes)
-
-	timetable = get_timetable_details(timetable)
-	return timetable
-
-
-def get_live_classes(batch):
-	live_classes = frappe.get_all(
-		"LMS Live Class",
-		{"batch_name": batch},
-		["name", "title", "date", "time as start_time", "duration", "join_url as url"],
-		order_by="date",
-	)
-	for class_ in live_classes:
-		class_.end_time = class_.start_time + timedelta(minutes=class_.duration)
-		class_.reference_doctype = "LMS Live Class"
-		class_.reference_docname = class_.name
-		class_.icon = "icon-call"
-
-	return live_classes
-
-
-def get_timetable_details(timetable):
-	for entry in timetable:
-		entry.title = frappe.db.get_value(entry.reference_doctype, entry.reference_docname, "title")
-		assessment = frappe._dict({"assessment_name": entry.reference_docname})
-
-		if entry.reference_doctype == "Course Lesson":
-			course = frappe.db.get_value(entry.reference_doctype, entry.reference_docname, "course")
-			entry.url = get_lesson_url(course, get_lesson_index(entry.reference_docname))
-
-			entry.completed = (
-				True
-				if frappe.db.exists(
-					"LMS Course Progress",
-					{
-						"lesson": entry.reference_docname,
-						"member": frappe.session.user,
-						"status": "Complete",
-					},
-				)
-				else False
-			)
-
-		elif entry.reference_doctype == "LMS Quiz":
-			entry.url = "/quizzes"
-			details = get_quiz_details(assessment, frappe.session.user)
-			entry.update(details)
-
-		elif entry.reference_doctype == "LMS Assignment":
-			details = get_assignment_details(assessment, frappe.session.user)
-			entry.update(details)
-
-	timetable = sorted(timetable, key=lambda k: k["date"])
-	return timetable
-
-
-def send_batch_start_reminder() -> None:
-	"""Daily: remind the learners of published batches starting tomorrow. One batch failing
-	leaves the others, and a re-run reminds nobody twice."""
-	batches = frappe.get_all(
-		"LMS Batch",
-		{"start_date": add_days(nowdate(), 1), "published": 1, "start_reminder_sent": 0},
-		[
-			"name",
-			"title",
-			"start_date",
-			"start_time",
-			"medium",
-			"show_live_class",
-			"evaluation",
-			"evaluation_end_date",
-		],
-	)
-
-	for batch in batches:
-		frappe.db.savepoint("batch_start_reminder")
-		try:
-			students = frappe.get_all(
-				"LMS Batch Enrollment", filters=batch_learners(batch.name), fields=["member", "member_name"]
-			)
-			for student in students:
-				send_mail(batch, student)
-			frappe.db.set_value("LMS Batch", batch.name, "start_reminder_sent", 1, update_modified=False)
-		except Exception:
-			frappe.db.rollback(save_point="batch_start_reminder")
-			frappe.log_error(title=f"Could not remind the learners of batch {batch.name}")
-
-
-def send_mail(batch, student):
-	if batch.show_live_class:
-		subject = _("Your batch {0} is starting tomorrow").format(batch.title)
-		template = "batch_start_reminder"
-	else:
-		subject = _("You're enrolled in {0} – start whenever you're ready").format(batch.title)
-		template = "batch_start_reminder_recorded"
-
-	args = {
-		"student_name": student.member_name,
-		"title": batch.title,
-		"start_date": batch.start_date,
-		"start_time": batch.start_time,
-		"medium": batch.medium,
-		"name": batch.name,
-		"evaluation": batch.evaluation,
-		"evaluation_end_date": batch.evaluation_end_date,
-	}
-
-	frappe.sendmail(
-		recipients=get_email_address(student.member),
-		subject=subject,
-		template=template,
-		args=args,
-		header=[_(f"Batch Start Reminder: {batch.title}"), "orange"],
-	)
 
 
 def has_permission(doc, ptype="read", user=None):
@@ -775,170 +523,8 @@ def get_permission_query_conditions(user=None):
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
 
 
-# nosemgrep: security.guest-whitelisted-method - the batch page's courses; guests only when guest access is on.
-@frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(list)
-@answers_as_student("LMS Batch")
-def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]:
-	"""Cards of a readable batch's courses that the caller may read."""
-	if not can_view_batch(batch):
-		return []
-
-	courses = []
-	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"])
-
-	for course in course_list:
-		details = build_course_details(course.course)
-		if details.get("name"):
-			details.batch_course = course.name
-			courses.append(details)
-
-	return courses
-
-
-@frappe.whitelist(methods=["GET"])
-def get_assessments(batch: str) -> list[dict]:
-	"""A batch's assessments with the caller's own submission status, for its learners and staff."""
-	member = frappe.session.user
-	is_enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member})
-	if not is_enrolled and not can_author_batch(batch, user=member):
-		frappe.throw(
-			_("You are not authorized to view the assessments of this batch."), frappe.PermissionError
-		)
-
-	assessments = frappe.get_all(
-		"LMS Assessment",
-		{"parent": batch},
-		["name", "assessment_type", "assessment_name"],
-		order_by="idx",
-	)
-
-	for assessment in assessments:
-		if assessment.assessment_type == "LMS Assignment":
-			assessment = get_assignment_details(assessment, member)
-
-		elif assessment.assessment_type == "LMS Quiz":
-			assessment = get_quiz_details(assessment, member)
-
-		elif assessment.assessment_type == "LMS Programming Exercise":
-			assessment = get_exercise_details(assessment, member)
-
-	return assessments
-
-
-# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - published batches, or the caller's own; guests only when guest access is on.
-@frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit(limit=500, seconds=60 * 60)
-@guest_access_required(dict)
-@answers_as_student("LMS Batch")
-def get_batch_details(batch: str, student_view: str | None = None) -> dict:
-	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
-	return build_batch_details(batch)
-
-
-@frappe.whitelist(methods=["POST"])
-def remove_batch_assessments(batch: str, assessments: list):
-	"""Drop assessment rows through the batch's own save, so its permissions and validate decide."""
-	doc = frappe.get_doc("LMS Batch", batch)
-	doc.set("assessment", [row for row in doc.assessment if row.name not in assessments])
-	doc.save()
-
-
-@frappe.whitelist(methods=["GET"])
-@frappe.read_only()
-def get_announcements(batch: str) -> list[dict]:
-	"""A batch's announcements, newest first, for its learners and staff."""
-	is_batch_student = frappe.db.exists(
-		"LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}
-	)
-	if not (is_batch_student or can_author_batch(batch)):
-		frappe.throw(
-			_("You do not have permission to access announcements for this batch."), frappe.PermissionError
-		)
-
-	communications = frappe.get_all(
-		"Communication",
-		filters={
-			"reference_doctype": "LMS Batch",
-			"reference_name": batch,
-			"communication_type": "Communication",
-			"communication_medium": "Email",
-			"sent_or_received": "Sent",
-			# Staff mail one colleague from the batch too; only a broadcast is an announcement.
-			"lms_batch_announcement": 1,
-		},
-		fields=[
-			"subject",
-			"content",
-			"recipients",
-			"cc",
-			"communication_date",
-			"sender",
-			"sender_full_name",
-			"user",
-		],
-		order_by="communication_date desc",
-	)
-	# Only mail the batch's own staff sent is an announcement.
-	senders = {row.user for row in communications if row.user}
-	staff = {user for user in senders if can_author_batch(batch, user=user)}
-	communications = [row for row in communications if row.user in staff]
-
-	for communication in communications:
-		communication.image = frappe.get_cached_value("User", communication.pop("user"), "user_image")
-
-	return hide_user_emails(communications, "sender", "recipients", "cc")
-
-
 def get_batch_members(batch: str) -> list[str]:
 	return frappe.get_all("LMS Batch Enrollment", filters=batch_learners(batch), pluck="member")
-
-
-@frappe.whitelist(methods=["POST"])
-def send_batch_announcement(batch: str, subject: str, content: str) -> None:
-	"""Mail an announcement to a batch's learners. Batch staff only. The learners are
-	BCC'd and looked up here, so the author never holds their addresses; the To: is the
-	author's own address, so replies come back to them."""
-	for value in (batch, subject, content):
-		if not isinstance(value, str):
-			frappe.throw(_("Batch, subject and content must be strings."))
-
-	frappe.has_permission("LMS Batch", "write", doc=batch, throw=True)
-	if not get_batch_members(batch):
-		frappe.throw(_("No students in this batch"))
-
-	# Queued: saving the Communication for a large batch outlasts the proxy timeout.
-	digest = hashlib.sha256(f"{subject}\n{content}".encode()).hexdigest()[:16]
-	frappe.enqueue(
-		_send_batch_announcement,
-		queue="long",
-		job_id=f"lms-batch-announcement-{batch}-{digest}",
-		deduplicate=True,
-		now=frappe.in_test,
-		batch=batch,
-		subject=subject,
-		content=content,
-		sender=frappe.session.user,
-	)
-
-
-def _send_batch_announcement(batch: str, subject: str, content: str, sender: str):
-	from frappe.core.doctype.communication.email import _make
-
-	communication = _make(
-		doctype="LMS Batch",
-		name=batch,
-		recipients=frappe.utils.get_email_address(sender),
-		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
-		subject=subject,
-		content=content,
-		send_email=1,
-		add_signature=False,
-	)
-	frappe.db.set_value(
-		"Communication", communication["name"], "lms_batch_announcement", 1, update_modified=False
-	)
 
 
 @frappe.whitelist(methods=["POST"])

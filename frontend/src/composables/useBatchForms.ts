@@ -42,7 +42,7 @@ export function openBatchForm(
 }
 
 /**
- * The subset of `lms.lms.doctype.lms_batch.lms_batch.get_batch_details` the three routed batch forms
+ * The subset of `lms.lms.batch_details.get_batch_details` the three routed batch forms
  * read. It is deliberately partial — the endpoint returns the whole LMS Batch
  * doc plus these extras, and nothing here should imply otherwise.
  */
@@ -101,7 +101,7 @@ export type BatchDetailsResource = {
  */
 export function useBatchDetails(batchName: () => string): BatchDetailsResource {
 	const batch = createResource({
-		url: 'lms.lms.doctype.lms_batch.lms_batch.get_batch_details',
+		url: 'lms.lms.batch_details.get_batch_details',
 		method: 'GET',
 		makeParams: () => ({ batch: batchName() }),
 		auto: true,

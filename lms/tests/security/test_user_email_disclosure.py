@@ -11,15 +11,11 @@ from frappe.utils import add_days, nowdate
 
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import email_applicant, get_applications
+from lms.lms.batch_announcements import get_announcements, send_batch_announcement
+from lms.lms.batch_details import get_batch_courses, get_batch_details
 from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson
-from lms.lms.doctype.lms_batch.lms_batch import (
-	get_announcements,
-	get_batch_courses,
-	get_batch_details,
-	send_batch_announcement,
-)
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	generate_batch_certificates,
 	get_certification_details,
