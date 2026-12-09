@@ -188,6 +188,15 @@ class TestCoursePlan(BaseTestUtils):
 		# The plan in place stays on the page: the course never went back to drafting.
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
 
+		# A draft that failed before learners started has nothing left to say: no building it again.
+		from lms.lms.ai import api
+
+		frappe.db.set_value("LMS Course", self.course, "draft_error", "The plan did not come through.")
+		shown = api.get_ai_course(self.course)
+		self.assertTrue(shown["started"])
+		self.assertIsNone(shown["draft_error"])
+		self.assertEqual(len(shown["lessons"]), 3)
+
 	def test_a_rebuild_that_fails_leaves_the_earlier_plan_ready(self):
 		from unittest.mock import patch
 

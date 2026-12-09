@@ -12,7 +12,10 @@ vi.mock('frappe-ui', () => ({
 	call: vi.fn(async () => course.data),
 	toast: { error: vi.fn() },
 	Button: { template: '<button><slot /></button>' },
-	FormControl: { template: '<div />' },
+	FormControl: {
+		props: ['disabled'],
+		template: '<div data-testid="field" :data-disabled="String(!!disabled)" />',
+	},
 	LoadingIndicator: { template: '<span />' },
 	Tooltip: { template: '<span><slot /></span>' },
 }))
@@ -66,6 +69,12 @@ describe('AI course Plan tab, once the plan is in place', () => {
 		const wrapper = await mountPlan({ started: true })
 		expect(wrapper.find('[data-testid="plan-kept"]').exists()).toBe(true)
 		expect(wrapper.text()).not.toContain('Rebuild the plan')
+		// The goal is only saved by a rebuild, so it is not left open to edits that go nowhere.
+		expect(
+			wrapper
+				.findAll('[data-testid="field"]')
+				.some((field) => field.attributes('data-disabled') === 'true')
+		).toBe(true)
 	})
 
 	it('offers the rebuild while nobody has started', async () => {

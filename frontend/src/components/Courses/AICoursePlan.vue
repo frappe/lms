@@ -240,6 +240,7 @@
 							variant="subtle"
 							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
 							:rows="goalRows"
+							:disabled="ai.started"
 							:aria-label="__('What should learners be able to do?')"
 						/>
 						<p
@@ -307,6 +308,7 @@ import InlineText from '@/components/InlineEdit/InlineText.vue'
 import RichTextField from '@/components/InlineEdit/RichTextField.vue'
 import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
+import { takeFromServer } from '@/utils/courseForm'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -399,20 +401,23 @@ const heading = reactive<Record<HeadingField, string>>({
 const focused = ref<HeadingField | null>(null)
 const introField = useTemplateRef<{ focus: () => void }>('introField')
 
-// The Settings tab saves the whole course as its form loaded it. What this tab saved, or the
-// drafter wrote, goes into the form's copy too, so that save does not put the old text back.
+// What this tab saved, or the drafter wrote, goes into the Settings form's copy too, so that
+// tab shows it and does not take it for a change of its own.
 const form = injectCourseForm()
+const FORM_FIELDS = [
+	'title',
+	'short_introduction',
+	'category',
+	'description',
+	'ai_goal',
+]
 const keepFormInStep = () => {
-	const doc = form?.resource.doc as Record<string, unknown> | null | undefined
-	if (!doc || !ai.value) return
-	for (const field of [
-		'title',
-		'short_introduction',
-		'category',
-		'description',
-		'ai_goal',
-	])
-		doc[field] = ai.value[field]
+	if (!ai.value) return
+	const course = ai.value
+	takeFromServer(
+		form?.resource,
+		Object.fromEntries(FORM_FIELDS.map((field) => [field, course[field]]))
+	)
 }
 const isMissing = form?.isMissing
 
@@ -514,6 +519,8 @@ const rebuild = async () => {
 		await load()
 	} catch (err) {
 		toast.error((err as Error).message)
+		// A refusal means the course changed under this page, such as a learner starting it.
+		await load().catch(() => null)
 	} finally {
 		rebuilding.value = false
 	}

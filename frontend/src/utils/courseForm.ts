@@ -76,14 +76,52 @@ export function certificateOffer(
 }
 
 /**
- * What the form sends when it saves the course. It sends its whole copy, so anything it does
- * not edit must stay out: `chapters` is the outline, which the Content tab and a drafted plan
- * change on the server. A copy loaded before that would write the old outline back and take
- * the course's chapters away.
+ * What the form sends when it saves the course: only what was changed in it since it loaded.
+ * Other tabs and the server change the course too (a drafted plan adds its chapters, sets the
+ * title and the status; material adds its sources), and the form's copy is older than those. A
+ * save of the whole copy wrote the old values back, which took a drafted course's chapters away.
+ * The outline is never the form's to save, changed or not.
  */
 export function courseFieldsToSave(
-	doc: Record<string, unknown> | null | undefined
+	doc: object | null | undefined,
+	loaded: object | null | undefined
 ): Record<string, unknown> {
-	const { modified, chapters, ...fields } = doc || {}
+	const before = (loaded || {}) as Record<string, unknown>
+	const fields: Record<string, unknown> = {}
+	for (const [key, value] of Object.entries(doc || {})) {
+		if (NEVER_SAVED.has(key) || sameValue(value, before[key])) continue
+		fields[key] = value
+	}
 	return fields
+}
+
+/**
+ * Values the server now holds, put into the form's copy: what another tab saved, or the drafter
+ * wrote. They go into the copy the form compares with too, so they do not count as its changes.
+ */
+export function takeFromServer(
+	resource:
+		| { doc?: unknown; originalDoc?: unknown }
+		| null
+		| undefined,
+	values: Record<string, unknown>
+): void {
+	const doc = resource?.doc as Record<string, unknown> | null | undefined
+	if (!doc) return
+	const original = resource?.originalDoc as Record<string, unknown> | null
+	for (const [field, value] of Object.entries(values)) {
+		doc[field] = value
+		if (original) original[field] = JSON.parse(JSON.stringify(value ?? null))
+	}
+}
+
+const NEVER_SAVED = new Set(['modified', 'chapters'])
+
+// A switch writes 1 or 0 over the true or false that was loaded.
+const isFlag = (value: unknown) =>
+	typeof value === 'boolean' || value === 0 || value === 1
+
+function sameValue(now: unknown, before: unknown): boolean {
+	if (isFlag(now) && isFlag(before)) return Boolean(now) === Boolean(before)
+	return JSON.stringify(now ?? null) === JSON.stringify(before ?? null)
 }

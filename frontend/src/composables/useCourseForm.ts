@@ -129,10 +129,15 @@ export function useCourseForm(
 		return isDirty.value ? updateCourse() : true
 	}
 
-	// Whole-doc last-write-wins: a stale `modified` would trip Frappe's
+	// Last write wins for the fields the form changed: a stale `modified` would trip Frappe's
 	// timestamp guard after a publish toggle or lesson autosave.
 	async function updateCourse(): Promise<boolean> {
-		const fields = courseFieldsToSave(resource.doc)
+		// frappe-ui keeps `originalDoc` as the server last sent it: it is not touched by edits, by a
+		// save that failed, or by opening the page again with the same cached copy.
+		const fields = courseFieldsToSave(
+			resource.doc,
+			(resource as { originalDoc?: object | null }).originalDoc
+		)
 		let saved = false
 		await submitResource(
 			resource.setValue,
