@@ -518,7 +518,9 @@ def evaluates_certificate(course, batch_name, member, user):
 
 
 def get_permission_query_conditions(user=None):
-	"""List-read counterpart of :func:`has_permission`, as SQL."""
+	"""List-read counterpart of :func:`has_permission`, as SQL. A published certificate is
+	read by name, not listed: only staff hold read, and the list would name every certified
+	learner's user ID."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return ""
@@ -529,8 +531,7 @@ def get_permission_query_conditions(user=None):
 	evaluated_courses = role_parents("LMS Course", GRADER, user)
 	no_batch = certificate.batch_name.isnull() | (certificate.batch_name == "")
 	condition = Bracket(
-		(certificate.published == 1)
-		| (certificate.member == member)
+		(certificate.member == member)
 		| course_or_batch_author_condition(certificate, user)
 		| (no_batch & certificate.course.isin(evaluated_courses))
 	)

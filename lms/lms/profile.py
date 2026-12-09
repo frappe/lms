@@ -88,10 +88,12 @@ def get_user_certificates(username: str) -> list[dict]:
 	if not member:
 		return []
 
-	return get_readable_list(
-		"LMS Certificate",
-		filters={"name": ["in", frappe.get_all("LMS Certificate", {"member": member}, pluck="name")]},
-		fields=["name", "course_title", "batch_title", "issue_date", "template"],
+	fields = ["name", "course_title", "batch_title", "issue_date", "template"]
+	# Published certificates are public, but the list hook keeps them out of staff lists.
+	published = frappe.get_all("LMS Certificate", {"member": member, "published": 1}, fields)
+	unpublished = frappe.get_all("LMS Certificate", {"member": member, "published": 0}, pluck="name")
+	return published + get_readable_list(
+		"LMS Certificate", filters={"name": ["in", unpublished]}, fields=fields
 	)
 
 

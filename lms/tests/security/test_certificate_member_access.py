@@ -147,6 +147,13 @@ class TestPublishedCertificateIdentity(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_list("LMS Certificate", filters={"member": self.learner.name})
 
+	def test_staff_of_another_course_do_not_list_it(self):
+		frappe.set_user(
+			self._create_user_with_other_email("Cleo", ["Course Creator", "Batch Evaluator"]).name
+		)
+		self.assertTrue(frappe.has_permission("LMS Certificate", "read", self.certificate.name))
+		self.assertEqual(frappe.get_list("LMS Certificate", filters={"member": self.learner.name}), [])
+
 	def test_the_profile_still_lists_their_certificates(self):
 		frappe.set_user(self.other.name)
 		rows = get_user_certificates(self.learner.username)
