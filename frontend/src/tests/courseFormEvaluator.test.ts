@@ -5,26 +5,30 @@ import { flushPromises, mount } from '@vue/test-utils'
 const { submitResource } = vi.hoisted(() => ({ submitResource: vi.fn() }))
 
 vi.mock('frappe-ui', () => ({
-	createDocumentResource: () =>
-		reactive({
+	createDocumentResource: () => {
+		const serverDoc = () => ({
+			name: 'python',
+			title: 'Python',
+			category: 'Programming',
+			short_introduction: 'Intro',
+			description: '<p>Course</p>',
+			evaluator: 'eve@example.com',
+			instructors: [{ instructor: 'ada@example.com' }],
+			people: [
+				{ member: 'ada@example.com', role: 'Editor' },
+				{ member: 'eve@example.com', role: 'Grader' },
+			],
+		})
+		return reactive({
 			// What a Moderator's read returns: the evaluator's user ID.
-			doc: {
-				name: 'python',
-				title: 'Python',
-				category: 'Programming',
-				short_introduction: 'Intro',
-				description: '<p>Course</p>',
-				evaluator: 'eve@example.com',
-				instructors: [{ instructor: 'ada@example.com' }],
-				people: [
-					{ member: 'ada@example.com', role: 'Editor' },
-					{ member: 'eve@example.com', role: 'Grader' },
-				],
-			},
+			doc: serverDoc(),
+			// As the server sent it: the form loads until it has this, then saves what changed.
+			originalDoc: serverDoc(),
 			reload: vi.fn(),
 			setValue: { loading: false },
-		}),
-	toast: { success: vi.fn() },
+		})
+	},
+	toast: { success: vi.fn(), warning: vi.fn() },
 }))
 vi.mock('@/utils', () => ({
 	getMetaInfo: () => Promise.resolve(),

@@ -5,27 +5,31 @@ import { flushPromises, mount } from '@vue/test-utils'
 const { submitResource } = vi.hoisted(() => ({ submitResource: vi.fn() }))
 
 vi.mock('frappe-ui', () => ({
-	createDocumentResource: () =>
-		reactive({
-			doc: {
-				name: 'cohort-1',
-				title: 'Cohort 1',
-				category: 'Engineering',
-				description: 'For new devs',
-				batch_details: '<p>Weekly</p>',
-				start_date: '2026-12-01',
-				end_date: '2026-12-20',
-				start_time: '10:00',
-				end_time: '11:00',
-				timezone: 'Asia/Kolkata',
-				// The legacy rows People derives; only Moderators may write them.
-				instructors: [{ instructor: 'ada@example.com' }],
-				people: [{ member: 'ada@example.com', role: 'Editor' }],
-			},
+	createDocumentResource: () => {
+		const serverDoc = () => ({
+			name: 'cohort-1',
+			title: 'Cohort 1',
+			category: 'Engineering',
+			description: 'For new devs',
+			batch_details: '<p>Weekly</p>',
+			start_date: '2026-12-01',
+			end_date: '2026-12-20',
+			start_time: '10:00',
+			end_time: '11:00',
+			timezone: 'Asia/Kolkata',
+			// The legacy rows People derives; only Moderators may write them.
+			instructors: [{ instructor: 'ada@example.com' }],
+			people: [{ member: 'ada@example.com', role: 'Editor' }],
+		})
+		return reactive({
+			doc: serverDoc(),
+			// As the server sent it: the form loads until it has this, then saves what changed.
+			originalDoc: serverDoc(),
 			reload: vi.fn(),
 			setValue: { loading: false },
-		}),
-	toast: { success: vi.fn() },
+		})
+	},
+	toast: { success: vi.fn(), warning: vi.fn() },
 }))
 vi.mock('@/utils', () => ({
 	getMetaInfo: () => Promise.resolve(),
