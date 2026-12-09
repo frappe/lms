@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "version-16-hotfix",
-  "message": "passing",
-  "color": "brightgreen"
+  "message": "Vitest failing",
+  "color": "red"
 }
