@@ -114,6 +114,9 @@ after_migrate = [
 	"lms.lms.scorm.package.rebuild_missing",
 ]
 
+# /files/ never reaches the page renderers, so the old /files/scorm/ package URLs redirect here.
+before_request = ["lms.lms.scorm.serve.redirect_old_file_urls"]
+
 # Desk Notifications
 # ------------------
 # See frappe.core.notifications.get_notification_config

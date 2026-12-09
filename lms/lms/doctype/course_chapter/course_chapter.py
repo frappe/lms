@@ -15,7 +15,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
 from lms.lms.learner_access import can_read
-from lms.lms.scorm_player import get_play_url
+from lms.lms.scorm import package, serve
 from lms.lms.utils import (
 	answers_as_student,
 	build_outline,
@@ -47,6 +47,7 @@ class CourseChapter(Document):
 		launch_file: DF.Code | None
 		lessons: DF.Table[LessonReference]
 		manifest_file: DF.Code | None
+		scorm: DF.Link | None
 		scorm_package: DF.Link | None
 		scorm_package_path: DF.Code | None
 		title: DF.Data
@@ -59,10 +60,7 @@ class CourseChapter(Document):
 		update_lesson_count(self.course)
 
 	def on_trash(self):
-		if self.is_scorm_package:
-			from lms.lms.scorm_package import delete_scorm_package
-
-			delete_scorm_package(self.name)
+		package.release(self.scorm, self.name)
 		self._remove_from_course_outline()
 		self._delete_lessons()
 
@@ -92,7 +90,7 @@ class CourseChapter(Document):
 
 
 def resolve_scorm_access(course: str, lesson: str | None) -> frappe._dict:
-	"""``can_access`` and ``locked``: the pair SCORMRenderer._check_permission refuses the
+	"""``can_access`` and ``locked``: the pair serve.check_access refuses the
 	package bytes on, named once so the player's answer and the byte gate cannot drift."""
 	# Local import: lms.lms.access.lesson reaches utils at module load and utils reaches back at
 	# call time, so a top-level import would close that cycle.
@@ -114,18 +112,14 @@ def get_scorm_lesson(chapter: str) -> str | None:
 
 @frappe.whitelist(methods=["GET"])
 def get_scorm_playback(chapter: str) -> dict:
-	"""What the SCORM player may render for this chapter, resolved server side. launch_file
-	is permlevel 1, so the /api/resource read the player used to make no longer carries it;
-	locked, can_access and lesson travel along because only the server knows which of the
-	page's four states applies."""
+	"""What the SCORM player may render for this chapter, resolved server side: the package's
+	status, and a play URL once it is Ready. locked, can_access and lesson travel along because
+	only the server knows which of the page's states applies."""
 	if not isinstance(chapter, str) or not chapter:
 		frappe.throw(_("chapter must be a non-empty string"))
 
 	row = frappe.db.get_value(
-		"Course Chapter",
-		chapter,
-		["name", "course", "title", "course_title", "launch_file"],
-		as_dict=True,
+		"Course Chapter", chapter, ["name", "course", "title", "course_title", "scorm"], as_dict=True
 	)
 	# Answered before the permission check so a name that resolves to nothing does not
 	# reach frappe.get_doc.
@@ -148,7 +142,14 @@ def _scorm_playback_payload(row: frappe._dict, lesson: str | None, access: frapp
 			frappe.session.user,
 			row.name,
 		)
-	playable = access.can_access and not access.locked
+	scorm = row.scorm and frappe.db.get_value(
+		"LMS SCORM Package",
+		row.scorm,
+		["name", "status", "error", "package_file", "launch_path"],
+		as_dict=True,
+	)
+	status = package.ensure_extracted(scorm) if scorm else "Missing"
+	playable = access.can_access and not access.locked and status == "Ready" and scorm.launch_path
 	return {
 		"chapter": row.name,
 		"course": row.course,
@@ -157,8 +158,11 @@ def _scorm_playback_payload(row: frappe._dict, lesson: str | None, access: frapp
 		"lesson": lesson,
 		"locked": 1 if access.locked else 0,
 		"can_access": 1 if access.can_access else 0,
+		"status": status,
+		# Why a package failed is for the people who can upload another.
+		"error": scorm.error if scorm and views_as_author(row.course) else None,
 		# Behind a play token: the package runs sandboxed, without the session cookie.
-		"launch_file": get_play_url(row.launch_file, lesson) if playable else None,
+		"launch_file": serve.get_play_url(scorm, lesson) if playable else None,
 	}
 
 
@@ -224,9 +228,9 @@ def get_course_outline(course: str, progress: bool = False, student_view: str | 
 	# get_outline_chapter reads through frappe.qb, which consults no permission layer at
 	# all — not the DocPerm rows, not the permlevel — and this endpoint answers guests.
 	# can_author_course is the predicate the only reader's own save is refused on.
-	if any(c.is_scorm_package and c.scorm_package for c in chapters) and not views_as_author(course):
+	if any(c.is_scorm_package and c.scorm for c in chapters) and not views_as_author(course):
 		for chapter in chapters:
-			chapter.scorm_package = None
+			chapter.scorm = None
 
 	lesson_rows = get_outline_lessons([c.name for c in chapters])
 	files_by_name = get_scorm_files(chapters)

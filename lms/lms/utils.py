@@ -1216,7 +1216,7 @@ def get_outline_chapter(course: str) -> list:
 			CourseChapter.name.as_("name"),
 			CourseChapter.title.as_("title"),
 			CourseChapter.is_scorm_package.as_("is_scorm_package"),
-			CourseChapter.scorm_package.as_("scorm_package"),
+			CourseChapter.scorm.as_("scorm"),
 		)
 		.where(ChapterReference.parent == course)
 		.orderby(ChapterReference.idx)
@@ -1248,15 +1248,20 @@ def get_outline_lessons(chapter_names: list) -> list:
 
 
 def get_scorm_files(chapters: list) -> dict:
-	file_names = [c.scorm_package for c in chapters if c.is_scorm_package and c.scorm_package]
-	if not file_names:
-		return {}
+	"""Each linked SCORM package's ZIP File, status and error, by package."""
+	packages = frappe.get_all(
+		"LMS SCORM Package",
+		filters={"name": ("in", [c.scorm for c in chapters if c.is_scorm_package and c.scorm])},
+		fields=["name", "package_file", "status", "error"],
+	)
+	file_names = [p.package_file for p in packages if p.package_file]
 	files = frappe.get_all(
 		"File",
-		filters={"name": ("in", file_names)},
+		filters={"name": ("in", file_names or [""])},
 		fields=["name", "file_name", "file_size", "file_url"],
 	)
-	return {f.name: f for f in files}
+	files_by_name = {f.name: f for f in files}
+	return {p.name: frappe._dict(p, file=files_by_name.get(p.package_file)) for p in packages}
 
 
 def get_completed_lessons(course: str, lesson_rows: list) -> set:
@@ -1380,14 +1385,13 @@ def build_outline(
 			name=c.name,
 			title=c.title,
 			is_scorm_package=c.is_scorm_package,
-			scorm_package=c.scorm_package,
+			scorm_package=None,
 			idx=c.idx,
 			lessons=lessons,
 		)
-		# The bare docname is what survives a deleted File row; the expansion is what
-		# ChapterForm renders.
-		if c.is_scorm_package and c.scorm_package and c.scorm_package in files_by_name:
-			chapter.scorm_package = files_by_name[c.scorm_package]
+		# Only for the course's authors: get_course_outline clears `scorm` for everyone else.
+		if package := files_by_name.get(c.scorm):
+			chapter.update(scorm_package=package.file, scorm_status=package.status, scorm_error=package.error)
 		outline.append(chapter)
 	return outline
 

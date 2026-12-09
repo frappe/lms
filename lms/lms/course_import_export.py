@@ -827,7 +827,14 @@ def create_chapter_docs(zip_file, course_name):
 
 def drop_scorm_fields(chapter_data):
 	"""The archive holds no SCORM package, only paths into the source site's, so an imported chapter arrives without one."""
-	for field in ("is_scorm_package", "scorm_package", "scorm_package_path", "manifest_file", "launch_file"):
+	for field in (
+		"is_scorm_package",
+		"scorm",
+		"scorm_package",
+		"scorm_package_path",
+		"manifest_file",
+		"launch_file",
+	):
 		chapter_data.pop(field, None)
 
 

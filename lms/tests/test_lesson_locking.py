@@ -116,15 +116,19 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		frappe.set_user("Administrator")
 		chapter = self._create_chapter(title, self.course.name)
 		self._create_chapter_reference(self.course.name, chapter.name, idx=2)
-		frappe.db.set_value(
-			"Course Chapter",
-			chapter.name,
-			{
-				"is_scorm_package": 1,
-				"launch_file": "index.html",
-				"scorm_package_path": f"/scorm/{self.course.name}/{chapter.name}",
-			},
+		self.scorm = (
+			frappe.get_doc(
+				{
+					"doctype": "LMS SCORM Package",
+					"course": self.course.name,
+					"status": "Ready",
+					"launch_path": "index.html",
+				}
+			)
+			.insert()
+			.name
 		)
+		frappe.db.set_value("Course Chapter", chapter.name, {"is_scorm_package": 1, "scorm": self.scorm})
 		lesson = self._create_lesson("SCORM Lesson", chapter.name, self.course.name)
 		self._create_lesson_reference(chapter.name, lesson.name)
 		frappe.set_user(user)
@@ -371,30 +375,25 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		# SCORMChapter.vue never calls get_lesson, so this is the authoritative gate
 		# for a student who opens /learn/<scorm-chapter> directly.
 		self._enable()
-		chapter, _lesson = self._add_scorm_chapter()
+		_chapter, lesson = self._add_scorm_chapter()
 
-		from lms.page_renderers import SCORMRenderer
-
-		renderer = SCORMRenderer(path=f"scorm/{self.course.name}/{chapter.name}/index.html")
+		from lms.lms.scorm.serve import check_access
 
 		with self.assertRaises(frappe.PermissionError):
-			renderer._check_permission(self.course.name, chapter.name)
+			check_access(self.scorm, [lesson.name])
 
 	def test_scorm_renderer_serves_bytes_once_the_chapter_is_unlocked(self):
 		self._enable()
-		chapter, scorm_lesson = self._add_scorm_chapter()
+		_chapter, scorm_lesson = self._add_scorm_chapter()
 		for lesson in self.lessons:
 			self._complete(lesson.name)
 
-		from lms.page_renderers import SCORMRenderer
+		from lms.lms.scorm.serve import check_access
 
-		renderer = SCORMRenderer(path=f"scorm/{self.course.name}/{chapter.name}/index.html")
-
-		self.assertEqual(renderer._check_permission(self.course.name, chapter.name), scorm_lesson.name)
+		self.assertEqual(check_access(self.scorm, [scorm_lesson.name]), scorm_lesson.name)
 
 	def test_outline_withholds_the_package_of_a_locked_scorm_chapter(self):
-		"""The chapter row still carries launch_file in the database — _add_scorm_chapter
-		writes it — and the outline no longer selects it for anyone."""
+		"""The chapter links a package, and the outline hands its location to no learner."""
 		self._enable()
 		chapter, _lesson = self._add_scorm_chapter()
 
@@ -599,7 +598,7 @@ class TestLessonLockingIntegration(BaseTestUtils):
 		)
 
 	def test_the_lock_check_does_not_read_the_enrollment_pointer(self):
-		# SCORMRenderer runs this on every asset request of a package.
+		# serve.check_access runs this on every asset request of a package.
 		self._enable()
 		with patch("frappe.db.get_value", wraps=frappe.db.get_value) as get_value:
 			get_locked_lessons(self.course.name)

@@ -8,10 +8,7 @@ import frappe
 from frappe.exceptions import FrappeTypeError
 
 from lms.lms.doctype.course_chapter.course_chapter import get_scorm_playback
-from lms.tests.security.test_chapter_scorm_field_scope import (
-	LAUNCH_FILE,
-	ScormChapterFixture,
-)
+from lms.tests.security.test_chapter_scorm_field_scope import ScormChapterFixture
 
 
 class TestScormPlayback(ScormChapterFixture):
@@ -23,7 +20,7 @@ class TestScormPlayback(ScormChapterFixture):
 		"""The launch file, behind a play token the sandboxed package loads it with."""
 		self.assertRegex(
 			launch_file or "",
-			rf"^/scorm-play/[0-9a-f]{{32}}/{re.escape(LAUNCH_FILE.removeprefix('/scorm/'))}$",
+			rf"^/scorm-play/[0-9a-f]{{32}}/{re.escape(self.scorm)}/index.html$",
 		)
 
 	def _playback(self, label):

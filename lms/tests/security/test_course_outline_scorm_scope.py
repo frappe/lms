@@ -43,7 +43,14 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 		chapter with none, so it fell through to the branch that serves the expanded
 		File record. `delete_lesson` leaves chapters in exactly this state."""
 		chapter = self._create_chapter(f"SCORM No Lesson {frappe.generate_hash(length=6)}", self.course.name)
-		chapter.update({"is_scorm_package": 1, "scorm_package": self.package, "launch_file": LAUNCH_FILE})
+		chapter.update(
+			{
+				"is_scorm_package": 1,
+				"scorm": self.scorm,
+				"scorm_package": self.package,
+				"launch_file": LAUNCH_FILE,
+			}
+		)
 		chapter.save()
 		self._create_chapter_reference(self.course.name, chapter.name, idx=3)
 		return chapter
@@ -93,6 +100,14 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 			self.assertIsNone(row.scorm_package, "the outline handed a package record to a Guest session")
 			self.assertNotIn("launch_file", row)
 
+	def test_only_authors_see_the_package_status(self):
+		for row in self._scorm_rows("creator"):
+			self.assertEqual(row.scorm_status, "Ready")
+		for label in WITHHELD_ACTORS:
+			for row in self._scorm_rows(label):
+				self.assertNotIn("scorm_status", row)
+				self.assertNotIn("scorm", row)
+
 	def test_an_account_enrolled_in_nothing_receives_no_package_location(self):
 		for row in self._scorm_rows("outsider"):
 			self.assertIsNone(row.scorm_package)
@@ -101,7 +116,7 @@ class TestCourseOutlineScormScope(ScormChapterFixture):
 	def test_an_enrolled_student_receives_no_package_location_either(self):
 		"""And that is the point: the outline is not the player's source. An enrolled
 		student reaches the package through `get_scorm_playback`, which answers off the
-		pair `SCORMRenderer._check_permission` serves the bytes on."""
+		pair `serve.check_access` serves the bytes on."""
 		for row in self._scorm_rows("learner"):
 			self.assertIsNone(row.scorm_package)
 			self.assertNotIn("launch_file", row)

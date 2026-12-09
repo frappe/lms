@@ -9,13 +9,7 @@ from frappe.utils import cint
 
 from lms.lms.access.course import can_author_course
 from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records
-from lms.lms.scorm_package import (
-	_scorm_url,
-	_stored_scorm_values,
-	extract_package,
-	get_launch_file,
-	get_manifest_file,
-)
+from lms.lms.scorm import package
 from lms.lms.utils import require_existing
 
 
@@ -187,8 +181,7 @@ def update_chapter_index(chapter: str, course: str, idx: int) -> None:
 
 
 # Pinned to POST by .github/semgrep/security.yml's lms-mutating-whitelist-needs-post:
-# validate_csrf_token returns early on GET, and the SCORM extraction's writes to disk
-# outlive frappe's GET auto-rollback.
+# validate_csrf_token returns early on GET.
 @frappe.whitelist(methods=["POST"])
 def upsert_chapter(
 	title: str,
@@ -197,31 +190,21 @@ def upsert_chapter(
 	scorm_package: dict | None = None,
 	name: str | None = None,
 ) -> Document:
-	"""Create or rename a chapter, extracting its SCORM package if it has one; for the course's authors."""
+	"""Create or rename a chapter, and give it the posted SCORM package; for the course's authors.
+	A new package is extracted in the background, so the chapter shows Processing until then."""
 	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
-	values = frappe._dict({"title": title, "course": course, "is_scorm_package": is_scorm_package})
-
-	if name:
-		chapter = get_editable_chapter(name, course)
-	elif is_scorm_package:
-		# extract_package keys the extraction dir off this chapter's own docname
-		# (not its title, so two titles can't collide), which a fresh chapter needs
-		# first; the whole request rolls back if extraction throws below.
-		chapter = frappe.new_doc("Course Chapter")
-		chapter.update(values)
-		chapter.insert()
-	else:
-		chapter = None
-
+	chapter = get_editable_chapter(name, course) if name else frappe.new_doc("Course Chapter")
+	chapter.update({"title": title, "course": course, "is_scorm_package": is_scorm_package})
+	replaced = None
 	if is_scorm_package:
-		values.update(get_scorm_values(course, chapter.name, name, scorm_package))
-
-	if chapter is None:
-		chapter = frappe.new_doc("Course Chapter")
-	chapter.update(values)
+		posted = frappe._dict(scorm_package or {}).get("name")
+		scorm = package.attach(course, posted, current=chapter.get("scorm"))
+		replaced = chapter.get("scorm") if scorm != chapter.get("scorm") else None
+		chapter.scorm = scorm
 	chapter.save()
+	package.release(replaced, chapter.name)
 
 	if not name:
 		# Link the new chapter into the outline here (was client-side frappe.client.insert in ChapterModal.vue, which didn't reliably persist on CI); keeps the Chapter Reference atomic with the chapter.
@@ -236,45 +219,12 @@ def upsert_chapter(
 
 
 def get_editable_chapter(name: str, course: str) -> Document:
-	"""Chapter `name` of `course`, checked before the SCORM extraction, whose files outlive a rollback."""
+	"""Chapter `name` of `course`, checked before anything is written."""
 	chapter = frappe.get_doc("Course Chapter", name)
 	if chapter.course != course:
 		frappe.throw(_("A chapter cannot move to another course."), frappe.CannotChangeConstantError)
 	chapter.check_permission("write")
 	return chapter
-
-
-def get_scorm_values(course: str, chapter: str, name: str | None, scorm_package: dict | None) -> dict:
-	"""The chapter's SCORM fields after extracting the posted package, or its stored ones on a rename."""
-	scorm_package = frappe._dict(scorm_package or {})
-	if not scorm_package.get("name"):
-		frappe.throw(_("Please attach a SCORM package before saving this chapter."))
-	if not isinstance(scorm_package.name, str):
-		frappe.throw(_("scorm_package name must be a string"))
-
-	stored = _stored_scorm_values(name, scorm_package.name)
-	if stored:
-		# The File row was deleted out from under the chapter, but the package
-		# was already extracted to disk. Re-extracting is impossible and is not
-		# what a title edit asked for, so keep the extraction and let the save
-		# through — otherwise the chapter can never be renamed again.
-		#
-		# scorm_package itself is cleared rather than rewritten: it is a Link to
-		# File, and save() validates every non-empty Link unconditionally, so
-		# putting the missing name back would just trade this error for a
-		# LinkValidationError. The chapter stays playable off scorm_package_path.
-		return {**stored, "scorm_package": None}
-
-	if scorm_package.name != (name and frappe.db.get_value("Course Chapter", name, "scorm_package")):
-		# Learners get the extracted files, so a new package must be a File the author may read.
-		frappe.get_doc("File", scorm_package.name).check_permission("read")
-	extract_path = extract_package(course, chapter, scorm_package)
-	return {
-		"scorm_package": scorm_package.name,
-		"scorm_package_path": _scorm_url(extract_path),
-		"manifest_file": _scorm_url(get_manifest_file(extract_path)),
-		"launch_file": _scorm_url(get_launch_file(extract_path)),
-	}
 
 
 def add_lesson(title: str, chapter: str, course: str, idx: int):

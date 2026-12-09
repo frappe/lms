@@ -1,9 +1,13 @@
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
+import os
+import shutil
+
 import frappe
 from frappe.client import get as client_get
 
+from lms.lms.scorm import storage
 from lms.lms.test_helpers import BaseTestUtils
 
 # Asserted live in setUpClass rather than trusted. LMS Student is on every actor:
@@ -18,8 +22,9 @@ ACTOR_ROLES = {
 
 AUTHORING_ACTORS = ("creator", "moderator", "manager")
 
-# The four fields that name where a SCORM package lives on this site.
-SCORM_FIELDS = ("manifest_file", "launch_file", "scorm_package", "scorm_package_path")
+# The fields that name where a SCORM package lives on this site: its record, and the four
+# the migration reads.
+SCORM_FIELDS = ("scorm", "manifest_file", "launch_file", "scorm_package", "scorm_package_path")
 
 LAUNCH_FILE = "/scorm/canary-course/canary-chapter/index.html"
 MANIFEST_FILE = "/scorm/canary-course/canary-chapter/imsmanifest.xml"
@@ -70,9 +75,11 @@ class ScormChapterFixture(BaseTestUtils):
 
 		chapter = cls._create_chapter(f"SCORM Chapter {hash}", cls.course.name)
 		cls.package = cls._create_package_file(hash).name
+		cls.scorm = cls._create_scorm_package()
 		chapter.update(
 			{
 				"is_scorm_package": 1,
+				"scorm": cls.scorm,
 				"scorm_package": cls.package,
 				"scorm_package_path": PACKAGE_PATH,
 				"manifest_file": MANIFEST_FILE,
@@ -86,6 +93,25 @@ class ScormChapterFixture(BaseTestUtils):
 		cls._create_chapter_reference(cls.course.name, chapter.name, idx=2)
 		cls.lesson = lesson
 		return chapter
+
+	@classmethod
+	def _create_scorm_package(cls):
+		"""A Ready package whose launch file is on disk, so playback has nothing to rebuild."""
+		package = frappe.get_doc(
+			{
+				"doctype": "LMS SCORM Package",
+				"course": cls.course.name,
+				"package_file": cls.package,
+				"status": "Ready",
+				"launch_path": "index.html",
+			}
+		).insert()
+		folder = storage.get_package_dir(package.name)
+		os.makedirs(folder)
+		with open(os.path.join(folder, "index.html"), "w") as f:
+			f.write("<p>canary</p>")
+		cls.addClassCleanup(shutil.rmtree, folder, True)
+		return package.name
 
 	@classmethod
 	def _create_package_file(cls, hash):
@@ -105,6 +131,7 @@ class ScormChapterFixture(BaseTestUtils):
 		controls weigh reads against this, not against "not absent": a fixture that stored
 		nothing would answer None everywhere and pass a presence-only control."""
 		return {
+			"scorm": self.scorm,
 			"manifest_file": MANIFEST_FILE,
 			"launch_file": LAUNCH_FILE,
 			"scorm_package_path": PACKAGE_PATH,

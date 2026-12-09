@@ -12,8 +12,8 @@ import frappe
 from frappe.tests import UnitTestCase
 
 from lms.lms.test_helpers import BaseTestUtils
-from lms.page_renderers import SCORMRenderer
 from lms.patches.v2_0 import move_public_scorm_to_private as relocation
+from lms.patches.v2_0 import scorm_package_records as package_records
 
 
 class TestMovePublicScormToPrivate(UnitTestCase):
@@ -61,21 +61,16 @@ class TestMovePublicScormToPrivate(UnitTestCase):
 		self.assertEqual(self._read(self.private_root, "a-course", "a-chapter", "index.html"), "legacy")
 
 	def test_the_stored_url_resolves_from_private_afterwards(self):
-		"""The patch writes no DB row, so the stored /scorm/... URL must resolve unchanged from private/."""
+		"""The patch writes no DB row, so the stored /scorm/... URL must still name the folder
+		scorm_package_records moves into the package's own record afterwards."""
 		self._package(self.public_root)
 		self._relocate()
 
-		renderer = SCORMRenderer.__new__(SCORMRenderer)
-		renderer.path = "scorm/a-course/a-chapter/index.html"
-		with (
-			patch.object(frappe.local, "site_path", self.site),
-			patch.object(SCORMRenderer, "_check_permission", lambda _self, course, package: None),
-			patch.object(SCORMRenderer, "_serve_file", lambda _self, path, *_: path),
-		):
-			served = renderer.render()
+		with patch.object(frappe.local, "site_path", self.site):
+			found = package_records.find_folder("/scorm/a-course/a-chapter")
 
-		expected = os.path.join(self.private_root, "a-course", "a-chapter", "index.html")
-		self.assertEqual(served, os.path.realpath(expected))
+		expected = os.path.join(self.private_root, "a-course", "a-chapter")
+		self.assertEqual(os.path.realpath(found), os.path.realpath(expected))
 
 	def test_a_package_whose_destination_is_taken_is_parked_not_merged(self):
 		self._package(self.public_root, body="stale")
