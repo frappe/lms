@@ -3,7 +3,7 @@ import type { FrappeResourceError } from 'frappe-ui'
 import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
-import { missingCourseFields } from '@/utils/courseForm'
+import { courseFieldsToSave, missingCourseFields } from '@/utils/courseForm'
 import {
 	COURSE_FORM,
 	useRequiredRings,
@@ -132,8 +132,7 @@ export function useCourseForm(
 	// Whole-doc last-write-wins: a stale `modified` would trip Frappe's
 	// timestamp guard after a publish toggle or lesson autosave.
 	async function updateCourse(): Promise<boolean> {
-		const fields: Record<string, unknown> = { ...resource.doc }
-		delete fields.modified
+		const fields = courseFieldsToSave(resource.doc)
 		let saved = false
 		await submitResource(
 			resource.setValue,

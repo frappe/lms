@@ -74,3 +74,16 @@ export function certificateOffer(
 	if (!course?.enable_certification) return null
 	return course.paid_certificate ? 'paid' : 'free'
 }
+
+/**
+ * What the form sends when it saves the course. It sends its whole copy, so anything it does
+ * not edit must stay out: `chapters` is the outline, which the Content tab and a drafted plan
+ * change on the server. A copy loaded before that would write the old outline back and take
+ * the course's chapters away.
+ */
+export function courseFieldsToSave(
+	doc: Record<string, unknown> | null | undefined
+): Record<string, unknown> {
+	const { modified, chapters, ...fields } = doc || {}
+	return fields
+}
