@@ -167,9 +167,21 @@
 				:active="false"
 				:onClick="toggleHelp"
 			/>
+			<SidebarItem
+				v-if="canSendFeedback"
+				:label="__('Feedback')"
+				icon="lucide-message-square"
+				:active="false"
+				:onClick="() => (showFeedbackModal = true)"
+			/>
 			<SidebarCollapseButton class="mt-1" />
 		</div>
 		<HelpPanel v-if="seesHelp && helpOpen" />
+		<TrialFeedbackModal
+			v-if="showFeedbackModal"
+			v-model="showFeedbackModal"
+			:content="trialFeedbackContent()"
+		/>
 	</Sidebar>
 	<CommandPalette v-model="settingsStore.isCommandPaletteOpen" />
 </template>
@@ -204,6 +216,9 @@ import { TrialBanner } from '@framework/ui/components/TrialBanner/index'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import UserDropdown from '@/components/Sidebar/UserDropdown.vue'
 import TrialCard from '@/components/Sidebar/TrialCard.vue'
+import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
+import { useCanSendTrialFeedback } from '@/composables/useTrialCard'
+import { trialFeedbackContent } from '@/utils/trialFeedback'
 import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
@@ -219,6 +234,8 @@ let sidebarStore = useSidebar()
 const socket = inject('$socket')
 const sidebarLinks = ref(null)
 const { capture } = useTelemetry()
+const canSendFeedback = useCanSendTrialFeedback()
+const showFeedbackModal = ref(false)
 const isInstructor = ref(false)
 const { sidebarSettings, programs, loadSidebarSettings } = useSettings()
 const settingsStore = useSettings()
