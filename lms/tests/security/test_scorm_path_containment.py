@@ -17,7 +17,7 @@ import frappe
 
 from lms.lms.course_import_export import import_course_zip
 from lms.lms.outline import delete_chapter, upsert_chapter
-from lms.lms.scorm_package import _scorm_extract_path, _scorm_package_dir, _scorm_url
+from lms.lms.scorm_package import _scorm_extract_path, _scorm_package_dir, _scorm_url, get_launch_file
 from lms.lms.test_helpers import BaseTestUtils
 
 SCORM_FIELDS = ("is_scorm_package", "scorm_package", "scorm_package_path", "manifest_file", "launch_file")
@@ -371,3 +371,15 @@ class TestRejectedScormReplacementPreservesWorkingFiles(BaseTestUtils):
 			"a rejected replacement erased the chapter's working files",
 		)
 		self.assertFalse(os.path.exists(evil_path), "zip-slip entry escaped the temp extraction dir")
+
+
+class TestManifestContainment(BaseTestUtils):
+	def test_a_manifest_linked_outside_the_package_is_refused(self):
+		with tempfile.TemporaryDirectory() as outside, tempfile.TemporaryDirectory() as package:
+			target = os.path.join(outside, "imsmanifest.xml")
+			with open(target, "w") as file:
+				file.write("<manifest/>")
+			os.symlink(target, os.path.join(package, "imsmanifest.xml"))
+
+			with self.assertRaisesRegex(frappe.ValidationError, "inside the package"):
+				get_launch_file(package)

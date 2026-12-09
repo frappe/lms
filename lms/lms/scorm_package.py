@@ -125,6 +125,10 @@ def get_launch_file(extract_path: str):
 	manifest_file = get_manifest_file(extract_path)
 
 	if manifest_file:
+		# A symlinked manifest could point outside the package.
+		if not os.path.realpath(manifest_file).startswith(os.path.realpath(extract_path) + os.sep):
+			frappe.throw(_("The SCORM manifest must be inside the package."))
+		# nosemgrep: frappe-security-file-traversal - the path is checked to stay inside the package above
 		with open(manifest_file) as file:
 			data = file.read()
 			dom = parseString(data)
