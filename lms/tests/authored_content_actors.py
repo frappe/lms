@@ -244,8 +244,9 @@ class AuthoredContentChildRowActors(BaseTestUtils):
 					"title": self._title("Program Course"),
 					"short_introduction": "Short",
 					"description": "Description",
-					"published": 1,
 					"instructors": [{"instructor": self.author.name}],
 				}
 			).insert()
+		# Only a Moderator publishes.
+		frappe.db.set_value("LMS Course", course.name, "published", 1)
 		return course.name

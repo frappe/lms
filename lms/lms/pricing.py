@@ -76,3 +76,52 @@ def validate_prices(doc, amount: float, currency: str | None) -> None:
 						row.idx, row.country
 					)
 				)
+
+
+# What only a Moderator sets, besides the `prices` table: publishing and the sale price.
+MODERATOR_FIELDS = {
+	"LMS Course": (
+		"published",
+		"paid_course",
+		"paid_certificate",
+		"course_price",
+		"currency",
+		"enable_country_prices",
+	),
+	"LMS Batch": ("published", "paid_batch", "amount", "currency", "enable_country_prices"),
+}
+
+
+def check_moderator_fields(doc) -> None:
+	"""Only a Moderator publishes or prices a course or batch, however the save arrives.
+	A new record may not start published or priced; currency only counts once stored,
+	since a new record gets the primary one."""
+	from lms.lms.roles import Member
+
+	if Member().is_moderator:
+		return
+	stored = None if doc.is_new() else doc.get_doc_before_save()
+	changed = [field for field in MODERATOR_FIELDS[doc.doctype] if is_changed(doc, stored, field)]
+	if price_rows(doc) != price_rows(stored):
+		changed.append("prices")
+	if changed:
+		frappe.throw(
+			_("Only a Moderator can publish or set the price of a {0}: {1}.").format(
+				_(doc.doctype), ", ".join(_(doc.meta.get_label(field)) for field in changed)
+			),
+			frappe.PermissionError,
+		)
+
+
+def is_changed(doc, stored, field: str) -> bool:
+	if stored is None:
+		return field != "currency" and bool(doc.get(field))
+	if doc.meta.get_field(field).fieldtype in ("Check", "Currency", "Float", "Int"):
+		return flt(doc.get(field)) != flt(stored.get(field))
+	return (doc.get(field) or None) != (stored.get(field) or None)
+
+
+def price_rows(doc) -> list[tuple]:
+	if not doc:
+		return []
+	return [tuple(row.get(field) for field in PRICE_FIELDS) for row in doc.get("prices") or []]

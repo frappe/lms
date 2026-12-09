@@ -24,7 +24,7 @@ from lms.lms.access.batch import (
 from lms.lms.access.course import courses_authored_by
 from lms.lms.batch_notifications import send_notification_for_published_batch
 from lms.lms.people import PeopleTable
-from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member
 from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
@@ -110,6 +110,7 @@ class LMSBatch(Document):
 		set_instructors_by_username(self)
 
 	def validate(self):
+		check_moderator_fields(self)
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
 		self.validate_seats_left()

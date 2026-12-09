@@ -99,16 +99,18 @@ class ProgramAuthoringActors(BaseTestUtils):
 	def _course(self):
 		"""A course for the program to hold, made by the author through the ordinary path."""
 		with self._acting_as(self.author.name):
-			return frappe.get_doc(
+			course = frappe.get_doc(
 				{
 					"doctype": "LMS Course",
 					"title": f"Program Course {self.hash} {frappe.generate_hash(length=4)}",
 					"short_introduction": "Short",
 					"description": "Description",
-					"published": 1,
 					"instructors": [{"instructor": self.author.name}],
 				}
 			).insert()
+		# Only a Moderator publishes.
+		course.db_set("published", 1)
+		return course
 
 	def _stored_order_flag(self, name):
 		return frappe.db.get_value("LMS Program", name, "enforce_course_order")

@@ -30,7 +30,7 @@ Ask the human for a frappectl profile with write access, and pass it as `-s <p>`
 The user needs a Learning role:
 
 - **Moderator** manages everything: all courses, batches, members and roles.
-- **LMS Instructor** makes courses and batches, and edits only the ones where they are an owner or Editor.
+- **LMS Instructor** makes courses and batches, and edits only the ones where they are an owner or Editor. Only a Moderator publishes them or sets their prices.
 - **LMS Evaluator** grades, records evaluations and issues certificates where they are a Grader. They do not manage batches.
 - **LMS Student** is the role every new user gets. A student reads published content, enrolls themselves, and takes quizzes, assignments and exercises. Methods that act only for the signed-in user, such as `enroll_in_batch` and `mark_lesson_progress`, work only when the frappectl profile is the student's own.
 

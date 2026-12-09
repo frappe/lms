@@ -10,11 +10,12 @@
 		/>
 	</SettingsGroup>
 
-	<!-- A course built with AI puts how it teaches and what passing means right after who may
-	     join, ahead of pricing and the rest. -->
-	<slot />
-
-	<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
+	<!-- Only a Moderator sets prices; the server refuses anyone else. -->
+	<SettingsGroup
+		v-if="isModerator"
+		:title="__('Pricing')"
+		icon="lucide-credit-card"
+	>
 		<SettingSwitch
 			:label="__('Paid course')"
 			:summary="__('Learners pay to enroll.')"
@@ -47,7 +48,7 @@
 			@update:modelValue="setCertificate"
 		/>
 		<template v-if="doc.enable_certification">
-			<template v-if="!doc.paid_course">
+			<template v-if="!doc.paid_course && isModerator">
 				<SettingSwitch
 					:label="__('Paid certificate')"
 					:summary="__('Learners buy the certificate. The course stays free.')"
@@ -120,7 +121,7 @@
 
 <script setup lang="ts">
 import { createResource } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
@@ -130,7 +131,7 @@ import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import type { Resource } from '@/types'
+import type { Resource, SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
 import { membersWith } from '@/utils/people'
@@ -146,6 +147,8 @@ const {
 	setCertificate,
 	setPaidCertificate,
 } = useCourseOffer()
+const user = inject<SessionUser>('$user')
+const isModerator = computed(() => Boolean(user?.data?.is_moderator))
 
 const doc = computed(() => resource.doc!)
 // A course sells either itself or its certificate, both at course_price.

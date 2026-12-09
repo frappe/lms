@@ -22,7 +22,7 @@ from lms.lms.access.course import (
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
 from lms.lms.people import GRADER, PeopleTable, can_grade
-from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member, get_email_addresses
 
 from ...utils import (
@@ -162,6 +162,7 @@ class LMSCourse(Document):
 		set_instructors_by_username(self)
 
 	def validate(self):
+		check_moderator_fields(self)
 		self.keep_server_owned_fields()
 		self.keep_ai_material()
 		self.validate_published()

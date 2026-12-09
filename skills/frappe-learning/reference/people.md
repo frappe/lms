@@ -21,7 +21,7 @@ Learning has four roles. A Moderator reads a user's Learning roles with `method 
 | Role | What it allows |
 |---|---|
 | Moderator | Everything in Learning: all courses, batches, members and roles. |
-| LMS Instructor | Make courses, programs, batches, coupons, assessments and live classes, and add students to batches. Edit only the courses and batches where they are an owner or Editor. |
+| LMS Instructor | Make courses, programs, batches, coupons, assessments and live classes, and add students to batches. Edit only the courses and batches where they are an owner or Editor. Cannot publish or set prices: only a Moderator can. |
 | LMS Evaluator | Grade submissions, record evaluations and issue certificates for the courses and batches where they are a Grader. Keep their own evaluation schedule, which giving the role creates. Removing the role keeps the schedule, but learners can no longer book it. Cannot make or edit batches. |
 | LMS Student | Every new user has it. Read published content and enroll themselves. |
 
