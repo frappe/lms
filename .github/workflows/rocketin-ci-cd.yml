@@ -1,0 +1,200 @@
+# CI/CD do Rocket{IN}
+#
+# Pull Request para main  -> roda lint, testes e build do frontend.
+# Push na main            -> roda o mesmo e, se passar, faz o deploy no servidor.
+# Execução manual         -> aba Actions > "Rocket-IN CI/CD" > Run workflow (também faz deploy).
+#
+# Os workflows herdados do Frappe (ci.yml, ui-tests.yml, linters.yml, etc.) pedem um runner chamado
+# `frappe-arc`, que não é nosso. Este arquivo usa os runners do próprio GitHub (ubuntu-latest).
+# A limpeza dos herdados é a tarefa EPICO:4000 / FEAT:4000-3.
+#
+# ---------------------------------------------------------------------------------------------
+# CONFIGURAÇÃO DO DEPLOY (feita uma vez por quem cuida do deploy: Davi ou Douglas)
+#
+# 1. Settings > Environments > New environment: "production".
+#    Em "Required reviewers", adicione Davi e Douglas: o deploy só roda depois que um deles aprovar.
+# 2. Settings > Secrets and variables > Actions > Secrets (do ambiente "production"):
+#      DEPLOY_HOST         endereço do servidor (IP ou domínio)
+#      DEPLOY_USER         usuário SSH dono do bench (o mesmo que roda o pilot)
+#      DEPLOY_SSH_KEY      chave PRIVADA SSH dedicada ao deploy (crie uma só para isto)
+#      DEPLOY_KNOWN_HOSTS  saída de:  ssh-keyscan -H <host>   (feita de um lugar confiável)
+#      DEPLOY_BENCH_NAME   nome do bench no servidor (ex.: rocketin)
+#      DEPLOY_SITE         nome do site Frappe (ex.: cursos.injunior.com.br)
+#    Opcionais (Variables): DEPLOY_PORT (padrão 22) e DEPLOY_HEALTHCHECK_URL
+#      (ex.: https://cursos.injunior.com.br/api/method/ping).
+# 3. Sem os secrets, o job de deploy termina com um aviso e NÃO falha o workflow.
+#
+# O servidor precisa já ter: o pilot instalado, o bench em produção (pilot setup production), o app
+# `lms` clonado deste repositório, na branch main, em ~/pilot/benches/<bench>/apps/lms.
+# ---------------------------------------------------------------------------------------------
+
+name: Rocket-IN CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Um PR novo cancela a execução anterior do mesmo PR. Em main nunca cancela (não interromper deploy).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (pre-commit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      # Em PR, só os arquivos alterados. Em push na main, o repositório todo.
+      - name: Pre-commit (arquivos do PR)
+        if: github.event_name == 'pull_request'
+        uses: pre-commit/action@v3.0.1
+        with:
+          extra_args: --from-ref ${{ github.event.pull_request.base.sha }} --to-ref ${{ github.event.pull_request.head.sha }}
+
+      - name: Pre-commit (tudo)
+        if: github.event_name != 'pull_request'
+        uses: pre-commit/action@v3.0.1
+
+  frontend:
+    name: Frontend (testes e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # O build do Vite pode estourar o limite padrão de memória do Node.
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      # O frontend declara `@framework/ui` como `link:../../frappe/ui`. Por isso o código precisa
+      # ficar em apps/lms, com o pacote `ui` do Frappe em apps/frappe (layout de um bench).
+      - uses: actions/checkout@v4
+        with:
+          path: apps/lms
+
+      - uses: actions/checkout@v4
+        with:
+          repository: frappe/frappe
+          ref: develop
+          path: apps/frappe
+          sparse-checkout: ui
+
+      # O build lê a porta do socket deste arquivo.
+      - name: Criar estrutura de bench
+        run: |
+          mkdir -p sites
+          echo '{"socketio_port": 9000}' > sites/common_site_config.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: apps/lms/frontend/yarn.lock
+
+      - name: Instalar dependências
+        working-directory: apps/lms/frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Testes (vitest)
+        working-directory: apps/lms/frontend
+        run: yarn test --run
+
+      - name: Build do frontend
+        working-directory: apps/lms/frontend
+        run: yarn build
+
+  deploy:
+    name: Deploy (produção)
+    needs: [lint, frontend]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    # Nunca dois deploys ao mesmo tempo, e nunca interromper um em andamento.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_BENCH_NAME: ${{ secrets.DEPLOY_BENCH_NAME }}
+      DEPLOY_SITE: ${{ secrets.DEPLOY_SITE }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+      DEPLOY_HEALTHCHECK_URL: ${{ vars.DEPLOY_HEALTHCHECK_URL }}
+    steps:
+      # `secrets` não pode ser lido em `if:`, então a checagem é feita aqui.
+      - name: Verificar configuração do deploy
+        id: config
+        run: |
+          missing=""
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_BENCH_NAME DEPLOY_SITE; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=Deploy ignorado::Secrets ausentes:$missing. Veja o cabeçalho de .github/workflows/rocketin-ci-cd.yml."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publicar no servidor via SSH
+        if: steps.config.outputs.ready == 'true'
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash -s -- "$DEPLOY_BENCH_NAME" "$DEPLOY_SITE" "$SHA" <<'REMOTE'
+          set -euo pipefail
+          BENCH_NAME="$1"; SITE="$2"; SHA="$3"
+          export PATH="$HOME/pilot/bin:$HOME/.local/bin:$PATH"
+          APP_DIR="$HOME/pilot/benches/$BENCH_NAME/apps/lms"
+
+          echo "==> Atualizando o código para $SHA"
+          cd "$APP_DIR"
+          git fetch --prune origin main
+          git checkout main
+          # Só avança. Se o servidor tiver divergido (edição manual), o deploy para aqui.
+          git merge --ff-only "$SHA"
+
+          echo "==> Backup do banco antes de migrar"
+          pilot -b "$BENCH_NAME" frappe --site "$SITE" backup
+
+          echo "==> Build dos assets (inclui o frontend)"
+          pilot -b "$BENCH_NAME" build --apps lms --force
+
+          echo "==> Migrações"
+          pilot -b "$BENCH_NAME" frappe --site "$SITE" migrate
+
+          echo "==> Reiniciando"
+          pilot -b "$BENCH_NAME" restart
+          REMOTE
+
+      - name: Verificar se o site respondeu
+        if: steps.config.outputs.ready == 'true' && env.DEPLOY_HEALTHCHECK_URL != ''
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors --output /dev/null "$DEPLOY_HEALTHCHECK_URL"
+
+      - name: Limpar a chave SSH
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
