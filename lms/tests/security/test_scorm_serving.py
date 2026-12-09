@@ -163,6 +163,22 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", path)
 
+	def test_lost_access_stops_a_tokens_files_at_the_next_launch_or_once_the_check_expires(self):
+		launch = self._play_path()
+		asset = launch.removesuffix("index.html") + "res/app.js"
+		self._render_as("Guest", launch)
+		frappe.db.delete("LMS Enrollment", {"member": self.learner.name, "course": self.course_a.name})
+
+		# Within ACCESS_TTL the package's other files still load, without the full check.
+		with patch.object(serve, "check_access", side_effect=AssertionError):
+			self.assertEqual(self._body(self._render_as("Guest", asset)), "var a = 1;")
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", launch)
+		token = launch.removeprefix(serve.PLAY_PREFIX).split("/")[0]
+		frappe.cache.delete_value(f"{serve.get_cache_key(token)}:access")
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", asset)
+
 	def test_a_symlink_out_of_the_package_is_refused(self):
 		outside = tempfile.mkdtemp()
 		self.addCleanup(shutil.rmtree, outside, True)

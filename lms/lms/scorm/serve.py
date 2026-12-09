@@ -20,6 +20,7 @@ from lms.lms.scorm import storage, tracking
 PLAY_PREFIX = "scorm-play/"
 LEGACY_PREFIXES = ("scorm/", "files/scorm/")
 PLAY_TOKEN_TTL = 12 * 60 * 60
+ACCESS_TTL = 60
 
 # Everything a package may need except allow-same-origin, which would hand it the
 # site's cookies, and top navigation, which would let it replace the LMS page.
@@ -93,16 +94,26 @@ def serve_play_path(path: str) -> Response:
 	claims = read_play_token(token)
 	if not claims or claims.package != package:
 		raise frappe.PermissionError
-	with acting_as(claims.user):
-		check_access(package, [claims.lesson])
+	launch_path = frappe.db.get_value("LMS SCORM Package", package, "launch_path") or ""
+	is_launch = relpath == launch_path.split("?")[0].split("#")[0]
+	check_token_access(token, claims, is_launch)
 	file_path = find_file(storage.get_package_dir(package), relpath)
 	if not file_path:
 		# A cached 404 would outlive the rebuild that brings this file back.
 		frappe.local.no_cache = 1
 		raise frappe.PageDoesNotExistError
-	launch_path = frappe.db.get_value("LMS SCORM Package", package, "launch_path") or ""
-	is_launch = relpath == launch_path.split("?")[0].split("#")[0]
 	return file_response(file_path, claims, is_launch)
+
+
+def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> None:
+	"""The full check on every launch, and at most once a minute for the files a launch
+	loads: a package asks for hundreds. Lost access stops them within ACCESS_TTL."""
+	key = f"{get_cache_key(token)}:access"
+	if not is_launch and frappe.cache.get_value(key):
+		return
+	with acting_as(claims.user):
+		check_access(claims.package, [claims.lesson])
+	frappe.cache.set_value(key, 1, expires_in_sec=ACCESS_TTL)
 
 
 def check_access(package: str, lessons: list[str | None]) -> str:
