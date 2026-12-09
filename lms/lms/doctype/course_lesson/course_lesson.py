@@ -650,12 +650,24 @@ def save_progress(lesson: str, course: str | None = None) -> float:
 
 
 @frappe.whitelist(methods=["POST"])
-def save_scorm_progress(lesson: str, is_complete: bool, scorm_content: str | None = None) -> float:
-	"""Keep the caller's place in a SCORM lesson, or complete it once the package reports
-	completion. Returns the caller's course progress, 0 when not enrolled."""
+def save_scorm_progress(
+	lesson: str, values: dict | None = None, scorm_content: str | None = None, is_complete: bool = False
+) -> float:
+	"""Store the CMI values a SCORM package set for the caller; the server completes the lesson
+	from them. Returns the caller's course progress, 0 when not enrolled."""
+	from lms.lms.scorm.tracking import SUSPEND_DATA, save_progress
+
+	if is_complete:
+		# Sent by players from before completion moved to the server; never trusted.
+		frappe.logger("lms.security").warning(
+			"SCORM is_complete ignored: user=%s lesson=%s", frappe.session.user, lesson
+		)
+	values = dict(values or {})
+	if scorm_content is not None:
+		values.setdefault(SUSPEND_DATA, scorm_content)
 	with batched_enrollment_updates():
 		enrollment = get_own_enrollment(lesson)
-		return enrollment.save_scorm_progress(lesson, is_complete, scorm_content) if enrollment else 0
+		return save_progress(enrollment, lesson, values) if enrollment else 0
 
 
 def get_own_enrollment(lesson: str, course: str | None = None) -> LMSEnrollment | None:

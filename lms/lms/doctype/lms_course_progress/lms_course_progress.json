@@ -15,7 +15,8 @@
   "section_break_uoob",
   "is_scorm_chapter",
   "column_break_wskp",
-  "scorm_content"
+  "scorm_content",
+  "scorm_state"
  ],
  "fields": [
   {
@@ -98,11 +99,19 @@
    "fieldtype": "Long Text",
    "label": "SCORM Content",
    "read_only": 1
+  },
+  {
+   "depends_on": "is_scorm_chapter",
+   "description": "The SCORM values the package reported, which completion is decided from.",
+   "fieldname": "scorm_state",
+   "fieldtype": "JSON",
+   "label": "SCORM State",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 13:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course Progress",

@@ -194,30 +194,6 @@ class LMSEnrollment(Document):
 			self.add_progress(lesson, "Complete")
 		return self.update_progress(lesson, completed)
 
-	def save_scorm_progress(self, lesson: str, is_complete: bool, scorm_content: str | None) -> float:
-		"""Keep the member's place in a SCORM lesson, or complete it once the package reports
-		completion and the lesson's requirements are met. Returns the course progress."""
-		from lms.lms.doctype.course_lesson.course_lesson import can_complete_lesson, is_scorm_lesson
-
-		if not is_scorm_lesson(lesson):
-			frappe.throw(_("This lesson is not a SCORM package."))
-		self.check_lesson_open(lesson)
-		row = frappe.db.get_value(
-			"LMS Course Progress", {"lesson": lesson, "member": self.member}, ["name", "status"], as_dict=True
-		)
-		if row and row.status == "Complete":
-			return self.update_progress(lesson, completed=False)
-		completed = bool(is_complete) and can_complete_lesson(lesson, self.member)
-		status = "Complete" if completed else "Partially Complete"
-		scorm_content = "" if completed else scorm_content
-		if row:
-			frappe.db.set_value(
-				"LMS Course Progress", row.name, {"status": status, "scorm_content": scorm_content}
-			)
-		else:
-			self.add_progress(lesson, status, scorm_content)
-		return self.update_progress(lesson, completed)
-
 	def check_lesson_open(self, lesson: str) -> None:
 		"""A sequential course's gate is unlocked by these writes, so a locked lesson is refused
 		here; the lesson a learner is on is the first incomplete one, never locked."""
@@ -229,14 +205,14 @@ class LMSEnrollment(Document):
 				frappe.PermissionError,
 			)
 
-	def add_progress(self, lesson: str, status: str, scorm_content: str | None = None) -> None:
+	def add_progress(self, lesson: str, status: str, **fields) -> None:
 		progress = frappe.get_doc(
 			{
+				**fields,
 				"doctype": "LMS Course Progress",
 				"lesson": lesson,
 				"member": self.member,
 				"status": status,
-				"scorm_content": scorm_content,
 			}
 		)
 		try:

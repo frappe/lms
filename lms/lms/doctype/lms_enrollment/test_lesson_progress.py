@@ -59,9 +59,13 @@ class TestLessonProgressGuards(BaseTestUtils):
 		self.assertIsNone(self.status(self.lesson))
 
 	def test_scorm_progress_keeps_the_place_then_completes(self):
-		save_scorm_progress(self.scorm_lesson, is_complete=False, scorm_content="page-3")
+		save_scorm_progress(self.scorm_lesson, scorm_content="page-3")
 		self.assertEqual(self.status(self.scorm_lesson), "Partially Complete")
 		save_scorm_progress(self.scorm_lesson, is_complete=True)
+		self.assertEqual(
+			self.status(self.scorm_lesson), "Partially Complete", "a bare is_complete completed it"
+		)
+		save_scorm_progress(self.scorm_lesson, values={"cmi.core.lesson_status": "completed"})
 		self.assertEqual(self.status(self.scorm_lesson), "Complete")
 
 	def test_an_enforced_video_holds_completion_until_watched_to_the_end(self):

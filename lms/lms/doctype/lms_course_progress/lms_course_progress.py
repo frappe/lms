@@ -25,6 +25,7 @@ class LMSCourseProgress(Document):
 		member: DF.Link | None
 		member_name: DF.Data | None
 		scorm_content: DF.LongText | None
+		scorm_state: DF.JSON | None
 		status: DF.Literal["Complete", "Partially Complete", "Incomplete"]
 	# end: auto-generated types
 
