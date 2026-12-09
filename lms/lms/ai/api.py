@@ -406,6 +406,8 @@ def get_ai_course(course: str) -> dict:
 	_require_builder(course)
 	doc = frappe.get_doc("LMS Course", course)
 	state = course_plan.drafting_state(course)
+	# The page asks every few seconds while a draft runs, and a started course is never drafting.
+	started = state.status != "Drafting" and course_plan.has_started(course)
 	data = {field: doc.get(field) for field in AI_COURSE_FIELDS}
 	data.update(
 		{
@@ -413,7 +415,10 @@ def get_ai_course(course: str) -> dict:
 			"published": doc.published,
 			"estimated_minutes": doc.estimated_minutes,
 			"status": state.status,
-			"draft_error": state.draft_error,
+			# A course learners have started keeps its plan, so a draft that failed before then has
+			# nothing left to say: there is no building it again.
+			"draft_error": None if started else state.draft_error,
+			"started": started,
 			"sources": material.course_sources(course),
 			"documents": material.documents(doc),
 			# Each uploaded file's address by its name, so the author can open it or read it again.

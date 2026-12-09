@@ -1,4 +1,5 @@
 import type { LMSCourse } from '@/types/lms/LMSCourse'
+import { changedFields } from '@/utils/formSave'
 
 // Client-side mirror of LMS Course's mandatory fields (lms_course.json `reqd`), and the category
 // the forms require without the doctype doing so, so courses saved without one still load.
@@ -73,4 +74,35 @@ export function certificateOffer(
 ): 'free' | 'paid' | null {
 	if (!course?.enable_certification) return null
 	return course.paid_certificate ? 'paid' : 'free'
+}
+
+/**
+ * What the form sends when it saves the course: only what was changed in it. A save of its whole
+ * copy took a drafted course's chapters away, and the outline is never the form's to save.
+ */
+export function courseFieldsToSave(
+	doc: object | null | undefined,
+	loaded: object | null | undefined
+): Record<string, unknown> {
+	return changedFields(doc, loaded, ['modified', 'chapters'])
+}
+
+/**
+ * Values the server now holds, put into the form's copy: what another tab saved, or the drafter
+ * wrote. They go into the copy the form compares with too, so they do not count as its changes.
+ */
+export function takeFromServer(
+	resource:
+		| { doc?: unknown; originalDoc?: unknown }
+		| null
+		| undefined,
+	values: Record<string, unknown>
+): void {
+	const doc = resource?.doc as Record<string, unknown> | null | undefined
+	if (!doc) return
+	const original = resource?.originalDoc as Record<string, unknown> | null
+	for (const [field, value] of Object.entries(values)) {
+		doc[field] = value
+		if (original) original[field] = JSON.parse(JSON.stringify(value ?? null))
+	}
 }

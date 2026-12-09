@@ -572,7 +572,7 @@ describe('Quiz for screen readers', () => {
 					[i].findAll('.sr-only')
 					.map((s) => s.text())
 			expect([srText(0), srText(1)]).toEqual([first, second])
-			const tag = wrapper.findAll('label')[0].find('[aria-hidden="true"].font-medium')
+			const tag = wrapper.findAll('label')[0].find('[aria-hidden="true"].text-sm.font-medium')
 			expect(tag.text()).toBe('Your answer')
 		}
 	)

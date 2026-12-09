@@ -281,6 +281,7 @@ import CourseHeaderActions from '@/components/Courses/CourseHeaderActions.vue'
 import FormSaveButton from '@/components/InlineEdit/FormSaveButton.vue'
 import CourseStudentView from '@/components/Courses/CourseStudentView.vue'
 import { openFormRoute } from '@/composables/useFormRoute'
+import { takeFromServer } from '@/utils/courseForm'
 import { provideDashboardState } from '@/composables/dashboard/useDashboard'
 import { useCourseForm } from '@/composables/useCourseForm'
 import { unsavedChangesOf } from '@/composables/useRecordForm'
@@ -428,8 +429,8 @@ async function publishAI(): Promise<void> {
 			course: props.courseName,
 		})
 		toast.success(__('Published'))
-		// The settings form saves the whole course; its copy must not unpublish it again.
-		if (form.resource.doc) form.resource.doc.published = 1
+		// The settings form's copy shows it published too.
+		takeFromServer(form.resource, { published: 1 })
 		course.reload()
 	} catch (err) {
 		toast.error((err as Error).message)

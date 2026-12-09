@@ -166,6 +166,59 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
 		self.assertEqual(len(self._lessons()), 3)
 
+	def test_a_started_course_refuses_a_rebuild_before_the_drafter_works(self):
+		course_plan.apply_plan(self.course, _plan())
+		lesson = self._lessons()[0]
+		learner = self._create_user("plan.learner2@example.com", "Plan", "Learner", roles=["LMS Student"])
+		frappe.get_doc(
+			{
+				"doctype": "LMS Course Progress",
+				"course": self.course,
+				"chapter": lesson.chapter,
+				"lesson": lesson.name,
+				"member": learner.name,
+				"status": "Complete",
+			}
+		).insert()
+
+		self.assertTrue(course_plan.has_started(self.course))
+		self.assertRaisesRegex(
+			frappe.ValidationError, "Learners have started", course_plan.draft, self.course
+		)
+		# The plan in place stays on the page: the course never went back to drafting.
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
+
+		# A draft that failed before learners started has nothing left to say: no building it again.
+		from lms.lms.ai import api
+
+		frappe.db.set_value("LMS Course", self.course, "draft_error", "The plan did not come through.")
+		shown = api.get_ai_course(self.course)
+		self.assertTrue(shown["started"])
+		self.assertIsNone(shown["draft_error"])
+		self.assertEqual(len(shown["lessons"]), 3)
+
+	def test_a_rebuild_that_fails_leaves_the_earlier_plan_ready(self):
+		from unittest.mock import patch
+
+		course_plan.apply_plan(self.course, _plan())
+		frappe.db.set_value("LMS Course", self.course, {"ai_status": "Drafting", "drafting_session": "s1"})
+		real = frappe.db.get_value
+
+		def get_value(doctype, *args, **kwargs):
+			if doctype == "Flow Run":
+				return frappe._dict(status="Failed", error=None)
+			return real(doctype, *args, **kwargs)
+
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch.object(frappe, "get_doc"),
+			patch.object(frappe.db, "get_value", side_effect=get_value),
+		):
+			state = course_plan.drafting_state(self.course)
+		self.assertEqual(state.status, "Ready")
+		self.assertTrue(state.draft_error)
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
+
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
 		self.assertEqual(course_plan.drafting_state(self.course).status, "Drafting")

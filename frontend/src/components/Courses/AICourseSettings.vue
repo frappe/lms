@@ -78,6 +78,7 @@ import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
+import { takeFromServer } from '@/utils/courseForm'
 import type { CourseDetails, Resource } from '@/types'
 
 /** Settings of a course built with AI: develop's course settings, then the AI's own. */
@@ -112,14 +113,11 @@ const save = async (values: Record<string, unknown>) => {
 	}
 }
 
-// The course settings above save the whole course as the form loaded it. What was saved here
-// goes into the form's copy too, so its next save does not put the old values back.
+// What was saved here goes into the form's copy too, so the settings above show it and do not
+// take it for a change of their own.
 const form = injectCourseForm()
-const keepFormInStep = (values: Record<string, unknown>) => {
-	const doc = form?.resource.doc as Record<string, unknown> | null | undefined
-	if (!doc) return
-	for (const [field, value] of Object.entries(values)) doc[field] = value
-}
+const keepFormInStep = (values: Record<string, unknown>) =>
+	takeFromServer(form?.resource, values)
 
 onMounted(load)
 </script>

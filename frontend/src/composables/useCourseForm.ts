@@ -3,7 +3,7 @@ import type { FrappeResourceError } from 'frappe-ui'
 import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
-import { missingCourseFields } from '@/utils/courseForm'
+import { courseFieldsToSave, missingCourseFields } from '@/utils/courseForm'
 import {
 	COURSE_FORM,
 	useRequiredRings,
@@ -83,7 +83,12 @@ export function useCourseForm(
 	const { showRequired, isMissing, previewRequired, checkRequired } =
 		useRequiredRings(missingFields)
 
-	watch(enabled, (on) => on && !resource.doc && resource.reload(), {
+	// A copy the browser kept from an earlier visit fills the form at once, and is not what the
+	// server holds now. The form loads until the server has answered, so a save has that to
+	// compare with and does not send the old copy whole.
+	const fromServer = () =>
+		Boolean((resource as { originalDoc?: object | null }).originalDoc)
+	watch(enabled, (on) => on && !fromServer() && resource.reload(), {
 		immediate: true,
 	})
 
@@ -125,15 +130,27 @@ export function useCourseForm(
 	const isSaving = computed<boolean>(() => Boolean(resource.setValue.loading))
 
 	async function submit(): Promise<boolean> {
-		if (isSaving.value || !checkRequired()) return false
+		if (isSaving.value || stillLoading() || !checkRequired()) return false
 		return isDirty.value ? updateCourse() : true
 	}
 
-	// Whole-doc last-write-wins: a stale `modified` would trip Frappe's
+	// Until the server has answered, the form shows the browser's copy and a save would send all
+	// of it. The load replaces that copy when it lands, so the save waits for it.
+	function stillLoading(): boolean {
+		if (fromServer()) return false
+		toast.warning(__('Still loading this course. Save again in a moment.'))
+		return true
+	}
+
+	// Last write wins for the fields the form changed: a stale `modified` would trip Frappe's
 	// timestamp guard after a publish toggle or lesson autosave.
 	async function updateCourse(): Promise<boolean> {
-		const fields: Record<string, unknown> = { ...resource.doc }
-		delete fields.modified
+		// frappe-ui keeps `originalDoc` as the server last sent it: it is not touched by edits, by a
+		// save that failed, or by opening the page again with the same cached copy.
+		const fields = courseFieldsToSave(
+			resource.doc,
+			(resource as { originalDoc?: object | null }).originalDoc
+		)
 		let saved = false
 		await submitResource(
 			resource.setValue,
