@@ -52,7 +52,9 @@ class TestRenameEvaluatorSchedulePatch(IntegrationTestCase):
 			patch.object(frappe.db, "exists", side_effect=exists),
 			patch.object(frappe.db, "sql_list", return_value=[]),
 			patch.object(rename_patch, "rename_doc", side_effect=rename_doc),
+			patch.dict(frappe.flags, {"ignore_route_conflict_validation": "set by the caller"}),
 		):
 			rename_patch.execute()
+			self.assertEqual(frappe.flags.ignore_route_conflict_validation, "set by the caller")
 		self.assertEqual(renamed, [("Course Evaluator", "Evaluator Schedule", True)])
 		self.assertFalse(frappe.flags.in_import)

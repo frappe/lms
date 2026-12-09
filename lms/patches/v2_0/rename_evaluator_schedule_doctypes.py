@@ -12,6 +12,7 @@ def execute():
 	slot_renamed = is_slot_renamed()
 	check_conflicts(slot_renamed)
 	in_import = frappe.flags.in_import
+	ignore_route_conflict = frappe.flags.ignore_route_conflict_validation
 	frappe.flags.ignore_route_conflict_validation = True
 	# Developer-mode benches would otherwise write the renamed doctypes over the repo's JSON.
 	frappe.flags.in_import = True
@@ -20,7 +21,7 @@ def execute():
 			rename_doc("DocType", "Evaluator Schedule", "Evaluator Slot", force=True)
 		rename_doc("DocType", "Course Evaluator", "Evaluator Schedule", force=True)
 	finally:
-		frappe.flags.ignore_route_conflict_validation = False
+		frappe.flags.ignore_route_conflict_validation = ignore_route_conflict
 		frappe.flags.in_import = in_import
 
 
