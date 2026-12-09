@@ -151,9 +151,11 @@ class TestStaffUserSearch(BaseTestUtils):
 		"""The value Desk saves after picking the colleague in a User Link field."""
 		rows = search_link("User", self.colleague.username)
 		self.assertEqual(
-			[(row["value"], row["description"]) for row in rows],
-			[(self.colleague.name, f"{self.colleague.full_name}, {self.colleague.username}")],
+			[(row["value"], row["label"]) for row in rows],
+			[(self.colleague.name, self.colleague.full_name)],
 		)
+		self.assertIn(self.colleague.username, rows[0]["description"])
+		self.assertNotIn(frappe.db.get_value("User", self.colleague.name, "email"), rows[0]["description"])
 		return rows[0]["value"]
 
 	def test_the_user_link_search_returns_user_ids_matched_by_name(self):
