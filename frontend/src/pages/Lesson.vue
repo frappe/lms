@@ -589,6 +589,7 @@ import Notes from '@/components/Notes/Notes.vue'
 import InlineLessonMenu from '@/components/Notes/InlineLessonMenu.vue'
 import { parseStoredEditorJs } from '@/utils/lessonForm'
 import { isLessonSelection } from '@/utils/lessonSelection'
+import { keepSelectAllInField } from '@/utils/selectAllInField'
 import { textDirection } from '@/utils/textDirection'
 import { getLmsRoute } from '@/utils/basePath'
 import { redirectToLogin } from '@/utils/login'
@@ -923,6 +924,7 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 	// A fresh child per editor, so a late destroy() of the previous one cannot
 	// empty it. Attached after render: the holder is under v-if="lesson.data".
 	const host = document.createElement('div')
+	host.addEventListener('keydown', keepSelectAllInField, true)
 	nextTick(() => document.getElementById(holder)?.replaceChildren(host))
 	return new EditorJS({
 		holder: host,
