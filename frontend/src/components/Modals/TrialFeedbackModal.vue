@@ -72,6 +72,7 @@
 					variant="solid"
 					:label="emailsIssue ? __('Next') : content.submitLabel"
 					:disabled="!canSend"
+					:loading="sending"
 					@click="next"
 				/>
 			</footer>
@@ -176,6 +177,7 @@ const issue = ref('')
 const sending = ref(false)
 const step = ref<'reasons' | 'issue' | 'sent'>('reasons')
 const issueEmailed = ref(false)
+const feedbackSent = ref(false)
 
 const support = createResource({
 	url: 'lms.lms.trial_feedback.can_email_support',
@@ -235,27 +237,37 @@ function next() {
 	else submit()
 }
 
+// Reaches Frappe's sales CRM even with telemetry off; Pulse only gets a copy.
+// A retry skips whatever already went through, so nothing is sent twice.
 async function submit() {
 	if (sending.value || (emailsIssue.value && !hasIssue.value)) return
-	if (emailsIssue.value) {
-		sending.value = true
-		try {
-			await call('lms.lms.trial_feedback.email_support', {
-				issue: issue.value,
-			})
-		} catch {
-			toast.error(__('Could not email Frappe support. Try again.'))
-			return
-		} finally {
-			sending.value = false
-		}
-		issueEmailed.value = true
-	}
-	capture('trial_feedback', {
+	const feedback = {
 		reasons: picked.value,
 		note: note.value.trim(),
 		contact_requested: contact.value,
-	})
+	}
+	sending.value = true
+	try {
+		if (!feedbackSent.value) {
+			await call(
+				'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
+				{ ...feedback, app: 'lms' }
+			)
+			feedbackSent.value = true
+		}
+		if (emailsIssue.value && !issueEmailed.value) {
+			await call('lms.lms.trial_feedback.email_support', {
+				issue: issue.value,
+			})
+			issueEmailed.value = true
+		}
+	} catch {
+		toast.error(__('Could not send your feedback. Try again.'))
+		return
+	} finally {
+		sending.value = false
+	}
+	capture('trial_feedback', feedback)
 	step.value = 'sent'
 }
 </script>
