@@ -124,6 +124,7 @@ class TestQuizAnswerDisclosure(BaseTestUtils):
 		try:
 			self.assertNotIn("explanation_2", self._row(self.student.name))
 		finally:
+			# nosemgrep: lms-unjustified-ignore-permissions - removes a fixture this test made
 			submission.delete(ignore_permissions=True)
 
 	def test_learner_reads_no_question_without_an_attempt(self):

@@ -23,10 +23,12 @@ class TestLMSRolesCannotEmail(IntegrationTestCase):
 	def test_a_learner_holds_email_on_no_lms_doctype(self):
 		"""Learners hold no DocPerm on these doctypes at all, Industry included, which has
 		no permission hook. A share is covered in test_learner_desk_access."""
+		# nosemgrep: lms-exists-then-insert - test fixture setup, run by one test at a time
 		if not frappe.db.exists("User", LEARNER):
 			user = frappe.new_doc("User")
 			user.update({"email": LEARNER, "first_name": "Learner", "send_welcome_email": False})
 			user.append("roles", {"role": Role.STUDENT})
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 			user.insert(ignore_permissions=True)
 		doctypes = frappe.get_all("DocType", {"module": ("in", ["LMS", "Job"])}, pluck="name")
 		self.assertIn("Industry", doctypes)

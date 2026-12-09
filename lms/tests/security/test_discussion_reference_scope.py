@@ -40,6 +40,7 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 		return topic.name
 
 	def _reply(self, topic):
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		return frappe.get_doc({"doctype": "Discussion Reply", "topic": topic, "reply": "A reply"}).insert(
 			ignore_permissions=True
 		)
@@ -52,6 +53,7 @@ class TestDiscussionReferenceScope(BaseTestUtils):
 				with self.assertRaises(frappe.PermissionError):
 					get_topics("LMS Course", self.course)
 				with self.assertRaises(frappe.PermissionError):
+					# nosemgrep: lms-unjustified-ignore-permissions - the controller must refuse it even past DocPerms; that is what is measured
 					frappe.get_doc(
 						{
 							"doctype": "Discussion Topic",

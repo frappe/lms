@@ -117,7 +117,7 @@ class TestBatchSoldOut(BaseTestUtils):
 		"""Two unpaid tries and a second run still make one reminder."""
 		batch = self.make_batch(0)
 		payment = self.pending_payment(batch)
-		frappe.copy_doc(payment).insert(ignore_permissions=True, ignore_mandatory=True)
+		frappe.copy_doc(payment).insert(ignore_mandatory=True)
 		self.run_reminders()
 		with change_settings("LMS Settings", send_payment_reminders_for_batch=1):
 			send_payment_reminder()

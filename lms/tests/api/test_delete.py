@@ -403,6 +403,7 @@ class TestCourseDeletion(DeletionTestBase):
 		)
 		# The course has no evaluator to book; the delete is what is measured.
 		cert_request.flags.ignore_validate = True
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		cert_request.insert(ignore_permissions=True)
 
 		cert_eval = frappe.get_doc(

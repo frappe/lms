@@ -13,10 +13,12 @@ MODERATOR = "desk-access-moderator@example.com"
 
 def make_system_user(email: str, role: str) -> None:
 	"""A System User, as learners are once they hold Desk User."""
+	# nosemgrep: lms-exists-then-insert - test fixture setup, run by one test at a time
 	if not frappe.db.exists("User", email):
 		user = frappe.new_doc("User")
 		user.update({"email": email, "first_name": email.split("@")[0], "send_welcome_email": False})
 		user.append("roles", {"role": role})
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		user.insert(ignore_permissions=True)
 	frappe.db.set_value("User", email, "user_type", "System User")
 	frappe.clear_cache(user=email)
@@ -208,6 +210,7 @@ class TestLearnersAreSystemUsers(IntegrationTestCase):
 		user.update({"email": email, "first_name": "New", "send_welcome_email": False})
 		for role in roles:
 			user.append("roles", {"role": role})
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		return user.insert(ignore_permissions=True)
 
 	def test_a_new_learner_is_a_system_user_sent_to_lms(self):

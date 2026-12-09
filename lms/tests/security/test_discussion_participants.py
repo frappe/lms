@@ -149,6 +149,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 				self.as_user(user, discussion.can_join_room, "Discussion Topic", topic)
 
 	def test_a_learner_reads_notifications_only_through_lms(self):
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		frappe.get_doc(
 			{
 				"doctype": "Notification Log",

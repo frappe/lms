@@ -604,6 +604,7 @@ class TestGetQuizViolationLogs(BaseTestUtils):
 
 		cls.quiz = _make_quiz(_make_question())
 		cls.quiz.append("authors", {"author": cls.grader})
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 		cls.quiz.save(ignore_permissions=True)
 		cls.submission = _make_submission(cls.quiz.name, member=cls.student)
 

@@ -24,6 +24,7 @@ class TestMember(IntegrationTestCase):
 			user.update({"email": email, "first_name": email.split("@")[0], "send_welcome_email": False})
 			for role in roles:
 				user.append("roles", {"role": role})
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 			user.insert(ignore_permissions=True)
 
 	def test_role_row_on_another_doctype_grants_nothing(self):
@@ -72,6 +73,7 @@ class TestRoleGrants(IntegrationTestCase):
 			user.update({"email": email, "first_name": email.split("@")[0], "send_welcome_email": False})
 			for role in roles:
 				user.append("roles", {"role": role})
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 			user.insert(ignore_permissions=True)
 
 	def tearDown(self):
@@ -133,6 +135,7 @@ class TestSystemManagerModerates(IntegrationTestCase):
 			user.update({"email": email, "first_name": email.split("@")[0], "send_welcome_email": False})
 			for role in roles:
 				user.append("roles", {"role": role})
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
 			user.insert(ignore_permissions=True)
 
 	def tearDown(self):
