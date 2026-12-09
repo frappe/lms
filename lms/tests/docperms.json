@@ -947,5 +947,18 @@
 			"report",
 			"export"
 		]
+	},
+	"LMS SCORM Package": {
+		"Moderator#0": [
+			"read",
+			"write",
+			"create",
+			"delete",
+			"report"
+		],
+		"LMS Instructor#0": [
+			"read",
+			"create"
+		]
 	}
 }
