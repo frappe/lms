@@ -83,7 +83,12 @@ export function useCourseForm(
 	const { showRequired, isMissing, previewRequired, checkRequired } =
 		useRequiredRings(missingFields)
 
-	watch(enabled, (on) => on && !resource.doc && resource.reload(), {
+	// A copy the browser kept from an earlier visit fills the form at once, and is not what the
+	// server holds now. The form loads until the server has answered, so a save has that to
+	// compare with and does not send the old copy whole.
+	const fromServer = () =>
+		Boolean((resource as { originalDoc?: object | null }).originalDoc)
+	watch(enabled, (on) => on && !fromServer() && resource.reload(), {
 		immediate: true,
 	})
 

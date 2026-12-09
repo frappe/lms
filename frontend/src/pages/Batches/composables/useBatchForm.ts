@@ -121,7 +121,11 @@ export function useBatchForm(
 		if (enabled()) resource.value.reload()
 	})
 
-	watch(enabled, (on) => on && !doc.value && resource.value.reload(), {
+	// A copy the browser kept from an earlier visit is not what the server holds now: the form
+	// loads until the server has answered, so a save has that to compare with.
+	const fromServer = () =>
+		Boolean((resource.value as { originalDoc?: object | null }).originalDoc)
+	watch(enabled, (on) => on && !fromServer() && resource.value.reload(), {
 		immediate: true,
 	})
 
