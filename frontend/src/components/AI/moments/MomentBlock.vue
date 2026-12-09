@@ -72,8 +72,8 @@ const KINDS = {
 	},
 	bet: {
 		component: BetMoment,
-		icon: 'lucide-dices',
-		label: __('Place your bet'),
+		icon: 'lucide-split',
+		label: __('Your call'),
 	},
 	choose: {
 		component: ChooseMoment,

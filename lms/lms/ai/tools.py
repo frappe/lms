@@ -122,6 +122,14 @@ class SpotMoment(_MomentBase):
 	segments: list[Segment] = Field(
 		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues"
 	)
+	cast: CastKey | None = Field(
+		None,
+		description="Only when every part is a chat or text message one cast member sent: that member. "
+		"The parts then show as a chat thread, one message each. Leave out for a scene, an email or a document.",
+	)
+	channel: str | None = Field(
+		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
+	)
 
 
 class OrderMoment(_MomentBase):
@@ -143,19 +151,6 @@ class RateMoment(_MomentBase):
 	low_label: str = Field(description="Label for the low end, e.g. Fine")
 	high_label: str = Field(description="Label for the high end, e.g. Report it now")
 	answer: int = Field(description="Where the material puts it, from 0 to 100")
-
-
-class BetOption(BaseModel):
-	text: str
-	correct: bool
-
-
-class BetMoment(_MomentBase):
-	kind: Literal["bet"]
-	question: str
-	options: list[BetOption] = Field(
-		description="3 or 4 options, exactly one correct; the learner also says how sure they are"
-	)
 
 
 class ChooseOption(BaseModel):
@@ -243,7 +238,6 @@ Moment = Annotated[
 	SpotMoment
 	| OrderMoment
 	| RateMoment
-	| BetMoment
 	| ChooseMoment
 	| BuildMoment
 	| SortMoment
@@ -393,8 +387,7 @@ NO_MATERIAL_HIT = (
 @tool
 def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 	"""Put an interactive exercise in front of the learner instead of asking in plain text: spot the
-	issue, put steps in order, rate a situation, answer and bet your confidence, choose between
-	options, build something from pieces, sort items into buckets, match pairs, fill the blanks,
+	issue, put steps in order, rate a situation, choose between options, build something from pieces, sort items into buckets, match pairs, fill the blanks,
 	or reply in their own words. Their answer arrives as their next message.
 
 	Call it once per turn, on its own: never several calls in one reply. The next exercise comes
@@ -448,7 +441,7 @@ LENGTH_TELL = 1.25
 
 def _answer_stands_out(moment) -> bool:
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
-	if moment.get("kind") not in ("choose", "bet"):
+	if moment.get("kind") != "choose":
 		return False
 	options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
 	right = [option.get("text") or "" for option in options if option.get("correct")]

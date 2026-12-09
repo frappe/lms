@@ -1,9 +1,54 @@
 <template>
 	<div>
 		<p class="mb-3 text-p-sm text-ink-gray-7">{{ moment.prompt }}</p>
+		<!-- Chat messages from one person read as a chat thread: a bubble per message, in the
+		     order they were sent, and the learner flags the ones that cross the line. -->
+		<div
+			v-if="sender"
+			class="overflow-hidden rounded-7 border border-outline-gray-1 bg-surface-base"
+			data-testid="spot-chat"
+		>
+			<div
+				class="flex items-center gap-2 border-b border-outline-gray-1 px-3 py-2.5"
+			>
+				<CharacterAvatar
+					:who="sender"
+					:label="senderName"
+					class="size-7 shrink-0"
+				/>
+				<div class="min-w-0">
+					<p class="truncate text-p-sm font-medium text-ink-gray-9">
+						{{ senderName }}
+					</p>
+					<p v-if="moment.channel" class="truncate text-p-xs text-ink-gray-6">
+						{{ moment.channel }}
+					</p>
+				</div>
+			</div>
+			<div class="flex flex-col items-start gap-1 p-3">
+				<button
+					v-for="(segment, i) in moment.segments"
+					:key="i"
+					type="button"
+					:disabled="!!result"
+					:aria-pressed="picked.has(i)"
+					class="flex max-w-[min(88%,28rem)] items-start gap-2 rounded-[4px_16px_16px_4px] border px-3 py-2 text-start text-p-sm transition-colors first:rounded-ss-[16px] last:rounded-es-[16px]"
+					:class="bubbleClass(i)"
+					@click="toggle(i)"
+				>
+					<span>{{ segment.text }}</span>
+					<span
+						v-if="bubbleIcon(i)"
+						class="mt-0.5 size-3.5 shrink-0"
+						:class="bubbleIcon(i)"
+						aria-hidden="true"
+					/>
+				</button>
+			</div>
+		</div>
 		<!-- One row per part of the scene, two columns when there is room, so a long
 		     scene fits without scrolling. -->
-		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+		<div v-else class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 			<button
 				v-for="(segment, i) in moment.segments"
 				:key="i"
@@ -54,6 +99,8 @@
 import { computed, ref, toRef } from 'vue'
 import { useMomentKeys } from '@/composables/useMomentKeys'
 import { Button } from 'frappe-ui'
+import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
+import { CAST_NAMES, isCastKey } from '@/utils/characters'
 
 const props = defineProps<{
 	moment: Record<string, any>
@@ -63,6 +110,10 @@ const props = defineProps<{
 const emit = defineEmits<{ answer: [result: Record<string, unknown>] }>()
 
 const picked = ref(new Set<number>(props.result?.picked || []))
+
+// Set when the scene is chat messages one cast member sent; anything else keeps the grid.
+const sender = isCastKey(props.moment.cast) ? props.moment.cast : null
+const senderName = sender ? CAST_NAMES[sender] : ''
 
 const toggle = (i: number) => {
 	const next = new Set(picked.value)
@@ -107,6 +158,29 @@ const segmentClass = (i: number) => {
 	if (picked.value.has(i))
 		return 'border-outline-red-2 bg-surface-red-2 text-ink-gray-9 line-through'
 	return 'border-outline-gray-1 bg-surface-base text-ink-gray-6'
+}
+
+// A flagged bubble is a dark outline, as a picked chip is in the sort exercise. After the check
+// only the learner's own flags take a colour: a missed one stays as it was, for the tutor to ask.
+const bubbleClass = (i: number) => {
+	const segment = props.moment.segments[i]
+	if (!props.result)
+		return picked.value.has(i)
+			? 'border-[var(--ink-gray-8)] bg-surface-base text-ink-gray-9 shadow-[inset_0_0_0_1px_var(--ink-gray-8)]'
+			: 'border-transparent bg-surface-gray-2 text-ink-gray-9 hover:border-outline-gray-3'
+	if (segment.is_issue && picked.value.has(i))
+		return 'border-outline-green-2 bg-surface-green-2 text-ink-gray-9'
+	if (picked.value.has(i))
+		return 'border-outline-red-2 bg-surface-red-2 text-ink-gray-9 line-through'
+	return 'border-transparent bg-surface-gray-2 text-ink-gray-6'
+}
+
+const bubbleIcon = (i: number) => {
+	if (!picked.value.has(i)) return ''
+	if (!props.result) return 'lucide-flag text-ink-gray-8'
+	return props.moment.segments[i].is_issue
+		? 'lucide-flag text-ink-green-7'
+		: 'lucide-circle-x text-ink-red-6'
 }
 
 const segmentIcon = (i: number) => {
