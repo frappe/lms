@@ -77,3 +77,69 @@ class TestMomentKinds(BaseTestUtils):
 		}
 		self.assertEqual(TypeAdapter(Moment).validate_python(bet).kind, "bet")
 		self.assertNotIn("- bet:", prompts.TUTOR)
+
+	# Guards a chat thread of unrelated lines: the other person's replies are part of it, and
+	# they are never what the learner taps.
+	def test_a_reply_belongs_to_a_chat_and_is_never_an_issue(self):
+		def spot(cast, reply):
+			return {
+				"kind": "spot",
+				"idea": 0,
+				"prompt": "Tap what crosses the line.",
+				"cast": cast,
+				"segments": [
+					{"text": "Come to my place and you get the lead.", "is_issue": True},
+					{"text": "I would rather keep this about work.", **reply},
+				],
+			}
+
+		adapter = TypeAdapter(Moment)
+		taken = adapter.validate_python(spot("fenwick", {"is_issue": False, "reply_from": "odalie"}))
+		self.assertEqual(taken.segments[1].reply_from, "odalie")
+		for cast, reply in (
+			(None, {"is_issue": False, "reply_from": "odalie"}),
+			("fenwick", {"is_issue": False, "reply_from": "fenwick"}),
+			("fenwick", {"is_issue": True, "reply_from": "odalie"}),
+		):
+			with self.assertRaises(ValidationError):
+				adapter.validate_python(spot(cast, reply))
+		self.assertIn("one conversation", prompts_text())
+
+	# Guards a fill that marks a right answer wrong: "ninety days" was offered against "three
+	# months", and the learner who picked it was sent back to an idea they had.
+	def test_a_fill_never_offers_the_answer_in_other_units(self):
+		from lms.lms.ai.tools import days_in
+
+		def fill(extra):
+			return {
+				"kind": "fill",
+				"idea": 0,
+				"prompt": "Complete the rule",
+				"text": "A complaint goes to the IC within ___.",
+				"answers": ["three months"],
+				"extra_pieces": extra,
+			}
+
+		adapter = TypeAdapter(Moment)
+		for same in ("ninety days", "90 days", "3 Months"):
+			with self.assertRaises(ValidationError):
+				adapter.validate_python(fill(["one month", same]))
+		adapter.validate_python(fill(["one month", "six months", "three weeks", "the Presiding Officer"]))
+		read = {
+			"two weeks": 14,
+			"14 days": 14,
+			"twenty-one days": 21,
+			"1 year": 360,
+			"within three months": 90,
+		}
+		unread = ("soon", "one hundred twenty days", "two to three months", "hundred days")
+		self.assertEqual({text: days_in(text) for text in read}, read)
+		self.assertEqual([days_in(text) for text in unread], [None] * len(unread))
+		for rule in ("the right answer said another way", "itself be the conduct", "what they find hard"):
+			self.assertIn(rule, prompts_text())
+
+
+def prompts_text() -> str:
+	from lms.lms.ai import prompts
+
+	return prompts.TUTOR

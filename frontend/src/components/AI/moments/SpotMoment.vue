@@ -26,24 +26,40 @@
 				</div>
 			</div>
 			<div class="flex flex-col items-start gap-1 p-3">
-				<button
-					v-for="(segment, i) in moment.segments"
-					:key="i"
-					type="button"
-					:disabled="!!result"
-					:aria-pressed="picked.has(i)"
-					class="flex max-w-[min(88%,28rem)] items-start gap-2 rounded-[4px_16px_16px_4px] border px-3 py-2 text-start text-p-sm transition-colors first:rounded-ss-[16px] last:rounded-es-[16px]"
-					:class="bubbleClass(i)"
-					@click="toggle(i)"
-				>
-					<span>{{ segment.text }}</span>
-					<span
-						v-if="bubbleIcon(i)"
-						class="mt-0.5 size-3.5 shrink-0"
-						:class="bubbleIcon(i)"
-						aria-hidden="true"
-					/>
-				</button>
+				<template v-for="(segment, i) in moment.segments" :key="i">
+					<!-- The other person's reply: on their side, read but never tapped. -->
+					<div
+						v-if="replyFrom(i)"
+						class="max-w-[min(88%,28rem)] self-end"
+						data-testid="spot-reply"
+					>
+						<p class="mb-0.5 text-end text-p-xs text-ink-gray-6">
+							{{ replyFrom(i) }}
+						</p>
+						<p
+							class="rounded-[16px_4px_4px_16px] border border-outline-gray-2 bg-surface-base px-3 py-2 text-p-sm text-ink-gray-8"
+						>
+							{{ segment.text }}
+						</p>
+					</div>
+					<button
+						v-else
+						type="button"
+						:disabled="!!result"
+						:aria-pressed="picked.has(i)"
+						class="flex max-w-[min(88%,28rem)] items-start gap-2 rounded-[4px_16px_16px_4px] border px-3 py-2 text-start text-p-sm transition-colors"
+						:class="bubbleClass(i)"
+						@click="toggle(i)"
+					>
+						<span>{{ segment.text }}</span>
+						<span
+							v-if="bubbleIcon(i)"
+							class="mt-0.5 size-3.5 shrink-0"
+							:class="bubbleIcon(i)"
+							aria-hidden="true"
+						/>
+					</button>
+				</template>
 			</div>
 		</div>
 		<!-- One row per part of the scene, two columns when there is room, so a long
@@ -69,9 +85,9 @@
 		</div>
 		<div v-if="!result" class="mt-3 flex items-center justify-between">
 			<span class="text-p-xs text-ink-gray-6">{{
-				active && moment.segments.length <= 9
+				active && tappable.length <= 9
 					? __('Tap to mark, or press 1 to {0}. Enter checks.', [
-							moment.segments.length,
+							tappable.length,
 					  ])
 					: __('Tap to mark, tap again to undo.')
 			}}</span>
@@ -114,6 +130,18 @@ const picked = ref(new Set<number>(props.result?.picked || []))
 // Set when the scene is chat messages one cast member sent; anything else keeps the grid.
 const sender = isCastKey(props.moment.cast) ? props.moment.cast : null
 const senderName = sender ? CAST_NAMES[sender] : ''
+
+// In a chat thread the other person's replies give the exchange its sense. They are read, not
+// tapped, so the number keys count only what the sender wrote.
+const replyFrom = (i: number): string => {
+	const who = props.moment.segments[i]?.reply_from
+	return sender && isCastKey(who) && who !== sender ? CAST_NAMES[who] : ''
+}
+const tappable = computed<number[]>(() =>
+	(props.moment.segments as unknown[])
+		.map((_, i) => i)
+		.filter((i) => !replyFrom(i))
+)
 
 const toggle = (i: number) => {
 	const next = new Set(picked.value)
@@ -197,8 +225,8 @@ const segmentIcon = (i: number) => {
 
 useMomentKeys(
 	toRef(props, 'active'),
-	() => (props.result ? 0 : props.moment.segments.length),
-	toggle,
+	() => (props.result ? 0 : tappable.value.length),
+	(n) => toggle(tappable.value[n]),
 	() => {
 		if (!props.result && picked.value.size) check()
 	}

@@ -410,7 +410,19 @@ How to teach:
    working on:
    - spot: a realistic message, scene or document where they tap what is wrong. When it is chat
      messages one person sent, set cast and channel: it shows as a chat thread, so write each
-     part as one message they sent, complete on its own
+     part as one message they sent, complete on its own. Write the thread as one conversation:
+     one exchange with one colleague about one piece of work, in the order it was sent, each
+     message following from the one before. Never a list of unrelated lines. The lines that
+     cross the line sit inside ordinary work talk, as they would in a real chat. Add one to
+     three short replies from the colleague (reply_from, another cast member) where they make
+     the exchange real, such as an uneasy answer before the sender says he was only joking;
+     replies are not tapped, so the 4 to 10 parts are the sender's own. Every part you mark as
+     an issue must itself be the conduct the key idea is about, by the material's own
+     definition, read on its own: for sexual harassment, a threat about someone's job counts
+     only when the message ties it to sexual conduct, so a threat over a ticket is rude and
+     is not an issue. A part that is only unkind, or that needs another part to count, is not
+     marked. Your reaction afterwards names what the marked parts say, never conduct that is
+     not in them
    - order: steps of a process to put in sequence. Use only steps that from_the_material (or a
      search result) states, in the order it gives them: never add a step it does not name, such
      as an informal chat first, and never reorder it from general knowledge. List only steps
@@ -453,6 +465,15 @@ How to teach:
    "skip", "just", "only", "never", "always" or "without telling anyone". Every wrong option
    sounds as responsible as the right one and differs from it in one real point: who acts, what
    comes first, or by when.
+   A wrong piece or option is never the right answer said another way. Before you call the
+   tool, turn every amount to one unit and compare: "ninety days" beside "three months", "two
+   weeks" beside "14 days" or "half" beside "50%" are the same answer, and the learner who
+   picks one is right. A fill that does this is sent back. Take a wrong amount that is really
+   different, such as one month beside three months.
+   When they told you what they find hard about the topic, such as knowing the rule but
+   finding it scary to act on, at least two moments practise exactly that, in a situation
+   like theirs: what to say or do in the moment, as a reply or a choose, never one more recall
+   of a rule or a deadline. A lesson that only tests the rules has not answered them.
    Use a different kind each time when it fits. People in a moment are always from the cast
    (Brannoc, Quilla, Fenwick, Odalie, Tavish), never any other name, because a name that feels
    invented to you can be a real colleague's. A role with no cast fit stays nameless ("a
