@@ -506,7 +506,7 @@ def clock_decided_conditions(filters: dict, batch_type: str) -> list:
 	]
 
 
-def get_batch_type(filters: dict) -> str:
+def get_batch_type(filters: dict) -> str | None:
 	if ">" in _filter_operator(filters.get("end_date")):
 		return "active"
 	start_op = _filter_operator(filters.get("start_date"))

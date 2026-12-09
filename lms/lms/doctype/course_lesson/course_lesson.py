@@ -1178,6 +1178,7 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 	chapter_name = frappe.db.get_value("Chapter Reference", {"parent": course, "idx": chapter}, "chapter")
 	lesson_name = frappe.db.get_value("Lesson Reference", {"parent": chapter_name, "idx": lesson}, "lesson")
 
+	lesson_details = None
 	if lesson_name:
 		lesson_details = frappe.db.get_value(
 			"Course Lesson",
@@ -1199,7 +1200,7 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 	return {
 		"course_title": frappe.db.get_value("LMS Course", course, "title"),
 		"chapter": frappe.db.get_value("Course Chapter", chapter_name, ["title", "name"], as_dict=True),
-		"lesson": lesson_details if lesson_name else None,
+		"lesson": lesson_details,
 	}
 
 
