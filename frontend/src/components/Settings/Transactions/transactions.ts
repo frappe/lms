@@ -3,7 +3,7 @@ import type { FrappeResourceError } from 'frappe-ui'
 import { markRaw } from 'vue'
 import router from '@/router'
 import Transactions from '@/components/Settings/Transactions/Transactions.vue'
-import { canOnDocument } from '@/composables/usePermissions'
+import { can } from '@/data'
 import {
 	reloadSettingsLists,
 	type SettingsListFilters,
@@ -158,15 +158,6 @@ const OPENERS: Record<
 	},
 }
 
-/**
- * Whether the server says this user may delete this payment: the doctype's own
- * permission, not a role guess, so a site that has changed it is answered
- * correctly. It reads false until the answer arrives, so the option appears
- * rather than disappears; a page of rows costs one batched round trip.
- */
-const canDelete = (name: string): boolean =>
-	canOnDocument(DOCTYPE, name, 'delete')
-
 const removeTransaction = (name: string, close: () => void) => {
 	call('frappe.client.delete', { doctype: DOCTYPE, name })
 		.then(() => {
@@ -213,7 +204,8 @@ const rowOptions = (row: SettingsListRow): DropdownOption[] => {
 			onClick: () => router.push(opener.route(row.payment_for_document)),
 		})
 
-	if (canDelete(row.name))
+	// DocPerm alone decides a payment's delete, so the doctype answer is the row's.
+	if (can(DOCTYPE, 'delete'))
 		options.push({
 			label: __('Delete'),
 			icon: 'lucide-trash-2',
