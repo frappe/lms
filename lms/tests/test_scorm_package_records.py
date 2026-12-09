@@ -181,7 +181,7 @@ class TestScormPackageRecords(BaseTestUtils):
 		patch_module.backup()
 		self.assertEqual(os.path.getmtime(backup), modified)
 
-	def test_a_chapter_that_fails_is_logged_and_the_rest_still_migrate(self):
+	def test_a_failed_chapter_is_logged_the_rest_migrate_and_the_patch_raises(self):
 		self._folder("Fine", {"index.html": "x"})
 		broken = self._chapter("Broken", "Broken")
 		fine = self._chapter("Fine", "Fine", zip_file=self._zip_file().name)
@@ -192,7 +192,11 @@ class TestScormPackageRecords(BaseTestUtils):
 				raise OSError("disk went away")
 			return real_migrate(chapter)
 
-		with patch.object(patch_module, "migrate", migrate), patch.object(frappe, "log_error") as log_error:
+		with (
+			patch.object(patch_module, "migrate", migrate),
+			patch.object(frappe, "log_error") as log_error,
+			self.assertRaisesRegex(frappe.ValidationError, broken),
+		):
 			patch_module.execute()
 
 		self.assertTrue(any(broken in str(call.args) for call in log_error.call_args_list))

@@ -7,7 +7,8 @@ The launch paths stay as stored, so every package plays as it did. Chapters that
 one folder share one record. A folder with no ZIP is repacked into a private File, so
 site backups, which skip private/scorm, keep it. Safe to run again: chapters that
 already link a package are skipped, and a record whose folder move did not finish
-resumes it. Logs and never raises."""
+resumes it. A chapter that fails is logged, the rest still migrate, and the
+patch then raises, naming the failed chapters."""
 
 import hashlib
 import io
@@ -18,6 +19,7 @@ import unicodedata
 import zipfile
 
 import frappe
+from frappe import _
 
 from lms.lms.scorm import package, storage
 
@@ -44,6 +46,7 @@ def execute():
 		backup()
 	except Exception:
 		frappe.log_error("SCORM migration: backup failed")
+	failed = []
 	for chapter in chapters:
 		try:
 			migrate(chapter)
@@ -51,7 +54,14 @@ def execute():
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(f"SCORM migration: chapter {chapter.name} failed")
+			failed.append(chapter.name)
 	prune()
+	if failed:
+		frappe.throw(
+			_(
+				"These SCORM chapters did not migrate: {0}. See the Error Log, fix them, then migrate again."
+			).format(", ".join(failed))
+		)
 
 
 def log(message: str) -> None:
