@@ -15,6 +15,7 @@ from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.user import set_member_roles
+from lms.patches.v2_0 import create_evaluator_schedules
 
 EVALUATOR_NOWTIME = "lms.lms.doctype.evaluator_schedule.evaluator_schedule.nowtime"
 REQUEST_NOWTIME = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.nowtime"
@@ -225,8 +226,8 @@ class TestTodaysSlots(BaseTestUtils):
 		# fixture left behind by an earlier day carries the wrong one.
 		email = f"today.evaluator.{frappe.generate_hash(length=8)}@example.com"
 		cls._create_user(email, "Today", "Evaluator", ["LMS Evaluator"])
-		evaluator = frappe.new_doc("Evaluator Schedule")
-		evaluator.evaluator = email
+		# The role grant made the schedule.
+		evaluator = frappe.get_doc("Evaluator Schedule", email)
 		today = cls.today.strftime("%A")
 		evaluator.append("schedule", {"day": today, "start_time": "09:00:00", "end_time": "10:00:00"})
 		evaluator.append("schedule", {"day": today, "start_time": "16:00:00", "end_time": "17:00:00"})
@@ -371,19 +372,33 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 	def _has_batch_evaluator_role(self, user):
 		return frappe.db.exists("Has Role", {"parent": user, "role": "LMS Evaluator"})
 
-	def _has_course_evaluator(self, user):
+	def _has_schedule(self, user):
 		return frappe.db.exists("Evaluator Schedule", {"evaluator": user})
 
-	def test_revoking_the_role_keeps_the_schedule(self):
-		"""The schedule is history a certificate may link; only the role says who grades."""
-		self._create_evaluator(self.test_user.email)
+	def test_granting_the_role_creates_the_schedule_and_revoking_keeps_it(self):
+		"""A certificate may name the evaluator, so only the role says who grades."""
+		frappe.delete_doc("Evaluator Schedule", self.test_user.email, ignore_missing=True)
 		frappe.set_user("frappe@example.com")
 		set_member_roles(self.test_user.email, ["LMS Student", "LMS Evaluator"])
+		self.assertTrue(self._has_schedule(self.test_user.email))
 		set_member_roles(self.test_user.email, ["LMS Student"])
 		frappe.set_user("Administrator")
 
 		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
-		self.assertTrue(self._has_course_evaluator(self.test_user.email))
+		self.assertTrue(self._has_schedule(self.test_user.email))
+
+	def test_the_backfill_gives_every_holder_a_schedule(self):
+		holder = self._create_user_with_other_email("Backfill", ["LMS Evaluator"]).name
+		frappe.delete_doc("Evaluator Schedule", holder)
+		create_evaluator_schedules.execute()
+		create_evaluator_schedules.execute()
+		self.assertTrue(self._has_schedule(holder))
+
+	def test_deleting_the_user_deletes_their_schedule(self):
+		holder = self._create_user_with_other_email("Leaving", ["LMS Evaluator"]).name
+		self.assertTrue(self._has_schedule(holder))
+		frappe.delete_doc("User", holder)
+		self.assertFalse(self._has_schedule(holder))
 
 	def test_saving_a_schedule_grants_no_role(self):
 		frappe.set_user("frappe@example.com")

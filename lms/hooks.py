@@ -261,7 +261,11 @@ doc_events = {
 			"lms.lms.learner_access.set_learner_defaults",
 		],
 		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
-		"on_update": "lms.lms.access.sharing.unshare_from_former_staff",
+		"on_update": [
+			"lms.lms.access.sharing.unshare_from_former_staff",
+			"lms.lms.doctype.evaluator_schedule.evaluator_schedule.sync_evaluator_schedule",
+		],
+		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},

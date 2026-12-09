@@ -123,12 +123,13 @@ class TestEvaluatorAvailability(BaseTestUtils):
 		the role is put back. Runs as the
 		test's own user, since a subtest leaves the last caller set."""
 		frappe.session.user = self.original_user
-		if frappe.db.exists("Evaluator Schedule", evaluator):
-			frappe.delete_doc("Evaluator Schedule", evaluator, force=True, ignore_permissions=True)
 		if drop_role:
 			frappe.db.delete("Has Role", {"parent": evaluator, "role": "LMS Evaluator"})
 		else:
 			frappe.get_doc("User", evaluator).add_roles("LMS Evaluator")
+		# After the grant, which makes one: these cases are about a holder without a schedule.
+		if frappe.db.exists("Evaluator Schedule", evaluator):
+			frappe.delete_doc("Evaluator Schedule", evaluator, force=True, ignore_permissions=True)
 		frappe.clear_cache(user=evaluator)
 
 	def test_reading_details_does_not_create_a_record_for_the_target(self):

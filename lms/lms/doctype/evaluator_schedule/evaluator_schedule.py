@@ -5,6 +5,7 @@ from datetime import datetime
 
 import frappe
 from frappe import _
+from frappe.core.doctype.user.user import User
 from frappe.model.document import Document
 from frappe.utils import add_days, get_fullname, get_system_timezone, get_time, getdate, nowdate, nowtime
 
@@ -424,27 +425,44 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 	frappe.only_for(EVALUATOR_ROLES)
 	evaluator = check_evaluator_access(evaluator)
 
-	if frappe.db.exists("Evaluator Schedule", evaluator):
-		return frappe.get_doc("Evaluator Schedule", evaluator)
-
-	if not create:
+	if not create and not frappe.db.exists("Evaluator Schedule", evaluator):
 		frappe.throw(
 			_("{0} has no availability set up yet.").format(get_fullname(evaluator)), frappe.DoesNotExistError
 		)
+	return ensure_evaluator_schedule(evaluator)
 
+
+def ensure_evaluator_schedule(user: str) -> "EvaluatorSchedule":
+	"""The user's schedule, made empty when missing. Callers decide who may hold one."""
+	if frappe.db.exists("Evaluator Schedule", user):
+		return frappe.get_doc("Evaluator Schedule", user)
 	doc = frappe.new_doc("Evaluator Schedule")
-	doc.evaluator = evaluator
+	doc.evaluator = user
 	# `autoname: field:evaluator` makes the evaluator the primary key, so a
 	# concurrent first write is a duplicate rather than a second row.
 	frappe.db.savepoint("create_evaluator")
 	try:
-		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own record, checked above; LMS Evaluators hold no Evaluator Schedule create
+		# nosemgrep: lms-unjustified-ignore-permissions - an evaluator's own empty schedule; LMS Evaluators hold no Evaluator Schedule create
 		doc.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback(save_point="create_evaluator")
-		return frappe.get_doc("Evaluator Schedule", evaluator)
-
+		return frappe.get_doc("Evaluator Schedule", user)
 	return doc
+
+
+def sync_evaluator_schedule(user: User, method: str | None = None) -> None:
+	"""User hook: every holder of the evaluator role has a schedule. Revoking the role keeps
+	it, as certificates may name the evaluator; can_grade makes it unbookable."""
+	if Role.EVALUATOR in {row.role for row in user.roles}:
+		ensure_evaluator_schedule(user.name)
+
+
+def delete_evaluator_schedule(user: User, method: str | None = None) -> None:
+	"""User hook: a deleted user's schedule goes with them."""
+	# nosemgrep: lms-unjustified-ignore-permissions - deleting the User was already authorised
+	frappe.delete_doc(
+		"Evaluator Schedule", user.name, ignore_permissions=True, ignore_missing=True, force=True
+	)
 
 
 def validate_slot_time(value: str) -> str:

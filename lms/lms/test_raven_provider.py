@@ -819,11 +819,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 			}
 		).insert()
 		cls.evaluator.add_roles("LMS Evaluator")
-		cls.second_grader.add_roles("LMS Evaluator")
-		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
-		frappe.get_doc({"doctype": "Evaluator Schedule", "evaluator": cls.evaluator.name}).insert(
-			ignore_permissions=True
-		)
+		cls.second_grader.add_roles("LMS Evaluator")  # each grant makes the holder's schedule
 
 		cls.batch = frappe.get_doc(
 			{

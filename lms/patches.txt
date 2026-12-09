@@ -183,4 +183,5 @@ execute:from lms.install import give_discussion_permission; give_discussion_perm
 lms.patches.v2_0.encrypt_unsplash_access_key
 lms.patches.v2_0.grant_instructor_to_batch_evaluators
 lms.patches.v2_0.hide_job_profile_user_fields
+lms.patches.v2_0.create_evaluator_schedules
 lms.patches.v2_0.scorm_package_records

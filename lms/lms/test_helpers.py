@@ -266,29 +266,22 @@ class BaseTestUtils(IntegrationTestCase):
 
 	@classmethod
 	def _create_evaluator(cls, evaluator_email="frappe@example.com"):
+		# Granting the role makes the schedule (sync_evaluator_schedule); this fills it in.
 		Member(evaluator_email).grant(Role.EVALUATOR)
-		if frappe.db.exists("Evaluator Schedule", evaluator_email):
-			evaluator = frappe.get_doc("Evaluator Schedule", evaluator_email)
-			# The window is relative to the day it was written, and this doc
-			# outlives the run that made it. Left stale, it swallows the dates
-			# callers compute from today and the failure looks like a date bug.
-			evaluator.unavailable_from = add_days(nowdate(), 5)
-			evaluator.unavailable_to = add_days(nowdate(), 12)
-			evaluator.save()
-			return evaluator
-
-		evaluator = frappe.new_doc("Evaluator Schedule")
-		evaluator.update(
-			{
-				"evaluator": evaluator_email,
-				"schedule": [
+		evaluator = frappe.get_doc("Evaluator Schedule", evaluator_email)
+		if not evaluator.schedule:
+			evaluator.set(
+				"schedule",
+				[
 					{"day": "Monday", "start_time": "10:00", "end_time": "12:00"},
 					{"day": "Wednesday", "start_time": "14:00", "end_time": "16:00"},
 				],
-				"unavailable_from": add_days(nowdate(), 5),
-				"unavailable_to": add_days(nowdate(), 12),
-			}
-		)
+			)
+		# The window is relative to the day it was written, and this doc
+		# outlives the run that made it. Left stale, it swallows the dates
+		# callers compute from today and the failure looks like a date bug.
+		evaluator.unavailable_from = add_days(nowdate(), 5)
+		evaluator.unavailable_to = add_days(nowdate(), 12)
 		evaluator.save()
 		return evaluator
 
