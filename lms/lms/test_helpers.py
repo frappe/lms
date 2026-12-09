@@ -13,6 +13,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certific
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.lesson_assessments import ASSESSMENT_BLOCK_KEYS
+from lms.lms.roles import Member, Role
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
 # (frappe/model/document.py, get_document_cache_key).
@@ -265,6 +266,7 @@ class BaseTestUtils(IntegrationTestCase):
 
 	@classmethod
 	def _create_evaluator(cls, evaluator_email="frappe@example.com"):
+		Member(evaluator_email).grant(Role.EVALUATOR)
 		if frappe.db.exists("Course Evaluator", evaluator_email):
 			evaluator = frappe.get_doc("Course Evaluator", evaluator_email)
 			# The window is relative to the day it was written, and this doc
@@ -324,6 +326,8 @@ class BaseTestUtils(IntegrationTestCase):
 		if existing:
 			return frappe.get_doc("LMS Batch", existing)
 
+		if evaluator:
+			Member(evaluator).grant(Role.EVALUATOR)
 		batch = frappe.new_doc("LMS Batch")
 		batch.update(
 			{

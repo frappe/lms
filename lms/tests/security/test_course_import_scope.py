@@ -258,6 +258,7 @@ class TestCourseImportScope(BaseTestUtils):
 		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": self.student}).insert(
 			ignore_if_duplicate=True
 		)
+		frappe.get_doc("User", self.student).add_roles("LMS Evaluator")
 		archive = self._archive(
 			evaluator=self.student,
 			evaluator_fields={"unavailable_from": "2026-02-01", "unavailable_to": "2026-01-01"},

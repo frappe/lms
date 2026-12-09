@@ -17,7 +17,7 @@ from frappe.utils import cint, escape_html, get_files_path, validate_email_addre
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
-from lms.lms.roles import MODERATOR_ROLES, Role, get_user_by_email
+from lms.lms.roles import MODERATOR_ROLES, Member, Role, get_user_by_email
 from lms.lms.utils import create_user as create_lms_user
 from lms.lms.utils import get_editorjs_blocks
 
@@ -716,7 +716,7 @@ def create_user(person, skipped):
 
 
 def create_evaluator(user, evaluator):
-	"""Make `user` a Course Evaluator with the exported schedule, unless they are one already."""
+	"""Make `user` an evaluator with the exported schedule, unless they have a schedule already."""
 	if frappe.db.exists("Course Evaluator", user):
 		return
 	schedule = evaluator.get("schedule")
@@ -733,6 +733,8 @@ def create_evaluator(user, evaluator):
 			],
 		}
 	).insert()
+	# The insert needs the Moderator's Course Evaluator create, so this grant is theirs to make.
+	Member(user).grant(Role.EVALUATOR)
 
 
 def get_course_fields():

@@ -390,7 +390,8 @@ class TestEvaluatorRoleCRUD(BaseTestUtils):
 		frappe.set_user("frappe@example.com")
 		set_member_roles(self.test_user.email, ["LMS Student"])
 		frappe.set_user("Administrator")
-		self._create_evaluator(self.test_user.email)
+		frappe.delete_doc("Course Evaluator", self.test_user.email, ignore_missing=True)
+		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": self.test_user.email}).insert()
 		self.assertFalse(self._has_batch_evaluator_role(self.test_user.email))
 
 	def test_remove_evaluator_role_no_error_when_missing(self):
