@@ -23,19 +23,28 @@ class LMSEnrollment(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		acknowledged_on: DF.Datetime | None
 		certificate: DF.Link | None
 		course: DF.Link
 		current_lesson: DF.Link | None
+		due_date: DF.Date | None
 		enrollment_from_batch: DF.Link | None
+		learner_situations: DF.JSON | None
 		member: DF.Link
 		member_image: DF.AttachImage | None
 		member_name: DF.Data | None
 		member_type: DF.Literal["", "Student", "Mentor", "Staff"]
 		member_username: DF.Data | None
+		passed_on: DF.Datetime | None
 		payment: DF.Link | None
 		progress: DF.Float
 		purchased_certificate: DF.Check
 		role: DF.Literal["", "Member", "Admin"]
+		score: DF.Percent
+		signed_off_by: DF.Link | None
+		started_on: DF.Datetime | None
+		tutor_persona: DF.Data | None
+		tutor_session: DF.Link | None
 	# end: auto-generated types
 
 	def on_trash(self):
@@ -254,22 +263,6 @@ class LMSEnrollment(Document):
 			after_commit=True,
 		)
 		return progress
-
-
-# What an AI course records about a learner: written by the server as they learn, never by them.
-AI_COURSE_DEFAULTS = {
-	"due_date": None,
-	"score": 0,
-	"started_on": None,
-	"passed_on": None,
-	"acknowledged_on": None,
-	"signed_off_by": None,
-	"tutor_persona": None,
-	"learner_situations": None,
-	"learner_situations_on": None,
-	"learner_about": None,
-	"learner_about_on": None,
-}
 
 
 class AlreadyEnrolledError(frappe.ValidationError):

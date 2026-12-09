@@ -11,9 +11,15 @@ vi.mock('frappe-ui', () => ({
 			doc: {
 				name: 'python',
 				title: 'Python',
+				category: 'Programming',
 				short_introduction: 'Intro',
 				description: '<p>Course</p>',
 				evaluator: 'eve@example.com',
+				instructors: [{ instructor: 'ada@example.com' }],
+				people: [
+					{ member: 'ada@example.com', role: 'Editor' },
+					{ member: 'eve@example.com', role: 'Grader' },
+				],
 			},
 			reload: vi.fn(),
 			setValue: { loading: false },
@@ -28,12 +34,10 @@ vi.mock('@/utils/resource', () => ({
 	submitResource,
 	reportAutosaveError: vi.fn(),
 }))
-vi.stubGlobal('__', (text: string) => text)
-
 import { useCourseForm } from '@/composables/useCourseForm'
 
 describe('the course form names the evaluator by username', () => {
-	it('loads it from the course details and saves it as a username', async () => {
+	it('shows the username and leaves the evaluator to People on save', async () => {
 		const course = reactive({
 			data: {
 				instructors: [{ username: 'ada' }],
@@ -53,12 +57,15 @@ describe('the course form names the evaluator by username', () => {
 		await flushPromises()
 		expect(form.evaluator.value).toBe('eve')
 
-		form.evaluator.value = 'otto'
+		form.resource.doc!.people = [{ member: 'ada@example.com', role: 'Editor' }]
 		form.markDirty()
 		await form.submit()
 
 		const payload = submitResource.mock.calls[0][1]
-		expect(payload.evaluator_username).toBe('otto')
+		expect(payload.people).toEqual([
+			{ member: 'ada@example.com', role: 'Editor' },
+		])
 		expect(payload).not.toHaveProperty('evaluator')
+		expect(payload).not.toHaveProperty('instructors')
 	})
 })

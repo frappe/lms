@@ -134,12 +134,9 @@ class Member:
 		return user
 
 
-LEARNING_ADMIN_ROLES = ("System Manager", "Moderator")
-
-
 def is_learning_admin(user: str | None = None) -> bool:
-	"""Whether the user runs Learning: builds skills, reads readiness, changes AI setup."""
-	return bool(set(LEARNING_ADMIN_ROLES) & set(frappe.get_roles(user or frappe.session.user)))
+	"""Runs Learning: builds skills, reads readiness, changes AI setup. A Moderator, as in DocPerms."""
+	return Member(user).is_moderator
 
 
 def require_learning_admin(user: str | None = None) -> None:

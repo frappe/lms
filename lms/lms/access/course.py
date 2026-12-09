@@ -9,7 +9,7 @@ from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
 from pypika.terms import Criterion, LiteralValue, Tuple
 
-from lms.lms.access.authored import is_site_administrator, owns
+from lms.lms.access.authored import owns
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
 from lms.lms.people import is_grader
 from lms.lms.roles import Member, moderators_among
@@ -52,9 +52,7 @@ def certifies(doctype: str, name: str | None, *, user: str | None = None) -> boo
 	user = user or frappe.session.user
 	if doctype == "LMS Batch":
 		return certifies_batch(name, user=user)
-	if Member(user).is_moderator:
-		return True
-	return is_course_editor(name, user) or is_grader(user, name)
+	return Member(user).is_moderator or is_course_editor(name, user) or is_grader(user, name)
 
 
 def can_author_course_or_its_batch(course: str | None, batch: str | None, *, user: str | None = None) -> bool:

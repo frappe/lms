@@ -15,6 +15,8 @@ export const SEARCH_PEOPLE = 'lms.lms.people.search_people'
 export interface PersonHit {
 	name: string
 	full_name?: string
+	username?: string
+	/** Sent to Moderators only. */
 	email?: string
 	user_image?: string
 }
@@ -26,14 +28,14 @@ export interface PersonOption {
 	image: string
 }
 
-/** search_people rows as picker options. */
+/** search_people rows as picker options: named by username, and email when the row has it. */
 export const toPersonOptions = (
 	rows: Record<string, unknown>[]
 ): PersonOption[] =>
 	(rows as unknown as PersonHit[]).map((row) => ({
 		label: row.full_name || row.name,
 		value: row.name,
-		description: row.email,
+		description: row.email || row.username,
 		image: row.user_image || '',
 	}))
 

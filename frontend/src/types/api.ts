@@ -176,7 +176,7 @@ export interface CourseFormMeta {
 export interface CourseFormContext {
 	resource: Resource<LMSCourse | null>
 	instructors: Ref<string[]>
-	/** The evaluator's username, saved as `evaluator_username`. */
+	/** The evaluator's username, for display; the Graders in People decide it. */
 	evaluator: Ref<string>
 	relatedCourses: Ref<string[]>
 	meta: CourseFormMeta

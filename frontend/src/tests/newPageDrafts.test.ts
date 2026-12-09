@@ -119,7 +119,7 @@ describe('a new course before its first save', () => {
 		expect(insert.doc).toMatchObject({
 			doctype: 'LMS Course',
 			title: 'Intro to Frappe',
-			instructor_usernames: ['me'],
+			people: [{ member: 'me', role: 'Editor' }],
 			related_courses: [{ course: 'other-course' }],
 		})
 		expect(call).toHaveBeenCalledWith('lms.lms.outline.upsert_chapter', {
@@ -189,7 +189,7 @@ describe('a new batch before its first save', () => {
 		).toMatchObject({
 			doctype: 'LMS Batch',
 			title: 'Cohort 1',
-			instructor_usernames: ['me'],
+			people: [{ member: 'me', role: 'Editor' }],
 			courses: [{ course: 'course-a' }],
 			assessment: [{ assessment_type: 'LMS Quiz', assessment_name: 'QZ-1' }],
 		})

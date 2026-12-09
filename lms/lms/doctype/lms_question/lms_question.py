@@ -68,6 +68,7 @@ class LMSQuestion(AuthoredDocument, Document):
 		is_correct_7: DF.Check
 		is_correct_8: DF.Check
 		is_correct_9: DF.Check
+		key_idea: DF.Int
 		marks: DF.Int
 		multiple: DF.Check
 		option_10: DF.SmallText | None

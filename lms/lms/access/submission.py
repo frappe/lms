@@ -92,7 +92,7 @@ def assessment_submission_has_permission(
 def can_review_submission(doctype: str, values: dict, *, user: str | None = None) -> bool:
 	"""Whether `user` reviews a submission with these `member`, assessment, `course`
 	and `batch` values: the assessment's authors, the course's instructors and
-	Graders, and the batch's instructors and Graders."""
+	evaluators, and the batch's instructors and evaluators."""
 	user = user or frappe.session.user
 	if is_unrestricted(user):
 		return True

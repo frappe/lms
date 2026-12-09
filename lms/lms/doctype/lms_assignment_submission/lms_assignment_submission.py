@@ -16,6 +16,8 @@ from lms.lms.access.submission import (
 )
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
+from lms.lms.people import can_grade
+from lms.lms.roles import Member
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import get_attachable_files, get_lms_route, validate_attachable_file
 
@@ -103,6 +105,9 @@ class LMSAssignmentSubmission(Document):
 			return
 		if self.member == frappe.session.user:
 			frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+		# A Course Creator manages submissions but grades none.
+		if not (can_grade() or Member().is_moderator):
+			frappe.throw(_("Only evaluators can grade submissions."), frappe.PermissionError)
 		if not can_review_submission(self.doctype, self.as_dict()):
 			frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
 

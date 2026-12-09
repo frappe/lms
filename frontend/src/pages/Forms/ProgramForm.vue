@@ -291,7 +291,6 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
 import { useCanWrite } from '@/composables/useCanWrite'
-import { getUserDetails } from '@/utils/userNames'
 
 const showFormDialog = ref(false)
 const currentForm = ref<'course' | 'member'>('course')
@@ -421,27 +420,6 @@ const fetchCourses = () => {
 	})
 	programCourses.reload()
 }
-
-const memberEmails = ref<Record<string, string | null>>({})
-watch(
-	() => program.value.program_members.map((m: ProgramMember) => m.member),
-	async (members: string[]) => {
-		const missing = members.filter((m) => !(m in memberEmails.value))
-		if (!missing.length) return
-		const details = await getUserDetails(missing)
-		memberEmails.value = {
-			...memberEmails.value,
-			...Object.fromEntries(missing.map((m) => [m, details[m].email])),
-		}
-	},
-	{ immediate: true }
-)
-const memberRows = computed(() =>
-	program.value.program_members.map((m: ProgramMember) => ({
-		...m,
-		email: memberEmails.value[m.member],
-	}))
-)
 
 // Members come from the doc: the child list API drops permlevel-1 fields.
 const savedMembers = computed<ProgramMember[]>(() =>
@@ -591,14 +569,12 @@ const addMember = async (close: () => void) => {
 
 	// The picker holds a username; the server maps it to the user and rejects a duplicate.
 	const existingMember = program.value.program_members.find(
-		(m: ProgramMember) => m.member_username === member.value
+		(m: ProgramMember) => m.member_username === picked
 	)
 	if (!existingMember) {
-		const { [picked]: details } = await getUserDetails([picked])
-		memberEmails.value = { ...memberEmails.value, [picked]: details.email }
 		program.value.program_members.push({
-			member_username: member.value,
-			full_name: member.value,
+			member_username: picked,
+			full_name: picked,
 		} as ProgramMember)
 		if (!isNew.value) {
 			dirty.value = true

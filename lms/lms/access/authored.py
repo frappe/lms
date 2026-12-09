@@ -43,9 +43,7 @@ def owns(doctype: str, name: str | None, *, user: str | None = None) -> bool:
 	"""Its owner, a Moderator or a site administrator: who deletes a course or batch
 	and hands it to someone else."""
 	user = user or frappe.session.user
-	if Member(user).is_moderator:
-		return True
-	return is_record_owner(doctype, name, user=user)
+	return Member(user).is_moderator or is_record_owner(doctype, name, user=user)
 
 
 def is_record_owner(doctype: str, name: str | None, *, user: str | None = None) -> bool:

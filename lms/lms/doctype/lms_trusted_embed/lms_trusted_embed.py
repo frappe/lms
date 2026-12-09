@@ -2,4 +2,18 @@ from frappe.model.document import Document
 
 
 class LMSTrustedEmbed(Document):
-	pass
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		enabled: DF.Check
+		parent: DF.Data
+		parentfield: DF.Data
+		parenttype: DF.Data
+		title: DF.Data
+		url_pattern: DF.Data
+	# end: auto-generated types

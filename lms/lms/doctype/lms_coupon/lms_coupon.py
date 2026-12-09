@@ -26,6 +26,7 @@ class LMSCoupon(Document):
 
 		applicable_items: DF.Table[LMSCouponItem]
 		code: DF.Data
+		currency: DF.Link | None
 		discount_type: DF.Literal["Percentage", "Fixed Amount"]
 		enabled: DF.Check
 		expires_on: DF.Date | None

@@ -119,13 +119,21 @@ def get_open_attempt(
 
 
 def draw_questions(quiz: dict) -> list[str]:
-	"""The questions of one attempt: all in order, or shuffled and cut to the quiz's limit."""
+	"""The questions of one attempt: an AI course's pick for the caller, all in order, or
+	shuffled and cut to the quiz's limit."""
+	from lms.lms.ai.quiz_pick import personal_questions
+
 	questions = frappe.get_all(
 		"LMS Quiz Question",
 		{"parent": quiz.name, "parenttype": "LMS Quiz"},
 		pluck="question",
 		order_by="idx",
 	)
+	picked = personal_questions(
+		quiz | {"questions": [{"question": question} for question in questions]}, frappe.session.user
+	)
+	if picked is not None:
+		return picked
 	if quiz.shuffle_questions:
 		secrets.SystemRandom().shuffle(questions)
 		if cint(quiz.limit_questions_to):
@@ -147,6 +155,7 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 			"max_attempts",
 			"shuffle_questions",
 			"limit_questions_to",
+			"drafted_for_course",
 			"enable_scheduling",
 			"schedule_start",
 			"schedule_end",

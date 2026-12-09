@@ -11,9 +11,7 @@ from frappe.permissions import add_permission, update_permission_property
 LEARNER_ROLE = "LMS Student"
 # Anyone who builds courses drafts them with AI; Learning checks each course is theirs.
 BUILDER_ROLE = "Course Creator"
-from lms.lms.roles import (
-	LEARNING_ADMIN_ROLES as ADMIN_ROLES,  # noqa: E402 - one definition of who runs Learning
-)
+from lms.lms.roles import MODERATOR_ROLES as ADMIN_ROLES  # noqa: E402 - one definition of who runs Learning
 from lms.lms.roles import is_learning_admin  # noqa: E402
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.

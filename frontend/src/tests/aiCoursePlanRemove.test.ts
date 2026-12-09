@@ -38,14 +38,13 @@ vi.mock('frappe-ui', () => ({
 	Button: {
 		props: ['label'],
 		emits: ['click'],
-		template: '<button @click="$emit(\'click\')">{{ label }}<slot name="icon" /><slot /></button>',
+		template:
+			'<button @click="$emit(\'click\')">{{ label }}<slot name="icon" /><slot /></button>',
 	},
 	Tooltip: { template: '<span><slot /></span>' },
 	FormControl: { template: '<div />' },
 	LoadingIndicator: { template: '<span />' },
-}))
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: (options: any) => state.dialogs.push(options),
+	dialog: { confirm: (options: any) => state.dialogs.push(options) },
 }))
 
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
@@ -53,7 +52,9 @@ import { COURSE_FORM } from '@/composables/useRecordForm'
 
 const mountPlan = async () => {
 	const wrapper = mount(AICoursePlan, {
-		props: { course: reactive({ data: { name: 'posh' }, reload: vi.fn() }) as any },
+		props: {
+			course: reactive({ data: { name: 'posh' }, reload: vi.fn() }) as any,
+		},
 		global: {
 			provide: { [COURSE_FORM as symbol]: { resource: { doc: reactive({}) } } },
 			mocks: { __: (globalThis as any).__ },
@@ -92,7 +93,9 @@ describe('Plan tab lesson rows', () => {
 
 		await state.dialogs.at(-1).actions[0].onClick({ close: () => {} })
 		await flushPromises()
-		expect(state.calls).toEqual([['lms.lms.ai.api.remove_ai_lesson', { lesson: 'L2' }]])
+		expect(state.calls).toEqual([
+			['lms.lms.ai.api.remove_ai_lesson', { lesson: 'L2' }],
+		])
 		expect(byLabel(wrapper, 'Remove Lesson L2').exists()).toBe(false)
 	})
 })

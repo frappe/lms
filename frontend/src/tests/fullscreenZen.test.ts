@@ -8,6 +8,7 @@ import {
 	FULLSCREEN_EXIT_GRACE_MS,
 	isFullscreenSupported,
 } from '@/utils/proctoring'
+import { ATTEMPT_URL, startedAttempt } from './helpers/quizAttempt'
 
 const resourceState = vi.hoisted(() => ({
 	cache: new Map<string, any>(),
@@ -54,6 +55,9 @@ vi.mock('frappe-ui', async () => {
 			fetch: reload,
 			submit: vi.fn(async (params: unknown, submitOptions?: any) => {
 				resourceState.submits.push({ url: options.url, params })
+				if (options.url === ATTEMPT_URL) {
+					submitOptions?.onSuccess?.(startedAttempt(resourceState.response))
+				}
 				if (options.url === 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz') {
 					if (resourceState.submissionError) {
 						submitOptions?.onError?.(resourceState.submissionError)
@@ -81,7 +85,8 @@ vi.mock('frappe-ui', async () => {
 		toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
 		Alert: {
 			props: ['title', 'theme'],
-			template: '<div class="alert"><div v-if="title">{{ title }}</div><slot /></div>',
+			template:
+				'<div class="alert"><div v-if="title">{{ title }}</div><slot /></div>',
 		},
 		Button: {
 			props: {
@@ -196,7 +201,9 @@ function setFullscreenElement(el: Element | null) {
 	document.dispatchEvent(new Event('fullscreenchange'))
 }
 
-function installFullscreenMocks(requestImpl?: (this: Element) => Promise<void>) {
+function installFullscreenMocks(
+	requestImpl?: (this: Element) => Promise<void>
+) {
 	Object.defineProperty(document, 'fullscreenEnabled', {
 		configurable: true,
 		get: () => fsEnabled,

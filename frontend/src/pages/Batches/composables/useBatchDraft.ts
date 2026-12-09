@@ -53,7 +53,7 @@ export function batchInsertDoc(
 	return {
 		...fields,
 		doctype: 'LMS Batch',
-		instructor_usernames: instructors,
+		people: instructors.map((member) => ({ member, role: 'Editor' })),
 		courses: courses.map((course) => ({ course })),
 		assessment: assessments.map((row) => ({
 			assessment_type: row.assessment_type,

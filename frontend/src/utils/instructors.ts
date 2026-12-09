@@ -9,11 +9,3 @@ export const isInstructorOf = (
 	typeof username === 'string' &&
 	username !== '' &&
 	(instructors ?? []).some((instructor) => instructor.username === username)
-
-/** The usernames the instructor pickers hold and the editors save. */
-export const usernamesOf = (
-	instructors: CourseInstructorInfo[] | null | undefined
-): string[] =>
-	(instructors ?? [])
-		.map((instructor) => instructor.username)
-		.filter(Boolean) as string[]

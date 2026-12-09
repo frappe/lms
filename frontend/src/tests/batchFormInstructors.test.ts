@@ -10,6 +10,7 @@ vi.mock('frappe-ui', () => ({
 			doc: {
 				name: 'cohort-1',
 				title: 'Cohort 1',
+				category: 'Engineering',
 				description: 'For new devs',
 				batch_details: '<p>Weekly</p>',
 				start_date: '2026-12-01',
@@ -17,8 +18,9 @@ vi.mock('frappe-ui', () => ({
 				start_time: '10:00',
 				end_time: '11:00',
 				timezone: 'Asia/Kolkata',
-				// What a Moderator's read returns: user IDs, emails on older sites.
+				// The legacy rows People derives; only Moderators may write them.
 				instructors: [{ instructor: 'ada@example.com' }],
+				people: [{ member: 'ada@example.com', role: 'Editor' }],
 			},
 			reload: vi.fn(),
 			setValue: { loading: false },
@@ -33,8 +35,6 @@ vi.mock('@/utils/resource', () => ({
 	submitResource,
 	reportAutosaveError: vi.fn(),
 }))
-vi.stubGlobal('__', (text: string) => text)
-
 import { useBatchForm } from '@/pages/Batches/composables/useBatchForm'
 
 function withSetup<T>(setup: () => T): T {
@@ -50,12 +50,9 @@ function withSetup<T>(setup: () => T): T {
 	return result
 }
 
-describe('the batch form names instructors by username', () => {
-	it('loads them from the batch details and saves them as usernames', async () => {
-		const batch = reactive({
-			data: { instructors: [{ username: 'ada', full_name: 'Ada' }] },
-			reload: vi.fn(),
-		})
+describe('the batch form takes instructors from People', () => {
+	it('edits the Editors and saves People, not the derived instructors', async () => {
+		const batch = reactive({ data: {}, reload: vi.fn() })
 		const form = withSetup(() =>
 			useBatchForm(
 				() => 'cohort-1',
@@ -64,16 +61,19 @@ describe('the batch form names instructors by username', () => {
 			)
 		)
 		await flushPromises()
-		expect(form.instructors.value).toEqual(['ada'])
+		expect(form.instructors.value).toEqual(['ada@example.com'])
 		expect(form.isDirty.value).toBe(false)
 
-		form.instructors.value = ['ada', 'cora']
+		form.instructors.value = ['ada@example.com', 'cora@example.com']
 		await nextTick()
 		expect(form.isDirty.value).toBe(true)
 		await form.submit()
 
 		const payload = submitResource.mock.calls[0][1]
-		expect(payload.instructor_usernames).toEqual(['ada', 'cora'])
+		expect(payload.people).toEqual([
+			{ member: 'ada@example.com', role: 'Editor' },
+			{ member: 'cora@example.com', role: 'Editor' },
+		])
 		expect(payload).not.toHaveProperty('instructors')
 	})
 })

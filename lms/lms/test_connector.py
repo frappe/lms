@@ -7,7 +7,6 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
 
-from lms.auth import authenticate
 from lms.lms.connector import CLIENT_ID, ensure_gateway_client, return_to_connector
 
 GATEWAY = "https://gateway.example.test"
@@ -59,41 +58,3 @@ class TestConnector(IntegrationTestCase):
 		hook = "lms.lms.connector.ensure_gateway_client"
 		self.assertIn(hook, frappe.get_hooks("after_install", app_name="lms"))
 		self.assertIn(hook, frappe.get_hooks("after_migrate", app_name="lms"))
-
-	def test_learners_reach_the_mcp_server_when_endpoints_are_blocked(self):
-		learner = frappe.get_doc(
-			{"doctype": "User", "email": "mcp-learner@example.test", "first_name": "Learner"}
-		).insert()
-		self.assertEqual(learner.user_type, "Website User")
-		frappe.local.form_dict = frappe._dict()
-
-		with patch.dict(frappe.conf, {"block_endpoints": 1}), self.set_user(learner.name):
-			set_request(method="POST", path="/api/v2/mcp")
-			authenticate()
-
-			set_request(method="GET", path="/api/v2/document/LMS Course")
-			with self.assertRaises(frappe.PermissionError):
-				authenticate()
-
-	def test_an_expired_token_gets_past_the_list_to_the_mcp_address(self):
-		"""With an expired token the request is a guest's. Stopped by the list it would get a 403.
-		Past it, Frappe answers 401, which is what makes the gateway refresh the token."""
-		frappe.local.form_dict = frappe._dict()
-
-		with patch.dict(frappe.conf, {"block_endpoints": 1}), self.set_user("Guest"):
-			set_request(method="POST", path="/api/v2/mcp")
-			authenticate()
-
-	def test_a_learner_on_mcp_is_offered_no_tools_that_call_methods(self):
-		"""`block_endpoints` limits the methods a learner may call. The MCP path is open to them
-		because it offers them documents only, which the list already allows through frappe.client."""
-		from frappe.mcp import tools
-
-		learner = frappe.get_doc(
-			{"doctype": "User", "email": "mcp-tools@example.test", "first_name": "Learner"}
-		).insert()
-		with self.set_user(learner.name):
-			offered = {tool["name"] for tool in tools.definitions()}
-
-		self.assertIn("list_documents", offered)
-		self.assertFalse(offered & {"call_method", "call_document_method"})

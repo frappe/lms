@@ -114,10 +114,6 @@ def fetch_activity_dates(user: str) -> list[date]:
 	return sorted({getdate(day) for day in all_dates})
 
 
-def is_weekend(day: date) -> bool:
-	return day.weekday() in (5, 6)
-
-
 def get_ai_lesson_activity_dates(user: str) -> list:
 	"""A lesson with Lumi or a role-play is a day of learning before the lesson is complete. One row
 	stands for a lesson and is reused on a retry, so its last touch is the day that counts; the
@@ -129,6 +125,10 @@ def get_ai_lesson_activity_dates(user: str) -> list:
 	if staff:
 		filters["enrollment"] = ["not in", staff]
 	return frappe.get_all("LMS Lesson Evidence", filters, pluck="modified")
+
+
+def is_weekend(day: date) -> bool:
+	return day.weekday() in (5, 6)
 
 
 def calculate_streaks(all_dates: list[date]) -> tuple[int, int]:

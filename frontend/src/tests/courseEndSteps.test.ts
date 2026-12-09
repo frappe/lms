@@ -17,7 +17,9 @@ vi.mock('frappe-ui', () => ({
 		call(url, params),
 	toast: { success: vi.fn(), error: vi.fn() },
 }))
-vi.mock('@/utils/doctypePermissions', () => ({ hasDoctypePermission: () => true }))
+vi.mock('@/utils/doctypePermissions', () => ({
+	hasDoctypePermission: () => true,
+}))
 
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import CourseFinish from '@/components/Courses/CourseFinish.vue'
@@ -38,11 +40,16 @@ const summary = (overrides: Record<string, unknown> = {}) => ({
 const mountSteps = async (course: string, state: Record<string, unknown>) => {
 	call.mockImplementation((method?: string) => {
 		if (typeof method !== 'string') return Promise.resolve(null)
-		if (method.endsWith('my_course_summary')) return Promise.resolve(state.current)
+		if (method.endsWith('my_course_summary'))
+			return Promise.resolve(state.current)
 		if (method.endsWith('acknowledge_course')) {
-			state.current = { ...(state.current as object), acknowledged_on: '2026-12-08' }
+			state.current = {
+				...(state.current as object),
+				acknowledged_on: '2026-12-08',
+			}
 			return Promise.resolve({})
 		}
+		if (method.endsWith('get_own_review')) return Promise.resolve(null)
 		return Promise.resolve([])
 	})
 	const wrapper = mount(CourseEndSteps, {
@@ -80,7 +87,11 @@ describe('course end steps', () => {
 	it('opens the confirmation once every lesson is done, then waits for the sign-off', async () => {
 		const state = {
 			current: summary({
-				requirements: { lessons: true, acknowledgement: false, sign_off: false },
+				requirements: {
+					lessons: true,
+					acknowledgement: false,
+					sign_off: false,
+				},
 			}),
 		}
 		const wrapper = await mountSteps('fire-b', state)
@@ -95,7 +106,9 @@ describe('course end steps', () => {
 		expect(call).toHaveBeenCalledWith('lms.lms.ai.api.acknowledge_course', {
 			course: 'fire-b',
 		})
-		expect(wrapper.get('[data-testid="end-step-sign_off"]').text()).toContain('Waiting')
+		expect(wrapper.get('[data-testid="end-step-sign_off"]').text()).toContain(
+			'Waiting'
+		)
 		expect(wrapper.text()).toContain('Your trainer checks this with you')
 	})
 
@@ -107,8 +120,12 @@ describe('course end steps', () => {
 				require_sign_off: 0,
 			}),
 		})
-		expect(wrapper.find('[data-testid="end-step-acknowledgement"]').exists()).toBe(false)
-		expect(wrapper.find('[data-testid="end-step-sign_off"]').exists()).toBe(false)
+		expect(
+			wrapper.find('[data-testid="end-step-acknowledgement"]').exists()
+		).toBe(false)
+		expect(wrapper.find('[data-testid="end-step-sign_off"]').exists()).toBe(
+			false
+		)
 		expect(wrapper.find('[data-testid="end-step-rate"]').exists()).toBe(true)
 	})
 
@@ -119,13 +136,20 @@ describe('course end steps', () => {
 				require_sign_off: 0,
 				passing_score: 80,
 				score: 20,
-				requirements: { lessons: true, score: false, acknowledgement: true, sign_off: true },
+				requirements: {
+					lessons: true,
+					score: false,
+					acknowledgement: true,
+					sign_off: true,
+				},
 			}),
 		})
 		const step = wrapper.get('[data-testid="end-step-score"]')
 		expect(step.text()).toContain('Score 80% or more')
 		expect(step.text()).toContain('You have 20%')
-		expect(wrapper.text()).toContain('Try the parts with the lowest score again')
+		expect(wrapper.text()).toContain(
+			'Try the parts with the lowest score again'
+		)
 	})
 
 	const short = (course_score: number) =>
@@ -148,38 +172,52 @@ describe('course end steps', () => {
 		const wrapper = await mountSteps('fire-e', state)
 		// The lesson page follows results; the sidebar's sheet is closed on a phone.
 		const stop = useCourseEndSteps(() => 'fire-e').followResults(null)
-		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain('You have 60%')
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain(
+			'You have 60%'
+		)
 
 		state.current = short(90)
 		window.history.pushState({}, '', '/lms/courses/fire-e/learn/1-2')
 		markLessonProgress()
 		await flushPromises()
 
-		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain(
+			'You have'
+		)
 		stop()
 	})
 
 	it('shows the new score after a role-play is graded', async () => {
 		const handlers: Record<string, (data: unknown) => void> = {}
 		const socket = {
-			on: (event: string, handler: (data: unknown) => void) => (handlers[event] = handler),
+			on: (event: string, handler: (data: unknown) => void) =>
+				(handlers[event] = handler),
 			off: vi.fn(),
 		}
 		const state = { current: short(60) }
 		const wrapper = await mountSteps('fire-f', state)
-		const stop = useCourseEndSteps(() => 'fire-f').followResults(socket as never)
+		const stop = useCourseEndSteps(() => 'fire-f').followResults(
+			socket as never
+		)
 
 		state.current = short(90)
 		handlers.lms_lesson_graded({ course: 'another-course' })
 		await flushPromises()
-		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain('You have 60%')
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).toContain(
+			'You have 60%'
+		)
 
 		handlers.lms_lesson_graded({ course: 'fire-f' })
 		await flushPromises()
-		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain('You have')
+		expect(wrapper.get('[data-testid="end-step-score"]').text()).not.toContain(
+			'You have'
+		)
 
 		stop()
-		expect(socket.off).toHaveBeenCalledWith('lms_lesson_graded', expect.any(Function))
+		expect(socket.off).toHaveBeenCalledWith(
+			'lms_lesson_graded',
+			expect.any(Function)
+		)
 	})
 
 	// Guards "1 step left" for a learner under the pass mark: confirming did not complete the course.
@@ -189,7 +227,12 @@ describe('course end steps', () => {
 				require_sign_off: 0,
 				passing_score: 80,
 				score: 0,
-				requirements: { lessons: true, score: false, acknowledgement: false, sign_off: true },
+				requirements: {
+					lessons: true,
+					score: false,
+					acknowledgement: false,
+					sign_off: true,
+				},
 			}),
 		}
 		const wrapper = await mountSteps('fire-h', state)
@@ -217,7 +260,12 @@ describe('course end steps', () => {
 			current: summary({
 				lessons: [],
 				score: 100,
-				requirements: { lessons: true, score: true, acknowledgement: false, sign_off: false },
+				requirements: {
+					lessons: true,
+					score: true,
+					acknowledgement: false,
+					sign_off: false,
+				},
 			}),
 		}
 		const sidebar = await mountSteps('fire-g', state)
@@ -235,6 +283,10 @@ describe('course end steps', () => {
 		await flushPromises()
 
 		expect(finish.text()).toContain('You confirmed this.')
-		expect(finish.findAll('button').some((button) => button.text() === 'I understand')).toBe(false)
+		expect(
+			finish
+				.findAll('button')
+				.some((button) => button.text() === 'I understand')
+		).toBe(false)
 	})
 })

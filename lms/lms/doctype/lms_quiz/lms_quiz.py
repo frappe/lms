@@ -103,10 +103,12 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 
 		authors: DF.TableMultiSelect[LMSContentAuthor]
 		course: DF.Link | None
+		drafted_for_course: DF.Link | None
 		duration: DF.Data | None
 		enable_negative_marking: DF.Check
 		enable_proctoring: DF.Check
 		enable_scheduling: DF.Check
+		enforce_fullscreen: DF.Check
 		general_access: DF.Literal["Restricted", "All staff"]
 		lesson: DF.Link | None
 		limit_questions_to: DF.Int
@@ -229,6 +231,7 @@ QuizSubmitResult = TypedDict(
 		"correct": int,
 		"wrong": int,
 		"unanswered": int,
+		"answers": list[dict],
 	},
 )
 
