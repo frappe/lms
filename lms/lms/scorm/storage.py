@@ -2,18 +2,23 @@
 a checked extraction and rebuilt from the package's ZIP whenever it goes missing."""
 
 import functools
+import hashlib
 import io
 import os
 import re
 import shutil
 import stat
+import tempfile
 import time
 import unicodedata
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import frappe
 from frappe import _
 from frappe.core.api.file import get_max_file_size
+from frappe.model.document import Document
 from frappe.utils import escape_html
 
 ID_PATTERN = re.compile(r"[0-9a-f]{20}")
@@ -62,15 +67,55 @@ def is_extracted(package_id: str) -> bool:
 	return os.path.isdir(get_package_dir(package_id))
 
 
-def read_file(file_name: str) -> bytes:
-	"""The ZIP's bytes through File, so a package stored off this disk still rebuilds."""
-	content = frappe.get_doc("File", file_name).get_content()
-	return content.encode() if isinstance(content, str) else content
+@contextmanager
+def local_copy(file_name: str) -> Iterator[str]:
+	"""A disk path to the File's bytes, never read whole: a package can be gigabytes. A File
+	stored off this disk is first copied to a temp file in chunks."""
+	file = frappe.get_doc("File", file_name)
+	file.validate_file_path()
+	if path := get_disk_path(file):
+		yield path
+		return
+	with tempfile.NamedTemporaryFile(suffix=".zip") as copy:
+		with open_stored_bytes(file) as source:
+			shutil.copyfileobj(source, copy, CHUNK_BYTES)
+		copy.flush()
+		yield copy.name
 
 
-def open_archive(content: bytes) -> zipfile.ZipFile:
+def get_disk_path(file: Document) -> str | None:
+	"""None for a URL, or a frappe.storage driver with no local path."""
+	if file.is_remote_file:
+		return None
 	try:
-		return zipfile.ZipFile(io.BytesIO(content))
+		return file.get_full_path()
+	except frappe.ValidationError:
+		return None
+
+
+def open_stored_bytes(file: Document) -> io.BufferedIOBase:
+	# shortcut: Frappe without File._open_stored_bytes (before frappe.storage) has no stream for
+	# a remote File, so it is read whole; drop when the oldest supported Frappe has it.
+	if hasattr(file, "_open_stored_bytes"):
+		return file._open_stored_bytes()
+	content = file.get_content()
+	return io.BytesIO(content.encode() if isinstance(content, str) else content)
+
+
+def hash_file(path: str) -> tuple[str, str]:
+	"""SHA-256 for the package and MD5 for File.content_hash, read in chunks."""
+	sha256, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
+	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - a File's own path, a temp copy of it, or the ZIP the patch repacked
+	with open(path, "rb") as file:
+		while chunk := file.read(CHUNK_BYTES):
+			sha256.update(chunk)
+			md5.update(chunk)
+	return sha256.hexdigest(), md5.hexdigest()
+
+
+def open_archive(path: str) -> zipfile.ZipFile:
+	try:
+		return zipfile.ZipFile(path)
 	except zipfile.BadZipFile:
 		frappe.throw(_("This file is not a valid ZIP archive."))
 

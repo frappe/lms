@@ -10,7 +10,6 @@ already link a package are skipped, and a record whose folder move did not finis
 resumes it. A chapter that fails is logged, the rest still migrate, and the
 patch then raises, naming the failed chapters."""
 
-import hashlib
 import os
 import shutil
 import tarfile
@@ -229,7 +228,7 @@ def finish(record: frappe._dict) -> None:
 			return
 	if record.package_file:
 		package_file = record.package_file
-		sha256 = hash_file(frappe.get_doc("File", package_file).get_full_path())[0]
+		sha256 = storage.hash_file(frappe.get_doc("File", package_file).get_full_path())[0]
 	else:
 		package_file, sha256 = repack(record)
 	expanded_bytes, file_count = storage.get_folder_stats(record.name)
@@ -257,7 +256,7 @@ def repack(record: frappe._dict) -> tuple[str, str]:
 				if not os.path.islink(member):
 					archive.write(member, os.path.relpath(member, root))
 	os.replace(f"{path}.partial", path)
-	sha256, md5 = hash_file(path)
+	sha256, md5 = storage.hash_file(path)
 	file = frappe.get_doc(
 		{
 			"doctype": "File",
@@ -273,17 +272,6 @@ def repack(record: frappe._dict) -> tuple[str, str]:
 	file.insert()
 	log(f"{record.legacy_path}: had no ZIP, repacked it into {file.file_url}")
 	return file.name, sha256
-
-
-def hash_file(path: str) -> tuple[str, str]:
-	"""SHA-256 for the package and MD5 for File.content_hash, read in chunks."""
-	sha256, md5 = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - a File's own path, or the ZIP repack named from the package id
-	with open(path, "rb") as file:
-		while chunk := file.read(storage.CHUNK_BYTES):
-			sha256.update(chunk)
-			md5.update(chunk)
-	return sha256.hexdigest(), md5.hexdigest()
 
 
 def prune() -> None:

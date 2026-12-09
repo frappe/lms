@@ -4,6 +4,7 @@
 """A package's ZIP is written only into its own staging folder, member by member, after
 every name, type and size has been checked; its manifest is parsed with defusedxml."""
 
+import hashlib
 import os
 import shutil
 import stat
@@ -250,6 +251,35 @@ class TestScormExtraction(ScormPackageMixin, BaseTestUtils):
 		package.process(doc.name)
 		self.assertTrue(os.path.isfile(os.path.join(storage.get_package_dir(doc.name), "index.html")))
 		self.assertEqual(frappe.db.get_value("LMS SCORM Package", doc.name, "status"), "Ready")
+
+	def test_a_package_larger_than_a_chunk_is_checked_hashed_and_extracted_without_reading_it_whole(self):
+		body = os.urandom(storage.CHUNK_BYTES * 3 + 7)
+		content = make_zip(
+			[
+				("imsmanifest.xml", MANIFEST_12.format(href="index.html")),
+				("index.html", "x"),
+				("media.bin", body),
+			],
+			compression=zipfile.ZIP_STORED,
+		)
+		file_name = self._make_file(content).name
+		read_whole = AssertionError("the ZIP was read into memory")
+		with (
+			patch("frappe.core.doctype.file.file.File.get_content", side_effect=read_whole),
+			patch("frappe.core.doctype.file.file_v1.FileV1._read_content", side_effect=read_whole),
+			patch("frappe.core.doctype.file.file_v2.FileV2._read_content", side_effect=read_whole),
+		):
+			name = package.attach(self.course.name, file_name)
+			self.addCleanup(shutil.rmtree, storage.get_package_dir(name), True)
+			package.process(name)
+			shutil.rmtree(storage.get_package_dir(name))
+			package.process(name)
+
+		doc = frappe.get_doc("LMS SCORM Package", name)
+		self.assertEqual((doc.status, doc.error), ("Ready", None))
+		self.assertEqual(doc.sha256, hashlib.sha256(content).hexdigest())
+		with open(os.path.join(storage.get_package_dir(name), "media.bin"), "rb") as f:
+			self.assertEqual(f.read(), body)
 
 
 class TestScormManifestParsing(BaseTestUtils):

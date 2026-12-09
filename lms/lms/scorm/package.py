@@ -1,7 +1,6 @@
 """LMS SCORM Package records: one per upload, extracted in a background job, released
 when no chapter links it any more."""
 
-import hashlib
 import os
 import posixpath
 import zipfile
@@ -34,7 +33,8 @@ def attach(course: str, file_name: str | None, current: str | None = None) -> st
 	# Learners get the extracted files, so a new package must be a File the author may read.
 	frappe.get_doc("File", file_name).check_permission("read")
 	# The central directory is checked now, so a hostile archive is refused in this request.
-	storage.check_archive(storage.open_archive(storage.read_file(file_name)))
+	with storage.local_copy(file_name) as path, storage.open_archive(path) as archive:
+		storage.check_archive(archive)
 	package = frappe.get_doc(
 		{"doctype": DOCTYPE, "course": course, "package_file": file_name, "status": "Processing"}
 	).insert()
@@ -78,12 +78,12 @@ def extract(doc: Document) -> dict:
 	"""Extract `doc`'s ZIP into its folder and return what its manifest says."""
 	if not doc.package_file or not frappe.db.exists("File", doc.package_file):
 		frappe.throw(_("The package's ZIP file is missing."))
-	content = storage.read_file(doc.package_file)
-	sha256 = hashlib.sha256(content).hexdigest()
-	if doc.sha256 and doc.sha256 != sha256:
-		frappe.throw(_("The package's ZIP file has changed since it was uploaded."))
-
-	staging = storage.extract(storage.open_archive(content), doc.name)
+	with storage.local_copy(doc.package_file) as path:
+		sha256 = storage.hash_file(path)[0]
+		if doc.sha256 and doc.sha256 != sha256:
+			frappe.throw(_("The package's ZIP file has changed since it was uploaded."))
+		with storage.open_archive(path) as archive:
+			staging = storage.extract(archive, doc.name)
 	try:
 		# A rebuild keeps the launch path it had, as the migration stored it.
 		manifest = {} if doc.launch_path else read_manifest(staging)
