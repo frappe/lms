@@ -14,6 +14,7 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 )
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.people import GRADER, add_missing_rows
+from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
 from lms.patches.v2_0 import set_certificate_evaluator_from_evaluation
 
@@ -352,6 +353,35 @@ class TestLMSCertificate(BaseTestUtils):
 		certificate = self._issue(request)
 
 		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate, "evaluator"), self.evaluator_a)
+
+	def test_a_certificate_names_an_evaluator_who_lost_the_role_since(self):
+		request = self._passed(self.member_b, self.batch_a, self.evaluator_a)
+		Member(self.evaluator_a).revoke(Role.EVALUATOR)
+		self.addCleanup(Member(self.evaluator_a).grant, Role.EVALUATOR)
+
+		name = self._issue(request)
+
+		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "evaluator"), self.evaluator_a)
+
+	def test_a_certificate_names_the_moderator_who_graded(self):
+		moderator = self._create_user_with_other_email("Grading Mod", ["Moderator"]).name
+		request = self._passed(self.member_b, self.batch_a, self.evaluator_a)
+		frappe.db.set_value(
+			"LMS Certificate Evaluation",
+			{"member": self.member_b, "batch_name": self.batch_a},
+			"evaluator",
+			moderator,
+		)
+
+		name = self._issue(request)
+
+		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "evaluator"), moderator)
+
+	def test_a_hand_set_evaluator_must_grade(self):
+		moderator = self._create_user_with_other_email("Hand Mod", ["Moderator"]).name
+		self.certificate_a.evaluator = moderator
+		with self.assertRaisesRegex(frappe.ValidationError, "not an evaluator"):
+			self.certificate_a.save()
 
 	def test_the_patch_names_who_passed_the_learner_on_old_certificates(self):
 		self._passed(self.member_a, self.batch_a, self.evaluator_a)

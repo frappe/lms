@@ -64,6 +64,8 @@ class LMSCertificate(Document):
 		self.validate_duplicate_certificate()
 
 	def validate_evaluator(self):
+		if self.flags.evaluator_from_evaluation:
+			return
 		if not self.evaluator or not (self.is_new() or self.has_value_changed("evaluator")):
 			return
 		if not can_grade(self.evaluator):
@@ -338,6 +340,8 @@ def issue_certificate(
 			"evaluator": evaluation.evaluator,
 		}
 	)
+	# They could grade when they passed the learner; they may since have lost the role.
+	doc.flags.evaluator_from_evaluation = True
 	doc.save()
 	return doc.name
 
