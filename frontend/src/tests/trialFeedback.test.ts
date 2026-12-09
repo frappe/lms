@@ -1,8 +1,9 @@
 /**
  * The Feedback entry shows only during a running trial on a Frappe Cloud v2
- * site with telemetry on. The dialog renders the content it is given, sends
- * stable reason keys to Pulse, and emails Frappe support what went wrong, or
- * links to the helpdesk when the site cannot send email.
+ * site, telemetry on or off. The dialog renders the content it is given, sends
+ * stable reason keys to Frappe through the framework (Pulse gets a copy), and
+ * emails Frappe support what went wrong, or links to the helpdesk when the
+ * site cannot send email.
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,9 +65,9 @@ describe('useCanSendTrialFeedback', () => {
 		expect(result.value).toBe(false)
 	})
 
-	it('is false without telemetry', async () => {
+	it('stays on with telemetry off', async () => {
 		state.telemetry = false
-		expect((await canSend()).result.value).toBe(false)
+		expect((await canSend()).result.value).toBe(true)
 	})
 
 	it('is false off Frappe Cloud v2', async () => {
@@ -136,19 +137,31 @@ describe('TrialFeedbackModal', () => {
 		wrapper.unmount()
 	})
 
-	it('sends the picked reason keys to Pulse', async () => {
+	it('sends the picked reason keys to Frappe, with a copy to Pulse', async () => {
 		capture.mockClear()
+		support.call.mockClear()
 		const wrapper = await mountModal()
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }))
-		await nextTick()
-		window.dispatchEvent(
-			new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true })
+		await press('2')
+		await press('Enter', true)
+		await flushPromises()
+		const feedback = { reasons: ['second'], note: '', contact_requested: false }
+		expect(support.call).toHaveBeenCalledWith(
+			'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
+			{ ...feedback, app: 'lms' }
 		)
-		expect(capture).toHaveBeenCalledWith('trial_feedback', {
-			reasons: ['second'],
-			note: '',
-			contact_requested: false,
-		})
+		expect(capture).toHaveBeenCalledWith('trial_feedback', feedback)
+		wrapper.unmount()
+	})
+
+	it('keeps the dialog open when the feedback cannot be sent', async () => {
+		capture.mockClear()
+		support.call.mockRejectedValueOnce(new Error('offline'))
+		const wrapper = await mountModal()
+		await press('2')
+		await press('Enter', true)
+		await flushPromises()
+		expect(capture).not.toHaveBeenCalled()
+		expect(wrapper.text()).not.toContain('Thanks')
 		wrapper.unmount()
 	})
 
