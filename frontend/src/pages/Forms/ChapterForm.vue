@@ -245,9 +245,6 @@ const chapterDetail = computed<OutlineChapter | null>(() => {
 	)
 })
 
-// A bare docname is all that survives a deleted File; keep it as the name so
-// the save still identifies the package, and show it in place of a filename
-// rather than rendering "undefined".
 const toScormPackage = (value: unknown): ScormPackage =>
 	value ? (value as ScormPackage) : null
 
