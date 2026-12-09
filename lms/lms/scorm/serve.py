@@ -98,10 +98,8 @@ def serve_play_path(path: str) -> Response:
 	file_path = find_file(package_dir, relpath)
 	# Any path that resolves to the launch file ("", "index", its folder) is the launch.
 	launch_path = frappe.db.get_value("LMS SCORM Package", package, "launch_path") or ""
-	launch_file = os.path.realpath(
-		os.path.join(package_dir, unquote(launch_path.split("?")[0].split("#")[0]))
-	)
-	is_launch = bool(launch_path) and file_path == launch_file
+	launch_file = launch_path and find_file(package_dir, unquote(launch_path.split("?")[0].split("#")[0]))
+	is_launch = bool(launch_file) and file_path == launch_file
 	check_token_access(token, claims, is_launch)
 	if not file_path:
 		# A cached 404 would outlive the rebuild that brings this file back.

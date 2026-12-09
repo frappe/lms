@@ -12,6 +12,7 @@ from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
 from frappe import _
 from frappe.database.database import savepoint
+from frappe.model import delete_doc as frappe_delete_doc
 from frappe.model.document import Document
 from frappe.utils.synchronization import filelock
 
@@ -242,7 +243,9 @@ def remove_superseded() -> None:
 	cutoff = frappe.utils.add_to_date(frappe.utils.now_datetime(), hours=-SUPERSEDED_HOURS)
 	for name in frappe.get_all(DOCTYPE, {"status": "Superseded", "modified": ["<", cutoff]}, pluck="name"):
 		if not frappe.db.exists("Course Chapter", {"scorm": name}):
-			delete(name)
+			replaced_by = frappe.db.get_value(DOCTYPE, name, "replaced_by")
+			chapter = replaced_by and frappe.db.get_value("Course Chapter", {"scorm": replaced_by})
+			delete(name, chapter or None)
 
 
 def delete(package: str, chapter: str | None = None) -> None:
@@ -257,10 +260,28 @@ def delete(package: str, chapter: str | None = None) -> None:
 		return
 	if frappe.db.exists("Course Chapter", {"scorm_package": package_file}):
 		return
-	# Frappe's link and attach-field checks still run; a File they refuse stays.
+	if is_file_linked(package_file):
+		return
+	# The attach-field check still runs; a File it refuses stays.
 	with savepoint(catch=frappe.LinkExistsError):
 		# nosemgrep: lms-unjustified-ignore-permissions - the package's own upload, checked by is_own_zip; the caller was allowed to drop the package
 		frappe.delete_doc("File", package_file, ignore_permissions=True, ignore_missing=True)
+
+
+def is_file_linked(package_file: str) -> bool:
+	"""Whether another document links `package_file`. Checked before delete_doc, whose File
+	on_trash queues the bytes' removal before its own link check can refuse."""
+	file = frappe.get_doc("File", package_file)
+	muted = frappe.flags.mute_messages
+	frappe.flags.mute_messages = True
+	try:
+		frappe_delete_doc.check_if_doc_is_linked(file)
+		frappe_delete_doc.check_if_doc_is_dynamically_linked(file)
+	except frappe.LinkExistsError:
+		return True
+	finally:
+		frappe.flags.mute_messages = muted
+	return False
 
 
 def is_own_zip(package_file: str, owner: str | None, package: str, chapter: str | None) -> bool:

@@ -268,10 +268,13 @@ class TestScormUploads(ScormChapterTestBase):
 				raise frappe.LinkExistsError("linked")
 			return check_if_doc_is_linked(doc, *args, **kwargs)
 
+		full_path = frappe.get_doc("File", self.file.name).get_full_path()
 		with patch("frappe.model.delete_doc.check_if_doc_is_linked", side_effect=refuse_files):
 			self._delete_as_creator(chapter.name)
+		frappe.db.after_commit.run()
 		self.assertFalse(frappe.db.exists("Course Chapter", chapter.name))
 		self.assertTrue(frappe.db.exists("File", self.file.name))
+		self.assertTrue(os.path.isfile(full_path), "the kept File lost its bytes at commit")
 
 	def test_a_re_upload_keeps_the_old_package_for_a_day_then_removes_it(self):
 		"""Tabs already playing the old package keep working until the daily cleanup."""
