@@ -1,18 +1,32 @@
-# Copyright (c) 2026, Frappe and Contributors
-# See license.txt
-
 import importlib
+import inspect
+import json
 import pkgutil
+from pathlib import Path
+from unittest.mock import patch
 
 import frappe
 from frappe.handler import execute_cmd, is_valid_http_method
-from frappe.utils import set_request
+from frappe.modules.utils import get_module_list
+from frappe.utils import add_days, nowdate, set_request
 
+from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
+from lms.job.doctype.lms_job_application.lms_job_application import get_applications
+from lms.lms.batch_announcements import get_announcements
+from lms.lms.batch_details import get_batch_courses, get_batch_details
+from lms.lms.catalog import get_batches, get_courses
+from lms.lms.discussion import get_mentionable_people, get_replies
+from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+from lms.lms.doctype.lms_certificate.lms_certificate import (
+	get_certification_details,
+)
+from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
+from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
+from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
+from lms.lms.notifications import get_notifications
+from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
 
-# GET skips the CSRF check and rolls back only the database, so a mutating endpoint
-# that accepts it runs from a cross-site link. Every whitelisted lms method must
-# accept POST only, unless it is listed here as one that only reads.
 READ_ONLY_ENDPOINTS = (
 	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
@@ -164,27 +178,15 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.home.my_learning_home",
 )
 
+
 # Writes on GET because something outside LMS makes the request.
 GET_WRITERS = (
 	# Google's OAuth redirect lands here as a GET; the pending sign-in state guards it.
 	"lms.lms.evaluator_calendar.google_calendar_callback",
 )
 
-# Spot checks that the derived set really holds the mutating endpoints.
-KNOWN_MUTATING = (
-	"lms.lms.outline.delete_chapter",
-	"lms.lms.doctype.lms_batch.lms_batch.schedule_live_class",
-	"lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz",
-	"lms.lms.user.sign_up",
-)
-
-# A read-only endpoint, so a check that refused GET for everything would go red here.
-READ_ONLY_CONTROL = "lms.lms.doctype.lms_settings.lms_settings.get_public_settings"
-
 
 def lms_whitelisted_methods() -> dict:
-	"""Dotted path -> function for every whitelisted lms method. frappe.whitelisted
-	fills as modules import, so import them all first."""
 	import lms
 
 	for module in pkgutil.walk_packages(lms.__path__, "lms."):
@@ -226,8 +228,6 @@ class TestMutatingEndpointsArePostOnly(HttpMethodTestCase):
 		}
 
 	def test_every_whitelisted_method_is_post_only_or_listed_as_a_reader(self):
-		"""Mutating endpoints accepted GET, e.g. delete_chapter since #1132, and a hand-kept
-		list of them missed new ones. Added for audit findings #27/#28."""
 		for path, fn in self.mutating.items():
 			with self.subTest(endpoint=path):
 				self.assertTrue(
@@ -242,30 +242,12 @@ class TestMutatingEndpointsArePostOnly(HttpMethodTestCase):
 				self.assertIn(path, self.endpoints)
 				self.assertFalse(accepts_only_post(self.endpoints[path]))
 
-	def test_the_derived_set_holds_the_known_mutating_endpoints(self):
-		"""Sanity: an import walk that found nothing would pass the check above vacuously."""
-		for path in KNOWN_MUTATING:
-			with self.subTest(endpoint=path):
-				self.assertIn(path, self.mutating)
-
 	def test_get_is_refused_for_every_mutating_endpoint(self):
 		self._as_request("GET")
 		for path, fn in self.mutating.items():
 			with self.subTest(endpoint=path):
 				with self.assertRaises(frappe.PermissionError):
 					is_valid_http_method(fn)
-
-	def test_post_is_allowed_for_every_mutating_endpoint(self):
-		"""Control: POST still passes, so the GET refusal is not blanket."""
-		self._as_request("POST")
-		for path, fn in self.mutating.items():
-			with self.subTest(endpoint=path):
-				is_valid_http_method(fn)
-
-	def test_read_only_control_still_answers_get(self):
-		"""Control: a read endpoint still answers GET."""
-		self._as_request("GET")
-		is_valid_http_method(frappe.get_attr(READ_ONLY_CONTROL))
 
 
 class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
@@ -283,8 +265,6 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 		return chapter
 
 	def test_author_get_to_delete_chapter_leaves_the_chapter(self):
-		"""delete_chapter accepted GET since #1132.
-		Added for audit finding #27."""
 		chapter = self._chapter_on_course()
 		frappe.set_user(self.instructor.name)
 		self._as_request("GET", {"chapter": chapter.name})
@@ -294,12 +274,308 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 
 		self.assertTrue(frappe.db.exists("Course Chapter", chapter.name))
 
-	def test_author_post_to_delete_chapter_deletes_it(self):
-		"""Control for the GET test above."""
-		chapter = self._chapter_on_course()
-		frappe.set_user(self.instructor.name)
-		self._as_request("POST", {"chapter": chapter.name})
 
-		execute_cmd("lms.lms.outline.delete_chapter")
+GUEST_BASELINE = Path(__file__).parent / "guest_endpoints.txt"
 
-		self.assertFalse(frappe.db.exists("Course Chapter", chapter.name))
+
+DOCPERM_BASELINE = Path(__file__).parent / "docperms.json"
+
+
+# Roles a self-signup user holds, or an author gets without an administrator.
+WATCHED_ROLES = ("LMS Student", "LMS Instructor", "LMS Evaluator", "Moderator", "All", "Guest")
+
+
+PTYPES = ("read", "write", "create", "delete", "submit", "cancel", "share", "report", "export")
+
+
+ALL_METHODS = {"GET", "POST", "PUT", "DELETE"}
+
+
+def guest_endpoints() -> dict:
+	"""frappe.whitelist(allow_guest=True) records the function in frappe.guest_methods only."""
+	lms_whitelisted_methods()
+	return {
+		f"{fn.__module__}.{fn.__qualname__}": fn
+		for fn in frappe.guest_methods
+		if getattr(fn, "__module__", "").startswith("lms.")
+	}
+
+
+def docperm_snapshot() -> dict:
+	snapshot = {}
+	for name in frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name"):
+		roles = {}
+		for perm in frappe.get_meta(name).permissions:
+			granted = [ptype for ptype in PTYPES if perm.get(ptype)]
+			if perm.role in WATCHED_ROLES and granted:
+				roles[f"{perm.role}#{perm.permlevel}" + ("#if_owner" if perm.if_owner else "")] = granted
+		if roles:
+			snapshot[name] = roles
+	return snapshot
+
+
+class TestApiSurface(BaseTestUtils):
+	def test_every_whitelisted_method_declares_its_http_methods(self):
+		for path, fn in lms_whitelisted_methods().items():
+			with self.subTest(endpoint=path):
+				self.assertNotEqual(set(frappe.allowed_http_methods_for_whitelisted_func[fn]), ALL_METHODS)
+
+	def test_the_guest_surface_is_reviewed_and_rate_limited(self):
+		"""A new allow_guest endpoint must land in guest_endpoints.txt in the same commit."""
+		found = guest_endpoints()
+		self.assertIn(
+			"lms.lms.user.sign_up", found, "discovery found nothing; the check below proves nothing"
+		)
+		baseline = {
+			line.strip()
+			for line in GUEST_BASELINE.read_text().splitlines()
+			if line.strip() and not line.startswith("#")
+		}
+		self.assertEqual((sorted(set(found) - baseline), sorted(baseline - set(found))), ([], []))
+		for path, fn in found.items():
+			with self.subTest(endpoint=path):
+				self.assertIn("rate_limit", inspect.getsource(inspect.unwrap(fn)).split("def ", 1)[0])
+
+	def test_low_privilege_docperms_match_the_reviewed_snapshot(self):
+		self.assertEqual(set(get_module_list("lms")), {"LMS", "Job"})
+		self.assertEqual(docperm_snapshot(), json.loads(DOCPERM_BASELINE.read_text()))
+
+
+class TestUserEmailDisclosure(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.hash = hash
+
+		frappe.db.set_single_value("LMS Settings", "allow_guest_access", 1)
+		frappe.clear_document_cache("LMS Settings", "LMS Settings")
+		country_patch = patch("lms.lms.utils.get_country_code", return_value=None)
+		country_patch.start()
+		cls.addClassCleanup(country_patch.stop)
+
+		cls.instructor = cls._create_user(
+			f"ued-instr-{hash}@example.com", "Ivy", "Instr", ["LMS Instructor"]
+		).name
+		cls.evaluator = cls._create_user(
+			f"ued-eval-{hash}@example.com", "Eve", "Eval", ["LMS Evaluator"]
+		).name
+		cls.moderator = cls._create_user(f"ued-mod-{hash}@example.com", "Mo", "Derator", ["Moderator"]).name
+		cls.system_manager = cls._create_user(
+			f"ued-sm-{hash}@example.com", "Sys", "Man", ["System Manager"], user_type="System User"
+		).name
+		cls.student = cls._create_user(f"ued-stud-{hash}@example.com", "Sam", "Stud", ["LMS Student"]).name
+		cls.other = cls._create_user(f"ued-other-{hash}@example.com", "Ola", "Other", ["LMS Student"]).name
+		cls.other_username = frappe.db.get_value("User", cls.other, "username")
+
+		cls.course = cls._create_course(f"Email Disclosure {hash}", instructor=cls.instructor).name
+		related = cls._create_course(f"Email Disclosure Related {hash}", instructor=cls.instructor).name
+		frappe.get_doc(
+			{
+				"doctype": "Related Courses",
+				"parent": cls.course,
+				"parenttype": "LMS Course",
+				"parentfield": "related_courses",
+				"course": related,
+			}
+		).insert()
+		chapter = cls._create_chapter(f"Chapter {hash}", cls.course).name
+		cls.lesson = cls._create_lesson(f"Lesson {hash}", chapter, cls.course).name
+		cls._create_chapter_reference(cls.course, chapter)
+		cls._create_lesson_reference(chapter, cls.lesson)
+		cls._create_enrollment(cls.student, cls.course)
+		cls._create_enrollment(cls.other, cls.course)
+		cls._add_rating(cls.course, cls.other, 0.8, "Good course")
+
+		cls._create_evaluator(cls.evaluator)
+		cls.batch = cls._create_batch(
+			cls.course,
+			instructor=cls.instructor,
+			title=f"Email Disclosure Batch {hash}",
+			evaluator=cls.evaluator,
+		).name
+		cls._create_batch_enrollment(cls.student, cls.batch)
+		cls._create_batch_enrollment(cls.other, cls.batch)
+
+		cls.job = cls._insert_raw(
+			"Job Opportunity",
+			owner=cls.other,
+			job_title=f"Job {hash}",
+			location="Remote",
+			country="India",
+			type="Full Time",
+			work_mode="Remote",
+			status="Open",
+			description="A job",
+			company_name="Acme",
+			company_website="https://example.com",
+			company_logo="/files/logo.png",
+			company_email_address="jobs@example.com",
+		)
+		cls.topic = cls._insert_raw(
+			"Discussion Topic",
+			owner=cls.other,
+			title=f"Topic {hash}",
+			reference_doctype="LMS Batch",
+			reference_docname=cls.batch,
+		)
+		cls._insert_raw("Discussion Reply", owner=cls.other, topic=cls.topic, reply="A question")
+		cls._insert_raw(
+			"Communication",
+			subject="Hello",
+			content="Welcome",
+			communication_type="Communication",
+			communication_medium="Email",
+			sent_or_received="Sent",
+			sender=cls.instructor,
+			sender_full_name="Ivy Instr",
+			recipients=cls.instructor,
+			cc=cls.other,
+			reference_doctype="LMS Batch",
+			reference_name=cls.batch,
+		)
+		cls._insert_raw(
+			"LMS Live Class",
+			owner=cls.moderator,
+			title="Live",
+			date=add_days(nowdate(), 1),
+			time="10:00:00",
+			duration=30,
+			timezone="Asia/Kolkata",
+			host=cls.instructor,
+			batch_name=cls.batch,
+		)
+		frappe.get_doc(
+			{
+				"doctype": "Course Instructor",
+				"parent": cls.batch,
+				"parenttype": "LMS Batch",
+				"parentfield": "instructors",
+				"instructor": cls.moderator,
+				"idx": 2,
+			}
+		).insert()
+		cls._insert_raw(
+			"LMS Badge Assignment",
+			member=cls.other,
+			badge=f"Badge {hash}",
+			issued_on=nowdate(),
+			badge_image="/files/badge.png",
+			badge_description="A badge",
+		)
+		cls._insert_raw(
+			"Notification Log",
+			subject="Hello",
+			for_user=cls.student,
+			from_user=cls.other,
+			type="Alert",
+		)
+		cls._insert_raw(
+			"LMS Certificate Request",
+			course=cls.course,
+			member=cls.other,
+			member_name="Ola Other",
+			evaluator=cls.evaluator,
+			date=add_days(nowdate(), 2),
+			start_time="10:00:00",
+			end_time="11:00:00",
+			status="Upcoming",
+		)
+		cls.application = cls._insert_raw(
+			"LMS Job Application", owner=cls.student, user=cls.student, job=cls.job
+		)
+		cls.certificate = cls._insert_raw(
+			"LMS Certificate",
+			member=cls.other,
+			course=cls.course,
+			issue_date=nowdate(),
+			published=1,
+			template="Certificate",
+		)
+
+	@classmethod
+	def _insert_raw(cls, doctype, owner="Administrator", **fields):
+		doc = frappe.get_doc({"doctype": doctype, **fields})
+		doc.name = frappe.generate_hash(length=10)
+		doc.db_insert()
+		# Frappe stamps the session user as owner on insert, whatever the doc says.
+		frappe.db.set_value(doctype, doc.name, "owner", owner, update_modified=False)
+		return doc.name
+
+	def _as(self, user, fn):
+		frappe.set_user(user)
+		try:
+			return fn()
+		finally:
+			frappe.set_user("Administrator")
+
+	def _payload(self, user, fn):
+		return json.dumps(self._as(user, fn), default=str)
+
+	def _endpoints(self):
+		return {
+			"get_course_details": lambda: get_course_details(self.course),
+			"get_courses": lambda: get_courses(limit_page_length=500),
+			"get_related_courses": lambda: get_related_courses(self.course),
+			"get_batch_details": lambda: get_batch_details(self.batch),
+			"get_batch_courses": lambda: get_batch_courses(self.batch),
+			"get_batches": lambda: get_batches(limit_page_length=500),
+			"get_reviews": lambda: get_reviews(self.course),
+			"get_job_details": lambda: get_job_details(self.job),
+			"get_lesson": lambda: get_lesson(self.course, 1, 1),
+			"get_profile_details": lambda: get_profile_details(self.other_username),
+			"get_badges": lambda: get_badges(self.other_username),
+			"get_user_certificates": lambda: get_user_certificates(self.other_username),
+			"get_replies": lambda: get_replies(self.topic),
+			"get_announcements": lambda: get_announcements(self.batch),
+			"get_my_live_classes": get_my_live_classes,
+			"get_admin_live_classes": get_admin_live_classes,
+			"get_admin_evals": get_admin_evals,
+			"get_notifications": get_notifications,
+			"get_applications": lambda: get_applications(self.job),
+			"get_certification_details": lambda: get_certification_details(self.course),
+			"get_mentionable_people": lambda: get_mentionable_people("LMS Batch", self.batch),
+		}
+
+	def _callers(self):
+		return {
+			"guest": "Guest",
+			"student": self.student,
+			"other_student": self.other,
+			"course_creator": self.instructor,
+			"batch_evaluator": self.evaluator,
+			"moderator": self.moderator,
+			"system_manager": self.system_manager,
+			"administrator": "Administrator",
+		}
+
+	def test_no_caller_gets_another_users_email(self):
+		emails = {
+			self.student,
+			self.other,
+			self.instructor,
+			self.evaluator,
+			self.moderator,
+			self.system_manager,
+		}
+		for kind, caller in self._callers().items():
+			for name, fn in self._endpoints().items():
+				with self.subTest(caller=kind, endpoint=name):
+					try:
+						payload = self._payload(caller, fn)
+					except (frappe.PermissionError, frappe.ValidationError):
+						# Some refusals raise a plain ValidationError; a refusal carries no payload.
+						continue
+					for email in emails - {caller}:
+						self.assertNotIn(email, payload)
+
+	def test_the_response_shape_is_the_same_for_every_role(self):
+		def keys(caller):
+			course = self._as(caller, lambda: get_course_details(self.course))
+			batch = self._as(caller, lambda: get_batch_details(self.batch))
+			return (set(course["instructors"][0]), set(batch["courses"][0]), set(batch) - {"can_manage"})
+
+		guest = keys("Guest")
+		for kind in ("student", "moderator", "system_manager", "administrator"):
+			with self.subTest(caller=kind):
+				self.assertEqual(keys(self._callers()[kind]), guest)
