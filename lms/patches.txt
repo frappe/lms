@@ -181,4 +181,5 @@ lms.patches.v2_0.set_ungraded_requests_awaiting_result
 execute:from lms.install import give_discussion_permission; give_discussion_permission() # learners read discussions through LMS methods
 lms.patches.v2_0.encrypt_unsplash_access_key
 lms.patches.v2_0.grant_instructor_to_batch_evaluators
+lms.patches.v2_0.hide_job_profile_user_fields
 lms.patches.v2_0.scorm_package_records
