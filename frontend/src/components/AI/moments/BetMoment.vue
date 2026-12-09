@@ -17,32 +17,15 @@
 				<span class="text-ink-gray-8">{{ optionText(moment.options[i]) }}</span>
 			</button>
 		</div>
-		<template v-if="!result">
-			<div class="mt-4 text-p-xs text-ink-gray-6">
-				{{ __('How sure are you?') }}
-			</div>
-			<div class="mt-1.5 flex flex-wrap gap-2">
-				<Button
-					v-for="level in levels"
-					:key="level.value"
-					size="sm"
-					:variant="confidence === level.value ? 'solid' : 'subtle'"
-					@click="confidence = level.value"
-				>
-					{{ level.label }}
-				</Button>
-			</div>
-			<div class="mt-3 flex justify-end">
-				<Button
-					variant="solid"
-					size="sm"
-					:disabled="picked === null || !confidence"
-					@click="check"
-				>
-					{{ __('Place my bet') }}
-				</Button>
-			</div>
-		</template>
+		<div v-if="!result" class="mt-3 flex justify-end">
+			<Button
+				variant="solid"
+				size="sm"
+				:label="__('Check')"
+				:disabled="picked === null"
+				@click="check"
+			/>
+		</div>
 		<p v-else class="mt-3 text-p-sm text-ink-gray-7">{{ verdict }}</p>
 	</div>
 </template>
@@ -58,13 +41,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ answer: [result: Record<string, unknown>] }>()
 
-const levels = [
-	{ label: __('Just guessing'), value: 'guessing' },
-	{ label: __('Fairly sure'), value: 'fairly sure' },
-	{ label: __('Certain'), value: 'certain' },
-]
+// Lumi no longer sets this kind: it asked how sure the learner was, one step more than any
+// other exercise. One already in a lesson is answered like the rest, by picking and checking.
 const picked = ref<number | null>(props.result?.picked ?? null)
-const confidence = ref<string | null>(props.result?.confidence ?? null)
 
 // The model occasionally drifts off schema and sends options as bare strings;
 // showing the text still beats six blank rows.
@@ -90,12 +69,8 @@ const correctIndex = computed(() =>
 
 const verdict = computed(() => {
 	if (!props.result) return ''
-	if (props.result.correct)
-		return props.result.confidence === 'guessing'
-			? __('Right, and now you know why. Trust it next time.')
-			: __('Right, and you knew it.')
-	return props.result.confidence === 'certain'
-		? __('Confidently wrong: the most useful thing to catch now.')
+	return props.result.correct
+		? __('Right.')
 		: __('Not this time. Your tutor will clear it up.')
 })
 
@@ -104,11 +79,9 @@ const check = () => {
 	emit('answer', {
 		correct,
 		picked: picked.value,
-		confidence: confidence.value,
 		summary: {
 			their_answer: optionText(props.moment.options[picked.value as number]),
 			right_answer: optionText(props.moment.options[correctIndex.value]),
-			confidence: confidence.value,
 		},
 	})
 }

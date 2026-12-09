@@ -297,7 +297,6 @@ const recordMoment = (payload: Record<string, unknown>) => {
 		.recordMoment(props.lesson, {
 			idea: (payload.idea as number | null) ?? null,
 			correct: Boolean(payload.correct),
-			confidence: (payload.confidence as string) || null,
 		})
 		.catch(() => null)
 }

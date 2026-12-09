@@ -117,7 +117,11 @@ vi.mock('@/composables/useVoice', async () => {
 		}),
 	}
 })
-vi.mock('@/utils/dayjs', () => ({ default: () => ({ format: () => '' }) }))
+// A message just sent carries its time, so the chat asks for `unix` too.
+vi.mock('@/utils/dayjs', () => {
+	const at = () => ({ format: () => '', toISOString: () => '' })
+	return { default: Object.assign(at, { unix: at }) }
+})
 
 /** A row in Flow's log, as the entries call and the socket both carry it. */
 function row(fields: Record<string, unknown>) {

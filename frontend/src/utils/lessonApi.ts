@@ -4,7 +4,6 @@ import { call } from 'frappe-ui'
 export interface Moment {
 	idea: number | null
 	correct: boolean
-	confidence: string | null
 }
 
 const AI = 'lms.lms.ai.api.'

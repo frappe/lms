@@ -398,14 +398,13 @@ class TestCourseLearning(BaseTestUtils):
 	# Guards a learner sent back to an idea because the tutor's own answer key was wrong.
 	def test_a_miss_from_a_wrong_key_is_taken_back_once(self):
 		evidence = self._lumi_evidence()
-		ideas.record_moment(evidence, 0, False, "certain")
-		ideas.record_moment(evidence, 0, False, None)
+		ideas.record_moment(evidence, 0, False)
+		ideas.record_moment(evidence, 0, False)
 
 		self.assertTrue(ideas.forgive_miss(evidence, 0, "moment-1"))
 		self.assertFalse(ideas.forgive_miss(evidence, 0, "moment-1"))
 		entry = ideas.progress(frappe.get_doc("LMS Lesson Evidence", evidence))[0]
 		self.assertEqual(entry["misses"], 1)
-		self.assertLessEqual(entry["sure_misses"], 1)
 
 	# Guards a slow retake: with no session waiting, Start built the brief to look for a lost one and
 	# again to open a new one, and each build searches the course material.
@@ -440,8 +439,8 @@ class TestCourseLearning(BaseTestUtils):
 		points = {"points": [{"heading": heading} for heading in headings]}
 		course_learning.save_lesson_block(self.lessons["lumi"], None, points)
 		evidence = self._lumi_evidence()
-		ideas.record_moment(evidence, 0, False, None)
-		ideas.record_moment(evidence, 1, False, None)
+		ideas.record_moment(evidence, 0, False)
+		ideas.record_moment(evidence, 1, False)
 		return evidence
 
 	def _misses(self, evidence: str) -> list[int]:

@@ -122,6 +122,14 @@ class SpotMoment(_MomentBase):
 	segments: list[Segment] = Field(
 		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues"
 	)
+	cast: CastKey | None = Field(
+		None,
+		description="Only when every part is a chat or text message one cast member sent: that member. "
+		"The parts then show as a chat thread, one message each. Leave out for a scene, an email or a document.",
+	)
+	channel: str | None = Field(
+		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
+	)
 
 
 class OrderMoment(_MomentBase):
@@ -151,11 +159,12 @@ class BetOption(BaseModel):
 
 
 class BetMoment(_MomentBase):
+	"""No longer set: the prompt does not name it. A lesson begun before that still holds the
+	tool as it was, so a call of this kind is taken and shown as a plain choice."""
+
 	kind: Literal["bet"]
 	question: str
-	options: list[BetOption] = Field(
-		description="3 or 4 options, exactly one correct; the learner also says how sure they are"
-	)
+	options: list[BetOption] = Field(description="Retired. Use choose instead.")
 
 
 class ChooseOption(BaseModel):
@@ -393,8 +402,7 @@ NO_MATERIAL_HIT = (
 @tool
 def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 	"""Put an interactive exercise in front of the learner instead of asking in plain text: spot the
-	issue, put steps in order, rate a situation, answer and bet your confidence, choose between
-	options, build something from pieces, sort items into buckets, match pairs, fill the blanks,
+	issue, put steps in order, rate a situation, choose between options, build something from pieces, sort items into buckets, match pairs, fill the blanks,
 	or reply in their own words. Their answer arrives as their next message.
 
 	Call it once per turn, on its own: never several calls in one reply. The next exercise comes
@@ -505,7 +513,7 @@ def judge_reply(
 	missed tap does and the final check comes back to it."""
 	from lms.lms.ai.ideas import record_moment
 
-	record_moment(_teaching_evidence(ctx), idea, met, None)
+	record_moment(_teaching_evidence(ctx), idea, met)
 	return _("Recorded.")
 
 
