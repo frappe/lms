@@ -58,9 +58,8 @@ class LMSCertificateEvaluation(Document):
 
 
 def has_website_permission(doc, ptype, user, verbose=False):
-	if Member().is_moderator or doc.member == frappe.session.user:
-		return True
-	return False
+	user = user or frappe.session.user
+	return Member(user).is_moderator or doc.member == user
 
 
 def is_evaluation_admin(user=None):
