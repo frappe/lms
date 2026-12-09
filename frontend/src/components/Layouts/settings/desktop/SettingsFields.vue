@@ -338,9 +338,7 @@ import { seedCheckboxDefaults } from '@/components/Settings/Mobile/mobileRows'
 // is_private="!field.public" is written inline deliberately: privacy is the
 // FIELD's decision, not this component's. Third-party <Gateway> Settings
 // fields (KYC documents, merchant QR codes) map to 'Upload' here, and only a
-// field that opts in with `public: true` should be world-readable. Kept
-// inline, not folded into a helper, because publicImageUploads.test.ts's
-// ratchet would stop catching a flip to public behind an opaque call.
+// field that opts in with `public: true` should be world-readable.
 
 const props = defineProps({
 	sections: {

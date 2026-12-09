@@ -13,8 +13,7 @@
 			   preference here, before the stylesheet can paint, is the only place
 			   early enough: the preference lives in localStorage, so the server
 			   cannot render it into <html> the way frappe/www/desk.html does.
-			   Keep these rules in step with src/utils/theme.ts —
-			   src/tests/themeBootstrap.test.ts asserts the two agree. */
+			   Keep these rules in step with src/utils/theme.ts. */
 			try {
 				var preference = localStorage.getItem('themePreference')
 				if (
