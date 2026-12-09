@@ -6,7 +6,7 @@ import pkgutil
 from pathlib import Path
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 
 import lms
 
@@ -34,7 +34,7 @@ def _guest_endpoints():
 	return found
 
 
-class TestGuestSurface(FrappeTestCase):
+class TestGuestSurface(UnitTestCase):
 	def test_discovery_finds_a_known_guest_endpoint(self):
 		self.assertIn(
 			CONTROL,

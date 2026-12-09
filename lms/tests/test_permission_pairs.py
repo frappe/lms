@@ -4,7 +4,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import UnitTestCase
 from frappe.utils import nowdate
 
 from lms import hooks
@@ -29,7 +29,7 @@ PAIR_EXEMPT = {
 }
 
 
-class TestPermissionPairs(FrappeTestCase):
+class TestPermissionPairs(UnitTestCase):
 	def test_every_has_permission_hook_has_a_query_condition(self):
 		has_perm = set(hooks.has_permission) - PAIR_EXEMPT
 		query_cond = set(hooks.permission_query_conditions)
