@@ -361,6 +361,14 @@ def get_default_certificate_template():
 	return default_certificate_template
 
 
+@frappe.whitelist(methods=["GET"])
+def get_default_template() -> str | None:
+	"""The default certificate print format, for the staff who issue certificates and may
+	not read Property Setter."""
+	frappe.only_for(STAFF_ROLES)
+	return get_default_certificate_template()
+
+
 MAX_PARTICIPANTS_PAGE = 100
 
 

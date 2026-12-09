@@ -269,20 +269,11 @@ const userIsEvaluator = () => {
 	return user.data && user.data.name == props.event.evaluator
 }
 
+// An evaluator may not read Property Setter, where the default lives.
 const defaultTemplate = createResource({
-	url: 'frappe.client.get_value',
-	makeParams(values) {
-		return {
-			doctype: 'Property Setter',
-			fieldname: 'value',
-			filters: {
-				doc_type: 'LMS Certificate',
-				property: 'default_print_format',
-			},
-		}
-	},
+	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_default_template',
 	onSuccess(data) {
-		certificate.template = data.value
+		certificate.template = data
 	},
 })
 
@@ -319,7 +310,7 @@ const outcome = createResource({
 			if (evaluation.status == 'Pass') showCertification.value = true
 		}
 		if (!data.certificate) {
-			certificate.template = defaultTemplate.data?.value
+			certificate.template = defaultTemplate.data
 			return
 		}
 		for (const key in data.certificate) {

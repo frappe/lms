@@ -8,6 +8,7 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	get_default_certificate_template,
+	get_default_template,
 	get_latest_certificate,
 	issue_certificate,
 )
@@ -343,6 +344,13 @@ class TestLMSCertificate(BaseTestUtils):
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", self.certificate_a.name, "evaluator"), self.evaluator_a
 		)
+
+	def test_an_evaluator_reads_the_default_template_a_learner_does_not(self):
+		frappe.set_user(self.evaluator_a)
+		self.assertEqual(get_default_template(), get_default_certificate_template())
+		self.assertFalse(frappe.has_permission("Property Setter", "read"))
+		frappe.set_user(self.member_a)
+		self.assertRaises(frappe.PermissionError, get_default_template)
 
 	def _reassign_evaluator(self, batch, evaluator):
 		"""The batch's Graders are who evaluates its courses."""
