@@ -11,9 +11,11 @@ import frappe
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
 from frappe import _
+from frappe.database.database import savepoint
 from frappe.model.document import Document
 from frappe.utils.synchronization import filelock
 
+from lms.lms.roles import Member
 from lms.lms.scorm import storage
 
 DOCTYPE = "LMS SCORM Package"
@@ -30,8 +32,12 @@ def attach(course: str, file_name: str | None, current: str | None = None) -> st
 	if current and frappe.db.get_value(DOCTYPE, current, "package_file") == file_name:
 		return current
 
-	# Learners get the extracted files, so a new package must be a File the author may read.
-	frappe.get_doc("File", file_name).check_permission("read")
+	# Learners get the extracted files, and deleting the chapter deletes the ZIP, so a new
+	# package must be the author's own upload.
+	file = frappe.get_doc("File", file_name)
+	file.check_permission("read")
+	if file.owner != frappe.session.user and not Member().is_moderator:
+		frappe.throw(_("Upload the SCORM package yourself to use it."), frappe.PermissionError)
 	# The central directory is checked now, so a hostile archive is refused in this request.
 	with storage.local_copy(file_name) as path, storage.open_archive(path) as archive:
 		storage.check_archive(archive)
@@ -221,7 +227,7 @@ def release(package: str | None, chapter: str) -> None:
 	"""Drop `package` and, after commit, its folder, unless a chapter other than `chapter` links it."""
 	if not package or is_linked_elsewhere(package, chapter):
 		return
-	delete(package)
+	delete(package, chapter)
 
 
 def supersede(package: str | None, chapter: str, replaced_by: str) -> None:
@@ -239,18 +245,34 @@ def remove_superseded() -> None:
 			delete(name)
 
 
-def delete(package: str) -> None:
-	"""Drop the record, its ZIP unless another package or a chapter links it, and, after
+def delete(package: str, chapter: str | None = None) -> None:
+	"""Drop the record, the ZIP if this package owns it and nothing links it, and, after
 	commit, its folder."""
-	package_file = frappe.db.get_value(DOCTYPE, package, "package_file")
+	package_file, owner = frappe.db.get_value(DOCTYPE, package, ["package_file", "owner"]) or (None, None)
 	frappe.db.delete(DOCTYPE, package)
 	storage.remove_after_commit(package)
-	if not package_file or frappe.db.exists(DOCTYPE, {"package_file": package_file}):
+	if not package_file or not is_own_zip(package_file, owner, package, chapter):
+		return
+	if frappe.db.exists(DOCTYPE, {"package_file": package_file}):
 		return
 	if frappe.db.exists("Course Chapter", {"scorm_package": package_file}):
 		return
-	# nosemgrep: lms-unjustified-ignore-permissions - the package's own ZIP, which nothing links any more; the caller was allowed to drop the package
-	frappe.delete_doc("File", package_file, ignore_permissions=True, force=True, ignore_missing=True)
+	# Frappe's link and attach-field checks still run; a File they refuse stays.
+	with savepoint(catch=frappe.LinkExistsError):
+		# nosemgrep: lms-unjustified-ignore-permissions - the package's own upload, checked by is_own_zip; the caller was allowed to drop the package
+		frappe.delete_doc("File", package_file, ignore_permissions=True, ignore_missing=True)
+
+
+def is_own_zip(package_file: str, owner: str | None, package: str, chapter: str | None) -> bool:
+	"""Whether the package's owner uploaded `package_file` for it: unattached, or attached
+	to this package or its chapter."""
+	file = frappe.db.get_value(
+		"File", package_file, ["owner", "attached_to_doctype", "attached_to_name"], as_dict=True
+	)
+	if not file or file.owner != owner:
+		return False
+	attached_to = (file.attached_to_doctype or None, file.attached_to_name or None)
+	return attached_to in {(None, None), (DOCTYPE, package), ("Course Chapter", chapter)}
 
 
 def ensure_extracted(package: frappe._dict) -> str:

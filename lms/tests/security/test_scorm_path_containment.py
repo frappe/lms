@@ -12,6 +12,7 @@ import zipfile
 from unittest.mock import patch
 
 import frappe
+from frappe.model.delete_doc import check_if_doc_is_linked
 
 from lms.lms.course_import_export import import_course_zip
 from lms.lms.outline import delete_chapter, upsert_chapter
@@ -234,6 +235,43 @@ class TestScormUploads(ScormChapterTestBase):
 		self.assertTrue(frappe.db.exists("File", self.file.name))
 		self.assertFalse(frappe.db.exists("LMS SCORM Package", dropped.scorm))
 		self.assertFalse(frappe.db.exists("File", dropped_file))
+
+	def _public_zip_of_another_user(self):
+		other = self._create_user("spc-other@example.com", "Otto", "Other", ["LMS Instructor"])
+		frappe.set_user(other.name)
+		file = frappe.get_doc(
+			{"doctype": "File", "file_name": "public.zip", "is_private": 0, "content": make_package_zip()}
+		).insert()
+		frappe.set_user("Administrator")
+		return file
+
+	def test_another_users_public_zip_is_refused(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._upsert("Borrowed", self._public_zip_of_another_user())
+
+	def test_deleting_a_chapter_keeps_a_zip_its_package_does_not_own(self):
+		"""A Moderator may attach any ZIP; deleting the chapter must not delete another user's File."""
+		borrowed = self._public_zip_of_another_user()
+		moderator = self._create_user("spc-moderator@example.com", "Mona", "Moderator", ["Moderator"])
+		frappe.set_user(moderator.name)
+		chapter = upsert_chapter("Borrowed", self.course.name, True, {"name": borrowed.name})
+		frappe.set_user("Administrator")
+		self._delete_as_creator(chapter.name)
+		self.assertFalse(frappe.db.exists("LMS SCORM Package", chapter.scorm))
+		self.assertTrue(frappe.db.exists("File", borrowed.name))
+
+	def test_a_zip_frappe_refuses_to_delete_stays(self):
+		chapter = self._upsert("Refused")
+
+		def refuse_files(doc, *args, **kwargs):
+			if doc.doctype == "File":
+				raise frappe.LinkExistsError("linked")
+			return check_if_doc_is_linked(doc, *args, **kwargs)
+
+		with patch("frappe.model.delete_doc.check_if_doc_is_linked", side_effect=refuse_files):
+			self._delete_as_creator(chapter.name)
+		self.assertFalse(frappe.db.exists("Course Chapter", chapter.name))
+		self.assertTrue(frappe.db.exists("File", self.file.name))
 
 	def test_a_re_upload_keeps_the_old_package_for_a_day_then_removes_it(self):
 		"""Tabs already playing the old package keep working until the daily cleanup."""
