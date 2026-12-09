@@ -272,6 +272,7 @@ const userIsEvaluator = () => {
 // An evaluator may not read Property Setter, where the default lives.
 const defaultTemplate = createResource({
 	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_default_template',
+	method: 'GET',
 	onSuccess(data) {
 		certificate.template = data
 	},
@@ -300,6 +301,7 @@ const evaluationResource = createResource({
 // Found from the request, so the page holds no member user ID.
 const outcome = createResource({
 	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome',
+	method: 'GET',
 	makeParams() {
 		return { request: props.event.name }
 	},
