@@ -154,7 +154,6 @@ AI_COURSE_DEFAULTS = {
 	"passed_on": None,
 	"acknowledged_on": None,
 	"signed_off_by": None,
-	"tutor_session": None,
 	"tutor_persona": None,
 	"learner_situations": None,
 	"learner_about": None,

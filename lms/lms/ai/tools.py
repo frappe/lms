@@ -444,9 +444,7 @@ def search_my_goal_sources(
 	from lms.lms.ai import learner, material
 
 	conversation = learner.for_session(ctx.session_id, ctx.user)
-	course = frappe.db.get_value(
-		"LMS Enrollment", {"tutor_session": ctx.session_id, "member": ctx.user}, "course"
-	) or (conversation and conversation.course)
+	course = conversation and conversation.course
 	if not course:
 		frappe.throw(_("This conversation is not linked to a course."), frappe.PermissionError)
 	if not material.has_material(course):
@@ -454,7 +452,7 @@ def search_my_goal_sources(
 	return _search(_goal_knowledge_base(course), query)
 
 
-# QUERIES has no brief, so the search itself tells it there is nothing to cite.
+# A course without material: the search itself says there is nothing to cite.
 NO_MATERIAL_HIT = (
 	"This course has no material, so there is nothing to cite. Answer from widely accepted practice, "
 	"say it is general guidance, and send them to their manager for anything specific to their organisation."

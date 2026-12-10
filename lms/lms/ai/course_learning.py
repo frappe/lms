@@ -543,17 +543,6 @@ def _course_quizzes(course: str) -> list[str]:
 	return learner.Outline(course).quizzes()
 
 
-def tutor_session(course: str) -> str:
-	"""The learner's question-and-answer chat about the course, kept across visits."""
-	enrollment = get_enrollment(course)
-	if enrollment.tutor_session and frappe.db.exists("Flow Session", enrollment.tutor_session):
-		return enrollment.tutor_session
-	title = frappe.db.get_value("LMS Course", course, "title")
-	session = conversation.learner_session(setup.QUERIES, title, enrollment.member)
-	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_session", session.name)
-	return session.name
-
-
 def acknowledge(course: str) -> dict:
 	enrollment = get_enrollment(course)
 	if cint(enrollment.progress) < 100:

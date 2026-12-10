@@ -155,3 +155,4 @@ lms.patches.v2_0.move_instructors_and_evaluators_to_people
 lms.patches.v2_0.move_usd_amounts_to_country_prices
 lms.patches.v2_0.unbundle_course_certificate
 lms.patches.v2_0.derive_default_evaluators
+lms.patches.v2_0.remove_ask_lumi_agent
