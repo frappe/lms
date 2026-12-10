@@ -207,6 +207,7 @@ doc_events = {
 		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
 		"on_update": [
 			"lms.lms.access.sharing.unshare_from_former_staff",
+			"lms.lms.users.signup.update_username_copies",
 			"lms.lms.doctype.evaluator_schedule.evaluator_schedule.sync_evaluator_schedule",
 		],
 		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",

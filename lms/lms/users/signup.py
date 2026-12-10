@@ -186,3 +186,22 @@ def create_user(
 		email, first_name, last_name, full_name, user_image, roles, ignore_permissions=ignore_permissions
 	)
 	return user_doc
+
+
+# They copy their member's username, which the app links profiles with.
+USERNAME_COPIES = (
+	"LMS Badge Assignment",
+	"LMS Batch Enrollment",
+	"LMS Enrollment",
+	"LMS Live Class Participant",
+	"LMS Video Watch Duration",
+)
+
+
+def update_username_copies(doc: User, method: str | None = None) -> None:
+	"""User on_update."""
+	if doc.has_value_changed("username"):
+		for doctype in USERNAME_COPIES:
+			frappe.db.set_value(
+				doctype, {"member": doc.name}, "member_username", doc.username, update_modified=False
+			)

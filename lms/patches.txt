@@ -170,3 +170,4 @@ lms.patches.v2_0.create_evaluator_schedules
 lms.patches.v2_0.move_evaluator_fields_to_people
 lms.patches.v2_0.set_certificate_evaluator_from_evaluation
 lms.patches.v2_0.scorm_package_records
+lms.patches.v2_0.refresh_username_copies

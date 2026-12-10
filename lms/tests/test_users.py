@@ -307,6 +307,18 @@ class TestLMSBadge(BaseTestUtils):
 		self.assertEqual(self._assignments(badge), 1)
 
 
+class TestUsernameCopies(BaseTestUtils):
+	def test_a_new_username_reaches_the_rows_that_copy_it(self):
+		"""Profiles are opened by username, so a stale copy links to a page that is not there."""
+		course = self._course_with_lessons(self._user("Author", Role.INSTRUCTOR)).name
+		learner = self._user("Learner")
+		enrollment = self._create_enrollment(learner, course).name
+		user = frappe.get_doc("User", learner)
+		user.username = f"renamed-{frappe.generate_hash(length=6)}"
+		user.save()
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "member_username"), user.username)
+
+
 class TestStreak(BaseTestUtils):
 	def test_a_weekend_does_not_break_a_streak(self):
 		friday, saturday, monday = getdate("2026-12-11"), getdate("2026-12-12"), getdate("2026-12-14")
