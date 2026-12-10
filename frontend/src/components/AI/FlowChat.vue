@@ -397,7 +397,8 @@ import {
 	oneAsk,
 	streamingShown,
 	withoutNarration,
-	withoutQuestions,
+	afterTheAsk,
+	asks,
 } from '@/utils/oneQuestion'
 
 const props = withDefaults(
@@ -515,8 +516,8 @@ const shownText = computed(() => {
 		const plain = withoutNarration(message.text)
 		const text =
 			checked.value[message.text.trim()] ??
-			(asked.has(message.turn) ? withoutQuestions(plain) : oneAsk(plain))
-		if (text.includes('?')) asked.add(message.turn)
+			(asked.has(message.turn) ? afterTheAsk(plain) : oneAsk(plain))
+		if (asks(text)) asked.add(message.turn)
 		shown.set(message.key, text)
 	}
 	return shown
@@ -585,7 +586,7 @@ const turnAsked = computed(() =>
 		(message) =>
 			message.role === 'assistant' &&
 			message.turn === currentTurn.value &&
-			message.text.includes('?')
+			asks(message.text)
 	)
 )
 const streaming = computed(() =>
