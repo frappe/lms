@@ -115,6 +115,7 @@ describe('Change dialog on the Plan tab', () => {
 			expect.objectContaining({ duration: 6000 })
 		)
 		expect(rewritten).toHaveBeenCalledTimes(1)
+		expect(rewritten.mock.calls[0][0].detail).toEqual({ course: 'posh', lesson: 'L3' })
 		window.removeEventListener('lms:check-rewritten', rewritten)
 		vi.useRealTimers()
 	})

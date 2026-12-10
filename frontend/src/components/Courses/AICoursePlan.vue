@@ -590,9 +590,12 @@ const onMaterialChanged = (sources: Record<string, any>[]) => {
 }
 
 // A check's new questions arrive after its dialog may have closed: the plan loads them then.
+// A dialog still open on that check closes, as a save does: it held the old bank's count.
 const onCheckRewritten = (event: Event) => {
-	if ((event as CustomEvent).detail?.course === props.course.data?.name)
-		void load()
+	const { course, lesson } = (event as CustomEvent).detail || {}
+	if (course !== props.course.data?.name) return
+	if (editing.value?.name === lesson) editing.value = null
+	void load()
 }
 
 onMounted(async () => {

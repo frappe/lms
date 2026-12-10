@@ -63,7 +63,9 @@ function follow(
 				duration: REWRITE_TOAST_MS,
 			})
 			window.dispatchEvent(
-				new CustomEvent(CHECK_REWRITTEN, { detail: { course: lesson.course } })
+				new CustomEvent(CHECK_REWRITTEN, {
+					detail: { course: lesson.course, lesson: lesson.name },
+				})
 			)
 		} catch (err) {
 			running.delete(lesson.name)

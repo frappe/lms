@@ -12,8 +12,13 @@ class TestRemoveAskLumi(IntegrationTestCase):
 	"""Ask Lumi is gone: its Flow agent goes where nobody used it, and stays where learners chatted."""
 
 	def _run(self, agent: bool, chats: bool):
+		# Answers only the questions the patch should ask, so a wrong filter finds nothing.
 		def exists(doctype, filters=None, *args, **kwargs):
-			return {"Flow Agent": agent, "Flow Session": chats}.get(doctype, False)
+			if doctype == "Flow Agent" and filters == AGENT:
+				return agent
+			if doctype == "Flow Session" and filters == {"agent": AGENT}:
+				return chats
+			return False
 
 		with (
 			patch.object(frappe.db, "exists", side_effect=exists),
