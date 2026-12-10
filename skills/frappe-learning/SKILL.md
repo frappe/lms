@@ -25,7 +25,7 @@ Read and change these documents with `frappectl`. Use the app's own methods wher
 
 ## 1. Connect
 
-Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.catalog.courses.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.user.get_user_info` shows the profile's own roles.
+Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.catalog.courses.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.users.session.get_user_info` shows the profile's own roles.
 
 The user needs a Learning role:
 
@@ -64,10 +64,10 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Add a lesson | `method call lms.lms.lessons.editing.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
 | Reorder | `method call lms.lms.lessons.editing.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |
 | Publish a course | `doc update "LMS Course" <c> --set published=1` |
-| Enroll a learner | `doc create "LMS Enrollment" --set course=<c> --set member=<user>` Many at once: `method call lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course -F course=<c> -F 'members:=["<username or email>", ...]'` (up to 50; `purchased_certificate:=1` upgrades enrolled learners; same payment arguments as `add_students_to_batch`). |
+| Enroll a learner | `doc create "LMS Enrollment" --set course=<c> --set member=<user>` Many at once: `method call lms.lms.bulk_enrollment.course.enroll_students_in_course -F course=<c> -F 'members:=["<username or email>", ...]'` (up to 50; `purchased_certificate:=1` upgrades enrolled learners; same payment arguments as `add_students_to_batch`). |
 | Course progress | `method call lms.lms.dashboard.course.get_course_dashboard_stats -F course=<c>` for the totals by stage, or `get_course_students -F course=<c>` for each learner's progress |
 | New batch | `doc create "LMS Batch"`. See `reference/batches.md`. |
-| Add students to a batch | `method call lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch -F batch=<b> -F 'members:=["<username or email>", ...]'`. Emails from a non-Moderator come back in `emails`, whether or not they have accounts. It also enrolls them in each batch course, and lists the ones it could not add. Pass `payment_details` (`source` and `address` optional), `member_payment_details` for per-student overrides, or `linked_payments` to record payments for a paid batch. |
+| Add students to a batch | `method call lms.lms.bulk_enrollment.batch.add_students_to_batch -F batch=<b> -F 'members:=["<username or email>", ...]'`. Emails from a non-Moderator come back in `emails`, whether or not they have accounts. It also enrolls them in each batch course, and lists the ones it could not add. Pass `payment_details` (`source` and `address` optional), `member_payment_details` for per-student overrides, or `linked_payments` to record payments for a paid batch. |
 | Make a quiz, assignment or exercise | `doc create "LMS Quiz"`, `"LMS Assignment"` or `"LMS Programming Exercise"`, then add its block to a lesson. See `reference/courses.md`. |
 | Read submissions | `doc list "LMS Quiz Submission" -f quiz=<q>`. Also `"LMS Assignment Submission"` (`-f assignment=<a>`) and `"LMS Programming Exercise Submission"` (`-f exercise=<e>`). Add `-f member=<user>` for one learner. |
 | Grade an assignment | `doc update "LMS Assignment Submission" <name> --set status=Pass --set comments="<feedback>" < /dev/null`. `status` is `Pass`, `Fail`, `Not Graded` or `Not Applicable`. |
@@ -76,8 +76,8 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Price after a coupon | `method call lms.lms.doctype.lms_payment.lms_payment.get_order_summary -F kind=course -F name=<c> -F coupon=<code> -F country=<country>`. It refuses a free course or batch. |
 | Export a course | `method call lms.lms.course_transfer.exporter.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
 | Issue a certificate | `method call lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate` (one learner, after a passed evaluation) or `lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
-| Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n>` |
-| Set a member's roles | `method call lms.lms.user.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "LMS Instructor"]'`. Send every role they should keep: any left out is taken away. |
+| Add a member | `method call lms.lms.users.members.add_member -F email=<e> -F first_name=<n>` |
+| Set a member's roles | `method call lms.lms.users.members.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "LMS Instructor"]'`. Send every role they should keep: any left out is taken away. |
 
 Courses, programs, lesson content, quizzes, assignments and exercises: `reference/courses.md`. Batches, live classes and certificates: `reference/batches.md`. Members and roles: `reference/people.md`.
 

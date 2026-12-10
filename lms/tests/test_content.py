@@ -12,9 +12,9 @@ from lms.lms.catalog.courses import get_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.html_sanitizer import FORM_CONTROL_TAGS
 from lms.lms.lessons.content import SANITISER_ARTEFACTS, sanitize_editorjs
+from lms.lms.list_filters import MAX_PAGE_LENGTH
 from lms.lms.schedule_utils import get_evaluation_display_timezone
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import MAX_PAGE_LENGTH
 
 
 class TestCatalogPaging(BaseTestUtils):

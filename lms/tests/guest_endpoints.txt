@@ -31,4 +31,4 @@ lms.lms.sidebar.get_sidebar_settings
 lms.lms.statistics.get_chart_data
 lms.lms.statistics.get_course_completion_data
 lms.lms.statistics.get_totals
-lms.lms.user.sign_up
+lms.lms.users.signup.sign_up

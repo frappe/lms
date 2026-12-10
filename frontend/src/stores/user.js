@@ -3,7 +3,7 @@ import { createResource } from 'frappe-ui'
 
 export const usersStore = defineStore('lms-users', () => {
 	let userResource = createResource({
-		url: 'lms.lms.user.get_user_info',
+		url: 'lms.lms.users.session.get_user_info',
 		method: 'GET',
 		onError(error) {
 			if (error && error.exc_type === 'AuthenticationError') {
@@ -15,7 +15,7 @@ export const usersStore = defineStore('lms-users', () => {
 	// The people a discussion may mention; reloaded per lesson or batch, so no
 	// shared cache key.
 	const allUsers = createResource({
-		url: 'lms.lms.discussion.get_mentionable_people',
+		url: 'lms.lms.discussions.threads.get_mentionable_people',
 		method: 'GET',
 	})
 

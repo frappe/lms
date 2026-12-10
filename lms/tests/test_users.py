@@ -9,12 +9,8 @@ from lms.install import give_user_list_permission
 from lms.lms.profile import get_profile_details
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.user import (
-	MIN_USERNAME_LENGTH,
-	add_member,
-	on_login,
-	sign_up,
-)
+from lms.lms.users.members import add_member
+from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up
 from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
 
 OUTGOING = "frappe.email.doctype.email_account.email_account.EmailAccount.find_default_outgoing"
@@ -78,7 +74,7 @@ class TestSignupReplies(BaseTestUtils):
 		"""The limiter counts only inside a request; a sign-up page call is one."""
 		frappe.db.set_single_value("Website Settings", "max_signups_per_minute", 2)
 		frappe.clear_document_cache("Website Settings", "Website Settings")
-		set_request(method="POST", path="/api/method/lms.lms.user.sign_up")
+		set_request(method="POST", path="/api/method/lms.lms.users.signup.sign_up")
 		frappe.local.request_ip = f"10.0.0.{frappe.generate_hash(length=2)}"
 		try:
 			with patch(OUTGOING, return_value=None):

@@ -137,7 +137,7 @@ const form = recordForm({
 					description: __('The evaluator whose meetings this account books'),
 					type: 'link',
 					doctype: 'Evaluator Schedule',
-					query: 'lms.lms.user.search_user_ids',
+					query: 'lms.lms.users.search.search_user_ids',
 					titleOnly: true,
 					reqd: true,
 					onCreate: (_value, close) => openSettings('members', close),

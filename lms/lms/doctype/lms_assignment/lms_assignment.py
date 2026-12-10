@@ -5,12 +5,14 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
+from lms.lms.access.assessment import assessment_has_permission
+from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.schedule_utils import validate_schedule_fields
-from lms.lms.utils import generate_slug, without_user_ids
+from lms.lms.users.public import without_user_ids
+from lms.lms.utils import generate_slug
 
 
 class LMSAssignment(RenamableAssessment, ShareableAssessment, AuthoredDocument, Document):

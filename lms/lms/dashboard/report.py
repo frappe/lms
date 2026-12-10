@@ -1,0 +1,93 @@
+"""What the course and batch analytics reports share."""
+
+import re
+
+import frappe
+from frappe import _
+from frappe.utils import add_days, format_date, get_datetime, getdate, nowdate
+
+from lms.lms.dashboard.common import _percent
+
+ANALYTICS_FILE_FORMATS = ("xlsx", "pdf")
+
+
+ANALYTICS_PREVIEW_FORMATS = (*ANALYTICS_FILE_FORMATS, "png")
+
+
+def _analytics_report(*, window: tuple, enrolled: int, kpis, funnel, **fields) -> frappe._dict:
+	if window[0] or window[1]:
+		note = _(
+			"Covers the {0} students who enrolled in this time frame. Their progress, activity and certificates are as of today."
+		).format(enrolled)
+	else:
+		note = _("Covers every enrolled student. Progress, activity and certificates are as of today.")
+	return frappe._dict(
+		{"classes": None, **fields},
+		time_frame=_time_frame_label(window),
+		generated_on=format_date(nowdate()),
+		kpis=[{"label": label, "value": value, "suffix": suffix} for label, value, suffix in kpis],
+		funnel=[
+			{"label": label, "count": count, "percent": _percent(count, enrolled)} for label, count in funnel
+		],
+		note=note,
+	)
+
+
+def _validate_file_format(file_format, allowed: tuple = ANALYTICS_FILE_FORMATS) -> str:
+	if file_format not in allowed:
+		frappe.throw(
+			_("File format must be one of {0}, got {1}.").format(", ".join(allowed), repr(file_format)),
+			title=_("Invalid file format"),
+		)
+	return file_format
+
+
+def _validate_time_frame(from_date, to_date) -> tuple:
+	"""The window as `(first day, last day)`, either end open; both days count in full."""
+	window = (_parse_report_date(_("From date"), from_date), _parse_report_date(_("To date"), to_date))
+	if window[0] and window[1] and window[0] > window[1]:
+		frappe.throw(
+			_(
+				"The from date {0} is after the to date {1}. Pick a from date on or before the to date."
+			).format(window[0], window[1]),
+			title=_("Invalid time frame"),
+		)
+	return window
+
+
+def _parse_report_date(label: str, value):
+	if value is None or value == "":
+		return None
+	if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+		frappe.throw(
+			_("{0} must be a date written as YYYY-MM-DD, got {1}.").format(label, repr(value)),
+			title=_("Invalid time frame"),
+		)
+	try:
+		return getdate(value)
+	except (ValueError, frappe.ValidationError):
+		frappe.throw(_("{0} {1} is not a calendar date.").format(label, value), title=_("Invalid time frame"))
+
+
+def _enrolled_within(query, Enrollment, window: tuple):
+	start, end = window
+	if start:
+		query = query.where(Enrollment.creation >= get_datetime(start))
+	if end:
+		query = query.where(Enrollment.creation < get_datetime(add_days(end, 1)))
+	return query
+
+
+def _time_frame_label(window: tuple) -> str:
+	start, end = window
+	if start and end:
+		return _("{0} to {1}").format(format_date(start), format_date(end))
+	if start:
+		return _("Since {0}").format(format_date(start))
+	if end:
+		return _("Until {0}").format(format_date(end))
+	return _("All time")
+
+
+def _report_date(value) -> str:
+	return format_date(getdate(value)) if value else ""

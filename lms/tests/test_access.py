@@ -12,7 +12,7 @@ from lms.lms.access.assessment import (
 	set_assessment_access,
 )
 from lms.lms.access.authored import stored_authors
-from lms.lms.discussion import can_join_room
+from lms.lms.discussions.threads import can_join_room
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_permission_query_conditions as lesson_query_conditions,
 )
@@ -25,7 +25,7 @@ from lms.lms.learner_access import (
 from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import LMS_ROLES, Member, Role, moderators_among
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.user import delete_member, set_member_roles, update_member
+from lms.lms.users.members import delete_member, set_member_roles, update_member
 
 GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
 GATED_PARENTS = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "LMS Question", "LMS Program")

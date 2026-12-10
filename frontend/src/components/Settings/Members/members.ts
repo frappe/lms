@@ -16,7 +16,7 @@ import type { SettingsListColumn, SettingsListRow } from '@/types'
  * `__()` call at module scope would throw.
  */
 
-export const MEMBERS_METHOD = 'lms.lms.user.get_members'
+export const MEMBERS_METHOD = 'lms.lms.users.members.get_members'
 
 // Users, as far as list invalidation is concerned: get_members returns them
 // and delete_member removes them.
@@ -42,7 +42,7 @@ export const roleOptions = (): SelectOption[] => [
 
 /**
  * The four roles the form grants, in order. `role` is the server's name
- * (`lms.lms.user.set_member_roles` takes it); `label` is what the row reads.
+ * (`lms.lms.users.members.set_member_roles` takes it); `label` is what the row reads.
  */
 export const ROLE_ROWS = [
 	{
@@ -95,7 +95,7 @@ export const rolesFrom = (granted: string[] | undefined): MemberRoles => {
  * takes away any role left out, so this always sends the full set.
  */
 export const setMemberRoles = (member: string, roles: MemberRoles) =>
-	call('lms.lms.user.set_member_roles', {
+	call('lms.lms.users.members.set_member_roles', {
 		member,
 		roles: ROLE_ROWS.filter((row) => roles[row.key]).map((row) => row.role),
 	})
@@ -165,7 +165,7 @@ const removeMember = (
 	close: (() => void) | undefined,
 	onDeleted: () => void
 ) =>
-	call('lms.lms.user.delete_member', { user: row.name })
+	call('lms.lms.users.members.delete_member', { user: row.name })
 		.then(() => {
 			if (typeof close === 'function') close()
 			toast.success(__('User deleted'))

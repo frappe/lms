@@ -5,13 +5,8 @@ from frappe.utils import fmt_money, get_time, getdate, nowtime, to_timedelta
 from lms.lms.course_details import build_course_details
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
-from lms.lms.utils import (
-	answers_as_student,
-	get_membership,
-	get_public_instructors,
-	get_public_user,
-	guest_access_required,
-)
+from lms.lms.users.public import get_public_instructors, get_public_user
+from lms.lms.utils import answers_as_student, get_membership, guest_access_required
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch page's courses; guests only when guest access is on.

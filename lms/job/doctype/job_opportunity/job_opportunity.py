@@ -11,14 +11,10 @@ from frappe.utils import add_months, cint, getdate, strip_html_tags, validate_ur
 
 from lms.lms.files import validate_attachable_file, validate_image
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.list_filters import check_filter_value
 from lms.lms.roles import STAFF_ROLES, Member, Role
-from lms.lms.utils import (
-	check_filter_value,
-	generate_slug,
-	guest_access_allowed,
-	guest_access_required,
-	hide_user_emails,
-)
+from lms.lms.users.public import hide_user_emails
+from lms.lms.utils import generate_slug, guest_access_allowed, guest_access_required
 
 FORM_FIELDS = (
 	"job_title",

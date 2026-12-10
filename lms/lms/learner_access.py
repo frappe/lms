@@ -43,7 +43,7 @@ from frappe.permissions import AUTOMATIC_ROLES, get_role_permissions
 from frappe.utils import cint
 
 from lms.lms.roles import Member, Role
-from lms.lms.user import search_mentions
+from lms.lms.users.search import search_mentions
 
 # Event: Desk User may write any Public event and add events to other users' calendars.
 # Google Calendar and Contacts: syncs a learner has no use for.

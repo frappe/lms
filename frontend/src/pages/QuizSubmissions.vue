@@ -29,7 +29,7 @@
 			/>
 			<Link
 				doctype="User"
-				query="lms.lms.user.search_users"
+				query="lms.lms.users.search.search_users"
 				v-model="filters.member"
 				align="end"
 				:placeholder="__('Filter by Member')"

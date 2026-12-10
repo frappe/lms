@@ -9,13 +9,8 @@ from frappe.query_builder import Bracket
 from pypika import Tuple
 from pypika.terms import LiteralValue, Term
 
-from lms.lms.access.assessment import (
-	authored_condition,
-	course_placements,
-	enrolled_in,
-	is_unrestricted,
-	running_batches,
-)
+from lms.lms.access.assessment_lists import authored_condition, is_unrestricted
+from lms.lms.access.assessment_placements import course_placements, enrolled_in, running_batches
 from lms.lms.access.authored import role_parents
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import render_condition

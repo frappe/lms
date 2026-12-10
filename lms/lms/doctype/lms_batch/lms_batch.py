@@ -11,7 +11,7 @@ from frappe.query_builder import Bracket
 from frappe.utils import cint, get_time, getdate
 from pypika.terms import LiteralValue
 
-from lms.lms.access.assessment import administrable_assessment_names
+from lms.lms.access.assessment_lists import administrable_assessment_names
 from lms.lms.access.authored import owns
 from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
@@ -30,13 +30,8 @@ from lms.lms.roles import Member
 from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
-from lms.lms.utils import (
-	delete_discussions,
-	generate_slug,
-	guest_access_allowed,
-	require_existing,
-	set_instructors_by_username,
-)
+from lms.lms.users.public import set_instructors_by_username
+from lms.lms.utils import delete_discussions, generate_slug, guest_access_allowed, require_existing
 
 
 class LMSBatch(Document):

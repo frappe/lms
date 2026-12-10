@@ -6,7 +6,7 @@ from frappe import _
 from lms.lms.access.batch import can_author_batch
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
 from lms.lms.roles import get_email_addresses
-from lms.lms.utils import hide_user_emails
+from lms.lms.users.public import hide_user_emails
 
 
 @frappe.whitelist(methods=["GET"])

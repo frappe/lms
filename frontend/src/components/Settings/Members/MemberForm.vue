@@ -185,7 +185,7 @@ const {
 // pages, so a disabled member could never come back. It's also the only read
 // of a member's roles a moderator without System Manager can make.
 const memberFetch = createResource({
-	url: 'lms.lms.user.get_member',
+	url: 'lms.lms.users.members.get_member',
 	method: 'GET',
 	makeParams: () => ({ member: record.value }),
 	auto: false,
@@ -262,7 +262,7 @@ const save = () => {
 				if (doc.bio) doc.bio = sanitizeHTML(doc.bio)
 				// Moderators have no write on User, so both go through the members API.
 				if (creating && !addedName.value) {
-					const added = await call('lms.lms.user.add_member', {
+					const added = await call('lms.lms.users.members.add_member', {
 						email: String(doc.email ?? '').trim(),
 						first_name: doc.first_name,
 						last_name: doc.last_name,
@@ -270,7 +270,7 @@ const save = () => {
 					})
 					addedName.value = added.name
 				} else {
-					await call('lms.lms.user.update_member', {
+					await call('lms.lms.users.members.update_member', {
 						member: creating ? addedName.value : record.value,
 						profile: profileOf(doc),
 					})

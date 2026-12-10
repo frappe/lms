@@ -93,7 +93,7 @@ const sections: FieldsSection[] = [
 				label: __('User'),
 				type: 'link',
 				doctype: 'User',
-				query: 'lms.lms.user.search_user_ids',
+				query: 'lms.lms.users.search.search_user_ids',
 				titleOnly: true,
 				reqd: true,
 			},

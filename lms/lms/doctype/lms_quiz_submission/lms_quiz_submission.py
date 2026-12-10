@@ -17,7 +17,7 @@ from lms.lms.access.submission import (
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.people import can_grade
 from lms.lms.roles import Member
-from lms.lms.utils import without_user_ids
+from lms.lms.users.public import without_user_ids
 
 
 class LMSQuizSubmission(Document):

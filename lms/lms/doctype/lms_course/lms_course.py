@@ -6,10 +6,9 @@ import re
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, comma_and, escape_html, flt, strip_html, today
+from frappe.utils import cint, comma_and, escape_html, flt, today
 
 from lms.lms.access.authored import owns
 from lms.lms.access.course import (
@@ -20,26 +19,25 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.course_details import build_course_details
-from lms.lms.doctype.lms_program.lms_program import queue_program_recount
+from lms.lms.course_notifications import send_notification_for_published_course
 from lms.lms.files import validate_attachable_file, validate_image
-from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.lessons.outline import get_lesson_count
 from lms.lms.lessons.results import get_valid_question_count
 from lms.lms.payments.callbacks import update_payment_record
 from lms.lms.people import GRADER, PeopleTable, can_grade
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
-from lms.lms.roles import Member, get_email_addresses
+from lms.lms.program_progress import queue_program_recount
+from lms.lms.roles import Member
+from lms.lms.users.public import set_instructors_by_username
 
 from ...utils import (
 	answers_as_student,
 	can_read_course,
 	generate_slug,
 	get_average_rating,
-	get_instructors,
 	get_lms_route,
 	guest_access_required,
 	require_existing,
-	set_instructors_by_username,
 )
 
 # Rows that die with the course; each one links it, so a leftover blocks the delete.
@@ -418,74 +416,6 @@ def get_quizzes_without_questions(course: str) -> list[str]:
 	return [row.title for row in placed if not get_valid_question_count(row.name)]
 
 
-def send_notification_for_published_course(course: str) -> None:
-	"""Announce a newly published course once, by email or notification as LMS Settings asks."""
-	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_courses")
-	details = frappe.db.get_value(
-		"LMS Course",
-		course,
-		["name", "title", "short_introduction", "owner", "published", "notification_sent"],
-		as_dict=True,
-	)
-	if not send_notification or not details or not details.published or details.notification_sent:
-		return
-	if send_notification == "Email":
-		send_email_notification_for_published_course(details)
-	else:
-		send_system_notification_for_published_course(details)
-	frappe.db.set_value("LMS Course", course, "notification_sent", 1, update_modified=False)
-
-
-def send_email_notification_for_published_course(course: frappe._dict) -> None:
-	brand_name = frappe.db.get_single_value("Website Settings", "app_name")
-	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
-	subject = _("A new course has been published on {0}").format(brand_name)
-	students = frappe.get_all(
-		"User", {"enabled": 1, "name": ("not in", frappe.STANDARD_USERS)}, pluck="email"
-	)
-	instructors = get_instructors("LMS Course", course.name)
-	args = {
-		"brand_logo": brand_logo,
-		"brand_name": brand_name,
-		"title": course.title,
-		"short_introduction": course.short_introduction,
-		"instructors": instructors,
-		"course_url": frappe.utils.get_url(get_lms_route(f"courses/{course.name}")),
-	}
-	frappe.sendmail(
-		recipients=list(get_email_addresses(instructor.name for instructor in instructors)),
-		bcc=students,
-		subject=subject,
-		template="published_course_notification",
-		args=args,
-	)
-
-
-def send_system_notification_for_published_course(course: frappe._dict) -> None:
-	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
-	instructors = frappe.get_all(
-		"Course Instructor", {"parent": course.name, "parenttype": "LMS Course"}, pluck="instructor"
-	)
-	publisher = instructors[0] if instructors else course.owner
-	instructor_name = frappe.db.get_value("User", publisher, "full_name")
-	notification = frappe._dict(
-		{
-			"subject": _("{0} has published a new course {1}").format(
-				frappe.bold(instructor_name), frappe.bold(course.title)
-			),
-			"email_content": _(
-				"A new course '{0}' has been published that might interest you. Check it out!"
-			).format(course.title),
-			"document_type": "LMS Course",
-			"document_name": course.name,
-			"from_user": publisher,
-			"type": "Alert",
-			"link": get_lms_route(f"courses/{course.name}"),
-		}
-	)
-	make_notification_logs(notification, students)
-
-
 def update_course_statistics():
 	"""Recount every course's card numbers. The hooks keep them current; this repairs drift."""
 	for course in frappe.get_all("LMS Course", pluck="name"):
@@ -531,125 +461,6 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`'s read branch, as SQL."""
 	condition = course_read_condition(user)
 	return render_condition(condition) if condition else ""
-
-
-@frappe.whitelist(methods=["GET"])
-def get_course_to_continue() -> dict | None:
-	"""The unpublished course the caller edited last, with the steps left before it can
-	be published. None once the site has a published course of its own, since the panel
-	exists to get the first course out; the demo course does not count. Only the
-	course's instructors see it, so the draft is always the caller's own work."""
-	if site_has_published_course():
-		# The panel stops asking once the site is past its first course.
-		return {"done": True}
-
-	draft = last_edited_draft(frappe.session.user)
-	if not draft:
-		return None
-
-	lesson = last_edited_lesson(draft.name)
-	return {
-		"course": draft.name,
-		"title": draft.title,
-		"last_edited": draft.last_edit,
-		"lesson": lesson.name if lesson else None,
-		"steps": continue_steps(draft.name),
-	}
-
-
-def site_has_published_course() -> bool:
-	from lms.lms.telemetry import own_courses
-
-	return bool(frappe.db.exists("LMS Course", {"published": 1, **own_courses()}))
-
-
-def last_edited_draft(user: str):
-	"""The draft `user` instructs whose course, chapters or lessons changed most recently,
-	with that moment as `last_edit`.
-
-	Editing a lesson does not touch the course document, so the course's own
-	`modified` alone would point at the wrong draft."""
-	from lms.lms.telemetry import demo_course
-
-	drafts = frappe.get_all(
-		"LMS Course",
-		filters=[
-			["published", "=", 0],
-			["name", "!=", demo_course() or ""],
-			["Course Instructor", "instructor", "=", user],
-		],
-		fields=["name", "title", "modified"],
-		distinct=True,
-	)
-	if not drafts:
-		return None
-
-	by_name = {}
-	for draft in drafts:
-		draft.last_edit = draft.modified
-		by_name[draft.name] = draft
-	for doctype in ("Course Chapter", "Course Lesson"):
-		for row in latest_change_per_course(doctype, list(by_name)):
-			draft = by_name[row.course]
-			draft.last_edit = max(draft.last_edit, row.modified)
-
-	return max(drafts, key=lambda draft: draft.last_edit)
-
-
-def latest_change_per_course(doctype: str, courses: list) -> list:
-	from frappe.query_builder.functions import Max
-
-	Table = frappe.qb.DocType(doctype)
-	return (
-		frappe.qb.from_(Table)
-		.select(Table.course, Max(Table.modified).as_("modified"))
-		.where(Table.course.isin(courses))
-		.groupby(Table.course)
-	).run(as_dict=True)
-
-
-def last_edited_lesson(course: str):
-	rows = frappe.get_all(
-		"Course Lesson",
-		filters={"course": course},
-		fields=["name", "modified"],
-		order_by="modified desc",
-		limit=1,
-	)
-	return rows[0] if rows else None
-
-
-def continue_steps(course: str) -> list:
-	"""The mandatory steps between a new course and a published one. Title, description
-	and instructors are required at creation, so they are never open."""
-	has_chapter = bool(frappe.db.exists("Chapter Reference", {"parent": course}))
-	return [
-		{"name": "chapter", "done": has_chapter},
-		{"name": "lesson", "done": has_chapter and has_lesson_with_content(course)},
-		{"name": "publish", "done": False},
-	]
-
-
-def has_lesson_with_content(course: str) -> bool:
-	"""A lesson counts once it carries something a learner can open: editor blocks,
-	a video, a quiz, a SCORM package, or legacy markdown."""
-	lessons = frappe.get_all(
-		"Course Lesson",
-		filters={"course": course},
-		fields=["body", "content", "youtube", "quiz_id", "is_scorm_package"],
-	)
-	for lesson in lessons:
-		if lesson.youtube or lesson.quiz_id or lesson.is_scorm_package:
-			return True
-		if strip_html(lesson.body or "").strip():
-			return True
-		if any(block_has_data(block) for block in get_editorjs_blocks(lesson.content)):
-			return True
-	return False
-
-
-def block_has_data(block: dict) -> bool:
-	return any(value for value in (block.get("data") or {}).values())
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.

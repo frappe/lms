@@ -50,7 +50,7 @@ class ShareableAssessment:
 
 def unshare_from_former_staff(user: Document, method: str | None = None) -> None:
 	"""User on_update: a share grants read past every hook, so it goes with the staff role."""
-	from lms.lms.access.assessment import ASSESSMENT_DOCTYPES  # it imports this module
+	from lms.lms.access.assessment_placements import ASSESSMENT_DOCTYPES
 
 	if {row.role for row in user.roles} & set(STAFF_ROLES):
 		return

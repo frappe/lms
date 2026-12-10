@@ -12,7 +12,7 @@ from lms.lms.telemetry import (
 	LEGACY_DEMO_QUIZ_TITLE,
 	demo_batch,
 )
-from lms.lms.user import create_user
+from lms.lms.users.signup import create_user
 
 
 def create_demo_data(setup_args: dict | None = None):

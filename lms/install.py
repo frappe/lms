@@ -171,7 +171,7 @@ def give_user_list_permission():
 # email-ids: learners and staff may hold read again once no user ID is an email.
 def give_discussion_permission():
 	"""Only Moderators and System Managers hold DocPerms on discussions; everyone else reads
-	and posts through lms.lms.discussion. add_permission keeps the standard System Manager row."""
+	and posts through lms.lms.discussions.threads. add_permission keeps the standard System Manager row."""
 	for doctype in ("Discussion Topic", "Discussion Reply"):
 		frappe.db.delete(
 			"Custom DocPerm",

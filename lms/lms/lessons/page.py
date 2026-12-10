@@ -7,14 +7,9 @@ from frappe.rate_limiter import rate_limit
 from lms.lms.access.course import can_author_course
 from lms.lms.lessons.outline import gate_redirect, get_lesson_icon, get_lesson_index
 from lms.lms.lessons.progress import get_neighbour_lesson, get_progress, get_video_details
-from lms.lms.utils import (
-	answers_as_student,
-	can_read_course,
-	get_membership,
-	get_public_instructors,
-	guest_access_required,
-	rewrite_private_media,
-)
+from lms.lms.private_media import rewrite_private_media
+from lms.lms.users.public import get_public_instructors
+from lms.lms.utils import answers_as_student, can_read_course, get_membership, guest_access_required
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.

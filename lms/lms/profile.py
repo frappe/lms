@@ -6,7 +6,7 @@ from frappe.utils import getdate
 
 from lms.lms.learner_access import get_readable_list
 from lms.lms.roles import LMS_ROLES, Member
-from lms.lms.utils import hide_user_emails
+from lms.lms.users.public import hide_user_emails
 
 PROFILE_FIELDS = [
 	"first_name",

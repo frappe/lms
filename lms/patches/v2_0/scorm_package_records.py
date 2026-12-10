@@ -20,7 +20,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_files_path
 
-from lms.lms.scorm import package, storage
+from lms.lms.scorm import manifest, package, storage
 
 BACKUP_NAME = "lms-scorm-legacy-backup.tar.gz"
 LEGACY_TREES = (
@@ -222,7 +222,7 @@ def finish(record: frappe._dict) -> None:
 	values = {}
 	if not record.launch_path:
 		try:
-			values = package.read_manifest(storage.get_package_dir(record.name))
+			values = manifest.read_manifest(storage.get_package_dir(record.name))
 		except frappe.ValidationError as e:
 			log(f"{record.legacy_path}: {e}")
 			frappe.db.set_value("LMS SCORM Package", record.name, {"status": "Failed", "error": str(e)})

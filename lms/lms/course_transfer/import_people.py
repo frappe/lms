@@ -6,7 +6,7 @@ from frappe.utils import validate_email_address
 
 from lms.lms.course_transfer.archive import read_json_from_zip, sanitize_string
 from lms.lms.roles import Member, Role, get_user_by_email
-from lms.lms.user import create_user as create_lms_user
+from lms.lms.users.signup import create_user as create_lms_user
 
 
 class AmbiguousPersonError(frappe.ValidationError):

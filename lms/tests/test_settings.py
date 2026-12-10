@@ -31,7 +31,7 @@ from lms.lms.sidebar import (
 	save_sidebar_items,
 )
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.user import get_user_info
+from lms.lms.users.session import get_user_info
 from lms.unsplash import get_photos
 
 

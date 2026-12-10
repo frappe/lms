@@ -3,7 +3,7 @@ from collections import defaultdict
 import frappe
 from frappe.query_builder.functions import Coalesce
 
-from lms.lms.access.assessment import course_placements, running_batches
+from lms.lms.access.assessment_placements import course_placements, running_batches
 from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS
 
 CHUNK_SIZE = 1000

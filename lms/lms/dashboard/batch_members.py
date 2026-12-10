@@ -1,15 +1,20 @@
 """Who is in a batch and how each is doing: the queries every batch dashboard view reads."""
 
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
 import frappe
-from frappe import _
 from frappe.query_builder import Case
-from frappe.utils import add_days, cint, flt, get_system_timezone, get_time, getdate, now_datetime
+from frappe.utils import add_days, cint, flt, getdate
 from pypika import functions as fn
 
-from lms.lms.access.batch import can_author_batch
+from lms.lms.dashboard.batch_context import _isin
+from lms.lms.dashboard.batch_facts import (
+	_member_activity,
+	_member_attendance,
+	_member_certificates,
+	_member_course_progress,
+	_member_evaluations,
+	_member_passes,
+	_member_requests,
+)
 from lms.lms.dashboard.common import (
 	DELTA_WINDOW_DAYS,
 	INACTIVE_AFTER_DAYS,
@@ -32,107 +37,6 @@ BATCH_FILTERS = (
 	"evaluation_requested",
 	"no_evaluation",
 )
-
-
-def _batch_dashboard_context(batch) -> frappe._dict:
-	"""The batch's dates, courses, assessments and live classes, once access is checked."""
-	_check_batch_dashboard_access(batch)
-	context = frappe.db.get_value(
-		"LMS Batch",
-		batch,
-		["name", "start_date", "end_date", "evaluation_end_date", "seat_count", "paid_batch", "timezone"],
-		as_dict=True,
-	)
-	BatchCourse = frappe.qb.DocType("Batch Course")
-	Assessment = frappe.qb.DocType("LMS Assessment")
-	LiveClass = frappe.qb.DocType("LMS Live Class")
-	context.courses = (
-		frappe.qb.from_(BatchCourse)
-		.select(BatchCourse.course, BatchCourse.title)
-		.where((BatchCourse.parent == batch) & (BatchCourse.parenttype == "LMS Batch"))
-		.orderby(BatchCourse.idx)
-		.run(as_dict=True)
-	)
-	context.assessments = (
-		frappe.qb.from_(Assessment)
-		.select(Assessment.assessment_type, Assessment.assessment_name)
-		.where((Assessment.parent == batch) & (Assessment.parenttype == "LMS Batch"))
-		.run(as_dict=True)
-	)
-	context.classes = (
-		frappe.qb.from_(LiveClass)
-		.select(
-			LiveClass.name,
-			LiveClass.title,
-			LiveClass.date,
-			LiveClass.time,
-			LiveClass.duration,
-			LiveClass.timezone,
-		)
-		.where(LiveClass.batch_name == batch)
-		.orderby(LiveClass.date)
-		.orderby(LiveClass.time)
-		.run(as_dict=True)
-	)
-
-	def of_type(doctype):
-		return [row.assessment_name for row in context.assessments if row.assessment_type == doctype]
-
-	context.course_names = [row.course for row in context.courses]
-	context.quizzes = of_type("LMS Quiz")
-	context.assignments = of_type("LMS Assignment")
-	context.exercises = of_type("LMS Programming Exercise")
-	context.now = now_datetime()
-	today = getdate(context.now)
-	start = getdate(context.start_date or today)
-	end = max(getdate(context.end_date or start), start)
-	context.timeline = {
-		"state": "upcoming" if today < start else "ended" if today > end else "live",
-		"start_date": start,
-		"evaluation_end_date": context.evaluation_end_date,
-	}
-	context.expected = _elapsed_share(start, end, today) * 100
-	context.held = [row.name for row in context.classes if _class_has_ended(row, context.timezone)]
-	return context
-
-
-def _check_batch_dashboard_access(batch) -> None:
-	if not can_author_batch(batch):
-		frappe.throw(
-			_("Only this batch's instructors, evaluators and Moderators can see its dashboard."),
-			frappe.PermissionError,
-			title=_("Not permitted"),
-		)
-	if not frappe.db.exists("LMS Batch", batch):
-		frappe.throw(_("Batch {0} does not exist.").format(batch), frappe.DoesNotExistError)
-
-
-def _elapsed_share(start, end, today) -> float:
-	"""How much of the batch has gone by, from 0 before it starts to 1 once it ends."""
-	days = (end - start).days + 1
-	return min(max((today - start).days / days, 0), 1)
-
-
-def _class_has_ended(live_class: frappe._dict, batch_timezone: str | None) -> bool:
-	"""A class is held once its scheduled end has passed, in the class's own time zone."""
-	if not live_class.date:
-		return False
-	starts = datetime.combine(getdate(live_class.date), get_time(live_class.time or "00:00:00"))
-	ends = starts + timedelta(minutes=cint(live_class.duration))
-	return ends <= _now_in(live_class.timezone or batch_timezone)
-
-
-def _now_in(timezone: str | None) -> datetime:
-	try:
-		zone = ZoneInfo(timezone or get_system_timezone())
-	except (ValueError, ZoneInfoNotFoundError):
-		zone = ZoneInfo(get_system_timezone())
-	return datetime.now(zone).replace(tzinfo=None)
-
-
-def _isin(field, values: list):
-	"""`field IN values`, which for no values matches nothing rather than being invalid SQL."""
-	return field.isin(values) if values else field.isnull() & field.isnotnull()
 
 
 def _batch_roster(batch: str):
@@ -249,160 +153,6 @@ def _batch_summary(context: frappe._dict) -> frappe._dict:
 			"enrolled_previous_window"
 		),
 	).run(as_dict=True)[0]
-
-
-def _member_course_progress(context: frappe._dict, roster):
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-	per_course = (
-		frappe.qb.from_(Enrollment)
-		.select(Enrollment.member, fn.Max(fn.Coalesce(Enrollment.progress, 0)).as_("progress"))
-		.where(_isin(Enrollment.course, context.course_names) & Enrollment.member.isin(roster))
-		.groupby(Enrollment.member, Enrollment.course)
-		.as_("per_course")
-	)
-	return (
-		frappe.qb.from_(per_course)
-		.select(
-			per_course.member,
-			fn.Sum(per_course.progress).as_("progress_total"),
-			_count_where(per_course.progress >= 100).as_("courses_completed"),
-		)
-		.groupby(per_course.member)
-		.as_("progress")
-	)
-
-
-def _member_attendance(context: frappe._dict, roster):
-	Participant = frappe.qb.DocType("LMS Live Class Participant")
-	return (
-		frappe.qb.from_(Participant)
-		.select(Participant.member, fn.Count(Participant.live_class).distinct().as_("attended"))
-		.where(_isin(Participant.live_class, context.held) & Participant.member.isin(roster))
-		.groupby(Participant.member)
-		.as_("attendance")
-	)
-
-
-def _member_certificates(batch: str):
-	Certificate = frappe.qb.DocType("LMS Certificate")
-	return (
-		frappe.qb.from_(Certificate)
-		.select(Certificate.member, fn.Max(Certificate.name).as_("certificate"))
-		.where(Certificate.batch_name == batch)
-		.groupby(Certificate.member)
-		.as_("certificates")
-	)
-
-
-def _member_evaluations(batch: str):
-	Evaluation = frappe.qb.DocType("LMS Certificate Evaluation")
-
-	def any_with(status):
-		return fn.Max(Case().when(Evaluation.status == status, 1).else_(0))
-
-	return (
-		frappe.qb.from_(Evaluation)
-		.select(
-			Evaluation.member,
-			any_with("Pass").as_("evaluation_passed"),
-			any_with("Fail").as_("evaluation_failed"),
-		)
-		.where(Evaluation.batch_name == batch)
-		.groupby(Evaluation.member)
-		.as_("evaluations")
-	)
-
-
-def _member_requests(batch: str, today):
-	Request = frappe.qb.DocType("LMS Certificate Request")
-	upcoming = (Request.status == "Upcoming") & (Request.date >= today)
-	return (
-		frappe.qb.from_(Request)
-		.select(
-			Request.member,
-			fn.Max(Request.date).as_("requested_on"),
-			fn.Min(Case().when(upcoming, Request.date)).as_("scheduled_on"),
-		)
-		.where((Request.batch_name == batch) & (Request.status != "Cancelled"))
-		.groupby(Request.member)
-		.as_("requests")
-	)
-
-
-def _member_activity(context: frappe._dict, roster):
-	"""Each member's latest lesson visit, quiz, assignment or exercise in the batch, or class joined."""
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	Quiz = frappe.qb.DocType("LMS Quiz Submission")
-	Assignment = frappe.qb.DocType("LMS Assignment Submission")
-	Exercise = frappe.qb.DocType("LMS Programming Exercise Submission")
-	Participant = frappe.qb.DocType("LMS Live Class Participant")
-	courses = context.course_names
-	parts = (
-		(Progress, Progress.modified, _isin(Progress.course, courses)),
-		(Quiz, Quiz.creation, _isin(Quiz.quiz, context.quizzes) | _isin(Quiz.course, courses)),
-		(
-			Assignment,
-			Assignment.creation,
-			_isin(Assignment.assignment, context.assignments) | _isin(Assignment.course, courses),
-		),
-		(Exercise, Exercise.creation, _isin(Exercise.exercise, context.exercises)),
-		(
-			Participant,
-			fn.Coalesce(Participant.joined_at, Participant.creation),
-			_isin(Participant.live_class, [row.name for row in context.classes]),
-		),
-	)
-	events = None
-	for table, at, condition in parts:
-		part = (
-			frappe.qb.from_(table)
-			.select(table.member, at.as_("at"))
-			.where(condition & table.member.isin(roster))
-		)
-		events = part if events is None else events.union_all(part)
-	events = events.as_("events")
-	return (
-		frappe.qb.from_(events)
-		.select(events.member, fn.Max(events.at).as_("last_active"))
-		.groupby(events.member)
-		.as_("activity")
-	)
-
-
-def _member_passes(context: frappe._dict, roster):
-	"""How many of the batch's assessments each member has passed."""
-	Quiz = frappe.qb.DocType("LMS Quiz Submission")
-	Assignment = frappe.qb.DocType("LMS Assignment Submission")
-	Exercise = frappe.qb.DocType("LMS Programming Exercise Submission")
-	quiz_passed = fn.Coalesce(Quiz.percentage, 0) >= fn.Coalesce(Quiz.passing_percentage, 0)
-	parts = (
-		(Quiz, Quiz.quiz, _isin(Quiz.quiz, context.quizzes) & quiz_passed),
-		(
-			Assignment,
-			Assignment.assignment,
-			_isin(Assignment.assignment, context.assignments) & (Assignment.status == "Pass"),
-		),
-		(
-			Exercise,
-			Exercise.exercise,
-			_isin(Exercise.exercise, context.exercises) & (Exercise.status == "Passed"),
-		),
-	)
-	passed = None
-	for table, assessment, condition in parts:
-		part = (
-			frappe.qb.from_(table)
-			.select(table.member, assessment.as_("assessment"))
-			.where(condition & table.member.isin(roster))
-		)
-		passed = part if passed is None else passed.union_all(part)
-	passed = passed.as_("passed")
-	return (
-		frappe.qb.from_(passed)
-		.select(passed.member, fn.Count(passed.assessment).distinct().as_("assessments_passed"))
-		.groupby(passed.member)
-		.as_("passes")
-	)
 
 
 def _batch_students_query(context: frappe._dict, stage: str | None, search: str | None):

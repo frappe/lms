@@ -9,12 +9,8 @@ from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.rate_limiter import rate_limit
 
-from lms.lms.access.assessment import (
-	ASSESSMENT_READ_PTYPES,
-	administrable_assessments,
-	authored_condition,
-	is_unrestricted,
-)
+from lms.lms.access.assessment import ASSESSMENT_READ_PTYPES
+from lms.lms.access.assessment_lists import administrable_assessments, authored_condition, is_unrestricted
 from lms.lms.access.authored import has_authored_content_permission
 from lms.lms.access.course import render_condition
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument

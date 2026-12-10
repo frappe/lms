@@ -6,17 +6,11 @@ from frappe.utils import add_days, flt, get_datetime, now_datetime
 
 from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
-	ANALYTICS_PREVIEW_FORMATS,
-	_analytics_report,
 	_contact_column,
-	_enrolled_within,
 	_newest_first,
 	_payment_labels,
 	_percent,
-	_report_date,
 	_sheet_datetime,
-	_validate_file_format,
-	_validate_time_frame,
 )
 from lms.lms.dashboard.course_members import (
 	ACTIVE_WINDOW_DAYS,
@@ -25,6 +19,14 @@ from lms.lms.dashboard.course_members import (
 	_course_students_query,
 	_scored,
 	_student_row,
+)
+from lms.lms.dashboard.report import (
+	ANALYTICS_PREVIEW_FORMATS,
+	_analytics_report,
+	_enrolled_within,
+	_report_date,
+	_validate_file_format,
+	_validate_time_frame,
 )
 
 

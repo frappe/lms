@@ -3,13 +3,8 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
-from lms.lms.doctype.lms_program.lms_program import (
-	enroll_in_program,
-	get_program_details,
-	get_programs,
-	recount_program_progress,
-	recount_progress,
-)
+from lms.lms.doctype.lms_program.lms_program import enroll_in_program, get_program_details, get_programs
+from lms.lms.program_progress import recount_program_progress, recount_progress
 from lms.lms.test_helpers import BaseTestUtils
 
 

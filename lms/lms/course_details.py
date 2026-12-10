@@ -7,7 +7,8 @@ from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.lessons.outline import get_chapters, get_lesson_index
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
-from lms.lms.utils import can_read_course, get_membership, get_public_instructors, get_public_user
+from lms.lms.users.public import get_public_instructors, get_public_user
+from lms.lms.utils import can_read_course, get_membership
 
 
 def get_course_content_stats(course: str) -> dict:

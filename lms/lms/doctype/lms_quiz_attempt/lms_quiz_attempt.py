@@ -71,7 +71,7 @@ class LMSQuizAttempt(Document):
 		return max(0, int((get_datetime(self.deadline) - now_datetime()).total_seconds()))
 
 	def get_start_payload(self) -> QuizAttemptStart:
-		from lms.lms.utils import get_questions_by_name
+		from lms.lms.private_media import get_questions_by_name
 
 		return {
 			"questions": self.question_names,
@@ -217,8 +217,8 @@ def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 def check_answer(quiz: str, question: str, answers: list[str | None]) -> AnswerCheck:
 	"""Check an answer in the caller's attempt at a quiz that shows answers, and record it:
 	the first checked answer is the one that counts. The quiz's staff check without an attempt."""
+	from lms.lms.private_media import get_questions_by_name
 	from lms.lms.quizzes.grading import check_choice_answers, check_input_answers
-	from lms.lms.utils import get_questions_by_name
 
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)

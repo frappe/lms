@@ -130,7 +130,7 @@ const addMember = async (close?: () => void) => {
 
 	submitting.value = true
 	try {
-		const user = await call('lms.lms.user.add_member', {
+		const user = await call('lms.lms.users.members.add_member', {
 			email: member.email.trim(),
 			first_name: member.first_name.trim() || undefined,
 			last_name: member.last_name.trim() || undefined,

@@ -16,7 +16,8 @@ from lms.lms.catalog.filters import (
 	is_self_scoped,
 	restrict_to_published,
 )
-from lms.lms.utils import guest_access_required, resolve_page_length
+from lms.lms.list_filters import resolve_page_length
+from lms.lms.utils import guest_access_required
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.

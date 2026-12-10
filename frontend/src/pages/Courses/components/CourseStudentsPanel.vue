@@ -177,7 +177,7 @@ const listOptions = computed<ListViewOptions>(() => ({
 }))
 
 const { sendReminder } = useStudentReminder(
-	'lms.lms.dashboard.course.send_course_reminder'
+	'lms.lms.dashboard.course_student.send_course_reminder'
 )
 
 const rowActions = (student: CourseStudentRow): DropdownOption[] => [

@@ -61,7 +61,7 @@ class PermissionMatrixCase(BaseTestUtils):
 				frappe.db.get_value("User", user.name, "email") != user.name,
 				"the matrix needs user IDs that are not emails",
 			)
-			# lms.lms.user.add_lms_student_role gives every new user LMS Student.
+			# lms.lms.users.signup.add_lms_student_role gives every new user LMS Student.
 			cls._require(
 				set(frappe.get_roles(user.name)) - {"All", "Guest", "Desk User"} == {role, "LMS Student"},
 				f"{actor} must hold exactly {role} and LMS Student",

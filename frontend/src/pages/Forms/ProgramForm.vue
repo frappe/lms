@@ -215,7 +215,7 @@
 							v-if="currentForm == 'member'"
 							v-model="member"
 							doctype="User"
-							query="lms.lms.user.search_users"
+							query="lms.lms.users.search.search_users"
 							:label="__('Program Member')"
 							:onCreate="
 								(value: string, close: () => void) =>

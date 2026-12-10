@@ -128,7 +128,7 @@ async function load(users: string[]): Promise<void> {
 	const missing = users.filter((each) => each && !details.value[each])
 	if (!missing.length) return
 	const rows: PersonDetails[] = await call(
-		'lms.lms.people.get_people_details',
+		'lms.lms.users.people_search.get_people_details',
 		{ users: missing, doctype: props.doctype }
 	)
 	details.value = {
@@ -206,7 +206,7 @@ function confirmOwner(next?: string | number | null): void {
 				label: __('Change owner'),
 				variant: 'solid',
 				onClick: ({ close }: { close: () => void }) =>
-					call('lms.lms.people.change_owner', {
+					call('lms.lms.users.people_search.change_owner', {
 						doctype: props.doctype,
 						name: props.name,
 						owner: next,

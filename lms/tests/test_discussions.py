@@ -7,8 +7,10 @@ import frappe
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.realtime import get_website_room
 
-from lms.lms import discussion
-from lms.lms.discussion import ReplyNotifier, get_topic
+from lms.lms.discussions import notify
+from lms.lms.discussions import threads as discussion
+from lms.lms.discussions.access import get_topic
+from lms.lms.discussions.notify import ReplyNotifier
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer
 
@@ -181,7 +183,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 	def test_mentions_reach_only_participants_who_accept_them_up_to_the_cap(self):
 		peer, muted = self._user("Peer"), self._user("Muted")
 		frappe.db.set_value("User", muted, "allowed_in_mentions", 0)
-		cap = discussion.MAX_MENTIONS_PER_REPLY
+		cap = notify.MAX_MENTIONS_PER_REPLY
 		crowd = [self._user(f"Crowd {i}") for i in range(cap + 1)]
 		for user in (peer, muted, *crowd):
 			self._create_enrollment(user, self.course)
@@ -196,7 +198,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 				patch.object(EmailAccount, "find_outgoing", return_value=frappe._dict(name="Outgoing")),
 				patch("frappe.sendmail") as sendmail,
 			):
-				discussion.notify_participants(reply)
+				notify.notify_participants(reply)
 			logs = frappe.get_all(
 				"Notification Log", {"type": "Mention", "for_user": ("in", people)}, pluck="for_user"
 			)
@@ -213,7 +215,7 @@ class TestDiscussionParticipants(BaseTestUtils):
 			topic = self.ask(self.learner)
 		frappe.db.set_value("Discussion Topic", topic, "title", JSON_SHAPED_XSS)
 		reply = frappe._dict(owner=self.teacher, reply="<p>hi</p>")
-		with patch("lms.lms.discussion.make_notification_logs") as make_logs:
+		with patch("lms.lms.discussions.notify.make_notification_logs") as make_logs:
 			ReplyNotifier(reply, get_topic(topic)).notify_mentioned([self.learner])
 		subjects = [call.args[0]["subject"] for call in make_logs.call_args_list]
 		self.assertTrue(subjects)

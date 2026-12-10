@@ -5,14 +5,13 @@ from frappe import _
 from frappe.utils import cint, flt, get_datetime
 from pypika import functions as fn
 
+from lms.lms.dashboard.batch_context import _batch_dashboard_context, _isin
 from lms.lms.dashboard.batch_members import (
-	_batch_dashboard_context,
 	_batch_student_row,
 	_batch_students_query,
 	_course_progress_by_member,
-	_isin,
 )
-from lms.lms.dashboard.common import (
+from lms.lms.dashboard.results import (
 	_course_lessons,
 	_lesson_assessment_results,
 	_member_results,

@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.user import set_username
+from lms.lms.users.signup import set_username
 
 
 def execute():

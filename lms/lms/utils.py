@@ -1,23 +1,18 @@
 import functools
 import hashlib
-import json
 import re
-from datetime import date
-from urllib.parse import quote
 
 import frappe
 import requests
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import (
 	cint,
-	escape_html,
 	get_email_address,
 )
 from frappe.utils.caching import request_cache, site_cache
 
 from lms.lms.payments.callbacks import recheck_payment  # noqa: F401 - rechecks queued before the move
-from lms.lms.people import can_grade
+from lms.lms.users.public import get_instructors
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 # Roles that bypass per-record LMS authorization checks (course/batch staff + admins).
@@ -166,159 +161,6 @@ def get_membership(course: str, member: str = None):
 	return False
 
 
-LESSON_PRIVATE_MEDIA_ENDPOINT = (
-	"/api/method/lms.lms.doctype.course_lesson.course_lesson.serve_resource?file_url="
-)
-QUESTION_PRIVATE_MEDIA_ENDPOINT = (
-	"/api/method/lms.lms.doctype.lms_question.lms_question.serve_question_resource?file_url="
-)
-DISCUSSION_PRIVATE_MEDIA_ENDPOINT = "/api/method/lms.lms.utils.serve_discussion_resource?file_url="
-
-
-def rewrite_private_media(content: str, endpoint: str | None = None) -> str:
-	"""Rewrite embedded /private/files/ URLs to an access-gated serve endpoint.
-
-	Lessons and quiz questions both keep editor uploads private; native
-	/private/files/ is unreadable to LMS students, so every reader — enrolled
-	member and author alike — is routed through the matching serve_* method.
-	"""
-	if not content:
-		return content
-	endpoint = endpoint or LESSON_PRIVATE_MEDIA_ENDPOINT
-	return re.sub(
-		r"/private/files/([^\"'\\]+)",
-		lambda m: endpoint + quote(m.group(0)),
-		_readable_json(content),
-	)
-
-
-def _readable_json(content: str) -> str:
-	"""Editor.js content saved by Python's json.dumps stores non-Latin letters as \\uXXXX
-	escapes, which the URL pattern above cannot match, so a Cyrillic or Devanagari file
-	name would reach the browser as a raw /private/files/ URL. Re-serialise such content
-	with the letters themselves. Anything that is not a JSON document is left as it is."""
-	if "\\u" not in content or content.lstrip()[:1] not in ("{", "["):
-		return content
-	try:
-		return json.dumps(json.loads(content), ensure_ascii=False)
-	except ValueError:
-		return content
-
-
-def rewrite_private_media_links(html: str, endpoint: str) -> str:
-	"""rewrite_private_media for free-form HTML. Only src and href values change, so a
-	private URL shown as text cannot swallow the markup after it."""
-	if not html:
-		return html
-	return re.sub(
-		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
-		lambda match: f'{match.group(1)}{endpoint}{quote(unescape(match.group(2)))}"',
-		html,
-	)
-
-
-def restore_private_media_links(html: str, endpoint: str) -> str:
-	"""Undo rewrite_private_media_links, for HTML edited in place from what a reader was sent."""
-	if not html:
-		return html
-	return re.sub(
-		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
-		lambda match: f'{match.group(1)}{escape(unquote(match.group(2)))}"',
-		html,
-	)
-
-
-def get_instructors(doctype: str, docname: str):
-	CourseInstructor = frappe.qb.DocType("Course Instructor")
-	User = frappe.qb.DocType("User")
-
-	instructor_details = (
-		frappe.qb.from_(CourseInstructor)
-		.join(User)
-		.on(User.name == CourseInstructor.instructor)
-		.select(User.name, User.username, User.full_name, User.user_image, User.first_name, User.bio)
-		.where(CourseInstructor.parent == docname)
-		.where(CourseInstructor.parenttype == doctype)
-		.orderby(CourseInstructor.idx)
-	).run(as_dict=True)
-
-	return instructor_details
-
-
-def get_public_instructors(doctype: str, docname: str) -> list:
-	"""Instructors without their emails; guests also get no bio, in the same shape."""
-	instructors = hide_user_emails(get_instructors(doctype, docname), "name")
-	if frappe.session.user == "Guest":
-		for instructor in instructors:
-			instructor.bio = None
-	return instructors
-
-
-def hide_user_emails(rows: list, *fields: str) -> list:
-	"""Users created before Frappe v17 have their email as ID. Drop each of `fields`
-	that names another user or their email, whatever the caller's roles; the caller
-	keeps their own."""
-	own = {frappe.session.user, get_email_address()}
-	for row in rows:
-		for field in fields:
-			if row.get(field) not in own:
-				row.pop(field, None)
-	return rows
-
-
-# email-ids: `owner` and `modified_by` may reach learners once no user ID is an email.
-def without_user_ids(doc: dict) -> dict:
-	"""`doc` without `owner`, `modified_by` and `authors`, in it and its child rows."""
-	for field in ("owner", "modified_by", "authors"):
-		doc.pop(field, None)
-	for rows in doc.values():
-		if isinstance(rows, list):
-			for row in rows:
-				if isinstance(row, dict):
-					without_user_ids(row)
-	return doc
-
-
-def set_instructors_by_username(doc: Document) -> None:
-	"""Replace `doc.instructors` with the users named in `doc.instructor_usernames`, a list
-	the editors send, so staff name each other without holding user IDs, which are emails
-	for users created before Frappe v17. Runs before validate, after Frappe has reset the
-	instructors to what a user without their permlevel may not change."""
-	usernames = doc.get("instructor_usernames")
-	if usernames is None:
-		return
-	if not isinstance(usernames, list) or not all(isinstance(username, str) for username in usernames):
-		frappe.throw(_("Instructors must be a list of usernames."))
-	doc.set("instructors", [{"instructor": get_user_by_username(username)} for username in usernames])
-
-
-def get_user_by_username(username: str) -> str:
-	"""The ID of the enabled user with `username`; throws if there is none."""
-	user = frappe.db.get_value("User", {"username": username, "enabled": 1}, "name")
-	if not user:
-		frappe.throw(_("No user has the username {0}.").format(frappe.bold(username)))
-	return user
-
-
-def get_evaluator_by_username(username: str | None) -> str | None:
-	"""The evaluator with `username`, who has a schedule, or None for no username."""
-	if not username:
-		return None
-	if not isinstance(username, str):
-		frappe.throw(_("The evaluator must be a username."))
-	evaluator = get_user_by_username(username)
-	if not (frappe.db.exists("Evaluator Schedule", evaluator) and can_grade(evaluator)):
-		frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(username)))
-	return evaluator
-
-
-def get_public_user(user: str | None) -> dict | None:
-	"""`user` as other people see them: username, full name and image, never the ID or email."""
-	if not user:
-		return None
-	return frappe.db.get_value("User", user, ["username", "full_name", "user_image"], as_dict=True)
-
-
 def get_average_rating(course: str):
 	ratings = [review.rating for review in get_course_review_rows(course)]
 	if not len(ratings):
@@ -422,59 +264,6 @@ def get_billing_country(country: str | None = None) -> str | None:
 	)
 
 
-LIST_FILTER_OPERATORS = frozenset({"=", "!=", "<", "<=", ">", ">=", "like", "not like", "is"})
-LIST_FILTER_SET_OPERATORS = frozenset({"in", "not in"})
-
-
-def check_filter_value(field: str, value) -> None:
-	"""A plain value, or an [operator, value] pair with a known operator; `in` and
-	`not in` also take a list of plain values."""
-	if is_plain_filter_value(value):
-		return
-	if isinstance(value, list | tuple) and len(value) == 2 and isinstance(value[0], str):
-		operator, operand = value[0].lower(), value[1]
-		if operator in LIST_FILTER_SET_OPERATORS and isinstance(operand, list | tuple):
-			if all(is_plain_filter_value(v) for v in operand):
-				return
-		elif operator in LIST_FILTER_OPERATORS | LIST_FILTER_SET_OPERATORS and is_plain_filter_value(operand):
-			return
-	frappe.throw(
-		_("The filter on {0} is not in a form this list accepts.").format(
-			frappe.bold(escape_html(str(field)))
-		)
-	)
-
-
-def is_plain_filter_value(value) -> bool:
-	return value is None or isinstance(value, str | int | float | bool | date)
-
-
-DEFAULT_PAGE_LENGTH = 24
-MAX_PAGE_LENGTH = 120
-
-
-def resolve_page_length(limit_page_length=None, default: int = DEFAULT_PAGE_LENGTH) -> int:
-	"""How many rows a list endpoint returns for a client-supplied page size.
-
-	`createListResource` sends `limit_page_length` and advances `start` by the
-	same number, so an endpoint that ignores it hands back a page of a different
-	size and the next page repeats rows. Bounded because these endpoints are
-	open to guests and an unbounded page size is a cheap way to ask for a table.
-	"""
-	page_length = cint(limit_page_length) or default
-	return min(max(page_length, 1), MAX_PAGE_LENGTH)
-
-
-COURSE_SEARCH_FIELDS = ("title", "short_introduction", "tags")
-
-
-def get_search_term(value) -> str:
-	"""The typed text from a plain value or a `["like", "%text%"]` filter."""
-	if isinstance(value, list | tuple):
-		value = value[1]
-	return str(value).strip("%").strip()
-
-
 @request_cache
 def get_country_code():
 	ip = getattr(frappe.local, "request_ip", None)
@@ -493,52 +282,6 @@ def get_country_code():
 	except Exception:
 		pass
 	return
-
-
-def is_quiz_staff(quiz: str, student_view: bool = False) -> bool:
-	"""Whether the caller works on this quiz (author, its course's or batch's staff, Moderator)
-	and is not viewing it as a student. Staff see every question and the answer key."""
-	from lms.lms.access.assessment import can_administer_assessment
-
-	return not student_view and can_administer_assessment("LMS Quiz", quiz)
-
-
-def can_view_quiz_answers(quiz: str, show_answers=None, student_view: bool = False) -> bool:
-	"""Whether the caller may receive explanations, the quiz's answer key: its staff, and
-	learners of a quiz that shows answers, one checked question at a time (check_answer)."""
-	return bool(show_answers) or is_quiz_staff(quiz, student_view)
-
-
-def get_questions_by_name(names: list[str], *, explanations: bool = False) -> dict[str, dict]:
-	"""What a quiz shows of these LMS Questions: prompt, type and options, never which
-	option is correct. Explanations only when asked for. Private media goes through
-	serve_question_resource. Callers check access to the quiz first."""
-	from lms.lms.quizzes.question_media import QUESTION_EXPLANATION_FIELDS, QUESTION_OPTION_FIELDS
-
-	if not names:
-		return {}
-	fields = ["name", "question", "type", "multiple", *QUESTION_OPTION_FIELDS]
-	if explanations:
-		fields += QUESTION_EXPLANATION_FIELDS
-	# nosemgrep: lms-unjustified-ignore-permissions - callers check access to the quiz; no correctness field is read
-	rows = frappe.get_all(
-		"LMS Question", filters=[["name", "in", names]], fields=fields, ignore_permissions=True
-	)
-	return {row["name"]: _rewrite_question_private_media(row) for row in rows}
-
-
-def _rewrite_question_private_media(row: dict) -> dict:
-	"""Route private images in a quiz question through serve_question_resource.
-
-	Mirrors get_lesson's rewrite of lesson body media: the File rows stay private,
-	and every reader hits the access-gated endpoint instead of /private/files/.
-	"""
-	from lms.lms.quizzes.question_media import QUESTION_EXPLANATION_FIELDS, QUESTION_OPTION_FIELDS
-
-	for field in ("question", *QUESTION_OPTION_FIELDS, *QUESTION_EXPLANATION_FIELDS):
-		if row.get(field):
-			row[field] = rewrite_private_media(row[field], QUESTION_PRIVATE_MEDIA_ENDPOINT)
-	return row
 
 
 def get_palette(full_name: str) -> list:

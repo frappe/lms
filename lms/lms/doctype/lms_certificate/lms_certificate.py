@@ -23,7 +23,7 @@ from lms.lms.certificates.issuing import has_completed
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
 from lms.lms.people import GRADER, can_grade, is_grader
 from lms.lms.roles import STAFF_ROLES, Member, Role
-from lms.lms.utils import get_evaluator_by_username
+from lms.lms.users.public import get_evaluator_by_username
 
 
 class LMSCertificate(Document):

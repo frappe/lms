@@ -7,9 +7,9 @@ from frappe.tests import change_settings
 from frappe.utils import add_days, now_datetime, nowdate
 
 from lms.lms.batches.notifications import send_batch_start_reminder
+from lms.lms.course_notifications import send_notification_for_published_course
 from lms.lms.day1_email import SENT_KEY, Day1Email, first_admin, send_day1_email
 from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
-from lms.lms.doctype.lms_course.lms_course import send_notification_for_published_course
 from lms.lms.doctype.lms_payment import lms_payment
 from lms.lms.doctype.lms_payment.lms_payment import send_payment_reminder
 from lms.lms.test_helpers import BaseTestUtils
@@ -295,7 +295,7 @@ class TestCourseLaunch(BaseTestUtils):
 	def test_publishing_announces_the_course_once(self):
 		with (
 			change_settings("LMS Settings", send_notification_for_published_courses="In-app"),
-			patch("lms.lms.doctype.lms_course.lms_course.make_notification_logs") as make_logs,
+			patch("lms.lms.course_notifications.make_notification_logs") as make_logs,
 		):
 			send_notification_for_published_course(self.course.name)
 			send_notification_for_published_course(self.course.name)

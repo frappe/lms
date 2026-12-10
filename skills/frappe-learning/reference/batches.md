@@ -17,7 +17,7 @@ An LMS Instructor or a Moderator can make a batch. An LMS Evaluator cannot.
 
 ## Students
 
-Add students with `method call lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch -F batch=<b> -F 'members:=["<username>", "<email>"]'`. For each student, Learning does these things:
+Add students with `method call lms.lms.bulk_enrollment.batch.add_students_to_batch -F batch=<b> -F 'members:=["<username>", "<email>"]'`. For each student, Learning does these things:
 
 1. It checks the seats left.
 2. It enrolls the student in each course of the batch.

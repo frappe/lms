@@ -288,11 +288,11 @@ const preview = createResource({
 }) as unknown as Resource<EnrollPreview | null>
 
 const courseSubmit = createResource({
-	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_students_in_course',
+	url: 'lms.lms.bulk_enrollment.course.enroll_students_in_course',
 }) as unknown as Resource<RawResult>
 
 const batchSubmit = createResource({
-	url: 'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch',
+	url: 'lms.lms.bulk_enrollment.batch.add_students_to_batch',
 }) as unknown as Resource<RawResult>
 
 const submitting = computed<boolean>(

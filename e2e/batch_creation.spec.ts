@@ -95,11 +95,11 @@ test.describe("Batch Creation", () => {
 		// by the form's own test id.
 		const memberAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.user.add_member"
+			"/api/method/lms.lms.users.members.add_member"
 		);
 		const saveRole = waitForApiCall(
 			page,
-			"/api/method/lms.lms.user.set_member_roles"
+			"/api/method/lms.lms.users.members.set_member_roles"
 		);
 		await page.getByTestId("member-save").click();
 		await memberAdd;
@@ -145,7 +145,7 @@ test.describe("Batch Creation", () => {
 		await fillMemberField(page, "First Name", randomStudentName);
 		const studentAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.user.add_member"
+			"/api/method/lms.lms.users.members.add_member"
 		);
 		await page.getByTestId("member-save").click();
 		await studentAdd;
@@ -307,7 +307,7 @@ test.describe("Batch Creation", () => {
 		// A free batch has no payment step, so Enroll submits straight away.
 		const enrolled = waitForApiCall(
 			page,
-			"/api/method/lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.add_students_to_batch"
+			"/api/method/lms.lms.bulk_enrollment.batch.add_students_to_batch"
 		);
 		await enrollDialog.getByTestId("enroll-submit").click();
 		await enrolled;

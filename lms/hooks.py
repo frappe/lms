@@ -61,7 +61,7 @@ after_migrate = [
 	# Also on migrate: a site that already has Learning gets the client from an update, and a
 	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
 	"lms.lms.connector.ensure_gateway_client",
-	"lms.lms.discussion.add_discussion_indexes",
+	"lms.lms.discussions.access.add_discussion_indexes",
 	# Site backups keep a package's ZIP, not its extracted folder; a restore rebuilds it.
 	"lms.lms.scorm.package.rebuild_missing",
 ]
@@ -75,7 +75,7 @@ before_request = ["lms.lms.scorm.serve.redirect_old_file_urls"]
 
 # User Link searches match the full name or username unless the user may read User.
 standard_queries = {
-	"User": "lms.lms.user.user_query",
+	"User": "lms.lms.users.search.user_query",
 	"LMS Source": "lms.lms.doctype.lms_source.lms_source.search_sources",
 }
 
@@ -83,8 +83,8 @@ permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Discussion Topic": "lms.lms.discussion.get_topic_query_conditions",
-	"Discussion Reply": "lms.lms.discussion.get_reply_query_conditions",
+	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
+	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.get_permission_query_conditions",
 	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.get_permission_query_conditions",
@@ -115,8 +115,8 @@ permission_query_conditions = {
 
 has_permission = {
 	"*": "lms.lms.learner_access.has_permission",
-	"Discussion Topic": "lms.lms.discussion.has_permission",
-	"Discussion Reply": "lms.lms.discussion.has_permission",
+	"Discussion Topic": "lms.lms.discussions.access.has_permission",
+	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
 	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.has_permission",
 	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.has_permission",
@@ -153,8 +153,8 @@ has_permission = {
 # nosemgrep: override-doctype-class - each extends the frappe class: Web Template adds LMS widgets to its context, Discussion Topic keeps its reference fixed, Discussion Reply sanitises its HTML
 override_doctype_class = {
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
-	"Discussion Topic": "lms.lms.discussion.LMSDiscussionTopic",
-	"Discussion Reply": "lms.lms.discussion.LMSDiscussionReply",
+	"Discussion Topic": "lms.lms.discussions.threads.LMSDiscussionTopic",
+	"Discussion Reply": "lms.lms.discussions.threads.LMSDiscussionReply",
 }
 
 # Document Events
@@ -201,9 +201,9 @@ doc_events = {
 	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
-		"validate": "lms.lms.user.set_username",
+		"validate": "lms.lms.users.signup.set_username",
 		"before_insert": [
-			"lms.lms.user.add_lms_student_role",
+			"lms.lms.users.signup.add_lms_student_role",
 			"lms.lms.learner_access.set_learner_defaults",
 		],
 		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
@@ -264,7 +264,7 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
-	"frappe.realtime.has_permission": "lms.lms.discussion.can_join_room",
+	"frappe.realtime.has_permission": "lms.lms.discussions.threads.can_join_room",
 	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
 	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluations.google_sign_in.authorize_google_calendar_access",
 	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.evaluations.google_sign_in.google_calendar_callback",
@@ -313,7 +313,7 @@ update_website_context = [
 jinja = {
 	"methods": [
 		"lms.lms.lessons.outline.get_lesson_count",
-		"lms.lms.utils.get_instructors",
+		"lms.lms.users.public.get_instructors",
 		"lms.lms.lessons.outline.get_lesson_index",
 		"lms.lms.lessons.outline.get_lesson_url",
 		"lms.lms.utils.get_lms_route",
@@ -347,7 +347,7 @@ page_renderer = [
 
 signup_form_template = "lms.plugins.show_custom_signup"
 
-on_login = "lms.lms.user.on_login"
+on_login = "lms.lms.users.signup.on_login"
 
 get_site_info = "lms.activation.get_site_info"
 

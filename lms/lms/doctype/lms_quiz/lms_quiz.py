@@ -11,24 +11,25 @@ from frappe.utils import (
 	comma_and,
 )
 
-from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
+from lms.lms.access.assessment import assessment_has_permission
+from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
 from lms.lms.lessons.assessments import RenamableAssessment
+from lms.lms.private_media import (
+	QUESTION_PRIVATE_MEDIA_ENDPOINT,
+	get_questions_by_name,
+	is_quiz_staff,
+	rewrite_private_media,
+)
 from lms.lms.quizzes.answers import _answer_counts, _answer_list, _attach_answer_files
 from lms.lms.quizzes.grading import create_submission, process_results, save_progress_after_quiz
 from lms.lms.quizzes.proctoring import _build_proctoring_record, _parse_json_arg
 from lms.lms.quizzes.violations import _save_violation_events
 from lms.lms.schedule_utils import assert_within_schedule, validate_schedule_fields
-from lms.lms.utils import (
-	QUESTION_PRIVATE_MEDIA_ENDPOINT,
-	generate_slug,
-	get_questions_by_name,
-	is_quiz_staff,
-	rewrite_private_media,
-	without_user_ids,
-)
+from lms.lms.users.public import without_user_ids
+from lms.lms.utils import generate_slug
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import LMSQuizAttempt

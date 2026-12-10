@@ -6,8 +6,9 @@ from frappe.utils import cint, getdate
 from lms.lms.access.batch import can_author_batch
 from lms.lms.batches.details import build_batch_details
 from lms.lms.course_details import build_course_details
+from lms.lms.list_filters import resolve_page_length
 from lms.lms.roles import Member
-from lms.lms.utils import hide_user_emails, resolve_page_length
+from lms.lms.users.public import hide_user_emails
 
 
 @frappe.whitelist(methods=["GET"])

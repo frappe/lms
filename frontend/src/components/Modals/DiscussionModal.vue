@@ -85,7 +85,7 @@ const submitTopic = (close) => {
 	}
 	// Returned so the Dialog keeps Post loading, and so disabled, until the
 	// topic and its first reply are saved.
-	return call('lms.lms.discussion.create_topic', {
+	return call('lms.lms.discussions.threads.create_topic', {
 		doctype: props.doctype,
 		docname: props.docname,
 		title: topic.title,

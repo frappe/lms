@@ -160,8 +160,8 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	`can_access_quiz` alone is not enough: scheduling withholds the question list,
 	and explanations are answer-key material gated by can_view_quiz_answers.
 	"""
+	from lms.lms.private_media import can_view_quiz_answers, is_quiz_staff
 	from lms.lms.schedule_utils import get_schedule_block_reason
-	from lms.lms.utils import can_view_quiz_answers, is_quiz_staff
 
 	if not can_access_quiz(quiz):
 		return False

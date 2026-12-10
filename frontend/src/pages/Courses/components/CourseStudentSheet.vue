@@ -294,7 +294,7 @@ const LESSON_INK: Record<LessonMark, string> = {
 
 // A failed first load shows in the sheet, which offers to retry.
 const detail = createResource<CourseStudentDetail>({
-	url: 'lms.lms.dashboard.course.get_course_student_detail',
+	url: 'lms.lms.dashboard.course_student.get_course_student_detail',
 	method: 'GET',
 })
 const loadError = computed(() => firstLoadError(detail))
@@ -460,14 +460,14 @@ const jumpToAssessments = (): Promise<void> =>
 	)
 
 const { reminder, sendReminder: submitReminder } = useStudentReminder(
-	'lms.lms.dashboard.course.send_course_reminder'
+	'lms.lms.dashboard.course_student.send_course_reminder'
 )
 
 const sendReminder = (): void =>
 	submitReminder({ course: props.courseName, enrollment: props.enrollment })
 
 const issuing = createResource<{ name: string; course: string }>({
-	url: 'lms.lms.dashboard.course.issue_course_certificate',
+	url: 'lms.lms.dashboard.course_student.issue_course_certificate',
 })
 
 const issueCertificate = (): void => {

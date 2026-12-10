@@ -14,7 +14,7 @@ from lms.lms.doctype.course_chapter.course_chapter import get_course_outline, ge
 from lms.lms.doctype.lms_enrollment import lms_enrollment
 from lms.lms.lessons.completion import save_scorm_progress
 from lms.lms.lessons.editing import upsert_chapter
-from lms.lms.scorm import package, storage
+from lms.lms.scorm import manifest, package, storage
 from lms.lms.scorm.serve import get_play_url, inject_bridge
 from lms.lms.scorm.tracking import is_complete
 from lms.lms.test_helpers import BaseTestUtils
@@ -133,7 +133,7 @@ class TestScormManifestParsing(BaseTestUtils):
 	"""A hostile imsmanifest.xml must not read files or expand without bound."""
 
 	def _parse(self, xml):
-		return package.parse_manifest(xml.encode())
+		return manifest.parse_manifest(xml.encode())
 
 	def test_an_external_entity_is_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "manifest could not be read"):
@@ -166,7 +166,7 @@ class TestScormManifestParsing(BaseTestUtils):
 			os.symlink(target, os.path.join(root, "imsmanifest.xml"))
 
 			with self.assertRaisesRegex(frappe.ValidationError, "inside the package"):
-				package.read_manifest(root)
+				manifest.read_manifest(root)
 
 
 class TestScormServing(ScormPackageMixin, BaseTestUtils):

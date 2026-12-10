@@ -4,7 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
-from lms.lms.access.assessment import is_unrestricted
+from lms.lms.access.assessment_lists import is_unrestricted
 from lms.lms.access.course import render_condition
 from lms.lms.access.submission import can_review_submission, reviewed_submissions
 

@@ -17,7 +17,7 @@ from lms.lms.batches.details import get_batch_courses, get_batch_details
 from lms.lms.catalog.batches import get_batches
 from lms.lms.catalog.courses import get_courses
 from lms.lms.certificates.issuing import get_certification_details
-from lms.lms.discussion import get_mentionable_people, get_replies
+from lms.lms.discussions.threads import get_mentionable_people, get_replies
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.home.lists import get_admin_evals, get_admin_live_classes, get_my_live_classes
@@ -38,20 +38,20 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.certificates.issuing.get_certification_details",
 	"lms.lms.certificates.issuing.get_default_template",
 	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome",
-	"lms.lms.doctype.lms_course.lms_course.get_course_to_continue",
+	"lms.lms.course_to_continue.get_course_to_continue",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details",
 	"lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes",
 	"lms.lms.dashboard.course.get_lesson_completion_stats",
-	"lms.lms.user.get_member",
-	"lms.lms.user.get_members",
+	"lms.lms.users.members.get_member",
+	"lms.lms.users.members.get_members",
 	"lms.lms.page_meta.get_meta_info",
 	"lms.lms.payments.gateways.get_new_gateway_fields",
 	"lms.lms.notifications.get_notifications",
 	"lms.lms.notifications.get_unread_notification_count",
-	"lms.lms.discussion.can_join_room",
-	"lms.lms.discussion.get_mentionable_people",
-	"lms.lms.discussion.get_replies",
-	"lms.lms.discussion.get_topics",
+	"lms.lms.discussions.threads.can_join_room",
+	"lms.lms.discussions.threads.get_mentionable_people",
+	"lms.lms.discussions.threads.get_replies",
+	"lms.lms.discussions.threads.get_topics",
 	"lms.lms.payments.gateways.get_payment_field_meta",
 	"lms.lms.payments.gateways.get_payment_gateway_details",
 	"lms.lms.profile.get_profile_details",
@@ -59,9 +59,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.profile.get_streak_info",
 	"lms.lms.doctype.lms_settings.lms_settings.get_system_preferences",
 	"lms.lms.profile.get_user_certificates",
-	"lms.lms.user.get_user_info",
+	"lms.lms.users.session.get_user_info",
 	"lms.lms.payments.gateways.search_currencies",
-	"lms.lms.people.search_users_by_role",
+	"lms.lms.users.people_search.search_users_by_role",
 	"lms.lms.doctype.lms_settings.lms_settings.get_public_settings",
 	"lms.lms.sidebar.get_sidebar_settings",
 	"lms.lms.statistics.get_chart_data",
@@ -70,9 +70,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.unsplash.get_photos",
 	# Link search queries.
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.search_evaluators",
-	"lms.lms.user.search_users",
-	"lms.lms.user.search_user_ids",
-	"lms.lms.user.user_query",
+	"lms.lms.users.search.search_users",
+	"lms.lms.users.search.search_user_ids",
+	"lms.lms.users.search.user_query",
 	"lms.lms.doctype.lms_source.lms_source.search_sources",
 	"lms.lms.bulk_enrollment.preview.search_users_to_enroll",
 	# Redirects to the stored start link.
@@ -92,7 +92,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.dashboard.course_analytics.get_course_analytics_report",
 	"lms.lms.dashboard.course.get_course_dashboard_stats",
 	"lms.lms.dashboard.course.get_course_review_list",
-	"lms.lms.dashboard.course.get_course_student_detail",
+	"lms.lms.dashboard.course_student.get_course_student_detail",
 	"lms.lms.dashboard.course.get_course_students",
 	"lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule",
@@ -106,8 +106,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.quizzes.violations.get_quiz_violation_logs",
 	"lms.lms.embeds.get_embed_settings",
 	"lms.lms.onboarding.get_setup_state",
-	"lms.lms.people.get_people_details",
-	"lms.lms.people.search_people",
+	"lms.lms.users.people_search.get_people_details",
+	"lms.lms.users.people_search.search_people",
 	"lms.lms.batches.assessments.get_assessments",
 	"lms.lms.doctype.lms_assignment.lms_assignment.get_assignment",
 	"lms.lms.catalog.batches.get_batch_categories",
@@ -319,7 +319,7 @@ class TestApiSurface(BaseTestUtils):
 		"""A new allow_guest endpoint must land in guest_endpoints.txt in the same commit."""
 		found = guest_endpoints()
 		self.assertIn(
-			"lms.lms.user.sign_up", found, "discovery found nothing; the check below proves nothing"
+			"lms.lms.users.signup.sign_up", found, "discovery found nothing; the check below proves nothing"
 		)
 		baseline = {
 			line.strip()

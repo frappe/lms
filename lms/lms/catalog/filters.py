@@ -4,8 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html
 
+from lms.lms.list_filters import check_filter_value
 from lms.lms.roles import Member
-from lms.lms.utils import check_filter_value
 
 
 def is_self_scoped(filters: dict) -> bool:

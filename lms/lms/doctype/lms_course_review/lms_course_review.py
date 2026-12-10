@@ -13,7 +13,8 @@ from lms.lms.access.course import course_record_has_permission, course_record_qu
 from lms.lms.doctype.lms_course.lms_course import update_course_rating
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
-from lms.lms.utils import can_read_course, get_course_review_rows, guest_access_required, hide_user_emails
+from lms.lms.users.public import hide_user_emails
+from lms.lms.utils import can_read_course, get_course_review_rows, guest_access_required
 
 
 class LMSCourseReview(Document):

@@ -2,26 +2,28 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.home import learner as home
 from lms.lms.certificates.issuing import create_certificate
+from lms.lms.course_to_continue import get_course_to_continue
 from lms.lms.dashboard.batch import get_batch_dashboard_stats, get_batch_students, send_batch_reminder
 from lms.lms.dashboard.batch_analytics import get_batch_analytics_preview
 from lms.lms.dashboard.batch_student import get_batch_student_detail
 from lms.lms.dashboard.course import (
 	get_course_dashboard_stats,
 	get_course_review_list,
-	get_course_student_detail,
 	get_course_students,
 	get_lesson_completion_stats,
-	issue_course_certificate,
-	send_course_reminder,
 )
 from lms.lms.dashboard.course_analytics import (
 	export_course_analytics,
 	get_course_analytics_preview,
 	get_course_analytics_report,
 )
-from lms.lms.doctype.lms_course.lms_course import get_course_to_continue
+from lms.lms.dashboard.course_student import (
+	get_course_student_detail,
+	issue_course_certificate,
+	send_course_reminder,
+)
+from lms.lms.home import learner as home
 from lms.lms.test_helpers import BaseTestUtils
 
 

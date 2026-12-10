@@ -11,25 +11,21 @@ from typing import TypedDict
 
 import frappe
 from frappe import _, realtime
-from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
-from frappe.desk.notifications import extract_mentions
-from frappe.model.document import Document
-from frappe.utils import escape_html, get_fullname
 from frappe.website.doctype.discussion_reply.discussion_reply import DiscussionReply
 from frappe.website.doctype.discussion_topic.discussion_topic import DiscussionTopic
 from pypika import functions as fn
-from pypika.terms import LiteralValue
 
-from lms.lms.access.batch import authored_batch_condition, can_author_batch, taught_by
-from lms.lms.access.course import can_author_course, render_condition
+from lms.lms.discussions.access import (
+	can_participate,
+	check_can_participate,
+	get_topic,
+	has_permission,
+)
+from lms.lms.discussions.notify import notify_participants
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
-from lms.lms.lessons.outline import get_lesson_index, get_lesson_url
 from lms.lms.roles import STAFF_ROLES, Member
-from lms.lms.utils import get_lms_route
 
-REFERENCE_DOCTYPES = ("Course Lesson", "LMS Batch")
-MAX_MENTIONS_PER_REPLY = 10
 # Sent to the topic's doc room with the topic name only; clients refetch through get_replies.
 REPLY_EVENT = "lms_discussion_reply"
 
@@ -96,117 +92,6 @@ class LMSDiscussionReply(DiscussionReply):
 			docname=self.topic,
 			after_commit=True,
 		)
-
-
-def get_topic(topic: str | None) -> frappe._dict | None:
-	if not isinstance(topic, str) or not topic:
-		return None
-	return frappe.db.get_value(
-		"Discussion Topic",
-		topic,
-		["name", "title", "owner", "reference_doctype", "reference_docname"],
-		as_dict=True,
-	)
-
-
-def can_participate(
-	reference_doctype: str | None, reference_docname: str | None, user: str | None = None
-) -> bool:
-	"""Learners enrolled in the lesson's course or in the batch, and the people who run it."""
-	user = user or frappe.session.user
-	if user == "Guest" or not isinstance(reference_docname, str) or not reference_docname:
-		return False
-	if reference_doctype == "Course Lesson":
-		course = frappe.db.get_value("Course Lesson", reference_docname, "course")
-		return bool(course) and bool(
-			frappe.db.exists("LMS Enrollment", {"course": course, "member": user})
-			or can_author_course(course, user=user)
-		)
-	if reference_doctype == "LMS Batch":
-		return bool(frappe.db.exists("LMS Batch", reference_docname)) and bool(
-			frappe.db.exists("LMS Batch Enrollment", {"batch": reference_docname, "member": user})
-			or can_author_batch(reference_docname, user=user)
-		)
-	return False
-
-
-def check_can_participate(reference_doctype: str | None, reference_docname: str | None) -> None:
-	if reference_doctype not in REFERENCE_DOCTYPES:
-		frappe.throw(_("Discussions belong to a lesson or a batch."), frappe.PermissionError)
-	if not can_participate(reference_doctype, reference_docname):
-		frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
-
-
-def has_permission(doc: Document, ptype: str | None = None, user: str | None = None) -> bool:
-	"""Participants read and post; authors change their own; Moderators everything."""
-	user = user or frappe.session.user
-	if Member(user).is_moderator:
-		return True
-	topic = doc if doc.doctype == "Discussion Topic" else get_topic(doc.topic)
-	if not topic or not can_participate(topic.reference_doctype, topic.reference_docname, user):
-		return False
-	return ptype not in ("write", "delete") or doc.owner == user
-
-
-def add_discussion_indexes() -> None:
-	"""Frappe ships no index on the columns the Discussion permission queries filter on.
-	After migrate, as these are Frappe's doctypes; add_index skips an index that exists."""
-	frappe.db.add_index("Discussion Reply", ["topic"])
-	frappe.db.add_index("Discussion Topic", ["reference_doctype", "reference_docname"])
-
-
-def get_topic_query_conditions(user: str | None = None, **kwargs) -> str:
-	user = user or frappe.session.user
-	if Member(user).is_moderator:
-		return ""
-	return render_condition(participant_topics_condition(frappe.qb.DocType("Discussion Topic"), user))
-
-
-def get_reply_query_conditions(user: str | None = None, **kwargs) -> str:
-	user = user or frappe.session.user
-	if Member(user).is_moderator:
-		return ""
-	topic = frappe.qb.DocType("Discussion Topic")
-	topics = frappe.qb.from_(topic).select(topic.name).where(participant_topics_condition(topic, user))
-	return render_condition(frappe.qb.DocType("Discussion Reply").topic.isin(topics))
-
-
-def participant_topics_condition(topic, user: str):
-	"""SQL counterpart of :func:`can_participate`.
-	shortcut: a course owner counts without the LMS Instructor role can_author_course asks for."""
-	member = LiteralValue(frappe.db.escape(user))
-	lesson = frappe.qb.DocType("Course Lesson")
-	course = frappe.qb.DocType("LMS Course")
-	enrollment = frappe.qb.DocType("LMS Enrollment")
-	batch = frappe.qb.DocType("LMS Batch")
-	batch_enrollment = frappe.qb.DocType("LMS Batch Enrollment")
-
-	enrolled_courses = (
-		frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
-	)
-	owned_courses = frappe.qb.from_(course).select(course.name).where(course.owner == member)
-	lessons = (
-		frappe.qb.from_(lesson)
-		.select(lesson.name)
-		.where(
-			lesson.course.isin(enrolled_courses)
-			| lesson.course.isin(taught_by("LMS Course", user))
-			| lesson.course.isin(owned_courses)
-		)
-	)
-	enrolled_batches = (
-		frappe.qb.from_(batch_enrollment)
-		.select(batch_enrollment.batch)
-		.where(batch_enrollment.member == member)
-	)
-	batches = (
-		frappe.qb.from_(batch)
-		.select(batch.name)
-		.where(batch.name.isin(enrolled_batches) | authored_batch_condition(batch.name, user))
-	)
-	return ((topic.reference_doctype == "Course Lesson") & topic.reference_docname.isin(lessons)) | (
-		(topic.reference_doctype == "LMS Batch") & topic.reference_docname.isin(batches)
-	)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -393,94 +278,3 @@ def can_join_room(doctype: str, name: str | None = None, ptype: str = "read") ->
 	if not frappe.db.exists(doctype, name) or not can_read(doctype, name):
 		frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
 	return True
-
-
-def notify_participants(reply: str) -> None:
-	"""Background job: the reply's Alert and Mention notifications."""
-	if not frappe.db.exists("Discussion Reply", reply):
-		return
-	doc = frappe.get_doc("Discussion Reply", reply)
-	topic = get_topic(doc.topic)
-	if not topic or topic.reference_doctype not in REFERENCE_DOCTYPES:
-		return
-	ReplyNotifier(doc, topic).send()
-
-
-class ReplyNotifier:
-	"""What one reply tells the people of its lesson or batch."""
-
-	def __init__(self, reply: Document, topic: frappe._dict) -> None:
-		self.reply = reply
-		self.topic = topic
-		self.is_lesson = topic.reference_doctype == "Course Lesson"
-		if self.is_lesson:
-			self.course = frappe.db.get_value("Course Lesson", topic.reference_docname, "course")
-			self.place = frappe.db.get_value("LMS Course", self.course, "title")
-			self.link = get_lesson_url(self.course, get_lesson_index(topic.reference_docname))
-		else:
-			self.place = frappe.db.get_value("LMS Batch", topic.reference_docname, "title")
-			self.link = get_lms_route(f"batches/{topic.reference_docname}#discussions")
-
-	def send(self) -> None:
-		self.notify_followers()
-		mentions = self.mentioned_participants()
-		if mentions:
-			self.notify_mentioned(mentions)
-
-	def notification(self, subject: str, kind: str) -> frappe._dict:
-		return frappe._dict(
-			subject=subject,
-			email_content=self.reply.reply,
-			document_type=self.topic.reference_doctype,
-			document_name=self.topic.reference_docname,
-			from_user=self.reply.owner,
-			type=kind,
-			link=self.link,
-		)
-
-	def notify_followers(self) -> None:
-		"""Lessons: the topic's author and the course's instructors. Batches: its instructors and learners."""
-		doctype = "LMS Course" if self.is_lesson else "LMS Batch"
-		parent = self.course if self.is_lesson else self.topic.reference_docname
-		users = set(
-			frappe.get_all("Course Instructor", {"parenttype": doctype, "parent": parent}, pluck="instructor")
-		)
-		if self.is_lesson:
-			users.add(self.topic.owner)
-			# Titles are stored as typed; the subject is rendered as HTML.
-			subject = _("New reply on the topic {0} in course {1}").format(
-				escape_html(self.topic.title), escape_html(self.place or "")
-			)
-		else:
-			from lms.lms.student_view import batch_learners
-
-			users |= set(
-				frappe.get_all("LMS Batch Enrollment", filters=batch_learners(parent), pluck="member")
-			)
-			subject = _("New comment in batch {0}").format(escape_html(self.place or ""))
-		users.discard(self.reply.owner)
-		if users:
-			make_notification_logs(self.notification(subject, "Alert"), list(users))
-
-	def mentioned_participants(self) -> list[str]:
-		"""Mentions carry usernames. Only participants who accept mentions, up to a cap."""
-		usernames = list(dict.fromkeys(extract_mentions(self.reply.reply)))[:MAX_MENTIONS_PER_REPLY]
-		if not usernames:
-			return []
-		users = frappe.get_all(
-			"User", {"username": ("in", usernames), "enabled": 1, "allowed_in_mentions": 1}, pluck="name"
-		)
-		return [
-			user
-			for user in users
-			if user != self.reply.owner
-			and can_participate(self.topic.reference_doctype, self.topic.reference_docname, user)
-		]
-
-	def notify_mentioned(self, users: list[str]) -> None:
-		"""Frappe mails each Mention log to users whose Notification Settings ask for it."""
-		where = self.topic.title if self.is_lesson else self.place
-		subject = _("{0} mentioned you in a comment in {1}").format(
-			frappe.bold(get_fullname(self.reply.owner)), frappe.bold(escape_html(where or ""))
-		)
-		make_notification_logs(self.notification(subject, "Mention"), users)

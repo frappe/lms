@@ -184,7 +184,7 @@ def recalculate_course_progress(course: str, member: str):
 		for_update=True,
 	)
 	if not membership:
-		from lms.lms.doctype.lms_program.lms_program import queue_progress_recount
+		from lms.lms.program_progress import queue_progress_recount
 
 		# No enrollment to write, but the member's programs still need rolling up.
 		queue_progress_recount(member)

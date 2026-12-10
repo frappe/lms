@@ -270,7 +270,7 @@ describe('useSettingsListResource', () => {
 describe('useSettingsMethodResource', () => {
 	it('drops a response superseded by a newer request', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.user.get_members',
+			method: 'lms.lms.users.members.get_members',
 			doctype: 'User',
 		})
 
@@ -290,7 +290,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('keeps the rows and the next page when a page fails', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.user.get_members',
+			method: 'lms.lms.users.members.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})
@@ -313,7 +313,7 @@ describe('useSettingsMethodResource', () => {
 
 	it('asks for a page once when Load More is clicked twice', async () => {
 		const list = useSettingsMethodResource({
-			method: 'lms.lms.user.get_members',
+			method: 'lms.lms.users.members.get_members',
 			doctype: 'User',
 			pageLength: 5,
 		})

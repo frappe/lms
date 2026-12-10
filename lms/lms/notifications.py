@@ -2,7 +2,7 @@
 
 import frappe
 
-from lms.lms.utils import hide_user_emails
+from lms.lms.users.public import hide_user_emails
 
 
 @frappe.whitelist(methods=["GET", "POST"])

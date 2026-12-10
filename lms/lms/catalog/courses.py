@@ -13,14 +13,10 @@ from lms.lms.catalog.filters import (
 	restrict_to_published,
 )
 from lms.lms.course_details import get_course_fields
+from lms.lms.list_filters import COURSE_SEARCH_FIELDS, get_search_term, resolve_page_length
 from lms.lms.pricing import get_price
-from lms.lms.utils import (
-	COURSE_SEARCH_FIELDS,
-	get_public_instructors,
-	get_search_term,
-	guest_access_required,
-	resolve_page_length,
-)
+from lms.lms.users.public import get_public_instructors
+from lms.lms.utils import guest_access_required
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.

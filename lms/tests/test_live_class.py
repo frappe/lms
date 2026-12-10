@@ -334,7 +334,7 @@ class TestLMSLiveClass(BaseTestUtils):
 
 	# --- Reminders: a class for later today is reminded at once, and the daily run reminds nobody twice ---
 
-	REMINDER_MODULE = "lms.lms.doctype.lms_live_class.lms_live_class"
+	REMINDER_MODULE = "lms.lms.live_classes.reminders"
 
 	def _enrol_learner(self):
 		student = self._create_user("same-day-learner@example.com", "Same", "Day", ["LMS Student"])

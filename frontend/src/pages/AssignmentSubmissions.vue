@@ -84,7 +84,7 @@ const config: SubmissionsConfig = {
 		{
 			key: 'member.username',
 			doctype: 'User',
-			query: 'lms.lms.user.search_users',
+			query: 'lms.lms.users.search.search_users',
 			placeholder: __('Filter by Member'),
 		},
 		{

@@ -194,8 +194,8 @@ const scrollToEnd = () => {
 // A single thread is started on first open, so it is a POST.
 const topics = createResource({
 	url: props.singleThread
-		? 'lms.lms.discussion.open_thread'
-		: 'lms.lms.discussion.get_topics',
+		? 'lms.lms.discussions.threads.open_thread'
+		: 'lms.lms.discussions.threads.get_topics',
 	method: props.singleThread ? 'POST' : 'GET',
 	cache: ['topics', props.doctype, props.docname],
 	makeParams() {

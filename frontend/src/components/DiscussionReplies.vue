@@ -192,7 +192,7 @@ onMounted(() => {
 })
 
 const replies = createResource({
-	url: 'lms.lms.discussion.get_replies',
+	url: 'lms.lms.discussions.threads.get_replies',
 	method: 'GET',
 	cache: ['replies', props.topic],
 	makeParams(values) {
@@ -225,7 +225,7 @@ const fetchMentionUsers = () => {
 }
 
 const newReplyResource = createResource({
-	url: 'lms.lms.discussion.post_reply',
+	url: 'lms.lms.discussions.threads.post_reply',
 })
 
 const postReply = () => {
@@ -256,7 +256,7 @@ const postEdited = (reply) => {
 		toast.error(__('Reply cannot be empty.'))
 		return
 	}
-	call('lms.lms.discussion.edit_reply', {
+	call('lms.lms.discussions.threads.edit_reply', {
 		name: reply.name,
 		reply: reply.reply,
 	})
@@ -271,7 +271,7 @@ const postEdited = (reply) => {
 }
 
 const deleteReply = (reply) => {
-	call('lms.lms.discussion.delete_reply', { name: reply.name })
+	call('lms.lms.discussions.threads.delete_reply', { name: reply.name })
 		.then(() => {
 			replies.reload()
 		})

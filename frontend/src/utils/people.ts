@@ -10,7 +10,7 @@ export const ROLES: Record<PeopleDoctype, PeopleRole[]> = {
 	'LMS Batch': ['Editor', 'Live class conductor', 'Grader'],
 }
 /** Who each People picker offers, decided by the server. */
-export const SEARCH_PEOPLE = 'lms.lms.people.search_people'
+export const SEARCH_PEOPLE = 'lms.lms.users.people_search.search_people'
 
 export interface PersonHit {
 	name: string

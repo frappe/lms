@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.access.assessment import ASSESSMENT_DOCTYPES
+from lms.lms.access.assessment_placements import ASSESSMENT_DOCTYPES
 from lms.lms.access.sharing import RESTRICTED
 
 

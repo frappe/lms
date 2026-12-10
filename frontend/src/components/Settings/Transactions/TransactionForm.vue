@@ -104,7 +104,7 @@
 					v-model="doc.member"
 					class="w-56"
 					doctype="User"
-					query="lms.lms.user.search_user_ids"
+					query="lms.lms.users.search.search_user_ids"
 					title-only
 					:aria-label="__('Member')"
 					:required="required('member')"
