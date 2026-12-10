@@ -25,7 +25,7 @@ Read and change these documents with `frappectl`. Use the app's own methods wher
 
 ## 1. Connect
 
-Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.catalog.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.user.get_user_info` shows the profile's own roles.
+Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.catalog.courses.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.user.get_user_info` shows the profile's own roles.
 
 The user needs a Learning role:
 
@@ -51,7 +51,7 @@ frappectl -s <p> doc get "Course Lesson" "<lesson name>"                        
 frappectl -s <p> method call $L.get_batch_details -F batch=<batch>                # courses, instructors, student count, seats left
 ```
 
-Lists such as `lms.lms.home.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
+Lists such as `lms.lms.home.lists.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
 
 Names come from titles. A course or batch name is a slug of its title. A chapter or lesson name is `<4 digits> <title>`. A program name is its title. Find a name with a list call. Do not build it yourself.
 

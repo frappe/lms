@@ -407,15 +407,9 @@ def enroll_students_in_course(
 	`purchased_certificate`, members already enrolled are upgraded to the certificate instead.
 	`member_payment_details` overrides payment values and address for named members."""
 	# Imported here: bulk_enrollment reaches this module back through lms.lms.utils.
-	from lms.lms.bulk_enrollment import (
-		can_enroll_others,
-		enroll_each,
-		get_paid_kind,
-		parse_members,
-		parse_payment_args,
-		require_user,
-		resolve_payment,
-	)
+	from lms.lms.bulk_enrollment.enroll import can_enroll_others, enroll_each, get_paid_kind, require_user
+	from lms.lms.bulk_enrollment.parsing import parse_members, parse_payment_args
+	from lms.lms.bulk_enrollment.payments import resolve_payment
 
 	if not isinstance(course, str) or not frappe.db.exists("LMS Course", course):
 		frappe.throw(_("Invalid course."))

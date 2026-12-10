@@ -48,7 +48,7 @@ class LMSBatchEnrollment(Document):
 		if self.flags.student_view:
 			return
 		self.send_confirmation_email_or_log()
-		from lms.lms.doctype.lms_live_class.lms_live_class import add_learner_to_live_classes
+		from lms.lms.live_classes.invites import add_learner_to_live_classes
 
 		add_learner_to_live_classes(self.batch)
 
@@ -345,15 +345,9 @@ def add_students_to_batch(
 	`payment_details` records a received payment per member, `linked_payments` attaches existing
 	ones and `member_payment_details` overrides payment values for named members."""
 	# Imported here: bulk_enrollment reaches this module back through lms.lms.utils.
-	from lms.lms.bulk_enrollment import (
-		can_enroll_others,
-		enroll_each,
-		get_paid_kind,
-		parse_members,
-		parse_payment_args,
-		require_user,
-		resolve_payment,
-	)
+	from lms.lms.bulk_enrollment.enroll import can_enroll_others, enroll_each, get_paid_kind, require_user
+	from lms.lms.bulk_enrollment.parsing import parse_members, parse_payment_args
+	from lms.lms.bulk_enrollment.payments import resolve_payment
 
 	if not isinstance(batch, str) or not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("Invalid batch."))

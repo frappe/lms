@@ -104,12 +104,12 @@ const selectRef = ref<{ focus: () => void } | null>(null)
 const pickerId = useId()
 
 const search = createResource({
-	url: 'lms.lms.bulk_enrollment.search_users_to_enroll',
+	url: 'lms.lms.bulk_enrollment.preview.search_users_to_enroll',
 	method: 'POST',
 }) as unknown as Resource<StudentOption[]>
 
 const lookup = createResource({
-	url: 'lms.lms.bulk_enrollment.search_users_to_enroll',
+	url: 'lms.lms.bulk_enrollment.preview.search_users_to_enroll',
 	method: 'POST',
 }) as unknown as Resource<StudentOption[]>
 

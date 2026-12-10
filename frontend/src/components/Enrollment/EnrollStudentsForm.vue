@@ -284,7 +284,7 @@ const submitMembers = computed<string[]>(() =>
 )
 
 const preview = createResource({
-	url: 'lms.lms.bulk_enrollment.get_bulk_enrollment_preview',
+	url: 'lms.lms.bulk_enrollment.preview.get_bulk_enrollment_preview',
 }) as unknown as Resource<EnrollPreview | null>
 
 const courseSubmit = createResource({

@@ -253,7 +253,7 @@ const canConnectAi = computed(() =>
 const dayjs = inject<any>('$dayjs')
 
 const home = createResource({
-	url: 'lms.lms.home.admin_home',
+	url: 'lms.lms.home.admin.admin_home',
 	method: 'GET',
 	auto: true,
 })

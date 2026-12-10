@@ -62,7 +62,7 @@ import { welcome } from '@/pages/Home/greeting'
 const user = inject<any>('$user')
 
 const discover = createResource({
-	url: 'lms.lms.home.discover_home',
+	url: 'lms.lms.home.learner.discover_home',
 	method: 'GET',
 	auto: true,
 })

@@ -19,6 +19,7 @@ from frappe.utils import (
 from pypika import functions as fn
 
 from lms.lms.access.course import can_author_course
+from lms.lms.certificates.issuing import get_latest_certificate, issue_completion_certificate
 from lms.lms.dashboard.common import (
 	DASHBOARD_STAGES,
 	DELTA_WINDOW_DAYS,
@@ -51,10 +52,6 @@ from lms.lms.dashboard.course_members import (
 	_scored,
 	_stage_condition,
 	_student_row,
-)
-from lms.lms.doctype.lms_certificate.lms_certificate import (
-	get_latest_certificate,
-	issue_completion_certificate,
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page

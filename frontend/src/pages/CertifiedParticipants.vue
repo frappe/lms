@@ -171,7 +171,7 @@ onMounted(() => {
 
 const participants = createListResource({
 	doctype: 'LMS Certificate',
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certified_participants',
+	url: 'lms.lms.certificates.directory.get_certified_participants',
 	start: 0,
 	pageLength: 24,
 	cache: ['certified_participants'],
@@ -200,7 +200,7 @@ const pageLength = computed({
 
 const getMemberCount = () => {
 	call(
-		'lms.lms.doctype.lms_certificate.lms_certificate.get_count_of_certified_members',
+		'lms.lms.certificates.directory.get_count_of_certified_members',
 		{
 			filters: filters.value,
 		}
@@ -221,7 +221,7 @@ const setHiring = (value) => {
 
 const categories = createListResource({
 	doctype: 'LMS Certificate',
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certification_categories',
+	url: 'lms.lms.certificates.directory.get_certification_categories',
 	method: 'GET',
 	cache: ['certification_categories'],
 	auto: user.data ? true : false,

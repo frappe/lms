@@ -7,7 +7,8 @@ import frappe
 from frappe.utils import flt
 
 import lms
-from lms.lms.catalog import get_batch_count, get_batches, get_courses
+from lms.lms.catalog.batches import get_batch_count, get_batches
+from lms.lms.catalog.courses import get_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.html_sanitizer import FORM_CONTROL_TAGS
 from lms.lms.lessons.content import SANITISER_ARTEFACTS, sanitize_editorjs

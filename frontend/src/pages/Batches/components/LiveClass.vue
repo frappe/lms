@@ -228,7 +228,7 @@ const loadingAnnouncement = useLoadingAnnouncement(
 // A class is Failed once Google Calendar has refused its learners' invites on
 // every automatic retry; the hosts get a notification pointing here.
 const retryInvites = createResource({
-	url: 'lms.lms.doctype.lms_live_class.lms_live_class.retry_invites',
+	url: 'lms.lms.live_classes.invites.retry_invites',
 })
 
 const isRetrying = (cls) =>

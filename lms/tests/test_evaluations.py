@@ -8,7 +8,6 @@ from frappe.utils import add_days, getdate, nowdate, to_timedelta
 from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 	get_evaluator_details,
 	get_schedule,
-	group_slots_by_display_date,
 	save_evaluator_availability,
 )
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
@@ -18,11 +17,9 @@ from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	request_evaluation,
 	schedule_meeting,
 )
-from lms.lms.evaluator_calendar import (
-	EVALUATOR_CALENDAR_CACHE,
-	authorize_evaluator_calendar,
-	google_calendar_callback,
-)
+from lms.lms.evaluations.google_calendar import EVALUATOR_CALENDAR_CACHE
+from lms.lms.evaluations.google_sign_in import authorize_evaluator_calendar, google_calendar_callback
+from lms.lms.evaluations.slots import group_slots_by_display_date
 from lms.lms.test_helpers import BaseTestUtils
 
 MODULE = "lms.lms.doctype.lms_certificate_request.lms_certificate_request"
@@ -417,7 +414,7 @@ class TestEvaluatorCalendarSignIn(BaseTestUtils):
 		frappe.local.response = frappe._dict()
 		self.addCleanup(setattr, frappe.local.flags, "commit", False)
 		uri = patch(
-			"lms.lms.evaluator_calendar.google_callback_uri", return_value="https://lms.test/callback"
+			"lms.lms.evaluations.google_sign_in.google_callback_uri", return_value="https://lms.test/callback"
 		)
 		uri.start()
 		self.addCleanup(uri.stop)

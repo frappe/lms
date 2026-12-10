@@ -72,7 +72,7 @@ const props = defineProps<{ courseName: string }>()
    LMS Student cannot read LMS Course, so fetching the title and evaluator
    through frappe.client.get_value 403s for the learner this page is for. */
 const certification = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certification_details',
+	url: 'lms.lms.certificates.issuing.get_certification_details',
 	method: 'GET',
 	makeParams() {
 		return { course: props.courseName }

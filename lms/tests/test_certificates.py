@@ -4,13 +4,9 @@ import frappe.share
 from frappe.exceptions import FrappeTypeError
 from frappe.utils import add_days, nowdate
 
-from lms.lms.doctype.lms_certificate.lms_certificate import (
-	generate_batch_certificates,
-	get_certified_participants,
-	get_default_certificate_template,
-	get_latest_certificate,
-	issue_certificate,
-)
+from lms.lms.certificates.directory import get_certified_participants
+from lms.lms.certificates.issuing import get_default_certificate_template, get_latest_certificate
+from lms.lms.doctype.lms_certificate.lms_certificate import generate_batch_certificates, issue_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.profile import get_user_certificates
 from lms.lms.roles import Role

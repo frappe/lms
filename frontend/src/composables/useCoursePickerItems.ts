@@ -54,7 +54,7 @@ export function useCoursePickerItems(
 	suggestedCategory: () => string | null | undefined
 ) {
 	const courses = createResource({
-		url: 'lms.lms.catalog.get_courses',
+		url: 'lms.lms.catalog.courses.get_courses',
 		makeParams: () => ({
 			filters: { published: 1 },
 			order_by: 'title asc',

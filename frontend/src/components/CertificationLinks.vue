@@ -64,7 +64,7 @@ const props = defineProps<{
 }>()
 
 const certification = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_certification_details',
+	url: 'lms.lms.certificates.issuing.get_certification_details',
 	method: 'GET',
 	makeParams() {
 		return {

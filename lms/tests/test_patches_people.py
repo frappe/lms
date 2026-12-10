@@ -7,7 +7,7 @@ from frappe.permissions import add_permission
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime, nowdate
 
-from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.certificates.issuing import get_default_certificate_template
 from lms.lms.people import EDITOR, add_missing_rows, get_active_graders
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils

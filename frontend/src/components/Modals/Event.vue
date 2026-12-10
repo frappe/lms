@@ -271,7 +271,7 @@ const userIsEvaluator = () => {
 
 // An evaluator may not read Property Setter, where the default lives.
 const defaultTemplate = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.get_default_template',
+	url: 'lms.lms.certificates.issuing.get_default_template',
 	method: 'GET',
 	onSuccess(data) {
 		certificate.template = data

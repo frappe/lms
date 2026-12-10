@@ -9,12 +9,9 @@ from frappe import _
 from frappe.utils import add_days, nowdate
 
 from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
-from lms.lms.doctype.lms_live_class.lms_live_class import (
-	get_batch_live_classes,
-	send_live_class_reminder,
-	start_live_class,
-)
-from lms.lms.home import get_my_live_classes
+from lms.lms.doctype.lms_live_class.lms_live_class import get_batch_live_classes, start_live_class
+from lms.lms.home.lists import get_my_live_classes
+from lms.lms.live_classes.reminders import send_live_class_reminder
 from lms.lms.services.conferencing import ZoomService
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -258,7 +255,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		)
 
 	def test_learners_are_invited_on_a_retry_once_google_recovers(self):
-		from lms.lms.doctype.lms_live_class.lms_live_class import retry_pending_invites
+		from lms.lms.live_classes.invites import retry_pending_invites
 
 		student = self._student()
 		self._create_batch_enrollment(student, self.batch.name)

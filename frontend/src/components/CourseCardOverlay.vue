@@ -281,7 +281,7 @@ const canGetCertificate = computed<boolean>(() => {
 })
 
 const certificate = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.create_certificate',
+	url: 'lms.lms.certificates.issuing.create_certificate',
 	makeParams(values: { course?: string }) {
 		return {
 			course: values.course,

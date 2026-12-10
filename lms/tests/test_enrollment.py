@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 import frappe.client
 
-from lms.lms.bulk_enrollment import search_users_to_enroll
+from lms.lms.bulk_enrollment.preview import search_users_to_enroll
 from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	LMSEnrollment,
 	enroll_in_course,

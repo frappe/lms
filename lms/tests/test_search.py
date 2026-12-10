@@ -9,7 +9,8 @@ from lms.command_palette import (
 	is_visible,
 	prepare_search_results,
 )
-from lms.lms.catalog import get_batch_count, get_batches, get_course_count, get_courses
+from lms.lms.catalog.batches import get_batch_count, get_batches
+from lms.lms.catalog.courses import get_course_count, get_courses
 from lms.lms.statistics import get_chart_data
 from lms.lms.test_helpers import BaseTestUtils
 from lms.www._lms import get_boot, get_meta_from_document

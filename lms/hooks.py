@@ -239,7 +239,7 @@ doc_events = {
 # ---------------
 scheduler_events = {
 	"all": [
-		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
+		"lms.lms.live_classes.invites.retry_pending_invites",
 	],
 	"hourly": [
 		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.schedule_evals",
@@ -252,7 +252,7 @@ scheduler_events = {
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
 		"lms.lms.batches.notifications.send_batch_start_reminder",
-		"lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder",
+		"lms.lms.live_classes.reminders.send_live_class_reminder",
 		"lms.lms.lessons.titles.rename_settled_untitled_lessons",
 		"lms.lms.doctype.evaluator_schedule.evaluator_schedule.clear_expired_time_off",
 	],
@@ -266,8 +266,8 @@ override_whitelisted_methods = {
 	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
 	"frappe.realtime.has_permission": "lms.lms.discussion.can_join_room",
 	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
-	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluator_calendar.authorize_google_calendar_access",
-	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.evaluator_calendar.google_calendar_callback",
+	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluations.google_sign_in.authorize_google_calendar_access",
+	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.evaluations.google_sign_in.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.
 	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",

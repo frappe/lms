@@ -122,7 +122,7 @@ class TestPermissionMatrix(PermissionMatrixCase):
 		self.check("delete")
 
 	def test_learners_reach_course_content_through_lms_endpoints(self):
-		from lms.lms.catalog import get_courses
+		from lms.lms.catalog.courses import get_courses
 		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 		from lms.lms.lessons.page import get_lesson
 

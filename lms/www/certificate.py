@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 import frappe
 from frappe import _
 
-from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.certificates.issuing import get_default_certificate_template
 
 
 def get_context(context):

@@ -14,14 +14,13 @@ from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import get_applications
 from lms.lms.batches.announcements import get_announcements
 from lms.lms.batches.details import get_batch_courses, get_batch_details
-from lms.lms.catalog import get_batches, get_courses
+from lms.lms.catalog.batches import get_batches
+from lms.lms.catalog.courses import get_courses
+from lms.lms.certificates.issuing import get_certification_details
 from lms.lms.discussion import get_mentionable_people, get_replies
-from lms.lms.doctype.lms_certificate.lms_certificate import (
-	get_certification_details,
-)
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
-from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
+from lms.lms.home.lists import get_admin_evals, get_admin_live_classes, get_my_live_classes
 from lms.lms.lessons.page import get_lesson
 from lms.lms.notifications import get_notifications
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
@@ -35,9 +34,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.access.assessment.get_assessment_access",
 	"lms.lms.profile.get_badges",
 	"lms.lms.branding.get_branding",
-	"lms.lms.bulk_enrollment.get_bulk_enrollment_preview",
-	"lms.lms.doctype.lms_certificate.lms_certificate.get_certification_details",
-	"lms.lms.doctype.lms_certificate.lms_certificate.get_default_template",
+	"lms.lms.bulk_enrollment.preview.get_bulk_enrollment_preview",
+	"lms.lms.certificates.issuing.get_certification_details",
+	"lms.lms.certificates.issuing.get_default_template",
 	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome",
 	"lms.lms.doctype.lms_course.lms_course.get_course_to_continue",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details",
@@ -75,7 +74,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.user.search_user_ids",
 	"lms.lms.user.user_query",
 	"lms.lms.doctype.lms_source.lms_source.search_sources",
-	"lms.lms.bulk_enrollment.search_users_to_enroll",
+	"lms.lms.bulk_enrollment.preview.search_users_to_enroll",
 	# Redirects to the stored start link.
 	"lms.lms.doctype.lms_live_class.lms_live_class.start_live_class",
 	# Redirects back to the MCP gateway, stores nothing.
@@ -98,9 +97,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule",
 	"lms.lms.doctype.course_lesson.course_lesson.serve_resource",
-	"lms.lms.doctype.lms_certificate.lms_certificate.get_certification_categories",
-	"lms.lms.doctype.lms_certificate.lms_certificate.get_certified_participants",
-	"lms.lms.doctype.lms_certificate.lms_certificate.get_count_of_certified_members",
+	"lms.lms.certificates.directory.get_certification_categories",
+	"lms.lms.certificates.directory.get_certified_participants",
+	"lms.lms.certificates.directory.get_count_of_certified_members",
 	"lms.lms.doctype.lms_question.lms_question.serve_question_resource",
 	"lms.lms.quizzes.questions.get_question_bank",
 	"lms.lms.quizzes.questions.get_question_meta",
@@ -111,16 +110,16 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.people.search_people",
 	"lms.lms.batches.assessments.get_assessments",
 	"lms.lms.doctype.lms_assignment.lms_assignment.get_assignment",
-	"lms.lms.catalog.get_batch_categories",
-	"lms.lms.catalog.get_batch_count",
+	"lms.lms.catalog.batches.get_batch_categories",
+	"lms.lms.catalog.batches.get_batch_count",
 	"lms.lms.batches.details.get_batch_courses",
 	"lms.lms.batches.details.get_batch_details",
-	"lms.lms.catalog.get_batches",
-	"lms.lms.catalog.get_course_categories",
-	"lms.lms.catalog.get_course_count",
+	"lms.lms.catalog.batches.get_batches",
+	"lms.lms.catalog.courses.get_course_categories",
+	"lms.lms.catalog.courses.get_course_count",
 	"lms.lms.doctype.lms_course.lms_course.get_course_details",
 	"lms.lms.doctype.course_chapter.course_chapter.get_course_outline",
-	"lms.lms.catalog.get_courses",
+	"lms.lms.catalog.courses.get_courses",
 	"lms.lms.lessons.page.get_lesson",
 	"lms.lms.lessons.page.get_lesson_creation_details",
 	"lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions",
@@ -164,21 +163,21 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.ai.api.speech_providers",
 	"lms.lms.ai.api.spoken_names",
 	"lms.lms.ai.api.transcription_available",
-	"lms.lms.home.admin_home",
-	"lms.lms.home.discover_home",
-	"lms.lms.home.get_admin_evals",
-	"lms.lms.home.get_admin_live_classes",
-	"lms.lms.home.get_created_batches",
-	"lms.lms.home.get_created_courses",
-	"lms.lms.home.get_my_live_classes",
-	"lms.lms.home.my_learning_home",
+	"lms.lms.home.admin.admin_home",
+	"lms.lms.home.learner.discover_home",
+	"lms.lms.home.lists.get_admin_evals",
+	"lms.lms.home.lists.get_admin_live_classes",
+	"lms.lms.home.lists.get_created_batches",
+	"lms.lms.home.lists.get_created_courses",
+	"lms.lms.home.lists.get_my_live_classes",
+	"lms.lms.home.learner.my_learning_home",
 )
 
 
 # Writes on GET because something outside LMS makes the request.
 GET_WRITERS = (
 	# Google's OAuth redirect lands here as a GET; the pending sign-in state guards it.
-	"lms.lms.evaluator_calendar.google_calendar_callback",
+	"lms.lms.evaluations.google_sign_in.google_calendar_callback",
 )
 
 

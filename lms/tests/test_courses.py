@@ -5,7 +5,8 @@ import frappe.client
 from frappe.utils import escape_html
 
 from lms.lms.access.lesson import resolve_lesson_course
-from lms.lms.catalog import get_batches, get_courses
+from lms.lms.catalog.batches import get_batches
+from lms.lms.catalog.courses import get_courses
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.doctype.lms_course.lms_course import delete_course, get_course_details
 from lms.lms.lessons.editing import create_lesson, delete_chapter, delete_lesson, update_lesson_index

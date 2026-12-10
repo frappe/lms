@@ -45,7 +45,7 @@ If neither is set up, ask the human to set it up in the app. An agent cannot do 
 
 The batch's `conferencing_provider` and its `zoom_account` or `google_meet_account` pick the account. Schedule a class with `method call lms.lms.doctype.lms_batch.lms_batch.schedule_live_class` and the arguments `batch`, `title`, `date`, `time`, `duration` (minutes), `timezone`, an optional `description` and, for Zoom, `auto_recording` (`No Recording`, `Local` or `Cloud`). It returns the class's `name` and `join_url`.
 
-Only a batch instructor can schedule a class. The host opens the class at `/api/method/lms.lms.doctype.lms_live_class.lms_live_class.start_live_class?live_class=<name>`, which redirects to the start link. List your upcoming classes with `method call lms.lms.home.get_admin_live_classes`. To change a class, update the `LMS Live Class` document. Learning moves the calendar event with it. Deleting a class removes the calendar event, but not the Zoom meeting.
+Only a batch instructor can schedule a class. The host opens the class at `/api/method/lms.lms.doctype.lms_live_class.lms_live_class.start_live_class?live_class=<name>`, which redirects to the start link. List your upcoming classes with `method call lms.lms.home.lists.get_admin_live_classes`. To change a class, update the `LMS Live Class` document. Learning moves the calendar event with it. Deleting a class removes the calendar event, but not the Zoom meeting.
 
 ## Evaluations and certificates
 
