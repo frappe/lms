@@ -11,10 +11,11 @@ from functools import cache
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, getdate, now_datetime
+from frappe.utils import cint, flt, getdate, now_datetime, time_diff_in_seconds
 
 from lms.lms import telemetry
 from lms.lms.ai import (
+	about_learner,
 	characters,
 	conversation,
 	course_plan,
@@ -86,6 +87,7 @@ def lesson_state(lesson: str) -> dict:
 		"course": refresh_enrollment(enrollment.name),
 	}
 	if kind == "lumi":
+		state["resume_session"] = _conversation_to_resume(evidence, enrollment.member)
 		doc = frappe.get_doc(EVIDENCE, evidence.name) if evidence else frappe._dict(idea_state=None)
 		state["ideas"] = _checklist(doc, learner.lesson_key_ideas(lesson, course))
 		# What Lumi may cite, so the page links each citation to its document.
@@ -93,6 +95,24 @@ def lesson_state(lesson: str) -> dict:
 		state["cite_sources"] = course_plan.cites_sources(course_doc)
 		state["documents"] = material.documents(course_doc)
 	return state
+
+
+# A lesson left unfinished opens where it was for this long: a page loaded again, or a break.
+# After that the thread is cold, and the lesson starts again from its start screen.
+RESUME_FOR = 24 * 60 * 60
+
+
+def _conversation_to_resume(evidence, member: str) -> str | None:
+	"""The learner's unfinished conversation with Lumi, when they left it a short while ago. Its
+	confirmed key ideas are kept as they are confirmed, so opening it again loses nothing."""
+	if not evidence or evidence.status != "Recorded" or not evidence.flow_session:
+		return None
+	last_used = frappe.db.get_value(
+		"Flow Session", {"name": evidence.flow_session, "owner": member}, "modified"
+	)
+	if not last_used or time_diff_in_seconds(now_datetime(), last_used) > RESUME_FOR:
+		return None
+	return evidence.flow_session
 
 
 def learner_view(kind: str, data: dict) -> dict:
@@ -257,6 +277,7 @@ def _tutor_brief(enrollment, lesson: str) -> str:
 		learner.lesson_key_ideas(lesson, enrollment.course),
 		_practice_tests(enrollment.course),
 		situations.recall(enrollment),
+		about_learner.recall(enrollment.member),
 	)
 
 
@@ -557,6 +578,8 @@ def reset(enrollment_name: str) -> None:
 			"acknowledged_on": None,
 			"signed_off_by": None,
 			"learner_situations": None,
+			"learner_about": None,
+			"learner_about_on": None,
 		},
 	)
 
@@ -582,7 +605,14 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	frappe.db.set_value(
 		"LMS Enrollment",
 		enrollment.name,
-		{"progress": progress, "passed_on": None, "current_lesson": lesson, "learner_situations": None},
+		{
+			"progress": progress,
+			"passed_on": None,
+			"current_lesson": lesson,
+			"learner_situations": None,
+			"learner_about": None,
+			"learner_about_on": None,
+		},
 	)
 	refresh_enrollment(enrollment.name)
 

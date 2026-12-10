@@ -42,6 +42,22 @@
 					aria-hidden="true"
 				/>
 			</button>
+			<!-- Only on a conversation opened again: on a new one, Start was a moment ago. -->
+			<!-- An icon alone on a phone, where the lesson's title needs the room. -->
+			<Button
+				v-if="resumed && session && !ready"
+				variant="ghost"
+				:loading="starting"
+				:aria-label="__('Start over')"
+				:title="__('Start over')"
+				data-testid="start-over"
+				@click="startOver"
+			>
+				<span class="flex items-center gap-1.5">
+					<span class="lucide-rotate-ccw size-4" aria-hidden="true" />
+					<span class="hidden sm:inline">{{ __('Start over') }}</span>
+				</span>
+			</Button>
 			<slot name="actions" />
 		</div>
 		<KeyIdeas
@@ -210,6 +226,7 @@ import {
 } from '@/composables/useVoice'
 import { TUTOR_NAME } from '@/utils/characters'
 import { toolLabels } from '@/utils/lessonChat'
+import { createDialog } from '@/utils/dialogs'
 
 const props = withDefaults(
 	defineProps<{
@@ -235,10 +252,14 @@ const modes = [
 
 const starting = ref(false)
 const showIdeas = ref(false)
-// A lesson always opens on its start screen. Leaving mid-conversation counts as not done,
-// so coming back starts Lumi again; only a conversation started on this visit is shown.
-const session = ref<string | null>(null)
+// A lesson left unfinished a short while ago opens where it was: the server keeps the
+// conversation and each confirmed key idea, so a page loaded again by mistake loses nothing.
+// Any other lesson opens on its start screen.
 const ready = computed(() => props.activity.evidence?.status === 'Graded')
+const session = ref<string | null>(
+	(!ready.value && props.activity.resume) || null
+)
+const resumed = ref(Boolean(session.value))
 const confirmed = computed(
 	() => props.ideas.filter((idea) => idea.confirmed).length
 )
@@ -250,7 +271,7 @@ const opening = useOpening(
 	() => 'lumi',
 	() => canListen && mode.value === 'speak'
 )
-if (!ready.value) opening.prepare()
+if (!ready.value && !session.value) opening.prepare()
 
 const commands = [
 	{
@@ -281,6 +302,7 @@ const start = async () => {
 	try {
 		await opening.ready()
 		session.value = await lessonApi.startTeaching(props.lesson)
+		resumed.value = false
 		emit('refresh')
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -288,6 +310,25 @@ const start = async () => {
 		starting.value = false
 	}
 }
+
+// Starting over opens a new conversation and unticks the key ideas, so it is asked for twice.
+const startOver = () =>
+	createDialog({
+		title: __('Start this lesson over?'),
+		message: __(
+			'{0} starts again from the beginning, and the key ideas you have covered are cleared.'
+		).format(TUTOR_NAME),
+		actions: [
+			{
+				label: __('Start over'),
+				variant: 'solid',
+				onClick: async ({ close }: { close: () => void }) => {
+					close()
+					await start()
+				},
+			},
+		],
+	})
 
 // A missed moment counts against its idea, so the final check can come back to it.
 const recordMoment = (payload: Record<string, unknown>) => {

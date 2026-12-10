@@ -157,6 +157,8 @@ AI_COURSE_DEFAULTS = {
 	"tutor_session": None,
 	"tutor_persona": None,
 	"learner_situations": None,
+	"learner_about": None,
+	"learner_about_on": None,
 }
 
 

@@ -149,6 +149,12 @@ def reset_course_progress(course: str) -> None:
 		from lms.lms.doctype.lms_enrollment.lms_enrollment import update_enrollment
 
 		update_enrollment(enrollment, {"progress": 0, "current_lesson": None})
+		# A lesson with Lumi, a scenario or a role-play keeps its own record. Left behind, a lesson
+		# just reset still showed its key ideas, and opened its old conversation again.
+		if frappe.db.exists("LMS Lesson Evidence", {"enrollment": enrollment}):
+			from lms.lms.ai import course_learning
+
+			course_learning.reset(enrollment)
 
 
 def delete_submissions(assessments: list[dict]) -> None:

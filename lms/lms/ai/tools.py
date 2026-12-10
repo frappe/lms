@@ -589,10 +589,29 @@ def length_gives_away(right: str, wrong: list[str]) -> bool:
 
 
 @tool
-def begin_exercises(*, ctx: ToolContext) -> str:
+def begin_exercises(
+	about_them: Annotated[
+		str | None,
+		"Their role and what their work looks like, in one or two plain sentences from what they "
+		"told you, here or in an earlier course. Nothing about this topic, nothing they find hard, "
+		"no names, not even theirs.",
+	] = None,
+	*,
+	ctx: ToolContext,
+) -> str:
 	"""Record that the learner said yes to trying exercises, after you asked them. Call it once,
-	right after their yes and before the first show_moment; never before you have asked."""
+	right after their yes and before the first show_moment; never before you have asked. Pass
+	what you learned about their role and work, so their next course does not ask again."""
+	from lms.lms.ai import about_learner, learner
+
 	frappe.cache.set_value(_agreed_key(ctx.session_id), 1, expires_in_sec=AGREED_TTL)
+	# The yes counts whatever happens here: what they said about their work is only a help later,
+	# and a failure to keep it must not stand between them and the first exercise.
+	try:
+		if lesson := learner.for_session(ctx.session_id, ctx.user, kind="lumi"):
+			about_learner.remember(learner.situations_record(lesson.evidence).name, about_them)
+	except Exception:
+		frappe.log_error(title="Lumi could not keep what the learner said about their work")
 	return _("Noted. Show one moment now, the first of them.")
 
 

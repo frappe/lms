@@ -22,7 +22,12 @@ def open_tutor(title: str, member: str, brief: str):
 
 
 def tutor_brief(
-	course, member: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
+	course,
+	member: str,
+	key_ideas: list[dict],
+	practice: dict,
+	their_situations: list[str],
+	about_them: str | None = None,
 ) -> str:
 	"""What Lumi is told before a lesson of `course`: the learner, the key ideas and the material."""
 	passages = _idea_passages(course, key_ideas)
@@ -34,6 +39,8 @@ def tutor_brief(
 			"has_material": material.has_material(course.name),
 			"cite_sources": course_plan.cites_sources(course),
 			"their_situations": their_situations,
+			# From a course they took within the week: their role and work, never asked twice.
+			**({"what_they_told_you_about_their_work": about_them} if about_them else {}),
 			"key_ideas": [
 				{
 					"idea": idea["idea"],
