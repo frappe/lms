@@ -12,7 +12,6 @@
 		"send_calendar_invite_for_evaluations",
 		"column_break_zdel",
 		"disable_pwa",
-		"default_home",
 		"persona_captured",
 		"demo_data_present",
 		"column_break_bjis",
@@ -23,7 +22,6 @@
 		"column_break_dtns",
 		"send_notification_for_published_batches",
 		"section_break_szgq",
-		"show_day_view",
 		"column_break_2",
 		"show_dashboard",
 		"show_courses",
@@ -64,9 +62,6 @@
 		"notifications",
 		"section_break_qlss",
 		"sidebar_items",
-		"mentor_request_section",
-		"mentor_request_creation",
-		"mentor_request_status_update",
 		"payment_settings_tab",
 		"payment_section",
 		"payment_gateway",
@@ -105,24 +100,6 @@
 			"label": "LiveCode URL"
 		},
 		{
-			"fieldname": "mentor_request_creation",
-			"fieldtype": "Link",
-			"label": "Mentor Request Creation Template",
-			"options": "Email Template"
-		},
-		{
-			"fieldname": "mentor_request_status_update",
-			"fieldtype": "Link",
-			"label": "Mentor Request Status Update Template",
-			"options": "Email Template"
-		},
-		{
-			"fieldname": "mentor_request_section",
-			"fieldtype": "Section Break",
-			"hidden": 1,
-			"label": "Mentor Request"
-		},
-		{
 			"fieldname": "column_break_2",
 			"fieldtype": "Column Break",
 			"label": "Show Tab in Batch"
@@ -140,12 +117,6 @@
 			"fieldname": "user_category",
 			"fieldtype": "Check",
 			"label": "Identify User Category"
-		},
-		{
-			"default": "0",
-			"fieldname": "default_home",
-			"fieldtype": "Check",
-			"label": "Make LMS the default home"
 		},
 		{
 			"fieldname": "column_break_zdel",
@@ -256,12 +227,6 @@
 		{
 			"fieldname": "column_break_uwsp",
 			"fieldtype": "Column Break"
-		},
-		{
-			"default": "0",
-			"fieldname": "show_day_view",
-			"fieldtype": "Check",
-			"label": "Show day view in timetable"
 		},
 		{
 			"fieldname": "unsplash_access_key",
@@ -617,7 +582,7 @@
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-12-09 12:00:00.000000",
+	"modified": "2026-12-10 12:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",

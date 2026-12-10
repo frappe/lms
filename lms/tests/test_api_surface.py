@@ -98,7 +98,6 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule",
 	"lms.lms.doctype.course_lesson.course_lesson.serve_resource",
-	"lms.lms.batch_timetable.get_batch_timetable",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_certification_categories",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_certified_participants",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_count_of_certified_members",

@@ -1,7 +1,7 @@
 # Copyright (c) 2021, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -37,10 +37,6 @@ def get_by_keyword(keyword):
 
 def get_list():
 	return make_unsplash_request("/photos") or []
-
-
-def get_random(params=None):
-	return make_unsplash_request(f"/photos/random?{urlencode(params or {})}")
 
 
 def make_unsplash_request(path):

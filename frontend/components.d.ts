@@ -143,7 +143,6 @@ declare module 'vue' {
     InstallPrompt: typeof import('./src/components/InstallPrompt.vue')['default']
     InstructorHoverCard: typeof import('./src/components/InstructorHoverCard.vue')['default']
     InstructorsField: typeof import('./src/components/InlineEdit/InstructorsField.vue')['default']
-    InviteIcon: typeof import('./src/components/Icons/InviteIcon.vue')['default']
     JobApplicationModal: typeof import('./src/components/Modals/JobApplicationModal.vue')['default']
     JobCard: typeof import('./src/components/JobCard.vue')['default']
     KeyIdeas: typeof import('./src/components/AI/KeyIdeas.vue')['default']

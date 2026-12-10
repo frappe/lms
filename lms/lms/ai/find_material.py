@@ -93,11 +93,6 @@ def offer(goal_name: str, session: str, pages: list[dict]) -> None:
 	)
 
 
-def unreadable_reason(url: str) -> str:
-	"""Why a page can't be read, in a few words, or "" when it opens for everyone."""
-	return _reason(_problem(url))
-
-
 def _reason(code: str) -> str:
 	return {
 		"": "",

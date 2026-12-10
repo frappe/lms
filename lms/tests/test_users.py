@@ -2,11 +2,8 @@ from unittest.mock import patch
 
 import frappe
 import frappe.client
-from bs4 import BeautifulSoup
 from frappe.core.doctype.user.user import change_password
-from frappe.tests import IntegrationTestCase
 from frappe.utils import set_request
-from frappe.website.serve import get_response
 
 from lms.install import give_user_list_permission
 from lms.lms.profile import get_profile_details
@@ -92,27 +89,6 @@ class TestSignupReplies(BaseTestUtils):
 					self._sign_up(self.enabled)
 		finally:
 			del frappe.local.request
-
-
-PAYLOAD = '"><script>alert(1)</script>'
-
-
-class TestSignupInviteCodeEscape(IntegrationTestCase):
-	def setUp(self):
-		self.addCleanup(frappe.set_user, frappe.session.user)
-		frappe.set_user("Guest")
-
-	def render_signup_form(self, invite_code):
-		set_request(method="GET", path="/new-sign-up", query_string={"invite_code": invite_code})
-		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
-		frappe.local.form_dict = frappe._dict(invite_code=invite_code)
-		html = frappe.safe_decode(get_response().get_data())
-		return BeautifulSoup(html, "html.parser").find("form", id="new-sign-up")
-
-	def test_invite_code_cannot_break_out_of_the_input(self):
-		form = self.render_signup_form(PAYLOAD)
-		self.assertIsNone(form.find("script"))
-		self.assertEqual(form.find(id="invite_code")["value"], PAYLOAD)
 
 
 class TestUsername(BaseTestUtils):

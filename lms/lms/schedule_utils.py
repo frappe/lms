@@ -77,16 +77,6 @@ def assert_within_schedule(
 	)
 
 
-def assert_doc_within_schedule(doc, *, label: str | None = None) -> None:
-	"""Convenience wrapper for a quiz/assignment document or dict."""
-	assert_within_schedule(
-		doc.get("enable_scheduling") if hasattr(doc, "get") else getattr(doc, "enable_scheduling", 0),
-		doc.get("schedule_start") if hasattr(doc, "get") else getattr(doc, "schedule_start", None),
-		doc.get("schedule_end") if hasattr(doc, "get") else getattr(doc, "schedule_end", None),
-		label=label,
-	)
-
-
 def datetime_to_iso(value) -> str | None:
 	"""Convert a naive system-timezone Datetime to an offset-bearing ISO string.
 

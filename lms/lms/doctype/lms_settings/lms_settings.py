@@ -72,7 +72,6 @@ class LMSSettings(Document):
 		courses: DF.Check
 		custom_signup_content: DF.HTMLEditor | None
 		default_currency: DF.Link | None
-		default_home: DF.Check
 		demo_data_present: DF.Check
 		disable_pwa: DF.Check
 		disable_signup: DF.Check
@@ -88,8 +87,6 @@ class LMSSettings(Document):
 		jobs: DF.Check
 		lesson_dwell_time: DF.Int
 		livecode_url: DF.Data | None
-		mentor_request_creation: DF.Link | None
-		mentor_request_status_update: DF.Link | None
 		meta_description: DF.SmallText | None
 		meta_image: DF.AttachImage | None
 		meta_keywords: DF.SmallText | None
@@ -107,7 +104,6 @@ class LMSSettings(Document):
 		show_assessments: DF.Check
 		show_courses: DF.Check
 		show_dashboard: DF.Check
-		show_day_view: DF.Check
 		show_discussions: DF.Check
 		show_emails: DF.Check
 		show_live_class: DF.Check
