@@ -22,10 +22,10 @@ from lms.lms.access.course import (
 from lms.lms.course_details import build_course_details
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
 from lms.lms.files import validate_attachable_file, validate_image
-from lms.lms.lesson_completion import get_valid_question_count
-from lms.lms.lesson_content import get_editorjs_blocks
-from lms.lms.lessons import get_lesson_count
-from lms.lms.payment_callbacks import update_payment_record
+from lms.lms.lessons.content import get_editorjs_blocks
+from lms.lms.lessons.outline import get_lesson_count
+from lms.lms.lessons.results import get_valid_question_count
+from lms.lms.payments.callbacks import update_payment_record
 from lms.lms.people import GRADER, PeopleTable, can_grade
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member, get_email_addresses

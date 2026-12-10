@@ -85,7 +85,7 @@ class LMSQuizSubmission(Document):
 		passing_percentage = frappe.db.get_value("LMS Quiz", self.quiz, "passing_percentage")
 		if (self.percentage or 0) < (passing_percentage or 0):
 			return
-		from lms.lms.lesson_completion import complete_lessons_after_grading
+		from lms.lms.lessons.completion import complete_lessons_after_grading
 
 		complete_lessons_after_grading(self.member, "LMS Quiz", self.quiz)
 

@@ -41,7 +41,7 @@ import SCORMChapter from '@/pages/SCORMChapter.vue'
 const PLAYBACK_URL =
 	'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback'
 const SAVE_URL =
-	'lms.lms.lesson_completion.save_scorm_progress'
+	'lms.lms.lessons.completion.save_scorm_progress'
 const LAUNCH_FILE = '/scorm-play/0123/COURSE-1/CH-SCORM/index.html'
 
 const playback = () =>

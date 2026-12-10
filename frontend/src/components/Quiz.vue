@@ -2018,7 +2018,7 @@ const beginAttempt = () => {
 // sees, and unlike the client's own list it carries the camera stills as file URLs
 // rather than data: URIs.
 const storedViolationLog = createResource<StoredViolationRow[]>({
-	url: 'lms.lms.quiz_proctoring.get_quiz_violation_logs',
+	url: 'lms.lms.quizzes.violations.get_quiz_violation_logs',
 	method: 'GET',
 	makeParams() {
 		return { submission: quizSubmission.data?.submission }

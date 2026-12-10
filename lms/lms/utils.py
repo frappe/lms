@@ -16,7 +16,7 @@ from frappe.utils import (
 )
 from frappe.utils.caching import request_cache, site_cache
 
-from lms.lms.payment_callbacks import recheck_payment  # noqa: F401 - rechecks queued before the move
+from lms.lms.payments.callbacks import recheck_payment  # noqa: F401 - rechecks queued before the move
 from lms.lms.people import can_grade
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
@@ -513,10 +513,7 @@ def get_questions_by_name(names: list[str], *, explanations: bool = False) -> di
 	"""What a quiz shows of these LMS Questions: prompt, type and options, never which
 	option is correct. Explanations only when asked for. Private media goes through
 	serve_question_resource. Callers check access to the quiz first."""
-	from lms.lms.doctype.lms_question.lms_question import (
-		QUESTION_EXPLANATION_FIELDS,
-		QUESTION_OPTION_FIELDS,
-	)
+	from lms.lms.quizzes.question_media import QUESTION_EXPLANATION_FIELDS, QUESTION_OPTION_FIELDS
 
 	if not names:
 		return {}
@@ -536,10 +533,7 @@ def _rewrite_question_private_media(row: dict) -> dict:
 	Mirrors get_lesson's rewrite of lesson body media: the File rows stay private,
 	and every reader hits the access-gated endpoint instead of /private/files/.
 	"""
-	from lms.lms.doctype.lms_question.lms_question import (
-		QUESTION_EXPLANATION_FIELDS,
-		QUESTION_OPTION_FIELDS,
-	)
+	from lms.lms.quizzes.question_media import QUESTION_EXPLANATION_FIELDS, QUESTION_OPTION_FIELDS
 
 	for field in ("question", *QUESTION_OPTION_FIELDS, *QUESTION_EXPLANATION_FIELDS):
 		if row.get(field):

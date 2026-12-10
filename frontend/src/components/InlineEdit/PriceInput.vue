@@ -27,7 +27,7 @@
 		<Link
 			:modelValue="currency ?? ''"
 			doctype="Currency"
-			query="lms.lms.payments.search_currencies"
+			query="lms.lms.payments.gateways.search_currencies"
 			:filters="{ enabled: 1 }"
 			:placeholder="__('Currency')"
 			:aria-label="__('Currency')"

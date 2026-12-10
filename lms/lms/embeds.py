@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 import frappe
 from frappe.utils import cint, get_url
 
-from lms.lms.lesson_content import get_editorjs_blocks
+from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.md import find_macros
 
 TRACKED_VIDEO_SERVICES = frozenset({"youtube", "vimeo", "cloudflareStream", "bunnyStream"})

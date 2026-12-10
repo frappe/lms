@@ -4,13 +4,13 @@ import frappe
 import frappe.client
 from frappe.utils import add_days, nowdate
 
-from lms.lms.batch_announcements import get_announcements, send_batch_announcement
-from lms.lms.batch_details import get_batch_courses, get_batch_details
+from lms.lms.batches.announcements import get_announcements, send_batch_announcement
+from lms.lms.batches.details import get_batch_courses, get_batch_details
 from lms.lms.dashboard.batch import get_batch_students
 from lms.lms.doctype.lms_batch.lms_batch import delete_batch
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
-from lms.lms.payments import Checkout
+from lms.lms.payments.checkout import Checkout
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
 

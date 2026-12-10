@@ -4,7 +4,7 @@
 import frappe
 from frappe.model.document import Document
 
-from lms.lms.lessons import update_lesson_count
+from lms.lms.lessons.outline import update_lesson_count
 
 
 class LessonReference(Document):

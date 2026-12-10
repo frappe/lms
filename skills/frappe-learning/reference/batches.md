@@ -28,11 +28,11 @@ The call returns `added` and `errors`. A student who cannot be added, for exampl
 
 For a paid batch, pass `-F 'payment_details:={"amount": 500, "currency": "INR", "source": "<LMS Source>"}'` to record a received payment per student, or `-F 'linked_payments:={"<user>": "<LMS Payment>"}'` to attach existing received ones. This needs a Moderator or an instructor or evaluator tagged on the batch. `source` is optional (omit it, or send null or an empty string, to record the payment without one). Add an optional `address` object (`address_line1`, `city`, `country` required; `address_line2`, `state`, `pincode`, `phone` optional) to `payment_details` to create a Billing address per student. To vary one student, pass `-F 'member_payment_details:={"<user>": {"amount": 250, "currency": "INR", "source": "<LMS Source>", "billing_name": "...", "address": {...}}}'`. Every key is optional, the user must be in `members`, and a student's value beats the common one. A bad value for one student skips only that student.
 
-Read the batch with `method call lms.lms.batch_details.get_batch_details -F batch=<b>`. It returns the courses, instructors, `student_count` and, when the batch has a seat count, `seats_left`.
+Read the batch with `method call lms.lms.batches.details.get_batch_details -F batch=<b>`. It returns the courses, instructors, `student_count` and, when the batch has a seat count, `seats_left`.
 
 List the students and their progress with `method call lms.lms.dashboard.batch.get_batch_students -F batch=<b>`. Read one student with `get_batch_student_detail -F batch=<b> -F enrollment=<LMS Batch Enrollment>`. Read the batch as a whole with `get_batch_dashboard_stats -F batch=<b>`.
 
-Email all students with `method call lms.lms.batch_announcements.send_batch_announcement` and the arguments `batch`, `subject`, `content` (HTML) and `reply_to`. The students get it as BCC.
+Email all students with `method call lms.lms.batches.announcements.send_batch_announcement` and the arguments `batch`, `subject`, `content` (HTML) and `reply_to`. The students get it as BCC.
 
 ## Live classes
 

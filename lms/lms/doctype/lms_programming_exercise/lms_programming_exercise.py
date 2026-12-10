@@ -8,7 +8,7 @@ from frappe.model.document import Document
 from lms.lms.access.assessment import assessment_has_permission, assessment_query_conditions
 from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
-from lms.lms.lesson_assessments import RenamableAssessment
+from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.utils import generate_slug
 
 

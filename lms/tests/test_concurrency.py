@@ -5,8 +5,8 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
-from lms.lms.lesson_completion import save_progress
-from lms.lms.payment_callbacks import enroll_in_course
+from lms.lms.lessons.completion import save_progress
+from lms.lms.payments.enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils
 
 THREAD_TIMEOUT = 60

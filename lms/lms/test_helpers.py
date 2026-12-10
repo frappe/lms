@@ -8,11 +8,11 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 from frappe.utils.html_utils import sanitize_html
 
-from lms.lms.course_archive import get_assessment_map
+from lms.lms.course_transfer.archive import get_assessment_map
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
-from lms.lms.lesson_assessments import ASSESSMENT_BLOCK_KEYS
+from lms.lms.lessons.assessments import ASSESSMENT_BLOCK_KEYS
 from lms.lms.roles import Member, Role
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
@@ -155,7 +155,7 @@ class BaseTestUtils(IntegrationTestCase):
 	@classmethod
 	def _course_with_lessons(cls, instructor: str, lessons: int = 1, **values) -> frappe._dict:
 		"""A published course with one chapter of `lessons` lessons, filed in its outline."""
-		from lms.lms.outline import add_lesson
+		from lms.lms.lessons.editing import add_lesson
 
 		course = cls._create_course(f"Course {frappe.generate_hash(length=8)}", instructor).name
 		if values:

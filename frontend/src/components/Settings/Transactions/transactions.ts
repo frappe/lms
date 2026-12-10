@@ -60,7 +60,7 @@ export const REQUIRED_FIELDS = [
 	'address',
 ]
 
-export const FIELD_META_METHOD = 'lms.lms.payments.get_payment_field_meta'
+export const FIELD_META_METHOD = 'lms.lms.payments.gateways.get_payment_field_meta'
 
 /**
  * The fields on LMS Payment the record page reads rather than offers.

@@ -12,8 +12,8 @@ from werkzeug.wrappers import Request
 
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline, get_scorm_playback
 from lms.lms.doctype.lms_enrollment import lms_enrollment
-from lms.lms.lesson_completion import save_scorm_progress
-from lms.lms.outline import upsert_chapter
+from lms.lms.lessons.completion import save_scorm_progress
+from lms.lms.lessons.editing import upsert_chapter
 from lms.lms.scorm import package, storage
 from lms.lms.scorm.serve import get_play_url, inject_bridge
 from lms.lms.scorm.tracking import is_complete

@@ -141,7 +141,7 @@ const layout = [
 
 // The students are BCC'd on the server; this form never holds their addresses.
 const announcementResource = createResource({
-	url: 'lms.lms.batch_announcements.send_batch_announcement',
+	url: 'lms.lms.batches.announcements.send_batch_announcement',
 	makeParams() {
 		return {
 			batch: props.batchName,

@@ -157,7 +157,7 @@ class LMSAssignmentSubmission(Document):
 	def complete_lessons_on_pass(self):
 		if self.status != "Pass" or not self.has_value_changed("status"):
 			return
-		from lms.lms.lesson_completion import complete_lessons_after_grading
+		from lms.lms.lessons.completion import complete_lessons_after_grading
 
 		complete_lessons_after_grading(self.member, "LMS Assignment", self.assignment)
 

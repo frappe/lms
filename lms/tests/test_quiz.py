@@ -14,8 +14,9 @@ from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import (
 	MaximumAttemptsExceededError,
 	grade_quiz_submission,
 )
-from lms.lms.quiz_proctoring import get_quiz_violation_logs
-from lms.lms.quiz_questions import get_question_bank
+from lms.lms.quizzes.grading import check_input_answers
+from lms.lms.quizzes.questions import get_question_bank
+from lms.lms.quizzes.violations import get_quiz_violation_logs
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
@@ -194,6 +195,16 @@ class TestQuizAttempt(QuizTestCase):
 		self.assertIn("<b>mine</b>", stored)
 		for tag in ("<form", "<input", "<script"):
 			self.assertNotIn(tag, stored)
+
+
+class TestTypedAnswers(BaseTestUtils):
+	def test_a_typed_answer_counts_when_it_is_close_enough(self):
+		question = frappe.get_doc(
+			doctype="LMS Question", question="Capital of France?", type="User Input", possibility_1="Paris"
+		).insert()
+		for answer, correct in (("paris", 1), ("London", 0)):
+			with self.subTest(answer=answer):
+				self.assertEqual(check_input_answers(question.name, answer), correct)
 
 
 class TestOpenEndedGrading(QuizTestCase):

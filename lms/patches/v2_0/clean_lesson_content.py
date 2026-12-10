@@ -1,6 +1,6 @@
 import frappe
 
-from lms.lms.lesson_content import dump_editorjs, escape_markup, load_editorjs, sanitize_json
+from lms.lms.lessons.content import dump_editorjs, escape_markup, load_editorjs, sanitize_json
 
 # Lesson content is cleaned on save, including text that is not EditorJS JSON and
 # JSON keys. Rows saved before that keep their markup until the next save, so they

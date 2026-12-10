@@ -355,7 +355,7 @@ function markDraftDirty(fromTitle) {
 }
 
 const createLessonResource = createResource({
-	url: 'lms.lms.outline.create_lesson',
+	url: 'lms.lms.lessons.editing.create_lesson',
 	makeParams: (values) => values,
 })
 
@@ -426,7 +426,7 @@ const lesson = reactive({
 const lessonHasVideo = computed(() => hasVideoContent(lesson))
 
 const lessonDetails = createResource({
-	url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details',
+	url: 'lms.lms.lessons.page.get_lesson_creation_details',
 	method: 'GET',
 	params: {
 		course: props.courseName,
@@ -758,7 +758,7 @@ const editCurrentLesson = (isRetry = false) => {
 
 const resolveLessonName = () =>
 	frappeRequest({
-		url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details',
+		url: 'lms.lms.lessons.page.get_lesson_creation_details',
 		method: 'GET',
 		params: {
 			course: props.courseName,

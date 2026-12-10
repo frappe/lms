@@ -108,7 +108,7 @@ const props = defineProps({
 })
 
 const assessments = createResource({
-	url: 'lms.lms.batch_assessments.get_assessments',
+	url: 'lms.lms.batches.assessments.get_assessments',
 	method: 'GET',
 	params: {
 		batch: props.batch,
@@ -129,7 +129,7 @@ const openAssessmentForm = () => {
 // Batch rows: removing one needs write on the batch, as adding it does. One at
 // a time, since each removal saves the same batch.
 const deleteAssessments = createResource({
-	url: 'lms.lms.batch_assessments.remove_batch_assessments',
+	url: 'lms.lms.batches.assessments.remove_batch_assessments',
 	makeParams(values) {
 		return {
 			batch: props.batch,

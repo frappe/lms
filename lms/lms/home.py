@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import add_days, cint, date_diff, flt, formatdate, getdate, nowdate, pretty_date
 
 from lms.lms.access.batch import can_author_batch
-from lms.lms.batch_details import build_batch_details
+from lms.lms.batches.details import build_batch_details
 from lms.lms.course_details import build_course_details
 from lms.lms.roles import Member
 from lms.lms.telemetry import demo_batch, demo_course
@@ -221,7 +221,7 @@ def _popular_courses(limit: int = 3) -> list[dict]:
 
 def _upcoming_batches(limit: int = 3) -> list[dict]:
 	"""Published batches that have not started, in the same shape the batch list cards use."""
-	from lms.lms.batch_details import BATCH_CARD_FIELDS, get_batch_card_details
+	from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details
 
 	rows = frappe.get_all(
 		"LMS Batch",
@@ -330,7 +330,7 @@ def _course_items(names: set[str]) -> list[dict]:
 
 
 def _batch_items(names: set[str]) -> list[dict]:
-	from lms.lms.batch_details import BATCH_CARD_FIELDS, get_batch_card_details
+	from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details
 
 	if not names:
 		return []

@@ -185,7 +185,7 @@ class LMSEnrollment(Document):
 	def complete_lesson(self, lesson: str) -> float:
 		"""Complete `lesson` once its quizzes, assignments, exercises and enforced video are
 		done. Returns the course progress. Acts for the session user, who is the member."""
-		from lms.lms.lesson_completion import can_complete_lesson
+		from lms.lms.lessons.completion import can_complete_lesson
 
 		self.check_lesson_open(lesson)
 		has_progress = frappe.db.exists("LMS Course Progress", {"lesson": lesson, "member": self.member})
@@ -224,8 +224,8 @@ class LMSEnrollment(Document):
 	def update_progress(self, lesson: str, completed: bool) -> float:
 		"""Recount the progress and point current_lesson at the next lesson once this one is
 		completed, otherwise at this one."""
-		from lms.lms.lesson_completion import get_next_lesson
-		from lms.lms.lessons import get_course_progress
+		from lms.lms.lessons.completion import get_next_lesson
+		from lms.lms.lessons.progress import get_course_progress
 		from lms.lms.utils import is_demo_course
 
 		next_lesson = get_next_lesson(self.course, lesson) if completed else None

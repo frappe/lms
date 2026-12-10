@@ -7,7 +7,7 @@ every lesson that has not been re-saved since the table shipped has none.
 import frappe
 from frappe import _
 
-from lms.lms.lesson_assessments import lesson_assessment_rows
+from lms.lms.lessons.assessments import lesson_assessment_rows
 
 # No date cutoff is possible: the placement table is new, so there is no release before
 # which a lesson is out of scope, and a cutoff would leave older lessons silently

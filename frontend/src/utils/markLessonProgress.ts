@@ -44,7 +44,7 @@ export function markLessonProgress(): void {
 	if (lessonIndex.length != 2) return
 	const course = pathname[3]
 	const [chapterNumber, lessonNumber] = lessonIndex
-	call('lms.lms.lesson_completion.mark_lesson_progress', {
+	call('lms.lms.lessons.completion.mark_lesson_progress', {
 		course,
 		chapter_number: chapterNumber,
 		lesson_number: lessonNumber,

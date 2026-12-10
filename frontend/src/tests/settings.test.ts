@@ -99,7 +99,7 @@ describe('the settings tree', () => {
 		for (const field of currencyLinks)
 			expect(field).toHaveProperty(
 				'query',
-				'lms.lms.payments.search_currencies'
+				'lms.lms.payments.gateways.search_currencies'
 			)
 	})
 })

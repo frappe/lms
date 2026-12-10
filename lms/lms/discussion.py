@@ -24,7 +24,7 @@ from lms.lms.access.batch import authored_batch_condition, can_author_batch, tau
 from lms.lms.access.course import can_author_course, render_condition
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
-from lms.lms.lessons import get_lesson_index, get_lesson_url
+from lms.lms.lessons.outline import get_lesson_index, get_lesson_url
 from lms.lms.roles import STAFF_ROLES, Member
 from lms.lms.utils import get_lms_route
 

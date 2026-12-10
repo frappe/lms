@@ -124,7 +124,7 @@ class TestPermissionMatrix(PermissionMatrixCase):
 	def test_learners_reach_course_content_through_lms_endpoints(self):
 		from lms.lms.catalog import get_courses
 		from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
-		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+		from lms.lms.lessons.page import get_lesson
 
 		self.addCleanup(self._set_guest_access, 1)
 		search = {"title": self.hash}
@@ -160,7 +160,7 @@ class TestPermissionMatrix(PermissionMatrixCase):
 
 	def test_instructor_fields_reach_only_staff(self):
 		"""instructor_content and instructor_notes are permlevel 1, which no learner role reads."""
-		from lms.lms.doctype.course_lesson.course_lesson import get_lesson
+		from lms.lms.lessons.page import get_lesson
 
 		fields = ("instructor_content", "instructor_notes")
 		for actor in ("instructor", "moderator"):

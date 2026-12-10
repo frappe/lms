@@ -198,7 +198,7 @@ const uploadFile = (e: Event) => {
 }
 
 const courseImport = createResource({
-	url: 'lms.lms.course_import_export.import_course_from_zip',
+	url: 'lms.lms.course_transfer.importer.import_course_from_zip',
 })
 
 const importZip = () => {

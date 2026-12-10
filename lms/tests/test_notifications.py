@@ -6,7 +6,7 @@ from frappe.cache_manager import clear_defaults_cache
 from frappe.tests import change_settings
 from frappe.utils import add_days, now_datetime, nowdate
 
-from lms.lms.batch_notifications import send_batch_start_reminder
+from lms.lms.batches.notifications import send_batch_start_reminder
 from lms.lms.day1_email import SENT_KEY, Day1Email, first_admin, send_day1_email
 from lms.lms.doctype.lms_batch_enrollment import lms_batch_enrollment
 from lms.lms.doctype.lms_course.lms_course import send_notification_for_published_course
@@ -226,7 +226,7 @@ class TestReminders(BaseTestUtils):
 	def test_a_batch_start_reminder_reaches_each_learner_once(self):
 		batch = self.batch()
 		self._create_batch_enrollment(self.learner, batch)
-		with patch("lms.lms.batch_notifications.send_mail") as send_mail:
+		with patch("lms.lms.batches.notifications.send_mail") as send_mail:
 			send_batch_start_reminder()
 			send_batch_start_reminder()
 		self.assertEqual([call.args[1].member for call in send_mail.call_args_list].count(self.learner), 1)

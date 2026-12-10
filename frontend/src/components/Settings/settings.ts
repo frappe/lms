@@ -372,7 +372,7 @@ export const settingsTree: SettingsGroup[] = [
 									name: 'default_currency',
 									type: 'link',
 									doctype: 'Currency',
-									query: 'lms.lms.payments.search_currencies',
+									query: 'lms.lms.payments.gateways.search_currencies',
 									description: __('New courses and batches are priced in it.'),
 									// Shown, never written by being shown: the server reads a
 									// blank one as USD too (get_primary_currency).

@@ -123,7 +123,7 @@ function enrollStudents() {
 }
 
 const communications = createResource({
-	url: 'lms.lms.batch_announcements.get_announcements',
+	url: 'lms.lms.batches.announcements.get_announcements',
 	method: 'GET',
 	makeParams(value) {
 		return {

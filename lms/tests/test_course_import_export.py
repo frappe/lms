@@ -6,15 +6,11 @@ import zipfile
 
 import frappe
 
-from lms.lms import course_archive
-from lms.lms.course_archive import asset_member_path, is_safe_zip_member
-from lms.lms.course_export import export_course_as_zip
-from lms.lms.course_import_export import (
-	AmbiguousPersonError,
-	get_local_user,
-	import_course_from_zip,
-	import_course_zip,
-)
+from lms.lms.course_transfer import archive as course_archive
+from lms.lms.course_transfer.archive import asset_member_path, is_safe_zip_member
+from lms.lms.course_transfer.exporter import export_course_as_zip
+from lms.lms.course_transfer.import_people import AmbiguousPersonError, get_local_user
+from lms.lms.course_transfer.importer import import_course_from_zip, import_course_zip
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils, delete_error_logs_on_cleanup
 

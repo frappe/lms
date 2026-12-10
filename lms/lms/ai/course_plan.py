@@ -348,7 +348,7 @@ def clear_outline(course: str) -> None:
 
 def drafted_quizzes(course: str) -> list[str]:
 	"""Quizzes placed in this course's lessons that were drafted for it and that nobody has taken."""
-	from lms.lms.lesson_content import get_editorjs_blocks
+	from lms.lms.lessons.content import get_editorjs_blocks
 
 	names = []
 	for content in frappe.get_all("Course Lesson", filters={"course": course}, pluck="content"):

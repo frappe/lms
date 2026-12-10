@@ -197,7 +197,7 @@ def slot_has_started(date, start_time) -> bool:
 	starting exactly now still counts. A picker that offers what the validator
 	rejects is what put "You cannot schedule evaluations for past slots." in
 	front of a learner who picked the first slot shown. Named apart from
-	lms.lms.batch_details.has_started_today, which asks the same question of a batch.
+	lms.lms.batches.details.has_started_today, which asks the same question of a batch.
 	"""
 	return getdate(date) == getdate() and get_time(start_time) < get_time(nowtime())
 

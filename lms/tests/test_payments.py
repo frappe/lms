@@ -4,10 +4,11 @@ import frappe
 import frappe.client
 from frappe.utils import set_request
 
-from lms.lms import payments as payments_module
+from lms.lms.payments import checkout as payments_module
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
-from lms.lms.payment_callbacks import update_payment_record
-from lms.lms.payments import Checkout, apply_coupon
+from lms.lms.payments.callbacks import update_payment_record
+from lms.lms.payments.checkout import Checkout
+from lms.lms.payments.coupons import apply_coupon
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
 from lms.tests.fixtures.gateway import record_gateway_request
@@ -109,7 +110,7 @@ class TestCheckout(PaymentTestCase):
 	def buy(self, country="India", located_in=None):
 		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
 		frappe.set_user(self.buyer)
-		with patch("lms.lms.payments.get_country_code", return_value=located_in):
+		with patch("lms.lms.payments.coupons.get_country_code", return_value=located_in):
 			checkout("course", self.course, {**BILLING, "country": country})
 		frappe.set_user("Administrator")
 		return frappe.get_last_doc("LMS Payment", filters={"member": self.buyer})
@@ -201,7 +202,7 @@ class TestPaymentCallback(PaymentTestCase):
 		with patch("time.sleep"), patch("frappe.enqueue") as enqueue:
 			self.callback(payment)
 		self.assertEqual(self.paid(payment), 0)
-		self.assertEqual(enqueue.call_args.args, ("lms.lms.payment_callbacks.recheck_payment",))
+		self.assertEqual(enqueue.call_args.args, ("lms.lms.payments.callbacks.recheck_payment",))
 
 	def test_without_a_gateway_lookup_only_the_payments_own_member_completes_it(self):
 		payment = self.payment(member=self.other)

@@ -23,7 +23,7 @@ import frappe
 import requests
 from frappe.utils import add_days, now_datetime
 
-from lms.lms.lesson_content import get_editorjs_blocks
+from lms.lms.lessons.content import get_editorjs_blocks
 
 TRANSCRIPT_DOCTYPE = "LMS Video Transcript"
 # A video that could not be read is tried again after a week: captions get added, services

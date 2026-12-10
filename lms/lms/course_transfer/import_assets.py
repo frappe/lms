@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html
 
-from lms.lms.course_archive import (
+from lms.lms.course_transfer.archive import (
 	ALLOWED_ASSET_EXTENSIONS,
 	ASSET_MEMBER_ROOTS,
 	MAX_IMPORTED_ASSET_BYTES,
@@ -17,7 +17,7 @@ from lms.lms.course_archive import (
 	read_json_from_zip,
 	read_zip_member,
 )
-from lms.lms.lesson_content import get_editorjs_blocks
+from lms.lms.lessons.content import get_editorjs_blocks
 
 
 def asset_file_url(asset_name, is_private):

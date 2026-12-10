@@ -10,8 +10,8 @@ from frappe import _
 from frappe.utils import cint, strip_html_tags
 
 from lms.lms.ai import material, transcripts
-from lms.lms.lesson_content import get_editorjs_blocks
-from lms.lms.lessons import get_lesson_index, get_lesson_url, get_lessons
+from lms.lms.lessons.content import get_editorjs_blocks
+from lms.lms.lessons.outline import get_lesson_index, get_lesson_url, get_lessons
 
 LESSON_TITLE = "{course} · {lesson}"
 SOURCE_TABLE = "LMS Course Source"

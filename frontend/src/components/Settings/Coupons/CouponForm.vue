@@ -49,7 +49,7 @@
 					v-if="doc.discount_type === 'Fixed Amount'"
 					v-model="doc.currency"
 					doctype="Currency"
-					query="lms.lms.payments.search_currencies"
+					query="lms.lms.payments.gateways.search_currencies"
 					:label="__('Currency')"
 					:description="__('Leave blank to use the regular price currency')"
 				/>

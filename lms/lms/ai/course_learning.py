@@ -431,7 +431,7 @@ def _announce_graded(evidence) -> None:
 
 def _lesson_finished(evidence) -> None:
 	"""Mark the lesson complete for its learner, as if they had pressed Next, then recount."""
-	from lms.lms.lesson_completion import save_progress
+	from lms.lms.lessons.completion import save_progress
 
 	learner_user = evidence.member
 	current = frappe.session.user
@@ -607,7 +607,7 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	if quiz := learner.Outline(enrollment.course).quiz(lesson):
 		frappe.db.delete("LMS Quiz Submission", {"quiz": quiz, "member": enrollment.member})
 	openings.forget(enrollment.name)
-	from lms.lms.lessons import get_course_progress
+	from lms.lms.lessons.progress import get_course_progress
 
 	progress = get_course_progress(enrollment.course, enrollment.member)
 	# Cleared first, so the recount decides afresh whether they still pass.
@@ -714,7 +714,7 @@ def _complete_finish(course: str, member: str) -> None:
 		return
 	if frappe.db.exists("LMS Course Progress", {"lesson": finish, "member": member, "status": "Complete"}):
 		return
-	from lms.lms.lesson_completion import save_progress
+	from lms.lms.lessons.completion import save_progress
 
 	current = frappe.session.user
 	if current != member:

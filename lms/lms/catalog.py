@@ -5,7 +5,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, fmt_money, getdate, nowtime
 
-from lms.lms.batch_details import BATCH_CARD_FIELDS, get_batch_card_details
+from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details
 from lms.lms.course_details import get_course_fields
 from lms.lms.pricing import get_price
 from lms.lms.roles import Member

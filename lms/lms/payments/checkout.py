@@ -1,33 +1,36 @@
+"""Checkout: what an order costs, and starting its payment."""
+
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Literal, TypedDict
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, fmt_money, get_email_address, getdate
+from frappe.utils import cint, flt, fmt_money, get_email_address
 
 from lms.lms import telemetry
 from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_author_course
-from lms.lms.branding import get_file_info
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
-from lms.lms.payment_callbacks import complete_enrollment
+from lms.lms.payments.coupons import apply_coupon, get_gst
+from lms.lms.payments.enrollment import complete_enrollment
 from lms.lms.pricing import get_price
-from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES
 from lms.lms.student_view import batch_learners
-from lms.lms.utils import (
-	get_billing_country,
-	get_country_code,
-	get_field_meta,
-	get_lms_route,
-)
+from lms.lms.utils import get_billing_country, get_lms_route
 
 GATEWAY_NOT_CONFIGURED_TITLE = "Payment Gateway Not Configured"
-GST_RATE = 0.18
+
+
 Kind = Literal["course", "batch", "certificate"]
+
+
 KINDS = ("course", "batch", "certificate")
+
+
 # The only Address fields a buyer sets; the rest (links, flags, owner fields) stay server-owned.
 ADDRESS_FIELDS = ("address_line1", "address_line2", "city", "state", "country", "pincode", "phone")
+
+
 COURSE_FIELDS = [
 	"name",
 	"title",
@@ -38,6 +41,8 @@ COURSE_FIELDS = [
 	"currency",
 	"enable_country_prices",
 ]
+
+
 BATCH_FIELDS = ["name", "title", "published", "paid_batch", "amount", "currency", "enable_country_prices"]
 
 
@@ -279,63 +284,6 @@ def validate_payment_gateway(payment_gateway: str | None) -> None:
 		)
 
 
-def get_gst(amount: float, currency: str, country: str | None) -> float:
-	"""18% on an INR price billed to India, or bought from India: the country is typed by the buyer."""
-	if currency != "INR" or not frappe.db.get_single_value("LMS Settings", "apply_gst"):
-		return 0
-	if country == "India" or get_country_code() == "India":
-		return flt(amount) * GST_RATE
-	return 0
-
-
-def apply_coupon(
-	doctype: str, docname: str, code: str, base_amount: float, currency: str, regular_currency: str
-) -> tuple[float, float, str]:
-	"""The discount, the price after it, and the coupon's name. Every refusal reads the
-	same, so the answer does not tell which codes exist."""
-	coupon = frappe.db.get_value(
-		"LMS Coupon",
-		{"code": code.strip().upper(), "enabled": 1},
-		[
-			"name",
-			"expires_on",
-			"usage_limit",
-			"redemption_count",
-			"discount_type",
-			"percentage_discount",
-			"fixed_amount_discount",
-			"currency",
-		],
-		as_dict=True,
-	)
-	if not coupon or not is_coupon_usable(coupon, doctype, docname, currency, regular_currency):
-		frappe.throw(_("This coupon code is not valid for this purchase."))
-
-	discount = calculate_discount_amount(base_amount, coupon)
-	return discount, max(flt(base_amount) - discount, 0), coupon.name
-
-
-def is_coupon_usable(coupon: dict, doctype: str, docname: str, currency: str, regular_currency: str) -> bool:
-	if coupon.expires_on and getdate(coupon.expires_on) < getdate():
-		return False
-	if coupon.usage_limit and cint(coupon.redemption_count) >= cint(coupon.usage_limit):
-		return False
-	# A fixed amount is in its own currency, or the regular price's, so it cannot come off another one.
-	if coupon.discount_type == "Fixed Amount" and (coupon.currency or regular_currency) != currency:
-		return False
-	item = {"parent": coupon.name, "reference_doctype": doctype, "reference_name": docname}
-	return bool(frappe.db.exists("LMS Coupon Item", item))
-
-
-def calculate_discount_amount(base_amount: float, coupon: dict) -> float:
-	discount = 0
-	if coupon.discount_type == "Percentage":
-		discount = flt(base_amount) * flt(coupon.percentage_discount) / 100
-	elif coupon.discount_type == "Fixed Amount":
-		discount = coupon.fixed_amount_discount
-	return max(min(flt(discount), flt(base_amount)), 0)
-
-
 def clean_address(address: dict) -> frappe._dict:
 	"""The buyer's billing fields, as strings, and nothing else."""
 	if not isinstance(address, dict):
@@ -376,142 +324,3 @@ def save_address(address: frappe._dict) -> str:
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own billing address, limited to ADDRESS_FIELDS
 	address_doc.save(ignore_permissions=True)
 	return address_doc.name
-
-
-@frappe.whitelist(methods=["GET"])
-def get_payment_field_meta() -> dict:
-	"""Labels and options of the LMS Payment fields the Transactions page shows, for Moderators."""
-	frappe.only_for(MODERATOR_ROLES)
-	return get_field_meta(
-		"LMS Payment",
-		[
-			"member",
-			"billing_name",
-			"source",
-			"payment_for_document_type",
-			"payment_for_document",
-			"currency",
-			"amount",
-			"amount_with_gst",
-			"original_amount",
-			"discount_amount",
-			"coupon",
-			"coupon_code",
-			"address",
-			"gstin",
-			"pan",
-			"payment_id",
-			"order_id",
-			"member_consent",
-		],
-	)
-
-
-@frappe.whitelist(methods=["GET", "POST"])
-def search_currencies(
-	doctype: str,
-	txt: str,
-	searchfield: str | None = None,
-	start: int = 0,
-	page_len: int = 10,
-	filters: dict | str | None = None,
-) -> list:
-	"""search_link `query` for the pricing pickers: LMS roles cannot read Currency."""
-	frappe.only_for(STAFF_ROLES)
-	if not isinstance(txt, str):
-		frappe.throw(_("Search text must be text."))
-
-	return frappe.get_all(
-		"Currency",
-		filters={"enabled": 1, "name": ["like", f"%{txt}%"]},
-		fields=["name"],
-		order_by="name",
-		limit_start=cint(start),
-		limit_page_length=min(cint(page_len) or 10, 50),
-		as_list=True,
-	)
-
-
-@frappe.whitelist(methods=["GET"])
-def get_payment_gateway_details(payment_gateway: str) -> dict:
-	"""A payment gateway's settings document and its fields, for Moderators."""
-	frappe.only_for(MODERATOR_ROLES)
-	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
-
-	if gateway.gateway_controller is None:
-		try:
-			data = frappe.get_doc(f"{payment_gateway} Settings").as_dict()
-			meta = frappe.get_meta(f"{payment_gateway} Settings").fields
-			doctype = f"{payment_gateway} Settings"
-			docname = f"{payment_gateway} Settings"
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
-	else:
-		try:
-			data = frappe.get_doc(gateway.gateway_settings, gateway.gateway_controller).as_dict()
-			meta = frappe.get_meta(gateway.gateway_settings).fields
-			doctype = gateway.gateway_settings
-			docname = gateway.gateway_controller
-		except Exception:
-			frappe.throw(_("{0} Settings not found").format(payment_gateway))
-
-	gateway_fields = get_transformed_fields(meta, data)
-
-	return {
-		"fields": gateway_fields,
-		"data": data,
-		"doctype": doctype,
-		"docname": docname,
-	}
-
-
-def get_transformed_fields(meta: list, data: dict = None):
-	transformed_fields = []
-	for row in meta:
-		if row.fieldtype not in ["Column Break", "Section Break"]:
-			if row.fieldtype in ["Attach", "Attach Image"]:
-				fieldtype = "Upload"
-				if data and data.get(row.fieldname):
-					data[row.fieldname] = get_file_info(data.get(row.fieldname))
-			elif row.fieldtype == "Check":
-				fieldtype = "checkbox"
-			else:
-				fieldtype = row.fieldtype
-
-			field = {
-				"label": row.label,
-				"name": row.fieldname,
-				"type": fieldtype,
-			}
-
-			if row.reqd:
-				field["reqd"] = 1
-
-			if row.options:
-				field["options"] = row.options
-
-			if row.default:
-				field["default"] = row.default
-
-			if row.description:
-				field["description"] = row.description
-
-			transformed_fields.append(field)
-
-	return transformed_fields
-
-
-@frappe.whitelist(methods=["GET"])
-def get_new_gateway_fields(doctype: str) -> list[dict]:
-	"""The fields of a `<Provider> Settings` doctype, for a Moderator adding that gateway."""
-	frappe.only_for(MODERATOR_ROLES)
-	if not doctype.endswith(" Settings"):
-		frappe.throw(_("Only a payment provider's settings can be set up here."), frappe.PermissionError)
-	try:
-		meta = frappe.get_meta(doctype).fields
-	except Exception:
-		frappe.throw(_("{0} not found").format(doctype))
-
-	transformed_fields = get_transformed_fields(meta)
-
-	return transformed_fields

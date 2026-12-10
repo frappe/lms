@@ -91,7 +91,7 @@ def _content(lesson: str) -> str | None:
 
 
 def _find_block(content: str | None, kind: str | None = None) -> tuple[str | None, dict]:
-	from lms.lms.lesson_content import get_editorjs_blocks
+	from lms.lms.lessons.content import get_editorjs_blocks
 
 	for block in get_editorjs_blocks(content):
 		if block.get("type") == kind or (not kind and block.get("type") in AI_KINDS):

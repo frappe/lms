@@ -217,7 +217,7 @@ def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 def check_answer(quiz: str, question: str, answers: list[str | None]) -> AnswerCheck:
 	"""Check an answer in the caller's attempt at a quiz that shows answers, and record it:
 	the first checked answer is the one that counts. The quiz's staff check without an attempt."""
-	from lms.lms.doctype.lms_quiz.lms_quiz import check_choice_answers, check_input_answers
+	from lms.lms.quizzes.grading import check_choice_answers, check_input_answers
 	from lms.lms.utils import get_questions_by_name
 
 	if not can_access_quiz(quiz):

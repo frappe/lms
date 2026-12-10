@@ -39,7 +39,7 @@ def remove_lesson(lesson: str) -> None:
 	"""Take a lesson out of the plan, with the quiz drafted for it when nobody has taken it, and its
 	minutes off the course's estimate. Finish stays: every course ends with it."""
 	from lms.lms.ai.course_plan import _delete_quiz
-	from lms.lms.outline import delete_lesson
+	from lms.lms.lessons.editing import delete_lesson
 
 	course, chapter = frappe.db.get_value("Course Lesson", lesson, ["course", "chapter"])
 	outline = learner.Outline(course)

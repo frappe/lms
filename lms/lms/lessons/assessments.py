@@ -15,8 +15,8 @@ import frappe
 from frappe import _
 from frappe.query_builder.functions import Locate
 
-from lms.lms.course_archive import get_assessment_map
-from lms.lms.lesson_content import get_editorjs_blocks
+from lms.lms.course_transfer.archive import get_assessment_map
+from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.md import MACRO_RE, find_macros
 
 # Block type -> the key inside `data` holding the assessment name. The two differ: a

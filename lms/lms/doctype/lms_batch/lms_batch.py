@@ -22,8 +22,8 @@ from lms.lms.access.batch import (
 	can_use_conferencing_account,
 )
 from lms.lms.access.course import courses_authored_by
-from lms.lms.batch_notifications import send_notification_for_published_batch
-from lms.lms.payment_callbacks import update_payment_record
+from lms.lms.batches.notifications import send_notification_for_published_batch
+from lms.lms.payments.callbacks import update_payment_record
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member

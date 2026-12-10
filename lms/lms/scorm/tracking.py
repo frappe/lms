@@ -32,7 +32,7 @@ DONE = {"passed", "completed"}
 def save_progress(enrollment: Document, lesson: str, values: dict) -> float:
 	"""Store what the package reported for `enrollment`'s member and complete the lesson when
 	the stored state says so. Returns the course progress."""
-	from lms.lms.lesson_completion import can_complete_lesson, is_scorm_lesson
+	from lms.lms.lessons.completion import can_complete_lesson, is_scorm_lesson
 
 	if not is_scorm_lesson(lesson):
 		frappe.throw(_("This lesson is not a SCORM package."))

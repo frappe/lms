@@ -290,7 +290,7 @@ class TestZoomRequestTimeouts(UnitTestCase):
 				self.assertEqual(request.call_args.kwargs["timeout"], REQUEST_TIMEOUT_SECONDS)
 
 
-QUERY = "lms.lms.payments.search_currencies"
+QUERY = "lms.lms.payments.gateways.search_currencies"
 
 
 def search_currencies(*args):

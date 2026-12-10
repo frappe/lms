@@ -117,7 +117,7 @@ const typeFilter = ref(props.initialType || '')
 const selected = reactive(new Set())
 
 const bank = createResource({
-	url: 'lms.lms.quiz_questions.get_question_bank',
+	url: 'lms.lms.quizzes.questions.get_question_bank',
 	makeParams: () => ({
 		quiz: props.quizName,
 		search: search.value,

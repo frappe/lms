@@ -3,8 +3,8 @@
 import frappe
 from frappe.utils import fmt_money
 
-from lms.lms.lesson_content import get_editorjs_blocks
-from lms.lms.lessons import get_chapters, get_lesson_index
+from lms.lms.lessons.content import get_editorjs_blocks
+from lms.lms.lessons.outline import get_chapters, get_lesson_index
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.utils import can_read_course, get_membership, get_public_instructors, get_public_user

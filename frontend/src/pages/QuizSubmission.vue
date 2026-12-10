@@ -442,7 +442,7 @@ const loadingAnnouncement = useLoadingAnnouncement(
 )
 
 const violationLog = createResource({
-	url: 'lms.lms.quiz_proctoring.get_quiz_violation_logs',
+	url: 'lms.lms.quizzes.violations.get_quiz_violation_logs',
 	method: 'GET',
 	makeParams() {
 		return { submission: props.submission }

@@ -810,7 +810,7 @@ onBeforeUnmount(() => {
 })
 
 const lesson = createResource({
-	url: 'lms.lms.doctype.course_lesson.course_lesson.get_lesson',
+	url: 'lms.lms.lessons.page.get_lesson',
 	method: 'GET',
 	makeParams(values?: { chapter: string; lesson: string }) {
 		return {
@@ -987,7 +987,7 @@ const markProgress = async () => {
 }
 
 const progress = createResource({
-	url: 'lms.lms.lesson_completion.save_progress',
+	url: 'lms.lms.lessons.completion.save_progress',
 	makeParams() {
 		return {
 			lesson: lesson.data.name,

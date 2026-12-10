@@ -12,17 +12,17 @@ from frappe.utils import add_days, nowdate, set_request
 
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
 from lms.job.doctype.lms_job_application.lms_job_application import get_applications
-from lms.lms.batch_announcements import get_announcements
-from lms.lms.batch_details import get_batch_courses, get_batch_details
+from lms.lms.batches.announcements import get_announcements
+from lms.lms.batches.details import get_batch_courses, get_batch_details
 from lms.lms.catalog import get_batches, get_courses
 from lms.lms.discussion import get_mentionable_people, get_replies
-from lms.lms.doctype.course_lesson.course_lesson import get_lesson
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	get_certification_details,
 )
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
 from lms.lms.home import get_admin_evals, get_admin_live_classes, get_my_live_classes
+from lms.lms.lessons.page import get_lesson
 from lms.lms.notifications import get_notifications
 from lms.lms.profile import get_badges, get_profile_details, get_user_certificates
 from lms.lms.test_helpers import BaseTestUtils
@@ -30,7 +30,7 @@ from lms.lms.test_helpers import BaseTestUtils
 READ_ONLY_ENDPOINTS = (
 	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
-	"lms.lms.batch_announcements.get_announcements",
+	"lms.lms.batches.announcements.get_announcements",
 	"lms.lms.access.assessment.get_assessment_authors",
 	"lms.lms.access.assessment.get_assessment_access",
 	"lms.lms.profile.get_badges",
@@ -46,22 +46,22 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.user.get_member",
 	"lms.lms.user.get_members",
 	"lms.lms.page_meta.get_meta_info",
-	"lms.lms.payments.get_new_gateway_fields",
+	"lms.lms.payments.gateways.get_new_gateway_fields",
 	"lms.lms.notifications.get_notifications",
 	"lms.lms.notifications.get_unread_notification_count",
 	"lms.lms.discussion.can_join_room",
 	"lms.lms.discussion.get_mentionable_people",
 	"lms.lms.discussion.get_replies",
 	"lms.lms.discussion.get_topics",
-	"lms.lms.payments.get_payment_field_meta",
-	"lms.lms.payments.get_payment_gateway_details",
+	"lms.lms.payments.gateways.get_payment_field_meta",
+	"lms.lms.payments.gateways.get_payment_gateway_details",
 	"lms.lms.profile.get_profile_details",
 	"lms.lms.branding.get_pwa_manifest",
 	"lms.lms.profile.get_streak_info",
 	"lms.lms.doctype.lms_settings.lms_settings.get_system_preferences",
 	"lms.lms.profile.get_user_certificates",
 	"lms.lms.user.get_user_info",
-	"lms.lms.payments.search_currencies",
+	"lms.lms.payments.gateways.search_currencies",
 	"lms.lms.people.search_users_by_role",
 	"lms.lms.doctype.lms_settings.lms_settings.get_public_settings",
 	"lms.lms.sidebar.get_sidebar_settings",
@@ -102,27 +102,27 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_certified_participants",
 	"lms.lms.doctype.lms_certificate.lms_certificate.get_count_of_certified_members",
 	"lms.lms.doctype.lms_question.lms_question.serve_question_resource",
-	"lms.lms.quiz_questions.get_question_bank",
-	"lms.lms.quiz_questions.get_question_meta",
-	"lms.lms.quiz_proctoring.get_quiz_violation_logs",
+	"lms.lms.quizzes.questions.get_question_bank",
+	"lms.lms.quizzes.questions.get_question_meta",
+	"lms.lms.quizzes.violations.get_quiz_violation_logs",
 	"lms.lms.embeds.get_embed_settings",
 	"lms.lms.onboarding.get_setup_state",
 	"lms.lms.people.get_people_details",
 	"lms.lms.people.search_people",
-	"lms.lms.batch_assessments.get_assessments",
+	"lms.lms.batches.assessments.get_assessments",
 	"lms.lms.doctype.lms_assignment.lms_assignment.get_assignment",
 	"lms.lms.catalog.get_batch_categories",
 	"lms.lms.catalog.get_batch_count",
-	"lms.lms.batch_details.get_batch_courses",
-	"lms.lms.batch_details.get_batch_details",
+	"lms.lms.batches.details.get_batch_courses",
+	"lms.lms.batches.details.get_batch_details",
 	"lms.lms.catalog.get_batches",
 	"lms.lms.catalog.get_course_categories",
 	"lms.lms.catalog.get_course_count",
 	"lms.lms.doctype.lms_course.lms_course.get_course_details",
 	"lms.lms.doctype.course_chapter.course_chapter.get_course_outline",
 	"lms.lms.catalog.get_courses",
-	"lms.lms.doctype.course_lesson.course_lesson.get_lesson",
-	"lms.lms.doctype.course_lesson.course_lesson.get_lesson_creation_details",
+	"lms.lms.lessons.page.get_lesson",
+	"lms.lms.lessons.page.get_lesson_creation_details",
 	"lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions",
 	"lms.lms.doctype.lms_course.lms_course.get_related_courses",
 	"lms.lms.doctype.lms_course_review.lms_course_review.get_reviews",
@@ -266,7 +266,7 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 		self._as_request("GET", {"chapter": chapter.name})
 
 		with self.assertRaises(frappe.PermissionError):
-			execute_cmd("lms.lms.outline.delete_chapter")
+			execute_cmd("lms.lms.lessons.editing.delete_chapter")
 
 		self.assertTrue(frappe.db.exists("Course Chapter", chapter.name))
 
