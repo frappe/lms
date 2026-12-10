@@ -186,3 +186,27 @@ class TestOneIdeaPerReply(IntegrationTestCase):
 		self._confirm(0, turn=3)
 		_reply, confirmed = self._confirm(1, turn=4)
 		self.assertTrue(confirmed)
+
+	# Guards a run through a finished lesson that went quiet: the turn left nothing to answer, and
+	# the page never nudged Lumi, because every finished lesson counted as over.
+	def test_a_finished_lesson_gone_through_again_is_nudged_while_ideas_are_left(self):
+		from lms.lms.ai import ideas
+
+		finished = frappe._dict(status="Graded", evidence="evidence-x")
+		quiet = [
+			{"role": "user", "content": "I see.", "tool_calls": None, "tool_call_id": None},
+			{
+				"role": "assistant",
+				"content": "Good, that is the rule.",
+				"tool_calls": None,
+				"tool_call_id": None,
+			},
+		]
+		with (
+			patch.object(conversation.learner, "for_session", return_value=finished),
+			patch.object(conversation.frappe, "get_all", return_value=quiet),
+			patch.object(ideas, "unconfirmed", return_value=[{"idea": 2}]) as left,
+		):
+			self.assertTrue(conversation._stalled("session-x", {}))
+			left.return_value = []
+			self.assertFalse(conversation._stalled("session-x", {}))

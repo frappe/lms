@@ -261,8 +261,13 @@ def checked_turn(session: str) -> dict:
 
 def _stalled(session: str, shown: dict[str, str]) -> bool:
 	"""Whether the latest turn of a lesson still being taught left the learner nothing to answer."""
+	from lms.lms.ai import ideas
+
 	conversation = learner.for_session(session, kind="lumi")
-	if not conversation or conversation.status == "Graded":
+	if not conversation:
+		return False
+	# A finished lesson is over, unless it is being gone through again with ideas still to teach.
+	if conversation.status == "Graded" and not ideas.unconfirmed(conversation.evidence):
 		return False
 	rows = frappe.get_all(
 		"Flow Session Message",
