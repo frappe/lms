@@ -21,6 +21,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
+from lms.lms.payment_callbacks import update_payment_record
 from lms.lms.people import GRADER, PeopleTable, can_grade
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member, get_email_addresses
@@ -38,7 +39,6 @@ from ...utils import (
 	guest_access_required,
 	require_existing,
 	set_instructors_by_username,
-	update_payment_record,
 	validate_attachable_file,
 	validate_image,
 )

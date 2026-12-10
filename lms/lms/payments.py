@@ -11,11 +11,11 @@ from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_author_course
 from lms.lms.branding import get_file_info
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
+from lms.lms.payment_callbacks import complete_enrollment
 from lms.lms.pricing import get_price
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import (
-	complete_enrollment,
 	get_billing_country,
 	get_country_code,
 	get_field_meta,

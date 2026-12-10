@@ -6,10 +6,10 @@ from frappe.utils import set_request
 
 from lms.lms import payments as payments_module
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
+from lms.lms.payment_callbacks import update_payment_record
 from lms.lms.payments import Checkout, apply_coupon
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import update_payment_record
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
 
@@ -201,7 +201,7 @@ class TestPaymentCallback(PaymentTestCase):
 		with patch("time.sleep"), patch("frappe.enqueue") as enqueue:
 			self.callback(payment)
 		self.assertEqual(self.paid(payment), 0)
-		self.assertEqual(enqueue.call_args.args, ("lms.lms.utils.recheck_payment",))
+		self.assertEqual(enqueue.call_args.args, ("lms.lms.payment_callbacks.recheck_payment",))
 
 	def test_without_a_gateway_lookup_only_the_payments_own_member_completes_it(self):
 		payment = self.payment(member=self.other)

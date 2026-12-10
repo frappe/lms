@@ -23,6 +23,7 @@ from lms.lms.access.batch import (
 )
 from lms.lms.access.course import courses_authored_by
 from lms.lms.batch_notifications import send_notification_for_published_batch
+from lms.lms.payment_callbacks import update_payment_record
 from lms.lms.people import PeopleTable
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.roles import Member
@@ -35,7 +36,6 @@ from lms.lms.utils import (
 	guest_access_allowed,
 	require_existing,
 	set_instructors_by_username,
-	update_payment_record,
 )
 
 

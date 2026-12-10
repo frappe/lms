@@ -32,5 +32,5 @@ class FakeRazorpayClient:
 @contextmanager
 def mock_razorpay(client=None):
 	client = client or FakeRazorpayClient()
-	with patch("lms.lms.utils.get_razorpay_client", return_value=client, create=True):
+	with patch("lms.lms.payment_callbacks.get_razorpay_client", return_value=client, create=True):
 		yield client
