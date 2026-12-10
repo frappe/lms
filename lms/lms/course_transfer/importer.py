@@ -89,6 +89,7 @@ def verify_category(category_name):
 	if category_name and not frappe.db.exists("LMS Category", category_name):
 		category = frappe.new_doc("LMS Category")
 		category.category = category_name
+		# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 		category.insert(ignore_permissions=True)
 
 
@@ -104,6 +105,7 @@ def create_course_doc(course_data, local_users):
 	if grader and can_grade(grader):
 		editors = [{"member": row.instructor, "role": EDITOR} for row in course_doc.instructors]
 		course_doc.set("people", [*editors, {"member": grader, "role": GRADER}])
+	# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 	course_doc.insert(ignore_permissions=True)
 	return course_doc
 
@@ -125,6 +127,7 @@ def create_chapter_docs(zip_file, course_name):
 				drop_scorm_fields(chapter_data)
 				chapter_doc.update(chapter_data)
 				chapter_doc.course = course_name
+				# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 				chapter_doc.insert(ignore_permissions=True)
 				chapter_docs.append(chapter_doc)
 	return chapter_docs
@@ -186,6 +189,7 @@ def create_lesson_docs(zip_file, course_name, chapter_docs):
 				lesson_doc.content = (
 					replace_values_in_content(zip_file, lesson_doc.content) if lesson_doc.content else None
 				)
+				# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 				lesson_doc.insert(ignore_permissions=True)
 				lesson_docs.append(lesson_doc)
 	return lesson_docs
@@ -214,6 +218,7 @@ def add_lessons_to_chapters(zip_file, course_name, chapter_docs):
 				)
 				if lesson_name:
 					chapter_doc.append("lessons", {"lesson": lesson_name})
+			# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 			chapter_doc.save(ignore_permissions=True)
 
 
@@ -221,6 +226,7 @@ def add_chapter_to_course(course_doc, chapter_docs):
 	course_doc.reload()
 	for chapter_doc in chapter_docs:
 		course_doc.append("chapters", {"chapter": chapter_doc.name})
+	# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 	course_doc.save(ignore_permissions=True)
 
 

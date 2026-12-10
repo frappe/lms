@@ -60,6 +60,7 @@ def create_question_doc(zip_file, file):
 		drop_source_site_authors(question_data)
 		doc = frappe.new_doc("LMS Question")
 		doc.update(question_data)
+		# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 		doc.insert(ignore_permissions=True)
 
 
@@ -112,6 +113,7 @@ def build_assessment_doc(assessment_data):
 				},
 			)
 
+	# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 	doc.insert(ignore_permissions=True)
 
 

@@ -18,7 +18,7 @@ earn certificates.
 | Path | What lives there |
 |---|---|
 | `lms/lms/doctype/` | The DocTypes and their controllers |
-| `lms/lms/*.py` | Whitelisted methods and logic by topic, e.g. `catalog.py`, `lessons.py`, `payments.py`; what is about one DocType lives in its controller |
+| `lms/lms/<topic>/` | Whitelisted methods and logic by topic, e.g. `lessons/`, `payments/`, `users/`; what is about one DocType lives in its controller |
 | `lms/lms/access/` | Shared access rules: who may read, change or enroll in courses, batches, lessons and assessments. Each DocType's `has_permission` / `get_permission_query_conditions` hooks live in its controller |
 | `lms/hooks.py` | App hooks: permissions, scheduler jobs, website routes |
 | `lms/patches.txt`, `lms/patches/` | Data patches for existing sites |
