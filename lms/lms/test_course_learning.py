@@ -224,6 +224,11 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertEqual(situations.recall(enrollment), ["Saw a fire door propped open."])
 		self.assertEqual(about_learner.recall(self.learner.name), "Runs the warehouse night shift.")
 		self.assertEqual(course_learning._conversation_to_resume(record, self.learner.name), "again-session")
+		# The Finish page and the progress dialog still count every idea as understood.
+		row = next(
+			r for r in course_learning.learner_summary(self.enrollment)["lessons"] if r["kind"] == "lumi"
+		)
+		self.assertEqual((row["confirmed"], row["done"]), (row["total"], True))
 		# Once its last idea is confirmed, it is done and opens on the finished screen again.
 		for idea in range(len(ideas.unconfirmed(evidence))):
 			ideas.confirm(evidence, idea, needed_teaching=False)

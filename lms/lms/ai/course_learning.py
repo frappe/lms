@@ -816,6 +816,10 @@ def _lesson_result(enrollment, outline, lesson, evidence) -> dict | None:
 		ideas_all = outline.key_ideas(lesson.name)
 		known = ideas.progress(evidence) if evidence else {}
 		confirmed = sum(1 for idea in ideas_all if known.get(idea["idea"], {}).get("confirmed"))
+		# A finished lesson had every idea understood, also while it is gone through again: the
+		# new run starts its checklist from nothing, and must not read as a lesson half known.
+		if evidence and evidence.status == "Graded":
+			confirmed = len(ideas_all)
 		row["detail"] = _("{0} of {1} key ideas").format(confirmed, len(ideas_all))
 		row["confirmed"], row["total"] = confirmed, len(ideas_all)
 	elif kind == "roleplay" and evidence:
