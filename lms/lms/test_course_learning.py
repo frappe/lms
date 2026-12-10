@@ -229,6 +229,14 @@ class TestCourseLearning(BaseTestUtils):
 			r for r in course_learning.learner_summary(self.enrollment)["lessons"] if r["kind"] == "lumi"
 		)
 		self.assertEqual((row["confirmed"], row["done"]), (row["total"], True))
+		# The lesson's own screen shows the run while it is open, and every idea once it is not.
+		state = course_learning.lesson_state(self.lessons["lumi"])
+		self.assertFalse(any(idea["confirmed"] for idea in state["ideas"]))
+		two_days_ago = add_to_date(now_datetime(), days=-2)
+		frappe.db.set_value("Flow Session", "again-session", "modified", two_days_ago, update_modified=False)
+		state = course_learning.lesson_state(self.lessons["lumi"])
+		self.assertIsNone(state["resume_session"])
+		self.assertTrue(all(idea["confirmed"] for idea in state["ideas"]))
 		# Once its last idea is confirmed, it is done and opens on the finished screen again.
 		for idea in range(len(ideas.unconfirmed(evidence))):
 			ideas.confirm(evidence, idea, needed_teaching=False)

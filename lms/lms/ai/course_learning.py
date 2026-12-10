@@ -90,6 +90,11 @@ def lesson_state(lesson: str) -> dict:
 		state["resume_session"] = _conversation_to_resume(evidence, enrollment.member)
 		doc = frappe.get_doc(EVIDENCE, evidence.name) if evidence else frappe._dict(idea_state=None)
 		state["ideas"] = _checklist(doc, learner.lesson_key_ideas(lesson, course))
+		# A finished lesson shows every idea understood, unless a run through it again is open:
+		# one left unfinished a day ago must not show a finished lesson as half known.
+		if _is_done(evidence) and not state["resume_session"]:
+			for idea in state["ideas"]:
+				idea["confirmed"] = True
 		# What Lumi may cite, so the page links each citation to its document.
 		course_doc = frappe.get_doc("LMS Course", course)
 		state["cite_sources"] = course_plan.cites_sources(course_doc)
