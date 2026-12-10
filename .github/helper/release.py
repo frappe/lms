@@ -1,10 +1,10 @@
 """
 The weekly release: open the pull request that merges a hotfix branch into its release line, and
-tell the release manager which develop fixes of the last week have no backport.
+tell the release manager which develop fixes since the last reminder have no backport.
 
 Usage:
     python release.py pr <line>      # open or update the <line>-hotfix into <line> pull request
-    python release.py backports      # list the develop fixes of the last week with no version-16 backport
+    python release.py backports      # list the develop fixes since the last reminder with no version-16 backport
 
 Needs GITHUB_REPOSITORY and GH_TOKEN. The backport list posts to the Raven incoming webhook in
 RAVEN_WEBHOOK_URL, or prints when it is unset.
@@ -22,9 +22,11 @@ from branch_status import BACKPORT, REPO, gh, owner
 # The release line whose develop fixes need a backport, and the labels that send a fix there.
 BACKPORT_LINE = "version-16"
 BACKPORT_LABELS = {f"backport {BACKPORT_LINE}-hotfix", "backport all-hotfixes"}
-# The reminder runs weekly, so each one lists the fixes merged since the one before. A window tied
-# to the release would miss fixes merged between the reminder and that day's release.
-REMINDER_WINDOW = timedelta(days=7)
+# Each reminder lists the fixes merged since the last one that ran, as GitHub starts scheduled runs
+# hours late at times. A window tied to the release would miss fixes merged between the reminder and
+# that day's release. The first run, with no earlier one, looks back a week.
+REMINDER_WORKFLOW = "backport-reminder.yml"
+FIRST_WINDOW = timedelta(days=7)
 # How far back to look for backports: one can be opened before its develop original merges.
 BACKPORT_LOOKBACK = timedelta(days=30)
 FIX_TITLE = re.compile(r"^fix(\(.+\))?!?:", re.IGNORECASE)
@@ -150,8 +152,22 @@ def unbackported_fixes(since):
 	return sorted(fixes, key=lambda item: item["number"])
 
 
+def reminder_start():
+	"""When the last successful scheduled reminder started, other than this run. A run started by hand
+	is a preview: it moves no window, so its fixes still reach the next Wednesday's list."""
+	runs = gh(
+		f"repos/{REPO}/actions/workflows/{REMINDER_WORKFLOW}/runs",
+		params={"status": "success", "event": "schedule", "branch": "develop", "per_page": 10},
+	)["workflow_runs"]
+	this_run = int(os.environ.get("GITHUB_RUN_ID") or 0)
+	last = next((run for run in runs if run["id"] != this_run), None)
+	if not last:
+		return datetime.now(timezone.utc) - FIRST_WINDOW
+	return datetime.fromisoformat(last["run_started_at"].replace("Z", "+00:00"))
+
+
 def backport_message():
-	start = datetime.now(timezone.utc) - REMINDER_WINDOW
+	start = reminder_start()
 	fixes = unbackported_fixes(start)
 	since = f"{start.astimezone(IST):%d %b, %H:%M} IST"
 	if not fixes:
