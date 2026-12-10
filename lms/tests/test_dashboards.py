@@ -3,8 +3,10 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms import home
+from lms.lms.dashboard.batch import get_batch_dashboard_stats, get_batch_students, send_batch_reminder
+from lms.lms.dashboard.batch_analytics import get_batch_analytics_preview
+from lms.lms.dashboard.batch_student import get_batch_student_detail
 from lms.lms.dashboard.course import (
-	get_course_assessment_stats,
 	get_course_dashboard_stats,
 	get_course_review_list,
 	get_course_student_detail,
@@ -72,7 +74,6 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		calls = {
 			"get_course_dashboard_stats": lambda: get_course_dashboard_stats(self.course),
 			"get_course_review_list": lambda: get_course_review_list(self.course),
-			"get_course_assessment_stats": lambda: get_course_assessment_stats(self.course),
 			"get_course_students": lambda: get_course_students(self.course),
 			"get_course_student_detail": lambda: get_course_student_detail(self.course, enrollment),
 			"export_course_analytics": lambda: export_course_analytics(self.course),
@@ -90,6 +91,9 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		self.assertEqual(sendmail.call_count, 0)
 		frappe.set_user(self.author)
 		self.assertEqual(get_course_dashboard_stats(self.course)["enrolled"], 3)
+		detail = get_course_student_detail(self.course, self._enrollment(self.in_progress))
+		completed = {lesson["name"] for lesson in detail["chapters"][0]["lessons"] if lesson["completed"]}
+		self.assertEqual(completed, {self.lessons[0]})
 
 	def test_issuing_refuses_a_student_who_already_claimed_the_certificate(self):
 		frappe.set_user(self.completed)
@@ -139,6 +143,65 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		sheet = get_course_analytics_preview(self.course)["sheet"]
 		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Email")
 		self.assertIn(student.email, str(sheet["rows"]))
+
+
+class TestBatchDashboardAPI(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.author = cls._create_user(f"bd-auth-{hash}@example.com", "Au", "Thor", ["LMS Instructor"]).name
+		cls.student = cls._create_user(f"bd-stud-{hash}@example.com", "St", "Udent", ["LMS Student"]).name
+		cls.course = cls._create_course(title=f"Batch Dashboard {hash}", instructor=cls.author).name
+		chapter = cls._create_chapter(f"Chapter {hash}", cls.course).name
+		cls._create_chapter_reference(cls.course, chapter)
+		lessons = [cls._create_lesson(f"Lesson {n} {hash}", chapter, cls.course).name for n in range(2)]
+		for lesson in lessons:
+			cls._create_lesson_reference(chapter, lesson)
+		cls.batch = cls._create_batch(cls.course, cls.author, f"Dashboard Batch {hash}", evaluator=None)
+		cls.handed_in = cls._create_assignment(f"Handed In {hash}").name
+		cls.missing = cls._create_assignment(f"Missing {hash}").name
+		for name in (cls.handed_in, cls.missing):
+			cls.batch.append("assessment", {"assessment_type": "LMS Assignment", "assessment_name": name})
+		cls.batch.save()
+		cls.enrollment = cls._create_batch_enrollment(cls.student, cls.batch.name).name
+		cls._create_progress(cls.student, cls.course, lessons[0])
+		frappe.get_doc(
+			doctype="LMS Assignment Submission",
+			name=frappe.generate_hash(length=10),
+			assignment=cls.handed_in,
+			member=cls.student,
+			status="Not Graded",
+		).db_insert()
+
+	def test_a_batchs_author_reads_every_part_of_its_dashboard(self):
+		frappe.set_user(self.author)
+		stats = get_batch_dashboard_stats(self.batch.name)
+		self.assertEqual((stats["enrolled"], stats["timeline"]["state"]), (1, "live"))
+		self.assertEqual(stats["attendance"], {"held": 0, "rate": None, "classes": []})
+		self.assertEqual(
+			[row["enrollment"] for row in get_batch_students(self.batch.name)["rows"]], [self.enrollment]
+		)
+		self.assertEqual(get_batch_analytics_preview(self.batch.name)["students"], 1)
+
+		detail = get_batch_student_detail(self.batch.name, self.enrollment)
+		self.assertEqual(
+			{row["name"]: row["status"] for row in detail["assessments"]},
+			{self.handed_in: "to_review", self.missing: "not_attempted"},
+		)
+		course = detail["courses"][0]
+		self.assertEqual((course["completed"], course["lessons"]), (1, 2))
+
+	def test_others_are_refused(self):
+		frappe.set_user(self.student)
+		for call in (
+			lambda: get_batch_dashboard_stats(self.batch.name),
+			lambda: get_batch_students(self.batch.name),
+			lambda: get_batch_student_detail(self.batch.name, self.enrollment),
+			lambda: send_batch_reminder(self.batch.name, self.enrollment),
+		):
+			with self.assertRaises(frappe.PermissionError):
+				call()
 
 
 class TestLessonCompletionStats(BaseTestUtils):

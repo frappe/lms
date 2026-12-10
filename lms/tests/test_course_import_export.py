@@ -76,9 +76,7 @@ class TestCourseImport(BaseTestUtils):
 
 	def test_an_archive_that_expands_without_bound_is_refused(self):
 		bombs = {
-			"too many members": [
-				(f"padding/{i}", b"") for i in range(course_archive.MAX_ARCHIVE_MEMBERS)
-			],
+			"too many members": [(f"padding/{i}", b"") for i in range(course_archive.MAX_ARCHIVE_MEMBERS)],
 			"compression ratio": [("padding.bin", b"\0" * (5 * 1024 * 1024))],
 		}
 		for case, members in bombs.items():

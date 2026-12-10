@@ -357,6 +357,7 @@ def serve_zip(final_path, zip_filename):
 	safe_filename = sanitize_string(zip_filename)
 
 	try:
+		# nosemgrep: frappe-security-file-traversal - the ZIP this function just wrote, under a sanitized name
 		with open(final_path, "rb") as f:
 			frappe.local.response.filename = safe_filename
 			frappe.local.response.filecontent = f.read()

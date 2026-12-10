@@ -67,7 +67,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		google_settings.enable = 1
 		google_settings.client_id = "test-client-id"
 		google_settings.client_secret = "test-client-secret"
-		google_settings.save(ignore_permissions=True)
+		google_settings.save()
 
 		calendar = frappe.get_doc(
 			{
@@ -79,7 +79,7 @@ class TestLMSLiveClass(BaseTestUtils):
 				"push_to_google_calendar": 1,
 			}
 		)
-		calendar.insert(ignore_permissions=True)
+		calendar.insert()
 		cls.google_calendar = calendar
 
 		cls.google_meet_settings = frappe.get_doc(
@@ -117,7 +117,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		data.update(kwargs)
 
 		live_class = frappe.get_doc(data)
-		live_class.insert(ignore_permissions=True)
+		live_class.insert()
 		return live_class
 
 	# --- T9: Unit tests for Google Meet live class creation ---
