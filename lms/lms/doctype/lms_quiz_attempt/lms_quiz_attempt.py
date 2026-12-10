@@ -23,6 +23,7 @@ class QuizAttemptStart(TypedDict):
 	questions_by_name: dict[str, dict]
 	seconds_left: int | None
 	checked: list[str]
+	resumed: bool
 
 
 class ExpiredQuizAttempt(TypedDict):
@@ -78,7 +79,7 @@ class LMSQuizAttempt(Document):
 			return None
 		return max(0, int((get_datetime(self.deadline) - now_datetime()).total_seconds()))
 
-	def get_start_payload(self) -> QuizAttemptStart:
+	def get_start_payload(self) -> dict:
 		from lms.lms.private_media import get_questions_by_name
 
 		questions = self.question_names
@@ -219,7 +220,7 @@ def start_quiz_attempt(quiz: str) -> QuizAttemptStart | ExpiredQuizAttempt:
 		from lms.lms.doctype.lms_quiz.lms_quiz import record_attempt
 
 		return {"expired_result": record_attempt(attempt, [], 0, "timer_expired", None)}
-	return (attempt or new_attempt(quiz)).get_start_payload()
+	return {**(attempt or new_attempt(quiz)).get_start_payload(), "resumed": bool(attempt)}
 
 
 @frappe.whitelist(methods=["POST"])

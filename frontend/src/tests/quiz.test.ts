@@ -148,6 +148,32 @@ describe('a quiz attempt', () => {
 		expect(vm.timer).toBe(42)
 	})
 
+	it('reopens past the questions already checked, and keeps their answers', async () => {
+		const question = { type: 'Choices', question: 'Pick', option_1: 'a' }
+		server.start = {
+			questions: ['quiz-a-q1', 'quiz-a-q2'],
+			questions_by_name: { 'quiz-a-q2': { ...question, name: 'quiz-a-q2' } },
+			seconds_left: null,
+			checked: ['quiz-a-q1'],
+			resumed: true,
+		}
+		const mounted = await started()
+		mounted.wrapper.unmount()
+		const key = Object.keys(localStorage)[0]
+		localStorage.setItem(
+			key,
+			JSON.stringify([
+				{ question_name: 'quiz-a-q1', answer: ['a'] },
+				{ question_name: 'left-over', answer: ['b'] },
+			])
+		)
+		const { vm } = await started()
+		expect(vm.activeQuestion).toBe(2)
+		expect(JSON.parse(localStorage.getItem(key)!)).toEqual([
+			{ question_name: 'quiz-a-q1', answer: ['a'] },
+		])
+	})
+
 	it('submits once the timer runs out, as timer_expired', async () => {
 		await started()
 		await vi.advanceTimersByTimeAsync(60_000)

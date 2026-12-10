@@ -78,7 +78,7 @@
 import { Button, toast, usePageMeta } from 'frappe-ui'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useCount, useList } from '@/data'
+import { can, useCount, useList } from '@/data'
 import { sessionStore } from '@/stores/session'
 import Link from '@/components/Controls/Link.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
@@ -231,14 +231,15 @@ const { deleting, run: deleteSubmissions } = useBulkDeleteAction(
 	}
 )
 
-const listOptions: ListViewOptions = {
-	selectable: true,
+const listOptions = computed<ListViewOptions>(() => ({
+	// Graded work is kept: only System Managers delete it.
+	selectable: can('LMS Quiz Submission', 'delete'),
 	showTooltip: false,
 	getRowRoute: (row: ListRow) => ({
 		name: 'QuizSubmission',
 		params: { submission: String(row.name) },
 	}),
-}
+}))
 
 const columns = computed<ListColumn[]>(() => [
 	{ label: __('Member'), key: 'member_name', width: 2, icon: 'lucide-user' },

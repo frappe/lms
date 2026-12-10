@@ -18,6 +18,7 @@ from lms.lms.quizzes.grading import check_input_answers
 from lms.lms.quizzes.questions import get_question_bank
 from lms.lms.quizzes.violations import get_quiz_violation_logs
 from lms.lms.roles import Role
+from lms.lms.student_view import enroll_self, reset_course_progress
 from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
 RIGHT, WRONG = "Option 1", "Option 2"
@@ -134,6 +135,18 @@ class TestQuizAttempt(QuizTestCase):
 		submission = frappe.get_doc("LMS Quiz Submission", result["submission"])
 		self.assertEqual((submission.score, submission.score_out_of), (10, 15))
 
+	def test_a_question_whose_type_changed_is_scored_by_its_new_type(self):
+		frappe.set_user("Administrator")
+		question = self._create_quiz_questions()[0]
+		quiz = self.new_quiz([question.name])
+		question.update({"type": "User Input", "possibility_1": "forty two"})
+		question.save()
+		self.assertEqual(frappe.db.get_value("LMS Quiz Question", {"parent": quiz}, "type"), "User Input")
+		frappe.db.set_value("LMS Quiz Question", {"parent": quiz}, "type", "Choices")
+		frappe.set_user(self.student)
+		start_quiz_attempt(quiz)
+		self.assertEqual(self.submit(quiz, self.answers([question.name], "forty two"))["percentage"], 100)
+
 	def test_a_question_removed_mid_attempt_does_not_block_the_submit(self):
 		frappe.set_user("Administrator")
 		quiz = self.new_quiz(show_answers=1)
@@ -146,6 +159,7 @@ class TestQuizAttempt(QuizTestCase):
 		doc.save()
 		frappe.set_user(self.student)
 		resumed = start_quiz_attempt(quiz)
+		self.assertTrue(resumed["resumed"])
 		self.assertNotIn(removed, [*resumed["questions"], *resumed["checked"]])
 		# A page opened before the change still sends the question.
 		self.assertTrue(self.submit(quiz, self.answers([removed, kept]))["submission"])
@@ -177,6 +191,14 @@ class TestQuizAttempt(QuizTestCase):
 		result = self.submit(self.limited, self.answers(drawn))
 		reason = frappe.db.get_value("LMS Quiz Submission", result["submission"], "submission_reason")
 		self.assertEqual((result["score"], reason), (5, "timer_expired"))
+
+	def test_resetting_student_view_closes_the_callers_open_attempt(self):
+		frappe.set_user(self.instructor)
+		quiz = self.new_quiz(show_answers=1)
+		enroll_self("LMS Course", self.course)
+		check_answer(quiz, start_quiz_attempt(quiz)["questions"][0], [RIGHT])
+		reset_course_progress(self.course)
+		self.assertEqual(start_quiz_attempt(quiz)["checked"], [])
 
 	def test_attempts_stop_at_the_limit(self):
 		frappe.db.set_value("LMS Quiz", self.quiz, "max_attempts", 1)

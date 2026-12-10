@@ -43,7 +43,7 @@
 					{{ ownSubmissionNotice }}
 				</span>
 			</template>
-			<template v-else-if="submissionDetails.doc">
+			<template v-else-if="submissionDetails.doc && canGrade">
 				<Badge
 					v-if="submissionDetails.isDirty"
 					:label="__('Not Saved')"
@@ -163,7 +163,7 @@
 								{{ __('Marks:') }}
 							</span>
 							<FormControl
-								v-if="isOpenEnded"
+								v-if="isOpenEnded && canGrade && !isOwnSubmission"
 								v-model="row.marks"
 								type="number"
 								:aria-label="__('Marks for question {0}').format(index + 1)"
@@ -542,16 +542,34 @@ const isOwnSubmission = computed(
 		submissionDetails.doc?.member === user.data?.name
 )
 
+// The server takes a grade from evaluators and Moderators alone.
+const canGrade = computed(
+	() => user.data?.is_evaluator || user.data?.is_moderator
+)
+
+const marksByRow = () =>
+	Object.fromEntries(
+		submissionDetails.doc.result.map((row) => [row.name, row.marks])
+	)
+
 const saveSubmission = (opts = {}) => {
-	if (isOwnSubmission.value || !submissionDetails.doc) return
+	if (isOwnSubmission.value || !canGrade.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
 	if (!opts.silent && grade.loading) return
+	const sent = marksByRow()
 	grade.submit(
 		{},
 		{
 			onSuccess(doc) {
+				const typed = marksByRow()
 				submissionDetails.doc = doc
 				submissionDetails.originalDoc = JSON.parse(JSON.stringify(doc))
+				// A mark typed while this was saving is kept, and saved next.
+				const pending = submissionDetails.doc.result.filter(
+					(row) => row.name in sent && typed[row.name] !== sent[row.name]
+				)
+				pending.forEach((row) => (row.marks = typed[row.name]))
+				if (pending.length) autoSave()
 				if (!opts.silent) toast.success(__('Saved'))
 			},
 			onError(err) {

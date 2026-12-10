@@ -28,6 +28,16 @@ def learner_condition(enrollment):
 	return Coalesce(enrollment.member_type, "") != STAFF_MEMBER_TYPE
 
 
+def course_previewers(course: str):
+	"""A query for the staff enrolled in a course to preview it, to leave their progress out."""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	return (
+		frappe.qb.from_(enrollment)
+		.select(enrollment.member)
+		.where((enrollment.course == course) & (enrollment.member_type == STAFF_MEMBER_TYPE))
+	)
+
+
 def batch_learners(batch: str):
 	"""Filters for a batch's learner enrollments."""
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
@@ -143,7 +153,12 @@ def reset_course_progress(course: str) -> None:
 		"LMS Assignment Submission",
 	):
 		delete_rows(doctype, {"course": course, "member": member})
-	delete_submissions(get_course_assessments(course))
+	assessments = get_course_assessments(course)
+	delete_submissions(assessments)
+	for assessment in assessments:
+		if assessment.assessment_type == "LMS Quiz":
+			# An attempt left open would come back with the answers already checked in it.
+			delete_rows("LMS Quiz Attempt", {"quiz": assessment.assessment_name, "member": member})
 
 	enrollment = frappe.db.exists("LMS Enrollment", {"course": course, "member": member})
 	if enrollment:

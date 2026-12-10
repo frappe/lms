@@ -36,13 +36,16 @@ def process_results(results: list, quiz_details: dict):
 		question_details = frappe.db.get_value(
 			"LMS Quiz Question",
 			{"parent": quiz_details.name, "question": result["question_name"]},
-			["question", "marks", "question_detail", "type"],
+			["question", "marks", "question_detail"],
 			as_dict=1,
 		)
 		# The question must belong to this quiz. A stale/forged submission can name a row
 		# that no longer resolves for quiz_details; reject cleanly instead of NoneType-500ing.
 		if not question_details:
 			frappe.throw(_("Invalid quiz results submitted."), frappe.ValidationError)
+
+		# The question's own type: the copy on the quiz's row may be from before its author changed it.
+		question_details.type = frappe.db.get_value("LMS Question", question_details.question, "type")
 
 		# Normalise the answer to a non-empty list of strings so re.sub/join/[0] below can't
 		# choke on a null/empty element (the UI sends [null] for a skipped open-ended answer).

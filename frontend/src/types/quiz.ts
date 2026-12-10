@@ -58,6 +58,8 @@ export interface QuizAttemptStart {
 	/** null when the quiz has no time limit. */
 	seconds_left: number | null
 	checked: string[]
+	/** The learner left this attempt open earlier. */
+	resumed: boolean
 }
 
 /** What `start_quiz_attempt` returns when the open attempt's time was up: it is

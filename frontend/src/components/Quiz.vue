@@ -457,7 +457,11 @@
 														"
 														:name="`${optionGroup}-${activeQuestion}`"
 														class="absolute size-px opacity-0"
-														:disabled="!!showAnswers.length"
+														:disabled="
+															!!showAnswers.length ||
+															(!!quiz.data.show_answers &&
+																answeredEarlier.includes(currentQuestion))
+														"
 														:checked="!!selectedOptions[index - 1]"
 														@change="markAnswer(index)"
 													/>
@@ -552,6 +556,7 @@
 											v-if="
 												quiz.data.show_answers &&
 												!showAnswers.length &&
+												!answeredEarlier.includes(currentQuestion) &&
 												questionDetails.data.type != 'Open Ended'
 											"
 											variant="solid"
@@ -1219,6 +1224,8 @@ const selectedOptions = ref<number[]>(Array(MAX_OPTIONS).fill(0))
 const showAnswers = reactive<AnswerVerdict[]>([])
 const questions = ref<QuizQuestionRow[]>([])
 const attemptedQuestions = ref<number[]>([])
+// Answered before the page was opened again, so there is nothing left to check in them.
+const answeredEarlier = ref<string[]>([])
 const reviewQuestions = ref<number[]>([])
 const showSubmissionConfirmation = ref(false)
 const possibleAnswer = ref<string | null>(null)
@@ -1624,7 +1631,9 @@ const attemptsLeft = computed(() => {
 
 const quizSubtitle = computed(() =>
 	formatQuizSubtitle(
-		questions.value.map((row) => questionsByName.value[row.question]?.type),
+		questions.value.map(
+			(row) => questionsByName.value[row.question]?.type ?? row.type
+		),
 		quiz.data?.passing_percentage
 	)
 )
@@ -1882,7 +1891,10 @@ watch(activeQuestion, (value) => {
 	if (!row?.question) return
 	currentQuestion.value = row.question
 	questionDetails.data = questionsByName.value[currentQuestion.value] || null
-	if (!quiz.data?.show_answers) {
+	if (
+		!quiz.data?.show_answers ||
+		answeredEarlier.value.includes(currentQuestion.value)
+	) {
 		loadSavedAnswers()
 	}
 })
@@ -1995,7 +2007,8 @@ const startQuiz = async (): Promise<void> => {
 					.filter((name) => questionsByName.value[name])
 					.map((name) => rows.get(name) ?? { question: name })
 				if (data.seconds_left !== null) timer.value = data.seconds_left
-				beginAttempt()
+				if (data.resumed) resumeAttempt(data)
+				else beginAttempt()
 				if (quiz.data?.duration) startTimer()
 				if (quiz.data?.enable_proctoring) proctoringActive.value = true
 			},
@@ -2012,6 +2025,26 @@ const beginAttempt = () => {
 	activeQuestion.value = 1
 	attemptStartedAt = Date.now()
 	localStorage.removeItem(answerStorageKey.value)
+}
+
+// The server kept the answers checked so far, and refuses to check one twice.
+const resumeAttempt = ({ questions: drawn, checked }: QuizAttemptStart) => {
+	attemptStartedAt = Date.now()
+	const saved = (readSavedAnswers() ?? []).filter((row) =>
+		drawn.includes(row.question_name)
+	)
+	localStorage.setItem(answerStorageKey.value, JSON.stringify(saved))
+	answeredEarlier.value = [
+		...checked,
+		...saved.map((row) => row.question_name),
+	]
+	const isAnswered = (row: QuizQuestionRow) =>
+		answeredEarlier.value.includes(row.question)
+	questions.value.forEach((row, index) => {
+		if (isAnswered(row)) attemptedQuestions.value.push(index + 1)
+	})
+	const next = questions.value.findIndex((row) => !isAnswered(row))
+	activeQuestion.value = next === -1 ? questions.value.length : next + 1
 }
 
 // The stored log, read back after submitting. It is the same rows an instructor
@@ -2262,7 +2295,9 @@ const checkAnswer = (): void => {
 				}
 			},
 			onError(error) {
-				console.error(error)
+				toast.error(
+					resourceErrorMessage(error, __('Could not check your answer.'))
+				)
 			},
 		}
 	)
@@ -2415,6 +2450,7 @@ const resetQuiz = () => {
 	showAnswers.length = 0
 	possibleAnswer.value = null
 	attemptedQuestions.value = []
+	answeredEarlier.value = []
 	reviewQuestions.value = []
 	quizSubmission.reset()
 	violationCount.value = 0
