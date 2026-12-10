@@ -59,6 +59,11 @@ class TestAssignmentSubmission(AssessmentTestCase):
 		stored = frappe.db.get_value("LMS Assignment Submission", name, ["member", "course", "status"])
 		self.assertEqual(stored, (self.student, self.course, "Not Graded"))
 
+	def test_an_empty_answer_is_not_a_submission(self):
+		for answer in (None, "", "<p></p>"):
+			with self.subTest(answer=answer), self.assertRaisesRegex(frappe.ValidationError, "Add an answer"):
+				self.submit(self.student, answer)
+
 	def test_a_learner_sets_no_grade_course_or_batch(self):
 		"""C-10: the course and batch come from the placement, the grade from a grader."""
 		other_course = self._course_with_lessons(self.other_instructor).name

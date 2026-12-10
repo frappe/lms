@@ -14,7 +14,7 @@ from lms.lms.access.submission import (
 	set_submission_scope,
 	submission_query_conditions,
 )
-from lms.lms.files import get_attachable_files, validate_attachable_file
+from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
 from lms.lms.people import can_grade
@@ -67,6 +67,7 @@ class LMSAssignmentSubmission(Document):
 		self.sanitize_rich_text_fields()
 		self.validate_schedule_window()
 		self.validate_duplicates()
+		self.validate_has_answer()
 		self.validate_url()
 		self.validate_audio_attachment()
 		validate_attachable_file(self, "assignment_attachment")
@@ -117,6 +118,12 @@ class LMSAssignmentSubmission(Document):
 		before = self.get_doc_before_save()
 		if before and before.status != "Not Graded" and self.changed(ANSWER_FIELDS):
 			frappe.throw(_("This submission is graded, so its answer cannot change."))
+
+	def validate_has_answer(self):
+		if not (self.is_new() or self.changed(ANSWER_FIELDS)):
+			return
+		if not (has_message(self.answer) or self.assignment_attachment):
+			frappe.throw(_("Add an answer before you submit."))
 
 	def validate_schedule_window(self):
 		"""The member files and edits the answer only inside the assignment's schedule.
@@ -192,7 +199,7 @@ class LMSAssignmentSubmission(Document):
 		if self.type == "Text":
 			from bs4 import BeautifulSoup
 
-			soup = BeautifulSoup(self.answer, "html.parser")
+			soup = BeautifulSoup(self.answer or "", "html.parser")
 			images = soup.find_all("img")
 			self.attach_images_to_document(images)
 

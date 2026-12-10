@@ -191,6 +191,7 @@ def send_payment_reminder() -> None:
 			"payment_for_document",
 			"payment_for_document_type",
 			"billing_name",
+			"payment_for_certificate",
 		],
 	)
 	unique = {(p.member, p.payment_for_document_type, p.payment_for_document): p for p in incomplete_payments}
@@ -260,6 +261,13 @@ def is_batch_sold_out(payment):
 	return False
 
 
+def billing_type(payment) -> str:
+	"""What the billing page calls this purchase: certificate, course or batch."""
+	if payment.payment_for_certificate:
+		return "certificate"
+	return payment.payment_for_document_type.split(" ")[-1].lower()
+
+
 def send_mail(payment):
 	subject = _("Complete Your Enrollment - Don't miss out!")
 	template = "payment_reminder"
@@ -271,9 +279,7 @@ def send_mail(payment):
 		"title": frappe.db.get_value(
 			payment.payment_for_document_type, payment.payment_for_document, "title"
 		),
-		"link": get_lms_route(
-			f"billing/{payment.payment_for_document_type.split(' ')[-1].lower()}/{payment.payment_for_document}"
-		),
+		"link": get_lms_route(f"billing/{billing_type(payment)}/{payment.payment_for_document}"),
 	}
 
 	if custom_template:

@@ -245,6 +245,11 @@ class TestJobApplications(BaseTestUtils):
 		application = self.apply_as(self.applicant, self.resume(self.applicant))
 		self.assertEqual(frappe.db.get_value("LMS Job Application", application, "user"), self.applicant)
 
+	def test_a_closed_job_takes_no_application(self):
+		frappe.db.set_value("Job Opportunity", self.job, "status", "Closed")
+		with self.assertRaisesRegex(frappe.ValidationError, "job is closed"):
+			self.apply_as(self.applicant, self.resume(self.applicant))
+
 	def test_only_the_poster_reads_and_mails_applicants_by_application_never_by_email(self):
 		application = self.apply_as(self.applicant, self.resume(self.applicant))
 		for user in (self.applicant, self.outsider):

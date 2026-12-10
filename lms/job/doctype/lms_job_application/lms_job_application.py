@@ -32,9 +32,14 @@ class LMSJobApplication(Document):
 
 	def validate(self):
 		validate_filed_for_self(self, "user")
+		self.validate_job_open()
 		self.validate_duplicate()
 		validate_attachable_file(self, "resume")
 		self.validate_resume_exists()
+
+	def validate_job_open(self):
+		if self.is_new() and frappe.db.get_value("Job Opportunity", self.job, "status") == "Closed":
+			frappe.throw(_("This job is closed, so it no longer takes applications."))
 
 	def after_insert(self):
 		self.validate_against_committed_rows()

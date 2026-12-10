@@ -156,14 +156,16 @@ def calculate_streaks(all_dates: list[date]) -> tuple[int, int]:
 
 
 def calculate_current_streak(all_dates: list[date], streak: int) -> int:
-	"""`streak` if the last activity was on the last weekday or the day before, else 0."""
-	if not all_dates:
-		return 0
-
-	reference_day = getdate()
-	while is_weekend(reference_day):
-		reference_day -= timedelta(days=1)
-
-	if all_dates[-1] in (reference_day, reference_day - timedelta(days=1)):
+	"""`streak` if the last activity was on the last weekday or the one before, else 0."""
+	weekdays = [day for day in all_dates if not is_weekend(day)]
+	last_weekday = previous_weekday(getdate() + timedelta(days=1))
+	if weekdays and weekdays[-1] >= previous_weekday(last_weekday):
 		return streak
 	return 0
+
+
+def previous_weekday(day: date) -> date:
+	day -= timedelta(days=1)
+	while is_weekend(day):
+		day -= timedelta(days=1)
+	return day

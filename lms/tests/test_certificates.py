@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 import frappe.client
 import frappe.share
@@ -6,7 +8,11 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.certificates.directory import get_certified_participants
 from lms.lms.certificates.issuing import get_default_certificate_template, get_latest_certificate
-from lms.lms.doctype.lms_certificate.lms_certificate import generate_batch_certificates, issue_certificate
+from lms.lms.doctype.lms_certificate.lms_certificate import (
+	LMSCertificate,
+	generate_batch_certificates,
+	issue_certificate,
+)
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import grade_evaluation
 from lms.lms.profile import get_user_certificates
 from lms.lms.roles import Role
@@ -188,6 +194,14 @@ class TestLMSCertificate(BaseTestUtils):
 		frappe.set_user(moderator)
 		name = self._issue(request)
 		self.assertEqual(frappe.db.get_value("LMS Certificate", name, "evaluator"), self.evaluator_a)
+
+	def test_a_broken_email_template_does_not_stop_the_certificate(self):
+		with (
+			patch.object(LMSCertificate, "send_certification_email", side_effect=frappe.ValidationError),
+			patch("frappe.log_error") as log_error,
+		):
+			self._certificate(self.member_a, self.batch_b, self.evaluator_b)
+		log_error.assert_called_once()
 
 	def _batch_certificate_payload(self, member, batch):
 		payload = self._certificate_payload(member, batch, self.evaluator_a)

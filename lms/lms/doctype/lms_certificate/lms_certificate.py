@@ -72,7 +72,22 @@ class LMSCertificate(Document):
 		self.name = make_autoname("hash", self.doctype)
 
 	def after_insert(self):
-		self.send_certification_email()
+		self.send_certification_email_or_log()
+
+	def send_certification_email_or_log(self):
+		"""A failed email, such as a broken template, must not stop the certificate."""
+		messages = len(frappe.local.message_log)
+		frappe.db.savepoint("certification_email")
+		try:
+			self.send_certification_email()
+		except Exception:
+			frappe.db.rollback(save_point="certification_email")
+			del frappe.local.message_log[messages:]
+			frappe.log_error(
+				title="Certification email failed", reference_doctype=self.doctype, reference_name=self.name
+			)
+		else:
+			frappe.db.release_savepoint("certification_email")
 
 	def send_certification_email(self):
 		outgoing_email_account = frappe.get_cached_value(

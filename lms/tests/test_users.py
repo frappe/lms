@@ -3,10 +3,10 @@ from unittest.mock import patch
 import frappe
 import frappe.client
 from frappe.core.doctype.user.user import change_password
-from frappe.utils import set_request
+from frappe.utils import getdate, set_request
 
 from lms.install import give_user_list_permission
-from lms.lms.profile import get_profile_details
+from lms.lms.profile import calculate_current_streak, get_profile_details
 from lms.lms.roles import Member, Role
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.users.members import add_member
@@ -305,3 +305,17 @@ class TestLMSBadge(BaseTestUtils):
 		todo.save()
 		todo.db_set("description", "closed again")
 		self.assertEqual(self._assignments(badge), 1)
+
+
+class TestStreak(BaseTestUtils):
+	def test_a_weekend_does_not_break_a_streak(self):
+		friday, saturday, monday = getdate("2026-12-11"), getdate("2026-12-12"), getdate("2026-12-14")
+		for today, active in (
+			(monday, [friday]),
+			(saturday, [friday, saturday]),
+			(monday, [friday, saturday]),
+		):
+			with self.subTest(today=today), patch("lms.lms.profile.getdate", return_value=today):
+				self.assertEqual(calculate_current_streak(active, 3), 3)
+		with patch("lms.lms.profile.getdate", return_value=getdate("2026-12-15")):
+			self.assertEqual(calculate_current_streak([friday], 3), 0)
