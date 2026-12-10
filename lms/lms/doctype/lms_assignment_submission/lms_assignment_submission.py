@@ -67,8 +67,7 @@ class LMSAssignmentSubmission(Document):
 		self.sanitize_rich_text_fields()
 		self.validate_schedule_window()
 		self.validate_duplicates()
-		self.validate_has_answer()
-		self.validate_url()
+		self.validate_answer()
 		self.validate_audio_attachment()
 		validate_attachable_file(self, "assignment_attachment")
 		self.validate_status()
@@ -119,11 +118,12 @@ class LMSAssignmentSubmission(Document):
 		if before and before.status != "Not Graded" and self.changed(ANSWER_FIELDS):
 			frappe.throw(_("This submission is graded, so its answer cannot change."))
 
-	def validate_has_answer(self):
+	def validate_answer(self):
 		if not (self.is_new() or self.changed(ANSWER_FIELDS)):
 			return
 		if not (has_message(self.answer) or self.assignment_attachment):
 			frappe.throw(_("Add an answer before you submit."))
+		self.validate_url()
 
 	def validate_schedule_window(self):
 		"""The member files and edits the answer only inside the assignment's schedule.

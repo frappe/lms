@@ -75,7 +75,9 @@ class JobOpportunity(Document):
 	def validate(self) -> None:
 		# v16's sanitizer passes JSON-shaped HTML through as is.
 		self.description = sanitize_rich_text(self.description)
-		validate_url(self.company_website, True, ["http", "https"])
+		# An empty one is reported as missing, as the other mandatory fields are.
+		if self.company_website:
+			validate_url(self.company_website, True, ["http", "https"])
 		validate_attachable_file(self, "company_logo")
 		self.company_logo = validate_image(self.company_logo)
 
