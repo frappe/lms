@@ -187,7 +187,7 @@ export async function fetchAnalyticsPreview(
 	window: AnalyticsWindow
 ): Promise<AnalyticsPreview> {
 	const response = await request(
-		`/api/method/lms.lms.dashboard.${kind}.get_${kind}_analytics_preview?${query(
+		`/api/method/lms.lms.dashboard.${kind}_analytics.get_${kind}_analytics_preview?${query(
 			kind,
 			name,
 			window,
@@ -207,7 +207,7 @@ export async function downloadAnalytics(
 	const filename = analyticsFilename(name, format)
 	if (format === 'png') {
 		const response = await request(
-			`/api/method/lms.lms.dashboard.${kind}.get_${kind}_analytics_report?${query(
+			`/api/method/lms.lms.dashboard.${kind}_analytics.get_${kind}_analytics_report?${query(
 				kind,
 				name,
 				window
@@ -218,7 +218,7 @@ export async function downloadAnalytics(
 		return
 	}
 	const response = await request(
-		`/api/method/lms.lms.dashboard.${kind}.export_${kind}_analytics?${query(
+		`/api/method/lms.lms.dashboard.${kind}_analytics.export_${kind}_analytics?${query(
 			kind,
 			name,
 			window,
