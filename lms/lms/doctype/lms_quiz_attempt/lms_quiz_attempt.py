@@ -51,8 +51,16 @@ class LMSQuizAttempt(Document):
 	# end: auto-generated types
 
 	@property
-	def question_names(self) -> list[str]:
+	def drawn_questions(self) -> list[str]:
 		return frappe.parse_json(self.questions or "[]")
+
+	@property
+	def question_names(self) -> list[str]:
+		"""The drawn questions still in the quiz: its author may remove one meanwhile."""
+		in_quiz = frappe.get_all(
+			"LMS Quiz Question", {"parent": self.quiz, "parenttype": "LMS Quiz"}, pluck="question"
+		)
+		return [question for question in self.drawn_questions if question in in_quiz]
 
 	@property
 	def checked_answers(self) -> dict[str, list]:
@@ -73,11 +81,12 @@ class LMSQuizAttempt(Document):
 	def get_start_payload(self) -> QuizAttemptStart:
 		from lms.lms.private_media import get_questions_by_name
 
+		questions = self.question_names
 		return {
-			"questions": self.question_names,
-			"questions_by_name": get_questions_by_name(self.question_names),
+			"questions": questions,
+			"questions_by_name": get_questions_by_name(questions),
 			"seconds_left": self.seconds_left,
-			"checked": list(self.checked_answers),
+			"checked": [question for question in self.checked_answers if question in questions],
 		}
 
 	def check(self, question: str, answers: list) -> None:
@@ -97,13 +106,13 @@ class LMSQuizAttempt(Document):
 	def get_results_to_score(self, results: list[dict]) -> list[dict]:
 		"""The answers this attempt counts, in the order drawn: a checked answer wins
 		over the one sent at submit, and after the deadline only checked answers count."""
-		drawn = self.question_names
+		drawn = self.drawn_questions
 		if any(row["question_name"] not in drawn for row in results):
 			frappe.throw(_("Answer only the questions of your attempt."), frappe.ValidationError)
 		by_question = {} if self.is_expired else {row["question_name"]: row for row in results}
 		for question, answers in self.checked_answers.items():
 			by_question[question] = {"question_name": question, "answer": answers}
-		return [by_question[question] for question in drawn if question in by_question]
+		return [by_question[question] for question in self.question_names if question in by_question]
 
 
 def get_open_attempt(

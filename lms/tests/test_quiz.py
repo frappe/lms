@@ -134,6 +134,22 @@ class TestQuizAttempt(QuizTestCase):
 		submission = frappe.get_doc("LMS Quiz Submission", result["submission"])
 		self.assertEqual((submission.score, submission.score_out_of), (10, 15))
 
+	def test_a_question_removed_mid_attempt_does_not_block_the_submit(self):
+		frappe.set_user("Administrator")
+		quiz = self.new_quiz(show_answers=1)
+		frappe.set_user(self.student)
+		removed, kept = start_quiz_attempt(quiz)["questions"][:2]
+		check_answer(quiz, removed, [RIGHT])
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc("LMS Quiz", quiz)
+		doc.questions = [row for row in doc.questions if row.question != removed]
+		doc.save()
+		frappe.set_user(self.student)
+		resumed = start_quiz_attempt(quiz)
+		self.assertNotIn(removed, [*resumed["questions"], *resumed["checked"]])
+		# A page opened before the change still sends the question.
+		self.assertTrue(self.submit(quiz, self.answers([removed, kept]))["submission"])
+
 	def test_the_first_checked_answer_counts(self):
 		"""C-1: checking with no answer revealed the key, and submit scored whatever came next."""
 		drawn = start_quiz_attempt(self.limited)["questions"]
