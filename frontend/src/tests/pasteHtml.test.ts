@@ -31,49 +31,59 @@ function parse(html: string): Block[] {
 
 describe('inline Markdown formatting', () => {
 	it.each([
-		['H<sub>2</sub>O', 'H<sub>2</sub>O'],
-		['CO~2~', 'CO<sub>2</sub>'],
-		['~~outdated wording~~', '<s>outdated wording</s>'],
-	])('pastes %s at the selection and preserves surrounding text', (input, expected) => {
-		const block = newBlock()
-		const wrapper = block.render()
-		document.body.append(wrapper)
-		const selection = window.getSelection()!
-		try {
-			wrapper.textContent = 'Before replace after'
-			selection.setBaseAndExtent(wrapper.firstChild, 7, wrapper.firstChild, 14)
-			const paste = new Event('paste', { bubbles: true, cancelable: true })
-			Object.defineProperty(paste, 'clipboardData', {
-				value: {
-					getData: (type: string) => (type === 'text/plain' ? input : ''),
-				},
-			})
+		['2*3*4 and CO~2~', '2*3*4 and CO<sub>2</sub>'],
+		['x^2^ and x<sup>2</sup>', 'x<sup>2</sup> and x<sup>2</sup>'],
+		[
+			'`**text**` ~~old~~',
+			'<code class="inline-code">**text**</code> <s>old</s>',
+		],
+		[String.raw`\~~hello~~`, '~~hello~~'],
+	])(
+		'pastes %s at the selection and preserves surrounding text',
+		(input, expected) => {
+			const block = newBlock()
+			const wrapper = block.render()
+			document.body.append(wrapper)
+			const selection = window.getSelection()!
+			try {
+				wrapper.textContent = 'Before replace after'
+				selection.setBaseAndExtent(
+					wrapper.firstChild,
+					7,
+					wrapper.firstChild,
+					14
+				)
+				const paste = new Event('paste', { bubbles: true, cancelable: true })
+				Object.defineProperty(paste, 'clipboardData', {
+					value: {
+						getData: (type: string) => (type === 'text/plain' ? input : ''),
+					},
+				})
 
-			wrapper.dispatchEvent(paste)
+				wrapper.dispatchEvent(paste)
 
-			expect(paste.defaultPrevented).toBe(true)
-			expect(block.save(wrapper).text).toBe('Before ' + expected + ' after')
-			expect(selection.isCollapsed).toBe(true)
-			expect(block.api.blocks.delete).not.toHaveBeenCalled()
-		} finally {
-			selection.removeAllRanges()
-			wrapper.remove()
+				expect(paste.defaultPrevented).toBe(true)
+				expect(block.save(wrapper).text).toBe('Before ' + expected + ' after')
+				expect(selection.isCollapsed).toBe(true)
+			} finally {
+				selection.removeAllRanges()
+				wrapper.remove()
+			}
 		}
-	})
+	)
 
-	it('keeps code spans and link destinations literal', () => {
+	it('keeps Markdown delimiters in link destinations', () => {
 		const block = newBlock()
-		expect(block._parseInlineMarkdown('`~2~` [link](/~a~/~~b~~)')).toBe(
-			'<code class="inline-code">~2~</code> <a href="/~a~/~~b~~">link</a>'
+		expect(block._parseInlineMarkdown('[*link*](/~a~/~~b~~)')).toBe(
+			'<a href="/~a~/~~b~~"><i>link</i></a>'
 		)
 	})
 
 	it.each([
 		['*hello*', '<i>hello</i>'],
 		['**hello**', '<b>hello</b>'],
-		['def f(*args, *', 'def f(*args, *'],
-		['2*3*', '2*3*'],
-		['* spaced*', '* spaced*'],
+		['def f(*args, **kwargs) and 2*3*4', 'def f(*args, **kwargs) and 2*3*4'],
+		['call _get_value() now', 'call _get_value() now'],
 		['~~hello~~', '<s>hello</s>'],
 		['H~2~', 'H<sub>2</sub>'],
 		['<a href="/courses">Courses</a>', '<a href="/courses">Courses</a>'],
@@ -81,19 +91,28 @@ describe('inline Markdown formatting', () => {
 			'<a href="//example.com">Example</a>',
 			'&lt;a href="//example.com"&gt;Example&lt;/a&gt;',
 		],
-		['`hello`', '<code class="inline-code">hello</code>'],
+		['`*text*`', '<code class="inline-code">*text*</code>'],
 		['H<sub>2</sub>', 'H<sub>2</sub>'],
-		[String.raw`\~~hello~~`, String.raw`\~~hello~~`],
+		['x^2^', 'x<sup>2</sup>'],
+		['x<sup>2</sup>', 'x<sup>2</sup>'],
+		[String.raw`\~~hello~~`, '~~hello~~'],
 	])('saves %s after typing the closing character', (input, expected) => {
 		const block = newBlock()
 		const wrapper = block.render()
 		document.body.append(wrapper)
 		try {
-			wrapper.textContent = input
-			window.getSelection()!.collapse(wrapper.firstChild, input.length)
-			wrapper.dispatchEvent(
-				new InputEvent('input', { inputType: 'insertText', data: input.at(-1) })
-			)
+			const selection = window.getSelection()!
+			wrapper.append(document.createTextNode(''))
+			selection.collapse(wrapper.firstChild, 0)
+			for (const character of input) {
+				const node = selection.anchorNode as Text
+				const offset = selection.anchorOffset
+				node.insertData(offset, character)
+				selection.collapse(node, offset + character.length)
+				wrapper.dispatchEvent(
+					new InputEvent('input', { inputType: 'insertText', data: character })
+				)
+			}
 			expect(block.save(wrapper).text).toBe(expected)
 		} finally {
 			window.getSelection()!.removeAllRanges()

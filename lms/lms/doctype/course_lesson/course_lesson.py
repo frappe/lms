@@ -10,6 +10,7 @@ from urllib.parse import unquote
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, cint, now_datetime
@@ -58,6 +59,7 @@ class CourseLesson(Document):
 		frappe.db.delete("LMS Course Progress", {"lesson": self.name})
 		frappe.db.delete("LMS Lesson Evidence", {"lesson": self.name})
 		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.name})
+		self.restamp_removed_quizzes(set())
 		cleanup_lesson_backreferences(self.name)
 
 	def after_delete(self):
@@ -118,7 +120,8 @@ class CourseLesson(Document):
 
 	def on_update(self):
 		self.validate_quiz_id()
-		self.restamp_removed_quizzes()
+		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
+		self.restamp_removed_quizzes(placed | {self.quiz_id})
 
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:
@@ -152,21 +155,32 @@ class CourseLesson(Document):
 					},
 				)
 
-	def restamp_removed_quizzes(self):
-		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
-		placed.add(self.quiz_id)
+	def restamp_removed_quizzes(self, placed):
 		stamped = frappe.get_all("LMS Quiz", filters={"lesson": self.name}, pluck="name")
+		lesson = frappe.qb.DocType("Course Lesson")
+		placement = frappe.qb.DocType("LMS Lesson Assessment")
 		for quiz in sorted(set(stamped) - placed):
-			lesson = frappe.db.get_value(
-				"LMS Lesson Assessment",
-				{"parenttype": "Course Lesson", "assessment_type": "LMS Quiz", "assessment_name": quiz},
-				"parent",
-				order_by="instructor_only asc, parent asc",
+			legacy = lesson.quiz_id == quiz
+			replacement = (
+				frappe.qb.from_(lesson)
+				.left_join(placement)
+				.on(
+					(placement.parent == lesson.name)
+					& (placement.parenttype == "Course Lesson")
+					& (placement.assessment_type == "LMS Quiz")
+					& (placement.assessment_name == quiz)
+				)
+				.select(lesson.name)
+				.where((lesson.name != self.name) & (legacy | placement.name.isnotnull()))
+				.orderby(Case().when(legacy | (placement.instructor_only == 0), 0).else_(1))
+				.orderby(lesson.creation, lesson.name)
+				.limit(1)
+				.run(pluck=True)
 			)
-			if not lesson:
-				lesson = frappe.db.get_value("Course Lesson", {"quiz_id": quiz}, "name")
-			if lesson:
-				frappe.db.set_value("LMS Quiz", quiz, {"course": get_lesson_course(lesson), "lesson": lesson})
+			values = {"lesson": None}
+			if replacement:
+				values = {"course": get_lesson_course(replacement[0]), "lesson": replacement[0]}
+			frappe.db.set_value("LMS Quiz", quiz, values)
 
 
 def enqueue_progress_recalculation(course: str):
@@ -211,14 +225,10 @@ def may_restamp_quiz(quiz: str, lesson: str) -> bool:
 
 def cleanup_lesson_backreferences(lesson: str):
 	"""Clear other docs' references to `lesson` so its deletion isn't blocked by
-	LinkExistsError (delete_doc paths: delete_lesson, delete_course, desk) or silently
-	orphaned (delete_chapter's raw db.delete). Notes are meaningless without the lesson
-	and are deleted; data-bearing docs (quiz + its submissions, enrollment progress,
-	graded work) are only unlinked."""
+	LinkExistsError. Notes are deleted; enrollment and assignment submissions are unlinked."""
 	for note in frappe.get_all("LMS Lesson Note", {"lesson": lesson}, pluck="name"):
 		frappe.delete_doc("LMS Lesson Note", note, ignore_permissions=True)
 
-	frappe.db.set_value("LMS Quiz", {"lesson": lesson}, "lesson", None)
 	frappe.db.set_value("LMS Enrollment", {"current_lesson": lesson}, "current_lesson", None)
 	frappe.db.set_value("LMS Assignment Submission", {"lesson": lesson}, "lesson", None)
 	# Timetable rows, in batches and templates alike, schedule the lesson itself.

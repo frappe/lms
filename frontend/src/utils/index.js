@@ -228,26 +228,11 @@ export function getEditorTools(
 			class: Strikethrough,
 			shortcut: 'CMD+SHIFT+X',
 		},
-		superscript: {
-			class: Superscript,
-			shortcut: 'CMD+ALT+P',
-		},
-		subscript: {
-			class: Subscript,
-			shortcut: 'CMD+ALT+B',
-		},
-		alignLeft: {
-			class: AlignLeft,
-			shortcut: 'CMD+ALT+L',
-		},
-		alignCenter: {
-			class: AlignCenter,
-			shortcut: 'CMD+ALT+E',
-		},
-		alignRight: {
-			class: AlignRight,
-			shortcut: 'CMD+ALT+R',
-		},
+		superscript: Superscript,
+		subscript: Subscript,
+		alignLeft: AlignLeft,
+		alignCenter: AlignCenter,
+		alignRight: AlignRight,
 		copyBlock: clipboardTunes.copyBlock,
 		cutBlock: clipboardTunes.cutBlock,
 		pasteBlock: clipboardTunes.pasteBlock,

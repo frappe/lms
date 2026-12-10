@@ -222,16 +222,25 @@ class TestSyncLessonAssessments(BaseTestUtils):
 			{"course": self.course.name, "lesson": lesson.name},
 		)
 
-	def test_removing_the_original_quiz_placement_restamps_the_remaining_lesson(self):
+	def test_removing_and_deleting_quiz_placements_restamps_the_oldest_remaining_lesson(self):
 		content = _editorjs(_quiz_block(self.quiz_a.name))
 		original = self._lesson("Original quiz placement", content=content)
-		remaining = self._lesson("Remaining quiz placement", content=content)
+		course = self._create_course(f"Other placement course {self.hash}", self.author.email)
+		chapter = self._create_chapter("Other placement chapter", course.name)
+		remaining = self._create_lesson("Other quiz placement", chapter.name, course.name, content)
+		oldest = self._lesson("Oldest quiz placement", content=content)
+		frappe.db.set_value("Course Lesson", oldest.name, "creation", "2020-01-01")
 		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), original.name)
 
 		original.content = _editorjs()
 		original.save()
+		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), oldest.name)
 
-		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz_a.name, "lesson"), remaining.name)
+		oldest.delete()
+		self.assertEqual(
+			frappe.db.get_value("LMS Quiz", self.quiz_a.name, ["course", "lesson"]),
+			(course.name, remaining.name),
+		)
 
 	def test_a_quiz_block_naming_a_missing_quiz_is_still_refused(self):
 		"""Unchanged pre-existing behaviour: save_lesson_details_in_quiz owns this error."""
