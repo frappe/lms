@@ -69,6 +69,14 @@ describe('one question per turn', () => {
 		expect(asks('Tell me what happened next.')).toBe(true)
 		expect(asks('Thanks for telling me, that gives me a clear picture.')).toBe(false)
 		expect(asks('I told them to let me know. Then the policy applies.')).toBe(false)
+
+		// A closing courtesy asks for nothing: the turn's real question still shows.
+		const courtesy = 'Good, that covers it. Let me know if anything is unclear.'
+		const real = 'Which message would you report first?'
+		expect(asks(courtesy)).toBe(false)
+		expect(shownTurn([courtesy, real])).toEqual([courtesy, real])
+		expect(asks('Tell me if you get stuck.')).toBe(false)
+		expect(asks('Thanks. Tell me what happened next.')).toBe(true)
 	})
 
 	it('lets the first question out while the reply is still streaming', () => {

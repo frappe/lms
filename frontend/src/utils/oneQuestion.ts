@@ -21,8 +21,10 @@ const HANDOVER =
 
 // An ask with no question mark: "I'd like to know how you handled it." The learner answers it
 // as they would a question, so the turn has asked, and a second message must not ask again.
+// Only an invitation that opens the last sentence counts. A closing courtesy such as "Let me know
+// if anything is unclear." asks for nothing, and counting it hid the turn's real question.
 const INVITATION =
-	/\b(?:I['’]?d (?:like|love) to (?:know|hear)|I would (?:like|love) to (?:know|hear)|(?:tell|show) me\b|let me know|I['’]?m curious|I am curious|walk me through|(?:share|describe) (?:with me |to me )?(?:what|how|a|an|one|the)\b)/i
+	/^(?:\w+,\s*)?(?:I['’]?d (?:like|love) to (?:know|hear)|I would (?:like|love) to (?:know|hear)|tell me (?:what|how|about|why|when|where|who|which)\b|walk me through|I['’]?m curious|I am curious|(?:share|describe) (?:what|how|one|a time)\b)/i
 
 // Longer than this, a sentence is teaching something, whatever it starts with.
 const NARRATION_WORDS = 8
@@ -67,7 +69,7 @@ export function asks(text: string): boolean {
 	const sentences = (text || '').match(/[^.!?]+[.!?]*/g) || []
 	return (
 		(text || '').includes('?') ||
-		(sentences.length > 0 && INVITATION.test(sentences[sentences.length - 1]))
+		(sentences.length > 0 && INVITATION.test(sentences[sentences.length - 1].trim()))
 	)
 }
 

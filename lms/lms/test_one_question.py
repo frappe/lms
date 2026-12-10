@@ -60,6 +60,13 @@ class TestOneQuestion(IntegrationTestCase):
 		self.assertFalse(one_question.asks("Thanks for telling me, that gives me a clear picture."))
 		self.assertFalse(one_question.asks("I told them to let me know. Then the policy applies."))
 
+		# A closing courtesy asks for nothing: the turn's real question still shows.
+		courtesy = "Good, that covers it. Let me know if anything is unclear."
+		self.assertFalse(one_question.asks(courtesy))
+		self.assertEqual(self._check([courtesy, "Which message would you report first?"]), {})
+		self.assertFalse(one_question.asks("Tell me if you get stuck."))
+		self.assertTrue(one_question.asks("Thanks. Tell me what happened next."))
+
 	def test_the_next_message_says_what_the_learner_saw(self):
 		self._check(["Right. Where is it logged? Who signed it off?"])
 		sent = one_question.with_what_they_saw("one-q-session", "In the Helpdesk.")
