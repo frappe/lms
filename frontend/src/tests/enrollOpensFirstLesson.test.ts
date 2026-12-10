@@ -87,6 +87,25 @@ describe('Enroll Now for a learner', () => {
 	})
 })
 
+describe('Enroll Now for a learner who leaves at once', () => {
+	it('does not open the lesson after they have left the page', async () => {
+		const wrapper = mount(CourseCardOverlay, {
+			props: { course: reactive({ data: { name: 'posh', lessons: 3 } }) } as never,
+			global: {
+				provide: { $user: { data: { name: 'learner@example.com' } } },
+				mocks: { __: (globalThis as any).__ },
+			},
+		})
+		let enrolled!: (value: object) => void
+		state.call.mockImplementationOnce(() => new Promise((resolve) => (enrolled = resolve)))
+		await wrapper.findAll('button').find((b) => b.text().includes('Enroll Now'))!.trigger('click')
+		wrapper.unmount()
+		enrolled({})
+		await flushPromises()
+		expect(state.push).not.toHaveBeenCalled()
+	})
+})
+
 describe('Enroll Now on a course with no lessons yet', () => {
 	it('says they are enrolled and shows the course as enrolled', async () => {
 		const reload = vi.fn()
@@ -156,6 +175,25 @@ describe('Enroll Now in Student view', () => {
 		expect(shownAs(wrapper)).toBe('not-enrolled')
 	})
 
+	// Guards Exit pressed while Enroll Now was still working: the lesson opened a moment later
+	// and took the author back into Student view.
+	it('does not open the lesson once the author has left the page', async () => {
+		const early = mountView()
+		early.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
+		early.unmount()
+		await flushPromises()
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(state.push).not.toHaveBeenCalled()
+		expect(state.success).not.toHaveBeenCalled()
+
+		const late = mountView()
+		late.findComponent({ name: 'CourseOverview' }).vm.$emit('enroll')
+		await flushPromises()
+		late.unmount()
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(state.push).not.toHaveBeenCalled()
+	})
+
 	it('only shows the enrolled course when the bar is switched by hand', async () => {
 		const wrapper = mountView()
 		const bar = wrapper.findComponent({ name: 'StudentViewBar' })
@@ -190,6 +228,23 @@ describe('Enroll Now in Student view', () => {
 		await flushPromises()
 		await vi.advanceTimersByTimeAsync(1000)
 		expect(done).toHaveBeenCalledTimes(1)
+	})
+
+	// Guards a Start Learning button on the way to the lesson: the course can come back as
+	// enrolled while Student view still shows it as not enrolled.
+	it('shows Enroll Now in a not enrolled preview even when the course holds an enrollment', () => {
+		const wrapper = mount(CourseCardOverlay, {
+			props: {
+				course: reactive({ data: { name: 'posh', lessons: 3, membership: { progress: 0 } } }),
+				preview: 'not-enrolled',
+			} as never,
+			global: {
+				provide: { $user: { data: { name: 'author@example.com' } } },
+				mocks: { __: (globalThis as any).__ },
+			},
+		})
+		expect(wrapper.text()).toContain('Enroll Now')
+		expect(wrapper.text()).not.toContain('Start Learning')
 	})
 
 	it('loads the Enroll Now button while Student view enrolls its author', async () => {

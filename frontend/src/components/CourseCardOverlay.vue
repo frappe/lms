@@ -121,7 +121,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { openFirstLesson } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
@@ -158,10 +158,16 @@ const membership = computed(() => {
 	if (props.preview === 'enrolled') {
 		return props.course.data?.membership ?? { progress: 0 }
 	}
+	// Shown as not enrolled whatever the course holds: Student view keeps this look while Enroll
+	// Now opens the first lesson, when the course may already have come back as enrolled.
+	if (props.preview === 'not-enrolled') return null
 	return props.course.data?.membership ?? null
 })
 
 const enrolling = ref(false)
+// Leaving the page while the enrollment is still on its way: the lesson must not open after.
+let left = false
+onBeforeUnmount(() => (left = true))
 
 // Student view enrolls its author itself; the button loads meanwhile, as it does for a learner.
 function enrollInPreview() {
@@ -190,6 +196,7 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
+			if (left) return
 			// Nothing to open: the card shows the course as enrolled instead.
 			if (!openFirstLesson(router, props.course.data)) {
 				enrolling.value = false

@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -53,6 +53,9 @@ function refresh(): void {
 // Learning button for a lesson that was about to open by itself.
 const router = useRouter()
 let enrolling = false
+// Exit, or any other way out, while Enroll Now is still working: the lesson must not open after.
+let left = false
+onBeforeUnmount(() => (left = true))
 
 // Back from the first lesson returns to this page, which must then show as enrolled, so the
 // bar is switched before the lesson opens. Until it has opened, the course is still drawn as
@@ -85,9 +88,11 @@ async function enroll(done?: () => void): Promise<void> {
 		})
 		// A course with no lessons has nothing to open, and shows as enrolled instead.
 		opening.value = Boolean(props.course.data?.lessons)
+		if (left) return
 		const switched = opening.value ? addressSaysEnrolled() : null
 		mode.value = 'enrolled'
 		await switched
+		if (left) return
 		opened = openFirstLesson(router, props.course.data, 'enrolled')
 	} catch (error) {
 		toast.error(resourceErrorMessage(error))
