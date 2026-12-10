@@ -4,11 +4,12 @@ import frappe
 import frappe.client
 from frappe.utils import set_request
 
-from lms.lms.payments import checkout as payments_module
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
+from lms.lms.payments import checkout as payments_module
 from lms.lms.payments.callbacks import update_payment_record
 from lms.lms.payments.checkout import Checkout
 from lms.lms.payments.coupons import apply_coupon
+from lms.lms.payments.enrollment import complete_enrollment
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
 from lms.tests.fixtures.gateway import record_gateway_request
@@ -147,6 +148,17 @@ class TestCheckout(PaymentTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			checkout("course", self.course, {**BILLING, "country": None})
 		self.assertEqual(self.controller.payment_urls, [])
+
+	def test_a_course_closed_to_self_enrollment_is_not_sold_but_a_payment_made_still_enrolls(self):
+		payment = self.payment()
+		frappe.db.set_value("LMS Course", self.course, "disable_self_learning", 1)
+		frappe.set_user(self.buyer)
+		with self.assertRaisesRegex(frappe.ValidationError, "Contact the Administrator"):
+			checkout("course", self.course, BILLING)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("LMS Payment", payment.name, "payment_received", 1)
+		complete_enrollment(payment.name, "LMS Course", self.course)
+		self.assertTrue(self.enrolled())
 
 	def test_checkout_is_rate_limited_so_coupons_cannot_be_guessed(self):
 		"""D1-15: the order summary and checkout were a coupon-code oracle."""

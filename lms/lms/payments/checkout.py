@@ -40,6 +40,7 @@ COURSE_FIELDS = [
 	"course_price as amount",
 	"currency",
 	"enable_country_prices",
+	"disable_self_learning",
 ]
 
 
@@ -119,6 +120,8 @@ class Checkout:
 			return self.batch_refusal
 		if self.for_certificate and self.item.paid_course and not self.is_enrolled_in_course:
 			return _("Enroll in the course before buying its certificate.")
+		if self.item.disable_self_learning and not self.is_enrolled_in_course:
+			return _("Contact the Administrator to enroll for this course")
 		return None
 
 	@property

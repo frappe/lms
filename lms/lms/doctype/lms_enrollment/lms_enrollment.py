@@ -151,19 +151,18 @@ class LMSEnrollment(Document):
 			["published", "upcoming", "disable_self_learning", "paid_course"],
 			as_dict=True,
 		)
-		if course.disable_self_learning:
-			frappe.throw(
-				_(
-					"You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
+		# A paid enrollment is let in, whatever changed since: the learner has paid by now.
+		if not self.flags.via_payment:
+			if course.disable_self_learning:
+				frappe.throw(
+					_(
+						"You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
+					)
 				)
-			)
-
-		if not course.published:
-			frappe.throw(_("You cannot enroll in an unpublished course."))
-
-		# A paid enrollment is let in: the learner has paid by now.
-		if course.upcoming and not self.flags.via_payment:
-			frappe.throw(_("This course is not open for enrollment yet."))
+			if not course.published:
+				frappe.throw(_("You cannot enroll in an unpublished course."))
+			if course.upcoming:
+				frappe.throw(_("This course is not open for enrollment yet."))
 
 		if course.paid_course and not frappe.db.exists(
 			"LMS Payment",
@@ -185,11 +184,14 @@ class LMSEnrollment(Document):
 	def complete_lesson(self, lesson: str) -> float:
 		"""Complete `lesson` once its quizzes, assignments, exercises and enforced video are
 		done. Returns the course progress. Acts for the session user, who is the member."""
-		from lms.lms.lessons.completion import can_complete_lesson
+		from lms.lms.lessons.completion import can_complete_lesson, is_scorm_lesson
 
 		self.check_lesson_open(lesson)
 		has_progress = frappe.db.exists("LMS Course Progress", {"lesson": lesson, "member": self.member})
-		completed = not has_progress and can_complete_lesson(lesson, self.member)
+		# A SCORM lesson completes from what its package reports: lms.lms.scorm.tracking.
+		completed = (
+			not has_progress and not is_scorm_lesson(lesson) and can_complete_lesson(lesson, self.member)
+		)
 		if completed:
 			self.add_progress(lesson, "Complete")
 		return self.update_progress(lesson, completed)

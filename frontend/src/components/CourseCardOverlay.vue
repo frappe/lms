@@ -55,6 +55,14 @@
 					:icon="false"
 					:description="__('This course is not open for enrollment yet')"
 				/>
+				<Alert
+					v-else-if="course.data?.disable_self_learning && actsAsLearner"
+					class="mb-4"
+					:icon="false"
+					:description="
+						__('Contact the Administrator to enroll for this course')
+					"
+				/>
 				<Button
 					v-else-if="course.data?.paid_course && actsAsLearner"
 					variant="solid"
@@ -73,14 +81,6 @@
 						{{ __('Buy this course') }}
 					</span>
 				</Button>
-				<Alert
-					v-else-if="course.data?.disable_self_learning && actsAsLearner"
-					class="mb-4"
-					:icon="false"
-					:description="
-						__('Contact the Administrator to enroll for this course')
-					"
-				/>
 				<Button
 					v-else-if="actsAsLearner"
 					:loading="enrolling"
