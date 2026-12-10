@@ -28,6 +28,7 @@ def tutor_brief(
 	practice: dict,
 	their_situations: list[str],
 	about_them: str | None = None,
+	taken_before: bool = False,
 ) -> str:
 	"""What Lumi is told before a lesson of `course`: the learner, the key ideas and the material."""
 	passages = _idea_passages(course, key_ideas)
@@ -41,6 +42,8 @@ def tutor_brief(
 			"their_situations": their_situations,
 			# From a course they took within the week: their role and work, never asked twice.
 			**({"what_they_told_you_about_their_work": about_them} if about_them else {}),
+			# They finished this lesson before and chose to take it again.
+			**({"taken_before": True} if taken_before else {}),
 			"key_ideas": [
 				{
 					"idea": idea["idea"],

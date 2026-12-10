@@ -79,8 +79,26 @@ describe('a lesson with Lumi, opened again', () => {
 		expect(api.prepare).toHaveBeenCalled()
 	})
 
-	it('shows a finished lesson as finished, not its old conversation', async () => {
-		const wrapper = await open({ evidence: { status: 'Graded' }, resume: 'left-session' })
+	// Going through a finished lesson again loses nothing, so it starts at once.
+	it('goes through a finished lesson again straight away', async () => {
+		const wrapper = await open({ evidence: { status: 'Graded' }, resume: null })
+		const again = wrapper.get('[data-testid="take-again"]')
+		expect(again.text()).toBe('Go through it again')
+		await again.trigger('click')
+		await flushPromises()
+		expect(api.dialog).not.toHaveBeenCalled()
+		expect(api.startTeaching).toHaveBeenCalledWith('lesson-1')
+		expect(wrapper.find('.chat').text()).toBe('new-session')
+	})
+
+	it('opens a finished lesson that was being gone through again where it was', async () => {
+		const wrapper = await open({ evidence: { status: 'Graded' }, resume: 'again-session' })
+		expect(wrapper.find('.chat').text()).toBe('again-session')
+		expect(wrapper.find('[data-testid="start-over"]').exists()).toBe(true)
+	})
+
+	it('shows a finished lesson as finished when there is nothing to open again', async () => {
+		const wrapper = await open({ evidence: { status: 'Graded' }, resume: null })
 		expect(wrapper.find('.chat').exists()).toBe(false)
 		expect(wrapper.text()).toContain("You've finished this lesson")
 	})

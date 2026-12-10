@@ -45,7 +45,7 @@
 			<!-- Only on a conversation opened again: on a new one, Start was a moment ago. -->
 			<!-- An icon alone on a phone, where the lesson's title needs the room. -->
 			<Button
-				v-if="resumed && session && !ready"
+				v-if="resumed && session"
 				variant="ghost"
 				:loading="starting"
 				:aria-label="__('Start over')"
@@ -96,13 +96,24 @@
 						__('Nothing here is graded, so think out loud.')
 					}}</span>
 				</p>
-				<Button
+				<!-- Side by side: the next step leads, and going through it again is the second choice. -->
+				<div
 					v-if="ready"
-					class="mt-6"
-					variant="solid"
-					:label="__('Next step')"
-					@click="emit('next')"
-				/>
+					class="mt-6 flex flex-wrap items-center justify-center gap-2"
+				>
+					<Button
+						variant="solid"
+						:label="__('Next step')"
+						@click="emit('next')"
+					/>
+					<Button
+						variant="subtle"
+						:loading="starting"
+						:label="__('Go through it again')"
+						data-testid="take-again"
+						@click="start"
+					/>
+				</div>
 				<template v-if="canListen && !ready">
 					<p class="mt-6 text-p-sm text-ink-gray-7">
 						{{ __('How would you like to talk?') }}
@@ -135,15 +146,7 @@
 					</p>
 				</template>
 				<Button
-					v-if="ready"
-					class="mt-2"
-					variant="ghost"
-					:loading="starting"
-					:label="__('Go through it again')"
-					@click="start"
-				/>
-				<Button
-					v-else
+					v-if="!ready"
 					class="mt-6"
 					variant="solid"
 					:loading="starting"
@@ -168,7 +171,7 @@
 				:message-actions="['simpler', 'replay', 'source']"
 				:commands="commands"
 				:waiting-text="__('{0} is typing', [TUTOR_NAME])"
-				:done="ready"
+				:done="ready && allConfirmed"
 				@messages="refreshSoon"
 				@moment="recordMoment"
 			>
@@ -254,11 +257,12 @@ const starting = ref(false)
 const showIdeas = ref(false)
 // A lesson left unfinished a short while ago opens where it was: the server keeps the
 // conversation and each confirmed key idea, so a page loaded again by mistake loses nothing.
-// Any other lesson opens on its start screen.
+// That holds for a finished lesson being gone through again, too. Any other lesson opens on
+// its start screen.
 const ready = computed(() => props.activity.evidence?.status === 'Graded')
-const session = ref<string | null>(
-	(!ready.value && props.activity.resume) || null
-)
+const session = ref<string | null>(props.activity.resume || null)
+// Gone through again, a finished lesson stays finished; its run ends with its last key idea.
+const allConfirmed = computed(() => props.ideas.every((idea) => idea.confirmed))
 const resumed = ref(Boolean(session.value))
 const confirmed = computed(
 	() => props.ideas.filter((idea) => idea.confirmed).length

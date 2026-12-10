@@ -119,9 +119,13 @@ class TestCourseLearning(BaseTestUtils):
 			self.assertIsNone(resume(evidence, "someone.else@example.com"))
 			used["now"] = add_to_date(now_datetime(), hours=-25)
 			self.assertIsNone(resume(evidence, self.learner.name))
-			# A finished lesson opens on its own screen, and a lesson never started has nothing.
+			# A finished lesson with every idea confirmed opens on its own screen, and a lesson
+			# never started has nothing. One gone through again, ideas still to confirm, opens.
 			used["now"] = now_datetime()
 			evidence.status = "Graded"
+			self.assertEqual(resume(evidence, self.learner.name), "flow-resume-session")
+			for idea in range(len(ideas.unconfirmed(evidence.name))):
+				ideas.confirm(evidence.name, idea, needed_teaching=False)
 			self.assertIsNone(resume(evidence, self.learner.name))
 			self.assertIsNone(resume(None, self.learner.name))
 
@@ -172,6 +176,59 @@ class TestCourseLearning(BaseTestUtils):
 		state = course_learning.lesson_state(self.lessons["lumi"])
 		self.assertIsNone(state["resume_session"])
 		self.assertFalse(any(idea["confirmed"] for idea in state["ideas"]))
+
+	# Guards a lesson gone through again: the key ideas stayed ticked and Lumi was told straight
+	# away that every idea was done. Now it is a fresh run, and the lesson and the pass stand.
+	def test_a_finished_lesson_gone_through_again_is_a_fresh_run_that_keeps_the_pass(self):
+		from lms.lms.ai import about_learner
+
+		self._as_learner()
+		evidence = self._lumi_evidence()
+		ideas.record_moment(evidence, 0, False)
+		for idea in range(len(ideas.unconfirmed(evidence))):
+			ideas.confirm(evidence, idea, needed_teaching=False)
+		course_learning.finish_teaching(evidence, "Knew it all.")
+		self.assertTrue(self._completed(self.lessons["lumi"]))
+		situations.remember(evidence, "Saw a fire door propped open.")
+		about_learner.remember(self.enrollment, "Runs the warehouse night shift.")
+		passed_on = frappe.db.get_value("LMS Enrollment", self.enrollment, "passed_on")
+		progress = frappe.db.get_value("LMS Enrollment", self.enrollment, "progress")
+
+		frappe.db.sql(
+			"insert into `tabFlow Session` (name, owner, modified) values (%s, %s, %s)",
+			("again-session", self.learner.name, now_datetime()),
+		)
+		with (
+			# Takes the session as Start does, building the brief it would compare against.
+			patch.object(
+				course_learning.openings, "take", side_effect=lambda *args: (args[-1](), "again-session")[1]
+			),
+			patch.object(course_learning, "_tutor_brief", return_value="BRIEF") as briefed,
+		):
+			self.assertEqual(course_learning.start_teaching(self.lessons["lumi"]), "again-session")
+		self.assertTrue(briefed.call_args.kwargs["taken_before"])
+
+		# A fresh run: every key idea to confirm again, and the earlier misses gone.
+		record = frappe.get_doc("LMS Lesson Evidence", evidence)
+		self.assertEqual(
+			len(ideas.unconfirmed(evidence)), len(learner.lesson_key_ideas(self.lessons["lumi"], self.course))
+		)
+		self.assertEqual(ideas.progress(record), {})
+		# The lesson, the course's progress and its pass all stand.
+		self.assertEqual((record.status, record.passed, record.flow_session), ("Graded", 1, "again-session"))
+		self.assertTrue(self._completed(self.lessons["lumi"]))
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", self.enrollment, "progress"), progress)
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", self.enrollment, "passed_on"), passed_on)
+		# What they told Lumi stays, and a reload opens the run again.
+		enrollment = frappe.get_doc("LMS Enrollment", self.enrollment)
+		self.assertEqual(situations.recall(enrollment), ["Saw a fire door propped open."])
+		self.assertEqual(about_learner.recall(self.learner.name), "Runs the warehouse night shift.")
+		self.assertEqual(course_learning._conversation_to_resume(record, self.learner.name), "again-session")
+		# Once its last idea is confirmed, it is done and opens on the finished screen again.
+		for idea in range(len(ideas.unconfirmed(evidence))):
+			ideas.confirm(evidence, idea, needed_teaching=False)
+		record.reload()
+		self.assertIsNone(course_learning._conversation_to_resume(record, self.learner.name))
 
 	def test_starting_a_course_over_forgets_what_they_said_about_their_work(self):
 		from lms.lms.ai import about_learner
