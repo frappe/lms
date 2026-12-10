@@ -126,6 +126,59 @@ class TestCourseImport(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("File", {"file_name": private}, "is_private"), 1)
 		self.assertEqual(frappe.db.get_value("File", {"file_name": public}, "is_private"), 0)
 
+	def test_lessons_chapters_and_quizzes_that_share_a_title_all_arrive(self):
+		def quiz(name):
+			return {
+				"doctype": "LMS Quiz",
+				"name": f"{name}-{self.hash}",
+				"title": f"Check {self.hash}",
+				"passing_percentage": 50,
+				"questions": [{"question": f"{name}-q", "question_detail": "Same?", "marks": 3}],
+			}
+
+		question = {
+			"doctype": "LMS Question",
+			"question": "Same?",
+			"type": "Choices",
+			"option_1": "Yes",
+			"is_correct_1": 1,
+			"option_2": "No",
+		}
+		members = []
+		for name in ("a", "b"):
+			block = {"type": "quiz", "data": {"quiz": f"{name}-{self.hash}"}}
+			lesson = {
+				"name": f"l{name}",
+				"title": "Lesson",
+				"chapter": f"c{name}",
+				"content": json.dumps({"blocks": [block]}),
+			}
+			chapter = {"name": f"c{name}", "title": "Chapter", "lessons": [{"lesson": f"l{name}"}]}
+			members += [
+				(f"chapters/c{name}.json", json.dumps(chapter)),
+				(f"lessons/l{name}.json", json.dumps(lesson)),
+				(f"assessments/questions/{name}-q.json", json.dumps({**question, "name": f"{name}-q"})),
+				(f"assessments/lms_quiz_{name}-{self.hash}.json", json.dumps(quiz(name))),
+			]
+		path = self.archive(members)
+		frappe.set_user(self.importer)
+		course = import_course_zip(f"/private/files/{os.path.basename(path)}")["course"]
+		frappe.set_user("Administrator")
+
+		chapters = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter", order_by="idx")
+		placed = [
+			frappe.get_all("Lesson Reference", {"parent": chapter}, pluck="lesson") for chapter in chapters
+		]
+		self.assertEqual([len(lessons) for lessons in placed], [1, 1])
+		quizzes = set()
+		for (lesson,) in placed:
+			content = json.loads(frappe.db.get_value("Course Lesson", lesson, "content"))
+			quizzes.add(content["blocks"][0]["data"]["quiz"])
+		self.assertEqual(len(quizzes), 2)
+		for name in quizzes:
+			rows = frappe.get_all("LMS Quiz Question", {"parent": name}, ["question", "marks"])
+			self.assertEqual([row.marks for row in rows], [3])
+
 	def test_an_import_cannot_add_test_cases_to_another_authors_exercise(self):
 		exercise = self._create_programming_exercise(f"Victim {self.hash}").name
 		cases = frappe.db.count("LMS Test Case", {"parent": exercise})

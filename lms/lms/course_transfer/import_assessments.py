@@ -7,16 +7,8 @@ import frappe
 from lms.lms.course_transfer.archive import get_assessment_map, read_json_from_zip
 
 
-def get_assessment_title(zip_file, assessment_name, assessment_type):
-	assessment_map = get_assessment_map()
-	doctype = "_".join(assessment_map.get(assessment_type).lower().split(" "))
-	assessment_name = "_".join(assessment_name.split(" "))
-	file_name = f"assessments/{doctype}_{assessment_name}.json"
-	assessment_data = read_json_from_zip(zip_file, file_name)
-	return assessment_data.get("title") if assessment_data else None
-
-
-def replace_assessment_names(zip_file, content):
+def replace_assessment_names(content, assessment_names):
+	"""Point a lesson's blocks at the imported assessments, `assessment_names` by type and source name."""
 	assessment_types = ["quiz", "assignment", "program"]
 	try:
 		content = json.loads(content)
@@ -33,9 +25,8 @@ def replace_assessment_names(zip_file, content):
 		if block.get("type") in assessment_types:
 			data_field = "exercise" if block.get("type") == "program" else block.get("type")
 			assessment_name = data.get(data_field)
-			assessment_title = get_assessment_title(zip_file, assessment_name, block.get("type"))
 			doctype = get_assessment_map().get(block.get("type"))
-			current_assessment_name = frappe.db.get_value(doctype, {"title": assessment_title}, "name")
+			current_assessment_name = assessment_names.get((doctype, assessment_name))
 			if current_assessment_name:
 				data[data_field] = current_assessment_name
 	return json.dumps(content, ensure_ascii=False)
@@ -55,27 +46,32 @@ def drop_source_site_authors(data):
 
 
 def create_question_doc(zip_file, file):
+	"""The new question's name by the name it had on the source site."""
 	question_data = read_json_from_zip(zip_file, file)
 	if question_data:
 		drop_source_site_authors(question_data)
+		source_name = question_data.get("name")
 		doc = frappe.new_doc("LMS Question")
 		doc.update(question_data)
 		# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 		doc.insert(ignore_permissions=True)
+		return {source_name: doc.name}
+	return {}
 
 
-def add_questions_to_quiz(quiz_doc, questions):
+def add_questions_to_quiz(quiz_doc, questions, question_names):
 	for question in questions:
-		question_detail = question["question_detail"]
-		question_name = frappe.db.get_value("LMS Question", {"question": question_detail}, "name")
-		if question_name:
-			quiz_doc.append("questions", {"question": question_name})
+		if question_name := question_names.get(question["question"]):
+			quiz_doc.append("questions", {"question": question_name, "marks": question.get("marks") or 1})
 
 
 def create_supporting_docs(zip_file):
-	for file in zip_file.namelist():
+	question_names = {}
+	# A question two quizzes ask is in the archive twice, under one file name.
+	for file in dict.fromkeys(zip_file.namelist()):
 		if file.startswith("assessments/questions/") and file.endswith(".json"):
-			create_question_doc(zip_file, file)
+			question_names.update(create_question_doc(zip_file, file))
+	return question_names
 
 
 def is_assessment_file(file):
@@ -87,12 +83,13 @@ def is_assessment_file(file):
 	)
 
 
-def build_assessment_doc(assessment_data):
+def build_assessment_doc(assessment_data, question_names):
+	"""Create the assessment, unless the site has it, and return its name here."""
 	doctype = assessment_data.get("doctype")
 	if doctype not in ("LMS Quiz", "LMS Assignment", "LMS Programming Exercise"):
-		return
+		return None
 	if frappe.db.exists(doctype, assessment_data.get("name")):
-		return
+		return assessment_data["name"]
 
 	questions = assessment_data.pop("questions", [])
 	test_cases = assessment_data.pop("test_cases", [])
@@ -101,7 +98,7 @@ def build_assessment_doc(assessment_data):
 	doc.update(assessment_data)
 
 	if doctype == "LMS Quiz":
-		add_questions_to_quiz(doc, questions)
+		add_questions_to_quiz(doc, questions, question_names)
 	elif doctype == "LMS Programming Exercise":
 		for row in test_cases:
 			doc.append(
@@ -115,9 +112,11 @@ def build_assessment_doc(assessment_data):
 
 	# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 	doc.insert(ignore_permissions=True)
+	return doc.name
 
 
-def create_main_assessment_docs(zip_file):
+def create_main_assessment_docs(zip_file, question_names):
+	assessment_names = {}
 	for file in zip_file.namelist():
 		if not is_assessment_file(file):
 			continue
@@ -126,9 +125,11 @@ def create_main_assessment_docs(zip_file):
 			continue
 		assessment_data.pop("lesson", None)
 		assessment_data.pop("course", None)
-		build_assessment_doc(assessment_data)
+		source = (assessment_data.get("doctype"), assessment_data.get("name"))
+		assessment_names[source] = build_assessment_doc(assessment_data, question_names)
+	return assessment_names
 
 
 def create_assessment_docs(zip_file):
-	create_supporting_docs(zip_file)
-	create_main_assessment_docs(zip_file)
+	question_names = create_supporting_docs(zip_file)
+	return create_main_assessment_docs(zip_file, question_names)

@@ -1,4 +1,3 @@
-import json
 import os
 import zipfile
 
@@ -34,9 +33,10 @@ def import_course_zip(zip_file_path):
 		local_users, skipped_people = map_people(zip_file)
 		course_doc = create_course_doc(course_data, local_users)
 		chapter_docs = create_chapter_docs(zip_file, course_doc.name)
-		create_assessment_docs(zip_file)
-		create_lesson_docs(zip_file, course_doc.name, chapter_docs)
-		save_course_structure(zip_file, course_doc, chapter_docs)
+		assessment_names = create_assessment_docs(zip_file)
+		lesson_names = create_lesson_docs(zip_file, course_doc.name, chapter_docs, assessment_names)
+		add_chapter_to_course(course_doc, chapter_docs)
+		add_lessons_to_chapters(zip_file, chapter_docs, lesson_names)
 		return {"course": course_doc.name, "skipped_people": skipped_people}
 
 
@@ -116,10 +116,12 @@ def exclude_meta_fields(data):
 
 
 def create_chapter_docs(zip_file, course_name):
-	chapter_docs = []
+	"""The new chapters, by the name each had on the source site: two may share a title."""
+	chapter_docs = {}
 	for file in zip_file.namelist():
 		if file.startswith("chapters/") and file.endswith(".json"):
 			chapter_data = read_json_from_zip(zip_file, file)
+			source_name = chapter_data and chapter_data.get("name")
 			chapter_data = exclude_meta_fields(chapter_data)
 			if chapter_data:
 				chapter_doc = frappe.new_doc("Course Chapter")
@@ -129,7 +131,7 @@ def create_chapter_docs(zip_file, course_name):
 				chapter_doc.course = course_name
 				# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 				chapter_doc.insert(ignore_permissions=True)
-				chapter_docs.append(chapter_doc)
+				chapter_docs[source_name] = chapter_doc
 	return chapter_docs
 
 
@@ -146,77 +148,40 @@ def drop_scorm_fields(chapter_data):
 		chapter_data.pop(field, None)
 
 
-def get_chapter_name_for_lesson(zip_file, lesson_data, chapter_docs):
-	for file in zip_file.namelist():
-		if file.startswith("chapters/") and file.endswith(".json"):
-			chapter_data = read_json_from_zip(zip_file, file)
-			if chapter_data.get("name") == lesson_data.get("chapter"):
-				title = chapter_data.get("title")
-				chapter_doc = next((c for c in chapter_docs if c.title == title), None)
-				if chapter_doc:
-					return chapter_doc.name
-	return None
-
-
-def replace_assets(content):
-	content = json.loads(content)
-	for block in content.get("blocks", []):
-		if block.get("type") == "upload":
-			asset_url = block.get("data", {}).get("file_url")
-			if asset_url:
-				asset_name = asset_url.split("/")[-1]
-				current_asset_url = frappe.db.get_value("LMS Asset", {"file_name": asset_name}, "file_url")
-				if current_asset_url:
-					block["data"]["url"] = current_asset_url
-
-
-def replace_values_in_content(zip_file, content):
-	return replace_assessment_names(zip_file, content)
-	# replace_assets(content)
-
-
-def create_lesson_docs(zip_file, course_name, chapter_docs):
-	lesson_docs = []
+def create_lesson_docs(zip_file, course_name, chapter_docs, assessment_names):
+	"""Create the lessons and return each one's new name by the name it had on the source site."""
+	lesson_names = {}
 	for file in zip_file.namelist():
 		if file.startswith("lessons/") and file.endswith(".json"):
 			lesson_data = read_json_from_zip(zip_file, file)
+			source_name = lesson_data and lesson_data.get("name")
 			lesson_data = exclude_meta_fields(lesson_data)
 			if lesson_data:
 				lesson_doc = frappe.new_doc("Course Lesson")
 				lesson_doc.update(lesson_data)
 				lesson_doc.course = course_name
-				lesson_doc.chapter = get_chapter_name_for_lesson(zip_file, lesson_data, chapter_docs)
+				chapter_doc = chapter_docs.get(lesson_data.get("chapter"))
+				lesson_doc.chapter = chapter_doc.name if chapter_doc else None
 				lesson_doc.content = (
-					replace_values_in_content(zip_file, lesson_doc.content) if lesson_doc.content else None
+					replace_assessment_names(lesson_doc.content, assessment_names)
+					if lesson_doc.content
+					else None
 				)
 				# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 				lesson_doc.insert(ignore_permissions=True)
-				lesson_docs.append(lesson_doc)
-	return lesson_docs
+				lesson_names[source_name] = lesson_doc.name
+	return lesson_names
 
 
-def get_lesson_title(zip_file, lesson_name):
-	for file in zip_file.namelist():
-		if file.startswith("lessons/") and file.endswith(".json"):
-			lesson_data = read_json_from_zip(zip_file, file)
-			if lesson_data.get("name") == lesson_name:
-				return lesson_data.get("title")
-	return None
-
-
-def add_lessons_to_chapters(zip_file, course_name, chapter_docs):
+def add_lessons_to_chapters(zip_file, chapter_docs, lesson_names):
 	for file in zip_file.namelist():
 		if file.startswith("chapters/") and file.endswith(".json"):
 			chapter_data = read_json_from_zip(zip_file, file)
-			chapter_doc = next((c for c in chapter_docs if c.title == chapter_data.get("title")), None)
+			chapter_doc = chapter_docs.get(chapter_data.get("name"))
 			if not chapter_doc:
 				continue
 			for lesson in chapter_data.get("lessons", []):
-				lesson_title = get_lesson_title(zip_file, lesson["lesson"])
-				lesson_name = frappe.db.get_value(
-					"Course Lesson", {"title": lesson_title, "course": course_name}, "name"
-				)
-				if lesson_name:
+				if lesson_name := lesson_names.get(lesson["lesson"]):
 					chapter_doc.append("lessons", {"lesson": lesson_name})
 			# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 			chapter_doc.save(ignore_permissions=True)
@@ -224,15 +189,10 @@ def add_lessons_to_chapters(zip_file, course_name, chapter_docs):
 
 def add_chapter_to_course(course_doc, chapter_docs):
 	course_doc.reload()
-	for chapter_doc in chapter_docs:
+	for chapter_doc in chapter_docs.values():
 		course_doc.append("chapters", {"chapter": chapter_doc.name})
 	# nosemgrep: lms-unjustified-ignore-permissions - only System Managers import courses
 	course_doc.save(ignore_permissions=True)
-
-
-def save_course_structure(zip_file, course_doc, chapter_docs):
-	add_chapter_to_course(course_doc, chapter_docs)
-	add_lessons_to_chapters(zip_file, course_doc.name, chapter_docs)
 
 
 @frappe.whitelist(methods=["POST"])
