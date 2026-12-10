@@ -227,10 +227,13 @@
 					:style="zenFillStyle"
 				>
 					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
-					     step did; a check is as wide as any lesson, Lumi and role-play fill the page. -->
+					     step did; a check is as wide as any lesson, Lumi and role-play fill the page,
+					     at any width: capped, on a wide screen they sat in a box inset from the edges. -->
 					<div
 						class="mx-auto px-5"
-						:class="narrowColumn ? 'max-w-2xl pt-3' : 'max-w-6xl'"
+						:class="
+							narrowColumn ? 'max-w-2xl pt-3' : fillsPage ? '' : 'max-w-6xl'
+						"
 					>
 						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
