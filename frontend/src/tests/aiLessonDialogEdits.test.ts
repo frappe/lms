@@ -6,7 +6,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const calls = vi.hoisted(() => [] as [string, any][])
 const replies = vi.hoisted(() => ({} as Record<string, any>))
-const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }))
 
 vi.mock('frappe-ui', () => ({
 	call: vi.fn(async (method: string, args: any) => {
@@ -84,6 +84,8 @@ describe('Change dialog on the Plan tab', () => {
 		vi.useFakeTimers()
 		replies['lms.lms.ai.api.rewrite_check_questions'] = 'S1'
 		replies['lms.lms.ai.api.check_questions_state'] = { running: false, error: null }
+		const rewritten = vi.fn()
+		window.addEventListener('lms:check-rewritten', rewritten)
 		const wrapper = mountDialog()
 		calls.length = 0
 
@@ -97,17 +99,28 @@ describe('Change dialog on the Plan tab', () => {
 			'lms.lms.ai.api.rewrite_check_questions',
 			{ lesson: 'L3' },
 		])
+		// A toast says it has started and how long it takes, and stays long enough to read.
+		expect(toasts.info).toHaveBeenCalledWith(
+			'Writing new questions',
+			expect.objectContaining({ duration: 6000 })
+		)
 		expect(wrapper.text()).toContain('Writing new questions')
 
+		// Closing the dialog does not stop it: the questions still arrive, with a toast.
+		wrapper.unmount()
 		await vi.advanceTimersByTimeAsync(2000)
 		await flushPromises()
-		expect(calls.map((c) => c[0])).toContain('lms.lms.ai.api.get_ai_course')
-		expect(toasts.success).toHaveBeenCalledWith('New questions written')
-		expect(wrapper.emitted('saved')).toHaveLength(1)
+		expect(toasts.success).toHaveBeenCalledWith(
+			'New questions are ready',
+			expect.objectContaining({ duration: 6000 })
+		)
+		expect(rewritten).toHaveBeenCalledTimes(1)
+		window.removeEventListener('lms:check-rewritten', rewritten)
 		vi.useRealTimers()
 	})
 
 	it('says why when no questions came through', async () => {
+		Object.values(toasts).forEach((mock) => mock.mockClear())
 		vi.useFakeTimers()
 		replies['lms.lms.ai.api.check_questions_state'] = {
 			running: false,
@@ -120,7 +133,7 @@ describe('Change dialog on the Plan tab', () => {
 		await vi.advanceTimersByTimeAsync(2000)
 		await flushPromises()
 		expect(toasts.error).toHaveBeenCalledWith('No questions came through. Try again.')
-		expect(wrapper.emitted('saved')).toBeUndefined()
+		expect(toasts.success).not.toHaveBeenCalledWith('New questions are ready', expect.anything())
 		expect(wrapper.text()).toContain('Want different questions?')
 		vi.useRealTimers()
 	})
