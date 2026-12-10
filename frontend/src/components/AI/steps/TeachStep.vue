@@ -42,6 +42,32 @@
 					aria-hidden="true"
 				/>
 			</button>
+			<!-- What Lumi keeps, one tap away beside the key ideas, so a learner can know it before
+			     they share anything. -->
+			<Popover side="bottom" align="end">
+				<template #trigger>
+					<Button
+						variant="ghost"
+						:aria-label="__('What {0} remembers').format(TUTOR_NAME)"
+						data-testid="lumi-memory"
+					>
+						<template #icon>
+							<span class="lucide-info size-4" aria-hidden="true" />
+						</template>
+					</Button>
+				</template>
+				<template #default>
+					<p
+						class="w-max max-w-[calc(100vw-2rem)] px-1 py-0.5 text-p-sm text-ink-gray-8"
+					>
+						{{
+							__('{0} remembers what you tell her for seven days.').format(
+								TUTOR_NAME
+							)
+						}}
+					</p>
+				</template>
+			</Popover>
 			<!-- Only on a conversation opened again: on a new one, Start was a moment ago. -->
 			<!-- An icon alone on a phone, where the lesson's title needs the room. -->
 			<Button
@@ -214,7 +240,7 @@
 <script setup lang="ts">
 import { lessonApi } from '@/utils/lessonApi'
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { Button, Popover, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/AI/FlowChat.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'

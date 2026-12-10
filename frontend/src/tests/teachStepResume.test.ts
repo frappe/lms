@@ -27,6 +27,7 @@ vi.mock('frappe-ui', () => ({
 		emits: ['click'],
 		template: '<button @click="$emit(\'click\')"><slot name="prefix" />{{ label }}<slot /></button>',
 	},
+	Popover: { template: '<div class="popover"><slot name="trigger" /><div class="popover-body"><slot /></div></div>' },
 	toast: { error: vi.fn() },
 }))
 vi.mock('@/components/AI/FlowChat.vue', () => ({
@@ -69,6 +70,14 @@ describe('a lesson with Lumi, opened again', () => {
 		expect(wrapper.find('.chat').text()).toBe('new-session')
 		// A conversation just begun has nothing to start over from.
 		expect(wrapper.find('[data-testid="start-over"]').exists()).toBe(false)
+	})
+
+	// The learner can read what Lumi keeps before they share anything.
+	it('says what Lumi remembers beside the key ideas', async () => {
+		const wrapper = await open({ evidence: null, resume: null })
+		const icon = wrapper.get('[data-testid="lumi-memory"]')
+		expect(icon.attributes('aria-label')).toBe('What Lumi remembers')
+		expect(wrapper.get('.popover-body').text()).toBe('Lumi remembers what you tell her for seven days.')
 	})
 
 	it('shows the start screen when there is nothing to open again', async () => {

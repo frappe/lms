@@ -39,6 +39,13 @@
 	border-radius: 6px;
 }
 
+/* Drawings: EditorJS injects `.codex-editor path { stroke: currentColor }`, which outlined
+   Lumi and the role-play cast in the text colour, grey on dark. Inside our own blocks a path
+   takes its line from its group instead, as an SVG would anywhere else. */
+.codex-editor [data-assessment-block] path {
+	stroke: inherit;
+}
+
 /* Text selection: EditorJS injects `.codex-editor ::selection` with a fixed
    #d4ecff and no text colour, so dark-mode ink became unreadable while dragging.
    `body` outranks the injected rule, which lands later in <head>. The two

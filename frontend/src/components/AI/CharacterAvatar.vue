@@ -80,29 +80,27 @@
 				ry="5"
 				:fill="LUMI_COLORS.ink"
 			/>
-			<path
-				v-else-if="lumi.mouth === 'flat'"
-				d="M54 77 h12"
-				:stroke="LUMI_COLORS.ink"
-				stroke-width="3"
-				stroke-linecap="round"
-			/>
-			<path
+			<!-- A line's colour sits on a group, never on the path itself: inside a lesson the
+			     editor colours every path, and a path's own colour cannot win that back. -->
+			<g
 				v-else
-				d="M52 76 q8 7 16 0"
 				:stroke="LUMI_COLORS.ink"
 				stroke-width="3"
 				fill="none"
 				stroke-linecap="round"
-			/>
-			<path
+			>
+				<path v-if="lumi.mouth === 'flat'" d="M54 77 h12" />
+				<path v-else d="M52 76 q8 7 16 0" />
+			</g>
+			<g
 				v-if="mood === 'curious'"
-				d="M68 51 q6 -4 12 0"
 				:stroke="LUMI_COLORS.ink"
 				stroke-width="2.6"
 				fill="none"
 				stroke-linecap="round"
-			/>
+			>
+				<path d="M68 51 q6 -4 12 0" />
+			</g>
 		</g>
 		<g v-if="mood === 'think'" :fill="LUMI_COLORS.ink" opacity=".4">
 			<circle cx="92" cy="40" r="2.6" />
@@ -150,6 +148,10 @@
 				v-if="look.beard"
 				d="M40 70 C42 90 78 90 80 70 C74 82 46 82 40 70 Z"
 				opacity=".85"
+			/>
+			<path
+				v-if="look.moustache"
+				d="M48 71 q6 -5 12 -1 q6 -4 12 1 q-6 2 -12 0 q-6 2 -12 0 z"
 			/>
 		</g>
 		<g :fill="LUMI_COLORS.ink">

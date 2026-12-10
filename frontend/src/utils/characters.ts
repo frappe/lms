@@ -18,6 +18,7 @@ export interface CastLook {
 	brows: 'down' | 'up' | 'flat' | 'one'
 	mouth: 'flat' | 'small' | 'grin' | 'smirk'
 	beard?: boolean
+	moustache?: boolean
 	glasses?: boolean
 }
 
@@ -57,9 +58,11 @@ export const CAST_LOOKS: Record<CastKey, CastLook> = {
 		hair: '#2b1d16',
 		shirt: '#3b4a6b',
 		hairStyle: 'short',
-		brows: 'down',
+		// Blunt, not hostile: level brows, a straight mouth and a moustache. Frowning brows over a
+		// beard read as a sneer.
+		brows: 'flat',
 		mouth: 'flat',
-		beard: true,
+		moustache: true,
 	},
 	quilla: {
 		bg: '#cfe3f7',
