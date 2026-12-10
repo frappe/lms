@@ -14,10 +14,8 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.doctype.lms_question.lms_question import serve_question_resource
 from lms.lms.doctype.lms_settings.lms_settings import send_contact_us_email
+from lms.lms.files import prepare_inline_images
 from lms.lms.test_helpers import BaseTestUtils
-from lms.lms.utils import (
-	prepare_inline_images,
-)
 
 # --- what must keep working ----------------------------------------------
 

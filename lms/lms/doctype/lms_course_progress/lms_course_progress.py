@@ -6,7 +6,8 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
-from lms.lms.utils import PRIVILEGED_ROLES, recalculate_course_progress
+from lms.lms.lessons import recalculate_course_progress
+from lms.lms.utils import PRIVILEGED_ROLES
 
 
 class LMSCourseProgress(Document):

@@ -31,30 +31,31 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 )
 from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
+from lms.lms.lesson_content import get_editorjs_blocks, sanitize_editorjs
+from lms.lms.lessons import (
+	compute_locked_lessons,
+	gate_redirect,
+	get_course_progress,
+	get_lesson_icon,
+	get_lesson_index,
+	get_neighbour_lesson,
+	get_ordered_lesson_rows,
+	get_progress,
+	get_video_details,
+	recalculate_course_progress,
+	update_lesson_count,
+)
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	answers_as_student,
 	can_read_course,
-	compute_locked_lessons,
 	delete_discussions,
-	gate_redirect,
-	get_course_progress,
-	get_editorjs_blocks,
-	get_lesson_icon,
-	get_lesson_index,
 	get_membership,
-	get_neighbour_lesson,
-	get_ordered_lesson_rows,
-	get_progress,
 	get_public_instructors,
-	get_video_details,
 	guest_access_allowed,
 	guest_access_required,
-	recalculate_course_progress,
 	rewrite_private_media,
-	sanitize_editorjs,
-	update_lesson_count,
 )
 
 from ...md import find_macros

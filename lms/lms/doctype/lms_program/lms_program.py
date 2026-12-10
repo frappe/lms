@@ -9,10 +9,11 @@ from frappe.model.document import Document
 from frappe.utils import ceil
 
 from lms.lms.access.authored import has_authored_content_permission
+from lms.lms.course_details import build_course_details
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.roles import MODERATOR_ROLES, Member, Role
-from lms.lms.utils import build_course_details, get_user_by_username, guest_access_allowed
+from lms.lms.utils import get_user_by_username, guest_access_allowed
 
 # The roles this doctype has always treated as its authoring population. The role
 # still admits them to the question; `authors` now decides the answer.

@@ -6,10 +6,10 @@ import frappe
 from lms.lms.doctype.course_lesson.course_lesson import get_lesson, save_progress
 from lms.lms.doctype.lms_lesson_note.lms_lesson_note import delete_note, get_notes, save_note
 from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
+from lms.lms.lessons import get_course_progress
 from lms.lms.roles import Role
 from lms.lms.student_view import reset_own_progress
 from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
-from lms.lms.utils import get_course_progress
 
 COMPLETION_SETTINGS = (
 	"enforce_quiz_completion",

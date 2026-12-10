@@ -16,11 +16,11 @@ from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.utils import cint, escape_html, get_files_path, validate_email_address
 from frappe.utils.file_manager import is_safe_path
 
+from lms.lms.lesson_content import get_editorjs_blocks
 from lms.lms.people import EDITOR, GRADER, can_grade, get_active_graders
 from lms.lms.pricing import PRICE_FIELDS
 from lms.lms.roles import MODERATOR_ROLES, Member, Role, get_user_by_email
-from lms.lms.utils import create_user as create_lms_user
-from lms.lms.utils import get_editorjs_blocks
+from lms.lms.user import create_user as create_lms_user
 
 # What a course legitimately embeds. Active-document types (.html, .xhtml, .js, .xsl)
 # would be written to /files/ and served inline, which is stored XSS on the LMS origin;

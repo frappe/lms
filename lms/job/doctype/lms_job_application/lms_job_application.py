@@ -10,8 +10,8 @@ from frappe.utils import get_email_address
 
 from lms.job.doctype.job_opportunity.job_opportunity import posted_job
 from lms.lms.access.course import validate_filed_for_self
+from lms.lms.files import get_attachable_file, read_file_bytes, validate_attachable_file
 from lms.lms.locking import locked_count
-from lms.lms.utils import get_attachable_file, read_file_bytes, validate_attachable_file
 
 
 class LMSJobApplication(Document):

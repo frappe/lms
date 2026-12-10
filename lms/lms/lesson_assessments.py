@@ -16,8 +16,8 @@ from frappe import _
 from frappe.query_builder.functions import Locate
 
 from lms.lms.course_import_export import get_assessment_map
+from lms.lms.lesson_content import get_editorjs_blocks
 from lms.lms.md import MACRO_RE, find_macros
-from lms.lms.utils import get_editorjs_blocks
 
 # Block type -> the key inside `data` holding the assessment name. The two differ: a
 # "program" block names its exercise under `data.exercise`.

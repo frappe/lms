@@ -116,7 +116,7 @@ def _lock_state(course: str) -> tuple[set, list, set]:
 
 	# Local import: utils imports from lms.lms.access at call time, so importing utils at
 	# module load would create a cycle (same reason get_lesson imports this lazily).
-	from lms.lms.utils import compute_locked_lessons, get_completed_lessons, get_ordered_lesson_rows
+	from lms.lms.lessons import compute_locked_lessons, get_completed_lessons, get_ordered_lesson_rows
 
 	rows = get_ordered_lesson_rows(course)
 	completed = get_completed_lessons(course, rows)

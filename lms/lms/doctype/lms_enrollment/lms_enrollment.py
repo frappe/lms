@@ -225,7 +225,8 @@ class LMSEnrollment(Document):
 		"""Recount the progress and point current_lesson at the next lesson once this one is
 		completed, otherwise at this one."""
 		from lms.lms.doctype.course_lesson.course_lesson import get_next_lesson
-		from lms.lms.utils import get_course_progress, is_demo_course
+		from lms.lms.lessons import get_course_progress
+		from lms.lms.utils import is_demo_course
 
 		next_lesson = get_next_lesson(self.course, lesson) if completed else None
 		progress = get_course_progress(self.course, self.member, for_update=True)

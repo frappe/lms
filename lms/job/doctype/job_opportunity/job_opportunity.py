@@ -9,6 +9,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.search.sqlite_search import update_doc_index
 from frappe.utils import add_months, cint, getdate, strip_html_tags, validate_url
 
+from lms.lms.files import validate_attachable_file, validate_image
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.utils import (
@@ -17,8 +18,6 @@ from lms.lms.utils import (
 	guest_access_allowed,
 	guest_access_required,
 	hide_user_emails,
-	validate_attachable_file,
-	validate_image,
 )
 
 FORM_FIELDS = (

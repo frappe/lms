@@ -5,7 +5,8 @@ import frappe
 from frappe import _
 
 from lms.lms.access.batch import can_author_batch
-from lms.lms.utils import get_assignment_details, get_lesson_index, get_lesson_url, get_quiz_details
+from lms.lms.batch_assessments import get_assignment_details, get_quiz_details
+from lms.lms.lessons import get_lesson_index, get_lesson_url
 
 
 class TimetableEntry(TypedDict, total=False):

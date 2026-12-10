@@ -608,8 +608,11 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	if quiz := learner.Outline(enrollment.course).quiz(lesson):
 		frappe.db.delete("LMS Quiz Submission", {"quiz": quiz, "member": enrollment.member})
 	openings.forget(enrollment.name)
-	# What they told Lumi goes too: a lesson an instructor starts over must not recall their
-	# earlier answers. A learner who takes a lesson again keeps them.
+	from lms.lms.lessons import get_course_progress
+
+	progress = get_course_progress(enrollment.course, enrollment.member)
+	# Cleared first, so the recount decides afresh whether they still pass.
+	# What they told Lumi goes too: a lesson started over must not recall their earlier answers.
 	frappe.db.set_value(
 		"LMS Enrollment",
 		enrollment.name,

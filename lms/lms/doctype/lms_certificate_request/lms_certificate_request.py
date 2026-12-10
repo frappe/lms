@@ -41,7 +41,7 @@ from lms.lms.doctype.evaluator_schedule.evaluator_schedule import (
 from lms.lms.locking import locked_count
 from lms.lms.people import can_grade
 from lms.lms.roles import Member, get_email_addresses
-from lms.lms.utils import (
+from lms.lms.schedule_utils import (
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,

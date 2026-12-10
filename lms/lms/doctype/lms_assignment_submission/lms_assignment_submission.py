@@ -14,12 +14,13 @@ from lms.lms.access.submission import (
 	set_submission_scope,
 	submission_query_conditions,
 )
+from lms.lms.files import get_attachable_files, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
 from lms.lms.people import can_grade
 from lms.lms.roles import Member
 from lms.lms.schedule_utils import assert_within_schedule
-from lms.lms.utils import get_attachable_files, get_lms_route, validate_attachable_file
+from lms.lms.utils import get_lms_route
 
 # The files an Audio assignment's player can play, as frontend/src/utils/audio.ts lists them.
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".oga", ".opus", ".weba")

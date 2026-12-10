@@ -13,7 +13,7 @@ from lms.lms.access.course import check_can_book_evaluation
 from lms.lms.evaluator_calendar import get_evaluator_calendar, is_google_calendar_enabled
 from lms.lms.people import get_active_graders
 from lms.lms.roles import MODERATOR_ROLES, STAFF_ROLES, Member, Role
-from lms.lms.utils import (
+from lms.lms.schedule_utils import (
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,
@@ -197,7 +197,7 @@ def slot_has_started(date, start_time) -> bool:
 	starting exactly now still counts. A picker that offers what the validator
 	rejects is what put "You cannot schedule evaluations for past slots." in
 	front of a learner who picked the first slot shown. Named apart from
-	lms.lms.utils.has_started_today, which asks the same question of a batch.
+	lms.lms.batch_details.has_started_today, which asks the same question of a batch.
 	"""
 	return getdate(date) == getdate() and get_time(start_time) < get_time(nowtime())
 

@@ -1,11 +1,15 @@
 import frappe
 from frappe.rate_limiter import rate_limit
+from frappe.utils import fmt_money, get_time, getdate, nowtime, to_timedelta
 
+from lms.lms.course_details import build_course_details
+from lms.lms.people import get_active_graders
+from lms.lms.pricing import get_price
 from lms.lms.utils import (
 	answers_as_student,
-	build_batch_details,
-	build_course_details,
-	can_view_batch,
+	get_membership,
+	get_public_instructors,
+	get_public_user,
 	guest_access_required,
 )
 
@@ -40,3 +44,202 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]
 def get_batch_details(batch: str, student_view: str | None = None) -> dict:
 	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
 	return build_batch_details(batch)
+
+
+def can_view_batch(batch: str) -> bool:
+	"""Who reads a batch: anyone once it is published, its students, and its staff."""
+	from lms.lms.access.batch import can_author_batch
+
+	if frappe.db.get_value("LMS Batch", batch, "published"):
+		return True
+	if frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
+		return True
+	return can_author_batch(batch)
+
+
+def build_batch_details(batch: str) -> dict:
+	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
+	from lms.lms.access.batch import can_author_batch, can_instruct_batch, can_run_live_classes
+	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
+
+	if not can_view_batch(batch):
+		return {}
+
+	# Anyone in the batch's People manages it; only editors change it.
+	as_staff = not is_viewing_as_student("LMS Batch", batch)
+	instructs = as_staff and can_instruct_batch(batch)
+	can_manage = as_staff and can_author_batch(batch)
+	is_student_enrolled = bool(
+		frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user})
+	) and not hides_enrollment("LMS Batch", batch)
+
+	batch_details = frappe.db.get_value(
+		"LMS Batch",
+		batch,
+		[
+			"name",
+			"title",
+			"description",
+			"batch_details",
+			"batch_details_raw",
+			"start_date",
+			"end_date",
+			"start_time",
+			"end_time",
+			"seat_count",
+			"published",
+			"amount",
+			"currency",
+			"enable_country_prices",
+			"paid_batch",
+			"evaluation_end_date",
+			"allow_self_enrollment",
+			"allow_late_enrollment",
+			"last_enrollment_date",
+			"certification",
+			"evaluation",
+			"timezone",
+			"category",
+			"zoom_account",
+			"conferencing_provider",
+			"google_meet_account",
+			"video_link",
+			"meta_image",
+			"medium",
+		],
+		as_dict=True,
+	)
+
+	if not can_manage:
+		# Only the staff who schedule classes need the conferencing accounts.
+		batch_details.zoom_account = batch_details.google_meet_account = None
+	batch_details.instructors = get_public_instructors("LMS Batch", batch)
+	batch_details.can_manage = can_manage
+	batch_details.can_change_instructors = instructs
+	# The rule LMSBatch.schedule_live_class applies.
+	can_create_classes = frappe.has_permission("LMS Live Class", "create")
+	batch_details.can_schedule_classes = as_staff and can_run_live_classes(batch) and can_create_classes
+	batch_details.accept_enrollments = batch_details.start_date > getdate()
+
+	if (
+		not batch_details.accept_enrollments
+		and batch_details.start_date == getdate()
+		and get_time(batch_details.start_time) > get_time(nowtime())
+	):
+		batch_details.accept_enrollments = True
+	set_late_enrollment(batch_details)
+
+	batch_details.courses = frappe.get_all(
+		"Batch Course", filters={"parent": batch}, fields=["course", "title"]
+	)
+	graders = get_active_graders(None, batch)
+	for course in batch_details.courses:
+		course.has_evaluator = bool(graders)
+		course.evaluator = get_public_user(next(iter(graders), None))
+		course.progress = (get_membership(course.course) or {}).get("progress") or 0
+	batch_details.assessments = frappe.get_all(
+		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
+	)
+
+	batch_details.is_student = is_student_enrolled
+	batch_details.student_count = frappe.db.count("LMS Batch Enrollment", batch_learners(batch))
+
+	if batch_details.paid_batch and (
+		batch_details.start_date >= getdate() or batch_details.accept_enrollments
+	):
+		batch_details.amount, batch_details.currency = get_price(
+			"LMS Batch",
+			batch_details.name,
+			batch_details.amount,
+			batch_details.currency,
+			batch_details.enable_country_prices,
+		)
+		batch_details.price = fmt_money(batch_details.amount, 0, batch_details.currency)
+
+	if batch_details.seat_count:
+		batch_details.seats_left = batch_details.seat_count - batch_details.student_count
+
+	return batch_details
+
+
+def set_late_enrollment(batch) -> None:
+	"""A started batch with late enrolment still open takes learners, and says until when."""
+	from lms.lms.doctype.lms_batch.lms_batch import get_enrollment_close_date, is_enrollment_open
+
+	started = getdate(batch.start_date) < getdate() or bool(batch.start_time and has_started_today(batch))
+	if not (started and batch.allow_late_enrollment and is_enrollment_open(batch)):
+		return
+	batch.accept_enrollments = True
+	batch.enrollment_closes_on = get_enrollment_close_date(batch)
+
+
+# What a batch card shows. Every list that draws batch cards reads these.
+BATCH_CARD_FIELDS = [
+	"name",
+	"title",
+	"description",
+	"seat_count",
+	"paid_batch",
+	"amount",
+	"currency",
+	"enable_country_prices",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"timezone",
+	"published",
+	"category",
+	"certification",
+	"medium",
+	"allow_late_enrollment",
+	"last_enrollment_date",
+]
+
+
+def has_started_today(batch) -> bool:
+	"""Whether a batch dated today has already begun.
+
+	Compared as times rather than as strings. `start_time` comes back from the
+	database as a timedelta, and `str()` renders a single-digit hour without a
+	leading zero. That sorted "9:00:00" above "14:30:00", so a batch that began
+	at nine that morning still counted as upcoming at half past two.
+	"""
+	if getdate(batch.start_date) != getdate():
+		return False
+	return to_timedelta(str(batch.start_time)) < to_timedelta(nowtime())
+
+
+def get_batch_card_details(batches: list) -> list:
+	from lms.lms.student_view import batch_learners
+
+	enrolled = get_enrolled_batches([batch.name for batch in batches])
+	for batch in batches:
+		batch.instructors = get_public_instructors("LMS Batch", batch.name)
+		batch.is_enrolled = batch.name in enrolled
+		students_count = frappe.db.count("LMS Batch Enrollment", batch_learners(batch.name))
+
+		if batch.seat_count:
+			batch.seats_left = batch.seat_count - students_count
+
+		set_late_enrollment(batch)
+		if batch.paid_batch and (batch.start_date >= getdate() or batch.get("enrollment_closes_on")):
+			batch.amount, batch.currency = get_price(
+				"LMS Batch", batch.name, batch.amount, batch.currency, batch.enable_country_prices
+			)
+			batch.price = fmt_money(batch.amount, 0, batch.currency)
+
+	return batches
+
+
+def get_enrolled_batches(batches: list) -> set:
+	"""Which of `batches` the current user is enrolled in."""
+	if frappe.session.user == "Guest" or not batches:
+		return set()
+	return set(
+		frappe.get_all(
+			"LMS Batch Enrollment",
+			{"member": frappe.session.user, "batch": ["in", batches]},
+			pluck="batch",
+		)
+	)

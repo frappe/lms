@@ -21,9 +21,10 @@ from frappe.utils import (
 
 from lms.lms.doctype.course_lesson.course_lesson import COMPLETION_ITEMS
 from lms.lms.embeds import BUILTIN_EMBED_SERVICES, get_embed_config, validate_url_pattern
+from lms.lms.files import attach_file_to_doc, has_message, prepare_inline_images
 from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import validate_sidebar_items
-from lms.lms.utils import attach_file_to_doc, guest_access_allowed, has_message, prepare_inline_images
+from lms.lms.utils import guest_access_allowed
 
 # What a guest needs to be sent to the login page when guest access is off.
 GATE_FIELDS = ("allow_guest_access", "disable_pwa")

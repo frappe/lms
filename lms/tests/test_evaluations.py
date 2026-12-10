@@ -440,7 +440,7 @@ class TestEvaluatorCalendarSignIn(BaseTestUtils):
 		self.assertEqual(calendar.get_password("refresh_token"), "fresh")
 
 
-@patch("lms.lms.utils.get_system_timezone", return_value="Asia/Kolkata")
+@patch("lms.lms.schedule_utils.get_system_timezone", return_value="Asia/Kolkata")
 class TestSlotGrouping(UnitTestCase):
 	def _slot(self, date, start, end, day):
 		return frappe._dict(

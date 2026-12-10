@@ -382,10 +382,10 @@ update_website_context = [
 
 jinja = {
 	"methods": [
-		"lms.lms.utils.get_lesson_count",
+		"lms.lms.lessons.get_lesson_count",
 		"lms.lms.utils.get_instructors",
-		"lms.lms.utils.get_lesson_index",
-		"lms.lms.utils.get_lesson_url",
+		"lms.lms.lessons.get_lesson_index",
+		"lms.lms.lessons.get_lesson_url",
 		"lms.lms.utils.get_lms_route",
 		"lms.lms.utils.is_instructor",
 		"lms.lms.utils.get_palette",

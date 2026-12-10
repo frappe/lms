@@ -7,8 +7,7 @@ from frappe.core.doctype.user.user import user_query as frappe_user_query
 from frappe.integrations.frappe_providers.frappecloud_billing import current_site_info, is_fc_site
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, escape_html, random_string
-from frappe.website.doctype.website_settings.website_settings import get_signup_roles
+from frappe.utils import cint, escape_html, random_string, validate_email_address
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
 from lms.lms.access.authored import is_site_administrator
@@ -451,3 +450,54 @@ def get_cloud_settings_context() -> dict:
 def can_use_flow() -> bool:
 	"""Matches the check Frappe's Flow launcher makes before adding its panel to the page."""
 	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
+
+
+def process_user_names(first_name, last_name, full_name):
+	if not first_name and full_name:
+		name_parts = full_name.split()
+		first_name = name_parts[0] if name_parts else "User"
+		last_name = " ".join(name_parts[1:]) if len(name_parts) > 1 else ""
+
+	if not full_name:
+		full_name = f"{first_name} {last_name or ''}".strip()
+
+	return first_name, last_name or "", full_name
+
+
+def create_user_document(
+	email, first_name, last_name, full_name, user_image=None, roles=None, ignore_permissions=False
+):
+	user_doc = frappe.new_doc("User")
+	user_doc.email = email
+	user_doc.first_name = first_name
+	user_doc.last_name = last_name
+	user_doc.full_name = full_name
+	user_doc.user_image = user_image
+	user_doc.send_welcome_email = False
+	if not roles:
+		roles = ["LMS Student"]
+	for role in roles:
+		user_doc.append("roles", {"role": role})
+	user_doc.insert(ignore_permissions=ignore_permissions)
+	return user_doc
+
+
+def create_user(
+	email,
+	first_name=None,
+	last_name=None,
+	full_name=None,
+	user_image=None,
+	roles=None,
+	ignore_permissions=False,
+):
+	validate_email_address(email, True)
+	existing_user = get_user_by_email(email)
+	if existing_user:
+		return frappe.get_doc("User", existing_user)
+
+	first_name, last_name, full_name = process_user_names(first_name, last_name, full_name)
+	user_doc = create_user_document(
+		email, first_name, last_name, full_name, user_image, roles, ignore_permissions=ignore_permissions
+	)
+	return user_doc

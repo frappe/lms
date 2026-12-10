@@ -1,7 +1,7 @@
 import frappe
 from frappe.query_builder.functions import Count
 
-from lms.lms.utils import recalculate_course_progress
+from lms.lms.lessons import recalculate_course_progress
 
 
 def execute():

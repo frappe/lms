@@ -15,19 +15,16 @@ from lms.lms.access.course import (
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
 from lms.lms.learner_access import can_read
-from lms.lms.scorm import package, serve
-from lms.lms.utils import (
-	answers_as_student,
+from lms.lms.lessons import (
 	build_outline,
-	can_read_course,
 	get_completed_lessons,
 	get_outline_chapter,
 	get_outline_lessons,
 	get_scorm_files,
-	guest_access_required,
 	update_lesson_count,
-	views_as_author,
 )
+from lms.lms.scorm import package, serve
+from lms.lms.utils import answers_as_student, can_read_course, guest_access_required, views_as_author
 
 
 class CourseChapter(Document):
