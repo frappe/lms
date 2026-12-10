@@ -119,6 +119,7 @@ class LMSCertificate(Document):
 
 	def validate_criteria(self):
 		self.validate_role_of_owner()
+		self.validate_not_own()
 		if self.batch_name:
 			self.validate_batch_enrollment()
 		elif self.course:
@@ -128,6 +129,14 @@ class LMSCertificate(Document):
 	def validate_role_of_owner(self):
 		if not self.course and not self.batch_name and not Member().has_role(*STAFF_ROLES):
 			frappe.throw(_("Course or Batch is required to issue a certificate."))
+
+	def validate_not_own(self):
+		"""Learners claim only the certificate of completing a course; any other needs someone else."""
+		if self.member != frappe.session.user:
+			return
+		by_completion = self.course and not frappe.db.get_value("LMS Course", self.course, "evaluation")
+		if not (by_completion and has_completed(self.course, self.member)):
+			frappe.throw(_("You cannot issue your own certificate."), frappe.PermissionError)
 
 	def validate_batch_enrollment(self):
 		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member}):

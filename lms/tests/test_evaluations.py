@@ -80,6 +80,23 @@ class TestBookingGuards(BaseTestUtils):
 				}
 			).insert()
 
+	def test_a_learner_books_only_the_courses_own_graders(self):
+		self._create_enrollment(self.other_evaluator, self.course)
+		frappe.set_user(self.other_evaluator)
+		date, start_time, end_time = self._evaluator_slot(0)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick one of"):
+			frappe.get_doc(
+				{
+					"doctype": "LMS Certificate Request",
+					"member": self.other_evaluator,
+					"evaluator": self.other_evaluator,
+					"course": self.course,
+					"date": date,
+					"start_time": start_time,
+					"end_time": end_time,
+				}
+			).insert()
+
 	def test_a_learner_cannot_book_a_paid_certificate_they_did_not_buy(self):
 		# D2-6: only the certification page hid the booking button.
 		frappe.db.set_value("LMS Course", self.course, "paid_certificate", 1)

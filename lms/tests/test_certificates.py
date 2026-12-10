@@ -120,6 +120,17 @@ class TestLMSCertificate(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.client.insert(self._certificate_payload(self.member_b, self.batch_b, self.evaluator_a))
 
+	def test_nobody_grades_or_certifies_themselves(self):
+		self._create_batch_enrollment(self.evaluator_a, self.batch_a)
+		request = self._request(self.evaluator_a, self.batch_a, self.evaluator_a)
+		frappe.set_user(self.evaluator_a)
+		with self.assertRaisesRegex(frappe.PermissionError, "your own evaluation"):
+			grade_evaluation(request.name, "Pass", 5)
+		with self.assertRaisesRegex(frappe.PermissionError, "your own certificate"):
+			frappe.get_doc(
+				self._certificate_payload(self.evaluator_a, self.batch_a, self.evaluator_a)
+			).insert()
+
 	def test_a_certificate_needs_a_passed_evaluation(self):
 		request = self._request(self.member_a, self.batch_a, self.evaluator_a)
 		frappe.set_user(self.evaluator_a)

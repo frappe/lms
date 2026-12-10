@@ -29,7 +29,12 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.evaluations.meetings import book_calendar_event, cancel_google_event, get_unscheduled_evaluations
-from lms.lms.evaluations.slots import get_free_grader, offers_slot, slot_has_started
+from lms.lms.evaluations.slots import (
+	get_free_grader,
+	get_schedulable_graders,
+	offers_slot,
+	slot_has_started,
+)
 from lms.lms.locking import locked_count
 from lms.lms.people import can_grade
 from lms.lms.roles import Member
@@ -202,8 +207,9 @@ class LMSCertificateRequest(Document):
 				_("{0} can no longer grade, so they can't take this evaluation.").format(self.evaluator_name)
 			)
 		self.validate_unavailability()
-		if not self.is_booked_by_staff and not offers_slot(
-			self.evaluator, self.day, self.start_time, self.end_time
+		if not self.is_booked_by_staff and not (
+			self.evaluator in get_schedulable_graders(self.course, self.batch_name)
+			and offers_slot(self.evaluator, self.day, self.start_time, self.end_time)
 		):
 			frappe.throw(_("Pick one of the evaluator's slots."))
 		self.validate_slot()

@@ -36,7 +36,12 @@ class LMSCertificateEvaluation(Document):
 	# end: auto-generated types
 
 	def validate(self):
+		self.validate_not_own()
 		self.validate_rating()
+
+	def validate_not_own(self):
+		if self.status in ("Pass", "Fail") and self.member == frappe.session.user:
+			frappe.throw(_("You cannot grade your own evaluation."), frappe.PermissionError)
 
 	def validate_rating(self):
 		if self.status not in ["Pending", "In Progress"] and self.rating == 0:
