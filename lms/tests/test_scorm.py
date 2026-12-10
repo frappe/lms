@@ -12,7 +12,7 @@ from werkzeug.wrappers import Request
 
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline, get_scorm_playback
 from lms.lms.doctype.lms_enrollment import lms_enrollment
-from lms.lms.lessons.completion import save_scorm_progress
+from lms.lms.lessons.completion import save_progress, save_scorm_progress
 from lms.lms.lessons.editing import upsert_chapter
 from lms.lms.scorm import manifest, package, storage
 from lms.lms.scorm.serve import get_play_url, inject_bridge
@@ -495,6 +495,14 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 	def test_a_bare_is_complete_never_completes(self):
 		save_scorm_progress(self.lesson, is_complete=True)
 		self.assertEqual(self._progress().status, "Partially Complete")
+
+	def test_only_the_packages_own_report_completes_its_lesson(self):
+		save_progress(self.lesson)
+		self.assertFalse(self._progress())
+		save_scorm_progress(
+			self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"}
+		)
+		self.assertEqual(self._progress().status, "Complete")
 
 	def test_a_locked_lesson_is_refused(self):
 		frappe.set_user("Administrator")

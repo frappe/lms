@@ -218,7 +218,7 @@ def is_plain_dir(path: str) -> bool:
 
 
 def finish(record: frappe._dict) -> None:
-	"""Record what the moved folder holds, and repack it when it has no ZIP."""
+	"""Record what the moved folder holds, and repack it when its ZIP is gone."""
 	values = {}
 	if not record.launch_path:
 		try:
@@ -227,12 +227,16 @@ def finish(record: frappe._dict) -> None:
 			log(f"{record.legacy_path}: {e}")
 			frappe.db.set_value("LMS SCORM Package", record.name, {"status": "Failed", "error": str(e)})
 			return
-	if record.package_file:
-		package_file = record.package_file
-		# A remote storage driver has no full path; local_copy reads it through the driver.
-		with storage.local_copy(package_file) as path:
-			sha256 = storage.hash_file(path)[0]
-	else:
+	package_file, sha256 = record.package_file, None
+	if package_file:
+		try:
+			# A remote storage driver has no full path; local_copy reads it through the driver.
+			with storage.local_copy(package_file) as path:
+				sha256 = storage.hash_file(path)[0]
+		except Exception as e:
+			# The ZIP is only a backup of the folder: one that can't be read must not stop the migrate.
+			log(f"{record.legacy_path}: could not read its ZIP {package_file}: {e}")
+	if not sha256:
 		package_file, sha256 = repack(record)
 	expanded_bytes, file_count = storage.get_folder_stats(record.name)
 	values.update(

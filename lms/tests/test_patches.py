@@ -431,6 +431,19 @@ class TestScormPackageRecords(BaseTestUtils):
 			os.path.exists(os.path.join(storage.get_root(), self.course)), "empty course folder kept"
 		)
 
+	def test_a_package_whose_zip_is_gone_is_repacked(self):
+		self._folder("No Zip", {"index.html": "<p>x</p>", "imsmanifest.xml": "<manifest/>"})
+		file = self._zip_file()
+		chapter = self._chapter("No Zip", "No Zip", zip_file=file.name)
+		os.remove(file.get_full_path())
+
+		patch_module.execute()
+
+		package = self._package_of(chapter)
+		self.assertEqual(package.status, "Ready")
+		self.assertNotEqual(package.package_file, file.name)
+		self.assertTrue(package.sha256)
+
 
 ASSIGNMENT = "LMS Assignment Submission"
 
