@@ -739,7 +739,7 @@ const matchesSearch = (row) => {
 }
 
 const questionMetaResource = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_question_meta',
+	url: 'lms.lms.quiz_questions.get_question_meta',
 	auto: false,
 	onSuccess(data) {
 		questionMeta.value = data || {}

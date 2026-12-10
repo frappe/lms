@@ -8,7 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 from frappe.utils.html_utils import sanitize_html
 
-from lms.lms.course_import_export import get_assessment_map
+from lms.lms.course_archive import get_assessment_map
 from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt

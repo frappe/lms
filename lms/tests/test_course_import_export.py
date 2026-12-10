@@ -6,15 +6,14 @@ import zipfile
 
 import frappe
 
-from lms.lms import course_import_export
+from lms.lms import course_archive
+from lms.lms.course_archive import asset_member_path, is_safe_zip_member
+from lms.lms.course_export import export_course_as_zip
 from lms.lms.course_import_export import (
 	AmbiguousPersonError,
-	asset_member_path,
-	export_course_as_zip,
 	get_local_user,
 	import_course_from_zip,
 	import_course_zip,
-	is_safe_zip_member,
 )
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils, delete_error_logs_on_cleanup
@@ -78,7 +77,7 @@ class TestCourseImport(BaseTestUtils):
 	def test_an_archive_that_expands_without_bound_is_refused(self):
 		bombs = {
 			"too many members": [
-				(f"padding/{i}", b"") for i in range(course_import_export.MAX_ARCHIVE_MEMBERS)
+				(f"padding/{i}", b"") for i in range(course_archive.MAX_ARCHIVE_MEMBERS)
 			],
 			"compression ratio": [("padding.bin", b"\0" * (5 * 1024 * 1024))],
 		}

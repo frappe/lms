@@ -17,45 +17,43 @@ from frappe.utils import (
 	now_datetime,
 )
 from pypika import functions as fn
-from pypika.terms import ValueWrapper
 
 from lms.lms.access.course import can_author_course
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
-	ANALYTICS_PREVIEW_FORMATS,
 	DASHBOARD_STAGES,
 	DELTA_WINDOW_DAYS,
 	INACTIVE_AFTER_DAYS,
 	STUDENT_FILTERS,
-	_analytics_report,
 	_assignment_rows,
 	_clamp_page,
-	_contact_column,
 	_count_where,
-	_enrolled_within,
 	_lesson_assessment_results,
 	_month_ago,
 	_newest_first,
-	_payment_labels,
-	_payment_status,
 	_percent,
 	_quiz_attempts,
 	_quiz_rows,
 	_reminder_member,
-	_report_date,
 	_review_backlog_counts,
 	_send_reminder,
-	_sheet_datetime,
-	_student_email,
-	_student_search,
 	_trend_weeks,
-	_validate_file_format,
 	_validate_search,
 	_validate_stage,
-	_validate_time_frame,
 	_weekly_counts,
 	_weekly_values,
 	_windowed_counts,
+)
+from lms.lms.dashboard.course_members import (
+	ACTIVE_WINDOW_DAYS,
+	_activity_events,
+	_check_dashboard_access,
+	_course_has_evaluation,
+	_course_lesson_names,
+	_course_students_query,
+	_enrollment_facts,
+	_scored,
+	_stage_condition,
+	_student_row,
 )
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	get_latest_certificate,
@@ -64,8 +62,6 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
 from lms.lms.student_view import learner_condition
-
-ACTIVE_WINDOW_DAYS = 7
 
 
 def _ai_course_scores(course: str) -> dict:
@@ -370,363 +366,6 @@ def _course_student_activity(
 	]
 
 
-@frappe.whitelist(methods=["GET"])
-def export_course_analytics(
-	course: str, file_format: str = "xlsx", from_date: str | None = None, to_date: str | None = None
-) -> None:
-	"""The course's analytics for students who enrolled between the dates, as an Excel or PDF download."""
-	_check_dashboard_access(course)
-	file_format = _validate_file_format(file_format)
-	window = _validate_time_frame(from_date, to_date)
-	send_analytics(_course_analytics(course, window), file_format)
-
-
-@frappe.whitelist(methods=["GET"])
-def get_course_analytics_report(course: str, from_date: str | None = None, to_date: str | None = None) -> str:
-	"""The course's analytics report as HTML, for the browser to draw as an image."""
-	_check_dashboard_access(course)
-	window = _validate_time_frame(from_date, to_date)
-	return report_image_html(_course_analytics(course, window))
-
-
-@frappe.whitelist(methods=["GET"])
-def get_course_analytics_preview(
-	course: str, file_format: str = "xlsx", from_date: str | None = None, to_date: str | None = None
-) -> dict:
-	"""What exporting the course's analytics in this format would hold, with the students capped."""
-	_check_dashboard_access(course)
-	file_format = _validate_file_format(file_format, ANALYTICS_PREVIEW_FORMATS)
-	window = _validate_time_frame(from_date, to_date)
-	return report_preview(_course_analytics(course, window), file_format)
-
-
-def _course_analytics(course: str, window: tuple) -> frappe._dict:
-	"""The students who enrolled in the window, their headline numbers and how far they got."""
-	lessons = _course_lesson_names(course)
-	query, fields, Enrollment = _course_students_query(course, lessons, None, None)
-	query = _enrolled_within(query, Enrollment, window)
-	scored = _scored(course)
-	rows = [
-		_student_row(row, len(lessons), scored)
-		for row in _newest_first(query.select(*fields), Enrollment).run(as_dict=True)
-	]
-	enrolled = len(rows)
-	to_finish = max(len(lessons), 1)
-	active_since = add_days(now_datetime(), -ACTIVE_WINDOW_DAYS)
-	certified = sum(1 for row in rows if row["certificate"])
-	finished = sum(1 for row in rows if row["stage"] in ("completed", "certified"))
-	active = sum(1 for row in rows if row["last_active"] and get_datetime(row["last_active"]) >= active_since)
-	stage_labels = _course_stage_labels()
-	contact, contact_label = _contact_column()
-	return _analytics_report(
-		kind_label=_("Course analytics"),
-		name=course,
-		title=frappe.db.get_value("LMS Course", course, "title") or course,
-		window=window,
-		enrolled=enrolled,
-		kpis=(
-			(_("Enrolled"), enrolled, ""),
-			(_("Active (7 days)"), active, ""),
-			(_("Completion rate"), _percent(finished, enrolled), "%"),
-			(_("Certified"), certified, ""),
-		),
-		funnel=(
-			(_("Enrolled"), enrolled),
-			(_("Started"), sum(1 for row in rows if row["stage"] != "not_started")),
-			(
-				_("Halfway"),
-				sum(1 for row in rows if row["certificate"] or row["lessons_completed"] * 2 >= to_finish),
-			),
-			(_("Finished"), finished),
-			(_("Certified"), certified),
-		),
-		sheet_header=_course_sheet_header(contact_label),
-		sheet_rows=[_course_sheet_row(row, len(lessons), contact) for row in rows],
-		table_header=[
-			_("Name"),
-			contact_label,
-			_("Stage"),
-			_("Progress"),
-			_("Last active"),
-			_("Enrolled on"),
-		],
-		table_rows=[
-			[
-				row["member_name"],
-				row[contact],
-				stage_labels[row["stage"]],
-				f"{flt(row['progress'], 0):g}%",
-				_report_date(row["last_active"]),
-				_report_date(row["enrolled_on"]),
-			]
-			for row in rows
-		],
-	)
-
-
-def _lesson_completions(course: str, window: tuple) -> list[dict]:
-	"""How many of the window's students completed each lesson, in course order."""
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-	query = (
-		frappe.qb.from_(Progress)
-		.join(Enrollment)
-		.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
-		.select(Progress.lesson, fn.Count(Progress.member).distinct())
-		.where((Progress.course == course) & (Progress.status == "Complete") & learner_condition(Enrollment))
-		.groupby(Progress.lesson)
-	)
-	completed = dict(_enrolled_within(query, Enrollment, window).run())
-	return [
-		{"title": row.lesson_title or row.lesson, "completed": cint(completed.get(row.lesson))}
-		for row in _ordered_lessons(course)
-	]
-
-
-def _enrollment_facts(course: str, lessons: list[str]):
-	"""The course's enrollments joined to each member's certificate, lessons completed and last activity."""
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-	certificates = _certificates_by_member(course)
-	activity = _last_activity_by_member(course)
-	requests = _certificate_requests_by_member(course)
-	query = (
-		frappe.qb.from_(Enrollment)
-		.left_join(certificates)
-		.on(certificates.member == Enrollment.member)
-		.left_join(activity)
-		.on(activity.member == Enrollment.member)
-		.left_join(requests)
-		.on(requests.member == Enrollment.member)
-		.where((Enrollment.course == course) & learner_condition(Enrollment))
-	)
-	lessons_completed = ValueWrapper(0)
-	# When the student finished: the certificate's issue date, else when the last lesson was completed.
-	finished_at = Case().when(certificates.certificate.isnotnull(), certificates.issued_on)
-	if lessons:
-		per_member = _lessons_completed_query(course, lessons).as_("per_member")
-		query = query.left_join(per_member).on(per_member.member == Enrollment.member)
-		lessons_completed = fn.Coalesce(per_member.lessons_completed, 0)
-		finished_at = finished_at.when(lessons_completed >= len(lessons), per_member.last_completed_at)
-
-	facts = frappe._dict(
-		enrollment=Enrollment,
-		certificate=certificates.certificate,
-		lessons_completed=lessons_completed,
-		finished_at=finished_at,
-		last_active=activity.last_active,
-		requested_on=requests.requested_on,
-		# A course with no lessons has nothing to finish: no count reaches 1.
-		lessons_to_finish=max(len(lessons), 1),
-	)
-	return query, facts
-
-
-def _course_students_query(course: str, lessons: list[str], stage: str | None, search: str | None):
-	"""The enrolled-students query with no select list, its row fields, and the enrollment table."""
-	query, facts = _enrollment_facts(course, lessons)
-	Enrollment = facts.enrollment
-	User = frappe.qb.DocType("User")
-	Payment = frappe.qb.DocType("LMS Payment")
-
-	query = (
-		query.left_join(User)
-		.on(User.name == Enrollment.member)
-		.left_join(Payment)
-		.on(Payment.name == Enrollment.payment)
-	)
-	if stage:
-		query = query.where(_stage_condition(stage, facts, now_datetime()))
-	if search:
-		query = query.where(_student_search(search, User, Enrollment))
-
-	fields = (
-		Enrollment.name.as_("enrollment"),
-		Enrollment.member,
-		fn.Coalesce(User.full_name, Enrollment.member_name).as_("member_name"),
-		fn.Coalesce(User.user_image, Enrollment.member_image).as_("member_image"),
-		User.username,
-		_student_email(User),
-		facts.lessons_completed.as_("lessons_completed"),
-		facts.last_active.as_("last_active"),
-		facts.certificate.as_("certificate"),
-		Payment.name.as_("payment"),
-		Payment.payment_received,
-		Payment.amount,
-		Payment.currency,
-		Enrollment.creation.as_("enrolled_on"),
-		# A course built with AI scores each learner and records when they passed.
-		Enrollment.score,
-		Enrollment.passed_on,
-	)
-	return query, fields, Enrollment
-
-
-def _course_sheet_header(contact_label: str) -> list[str]:
-	return [
-		_("Name"),
-		contact_label,
-		_("Stage"),
-		_("Lessons completed"),
-		_("Total lessons"),
-		_("Progress (%)"),
-		_("Payment status"),
-		_("Amount"),
-		_("Currency"),
-		_("Last active"),
-		_("Enrolled on"),
-		_("Certificate"),
-	]
-
-
-def _course_stage_labels() -> dict:
-	return {
-		"not_started": _("Not started"),
-		"in_progress": _("In progress"),
-		"completed": _("Completed"),
-		"certified": _("Certified"),
-	}
-
-
-def _course_sheet_row(row: dict, total_lessons: int, contact: str) -> list:
-	return [
-		row["member_name"],
-		row[contact],
-		_course_stage_labels()[row["stage"]],
-		row["lessons_completed"],
-		total_lessons,
-		flt(row["progress"], 2),
-		_payment_labels()[row["payment_status"]],
-		row["amount"],
-		row["currency"],
-		_sheet_datetime(row["last_active"]),
-		_sheet_datetime(row["enrolled_on"]),
-		row["certificate"],
-	]
-
-
-def _check_dashboard_access(course) -> None:
-	if not isinstance(course, str) or not course:
-		frappe.throw(_("Pass the course name as text."), title=_("Invalid course"))
-	if not can_author_course(course):
-		frappe.throw(
-			_("Only this course's instructors and Moderators can see its dashboard."),
-			frappe.PermissionError,
-			title=_("Not permitted"),
-		)
-
-
-def _course_lesson_names(course: str) -> list[str]:
-	LessonReference = frappe.qb.DocType("Lesson Reference")
-	ChapterReference = frappe.qb.DocType("Chapter Reference")
-	return (
-		frappe.qb.from_(LessonReference)
-		.join(ChapterReference)
-		.on(LessonReference.parent == ChapterReference.chapter)
-		.select(LessonReference.lesson)
-		.distinct()
-		.where((ChapterReference.parent == course) & (ChapterReference.parenttype == "LMS Course"))
-		.run(pluck=True)
-	)
-
-
-def _course_has_evaluation(course: str) -> bool:
-	return bool(frappe.db.get_value("LMS Course", course, "evaluation"))
-
-
-def _certificate_requests_by_member(course: str):
-	Request = frappe.qb.DocType("LMS Certificate Request")
-	return (
-		frappe.qb.from_(Request)
-		.select(Request.member, fn.Max(Request.date).as_("requested_on"))
-		.where((Request.course == course) & (Request.status != "Cancelled"))
-		.groupby(Request.member)
-		.as_("requests")
-	)
-
-
-def _certificates_by_member(course: str):
-	Certificate = frappe.qb.DocType("LMS Certificate")
-	return (
-		frappe.qb.from_(Certificate)
-		.select(
-			Certificate.member,
-			fn.Max(Certificate.name).as_("certificate"),
-			fn.Min(Certificate.issue_date).as_("issued_on"),
-		)
-		.where(Certificate.course == course)
-		.groupby(Certificate.member)
-		.as_("certificates")
-	)
-
-
-def _activity_events(course: str, since=None):
-	"""(member, at) for every lesson visit, quiz attempt and assignment submission in the course,
-	from `since` on when given: each branch filters before the union is built."""
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	Quiz = frappe.qb.DocType("LMS Quiz Submission")
-	Assignment = frappe.qb.DocType("LMS Assignment Submission")
-
-	def branch(table, at):
-		query = frappe.qb.from_(table).select(table.member, at.as_("at")).where(table.course == course)
-		return query.where(at >= since) if since else query
-
-	return (
-		branch(Progress, Progress.modified)
-		.union_all(branch(Quiz, Quiz.creation))
-		.union_all(branch(Assignment, Assignment.creation))
-		.as_("events")
-	)
-
-
-def _last_activity_by_member(course: str):
-	events = _activity_events(course)
-	return (
-		frappe.qb.from_(events)
-		.select(events.member, fn.Max(events.at).as_("last_active"))
-		.groupby(events.member)
-		.as_("activity")
-	)
-
-
-def _stage_condition(stage: str, facts: frappe._dict, now):
-	"""SQL twin of `_stage`, plus the `inactive` and funnel filters."""
-	if stage == "active":
-		return facts.last_active >= add_days(now, -ACTIVE_WINDOW_DAYS)
-	certified = facts.certificate.isnotnull()
-	if stage == "certified":
-		return certified
-	lessons_completed = facts.lessons_completed
-	if stage == "started":
-		return certified | (lessons_completed > 0)
-	if stage == "halfway":
-		return certified | (lessons_completed * 2 >= facts.lessons_to_finish)
-	if stage == "finished":
-		return certified | (lessons_completed >= facts.lessons_to_finish)
-	if stage == "evaluation_requested":
-		return certified | ((lessons_completed >= facts.lessons_to_finish) & facts.requested_on.isnotnull())
-	finished = lessons_completed >= facts.lessons_to_finish
-	if stage == "completed":
-		return certified.negate() & finished
-	if stage == "not_started":
-		return certified.negate() & (lessons_completed == 0)
-	in_progress = certified.negate() & (lessons_completed > 0) & finished.negate()
-	if stage == "in_progress":
-		return in_progress
-	# A student in progress has completed a lesson, which is itself an activity, so
-	# `last_active` is never null here.
-	return in_progress & (facts.last_active < add_days(now, -INACTIVE_AFTER_DAYS))
-
-
-def _stage(lessons_completed: int, total_lessons: int, certificate: str | None) -> str:
-	if certificate:
-		return "certified"
-	if total_lessons and lessons_completed >= total_lessons:
-		return "completed"
-	if lessons_completed <= 0:
-		return "not_started"
-	return "in_progress"
-
-
 def _enrollment_summary(course: str, lessons: list[str], now, checkpoints: list) -> frappe._dict:
 	query, facts = _enrollment_facts(course, lessons)
 	enrolled_on = facts.enrollment.creation
@@ -874,57 +513,6 @@ def _course_rating_trends(course: str, now) -> dict:
 		"last_window": stars(summary.last_window),
 		"previous_window": stars(summary.previous_window),
 		"weekly": weekly,
-	}
-
-
-def _lessons_completed_query(course: str, lessons: list[str]):
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	return (
-		frappe.qb.from_(Progress)
-		.select(
-			Progress.member,
-			fn.Count(Progress.lesson).distinct().as_("lessons_completed"),
-			fn.Max(Progress.creation).as_("last_completed_at"),
-		)
-		.where((Progress.course == course) & (Progress.status == "Complete") & Progress.lesson.isin(lessons))
-		.groupby(Progress.member)
-	)
-
-
-def _scored(course: str) -> set[str] | None:
-	"""Who has a score in a course built with AI; None for any other course."""
-	if not frappe.db.get_value("LMS Course", course, "built_with_ai"):
-		return None
-	from lms.lms.ai.course_learning import scored_members
-
-	return scored_members(course)
-
-
-def _student_row(row: frappe._dict, total_lessons: int, scored: set[str] | None = None) -> dict:
-	payment_status = _payment_status(row)
-	has_payment = bool(row.payment)
-	lessons_completed = cint(row.lessons_completed)
-
-	return {
-		"enrollment": row.enrollment,
-		"username": row.username,
-		"member_name": row.member_name,
-		"member_image": row.member_image,
-		"email": row.email,
-		"progress": flt(lessons_completed * 100 / total_lessons, 2) if total_lessons else 0.0,
-		"lessons_completed": lessons_completed,
-		"stage": _stage(lessons_completed, total_lessons, row.certificate),
-		"certificate": row.certificate,
-		"payment_status": payment_status,
-		"amount": flt(row.amount) if has_payment else None,
-		"currency": row.currency if has_payment else None,
-		"last_active": row.last_active,
-		"enrolled_on": row.enrolled_on,
-		# A 0 from a learner with nothing graded yet is no score; a 0 they earned is.
-		"score": None
-		if row.score is None or (scored is not None and row.member not in scored)
-		else cint(row.score),
-		"passed_on": row.passed_on,
 	}
 
 

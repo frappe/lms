@@ -20,6 +20,8 @@ from lms.lms.ai import (
 	example,
 	find_material,
 	ideas,
+	learner_summary,
+	lesson_authoring,
 	material,
 	outcome,
 	owner,
@@ -456,7 +458,7 @@ def get_ai_course(course: str) -> dict:
 			"documents": material.documents(doc),
 			# Each uploaded file's address by its name, so the author can open it or read it again.
 			"files": json.loads(doc.source_files or "{}"),
-			"lessons": course_learning.plan_lessons(course),
+			"lessons": lesson_authoring.plan_lessons(course),
 			"knowledge_base": doc.knowledge_base,
 			"built_with_ai": doc.built_with_ai,
 		}
@@ -498,7 +500,7 @@ def publish_ai_course(course: str) -> None:
 def ai_course_summary(course: str) -> dict:
 	"""How far the course's learners are, for the people who build it."""
 	_require_builder(course)
-	return course_learning.course_summary(course)
+	return learner_summary.course_summary(course)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -591,7 +593,7 @@ def acknowledge_course(course: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def my_course_summary(course: str) -> dict:
 	"""The learner's own results in the course, for its Finish lesson."""
-	return course_learning.learner_summary(course_learning.my_enrollment(course))
+	return learner_summary.learner_summary(course_learning.my_enrollment(course))
 
 
 # It brings the learner's course result up to date, which writes, so it takes POST only.
@@ -599,15 +601,15 @@ def my_course_summary(course: str) -> dict:
 def course_learner_summary(enrollment: str) -> dict:
 	"""A learner's results, for the people who build the course."""
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
-	return course_learning.learner_summary(enrollment)
+	return learner_summary.learner_summary(enrollment)
 
 
 @frappe.whitelist(methods=["POST"])
 def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> dict:
 	"""Change a lesson's AI part from the Plan tab."""
 	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
-	course = _require_builder(course)
-	course_learning.save_lesson_block(lesson, title, frappe.parse_json(data))
+	_require_builder(course)
+	lesson_authoring.save_lesson_block(lesson, title, frappe.parse_json(data))
 	return get_ai_course(course)
 
 
@@ -619,7 +621,7 @@ def save_ai_check(lesson: str, title: str, questions: int) -> dict:
 	title = cstr(title).strip()
 	if not title:
 		frappe.throw(_("A lesson needs a title."), title=_("Missing Title"))
-	course_learning.save_check(lesson, title, cint(questions))
+	lesson_authoring.save_check(lesson, title, cint(questions))
 	return get_ai_course(course)
 
 
@@ -643,6 +645,6 @@ def check_questions_state(session: str) -> dict:
 def remove_ai_lesson(lesson: str) -> dict:
 	"""Take a lesson out of the plan, from the Plan tab."""
 	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
-	course = _require_builder(course)
-	course_learning.remove_lesson(lesson)
+	_require_builder(course)
+	lesson_authoring.remove_lesson(lesson)
 	return get_ai_course(course)

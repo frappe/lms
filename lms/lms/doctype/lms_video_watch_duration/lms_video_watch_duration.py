@@ -10,7 +10,7 @@ from frappe.utils import cint, flt
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.access.lesson import can_access_lesson
-from lms.lms.doctype.course_lesson.course_lesson import get_lesson_course
+from lms.lms.lesson_completion import get_lesson_course
 
 
 class LMSVideoWatchDuration(Document):

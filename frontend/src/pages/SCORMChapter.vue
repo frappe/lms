@@ -280,7 +280,7 @@ const flushProgress = () => {
 	if (!Object.keys(pendingValues).length || !playback.data?.lesson) return
 	const values = pendingValues
 	pendingValues = {}
-	call('lms.lms.doctype.course_lesson.course_lesson.save_scorm_progress', {
+	call('lms.lms.lesson_completion.save_scorm_progress', {
 		lesson: playback.data.lesson,
 		values,
 	})

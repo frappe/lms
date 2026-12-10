@@ -208,7 +208,7 @@ def play(course: str, member: str, spec: dict) -> None:
 
 def _finish_lesson(course: str, lesson: str, spec: dict) -> None:
 	from lms.lms.ai import course_learning, learner
-	from lms.lms.doctype.course_lesson.course_lesson import save_progress
+	from lms.lms.lesson_completion import save_progress
 
 	kind = learner.lesson_kind(lesson)
 	enrollment = course_learning.get_enrollment(course)

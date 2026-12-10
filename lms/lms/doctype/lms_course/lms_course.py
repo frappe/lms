@@ -20,9 +20,9 @@ from lms.lms.access.course import (
 	render_condition,
 )
 from lms.lms.course_details import build_course_details
-from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.doctype.lms_program.lms_program import queue_program_recount
 from lms.lms.files import validate_attachable_file, validate_image
+from lms.lms.lesson_completion import get_valid_question_count
 from lms.lms.lesson_content import get_editorjs_blocks
 from lms.lms.lessons import get_lesson_count
 from lms.lms.payment_callbacks import update_payment_record

@@ -4,9 +4,6 @@ import frappe
 
 from lms.lms import home
 from lms.lms.dashboard.course import (
-	export_course_analytics,
-	get_course_analytics_preview,
-	get_course_analytics_report,
 	get_course_assessment_stats,
 	get_course_dashboard_stats,
 	get_course_review_list,
@@ -15,6 +12,11 @@ from lms.lms.dashboard.course import (
 	get_lesson_completion_stats,
 	issue_course_certificate,
 	send_course_reminder,
+)
+from lms.lms.dashboard.course_analytics import (
+	export_course_analytics,
+	get_course_analytics_preview,
+	get_course_analytics_report,
 )
 from lms.lms.doctype.lms_certificate.lms_certificate import create_certificate
 from lms.lms.doctype.lms_course.lms_course import get_course_to_continue

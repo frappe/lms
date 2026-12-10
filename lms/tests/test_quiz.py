@@ -4,12 +4,7 @@ import json
 import frappe
 from frappe.utils import add_days, add_to_date, now_datetime
 
-from lms.lms.doctype.lms_quiz.lms_quiz import (
-	get_question_bank,
-	get_quiz_violation_logs,
-	get_quiz_with_questions,
-	submit_quiz,
-)
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions, submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import (
 	check_answer,
 	get_open_attempt,
@@ -19,6 +14,8 @@ from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import (
 	MaximumAttemptsExceededError,
 	grade_quiz_submission,
 )
+from lms.lms.quiz_proctoring import get_quiz_violation_logs
+from lms.lms.quiz_questions import get_question_bank
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 

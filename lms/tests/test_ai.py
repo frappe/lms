@@ -14,11 +14,13 @@ from lms.lms.ai import (
 	course_learning,
 	course_plan,
 	learner,
+	learner_summary,
+	lesson_authoring,
 	prompts,
 	setup,
 	tools,
 )
-from lms.lms.ai.course_learning import plan_lessons
+from lms.lms.ai.lesson_authoring import plan_lessons
 from lms.lms.telemetry import demo_course
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -147,7 +149,7 @@ class TestAICourseAccess(BaseTestUtils):
 		enrollment = frappe.db.get_value("LMS Enrollment", {"course": course, "member": self.creator.name})
 
 		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "member_type"), "Staff")
-		self.assertEqual(course_learning.course_summary(course)["enrolled"], 0)
+		self.assertEqual(learner_summary.course_summary(course)["enrolled"], 0)
 		self.assertFalse(frappe.db.get_value("LMS Course", course, "enrollments"))
 		# Trying it out does not lock the plan.
 		frappe.set_user("Administrator")
@@ -323,7 +325,7 @@ class TestCheckQuestions(BaseTestUtils):
 		self.course = course_plan.create(goal="Leave the building safely")
 		course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
-		lessons = {row["kind"]: row for row in course_learning.plan_lessons(self.course)}
+		lessons = {row["kind"]: row for row in lesson_authoring.plan_lessons(self.course)}
 		self.check = lessons["quiz"]["name"]
 		self.quiz = lessons["quiz"]["quiz"]["name"]
 
@@ -454,7 +456,7 @@ class TestPlanEdits(BaseTestUtils):
 		self.course = course_plan.create(goal="Leave the building safely")
 		course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
-		lessons = {row["kind"]: row for row in course_learning.plan_lessons(self.course)}
+		lessons = {row["kind"]: row for row in lesson_authoring.plan_lessons(self.course)}
 		self.lumi, self.check = lessons["lumi"], lessons["quiz"]
 
 	def _remove_course(self):

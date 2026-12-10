@@ -74,7 +74,7 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 | Read payments | `doc list "LMS Payment" -f payment_for_document=<course or batch> -f payment_received=1`. Each row has the member, amount, currency and any coupon. |
 | Make a coupon | `doc create "LMS Coupon"` with `code`, `discount_type` (`Percentage` or `Fixed Amount`), `percentage_discount` or `fixed_amount_discount`, `applicable_items` `[{"reference_doctype": "LMS Course", "reference_name": "<c>"}]`, and optional `expires_on` and `usage_limit` |
 | Price after a coupon | `method call lms.lms.doctype.lms_payment.lms_payment.get_order_summary -F kind=course -F name=<c> -F coupon=<code> -F country=<country>`. It refuses a free course or batch. |
-| Export a course | `method call lms.lms.course_import_export.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
+| Export a course | `method call lms.lms.course_export.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
 | Issue a certificate | `method call lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate` (one learner, after a passed evaluation) or `lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
 | Add a member | `method call lms.lms.user.add_member -F email=<e> -F first_name=<n>` |
 | Set a member's roles | `method call lms.lms.user.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "LMS Instructor"]'`. Send every role they should keep: any left out is taken away. |
