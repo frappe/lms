@@ -23,10 +23,19 @@ FIXED_NOW = get_datetime("2026-06-15 12:00:00")
 
 
 class _ScheduleDoc:
-	def __init__(self, enable_scheduling=0, schedule_start=None, schedule_end=None):
+	def __init__(
+		self,
+		enable_scheduling=0,
+		schedule_start=None,
+		schedule_end=None,
+		scheduling_type="Fixed",
+		days_after_enrollment=None,
+	):
 		self.enable_scheduling = enable_scheduling
 		self.schedule_start = schedule_start
 		self.schedule_end = schedule_end
+		self.scheduling_type = scheduling_type
+		self.days_after_enrollment = days_after_enrollment
 
 
 class TestScheduleUtils(unittest.TestCase):
@@ -60,6 +69,22 @@ class TestScheduleUtils(unittest.TestCase):
 		)
 		validate_schedule_fields(doc)
 
+	def test_enrollment_schedule_requires_non_negative_days(self):
+		doc = _ScheduleDoc(enable_scheduling=1, scheduling_type="Based on Enrollment", days_after_enrollment=-1)
+		self.assertRaises(frappe.ValidationError, validate_schedule_fields, doc)
+
+	def test_enrollment_schedule_clears_fixed_dates(self):
+		doc = _ScheduleDoc(
+			enable_scheduling=1,
+			scheduling_type="Based on Enrollment",
+			days_after_enrollment=3,
+			schedule_start=FIXED_NOW,
+			schedule_end=FIXED_NOW + timedelta(days=1),
+		)
+		validate_schedule_fields(doc)
+		self.assertIsNone(doc.schedule_start)
+		self.assertIsNone(doc.schedule_end)
+
 	def test_block_reason_not_started(self):
 		start = FIXED_NOW + timedelta(days=1)
 		self.assertEqual(
@@ -77,6 +102,24 @@ class TestScheduleUtils(unittest.TestCase):
 	def test_block_reason_open_without_end(self):
 		start = FIXED_NOW - timedelta(hours=1)
 		self.assertIsNone(get_schedule_block_reason(1, start, None, now=FIXED_NOW))
+
+	def test_enrollment_schedule_uses_resolved_enrollment_start(self):
+		with patch(
+			"lms.lms.schedule_utils.get_quiz_enrollment_start",
+			return_value=FIXED_NOW + timedelta(days=1),
+		):
+			self.assertEqual(
+				get_schedule_block_reason(
+					1,
+					None,
+					None,
+					now=FIXED_NOW,
+					scheduling_type="Based on Enrollment",
+					days_after_enrollment=1,
+					quiz="quiz",
+				),
+				"not_started",
+			)
 
 	def test_assert_within_schedule_throws_before_start(self):
 		start = FIXED_NOW + timedelta(days=1)
