@@ -224,9 +224,14 @@ def submit_quiz(
 			"max_violations",
 			"limit_questions_to",
 			"enable_scheduling",
+			"scheduling_type",
 			"schedule_start",
 			"schedule_end",
+<<<<<<< HEAD
 			"show_answers",
+=======
+			"days_after_enrollment",
+>>>>>>> 33aedb6c7 (feat(quiz): add Fixed / Based on Enrollment scheduling type)
 		],
 		as_dict=1,
 	)
@@ -243,6 +248,9 @@ def submit_quiz(
 		quiz_details.schedule_start,
 		quiz_details.schedule_end,
 		label=quiz_details.title or _("This quiz"),
+		scheduling_type=quiz_details.scheduling_type,
+		days_after_enrollment=quiz_details.days_after_enrollment,
+		quiz=quiz,
 	)
 
 	data = process_results(results, quiz_details)
