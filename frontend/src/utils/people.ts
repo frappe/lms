@@ -107,9 +107,7 @@ export function roleDescription(role: PeopleRole, eligible: boolean): string {
 		return {
 			Editor: __('Needs the Instructor role'),
 			Grader: __('Only evaluators can grade'),
-			'Live class conductor': __(
-				'Needs the Instructor or Evaluator role'
-			),
+			'Live class conductor': __('Needs the Instructor role'),
 		}[role]
 	}
 	return {

@@ -259,12 +259,6 @@ const props = defineProps({
 	},
 })
 
-watch(user, () => {
-	if (userIsEvaluator()) {
-		defaultTemplate.reload()
-	}
-})
-
 const userIsEvaluator = () => {
 	return user.data && user.data.name == props.event.evaluator
 }
@@ -274,7 +268,7 @@ const defaultTemplate = createResource({
 	url: 'lms.lms.certificates.issuing.get_default_template',
 	method: 'GET',
 	onSuccess(data) {
-		certificate.template = data
+		if (!certificate.template) certificate.template = data
 	},
 })
 
@@ -312,7 +306,7 @@ const outcome = createResource({
 			if (evaluation.status == 'Pass') showCertification.value = true
 		}
 		if (!data.certificate) {
-			certificate.template = defaultTemplate.data
+			certificate.template = defaultTemplate.data ?? null
 			return
 		}
 		for (const key in data.certificate) {
@@ -426,6 +420,9 @@ watch(show, () => {
 		certificate.expiry_date = null
 		certificate.template = null
 		certificate.name = null
+		showCertification.value = false
+		activeTab.value = 'evaluation'
+		if (userIsEvaluator()) defaultTemplate.reload()
 		outcome.reload()
 	}
 })

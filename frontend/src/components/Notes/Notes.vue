@@ -18,7 +18,7 @@
 </template>
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
-import { ref, onMounted, useId, watch } from 'vue'
+import { ref, onBeforeUnmount, onMounted, useId, watch } from 'vue'
 import type { Note, Notes } from '@/types'
 import { call } from 'frappe-ui'
 import { blockQuotesClick } from '@/utils/'
@@ -66,12 +66,17 @@ const updateCurrentNote = () => {
 
 const updateNoteText = (val: string) => {
 	note.value = val
+	unsaved = true
 	debouncedSave()
 }
 
-const debouncedSave = useDebounceFn(() => {
-	saveNotes()
-}, 2000)
+let unsaved = false
+const saveUnsaved = () => {
+	if (unsaved) saveNotes()
+}
+const debouncedSave = useDebounceFn(saveUnsaved, 2000)
+// Leaving the lesson keeps what was typed last.
+onBeforeUnmount(saveUnsaved)
 
 // A save while the first insert is in flight would insert a second note, so it
 // waits and runs as an update once the insert lands.
@@ -79,6 +84,7 @@ const creating = ref(false)
 const saveAfterCreate = ref(false)
 
 const saveNotes = () => {
+	unsaved = false
 	if (creating.value) {
 		saveAfterCreate.value = true
 		return

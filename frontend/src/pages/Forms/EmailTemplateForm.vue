@@ -77,6 +77,7 @@ import {
 	getCachedListResource,
 	toast,
 } from 'frappe-ui'
+import { can } from '@/data'
 import { computed, inject, reactive, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
@@ -111,7 +112,7 @@ const { close, saveAndReplace } = useFormRoute(
 // permission check is.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (!user.data?.is_moderator && !user.data?.is_instructor) {
+	if (!can('Email Template', 'create')) {
 		return __('You do not have permission to create email templates.')
 	}
 	return ''

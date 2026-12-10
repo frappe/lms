@@ -44,7 +44,7 @@
 				icon="lucide-clipboard-list"
 			/>
 			<Button
-				v-if="!readOnlyMode"
+				v-if="canEdit"
 				variant="solid"
 				@click="openAssignmentForm('new')"
 			>
@@ -107,7 +107,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useCount, useList } from '@/data'
+import { can, useCount, useList } from '@/data'
 import { sessionStore } from '../stores/session'
 import { openFormRoute } from '@/composables/useFormRoute'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -121,7 +121,7 @@ const typeFilter = ref(router.currentRoute.value.query.type || '')
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first assignment'),
 		description: __(
@@ -131,9 +131,15 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(() => !readOnlyMode && can('LMS Assignment', 'create'))
 
 onMounted(() => {
-	if (!user.data?.is_moderator && !user.data?.is_instructor) {
+	if (
+		!user.data?.is_moderator &&
+		!user.data?.is_instructor &&
+		!user.data?.is_evaluator
+	) {
 		router.push({ name: 'Courses' })
 		return
 	}
@@ -214,9 +220,9 @@ const assignments = useList({
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
+	selectable: canEdit.value,
 	onRowClick: (row) => {
-		if (readOnlyMode) return
+		if (!canEdit.value) return
 		openAssignmentForm(row.name)
 	},
 }))

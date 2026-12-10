@@ -140,7 +140,7 @@ export const settingsTree: SettingsGroup[] = [
 											name: 'enforce_video_completion',
 											requires: 'track_video_watch_time',
 											caution: __(
-												'A video that fails to load, or comes from Cloudflare Stream, Google Drive, Aparat or another embedded link, cannot be tracked, so its lesson completes on the completion time instead.'
+												'A video from Cloudflare Stream, Google Drive, Aparat or another embedded link cannot be tracked, so its lesson completes on the completion time instead. A video that fails to load keeps its lesson open until it plays.'
 											),
 										},
 										{

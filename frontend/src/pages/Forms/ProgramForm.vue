@@ -264,6 +264,7 @@ import {
 	dialog,
 	FormControl,
 	toast,
+	call,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import {
@@ -501,20 +502,35 @@ const createNewProgram = () => {
 	)
 }
 
+// A program's name is its title, so a new title renames the record.
+const renameProgram = async () => {
+	if (program.value.name === programId.value) return
+	await call('frappe.model.rename_doc.update_document_title', {
+		doctype: 'LMS Program',
+		docname: programId.value,
+		name: program.value.name,
+	})
+}
+
 const updateProgram = () => {
 	submitResource(
 		programs.setValue,
 		{
-			// Spread first: LMS Program is `autoname: field:title`, so
-			// `program.value.name` is the docname AND what the Title input edits.
-			// Spreading it last overwrote the row being addressed with the new
-			// title, so set_value targeted a docname that does not exist yet and
-			// no program could ever be renamed.
+			// Spread first: the Title input edits `program.value.name`, and the
+			// row to save is still named what it was. renameProgram renames it.
 			...program.value,
 			name: programId.value,
 		},
 		{
-			onSuccess() {
+			async onSuccess() {
+				try {
+					await renameProgram()
+				} catch (err) {
+					toast.warning(
+						resourceErrorMessage(err as FrappeResourceError, __('Error'))
+					)
+					return
+				}
 				dirty.value = false
 				toast.success(__('Program updated successfully'))
 				afterSave()

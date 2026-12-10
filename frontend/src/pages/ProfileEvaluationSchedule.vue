@@ -126,7 +126,7 @@ const evaluations = createListResource({
 	auto: true,
 	orderBy: 'creation desc',
 	pageLength: 500,
-	cache: ['schedule', user.data?.name],
+	cache: ['schedule', props.profile.data?.name],
 	transform(data) {
 		return data.map((d) => {
 			let mappedData = Object.assign({}, d)

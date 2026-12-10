@@ -47,7 +47,9 @@
 				:summary="__('Sent to each learner when they are enrolled.')"
 				doctype="Email Template"
 				:placeholder="__('Default email')"
-				:onCreate="openEmailTemplateForm"
+				:onCreate="
+					can('Email Template', 'create') ? openEmailTemplateForm : undefined
+				"
 			/>
 		</SettingsGroup>
 
@@ -212,6 +214,7 @@
 
 <script setup lang="ts">
 import { DatePicker } from 'frappe-ui'
+import { can } from '@/data'
 import { computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'

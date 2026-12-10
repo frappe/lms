@@ -46,11 +46,12 @@
 				icon="lucide-file-check"
 			/>
 			<HeaderButton
+				v-if="canEdit"
 				:route="{ name: 'Questions' }"
 				:label="__('Questions')"
 				icon="lucide-circle-help"
 			/>
-			<Button v-if="!readOnlyMode" variant="solid" @click="createQuiz">
+			<Button v-if="canEdit" variant="solid" @click="createQuiz">
 				<template #prefix>
 					<span class="lucide-plus size-4" />
 				</template>
@@ -99,7 +100,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import { useRouter } from 'vue-router'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
-import { useCount, useList } from '@/data'
+import { can, useCount, useList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -112,7 +113,7 @@ const search = ref('')
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first quiz'),
 		description: __(
@@ -122,6 +123,8 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(() => !readOnlyMode && can('LMS Quiz', 'create'))
 
 onMounted(() => {
 	if (
@@ -191,10 +194,12 @@ function reloadQuizzes() {
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
-	getRowRoute: (row) => ({
-		name: 'QuizForm',
-		params: { quizID: row.name },
+	selectable: canEdit.value,
+	...(canEdit.value && {
+		getRowRoute: (row) => ({
+			name: 'QuizForm',
+			params: { quizID: row.name },
+		}),
 	}),
 }))
 

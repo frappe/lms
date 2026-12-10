@@ -178,6 +178,7 @@ import {
 	Tooltip,
 	toast,
 } from 'frappe-ui'
+import { can } from '@/data'
 import { inlineEndSide } from '@/utils/textDirection'
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -353,6 +354,7 @@ const hasClassEnded = (cls) => {
 const openAttendanceModal = (cls) => {
 	if (!isAdmin()) return
 	if (cls.attendees <= 0) return
+	if (!can('LMS Live Class Participant', 'read')) return
 	attendanceFor.value = cls
 	showAttendance.value = true
 }

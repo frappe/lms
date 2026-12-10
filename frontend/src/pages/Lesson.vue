@@ -446,7 +446,8 @@
 						/>
 						<Notes
 							v-if="currentTab === 'Notes'"
-							:lesson="lesson.data?.name"
+							:key="lesson.data.name"
+							:lesson="lesson.data.name"
 							v-model:notes="notes"
 							@updateNotes="updateNotes"
 						/>
@@ -977,6 +978,12 @@ const markProgress = async () => {
 				// counting a declined save as one would drop the event that later
 				// reports the real one.
 				if (data > progressBefore) completedLesson.value = lesson.data?.name
+				else if (videoFailedToLoad())
+					toast.warning(
+						__(
+							"This lesson's video did not load, so the lesson is not marked complete. Reload the page to try again."
+						)
+					)
 			},
 			onError(err: unknown) {
 				progressSubmitting = false
@@ -1404,6 +1411,15 @@ watch(
 		updateVideoWatchDuration()
 	}
 )
+
+// The server waits for the video's watch time, and no player is here to report one.
+const videoFailedToLoad = () =>
+	Boolean(
+		Number(settingsStore.settings?.data?.enforce_video_completion ?? 0)
+	) &&
+	lesson.data?.icon === 'icon-youtube' &&
+	!plyrSources.value.length &&
+	!document.querySelector('video')
 
 const getPlyrSource = async () => {
 	await nextTick()

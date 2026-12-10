@@ -46,7 +46,7 @@
 				icon="lucide-clipboard-list"
 			/>
 			<Button
-				v-if="!readOnlyMode"
+				v-if="canEdit"
 				variant="solid"
 				@click="openExerciseForm('new')"
 			>
@@ -110,6 +110,7 @@ import {
 	usePageMeta,
 	type FrappeResourceError,
 } from 'frappe-ui'
+import { can } from '@/data'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -123,7 +124,7 @@ import { useRouter } from 'vue-router'
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first programming exercise'),
 		description: __(
@@ -133,6 +134,10 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(
+	() => !readOnlyMode && can('LMS Programming Exercise', 'create')
+)
 const { brand } = sessionStore()
 const user = inject<any>('$user')
 const dayjs = inject<typeof dayjsType>('$dayjs')!
@@ -178,9 +183,9 @@ const openExerciseForm = (exerciseID: string) => {
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
+	selectable: canEdit.value,
 	onRowClick: (row: ListRow) => {
-		if (readOnlyMode) return
+		if (!canEdit.value) return
 		openExerciseForm(row.name as string)
 	},
 }))
