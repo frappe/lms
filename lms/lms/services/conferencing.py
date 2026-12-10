@@ -161,14 +161,22 @@ class ZoomService(ConferencingService):
 	def get_participants(self, uuid: str) -> list[dict]:
 		"""Who joined a past meeting, as Zoom reports them."""
 		encoded_uuid = requests.utils.quote(uuid, safe="")
-		response = requests.get(
-			f"{self.API_URL}/past_meetings/{encoded_uuid}/participants",
-			headers=self.headers,
-			timeout=REQUEST_TIMEOUT_SECONDS,
-		)
-		if response.status_code != 200:
-			frappe.throw(_("Failed to fetch attendance data from Zoom: {0}").format(response.text))
-		return response.json().get("participants", [])
+		participants = []
+		params = {"page_size": 300}
+		while True:
+			response = requests.get(
+				f"{self.API_URL}/past_meetings/{encoded_uuid}/participants",
+				headers=self.headers,
+				params=params,
+				timeout=REQUEST_TIMEOUT_SECONDS,
+			)
+			if response.status_code != 200:
+				frappe.throw(_("Failed to fetch attendance data from Zoom: {0}").format(response.text))
+			page = response.json()
+			participants.extend(page.get("participants", []))
+			if not page.get("next_page_token"):
+				return participants
+			params["next_page_token"] = page["next_page_token"]
 
 
 class GoogleMeetService(ConferencingService):

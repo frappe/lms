@@ -2,11 +2,12 @@
 # See license.txt
 
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import frappe
 import frappe.client
 from frappe import _
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, get_datetime, get_system_timezone, nowdate
 
 from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
 from lms.lms.doctype.lms_live_class.lms_live_class import get_batch_live_classes, start_live_class
@@ -298,7 +299,7 @@ class TestLMSLiveClass(BaseTestUtils):
 		def participants(service, uuid):
 			if uuid == "refused":
 				frappe.throw(_("Meeting has not ended"))
-			joined = f"{yesterday} 10:00:00"
+			joined = f"{yesterday}T10:00:00Z"
 			return [{"user_email": learner.email, "join_time": joined, "leave_time": joined, "duration": 600}]
 
 		with (
@@ -311,6 +312,11 @@ class TestLMSLiveClass(BaseTestUtils):
 		self.assertEqual(
 			frappe.db.get_value("LMS Live Class Participant", {"live_class": held.name}, "member"),
 			learner.name,
+		)
+		utc = get_datetime(f"{yesterday} 10:00:00").replace(tzinfo=ZoneInfo("UTC"))
+		self.assertEqual(
+			frappe.db.get_value("LMS Live Class Participant", {"live_class": held.name}, "joined_at"),
+			utc.astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None),
 		)
 		self.assertFalse(frappe.db.get_value("LMS Live Class", refused.name, "attendees"))
 		log_error.assert_called_once()

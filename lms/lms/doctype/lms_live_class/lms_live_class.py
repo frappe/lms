@@ -1,7 +1,8 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
@@ -13,6 +14,7 @@ from frappe.utils import (
 	format_date,
 	format_time,
 	get_datetime,
+	get_system_timezone,
 	now_datetime,
 	nowdate,
 )
@@ -241,11 +243,18 @@ def record_attendance(live_class) -> None:
 		doc = frappe.new_doc("LMS Live Class Participant")
 		doc.live_class = live_class.name
 		doc.member = member
-		doc.joined_at = get_datetime(participant.get("join_time"))
-		doc.left_at = get_datetime(participant.get("leave_time"))
+		doc.joined_at = to_system_time(participant.get("join_time"))
+		doc.left_at = to_system_time(participant.get("leave_time"))
 		doc.duration = cint(participant.get("duration")) // 60
 		doc.insert()
 	frappe.db.set_value("LMS Live Class", live_class.name, "attendees", len(participants))
+
+
+def to_system_time(utc: str | None) -> datetime | None:
+	"""Zoom reports times in UTC; the database stores the site's own time, without an offset."""
+	if not utc:
+		return None
+	return get_datetime(utc).astimezone(ZoneInfo(get_system_timezone())).replace(tzinfo=None)
 
 
 @frappe.whitelist(methods=["GET"])
