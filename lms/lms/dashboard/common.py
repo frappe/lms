@@ -50,33 +50,59 @@ MAX_STUDENT_PAGE_LENGTH = 100
 MAX_STUDENT_SEARCH_LENGTH = 140
 
 
+ASSESSMENT_KINDS = {
+	"LMS Quiz": "quiz",
+	"LMS Assignment": "assignment",
+	"LMS Programming Exercise": "exercise",
+}
+
+
+# What each stored result is called on the dashboards.
+RESULT_STATUSES = {
+	"Pass": "passed",
+	"Fail": "failed",
+	"Not Graded": "to_review",
+	"Passed": "passed",
+	"Failed": "failed",
+}
+
+
 def _lesson_assessment_results(lessons: list[str], member: str) -> dict:
 	"""The member's result on each quiz, assignment and programming exercise the lessons hold,
 	by lesson."""
 	if not lessons:
 		return {}
 	LessonAssessment = frappe.qb.DocType("LMS Lesson Assessment")
-	Quiz = frappe.qb.DocType("LMS Quiz")
-	QuizSubmission = frappe.qb.DocType("LMS Quiz Submission")
-	Assignment = frappe.qb.DocType("LMS Assignment")
-	AssignmentSubmission = frappe.qb.DocType("LMS Assignment Submission")
 	links = (
 		frappe.qb.from_(LessonAssessment)
 		.select(LessonAssessment.parent, LessonAssessment.assessment_type, LessonAssessment.assessment_name)
 		.where(
 			LessonAssessment.parent.isin(lessons)
-			& LessonAssessment.assessment_type.isin(
-				["LMS Quiz", "LMS Assignment", "LMS Programming Exercise"]
-			)
+			& LessonAssessment.assessment_type.isin(list(ASSESSMENT_KINDS))
 			& (fn.Coalesce(LessonAssessment.instructor_only, 0) == 0)
 		)
 		.orderby(LessonAssessment.idx)
 		.run(as_dict=True)
 	)
-	quiz_names = [link.assessment_name for link in links if link.assessment_type == "LMS Quiz"] or [""]
-	assignment_names = [
-		link.assessment_name for link in links if link.assessment_type == "LMS Assignment"
-	] or [""]
+	names = {doctype: [] for doctype in ASSESSMENT_KINDS}
+	for link in links:
+		names[link.assessment_type].append(link.assessment_name)
+	results = _member_results(*names.values(), member)
+	by_lesson = {}
+	for link in links:
+		if result := results.get((ASSESSMENT_KINDS[link.assessment_type], link.assessment_name)):
+			by_lesson.setdefault(link.parent, []).append(result)
+	return by_lesson
+
+
+def _member_results(
+	quiz_names: list[str], assignment_names: list[str], exercise_names: list[str], member: str
+) -> dict[tuple[str, str], dict]:
+	"""The member's best quiz score and latest assignment and exercise, by kind and name."""
+	Quiz = frappe.qb.DocType("LMS Quiz")
+	QuizSubmission = frappe.qb.DocType("LMS Quiz Submission")
+	Assignment = frappe.qb.DocType("LMS Assignment")
+	AssignmentSubmission = frappe.qb.DocType("LMS Assignment Submission")
 	quizzes = {
 		row.name: row
 		for row in frappe.qb.from_(Quiz)
@@ -98,7 +124,7 @@ def _lesson_assessment_results(lessons: list[str], member: str) -> dict:
 			fn.Count(QuizSubmission.name).as_("attempts"),
 			fn.Max(QuizSubmission.creation).as_("at"),
 		)
-		.where(Quiz.name.isin(quiz_names))
+		.where(Quiz.name.isin(quiz_names or [""]))
 		.groupby(Quiz.name, Quiz.title)
 		.run(as_dict=True)
 	}
@@ -113,14 +139,11 @@ def _lesson_assessment_results(lessons: list[str], member: str) -> dict:
 			AssignmentSubmission.status,
 			AssignmentSubmission.creation.as_("at"),
 		)
-		.where(Assignment.name.isin(assignment_names))
+		.where(Assignment.name.isin(assignment_names or [""]))
 		.orderby(AssignmentSubmission.creation, order=Order.desc)
 		.run(as_dict=True)
 	):
 		assignments.setdefault(row.name, row)
-	exercise_names = [
-		link.assessment_name for link in links if link.assessment_type == "LMS Programming Exercise"
-	]
 	exercises = dict(
 		frappe.get_all(
 			"LMS Programming Exercise",
@@ -131,55 +154,65 @@ def _lesson_assessment_results(lessons: list[str], member: str) -> dict:
 	)
 	exercise_submissions = _latest_exercise_submissions(exercise_names, member)
 
-	statuses = {
-		"Pass": "passed",
-		"Fail": "failed",
-		"Not Graded": "to_review",
-		"Passed": "passed",
-		"Failed": "failed",
+	results = {}
+	for quiz in quizzes.values():
+		attempts = cint(quiz.attempts)
+		status = ("passed" if quiz.passed else "failed") if attempts else "not_attempted"
+		results["quiz", quiz.name] = {
+			**_result("quiz", quiz.name, quiz.title, status, attempts, quiz.at),
+			"score": flt(quiz.score, 1) if attempts else None,
+		}
+	for row in assignments.values():
+		status = RESULT_STATUSES.get(row.status, "not_attempted") if row.at else "not_attempted"
+		results["assignment", row.name] = _result(
+			"assignment", row.name, row.title, status, 1 if row.at else 0, row.at
+		)
+	for name, title in exercises.items():
+		row = exercise_submissions.get(name)
+		status = RESULT_STATUSES.get(row.status, "not_attempted") if row else "not_attempted"
+		results["exercise", name] = _result(
+			"exercise", name, title, status, 1 if row else 0, row.creation if row else None
+		)
+	return results
+
+
+def _result(kind: str, name: str, title: str | None, status: str, attempts: int, at) -> dict:
+	return {
+		"type": kind,
+		"name": name,
+		"title": title or name,
+		"status": status,
+		"score": None,
+		"attempts": attempts,
+		"at": at,
 	}
-	by_lesson = {}
-	for link in links:
-		if link.assessment_type == "LMS Quiz" and link.assessment_name in quizzes:
-			quiz = quizzes[link.assessment_name]
-			attempts = cint(quiz.attempts)
-			result = {
-				"type": "quiz",
-				"name": quiz.name,
-				"title": quiz.title or quiz.name,
-				"status": ("passed" if quiz.passed else "failed") if attempts else "not_attempted",
-				"score": flt(quiz.score, 1) if attempts else None,
-				"attempts": attempts,
-				"at": quiz.at,
-			}
-		elif link.assessment_type == "LMS Assignment" and link.assessment_name in assignments:
-			assignment = assignments[link.assessment_name]
-			result = {
-				"type": "assignment",
-				"name": assignment.name,
-				"title": assignment.title or assignment.name,
-				"status": statuses.get(assignment.status, "not_attempted")
-				if assignment.at
-				else "not_attempted",
-				"score": None,
-				"attempts": 1 if assignment.at else 0,
-				"at": assignment.at,
-			}
-		elif link.assessment_type == "LMS Programming Exercise" and link.assessment_name in exercises:
-			submission = exercise_submissions.get(link.assessment_name)
-			result = {
-				"type": "exercise",
-				"name": link.assessment_name,
-				"title": exercises[link.assessment_name] or link.assessment_name,
-				"status": statuses.get(submission.status, "not_attempted") if submission else "not_attempted",
-				"score": None,
-				"attempts": 1 if submission else 0,
-				"at": submission.creation if submission else None,
-			}
-		else:
-			continue
-		by_lesson.setdefault(link.parent, []).append(result)
-	return by_lesson
+
+
+def _course_lessons(courses: list[str]) -> list[frappe._dict]:
+	"""Every lesson of the courses with its chapter, in course order."""
+	ChapterReference = frappe.qb.DocType("Chapter Reference")
+	Chapter = frappe.qb.DocType("Course Chapter")
+	LessonReference = frappe.qb.DocType("Lesson Reference")
+	Lesson = frappe.qb.DocType("Course Lesson")
+	return (
+		frappe.qb.from_(ChapterReference)
+		.join(Chapter)
+		.on(Chapter.name == ChapterReference.chapter)
+		.join(LessonReference)
+		.on(LessonReference.parent == ChapterReference.chapter)
+		.left_join(Lesson)
+		.on(Lesson.name == LessonReference.lesson)
+		.select(
+			ChapterReference.parent.as_("course"),
+			ChapterReference.chapter,
+			Chapter.title.as_("chapter_title"),
+			LessonReference.lesson,
+			Lesson.title.as_("lesson_title"),
+		)
+		.where(ChapterReference.parent.isin(courses or [""]) & (ChapterReference.parenttype == "LMS Course"))
+		.orderby(ChapterReference.parent, ChapterReference.idx, LessonReference.idx)
+		.run(as_dict=True)
+	)
 
 
 def _quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
@@ -246,7 +279,7 @@ def _analytics_report(*, window: tuple, enrolled: int, kpis, funnel, **fields) -
 
 
 def _validate_file_format(file_format, allowed: tuple = ANALYTICS_FILE_FORMATS) -> str:
-	if not isinstance(file_format, str) or file_format not in allowed:
+	if file_format not in allowed:
 		frappe.throw(
 			_("File format must be one of {0}, got {1}.").format(", ".join(allowed), repr(file_format)),
 			title=_("Invalid file format"),
@@ -270,7 +303,7 @@ def _validate_time_frame(from_date, to_date) -> tuple:
 def _parse_report_date(label: str, value):
 	if value is None or value == "":
 		return None
-	if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+	if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
 		frappe.throw(
 			_("{0} must be a date written as YYYY-MM-DD, got {1}.").format(label, repr(value)),
 			title=_("Invalid time frame"),
@@ -320,7 +353,7 @@ def _sheet_datetime(value) -> str | None:
 def _validate_stage(stage, allowed: tuple[str, ...] = STUDENT_FILTERS) -> str | None:
 	if stage is None or stage == "":
 		return None
-	if not isinstance(stage, str) or stage not in allowed:
+	if stage not in allowed:
 		frappe.throw(
 			_("Stage must be one of {0}, got {1}.").format(", ".join(allowed), repr(stage)),
 			title=_("Invalid stage"),
@@ -331,8 +364,6 @@ def _validate_stage(stage, allowed: tuple[str, ...] = STUDENT_FILTERS) -> str | 
 def _validate_search(search) -> str | None:
 	if search is None:
 		return None
-	if not isinstance(search, str):
-		frappe.throw(_("Search must be text."), title=_("Invalid search"))
 	search = search.strip()
 	if len(search) > MAX_STUDENT_SEARCH_LENGTH:
 		frappe.throw(
@@ -342,13 +373,7 @@ def _validate_search(search) -> str | None:
 	return search or None
 
 
-def _clamp_page(start, page_length) -> tuple[int, int]:
-	for label, value in (("start", start), ("page_length", page_length)):
-		if not isinstance(value, int) or isinstance(value, bool):
-			frappe.throw(
-				_("{0} must be a whole number, got {1}.").format(label, repr(value)),
-				title=_("Invalid page"),
-			)
+def _clamp_page(start: int, page_length: int) -> tuple[int, int]:
 	return max(start, 0), min(max(page_length, 1), MAX_STUDENT_PAGE_LENGTH)
 
 
@@ -384,22 +409,6 @@ def _count_where(condition):
 	return fn.Sum(Case().when(condition, 1).else_(0))
 
 
-def _review_backlog_counts(query, Submission, checkpoints: list) -> list[int]:
-	"""How many of the query's assignment submissions were waiting for a grade at each checkpoint.
-	A graded one counts as waiting until it was last modified, which is when it was graded
-	unless it was edited after."""
-	waiting = query.select(
-		*(
-			_count_where(
-				(Submission.creation < at)
-				& ((Submission.status == "Not Graded") | (Submission.modified >= at))
-			)
-			for at in checkpoints
-		)
-	).run()[0]
-	return [cint(count) for count in waiting]
-
-
 def _month_ago(now):
 	return add_days(now, -DELTA_WINDOW_DAYS)
 
@@ -422,19 +431,15 @@ def _week_index(column, weeks: list):
 	return case
 
 
-def _weekly_values(query, column, weeks: list, measure) -> dict:
+def _weekly_counts(query, column, weeks: list, count=None) -> list[int]:
 	week = _week_index(column, weeks)
 	end = weeks[-1] + timedelta(weeks=1)
-	return dict(
-		query.select(week.as_("week"), measure)
+	by_week = dict(
+		query.select(week.as_("week"), count or fn.Count("*"))
 		.where((column >= str(weeks[0])) & (column < str(end)))
 		.groupby(week)
 		.run()
 	)
-
-
-def _weekly_counts(query, column, weeks: list, count=None) -> list[int]:
-	by_week = _weekly_values(query, column, weeks, count or fn.Count("*"))
 	return [cint(by_week.get(index)) for index in range(len(weeks))]
 
 
@@ -449,79 +454,6 @@ def _windowed_counts(query, column, measure_of, now) -> dict:
 	return {"current": cint(current), "previous": cint(previous)}
 
 
-def _quiz_rows(attempts, Submission, own: list) -> list[dict]:
-	"""Per quiz attempt counts from `attempts`, a query over quiz submissions, alongside `own`."""
-	Quiz = frappe.qb.DocType("LMS Quiz")
-	score = fn.Coalesce(Submission.percentage, 0)
-	attempted = (
-		attempts.left_join(Quiz)
-		.on(Quiz.name == Submission.quiz)
-		.select(
-			Submission.quiz.as_("name"),
-			fn.Max(fn.Coalesce(Quiz.title, Submission.quiz_title)).as_("title"),
-			fn.Count(Submission.name).as_("attempts"),
-			fn.Count(Submission.member).distinct().as_("students"),
-			_count_where(score >= fn.Coalesce(Submission.passing_percentage, 0)).as_("passed"),
-			fn.Avg(score).as_("average_score"),
-		)
-		.groupby(Submission.quiz)
-		.run(as_dict=True)
-	)
-	return _assessment_rows(own, attempted, _quiz_row)
-
-
-def _quiz_row(quiz: frappe._dict) -> dict:
-	attempts = cint(quiz.attempts)
-	return {
-		"name": quiz.name,
-		"title": quiz.title or quiz.name,
-		"attempts": attempts,
-		"students": cint(quiz.students),
-		"passed": cint(quiz.passed),
-		"pass_rate": flt(cint(quiz.passed) * 100 / attempts, 1) if attempts else None,
-		"average_score": flt(quiz.average_score, 1) if attempts else None,
-	}
-
-
-def _assignment_rows(submissions, Submission, own: list) -> list[dict]:
-	"""Per assignment grading counts from `submissions`, a query over assignment submissions."""
-	Assignment = frappe.qb.DocType("LMS Assignment")
-	submitted = (
-		submissions.left_join(Assignment)
-		.on(Assignment.name == Submission.assignment)
-		.select(
-			Submission.assignment.as_("name"),
-			fn.Max(fn.Coalesce(Assignment.title, Submission.assignment_title)).as_("title"),
-			fn.Count(Submission.name).as_("submitted"),
-			*(
-				_count_where(Submission.status == status).as_(key)
-				for key, status in (("passed", "Pass"), ("failed", "Fail"), ("not_graded", "Not Graded"))
-			),
-		)
-		.groupby(Submission.assignment)
-		.run(as_dict=True)
-	)
-	return _assessment_rows(own, submitted, _assignment_row)
-
-
-def _assignment_row(assignment: frappe._dict) -> dict:
-	return {
-		"name": assignment.name,
-		"title": assignment.title or assignment.name,
-		"submitted": cint(assignment.submitted),
-		"passed": cint(assignment.passed),
-		"failed": cint(assignment.failed),
-		"not_graded": cint(assignment.not_graded),
-	}
-
-
-def _assessment_rows(own: list, with_activity: list, to_row) -> list[dict]:
-	"""The course's own assessments plus any its students answered from elsewhere, by title."""
-	by_name = {row.name: row for row in own}
-	by_name.update({row.name: row for row in with_activity})
-	return sorted((to_row(row) for row in by_name.values()), key=lambda row: row["title"].lower())
-
-
 def _payment_status(row: frappe._dict) -> str:
 	if not row.payment:
 		return "Free"
@@ -532,8 +464,6 @@ REMINDER_COOLDOWN_SECONDS = 24 * 60 * 60
 
 
 def _reminder_member(doctype: str, enrollment, field: str, value: str, missing: str) -> str:
-	if not isinstance(enrollment, str) or not enrollment:
-		frappe.throw(_("Pass the enrollment name as text."), title=_("Invalid enrollment"))
 	member = frappe.db.get_value(doctype, {"name": enrollment, field: value}, "member")
 	if not member:
 		frappe.throw(missing, frappe.DoesNotExistError)

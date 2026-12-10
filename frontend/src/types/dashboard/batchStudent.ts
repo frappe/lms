@@ -58,26 +58,6 @@ export interface BatchStudentsParams {
 	attendance: 'attended' | 'missed' | null
 }
 
-export interface BatchClassAttendee {
-	username: string
-	member_name: string
-	member_image: string | null
-	duration?: number
-	joined_at?: string | null
-}
-
-export interface BatchClassAttendanceDetail {
-	live_class: {
-		name: string
-		title: string
-		date: string
-		time: string | null
-		duration: number
-	}
-	attended: BatchClassAttendee[]
-	missed: BatchClassAttendee[]
-}
-
 export interface StudentCourseOutline {
 	course: string
 	title: string

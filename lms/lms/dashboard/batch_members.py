@@ -68,8 +68,6 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 			LiveClass.time,
 			LiveClass.duration,
 			LiveClass.timezone,
-			LiveClass.host,
-			LiveClass.join_url,
 		)
 		.where(LiveClass.batch_name == batch)
 		.orderby(LiveClass.date)
@@ -88,18 +86,17 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 	today = getdate(context.now)
 	start = getdate(context.start_date or today)
 	end = max(getdate(context.end_date or start), start)
-	context.timeline = _batch_timeline(start, end, today)
-	context.timeline.update(
-		{"start_date": start, "end_date": end, "evaluation_end_date": context.evaluation_end_date}
-	)
+	context.timeline = {
+		"state": "upcoming" if today < start else "ended" if today > end else "live",
+		"start_date": start,
+		"evaluation_end_date": context.evaluation_end_date,
+	}
 	context.expected = _elapsed_share(start, end, today) * 100
 	context.held = [row.name for row in context.classes if _class_has_ended(row, context.timezone)]
 	return context
 
 
 def _check_batch_dashboard_access(batch) -> None:
-	if not isinstance(batch, str) or not batch:
-		frappe.throw(_("Pass the batch name as text."), title=_("Invalid batch"))
 	if not can_author_batch(batch):
 		frappe.throw(
 			_("Only this batch's instructors, evaluators and Moderators can see its dashboard."),
@@ -114,28 +111,6 @@ def _elapsed_share(start, end, today) -> float:
 	"""How much of the batch has gone by, from 0 before it starts to 1 once it ends."""
 	days = (end - start).days + 1
 	return min(max((today - start).days / days, 0), 1)
-
-
-def _batch_timeline(start, end, today) -> dict:
-	days = (end - start).days + 1
-	weeks = -(-days // 7)
-	timeline = {
-		"state": "live",
-		"days": days,
-		"day": (today - start).days + 1,
-		"weeks": weeks,
-		"week": 0,
-		"elapsed": flt(_elapsed_share(start, end, today) * 100, 1),
-		"days_to_start": None,
-		"days_since_end": None,
-	}
-	if today < start:
-		timeline.update(state="upcoming", day=0, days_to_start=(start - today).days)
-	elif today > end:
-		timeline.update(state="ended", day=days, week=weeks, days_since_end=(today - end).days)
-	else:
-		timeline["week"] = (timeline["day"] - 1) // 7 + 1
-	return timeline
 
 
 def _class_has_ended(live_class: frappe._dict, batch_timezone: str | None) -> bool:

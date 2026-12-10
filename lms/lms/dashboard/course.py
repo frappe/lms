@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
-"""The course dashboard's endpoints: stats, students, a student's progress, reviews, reminders, certificates and analytics."""
+"""The course dashboard's endpoints: stats, students, a student's progress, reviews, reminders and certificates."""
 
 from datetime import timedelta
 
@@ -24,23 +24,20 @@ from lms.lms.dashboard.common import (
 	DELTA_WINDOW_DAYS,
 	INACTIVE_AFTER_DAYS,
 	STUDENT_FILTERS,
-	_assignment_rows,
 	_clamp_page,
 	_count_where,
+	_course_lessons,
 	_lesson_assessment_results,
 	_month_ago,
 	_newest_first,
 	_percent,
 	_quiz_attempts,
-	_quiz_rows,
 	_reminder_member,
-	_review_backlog_counts,
 	_send_reminder,
 	_trend_weeks,
 	_validate_search,
 	_validate_stage,
 	_weekly_counts,
-	_weekly_values,
 	_windowed_counts,
 )
 from lms.lms.dashboard.course_members import (
@@ -101,8 +98,6 @@ def get_course_dashboard_stats(course: str) -> dict:
 	summary = _enrollment_summary(course, lessons, now, checkpoints)
 	stages = {stage: cint(summary[stage]) for stage in DASHBOARD_STAGES}
 	enrolled = cint(summary.enrolled)
-	rating_trends = _course_rating_trends(course, now)
-	backlog = _review_backlog(course, [*checkpoints, now])
 	completion = [
 		_percent(summary[f"finished_by_{index}"], summary[f"enrolled_by_{index}"])
 		for index in range(len(checkpoints))
@@ -114,15 +109,10 @@ def get_course_dashboard_stats(course: str) -> dict:
 	return {
 		**_ai_course_scores(course),
 		"enrolled": enrolled,
-		"started": cint(summary.started),
 		"completed": cint(summary.finished),
 		"certified": stages["certified"],
-		"completed_not_certified": stages["completed"],
-		"inactive": cint(summary.inactive),
 		"active_7d": cint(summary.active_7d),
-		"awaiting_review": backlog[-1],
 		"total_lessons": len(lessons),
-		"chapters": frappe.db.count("Chapter Reference", {"parent": course, "parenttype": "LMS Course"}),
 		"feedback": course_review_summary(course),
 		"stages": stages,
 		"funnel": {
@@ -143,19 +133,9 @@ def get_course_dashboard_stats(course: str) -> dict:
 			},
 			"active": active_windows,
 			"certificates": certificate_windows,
-			"awaiting_review": {"current": backlog[-1], "previous": backlog[-2]},
 			"completion_rate": {"current": _percent(summary.finished, enrolled), "previous": completion[-1]},
-			"rating": {
-				"current": rating_trends["last_window"],
-				"previous": rating_trends["previous_window"],
-			},
 		},
-		"weekly": {
-			**weekly,
-			"completion_rate": completion[:-1],
-			"awaiting_review": backlog[:-2],
-			"rating": rating_trends["weekly"],
-		},
+		"weekly": {**weekly, "completion_rate": completion[:-1]},
 	}
 
 
@@ -167,13 +147,6 @@ def get_course_review_list(
 	validate_feedback_page(low_only, start, page_length)
 	_check_dashboard_access(course)
 	return course_review_rows(course, low_only=low_only, start=start, page_length=page_length)
-
-
-@frappe.whitelist(methods=["GET"])
-def get_course_assessment_stats(course: str) -> dict:
-	"""Attempts and results of the course's quizzes and assignments, by its enrolled students."""
-	_check_dashboard_access(course)
-	return {"quizzes": _quiz_stats(course), "assignments": _assignment_stats(course)}
 
 
 @frappe.whitelist(methods=["GET"])
@@ -206,8 +179,6 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	"""One student's progress in the course: lessons by chapter with their quiz and assignment
 	results, the lesson up next, the certificate and recent activity."""
 	_check_dashboard_access(course)
-	if not isinstance(enrollment, str) or not enrollment:
-		frappe.throw(_("Pass the enrollment name as text."), title=_("Invalid enrollment"))
 
 	lessons = _course_lesson_names(course)
 	query, fields, Enrollment = _course_students_query(course, lessons, None, None)
@@ -262,40 +233,11 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	}
 
 
-def _ordered_lessons(course: str) -> list[dict]:
-	"""The course's lessons, in order, with their chapters."""
-	ChapterReference = frappe.qb.DocType("Chapter Reference")
-	Chapter = frappe.qb.DocType("Course Chapter")
-	LessonReference = frappe.qb.DocType("Lesson Reference")
-	Lesson = frappe.qb.DocType("Course Lesson")
-	return (
-		frappe.qb.from_(ChapterReference)
-		.join(Chapter)
-		.on(Chapter.name == ChapterReference.chapter)
-		.join(LessonReference)
-		.on(LessonReference.parent == ChapterReference.chapter)
-		.left_join(Lesson)
-		.on(Lesson.name == LessonReference.lesson)
-		.select(
-			ChapterReference.chapter,
-			ChapterReference.idx.as_("chapter_idx"),
-			Chapter.title.as_("chapter_title"),
-			LessonReference.lesson,
-			LessonReference.idx.as_("lesson_idx"),
-			Lesson.title.as_("lesson_title"),
-		)
-		.where((ChapterReference.parent == course) & (ChapterReference.parenttype == "LMS Course"))
-		.orderby(ChapterReference.idx)
-		.orderby(LessonReference.idx)
-		.run(as_dict=True)
-	)
-
-
 def _course_outline(course: str, member: str) -> list[dict]:
 	"""The course's chapters and lessons in order, each lesson with whether the member completed
 	it and their result on the quizzes and assignments it holds."""
 	Progress = frappe.qb.DocType("LMS Course Progress")
-	rows = _ordered_lessons(course)
+	rows = _course_lessons([course])
 	completed = dict(
 		frappe.qb.from_(Progress)
 		.select(Progress.lesson, fn.Max(Progress.modified))
@@ -388,22 +330,6 @@ def _enrollment_summary(course: str, lessons: list[str], now, checkpoints: list)
 	).run(as_dict=True)[0]
 
 
-def _review_backlog(course: str, checkpoints: list) -> list[int]:
-	"""Submissions of enrolled students waiting for a grade at each checkpoint."""
-	Submission = frappe.qb.DocType("LMS Assignment Submission")
-	query = _enrolled_only(frappe.qb.from_(Submission), Submission).where(Submission.course == course)
-	return _review_backlog_counts(query, Submission, checkpoints)
-
-
-def _enrolled_only(query, Submission):
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-	return query.join(Enrollment).on(
-		(Enrollment.member == Submission.member)
-		& (Enrollment.course == Submission.course)
-		& learner_condition(Enrollment)
-	)
-
-
 def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 	now = now_datetime()
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
@@ -457,65 +383,6 @@ def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 	}
 
 
-def _quiz_stats(course: str) -> list[dict]:
-	Quiz = frappe.qb.DocType("LMS Quiz")
-	Submission = frappe.qb.DocType("LMS Quiz Submission")
-	attempts = _enrolled_only(frappe.qb.from_(Submission), Submission).where(Submission.course == course)
-	own = frappe.qb.from_(Quiz).select(Quiz.name, Quiz.title).where(Quiz.course == course).run(as_dict=True)
-	return _quiz_rows(attempts, Submission, own)
-
-
-def _assignment_stats(course: str) -> list[dict]:
-	Assignment = frappe.qb.DocType("LMS Assignment")
-	Submission = frappe.qb.DocType("LMS Assignment Submission")
-	submissions = _enrolled_only(frappe.qb.from_(Submission), Submission).where(Submission.course == course)
-	own = (
-		frappe.qb.from_(Assignment)
-		.select(Assignment.name, Assignment.title)
-		.where(Assignment.course == course)
-		.run(as_dict=True)
-	)
-	return _assignment_rows(submissions, Submission, own)
-
-
-def _course_rating_trends(course: str, now) -> dict:
-	Review = frappe.qb.DocType("LMS Course Review")
-	window_start = _month_ago(now)
-	previous_start = add_days(now, -2 * DELTA_WINDOW_DAYS)
-	rated = fn.NullIf(Review.rating, 0)
-	summary = (
-		frappe.qb.from_(Review)
-		.select(
-			fn.Avg(Case().when(Review.creation >= window_start, rated)).as_("last_window"),
-			fn.Avg(
-				Case().when((Review.creation >= previous_start) & (Review.creation < window_start), rated)
-			).as_("previous_window"),
-		)
-		.where(Review.course == course)
-		.run(as_dict=True)[0]
-	)
-	out_of = cint(frappe.get_meta("LMS Course Review").get_field("rating").options) or 5
-
-	def stars(rating):
-		return None if rating is None else flt(flt(rating) * out_of, 2)
-
-	weeks = _trend_weeks(now)
-	by_week = _weekly_values(
-		frappe.qb.from_(Review).where(Review.course == course), Review.creation, weeks, fn.Avg(rated)
-	)
-	weekly, carried = [], None
-	for index in range(len(weeks)):
-		# A week with no review keeps the average of the last week that had one.
-		carried = stars(by_week[index]) if by_week.get(index) is not None else carried
-		weekly.append(carried)
-
-	return {
-		"last_window": stars(summary.last_window),
-		"previous_window": stars(summary.previous_window),
-		"weekly": weekly,
-	}
-
-
 @frappe.whitelist(methods=["POST"])
 def send_course_reminder(course: str, enrollment: str) -> dict:
 	"""Email one student of the course a nudge back to the lesson up next."""
@@ -540,8 +407,6 @@ def send_course_reminder(course: str, enrollment: str) -> dict:
 def issue_course_certificate(course: str, enrollment: str) -> dict:
 	"""Certify a student of the course who has completed every lesson."""
 	_check_dashboard_access(course)
-	if not isinstance(enrollment, str) or not enrollment:
-		frappe.throw(_("Pass the enrollment name as text."), title=_("Invalid enrollment"))
 	member = frappe.db.get_value("LMS Enrollment", {"name": enrollment, "course": course}, "member")
 	if not member:
 		frappe.throw(_("This student is not enrolled in this course."), frappe.DoesNotExistError)

@@ -2,7 +2,6 @@
 
 import frappe
 from frappe import _
-from frappe.query_builder import Case, Order
 from frappe.utils import cint, flt, get_datetime
 from pypika import functions as fn
 
@@ -13,7 +12,12 @@ from lms.lms.dashboard.batch_members import (
 	_course_progress_by_member,
 	_isin,
 )
-from lms.lms.dashboard.common import _lesson_assessment_results, _quiz_attempts
+from lms.lms.dashboard.common import (
+	_course_lessons,
+	_lesson_assessment_results,
+	_member_results,
+	_quiz_attempts,
+)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -21,8 +25,6 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	"""One student's progress in the batch: courses by chapter, classes, assessments, evaluation,
 	recent activity and feedback."""
 	context = _batch_dashboard_context(batch)
-	if not isinstance(enrollment, str) or not enrollment:
-		frappe.throw(_("Pass the enrollment name as text."), title=_("Invalid enrollment"))
 	query, fields, Enrollment = _batch_students_query(context, None, None)
 	row = query.select(*fields).where(Enrollment.name == enrollment).run(as_dict=True)
 	if not row:
@@ -30,7 +32,7 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	row = row[0]
 	member = row.member
 	student = _batch_student_row(row, context, _course_progress_by_member(context, [member]))
-	lessons = _batch_course_lessons(context)
+	lessons = _course_lessons(context.course_names)
 	courses = _student_course_outline(context, member, lessons)
 	classes = _student_classes(context, member)
 	assessments = _student_assessments(context, member)
@@ -68,36 +70,6 @@ def _average_stars(*ratings) -> float | None:
 	"""Mean of the given 0-1 ratings in stars; a blank (0) rating is left out, as in feedback summaries."""
 	rated = [flt(rating) for rating in ratings if flt(rating)]
 	return flt(sum(rated) / len(rated) * 5, 1) if rated else None
-
-
-def _batch_course_lessons(context: frappe._dict) -> list[frappe._dict]:
-	"""Every lesson of the batch's courses with its chapter, in course order."""
-	ChapterReference = frappe.qb.DocType("Chapter Reference")
-	Chapter = frappe.qb.DocType("Course Chapter")
-	LessonReference = frappe.qb.DocType("Lesson Reference")
-	Lesson = frappe.qb.DocType("Course Lesson")
-	return (
-		frappe.qb.from_(ChapterReference)
-		.join(Chapter)
-		.on(Chapter.name == ChapterReference.chapter)
-		.join(LessonReference)
-		.on(LessonReference.parent == ChapterReference.chapter)
-		.left_join(Lesson)
-		.on(Lesson.name == LessonReference.lesson)
-		.select(
-			ChapterReference.parent.as_("course"),
-			ChapterReference.chapter,
-			Chapter.title.as_("chapter_title"),
-			LessonReference.lesson,
-			Lesson.title.as_("lesson_title"),
-		)
-		.where(
-			_isin(ChapterReference.parent, context.course_names)
-			& (ChapterReference.parenttype == "LMS Course")
-		)
-		.orderby(ChapterReference.parent, ChapterReference.idx, LessonReference.idx)
-		.run(as_dict=True)
-	)
 
 
 def _student_course_outline(context: frappe._dict, member: str, lessons: list[frappe._dict]) -> list[dict]:
@@ -200,100 +172,8 @@ def _student_classes(context: frappe._dict, member: str) -> list[dict]:
 
 
 def _student_assessments(context: frappe._dict, member: str) -> list[dict]:
-	"""The member's best result on each of the batch's quizzes, assignments and exercises."""
-	Quiz = frappe.qb.DocType("LMS Quiz")
-	QuizSubmission = frappe.qb.DocType("LMS Quiz Submission")
-	Assignment = frappe.qb.DocType("LMS Assignment")
-	AssignmentSubmission = frappe.qb.DocType("LMS Assignment Submission")
-	Exercise = frappe.qb.DocType("LMS Programming Exercise")
-	ExerciseSubmission = frappe.qb.DocType("LMS Programming Exercise Submission")
-	quizzes = (
-		frappe.qb.from_(Quiz)
-		.left_join(QuizSubmission)
-		.on((QuizSubmission.quiz == Quiz.name) & (QuizSubmission.member == member))
-		.select(
-			Quiz.name,
-			Quiz.title,
-			fn.Max(QuizSubmission.percentage).as_("score"),
-			fn.Max(
-				Case()
-				.when(
-					fn.Coalesce(QuizSubmission.percentage, 0)
-					>= fn.Coalesce(QuizSubmission.passing_percentage, 0),
-					1,
-				)
-				.else_(0)
-			).as_("passed"),
-			fn.Count(QuizSubmission.name).as_("attempts"),
-			fn.Max(QuizSubmission.creation).as_("at"),
-		)
-		.where(_isin(Quiz.name, context.quizzes))
-		.groupby(Quiz.name, Quiz.title)
-		.run(as_dict=True)
-	)
-	assignments = (
-		frappe.qb.from_(Assignment)
-		.left_join(AssignmentSubmission)
-		.on((AssignmentSubmission.assignment == Assignment.name) & (AssignmentSubmission.member == member))
-		.select(
-			Assignment.name,
-			Assignment.title,
-			AssignmentSubmission.status,
-			AssignmentSubmission.creation.as_("at"),
-		)
-		.where(_isin(Assignment.name, context.assignments))
-		.orderby(AssignmentSubmission.creation, order=Order.desc)
-		.run(as_dict=True)
-	)
-	exercises = (
-		frappe.qb.from_(Exercise)
-		.left_join(ExerciseSubmission)
-		.on((ExerciseSubmission.exercise == Exercise.name) & (ExerciseSubmission.member == member))
-		.select(
-			Exercise.name, Exercise.title, ExerciseSubmission.status, ExerciseSubmission.creation.as_("at")
-		)
-		.where(_isin(Exercise.name, context.exercises))
-		.orderby(ExerciseSubmission.creation, order=Order.desc)
-		.run(as_dict=True)
-	)
-
-	rows = []
-	for quiz in quizzes:
-		attempted = cint(quiz.attempts) > 0
-		rows.append(
-			{
-				"type": "quiz",
-				"name": quiz.name,
-				"title": quiz.title or quiz.name,
-				"status": ("passed" if quiz.passed else "failed") if attempted else "not_attempted",
-				"score": flt(quiz.score, 1) if attempted else None,
-				"at": quiz.at,
-			}
-		)
-	statuses = {
-		"Pass": "passed",
-		"Fail": "failed",
-		"Not Graded": "to_review",
-		"Passed": "passed",
-		"Failed": "failed",
-	}
-	for kind, items in (("assignment", assignments), ("exercise", exercises)):
-		seen = set()
-		for item in items:
-			if item.name in seen:
-				continue
-			seen.add(item.name)
-			rows.append(
-				{
-					"type": kind,
-					"name": item.name,
-					"title": item.title or item.name,
-					"status": statuses.get(item.status, "not_attempted") if item.at else "not_attempted",
-					"score": None,
-					"at": item.at,
-				}
-			)
-	return rows
+	"""The member's result on each of the batch's quizzes, assignments and exercises."""
+	return list(_member_results(context.quizzes, context.assignments, context.exercises, member).values())
 
 
 def _student_course_assessments(

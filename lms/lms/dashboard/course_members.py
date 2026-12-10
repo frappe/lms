@@ -93,8 +93,6 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 
 
 def _check_dashboard_access(course) -> None:
-	if not isinstance(course, str) or not course:
-		frappe.throw(_("Pass the course name as text."), title=_("Invalid course"))
 	if not can_author_course(course):
 		frappe.throw(
 			_("Only this course's instructors and Moderators can see its dashboard."),
