@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import cint, date_diff, flt, formatdate, getdate, nowdate
 
 from lms.lms.course_details import build_course_details
+from lms.lms.student_view import STAFF_MEMBER_TYPE
 
 
 @frappe.whitelist(methods=["GET"])
@@ -19,8 +20,6 @@ def my_learning_home() -> list[dict]:
 
 
 def _courses(user: str) -> list[dict]:
-	from lms.lms.student_view import STAFF_MEMBER_TYPE
-
 	# The authors' own student view of a course is not something they are learning.
 	rows = frappe.get_all(
 		"LMS Enrollment",
@@ -111,7 +110,7 @@ def _next_lesson_route(course: str, user: str) -> dict:
 def _batches(user: str) -> list[dict]:
 	rows = frappe.get_all(
 		"LMS Batch Enrollment",
-		filters={"member": user},
+		filters={"member": user, "member_type": ["!=", STAFF_MEMBER_TYPE]},
 		fields=["batch", "modified"],
 	)
 	today = getdate(nowdate())

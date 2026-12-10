@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import add_days, getdate, nowdate, pretty_date
 
 from lms.lms.home.learner import _when
+from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
 from lms.lms.telemetry import demo_batch, demo_course
 
 
@@ -66,9 +67,10 @@ def _course_items(names: set[str]) -> list[dict]:
 	items = []
 	for row in rows:
 		if row.published:
-			enrolled = frappe.db.count("LMS Enrollment", {"course": row.name})
+			learners = {"course": row.name, "member_type": ["!=", STAFF_MEMBER_TYPE]}
+			enrolled = frappe.db.count("LMS Enrollment", learners)
 			finished = frappe.db.count(
-				"LMS Enrollment", {"course": row.name, "progress": [">=", 100], "modified": [">=", week_ago]}
+				"LMS Enrollment", {**learners, "progress": [">=", 100], "modified": [">=", week_ago]}
 			)
 			if not enrolled:
 				meta = _("No one enrolled yet")
@@ -110,7 +112,7 @@ def _batch_items(names: set[str]) -> list[dict]:
 	demo = demo_batch()
 	items = []
 	for row in rows:
-		people = frappe.db.count("LMS Batch Enrollment", {"batch": row.name})
+		people = frappe.db.count("LMS Batch Enrollment", batch_learners(row.name))
 		if row.published:
 			next_class = frappe.db.get_value(
 				"LMS Live Class",

@@ -1,7 +1,9 @@
 """The lists on home: live classes, evaluations, and what the caller made."""
 
+from datetime import timedelta
+
 import frappe
-from frappe.utils import cint, getdate
+from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from lms.lms.access.batch import can_author_batch
 from lms.lms.batches.details import build_batch_details
@@ -14,8 +16,6 @@ from lms.lms.users.public import hide_user_emails
 @frappe.whitelist(methods=["GET"])
 def get_my_live_classes() -> list[dict]:
 	"""The next two live classes in the caller's batches; the host link only for their staff."""
-	my_live_classes = []
-
 	batches = frappe.get_all(
 		"LMS Batch Enrollment",
 		{
@@ -44,19 +44,21 @@ def get_my_live_classes() -> list[dict]:
 			"owner",
 			"batch_name",
 		],
-		limit=2,
-		order_by="date",
+		order_by="date, time",
 	)
 
-	if len(live_class_details):
-		for live_class in live_class_details:
-			# The start link opens the class as its host; learners join with join_url.
-			if not can_author_batch(live_class.batch_name):
-				live_class.start_url = None
+	upcoming = [live_class for live_class in live_class_details if not has_ended(live_class)][:2]
+	for live_class in upcoming:
+		# The start link opens the class as its host; learners join with join_url.
+		if not can_author_batch(live_class.batch_name):
+			live_class.start_url = None
 
-			my_live_classes.append(live_class)
+	return hide_user_emails(upcoming, "owner")
 
-	return hide_user_emails(my_live_classes, "owner")
+
+def has_ended(live_class: dict) -> bool:
+	start = get_datetime(f"{live_class.date} {live_class.time}")
+	return start + timedelta(minutes=cint(live_class.duration)) < now_datetime()
 
 
 @frappe.whitelist(methods=["GET"])
@@ -163,6 +165,7 @@ def get_admin_live_classes(start: int = 0, limit_page_length: int | str | None =
 		.where(CourseInstructor.parenttype == "LMS Batch")
 		.where(LMSLiveClass.date >= getdate())
 		.orderby(LMSLiveClass.date, order=frappe.qb.asc)
+		.orderby(LMSLiveClass.time, order=frappe.qb.asc)
 		.orderby(LMSLiveClass.name)
 		.limit(resolve_page_length(limit_page_length, default=4))
 		.offset(cint(start))

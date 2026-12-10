@@ -236,6 +236,17 @@ class TestLessonCompletionStats(BaseTestUtils):
 				rows = get_lesson_completion_stats(self.course)
 				self.assertEqual([row.lesson_name for row in rows], [self.lesson])
 
+	def test_a_staff_preview_is_not_counted(self):
+		from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+		for user in (self.student, self.author):
+			self._create_enrollment(user, self.course)
+			self._create_progress(user, self.course, self.lesson)
+		frappe.db.set_value(
+			"LMS Enrollment", {"course": self.course, "member": self.author}, "member_type", STAFF_MEMBER_TYPE
+		)
+		self.assertEqual(get_lesson_completion_stats(self.course)[0].completion_count, 1)
+
 
 class TestHome(BaseTestUtils):
 	@classmethod

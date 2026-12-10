@@ -48,7 +48,7 @@ from lms.lms.dashboard.course_members import (
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.student_view import learner_condition
+from lms.lms.student_view import course_previewers, learner_condition
 
 
 def _ai_course_scores(course: str) -> dict:
@@ -264,6 +264,7 @@ def get_lesson_completion_stats(course: str) -> list[dict]:
 			(CourseProgress.lesson == LessonReference.lesson)
 			& (CourseProgress.course == course)
 			& (CourseProgress.status == "Complete")
+			& CourseProgress.member.notin(course_previewers(course))
 		)
 		.select(
 			LessonReference.idx,
@@ -296,7 +297,7 @@ def _average_watch_seconds(course: str) -> dict:
 			Watch.lesson,
 			fn.Sum(Cast_(Watch.watch_time, "DECIMAL(12,2)")).as_("seconds"),
 		)
-		.where(Watch.course == course)
+		.where((Watch.course == course) & Watch.member.notin(course_previewers(course)))
 		.groupby(Watch.lesson, Watch.member)
 		.as_("per_member")
 	)
