@@ -3,7 +3,9 @@
 		class="flex flex-col border rounded-5 p-3 h-full hover:border-outline-gray-3"
 	>
 		<div class="flex gap-x-4 mb-4">
-			<div class="flex flex-col space-y-2 flex-1 break-all">
+			<!-- Words wrap whole. Only a word longer than the card breaks, so a title never ends on
+			     one stray letter. -->
+			<div class="flex min-w-0 flex-1 flex-col space-y-2 break-words">
 				<div class="text-lg-semibold text-ink-gray-9">
 					{{ job.company_name }}
 				</div>
