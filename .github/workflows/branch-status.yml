@@ -38,7 +38,8 @@ jobs:
       ${{ contains(fromJSON('["schedule", "push", "workflow_dispatch"]'), github.event_name)
       || (github.event.action == 'closed' && github.event.pull_request.merged
       && contains(github.event.pull_request.labels.*.name, 'fixes-develop')) }}
-    runs-on: frappe-arc
+    # GitHub's own runners: since 3 Dec 2026 frappe-arc runs no pull_request_target job, and the run fails to start.
+    runs-on: ubuntu-latest
     # Two checks at once could both start the suites on the same commit.
     concurrency:
       group: branch-suites-start
@@ -104,7 +105,8 @@ jobs:
       ${{ github.event.action != 'closed'
       && (!contains(fromJSON('["labeled", "unlabeled"]'), github.event.action)
       || contains(fromJSON('["fixes-develop", "Run Server Tests", "Run UI Tests", "Run Frontend Tests"]'), github.event.label.name)) }}
-    runs-on: frappe-arc
+    # GitHub's own runners: since 3 Dec 2026 frappe-arc runs no pull_request_target job, and the run fails to start.
+    runs-on: ubuntu-latest
     concurrency:
       group: branch-status-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || 'all' }}
       cancel-in-progress: true
@@ -113,10 +115,6 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/helper
-      - name: Install gh
-        if: ${{ github.event.action == 'labeled' }}
-        # frappe-arc runners have no gh CLI.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gh
       # The suites' plan job reads labels live, so a re-run picks up the one just added.
       - name: Run the suites when a test label is added
         if: ${{ github.event.action == 'labeled' }}

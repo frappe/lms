@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   check:
-    runs-on: frappe-arc
+    # GitHub's own runners: since 3 Dec 2026 frappe-arc runs no pull_request_target job, and the run fails to start.
+    runs-on: ubuntu-latest
     if: >-
       github.event_name == 'pull_request_target' ||
       (github.event_name == 'issue_comment' &&
