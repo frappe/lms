@@ -37,10 +37,12 @@ export interface QuizDetails {
 	enable_negative_marking?: 0 | 1
 	marks_to_cut?: number
 	enable_scheduling?: 0 | 1
+	scheduling_type?: 'Fixed' | 'Based on Enrollment'
 	schedule_start?: string | null
 	schedule_start_iso?: string | null
 	schedule_end?: string | null
 	schedule_end_iso?: string | null
+	days_after_enrollment?: number
 }
 
 export interface QuizWithQuestions {

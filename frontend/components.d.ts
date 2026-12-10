@@ -138,6 +138,7 @@ declare module 'vue' {
     PaymentGatewayForm: typeof import('./src/components/Settings/PaymentGateways/PaymentGatewayForm.vue')['default']
     PaymentGateways: typeof import('./src/components/Settings/PaymentGateways/PaymentGateways.vue')['default']
     PdfBlock: typeof import('./src/components/PdfBlock.vue')['default']
+    PendingInvites: typeof import('./src/components/Settings/Members/PendingInvites.vue')['default']
     PersonaToolIcon: typeof import('./src/components/PersonaToolIcon.vue')['default']
     Play: typeof import('./src/components/Icons/Play.vue')['default']
     Preferences: typeof import('./src/components/Settings/Preferences.vue')['default']

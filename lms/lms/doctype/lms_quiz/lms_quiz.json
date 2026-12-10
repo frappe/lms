@@ -19,8 +19,10 @@
   "enable_proctoring",
   "max_violations",
   "enable_scheduling",
+  "scheduling_type",
   "schedule_start",
   "schedule_end",
+  "days_after_enrollment",
   "section_break_tzbu",
   "shuffle_questions",
   "limit_questions_to",
@@ -177,17 +179,34 @@
    "label": "Enable Scheduling"
   },
   {
+   "default": "Fixed",
    "depends_on": "enable_scheduling",
+   "fieldname": "scheduling_type",
+   "fieldtype": "Select",
+   "label": "Scheduling Type",
+   "options": "Fixed\nBased on Enrollment",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.enable_scheduling && doc.scheduling_type == 'Fixed'",
    "fieldname": "schedule_start",
    "fieldtype": "Datetime",
    "label": "Schedule Start",
-   "mandatory_depends_on": "enable_scheduling"
+   "mandatory_depends_on": "eval:doc.enable_scheduling && doc.scheduling_type == 'Fixed'"
   },
   {
-   "depends_on": "enable_scheduling",
+   "depends_on": "eval:doc.enable_scheduling && doc.scheduling_type == 'Fixed'",
    "fieldname": "schedule_end",
    "fieldtype": "Datetime",
    "label": "Schedule End"
+  },
+  {
+   "depends_on": "eval:doc.enable_scheduling && doc.scheduling_type == 'Based on Enrollment'",
+   "fieldname": "days_after_enrollment",
+   "fieldtype": "Int",
+   "label": "Days After Enrollment",
+   "mandatory_depends_on": "eval:doc.enable_scheduling && doc.scheduling_type == 'Based on Enrollment'",
+   "non_negative": 1
   },
   {
    "fieldname": "authors",
