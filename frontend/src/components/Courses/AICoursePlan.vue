@@ -309,6 +309,7 @@ import RichTextField from '@/components/InlineEdit/RichTextField.vue'
 import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
+import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -588,7 +589,17 @@ const onMaterialChanged = (sources: Record<string, any>[]) => {
 	void load()
 }
 
+// A check's new questions arrive after its dialog may have closed: the plan loads them then.
+// A dialog still open on that check closes, as a save does: it held the old bank's count.
+const onCheckRewritten = (event: Event) => {
+	const { course, lesson } = (event as CustomEvent).detail || {}
+	if (course !== props.course.data?.name) return
+	if (editing.value?.name === lesson) editing.value = null
+	void load()
+}
+
 onMounted(async () => {
+	window.addEventListener(CHECK_REWRITTEN, onCheckRewritten)
 	await load()
 	if (drafting.value) watchDrafting()
 	if (reading.value) watchReading()
@@ -600,6 +611,7 @@ onBeforeUnmount(() => {
 		void saveAbout()
 	}
 	unmounted = true
+	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
 	if (poll) clearTimeout(poll)
 	if (readingPoll) clearTimeout(readingPoll)
 })

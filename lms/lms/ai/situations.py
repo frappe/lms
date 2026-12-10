@@ -1,18 +1,24 @@
 """What a learner told the tutor about their own work, kept on the assignment so every later
-conversation can build on it instead of on a cast story."""
+conversation can build on it instead of on a cast story. Like their role, it is forgotten seven
+days after their last lesson."""
 
 import json
 import re
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import add_days, now_datetime
 
 MAX_SITUATIONS = 5
 MAX_LENGTH = 300
 
 
 def recall(assignment: Document) -> list[str]:
-	"""The situations kept so far, oldest first."""
+	"""The situations kept so far, oldest first, unless their last lesson was over a week ago."""
+	from lms.lms.ai.about_learner import still_remembered
+
+	if not still_remembered(assignment.get("learner_situations_on")):
+		return []
 	try:
 		kept = json.loads(assignment.get("learner_situations") or "[]")
 	except (TypeError, ValueError):
@@ -56,5 +62,25 @@ def remember(assignment_name: str, situation: str) -> list[str]:
 	kept = recall(assignment)
 	if text and not any(_same(text, s) for s in kept):
 		kept = (kept + [text])[-MAX_SITUATIONS:]
-		assignment.db_set("learner_situations", json.dumps(kept), update_modified=False)
+		assignment.db_set(
+			{"learner_situations": json.dumps(kept), "learner_situations_on": now_datetime()},
+			update_modified=False,
+		)
 	return kept
+
+
+def touch(assignment_name: str) -> None:
+	"""A new lesson: what was kept stays for seven more days, unless it has lapsed already."""
+	from lms.lms.ai.about_learner import REMEMBERED_FOR_DAYS
+
+	frappe.db.set_value(
+		"LMS Enrollment",
+		{
+			"name": assignment_name,
+			"learner_situations": ("is", "set"),
+			"learner_situations_on": (">", add_days(now_datetime(), -REMEMBERED_FOR_DAYS)),
+		},
+		"learner_situations_on",
+		now_datetime(),
+		update_modified=False,
+	)

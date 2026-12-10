@@ -42,6 +42,16 @@
 					aria-hidden="true"
 				/>
 			</button>
+			<!-- What Lumi keeps, one tap away beside the key ideas, so a learner can know it before
+			     they share anything. -->
+			<InfoTip
+				:label="__('What {0} remembers').format(TUTOR_NAME)"
+				:text="
+					__(
+						'{0} remembers what you tell her until seven days after your last lesson.'
+					).format(TUTOR_NAME)
+				"
+			/>
 			<!-- Only on a conversation opened again: on a new one, Start was a moment ago. -->
 			<!-- An icon alone on a phone, where the lesson's title needs the room. -->
 			<Button
@@ -217,6 +227,7 @@ import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/AI/FlowChat.vue'
+import InfoTip from '@/components/InfoTip.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import KeyIdeas, { type KeyIdea } from '@/components/AI/KeyIdeas.vue'
 import ProgressTiles from '@/components/AI/ProgressTiles.vue'

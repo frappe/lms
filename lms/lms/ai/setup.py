@@ -18,7 +18,6 @@ from lms.lms.permissions import is_learning_admin  # noqa: E402
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.
 PLAN_DRAFTER = "lms/Learning Plan Drafter"
-QUERIES = "lms/Learning Queries"
 ROLE_PLAY = "lms/Learning Role-play"
 GRADER = "lms/Learning Grader"
 TUTOR = "lms/Learning Tutor"
@@ -96,18 +95,6 @@ def ensure_agents() -> None:
 				auto_approve=True,
 			),
 			(BUILDER_ROLE, *ADMIN_ROLES),
-		),
-		(
-			Agent(
-				name=_title(QUERIES),
-				model=model,
-				description="Answers a learner's questions from their course's material.",
-				instructions=prompts.QUERIES,
-				tools=[tools.search_my_goal_sources],
-				max_iterations=12,
-				auto_approve=True,
-			),
-			(LEARNER_ROLE, *ADMIN_ROLES),
 		),
 		(
 			Agent(

@@ -172,10 +172,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import { isRewriting, rewriteCheck } from '@/utils/checkRewrite'
 
 interface Point {
 	heading: string
@@ -204,58 +205,16 @@ const badQuestions = computed(
 )
 
 // A check's questions are written again by the question writer; the quiz and its scores stay.
+// The writing goes on after this dialog closes, and toasts say when it starts and ends.
 const confirmingRewrite = ref(false)
-const rewriting = ref(false)
-const REWRITE_POLL_MS = 2000
-const REWRITE_LIMIT_MS = 3 * 60 * 1000
-let rewritePoll: ReturnType<typeof setInterval> | null = null
-const stopRewrite = () => {
-	if (rewritePoll) clearInterval(rewritePoll)
-	rewritePoll = null
-	rewriting.value = false
-}
-onBeforeUnmount(stopRewrite)
-
-const rewrite = async () => {
+const rewriting = computed(() => isRewriting(props.lesson.name))
+const rewrite = () => {
 	confirmingRewrite.value = false
-	rewriting.value = true
-	try {
-		const session = await call('lms.lms.ai.api.rewrite_check_questions', {
-			lesson: props.lesson.name,
-		})
-		const gaveUpAt = Date.now() + REWRITE_LIMIT_MS
-		rewritePoll = setInterval(
-			() => followRewrite(session, gaveUpAt),
-			REWRITE_POLL_MS
-		)
-	} catch (err) {
-		stopRewrite()
-		toast.error((err as Error).message)
-	}
-}
-
-const followRewrite = async (session: string, gaveUpAt: number) => {
-	try {
-		const state = (await call('lms.lms.ai.api.check_questions_state', {
-			session,
-		})) as { running: boolean; error: string | null }
-		if (state.running && Date.now() < gaveUpAt) return
-		if (!rewritePoll) return
-		stopRewrite()
-		if (state.running)
-			return toast.error(__('The questions are taking too long. Try again.'))
-		if (state.error) return toast.error(state.error)
-		toast.success(__('New questions written'))
-		emit(
-			'saved',
-			await call('lms.lms.ai.api.get_ai_course', {
-				course: props.lesson.course,
-			})
-		)
-	} catch (err) {
-		stopRewrite()
-		toast.error((err as Error).message)
-	}
+	void rewriteCheck({
+		name: props.lesson.name,
+		title: props.lesson.title,
+		course: props.lesson.course,
+	})
 }
 
 // A textarea is as tall as its text, about 70 characters a line, so none is cut off.

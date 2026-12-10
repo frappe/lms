@@ -521,11 +521,6 @@ def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = F
 
 
 @frappe.whitelist(methods=["POST"])
-def course_tutor_session(course: str) -> str:
-	return course_learning.tutor_session(course)
-
-
-@frappe.whitelist(methods=["POST"])
 def acknowledge_course(course: str) -> dict:
 	return course_learning.acknowledge(course)
 

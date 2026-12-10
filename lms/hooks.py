@@ -267,6 +267,7 @@ scheduler_events = {
 		"lms.lms.day1_email.send_day1_email",
 	],
 	"daily": [
+		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
 		"lms.lms.doctype.lms_batch.lms_batch.send_batch_start_reminder",

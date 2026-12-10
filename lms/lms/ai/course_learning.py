@@ -244,6 +244,7 @@ def start_teaching(lesson: str) -> str:
 	)
 	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_persona", characters.TUTOR_NAME)
 	telemetry.ai_lesson_started(enrollment, "lumi")
+	_renew_memory(enrollment.name)
 	if taken_before:
 		# Gone through again after it was finished: a fresh run, with its key ideas from nothing,
 		# and what it misses is what the next check looks at. The lesson stays done and the
@@ -270,6 +271,7 @@ def start_roleplay(lesson: str) -> str:
 		or conversation.learner_session(setup.ROLE_PLAY, title, enrollment.member, brief()).name
 	)
 	telemetry.ai_lesson_started(enrollment, "roleplay")
+	_renew_memory(enrollment.name)
 	# A graded role-play taken again keeps its grade until the new attempt is graded, so starting
 	# over and walking away cannot take a low score out of the course score.
 	evidence = _evidence(enrollment.name, lesson)
@@ -278,6 +280,12 @@ def start_roleplay(lesson: str) -> str:
 	else:
 		_save_evidence(enrollment, lesson, kind, status="Recorded", flow_session=session, passed=0)
 	return session
+
+
+def _renew_memory(enrollment: str) -> None:
+	"""A lesson begins: what the learner told Lumi is kept for seven more days from now."""
+	situations.touch(enrollment)
+	about_learner.remember(enrollment, None)
 
 
 def _open_tutor(enrollment, lesson: str, data: dict):
@@ -543,17 +551,6 @@ def _course_quizzes(course: str) -> list[str]:
 	return learner.Outline(course).quizzes()
 
 
-def tutor_session(course: str) -> str:
-	"""The learner's question-and-answer chat about the course, kept across visits."""
-	enrollment = get_enrollment(course)
-	if enrollment.tutor_session and frappe.db.exists("Flow Session", enrollment.tutor_session):
-		return enrollment.tutor_session
-	title = frappe.db.get_value("LMS Course", course, "title")
-	session = conversation.learner_session(setup.QUERIES, title, enrollment.member)
-	frappe.db.set_value("LMS Enrollment", enrollment.name, "tutor_session", session.name)
-	return session.name
-
-
 def acknowledge(course: str) -> dict:
 	enrollment = get_enrollment(course)
 	if cint(enrollment.progress) < 100:
@@ -594,6 +591,7 @@ def reset(enrollment_name: str) -> None:
 			"acknowledged_on": None,
 			"signed_off_by": None,
 			"learner_situations": None,
+			"learner_situations_on": None,
 			"learner_about": None,
 			"learner_about_on": None,
 		},
@@ -615,7 +613,12 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	frappe.db.set_value(
 		"LMS Enrollment",
 		enrollment.name,
-		{"learner_situations": None, "learner_about": None, "learner_about_on": None},
+		{
+			"learner_situations": None,
+			"learner_situations_on": None,
+			"learner_about": None,
+			"learner_about_on": None,
+		},
 	)
 	_undo_lesson(enrollment, lesson)
 

@@ -29,6 +29,9 @@ vi.mock('frappe-ui', () => ({
 	},
 	toast: { error: vi.fn() },
 }))
+vi.mock('@/components/InfoTip.vue', () => ({
+	default: { name: 'InfoTip', props: ['label', 'text'], template: '<button />' },
+}))
 vi.mock('@/components/AI/FlowChat.vue', () => ({
 	default: { name: 'FlowChat', props: ['session'], template: '<div class="chat">{{ session }}</div>' },
 }))
@@ -36,6 +39,7 @@ vi.mock('@/components/AI/CharacterAvatar.vue', () => ({ default: { render: () =>
 vi.mock('@/components/AI/KeyIdeas.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/AI/ProgressTiles.vue', () => ({ default: { render: () => null } }))
 
+import InfoTip from '@/components/InfoTip.vue'
 import TeachStep from '@/components/AI/steps/TeachStep.vue'
 
 const open = async (activity: Record<string, unknown>) => {
@@ -69,6 +73,16 @@ describe('a lesson with Lumi, opened again', () => {
 		expect(wrapper.find('.chat').text()).toBe('new-session')
 		// A conversation just begun has nothing to start over from.
 		expect(wrapper.find('[data-testid="start-over"]').exists()).toBe(false)
+	})
+
+	// The learner can read what Lumi keeps before they share anything.
+	it('says what Lumi remembers beside the key ideas', async () => {
+		const wrapper = await open({ evidence: null, resume: null })
+		const tip = wrapper.getComponent(InfoTip)
+		expect(tip.props('label')).toBe('What Lumi remembers')
+		expect(tip.props('text')).toBe(
+			'Lumi remembers what you tell her until seven days after your last lesson.'
+		)
 	})
 
 	it('shows the start screen when there is nothing to open again', async () => {
