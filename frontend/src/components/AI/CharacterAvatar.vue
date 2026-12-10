@@ -102,7 +102,9 @@
 				<path d="M68 51 q6 -4 12 0" />
 			</g>
 		</g>
-		<g v-if="mood === 'think'" :fill="LUMI_COLORS.ink" opacity=".4">
+		<!-- The thought dots sit outside Lumi's body, on the page itself: they take the text
+		     colour so they show on a dark page as well as a light one. -->
+		<g v-if="mood === 'think'" fill="currentColor" opacity=".4">
 			<circle cx="92" cy="40" r="2.6" />
 			<circle cx="99" cy="33" r="3.2" />
 			<circle cx="107" cy="25" r="3.8" />
