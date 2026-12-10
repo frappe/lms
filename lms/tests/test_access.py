@@ -1,6 +1,7 @@
 import frappe
 import frappe.client
 import frappe.share
+from frappe.desk.form.save import savedocs
 from frappe.desk.search import search_link
 from frappe.modules.utils import get_module_list
 
@@ -26,8 +27,10 @@ from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import LMS_ROLES, Member, Role, moderators_among
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.users.members import delete_member, set_member_roles, update_member
+from lms.lms.users.people_search import change_owner
 
 GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+ROW_GATE = "lms.lms.access.authored.refuse_row_saved_without_its_parent"
 GATED_PARENTS = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "LMS Question", "LMS Program")
 # Assessments are gated by placement, not by a has_permission/query-condition pair.
 PAIR_EXEMPT = {
@@ -188,7 +191,7 @@ class TestPermissionHooks(BaseTestUtils):
 			for field in frappe.get_meta(parent).get_table_fields():
 				children.add(field.options)
 				with self.subTest(parent=parent, child=field.options):
-					self.assertIn(GATE, validate_hooks(field.options))
+					self.assertIn(ROW_GATE, validate_hooks(field.options))
 		for child in children:
 			filters = {"fieldtype": ("in", ("Table", "Table MultiSelect")), "options": child}
 			carriers = frappe.get_all("DocField", filters, pluck="parent")
@@ -291,6 +294,54 @@ class TestAuthoredContent(BaseTestUtils):
 		doc.questions[0].marks = 2
 		doc.save()
 		self.assertEqual(frappe.db.get_value(row.doctype, row.name, "marks"), 2)
+
+
+class TestRowsNeedTheirParent(BaseTestUtils):
+	"""A row saved alone skips its parent's validate, which holds the price and authorship rules."""
+
+	def test_an_instructor_cannot_save_or_delete_a_row_alone(self):
+		instructor = self._user("Row Instructor", Role.INSTRUCTOR)
+		other = self._user("Row Other", Role.INSTRUCTOR)
+		course = self._course_with_lessons(instructor).name
+		foreign = self._course_with_lessons(other, paid_course=1, course_price=500, currency="INR").name
+		batch = self._create_batch(course, instructor, f"Rows {frappe.generate_hash(length=6)}", None).name
+		in_batch = {"parent": batch, "parenttype": "LMS Batch"}
+		in_course = {"parent": course, "parenttype": "LMS Course"}
+		rows = (
+			{**in_batch, "doctype": "Batch Course", "parentfield": "courses", "course": foreign},
+			{
+				**in_course,
+				"doctype": "LMS Price",
+				"parentfield": "prices",
+				"country": "India",
+				"price_type": "Fixed",
+				"amount": 0,
+			},
+		)
+		frappe.set_user(instructor)
+		for row in rows:
+			with (
+				self.subTest(doctype=row["doctype"]),
+				self.assertRaisesRegex(frappe.PermissionError, "Change this through"),
+			):
+				savedocs(frappe.as_json({**row, "__islocal": 1, "name": "new-row"}), "Save")
+		own_row = frappe.db.get_value("Batch Course", {**in_batch, "course": course})
+		with self.assertRaises(frappe.PermissionError):
+			frappe.delete_doc("Batch Course", own_row)
+
+
+class TestCourseOwner(BaseTestUtils):
+	def test_an_owner_who_is_not_an_editor_lists_what_they_may_open(self):
+		editor, owner = self._user("Course Editor", Role.INSTRUCTOR), self._user("New Owner", Role.INSTRUCTOR)
+		course = self._course_with_lessons(editor).name
+		enrollment = self._create_enrollment(self._user("Owned Learner"), course).name
+		frappe.set_user(owner)
+		self.assertNotIn(enrollment, frappe.get_list("LMS Enrollment", pluck="name", limit=0))
+		frappe.set_user("Administrator")
+		change_owner("LMS Course", course, owner)
+		frappe.set_user(owner)
+		self.assertTrue(frappe.has_permission("LMS Enrollment", "read", enrollment))
+		self.assertIn(enrollment, frappe.get_list("LMS Enrollment", pluck="name", limit=0))
 
 
 class TestAssessmentSharing(BaseTestUtils):

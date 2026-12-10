@@ -11,7 +11,7 @@ from pypika.terms import Criterion, LiteralValue, Tuple
 
 from lms.lms.access.authored import owns
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
-from lms.lms.people import is_grader
+from lms.lms.people import can_own, is_grader
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import get_membership, guest_access_allowed
 
@@ -219,14 +219,10 @@ def course_record_query_conditions(user=None, doctype=None) -> str:
 		return ""
 
 	record = frappe.qb.DocType(doctype)
-	instructor = frappe.qb.DocType("Course Instructor")
 	member = LiteralValue(frappe.db.escape(user))
-	taught = (
-		frappe.qb.from_(instructor)
-		.select(instructor.parent)
-		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
+	condition = Bracket(
+		(getattr(record, member_field) == member) | record.course.isin(taught_by("LMS Course", user))
 	)
-	condition = Bracket((getattr(record, member_field) == member) | record.course.isin(taught))
 	return render_condition(condition)
 
 
@@ -242,17 +238,12 @@ def courses_authored_by(user: str, courses) -> set[str]:
 	if Member(user).is_moderator:
 		return courses
 
-	return set(
-		frappe.db.get_all(
-			"Course Instructor",
-			filters={"instructor": user, "parent": ("in", list(courses)), "parenttype": "LMS Course"},
-			pluck="parent",
-		)
-	)
+	course = frappe.qb.DocType("LMS Course")
+	return set(taught_by("LMS Course", user).where(course.name.isin(list(courses))).run(pluck=True))
 
 
 def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
-	"""courses_authored_by for several users at once: a fixed two queries, not one per user.
+	"""courses_authored_by for several users at once: a fixed number of queries, not one per user.
 
 	serve_resource judges one owner per File row sharing a url, so calling the
 	single-user helper per owner puts a query in that loop."""
@@ -279,6 +270,11 @@ def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
 		fields=["instructor", "parent"],
 	):
 		authored.setdefault(row.instructor, set()).add(row.parent)
+
+	owned = {"owner": ("in", list(rest)), "name": ("in", list(courses))}
+	for row in frappe.get_all("LMS Course", filters=owned, fields=["name", "owner"]):
+		if can_own("LMS Course", row.owner):
+			authored.setdefault(row.owner, set()).add(row.name)
 
 	return authored
 

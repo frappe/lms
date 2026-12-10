@@ -122,25 +122,27 @@ def has_authored_content_permission(doc, ptype: str | None = None, user: str | N
 
 
 def refuse_moving_child_rows_out_of_content_the_user_cannot_write(doc, method=None):
-	"""doc_events `validate` for the authored content family AND for its child tables.
+	"""doc_events `validate` for documents whose child rows must not be taken from elsewhere.
 
-	One rule -- a row whose stored parent is not the one it is being saved under
-	answers to the parent it is leaving -- at the two entry points that reach a child
-	row, because neither sees the other's traffic. has_child_permission is only ever
-	shown the parent named on the row in hand, so a row saved on its own is checked
-	against the destination alone; and a child never fires doc_events when its parent
-	saves it, while Document.update_child_table db_updates every submitted row by name
-	with no ownership check, so the parent has to ask on the row's behalf.
+	A child never fires doc_events when its parent saves it, while
+	Document.update_child_table db_updates every submitted row by name with no
+	ownership check, so the parent has to ask on the row's behalf.
 	"""
-	if doc.meta.istable:
-		refuse_rows_taken_from_a_parent_the_user_cannot_write(
-			doc.doctype, [doc.name], doc.parent, doc.parenttype
-		)
-		return
 	for field in doc.meta.get_table_fields():
 		submitted = [row.name for row in doc.get(field.fieldname) or [] if not row.is_new()]
 		refuse_rows_taken_from_a_parent_the_user_cannot_write(field.options, submitted, doc.name, doc.doctype)
 	refuse_author_change_by_a_non_author(doc)
+
+
+def refuse_row_saved_without_its_parent(doc, method=None):
+	"""doc_events `validate` and `on_trash` for child rows whose parent's `validate` holds
+	their rules: prices, who authors a course, what a batch contains. Frappe lets anyone who
+	may write the parent save or delete one row alone, and that skips those rules."""
+	if doc.flags.ignore_permissions or Member().is_moderator:
+		return
+	frappe.throw(
+		_("Change this through its {0}.").format(_(doc.parenttype or "parent")), frappe.PermissionError
+	)
 
 
 def refuse_author_change_by_a_non_author(doc) -> None:

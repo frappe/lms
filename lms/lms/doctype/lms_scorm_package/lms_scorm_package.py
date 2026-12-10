@@ -3,7 +3,6 @@
 
 import frappe
 from frappe.model.document import Document
-from pypika.terms import LiteralValue
 
 from lms.lms.access.batch import taught_by
 from lms.lms.access.course import can_author_course, render_condition
@@ -50,10 +49,4 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	if Member(user).is_moderator:
 		return ""
 	package = frappe.qb.DocType("LMS SCORM Package")
-	course = frappe.qb.DocType("LMS Course")
-	owned = (
-		frappe.qb.from_(course)
-		.select(course.name)
-		.where(course.owner == LiteralValue(frappe.db.escape(user)))
-	)
-	return render_condition(package.course.isin(taught_by("LMS Course", user)) | package.course.isin(owned))
+	return render_condition(package.course.isin(taught_by("LMS Course", user)))

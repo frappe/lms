@@ -171,8 +171,8 @@ def _reaches_through_a_course(
 	if not courses:
 		return False
 
-	instructor = frappe.qb.DocType("Course Instructor")
-	if taught_by("LMS Course", user).where(instructor.parent.isin(courses)).run(pluck=True):
+	course = frappe.qb.DocType("LMS Course")
+	if taught_by("LMS Course", user).where(course.name.isin(courses)).run(pluck=True):
 		return True
 	if include_evaluators and placements and _evaluates_a_course(user, set(placements)):
 		return True
@@ -203,8 +203,8 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 	if not batches:
 		return False
 
-	instructor = frappe.qb.DocType("Course Instructor")
-	if taught_by("LMS Batch", user).where(instructor.parent.isin(batches)).run(pluck=True):
+	batch = frappe.qb.DocType("LMS Batch")
+	if taught_by("LMS Batch", user).where(batch.name.isin(batches)).run(pluck=True):
 		return True
 	if set(batches) & set(role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True

@@ -122,8 +122,8 @@ def _authored_coupon_targets(targets: set, user: str) -> set:
 	for doctype in COUPON_TARGET_DOCTYPES:
 		names = [name for target_doctype, name in targets if target_doctype == doctype and name]
 		if names:
-			instructor = frappe.qb.DocType("Course Instructor")
-			rows = taught_by(doctype, user).where(instructor.parent.isin(names)).run(pluck=True)
+			target = frappe.qb.DocType(doctype)
+			rows = taught_by(doctype, user).where(target.name.isin(names)).run(pluck=True)
 			authored.update((doctype, name) for name in rows)
 	return authored
 

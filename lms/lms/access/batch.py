@@ -8,7 +8,7 @@ import frappe
 from pypika.terms import LiteralValue
 
 from lms.lms.access.authored import owns, role_parents
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, has_role, is_grader
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
 from lms.lms.roles import Member
 
 
@@ -105,17 +105,17 @@ def can_use_conferencing_account(
 
 
 def taught_by(doctype: str, user: str):
-	"""Names of existing `doctype` rows `user` instructs. Joining the parent drops
-	Course Instructor rows a deleted course/batch left behind."""
+	"""Names of the courses or batches (`doctype`) `user` is an Editor of or owns: the SQL
+	counterpart of can_author_course. A subquery over `doctype`'s table, to narrow by `name`."""
 	instructor = frappe.qb.DocType("Course Instructor")
 	parent = frappe.qb.DocType(doctype)
-	return (
+	member = LiteralValue(frappe.db.escape(user))
+	edited = (
 		frappe.qb.from_(instructor)
-		.join(parent)
-		.on(parent.name == instructor.parent)
 		.select(instructor.parent)
-		.where(
-			(instructor.instructor == LiteralValue(frappe.db.escape(user)))
-			& (instructor.parenttype == doctype)
-		)
+		.where((instructor.instructor == member) & (instructor.parenttype == doctype))
 	)
+	condition = parent.name.isin(edited)
+	if can_own(doctype, user):
+		condition |= parent.owner == member
+	return frappe.qb.from_(parent).select(parent.name).where(condition)

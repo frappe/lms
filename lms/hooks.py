@@ -163,7 +163,24 @@ override_doctype_class = {
 
 CHILD_ROW_MOVE_GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
 
+# Child rows whose parent's `validate` holds their rules.
+CHILD_ROWS = (
+	"Batch Course",
+	"Course Instructor",
+	"LMS Assessment",
+	"LMS Content Author",
+	"LMS Coupon Item",
+	"LMS Price",
+	"LMS Program Course",
+	"LMS Program Member",
+	"LMS Quiz Question",
+	"LMS Role Assignment",
+	"LMS Test Case",
+)
+CHILD_ROW_GATE = "lms.lms.access.authored.refuse_row_saved_without_its_parent"
+
 doc_events = {
+	**{doctype: {"validate": CHILD_ROW_GATE, "on_trash": CHILD_ROW_GATE} for doctype in CHILD_ROWS},
 	"*": {
 		"on_change": [
 			"lms.lms.doctype.lms_badge.lms_badge.process_badges",
@@ -171,19 +188,8 @@ doc_events = {
 		],
 		"on_trash": "lms.lms.flow.publish_flow_change",
 	},
-	# One rule, two entry points: a child row whose stored parent is not the one it is
-	# being saved under answers to the parent it is leaving.
-	#
-	# On the child, because has_child_permission is only ever shown the parent named on
-	# the row being saved, so a row moved out of somebody else's quiz is checked against
-	# the destination alone. A has_permission entry for a child would never be called --
-	# frappe.has_permission returns has_child_permission for an istable doctype before
-	# any controller hook for the child is reached.
-	#
-	# On the parent, because doc_events on a child do NOT fire when its parent saves its
-	# own children, and Document.update_child_table db_updates every submitted row by
-	# name with no ownership check. A save of the thief's own quiz naming a foreign row
-	# is checked for `write` on the destination only, and reaches the child gate never.
+	# A row may not be taken out of a parent the user can't write: update_child_table
+	# saves every submitted row by name with no ownership check.
 	"LMS Quiz": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.quiz_created"},
 	"LMS Programming Exercise": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Assignment": {
@@ -191,15 +197,7 @@ doc_events = {
 		"after_insert": "lms.lms.telemetry.assignment_created",
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Quiz Question": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Test Case": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Content Author": {"validate": CHILD_ROW_MOVE_GATE},
-	# LMS Program carries `authors` too -- composed into its own has_permission hook
-	# rather than registered on the shared gate -- so the same two doors reach its
-	# child tables.
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
 		"validate": "lms.lms.users.signup.set_username",
 		"before_insert": [
