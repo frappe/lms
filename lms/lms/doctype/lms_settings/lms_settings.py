@@ -211,7 +211,7 @@ def link_payment_gateway() -> None:
 # nosemgrep: security.guest-whitelisted-method - safe fields every visitor needs; guests get only GATE_FIELDS when guest access is off
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 @frappe.read_only()
-@rate_limit(limit=3000, seconds=60 * 60)
+@rate_limit(limit=20000, seconds=60 * 60)
 def get_public_settings() -> dict:
 	"""The LMS Settings every visitor needs: feature switches, completion rules, currency, embeds. No secrets or addresses."""
 	if not guest_access_allowed():

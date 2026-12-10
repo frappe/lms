@@ -45,7 +45,10 @@ def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
 	from lms.lms.access.batch import can_author_batch
 
-	if frappe.db.get_value("LMS Batch", batch, "published"):
+	published = frappe.db.get_value("LMS Batch", batch, "published")
+	if published is None:
+		return False
+	if published:
 		return True
 	if frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}):
 		return True
