@@ -10,6 +10,10 @@
 		/>
 	</SettingsGroup>
 
+	<!-- A course built with AI puts how it teaches and what passing means right after who may
+	     join, ahead of pricing and the rest. -->
+	<slot />
+
 	<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
 		<SettingSwitch
 			:label="__('Paid course')"

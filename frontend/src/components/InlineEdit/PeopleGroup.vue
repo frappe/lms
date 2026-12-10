@@ -43,7 +43,7 @@
 				</MultiSelect>
 			</template>
 		</SettingRow>
-		<div class="py-3.5">
+		<div class="-mx-2 px-2 py-3.5">
 			<MultiLink
 				:modelValue="members"
 				doctype="User"

@@ -78,7 +78,7 @@
 				<Button
 					v-else-if="actsAsLearner"
 					:loading="enrolling"
-					@click="preview ? emit('enroll') : enrollStudent()"
+					@click="preview ? enrollInPreview() : enrollStudent()"
 					variant="solid"
 					class="w-full mb-8"
 					size="md"
@@ -122,7 +122,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
-import { openFirstLessonSoon } from '@/utils/firstLesson'
+import { openFirstLesson } from '@/utils/firstLesson'
 import { Alert, Button, call, createResource, toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -149,7 +149,8 @@ const props = defineProps<{
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
 
-const emit = defineEmits<{ enroll: [] }>()
+// `done` is called when the enrollment ended without opening a lesson, so the button stops loading.
+const emit = defineEmits<{ enroll: [done: () => void] }>()
 
 // The server answers a preview as a learner in that mode; an enrolled preview
 // shows as enrolled while its own enrollment is still being created.
@@ -157,15 +158,23 @@ const membership = computed(() => {
 	if (props.preview === 'enrolled') {
 		return props.course.data?.membership ?? { progress: 0 }
 	}
+	// Shown as not enrolled whatever the course holds: Student view keeps this look while Enroll
+	// Now opens the first lesson, when the course may already have come back as enrolled.
+	if (props.preview === 'not-enrolled') return null
 	return props.course.data?.membership ?? null
 })
 
 const enrolling = ref(false)
-// Leaving the page before the first lesson opens cancels the move.
-let openFirstLesson: ReturnType<typeof setTimeout> | null = null
-onBeforeUnmount(() => {
-	if (openFirstLesson) clearTimeout(openFirstLesson)
-})
+// Leaving the page while the enrollment is still on its way: the lesson must not open after.
+let left = false
+onBeforeUnmount(() => (left = true))
+
+// Student view enrolls its author itself; the button loads meanwhile, as it does for a learner.
+function enrollInPreview() {
+	if (enrolling.value) return
+	enrolling.value = true
+	emit('enroll', () => (enrolling.value = false))
+}
 
 function enrollStudent() {
 	if (enrolling.value) return
@@ -187,15 +196,15 @@ function enrollStudent() {
 		},
 	})
 		.then(() => {
-			openFirstLesson = openFirstLessonSoon(router, props.course.data)
+			if (left) return
 			// Nothing to open: the card shows the course as enrolled instead.
-			if (!openFirstLesson) {
+			if (!openFirstLesson(router, props.course.data)) {
 				enrolling.value = false
 				props.course.reload()
 			}
 		})
 		.catch((err: FrappeResourceError) => {
-			// Reset only on failure: success redirects after a delay.
+			// Reset only on failure: success opens the first lesson.
 			enrolling.value = false
 			const msg = resourceErrorMessage(err, 'Error')
 			toast.warning(__(msg))

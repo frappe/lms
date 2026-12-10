@@ -69,6 +69,13 @@ def replace(lesson: str, session: str, questions: list[dict]) -> int:
 			).format("; ".join(telling)),
 			title=_("Answers Stand Out"),
 		)
+	if same := [question["question"] for question in complete if _answer_twice(question)]:
+		frappe.throw(
+			_(
+				"A wrong option is the right answer in other units in these questions, so a learner who picks it is right: {0}. Use a wrong amount that is really different, then save all the questions again."
+			).format("; ".join(same)),
+			title=_("Answer Given Twice"),
+		)
 	doc = frappe.get_doc("LMS Quiz", quiz)
 	old = [row.question for row in doc.questions]
 	doc.set("questions", [{"question": course_plan._make_question(q), "marks": 1} for q in complete])
@@ -134,6 +141,15 @@ def _stands_out(question: dict) -> bool:
 
 	options = list(question["options"])
 	return length_gives_away(options.pop(cint(question["answer_index"])), options)
+
+
+def _answer_twice(question: dict) -> bool:
+	"""Whether a wrong option is the right one in other units, such as 90 days for three months."""
+	from lms.lms.ai.tools import says_the_same
+
+	options = list(question["options"])
+	right = options.pop(cint(question["answer_index"]))
+	return any(says_the_same(wrong, right) for wrong in options)
 
 
 def _drop(question: str) -> None:

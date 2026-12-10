@@ -40,9 +40,32 @@ class TestOneQuestion(IntegrationTestCase):
 		reply = "Right. Where is it logged? Who signed it off?"
 		self.assertEqual(self._check([reply]), {reply: "Right. Where is it logged?"})
 
-	def test_a_second_message_in_the_turn_loses_its_question(self):
+	def test_a_second_message_in_the_turn_that_asks_again_is_dropped(self):
 		first, second = "Good. Where did you log it?", "Noted. And who checked your fix?"
-		self.assertEqual(self._check([first, second]), {second: "Noted."})
+		self.assertEqual(self._check([first, second]), {second: ""})
+
+	def test_a_later_message_that_only_tells_them_something_stays(self):
+		told = "The policy gives three months from the last incident."
+		self.assertEqual(self._check(["Good. Where did you log it?", told]), {})
+		self.assertEqual(self._check(["Good instinct.", "A peer takes their place. Who is that?"]), {})
+
+	# Guards two messages at once: the first asked without a question mark, a tool ran, and the
+	# second asked something else.
+	def test_an_ask_with_no_question_mark_is_the_turns_question(self):
+		first = "Thanks for telling me, that's a useful place to start. I'd like to know how you handled it, or what you would want to do if it happened again."
+		second = "Thanks for being open about that, it's a common moment to feel unsure. What was said in that meeting, in a sentence or two?"
+		self.assertTrue(one_question.asks(first))
+		self.assertEqual(self._check([first, second]), {second: ""})
+		self.assertTrue(one_question.asks("Tell me what happened next."))
+		self.assertFalse(one_question.asks("Thanks for telling me, that gives me a clear picture."))
+		self.assertFalse(one_question.asks("I told them to let me know. Then the policy applies."))
+
+		# A closing courtesy asks for nothing: the turn's real question still shows.
+		courtesy = "Good, that covers it. Let me know if anything is unclear."
+		self.assertFalse(one_question.asks(courtesy))
+		self.assertEqual(self._check([courtesy, "Which message would you report first?"]), {})
+		self.assertFalse(one_question.asks("Tell me if you get stuck."))
+		self.assertTrue(one_question.asks("Thanks. Tell me what happened next."))
 
 	def test_the_next_message_says_what_the_learner_saw(self):
 		self._check(["Right. Where is it logged? Who signed it off?"])

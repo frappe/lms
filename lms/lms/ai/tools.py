@@ -105,6 +105,61 @@ Activity = Annotated[
 ]
 
 
+_UNITS = (
+	"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+	"sixteen seventeen eighteen nineteen"
+).split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_NUMBER_WORDS = {word: n for n, word in enumerate(_UNITS, 1)} | {
+	f"{ten}{joint}{unit}".strip("- "): 10 * t + u
+	for t, ten in enumerate(_TENS, 2)
+	for u, unit in enumerate(["", *_UNITS[:9]])
+	for joint in ("-", " ")
+}
+# A month as thirty days, the way a policy's "three months" and "ninety days" are read as one.
+_DAYS_IN = {"day": 1, "week": 7, "month": 30, "year": 360}
+_TIME_SPAN = re.compile(r"(\d+|[a-z]+(?:[- ][a-z]+)?)\s+(day|week|month|year)s?\b")
+
+
+def days_in(text: str) -> int | None:
+	"""The length of time a short piece names, in days: "ninety days" and "3 months" are both 90.
+	None when it names none, or one this cannot read, such as a range or a number past 99."""
+	span = _time_span(text)
+	return span[0] if span else None
+
+
+def says_the_same(one: str, other: str) -> bool:
+	"""Whether two pieces give the same length of time in other words or units, with the same
+	words around it: "ninety days" and "three months", but not "within" and "after" three months."""
+	first, second = _time_span(one), _time_span(other)
+	return bool(first and second) and first == second and one.strip().lower() != other.strip().lower()
+
+
+def _time_span(text: str) -> tuple[int, str] | None:
+	"""The days a piece's length of time comes to, and the piece's other words."""
+	text = text.lower()
+	found = _TIME_SPAN.search(text)
+	if not found:
+		return None
+	amount, unit = found.groups()
+	start = found.start()
+	if amount.isdigit():
+		number = int(amount)
+	elif amount in _NUMBER_WORDS:
+		number = _NUMBER_WORDS[amount]
+	else:
+		# "within three months": the word before the number is not part of it. A number or a
+		# joining word there is ("one hundred twenty", "two to three"), and that is left unread.
+		before, _, last = amount.rpartition(" ")
+		unread = before in _NUMBER_WORDS or before in ("to", "or", "and", "hundred", "thousand")
+		number = None if unread or not before else _NUMBER_WORDS.get(last)
+		start += len(before) + 1
+	if not number:
+		return None
+	around = " ".join((text[:start] + " " + text[found.end() :]).split()).strip(" .")
+	return number * _DAYS_IN[unit], around
+
+
 class _MomentBase(BaseModel):
 	idea: int = Field(description="The key idea this moment checks, numbered from 0 as in the brief")
 
@@ -112,6 +167,11 @@ class _MomentBase(BaseModel):
 class Segment(BaseModel):
 	text: str
 	is_issue: bool = Field(description="True when this part is what the learner should spot")
+	reply_from: CastKey | None = Field(
+		None,
+		description="Only in a chat thread: the other cast member, when this message is their reply. "
+		"It shows on the other side, cannot be tapped and is never an issue.",
+	)
 
 
 class SpotMoment(_MomentBase):
@@ -120,12 +180,14 @@ class SpotMoment(_MomentBase):
 		description="What to look for, e.g. Tap every part of this message that crosses the line"
 	)
 	segments: list[Segment] = Field(
-		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues"
+		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
+		"In a chat thread the other person's replies come on top of those and are not counted"
 	)
 	cast: CastKey | None = Field(
 		None,
-		description="Only when every part is a chat or text message one cast member sent: that member. "
-		"The parts then show as a chat thread, one message each. Leave out for a scene, an email or a document.",
+		description="Only when the parts are chat or text messages one cast member sent: that member. "
+		"They then show as a chat thread, one message each, with any reply from the other person "
+		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
 	)
 	channel: str | None = Field(
 		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
@@ -425,6 +487,18 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"detail to the others, then call show_moment again straight away. Write no text before "
 			"it: the learner has already heard your line."
 		)
+	if refusal := _reply_out_of_place(moment) or _answer_in_other_words(moment):
+		# Refused here, not by the model's schema: a call the schema refuses still reaches the page,
+		# and the learner would see the exercise that is being sent back.
+		return (
+			NOT_SHOWN
+			+ refusal
+			+ " "
+			+ _(
+				"Call show_moment again straight away with that put right. Write no text before it: the "
+				"learner has already heard your line."
+			)
+		)
 	if not _claim_turn_moment(ctx.session_id):
 		# A second exercise in one turn would replace the first on screen before it is answered.
 		return NOT_SHOWN + _(
@@ -464,6 +538,50 @@ def _answer_stands_out(moment) -> bool:
 	return bool(right and wrong) and length_gives_away(right[0], wrong)
 
 
+def _reply_out_of_place(moment) -> str | None:
+	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, come
+	from the other person, and are never what the learner taps."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	if moment.get("kind") != "spot":
+		return None
+	for segment in moment.get("segments") or []:
+		if not segment.get("reply_from"):
+			continue
+		if not moment.get("cast"):
+			return _("reply_from needs cast: only a chat thread has replies.")
+		if segment["reply_from"] == moment["cast"]:
+			return _("reply_from is the other person, never the cast member who sends the rest.")
+		if segment.get("is_issue"):
+			return _("A reply is never an issue: the learner taps only what the cast member sent.")
+	return None
+
+
+def _answer_in_other_words(moment) -> str | None:
+	"""The wrong piece or option that is the right answer said another way, if a moment has one:
+	the learner who picks it is right, and would be marked wrong."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	kind = moment.get("kind")
+	if kind == "fill":
+		right, wrong = moment.get("answers") or [], moment.get("extra_pieces") or []
+	elif kind == "build":
+		right = [slot.get("answer") or "" for slot in moment.get("slots") or []]
+		wrong = moment.get("extra_pieces") or []
+	elif kind in ("choose", "bet"):
+		options = [option for option in moment.get("options") or [] if isinstance(option, dict)]
+		right = [option.get("text") or "" for option in options if option.get("correct")]
+		wrong = [option.get("text") or "" for option in options if not option.get("correct")]
+	else:
+		return None
+	for piece in wrong:
+		for answer in right:
+			if says_the_same(piece, answer):
+				return _(
+					'"{0}" is the same length of time as the answer "{1}", so a learner who picks it '
+					"is right. Use a wrong one that is really different."
+				).format(piece, answer)
+	return None
+
+
 def length_gives_away(right: str, wrong: list[str]) -> bool:
 	"""The right option is so much longer than every wrong one that its length gives it away."""
 	longest = max(len(option) for option in wrong)
@@ -471,10 +589,29 @@ def length_gives_away(right: str, wrong: list[str]) -> bool:
 
 
 @tool
-def begin_exercises(*, ctx: ToolContext) -> str:
+def begin_exercises(
+	about_them: Annotated[
+		str | None,
+		"Their role and what their work looks like, in one or two plain sentences from what they "
+		"told you, here or in an earlier course. Nothing about this topic, nothing they find hard, "
+		"no names, not even theirs.",
+	] = None,
+	*,
+	ctx: ToolContext,
+) -> str:
 	"""Record that the learner said yes to trying exercises, after you asked them. Call it once,
-	right after their yes and before the first show_moment; never before you have asked."""
+	right after their yes and before the first show_moment; never before you have asked. Pass
+	what you learned about their role and work, so their next course does not ask again."""
+	from lms.lms.ai import about_learner, learner
+
 	frappe.cache.set_value(_agreed_key(ctx.session_id), 1, expires_in_sec=AGREED_TTL)
+	# The yes counts whatever happens here: what they said about their work is only a help later,
+	# and a failure to keep it must not stand between them and the first exercise.
+	try:
+		if lesson := learner.for_session(ctx.session_id, ctx.user, kind="lumi"):
+			about_learner.remember(learner.situations_record(lesson.evidence).name, about_them)
+	except Exception:
+		frappe.log_error(title="Lumi could not keep what the learner said about their work")
 	return _("Noted. Show one moment now, the first of them.")
 
 

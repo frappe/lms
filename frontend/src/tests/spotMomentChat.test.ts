@@ -13,7 +13,11 @@ const segments = [
 
 const mountSpot = (moment: Record<string, unknown>, result?: Record<string, unknown>) =>
 	mount(SpotMoment, {
-		props: { moment: { kind: 'spot', prompt: 'Tap what crosses the line.', segments, ...moment }, result },
+		props: {
+			moment: { kind: 'spot', prompt: 'Tap what crosses the line.', segments, ...moment },
+			result,
+			active: true,
+		},
 		global: {
 			mocks: { __: (globalThis as any).__ },
 			stubs: { CharacterAvatar: true },
@@ -54,5 +58,48 @@ describe('spot it as a chat', () => {
 		expect(bubbles[1].classes().join(' ')).toContain('green')
 		expect(bubbles[2].classes().join(' ')).not.toMatch(/green|red|amber/)
 		expect(bubbles[2].find('[class*="lucide"]').exists()).toBe(false)
+	})
+
+	// The other person's replies make the thread one conversation. They are read, never tapped.
+	describe('with replies from the other person', () => {
+		const exchange = [
+			{ text: 'Nice demo today.', is_issue: false },
+			{ text: 'Thanks, Fenwick.', is_issue: false, reply_from: 'odalie' },
+			{ text: 'Come to my place and you get the lead.', is_issue: true },
+			{ text: 'I would rather keep this about work.', is_issue: false, reply_from: 'odalie' },
+			{ text: 'Only joking, of course.', is_issue: false },
+		]
+
+		it('shows them on the other side, with the name, and not as buttons', async () => {
+			const wrapper = mountSpot({ cast: 'fenwick', segments: exchange })
+			const chat = wrapper.get('[data-testid="spot-chat"]')
+			const replies = chat.findAll('[data-testid="spot-reply"]')
+			expect(replies).toHaveLength(2)
+			expect(replies[0].text()).toContain('Odalie')
+			expect(replies[0].find('button').exists()).toBe(false)
+			expect(chat.findAll('button')).toHaveLength(3)
+			// The number keys count what the sender wrote: 2 is his second message, not the reply.
+			document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
+			await wrapper.vm.$nextTick()
+			expect(chat.findAll('button')[1].attributes('aria-pressed')).toBe('true')
+			wrapper.unmount()
+		})
+
+		it('keeps the answer by the parts the sender wrote', async () => {
+			const wrapper = mountSpot({ cast: 'fenwick', segments: exchange })
+			await wrapper.get('[data-testid="spot-chat"]').findAll('button')[1].trigger('click')
+			await wrapper.findAll('button').at(-1)!.trigger('click')
+			expect(wrapper.emitted('answer')![0][0]).toMatchObject({ correct: true, picked: [2] })
+		})
+
+		it('treats a reply from the sender, or outside the cast, as an ordinary message', () => {
+			const odd = [
+				{ text: 'One.', is_issue: false, reply_from: 'fenwick' },
+				{ text: 'Two.', is_issue: true, reply_from: 'Rustam' },
+			]
+			const chat = mountSpot({ cast: 'fenwick', segments: odd }).get('[data-testid="spot-chat"]')
+			expect(chat.findAll('[data-testid="spot-reply"]')).toHaveLength(0)
+			expect(chat.findAll('button')).toHaveLength(2)
+		})
 	})
 })

@@ -99,6 +99,8 @@ const activity = computed(() => ({
 	content: state.data?.content || {},
 	evidence: state.data?.evidence,
 	done: state.data?.done,
+	// An unfinished conversation with Lumi left a short while ago, to open again.
+	resume: state.data?.resume_session || null,
 }))
 
 // A citation in Lumi's reply opens the course's document it names, on a compliance course only.

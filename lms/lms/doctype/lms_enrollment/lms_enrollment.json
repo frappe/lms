@@ -33,7 +33,9 @@
   "signed_off_by",
   "tutor_session",
   "tutor_persona",
-  "learner_situations"
+  "learner_situations",
+  "learner_about",
+  "learner_about_on"
  ],
  "fields": [
   {
@@ -216,12 +218,25 @@
    "fieldtype": "JSON",
    "hidden": 1,
    "label": "Learner Situations"
+  },
+  {
+   "description": "The learner's role and work, as they told the tutor, so a later course does not ask again",
+   "fieldname": "learner_about",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "About The Learner"
+  },
+  {
+   "fieldname": "learner_about_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "About The Learner On"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 18:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Enrollment",

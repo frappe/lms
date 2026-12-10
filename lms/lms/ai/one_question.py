@@ -34,6 +34,16 @@ HANDOVER = re.compile(
 	r"go ahead and|pick (?:the|whichever|one)|give (?:it|this|that) a go)",
 	re.I,
 )
+# An ask with no question mark: "I'd like to know how you handled it." The learner answers it
+# as they would a question, so the turn has asked, and a second message must not ask again.
+# Only an invitation that opens the last sentence counts. A closing courtesy such as "Let me know
+# if anything is unclear." asks for nothing, and counting it hid the turn's real question.
+INVITATION = re.compile(
+	r"^(?:\w+,\s*)?(?:I['’]?d (?:like|love) to (?:know|hear)|I would (?:like|love) to (?:know|hear)|"
+	r"tell me (?:what|how|about|why|when|where|who|which)\b|walk me through|I['’]?m curious|"
+	r"I am curious|(?:share|describe) (?:what|how|one|a time)\b)",
+	re.I,
+)
 # Longer than this, a sentence is teaching something, whatever it starts with.
 NARRATION_WORDS = 8
 # What the learner saw stays known for this long, for the next message to carry.
@@ -47,8 +57,8 @@ def check_turn(session_name: str) -> dict[str, str]:
 	asked = False
 	for text in texts:
 		plain = without_narration(text)
-		shown = _without_questions(plain) if asked else one_ask(plain)
-		asked = asked or "?" in shown
+		shown = after_the_ask(plain) if asked else one_ask(plain)
+		asked = asked or asks(shown)
 		if shown != text:
 			changed[text] = shown
 	if changed:
@@ -105,10 +115,18 @@ def _narrates(sentence: str) -> bool:
 	)
 
 
-def _without_questions(text: str) -> str:
-	"""A later reply in a turn that already asked: its questions go."""
+def asks(text: str) -> bool:
+	"""Whether a reply leaves the learner something to answer: a question, or an invitation in
+	its last sentence."""
 	sentences = re.findall(r"[^.!?]+[.!?]*", text or "")
-	return " ".join(s.strip() for s in sentences if not s.strip().endswith("?")).strip()
+	return "?" in (text or "") or bool(sentences and INVITATION.search(sentences[-1].strip()))
+
+
+def after_the_ask(text: str) -> str:
+	"""A later reply in a turn that already asked. One that asks again is a second go at the same
+	turn, thanks and all, so none of it shows: with only its question cut, the learner got two
+	messages that both opened with a thank you. One that only tells them something stays."""
+	return "" if asks(text) else text
 
 
 def _latest_turn(session_name: str) -> list[str]:
