@@ -182,6 +182,24 @@ class TestDeleteCourse(CourseTestCase):
 		self._create_progress(self.student, course.name, course.lesson)
 		self._add_rating(course.name, self.student, 0.8, "Good")
 		certificate = self._create_certificate(course.name, self.student).name
+		package = frappe.get_doc(
+			{"doctype": "LMS SCORM Package", "course": course.name, "status": "Superseded"}
+		).insert()
+		coupon = frappe.get_doc(
+			{
+				"doctype": "LMS Coupon",
+				"code": frappe.generate_hash(length=8),
+				"discount_type": "Percentage",
+				"percentage_discount": 10,
+				"applicable_items": [
+					{"reference_doctype": "LMS Course", "reference_name": course.name},
+					{
+						"reference_doctype": "LMS Course",
+						"reference_name": self._course_with_lessons(self.instructor).name,
+					},
+				],
+			}
+		).insert()
 
 		frappe.set_user(self.student)
 		with self.assertRaises(frappe.PermissionError):
@@ -192,6 +210,8 @@ class TestDeleteCourse(CourseTestCase):
 		for doctype in ("LMS Enrollment", "LMS Course Progress", "LMS Course Review", "Course Lesson"):
 			with self.subTest(doctype=doctype):
 				self.assertFalse(frappe.db.exists(doctype, {"course": course.name}))
+		self.assertFalse(frappe.db.exists("LMS SCORM Package", package.name))
+		self.assertEqual(frappe.db.count("LMS Coupon Item", {"parent": coupon.name}), 1)
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", certificate, ["course", "course_title"]), (None, title)
 		)

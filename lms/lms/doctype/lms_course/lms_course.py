@@ -28,6 +28,7 @@ from lms.lms.people import GRADER, PeopleTable, can_grade
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.program_progress import queue_program_recount
 from lms.lms.roles import Member
+from lms.lms.scorm.package import delete as delete_scorm_package
 from lms.lms.users.public import set_instructors_by_username
 
 from ...utils import (
@@ -297,12 +298,25 @@ class LMSCourse(Document):
 				self.set(field, kept)
 
 	def on_trash(self):
-		self._delete_drafted_quizzes()
+		self._cancel_evaluation_meetings()
 		for doctype in COURSE_OWNED_DOCTYPES:
 			frappe.db.delete(doctype, {"course": self.name})
 		self._remove_from_programs()
+		# A coupon outlives one of the items it applies to.
+		frappe.db.delete("LMS Coupon Item", {"reference_doctype": "LMS Course", "reference_name": self.name})
 		self._unlink_authored_work()
 		self._delete_outline()
+		# Packages a chapter replaced are still kept for open tabs.
+		for package in frappe.get_all("LMS SCORM Package", {"course": self.name}, pluck="name"):
+			delete_scorm_package(package)
+
+	def _cancel_evaluation_meetings(self):
+		for name in frappe.get_all(
+			"LMS Certificate Request",
+			{"course": self.name, "status": "Upcoming", "event": ["is", "set"]},
+			pluck="name",
+		):
+			frappe.get_doc("LMS Certificate Request", name).drop_calendar_event()
 
 	def _remove_from_programs(self):
 		# Child rows fire no doc_events and the program is not saved, so recount here.

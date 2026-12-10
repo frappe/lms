@@ -314,6 +314,10 @@ class LMSCertificateRequest(Document):
 		"""
 		self.timezone = get_system_timezone()
 
+	def on_trash(self) -> None:
+		if self.status == "Upcoming":
+			self.drop_calendar_event()
+
 	def cancel_booking(self) -> None:
 		"""Cancel an upcoming evaluation and take it off both calendars."""
 		if self.status != "Upcoming":

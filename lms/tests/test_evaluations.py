@@ -174,6 +174,17 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "Only an upcoming"):
 			cancel_evaluation(request)
 
+	def test_deleting_a_booking_drops_its_event(self):
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user("Administrator")
+		event = self.new_event("Evaluation")
+		frappe.db.set_value("LMS Certificate Request", request, "event", event)
+		with patch(f"{MODULE}.cancel_google_event") as cancel_google_event:
+			frappe.delete_doc("LMS Certificate Request", request)
+		cancel_google_event.assert_called_once()
+		self.assertFalse(frappe.db.exists("Event", event))
+
 	def new_event(self, subject):
 		event = frappe.get_doc({"doctype": "Event", "subject": subject, "starts_on": f"{nowdate()} 10:00"})
 		return event.insert().name
