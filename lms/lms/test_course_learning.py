@@ -243,6 +243,47 @@ class TestCourseLearning(BaseTestUtils):
 		record.reload()
 		self.assertIsNone(course_learning._conversation_to_resume(record, self.learner.name))
 
+	# Guards the promise on the lesson page: what a learner tells Lumi, their role and the
+	# situations they describe, goes seven days after their last lesson, from storage too.
+	def test_what_they_told_lumi_goes_a_week_after_their_last_lesson(self):
+		from lms.lms.ai import about_learner
+
+		self._as_learner()
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "Saw a fire door propped open.")
+		about_learner.remember(self.enrollment, "Runs the warehouse night shift.")
+
+		def enrollment():
+			return frappe.get_doc("LMS Enrollment", self.enrollment)
+
+		self.assertEqual(situations.recall(enrollment()), ["Saw a fire door propped open."])
+
+		# Eight days without a lesson: Lumi no longer sees it, and the daily job deletes it.
+		old = add_to_date(now_datetime(), days=-8)
+		frappe.db.set_value(
+			"LMS Enrollment",
+			self.enrollment,
+			{"learner_situations_on": old, "learner_about_on": old},
+			update_modified=False,
+		)
+		self.assertEqual(situations.recall(enrollment()), [])
+		self.assertIsNone(about_learner.recall(self.learner.name))
+		about_learner.forget_expired()
+		self.assertFalse(enrollment().learner_situations)
+		self.assertFalse(enrollment().learner_about)
+
+	def test_a_new_lesson_keeps_what_they_said_for_another_week(self):
+		self._as_learner()
+		evidence = self._lumi_evidence()
+		situations.remember(evidence, "Saw a fire door propped open.")
+		six_days_ago = add_to_date(now_datetime(), days=-6)
+		frappe.db.set_value(
+			"LMS Enrollment", self.enrollment, "learner_situations_on", six_days_ago, update_modified=False
+		)
+		course_learning._renew_memory(self.enrollment)
+		kept_on = frappe.db.get_value("LMS Enrollment", self.enrollment, "learner_situations_on")
+		self.assertGreater(kept_on, add_to_date(now_datetime(), minutes=-1))
+
 	def test_starting_a_course_over_forgets_what_they_said_about_their_work(self):
 		from lms.lms.ai import about_learner
 

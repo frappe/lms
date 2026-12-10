@@ -145,11 +145,6 @@
 				<path d="M58 26 C66 16 80 18 82 26 Z" />
 			</template>
 			<path
-				v-if="look.beard"
-				d="M40 70 C42 90 78 90 80 70 C74 82 46 82 40 70 Z"
-				opacity=".85"
-			/>
-			<path
 				v-if="look.moustache"
 				d="M48 71 q6 -5 12 -1 q6 -4 12 1 q-6 2 -12 0 q-6 2 -12 0 z"
 			/>
@@ -223,7 +218,6 @@ const MOODS: Record<
 }
 
 const BROWS: Record<string, [string, string]> = {
-	down: ['M43 52 L54 55', 'M77 52 L66 55'],
 	up: ['M43 53 q5 -4 10 -1', 'M67 52 q5 -3 10 1'],
 	flat: ['M43 53 h11', 'M66 53 h11'],
 	one: ['M43 54 h11', 'M66 52 q5 -4 11 -1'],

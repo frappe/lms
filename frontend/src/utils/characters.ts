@@ -15,9 +15,8 @@ export interface CastLook {
 	hair: string
 	shirt: string
 	hairStyle: 'short' | 'bun' | 'side' | 'curls' | 'quiff'
-	brows: 'down' | 'up' | 'flat' | 'one'
+	brows: 'up' | 'flat' | 'one'
 	mouth: 'flat' | 'small' | 'grin' | 'smirk'
-	beard?: boolean
 	moustache?: boolean
 	glasses?: boolean
 }

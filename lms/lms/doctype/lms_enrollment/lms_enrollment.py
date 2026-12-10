@@ -156,6 +156,7 @@ AI_COURSE_DEFAULTS = {
 	"signed_off_by": None,
 	"tutor_persona": None,
 	"learner_situations": None,
+	"learner_situations_on": None,
 	"learner_about": None,
 	"learner_about_on": None,
 }
