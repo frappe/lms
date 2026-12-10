@@ -239,12 +239,12 @@
 			<NotPermitted
 				:text="access.data.message"
 				:buttonLabel="
-					type == 'course' ? __('Checkout Course') : __('Checkout Batch')
+					type == 'batch' ? __('Checkout Batch') : __('Checkout Course')
 				"
 				:buttonLink="
-					type == 'course'
-						? getLmsRoute(`courses/${name}`)
-						: getLmsRoute(`batches/${name}`)
+					type == 'batch'
+						? getLmsRoute(`batches/${name}`)
+						: getLmsRoute(`courses/${name}`)
 				"
 			/>
 		</div>

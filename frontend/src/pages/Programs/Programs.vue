@@ -261,7 +261,11 @@ const setQueryParams = () => {
 	// form's close from a pop into a replace after a reload. Passing `{}` also
 	// left vue-router unable to re-seed its own `position` (a truthy state is
 	// taken as its own), which makes every later pop delta NaN.
-	history.replaceState(history.state, '', `${location.pathname}${queryString}`)
+	history.replaceState(
+		history.state,
+		'',
+		`${location.pathname}${queryString}${location.hash}`
+	)
 }
 
 const programTabs = computed(() => [

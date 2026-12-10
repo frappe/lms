@@ -97,6 +97,7 @@ import { computed, ref, watch } from 'vue'
 import { Alert, createResource, Select } from 'frappe-ui'
 import SettingsFieldsPanel from '@/components/Layouts/settings/desktop/SettingsFieldsPanel.vue'
 import SettingsList from '@/components/Layouts/settings/desktop/SettingsList.vue'
+import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { useSettingsSource } from '@/composables/useSettingsSource'
 import {
 	useSettingsListResource,
@@ -151,7 +152,8 @@ const filterParams = (): Record<string, unknown> =>
 // guarantees whoever reaches this component holds permission on it.
 const dependsOnGoogleApi =
 	props.page.requiresGoogleApi || props.page.requiresGoogleCalendar
-const googleApiSource = dependsOnGoogleApi
+// Only a System Manager reads it; for anyone else the server says what is missing on save.
+const googleApiSource = dependsOnGoogleApi && canManageGoogleIntegrations()
 	? useSettingsSource({ doctype: 'Google Settings', name: 'Google Settings' })
 	: null
 const googleApiEnabled = computed(() => Boolean(googleApiSource?.doc?.enable))
@@ -173,8 +175,8 @@ const hasGoogleCalendar = computed(() => Boolean(calendarCheck?.data?.length))
 const dependencyUnmet = computed(
 	() =>
 		dependsOnGoogleApi &&
-		(Boolean(googleApiSource?.loading) ||
-			!googleApiEnabled.value ||
+		((googleApiSource &&
+			(Boolean(googleApiSource.loading) || !googleApiEnabled.value)) ||
 			(Boolean(props.page.requiresGoogleCalendar) &&
 				(Boolean(calendarCheck?.loading) || !hasGoogleCalendar.value)))
 )

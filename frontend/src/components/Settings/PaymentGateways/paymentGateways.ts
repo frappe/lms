@@ -1,4 +1,5 @@
 import { dialog } from 'frappe-ui'
+import { usersStore } from '@/stores/user'
 import { deleteRow } from '@/components/Settings/rowActions'
 import type { SettingsListColumn, SettingsListRow } from '@/types'
 
@@ -95,3 +96,7 @@ export const columns: SettingsListColumn[] = [
 		],
 	},
 ]
+
+// The payments app lets only System Managers read gateways.
+export const canManagePaymentGateways = (): boolean =>
+	Boolean(usersStore().userResource?.data?.is_system_manager)

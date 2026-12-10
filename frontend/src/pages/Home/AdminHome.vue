@@ -2,7 +2,7 @@
 	<!-- First time only when there is nothing at all to show: an evaluator or moderator with
 	     evaluations or live classes ahead still gets them. -->
 	<AdminWelcome
-		v-if="home.fetched && !items.length && !hasSchedule"
+		v-if="canCreate && home.fetched && !items.length && !hasSchedule"
 		:example="home.data?.example"
 	/>
 	<div v-else class="mx-auto flex max-w-[1080px] flex-col gap-8">
@@ -50,8 +50,16 @@
 			"
 		/>
 
+		<p
+			v-if="!canCreate && home.fetched && !items.length && !hasSchedule"
+			class="text-p-base text-ink-gray-6"
+		>
+			{{ __('Evaluations students book with you will show up here.') }}
+		</p>
+
 		<div class="flex flex-wrap items-start gap-8">
 			<section
+				v-if="canCreate || items.length"
 				aria-labelledby="created-by-you"
 				class="min-w-0 flex-[999_1_520px]"
 			>
@@ -244,8 +252,17 @@ const props = defineProps<{
 	evals?: { data?: any[] }
 }>()
 
-const aiStatus = createResource({ url: 'lms.lms.ai.api.ai_status', auto: true })
 const user = inject<any>('$user')
+// An evaluator builds no courses.
+const canCreate = Boolean(
+	user.data?.is_instructor ||
+		user.data?.is_moderator ||
+		user.data?.is_system_manager
+)
+const aiStatus = createResource({
+	url: 'lms.lms.ai.api.ai_status',
+	auto: canCreate,
+})
 // lms.lms.ai.api.connect_ai checks the same: Learning admins connect AI.
 const canConnectAi = computed(() =>
 	Boolean(user.data?.is_moderator || user.data?.is_system_manager)

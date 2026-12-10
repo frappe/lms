@@ -199,12 +199,9 @@ const pageLength = computed({
 })
 
 const getMemberCount = () => {
-	call(
-		'lms.lms.certificates.directory.get_count_of_certified_members',
-		{
-			filters: filters.value,
-		}
-	).then((data) => {
+	call('lms.lms.certificates.directory.get_count_of_certified_members', {
+		filters: filters.value,
+	}).then((data) => {
 		memberCount.value = data
 	})
 }
@@ -280,7 +277,9 @@ const setQueryParams = () => {
 	history.replaceState(
 		{},
 		'',
-		`${location.pathname}${queries.size > 0 ? `?${queries.toString()}` : ''}`
+		`${location.pathname}${queries.size > 0 ? `?${queries.toString()}` : ''}${
+			location.hash
+		}`
 	)
 }
 

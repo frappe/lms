@@ -36,6 +36,8 @@ const props = defineProps<{
 	lesson: string
 }>()
 
+let unsaved = false
+
 const SAVE_NOTE = 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.save_note'
 
 onMounted(() => {
@@ -45,7 +47,8 @@ onMounted(() => {
 watch(
 	() => notes.value?.data,
 	() => {
-		updateCurrentNote()
+		// A list arriving late must not replace what is being typed.
+		if (!unsaved) updateCurrentNote()
 		blockQuotesClick()
 	}
 )
@@ -70,7 +73,6 @@ const updateNoteText = (val: string) => {
 	debouncedSave()
 }
 
-let unsaved = false
 const saveUnsaved = () => {
 	if (unsaved) saveNotes()
 }

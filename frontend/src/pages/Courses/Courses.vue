@@ -487,7 +487,11 @@ const setQueryParams = () => {
 	// in history.state, and that marker only survives a reload through
 	// window.history. `{}` also being truthy means vue-router never re-seeds its
 	// own `position` key after such a reload, so every later pop delta is NaN.
-	history.replaceState(history.state, '', `${location.pathname}${queryString}`)
+	history.replaceState(
+		history.state,
+		'',
+		`${location.pathname}${queryString}${location.hash}`
+	)
 }
 
 const courseTabs = computed(() => {

@@ -43,6 +43,7 @@
 						v-model="feedback.feedback"
 						type="textarea"
 						:label="__('Feedback')"
+						:required="true"
 						:rows="9"
 						:readonly="readOnly"
 					/>
@@ -65,7 +66,7 @@
 <script setup>
 import { inject, onMounted, reactive, ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
-import { Button, createResource, FormControl, Rating } from 'frappe-ui'
+import { Button, createResource, FormControl, Rating, toast } from 'frappe-ui'
 import LoadError from '@/components/LoadError.vue'
 import PanelSkeleton from '@/components/Dashboard/PanelSkeleton.vue'
 
@@ -123,6 +124,9 @@ const submitFeedback = () => {
 				ownFeedback.reload()
 				showFeedbackForm.value = false
 				readOnly.value = true
+			},
+			onError: (error) => {
+				toast.error(error.messages?.[0] || error.message)
 			},
 		}
 	)

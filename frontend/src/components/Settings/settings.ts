@@ -22,6 +22,7 @@ import {
 	canManageGoogleMeet,
 	googleMeetSettingsPage,
 } from '@/components/Settings/GoogleMeet/googleMeet'
+import { canManagePaymentGateways } from '@/components/Settings/PaymentGateways/paymentGateways'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import Services from '@/components/Settings/Services/Services.vue'
 import LessonEmbeds from '@/components/Settings/LessonEmbeds/LessonEmbeds.vue'
@@ -425,6 +426,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Gateways'),
 				slug: 'payment-gateways',
 				icon: 'lucide-dollar-sign',
+				condition: canManagePaymentGateways,
 				records: true,
 				page: { kind: 'custom', component: markRaw(PaymentGateways) },
 			},
