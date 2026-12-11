@@ -4,7 +4,9 @@ import frappe
 from frappe.utils import add_days, nowdate
 
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
+from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
+from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.lessons.completion import save_progress
 from lms.lms.payments.enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils
@@ -16,6 +18,7 @@ MEMBER_TABLES = (
 	"LMS Course Progress",
 	"LMS Quiz Submission",
 	"LMS Certificate Request",
+	"LMS Batch Feedback",
 	"LMS Batch Enrollment",
 	"LMS Enrollment",
 )
@@ -70,6 +73,39 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 		self.assertEqual(booked, 1)
 		self.assertEqual(len(errors), 1, errors)
 		self.assertIn("already booked", str(errors[0][1]))
+
+	def test_a_learner_books_one_evaluation_of_a_course_at_a_time(self):
+		course = self._course()
+		evaluator = self._evaluator()
+		frappe.db.set_value("LMS Course", course.name, {"enable_certification": 1, "evaluation": 1})
+		self._set_evaluator(course.name, evaluator)
+		member = self._member()
+		self._create_enrollment(member, course.name)
+		slots = [self._evaluator_slot(variant) for variant in (4, 5)]
+
+		self._in_parallel(lambda slot: request_evaluation(course.name, *slot), slots, member)
+
+		self.assertEqual(frappe.db.count("LMS Certificate Request", {"member": member}), 1)
+
+	def test_a_learner_reviews_a_course_once(self):
+		course = self._course()
+		member = self._member()
+		self._enrol_committed(course.name, member)
+
+		self._in_parallel(lambda rating: save_review(course.name, rating), [0.2, 0.4, 0.6], member)
+
+		filters = {"course": course.name, "owner": member}
+		self.assertEqual(frappe.db.count("LMS Course Review", filters), 1)
+		frappe.db.delete("LMS Course Review", filters)
+
+	def test_a_learner_gives_feedback_on_a_batch_once(self):
+		batch = self._batch(self._course())
+		member = self._member()
+		self._create_batch_enrollment(member, batch.name)
+
+		self._in_parallel(lambda r: submit_feedback(batch.name, r, r, r, "Fine"), [0.2, 0.4, 0.6], member)
+
+		self.assertEqual(frappe.db.count("LMS Batch Feedback", {"member": member}), 1)
 
 	def test_concurrent_lesson_completions_count_every_lesson(self):
 		course, lessons = self._course_with_lessons(2)

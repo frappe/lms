@@ -13,6 +13,7 @@ from lms.lms.access.course import course_record_has_permission, course_record_qu
 from lms.lms.doctype.lms_course.lms_course import update_course_rating
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
 from lms.lms.html_sanitizer import to_plain_text
+from lms.lms.locking import locked_count
 from lms.lms.users.public import hide_user_emails
 from lms.lms.utils import can_read_course, get_course_review_rows, guest_access_required
 
@@ -39,6 +40,12 @@ class LMSCourseReview(Document):
 		self.validate_enrollment()
 		self.validate_if_already_reviewed()
 
+	def after_insert(self) -> None:
+		# validate_if_already_reviewed reads a snapshot that misses a review committed while
+		# this request waited on the enrollment lock.
+		if locked_count("LMS Course Review", {"course": self.course, "owner": self.owner}) > 1:
+			frappe.throw(_("You have already reviewed this course"))
+
 	def on_update(self) -> None:
 		update_course_rating(self.course)
 		before = self.get_doc_before_save()
@@ -54,7 +61,10 @@ class LMSCourseReview(Document):
 			frappe.throw(_("Pick a rating from 1 to 5 stars."))
 
 	def validate_enrollment(self) -> None:
-		enrollment = frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.owner})
+		# Locked, so one member's review saves run in turn.
+		enrollment = frappe.db.get_value(
+			"LMS Enrollment", {"course": self.course, "member": self.owner}, "name", for_update=True
+		)
 		if not enrollment:
 			frappe.throw(_("You must be enrolled in the course to submit a review"))
 
@@ -166,3 +176,8 @@ def get_reviews(course: str) -> list[dict]:
 		return []
 
 	return hide_user_emails(get_course_review_rows(course), "owner")
+
+
+def on_doctype_update() -> None:
+	# Backs the locking read in LMSCourseReview.after_insert.
+	frappe.db.add_index("LMS Course Review", ["course", "owner"])

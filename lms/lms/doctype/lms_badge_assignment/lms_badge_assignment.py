@@ -76,3 +76,8 @@ class LMSBadgeAssignment(Document):
 					return
 
 			frappe.throw(_("Member does not meet the criteria for the badge {0}.").format(self.badge))
+
+
+def on_doctype_update() -> None:
+	# Backs the locking read in lms_badge.award.
+	frappe.db.add_index("LMS Badge Assignment", ["badge", "member"])

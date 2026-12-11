@@ -142,6 +142,10 @@ def open_thread(doctype: str, docname: str) -> dict[str, str]:
 	filters = {"reference_doctype": doctype, "reference_docname": docname}
 	topic = frappe.db.get_value("Discussion Topic", filters, order_by="creation asc")
 	if not topic:
+		# One participant starts it; the next one's locking read sees it.
+		frappe.db.get_value(doctype, docname, "name", for_update=True)
+		topic = frappe.db.get_value("Discussion Topic", filters, order_by="creation asc", for_update=True)
+	if not topic:
 		doc = frappe.get_doc({"doctype": "Discussion Topic", "title": docname, **filters})
 		# nosemgrep: lms-unjustified-ignore-permissions - check_can_participate above and in validate; learners hold no DocPerm on discussions
 		topic = doc.insert(ignore_permissions=True).name

@@ -13,6 +13,7 @@ from pypika.terms import Criterion, LiteralValue, Term
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.access.course import render_condition, validate_filed_for_self
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
+from lms.lms.locking import locked_count
 from lms.lms.roles import Member
 
 RATING_FIELDS = ("content", "instructors", "value")
@@ -42,6 +43,12 @@ class LMSBatchFeedback(Document):
 		self.validate_member_is_enrolled()
 		self.validate_one_per_member()
 
+	def after_insert(self) -> None:
+		# validate_one_per_member reads a snapshot that misses feedback committed while this
+		# request waited on the enrollment lock.
+		if locked_count("LMS Batch Feedback", {"batch": self.batch, "member": self.member}) > 1:
+			self.throw_already_given()
+
 	def validate_member_is_enrolled(self) -> None:
 		# Locked, so one member's feedback saves run in turn for validate_one_per_member.
 		enrollment = frappe.db.get_value(
@@ -60,7 +67,10 @@ class LMSBatchFeedback(Document):
 		"""Each response counts in the batch's averages, so a member gives one."""
 		filters = {"batch": self.batch, "member": self.member, "name": ["!=", self.name]}
 		if frappe.db.exists("LMS Batch Feedback", filters):
-			frappe.throw(_("You have already given feedback on this batch."))
+			self.throw_already_given()
+
+	def throw_already_given(self) -> None:
+		frappe.throw(_("You have already given feedback on this batch."))
 
 
 # email-ids: learners may read and give feedback through REST again once no user ID is an email.

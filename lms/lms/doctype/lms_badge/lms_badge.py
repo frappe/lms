@@ -8,6 +8,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.locking import locked_count
+
 if TYPE_CHECKING:
 	from lms.job.doctype.job_opportunity.job_opportunity import JobOpportunity
 	from lms.job.doctype.lms_job_application.lms_job_application import LMSJobApplication
@@ -133,7 +135,8 @@ class LMSBadge(Document):
 
 
 def award(doc: LMSBadge, member: str) -> str | None:
-	if doc.grant_only_once or doc.event == "Value Change":
+	once = doc.grant_only_once or doc.event == "Value Change"
+	if once:
 		frappe.db.get_value("LMS Badge", doc.name, "name", for_update=True)
 		if frappe.db.exists(
 			"LMS Badge Assignment",
@@ -141,6 +144,7 @@ def award(doc: LMSBadge, member: str) -> str | None:
 		):
 			return
 
+	frappe.db.savepoint("badge_award")
 	assignment = frappe.new_doc("LMS Badge Assignment")
 	assignment.update(
 		{
@@ -151,6 +155,10 @@ def award(doc: LMSBadge, member: str) -> str | None:
 	)
 	# nosemgrep: lms-unjustified-ignore-permissions - award() is not reachable directly by a user
 	assignment.save(ignore_permissions=True)
+	# The check above reads a snapshot that misses an award committed while this one waited on the lock.
+	if once and locked_count("LMS Badge Assignment", {"badge": doc.name, "member": member}) > 1:
+		frappe.db.rollback(save_point="badge_award")
+		return None
 	return assignment.name
 
 

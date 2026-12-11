@@ -185,14 +185,16 @@ class LMSBatchEnrollment(Document):
 			"Batch Course", filters={"parent": self.batch}, fields=["course"], order_by="course asc"
 		)
 
+		# Same reasoning as validate_duplicate_members, one level down: without
+		# the lock, two batches sharing a course can both read "absent" for the
+		# same member and the loser's inner insert throws, failing an enrolment
+		# that should have skipped. Batch row first, then course rows, in that
+		# order everywhere, and the courses in name order, so no cycle. All of them
+		# before the first insert, which may lock a badge to award it.
 		for course in courses:
-			# Same reasoning as validate_duplicate_members, one level down: without
-			# the lock, two batches sharing a course can both read "absent" for the
-			# same member and the loser's inner insert throws, failing an enrolment
-			# that should have skipped. Batch row first, then course row, in that
-			# order everywhere, and the courses in name order, so no cycle.
 			frappe.db.get_value("LMS Course", course.course, "name", for_update=True)
 
+		for course in courses:
 			if not frappe.db.exists(
 				"LMS Enrollment",
 				{"course": course.course, "member": self.member},
