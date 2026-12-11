@@ -90,7 +90,7 @@
 				:label="__('Evaluation')"
 				:info="
 					__(
-						'Evaluators are the Graders in People. Adding a course adds its Graders.'
+						'Evaluators are the Graders in People, who take turns. Adding a course adds its Graders.'
 					)
 				"
 				:summary="

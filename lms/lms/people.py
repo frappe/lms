@@ -56,7 +56,9 @@ def can_own(doctype: str, user: str) -> bool:
 
 def can_grade(user: str | None = None) -> bool:
 	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
-	return GRADER_SITE_ROLE in frappe.get_roles(user or frappe.session.user)
+	user = user or frappe.session.user
+	# A disabled user keeps their roles.
+	return GRADER_SITE_ROLE in frappe.get_roles(user) and bool(frappe.db.get_value("User", user, "enabled"))
 
 
 def owner_message(doctype: str) -> str:
