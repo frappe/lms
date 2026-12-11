@@ -109,17 +109,22 @@
 						<div class="flex flex-col gap-3">
 							<div class="flex items-center gap-2">
 								<div class="flex flex-1 gap-1" aria-hidden="true">
+									<!-- Filled from the left by how many are done, whichever they are. -->
 									<span
-										v-for="(done, index) in profileSteps"
+										v-for="index in profileSteps.length"
 										:key="index"
 										class="h-1 flex-1 rounded-full"
-										:class="done ? 'bg-surface-gray-7' : 'bg-surface-gray-3'"
+										:class="
+											index <= profileStepsDone
+												? 'bg-surface-gray-7'
+												: 'bg-surface-gray-3'
+										"
 									/>
 								</div>
 								<span class="text-p-xs text-ink-gray-6">
 									{{
 										__('{0} of {1}').format(
-											profileSteps.filter(Boolean).length,
+											profileStepsDone,
 											profileSteps.length
 										)
 									}}
@@ -387,6 +392,9 @@ const profileSteps = computed(() => [
 	Boolean(userResource.data?.headline),
 	Boolean(userResource.data?.bio),
 ])
+const profileStepsDone = computed(
+	() => profileSteps.value.filter(Boolean).length
+)
 
 const profileIsComplete = computed(() => {
 	return (
