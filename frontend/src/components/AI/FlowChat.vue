@@ -526,10 +526,20 @@ const shownText = computed(() => {
 // waits, so the learner reads the explanation before they are asked again. That holds after
 // an exercise answer and after a typed one alike. Only the typed chat holds it; the voice
 // stage already waits for the voice to finish.
+// The wait counts from when her words first showed, not from when the exercise arrived: she
+// writes the exercise after her words, and that time is reading time already spent.
 const NEXT_EXERCISE_WAIT_MS = 7000
 const heldMoments = ref<Set<string>>(new Set())
 const seenMoments = new Set<string>()
 const holdTimers: number[] = []
+const wordsShownAt = new Map<number, number>()
+const noteWords = (turn: number) => {
+	if (!wordsShownAt.has(turn)) wordsShownAt.set(turn, Date.now())
+}
+const turnOf = (id: string) =>
+	savedMessages.value.find((message) =>
+		message.moments.some((item) => item.id === id)
+	)?.turn ?? currentTurn.value
 const comesWithWords = (id: string) => {
 	const own = savedMessages.value.find((message) =>
 		message.moments.some((item) => item.id === id)
@@ -551,13 +561,19 @@ watch(
 			seenMoments.add(id)
 			if (!primed.value || mode.value === 'speak' || !comesWithWords(id))
 				continue
+			const turn = turnOf(id)
+			noteWords(turn)
+			const wait =
+				NEXT_EXERCISE_WAIT_MS -
+				(Date.now() - (wordsShownAt.get(turn) ?? Date.now()))
+			if (wait <= 0) continue
 			heldMoments.value = new Set(heldMoments.value).add(id)
 			holdTimers.push(
 				window.setTimeout(() => {
 					const left = new Set(heldMoments.value)
 					left.delete(id)
 					heldMoments.value = left
-				}, NEXT_EXERCISE_WAIT_MS)
+				}, wait)
 			)
 		}
 	}
@@ -595,6 +611,9 @@ const streaming = computed(() =>
 		: { text: streamedText.value, complete: false }
 )
 const partial = computed(() => streaming.value.text)
+watch(partial, (text) => {
+	if (text.trim()) noteWords(currentTurn.value)
+})
 const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return
 	checking.value = true

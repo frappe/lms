@@ -329,6 +329,61 @@ describe('a typed lesson', () => {
 	})
 })
 
+describe('a typed lesson, with time spent writing the exercise', () => {
+	// Guards the slow wait after an answer: the 7 seconds count from when the feedback showed,
+	// so the time Lumi spends writing the exercise is not added on top.
+	it('counts the reading time from when the feedback showed', async () => {
+		voice.mode = 'type'
+		Element.prototype.scrollTo = () => {}
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		const first = exercise('m1', 'Pick the safe lift.')
+		row({ type: 'user_message', content: 'BRIEF {}' })
+		row({
+			type: 'assistant_message',
+			content: [
+				{ type: 'text', text: 'Try this one.' },
+				{ type: 'tool_call', id: 'm1', name: 'lms__show_moment', arguments: { moment: first.moment } },
+			],
+		})
+		row({ type: 'tool_result', tool_call_id: 'm1', content: 'Shown to the learner.' })
+		const wrapper = await openLesson('Where do you work?')
+		wrapper.findComponent(MomentBlock).vm.$emit('answer', { id: 'm1', correct: true })
+		await flushPromises()
+
+		const feedback = 'Good call, that lift keeps your back straight.'
+		emit({ type: 'run_started' })
+		await flushPromises()
+		emit({ type: 'text_delta', text: feedback })
+		await flushPromises()
+		expect(wrapper.text()).toContain(feedback)
+
+		// Lumi takes 4 seconds to write the exercise.
+		vi.advanceTimersByTime(4000)
+		const next = exercise('m2', 'Tap the hazards.')
+		emit(
+			row({
+				type: 'assistant_message',
+				content: [
+					{ type: 'text', text: feedback },
+					{ type: 'tool_call', id: 'm2', name: 'lms__show_moment', arguments: { moment: next.moment } },
+				],
+			})
+		)
+		emit(row({ type: 'tool_result', tool_call_id: 'm2', content: 'Shown to the learner.' }))
+		flow.running = false
+		emit({ type: 'run_ended' })
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(false)
+
+		vi.advanceTimersByTime(2900)
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(false)
+		vi.advanceTimersByTime(100)
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(true)
+	})
+})
+
 describe('replying while the tutor answers', () => {
 	it('holds a reply typed mid-turn and sends it as soon as the turn ends', async () => {
 		voice.mode = 'type'
