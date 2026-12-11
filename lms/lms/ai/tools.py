@@ -510,7 +510,18 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"Not shown: an exercise is already on screen this turn, and only one fits in a turn. "
 			"Write nothing more and wait for their answer. Next time, call show_moment once."
 		)
+	return _shown()
+
+
+def _shown() -> str:
 	return _("Shown to the learner. Your turn is over: write nothing more.")
+
+
+def exercise_shown(result: str | None) -> bool:
+	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
+	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
+	text = (result or "").strip()
+	return text.startswith("Shown to the learner.") or text == _shown()
 
 
 def _turn_moment_key(session: str) -> str:
@@ -923,4 +934,4 @@ def _exercises_agreed(session: str) -> bool:
 		filters={"parent": session, "role": "tool", "tool_call_id": ("in", shown)},
 		pluck="content",
 	)
-	return any(not (content or "").startswith(NOT_SHOWN) for content in results)
+	return any(exercise_shown(content) for content in results)

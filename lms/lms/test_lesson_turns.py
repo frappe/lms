@@ -88,6 +88,16 @@ class TestStalledTurn(IntegrationTestCase):
 		]
 		self.assertTrue(conversation.turn_stalled(rows, {}))
 
+	# Guards a lesson that skipped "are you ready": a call that failed on its arguments never reached
+	# the learner, so it neither settles the turn nor counts as an exercise already shown.
+	def test_an_exercise_call_that_failed_counts_as_not_shown(self):
+		failed = "1 validation error for show_moment\nidea\n  Unexpected keyword argument"
+		rows = [_row("user", "yes"), _row("assistant", "Here it comes."), *_shown_exercise("m1", failed)]
+		self.assertTrue(conversation.turn_stalled(rows, {}))
+		self.assertFalse(tools.exercise_shown(failed))
+		self.assertFalse(tools.exercise_shown(tools.NOT_SHOWN + "Ask first."))
+		self.assertTrue(tools.exercise_shown(tools._shown()))
+
 	def test_a_question_the_check_cut_still_counts(self):
 		text = "Good. What do you do first, and who do you tell?"
 		rows = [_row("user", "ok"), _row("assistant", text)]
