@@ -4107,6 +4107,14 @@ def validate_discussion_reply(doc: Document, method: str):
 		frappe.throw(_("Replies can only be posted under a lesson or a batch."), frappe.PermissionError)
 
 
+def validate_discussion_topic(doc: Document, method: str):
+	# Readers are chosen by the lesson or batch, so a move shows other people's replies to new ones.
+	if not doc.is_new() and (
+		doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname")
+	):
+		frappe.throw(_("A discussion cannot be moved to another lesson or batch."), frappe.PermissionError)
+
+
 def validate_course_access(lesson: str):
 	if not frappe.db.exists("Course Lesson", lesson):
 		frappe.throw(_("The lesson does not exist."))
