@@ -1875,7 +1875,7 @@ def save_evaluation_details(
 	summary: str = None,
 ):
 	"""
-	Save evaluation details for a member against a course.
+	Save the grading of one evaluation; a member's other attempts keep their own.
 	"""
 	frappe.only_for(["Batch Evaluator", "Moderator"])
 	user = frappe.session.user
@@ -1894,7 +1894,13 @@ def save_evaluation_details(
 	frappe.db.get_value("User", member, "name", for_update=True)
 	evaluation = frappe.db.get_value(
 		"LMS Certificate Evaluation",
-		{"member": member, "course": course, "batch_name": batch_name or ("is", "not set")},
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"date": date_value,
+			"start_time": start_time,
+		},
 		"name",
 		for_update=True,
 	)

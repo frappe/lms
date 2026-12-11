@@ -273,6 +273,8 @@ const evaluationDetails = createResource({
 				member: props.event.member,
 				course: props.event.course,
 				batch_name: props.event.batch_name || ['is', 'not set'],
+				date: props.event.date,
+				start_time: props.event.start_time,
 			},
 		}
 	},
