@@ -88,7 +88,11 @@
 			<SettingSwitch
 				v-model="doc.evaluation"
 				:label="__('Evaluation')"
-				:info="__('Evaluators are the Graders you add in People.')"
+				:info="
+					__(
+						'Evaluators are the Graders in People. Adding a course adds its Graders.'
+					)
+				"
 				:summary="
 					doc.evaluation && !hasGrader
 						? __('Add a Grader under People so learners can book.')
