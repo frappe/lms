@@ -87,7 +87,24 @@ class LMSQuestion(AuthoredDocument, Document):
 
 	def validate(self) -> None:
 		validate_correct_answers(self)
+		self.validate_type_in_quizzes()
 		update_question_title(self)
+
+	def validate_type_in_quizzes(self) -> None:
+		"""An open-ended question shares a quiz only with others like it, the rule of LMSQuiz."""
+		if self.is_new() or not self.has_value_changed("type"):
+			return
+		quizzes = frappe.get_all("LMS Quiz Question", {"question": self.name}, pluck="parent")
+		others = frappe.get_all(
+			"LMS Quiz Question",
+			{"parent": ("in", quizzes), "question": ("!=", self.name)},
+			["type", "parent"],
+		)
+		for row in others:
+			if "Open Ended" in (self.type, row.type) and self.type != row.type:
+				frappe.throw(
+					_("The quiz {0} cannot mix open-ended questions with other types.").format(row.parent)
+				)
 
 
 def validate_correct_answers(question: LMSQuestion) -> None:

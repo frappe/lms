@@ -221,6 +221,18 @@ class TestQuizAttempt(QuizTestCase):
 			with self.subTest(questions=questions), self.assertRaises(frappe.ValidationError):
 				submission.insert()
 
+	def test_a_score_of_exactly_the_pass_mark_passes(self):
+		submission = frappe.new_doc("LMS Quiz Submission", score=29, score_out_of=50)
+		submission.set_percentage()
+		self.assertEqual(submission.percentage, 58)
+
+	def test_a_question_in_a_mixed_quiz_does_not_turn_open_ended(self):
+		frappe.set_user("Administrator")
+		question = frappe.get_doc("LMS Question", self.questions[0])
+		question.type = "Open Ended"
+		with self.assertRaises(frappe.ValidationError):
+			question.save()
+
 	def test_markup_in_an_answer_is_cleaned(self):
 		question = frappe.get_doc({"doctype": "LMS Question", "question": "Explain", "type": "Open Ended"})
 		frappe.set_user("Administrator")
@@ -327,6 +339,12 @@ class TestProctoring(QuizTestCase):
 			with self.subTest(kwargs=kwargs):
 				submission = self.submit(**kwargs)
 				self.assertEqual((submission.violation_count, submission.submission_reason), (count, reason))
+
+	def test_the_log_goes_with_its_submission(self):
+		"""It used to block the author's Reset progress in student view."""
+		submission = self.submit(violation_events=violations(1)).name
+		frappe.delete_doc("LMS Quiz Submission", submission)
+		self.assertFalse(frappe.db.exists("LMS Quiz Violation Log", {"quiz_submission": submission}))
 
 	def test_the_log_reaches_the_quizs_staff_and_its_learner_only(self):
 		submission = self.submit(violation_events=violations(1)).name

@@ -73,6 +73,11 @@ class LMSQuizSubmission(Document):
 	def after_insert(self) -> None:
 		self.validate_if_max_attempts_exceeded()
 
+	def on_trash(self) -> None:
+		for log in frappe.get_all("LMS Quiz Violation Log", {"quiz_submission": self.name}, pluck="name"):
+			# nosemgrep: lms-unjustified-ignore-permissions - the log of the submission whose delete was authorised
+			frappe.delete_doc("LMS Quiz Violation Log", log, ignore_permissions=True)
+
 	def on_update(self) -> None:
 		self.notify_member()
 		self.complete_lessons_on_pass()
@@ -180,7 +185,7 @@ class LMSQuizSubmission(Document):
 	def set_percentage(self) -> None:
 		if self.score_out_of:
 			# Floored at zero, or negative marking throws the whole submission away.
-			self.percentage = max(0, (self.score / self.score_out_of) * 100)
+			self.percentage = max(0, self.score * 100 / self.score_out_of)
 
 	def notify_member(self) -> None:
 		if self.score != 0 and self.has_value_changed("score"):
@@ -202,6 +207,15 @@ class LMSQuizSubmission(Document):
 			)
 
 			make_notification_logs(notification, [self.member])
+
+
+def delete_attempts(quizzes: list[str], member: str) -> None:
+	"""Forget `member`'s attempts at `quizzes`: the open one and every submission."""
+	attempts = {"quiz": ("in", quizzes), "member": member}
+	frappe.db.delete("LMS Quiz Attempt", attempts)
+	for submission in frappe.get_all("LMS Quiz Submission", attempts, pluck="name"):
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller checked who may start the learner over
+		frappe.delete_doc("LMS Quiz Submission", submission, ignore_permissions=True)
 
 
 # The attempt count locks the member's own rows through this index.
