@@ -264,6 +264,12 @@ class TestAIMaterialGuards(BaseTestUtils):
 		frappe.db.set_value("File", file.name, "owner", owner)
 		return frappe.get_doc("File", file.name)
 
+	def test_a_save_cannot_add_a_course_to_teach_from(self):
+		course = frappe.get_doc("LMS Course", self.course)
+		course.append("source_courses", {"course": self.course})
+		course.save()
+		self.assertFalse(frappe.db.exists("LMS Course Source", {"parent": self.course}))
+
 	def test_a_save_cannot_point_the_course_at_another_users_file(self):
 		course = frappe.get_doc("LMS Course", self.course)
 		course.source_files = json.dumps({"Salaries": self.private.file_url})

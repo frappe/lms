@@ -8,6 +8,7 @@ from frappe.model.document import Document
 from frappe.utils import cint
 
 from lms.lms.access.course import can_author_course
+from lms.lms.access.lesson import resolve_lesson_course
 from lms.lms.doctype.course_lesson.course_lesson import refile_lesson_records
 from lms.lms.scorm import package
 from lms.lms.utils import require_existing
@@ -86,7 +87,8 @@ def _new_lesson_title_max_length() -> int:
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int) -> None:
 	"""Move `lesson` to 0-based position `idx` in `targetChapter`. The caller authors both courses."""
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_author_course(source_course):
+	# The lesson's own course too: an outline row alone proves nothing about the lesson it names.
+	if not (can_author_course(source_course) and can_author_course(resolve_lesson_course(lesson))):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
@@ -100,10 +102,10 @@ def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx
 	if same_chapter:
 		return
 
-	update_target_chapter(lesson, targetChapter, idx)
 	# The lesson's own chapter/course must follow it, or progress checks
 	# that read Course Lesson directly keep using the old course.
 	frappe.db.set_value("Course Lesson", lesson, {"chapter": targetChapter, "course": target_course})
+	update_target_chapter(lesson, targetChapter, idx)
 	if source_course != target_course:
 		refile_lesson_records(lesson, source_course, target_course)
 

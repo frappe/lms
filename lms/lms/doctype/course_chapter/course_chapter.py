@@ -11,6 +11,7 @@ from lms.lms.access.course import (
 	can_access_course,
 	can_author_course,
 	course_read_condition,
+	refuse_foreign_outline_rows,
 	render_condition,
 )
 from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
@@ -49,6 +50,14 @@ class CourseChapter(Document):
 		scorm_package_path: DF.Code | None
 		title: DF.Data
 	# end: auto-generated types
+
+	def validate(self) -> None:
+		before = self.get_doc_before_save()
+		stored = {row.lesson for row in before.lessons} if before else set()
+		added = {row.lesson for row in self.lessons} - stored
+		refuse_foreign_outline_rows(self.course, "Course Lesson", added)
+		if self.scorm and self.has_value_changed("scorm"):
+			refuse_foreign_outline_rows(self.course, "LMS SCORM Package", [self.scorm])
 
 	def on_update(self) -> None:
 		self.update_lesson_count()

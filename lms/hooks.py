@@ -172,6 +172,8 @@ CHILD_ROWS = (
 	"LMS Assessment",
 	"LMS Content Author",
 	"LMS Coupon Item",
+	"LMS Course Source",
+	"LMS Lesson Assessment",
 	"LMS Price",
 	"LMS Program Course",
 	"LMS Program Member",

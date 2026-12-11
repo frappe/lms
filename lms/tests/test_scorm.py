@@ -420,6 +420,13 @@ class TestScormUploads(ScormChapterTestBase):
 		self.assertFalse(frappe.db.exists("LMS SCORM Package", dropped.scorm))
 		self.assertFalse(frappe.db.exists("File", dropped_file))
 
+	def test_a_chapter_takes_no_package_of_another_course(self):
+		chapter = self._upsert("Own")
+		other = self._create_course(f"Other {frappe.generate_hash(length=6)}", self.creator.name)
+		chapter.scorm = self._make_package(other.name).name
+		with self.assertRaises(frappe.PermissionError):
+			chapter.save()
+
 	def _public_zip_of_another_user(self):
 		other = self._create_user("spc-other@example.com", "Otto", "Other", ["LMS Instructor"])
 		frappe.set_user(other.name)

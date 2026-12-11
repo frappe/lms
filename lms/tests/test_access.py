@@ -23,6 +23,7 @@ from lms.lms.learner_access import (
 	get_readable_list,
 	make_communication,
 )
+from lms.lms.lessons.editing import add_lesson
 from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import LMS_ROLES, Member, Role, moderators_among
 from lms.lms.test_helpers import BaseTestUtils
@@ -207,6 +208,16 @@ class TestPermissionHooks(BaseTestUtils):
 		query_conditions = set(hooks.permission_query_conditions) - PAIR_EXEMPT
 		self.assertEqual(sorted(has_permission ^ query_conditions), [])
 
+	def test_a_lesson_name_cannot_break_out_of_the_list_query(self):
+		author, reader = self._user("Query Author", Role.INSTRUCTOR), self._user("Reader", Role.INSTRUCTOR)
+		course = self._course_with_lessons(author, enforce_lesson_completion=1)
+		evil = "50% off\\' OR 1=1 -- -"
+		self.assertIn("\\'", add_lesson(evil, course.chapter, course.name, 2))
+		self._create_enrollment(reader, course.name)
+		frappe.set_user(reader)
+		listed = frappe.get_list("Course Lesson", {"course": course.name}, pluck="name")
+		self.assertEqual(listed, [course.lesson])
+
 	def test_every_child_table_of_authored_content_is_gated(self):
 		"""A child row saved on its own, or carried by another parent's save, answers to its parent."""
 		children = set()
@@ -310,6 +321,26 @@ class TestAuthoredContent(BaseTestUtils):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value(row.doctype, row.name, "parent"), source)
 
+	def test_a_question_is_not_taken_over_by_adding_it_to_ones_own_quiz(self):
+		question, shared = (row.name for row in self._create_quiz_questions()[:2])
+		for name in (question, shared):
+			self._set_authors("LMS Question", name, [self.author])
+		authors_quiz = frappe.get_doc("LMS Quiz", self.quiz(self.author))
+		authors_quiz.append("questions", {"question": shared, "marks": 1})
+		authors_quiz.general_access = "All staff"
+		authors_quiz.save()
+		own_quiz = self.quiz(self.bystander)
+		frappe.set_user(self.bystander)
+		doc = frappe.get_doc("LMS Quiz", own_quiz)
+		doc.append("questions", {"question": question, "marks": 1})
+		with self.assertRaises(frappe.PermissionError):
+			doc.save()
+		doc = frappe.get_doc("LMS Quiz", own_quiz)
+		doc.append("questions", {"question": shared, "marks": 1})
+		doc.save()
+		self.assertTrue(frappe.has_permission("LMS Question", "read", doc=shared))
+		self.assertFalse(frappe.has_permission("LMS Question", "write", doc=shared))
+
 	def test_a_moderator_still_edits_child_rows_of_content_they_did_not_author(self):
 		quiz = self.quiz(self.author)
 		row = self.question_row(quiz)
@@ -331,8 +362,19 @@ class TestRowsNeedTheirParent(BaseTestUtils):
 		batch = self._create_batch(course, instructor, f"Rows {frappe.generate_hash(length=6)}", None).name
 		in_batch = {"parent": batch, "parenttype": "LMS Batch"}
 		in_course = {"parent": course, "parenttype": "LMS Course"}
+		own_lesson = frappe.db.get_value("Course Lesson", {"course": course})
+		quiz = self._create_quiz(self._create_quiz_questions(), f"Rows {frappe.generate_hash(length=6)}").name
 		rows = (
 			{**in_batch, "doctype": "Batch Course", "parentfield": "courses", "course": foreign},
+			{**in_course, "doctype": "LMS Course Source", "parentfield": "source_courses", "course": foreign},
+			{
+				"parent": own_lesson,
+				"parenttype": "Course Lesson",
+				"parentfield": "assessments",
+				"doctype": "LMS Lesson Assessment",
+				"assessment_type": "LMS Quiz",
+				"assessment_name": quiz,
+			},
 			{
 				**in_course,
 				"doctype": "LMS Price",

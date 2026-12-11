@@ -16,6 +16,7 @@ from lms.lms.access.course import (
 	can_access_course,
 	can_author_course,
 	course_read_condition,
+	refuse_foreign_outline_rows,
 	render_condition,
 )
 from lms.lms.course_details import build_course_details
@@ -163,6 +164,7 @@ class LMSCourse(Document):
 		check_moderator_fields(self)
 		self.keep_server_owned_fields()
 		self.keep_ai_material()
+		self.validate_chapters()
 		self.validate_published()
 		self.warn_quizzes_without_questions()
 		self.validate_instructors()
@@ -185,6 +187,13 @@ class LMSCourse(Document):
 			self.set(field, stored.get(field) if stored else None)
 		if not Member().is_moderator:
 			self.featured = stored.featured if stored else 0
+
+	def validate_chapters(self) -> None:
+		before = self.get_doc_before_save()
+		stored = {row.chapter for row in before.chapters} if before else set()
+		refuse_foreign_outline_rows(
+			self.name, "Course Chapter", {row.chapter for row in self.chapters} - stored
+		)
 
 	def validate_published(self) -> None:
 		if not self.published:
@@ -290,8 +299,11 @@ class LMSCourse(Document):
 	def keep_ai_material(self) -> None:
 		"""Material reaches a course only through Learning's own code, which checks each file is
 		the author's and writes these fields directly. A save never changes them: a file named
-		here is one learners can download, so it cannot be someone else's private file."""
+		here is one learners can download, so it cannot be someone else's private file. A source
+		course is added by course_material, which saves without permissions."""
 		before = self.get_doc_before_save()
+		if not self.flags.ignore_permissions:
+			self.set("source_courses", before.source_courses if before else [])
 		for field in AI_MATERIAL_FIELDS:
 			kept = before.get(field) if before else None
 			if self.get(field) != kept:

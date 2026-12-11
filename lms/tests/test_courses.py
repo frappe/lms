@@ -10,7 +10,7 @@ from lms.lms.catalog.courses import get_courses
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.doctype.lms_course.lms_course import delete_course, get_course_details
 from lms.lms.lessons.editing import create_lesson, delete_chapter, delete_lesson, update_lesson_index
-from lms.lms.lessons.page import get_lesson
+from lms.lms.lessons.page import get_lesson, get_lesson_creation_details
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -85,6 +85,27 @@ class TestAuthoring(CourseTestCase):
 		)
 		progress = frappe.db.get_value("LMS Course Progress", {"lesson": lesson}, "course")
 		self.assertEqual(progress, self.other_course.name)
+
+	def test_an_outline_takes_no_chapter_or_lesson_of_another_course(self):
+		"""An outline row of one's own used to open the other author's lesson, and move it here."""
+		foreign = self.other_course.lesson
+		frappe.set_user(self.instructor)
+		chapter = frappe.get_doc("Course Chapter", self.course.chapter)
+		chapter.append("lessons", {"lesson": foreign})
+		course = frappe.get_doc("LMS Course", self.course.name)
+		course.append("chapters", {"chapter": self.other_course.chapter})
+		row = frappe.new_doc("Lesson Reference", parent=chapter.name, parenttype="Course Chapter")
+		row.update({"parentfield": "lessons", "lesson": foreign})
+		for doc in (chapter, course, row):
+			with self.subTest(doctype=doc.doctype), self.assertRaises(frappe.PermissionError):
+				doc.save()
+
+		# A row from before the check, filed straight into the table.
+		frappe.db.set_value("Lesson Reference", {"lesson": self.course.lesson}, "lesson", foreign)
+		with self.assertRaises(frappe.PermissionError):
+			get_lesson_creation_details(self.course.name, 1, 1)
+		with self.assertRaises(frappe.PermissionError):
+			update_lesson_index(foreign, self.course.chapter, self.course.chapter, 0)
 
 	def test_a_lessons_course_follows_its_chapter_not_the_stored_mirror(self):
 		"""B-5: gates read the chapter's course, since `Course Lesson.course` goes stale."""
@@ -190,6 +211,8 @@ class TestDeleteCourse(CourseTestCase):
 		self._create_progress(self.student, course.name, course.lesson)
 		self._add_rating(course.name, self.student, 0.8, "Good")
 		certificate = self._create_certificate(course.name, self.student).name
+		quiz = self._create_quiz([], f"Drafted {frappe.generate_hash(length=6)}")
+		quiz.db_set({"course": course.name, "drafted_for_course": course.name})
 		package = frappe.get_doc(
 			{"doctype": "LMS SCORM Package", "course": course.name, "status": "Superseded"}
 		).insert()

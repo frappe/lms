@@ -5,6 +5,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from lms.lms.access.course import can_author_course
+from lms.lms.access.lesson import resolve_lesson_course
 from lms.lms.lessons.outline import gate_redirect, get_lesson_icon, get_lesson_index
 from lms.lms.lessons.progress import get_neighbour_lesson, get_progress, get_video_details
 from lms.lms.private_media import rewrite_private_media
@@ -163,6 +164,8 @@ def get_lesson_creation_details(course: str, chapter: int, lesson: int) -> dict:
 
 	lesson_details = None
 	if lesson_name:
+		if not can_author_course(resolve_lesson_course(lesson_name)):
+			frappe.throw(_("You do not have permission to edit this lesson."), frappe.PermissionError)
 		lesson_details = frappe.db.get_value(
 			"Course Lesson",
 			lesson_name,

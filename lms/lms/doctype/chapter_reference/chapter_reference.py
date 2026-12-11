@@ -1,8 +1,9 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
-# import frappe
 from frappe.model.document import Document
+
+from lms.lms.access.course import refuse_foreign_outline_rows
 
 
 class ChapterReference(Document):
@@ -20,4 +21,6 @@ class ChapterReference(Document):
 		parenttype: DF.Data
 	# end: auto-generated types
 
-	pass
+	def validate(self) -> None:
+		# Only a row saved on its own; LMSCourse.validate checks the rows it saves.
+		refuse_foreign_outline_rows(self.parent, "Course Chapter", [self.chapter])
