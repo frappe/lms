@@ -83,6 +83,8 @@ permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Note": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Email Template": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -200,10 +202,8 @@ doc_events = {
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
 	"User": {
 		"validate": "lms.lms.users.signup.set_username",
-		"before_insert": [
-			"lms.lms.users.signup.add_lms_student_role",
-			"lms.lms.learner_access.set_learner_defaults",
-		],
+		"before_insert": "lms.lms.users.signup.add_lms_student_role",
+		"before_save": "lms.lms.learner_access.set_learner_defaults",
 		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
 		"on_update": [
 			"lms.lms.access.sharing.unshare_from_former_staff",
@@ -263,6 +263,9 @@ scheduler_events = {
 override_whitelisted_methods = {
 	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
+	# The same two, as other Frappe modules import them: an override matches the exact path.
+	"frappe.tests.test_search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
+	"frappe.automation.doctype.auto_repeat.auto_repeat.make": "lms.lms.learner_access.make_communication",
 	"frappe.realtime.has_permission": "lms.lms.discussions.threads.can_join_room",
 	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
 	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluations.google_sign_in.authorize_google_calendar_access",

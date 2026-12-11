@@ -1,7 +1,9 @@
 """Finding people by name or username, without showing emails."""
 
 import frappe
+from frappe.client import PAGE_LENGTH_FOR_LINK_VALIDATION
 from frappe.core.doctype.user.user import user_query as frappe_user_query
+from pypika.queries import QueryBuilder
 
 from lms.lms.roles import Member
 from lms.lms.utils import get_lms_route
@@ -16,7 +18,16 @@ def user_query(
 	for those who may read User anyway; everyone else gets search_user_ids."""
 	if not frappe.only_has_select_perm("User"):
 		return frappe_user_query(doctype, txt, searchfield, start, page_len, filters)
-	return search_user_ids(doctype, txt, searchfield, start, page_len, filters)
+	filters = dict(filters or {})
+	ignore_user_type = filters.pop("ignore_user_type", None)
+	if filters and not ignore_user_type:
+		filters = {"user_type": ["!=", "Website User"], **filters}
+	# get_list, unlike get_all, also applies the caller's User Permissions.
+	allowed = frappe.get_list("User", filters=filters, fields=["name"], run=False)
+	fields = ["name", "full_name", "username"]
+	# Desk checks a picked user by searching for its ID, which a typed search never matches.
+	exact_id = txt if page_len == PAGE_LENGTH_FOR_LINK_VALIDATION else None
+	return get_users(txt, start, page_len, fields, exact_id=exact_id, allowed=allowed)
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -51,6 +62,7 @@ def get_users(
 	fields: list[str],
 	conditions: list | None = None,
 	exact_id: str | None = None,
+	allowed: QueryBuilder | None = None,
 ) -> list[tuple]:
 	"""Enabled users matched on the full name or username, never on the user ID or email,
 	which are the same for users created before Frappe v17. Link `filters` are ignored, as a
@@ -66,7 +78,7 @@ def get_users(
 	or_filters = [["full_name", "like", f"%{txt}%"], ["username", "like", f"%{txt}%"]]
 	if exact_id:
 		or_filters.append(["name", "=", exact_id])
-	return frappe.get_all(
+	query = frappe.get_all(
 		"User",
 		filters=conditions,
 		or_filters=or_filters,
@@ -74,8 +86,11 @@ def get_users(
 		order_by="full_name asc",
 		limit_start=start,
 		limit_page_length=page_len,
-		as_list=True,
+		run=False,
 	)
+	if allowed:
+		query = query.where(frappe.qb.DocType("User").name.isin(allowed))
+	return query.run()
 
 
 def search_mentions(search_term: str, page_length: int) -> list[dict]:

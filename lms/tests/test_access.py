@@ -162,6 +162,27 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		self.assertTrue(can_join_room("Event", ""))
 		self.assertIn(self.learner, frappe.get_list("User", pluck="name", limit=0))
 
+	def test_a_portal_role_lifts_no_limit_and_team_records_stay_hidden(self):
+		customer = self._user("Desk Customer")
+		# nosemgrep: lms-exists-then-insert - test fixture; a duplicate fails on the primary key
+		if not frappe.db.exists("Role", "Test Portal Role"):
+			frappe.get_doc({"doctype": "Role", "role_name": "Test Portal Role", "desk_access": 0}).insert()
+		frappe.get_doc("User", customer).add_roles("Test Portal Role")
+		note = frappe.get_doc({"doctype": "Note", "title": "team note", "public": 1}).insert()
+		for user in (self.learner, customer):
+			with self.subTest(user=user):
+				frappe.set_user(user)
+				self.assertTrue(Member(user).is_learner_only)
+				self.assertEqual(frappe.get_list("User", pluck="name"), [user])
+				self.assertFalse(frappe.has_permission("Note", "read", note.name))
+				self.assertEqual(frappe.get_list("Email Template"), [])
+
+	def test_a_learner_who_joins_the_team_lands_in_desk(self):
+		user = frappe.get_doc("User", self._user("Desk Joiner"))
+		self.assertEqual(user.default_app, "lms")
+		user.add_roles("Website Manager")
+		self.assertFalse(frappe.db.get_value("User", user.name, "default_app"))
+
 	def test_staff_find_people_by_name_never_by_id_or_email(self):
 		email = frappe.db.get_value("User", self.colleague.name, "email")
 		frappe.set_user(self.instructor.name)
@@ -172,6 +193,9 @@ class TestLearnerDeskAccess(BaseTestUtils):
 			with self.subTest(identifier=identifier):
 				self.assertEqual(search_link("User", identifier), [])
 				self.assertEqual(get_names_for_mentions(identifier), [])
+		# Desk clears a User Link that this does not confirm.
+		picked = frappe.client.validate_link_and_fetch("User", self.colleague.name, None)
+		self.assertEqual(picked.get("name"), self.colleague.name)
 		self.assertFalse(frappe.has_permission("User", "read", self.colleague.name))
 		self.assertTrue(frappe.has_permission("User", "select", self.colleague.name))
 

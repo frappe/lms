@@ -97,8 +97,10 @@ class Member:
 
 	@property
 	def is_learner_only(self) -> bool:
-		"""Holds no role but LMS Student, so anyone who signs up looks like this."""
-		return self.roles - set(AUTOMATIC_ROLES) <= {Role.STUDENT}
+		"""Holds no role that opens Desk but LMS Student, so anyone who signs up looks like this.
+		A portal role, such as Customer, opens nothing in Desk, so it lifts no limit either."""
+		other_roles = self.roles - {*AUTOMATIC_ROLES, Role.STUDENT}
+		return not any(frappe.get_cached_value("Role", role, "desk_access") for role in other_roles)
 
 	@property
 	def has_only_lms_roles(self) -> bool:

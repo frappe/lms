@@ -36,13 +36,15 @@ import frappe
 from frappe import _
 from frappe.core.doctype.communication import email
 from frappe.core.doctype.user.user import User
-from frappe.database.query import RawCriterion
+from frappe.database.query import Engine
 from frappe.desk import search
 from frappe.model.document import Document
-from frappe.permissions import AUTOMATIC_ROLES, get_role_permissions
+from frappe.permissions import AUTOMATIC_ROLES, get_role_permissions, has_user_permission
 from frappe.utils import cint
+from pypika.queries import QueryBuilder
+from pypika.terms import Criterion
 
-from lms.lms.roles import Member, Role
+from lms.lms.roles import LMS_ROLES, Member, Role
 from lms.lms.users.search import search_mentions
 
 # Event: Desk User may write any Public event and add events to other users' calendars.
@@ -53,7 +55,8 @@ READ_ONLY_FOR_LEARNERS = frozenset(
 )
 # Notification Log: `from_user` names another user. Learners read theirs through lms.lms.notifications.get_notifications.
 # User Group: lists its members by user ID.
-HIDDEN_FROM_LEARNERS = frozenset({"Notification Log", "User Group"})
+# Note, Email Template: the team's own; Desk User may read every one.
+HIDDEN_FROM_LEARNERS = frozenset({"Notification Log", "User Group", "Note", "Email Template"})
 
 
 def has_permission(
@@ -78,6 +81,8 @@ def can_read(doctype: str, doc: str | Document, user: str | None = None) -> bool
 		return frappe.has_permission(doctype, "read", doc=doc, user=user)
 	if isinstance(doc, str):
 		doc = frappe.get_doc(doctype, doc)
+	if not has_user_permission(doc, user=user):
+		return False
 	hooks = frappe.get_hooks("has_permission").get(doctype, [])
 	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - hook paths come from installed apps' hooks.py
 	return bool(hooks) and all(frappe.call(hook, doc=doc, ptype="read", user=user) for hook in hooks)
@@ -94,11 +99,25 @@ def get_readable_list(doctype: str, **kwargs: Any) -> list:
 		return []
 	as_list = kwargs.pop("as_list", False)
 	query = frappe.get_all(doctype, run=False, **kwargs)
-	for hook in hooks:
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - hook paths come from installed apps' hooks.py
-		if condition := frappe.call(hook, frappe.session.user, doctype=doctype):
-			query = query.where(RawCriterion(f"({condition})"))
+	for condition in get_site_conditions(doctype, query):
+		query = query.where(condition)
 	return query.run(as_dict=not as_list, pluck=kwargs.get("pluck"))
+
+
+def get_site_conditions(doctype: str, query: QueryBuilder) -> list[Criterion]:
+	"""What frappe.get_list adds besides role permissions: the hooks, the site's permission
+	query scripts and the user's User Permissions."""
+	engine = Engine()
+	engine.user = frappe.session.user
+	engine.doctype = engine.permission_doctype = doctype
+	engine.reference_doctype = None
+	engine.ignore_user_permissions = False
+	engine.query = query
+	table = frappe.qb.DocType(doctype)
+	return [
+		*engine.get_permission_query_conditions(doctype, table),
+		*engine.get_user_permission_conditions(doctype, table),
+	]
 
 
 def get_user_query_conditions(user: str | None = None) -> str:
@@ -137,9 +156,19 @@ def make_communication(*args: Any, **kwargs: Any) -> dict[str, str]:
 
 
 def set_learner_defaults(doc: User, method: str | None = None) -> None:
-	"""User before_insert: a new learner logs in to LMS, not Desk."""
-	if {row.role for row in doc.roles} - set(AUTOMATIC_ROLES) <= {Role.STUDENT}:
+	"""User before_save, once the roles are known: a new learner logs in to LMS, not Desk,
+	until they get a role outside LMS."""
+	if doc.is_new() and is_learner(doc):
 		doc.set("default_app", doc.get("default_app") or "lms")
+		return
+	before = doc.get_doc_before_save()
+	works_in_desk = {row.role for row in doc.roles} - {*AUTOMATIC_ROLES, *LMS_ROLES}
+	if doc.get("default_app") == "lms" and works_in_desk and before and is_learner(before):
+		doc.set("default_app", "")
+
+
+def is_learner(doc: Document) -> bool:
+	return {row.role for row in doc.roles} - set(AUTOMATIC_ROLES) <= {Role.STUDENT}
 
 
 def turn_off_event_digest(doc: User, method: str | None = None) -> None:
