@@ -542,6 +542,22 @@ watch(
 	() => props.session,
 	() => wordsShownAt.clear()
 )
+// A line that never streamed, such as one after the turn has asked its question, shows only once
+// it is saved: the learner starts reading it then. One that streamed was counted as it began.
+const savedWordsSeen = new Set<string>()
+let lastStreamed = ''
+const noteSavedWords = () => {
+	for (const message of savedMessages.value) {
+		if (message.role !== 'assistant' || savedWordsSeen.has(message.key))
+			continue
+		savedWordsSeen.add(message.key)
+		const text = (shownText.value.get(message.key) ?? message.text).trim()
+		const streamed = lastStreamed.trim().slice(0, 40)
+		if (text && primed.value && !(streamed && text.startsWith(streamed)))
+			noteWords(message.turn, true)
+	}
+}
+watch(() => savedMessages.value.map((message) => message.key), noteSavedWords)
 const turnOf = (id: string) =>
 	savedMessages.value.find((message) =>
 		message.moments.some((item) => item.id === id)
@@ -562,6 +578,7 @@ const comesWithWords = (id: string) => {
 watch(
 	() => savedMessages.value.flatMap((m) => m.moments.map((item) => item.id)),
 	(ids) => {
+		noteSavedWords()
 		for (const id of ids) {
 			if (seenMoments.has(id)) continue
 			seenMoments.add(id)
@@ -617,7 +634,9 @@ const streaming = computed(() =>
 )
 const partial = computed(() => streaming.value.text)
 watch(partial, (text, before) => {
-	if (text.trim() && !(before || '').trim()) noteWords(currentTurn.value, true)
+	if (!text.trim()) return
+	lastStreamed = text
+	if (!(before || '').trim()) noteWords(currentTurn.value, true)
 })
 const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return

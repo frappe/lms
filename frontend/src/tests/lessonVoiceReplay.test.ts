@@ -423,6 +423,47 @@ describe('a typed lesson, with time spent writing the exercise', () => {
 	})
 })
 
+describe('a typed lesson, with a line that shows only once saved', () => {
+	// Once a turn has asked its question, a later line does not stream: it shows when saved. The
+	// 7 seconds count from then, not from the question before a slow tool.
+	it('counts the reading time from when the saved line showed', async () => {
+		voice.mode = 'type'
+		Element.prototype.scrollTo = () => {}
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		const wrapper = await openLesson('Ready for an exercise?')
+		await wrapper.find('textarea.composer').setValue('yes')
+		await wrapper.find('textarea.composer').trigger('keydown', { key: 'Enter' })
+		await flushPromises()
+
+		emit({ type: 'run_started' })
+		const asked = 'Which of these fits your team best?'
+		emit({ type: 'text_delta', text: asked })
+		await flushPromises()
+		emit(row({ type: 'assistant_message', content: [{ type: 'text', text: asked }] }))
+		await flushPromises()
+		vi.advanceTimersByTime(8000)
+		const line = 'Here is one to try first.'
+		const next = exercise('m2', 'Tap the hazards.')
+		emit(
+			row({
+				type: 'assistant_message',
+				content: [
+					{ type: 'text', text: line },
+					{ type: 'tool_call', id: 'm2', name: 'lms__show_moment', arguments: { moment: next.moment } },
+				],
+			})
+		)
+		emit(row({ type: 'tool_result', tool_call_id: 'm2', content: 'Shown to the learner.' }))
+		flow.running = false
+		emit({ type: 'run_ended' })
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(false)
+		vi.advanceTimersByTime(7000)
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(true)
+	})
+})
+
 describe('replying while the tutor answers', () => {
 	it('holds a reply typed mid-turn and sends it as soon as the turn ends', async () => {
 		voice.mode = 'type'
