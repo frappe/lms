@@ -11,6 +11,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import format_datetime
 
+from lms.lms.evaluations.meetings import cancel_google_event
+
 # Bounds how long a provider call can hold the worker if the API stops responding.
 # Generous because these are staff actions and an hourly job, not page renders.
 REQUEST_TIMEOUT_SECONDS = 30
@@ -56,8 +58,14 @@ class ConferencingService:
 			live_class.insert()
 		except Exception:
 			# The meeting already exists; without its class nothing points at it.
+			self.cancel_event(live_class)
 			self.delete_meeting(live_class)
 			raise
+
+	def cancel_event(self, live_class: Document) -> None:
+		event = live_class.name and frappe.db.get_value("LMS Live Class", live_class.name, "event")
+		if event:
+			cancel_google_event(frappe.get_doc("Event", event))
 
 	def get_calendar(self) -> str:
 		"""The Google Calendar the class's event goes on."""

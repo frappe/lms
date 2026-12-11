@@ -1,11 +1,20 @@
 """Inviting a batch's learners to its live classes."""
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Bracket
 from frappe.utils import cint, get_email_address, nowdate
+from pypika.terms import LiteralValue
 
+from lms.lms.access.course import render_condition
+from lms.lms.roles import Member
 from lms.lms.student_view import batch_learners
+
+# What LMS makes calendar Events for.
+EVENT_DOCTYPES = ("LMS Live Class", "LMS Certificate Request")
 
 
 def add_event_participants(event: Document, users: list[str]) -> None:
@@ -227,12 +236,7 @@ def add_learner_to_live_classes(batch: str) -> None:
 	background, after the enrollment commits: each class costs several Google
 	calls, too slow to make inside the enrollment request. A job finding no one
 	missing returns before calling Google, so a bulk import's later jobs are cheap."""
-	classes = frappe.get_all(
-		"LMS Live Class",
-		{"batch_name": batch, "event": ["is", "set"], "date": [">=", nowdate()]},
-		pluck="name",
-	)
-	for live_class in classes:
+	for live_class in get_upcoming_classes(batch):
 		frappe.enqueue(
 			send_learner_invites,
 			queue="short",
@@ -241,6 +245,70 @@ def add_learner_to_live_classes(batch: str) -> None:
 			live_class=live_class,
 			count_attempt=False,
 		)
+
+
+def get_upcoming_classes(batch: str) -> list[str]:
+	return frappe.get_all(
+		"LMS Live Class",
+		{"batch_name": batch, "event": ["is", "set"], "date": [">=", nowdate()]},
+		pluck="name",
+	)
+
+
+def remove_learner_from_live_classes(batch: str, member: str) -> None:
+	"""Take a learner removed from the batch off its upcoming classes, in the background."""
+	for live_class in get_upcoming_classes(batch):
+		frappe.enqueue(
+			withdraw_invite,
+			queue="short",
+			enqueue_after_commit=True,
+			now=frappe.flags.in_test,
+			live_class=live_class,
+			member=member,
+		)
+
+
+def withdraw_invite(live_class: str, member: str) -> None:
+	cls = frappe.db.get_value(
+		"LMS Live Class", live_class, ["event", "batch_name", "host", "owner"], as_dict=True, for_update=True
+	)
+	if not cls or not frappe.db.exists("Event", cls.event):
+		return
+	if member in (cls.host, cls.owner, *get_batch_instructors(cls.batch_name)):
+		return
+	if frappe.db.exists("LMS Batch Enrollment", {"batch": cls.batch_name, "member": member}):
+		return
+	event = frappe.get_doc("Event", cls.event)
+	guests = [guest for guest in event.event_participants if guest.reference_docname != member]
+	if len(guests) == len(event.event_participants):
+		return
+	event.set("event_participants", guests)
+	# nosemgrep: lms-unjustified-ignore-permissions - the class's own event; removing the learner was already authorised
+	event.save(ignore_permissions=True)
+
+
+def event_has_permission(doc: Document, ptype: str | None = None, user: str | None = None) -> bool:
+	"""An Event lists its guests' emails, so a learner reads no class's or evaluation's Event;
+	LMS shows them the class."""
+	user = user or frappe.session.user
+	if doc.owner == user or not Member(user).is_learner_only:
+		return True
+	return not any(frappe.db.exists(doctype, {"event": doc.name}) for doctype in EVENT_DOCTYPES)
+
+
+def get_event_query_conditions(user: str | None = None, **kwargs: Any) -> str:
+	"""List-read counterpart of :func:`event_has_permission`."""
+	user = user or frappe.session.user
+	if not Member(user).is_learner_only:
+		return ""
+	event = frappe.qb.DocType("Event")
+	condition = event.owner == LiteralValue(frappe.db.escape(user))
+	hidden = [frappe.qb.DocType(doctype) for doctype in EVENT_DOCTYPES]
+	listed = [
+		event.name.notin(frappe.qb.from_(row).select(row.event).where(row.event.isnotnull()))
+		for row in hidden
+	]
+	return render_condition(Bracket(condition | (listed[0] & listed[1])))
 
 
 def get_batch_instructors(batch: str) -> list[str]:

@@ -52,6 +52,11 @@ class LMSBatchEnrollment(Document):
 
 		add_learner_to_live_classes(self.batch)
 
+	def after_delete(self) -> None:
+		from lms.lms.live_classes.invites import remove_learner_from_live_classes
+
+		remove_learner_from_live_classes(self.batch, self.member)
+
 	def send_confirmation_email_or_log(self) -> None:
 		"""A failed email must not roll back the enrolment; the flag stays 0 for a resend.
 		Anything the attempt wrote or said is undone with it. Any exception, since

@@ -1,6 +1,7 @@
 # Copyright (c) 2023, Frappe and Contributors
 # See license.txt
 
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -13,6 +14,7 @@ from lms.lms.doctype.lms_batch.lms_batch import schedule_live_class
 from lms.lms.doctype.lms_live_class.lms_live_class import get_batch_live_classes, start_live_class
 from lms.lms.home.lists import get_my_live_classes
 from lms.lms.live_classes.reminders import send_live_class_reminder
+from lms.lms.schedule_utils import class_has_ended, now_in
 from lms.lms.services.conferencing import ZoomService
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -285,6 +287,54 @@ class TestLMSLiveClass(BaseTestUtils):
 
 		self.assertTrue(frappe.db.exists("LMS Batch Enrollment", enrollment.name))
 		self.assertEqual(frappe.local.message_log, [])
+
+	def test_a_learner_removed_from_the_batch_leaves_its_invites(self):
+		student = self._student()
+		enrollment = self._create_batch_enrollment(student, self.batch.name)
+		live_class = self._create_live_class()
+		live_class.reload()
+		self.assertIn(student, self._event_guests(live_class))
+
+		# The event lists every guest's email, so it is not the learner's to read.
+		event = frappe.get_doc("Event", live_class.event)
+		self.assertFalse(frappe.has_permission("Event", "read", event, user=student))
+		frappe.set_user(student)
+		self.assertNotIn(event.name, frappe.get_list("Event", pluck="name"))
+		frappe.set_user("Administrator")
+
+		frappe.delete_doc("LMS Batch Enrollment", enrollment.name)
+		self.assertNotIn(student, self._event_guests(live_class))
+
+	def test_a_class_is_not_scheduled_twice(self):
+		self._schedule("Google Meet", self.google_meet_settings.name, "Once")
+		with self.assertRaisesRegex(frappe.ValidationError, "already scheduled"):
+			self._schedule("Google Meet", self.google_meet_settings.name, "Once")
+
+	def test_a_class_with_attendance_is_deleted_while_google_is_down(self):
+		live_class = self._create_live_class()
+		live_class.reload()
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture setup
+		frappe.get_doc(
+			{
+				"doctype": "LMS Live Class Participant",
+				"live_class": live_class.name,
+				"member": self._student(),
+				"joined_at": nowdate(),
+				"left_at": nowdate(),
+				"duration": 1,
+			}
+		).insert(ignore_permissions=True)
+		google = "lms.lms.evaluations.meetings.delete_event_from_google_calendar"
+		with patch(google, side_effect=Exception("Google is down")):
+			frappe.delete_doc("LMS Live Class", live_class.name)
+		self.assertFalse(frappe.db.exists("Event", live_class.event))
+
+	def test_a_class_ends_in_its_own_timezone(self):
+		ends = now_in("Pacific/Honolulu") + timedelta(minutes=30)
+		live_class = frappe._dict(
+			date=ends.date(), time=ends.strftime("%H:%M:%S"), duration=0, timezone="Pacific/Honolulu"
+		)
+		self.assertFalse(class_has_ended(live_class))
 
 	def test_attendance_is_recorded_past_a_class_zoom_refuses(self):
 		"""E-6: the first class Zoom refused, one not held yet say, stopped the hourly job."""

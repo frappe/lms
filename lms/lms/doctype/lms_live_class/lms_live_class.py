@@ -15,7 +15,7 @@ from frappe.utils import (
 	format_time,
 	get_datetime,
 	get_system_timezone,
-	now_datetime,
+	getdate,
 	nowdate,
 )
 from pypika.terms import LiteralValue
@@ -27,10 +27,12 @@ from lms.lms.access.batch import (
 	can_run_live_classes,
 	can_use_conferencing_account,
 )
+from lms.lms.evaluations.meetings import delete_event
 from lms.lms.learner_access import get_readable_list
 from lms.lms.live_classes.invites import add_event_participants, get_batch_instructors, send_learner_invites
 from lms.lms.live_classes.reminders import try_reminding_class
 from lms.lms.roles import Member, get_user_by_email
+from lms.lms.schedule_utils import now_in
 from lms.lms.services.conferencing import ConferencingService, ZoomService
 
 
@@ -99,19 +101,22 @@ class LMSLiveClass(Document):
 
 		self._update_linked_event()
 
+	def on_trash(self) -> None:
+		frappe.db.delete("LMS Live Class Participant", {"live_class": self.name})
+
 	def after_delete(self) -> None:
 		# The event is private, so only its creator may delete it directly. Whoever may
 		# delete the live class may remove its event with it, as _update_linked_event
 		# already saves it on their behalf.
 		if self.event:
-			# nosemgrep: lms-unjustified-ignore-permissions - the private event's owner alone may delete it; deleting the class was already authorised
-			frappe.delete_doc("Event", self.event, force=True, ignore_permissions=True)
+			delete_event(self.event)
 
 	def send_same_day_reminders(self) -> None:
 		"""A class scheduled or moved to later today is announced now, not by the daily run."""
-		if str(self.date) != nowdate() or not self.time or self.reminder_sent:
+		now = now_in(self.timezone)
+		if getdate(self.date) != now.date() or not self.time or self.reminder_sent:
 			return
-		if get_datetime(f"{self.date} {self.time}") <= now_datetime():
+		if get_datetime(f"{self.date} {self.time}") <= now:
 			return
 		try_reminding_class(self)
 		if not self.reminder_sent:

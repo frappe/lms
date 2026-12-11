@@ -1,15 +1,14 @@
 """The lists on home: live classes, evaluations, and what the caller made."""
 
-from datetime import timedelta
-
 import frappe
-from frappe.utils import cint, get_datetime, getdate, now_datetime
+from frappe.utils import add_days, cint, getdate
 
 from lms.lms.access.batch import can_author_batch
 from lms.lms.batches.details import build_batch_details
 from lms.lms.course_details import build_course_details
 from lms.lms.list_filters import resolve_page_length
 from lms.lms.roles import Member
+from lms.lms.schedule_utils import class_has_ended
 from lms.lms.users.public import hide_user_emails
 
 
@@ -28,7 +27,8 @@ def get_my_live_classes() -> list[dict]:
 	live_class_details = frappe.get_all(
 		"LMS Live Class",
 		filters={
-			"date": [">=", getdate()],
+			# A class west of the site's timezone can run past the site's midnight.
+			"date": [">=", add_days(getdate(), -1)],
 			"batch_name": ["in", batches],
 		},
 		fields=[
@@ -38,6 +38,7 @@ def get_my_live_classes() -> list[dict]:
 			"time",
 			"date",
 			"duration",
+			"timezone",
 			"attendees",
 			"start_url",
 			"join_url",
@@ -47,18 +48,13 @@ def get_my_live_classes() -> list[dict]:
 		order_by="date, time",
 	)
 
-	upcoming = [live_class for live_class in live_class_details if not has_ended(live_class)][:2]
+	upcoming = [live_class for live_class in live_class_details if not class_has_ended(live_class)][:2]
 	for live_class in upcoming:
 		# The start link opens the class as its host; learners join with join_url.
 		if not can_author_batch(live_class.batch_name):
 			live_class.start_url = None
 
 	return hide_user_emails(upcoming, "owner")
-
-
-def has_ended(live_class: dict) -> bool:
-	start = get_datetime(f"{live_class.date} {live_class.time}")
-	return start + timedelta(minutes=cint(live_class.duration)) < now_datetime()
 
 
 @frappe.whitelist(methods=["GET"])

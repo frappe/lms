@@ -1,14 +1,14 @@
 """The batch a dashboard is about: its dates, courses, assessments and classes."""
 
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import date
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_system_timezone, get_time, getdate, now_datetime
+from frappe.utils import getdate, now_datetime
 from pypika.terms import Criterion, Field
 
 from lms.lms.access.batch import can_author_batch
+from lms.lms.schedule_utils import class_has_ended
 
 
 def _batch_dashboard_context(batch: str) -> frappe._dict:
@@ -69,7 +69,7 @@ def _batch_dashboard_context(batch: str) -> frappe._dict:
 		"evaluation_end_date": context.evaluation_end_date,
 	}
 	context.expected = _elapsed_share(start, end, today) * 100
-	context.held = [row.name for row in context.classes if _class_has_ended(row, context.timezone)]
+	context.held = [row.name for row in context.classes if class_has_ended(row, context.timezone)]
 	return context
 
 
@@ -88,23 +88,6 @@ def _elapsed_share(start: date, end: date, today: date) -> float:
 	"""How much of the batch has gone by, from 0 before it starts to 1 once it ends."""
 	days = (end - start).days + 1
 	return min(max((today - start).days / days, 0), 1)
-
-
-def _class_has_ended(live_class: frappe._dict, batch_timezone: str | None) -> bool:
-	"""A class is held once its scheduled end has passed, in the class's own time zone."""
-	if not live_class.date:
-		return False
-	starts = datetime.combine(getdate(live_class.date), get_time(live_class.time or "00:00:00"))
-	ends = starts + timedelta(minutes=cint(live_class.duration))
-	return ends <= _now_in(live_class.timezone or batch_timezone)
-
-
-def _now_in(timezone: str | None) -> datetime:
-	try:
-		zone = ZoneInfo(timezone or get_system_timezone())
-	except (ValueError, ZoneInfoNotFoundError):
-		zone = ZoneInfo(get_system_timezone())
-	return datetime.now(zone).replace(tzinfo=None)
 
 
 def _isin(field: Field, values: list) -> Criterion:

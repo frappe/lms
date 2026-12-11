@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, get_system_timezone, get_time, getdate, now_datetime
+from frappe.utils import cint, get_datetime, get_system_timezone, get_time, getdate, now_datetime
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_assignment.lms_assignment import LMSAssignment
@@ -123,6 +123,21 @@ def get_zone(timezone: str) -> ZoneInfo | None:
 		return ZoneInfo(timezone)
 	except (KeyError, ValueError):
 		return None
+
+
+def now_in(timezone: str | None) -> datetime:
+	"""The wall clock in `timezone`, or in the site's when that is not a zone name."""
+	zone = get_zone(timezone) or ZoneInfo(get_system_timezone())
+	return datetime.now(zone).replace(tzinfo=None)
+
+
+def class_has_ended(live_class: dict, batch_timezone: str | None = None) -> bool:
+	"""A class is held once its scheduled end has passed, in the class's own time zone."""
+	if not live_class.date:
+		return False
+	starts = datetime.combine(getdate(live_class.date), get_time(live_class.time or "00:00:00"))
+	ends = starts + timedelta(minutes=cint(live_class.duration))
+	return ends <= now_in(live_class.timezone or batch_timezone)
 
 
 def get_evaluation_display_timezone(course: str = None, batch: str = None) -> str:

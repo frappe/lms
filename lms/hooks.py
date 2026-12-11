@@ -83,8 +83,7 @@ permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Note": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Email Template": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Event": "lms.lms.live_classes.invites.get_event_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -117,6 +116,7 @@ permission_query_conditions = {
 
 has_permission = {
 	"*": "lms.lms.learner_access.has_permission",
+	"Event": "lms.lms.live_classes.invites.event_has_permission",
 	"Discussion Topic": "lms.lms.discussions.access.has_permission",
 	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
