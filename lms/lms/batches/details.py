@@ -55,10 +55,23 @@ def can_view_batch(batch: str) -> bool:
 	return can_author_batch(batch)
 
 
+def _visible_courses(batch: str, can_manage: bool) -> list[frappe._dict]:
+	"""The batch's courses the caller may see, in order, with who evaluates them and their progress."""
+	from lms.lms.access.course import can_access_course
+
+	courses = frappe.get_all("Batch Course", {"parent": batch}, ["course", "title"], order_by="idx")
+	grader = next(iter(get_active_graders(None, batch)), None)
+	visible = [row for row in courses if can_manage or can_access_course(row.course)]
+	for course in visible:
+		course.has_evaluator = bool(grader)
+		course.evaluator = get_public_user(grader)
+		course.progress = (get_membership(course.course) or {}).get("progress") or 0
+	return visible
+
+
 def build_batch_details(batch: str) -> dict:
 	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
 	from lms.lms.access.batch import can_author_batch, can_instruct_batch, can_run_live_classes
-	from lms.lms.access.course import can_access_course
 	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
 
 	if not can_view_batch(batch):
@@ -128,16 +141,7 @@ def build_batch_details(batch: str) -> dict:
 		batch_details.accept_enrollments = True
 	set_late_enrollment(batch_details)
 
-	batch_details.courses = frappe.get_all(
-		"Batch Course", filters={"parent": batch}, fields=["course", "title"], order_by="idx"
-	)
-	if not can_manage:
-		batch_details.courses = [row for row in batch_details.courses if can_access_course(row.course)]
-	graders = get_active_graders(None, batch)
-	for course in batch_details.courses:
-		course.has_evaluator = bool(graders)
-		course.evaluator = get_public_user(next(iter(graders), None))
-		course.progress = (get_membership(course.course) or {}).get("progress") or 0
+	batch_details.courses = _visible_courses(batch, can_manage)
 	batch_details.assessments = []
 	if can_manage or is_student_enrolled:
 		batch_details.assessments = frappe.get_all(

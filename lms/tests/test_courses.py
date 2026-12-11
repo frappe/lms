@@ -263,7 +263,7 @@ class TestDeleteCourse(CourseTestCase):
 			}
 		)
 		request.db_insert()
-		cancel = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.cancel_google_event"
+		cancel = "lms.lms.evaluations.meetings.cancel_google_event"
 		with patch(cancel) as cancel_google_event:
 			with patch("frappe.model.delete_doc.check_if_doc_is_linked", side_effect=frappe.LinkExistsError):
 				with self.assertRaises(frappe.LinkExistsError):
