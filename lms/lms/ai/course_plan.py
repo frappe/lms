@@ -182,10 +182,10 @@ def material_for(course) -> str:
 
 def name_after_title(course_name: str) -> str:
 	"""A course made without a title is named after the placeholder, untitled-course-3, and its
-	address keeps saying so. When its plan lands, before it is published, it takes a name from its
-	title: the plan's, or one the author typed meanwhile. Only then, since a page drafting the plan
-	holds the old name until the plan is in. The old name points at the new one for a day, for a
-	page open on it. A title with no Latin letters makes no name, and the course keeps its own."""
+	address keeps saying so. It takes a name from its title as it is first published: no learner
+	has it before then, and the author is on the page that publishes it, so nothing open is left
+	holding the old name while they work. The old name points at the new one for a day, for a tab
+	still open on it. A title with no Latin letters makes no name, and the course keeps its own."""
 	from frappe.model.rename_doc import rename_doc
 
 	from lms.lms.utils import generate_slug
@@ -216,9 +216,8 @@ def _renamed_key(course_name: str) -> str:
 
 
 def apply_plan(course_name: str, plan: dict) -> str:
-	"""Write the plan into the course, replacing an earlier draft, and return the course's name,
-	which its title gives it once a course made untitled has one. A course that learners have
-	started keeps its lessons: rebuilding would take away what they did."""
+	"""Write the plan into the course, replacing an earlier draft, and return the course's name. A
+	course that learners have started keeps its lessons: rebuilding would take away what they did."""
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
 	refuse_if_started(course.name)
@@ -244,10 +243,8 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
 
-	# Last, once the lessons are in: a page open on the old name hears this, asks, and moves.
-	name = name_after_title(course.name)
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
-	return name
+	return course.name
 
 
 def has_started(course: str) -> bool:
@@ -281,7 +278,7 @@ def clear_outline(course: str) -> None:
 		# nosemgrep: lms-unjustified-ignore-permissions - replacing the AI's own draft for the admin who asked
 		frappe.delete_doc("Course Chapter", chapter, ignore_permissions=True, force=True)
 	for quiz in quizzes:
-		_delete_quiz(quiz)
+		delete_quiz(quiz)
 
 
 def drafted_quizzes(course: str) -> list[str]:
@@ -297,7 +294,7 @@ def drafted_quizzes(course: str) -> list[str]:
 	return [q for q in names if not frappe.db.exists("LMS Quiz Submission", {"quiz": q})]
 
 
-def _delete_quiz(quiz: str) -> None:
+def delete_quiz(quiz: str) -> None:
 	questions = frappe.get_all("LMS Quiz Question", filters={"parent": quiz}, pluck="question")
 	# nosemgrep: lms-unjustified-ignore-permissions - the quiz was drafted for this course and nobody took it
 	frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)

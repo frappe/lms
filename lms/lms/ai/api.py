@@ -451,16 +451,12 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 	return get_ai_course(doc.name)
 
 
-@frappe.whitelist()
-def current_course_name(course: str) -> str:
-	"""The course's name now, for a page open on it while its plan is drafted."""
-	return _require_builder(course)
-
-
 @frappe.whitelist(methods=["POST"])
-def publish_ai_course(course: str) -> None:
-	course = _require_builder(course)
+def publish_ai_course(course: str) -> str:
+	"""Publish the course and return its name: a course made untitled takes one from its title."""
+	course = course_plan.name_after_title(_require_builder(course))
 	course_learning.publish(course)
+	return course
 
 
 @frappe.whitelist()

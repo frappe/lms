@@ -67,10 +67,14 @@ def knowledge_base(goal: str):
 
 
 def _new_knowledge_base_name(goal: str) -> str:
-	"""Course <name>, unless a course renamed after its title still has the one of that name: a new
-	untitled course reuses the freed name, and would read into the other course's material."""
+	"""Course <name>, unless a knowledge base of that name is already there. A course that was
+	renamed or deleted leaves its own behind, and a new course given the freed name, such as
+	untitled-course-3, read into it: it showed that course's files, and removing them took them
+	from the other course too."""
+	from frappe.flow.knowledge.knowledge import KB_DOCTYPE
+
 	name = f"Course {goal}"
-	if frappe.db.exists("LMS Course", {"knowledge_base": name, "name": ("!=", goal)}):
+	if frappe.db.exists(KB_DOCTYPE, name):
 		name = f"{name} {frappe.generate_hash(length=6)}"
 	return name
 

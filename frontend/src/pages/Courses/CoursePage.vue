@@ -243,15 +243,7 @@
 </template>
 <script setup lang="ts">
 import { useExamples } from '@/composables/useExamples'
-import {
-	computed,
-	inject,
-	markRaw,
-	onBeforeUnmount,
-	provide,
-	ref,
-	watch,
-} from 'vue'
+import { computed, inject, markRaw, provide, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
@@ -265,7 +257,7 @@ import {
 	usePageMeta,
 } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
-import { UNTITLED_COURSE, openRenamedCourse } from '@/utils/courseRename'
+import { openRenamedCourse } from '@/utils/courseRename'
 import { useScreenSize } from '@/utils/composables'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import {
@@ -407,25 +399,6 @@ const builtWithAI = computed<boolean>(() =>
 	Boolean(course.data?.built_with_ai && isAdmin.value)
 )
 
-// An untitled course is renamed after its title when its plan lands. Whichever tab is open, the
-// page then opens afresh at the new address, so no save goes to the old name.
-let renameTimer: ReturnType<typeof setTimeout> | null = null
-const watchForRename = () => {
-	if (renameTimer) clearTimeout(renameTimer)
-	renameTimer = null
-	if (!builtWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
-	renameTimer = setTimeout(async () => {
-		const name = await call('lms.lms.ai.api.current_course_name', {
-			course: props.courseName,
-		}).catch(() => null)
-		if (name && name !== props.courseName)
-			return openRenamedCourse(props.courseName, name)
-		watchForRename()
-	}, 5000)
-}
-watch(builtWithAI, watchForRename, { immediate: true })
-onBeforeUnmount(() => renameTimer && clearTimeout(renameTimer))
-
 const aiTabs = (): DetailTab[] => [
 	{
 		key: 'plan',
@@ -453,9 +426,14 @@ const publishing = ref(false)
 async function publishAI(): Promise<void> {
 	publishing.value = true
 	try {
-		await call('lms.lms.ai.api.publish_ai_course', {
+		// A course made untitled takes its title's name as it is published: edits still open in
+		// Settings are saved first, so none is left on the old name.
+		if (form.isDirty.value && !(await form.submit())) return
+		const name = await call('lms.lms.ai.api.publish_ai_course', {
 			course: props.courseName,
 		})
+		if (name && name !== props.courseName)
+			return openRenamedCourse(props.courseName, name)
 		toast.success(__('Published'))
 		// The settings form's copy shows it published too.
 		takeFromServer(form.resource, { published: 1 })

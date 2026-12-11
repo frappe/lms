@@ -219,6 +219,22 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertTrue(state.draft_error)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
 
+	# Guards deleting a course AI built: its drafted check linked back to it, and the delete was refused.
+	def test_deleting_the_course_takes_its_drafted_check(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		self.assertTrue(quiz)
+		frappe.delete_doc("LMS Course", self.course)
+		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
+
+	def test_a_drafted_check_somebody_took_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(course_plan, "drafted_quizzes", return_value=[]):
+			frappe.delete_doc("LMS Course", self.course)
+		self.assertTrue(frappe.db.exists("LMS Quiz", quiz))
+		self.assertFalse(frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course"))
+
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
 		self.assertEqual(course_plan.drafting_state(self.course).status, "Drafting")
