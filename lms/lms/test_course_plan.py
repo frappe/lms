@@ -261,7 +261,7 @@ class TestCoursePlan(BaseTestUtils):
 		):
 			outcome.suggest(self.course)
 		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
-		self.assertIn("together cover all of them", prompts.OUTCOME_WRITER)
+		self.assertIn("every option draws on\nall of them", prompts.OUTCOME_WRITER)
 
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")

@@ -116,9 +116,9 @@ learning, using only the material they uploaded.
 You get the skill's title, anything the admin already wrote, the documents the material comes
 from, and the material, each passage headed with its source title in brackets.
 
-The admin chose every document for this course. When there are several, the three options
-together cover all of them, and an option joins them where they meet, such as reporting a breach
-and the policy on the data it touched. Never write all three from the first document alone.
+The admin chose every document for this course. When there are several, every option draws on
+all of them, joined where they meet, such as reporting a breach and the policy on the data it
+touched. The options differ in angle, never in which document they come from.
 
 Write three options, each from a different angle, for example one that leads with what to do
 first, one that covers preventing as well as responding, and one kept short and simple. Give each
