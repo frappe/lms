@@ -122,8 +122,19 @@ const uploadLabel = computed(() => {
 })
 const onFiles = async (event: Event) => {
 	const input = event.target as HTMLInputElement
-	const files = [...(input.files || [])]
+	const picked = [...(input.files || [])]
 	input.value = ''
+	// A file of another type is named and left out before anything uploads; the rest still go.
+	const fits = (file: File) =>
+		MATERIAL_TYPES.some((type) => file.name.toLowerCase().endsWith(type))
+	const skipped = picked.filter((file) => !fits(file))
+	if (skipped.length)
+		toast.error(
+			__("Can't read {0}. Add a PDF, Word, text or Markdown file.").format(
+				skipped.map((file) => file.name).join(', ')
+			)
+		)
+	const files = picked.filter(fits)
 	if (!files.length) return
 	uploading.value = true
 	progress.value = { done: 0, total: files.length, percent: 0 }

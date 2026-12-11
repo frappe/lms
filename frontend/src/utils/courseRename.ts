@@ -14,6 +14,9 @@ export const UNTITLED_COURSE = /^untitled-course(-\d+)?$/
 export const BEFORE_COURSE_MOVE = 'lms:before-course-move'
 export type BeforeCourseMove = CustomEvent<{ wait: (save: Promise<unknown>) => void }>
 
+/** Sent when the plan starts drafting or material starts being read: a rename may follow. */
+export const COURSE_BUSY = 'lms:course-busy'
+
 /** Open the same page, with the same tab and query, for the course under its new name. */
 export function openRenamedCourse(old: string, name: string): void {
 	const { pathname, search, hash } = window.location

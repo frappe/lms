@@ -37,7 +37,7 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		self.assertTrue(new.startswith("handle-customer-data-safely"))
 		self.assertFalse(frappe.db.exists("LMS Course", old))
 		self.assertEqual(frappe.db.count("Course Chapter", {"course": new}), 1)
-		self.assertEqual(api.current_course_name(old), new)
+		self.assertEqual(api.current_course_name(old), {"name": new, "busy": False})
 		# A tab still open on the old name finds the course, and every course method follows it.
 		self.assertEqual(api.get_ai_course(old)["name"], new)
 		saved = api.save_ai_course(old, {"short_introduction": "Saved through the old name."})
@@ -68,6 +68,32 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		frappe.clear_cache()
 		self.assertEqual(frappe.cache.get_value("lms:roleplay-points:test"), [1, 2])
 		frappe.cache.delete_value("lms:roleplay-points:test")
+
+	def test_meta_tags_move_with_the_course(self):
+		old = self._untitled()
+		frappe.get_doc(
+			{
+				"doctype": "Website Route Meta",
+				"name": f"courses/{old}",
+				"meta_tags": [{"key": "description", "value": "How to handle customer data."}],
+			}
+		).insert(ignore_permissions=True)
+		new = course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		self.assertFalse(frappe.db.exists("Website Route Meta", f"courses/{old}"))
+		self.assertEqual(
+			frappe.db.get_value("Website Meta Tag", {"parent": f"courses/{new}"}, "value"),
+			"How to handle customer data.",
+		)
+
+	def test_a_linked_course_read_after_the_plan_renames_the_course_when_done(self):
+		from lms.lms.ai import material
+
+		old = self._untitled()
+		with patch("lms.lms.ai.material.is_reading", return_value=True):
+			course_plan.apply_plan(old, _plan("Handle customer data safely"))
+			self.assertTrue(api.current_course_name(old)["busy"])
+		material.name_once_read(old)
+		self.assertTrue(course_plan.current_name(old).startswith("handle-customer-data-safely"))
 
 	def test_a_title_with_no_latin_letters_keeps_the_name(self):
 		old = self._untitled()

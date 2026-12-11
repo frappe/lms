@@ -459,9 +459,11 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 
 
 @frappe.whitelist()
-def current_course_name(course: str) -> str:
-	"""The course's name now, for a page open on it while its plan is drafted."""
-	return _require_builder(course)
+def current_course_name(course: str) -> dict:
+	"""The course's name now, and whether it may yet change: only while its plan drafts or material
+	is read, so a page open on it asks no longer than that."""
+	course = _require_builder(course)
+	return {"name": course, "busy": course_plan.is_busy(course)}
 
 
 @frappe.whitelist(methods=["POST"])

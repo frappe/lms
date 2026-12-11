@@ -351,7 +351,11 @@ import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
-import { BEFORE_COURSE_MOVE, type BeforeCourseMove } from '@/utils/courseRename'
+import {
+	BEFORE_COURSE_MOVE,
+	COURSE_BUSY,
+	type BeforeCourseMove,
+} from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -645,6 +649,11 @@ watch(reading, (now, was) => {
 	if (now) watchReading()
 	else if (was) suggestGoals()
 })
+// Drafting or reading can end in a rename: the course page asks for the name while they run.
+watch(
+	() => drafting.value || reading.value,
+	(busy) => busy && window.dispatchEvent(new Event(COURSE_BUSY))
+)
 
 const onMaterialChanged = (sources: Record<string, any>[]) => {
 	ai.value!.sources = sources
@@ -661,6 +670,13 @@ const onBeforeMove = (event: Event) => {
 		wait(saveAbout())
 	}
 	if (focused.value) wait(saveHeading(focused.value))
+	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
+		wait(
+			call('lms.lms.ai.api.save_ai_course', {
+				course: ai.value.name,
+				values: { ai_goal: goal.value },
+			})
+		)
 }
 
 // A check's new questions arrive after its dialog may have closed: the plan loads them then.

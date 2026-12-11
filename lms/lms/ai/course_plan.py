@@ -206,6 +206,7 @@ def name_after_title(course_name: str) -> str:
 		return course_name
 	# nosemgrep: lms-unjustified-ignore-permissions - the callers have checked that the user builds this course; the plan also lands from the Flow worker, which has no admin session
 	rename_doc("LMS Course", course_name, new_name, ignore_permissions=True)
+	_move_meta_tags(course_name, new_name)
 	frappe.cache.set_value(_renamed_key(course_name), new_name, expires_in_sec=RENAMED_FOR_SECONDS)
 	return new_name
 
@@ -214,6 +215,24 @@ def name_once_read(course_name: str) -> None:
 	"""Material read in after the plan landed: the course takes its title's name now."""
 	if frappe.db.exists("Course Lesson", {"course": course_name}):
 		name_after_title(course_name)
+
+
+def _move_meta_tags(old: str, new: str) -> None:
+	"""Settings' meta tags live under the course's route, which a rename does not move: left there,
+	they vanished from the course and showed on the next course given the old name."""
+	from frappe.model.rename_doc import rename_doc
+
+	if frappe.db.exists("Website Route Meta", f"courses/{old}"):
+		# nosemgrep: lms-unjustified-ignore-permissions - the course's own meta, moved with the course the caller builds
+		rename_doc("Website Route Meta", f"courses/{old}", f"courses/{new}", ignore_permissions=True)
+	frappe.db.set_value("Website Meta Tag", {"parent": f"courses/{old}"}, "parent", f"courses/{new}")
+
+
+def is_busy(course_name: str) -> bool:
+	"""Whether the plan is drafting or material is being read: the only times a rename can come."""
+	return frappe.db.get_value("LMS Course", course_name, "ai_status") == "Drafting" or material.is_reading(
+		course_name
+	)
 
 
 def current_name(course_name: str) -> str:

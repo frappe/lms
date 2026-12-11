@@ -2,7 +2,7 @@
  * Several files can be picked at once to teach a course from: each uploads as a private file, and
  * all of them are read in one call, one after another.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const server = vi.hoisted(() => ({ calls: [] as [string, any][], uploads: [] as [string, any][] }))
@@ -24,7 +24,14 @@ vi.mock('frappe-ui', () => ({
 	},
 }))
 
+import { toast } from 'frappe-ui'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
+
+beforeEach(() => {
+	server.calls = []
+	server.uploads = []
+	vi.mocked(toast.error).mockClear()
+})
 
 describe('adding several files at once', () => {
 	it('uploads each as private and reads them all in one call', async () => {
@@ -62,5 +69,24 @@ describe('adding several files at once', () => {
 			],
 		])
 		expect(wrapper.emitted('changed')).toHaveLength(1)
+	})
+
+	it('leaves out a file of another type, names it, and still reads the rest', async () => {
+		const wrapper = mount(AddMaterialMenu, {
+			props: { ensureCourse: async () => 'data-handling' },
+			global: {
+				mocks: { __: (globalThis as any).__ },
+				stubs: { AddLinkDialog: true, AddCourseDialog: true, FindMaterialDialog: true },
+			},
+		})
+		const input = wrapper.get('[data-testid="material-files"]')
+		const files = [new File(['a'], 'Policy.pdf'), new File(['b'], 'Budget.xlsx')]
+		Object.defineProperty(input.element, 'files', { value: files, configurable: true })
+		await input.trigger('change')
+		await flushPromises()
+
+		expect(server.uploads.map(([name]) => name)).toEqual(['Policy.pdf'])
+		expect(server.calls[0][1].file_urls).toEqual(['/private/files/Policy.pdf'])
+		expect(vi.mocked(toast.error).mock.calls[0][0]).toContain('Budget.xlsx')
 	})
 })

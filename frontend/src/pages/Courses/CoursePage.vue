@@ -265,7 +265,11 @@ import {
 	usePageMeta,
 } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
-import { UNTITLED_COURSE, moveToRenamedCourse } from '@/utils/courseRename'
+import {
+	COURSE_BUSY,
+	UNTITLED_COURSE,
+	moveToRenamedCourse,
+} from '@/utils/courseRename'
 import { useScreenSize } from '@/utils/composables'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import {
@@ -509,23 +513,29 @@ const isAdmin = computed<boolean>(() => {
 const form = useCourseForm(props.courseName, course, () => isAdmin.value)
 
 // An untitled course is renamed after its title when its plan lands. Whichever tab is open, the
-// page then moves to the new address, with settings still being edited saved there first.
+// page then moves to the new address, with settings still being edited carried there. It asks
+// only while the plan drafts or material is read, the only times a rename comes; the Plan tab
+// says when it starts one.
 let renameTimer: ReturnType<typeof setTimeout> | null = null
 const watchForRename = () => {
 	if (renameTimer) clearTimeout(renameTimer)
 	renameTimer = null
 	if (!builtWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
 	renameTimer = setTimeout(async () => {
-		const name = await call('lms.lms.ai.api.current_course_name', {
+		const now = await call('lms.lms.ai.api.current_course_name', {
 			course: props.courseName,
 		}).catch(() => null)
-		if (name && name !== props.courseName)
-			return moveToRenamedCourse(props.courseName, name, form)
-		watchForRename()
+		if (now?.name && now.name !== props.courseName)
+			return moveToRenamedCourse(props.courseName, now.name, form)
+		if (!now || now.busy) watchForRename()
 	}, 5000)
 }
 watch(builtWithAI, watchForRename, { immediate: true })
-onBeforeUnmount(() => renameTimer && clearTimeout(renameTimer))
+window.addEventListener(COURSE_BUSY, watchForRename)
+onBeforeUnmount(() => {
+	if (renameTimer) clearTimeout(renameTimer)
+	window.removeEventListener(COURSE_BUSY, watchForRename)
+})
 const { isExampleCourse } = useExamples(() => isAdmin.value)
 useUnsavedChangesGuard({ ...unsavedChangesOf(form), param: 'courseName' })
 const actions = useCourseActions(course)
