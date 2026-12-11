@@ -4,6 +4,7 @@ import json
 import re
 import time
 from datetime import date, datetime
+from html import escape, unescape
 from urllib.parse import quote, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -417,7 +418,7 @@ def rewrite_private_media_links(html: str, endpoint: str) -> str:
 		return html
 	return re.sub(
 		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
-		lambda match: f'{match.group(1)}{endpoint}{quote(match.group(2))}"',
+		lambda match: f'{match.group(1)}{endpoint}{quote(unescape(match.group(2)))}"',
 		html,
 	)
 
@@ -428,7 +429,7 @@ def restore_private_media_links(html: str, endpoint: str) -> str:
 		return html
 	return re.sub(
 		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
-		lambda match: f'{match.group(1)}{unquote(match.group(2))}"',
+		lambda match: f'{match.group(1)}{escape(unquote(match.group(2)))}"',
 		html,
 	)
 
@@ -3306,33 +3307,36 @@ def serve_discussion_resource(file_url: str):
 		order_by="creation asc, name asc",
 	)
 	# The filter matches case-insensitively; the bytes on disk belong to one exact path.
-	upload = next((row for row in uploads if row.file_url == file_url), None)
-	if not upload:
+	uploads = [row for row in uploads if row.file_url == file_url]
+	if not uploads:
 		deny_discussion_resource(file_url, "no matching private file")
 		raise frappe.PermissionError
 
-	topics = get_topics_citing_upload(file_url, upload.owner)
+	# Frappe stores identical files once, so people who upload the same image share its URL.
+	topics = get_topics_citing_upload(file_url, {upload.owner for upload in uploads})
 	if not any(can_access_topic(topic.reference_doctype, topic.reference_docname) for topic in topics):
 		deny_discussion_resource(file_url, "no readable discussion cites the file")
 		raise frappe.PermissionError
 
 	relative_path = file_url.removeprefix("/private")
-	return _serve_private_file(relative_path, _download_name(upload.file_name, relative_path))
+	return _serve_private_file(relative_path, _download_name(uploads[0].file_name, relative_path))
 
 
-def get_topics_citing_upload(file_url: str, uploader: str) -> list[dict]:
+def get_topics_citing_upload(file_url: str, uploaders: set[str]) -> list[dict]:
 	Reply = frappe.qb.DocType("Discussion Reply")
 	Topic = frappe.qb.DocType("Discussion Topic")
+	# Replies are stored as HTML, where an & in the URL is &amp;.
+	cited_url = escape(file_url, quote=False)
 	replies = (
 		frappe.qb.from_(Reply)
 		.join(Topic)
 		.on(Topic.name == Reply.topic)
 		.select(Reply.reply, Topic.reference_doctype, Topic.reference_docname)
-		.where((Reply.owner == uploader) & (Locate(file_url, Reply.reply) > 0))
+		.where(Reply.owner.isin(list(uploaders)) & (Locate(cited_url, Reply.reply) > 0))
 		.run(as_dict=True)
 	)
 	# LOCATE ignores case on MariaDB, and Diagram.png and diagram.png are different files.
-	return [reply for reply in replies if file_url in reply.reply]
+	return [reply for reply in replies if cited_url in reply.reply]
 
 
 def deny_discussion_resource(file_url: str, reason: str):
@@ -4432,6 +4436,14 @@ def validate_discussion_reply(doc: Document, method: str):
 
 	else:
 		frappe.throw(_("Replies can only be posted under a lesson or a batch."), frappe.PermissionError)
+
+
+def validate_discussion_topic(doc: Document, method: str):
+	# Readers are chosen by the lesson or batch, so a move shows other people's replies to new ones.
+	if not doc.is_new() and (
+		doc.has_value_changed("reference_doctype") or doc.has_value_changed("reference_docname")
+	):
+		frappe.throw(_("A discussion cannot be moved to another lesson or batch."), frappe.PermissionError)
 
 
 def validate_course_access(lesson: str):
