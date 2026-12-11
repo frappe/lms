@@ -13,6 +13,7 @@ from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import (
 	add_to_date,
+	cint,
 	format_date,
 	format_time,
 	get_datetime,
@@ -25,7 +26,8 @@ from frappe.utils import (
 )
 
 from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
-from lms.lms.locking import locked_count
+from lms.lms.doctype.lms_certificate.lms_certificate import batch_offers_course
+from lms.lms.locking import locked_count, locked_get_all
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	convert_from_system_timezone,
@@ -39,6 +41,7 @@ class LMSCertificateRequest(Document):
 	def validate(self):
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
+		self.lock_member_bookings()
 		self.guard_server_fields()
 		self.set_evaluator()
 		self.validate_unavailability()
@@ -65,6 +68,7 @@ class LMSCertificateRequest(Document):
 		if not membership:
 			frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
 		if self.batch_name:
+			self.enforce_batch_membership()
 			return
 		course = frappe.db.get_value(
 			"LMS Course", self.course, ["evaluation", "paid_certificate"], as_dict=True
@@ -74,7 +78,53 @@ class LMSCertificateRequest(Document):
 		if course.paid_certificate and not membership.purchased_certificate:
 			frappe.throw(_("Buy the certificate before you book its evaluation."), frappe.PermissionError)
 
+	def enforce_batch_membership(self):
+		"""The batch's own rules apply to the booking, so it must be the learner's batch."""
+		enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member})
+		if not enrolled or not batch_offers_course(self.batch_name, self.course):
+			frappe.throw(_("You are not enrolled in this course through this batch."), frappe.PermissionError)
+		if not frappe.db.get_value("LMS Batch", self.batch_name, "evaluation"):
+			frappe.throw(_("This batch has no evaluation."), frappe.PermissionError)
+
+	def get_evaluation_limit(self) -> int:
+		"""Evaluations a learner may book for this course, set where they book it; 0 is no
+		limit. Staff book past it to give a learner another try."""
+		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+			return 0
+		doctype, name = ("LMS Batch", self.batch_name) if self.batch_name else ("LMS Course", self.course)
+		return cint(frappe.db.get_value(doctype, name, "max_evaluations"))
+
+	def lock_member_bookings(self):
+		"""One member's bookings for a course queue on their enrollment, so the count after
+		an insert sees every booking that got in before it."""
+		if self.is_new() and self.get_evaluation_limit():
+			filters = {"course": self.course, "member": self.member}
+			frappe.db.get_value("LMS Enrollment", filters, "name", for_update=True)
+
+	def validate_evaluation_limit(self):
+		limit = self.get_evaluation_limit()
+		if not limit:
+			return
+		# Filtered on member alone, so the locking read keeps to that learner's rows.
+		bookings = locked_get_all(
+			"LMS Certificate Request", {"member": self.member}, ["course", "batch_name", "status"]
+		)
+		booked = [
+			row
+			for row in bookings
+			if row.course == self.course
+			and (row.batch_name or None) == (self.batch_name or None)
+			and row.status != "Cancelled"
+		]
+		if len(booked) > limit:
+			frappe.throw(
+				_("You cannot book another evaluation for this course. Evaluations allowed: {0}.").format(
+					limit
+				)
+			)
+
 	def after_insert(self):
+		self.validate_evaluation_limit()
 		self.validate_slot_against_committed_rows()
 		self.send_notification()
 

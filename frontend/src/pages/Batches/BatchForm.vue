@@ -112,6 +112,17 @@
 					/>
 				</template>
 			</SettingRow>
+			<SettingField
+				v-if="doc.evaluation"
+				:modelValue="doc.max_evaluations || ''"
+				type="number"
+				:label="__('Maximum evaluations')"
+				:summary="__('How many each learner can book per course.')"
+				:placeholder="__('No limit')"
+				@update:modelValue="
+					(value) => (doc!.max_evaluations = Number(value) || 0)
+				"
+			/>
 		</SettingsGroup>
 
 		<PeopleGroup

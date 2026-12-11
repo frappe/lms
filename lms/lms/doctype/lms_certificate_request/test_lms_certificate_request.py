@@ -220,3 +220,71 @@ class TestEvaluationCalendarEvents(BaseTestUtils):
 
 		self.assertFalse(frappe.db.get_value(request.doctype, request.name, "event"))
 		self.assertIn(request.name, get_unscheduled_evaluations())
+
+
+class TestEvaluationLimit(BaseTestUtils):
+	"""A course, or the batch it is booked through, caps how many evaluations a learner books."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator"])
+		cls.student, cls.other_student = (
+			cls._create_user(f"limit-{n}-{hash}@example.com", "Lim", "It", ["LMS Student"]).name for n in "ab"
+		)
+		cls.evaluator = cls._create_user(
+			f"limit-eval-{hash}@example.com", "Eval", "Uator", ["Batch Evaluator"]
+		).name
+		cls._create_evaluator(cls.evaluator)
+		cls.course = cls._create_course(title=f"Limit {hash}").name
+		frappe.db.set_value(
+			"LMS Course",
+			cls.course,
+			{"evaluator": cls.evaluator, "enable_certification": 1, "evaluation": 1, "max_evaluations": 1},
+		)
+		cls.batch = cls._create_batch(cls.course, title=f"Limit Batch {hash}", evaluator=cls.evaluator).name
+		frappe.db.set_value("LMS Batch", cls.batch, {"evaluation": 1, "max_evaluations": 2})
+		for student in (cls.student, cls.other_student):
+			cls._create_enrollment(student, cls.course)
+		cls._create_batch_enrollment(cls.student, cls.batch)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		super().tearDown()
+
+	def _book(self, start_time, user=None, status="Completed", **fields):
+		frappe.set_user(user or self.student)
+		doc = frappe.new_doc("LMS Certificate Request")
+		doc.update(
+			{
+				"course": self.course,
+				"member": self.student,
+				# Before the evaluator's unavailable window (today + 5..12).
+				"date": add_days(getdate(), 2),
+				"start_time": f"{start_time}:00:00",
+				"end_time": f"{start_time}:30:00",
+				**fields,
+			}
+		)
+		doc.insert()
+		# An open evaluation blocks the next one on its own; the limit is about closed ones.
+		doc.db_set("status", status)
+		return doc
+
+	def test_a_learner_cannot_book_past_the_limit(self):
+		self._book(10)
+		with self.assertRaisesRegex(frappe.ValidationError, "Evaluations allowed: 1"):
+			self._book(11)
+		self._book(12, user=self.other_student, member=self.other_student)
+
+	def test_a_cancelled_evaluation_does_not_count(self):
+		self._book(10, status="Cancelled")
+		self._book(11)
+
+	def test_a_batch_has_its_own_limit(self):
+		self._book(10)
+		self._book(11, batch_name=self.batch)
+		self._book(12, batch_name=self.batch)
+		with self.assertRaisesRegex(frappe.ValidationError, "Evaluations allowed: 2"):
+			self._book(13, batch_name=self.batch)
