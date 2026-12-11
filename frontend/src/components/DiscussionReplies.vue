@@ -182,7 +182,7 @@ const onReplyChange = (data) => {
 useRealtimeEvent('lms_discussion_reply', onReplyChange)
 const leaveTopicRoom = subscribeToDoc(
 	socket,
-	'Discussion Topic',
+	'LMS Discussion',
 	props.topic.name
 )
 onUnmounted(leaveTopicRoom)

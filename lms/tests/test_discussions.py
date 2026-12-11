@@ -144,16 +144,27 @@ class TestDiscussionParticipants(BaseTestUtils):
 		calls = [call for call in publish.call_args_list if call.args[0] == discussion.REPLY_EVENT]
 		self.assertEqual(
 			[(call.args, call.kwargs.get("doctype"), call.kwargs.get("docname")) for call in calls],
-			[((discussion.REPLY_EVENT, {"topic": topic}), "Discussion Topic", topic)],
+			[((discussion.REPLY_EVENT, {"topic": topic}), discussion.DISCUSSION_ROOM, topic)],
 		)
 		self.assertFalse(
 			[call for call in publish.call_args_list if call.kwargs.get("room") == get_website_room()]
 		)
 
-		self.assertTrue(self.as_user(self.learner, discussion.can_join_room, "Discussion Topic", topic))
-		for user in (self.outsider, "Guest"):
+		room = discussion.DISCUSSION_ROOM
+		self.assertTrue(self.as_user(self.learner, discussion.can_join_room, room, topic))
+		# Frappe sends the topic's own room each staff Comment on it.
+		for user, doctype in ((self.outsider, room), ("Guest", room), (self.learner, "Discussion Topic")):
 			with self.assertRaises(frappe.PermissionError):
-				self.as_user(user, discussion.can_join_room, "Discussion Topic", topic)
+				self.as_user(user, discussion.can_join_room, doctype, topic)
+
+	def test_only_those_who_run_the_course_list_its_learners_to_mention(self):
+		self._create_enrollment(self.other_creator, self.course)
+		people = self.as_user(
+			self.other_creator, discussion.get_mentionable_people, "Course Lesson", self.lesson
+		)
+		self.assertEqual(people, {})
+		people = self.as_user(self.teacher, discussion.get_mentionable_people, "Course Lesson", self.lesson)
+		self.assertIn("Dp Learn", [person.full_name for person in people.values()])
 
 	def test_a_learner_reads_notifications_only_through_lms(self):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test

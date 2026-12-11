@@ -15,6 +15,8 @@ from frappe.website.doctype.discussion_reply.discussion_reply import DiscussionR
 from frappe.website.doctype.discussion_topic.discussion_topic import DiscussionTopic
 from pypika import functions as fn
 
+from lms.lms.access.batch import can_author_batch
+from lms.lms.access.course import can_author_course
 from lms.lms.discussions.access import (
 	can_participate,
 	check_can_participate,
@@ -26,8 +28,10 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.roles import STAFF_ROLES, Member
 
-# Sent to the topic's doc room with the topic name only; clients refetch through get_replies.
+# Sent to the topic's DISCUSSION_ROOM with the topic name only; clients refetch through get_replies.
 REPLY_EVENT = "lms_discussion_reply"
+# Not "Discussion Topic": Frappe sends that room each staff Comment on the topic, with their email.
+DISCUSSION_ROOM = "LMS Discussion"
 
 
 class Author(TypedDict):
@@ -88,7 +92,7 @@ class LMSDiscussionReply(DiscussionReply):
 		frappe.publish_realtime(
 			REPLY_EVENT,
 			{"topic": self.topic},
-			doctype="Discussion Topic",
+			doctype=DISCUSSION_ROOM,
 			docname=self.topic,
 			after_commit=True,
 		)
@@ -242,14 +246,19 @@ def get_authors(users: set[str]) -> dict[str, Author]:
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_mentionable_people(doctype: str, docname: str) -> dict[str, Author]:
-	"""Who a reply under the lesson or batch may mention, keyed by username. For its staff."""
+	"""Who a reply under the lesson or batch may mention, keyed by username. For those who run
+	it; other staff, who may only be enrolled, get nobody."""
 	frappe.only_for(STAFF_ROLES)
 	check_can_participate(doctype, docname)
 	if doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", docname, "course")
+		if not can_author_course(course):
+			return {}
 		members = frappe.get_all("LMS Enrollment", {"course": course}, pluck="member")
 		staff = get_people("LMS Course", course)
 	else:
+		if not can_author_batch(docname):
+			return {}
 		members = frappe.get_all("LMS Batch Enrollment", {"batch": docname}, pluck="member")
 		staff = get_people("LMS Batch", docname)
 	people = set(members) | {user for user in staff if can_participate(doctype, docname, user)}
@@ -277,8 +286,8 @@ def can_join_room(doctype: str, name: str | None = None, ptype: str = "read") ->
 	# email-ids: a doctype room's `list_update` names whoever saved each row by user ID.
 	if not name and Member().is_learner_only:
 		frappe.throw(_("Learners cannot follow a whole doctype."), frappe.PermissionError)
-	if doctype != "Discussion Topic" or ptype != "read" or not isinstance(name, str):
+	if doctype != DISCUSSION_ROOM:
 		return realtime.has_permission(doctype, name, ptype)
-	if not frappe.db.exists(doctype, name) or not can_read(doctype, name):
+	if not frappe.db.exists("Discussion Topic", name) or not can_read("Discussion Topic", name):
 		frappe.throw(_("You do not have access to this discussion."), frappe.PermissionError)
 	return True
