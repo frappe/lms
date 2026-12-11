@@ -223,15 +223,40 @@ def _move_meta_tags(old: str, new: str) -> None:
 	from frappe.model.rename_doc import rename_doc
 
 	if frappe.db.exists("Website Route Meta", f"courses/{old}"):
+		# A deleted course leaves its route meta behind, and the rename would refuse to land on it.
+		# nosemgrep: lms-unjustified-ignore-permissions - meta left behind by a course that no longer has this name
+		frappe.delete_doc(
+			"Website Route Meta", f"courses/{new}", ignore_permissions=True, ignore_missing=True
+		)
 		# nosemgrep: lms-unjustified-ignore-permissions - the course's own meta, moved with the course the caller builds
 		rename_doc("Website Route Meta", f"courses/{old}", f"courses/{new}", ignore_permissions=True)
-	frappe.db.set_value("Website Meta Tag", {"parent": f"courses/{old}"}, "parent", f"courses/{new}")
+	else:
+		frappe.db.set_value("Website Meta Tag", {"parent": f"courses/{old}"}, "parent", f"courses/{new}")
 
 
 def is_busy(course_name: str) -> bool:
-	"""Whether the plan is drafting or material is being read: the only times a rename can come."""
-	return frappe.db.get_value("LMS Course", course_name, "ai_status") == "Drafting" or material.is_reading(
-		course_name
+	"""Whether a rename may still come: the plan is drafting, material is being read, or a plan that
+	landed while it was read is about to rename the course as the reading ends."""
+	if frappe.db.get_value("LMS Course", course_name, "ai_status") == "Drafting":
+		return True
+	return material.is_reading(course_name) or _rename_due(course_name)
+
+
+def _rename_due(course_name: str) -> bool:
+	from lms.lms.utils import slugify
+
+	if not UNTITLED_NAME.match(course_name):
+		return False
+	title, published_on = frappe.db.get_value("LMS Course", course_name, ["title", "published_on"]) or (
+		"",
+		None,
+	)
+	return bool(
+		not published_on
+		and title
+		and title != UNTITLED
+		and slugify(title)
+		and frappe.db.exists("Course Lesson", {"course": course_name})
 	)
 
 

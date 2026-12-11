@@ -96,6 +96,30 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		material.name_once_read(old)
 		self.assertTrue(course_plan.current_name(old).startswith("handle-customer-data-safely"))
 
+	def test_the_page_keeps_asking_while_a_rename_is_due(self):
+		# Reading ended, the rename not yet run: a page that stopped asking stayed on the old name.
+		old = self._untitled()
+		with patch("lms.lms.ai.material.is_reading", return_value=True):
+			course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		self.assertTrue(api.current_course_name(old)["busy"])
+
+	def test_meta_tags_land_where_a_deleted_course_left_its_own(self):
+		old = self._untitled()
+		for route, text in ((old, "Ours."), ("handle-customer-data-safely", "Left behind.")):
+			# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
+			frappe.get_doc(
+				{
+					"doctype": "Website Route Meta",
+					"name": f"courses/{route}",
+					"meta_tags": [{"key": "description", "value": text}],
+				}
+			).insert(ignore_permissions=True)
+		new = course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		self.assertEqual(new, "handle-customer-data-safely")
+		self.assertEqual(
+			frappe.get_all("Website Meta Tag", {"parent": f"courses/{new}"}, pluck="value"), ["Ours."]
+		)
+
 	def test_a_title_with_no_latin_letters_keeps_the_name(self):
 		old = self._untitled()
 		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")
