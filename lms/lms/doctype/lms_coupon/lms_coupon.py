@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, nowdate
+from frappe.utils import cint, flt, nowdate
 from pypika import Case
 from pypika import functions as fn
 
@@ -30,8 +30,8 @@ class LMSCoupon(Document):
 		discount_type: DF.Literal["Percentage", "Fixed Amount"]
 		enabled: DF.Check
 		expires_on: DF.Date | None
-		fixed_amount_discount: DF.Int
-		percentage_discount: DF.Int
+		fixed_amount_discount: DF.Currency
+		percentage_discount: DF.Percent
 		redemption_count: DF.Int
 		usage_limit: DF.Int
 	# end: auto-generated types
@@ -63,9 +63,9 @@ class LMSCoupon(Document):
 			frappe.throw(_("Usage limit cannot be negative"))
 
 	def validate_discount(self) -> None:
-		if self.discount_type == "Percentage" and not 0 < cint(self.percentage_discount) <= 100:
-			frappe.throw(_("The percentage discount must be from 1 to 100."))
-		if self.discount_type == "Fixed Amount" and cint(self.fixed_amount_discount) <= 0:
+		if self.discount_type == "Percentage" and not 0 < flt(self.percentage_discount) <= 100:
+			frappe.throw(_("The percentage discount must be more than 0, up to 100."))
+		if self.discount_type == "Fixed Amount" and flt(self.fixed_amount_discount) <= 0:
 			frappe.throw(_("The fixed discount must be more than zero."))
 
 

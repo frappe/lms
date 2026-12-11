@@ -69,6 +69,10 @@ def get_payment_gateway_details(payment_gateway: str) -> dict:
 	frappe.only_for(MODERATOR_ROLES)
 	gateway = frappe.get_doc("Payment Gateway", payment_gateway)
 
+	settings = gateway.gateway_settings or f"{payment_gateway} Settings"
+	# The settings hold the provider's secrets, so whoever may not read them there may not here.
+	frappe.has_permission(settings, "read", throw=True)
+
 	if gateway.gateway_controller is None:
 		try:
 			data = frappe.get_doc(f"{payment_gateway} Settings").as_dict()

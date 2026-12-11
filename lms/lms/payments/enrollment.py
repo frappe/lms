@@ -19,6 +19,7 @@ def complete_enrollment(payment_name: str, doctype: str, docname: str) -> None:
 		)
 		frappe.throw(_("We could not find your payment record. Please contact the administrator."))
 
+	report_second_payment(payment_doc)
 	# The payments app logs a callback's error and commits, so a refused enrolment (the
 	# batch filled up while the buyer paid) must not leave its course rows behind.
 	frappe.db.savepoint("complete_enrollment")
@@ -30,6 +31,28 @@ def complete_enrollment(payment_name: str, doctype: str, docname: str) -> None:
 	except Exception:
 		frappe.db.rollback(save_point="complete_enrollment")
 		raise
+
+
+def report_second_payment(payment_doc: dict) -> None:
+	"""Two checkouts left open can both be paid, and the second buys nothing: only an
+	operator can refund it, so tell them."""
+	earlier = frappe.db.get_value(
+		"LMS Payment",
+		{
+			"name": ("!=", payment_doc.name),
+			"member": payment_doc.member,
+			"payment_for_document_type": payment_doc.payment_for_document_type,
+			"payment_for_document": payment_doc.payment_for_document,
+			"payment_for_certificate": payment_doc.payment_for_certificate,
+			"payment_received": 1,
+		},
+	)
+	if earlier:
+		frappe.log_error(
+			title="A learner may have paid twice",
+			message=f"LMS Payment {payment_doc.name} pays for the same item as {earlier}. Refund one of them.",
+			defer_insert=True,
+		)
 
 
 def enroll_payer(payment_doc: dict, doctype: str, docname: str) -> None:

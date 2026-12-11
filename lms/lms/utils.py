@@ -282,8 +282,9 @@ def get_country_code() -> str | None:
 		if data.get("status") != "fail":
 			return frappe.db.get_value("Country", {"code": data.get("countryCode")}, "name")
 	except Exception:
-		pass
-	return
+		# A buyer whose country is unknown pays the regular price, so say why.
+		frappe.log_error(title="Could not find the visitor's country", defer_insert=True)
+	return None
 
 
 def get_palette(full_name: str) -> list:

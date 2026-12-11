@@ -62,12 +62,28 @@ def get_payment_callback_data(doctype: str, docname: str) -> dict | None:
 	if data and data.get("payment"):
 		return frappe._dict(data)
 
+	if frappe.session.user == "Guest":
+		return get_unrecorded_request(doctype, docname)
+
 	request = get_integration_requests(doctype, docname)
 
 	if not request:
 		return None
 
 	return frappe._dict(json.loads(request[0].data))
+
+
+def get_unrecorded_request(doctype: str, docname: str) -> dict | None:
+	"""The newest charge for this item that a gateway completed and no payment records yet.
+	A cross-site return (Paytm's) or a lost session leaves no user to look the request up by."""
+	filters = {"reference_doctype": doctype, "reference_docname": docname, "status": "Completed"}
+	for raw in frappe.get_all(
+		"Integration Request", filters, pluck="data", order_by="creation desc", limit=20
+	):
+		data = frappe.parse_json(raw or "{}")
+		if frappe.db.exists("LMS Payment", {"name": data.get("payment") or "", "payment_received": 0}):
+			return frappe._dict(data)
+	return None
 
 
 def is_payment_for_this_checkout(data: dict, doctype: str, docname: str) -> bool:
@@ -93,9 +109,9 @@ def is_payment_for_this_checkout(data: dict, doctype: str, docname: str) -> bool
 		return refuse_payment(data, "The LMS Payment does not belong to this document.")
 
 	if not data.get("razorpay_payment_id") and data.get("payment_gateway") != "Razorpay":
-		# No gateway lookup backs this callback, so only the payment's own member may
-		# complete it, and only for a charge the gateway completed at its full price.
-		if payment.member != frappe.session.user:
+		# No gateway lookup backs this callback, so no other user may complete it, and only
+		# a charge the gateway completed at its full price counts.
+		if frappe.session.user not in (payment.member, "Guest"):
 			return refuse_payment(data, "The LMS Payment does not belong to this user.")
 		return verify_gateway_request(data, payment)
 

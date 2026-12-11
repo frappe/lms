@@ -48,8 +48,10 @@ def get_price(
 
 
 def get_percent_price(amount: float, percent_off: float) -> float:
-	"""Whole units, rounded half up as the Settings preview does, so the charge matches what was shown."""
-	return rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
+	"""Whole units, rounded half up as the Settings preview does, so the charge matches what was shown.
+	Never above the regular price, which rounding up could pass."""
+	price = rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
+	return min(price, flt(amount))
 
 
 def validate_prices(doc: Document, amount: float, currency: str | None) -> None:

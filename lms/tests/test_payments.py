@@ -138,12 +138,21 @@ class TestCheckout(PaymentTestCase):
 				self.assertEqual(self.controller.payment_urls[0]["amount"], charged)
 				self.assertEqual(payment.amount_with_gst or PRICE, charged)
 
+	def test_a_total_is_whole_cents(self):
+		"""Razorpay truncates a total such as 588.8199999999999 and then refuses the payment."""
+		frappe.db.set_value("LMS Course", self.course, "course_price", 499)
+		frappe.db.set_single_value("LMS Settings", "apply_gst", 1)
+		frappe.set_user(self.buyer)
+		summary = get_order_summary("course", self.course, country="India")
+		self.assertEqual(summary["total_amount"], 588.82)
+		self.assertIn("588.82", summary["total_amount_formatted"])
+
 	def test_checkout_refuses_what_is_not_for_sale(self):
 		"""D1-7: unpublished, started or sold-out items, and the wrong purchase kind."""
 		frappe.set_user(self.buyer)
 		self.assertRaises(frappe.ValidationError, Checkout("certificate", self.course).check_for_sale)
 		frappe.db.set_value("LMS Course", self.course, "published", 0)
-		with self.assertRaisesRegex(frappe.ValidationError, "not for sale"):
+		with self.assertRaisesRegex(frappe.ValidationError, "not for sale|does not exist"):
 			get_order_summary("course", self.course)
 		with self.assertRaises(frappe.ValidationError):
 			checkout("course", self.course, {**BILLING, "country": None})
@@ -222,6 +231,17 @@ class TestPaymentCallback(PaymentTestCase):
 		self.callback(payment, payment_gateway="PayPal", razorpay_payment_id=None)
 		frappe.set_user("Administrator")
 		self.assertEqual(self.paid(payment), 0)
+
+	def test_a_return_without_a_session_still_enrolls_the_buyer(self):
+		frappe.set_user(self.buyer)
+		payment = self.payment()
+		record_gateway_request(payment, gateway="Paytm")
+		frappe.set_user("Guest")
+		frappe.flags.data = None
+		update_payment_record("LMS Course", self.course)
+		frappe.set_user("Administrator")
+		self.assertEqual(self.paid(payment), 1)
+		self.assertTrue(frappe.db.exists("LMS Enrollment", {"member": self.buyer, "course": self.course}))
 
 	def test_a_checkout_page_charge_must_cover_the_price(self):
 		"""The page posts the amount the gateway charges, so a buyer could pay a fraction."""

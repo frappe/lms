@@ -13,6 +13,7 @@ from lms.lms import telemetry
 from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_author_course
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
+from lms.lms.doctype.lms_program.lms_program import check_course_order
 from lms.lms.payments.coupons import apply_coupon, get_gst
 from lms.lms.payments.enrollment import complete_enrollment
 from lms.lms.pricing import get_price
@@ -46,6 +47,7 @@ COURSE_FIELDS = [
 	"currency",
 	"enable_country_prices",
 	"disable_self_learning",
+	"upcoming",
 ]
 
 
@@ -91,7 +93,8 @@ class Checkout:
 	def item(self) -> frappe._dict:
 		fields = BATCH_FIELDS if self.kind == "batch" else COURSE_FIELDS
 		item = frappe.db.get_value(self.doctype, self.name, fields, as_dict=True)
-		if not item:
+		# Hidden and missing read the same, so the answer does not tell which names exist.
+		if not item or not (item.published or self.is_author):
 			frappe.throw(_("This {0} does not exist.").format(_(self.kind)), frappe.DoesNotExistError)
 		return item
 
@@ -125,8 +128,17 @@ class Checkout:
 			return self.batch_refusal
 		if self.for_certificate and self.item.paid_course and not self.is_enrolled_in_course:
 			return _("Enroll in the course before buying its certificate.")
-		if self.item.disable_self_learning and not self.is_enrolled_in_course:
+		return self.course_refusal
+
+	@property
+	def course_refusal(self) -> str | None:
+		"""The enrollment rules a payment lets past, so they are asked before it is taken."""
+		if self.is_enrolled_in_course:
+			return None
+		if self.item.disable_self_learning:
 			return _("Contact the Administrator to enroll for this course")
+		if self.item.upcoming and not self.is_author:
+			return _("This course is not open for enrollment yet.")
 		return None
 
 	@property
@@ -135,8 +147,11 @@ class Checkout:
 		if not self.item.get(paid_field[self.kind]):
 			return False
 		# An author previews their own draft checkout.
-		is_author = can_author_batch(self.name) if self.kind == "batch" else can_author_course(self.name)
-		return bool(self.item.published or is_author)
+		return bool(self.item.published or self.is_author)
+
+	@cached_property
+	def is_author(self) -> bool:
+		return can_author_batch(self.name) if self.kind == "batch" else can_author_course(self.name)
 
 	@property
 	def batch_refusal(self) -> str | None:
@@ -157,6 +172,8 @@ class Checkout:
 	def check_for_sale(self) -> None:
 		if refusal := self.refusal:
 			frappe.throw(refusal)
+		if self.kind == "course" and not self.is_author:
+			check_course_order(self.name, frappe.session.user)
 
 	def get_summary(self, coupon: str | None = None, country: str | None = None) -> OrderSummary:
 		"""The price for the caller's billing country, less the coupon, plus GST."""
@@ -172,23 +189,25 @@ class Checkout:
 				self.doctype, self.name, coupon, amount, currency, item.currency
 			)
 		subtotal = max(flt(amount) - flt(discount), 0)
-		gst = get_gst(subtotal, currency, country)
-		total = subtotal + gst
+		# In cents: the gateway truncates what is past them, then fails to match the payment.
+		subtotal = flt(subtotal, 2)
+		gst = flt(get_gst(subtotal, currency, country), 2)
+		total = flt(subtotal + gst, 2)
 		return frappe._dict(
 			{
 				"title": item.title,
 				"name": item.name,
 				"currency": currency,
 				"original_amount": amount,
-				"original_amount_formatted": fmt_money(amount, 0, currency),
+				"original_amount_formatted": format_price(amount, currency),
 				"discount_amount": discount,
-				"discount_amount_formatted": fmt_money(discount, 0, currency),
+				"discount_amount_formatted": format_price(discount, currency),
 				"coupon": coupon_name,
 				"amount": subtotal,
 				"gst_applied": gst,
-				"gst_amount_formatted": fmt_money(gst, 0, currency),
+				"gst_amount_formatted": format_price(gst, currency),
 				"total_amount": total,
-				"total_amount_formatted": fmt_money(total, 0, currency),
+				"total_amount_formatted": format_price(total, currency),
 			}
 		)
 
@@ -261,6 +280,11 @@ class Checkout:
 		# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm on LMS Payment; the server priced this row
 		payment.insert(ignore_permissions=True)
 		return payment
+
+
+def format_price(amount: float, currency: str) -> str:
+	"""Whole units, with cents only when there are some."""
+	return fmt_money(amount, 2 if flt(amount, 2) % 1 else 0, currency)
 
 
 def get_controller(payment_gateway: str | None) -> Document:
