@@ -232,7 +232,7 @@ def _analytics_report(*, window: tuple, enrolled: int, kpis, funnel, **fields) -
 	else:
 		note = _("Covers every enrolled student. Progress, activity and certificates are as of today.")
 	return frappe._dict(
-		{"classes": None, **fields},
+		{"classes": None, "lessons": None, **fields},
 		time_frame=_time_frame_label(window),
 		generated_on=format_date(nowdate()),
 		kpis=[{"label": label, "value": value, "suffix": suffix} for label, value, suffix in kpis],

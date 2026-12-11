@@ -6,13 +6,13 @@
 				v-model="format"
 				:options="formatOptions"
 				:aria-labelledby="formatLabelId"
-				fluid
 			/>
+			<p class="text-p-sm text-ink-gray-6">{{ formatDescription }}</p>
 		</div>
 		<FormControl
 			v-model="timeFrame"
 			type="select"
-			variant="outline"
+			variant="subtle"
 			:label="__('Time frame')"
 			:options="timeFrameOptions"
 		/>
@@ -33,6 +33,21 @@
 				:error="rangeError"
 			/>
 		</div>
+		<dl
+			v-if="details.length"
+			class="flex flex-col gap-3 border-t border-outline-gray-1 pt-4 text-p-sm"
+		>
+			<div
+				v-for="detail in details"
+				:key="detail.label"
+				class="flex justify-between gap-4"
+			>
+				<dt class="shrink-0 text-ink-gray-6">{{ detail.label }}</dt>
+				<dd class="text-end tabular-nums text-ink-gray-8">
+					{{ detail.value }}
+				</dd>
+			</div>
+		</dl>
 	</DefineOptions>
 	<DefinePreview>
 		<AnalyticsPreviewPane
@@ -61,27 +76,29 @@
 			<div
 				class="flex h-full flex-col overflow-y-auto overscroll-contain md:flex-row md:overflow-hidden"
 			>
+				<!-- First for the keyboard; after the preview on screen. -->
 				<div
-					class="flex shrink-0 flex-col md:w-80 md:border-e md:border-outline-gray-1"
+					class="flex shrink-0 flex-col md:order-last md:w-72 md:border-s md:border-outline-gray-1"
 				>
 					<Dialog.Title
-						class="shrink-0 pb-4 pe-14 ps-6 pt-6 text-[16px] font-semibold text-ink-gray-8"
+						class="shrink-0 pb-4 pe-14 ps-5 pt-5 text-[16px] font-semibold text-ink-gray-8"
 					>
 						{{ __('Export analytics') }}
 					</Dialog.Title>
 					<div
-						class="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-4 md:overflow-y-auto"
+						class="flex min-h-0 flex-1 flex-col gap-4 px-5 pb-4 md:overflow-y-auto"
 					>
 						<ReuseOptions />
 						<Dialog.Description class="text-p-sm text-ink-gray-6">
 							{{ description }}
 						</Dialog.Description>
 					</div>
-					<div class="shrink-0 px-6 pb-6 pt-2">
+					<div class="shrink-0 border-t border-outline-gray-1 p-5">
 						<Button
 							variant="solid"
 							class="w-full"
-							:label="__('Export')"
+							icon-left="lucide-download"
+							:label="exportLabel"
 							:loading="exporting"
 							:disabled="!canExport"
 							@click="runExport"
@@ -101,7 +118,7 @@
 		<template #actions>
 			<Button
 				variant="solid"
-				:label="__('Export')"
+				:label="exportLabel"
 				:loading="exporting"
 				:disabled="!canExport"
 				@click="runExport"
@@ -137,7 +154,12 @@ import AnalyticsPreviewPane from '@/components/Dashboard/AnalyticsPreviewPane.vu
 import MobilePage from '@/components/MobilePage.vue'
 import { useAnalyticsPreview } from '@/composables/dashboard/useDashboard'
 import { useScreenSize } from '@/utils/composables'
-import { downloadAnalytics, timeFrameWindow } from '@/utils/dashboard/export'
+import {
+	approximateSize,
+	downloadAnalytics,
+	IMAGE_PIXELS,
+	timeFrameWindow,
+} from '@/utils/dashboard/export'
 import type {
 	AnalyticsFormat,
 	AnalyticsKind,
@@ -177,6 +199,24 @@ const formatOptions = computed(() => [
 	{ value: 'png', label: __('Image') },
 ])
 
+const exportLabel = computed<string>(
+	() =>
+		({
+			xlsx: __('Export Excel'),
+			pdf: __('Export PDF'),
+			png: __('Export Image'),
+		}[format.value])
+)
+
+const formatDescription = computed<string>(
+	() =>
+		({
+			xlsx: __('Every student as a row, plus sheets that sum them up.'),
+			pdf: __('A printable report: totals, the funnel, then all students.'),
+			png: __('One picture of the dashboard to paste in a chat or slide.'),
+		}[format.value])
+)
+
 const timeFrameOptions = computed(() => [
 	{ value: 'all', label: __('All time') },
 	{ value: '7d', label: __('Last 7 days') },
@@ -210,6 +250,27 @@ const { preview, loading, error, failure, load, cancel } = useAnalyticsPreview(
 	format,
 	() => (validRange.value ? chosenWindow.value : null)
 )
+
+const details = computed<{ label: string; value: string }[]>(() => {
+	if (!preview.value?.students) return []
+	const { students, shown, sheets, size } = preview.value
+	const file = {
+		xlsx: __('.xlsx · {0} sheets').format(String(sheets?.length ?? 0)),
+		pdf: __('.pdf · A4'),
+		png: __('.png · {0} px wide').format(String(IMAGE_PIXELS)),
+	}[format.value]
+	const isCut = format.value === 'png' && shown < students
+	return [
+		{ label: __('File'), value: file },
+		{
+			label: __('Students'),
+			value: isCut
+				? __('first {0}').format(String(shown))
+				: students.toLocaleString(),
+		},
+		{ label: __('Size'), value: __('about {0}').format(approximateSize(size)) },
+	]
+})
 
 // An export of no students is a report of zeroes: nothing to download.
 const canExport = computed<boolean>(

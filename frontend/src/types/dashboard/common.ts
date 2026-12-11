@@ -43,18 +43,19 @@ export interface AnalyticsWindow {
 // The start of an export's real sheet: the summary rows, the student header at
 // `header_row`, then the students.
 export interface AnalyticsPreviewSheet {
+	name: string
 	rows: (string | number | null)[][]
-	header_row: number
-	columns: number
 }
 
-// What an export would hold; `shown` of its `students` came back. A sheet for
+// What an export would hold; `shown` of its `students` came back. The sheets for
 // Excel, the report's HTML for PDF and image.
 export interface AnalyticsPreview {
 	students: number
 	shown: number
 	html: string | null
-	sheet: AnalyticsPreviewSheet | null
+	sheets: AnalyticsPreviewSheet[] | null
+	/** Roughly how many bytes the file will be. */
+	size: number
 }
 
 export type PaymentStatus = 'Paid' | 'Pending' | 'Free'

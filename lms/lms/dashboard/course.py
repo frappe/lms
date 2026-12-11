@@ -19,7 +19,7 @@ from frappe.utils import (
 from pypika import functions as fn
 from pypika.terms import ValueWrapper
 
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
+from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DASHBOARD_STAGES,
@@ -265,15 +265,13 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	}
 
 
-def _course_outline(course: str, member: str) -> list[dict]:
-	"""The course's chapters and lessons in order, each lesson with whether the member completed
-	it and their result on the quizzes and assignments it holds."""
+def _ordered_lessons(course: str) -> list[dict]:
+	"""The course's lessons, in order, with their chapters."""
 	ChapterReference = frappe.qb.DocType("Chapter Reference")
 	Chapter = frappe.qb.DocType("Course Chapter")
 	LessonReference = frappe.qb.DocType("Lesson Reference")
 	Lesson = frappe.qb.DocType("Course Lesson")
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	rows = (
+	return (
 		frappe.qb.from_(ChapterReference)
 		.join(Chapter)
 		.on(Chapter.name == ChapterReference.chapter)
@@ -294,6 +292,13 @@ def _course_outline(course: str, member: str) -> list[dict]:
 		.orderby(LessonReference.idx)
 		.run(as_dict=True)
 	)
+
+
+def _course_outline(course: str, member: str) -> list[dict]:
+	"""The course's chapters and lessons in order, each lesson with whether the member completed
+	it and their result on the quizzes and assignments it holds."""
+	Progress = frappe.qb.DocType("LMS Course Progress")
+	rows = _ordered_lessons(course)
 	completed = dict(
 		frappe.qb.from_(Progress)
 		.select(Progress.lesson, fn.Max(Progress.modified))
@@ -380,7 +385,7 @@ def get_course_analytics_report(course: str, from_date: str | None = None, to_da
 	"""The course's analytics report as HTML, for the browser to draw as an image."""
 	_check_dashboard_access(course)
 	window = _validate_time_frame(from_date, to_date)
-	return report_html(_course_analytics(course, window), IMAGE_STUDENTS)
+	return report_image_html(_course_analytics(course, window))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -433,6 +438,7 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			(_("Finished"), finished),
 			(_("Certified"), certified),
 		),
+		lessons=_lesson_completions(course, window),
 		sheet_header=_course_sheet_header(),
 		sheet_rows=[_course_sheet_row(row, len(lessons)) for row in rows],
 		table_header=[_("Name"), _("Email"), _("Stage"), _("Progress"), _("Last active"), _("Enrolled on")],
@@ -448,6 +454,25 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			for row in rows
 		],
 	)
+
+
+def _lesson_completions(course: str, window: tuple) -> list[dict]:
+	"""How many of the window's students completed each lesson, in course order."""
+	Progress = frappe.qb.DocType("LMS Course Progress")
+	Enrollment = frappe.qb.DocType("LMS Enrollment")
+	query = (
+		frappe.qb.from_(Progress)
+		.join(Enrollment)
+		.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
+		.select(Progress.lesson, fn.Count(Progress.member).distinct())
+		.where((Progress.course == course) & (Progress.status == "Complete") & learner_condition(Enrollment))
+		.groupby(Progress.lesson)
+	)
+	completed = dict(_enrolled_within(query, Enrollment, window).run())
+	return [
+		{"title": row.lesson_title or row.lesson, "completed": cint(completed.get(row.lesson))}
+		for row in _ordered_lessons(course)
+	]
 
 
 def _enrollment_facts(course: str, lessons: list[str]):
