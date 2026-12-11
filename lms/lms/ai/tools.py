@@ -189,8 +189,15 @@ class SpotMoment(_MomentBase):
 		"They then show as a chat thread, one message each, with any reply from the other person "
 		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
 	)
+	sender: str | None = Field(
+		None,
+		max_length=40,
+		description="Only when the parts are chat or text messages from someone outside the cast: "
+		"who sent them, in two or three words, e.g. A colleague or Your manager. They show as a chat "
+		"thread, as with cast. Leave out when cast is set, and for a scene, an email or a document.",
+	)
 	channel: str | None = Field(
-		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
+		None, description="With cast or sender: where it was sent, in two or three words, e.g. Team chat"
 	)
 
 
@@ -503,7 +510,18 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"Not shown: an exercise is already on screen this turn, and only one fits in a turn. "
 			"Write nothing more and wait for their answer. Next time, call show_moment once."
 		)
+	return _shown()
+
+
+def _shown() -> str:
 	return _("Shown to the learner. Your turn is over: write nothing more.")
+
+
+def exercise_shown(result: str | None) -> bool:
+	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
+	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
+	text = (result or "").strip()
+	return text.startswith("Shown to the learner.") or text == _shown()
 
 
 def _turn_moment_key(session: str) -> str:
@@ -545,9 +563,9 @@ def _reply_out_of_place(moment) -> str | None:
 	for segment in moment.get("segments") or []:
 		if not segment.get("reply_from"):
 			continue
-		if not moment.get("cast"):
-			return _("reply_from needs cast: only a chat thread has replies.")
-		if segment["reply_from"] == moment["cast"]:
+		if not (moment.get("cast") or moment.get("sender")):
+			return _("reply_from needs cast or sender: only a chat thread has replies.")
+		if segment["reply_from"] == moment.get("cast"):
 			return _("reply_from is the other person, never the cast member who sends the rest.")
 		if segment.get("is_issue"):
 			return _("A reply is never an issue: the learner taps only what the cast member sent.")
@@ -916,4 +934,4 @@ def _exercises_agreed(session: str) -> bool:
 		filters={"parent": session, "role": "tool", "tool_call_id": ("in", shown)},
 		pluck="content",
 	)
-	return any(not (content or "").startswith(NOT_SHOWN) for content in results)
+	return any(exercise_shown(content) for content in results)

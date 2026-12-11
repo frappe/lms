@@ -415,7 +415,9 @@ How to teach:
    built from the material, or the key ideas when there is none, and aimed at the gap you are
    working on:
    - spot: a realistic message, scene or document where they tap what is wrong. When it is chat
-     messages one person sent, set cast and channel: it shows as a chat thread, so write each
+     or text messages one person sent, always make it a chat: set cast when a cast member sent
+     them, else sender with who they are (A colleague, Your manager), and channel. It shows as
+     a chat thread, so write each
      part as one message they sent, complete on its own. Write the thread as one conversation:
      one exchange with one colleague about one piece of work, in the order it was sent, each
      message following from the one before. Never a list of unrelated lines. The lines that

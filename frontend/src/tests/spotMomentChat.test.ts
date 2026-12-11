@@ -33,6 +33,23 @@ describe('spot it as a chat', () => {
 		expect(chat.findAll('button')).toHaveLength(3)
 	})
 
+	it('shows a thread from someone outside the cast, under who they are', () => {
+		const wrapper = mountSpot({ sender: 'A colleague', channel: 'Direct message' })
+		const chat = wrapper.get('[data-testid="spot-chat"]')
+		expect(chat.text()).toContain('A colleague')
+		expect(chat.text()).toContain('Direct message')
+		expect(chat.find('.lucide-user').exists()).toBe(true)
+		expect(chat.findAll('button')).toHaveLength(3)
+	})
+
+	it('puts a cast reply on the other side of a thread from outside the cast', () => {
+		const wrapper = mountSpot({
+			sender: 'A colleague',
+			segments: [...segments, { text: 'Please keep it to work.', is_issue: false, reply_from: 'odalie' }],
+		})
+		expect(wrapper.get('[data-testid="spot-reply"]').text()).toContain('Odalie')
+	})
+
 	it('keeps the grid for a scene with no sender, or a name that is not in the cast', () => {
 		expect(mountSpot({}).find('[data-testid="spot-chat"]').exists()).toBe(false)
 		expect(mountSpot({ cast: 'Rustam' }).find('[data-testid="spot-chat"]').exists()).toBe(false)
