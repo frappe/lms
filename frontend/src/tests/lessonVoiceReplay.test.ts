@@ -294,7 +294,7 @@ describe('a typed lesson', () => {
 		voice.mode = 'type'
 		// The typed transcript scrolls to the newest message; jsdom has no scrolling.
 		Element.prototype.scrollTo = () => {}
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
 		const first = exercise('m1', 'Pick the safe lift.')
 		row({ type: 'user_message', content: 'BRIEF {}' })
 		row({
@@ -379,6 +379,45 @@ describe('a typed lesson, with time spent writing the exercise', () => {
 		await flushPromises()
 		expect(wrapper.find('[data-block="m2"]').exists()).toBe(false)
 		vi.advanceTimersByTime(100)
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(true)
+	})
+
+	it('starts the count again when she writes more after a slow tool', async () => {
+		voice.mode = 'type'
+		Element.prototype.scrollTo = () => {}
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		const wrapper = await openLesson('Ready for an exercise?')
+		await wrapper.find('textarea.composer').setValue('yes')
+		await wrapper.find('textarea.composer').trigger('keydown', { key: 'Enter' })
+		await flushPromises()
+
+		emit({ type: 'run_started' })
+		emit({ type: 'text_delta', text: 'Let me look that up.' })
+		await flushPromises()
+		emit(row({ type: 'assistant_message', content: [{ type: 'text', text: 'Let me look that up.' }] }))
+		await flushPromises()
+		// A tool takes 8 seconds, then she explains and shows the exercise.
+		vi.advanceTimersByTime(8000)
+		const explanation = 'The policy names your manager as the first contact.'
+		emit({ type: 'text_delta', text: explanation })
+		await flushPromises()
+		const next = exercise('m2', 'Tap the hazards.')
+		emit(
+			row({
+				type: 'assistant_message',
+				content: [
+					{ type: 'text', text: explanation },
+					{ type: 'tool_call', id: 'm2', name: 'lms__show_moment', arguments: { moment: next.moment } },
+				],
+			})
+		)
+		emit(row({ type: 'tool_result', tool_call_id: 'm2', content: 'Shown to the learner.' }))
+		flow.running = false
+		emit({ type: 'run_ended' })
+		await flushPromises()
+		expect(wrapper.find('[data-block="m2"]').exists()).toBe(false)
+		vi.advanceTimersByTime(7000)
 		await flushPromises()
 		expect(wrapper.find('[data-block="m2"]').exists()).toBe(true)
 	})

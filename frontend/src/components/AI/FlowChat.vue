@@ -526,16 +526,22 @@ const shownText = computed(() => {
 // waits, so the learner reads the explanation before they are asked again. That holds after
 // an exercise answer and after a typed one alike. Only the typed chat holds it; the voice
 // stage already waits for the voice to finish.
-// The wait counts from when her words first showed, not from when the exercise arrived: she
-// writes the exercise after her words, and that time is reading time already spent.
+// The wait counts from when her words showed, not from when the exercise arrived: she writes
+// the exercise after her words, and that time is reading time already spent. Each new stream of
+// words in a turn starts the count again, so a slow tool between two lines does not use it up.
 const NEXT_EXERCISE_WAIT_MS = 7000
 const heldMoments = ref<Set<string>>(new Set())
 const seenMoments = new Set<string>()
 const holdTimers: number[] = []
 const wordsShownAt = new Map<number, number>()
-const noteWords = (turn: number) => {
-	if (!wordsShownAt.has(turn)) wordsShownAt.set(turn, Date.now())
+const noteWords = (turn: number, again = false) => {
+	if (again || !wordsShownAt.has(turn)) wordsShownAt.set(turn, Date.now())
 }
+// Turns count from 1 in every conversation: one started over must not read the old times.
+watch(
+	() => props.session,
+	() => wordsShownAt.clear()
+)
 const turnOf = (id: string) =>
 	savedMessages.value.find((message) =>
 		message.moments.some((item) => item.id === id)
@@ -564,8 +570,7 @@ watch(
 			const turn = turnOf(id)
 			noteWords(turn)
 			const wait =
-				NEXT_EXERCISE_WAIT_MS -
-				(Date.now() - (wordsShownAt.get(turn) ?? Date.now()))
+				NEXT_EXERCISE_WAIT_MS - (Date.now() - wordsShownAt.get(turn)!)
 			if (wait <= 0) continue
 			heldMoments.value = new Set(heldMoments.value).add(id)
 			holdTimers.push(
@@ -611,8 +616,8 @@ const streaming = computed(() =>
 		: { text: streamedText.value, complete: false }
 )
 const partial = computed(() => streaming.value.text)
-watch(partial, (text) => {
-	if (text.trim()) noteWords(currentTurn.value)
+watch(partial, (text, before) => {
+	if (text.trim() && !(before || '').trim()) noteWords(currentTurn.value, true)
 })
 const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return
