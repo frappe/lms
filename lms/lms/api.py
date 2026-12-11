@@ -2803,6 +2803,8 @@ def cancel_evaluation(evaluation: dict):
 	):
 		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
 
+	frappe.get_doc("LMS Certificate Request", evaluation.name).validate_cancellation()
+
 	frappe.db.set_value("LMS Certificate Request", evaluation.name, "status", "Cancelled")
 	events = frappe.get_all(
 		"Event Participants",

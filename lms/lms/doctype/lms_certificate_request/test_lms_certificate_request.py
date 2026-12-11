@@ -4,8 +4,10 @@
 from unittest.mock import MagicMock, patch
 
 import frappe
+import frappe.client
 from frappe.utils import add_days, getdate
 
+from lms.lms.api import cancel_evaluation
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	get_unscheduled_evaluations,
 	schedule_evals,
@@ -288,3 +290,17 @@ class TestEvaluationLimit(BaseTestUtils):
 		self._book(12, batch_name=self.batch)
 		with self.assertRaisesRegex(frappe.ValidationError, "Evaluations allowed: 2"):
 			self._book(13, batch_name=self.batch)
+
+	def test_nobody_can_cancel_an_evaluation_that_was_held(self):
+		"""Cancelling it would give the attempt back."""
+		held = self._book(10)
+		missed = self._book(11, user="Administrator", status="Upcoming")
+		missed.db_set("date", add_days(getdate(), -1))
+		frappe.set_user(self.student)
+		for doc in (held, missed):
+			with self.assertRaisesRegex(frappe.ValidationError, "already started"):
+				cancel_evaluation(frappe._dict(name=doc.name, member=self.student, date=doc.date))
+		frappe.set_user("Administrator")
+		for doc in (held, missed):
+			with self.assertRaisesRegex(frappe.ValidationError, "already started"):
+				frappe.client.set_value(doc.doctype, doc.name, "status", "Cancelled")

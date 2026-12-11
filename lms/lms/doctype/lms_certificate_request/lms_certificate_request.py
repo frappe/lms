@@ -22,6 +22,7 @@ from frappe.utils import (
 	get_system_timezone,
 	get_time,
 	getdate,
+	now_datetime,
 	nowtime,
 )
 
@@ -43,6 +44,7 @@ class LMSCertificateRequest(Document):
 		self.enforce_course_membership()
 		self.lock_member_bookings()
 		self.guard_server_fields()
+		self.guard_cancellation()
 		self.set_evaluator()
 		self.validate_unavailability()
 		self.validate_slot()
@@ -122,6 +124,18 @@ class LMSCertificateRequest(Document):
 					limit
 				)
 			)
+
+	def guard_cancellation(self):
+		"""Staff can set the status directly, so judge the booking as it was stored."""
+		stored = self.get_doc_before_save()
+		if stored and self.status == "Cancelled" and stored.status != "Cancelled":
+			stored.validate_cancellation()
+
+	def validate_cancellation(self):
+		"""A cancelled evaluation leaves the learner's limit, so one already held stays."""
+		starts_on = get_datetime(f"{self.date} {self.start_time}")
+		if self.status == "Completed" or starts_on <= now_datetime():
+			frappe.throw(_("You cannot cancel an evaluation that has already started."))
 
 	def after_insert(self):
 		self.validate_evaluation_limit()
