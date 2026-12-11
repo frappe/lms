@@ -227,36 +227,38 @@ def serve_question_resource(file_url: str) -> Response:
 
 
 def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
-	"""Staff read a question in a quiz they may read and write one in a quiz they may
-	edit; its authors and Moderators do both."""
+	"""Staff read a question in a quiz they may read, and write one when they may edit every
+	quiz that holds it; its authors and Moderators do both."""
 	user = user or frappe.session.user
 	if doc.is_new():
 		return True
 	if ptype in ASSESSMENT_READ_PTYPES:
-		condition = readable_question_condition(user)
-		if condition is None:
-			return True
-		question = frappe.qb.DocType("LMS Question")
-		return bool(
-			frappe.qb.from_(question)
-			.select(question.name)
-			.where((question.name == doc.name) & condition)
-			.limit(1)
-			.run()
-		)
-	if ptype == "write" and any(
-		frappe.has_permission("LMS Quiz", "write", doc=quiz, user=user)
-		for quiz in frappe.get_all(
+		return bool(readable_questions({doc.name}, user))
+	if ptype == "write":
+		quizzes = frappe.get_all(
 			"LMS Quiz Question", filters={"question": doc.name, "parenttype": "LMS Quiz"}, pluck="parent"
 		)
-	):
-		return True
+		# Every quiz: one's own quiz may hold a question someone else wrote for theirs.
+		if quizzes and all(
+			frappe.has_permission("LMS Quiz", "write", doc=quiz, user=user) for quiz in quizzes
+		):
+			return True
 	return has_authored_content_permission(doc, ptype, user)
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
 	condition = readable_question_condition(user or frappe.session.user)
 	return "" if condition is None else render_condition(condition)
+
+
+def readable_questions(names: set[str], user: str) -> set[str]:
+	"""Those of `names` that `user` may read."""
+	condition = readable_question_condition(user)
+	if condition is None or not names:
+		return names
+	question = frappe.qb.DocType("LMS Question")
+	query = frappe.qb.from_(question).select(question.name).where(question.name.isin(list(names)) & condition)
+	return set(query.run(pluck=True))
 
 
 def readable_question_condition(user: str) -> Criterion | None:

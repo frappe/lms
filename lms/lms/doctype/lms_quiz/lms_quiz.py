@@ -15,6 +15,7 @@ from lms.lms.access.assessment import assessment_has_permission
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import ShareableAssessment
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
+from lms.lms.doctype.lms_question.lms_question import readable_questions
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import get_open_attempt
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.private_media import (
@@ -85,11 +86,26 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 		super().throw_length_exceeded_error(df, max_length, value)
 
 	def validate(self) -> None:
+		self.validate_added_questions()
 		self.validate_duplicate_questions()
 		self.validate_limit()
 		self.calculate_total_marks()
 		self.validate_open_ended_questions()
 		validate_schedule_fields(self)
+
+	def validate_added_questions(self) -> None:
+		"""A quiz takes only questions its editor may read; the ones it already had stay."""
+		if self.flags.ignore_permissions:
+			return
+		before = self.get_doc_before_save()
+		stored = {row.question for row in before.questions} if before else set()
+		added = {row.question for row in self.questions} - stored
+		refused = added - readable_questions(added, frappe.session.user)
+		if refused:
+			frappe.throw(
+				_("You are not authorized to add the question {0} to this quiz.").format(min(refused)),
+				frappe.PermissionError,
+			)
 
 	def validate_duplicate_questions(self) -> None:
 		questions = [row.question for row in self.questions]
