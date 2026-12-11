@@ -5,6 +5,7 @@ from typing import TypedDict
 import frappe
 from frappe.query_builder import functions as fn
 from frappe.utils import cint, cstr
+from pypika.queries import QueryBuilder
 
 MAX_PARTICIPANTS_PAGE = 100
 
@@ -62,7 +63,7 @@ def get_count_of_certified_members(filters: dict | None = None) -> int:
 	return len(get_certification_query(filters).run())
 
 
-def get_certification_query(filters: dict | None = None):
+def get_certification_query(filters: dict | None = None) -> QueryBuilder:
 	"""One row per enabled holder of published certificates, under live course and batch titles."""
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	User = frappe.qb.DocType("User")

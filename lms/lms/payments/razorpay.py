@@ -1,6 +1,8 @@
 """Asking Razorpay whether a payment really arrived."""
 
 import time
+from collections.abc import Callable
+from typing import Any
 
 import frappe
 import requests
@@ -40,7 +42,7 @@ class RazorpayUnavailableError(Exception):
 	pass
 
 
-def fetch_from_razorpay(fetch, record_id: str) -> dict:
+def fetch_from_razorpay(fetch: Callable, record_id: str) -> dict:
 	"""Retry the lookup while Razorpay is unreachable or failing on its side, so a
 	paid checkout is not refused over a blip. An unknown id is refused at once."""
 	from razorpay.errors import GatewayError, ServerError
@@ -54,7 +56,7 @@ def fetch_from_razorpay(fetch, record_id: str) -> dict:
 			time.sleep(attempt + 1)
 
 
-def get_razorpay_client():
+def get_razorpay_client() -> Any:
 	from payments.utils import get_payment_gateway_controller
 
 	controller = get_payment_gateway_controller("Razorpay")

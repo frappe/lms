@@ -8,13 +8,18 @@ they test. A learner's weak ideas get the extra questions in the course's quiz.
 
 import json
 import random
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_lesson_evidence.lms_lesson_evidence import LMSLessonEvidence
 
-def progress(evidence) -> dict[int, dict]:
+
+def progress(evidence: "LMSLessonEvidence | frappe._dict") -> dict[int, dict]:
 	"""Per idea: confirmed, taught (Lumi had to teach it), misses and confident misses in moments."""
 	raw = json.loads(evidence.idea_state or "{}")
 	return {cint(key): value for key, value in raw.items()}
@@ -112,14 +117,14 @@ def forget_confirmations(evidence_name: str) -> None:
 	evidence.db_set("idea_state", json.dumps(state), update_modified=False)
 
 
-def _record(name: str):
+def _record(name: str) -> tuple[Document, list]:
 	"""The lesson evidence that keeps the learner's key ideas, with those ideas."""
 	from lms.lms.ai.learner import idea_record
 
 	return idea_record(name)
 
 
-def _update(evidence, idea: int, **values) -> None:
+def _update(evidence: "LMSLessonEvidence", idea: int, **values: Any) -> None:
 	state = json.loads(evidence.idea_state or "{}")
 	entry = state.get(str(idea), {})
 	if values.pop("confirmed", False):

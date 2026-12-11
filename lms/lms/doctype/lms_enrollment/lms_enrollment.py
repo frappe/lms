@@ -1,7 +1,9 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
+from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import frappe
 from frappe import _
@@ -47,17 +49,17 @@ class LMSEnrollment(Document):
 		tutor_session: DF.Link | None
 	# end: auto-generated types
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		# A learner's results in a course built with AI link the enrollment, so they go with it.
 		frappe.db.delete("LMS Lesson Evidence", {"enrollment": self.name})
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		self.enforce_member_ownership()
 		self.validate_duplicate_enrollment()
 		self.validate_course_enrollment_eligibility()
 		self.validate_owner()
 
-	def enforce_member_ownership(self):
+	def enforce_member_ownership(self) -> None:
 		"""The member is the caller, unless the caller manages the course or the
 		row comes with a batch enrolment or a verified payment, which authorised its
 		member already."""
@@ -77,18 +79,18 @@ class LMSEnrollment(Document):
 			self.flags.managed_by_caller = can_author_course(self.course, user=frappe.session.user)
 		return self.flags.managed_by_caller
 
-	def validate_owner(self):
+	def validate_owner(self) -> None:
 		"""Makes the member as the owner of the document so that users can update their progress"""
 		if self.owner != self.member:
 			self.owner = self.member
 
-	def on_update(self):
+	def on_update(self) -> None:
 		from lms.lms.program_progress import queue_progress_recount
 
 		queue_progress_recount(self.member)
 		self.recount_if_member_type_changed()
 
-	def recount_if_member_type_changed(self):
+	def recount_if_member_type_changed(self) -> None:
 		before = self.get_doc_before_save()
 		if (
 			before
@@ -97,16 +99,16 @@ class LMSEnrollment(Document):
 		):
 			_update_course_enrollments(self.course, increment=self.member_type == "Student")
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_against_committed_rows()
 		if self.member_type == "Student":
 			_update_course_enrollments(self.course, increment=True)
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		if self.member_type == "Student":
 			_update_course_enrollments(self.course, increment=False)
 
-	def validate_duplicate_enrollment(self):
+	def validate_duplicate_enrollment(self) -> None:
 		# Lock the course row first: see the note in
 		# lms_batch_enrollment.validate_duplicate_members.
 		frappe.db.get_value("LMS Course", self.course, "name", for_update=True)
@@ -114,19 +116,19 @@ class LMSEnrollment(Document):
 		if frappe.db.exists("LMS Enrollment", {**self.duplicate_filters(), "name": ["!=", self.name]}):
 			self.throw_duplicate()
 
-	def validate_against_committed_rows(self):
+	def validate_against_committed_rows(self) -> None:
 		"""The duplicate check above reads a snapshot that misses a row committed while
 		this request waited on the course lock. Recount with a read that sees it."""
 		if locked_count("LMS Enrollment", self.duplicate_filters()) > 1:
 			self.throw_duplicate()
 
-	def duplicate_filters(self):
+	def duplicate_filters(self) -> dict[str, str]:
 		return {"course": self.course, "member": self.member}
 
-	def throw_duplicate(self):
+	def throw_duplicate(self) -> None:
 		frappe.throw(_("Student is already enrolled in this course."), AlreadyEnrolledError)
 
-	def validate_course_enrollment_eligibility(self):
+	def validate_course_enrollment_eligibility(self) -> None:
 		# A batch's learners take its courses through the batch, so its own checks
 		# (seats, payment) stand in for these, self-learning included.
 		if self.enrollment_from_batch:
@@ -144,7 +146,7 @@ class LMSEnrollment(Document):
 		if not self.managed_by_caller():
 			self.validate_open_to_learners()
 
-	def validate_open_to_learners(self):
+	def validate_open_to_learners(self) -> None:
 		course = frappe.db.get_value(
 			"LMS Course",
 			self.course,
@@ -207,7 +209,7 @@ class LMSEnrollment(Document):
 				frappe.PermissionError,
 			)
 
-	def add_progress(self, lesson: str, status: str, **fields) -> None:
+	def add_progress(self, lesson: str, status: str, **fields: Any) -> None:
 		progress = frappe.get_doc(
 			{
 				**fields,
@@ -262,7 +264,7 @@ def enroll_in_course(course: str) -> str:
 	return enrollment.name
 
 
-def save_unless_enrolled(doc: Document, **kwargs) -> bool:
+def save_unless_enrolled(doc: Document, **kwargs: Any) -> bool:
 	"""Save a new course or batch enrolment, or do nothing if the member already has it.
 
 	validate's duplicate check reads this request's snapshot, so an enrolment another
@@ -278,7 +280,7 @@ def save_unless_enrolled(doc: Document, **kwargs) -> bool:
 	return False
 
 
-def _update_course_enrollments(course, increment=True):
+def _update_course_enrollments(course: str, increment: bool = True) -> None:
 	LMSCourse = frappe.qb.DocType("LMS Course")
 	value = 1 if increment else -1
 	frappe.qb.update(LMSCourse).set(LMSCourse.enrollments, LMSCourse.enrollments + value).where(
@@ -287,7 +289,7 @@ def _update_course_enrollments(course, increment=True):
 
 
 @contextmanager
-def batched_enrollment_updates():
+def batched_enrollment_updates() -> Iterator[None]:
 	"""Coalesce every enrollment write in this block into one write and one dispatch."""
 	# A lesson completion writes the enrollment twice: LMS Course Progress.on_update
 	# recalculates progress, then save_progress advances current_lesson. Dispatched
@@ -317,7 +319,7 @@ def batched_enrollment_updates():
 		frappe.throw(_("Could not update enrollments: {0}").format(", ".join(failed)))
 
 
-def update_enrollment(name: str, values: dict):
+def update_enrollment(name: str, values: dict) -> None:
 	"""Write enrollment fields, firing the save doc events a raw set_value would skip."""
 	batch = getattr(frappe.local, "lms_enrollment_batch", None)
 	if batch is not None:
@@ -327,7 +329,7 @@ def update_enrollment(name: str, values: dict):
 	_write_enrollment(name, values)
 
 
-def _write_enrollment(name: str, values: dict):
+def _write_enrollment(name: str, values: dict) -> None:
 	# Do not turn this back into enrollment.save(). Two near-simultaneous requests
 	# (video-ended fires markProgress + trackVideoWatchDuration, which also writes
 	# progress) raced there: both .save()s ran check_if_latest() and the second threw

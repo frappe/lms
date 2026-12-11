@@ -10,12 +10,13 @@ from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.utils import cint, get_files_path
+from werkzeug.datastructures import FileStorage
 
 from lms.lms.course_transfer.archive import get_file_md5, get_local_file_path
 from lms.lms.roles import MODERATOR_ROLES
 
 
-def get_uploaded_zip_path(file_url):
+def get_uploaded_zip_path(file_url: str) -> str:
 	"""The path on disk of the uploaded course ZIP at file_url, if the caller may read it.
 
 	Any File row naming this url exactly will do, as for Frappe's own /private/files route. A user
@@ -46,7 +47,7 @@ def get_uploaded_zip_path(file_url):
 
 
 @frappe.whitelist(methods=["POST"])
-def upload_zip():
+def upload_zip() -> dict | None:
 	"""Save a course archive (System Manager) or a SCORM package (course builders) as a private File.
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
@@ -69,7 +70,7 @@ def upload_zip():
 	return file.as_dict()
 
 
-def read_upload_chunk(upload) -> bytes | None:
+def read_upload_chunk(upload: FileStorage) -> bytes | None:
 	"""Buffer one chunk as frappe.handler.upload_file does. Returns the whole file after the last chunk."""
 	current_chunk = cint(frappe.form_dict.chunk_index)
 	total_chunks = cint(frappe.form_dict.total_chunk_count) or 1
@@ -103,7 +104,7 @@ def get_chunk_temp_path(filename: str) -> Path:
 	return Path(get_files_path(f".temp-{key}", is_private=1))
 
 
-def check_upload_size(size: int):
+def check_upload_size(size: int) -> None:
 	max_file_size = get_max_file_size()
 	if size > max_file_size:
 		frappe.throw(

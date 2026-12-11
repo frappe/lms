@@ -6,7 +6,7 @@ from lms.patches.v2_0.reconcile_custom_docperm_permlevels import add_missing_cus
 DOCTYPE = "LMS Quiz Violation Log"
 
 
-def execute():
+def execute() -> None:
 	"""Quiz reviewers read violation logs and their frames; the non-LMS Instructor role
 	reads none. Carry both into customised permission sets."""
 	if not frappe.db.exists("Custom DocPerm", {"parent": DOCTYPE}):

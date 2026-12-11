@@ -10,7 +10,7 @@ RENAMES = {
 }
 
 
-def execute():
+def execute() -> None:
 	"""Rename the staff roles, so Has Role rows, DocPerms and Custom DocPerms follow.
 	Checks every conflict first, so a refused migration renames nothing."""
 	renames = {new: old for new, olds in RENAMES.items() if (old := find_role(olds))}

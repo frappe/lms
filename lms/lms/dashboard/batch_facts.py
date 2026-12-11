@@ -1,14 +1,18 @@
 """One subquery per fact about a batch's members: progress, attendance, certificates and so on."""
 
+import datetime
+
 import frappe
 from frappe.query_builder import Case
 from pypika import functions as fn
+from pypika.queries import QueryBuilder
+from pypika.terms import Term
 
 from lms.lms.dashboard.batch_context import _isin
 from lms.lms.dashboard.common import _count_where
 
 
-def _member_course_progress(context: frappe._dict, roster):
+def _member_course_progress(context: frappe._dict, roster: QueryBuilder) -> QueryBuilder:
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	per_course = (
 		frappe.qb.from_(Enrollment)
@@ -29,7 +33,7 @@ def _member_course_progress(context: frappe._dict, roster):
 	)
 
 
-def _member_attendance(context: frappe._dict, roster):
+def _member_attendance(context: frappe._dict, roster: QueryBuilder) -> QueryBuilder:
 	Participant = frappe.qb.DocType("LMS Live Class Participant")
 	return (
 		frappe.qb.from_(Participant)
@@ -40,7 +44,7 @@ def _member_attendance(context: frappe._dict, roster):
 	)
 
 
-def _member_certificates(batch: str):
+def _member_certificates(batch: str) -> QueryBuilder:
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	return (
 		frappe.qb.from_(Certificate)
@@ -51,10 +55,10 @@ def _member_certificates(batch: str):
 	)
 
 
-def _member_evaluations(batch: str):
+def _member_evaluations(batch: str) -> QueryBuilder:
 	Evaluation = frappe.qb.DocType("LMS Certificate Evaluation")
 
-	def any_with(status):
+	def any_with(status: str) -> Term:
 		return fn.Max(Case().when(Evaluation.status == status, 1).else_(0))
 
 	return (
@@ -70,7 +74,7 @@ def _member_evaluations(batch: str):
 	)
 
 
-def _member_requests(batch: str, today):
+def _member_requests(batch: str, today: datetime.date) -> QueryBuilder:
 	Request = frappe.qb.DocType("LMS Certificate Request")
 	upcoming = (Request.status == "Upcoming") & (Request.date >= today)
 	return (
@@ -86,7 +90,7 @@ def _member_requests(batch: str, today):
 	)
 
 
-def _member_activity(context: frappe._dict, roster):
+def _member_activity(context: frappe._dict, roster: QueryBuilder) -> QueryBuilder:
 	"""Each member's latest lesson visit, quiz, assignment or exercise in the batch, or class joined."""
 	Progress = frappe.qb.DocType("LMS Course Progress")
 	Quiz = frappe.qb.DocType("LMS Quiz Submission")
@@ -126,7 +130,7 @@ def _member_activity(context: frappe._dict, roster):
 	)
 
 
-def _member_passes(context: frappe._dict, roster):
+def _member_passes(context: frappe._dict, roster: QueryBuilder) -> QueryBuilder:
 	"""How many of the batch's assessments each member has passed."""
 	Quiz = frappe.qb.DocType("LMS Quiz Submission")
 	Assignment = frappe.qb.DocType("LMS Assignment Submission")

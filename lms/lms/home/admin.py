@@ -1,5 +1,7 @@
 """The home of someone who runs courses and batches."""
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, nowdate, pretty_date
@@ -47,9 +49,13 @@ def _latest(doctype: str) -> set[str]:
 	"""The site's most recently changed courses or batches, the example setup made left out."""
 	example = demo_course() if doctype == "LMS Course" else demo_batch()
 	filters = {"name": ["!=", example]} if example else {}
-	return set(
-		frappe.get_all(doctype, filters=filters, order_by="modified desc", limit=SITE_ITEMS, pluck="name")
-	)
+
+	def newest(**more: Any) -> list[str]:
+		return frappe.get_all(
+			doctype, filters={**filters, **more}, order_by="modified desc", limit=SITE_ITEMS, pluck="name"
+		)
+
+	return set(newest(published=1) or newest())
 
 
 def _course_items(names: set[str]) -> list[dict]:
@@ -188,7 +194,15 @@ def _example_course(lessons: int = 3) -> dict | None:
 	}
 
 
-def _made(kind, row, published, meta, route, example=False, card=None) -> dict:
+def _made(
+	kind: str,
+	row: frappe._dict,
+	published: bool | int,
+	meta: Any,
+	route: str | dict,
+	example: bool = False,
+	card: dict | None = None,
+) -> dict:
 	"""`example` marks the course and batch setup made, which the admin teaches but did not make.
 	`card` is the item in the shape its list page's card reads."""
 	return {

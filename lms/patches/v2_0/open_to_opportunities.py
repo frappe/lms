@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	looking_for_job = frappe.get_all("User", {"looking_for_job": 1}, ["name"])
 
 	for user in looking_for_job:

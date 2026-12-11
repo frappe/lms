@@ -7,6 +7,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from pypika import Tuple
+from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue, Term
 
 from lms.lms.access.assessment_lists import authored_condition, is_unrestricted
@@ -96,7 +97,7 @@ def can_review_submission(doctype: str, values: dict, *, user: str | None = None
 	return bool(frappe.qb.select(LiteralValue("1")).where(_review_condition(doctype, columns, user)).run())
 
 
-def reviewed_submissions(doctype: str, user: str):
+def reviewed_submissions(doctype: str, user: str) -> QueryBuilder:
 	"""Subquery of the `doctype` submissions `user` reviews. Callers skip it for
 	unrestricted users, whom it would not narrow."""
 	table = frappe.qb.DocType(doctype)
@@ -127,7 +128,7 @@ def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bra
 	)
 
 
-def _course_staff_enrollments(user: str):
+def _course_staff_enrollments(user: str) -> QueryBuilder:
 	"""(course, member) of every enrolment in a course `user` teaches or grades."""
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	evaluated = role_parents("LMS Course", GRADER, user)
@@ -138,7 +139,7 @@ def _course_staff_enrollments(user: str):
 	)
 
 
-def _batch_course_evaluator_enrollments(user: str):
+def _batch_course_evaluator_enrollments(user: str) -> QueryBuilder:
 	"""(course, member) for each batch student and each course of a batch `user` grades."""
 	batch_course = frappe.qb.DocType("Batch Course")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
@@ -157,7 +158,7 @@ def _batch_course_evaluator_enrollments(user: str):
 	)
 
 
-def _batch_staff_enrollments(user: str):
+def _batch_staff_enrollments(user: str) -> QueryBuilder:
 	"""(batch, member) of every enrolment in a batch `user` instructs or grades."""
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	batch = frappe.qb.DocType("LMS Batch")

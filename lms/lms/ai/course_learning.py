@@ -8,9 +8,11 @@ course counts as passed once every lesson is complete and the course's own rules
 
 import json
 from functools import cache
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, now_datetime, time_diff_in_seconds
 
 from lms.lms import telemetry
@@ -27,6 +29,13 @@ from lms.lms.ai import (
 	situations,
 )
 
+if TYPE_CHECKING:
+	from lms.lms.ai.learner import Outline
+	from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
+	from lms.lms.doctype.lms_lesson_evidence.lms_lesson_evidence import LMSLessonEvidence
+	from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import LMSQuizSubmission
+
+
 EVIDENCE = learner.LESSON_EVIDENCE
 SCORED_KINDS = ("scenario", "roleplay")
 DEFAULT_PASS_MARK = 70
@@ -37,7 +46,7 @@ GRADER_TITLE = "Grade {0}"
 # Enrollment
 
 
-def get_enrollment(course: str, member: str | None = None):
+def get_enrollment(course: str, member: str | None = None) -> "LMSEnrollment":
 	"""The learner's own enrollment in the course."""
 	name = frappe.db.get_value(
 		"LMS Enrollment", {"course": course, "member": member or frappe.session.user}, "name"
@@ -106,7 +115,7 @@ def lesson_state(lesson: str) -> dict:
 RESUME_FOR = 24 * 60 * 60
 
 
-def _conversation_to_resume(evidence, member: str) -> str | None:
+def _conversation_to_resume(evidence: "LMSLessonEvidence | None", member: str) -> str | None:
 	"""The learner's unfinished conversation with Lumi, when they left it a short while ago: a
 	first run, or a finished lesson gone through again with key ideas still to confirm. Its
 	confirmed key ideas are kept as they are confirmed, so opening it again loses nothing."""
@@ -151,7 +160,7 @@ def learner_content(content: str | None) -> str | None:
 	return json.dumps(data, ensure_ascii=False) if hidden else content
 
 
-def _checklist(doc, key_ideas: list[dict]) -> list[dict]:
+def _checklist(doc: "LMSLessonEvidence", key_ideas: list[dict]) -> list[dict]:
 	state = ideas.progress(doc)
 	return [
 		{
@@ -163,7 +172,7 @@ def _checklist(doc, key_ideas: list[dict]) -> list[dict]:
 	]
 
 
-def _evidence_view(evidence) -> dict:
+def _evidence_view(evidence: "LMSLessonEvidence") -> dict:
 	return {
 		"name": evidence.name,
 		"status": evidence.status,
@@ -287,12 +296,12 @@ def _renew_memory(enrollment: str) -> None:
 	about_learner.remember(enrollment, None)
 
 
-def _open_tutor(enrollment, lesson: str, data: dict):
+def _open_tutor(enrollment: "LMSEnrollment", lesson: str, data: dict) -> Document:
 	title = frappe.db.get_value("Course Lesson", lesson, "title")
 	return conversation.open_tutor(title, enrollment.member, _tutor_brief(enrollment, lesson))
 
 
-def _tutor_brief(enrollment, lesson: str, taken_before: bool = False) -> str:
+def _tutor_brief(enrollment: "LMSEnrollment", lesson: str, taken_before: bool = False) -> str:
 	return conversation.tutor_brief(
 		frappe.get_doc("LMS Course", enrollment.course),
 		enrollment.member,
@@ -304,7 +313,7 @@ def _tutor_brief(enrollment, lesson: str, taken_before: bool = False) -> str:
 	)
 
 
-def _open_roleplay(enrollment, lesson: str, data: dict):
+def _open_roleplay(enrollment: "LMSEnrollment", lesson: str, data: dict) -> Document:
 	return conversation.learner_session(
 		setup.ROLE_PLAY,
 		frappe.db.get_value("Course Lesson", lesson, "title"),
@@ -313,7 +322,7 @@ def _open_roleplay(enrollment, lesson: str, data: dict):
 	)
 
 
-def _roleplay_brief(enrollment, data: dict) -> str:
+def _roleplay_brief(enrollment: "LMSEnrollment", data: dict) -> str:
 	return conversation.roleplay_brief(data, situations.recall(enrollment))
 
 
@@ -419,7 +428,7 @@ def record_grade(evidence_name: str, score: int, criteria: list, feedback: str) 
 	_announce_graded(evidence)
 
 
-def _announce_graded(evidence) -> None:
+def _announce_graded(evidence: "LMSLessonEvidence") -> None:
 	"""Tell the learner's page the lesson has its result, so its steps and Finish catch up."""
 	frappe.publish_realtime(
 		"lms_lesson_graded",
@@ -429,7 +438,7 @@ def _announce_graded(evidence) -> None:
 	)
 
 
-def _lesson_finished(evidence) -> None:
+def _lesson_finished(evidence: "LMSLessonEvidence") -> None:
 	"""Mark the lesson complete for its learner, as if they had pressed Next, then recount."""
 	from lms.lms.lessons.completion import save_progress
 
@@ -448,7 +457,7 @@ def _lesson_finished(evidence) -> None:
 	_report_finished(evidence)
 
 
-def _report_finished(evidence) -> None:
+def _report_finished(evidence: "LMSLessonEvidence") -> None:
 	"""How the lesson went, as numbers, for product events: never what the learner said."""
 	enrollment = frappe.db.get_value(
 		"LMS Enrollment", evidence.enrollment, ["course", "member_type"], as_dict=True
@@ -507,7 +516,7 @@ def refresh_enrollment(enrollment_name: str) -> dict:
 	}
 
 
-def _scores(enrollment) -> list[float]:
+def _scores(enrollment: "LMSEnrollment") -> list[float]:
 	"""Every graded scenario and role-play, and each of the course's quizzes at its best attempt."""
 	scores = [
 		flt(score)
@@ -625,7 +634,7 @@ def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	_undo_lesson(enrollment, lesson)
 
 
-def _undo_lesson(enrollment, lesson: str) -> None:
+def _undo_lesson(enrollment: "LMSEnrollment", lesson: str) -> None:
 	"""The lesson no longer counts as done, nor does the Finish lesson, since the course is no
 	longer complete. The recount then decides afresh whether they still pass."""
 	from lms.lms.utils import get_course_progress
@@ -655,16 +664,16 @@ def publish(course: str) -> None:
 # Evidence
 
 
-def _evidence(enrollment: str, lesson: str):
+def _evidence(enrollment: str, lesson: str) -> "LMSLessonEvidence | None":
 	name = frappe.db.get_value(EVIDENCE, {"enrollment": enrollment, "lesson": lesson})
 	return frappe.get_doc(EVIDENCE, name) if name else None
 
 
-def _is_done(evidence) -> bool:
+def _is_done(evidence: "LMSLessonEvidence | None") -> bool:
 	return bool(evidence) and evidence.status == "Graded"
 
 
-def _save_evidence(enrollment, lesson: str, kind: str, **values):
+def _save_evidence(enrollment: "LMSEnrollment", lesson: str, kind: str, **values: Any) -> "LMSLessonEvidence":
 	# Two requests at once (a double click on Start) wait here for each other, so the second
 	# finds the row the first made instead of making another.
 	frappe.db.get_value("LMS Enrollment", enrollment.name, "name", for_update=True)
@@ -695,7 +704,7 @@ def ai_lesson_done(lesson: str, member: str) -> bool:
 	return bool(frappe.db.exists(EVIDENCE, {"lesson": lesson, "member": member, "status": "Graded"}))
 
 
-def _rest_complete(outline, finish: str, member: str) -> bool:
+def _rest_complete(outline: "Outline", finish: str, member: str) -> bool:
 	"""Whether the learner completed every lesson of the course but its Finish."""
 	others = [lesson.name for lesson in outline.lessons if lesson.name != finish]
 	done = frappe.db.count(
@@ -728,7 +737,7 @@ def _complete_finish(course: str, member: str) -> None:
 			frappe.set_user(current)
 
 
-def learner_activity(doc, method=None) -> None:
+def learner_activity(doc: Document, method: str | None = None) -> None:
 	"""doc_event on an enrollment's progress or a quiz submission: recount the learner's AI course.
 	The recount writes with set_value, which fires no on_update, so it never calls itself."""
 	course = doc.get("course")

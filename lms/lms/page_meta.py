@@ -59,7 +59,7 @@ def update_meta_info(meta_type: str, route: str, meta_tags: list) -> None:
 				create_meta_tag(tag_properties)
 
 
-def validate_meta_tags(meta_tags: list):
+def validate_meta_tags(meta_tags: list) -> None:
 	if not isinstance(meta_tags, list):
 		frappe.throw(_("Meta tags should be a list."))
 	for tag in meta_tags:
@@ -67,7 +67,7 @@ def validate_meta_tags(meta_tags: list):
 			tag["value"] = frappe.utils.strip_html_tags(str(tag["value"]))
 
 
-def create_meta(parent_name: str, tag_properties: dict):
+def create_meta(parent_name: str, tag_properties: dict) -> None:
 	route_meta = frappe.new_doc("Website Route Meta")
 	route_meta.update(
 		{
@@ -79,14 +79,14 @@ def create_meta(parent_name: str, tag_properties: dict):
 	route_meta.insert(ignore_permissions=True)
 
 
-def create_meta_tag(tag_properties: dict):
+def create_meta_tag(tag_properties: dict) -> None:
 	new_tag = frappe.new_doc("Website Meta Tag")
 	new_tag.update(tag_properties)
 	# nosemgrep: lms-unjustified-ignore-permissions - only System Manager has DocPerms; caller can modify the course/batch
 	new_tag.insert(ignore_permissions=True)
 
 
-def validate_meta_data_permissions(meta_type: str, route: str):
+def validate_meta_data_permissions(meta_type: str, route: str) -> None:
 	if meta_type == "courses":
 		allowed = can_author_course(route)
 	elif meta_type == "batches":

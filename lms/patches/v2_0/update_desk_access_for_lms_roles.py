@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	roles = ["LMS Instructor", "Moderator", "LMS Evaluator", "LMS Student"]
 
 	for role in roles:

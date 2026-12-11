@@ -153,9 +153,10 @@ const filterParams = (): Record<string, unknown> =>
 const dependsOnGoogleApi =
 	props.page.requiresGoogleApi || props.page.requiresGoogleCalendar
 // Only a System Manager reads it; for anyone else the server says what is missing on save.
-const googleApiSource = dependsOnGoogleApi && canManageGoogleIntegrations()
-	? useSettingsSource({ doctype: 'Google Settings', name: 'Google Settings' })
-	: null
+const googleApiSource =
+	dependsOnGoogleApi && canManageGoogleIntegrations()
+		? useSettingsSource({ doctype: 'Google Settings', name: 'Google Settings' })
+		: null
 const googleApiEnabled = computed(() => Boolean(googleApiSource?.doc?.enable))
 
 // A narrow existence check, not a list the page ever shows. One row is

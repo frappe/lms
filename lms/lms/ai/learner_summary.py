@@ -1,6 +1,8 @@
 """How learners are doing in an AI course, for its staff."""
 
+import datetime
 import json
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
@@ -14,6 +16,11 @@ from lms.lms.ai.course_learning import (
 	refresh_enrollment,
 	scored_members,
 )
+
+if TYPE_CHECKING:
+	from lms.lms.ai.learner import Outline
+	from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
+	from lms.lms.doctype.lms_lesson_evidence.lms_lesson_evidence import LMSLessonEvidence
 
 
 def course_summary(course: str) -> dict:
@@ -78,7 +85,9 @@ def learner_summary(enrollment_name: str) -> dict:
 	}
 
 
-def _lesson_result(enrollment, outline, lesson, evidence) -> dict | None:
+def _lesson_result(
+	enrollment: "LMSEnrollment", outline: "Outline", lesson: frappe._dict, evidence: frappe._dict | None
+) -> dict | None:
 	"""One lesson's line: its kind, whether it is done, its score and a short detail."""
 	kind = outline.kind(lesson.name)
 	quiz = None if kind else outline.quiz(lesson.name)
@@ -142,8 +151,8 @@ def _quiz_result(quiz: str, member: str) -> dict:
 	}
 
 
-def _last_active(enrollment):
-	def newest(doctype: str, filters: dict):
+def _last_active(enrollment: "LMSEnrollment") -> datetime.datetime | None:
+	def newest(doctype: str, filters: dict) -> datetime.datetime | None:
 		rows = frappe.get_all(doctype, filters=filters, pluck="modified", order_by="modified desc", limit=1)
 		return rows[0] if rows else None
 
@@ -156,7 +165,7 @@ def _last_active(enrollment):
 	return max((t for t in times if t), default=None)
 
 
-def _work_on(enrollment) -> str | None:
+def _work_on(enrollment: "LMSEnrollment") -> str | None:
 	"""The change the grader asked for in the learner's weakest role-play: the last sentence of
 	its feedback, which is written as one thing to change."""
 	rows = frappe.get_all(

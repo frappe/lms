@@ -10,6 +10,7 @@ from contextlib import suppress
 import frappe
 from frappe.utils import add_to_date, now_datetime
 from redis.exceptions import LockError
+from redis.lock import Lock
 
 # A screen left open longer than this gets a fresh opening, so the brief stays current.
 WAITING_FOR = 30 * 60
@@ -66,7 +67,7 @@ def take(assignment: str, index: int, agent: str, title: str, brief: Callable[[]
 	return name
 
 
-def _opening(key: str):
+def _opening(key: str) -> Lock:
 	"""Held while a step's session is opened, and while Start takes it."""
 	return frappe.cache.lock(
 		frappe.cache.make_key(f"{key}:lock"),

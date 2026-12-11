@@ -5,7 +5,8 @@ from lms.lms.ai.moments import Moment
 """Tools Learning's Flow agents call. Each runs as the session's owner, so each checks who that is:
 a learner could start a session with any agent open to them and ask it anything."""
 
-from typing import Annotated, Literal
+import json
+from typing import Annotated, Any, Literal
 
 import frappe
 from frappe import _
@@ -318,7 +319,7 @@ def free_turn_moment(session: str) -> None:
 LENGTH_TELL = 1.25
 
 
-def _answer_stands_out(moment) -> bool:
+def _answer_stands_out(moment: dict) -> bool:
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
 	if moment.get("kind") not in ("choose", "bet"):
 		return False
@@ -328,7 +329,7 @@ def _answer_stands_out(moment) -> bool:
 	return bool(right and wrong) and length_gives_away(right[0], wrong)
 
 
-def _reply_out_of_place(moment) -> str | None:
+def _reply_out_of_place(moment: dict) -> str | None:
 	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, come
 	from the other person, and are never what the learner taps."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -346,7 +347,7 @@ def _reply_out_of_place(moment) -> str | None:
 	return None
 
 
-def _answer_in_other_words(moment) -> str | None:
+def _answer_in_other_words(moment: dict) -> str | None:
 	"""The wrong piece or option that is the right answer said another way, if a moment has one:
 	the learner who picks it is right, and would be marked wrong."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -595,7 +596,7 @@ def submit_grade(
 MIN_ACTIVITIES = 3
 
 
-def _missing_parts(activity) -> list[str]:
+def _missing_parts(activity: Any) -> list[str]:
 	"""What a schema cannot enforce: a scenario with exactly one right choice."""
 	if activity.activity_type == "Scenario" and sum(c.correct for c in activity.choices) != 1:
 		return ["exactly one correct choice"]

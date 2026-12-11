@@ -1,6 +1,8 @@
 # Copyright (c) 2022, Frappe and contributors
 # For license information, please see license.txt
 
+from typing import TYPE_CHECKING, Any
+
 import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
@@ -20,6 +22,9 @@ from lms.lms.schedule_utils import (
 	format_timezone,
 	get_evaluation_display_timezone,
 )
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.evaluator_slot.evaluator_slot import EvaluatorSlot
 
 
 class EvaluatorSchedule(Document):
@@ -42,11 +47,11 @@ class EvaluatorSchedule(Document):
 		username: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_time_slots()
 		self.validate_unavailability()
 
-	def validate_unavailability(self):
+	def validate_unavailability(self) -> None:
 		if (
 			self.unavailable_from
 			and self.unavailable_to
@@ -54,14 +59,14 @@ class EvaluatorSchedule(Document):
 		):
 			frappe.throw(_("Unavailable From Date cannot be greater than Unavailable To Date"))
 
-	def validate_time_slots(self):
+	def validate_time_slots(self) -> None:
 		for schedule in self.schedule:
 			if get_time(schedule.start_time) >= get_time(schedule.end_time):
 				frappe.throw(_("Start Time cannot be greater than End Time"))
 
 			self.validate_overlaps(schedule)
 
-	def validate_overlaps(self, schedule):
+	def validate_overlaps(self, schedule: "EvaluatorSlot") -> None:
 		same_day_slots = [x for x in self.schedule if x.day == schedule.day and x.name != schedule.name]
 		overlap = False
 
@@ -119,7 +124,7 @@ def get_schedule(course: str, batch: str | None = None) -> list[dict]:
 	return group_slots_by_display_date(available, get_evaluation_display_timezone(course, batch))
 
 
-def clear_expired_time_off():
+def clear_expired_time_off() -> None:
 	"""Daily: time off that ended before today no longer blocks anything."""
 	evaluator = frappe.qb.DocType("Evaluator Schedule")
 	(
@@ -211,7 +216,7 @@ def check_evaluator_access(evaluator: str) -> str:
 	return evaluator
 
 
-def get_owned_evaluator_doc(evaluator: str, create: bool = False):
+def get_owned_evaluator_doc(evaluator: str, create: bool = False) -> EvaluatorSchedule:
 	"""Resolve the caller's own availability for a write; naming anyone else,
 	a Moderator included, is refused. `create` only on save, after its
 	arguments are validated."""
@@ -298,7 +303,7 @@ def validate_unavailability_date(value: str | None) -> str | None:
 EVALUATOR_MAX_SLOTS = 100
 
 
-def validate_schedule_row(row, position: int) -> dict:
+def validate_schedule_row(row: dict[str, str], position: int) -> dict:
 	if not isinstance(row, dict):
 		frappe.throw(_("Row {0} of the schedule is not a time range.").format(position))
 
@@ -316,7 +321,7 @@ def validate_schedule_row(row, position: int) -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_evaluator_availability(
 	schedule: list, unavailable_from: str | None = None, unavailable_to: str | None = None
-):
+) -> dict[str, Any]:
 	"""Replace the caller's weekly schedule and time off in one save. Always the
 	caller's own: a Moderator reviews other evaluators' availability, never edits
 	it here."""

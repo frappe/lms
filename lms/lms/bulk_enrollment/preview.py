@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 from frappe.utils import cint, flt
+from pypika.queries import QueryBuilder
 from pypika.terms import ExistsCriterion
 
 from lms.lms.bulk_enrollment.enroll import (
@@ -78,7 +79,7 @@ def get_users_by_member(members: list[str]) -> dict[str, frappe._dict]:
 	return {row[key].lower(): row for row in rows for key in keys if row[key]}
 
 
-def _preview_status(user, enrollment, upgrading: bool) -> str:
+def _preview_status(user: frappe._dict | None, enrollment: frappe._dict | None, upgrading: bool) -> str:
 	if not user:
 		return "no_user"
 	if not user.enabled:
@@ -186,7 +187,7 @@ def search_users(
 	]
 
 
-def _blocking_enrollment(doctype: str, docname: str, include_enrolled: bool):
+def _blocking_enrollment(doctype: str, docname: str, include_enrolled: bool) -> QueryBuilder:
 	enrollment_doctype, link_field = ENROLL_TARGETS[doctype]
 	Enrollment = frappe.qb.DocType(enrollment_doctype)
 	User = frappe.qb.DocType("User")

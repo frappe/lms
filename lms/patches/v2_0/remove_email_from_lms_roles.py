@@ -3,7 +3,7 @@ import frappe
 from lms.lms.roles import LMS_ROLES
 
 
-def execute():
+def execute() -> None:
 	"""Take `email` off customised DocPerms of LMS roles on LMS DocTypes.
 
 	Learners become System Users, and for System Users frappe's email.make sends

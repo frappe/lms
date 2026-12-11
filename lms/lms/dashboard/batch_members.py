@@ -4,6 +4,8 @@ import frappe
 from frappe.query_builder import Case
 from frappe.utils import add_days, cint, flt, getdate
 from pypika import functions as fn
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion
 
 from lms.lms.dashboard.batch_context import _isin
 from lms.lms.dashboard.batch_facts import (
@@ -39,7 +41,7 @@ BATCH_FILTERS = (
 )
 
 
-def _batch_roster(batch: str):
+def _batch_roster(batch: str) -> QueryBuilder:
 	Roster = frappe.qb.DocType("LMS Batch Enrollment").as_("roster")
 	return (
 		frappe.qb.from_(Roster)
@@ -48,12 +50,12 @@ def _batch_roster(batch: str):
 	)
 
 
-def _batch_members_only(query, Submission, batch: str):
+def _batch_members_only(query: QueryBuilder, Submission: Table, batch: str) -> QueryBuilder:
 	Enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	return query.join(Enrollment).on((Enrollment.member == Submission.member) & batch_learners(batch))
 
 
-def _batch_member_facts(context: frappe._dict):
+def _batch_member_facts(context: frappe._dict) -> tuple[QueryBuilder, frappe._dict]:
 	"""The batch's enrollments joined to each member's course progress, attendance, assessments,
 	evaluation and last activity, with the conditions the filters are built from."""
 	Enrollment = frappe.qb.DocType("LMS Batch Enrollment")
@@ -106,7 +108,7 @@ def _batch_member_facts(context: frappe._dict):
 	return query, facts
 
 
-def _batch_filter_condition(key: str, facts: frappe._dict):
+def _batch_filter_condition(key: str, facts: frappe._dict) -> Criterion:
 	"""The SQL condition for one of BATCH_FILTERS. The funnel steps nest: each holds only
 	students who also reached the step before it."""
 	certified = facts.certificate.isnotnull()
@@ -155,7 +157,9 @@ def _batch_summary(context: frappe._dict) -> frappe._dict:
 	).run(as_dict=True)[0]
 
 
-def _batch_students_query(context: frappe._dict, stage: str | None, search: str | None):
+def _batch_students_query(
+	context: frappe._dict, stage: str | None, search: str | None
+) -> tuple[QueryBuilder, tuple, Table]:
 	"""The batch's students query with no select list, its row fields, and the enrollment table."""
 	query, facts = _batch_member_facts(context)
 	Enrollment = facts.enrollment

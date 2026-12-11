@@ -5,9 +5,11 @@ import json
 import os
 import re
 import zipfile
+from typing import Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import escape_html, get_files_path
 from frappe.utils.file_manager import is_safe_path
 
@@ -58,7 +60,7 @@ MIN_RATIO_CHECK_BYTES = 1024 * 1024
 MAX_ARCHIVE_JSON_BYTES = 10 * 1024 * 1024
 
 
-def get_local_file_path(file_doc):
+def get_local_file_path(file_doc: Document) -> str | None:
 	"""The file's path on disk, only if it is inside the site's files folders and
 	file_doc.file_url is its canonical url there (no `//` or `./` aliases)."""
 	if not file_doc.file_url.startswith(("/files/", "/private/files/")):
@@ -78,7 +80,7 @@ def get_local_file_path(file_doc):
 	return None
 
 
-def asset_member_path(asset):
+def asset_member_path(asset: str) -> str:
 	"""Where the archive stores an asset, under the root that records its privacy.
 	Flattened to one assets/<name>, a same-named public and private file would
 	share one entry and the import could only recreate one of the two URLs."""
@@ -86,7 +88,7 @@ def asset_member_path(asset):
 	return root + sanitize_string(os.path.basename(asset))
 
 
-def get_file_md5(file_path):
+def get_file_md5(file_path: str) -> str | None:
 	"""The md5 Frappe stores as File.content_hash, read in chunks so a large ZIP is not held in memory."""
 	digest = hashlib.md5(usedforsecurity=False)
 	# nosemgrep: frappe-security-file-traversal - file_path comes from get_local_file_path, inside the site's files folders
@@ -96,7 +98,7 @@ def get_file_md5(file_path):
 	return digest.hexdigest()
 
 
-def validate_archive(zip_file):
+def validate_archive(zip_file: zipfile.ZipFile) -> None:
 	"""Refuse an archive that would expand past the limits, judged from its central
 	directory before any member is read. zipfile stops each read at the declared
 	size, so the declared sizes bound what extraction can write."""
@@ -116,7 +118,7 @@ def validate_archive(zip_file):
 			)
 
 
-def read_zip_member(zip_file, name, limit):
+def read_zip_member(zip_file: zipfile.ZipFile, name: str, limit: int) -> bytes:
 	"""A member's bytes, capped by what is actually read rather than by its header."""
 	with zip_file.open(name) as f:
 		data = f.read(limit + 1)
@@ -125,7 +127,9 @@ def read_zip_member(zip_file, name, limit):
 	return data
 
 
-def read_json_from_zip(zip_file, filename):
+def read_json_from_zip(
+	zip_file: zipfile.ZipFile, filename: str
+) -> dict[str, Any] | list[dict[str, Any]] | None:
 	try:
 		return json.loads(read_zip_member(zip_file, filename, MAX_ARCHIVE_JSON_BYTES))
 	except frappe.ValidationError:
@@ -139,13 +143,13 @@ def read_json_from_zip(zip_file, filename):
 
 
 def sanitize_string(
-	value,
-	allow_spaces=True,
-	max_length=None,
-	replacement_char=None,
-	escape_html_content=True,
-	strip_whitespace=True,
-):
+	value: str | None,
+	allow_spaces: bool = True,
+	max_length: int | None = None,
+	replacement_char: str | None = None,
+	escape_html_content: bool = True,
+	strip_whitespace: bool = True,
+) -> str:
 	"""
 	Unified function to sanitize strings for various use cases.
 
@@ -187,11 +191,11 @@ def sanitize_string(
 	return value
 
 
-def get_assessment_map():
+def get_assessment_map() -> dict[str, str]:
 	return {"quiz": "LMS Quiz", "assignment": "LMS Assignment", "program": "LMS Programming Exercise"}
 
 
-def base_name(path):
+def base_name(path: str) -> str:
 	return path.split("/")[-1]
 
 
@@ -210,7 +214,7 @@ def is_safe_zip_member(name: str) -> bool:
 	return basename not in ("", ".", "..")
 
 
-def validate_zip_file(zip_file_path):
+def validate_zip_file(zip_file_path: str) -> None:
 	if not os.path.exists(zip_file_path) or not zipfile.is_zipfile(zip_file_path):
 		frappe.throw(_("Invalid ZIP file"))
 

@@ -3,7 +3,7 @@ import frappe
 from lms.lms.people import GRADER, add_missing_rows
 
 
-def execute():
+def execute() -> None:
 	"""Each LMS Course.evaluator and Batch Course.evaluator becomes a Grader row in People, if it
 	is not one already. Frappe keeps the dropped columns, so they are read with SQL. As in
 	move_instructors_and_evaluators_to_people, a course's evaluator only graded its paid

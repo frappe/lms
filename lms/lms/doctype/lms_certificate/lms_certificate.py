@@ -49,7 +49,7 @@ class LMSCertificate(Document):
 		template: DF.Link
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		# Eligibility is checked when a certificate is issued or re-homed, not on
 		# every edit: changing the expiry of an issued certificate must not fail
 		# because the member's progress or enrolment has changed since.
@@ -60,7 +60,7 @@ class LMSCertificate(Document):
 		self.validate_evaluator()
 		self.validate_duplicate_certificate()
 
-	def validate_evaluator(self):
+	def validate_evaluator(self) -> None:
 		if self.flags.evaluator_from_evaluation:
 			return
 		if not self.evaluator or not (self.is_new() or self.has_value_changed("evaluator")):
@@ -68,13 +68,13 @@ class LMSCertificate(Document):
 		if not can_grade(self.evaluator):
 			frappe.throw(_("{0} is not an evaluator.").format(frappe.bold(self.evaluator)))
 
-	def autoname(self):
+	def autoname(self) -> None:
 		self.name = make_autoname("hash", self.doctype)
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.send_certification_email_or_log()
 
-	def send_certification_email_or_log(self):
+	def send_certification_email_or_log(self) -> None:
 		"""A failed email, such as a broken template, must not stop the certificate."""
 		messages = len(frappe.local.message_log)
 		frappe.db.savepoint("certification_email")
@@ -89,14 +89,14 @@ class LMSCertificate(Document):
 		else:
 			frappe.db.release_savepoint("certification_email")
 
-	def send_certification_email(self):
+	def send_certification_email(self) -> None:
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
 		if outgoing_email_account or frappe.conf.get("mail_login"):
 			self.send_mail()
 
-	def send_mail(self):
+	def send_mail(self) -> None:
 		subject = _("Congratulations on getting certified!")
 		template = "certification"
 		custom_template = frappe.db.get_single_value("LMS Settings", "certification_template")
@@ -132,7 +132,7 @@ class LMSCertificate(Document):
 			header=[subject, "green"],
 		)
 
-	def validate_criteria(self):
+	def validate_criteria(self) -> None:
 		self.validate_role_of_owner()
 		self.validate_not_own()
 		if self.batch_name:
@@ -141,11 +141,11 @@ class LMSCertificate(Document):
 			self.validate_course_enrollment()
 			self.validate_completion()
 
-	def validate_role_of_owner(self):
+	def validate_role_of_owner(self) -> None:
 		if not self.course and not self.batch_name and not Member().has_role(*STAFF_ROLES):
 			frappe.throw(_("Course or Batch is required to issue a certificate."))
 
-	def validate_not_own(self):
+	def validate_not_own(self) -> None:
 		"""Learners claim only the certificate of completing a course; any other needs someone else."""
 		if self.member != frappe.session.user:
 			return
@@ -153,15 +153,15 @@ class LMSCertificate(Document):
 		if not (by_completion and has_completed(self.course, self.member)):
 			frappe.throw(_("You cannot issue your own certificate."), frappe.PermissionError)
 
-	def validate_batch_enrollment(self):
+	def validate_batch_enrollment(self) -> None:
 		if not frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member}):
 			frappe.throw(_("Certification cannot be issued as the member is not enrolled in this batch."))
 
-	def validate_course_enrollment(self):
+	def validate_course_enrollment(self) -> None:
 		if not frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.member}):
 			frappe.throw(_("Certification cannot be issued as the member is not enrolled in this course."))
 
-	def validate_completion(self):
+	def validate_completion(self) -> None:
 		# An evaluator issues an evaluated course's certificate whatever the progress.
 		course = frappe.db.get_value(
 			"LMS Course", self.course, ["enable_certification", "evaluation"], as_dict=True
@@ -173,11 +173,11 @@ class LMSCertificate(Document):
 		):
 			frappe.throw(_("Certification cannot be issued as the member has not completed the course."))
 
-	def validate_duplicate_certificate(self):
+	def validate_duplicate_certificate(self) -> None:
 		self.validate_course_duplicates()
 		self.validate_batch_duplicates()
 
-	def validate_course_duplicates(self):
+	def validate_course_duplicates(self) -> None:
 		if self.course:
 			course_duplicates = frappe.get_all(
 				"LMS Certificate",
@@ -198,7 +198,7 @@ class LMSCertificate(Document):
 					)
 				)
 
-	def validate_batch_duplicates(self):
+	def validate_batch_duplicates(self) -> None:
 		# A course certificate is one per batch of that course, which the course
 		# check covers; this one is for the certificate of the batch as a whole.
 		if self.batch_name and not self.course:
@@ -223,7 +223,7 @@ class LMSCertificate(Document):
 
 # email-ids: the learner's certificate may be shared with them again once `owner` and
 # `modified_by` are not emails; until then they read it through LMS and print it here.
-def has_website_permission(doc, ptype, user, verbose=False):
+def has_website_permission(doc: Document, ptype: str, user: str, verbose: bool = False) -> bool:
 	"""Anyone prints a published certificate; its learner prints it before that too."""
 	return ptype in ["read", "print"] and (bool(doc.published) or doc.member == user)
 
@@ -282,7 +282,7 @@ def issue_certificate(
 	return doc.name
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	"""Published certificates are public. An unpublished one is its member's, its
 	evaluator's and its course or batch authors'."""
 	user = user or frappe.session.user
@@ -302,7 +302,7 @@ def has_permission(doc, ptype="read", user=None):
 	return Role.EVALUATOR in roles and is_assigned_evaluator(doc, user)
 
 
-def certifies_course_or_its_batch(course, batch_name, user) -> bool:
+def certifies_course_or_its_batch(course: str, batch_name: str | None, user: str) -> bool:
 	"""The staff of the course and, for a batch's own courses, of the batch.
 	Owning the course or batch alone certifies no one."""
 	if certifies("LMS Course", course, user=user):
@@ -312,13 +312,13 @@ def certifies_course_or_its_batch(course, batch_name, user) -> bool:
 	return certifies("LMS Batch", batch_name, user=user)
 
 
-def is_assigned_evaluator(doc, user):
+def is_assigned_evaluator(doc: LMSCertificate, user: str) -> bool:
 	"""The evaluator of the row's course or batch now. The stored `evaluator` is a label:
 	it outlives a reassignment, and a batch's staff pick it."""
 	return evaluates_certificate(doc.course, doc.batch_name, doc.member, user)
 
 
-def evaluates_certificate(course, batch_name, member, user):
+def evaluates_certificate(course: str | None, batch_name: str | None, member: str, user: str) -> bool:
 	"""A course certificate belongs to the Graders of that course, or of the batch
 	that runs it. A batch certificate (no course, issued from Generate Certificates)
 	belongs to the batch's Graders, and only for a student enrolled in it."""
@@ -332,7 +332,7 @@ def evaluates_certificate(course, batch_name, member, user):
 	)
 
 
-def get_permission_query_conditions(user=None):
+def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`, as SQL. A published certificate is
 	read by name, not listed: only staff hold read, and the list would name every certified
 	learner's user ID."""
@@ -353,7 +353,7 @@ def get_permission_query_conditions(user=None):
 	return render_condition(condition)
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	# Backs the locking (member, course, batch_name) read in issue_certificate.
 	frappe.db.add_index("LMS Certificate", ["member", "course", "batch_name"])
 

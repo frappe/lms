@@ -1,6 +1,7 @@
 """A learner's conversation with Lumi or a role-play character: opening it with its brief, sending
 their replies, holding each turn to one question, and reading the transcript back."""
 
+import datetime
 import hashlib
 import json
 import re
@@ -8,12 +9,13 @@ import time
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import now_datetime, time_diff_in_seconds
 
 from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
 
-def open_tutor(title: str, member: str, brief: str):
+def open_tutor(title: str, member: str, brief: str) -> Document:
 	"""Open Lumi's teaching session for a lesson, with its brief."""
 	if not frappe.db.exists("Flow Agent", setup.TUTOR):
 		with owner.as_system():
@@ -22,7 +24,7 @@ def open_tutor(title: str, member: str, brief: str):
 
 
 def tutor_brief(
-	course,
+	course: Document,
 	member: str,
 	key_ideas: list[dict],
 	practice: dict,
@@ -58,7 +60,7 @@ def tutor_brief(
 	)
 
 
-def learner_session(agent: str, title: str, member: str, brief: str | None = None):
+def learner_session(agent: str, title: str, member: str, brief: str | None = None) -> Document:
 	"""A conversation the learner owns but drives only through Learning. It is opened, and its brief
 	sent, as the system: learners hold no create or write on Flow Session, so Flow's own API cannot
 	start or steer one around Learning's checks. Owned by them, they can read it, and Flow runs its
@@ -87,7 +89,7 @@ PASSAGE_CHARS = 900
 PASSAGES_PER_IDEA = 2
 
 
-def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
+def _idea_passages(course: str, key_ideas: list[dict]) -> dict[int, list[str]]:
 	"""What the material says for each key idea. Lumi searched for it mid-lesson, and every
 	search made the learner wait, so it is found once per plan, before the lesson, and kept."""
 	if not material.has_material(course.name):
@@ -105,7 +107,7 @@ def _idea_passages(course, key_ideas: list[dict]) -> dict[int, list[str]]:
 	return found
 
 
-def _passages_key(course, key_ideas: list[dict]) -> str:
+def _passages_key(course: str, key_ideas: list[dict]) -> str:
 	"""One key for the same ideas over the same material, so only the first lesson searches.
 	It was built with `frappe.generate_hash`, which is random: every lesson searched again.
 	The material is counted by what has been read in full, with its last change: a page that
@@ -164,7 +166,7 @@ OPENING_STALLED_AFTER = 5
 OPENING_SYNC_EVERY = 3
 
 
-def _sync_stalled(session_name: str, started) -> bool:
+def _sync_stalled(session_name: str, started: datetime.datetime | str) -> bool:
 	"""Sync a session whose opening has run past the usual few seconds; whether it synced now."""
 	if time_diff_in_seconds(now_datetime(), started) < OPENING_STALLED_AFTER:
 		return False

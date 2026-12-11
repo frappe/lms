@@ -8,7 +8,7 @@ from lms.lms.roles import Member
 
 
 @frappe.whitelist(methods=["POST"])
-def hide_profile_nudge():
+def hide_profile_nudge() -> None:
 	"""Stop showing the "Complete your profile" card to the caller."""
 	if frappe.session.user == "Guest":
 		return

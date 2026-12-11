@@ -53,7 +53,7 @@ class Member:
 	is cached per user, and Administrator holds every role, as in DocPerm checks.
 	"""
 
-	def __init__(self, user: str | None = None):
+	def __init__(self, user: str | None = None) -> None:
 		self.user: str = user or frappe.session.user or "Guest"
 
 	@cached_property

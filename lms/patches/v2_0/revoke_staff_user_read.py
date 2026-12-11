@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""LMS Instructors and LMS Evaluators pick users through select; they do not
 	open profiles. Earlier installs gave them read on User, and create_role never
 	revisits a row that exists, so take read back here. At most one row per role."""

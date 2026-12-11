@@ -2,12 +2,13 @@
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint, get_email_address, nowdate
 
 from lms.lms.student_view import batch_learners
 
 
-def add_event_participants(event, users):
+def add_event_participants(event: Document, users: list[str]) -> None:
 	for user in users:
 		# nosemgrep: lms-unjustified-ignore-permissions - a self-enrolling learner has no create permission on Event Participants; the boundary is the enrollment
 		frappe.get_doc(
@@ -23,7 +24,7 @@ def add_event_participants(event, users):
 		).insert(ignore_permissions=True)
 
 
-def invite_to_event(event, users):
+def invite_to_event(event: Document, users: list[str]) -> None:
 	"""Add guests and save the event, so Frappe pushes them to Google, which sends
 	their invites. Adding the rows alone never reaches Google."""
 	users = list(users)
@@ -35,7 +36,7 @@ def invite_to_event(event, users):
 	event.save(ignore_permissions=True)
 
 
-def hide_guest_list(event, calendar) -> bool:
+def hide_guest_list(event: Document, calendar: str) -> bool:
 	"""Stop guests seeing, or inviting, the other guests. Frappe's own sync has no
 	setting for this, but it edits Google's copy of the event in place on every
 	update, so a setting made here stays. Returns whether it was hidden."""
@@ -57,7 +58,7 @@ def hide_guest_list(event, calendar) -> bool:
 	return True
 
 
-def invite_learners(event, users) -> bool:
+def invite_learners(event: Document, users: list[str]) -> bool:
 	"""Returns whether Google took the invites."""
 	frappe.db.savepoint("invite_learners")
 	try:
@@ -166,7 +167,7 @@ def invite_missing_learners(live_class: str) -> bool:
 	return invite_learners(event, missing)
 
 
-def set_invite_status(live_class: str, status: str, attempts: int):
+def set_invite_status(live_class: str, status: str, attempts: int) -> None:
 	frappe.db.set_value(
 		"LMS Live Class",
 		live_class,
@@ -175,7 +176,7 @@ def set_invite_status(live_class: str, status: str, attempts: int):
 	)
 
 
-def notify_hosts_of_missing_invites(live_class: str):
+def notify_hosts_of_missing_invites(live_class: str) -> None:
 	from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 
 	from lms.lms.utils import get_lms_route
@@ -199,7 +200,7 @@ def notify_hosts_of_missing_invites(live_class: str):
 	make_notification_logs(notification, list(hosts))
 
 
-def retry_pending_invites():
+def retry_pending_invites() -> None:
 	"""Scheduled. Tries again for upcoming classes whose invites Google failed."""
 	classes = frappe.get_all(
 		"LMS Live Class",
@@ -221,7 +222,7 @@ def retry_invites(live_class: str) -> bool:
 	return send_learner_invites(live_class)
 
 
-def add_learner_to_live_classes(batch):
+def add_learner_to_live_classes(batch: str) -> None:
 	"""Invite a learner who joins the batch to its upcoming live classes. In the
 	background, after the enrollment commits: each class costs several Google
 	calls, too slow to make inside the enrollment request. A job finding no one

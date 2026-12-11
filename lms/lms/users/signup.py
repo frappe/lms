@@ -3,6 +3,7 @@ import time
 import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
+from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, random_string, validate_email_address
@@ -86,6 +87,7 @@ def sign_up(email: str, full_name: str, verify_terms: bool, user_category: str) 
 					"new_password": random_string(10),
 				}
 			)
+			# nosemgrep: lms-unjustified-ignore-permissions - a guest signing up holds no right to make a User
 			user.flags.ignore_permissions = True
 			user.flags.ignore_password_policy = True
 			if default_role:
@@ -125,7 +127,7 @@ def set_country_from_ip(login_manager: object = None, user: str | None = None) -
 	frappe.db.set_value("User", user, "country", get_country_code())
 
 
-def on_login(login_manager) -> None:
+def on_login(login_manager: frappe._dict) -> None:
 	# Frappe v15/v16's email-link login keeps the email as typed (frappe/frappe#46538).
 	login_manager.user = (
 		frappe.db.get_value("User", login_manager.user, "name")
@@ -137,7 +139,9 @@ def on_login(login_manager) -> None:
 		frappe.local.response["home_page"] = get_lms_route()
 
 
-def process_user_names(first_name, last_name, full_name):
+def process_user_names(
+	first_name: str | None, last_name: str | None, full_name: str | None
+) -> tuple[str | None, str | None, str]:
 	if not first_name and full_name:
 		name_parts = full_name.split()
 		first_name = name_parts[0] if name_parts else "User"
@@ -150,8 +154,14 @@ def process_user_names(first_name, last_name, full_name):
 
 
 def create_user_document(
-	email, first_name, last_name, full_name, user_image=None, roles=None, ignore_permissions=False
-):
+	email: str,
+	first_name: str,
+	last_name: str,
+	full_name: str,
+	user_image: str | None = None,
+	roles: list[str] | None = None,
+	ignore_permissions: bool = False,
+) -> Document:
 	user_doc = frappe.new_doc("User")
 	user_doc.email = email
 	user_doc.first_name = first_name
@@ -168,14 +178,14 @@ def create_user_document(
 
 
 def create_user(
-	email,
-	first_name=None,
-	last_name=None,
-	full_name=None,
-	user_image=None,
-	roles=None,
-	ignore_permissions=False,
-):
+	email: str,
+	first_name: str | None = None,
+	last_name: str | None = None,
+	full_name: str | None = None,
+	user_image: str | None = None,
+	roles: list[str] | None = None,
+	ignore_permissions: bool = False,
+) -> Document:
 	validate_email_address(email, True)
 	existing_user = get_user_by_email(email)
 	if existing_user:

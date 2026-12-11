@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	topics = frappe.get_all(
 		"Discussion Topic",
 		{"title": ["is", "not set"]},

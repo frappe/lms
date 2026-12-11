@@ -1,16 +1,17 @@
 """The batch a dashboard is about: its dates, courses, assessments and classes."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import frappe
 from frappe import _
 from frappe.utils import cint, get_system_timezone, get_time, getdate, now_datetime
+from pypika.terms import Criterion, Field
 
 from lms.lms.access.batch import can_author_batch
 
 
-def _batch_dashboard_context(batch) -> frappe._dict:
+def _batch_dashboard_context(batch: str) -> frappe._dict:
 	"""The batch's dates, courses, assessments and live classes, once access is checked."""
 	_check_batch_dashboard_access(batch)
 	context = frappe.db.get_value(
@@ -51,7 +52,7 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 		.run(as_dict=True)
 	)
 
-	def of_type(doctype):
+	def of_type(doctype: str) -> list[str]:
 		return [row.assessment_name for row in context.assessments if row.assessment_type == doctype]
 
 	context.course_names = [row.course for row in context.courses]
@@ -72,7 +73,7 @@ def _batch_dashboard_context(batch) -> frappe._dict:
 	return context
 
 
-def _check_batch_dashboard_access(batch) -> None:
+def _check_batch_dashboard_access(batch: str) -> None:
 	if not can_author_batch(batch):
 		frappe.throw(
 			_("Only this batch's instructors, evaluators and Moderators can see its dashboard."),
@@ -83,7 +84,7 @@ def _check_batch_dashboard_access(batch) -> None:
 		frappe.throw(_("Batch {0} does not exist.").format(batch), frappe.DoesNotExistError)
 
 
-def _elapsed_share(start, end, today) -> float:
+def _elapsed_share(start: date, end: date, today: date) -> float:
 	"""How much of the batch has gone by, from 0 before it starts to 1 once it ends."""
 	days = (end - start).days + 1
 	return min(max((today - start).days / days, 0), 1)
@@ -106,6 +107,6 @@ def _now_in(timezone: str | None) -> datetime:
 	return datetime.now(zone).replace(tzinfo=None)
 
 
-def _isin(field, values: list):
+def _isin(field: Field, values: list) -> Criterion:
 	"""`field IN values`, which for no values matches nothing rather than being invalid SQL."""
 	return field.isin(values) if values else field.isnull() & field.isnotnull()

@@ -3,7 +3,7 @@ import frappe
 from lms.lms.roles import LMS_ROLES
 
 
-def execute():
+def execute() -> None:
 	# Current names: rename_staff_roles runs before this patch.
 	for role in LMS_ROLES:
 		if not frappe.db.exists("Role", role):
@@ -12,7 +12,7 @@ def execute():
 		add_perm_for_discussion_reply(role)
 
 
-def add_perm_for_discussion_topic(role):
+def add_perm_for_discussion_topic(role: str) -> None:
 	topic_roles = frappe.permissions.get_doctype_roles("Discussion Topic")
 	if role in topic_roles:
 		return
@@ -29,7 +29,7 @@ def add_perm_for_discussion_topic(role):
 	frappe.db.commit()
 
 
-def add_perm_for_discussion_reply(role):
+def add_perm_for_discussion_reply(role: str) -> None:
 	reply_roles = frappe.permissions.get_doctype_roles("Discussion Reply")
 	if role in reply_roles:
 		return

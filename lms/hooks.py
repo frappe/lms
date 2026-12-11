@@ -19,7 +19,7 @@ required_apps = ["frappe/payments"]
 email_as_user_id_in_tests = True
 
 
-def get_lms_path():
+def get_lms_path() -> str:
 	"""Bench-wide: read once at import. Set lms_path in common_site_config.json."""
 	path = "lms"
 	if frappe.conf and frappe.conf.get("lms_path"):

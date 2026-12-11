@@ -23,7 +23,7 @@ ADDRESS_KEYS = {"address_line1", "address_line2", "city", "state", "country", "p
 REQUIRED_ADDRESS_KEYS = ("address_line1", "city", "country")
 
 
-def _decode(value, label: str):
+def _decode(value: dict | list | str | None, label: str) -> frappe._dict | list[str]:
 	if isinstance(value, str):
 		try:
 			return frappe.parse_json(value)
@@ -53,7 +53,7 @@ def parse_members(members: list | str, limit: int | None = MAX_BULK_ENROLL_MEMBE
 	return unique
 
 
-def _check_amount(amount) -> None:
+def _check_amount(amount: int) -> None:
 	if (
 		isinstance(amount, bool)
 		or not isinstance(amount, int | float)
@@ -63,7 +63,7 @@ def _check_amount(amount) -> None:
 		frappe.throw(_("Payment amount must be a number that is zero or more."))
 
 
-def _check_exists(doctype: str, value) -> None:
+def _check_exists(doctype: str, value: str) -> None:
 	if not isinstance(value, str) or not frappe.db.exists(doctype, value):
 		frappe.throw(_("{0} {1} does not exist. Choose an existing {0}.").format(_(doctype), value))
 
@@ -79,7 +79,7 @@ def _field_label(key: str) -> str:
 	}[key]
 
 
-def _parse_address(address, owner: str) -> dict[str, str] | str:
+def _parse_address(address: object, owner: str) -> dict[str, str] | str:
 	"""An Address name links that address; an object creates one, and an empty object means none."""
 	if isinstance(address, str):
 		name = address.strip()
@@ -161,7 +161,7 @@ def parse_member_payment_details(
 	return parsed
 
 
-def _parse_member_values(member: str, values) -> dict:
+def _parse_member_values(member: str, values: object) -> dict:
 	if not isinstance(values, dict) or not set(values) <= MEMBER_DETAIL_KEYS | {"address"}:
 		frappe.throw(
 			_("Payment details for {0} must be an object with only these keys: {1}.").format(
@@ -193,7 +193,10 @@ def _parse_member_values(member: str, values) -> dict:
 
 
 def parse_payment_args(
-	payment_details, linked_payments, member_payment_details, members: list[str]
+	payment_details: dict | str | None,
+	linked_payments: dict | str | None,
+	member_payment_details: dict | str | None,
+	members: list[str],
 ) -> tuple[frappe._dict | None, dict[str, str], dict[str, dict]]:
 	details = parse_payment_details(payment_details)
 	linked = parse_linked_payments(linked_payments)

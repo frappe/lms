@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Only Moderators award badges by hand, as only they edit LMS Badge. Take the
 	LMS Instructor and LMS Evaluator rows out of customised permission sets too."""
 	frappe.db.delete(

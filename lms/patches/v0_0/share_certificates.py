@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	certificates = frappe.get_all("LMS Certificate", fields=["member", "name"])
 
 	for certificate in certificates:

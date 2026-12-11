@@ -2,7 +2,7 @@ import frappe
 from pypika.terms import ExistsCriterion
 
 
-def execute():
+def execute() -> None:
 	"""Completed used to mean the slot had passed. It now means graded, so a Completed
 	request with no Pass or Fail from its date on, and no certificate, awaits its result."""
 	request = frappe.qb.DocType("LMS Certificate Request")

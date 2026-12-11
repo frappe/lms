@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Evaluator Schedule records are named by user ID, the email on older sites, so only
 	Moderators read them. Take the LMS Instructor and LMS Evaluator rows out of
 	customised permission sets too."""

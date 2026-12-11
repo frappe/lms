@@ -6,7 +6,7 @@ from frappe.utils import flt
 from lms.lms import telemetry
 
 
-def serialize_callbacks_without_the_constraint():
+def serialize_callbacks_without_the_constraint() -> None:
 	"""A site carrying duplicate payment ids cannot take the unique constraint on
 	LMS Payment.payment_id, and without it two callbacks for one gateway payment
 	can be credited to different rows, which never lock each other.
@@ -72,7 +72,7 @@ def get_payment_doc(payment_name: str) -> dict:
 	)
 
 
-def update_payment_details(data: dict):
+def update_payment_details(data: dict) -> None:
 	payment_id = get_payment_id(data)
 
 	frappe.db.set_value(

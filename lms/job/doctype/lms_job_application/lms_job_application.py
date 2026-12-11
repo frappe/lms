@@ -30,18 +30,18 @@ class LMSJobApplication(Document):
 		user: DF.Link
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		validate_filed_for_self(self, "user")
 		self.validate_job_open()
 		self.validate_duplicate()
 		validate_attachable_file(self, "resume")
 		self.validate_resume_exists()
 
-	def validate_job_open(self):
+	def validate_job_open(self) -> None:
 		if self.is_new() and frappe.db.get_value("Job Opportunity", self.job, "status") == "Closed":
 			frappe.throw(_("This job is closed, so it no longer takes applications."))
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_against_committed_rows()
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
@@ -49,13 +49,13 @@ class LMSJobApplication(Document):
 		if outgoing_email_account or frappe.conf.get("mail_login"):
 			self.send_email_to_employer()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		# An edit that moves an application to another job or user races new
 		# applications to it the same way an insert does.
 		if not self.flags.in_insert and (self.has_value_changed("job") or self.has_value_changed("user")):
 			self.validate_against_committed_rows()
 
-	def validate_duplicate(self):
+	def validate_duplicate(self) -> None:
 		"""Applications to one job queue on its row. A locking read here, before this
 		row exists, would take a gap lock that a first application to another job can
 		deadlock with, so the read that sees committed rows runs after the insert."""
@@ -65,16 +65,16 @@ class LMSJobApplication(Document):
 		):
 			self.throw_duplicate()
 
-	def validate_against_committed_rows(self):
+	def validate_against_committed_rows(self) -> None:
 		"""validate() reads this request's snapshot, which misses an application
 		committed while it waited on the job lock."""
 		if locked_count("LMS Job Application", {"job": self.job, "user": self.user}) > 1:
 			self.throw_duplicate()
 
-	def throw_duplicate(self):
+	def throw_duplicate(self) -> None:
 		frappe.throw(_("You have already applied for this job."))
 
-	def validate_resume_exists(self):
+	def validate_resume_exists(self) -> None:
 		if self.resume and not get_attachable_file(self.resume, self, frappe.session.user):
 			frappe.throw(_("Please upload the resume again. The uploaded file could not be found."))
 

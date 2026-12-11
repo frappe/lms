@@ -1,9 +1,17 @@
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import flt, rounded
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 FIXED = "Fixed"
 PRICE_FIELDS = ["country", "price_type", "amount", "currency", "percent_off"]
@@ -44,7 +52,7 @@ def get_percent_price(amount: float, percent_off: float) -> float:
 	return rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
 
 
-def validate_prices(doc, amount: float, currency: str | None) -> None:
+def validate_prices(doc: Document, amount: float, currency: str | None) -> None:
 	"""One row per country, each with a usable value below the regular price."""
 	seen = set()
 	for row in doc.get("prices") or []:
@@ -92,7 +100,7 @@ MODERATOR_FIELDS = {
 }
 
 
-def check_moderator_fields(doc) -> None:
+def check_moderator_fields(doc: Document) -> None:
 	"""Only a Moderator publishes or prices a course or batch, however the save arrives.
 	A new record may not start published or priced; currency only counts once stored,
 	since a new record gets the primary one."""
@@ -116,7 +124,7 @@ def check_moderator_fields(doc) -> None:
 		)
 
 
-def is_changed(doc, stored, field: str) -> bool:
+def is_changed(doc: Document, stored: Document | None, field: str) -> bool:
 	if stored is None:
 		return field != "currency" and bool(doc.get(field))
 	if doc.meta.get_field(field).fieldtype in ("Check", "Currency", "Float", "Int"):
@@ -124,7 +132,7 @@ def is_changed(doc, stored, field: str) -> bool:
 	return (doc.get(field) or None) != (stored.get(field) or None)
 
 
-def price_rows(doc) -> list[tuple]:
+def price_rows(doc: Document | None) -> list[tuple]:
 	if not doc:
 		return []
 	return [tuple(row.get(field) for field in PRICE_FIELDS) for row in doc.get("prices") or []]

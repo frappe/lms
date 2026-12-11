@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	students = frappe.get_all(
 		"Batch Student",
 		fields=[

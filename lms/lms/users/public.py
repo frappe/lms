@@ -8,7 +8,7 @@ from frappe.utils import get_email_address
 from lms.lms.people import can_grade
 
 
-def get_instructors(doctype: str, docname: str):
+def get_instructors(doctype: str, docname: str) -> list[frappe._dict]:
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
 

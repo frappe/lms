@@ -4,7 +4,8 @@ import frappe
 import frappe.share
 from frappe.query_builder import Bracket
 from pypika import functions as fn
-from pypika.terms import LiteralValue
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion, LiteralValue
 
 from lms.lms.access.assessment_placements import (
 	ASSESSMENT_DOCTYPES,
@@ -51,7 +52,9 @@ def administrable_assessment_names(doctype: str, user: str | None = None) -> str
 	return administrable_assessments(doctype, user).get_sql()
 
 
-def administrable_assessments(doctype: str, user: str | None = None, *, include_evaluators: bool = False):
+def administrable_assessments(
+	doctype: str, user: str | None = None, *, include_evaluators: bool = False
+) -> QueryBuilder:
 	"""``can_administer_assessment`` as a query selecting names, to embed as a subquery;
 	``can_read_as_staff`` with `include_evaluators`."""
 	assessment = frappe.qb.DocType(doctype)
@@ -72,7 +75,7 @@ def is_unrestricted(user: str) -> bool:
 
 
 def _assessment_reach_condition(
-	doctype: str, assessment, user: str, *, include_members: bool, include_evaluators: bool = False
+	doctype: str, assessment: Table, user: str, *, include_members: bool, include_evaluators: bool = False
 ) -> Bracket:
 	"""The reach sentence as one bracketed OR. The administer reading shares this
 	builder with the access reading, just with the member branches left out, so
@@ -93,7 +96,7 @@ def _assessment_reach_condition(
 	return Bracket(combined)
 
 
-def authored_condition(doctype: str, assessment, user: str):
+def authored_condition(doctype: str, assessment: Table, user: str) -> Criterion | None:
 	"""SQL mirror of :func:`is_content_author`: a stored `authors` row naming
 	`user`, or -- only when the row carries no `authors` rows at all -- its owner."""
 	author = frappe.qb.DocType("LMS Content Author")
@@ -101,7 +104,7 @@ def authored_condition(doctype: str, assessment, user: str):
 	named_field = LiteralValue(frappe.db.escape("authors"))
 	member = LiteralValue(frappe.db.escape(user))
 
-	def _authors_for(*extra):
+	def _authors_for(*extra: Criterion) -> QueryBuilder:
 		query = (
 			frappe.qb.from_(author)
 			.select(author.parent)
@@ -117,7 +120,7 @@ def authored_condition(doctype: str, assessment, user: str):
 
 
 def _course_conditions(
-	doctype: str, assessment, user: str, *, include_members: bool, include_evaluators: bool
+	doctype: str, assessment: Table, user: str, *, include_members: bool, include_evaluators: bool
 ) -> list:
 	"""Every way a course reaches this assessment. Authoring sees a student
 	placement, an instructor_only one and the legacy stamp -- all author-only.
@@ -149,7 +152,7 @@ def _course_conditions(
 	return conditions
 
 
-def _enrolled_courses(user: str):
+def _enrolled_courses(user: str) -> QueryBuilder:
 	"""The courses `user` is enrolled in, as a subquery."""
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	return (
@@ -159,7 +162,9 @@ def _enrolled_courses(user: str):
 	)
 
 
-def _placed_in_a_lesson(doctype: str, assessment, courses, *, student_visible_only: bool):
+def _placed_in_a_lesson(
+	doctype: str, assessment: Table, courses: QueryBuilder, *, student_visible_only: bool
+) -> Criterion:
 	"""Placement rows whose lesson resolves, through its chapter, into `courses` --
 	never through Course Lesson.course, which is a stale copy-on-save mirror."""
 	la = frappe.qb.DocType("LMS Lesson Assessment")
@@ -183,7 +188,7 @@ def _placed_in_a_lesson(doctype: str, assessment, courses, *, student_visible_on
 	return assessment.name.isin(subquery)
 
 
-def _placed_by_quiz_id(assessment, courses):
+def _placed_by_quiz_id(assessment: Table, courses: QueryBuilder) -> Criterion:
 	"""Course Lesson.quiz_id, a hand-set field nothing auto-populates and a placement."""
 	cl = frappe.qb.DocType("Course Lesson")
 	cc = frappe.qb.DocType("Course Chapter")
@@ -197,7 +202,7 @@ def _placed_by_quiz_id(assessment, courses):
 	return assessment.name.isin(subquery)
 
 
-def _legacy_stamp_condition(doctype: str, assessment, courses):
+def _legacy_stamp_condition(doctype: str, assessment: Table, courses: QueryBuilder) -> Criterion:
 	"""The pre-placement-table stamp: the stamp's own lesson wins whenever it
 	resolves, and the stamped course is only the fallback. None for a doctype
 	with neither column."""
@@ -222,7 +227,7 @@ def _legacy_stamp_condition(doctype: str, assessment, courses):
 	return stamped_course.isin(courses)
 
 
-def _batch_condition(doctype: str, assessment, user: str, *, include_members: bool):
+def _batch_condition(doctype: str, assessment: Table, user: str, *, include_members: bool) -> Criterion:
 	"""Batches running this assessment, for their instructors, tagged evaluators
 	and (when include_members) enrolled students. Joined against LMS Batch, like
 	:func:`running_batches`, so a deleted batch's stray LMS Assessment row --

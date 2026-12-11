@@ -18,7 +18,7 @@ FIELDS = [
 ]
 
 
-def execute():
+def execute() -> None:
 	# The row lock lasts until execute_patch commits. An overlapping run blocks here
 	# before reading anything, so its snapshot then includes this run's shares.
 	DocType = frappe.qb.DocType("DocType")
@@ -26,7 +26,7 @@ def execute():
 	share_missing_enrollments()
 
 
-def share_missing_enrollments():
+def share_missing_enrollments() -> None:
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	User = frappe.qb.DocType("User")
 

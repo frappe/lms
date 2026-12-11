@@ -8,6 +8,8 @@ them will be a lot easier.
 The widgets will be provided
 """
 
+from typing import Any
+
 import frappe
 from frappe.utils.jinja import get_jenv
 
@@ -19,7 +21,7 @@ MODULES = [
 ]
 
 
-def update_website_context(context):
+def update_website_context(context: frappe._dict) -> None:
 	"""Adds widgets to the context.
 
 	Called from hooks.
@@ -38,7 +40,7 @@ class Widgets:
 	    '<div>Hello, World!</div>'
 	"""
 
-	def __getattr__(self, name):
+	def __getattr__(self, name: str) -> Widget:
 		widget_globals = {"widgets": self}
 		if not name.startswith("__"):
 			return Widget(name, widget_globals)
@@ -57,14 +59,14 @@ class Widget:
 	    '<div>Hello, World!</div>'
 	"""
 
-	def __init__(self, name, widget_globals):
+	def __init__(self, name: str, widget_globals: dict) -> None:
 		if not widget_globals:
 			widget_globals = {}
 
 		self.widget_globals = widget_globals
 		self.name = name
 
-	def __call__(self, **kwargs):
+	def __call__(self, **kwargs: Any) -> str:
 		# the widget could be in any of the modules
 		paths = [f"{module}/widgets/{self.name}.html" for module in MODULES]
 		env = get_jenv()

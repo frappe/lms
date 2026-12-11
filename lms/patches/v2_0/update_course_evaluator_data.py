@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	evaluators = frappe.get_all("Evaluator Schedule", pluck="name")
 
 	for evaluator in evaluators:

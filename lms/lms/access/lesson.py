@@ -4,6 +4,7 @@
 """Lesson access, the sequential lesson gate, and the File hook for instructor-only lesson media."""
 
 import frappe
+from frappe.model.document import Document
 
 from lms.lms.utils import get_membership, guest_access_allowed, views_as_author
 
@@ -192,7 +193,7 @@ def get_locked_lessons_of(user: str) -> set[str]:
 		frappe.session.user = original_user
 
 
-def file_has_permission(doc, ptype="read", user=None):
+def file_has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	"""File has_permission hook: deny-only tightening for instructor-only lesson files.
 
 	For private Files attached to a Course Lesson via instructor_content /

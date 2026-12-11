@@ -10,7 +10,7 @@ PRICE_FIELD = {"LMS Course": "course_price", "LMS Batch": "amount"}
 PAID_FIELDS = {"LMS Course": ("paid_course", "paid_certificate"), "LMS Batch": ("paid_batch",)}
 
 
-def execute():
+def execute() -> None:
 	"""While "Show USD equivalent" was on, buyers in the Payment Countries paid the
 	local price and everyone else the USD amount. So the USD amount becomes the regular
 	price and the local price the subsidized price for those countries."""

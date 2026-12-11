@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	batch_instructors = frappe.get_all(
 		"Course Instructor",
 		{

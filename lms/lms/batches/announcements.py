@@ -83,7 +83,7 @@ def send_batch_announcement(batch: str, subject: str, content: str) -> None:
 	)
 
 
-def _send_batch_announcement(batch: str, subject: str, content: str, sender: str):
+def _send_batch_announcement(batch: str, subject: str, content: str, sender: str) -> None:
 	from frappe.core.doctype.communication.email import _make
 
 	communication = _make(

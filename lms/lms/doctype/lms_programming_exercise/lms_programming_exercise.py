@@ -34,15 +34,15 @@ class LMSProgrammingExercise(RenamableAssessment, ShareableAssessment, AuthoredD
 		title: DF.Data
 	# end: auto-generated types
 
-	def autoname(self):
+	def autoname(self) -> None:
 		# See LMSAssignment.autoname. Older exercises keep their hash names.
 		if not self.name:
 			self.name = generate_slug(self.title, "LMS Programming Exercise", reserved=frozenset({"new"}))
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_test_cases()
 
-	def validate_test_cases(self):
+	def validate_test_cases(self) -> None:
 		if not self.test_cases:
 			frappe.throw(_("At least one test case is required for the programming exercise."))
 

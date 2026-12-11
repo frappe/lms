@@ -36,33 +36,33 @@ class LMSCoupon(Document):
 		usage_limit: DF.Int
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.convert_to_uppercase()
 		self.validate_expiry_date()
 		self.validate_applicable_items()
 		self.validate_usage_limit()
 		self.validate_discount()
 
-	def convert_to_uppercase(self):
+	def convert_to_uppercase(self) -> None:
 		if self.code:
 			self.code = self.code.strip().upper()
 
-	def validate_expiry_date(self):
+	def validate_expiry_date(self) -> None:
 		if not self.enabled:
 			return
 
 		if self.expires_on and str(self.expires_on) < nowdate():
 			frappe.throw(_("Expiry date cannot be in the past"))
 
-	def validate_applicable_items(self):
+	def validate_applicable_items(self) -> None:
 		if not self.get("applicable_items") or len(self.get("applicable_items")) == 0:
 			frappe.throw(_("At least one applicable item is required"))
 
-	def validate_usage_limit(self):
+	def validate_usage_limit(self) -> None:
 		if self.usage_limit is not None and cint(self.usage_limit) < 0:
 			frappe.throw(_("Usage limit cannot be negative"))
 
-	def validate_discount(self):
+	def validate_discount(self) -> None:
 		if self.discount_type == "Percentage" and not 0 < cint(self.percentage_discount) <= 100:
 			frappe.throw(_("The percentage discount must be from 1 to 100."))
 		if self.discount_type == "Fixed Amount" and cint(self.fixed_amount_discount) <= 0:

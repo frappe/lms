@@ -45,11 +45,7 @@
 				:label="__('Submissions')"
 				icon="lucide-clipboard-list"
 			/>
-			<Button
-				v-if="canEdit"
-				variant="solid"
-				@click="openExerciseForm('new')"
-			>
+			<Button v-if="canEdit" variant="solid" @click="openExerciseForm('new')">
 				<template #prefix>
 					<span class="lucide-plus size-4" />
 				</template>

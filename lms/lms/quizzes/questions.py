@@ -10,7 +10,7 @@ from lms.lms.roles import Member
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def get_question_meta(questions: str | list):
+def get_question_meta(questions: str | list) -> dict:
 	"""Return {question_name: {quizzes, type, multiple}} for the authoring UI.
 
 	`multiple` comes from LMS Question because the quiz's own child row has no such
@@ -59,7 +59,7 @@ def get_question_meta(questions: str | list):
 QUESTION_BANK_TYPES = ("Choices", "User Input", "Open Ended")
 
 
-def _name_list(value):
+def _name_list(value: object) -> list:
 	"""Coerce a whitelisted list argument, which may arrive as a JSON string."""
 	if isinstance(value, str):
 		# parse_json raises on anything that is not JSON, and a filter narrowing the
@@ -80,7 +80,7 @@ def get_question_bank(
 	question_type: str | None = None,
 	exclude: list | str | None = None,
 	allowed_types: list | str | None = None,
-):
+) -> list:
 	"""List reusable LMS Questions for the bank picker, flagged for `quiz`."""
 	if not (Member().is_moderator or Member().is_instructor):
 		frappe.throw(_("You are not permitted to access the question bank."), frappe.PermissionError)

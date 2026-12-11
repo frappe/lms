@@ -1,8 +1,10 @@
 """Exporting a course as a ZIP."""
 
 import secrets
+from typing import TYPE_CHECKING
 
 import frappe
+from frappe.model.document import Document
 
 from lms.lms.course_transfer.archive import (
 	get_assessment_map,
@@ -12,8 +14,13 @@ from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.people import get_active_graders
 from lms.lms.roles import Role
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
+	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
 
-def export_course_zip(course_name, as_file=False):
+
+def export_course_zip(course_name: str, as_file: bool = False) -> str | None:
 	course = frappe.get_doc("LMS Course", course_name)
 	chapters = get_chapters_for_export(course.chapters)
 	lessons = get_lessons_for_export(course_name)
@@ -38,7 +45,7 @@ def export_course_zip(course_name, as_file=False):
 	)
 
 
-def get_chapters_for_export(chapters: list):
+def get_chapters_for_export(chapters: list) -> "list[CourseChapter]":
 	chapters_list = []
 	for row in chapters:
 		chapter = frappe.get_doc("Course Chapter", row.chapter)
@@ -46,7 +53,7 @@ def get_chapters_for_export(chapters: list):
 	return chapters_list
 
 
-def get_lessons_for_export(course_name: str):
+def get_lessons_for_export(course_name: str) -> "list[CourseLesson]":
 	lessons = frappe.get_all("Course Lesson", {"course": course_name}, pluck="name")
 	lessons_list = []
 	for lesson in lessons:
@@ -55,7 +62,7 @@ def get_lessons_for_export(course_name: str):
 	return lessons_list
 
 
-def get_assessment_from_block(block):
+def get_assessment_from_block(block: dict) -> Document | None:
 	block_type = block.get("type")
 	data_field = "exercise" if block_type == "program" else block_type
 	name = block.get("data", {}).get(data_field)
@@ -65,7 +72,7 @@ def get_assessment_from_block(block):
 	return None
 
 
-def get_quiz_questions(doc):
+def get_quiz_questions(doc: Document) -> list:
 	questions = []
 	for q in doc.questions:
 		question_doc = frappe.get_doc("LMS Question", q.question)
@@ -73,7 +80,7 @@ def get_quiz_questions(doc):
 	return questions
 
 
-def get_exercise_test_cases(doc):
+def get_exercise_test_cases(doc: Document) -> list:
 	test_cases = []
 	for tc in doc.test_cases:
 		test_case_doc = frappe.get_doc("LMS Test Case", tc.name)
@@ -81,7 +88,7 @@ def get_exercise_test_cases(doc):
 	return test_cases
 
 
-def get_assessments_from_lesson(lesson):
+def get_assessments_from_lesson(lesson: "CourseLesson") -> tuple[list, list, list]:
 	assessments, questions, test_cases = [], [], []
 	for block in get_editorjs_blocks(lesson.content):
 		if block.get("type") not in ("quiz", "assignment", "program"):
@@ -97,7 +104,7 @@ def get_assessments_from_lesson(lesson):
 	return assessments, questions, test_cases
 
 
-def get_course_assessments(lessons):
+def get_course_assessments(lessons: "list[CourseLesson]") -> tuple[list, list, list]:
 	assessments, questions, test_cases = [], [], []
 	for lesson in lessons:
 		lesson_assessments, lesson_questions, lesson_test_cases = get_assessments_from_lesson(lesson)
@@ -121,16 +128,16 @@ PERSON_FIELDS = [
 ]
 
 
-def get_person(user):
+def get_person(user: str) -> frappe._dict:
 	return frappe.db.get_value("User", user, PERSON_FIELDS, as_dict=True)
 
 
-def get_course_instructors(course):
+def get_course_instructors(course: "LMSCourse") -> list[frappe._dict]:
 	people = (get_person(row.instructor) for row in course.instructors)
 	return [person for person in people if person]
 
 
-def get_course_evaluator(course):
+def get_course_evaluator(course: "LMSCourse") -> frappe._dict | None:
 	"""The first active Grader as a person, with the schedule fields an import copies."""
 	grader = next(iter(get_active_graders(course.name)), None)
 	if not grader or not frappe.db.exists("Evaluator Schedule", grader):
@@ -149,7 +156,12 @@ def get_course_evaluator(course):
 	return person
 
 
-def get_course_assets(course, lessons, instructors, evaluator):
+def get_course_assets(
+	course: "LMSCourse",
+	lessons: "list[CourseLesson]",
+	instructors: list[frappe._dict],
+	evaluator: dict | None,
+) -> list:
 	assets = []
 	if course.image:
 		assets.append(course.image)
@@ -171,14 +183,14 @@ def get_course_assets(course, lessons, instructors, evaluator):
 	return [file for file in files if file]
 
 
-def get_course_documents(course, lessons):
+def get_course_documents(course: "LMSCourse", lessons: "list[CourseLesson]") -> set[tuple[str, str]]:
 	documents = {("LMS Course", course.name)}
 	documents.update(("Course Chapter", row.chapter) for row in course.chapters)
 	documents.update(("Course Lesson", lesson.name) for lesson in lessons)
 	return documents
 
 
-def get_exportable_file(file_url, course_documents):
+def get_exportable_file(file_url: str, course_documents: set[tuple[str, str]]) -> Document | None:
 	"""The earliest File row whose url matches file_url exactly (the column ignores case), if
 	attached to the course, its chapters or lessons, or readable by the exporter. A later row
 	naming the same url can be one the exporter made, so it never decides."""

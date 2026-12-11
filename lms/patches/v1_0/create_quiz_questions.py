@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_question")
 
 	fields = ["name", "question", "type", "multiple"]

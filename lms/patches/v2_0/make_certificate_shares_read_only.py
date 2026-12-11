@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""A certificate is shared with its learner to read and print. Shares made
 	before that also let them edit it and pass it on, with the same rights; make
 	every share of a certificate read-only."""

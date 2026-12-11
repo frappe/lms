@@ -2,13 +2,14 @@
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint, cstr, get_email_address
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
 from lms.lms.roles import Role
 
 
-def get_evaluator_calendar(evaluator: str):
+def get_evaluator_calendar(evaluator: str) -> frappe._dict | None:
 	"""Read-only. Provisioning moved to ensure_evaluator_calendar: creating a
 	Google Calendar document is a write, and this runs on a plain GET of the
 	profile page."""
@@ -61,7 +62,7 @@ def google_still_authorizes(calendar: str) -> bool:
 	return valid
 
 
-def request_google_access_token(settings, calendar: str) -> dict:
+def request_google_access_token(settings: Document, calendar: str) -> dict:
 	import requests
 	from frappe.integrations.google_oauth import GoogleOAuth
 
@@ -85,7 +86,7 @@ def is_google_calendar_enabled() -> bool:
 	return bool(settings.enable and settings.client_id and settings.client_secret)
 
 
-def get_own_calendar_doc():
+def get_own_calendar_doc() -> Document:
 	"""The caller's Google Calendar, created on first use. Evaluators manage
 	only their own; anyone else's goes through Settings."""
 	if not is_google_calendar_enabled():
@@ -99,7 +100,7 @@ EVALUATOR_CALENDAR_FIELDS = {"enable", "calendar_name", "push_to_google_calendar
 
 
 @frappe.whitelist(methods=["POST"])
-def update_evaluator_calendar(fieldname: str, value: str | int | None = None):
+def update_evaluator_calendar(fieldname: str, value: str | int | None = None) -> frappe._dict | None:
 	"""Save one setting of the caller's own Google Calendar. Evaluators are
 	portal users with no write permission on Google Calendar, so this is their
 	only way to change it, and it never reaches anyone else's."""
@@ -116,7 +117,7 @@ def update_evaluator_calendar(fieldname: str, value: str | int | None = None):
 	return get_evaluator_calendar(frappe.session.user)
 
 
-def rename_own_calendar(current: str, value) -> None:
+def rename_own_calendar(current: str, value: object) -> None:
 	"""The calendar's name is its record name (autoname field:calendar_name),
 	so changing it is a rename, as in Settings."""
 	value = cstr(value).strip()
@@ -191,7 +192,7 @@ def set_pending_sign_in(user: str, pending: dict) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def disconnect_evaluator_calendar():
+def disconnect_evaluator_calendar() -> frappe._dict | None:
 	"""Revoke and forget the caller's Google token, so a later Connect may use another
 	account. `enable` goes off too: bookings check only it and would fail with no token.
 	No role gate, so a former evaluator can still revoke."""

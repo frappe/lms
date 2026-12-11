@@ -1,5 +1,6 @@
 """Who may build a course with AI, and running Flow's own setup on their behalf."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
@@ -19,7 +20,7 @@ def require_builder(course: str, user: str | None = None) -> None:
 
 
 @contextmanager
-def as_system():
+def as_system() -> Iterator[None]:
 	"""Run Flow's own setup and indexing as the system. Flow keeps its agents and knowledge bases
 	for System Managers; course creators reach them only through Learning's checks."""
 	user = frappe.session.user

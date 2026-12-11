@@ -4,7 +4,7 @@ the plan drafted for it. A check is an LMS Quiz drawn from the plan's question b
 own lesson as a quiz block."""
 
 import json
-import re
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
@@ -12,6 +12,10 @@ from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
 from lms.lms.ai import characters, material, owner, setup
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -94,7 +98,7 @@ def draft(course_name: str) -> str:
 	return session.name
 
 
-def require_built_with_ai(course) -> None:
+def require_built_with_ai(course: "LMSCourse") -> None:
 	"""A plan replaces the whole outline, so only a course built with AI is drafted. A course
 	written by hand keeps its chapters, whoever asks."""
 	if not course.built_with_ai:
@@ -139,12 +143,12 @@ def material_lines(sources: str) -> list[str]:
 DEFAULT_KEY_IDEAS = 7
 
 
-def key_idea_count(course) -> int:
+def key_idea_count(course: "LMSCourse") -> int:
 	"""How many key ideas the author wants the lesson to cover, kept to what one lesson can hold."""
 	return min(max(cint(course.key_ideas) or DEFAULT_KEY_IDEAS, 3), 12)
 
 
-def cites_sources(course) -> bool:
+def cites_sources(course: "LMSCourse") -> bool:
 	"""A compliance course asks people to follow a written policy, so Lumi names the source of
 	each rule. Anywhere else a citation is noise: the learner knows Lumi, not the documents."""
 	return bool(course.require_acknowledgement or course.require_sign_off or course.recurrence == "Yearly")
@@ -155,7 +159,7 @@ def cites_sources(course) -> bool:
 MATERIAL_LIMIT = 9000
 
 
-def material_for(course) -> str:
+def material_for(course: "LMSCourse") -> str:
 	"""A fair share of every source, in reading order, so long material is covered end to end."""
 	sources = frappe.get_all(
 		"Flow Knowledge Source",
@@ -388,7 +392,7 @@ def delete_quiz(quiz: str) -> None:
 			frappe.delete_doc("LMS Question", question, ignore_permissions=True, force=True)
 
 
-def _add_chapter(course) -> str:
+def _add_chapter(course: "LMSCourse") -> str:
 	chapter = frappe.get_doc({"doctype": "Course Chapter", "title": course.title, "course": course.name})
 	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
 	chapter.insert(ignore_permissions=True)
@@ -399,7 +403,7 @@ def _add_chapter(course) -> str:
 	return chapter.name
 
 
-def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
+def _add_lesson(course: "LMSCourse", chapter: str, index: int, activity: dict) -> None:
 	block = _block_for(course, activity)
 	lesson = frappe.get_doc(
 		{
@@ -428,7 +432,7 @@ def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
 	).insert(ignore_permissions=True)
 
 
-def _block_for(course, activity: dict) -> dict:
+def _block_for(course: "LMSCourse", activity: dict) -> dict:
 	block_id = frappe.generate_hash(length=10)
 	if activity["activity_type"] == "Check":
 		return {"id": block_id, "type": "quiz", "data": {"quiz": _make_quiz(course, activity)}}
@@ -443,7 +447,7 @@ def _block_for(course, activity: dict) -> dict:
 	}
 
 
-def _make_quiz(course, activity: dict) -> str:
+def _make_quiz(course: "LMSCourse", activity: dict) -> str:
 	"""The check as a quiz: the whole question bank, of which each learner gets `check_questions`."""
 	questions = activity.get("questions") or []
 	quiz = frappe.get_doc(

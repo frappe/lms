@@ -1,5 +1,8 @@
 """Matching the people in an imported course to this site's users."""
 
+import zipfile
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.utils import validate_email_address
@@ -13,12 +16,12 @@ class AmbiguousPersonError(frappe.ValidationError):
 	pass
 
 
-def get_identity(person, field):
+def get_identity(person: dict[str, Any], field: str) -> str:
 	value = person.get(field)
 	return value.strip() if isinstance(value, str) else ""
 
 
-def get_local_user(person):
+def get_local_user(person: dict[str, Any]) -> str | None:
 	"""The local user an exported person is, or None if none is.
 
 	The email decides, so the same ID on the same site matches too. Otherwise a username or
@@ -40,7 +43,7 @@ def get_local_user(person):
 	return user
 
 
-def read_people(zip_file):
+def read_people(zip_file: zipfile.ZipFile) -> tuple:
 	"""The instructors and the evaluator as the archive names them, and the evaluator alone."""
 	people = read_json_from_zip(zip_file, "instructors.json")
 	people = [person for person in people if isinstance(person, dict)] if isinstance(people, list) else []
@@ -54,7 +57,7 @@ def read_people(zip_file):
 	return people, None
 
 
-def map_people(zip_file):
+def map_people(zip_file: zipfile.ZipFile) -> tuple:
 	"""Each exported user ID to a local one, matching or creating users, and the people skipped."""
 	local_users, skipped = {}, []
 	people, evaluator = read_people(zip_file)
@@ -76,13 +79,13 @@ def map_people(zip_file):
 	return local_users, skipped
 
 
-def skipped_person(person, reason):
+def skipped_person(person: dict, reason: str) -> dict:
 	return {field: get_identity(person, field) for field in ("email", "username", "mobile_no")} | {
 		"reason": reason
 	}
 
 
-def get_user_names(user):
+def get_user_names(user: dict) -> tuple[str, str | None, str]:
 	first_name = sanitize_string(user.get("first_name", ""), max_length=50)
 	last_name = sanitize_string(user.get("last_name", ""), max_length=50)
 	full_name = sanitize_string(user.get("full_name", ""), max_length=100)
@@ -94,7 +97,7 @@ def get_user_names(user):
 	)
 
 
-def create_user(person, skipped):
+def create_user(person: dict, skipped: list[dict]) -> str:
 	"""An LMS Instructor made from an exported person; returns the user ID.
 
 	A username or mobile number another user holds is left empty and noted in `skipped`."""
@@ -123,7 +126,7 @@ def create_user(person, skipped):
 	return user.name
 
 
-def create_evaluator(user, evaluator):
+def create_evaluator(user: str, evaluator: str) -> None:
 	"""Make `user` an evaluator with the exported schedule, unless they have a schedule already."""
 	if frappe.db.exists("Evaluator Schedule", user):
 		return

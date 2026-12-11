@@ -67,22 +67,22 @@ class LMSLiveClass(Document):
 		zoom_account: DF.Link | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_conferencing_accounts()
 		if self.has_value_changed("date"):
 			self.reminder_sent = 0
 
-	def validate_conferencing_accounts(self):
+	def validate_conferencing_accounts(self) -> None:
 		"""A class may name only an account its scheduler may use, however it is saved."""
 		batch_changed = self.has_value_changed("batch_name")
 		for doctype, field in CONFERENCING_ACCOUNT_FIELDS.items():
 			if self.get(field) and (batch_changed or self.has_value_changed(field)):
 				check_class_can_use_account(doctype, self.get(field), self.batch_name)
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.create_calendar_event()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		if self.has_value_changed("date"):
 			self.send_same_day_reminders()
 
@@ -99,7 +99,7 @@ class LMSLiveClass(Document):
 
 		self._update_linked_event()
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		# The event is private, so only its creator may delete it directly. Whoever may
 		# delete the live class may remove its event with it, as _update_linked_event
 		# already saves it on their behalf.
@@ -107,7 +107,7 @@ class LMSLiveClass(Document):
 			# nosemgrep: lms-unjustified-ignore-permissions - the private event's owner alone may delete it; deleting the class was already authorised
 			frappe.delete_doc("Event", self.event, force=True, ignore_permissions=True)
 
-	def send_same_day_reminders(self):
+	def send_same_day_reminders(self) -> None:
 		"""A class scheduled or moved to later today is announced now, not by the daily run."""
 		if str(self.date) != nowdate() or not self.time or self.reminder_sent:
 			return
@@ -121,14 +121,14 @@ class LMSLiveClass(Document):
 				alert=True,
 			)
 
-	def get_hosts(self):
+	def get_hosts(self) -> list[str]:
 		"""Whoever scheduled the class, its host, and the batch's instructors."""
 		hosts = {frappe.session.user, *get_batch_instructors(self.batch_name)}
 		if self.host:
 			hosts.add(self.host)
 		return list(hosts)
 
-	def build_event_description(self):
+	def build_event_description(self) -> str:
 		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_time(self.time, 'hh:mm a')}."
 		if self.join_url:
 			description += f" Click on this link to join. {self.join_url}. \n\n"
@@ -136,7 +136,7 @@ class LMSLiveClass(Document):
 			description += f"{self.description}"
 		return description
 
-	def _update_linked_event(self):
+	def _update_linked_event(self) -> None:
 		event = frappe.get_doc("Event", self.event)
 		start = f"{self.date} {self.time}"
 
@@ -148,7 +148,7 @@ class LMSLiveClass(Document):
 		# nosemgrep: lms-unjustified-ignore-permissions - the private event belongs to whoever scheduled the class; changing the class was already authorised
 		event.save(ignore_permissions=True)
 
-	def create_calendar_event(self):
+	def create_calendar_event(self) -> None:
 		service = ConferencingService.for_document(self)
 		calendar = service.get_calendar()
 
@@ -163,7 +163,7 @@ class LMSLiveClass(Document):
 		service.add_to_event(self, event)
 		send_learner_invites(self.name)
 
-	def create_event(self):
+	def create_event(self) -> Document:
 		start = f"{self.date} {self.time}"
 
 		event = frappe.new_doc("Event")
@@ -183,7 +183,7 @@ class LMSLiveClass(Document):
 		event.save()
 		return event
 
-	def sync_with_google_calendar(self, event, calendar):
+	def sync_with_google_calendar(self, event: Document, calendar: str) -> None:
 		event.reload()
 		update_data = {
 			"sync_with_google_calendar": 1,
@@ -194,7 +194,7 @@ class LMSLiveClass(Document):
 		event.save()
 
 
-def check_class_can_use_account(doctype, account, batch):
+def check_class_can_use_account(doctype: str, account: str, batch: str) -> None:
 	"""A live class may use the batch's own account or one the user may use anyway. A
 	missing account gets the same message, so it does not reveal which accounts exist."""
 	if not can_use_conferencing_account(doctype, account, batch):
@@ -206,7 +206,7 @@ def check_class_can_use_account(doctype, account, batch):
 		)
 
 
-def update_attendance():
+def update_attendance() -> None:
 	"""Hourly: record who joined the past week's Zoom classes that have no attendance yet.
 	One class failing, as one not held yet does, leaves the others to be recorded."""
 	classes = frappe.get_all(
@@ -233,7 +233,7 @@ def update_attendance():
 ATTENDANCE_DAYS = 7
 
 
-def record_attendance(live_class) -> None:
+def record_attendance(live_class: frappe._dict) -> None:
 	participants = ZoomService(live_class.zoom_account).get_participants(live_class.uuid)
 	for participant in participants:
 		member = get_user_by_email(participant.get("user_email") or "")

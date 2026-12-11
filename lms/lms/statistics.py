@@ -1,5 +1,6 @@
 """Site-wide numbers for the Statistics page."""
 
+import datetime
 import json
 
 import frappe
@@ -64,7 +65,9 @@ def get_chart_data(
 	return data
 
 
-def get_chart_date_range(from_date: str, to_date: str, timegrain: str = "Daily"):
+def get_chart_date_range(
+	from_date: str | None, to_date: str | None, timegrain: str = "Daily"
+) -> tuple[str, str]:
 	if not from_date:
 		from_date = add_months(getdate(), -1)
 	if not to_date:
@@ -83,7 +86,7 @@ def get_chart_date_range(from_date: str, to_date: str, timegrain: str = "Daily")
 	return from_date, to_date
 
 
-def count_chart_periods(from_date, to_date, timegrain: str) -> int:
+def count_chart_periods(from_date: str, to_date: datetime.datetime, timegrain: str) -> int:
 	"""The rows frappe's get_result makes for this range: one per period end, from the period
 	holding from_date to the one holding to_date."""
 	start = get_period_ending(from_date, timegrain)
@@ -94,7 +97,7 @@ def count_chart_periods(from_date, to_date, timegrain: str) -> int:
 	return months // {"Monthly": 1, "Quarterly": 3, "Yearly": 12}[timegrain] + 1
 
 
-def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: str, to_date: str):
+def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: str, to_date: str) -> list:
 	return [
 		[chart.document_type, "docstatus", "<", 2],
 		*json.loads(chart.filters_json),
@@ -105,7 +108,7 @@ def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: st
 
 def get_chart_rows(
 	doctype: str, datefield: str, value_field: str, chart: object, from_date: str, to_date: str
-):
+) -> list[tuple]:
 	return frappe.db.get_all(
 		doctype,
 		fields=[datefield, {"SUM": value_field}, {"COUNT": "*"}],

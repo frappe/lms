@@ -4,7 +4,7 @@ from frappe.modules.utils import get_module_list
 from lms.lms.roles import STAFF_ROLES
 
 
-def execute():
+def execute() -> None:
 	"""Learners read LMS records only through LMS methods. A share hands the whole record
 	over REST, `owner` and `modified_by` included, past every permission hook; earlier
 	patches shared enrollments and certificates with their learner."""

@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	evaluator_users = frappe.get_all("Evaluator Schedule", pluck="evaluator")
 
 	# Add LMS Evaluator role to all Evaluator Schedule users

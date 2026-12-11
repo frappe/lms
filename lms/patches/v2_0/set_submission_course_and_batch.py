@@ -9,7 +9,7 @@ from lms.lms.access.submission import SUBMISSION_ASSESSMENT_FIELDS
 CHUNK_SIZE = 1000
 
 
-def execute():
+def execute() -> None:
 	"""Store on every submission the course and batch its reviewers are found through,
 	resolved as get_submission_scope does. A stored course or batch that does not resolve
 	is kept: a stale one reaches no reviewer, and clearing it would lose history."""

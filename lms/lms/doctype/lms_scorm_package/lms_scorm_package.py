@@ -35,7 +35,7 @@ class LMSSCORMPackage(Document):
 		status: DF.Literal["Processing", "Ready", "Failed", "Missing", "Superseded"]
 	# end: auto-generated types
 
-	def autoname(self):
+	def autoname(self) -> None:
 		self.name = new_package_id()
 
 

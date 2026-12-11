@@ -32,7 +32,7 @@ LEGACY_TREES = (
 CHAPTER_FIELDS = ["name", "course", "scorm_package", "scorm_package_path", "manifest_file", "launch_file"]
 
 
-def execute():
+def execute() -> None:
 	chapters = frappe.get_all(
 		"Course Chapter",
 		filters={"is_scorm_package": 1, "scorm": ("is", "not set")},

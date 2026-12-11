@@ -8,7 +8,7 @@ from lms.lms.locking import locked_get_all
 from lms.lms.utils import hides_own_enrollment
 
 
-def get_progress(course: str, lesson: str, member: str = None):
+def get_progress(course: str, lesson: str, member: str = None) -> str | None:
 	if not member:
 		member = frappe.session.user
 	if hides_own_enrollment(course, member):
@@ -21,7 +21,7 @@ def get_progress(course: str, lesson: str, member: str = None):
 	)
 
 
-def get_course_progress(course: str, member: str = None, for_update: bool = False):
+def get_course_progress(course: str, member: str = None, for_update: bool = False) -> float:
 	"""Returns the course progress of the session user. Pass for_update when the result is
 	written back, so the count sees lessons other requests completed meanwhile."""
 	chapters = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter")
@@ -171,7 +171,7 @@ def get_neighbour_lesson(course: str, chapter: int, lesson: int) -> dict:
 	}
 
 
-def recalculate_course_progress(course: str, member: str):
+def recalculate_course_progress(course: str, member: str) -> None:
 	# Locked before counting, so two completions for one enrollment recompute one after
 	# the other and the second counts the first's lesson.
 	membership = frappe.db.get_value(

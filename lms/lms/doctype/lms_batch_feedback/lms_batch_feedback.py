@@ -7,7 +7,8 @@ from frappe.model.document import Document
 from frappe.query_builder import Bracket, Case
 from frappe.query_builder.functions import Avg, Count, NullIf, Sum
 from frappe.utils import cint, flt
-from pypika.terms import LiteralValue
+from pypika.queries import Table
+from pypika.terms import Criterion, LiteralValue, Term
 
 from lms.lms.access.batch import authored_batch_condition, can_author_batch
 from lms.lms.access.course import render_condition, validate_filed_for_self
@@ -36,12 +37,12 @@ class LMSBatchFeedback(Document):
 		value: DF.Rating
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		validate_filed_for_self(self, "member")
 		self.validate_member_is_enrolled()
 		self.validate_one_per_member()
 
-	def validate_member_is_enrolled(self):
+	def validate_member_is_enrolled(self) -> None:
 		# Locked, so one member's feedback saves run in turn for validate_one_per_member.
 		enrollment = frappe.db.get_value(
 			"LMS Batch Enrollment", {"batch": self.batch, "member": self.member}, "name", for_update=True
@@ -55,7 +56,7 @@ class LMSBatchFeedback(Document):
 				title=_("Not enrolled in batch"),
 			)
 
-	def validate_one_per_member(self):
+	def validate_one_per_member(self) -> None:
 		"""Each response counts in the batch's averages, so a member gives one."""
 		filters = {"batch": self.batch, "member": self.member, "name": ["!=", self.name]}
 		if frappe.db.exists("LMS Batch Feedback", filters):
@@ -164,14 +165,14 @@ def feedback_rows(batch: str, *, low_only: bool = False, start: int, page_length
 	return rows
 
 
-def _is_low_response(feedback):
+def _is_low_response(feedback: Table) -> Criterion:
 	content, instructors, value = (is_low_rating(feedback[field]) for field in RATING_FIELDS)
 	return content | instructors | value
 
 
-def _low_response_count(feedback):
+def _low_response_count(feedback: Table) -> Term:
 	return Sum(Case().when(_is_low_response(feedback), 1).else_(0))
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	frappe.db.add_index("LMS Batch Feedback", ["batch", "member"])

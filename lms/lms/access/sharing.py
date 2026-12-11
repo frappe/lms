@@ -11,6 +11,7 @@ import frappe
 import frappe.share
 from frappe import _
 from frappe.model.document import Document
+from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue
 
 from lms.lms.roles import STAFF_ROLES, Member
@@ -62,7 +63,7 @@ def unshare_from_former_staff(user: Document, method: str | None = None) -> None
 	).run()
 
 
-def shared_names(doctype: str, user: str, right: Access = "read"):
+def shared_names(doctype: str, user: str, right: Access = "read") -> QueryBuilder:
 	"""Names of `doctype` shared with `user` for `right`, as a subquery."""
 	share = frappe.qb.DocType("DocShare")
 	return (

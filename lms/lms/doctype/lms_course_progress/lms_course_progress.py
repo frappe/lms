@@ -30,10 +30,10 @@ class LMSCourseProgress(Document):
 		status: DF.Literal["Complete", "Partially Complete", "Incomplete"]
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.lock_enrollment()
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		self.enforce_member_ownership()
 		if (
 			self.member
@@ -45,7 +45,7 @@ class LMSCourseProgress(Document):
 				frappe.UniqueValidationError,
 			)
 
-	def enforce_member_ownership(self):
+	def enforce_member_ownership(self) -> None:
 		"""A non-privileged user may only record progress for their own account.
 
 		Prevents mass-assignment IDOR via the generic REST API, where a student could
@@ -62,7 +62,7 @@ class LMSCourseProgress(Document):
 			)
 		self.member = frappe.session.user
 
-	def lock_enrollment(self):
+	def lock_enrollment(self) -> None:
 		"""Before this row is written: on_update and after_delete recount under the
 		enrolment lock, and _save_progress takes that lock before any progress row, so
 		taking it after the write would order the two locks the other way round."""
@@ -70,17 +70,17 @@ class LMSCourseProgress(Document):
 			"LMS Enrollment", {"course": self.course, "member": self.member}, "name", for_update=True
 		)
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		self.lock_enrollment()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		recalculate_course_progress(self.course, self.member)
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		recalculate_course_progress(self.course, self.member)
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	# count_completed_lessons_locked locks one enrolment's progress rows through it.
 	frappe.db.add_index("LMS Course Progress", ["member", "course"])
 

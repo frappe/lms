@@ -5,7 +5,7 @@ import frappe
 from lms.lms.roles import Member
 
 
-def check_app_permission():
+def check_app_permission() -> bool:
 	"""Check if the user has permission to access the app."""
 	if frappe.session.user == "Administrator":
 		return True

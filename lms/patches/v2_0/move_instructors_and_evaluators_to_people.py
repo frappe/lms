@@ -3,7 +3,7 @@ import frappe
 from lms.lms.people import EDITOR, GRADER, add_missing_rows
 
 
-def execute():
+def execute() -> None:
 	"""Instructors become Editors and evaluators Graders. The old fields keep their
 	data; LMS Course and LMS Batch derive them from People on save. A course's evaluator
 	only graded its paid certificate, so only then does it become a Grader."""
@@ -21,7 +21,7 @@ def execute():
 		add_people("LMS Batch", batch, graders)
 
 
-def add_people(doctype: str, name: str, graders: list[str]):
+def add_people(doctype: str, name: str, graders: list[str]) -> None:
 	editors = frappe.get_all(
 		"Course Instructor",
 		filters={"parent": name, "parenttype": doctype, "instructor": ("is", "set")},

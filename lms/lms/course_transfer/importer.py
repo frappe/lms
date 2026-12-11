@@ -1,5 +1,6 @@
 import os
 import zipfile
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
@@ -17,8 +18,12 @@ from lms.lms.people import EDITOR, GRADER, can_grade
 from lms.lms.pricing import PRICE_FIELDS
 from lms.lms.roles import Role
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
 
-def import_course_zip(zip_file_path):
+
+def import_course_zip(zip_file_path: str) -> dict[str, Any]:
 	zip_file_path = zip_file_path.lstrip("/")
 	actual_path = frappe.get_site_path(zip_file_path)
 	validate_zip_file(actual_path)
@@ -40,7 +45,7 @@ def import_course_zip(zip_file_path):
 		return {"course": course_doc.name, "skipped_people": skipped_people}
 
 
-def get_course_fields():
+def get_course_fields() -> list[str]:
 	return [
 		"title",
 		"tags",
@@ -68,7 +73,7 @@ def get_course_fields():
 	]
 
 
-def add_data_to_course(course_doc, course_data):
+def add_data_to_course(course_doc: "LMSCourse", course_data: dict[str, Any]) -> None:
 	for field in get_course_fields():
 		if field in course_data:
 			course_doc.set(field, course_data[field])
@@ -79,13 +84,15 @@ def add_data_to_course(course_doc, course_data):
 		course_doc.append("prices", {field: row.get(field) for field in PRICE_FIELDS})
 
 
-def add_instructors_to_course(course_doc, course_data, local_users):
+def add_instructors_to_course(
+	course_doc: "LMSCourse", course_data: dict[str, Any], local_users: dict[str, str]
+) -> None:
 	instructors = (local_users.get(row.get("instructor")) for row in course_data.get("instructors") or [])
 	for instructor in dict.fromkeys(instructor for instructor in instructors if instructor):
 		course_doc.append("instructors", {"instructor": instructor})
 
 
-def verify_category(category_name):
+def verify_category(category_name: str | None) -> None:
 	if category_name and not frappe.db.exists("LMS Category", category_name):
 		category = frappe.new_doc("LMS Category")
 		category.category = category_name
@@ -93,7 +100,7 @@ def verify_category(category_name):
 		category.insert(ignore_permissions=True)
 
 
-def create_course_doc(course_data, local_users):
+def create_course_doc(course_data: dict[str, Any], local_users: dict[str, str]) -> "LMSCourse":
 	course_doc = frappe.new_doc("LMS Course")
 	add_instructors_to_course(course_doc, course_data, local_users)
 	verify_category(course_data.get("category"))
@@ -110,12 +117,12 @@ def create_course_doc(course_data, local_users):
 	return course_doc
 
 
-def exclude_meta_fields(data):
+def exclude_meta_fields(data: dict[str, Any]) -> dict[str, Any]:
 	meta_fields = ["name", "owner", "creation", "created_by", "modified", "modified_by", "docstatus"]
 	return {k: v for k, v in data.items() if k not in meta_fields}
 
 
-def create_chapter_docs(zip_file, course_name):
+def create_chapter_docs(zip_file: zipfile.ZipFile, course_name: str) -> "dict[str, CourseChapter]":
 	"""The new chapters, by the name each had on the source site: two may share a title."""
 	chapter_docs = {}
 	for file in zip_file.namelist():
@@ -135,7 +142,7 @@ def create_chapter_docs(zip_file, course_name):
 	return chapter_docs
 
 
-def drop_scorm_fields(chapter_data):
+def drop_scorm_fields(chapter_data: dict[str, Any]) -> None:
 	"""The archive holds no SCORM package, only paths into the source site's, so an imported chapter arrives without one."""
 	for field in (
 		"is_scorm_package",
@@ -148,7 +155,12 @@ def drop_scorm_fields(chapter_data):
 		chapter_data.pop(field, None)
 
 
-def create_lesson_docs(zip_file, course_name, chapter_docs, assessment_names):
+def create_lesson_docs(
+	zip_file: zipfile.ZipFile,
+	course_name: str,
+	chapter_docs: "dict[str, CourseChapter]",
+	assessment_names: dict[tuple[str, str], str],
+) -> dict:
 	"""Create the lessons and return each one's new name by the name it had on the source site."""
 	lesson_names = {}
 	for file in zip_file.namelist():
@@ -173,7 +185,9 @@ def create_lesson_docs(zip_file, course_name, chapter_docs, assessment_names):
 	return lesson_names
 
 
-def add_lessons_to_chapters(zip_file, chapter_docs, lesson_names):
+def add_lessons_to_chapters(
+	zip_file: zipfile.ZipFile, chapter_docs: "dict[str, CourseChapter]", lesson_names: dict
+) -> None:
 	for file in zip_file.namelist():
 		if file.startswith("chapters/") and file.endswith(".json"):
 			chapter_data = read_json_from_zip(zip_file, file)
@@ -187,7 +201,7 @@ def add_lessons_to_chapters(zip_file, chapter_docs, lesson_names):
 			chapter_doc.save(ignore_permissions=True)
 
 
-def add_chapter_to_course(course_doc, chapter_docs):
+def add_chapter_to_course(course_doc: "LMSCourse", chapter_docs: "dict[str, CourseChapter]") -> None:
 	course_doc.reload()
 	for chapter_doc in chapter_docs.values():
 		course_doc.append("chapters", {"chapter": chapter_doc.name})
@@ -196,7 +210,7 @@ def add_chapter_to_course(course_doc, chapter_docs):
 
 
 @frappe.whitelist(methods=["POST"])
-def import_course_from_zip(zip_file_path: str):
+def import_course_from_zip(zip_file_path: str) -> dict:
 	"""`zip_file_path` is the file_url of a ZIP the caller uploaded, or may otherwise read.
 
 	Returns the new course and the people it could not map to a user here."""

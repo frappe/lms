@@ -2,6 +2,7 @@
 
 import frappe
 import frappe.share
+from pypika.queries import QueryBuilder
 
 from lms.lms.access.authored import role_parents
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
@@ -30,7 +31,7 @@ def enrolled_in(courses: set, user: str) -> set:
 	)
 
 
-def _evaluated_courses(user: str):
+def _evaluated_courses(user: str) -> QueryBuilder:
 	"""Courses of an existing batch `user` is a Grader of, as a subquery."""
 	batch_course = frappe.qb.DocType("Batch Course")
 	batch = frappe.qb.DocType("LMS Batch")
@@ -123,7 +124,7 @@ def _placement_lessons(doctype: str, name: str, *, instructor_only: int) -> list
 	)
 
 
-def _add_legacy_stamp_course(doctype: str, name: str, courses: set):
+def _add_legacy_stamp_course(doctype: str, name: str, courses: set) -> None:
 	"""Fold in the pre-placement-table course stamp, which only ever grants an
 	author. The stamp's own lesson wins over the stamped course whenever it
 	resolves; the stamped course is the fallback."""

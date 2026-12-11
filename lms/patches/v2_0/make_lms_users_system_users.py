@@ -5,7 +5,7 @@ from lms.install import create_lms_role
 from lms.lms.roles import LMS_ROLES, Role, holds_only
 
 
-def execute():
+def execute() -> None:
 	"""LMS roles get desk access, so their holders become System Users.
 
 	Done in bulk: Role.on_update would save every user one by one. For learners it also

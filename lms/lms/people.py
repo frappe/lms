@@ -2,10 +2,18 @@
 # For license information, please see license.txt
 
 
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
 
 from lms.lms.roles import Role
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 EDITOR = "Editor"
 GRADER = "Grader"
@@ -105,11 +113,11 @@ class PeopleTable:
 	"""Keeps a course's or batch's `people` valid and derives the hidden instructors field
 	from it. People is what Desk and the LMS edit, and the only record of who grades."""
 
-	def __init__(self, doc):
+	def __init__(self, doc: Document) -> None:
 		self.doc = doc
 		self.stored = None if doc.is_new() else doc.get_doc_before_save()
 
-	def sync(self):
+	def sync(self) -> None:
 		self.adopt_legacy_fields()
 		self.validate_added_rows()
 		self.validate_rows()
@@ -117,38 +125,25 @@ class PeopleTable:
 		self.derive_legacy_fields()
 
 	@staticmethod
-	def rows(doc) -> list[tuple[str, str]]:
+	def rows(doc: Document | None) -> list[tuple[str, str]]:
 		return [(row.member, row.role) for row in doc.get("people") or []] if doc else []
 
 	def members(self, role: str) -> list[str]:
 		return [member for member, row_role in self.rows(self.doc) if row_role == role]
 
-	def adopt_legacy_fields(self):
+	def adopt_legacy_fields(self) -> None:
 		"""A writer that only sets the old instructors field (an import, a test) still lands in People."""
 		instructors = [row.instructor for row in self.doc.get("instructors") or [] if row.instructor]
 		stored_instructors = [row.instructor for row in self.stored.get("instructors")] if self.stored else []
 		if instructors not in (stored_instructors, self.members(EDITOR)):
 			self.replace_members(EDITOR, instructors)
 
-	def add_course_graders(self):
-		"""A course added to a batch brings its Graders along. Only when it is added, so the
-		batch can remove them."""
-		if self.doc.doctype != "LMS Batch":
-			return
-		stored = {row.course for row in self.stored.get("courses")} if self.stored else set()
-		for row in self.doc.get("courses") or []:
-			if row.course in stored:
-				continue
-			for grader in get_graders(row.course):
-				if can_grade(grader) and grader not in self.members(GRADER):
-					self.doc.append("people", {"member": grader, "role": GRADER})
-
-	def replace_members(self, role: str, members: list[str]):
+	def replace_members(self, role: str, members: list[str]) -> None:
 		rows = {other: self.members(other) for other in ROLES_BY_DOCTYPE[self.doc.doctype]}
 		rows[role] = members
 		self.doc.set("people", [{"member": m, "role": r} for r, ms in rows.items() for m in ms])
 
-	def validate_rows(self):
+	def validate_rows(self) -> None:
 		seen = set()
 		for member, role in self.rows(self.doc):
 			if role not in ROLES_BY_DOCTYPE[self.doc.doctype]:
@@ -159,17 +154,17 @@ class PeopleTable:
 				)
 			seen.add((member, role))
 
-	def validate_has_editor(self):
+	def validate_has_editor(self) -> None:
 		"""Replaces the hidden instructors field's `reqd`, so the message names People."""
 		if not self.doc.flags.ignore_mandatory and not self.members(EDITOR):
 			frappe.throw(_("Add at least one Editor in People."), frappe.MandatoryError)
 
-	def validate_added_rows(self):
+	def validate_added_rows(self) -> None:
 		for member, role in set(self.rows(self.doc)) - set(self.rows(self.stored)):
 			if not is_eligible(member, role, self.doc.doctype):
 				frappe.throw(eligibility_message(member, role, self.doc.doctype), title=_("Not allowed"))
 
-	def derive_legacy_fields(self):
+	def derive_legacy_fields(self) -> None:
 		self.doc.set("instructors", [{"instructor": editor} for editor in self.members(EDITOR)])
 
 
@@ -186,7 +181,7 @@ def eligibility_message(user: str, role: str, doctype: str) -> str:
 	return _("{0} can't run live classes: they need the Instructor role.").format(name)
 
 
-def add_missing_rows(doctype: str, name: str, rows: list[tuple[str, str]]):
+def add_missing_rows(doctype: str, name: str, rows: list[tuple[str, str]]) -> None:
 	"""Writes People rows straight to the table, skipping ones already there, for a
 	patch that must not re-run the parent's validation."""
 	present = {

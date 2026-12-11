@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	courses = frappe.get_all("LMS Course", filters={"published": 1}, fields=["name", "creation"])
 
 	for course in courses:

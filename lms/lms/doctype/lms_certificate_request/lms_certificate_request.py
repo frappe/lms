@@ -75,7 +75,7 @@ class LMSCertificateRequest(Document):
 		timezone: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
 		self.set_evaluator()
@@ -101,69 +101,11 @@ class LMSCertificateRequest(Document):
 		if not self.is_booked_by_staff:
 			check_can_book_evaluation(self.course, self.batch_name, self.member)
 
-	def enforce_batch_membership(self):
-		"""The batch's own rules apply to the booking, so it must be the learner's batch."""
-		enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member})
-		if not enrolled or not batch_offers_course(self.batch_name, self.course):
-			frappe.throw(_("You are not enrolled in this course through this batch."), frappe.PermissionError)
-		if not frappe.db.get_value("LMS Batch", self.batch_name, "evaluation"):
-			frappe.throw(_("This batch has no evaluation."), frappe.PermissionError)
-
-	def get_evaluation_limit(self) -> int:
-		"""Evaluations a learner may book for this course, set where they book it; 0 is no
-		limit. Staff book past it to give a learner another try."""
-		if PRIVILEGED_ROLES & set(frappe.get_roles()):
-			return 0
-		doctype, name = ("LMS Batch", self.batch_name) if self.batch_name else ("LMS Course", self.course)
-		return cint(frappe.db.get_value(doctype, name, "max_evaluations"))
-
-	def lock_member_bookings(self):
-		"""One member's bookings for a course queue on their enrollment, so the count after
-		an insert sees every booking that got in before it."""
-		if self.is_new() and self.get_evaluation_limit():
-			filters = {"course": self.course, "member": self.member}
-			frappe.db.get_value("LMS Enrollment", filters, "name", for_update=True)
-
-	def validate_evaluation_limit(self):
-		limit = self.get_evaluation_limit()
-		if not limit:
-			return
-		# Filtered on member alone, so the locking read keeps to that learner's rows.
-		bookings = locked_get_all(
-			"LMS Certificate Request", {"member": self.member}, ["course", "batch_name", "status"]
-		)
-		booked = [
-			row
-			for row in bookings
-			if row.course == self.course
-			and (row.batch_name or None) == (self.batch_name or None)
-			and row.status != "Cancelled"
-		]
-		if len(booked) > limit:
-			frappe.throw(
-				_("You cannot book another evaluation for this course. Evaluations allowed: {0}.").format(
-					limit
-				)
-			)
-
-	def guard_cancellation(self):
-		"""Staff can set the status directly, so judge the booking as it was stored."""
-		stored = self.get_doc_before_save()
-		if stored and self.status == "Cancelled" and stored.status != "Cancelled":
-			stored.validate_cancellation()
-
-	def validate_cancellation(self):
-		"""A cancelled evaluation leaves the learner's limit, so one already held stays."""
-		starts_on = get_datetime(f"{self.date} {self.start_time}")
-		if self.status == "Completed" or starts_on <= now_datetime():
-			frappe.throw(_("You cannot cancel an evaluation that has already started."))
-
-	def after_insert(self):
-		self.validate_evaluation_limit()
+	def after_insert(self) -> None:
 		self.validate_slot_against_committed_rows()
 		self.send_notification()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		"""A moved slot or a new evaluator reaches the open evaluation and the calendar."""
 		if not self.get_doc_before_save() or not any(self.has_value_changed(f) for f in SLOT_FIELDS):
 			return
@@ -353,7 +295,7 @@ class LMSCertificateRequest(Document):
 			return
 		book_calendar_event(self.name)
 
-	def send_notification(self):
+	def send_notification(self) -> None:
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
@@ -390,7 +332,7 @@ class LMSCertificateRequest(Document):
 READ_PTYPES = ("read", "select", "print")
 
 
-def is_request_staff(doc, user: str | None = None) -> bool:
+def is_request_staff(doc: LMSCertificateRequest, user: str | None = None) -> bool:
 	"""A Moderator, the saved request's evaluator, or an author of its course or batch.
 	A saved request is judged by its stored course and batch, and a save that moves
 	it must reach the new ones too."""
@@ -483,7 +425,7 @@ def schedule_meeting(request: str) -> None:
 	doc.schedule_meeting()
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: LMSCertificateRequest, ptype: str = "read", user: str | None = None) -> bool:
 	"""The member books and reads their own requests; :func:`is_request_staff` runs them."""
 	user = user or frappe.session.user
 	# validate() fills an empty member with the session user, or refuses another one.
@@ -493,7 +435,7 @@ def has_permission(doc, ptype="read", user=None):
 	return is_request_staff(doc, user)
 
 
-def get_permission_query_conditions(user=None):
+def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
@@ -509,7 +451,7 @@ def get_permission_query_conditions(user=None):
 	return render_condition(condition)
 
 
-def schedule_evals():
+def schedule_evals() -> None:
 	if not frappe.db.get_single_value("LMS Settings", "send_calendar_invite_for_evaluations"):
 		return
 
@@ -524,7 +466,7 @@ def schedule_evals():
 			frappe.log_error(title=f"Could not schedule evaluation {eval_name}")
 
 
-def mark_past_evals_awaiting_result():
+def mark_past_evals_awaiting_result() -> None:
 	"""Hourly: a booking whose time has passed waits for its grade, which marks it Completed."""
 	request = frappe.qb.DocType("LMS Certificate Request")
 	today = getdate()

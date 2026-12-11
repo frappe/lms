@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""A certificate names who passed the learner: the evaluator of its passed evaluation.
 	Certificates without one keep their evaluator, which was the course's default."""
 	passed = frappe.get_all(

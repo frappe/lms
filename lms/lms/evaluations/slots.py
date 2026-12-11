@@ -1,6 +1,7 @@
 """Which evaluation times are free."""
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from typing import Any
 
 import frappe
 from frappe.utils import add_days, get_time, getdate, nowtime
@@ -34,12 +35,14 @@ def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
 	]
 
 
-def get_open_slots(evaluator: str, start_date, end_date) -> list:
+def get_open_slots(evaluator: str, start_date: date | str, end_date: date | str) -> list:
 	all_slots = get_all_slots(evaluator, start_date, end_date)
 	return remove_booked_slots(all_slots, get_booked_slots(evaluator, start_date, end_date))
 
 
-def get_free_grader(course: str, batch: str | None, date, start_time, end_time) -> str | None:
+def get_free_grader(
+	course: str, batch: str | None, date: date | str, start_time: timedelta | str, end_time: timedelta | str
+) -> str | None:
 	"""The first Grader free at this slot, else the first Grader, so the slot checks
 	name who is busy."""
 	graders = get_schedulable_graders(course, batch)
@@ -53,7 +56,7 @@ def get_free_grader(course: str, batch: str | None, date, start_time, end_time) 
 	return next(iter(graders), None)
 
 
-def get_all_slots(evaluator, start_date, end_date):
+def get_all_slots(evaluator: str, start_date: date | str, end_date: date | str) -> list[frappe._dict]:
 	schedule = get_evaluator_schedule(evaluator)
 	unavailable_dates = get_unavailable_dates(evaluator)
 	all_slots = []
@@ -83,7 +86,7 @@ def get_all_slots(evaluator, start_date, end_date):
 	return all_slots
 
 
-def slot_has_started(date, start_time) -> bool:
+def slot_has_started(date: date | str, start_time: timedelta | str) -> bool:
 	"""Both clocks are system time, and the strict `<` is the one
 	LMSCertificateRequest.validate_slot_times books against, so a slot
 	starting exactly now still counts. A picker that offers what the validator
@@ -94,7 +97,7 @@ def slot_has_started(date, start_time) -> bool:
 	return getdate(date) == getdate() and get_time(start_time) < get_time(nowtime())
 
 
-def get_evaluator_schedule(evaluator):
+def get_evaluator_schedule(evaluator: str) -> list[frappe._dict]:
 	return frappe.get_all(
 		"Evaluator Slot",
 		filters={
@@ -105,20 +108,21 @@ def get_evaluator_schedule(evaluator):
 	)
 
 
-def get_booked_slots(evaluator, start_date, end_date):
-	date = ["between", [start_date, end_date]]
+def get_booked_slots(evaluator: str, start_date: date | str, end_date: date | str) -> list[frappe._dict]:
 	return frappe.get_all(
 		"LMS Certificate Request",
 		filters={
 			"evaluator": evaluator,
-			"date": date,
+			"date": ["between", [start_date, end_date]],
 			"status": ["!=", "Cancelled"],
 		},
 		fields=["start_time", "end_time", "date"],
 	)
 
 
-def remove_booked_slots(all_slots, booked_slots):
+def remove_booked_slots(
+	all_slots: list[frappe._dict], booked_slots: list[frappe._dict]
+) -> list[frappe._dict]:
 	"""Drop every slot a live booking overlaps, the rule LMSCertificateRequest.slot_filters holds."""
 	return [
 		slot
@@ -127,7 +131,7 @@ def remove_booked_slots(all_slots, booked_slots):
 	]
 
 
-def group_slots_by_display_date(all_slots, timezone):
+def group_slots_by_display_date(all_slots: list[frappe._dict], timezone: str) -> list[dict[str, Any]]:
 	"""Group by the date each slot falls on *in the display timezone*.
 
 	Grouping has to happen after conversion, not before: an evaluator's Monday
@@ -180,13 +184,13 @@ def group_slots_by_display_date(all_slots, timezone):
 	return [groups[date_str] for date_str in sorted(groups)]
 
 
-def get_evaluator_availability(evaluator):
+def get_evaluator_availability(evaluator: str) -> frappe._dict:
 	return frappe.db.get_value(
 		"Evaluator Schedule", evaluator, ["unavailable_from", "unavailable_to"], as_dict=1
 	)
 
 
-def get_unavailable_dates(evaluator):
+def get_unavailable_dates(evaluator: str) -> list[date]:
 	availability = get_evaluator_availability(evaluator)
 	unavailable_dates = []
 	if availability and availability.unavailable_from and availability.unavailable_to:
@@ -199,7 +203,7 @@ def get_unavailable_dates(evaluator):
 	return unavailable_dates
 
 
-def get_schedule_range_end_date(start_date, batch=None):
+def get_schedule_range_end_date(start_date: str, batch: str | None = None) -> str:
 	end_date = add_days(start_date, 60)
 	if batch:
 		batch_end_date = frappe.db.get_value("LMS Batch", batch, "evaluation_end_date")

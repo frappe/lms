@@ -3,7 +3,9 @@
 
 import inspect
 import os
+from collections.abc import Callable
 from functools import cache
+from typing import Any
 from urllib.parse import unquote
 
 import frappe
@@ -13,6 +15,7 @@ from frappe.query_builder import Bracket
 from frappe.rate_limiter import rate_limit
 from frappe.utils.response import send_private_file
 from pypika.terms import LiteralValue
+from werkzeug.wrappers import Response
 
 from lms.lms.access.assessment import can_author_assessment, unplaceable_assessments
 from lms.lms.access.course import can_author_course, render_condition
@@ -62,10 +65,10 @@ class CourseLesson(Document):
 		youtube: DF.Data | None
 	# end: auto-generated types
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_progress_recalculation()
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		# Runs before delete_doc's link check, so the discussion topics that link the
 		# lesson go first.
 		delete_discussions("Course Lesson", self.name)
@@ -75,25 +78,25 @@ class CourseLesson(Document):
 		self.restamp_removed_quizzes(set())
 		cleanup_lesson_backreferences(self.name)
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		update_lesson_count(self.course)
 		if not self.flags.in_chapter_delete:
 			self.validate_progress_recalculation()
 
-	def validate(self):
+	def validate(self) -> None:
 		self.content = sanitize_editorjs(self.content)
 		self.instructor_content = sanitize_editorjs(self.instructor_content)
 		self.validate_embeds()
 		self.sync_lesson_assessments()
 
-	def validate_embeds(self):
+	def validate_embeds(self) -> None:
 		rejected = get_rejected_embeds(self)
 		if rejected:
 			frappe.throw(
 				_("These embeds are turned off or not from a trusted site: {0}").format(", ".join(rejected))
 			)
 
-	def sync_lesson_assessments(self):
+	def sync_lesson_assessments(self) -> None:
 		"""Rebuild this lesson's placement rows from its own content, never hand-edited.
 		Runs in validate, not on_update: child rows are written during save, so an
 		on_update append would persist nothing."""
@@ -103,7 +106,7 @@ class CourseLesson(Document):
 		for row in rows:
 			self.append("assessments", row)
 
-	def validate_added_placements(self, rows):
+	def validate_added_placements(self, rows: list[dict[str, Any]]) -> None:
 		"""A lesson may newly place only assessments its editor can already administer,
 		the same rule a batch applies. Placements the lesson already had stay as they are."""
 		placements = {(row["assessment_type"], row["assessment_name"]) for row in rows}
@@ -132,17 +135,17 @@ class CourseLesson(Document):
 			stored.add(("LMS Quiz", quiz_id))
 		return stored
 
-	def on_update(self):
+	def on_update(self) -> None:
 		self.validate_quiz_id()
 		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
 		self.restamp_removed_quizzes(placed | {self.quiz_id})
 
-	def validate_progress_recalculation(self):
+	def validate_progress_recalculation(self) -> None:
 		if not self.course or not self.chapter:
 			return
 		enqueue_progress_recalculation(self.course)
 
-	def validate_quiz_id(self):
+	def validate_quiz_id(self) -> None:
 		if self.quiz_id and not frappe.db.exists("LMS Quiz", self.quiz_id):
 			frappe.throw(_("Invalid Quiz ID"))
 
@@ -152,7 +155,7 @@ class CourseLesson(Document):
 		if self.instructor_content:
 			self.save_lesson_details_in_quiz(self.instructor_content)
 
-	def save_lesson_details_in_quiz(self, content):
+	def save_lesson_details_in_quiz(self, content: str) -> None:
 		for block in get_editorjs_blocks(content):
 			if block.get("type") == "quiz":
 				quiz = (block.get("data") or {}).get("quiz")
@@ -197,7 +200,7 @@ class CourseLesson(Document):
 			frappe.db.set_value("LMS Quiz", quiz, values)
 
 
-def enqueue_progress_recalculation(course: str):
+def enqueue_progress_recalculation(course: str) -> None:
 	members = frappe.get_all("LMS Enrollment", filters={"course": course}, pluck="member")
 	if not members:
 		return
@@ -221,7 +224,7 @@ def refile_lesson_records(lesson: str, source_course: str, target_course: str) -
 		enqueue_progress_recalculation(course)
 
 
-def recalculate_progress(course: str, members: list[str]):
+def recalculate_progress(course: str, members: list[str]) -> None:
 	for member in members:
 		recalculate_course_progress(course, member)
 		# A background job, so commit per learner: each enrolment and its progress rows
@@ -247,7 +250,7 @@ def may_restamp_quiz(quiz: str, lesson: str) -> bool:
 	)
 
 
-def cleanup_lesson_backreferences(lesson: str):
+def cleanup_lesson_backreferences(lesson: str) -> None:
 	"""Clear other docs' references to `lesson` so its deletion isn't blocked by
 	LinkExistsError. Notes are deleted; enrollment and assignment submissions are unlinked."""
 	for note in frappe.get_all("LMS Lesson Note", {"lesson": lesson}, pluck="name"):
@@ -274,7 +277,7 @@ def has_permission(doc: Document, ptype: str | None = "read", user: str | None =
 	return can_access_lesson(doc.name, user=user)
 
 
-def _authoring_courses(doc) -> set[str]:
+def _authoring_courses(doc: CourseLesson) -> set[str]:
 	"""The lesson's course and its chapter's: `course` is fetched from `chapter` only after
 	the permission check. `chapter` is set_only_once; update_lesson_index moves a lesson."""
 	courses = {doc.get("course")}
@@ -327,7 +330,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - can_access_lesson gates every file it serves.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
-def serve_resource(file_url: str):
+def serve_resource(file_url: str) -> Response:
 	"""Access-gated streaming of private lesson media for all users.
 
 	Native /private/files/ needs a Course Lesson read role-perm that LMS students and
@@ -393,13 +396,13 @@ def _download_name(file_name: str | None, relative_path: str) -> str:
 
 
 @cache
-def _accepts_filename(func) -> bool:
+def _accepts_filename(func: Callable) -> bool:
 	"""Whether `func` takes a `filename` kwarg. Memoized per function object, so the
 	signature is introspected once per Frappe build (and again for a test's stub)."""
 	return "filename" in inspect.signature(func).parameters
 
 
-def _serve_private_file(relative_path: str, filename: str):
+def _serve_private_file(relative_path: str, filename: str) -> Response:
 	"""Version-safe call into Frappe's send_private_file.
 
 	The `filename` kwarg (nicer download name + content-type) was added only in recent
@@ -413,7 +416,7 @@ def _serve_private_file(relative_path: str, filename: str):
 	return send_private_file(relative_path)
 
 
-def _deny(file_url, reason):
+def _deny(file_url: str, reason: str) -> None:
 	frappe.logger("lms.security").warning(
 		"Lesson resource access denied: user=%s file_url=%s reason=%s",
 		frappe.session.user,

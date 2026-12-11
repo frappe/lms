@@ -25,11 +25,11 @@ class LMSGoogleMeetSettings(Document):
 		member_name: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_member()
 		self.validate_calendar_owner()
 
-	def validate_member(self):
+	def validate_member(self) -> None:
 		"""Staff file accounts for themselves; a Moderator for anyone."""
 		if (
 			self.has_value_changed("member")
@@ -38,7 +38,7 @@ class LMSGoogleMeetSettings(Document):
 		):
 			frappe.throw(_("You can only add a Google Meet account for yourself."), frappe.PermissionError)
 
-	def validate_calendar_owner(self):
+	def validate_calendar_owner(self) -> None:
 		"""Classes on this account go out with the calendar's Google sign-in, so it must be the member's."""
 		if not self.google_calendar:
 			return

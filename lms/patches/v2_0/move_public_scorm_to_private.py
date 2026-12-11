@@ -17,7 +17,7 @@ LEGACY_URL_PREFIX = "/files/scorm/"
 URL_FIELDS = ("scorm_package_path", "manifest_file", "launch_file")
 
 
-def execute():
+def execute() -> dict:
 	# Before the early return, so a run retried after the files already moved still
 	# points the chapters at them.
 	rewrite_legacy_urls()

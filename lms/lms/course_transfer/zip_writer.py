@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import zipfile
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
@@ -15,20 +16,25 @@ from lms.lms.course_transfer.archive import (
 	sanitize_string,
 )
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
+	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 def create_course_zip(
-	zip_filename,
-	course,
-	chapters,
-	lessons,
-	assets,
-	assessments,
-	questions,
-	test_cases,
-	instructors,
-	evaluator,
-	as_file=False,
-):
+	zip_filename: str,
+	course: "LMSCourse",
+	chapters: "list[CourseChapter]",
+	lessons: "list[CourseLesson]",
+	assets: list,
+	assessments: list,
+	questions: list,
+	test_cases: list,
+	instructors: list[frappe._dict],
+	evaluator: dict | None,
+	as_file: bool = False,
+) -> str | None:
 	try:
 		tmp_path = os.path.join(tempfile.gettempdir(), zip_filename)
 		build_course_zip(
@@ -64,8 +70,17 @@ def create_course_zip(
 
 
 def build_course_zip(
-	tmp_path, course, chapters, lessons, assets, assessments, questions, test_cases, instructors, evaluator
-):
+	tmp_path: str,
+	course: "LMSCourse",
+	chapters: "list[CourseChapter]",
+	lessons: "list[CourseLesson]",
+	assets: list,
+	assessments: list,
+	questions: list,
+	test_cases: list,
+	instructors: list[frappe._dict],
+	evaluator: dict | None,
+) -> None:
 	with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
 		write_course_json(zip_file, course, evaluator)
 		write_chapters_json(zip_file, chapters)
@@ -76,13 +91,13 @@ def build_course_zip(
 		write_evaluator_json(zip_file, evaluator)
 
 
-def write_course_json(zip_file, course, evaluator=None):
+def write_course_json(zip_file: zipfile.ZipFile, course: "LMSCourse", evaluator: dict | None = None) -> None:
 	# `evaluator` keeps the archive format: importers read the Grader from it.
 	course_json = {**course.as_dict(), "evaluator": evaluator and evaluator.get("name")}
 	zip_file.writestr("course.json", frappe.as_json(course_json))
 
 
-def write_chapters_json(zip_file, chapters):
+def write_chapters_json(zip_file: zipfile.ZipFile, chapters: "list[CourseChapter]") -> None:
 	for chapter in chapters:
 		chapter_data = chapter.as_dict()
 		chapter_json = frappe.as_json(chapter_data)
@@ -90,7 +105,7 @@ def write_chapters_json(zip_file, chapters):
 		zip_file.writestr(f"chapters/{safe_name}.json", chapter_json)
 
 
-def write_lessons_json(zip_file, lessons):
+def write_lessons_json(zip_file: zipfile.ZipFile, lessons: "list[CourseLesson]") -> None:
 	for lesson in lessons:
 		lesson_data = lesson.as_dict()
 		lesson_json = frappe.as_json(lesson_data)
@@ -98,7 +113,9 @@ def write_lessons_json(zip_file, lessons):
 		zip_file.writestr(f"lessons/{safe_name}.json", lesson_json)
 
 
-def write_assessments_json(zip_file, assessments, questions, test_cases):
+def write_assessments_json(
+	zip_file: zipfile.ZipFile, assessments: list, questions: list, test_cases: list
+) -> None:
 	for question in questions:
 		question_json = frappe.as_json(question)
 		safe_name = sanitize_string(question["name"])
@@ -116,14 +133,14 @@ def write_assessments_json(zip_file, assessments, questions, test_cases):
 		zip_file.writestr(f"assessments/{doctype}_{safe_name}.json", assessment_json)
 
 
-def write_assets(zip_file, assets):
+def write_assets(zip_file: zipfile.ZipFile, assets: list) -> None:
 	for file_doc in assets:
 		file_path = get_local_file_path(file_doc)
 		if file_path:
 			zip_file.write(file_path, asset_member_path(file_doc.file_url))
 
 
-def keep_export_as_file(zip_filename):
+def keep_export_as_file(zip_filename: str) -> str | None:
 	"""Keep the exported ZIP as a private File owned by the exporter, and return its file_url. It is
 	attached to nothing: attached to the course, anyone who can read the course could open it."""
 	file_path = frappe.get_site_path("private", "files", zip_filename)
@@ -143,23 +160,23 @@ def keep_export_as_file(zip_filename):
 	return file_doc.file_url
 
 
-def move_zip_to_private(tmp_path, zip_filename):
+def move_zip_to_private(tmp_path: str, zip_filename: str) -> str:
 	final_path = os.path.join(frappe.get_site_path("private", "files"), zip_filename)
 	shutil.move(tmp_path, final_path)
 	return final_path
 
 
-def write_instructors_json(zip_file, instructors):
+def write_instructors_json(zip_file: zipfile.ZipFile, instructors: list[frappe._dict]) -> None:
 	instructors_json = frappe.as_json(instructors)
 	zip_file.writestr("instructors.json", instructors_json)
 
 
-def write_evaluator_json(zip_file, evaluator):
+def write_evaluator_json(zip_file: zipfile.ZipFile, evaluator: dict | None) -> None:
 	if evaluator:
 		zip_file.writestr("evaluator.json", frappe.as_json(evaluator))
 
 
-def serve_zip(final_path, zip_filename):
+def serve_zip(final_path: str, zip_filename: str) -> None:
 	if not os.path.exists(final_path) or not os.path.isfile(final_path):
 		frappe.throw(_("File not found"))
 
@@ -177,7 +194,7 @@ def serve_zip(final_path, zip_filename):
 		frappe.throw(_("Error downloading file"))
 
 
-def schedule_file_deletion(file_path, delay_seconds=600):
+def schedule_file_deletion(file_path: str, delay_seconds: int = 600) -> None:
 	frappe.enqueue(
 		delete_file,
 		file_path=file_path,
@@ -188,7 +205,7 @@ def schedule_file_deletion(file_path, delay_seconds=600):
 	)
 
 
-def delete_file(file_path):
+def delete_file(file_path: str) -> None:
 	try:
 		if os.path.exists(file_path):
 			os.remove(file_path)

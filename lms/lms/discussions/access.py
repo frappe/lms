@@ -1,9 +1,12 @@
 """Who may read and post in a lesson's or batch's discussion."""
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from pypika.terms import LiteralValue
+from pypika.queries import Table
+from pypika.terms import Criterion, LiteralValue
 
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, taught_by
 from lms.lms.access.course import can_author_course, render_condition
@@ -69,14 +72,14 @@ def add_discussion_indexes() -> None:
 	frappe.db.add_index("Discussion Topic", ["reference_doctype", "reference_docname"])
 
 
-def get_topic_query_conditions(user: str | None = None, **kwargs) -> str:
+def get_topic_query_conditions(user: str | None = None, **kwargs: Any) -> str:
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return ""
 	return render_condition(participant_topics_condition(frappe.qb.DocType("Discussion Topic"), user))
 
 
-def get_reply_query_conditions(user: str | None = None, **kwargs) -> str:
+def get_reply_query_conditions(user: str | None = None, **kwargs: Any) -> str:
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return ""
@@ -85,7 +88,7 @@ def get_reply_query_conditions(user: str | None = None, **kwargs) -> str:
 	return render_condition(frappe.qb.DocType("Discussion Reply").topic.isin(topics))
 
 
-def participant_topics_condition(topic, user: str):
+def participant_topics_condition(topic: Table, user: str) -> Criterion:
 	"""SQL counterpart of :func:`can_participate`.
 	shortcut: a course owner counts without the LMS Instructor role can_author_course asks for."""
 	member = LiteralValue(frappe.db.escape(user))

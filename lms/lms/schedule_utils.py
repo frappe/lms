@@ -5,15 +5,21 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import get_datetime, get_system_timezone, get_time, getdate, now_datetime
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_assignment.lms_assignment import LMSAssignment
+	from lms.lms.doctype.lms_quiz.lms_quiz import LMSQuiz
 
-def validate_schedule_fields(doc) -> None:
+
+def validate_schedule_fields(doc: Document) -> None:
 	"""DocType validate for enable_scheduling / schedule_start / schedule_end.
 
 	When scheduling is off, clear start/end so stale values are not kept.
@@ -35,11 +41,11 @@ def validate_schedule_fields(doc) -> None:
 
 
 def get_schedule_block_reason(
-	enable_scheduling,
-	schedule_start,
-	schedule_end,
+	enable_scheduling: int,
+	schedule_start: datetime | None,
+	schedule_end: datetime | None,
 	*,
-	now=None,
+	now: datetime | None = None,
 ) -> str | None:
 	"""Return 'not_started', 'ended', or None if the window is open."""
 	if not enable_scheduling:
@@ -54,9 +60,9 @@ def get_schedule_block_reason(
 
 
 def assert_within_schedule(
-	enable_scheduling,
-	schedule_start,
-	schedule_end,
+	enable_scheduling: int,
+	schedule_start: datetime | None,
+	schedule_end: datetime | None,
 	*,
 	label: str | None = None,
 ) -> None:
@@ -77,7 +83,7 @@ def assert_within_schedule(
 	)
 
 
-def datetime_to_iso(value) -> str | None:
+def datetime_to_iso(value: datetime | None) -> str | None:
 	"""Convert a naive system-timezone Datetime to an offset-bearing ISO string.
 
 	Learners' browsers must not treat schedule boundaries as local wall clocks;
@@ -143,7 +149,7 @@ def get_evaluation_display_timezone(course: str = None, batch: str = None) -> st
 	return get_system_timezone()
 
 
-def convert_from_system_timezone(date, time, timezone: str) -> tuple:
+def convert_from_system_timezone(date: date, time: timedelta, timezone: str) -> tuple:
 	"""Move a system-time wall clock into `timezone`. Returns (date, time).
 
 	The date comes back because conversion rolls over: an evaluator's Monday
@@ -161,7 +167,7 @@ def convert_from_system_timezone(date, time, timezone: str) -> tuple:
 	return moment.date(), moment.time()
 
 
-def format_timezone(timezone: str, at=None) -> str:
+def format_timezone(timezone: str, at: datetime | None = None) -> str:
 	""" "Asia/Kolkata" -> "Asia/Kolkata (GMT+5:30)".
 
 	`at` is the instant to read the offset at: a date, a datetime, or None for

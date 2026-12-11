@@ -1,5 +1,7 @@
 """One student's page in the batch dashboard."""
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, get_datetime
@@ -65,7 +67,7 @@ def get_batch_student_detail(batch: str, enrollment: str) -> dict:
 	}
 
 
-def _average_stars(*ratings) -> float | None:
+def _average_stars(*ratings: float | None) -> float | None:
 	"""Mean of the given 0-1 ratings in stars; a blank (0) rating is left out, as in feedback summaries."""
 	rated = [flt(rating) for rating in ratings if flt(rating)]
 	return flt(sum(rated) / len(rated) * 5, 1) if rated else None
@@ -229,7 +231,14 @@ def _student_evaluation(batch: str, member: str) -> dict:
 ACTIVITY_LIMIT = 10
 
 
-def _student_activity(student, courses, classes, assessments, quiz_attempts, evaluation) -> list[dict]:
+def _student_activity(
+	student: dict[str, Any],
+	courses: list[dict[str, Any]],
+	classes: list,
+	assessments: list[dict[str, Any]],
+	quiz_attempts: list,
+	evaluation: dict[str, Any],
+) -> list[dict]:
 	"""The member's latest events in the batch, each quiz attempt among them, newest first, ending
 	with when they joined."""
 	events = [

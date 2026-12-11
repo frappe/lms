@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Programming exercise submissions are written only by the endpoint that runs the
 	code, and created directly only by site administrators and Moderators. Take the
 	create and write a customised permission set still carries for anyone else."""

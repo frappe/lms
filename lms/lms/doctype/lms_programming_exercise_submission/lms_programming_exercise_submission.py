@@ -45,7 +45,7 @@ class LMSProgrammingExerciseSubmission(Document):
 		test_cases: DF.Table[LMSTestCaseSubmission]
 	# end: auto-generated types
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		set_submission_scope(self)
 
 	def record_run(self, rows: list[dict], code: str) -> None:

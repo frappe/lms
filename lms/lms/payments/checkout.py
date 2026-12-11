@@ -2,10 +2,11 @@
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint, flt, fmt_money, get_email_address
 
 from lms.lms import telemetry
@@ -17,6 +18,10 @@ from lms.lms.payments.enrollment import complete_enrollment
 from lms.lms.pricing import get_price
 from lms.lms.student_view import batch_learners
 from lms.lms.utils import get_billing_country, get_lms_route
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_payment.lms_payment import LMSPayment
+
 
 GATEWAY_NOT_CONFIGURED_TITLE = "Payment Gateway Not Configured"
 
@@ -228,7 +233,9 @@ class Checkout:
 			receipt=payment.name,
 		)
 
-	def record_payment(self, address: frappe._dict, summary: OrderSummary, coupon: str | None = None):
+	def record_payment(
+		self, address: frappe._dict, summary: OrderSummary, coupon: str | None = None
+	) -> "LMSPayment":
 		payment = frappe.new_doc("LMS Payment")
 		payment.update(
 			{
@@ -256,7 +263,7 @@ class Checkout:
 		return payment
 
 
-def get_controller(payment_gateway: str | None):
+def get_controller(payment_gateway: str | None) -> Document:
 	validate_payment_gateway(payment_gateway)
 
 	from payments.utils import get_payment_gateway_controller

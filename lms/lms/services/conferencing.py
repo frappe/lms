@@ -29,7 +29,7 @@ class ConferencingService:
 	ACCOUNT_DOCTYPE: ClassVar[str]
 	ACCOUNT_FIELD: ClassVar[str]
 
-	def __init__(self, account: str | None):
+	def __init__(self, account: str | None) -> None:
 		if not account:
 			frappe.throw(_("Please select a {0} account for this batch.").format(self.PROVIDER))
 		self.account = account

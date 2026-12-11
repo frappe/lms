@@ -2,6 +2,7 @@
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint
 
 from lms.lms.evaluations.google_calendar import (
@@ -15,7 +16,7 @@ from lms.lms.utils import get_lms_route
 
 
 @frappe.whitelist(methods=["POST"])
-def authorize_evaluator_calendar():
+def authorize_evaluator_calendar() -> dict[str, str]:
 	"""Start Google sign-in for the caller's own calendar.
 
 	Frappe's authorize_access checks desk write permission, which portal
@@ -125,7 +126,7 @@ def google_calendar_callback(code: str | None = None, state: str | None = None) 
 	frappe.local.response["location"] = location
 
 
-def save_calendar_tokens(calendar, code: str, redirect_uri: str, connect: bool = True) -> bool:
+def save_calendar_tokens(calendar: Document, code: str, redirect_uri: str, connect: bool = True) -> bool:
 	"""Swap Google's one-time code for a refresh token, as Frappe's authorize_access
 	does. `connect` turns the calendar and its push on, as the Slots tab's Connect means."""
 	import requests

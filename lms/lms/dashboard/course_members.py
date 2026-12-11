@@ -1,11 +1,15 @@
 """Who is in a course and how each is doing: the queries every course dashboard view reads."""
 
+import datetime
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.query_builder import Case
 from frappe.utils import add_days, cint, flt, now_datetime
 from pypika import functions as fn
-from pypika.terms import ValueWrapper
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion, Field, ValueWrapper
 
 from lms.lms.access.course import can_author_course
 from lms.lms.dashboard.common import INACTIVE_AFTER_DAYS, _payment_status, _student_email, _student_search
@@ -14,7 +18,7 @@ from lms.lms.student_view import learner_condition
 ACTIVE_WINDOW_DAYS = 7
 
 
-def _enrollment_facts(course: str, lessons: list[str]):
+def _enrollment_facts(course: str, lessons: list[str]) -> tuple[QueryBuilder, frappe._dict]:
 	"""The course's enrollments joined to each member's certificate, lessons completed and last activity."""
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	certificates = _certificates_by_member(course)
@@ -52,7 +56,9 @@ def _enrollment_facts(course: str, lessons: list[str]):
 	return query, facts
 
 
-def _course_students_query(course: str, lessons: list[str], stage: str | None, search: str | None):
+def _course_students_query(
+	course: str, lessons: list[str], stage: str | None, search: str | None
+) -> tuple[QueryBuilder, tuple, Table]:
 	"""The enrolled-students query with no select list, its row fields, and the enrollment table."""
 	query, facts = _enrollment_facts(course, lessons)
 	Enrollment = facts.enrollment
@@ -92,7 +98,7 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 	return query, fields, Enrollment
 
 
-def _check_dashboard_access(course) -> None:
+def _check_dashboard_access(course: str) -> None:
 	if not can_author_course(course):
 		frappe.throw(
 			_("Only this course's instructors and Moderators can see its dashboard."),
@@ -119,7 +125,7 @@ def _course_has_evaluation(course: str) -> bool:
 	return bool(frappe.db.get_value("LMS Course", course, "evaluation"))
 
 
-def _certificate_requests_by_member(course: str):
+def _certificate_requests_by_member(course: str) -> QueryBuilder:
 	Request = frappe.qb.DocType("LMS Certificate Request")
 	return (
 		frappe.qb.from_(Request)
@@ -130,7 +136,7 @@ def _certificate_requests_by_member(course: str):
 	)
 
 
-def _certificates_by_member(course: str):
+def _certificates_by_member(course: str) -> QueryBuilder:
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	return (
 		frappe.qb.from_(Certificate)
@@ -145,14 +151,14 @@ def _certificates_by_member(course: str):
 	)
 
 
-def _activity_events(course: str, since=None):
+def _activity_events(course: str, since: datetime.date | None = None) -> Any:
 	"""(member, at) for every lesson visit, quiz attempt and assignment submission in the course,
 	from `since` on when given: each branch filters before the union is built."""
 	Progress = frappe.qb.DocType("LMS Course Progress")
 	Quiz = frappe.qb.DocType("LMS Quiz Submission")
 	Assignment = frappe.qb.DocType("LMS Assignment Submission")
 
-	def branch(table, at):
+	def branch(table: Table, at: Field) -> QueryBuilder:
 		query = frappe.qb.from_(table).select(table.member, at.as_("at")).where(table.course == course)
 		return query.where(at >= since) if since else query
 
@@ -164,7 +170,7 @@ def _activity_events(course: str, since=None):
 	)
 
 
-def _last_activity_by_member(course: str):
+def _last_activity_by_member(course: str) -> QueryBuilder:
 	events = _activity_events(course)
 	return (
 		frappe.qb.from_(events)
@@ -174,7 +180,7 @@ def _last_activity_by_member(course: str):
 	)
 
 
-def _stage_condition(stage: str, facts: frappe._dict, now):
+def _stage_condition(stage: str, facts: frappe._dict, now: datetime.datetime) -> Criterion:
 	"""SQL twin of `_stage`, plus the `inactive` and funnel filters."""
 	if stage == "active":
 		return facts.last_active >= add_days(now, -ACTIVE_WINDOW_DAYS)
@@ -213,7 +219,7 @@ def _stage(lessons_completed: int, total_lessons: int, certificate: str | None) 
 	return "in_progress"
 
 
-def _lessons_completed_query(course: str, lessons: list[str]):
+def _lessons_completed_query(course: str, lessons: list[str]) -> QueryBuilder:
 	Progress = frappe.qb.DocType("LMS Course Progress")
 	return (
 		frappe.qb.from_(Progress)

@@ -6,7 +6,7 @@ from frappe import _
 from lms.lms.certificates.issuing import get_default_certificate_template
 
 
-def get_context(context):
+def get_context(context: frappe._dict) -> None:
 	context.no_cache = 1
 	certificate_id = frappe.form_dict.certificate_id
 	# A filter list here would match some other certificate.

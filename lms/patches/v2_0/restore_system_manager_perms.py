@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""
 	Restore system manager perms on doctypes
 	"""

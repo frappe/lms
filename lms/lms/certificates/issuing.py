@@ -21,7 +21,7 @@ def has_completed(course: str, member: str) -> bool:
 	return flt(frappe.db.get_value("LMS Enrollment", {"course": course, "member": member}, "progress")) >= 100
 
 
-def get_latest_certificate(member, course, *, for_update=False):
+def get_latest_certificate(member: str, course: str, *, for_update: bool = False) -> frappe._dict | None:
 	"""A member can hold one certificate per batch of a course plus one
 	course-level (no batch) certificate; prefer the course-level one, else
 	the most recently issued."""
@@ -109,7 +109,7 @@ def get_enrollment_batch(course: str, member: str) -> str | None:
 	return None
 
 
-def get_default_certificate_template():
+def get_default_certificate_template() -> str:
 	default_certificate_template = frappe.db.get_value(
 		"Property Setter",
 		{

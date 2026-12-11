@@ -31,7 +31,7 @@ class LMSCourseReview(Document):
 		review: DF.SmallText | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		# A review is plain text: the app shows it as text, and the testimonials web
 		# template prints it into a page.
 		self.review = to_plain_text(self.review)
@@ -39,26 +39,26 @@ class LMSCourseReview(Document):
 		self.validate_enrollment()
 		self.validate_if_already_reviewed()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		update_course_rating(self.course)
 		before = self.get_doc_before_save()
 		if before and before.course != self.course:
 			update_course_rating(before.course)
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		update_course_rating(self.course)
 
-	def validate_rating(self):
+	def validate_rating(self) -> None:
 		# Stored out of 1, so a raw 5 or a negative would skew the course average.
 		if not 0 < flt(self.rating) <= 1:
 			frappe.throw(_("Pick a rating from 1 to 5 stars."))
 
-	def validate_enrollment(self):
+	def validate_enrollment(self) -> None:
 		enrollment = frappe.db.exists("LMS Enrollment", {"course": self.course, "member": self.owner})
 		if not enrollment:
 			frappe.throw(_("You must be enrolled in the course to submit a review"))
 
-	def validate_if_already_reviewed(self):
+	def validate_if_already_reviewed(self) -> None:
 		# Checked on update too, so a review can't be moved onto a course its owner
 		# already reviewed. The row itself is left out so it can still be edited.
 		if frappe.db.exists(

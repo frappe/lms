@@ -4,12 +4,33 @@
 """Write gate for the authored content library: LMS Quiz, LMS Assignment, LMS Programming
 Exercise, LMS Question and LMS Program."""
 
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
+from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue
 
 from lms.lms.people import can_own, is_eligible
 from lms.lms.roles import Member
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.batch_course.batch_course import BatchCourse
+	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
+	from lms.lms.doctype.course_instructor.course_instructor import CourseInstructor
+	from lms.lms.doctype.lms_assessment.lms_assessment import LMSAssessment
+	from lms.lms.doctype.lms_assignment.lms_assignment import LMSAssignment
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+	from lms.lms.doctype.lms_price.lms_price import LMSPrice
+	from lms.lms.doctype.lms_program.lms_program import LMSProgram
+	from lms.lms.doctype.lms_program_member.lms_program_member import LMSProgramMember
+	from lms.lms.doctype.lms_programming_exercise.lms_programming_exercise import LMSProgrammingExercise
+	from lms.lms.doctype.lms_question.lms_question import LMSQuestion
+	from lms.lms.doctype.lms_quiz.lms_quiz import LMSQuiz
+	from lms.lms.doctype.lms_quiz_question.lms_quiz_question import LMSQuizQuestion
+
 
 # LMS Quiz, LMS Programming Exercise, LMS Assignment and LMS Question are one
 # shared library that no single course owns, so write narrows to the people named
@@ -57,7 +78,7 @@ def is_record_owner(doctype: str, name: str | None, *, user: str | None = None) 
 	)
 
 
-def role_parents(doctype: str, role: str, user: str):
+def role_parents(doctype: str, role: str, user: str) -> QueryBuilder:
 	"""Courses or batches whose People give `user` the `role`, as a subquery. Empty once
 	`user` loses the site role the People role needs, as for a demoted Grader."""
 	assignment = frappe.qb.DocType("LMS Role Assignment")
@@ -105,7 +126,7 @@ def is_content_author(doctype: str, name: str, user: str | None = None) -> bool:
 	return frappe.db.get_value(doctype, name, "owner") == user
 
 
-def has_authored_content_permission(doc, ptype: str | None = None, user: str | None = None) -> bool:
+def has_authored_content_permission(doc: Document, ptype: str | None = None, user: str | None = None) -> bool:
 	"""has_permission for every doctype carrying `authors`, registered in hooks.py.
 
 	A document with no name is a row being created, which is not scoped: insert
@@ -121,7 +142,9 @@ def has_authored_content_permission(doc, ptype: str | None = None, user: str | N
 	return is_content_author(doc.doctype, doc.name, user)
 
 
-def refuse_moving_child_rows_out_of_content_the_user_cannot_write(doc, method=None):
+def refuse_moving_child_rows_out_of_content_the_user_cannot_write(
+	doc: Document, method: str | None = None
+) -> None:
 	"""doc_events `validate` for documents whose child rows must not be taken from elsewhere.
 
 	A child never fires doc_events when its parent saves it, while
@@ -134,7 +157,7 @@ def refuse_moving_child_rows_out_of_content_the_user_cannot_write(doc, method=No
 	refuse_author_change_by_a_non_author(doc)
 
 
-def refuse_row_saved_without_its_parent(doc, method=None):
+def refuse_row_saved_without_its_parent(doc: "BatchCourse | Document", method: str | None = None) -> None:
 	"""doc_events `validate` and `on_trash` for child rows whose parent's `validate` holds
 	their rules: prices, who authors a course, what a batch contains. Frappe lets anyone who
 	may write the parent save or delete one row alone, and that skips those rules."""
@@ -145,7 +168,7 @@ def refuse_row_saved_without_its_parent(doc, method=None):
 	)
 
 
-def refuse_author_change_by_a_non_author(doc) -> None:
+def refuse_author_change_by_a_non_author(doc: Document) -> None:
 	"""Authors may delete; someone the content is shared with to edit may not make
 	themselves one."""
 	if doc.is_new() or not doc.meta.has_field("authors"):
@@ -165,7 +188,7 @@ def refuse_author_change_by_a_non_author(doc) -> None:
 
 def refuse_rows_taken_from_a_parent_the_user_cannot_write(
 	child_doctype: str, row_names: list[str], parent: str, parenttype: str
-):
+) -> None:
 	"""One SELECT per child table, and one permission check per parent being left."""
 	named = [name for name in row_names if name]
 	if not named:

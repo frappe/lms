@@ -160,7 +160,7 @@ def build_batch_details(batch: str) -> dict:
 	return batch_details
 
 
-def set_late_enrollment(batch) -> None:
+def set_late_enrollment(batch: frappe._dict) -> None:
 	"""A started batch with late enrolment still open takes learners, and says until when."""
 	from lms.lms.doctype.lms_batch.lms_batch import get_enrollment_close_date, is_enrollment_open
 
@@ -195,7 +195,7 @@ BATCH_CARD_FIELDS = [
 ]
 
 
-def has_started_today(batch) -> bool:
+def has_started_today(batch: frappe._dict) -> bool:
 	"""Whether a batch dated today has already begun.
 
 	Compared as times rather than as strings. `start_time` comes back from the

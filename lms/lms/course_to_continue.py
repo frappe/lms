@@ -36,7 +36,7 @@ def site_has_published_course() -> bool:
 	return bool(frappe.db.exists("LMS Course", {"published": 1, **own_courses()}))
 
 
-def last_edited_draft(user: str):
+def last_edited_draft(user: str) -> frappe._dict | None:
 	"""The draft `user` instructs whose course, chapters or lessons changed most recently,
 	with that moment as `last_edit`.
 
@@ -81,7 +81,7 @@ def latest_change_per_course(doctype: str, courses: list) -> list:
 	).run(as_dict=True)
 
 
-def last_edited_lesson(course: str):
+def last_edited_lesson(course: str) -> frappe._dict | None:
 	rows = frappe.get_all(
 		"Course Lesson",
 		filters={"course": course},

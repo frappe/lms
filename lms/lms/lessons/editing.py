@@ -108,7 +108,7 @@ def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx
 		refile_lesson_records(lesson, source_course, target_course)
 
 
-def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = False):
+def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = False) -> None:
 	lessons = frappe.get_all(
 		"Lesson Reference",
 		{
@@ -127,7 +127,7 @@ def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = 
 	update_index(lessons, chapter)
 
 
-def update_target_chapter(lesson: str, chapter: str, idx: int):
+def update_target_chapter(lesson: str, chapter: str, idx: int) -> None:
 	lessons = frappe.get_all(
 		"Lesson Reference",
 		{
@@ -151,7 +151,7 @@ def update_target_chapter(lesson: str, chapter: str, idx: int):
 	update_index(lessons, chapter)
 
 
-def update_index(lessons: list, chapter: str):
+def update_index(lessons: list, chapter: str) -> None:
 	for row in lessons:
 		frappe.db.set_value(
 			"Lesson Reference", {"lesson": row, "parent": chapter}, "idx", lessons.index(row) + 1
@@ -227,7 +227,7 @@ def get_editable_chapter(name: str, course: str) -> Document:
 	return chapter
 
 
-def add_lesson(title: str, chapter: str, course: str, idx: int):
+def add_lesson(title: str, chapter: str, course: str, idx: int) -> str:
 	lesson = frappe.new_doc("Course Lesson")
 	lesson.update(
 		{

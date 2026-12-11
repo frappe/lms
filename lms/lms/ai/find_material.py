@@ -1,12 +1,17 @@
 """Finding web pages to teach a course from: its author searches, picks, and adds what they pick."""
 
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import frappe
 from frappe import _
 
 from lms.lms.ai import material, owner, setup
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 FOUND = "lms_course_found_material:{session}"
 MAX_PAGES = 8
@@ -51,7 +56,7 @@ def search(goal_name: str, query: str | None = None) -> dict:
 	return {"session": session.name, "query": query}
 
 
-def default_query(goal) -> str:
+def default_query(goal: "LMSCourse") -> str:
 	"""What to search for when the author has not said: the goal's first sentence, else the title."""
 	from lms.lms.ai.course_plan import UNTITLED
 

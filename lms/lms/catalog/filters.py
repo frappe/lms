@@ -101,7 +101,7 @@ def can_list_unpublished(user: str = None) -> bool:
 	return Member(user).is_moderator
 
 
-def _filter_operator(value) -> str:
+def _filter_operator(value: object) -> str:
 	if isinstance(value, list | tuple) and value:
 		return str(value[0])
 	return ""

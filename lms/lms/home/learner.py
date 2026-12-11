@@ -1,5 +1,8 @@
 """A learner's home: what they are working through, and what they could start."""
 
+import datetime
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.utils import cint, date_diff, flt, formatdate, getdate, nowdate
@@ -149,7 +152,7 @@ def _batches(user: str) -> list[dict]:
 	return items
 
 
-def _when(date) -> str:
+def _when(date: datetime.date | str) -> str:
 	"""A weekday when it is within the week ahead, else a short date such as 30 Nov."""
 	days = date_diff(date, nowdate())
 	if days == 0:
@@ -161,7 +164,7 @@ def _when(date) -> str:
 	return formatdate(date, "d MMM")
 
 
-def _start_line(minutes: int, lessons: int, due_date) -> str:
+def _start_line(minutes: int, lessons: int, due_date: datetime.date | str | None) -> str:
 	bits = [
 		_("About {0} minutes").format(minutes) if minutes else "",
 		_("{0} lessons").format(lessons) if lessons else "",
@@ -170,7 +173,9 @@ def _start_line(minutes: int, lessons: int, due_date) -> str:
 	return " · ".join(bit for bit in bits if bit)
 
 
-def _item(kind, title, meta, finished, modified, **extra) -> dict:
+def _item(
+	kind: str, title: str, meta: Any, finished: bool, modified: datetime.datetime | str, **extra: Any
+) -> dict:
 	return {
 		"type": kind,
 		"title": title,

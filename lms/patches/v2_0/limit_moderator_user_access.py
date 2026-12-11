@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Moderators read the user list; adding a member goes through
 	lms.lms.users.members.add_member. Take back write, create and delete on User that
 	earlier installs granted them."""

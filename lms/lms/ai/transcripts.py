@@ -77,7 +77,7 @@ def lesson_videos(content: str | None, youtube: str | None) -> list[Video]:
 	return videos
 
 
-def embedded_video(service, source) -> Video | None:
+def embedded_video(service: object, source: object) -> Video | None:
 	if not isinstance(source, str) or not source.strip():
 		return None
 	source = source.strip()
@@ -101,7 +101,7 @@ def embedded_video(service, source) -> Video | None:
 	return None
 
 
-def youtube_id(value) -> str | None:
+def youtube_id(value: object) -> str | None:
 	"""A YouTube id from an id, a watch URL, a short URL or an embed URL."""
 	if not isinstance(value, str) or not value.strip():
 		return None
@@ -166,7 +166,7 @@ def _read(video: Video, hint: str) -> Reading:
 	return _speech(media, hint)
 
 
-def _rewritten_later(video: Video, row) -> str | None:
+def _rewritten_later(video: Video, row: frappe._dict) -> str | None:
 	"""A mis-tagged caption kept in its wrong script because the model was down when it was read:
 	try the English rewrite again now, and keep it once it works."""
 	if not (row.is_generated and not _is_english(row.language) and not row.source_language):

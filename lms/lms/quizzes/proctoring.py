@@ -1,5 +1,6 @@
 """Proctored quizzes: the violations a browser reports, and their screenshots."""
 
+import datetime
 import json
 
 import frappe
@@ -29,7 +30,7 @@ MAX_VIOLATION_EVENTS = 500
 MAX_VIOLATION_FRAME_CHARS = 400_000
 
 
-def _parse_json_arg(raw, label):
+def _parse_json_arg(raw: str, label: str) -> list:
 	"""Parse a client-supplied JSON-string argument, raising a clean error (not a 500)."""
 	try:
 		return json.loads(raw)
@@ -115,7 +116,7 @@ def _normalise_violation_events(raw_events: str | None) -> list[dict]:
 	return normalised
 
 
-def _violation_event_frame(raw_frame):
+def _violation_event_frame(raw_frame: object) -> str | None:
 	"""Keep the camera still only if it is plausibly one. Anything else is dropped rather than
 	thrown for: the frame is supporting evidence, and losing it must not cost the submission."""
 	if not isinstance(raw_frame, str):
@@ -127,7 +128,7 @@ def _violation_event_frame(raw_frame):
 	return raw_frame
 
 
-def _violation_event_timestamp(raw_timestamp, received_at):
+def _violation_event_timestamp(raw_timestamp: str, received_at: datetime.datetime) -> datetime.datetime:
 	"""JS sends Date.toISOString(), which is always UTC — store it in the site's timezone so the
 	instructor's activity table reads in the same clock as every other date on the page. A stamp
 	we cannot parse, or one from a client clock running ahead of ours, becomes the receive time."""

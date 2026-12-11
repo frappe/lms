@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 
 from datetime import date
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 import frappe
 from frappe import _
@@ -32,6 +32,9 @@ from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.users.public import set_instructors_by_username
 from lms.lms.utils import delete_discussions, generate_slug, guest_access_allowed, require_existing
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_assessment.lms_assessment import LMSAssessment
 
 
 class LMSBatch(Document):
@@ -96,15 +99,15 @@ class LMSBatch(Document):
 		zoom_account: DF.Link | None
 	# end: auto-generated types
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		# Frappe fills an unset currency with the system default; a free one starts in the primary.
 		if not self.paid_batch:
 			self.currency = get_primary_currency()
 
-	def before_validate(self):
+	def before_validate(self) -> None:
 		set_instructors_by_username(self)
 
-	def validate(self):
+	def validate(self) -> None:
 		check_moderator_fields(self)
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
@@ -124,11 +127,11 @@ class LMSBatch(Document):
 		if self.has_value_changed("start_date"):
 			self.start_reminder_sent = 0
 
-	def on_update(self):
+	def on_update(self) -> None:
 		if self.has_value_changed("published") and self.published:
 			frappe.enqueue(send_notification_for_published_batch, batch=self, enqueue_after_commit=True)
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
 		self.validate_no_payments()
 		frappe.db.delete("LMS Batch Enrollment", {"batch": self.name})
@@ -142,10 +145,10 @@ class LMSBatch(Document):
 		frappe.db.delete("LMS Coupon Item", {"reference_doctype": "LMS Batch", "reference_name": self.name})
 		self._unlink_learner_records()
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		forget_demo_batch(self.name)
 
-	def validate_no_payments(self):
+	def validate_no_payments(self) -> None:
 		"""Payments are money records, so a batch that has them is kept. Checked before
 		anything is deleted; delete_doc would refuse it only after on_trash."""
 		payments = frappe.db.count(
@@ -159,7 +162,7 @@ class LMSBatch(Document):
 				frappe.LinkExistsError,
 			)
 
-	def _unlink_learner_records(self):
+	def _unlink_learner_records(self) -> None:
 		"""Certificates, course enrollments and submissions outlive the batch that produced them."""
 		for doctype in ("LMS Certificate", "LMS Certificate Request", "LMS Certificate Evaluation"):
 			frappe.db.set_value(doctype, {"batch_name": self.name}, "batch_name", None)
@@ -173,11 +176,11 @@ class LMSBatch(Document):
 		):
 			frappe.db.set_value(doctype, {"batch": self.name}, "batch", None)
 
-	def autoname(self):
+	def autoname(self) -> None:
 		if not self.name and self.title:
 			self.name = generate_slug(self.title, "LMS Batch")
 
-	def validate_added_assessments_and_courses(self):
+	def validate_added_assessments_and_courses(self) -> None:
 		"""Checked against rows ADDED vs the stored batch, so existing rows survive an
 		edit made by someone else. A Moderator adds anything."""
 		user = frappe.session.user
@@ -200,7 +203,7 @@ class LMSBatch(Document):
 		]
 		self._validate_added_assessments(added_assessments, user)
 
-	def _validate_added_assessments(self, added_assessments, user):
+	def _validate_added_assessments(self, added_assessments: "list[LMSAssessment]", user: str) -> None:
 		if not added_assessments:
 			return
 
@@ -235,23 +238,23 @@ class LMSBatch(Document):
 				frappe.PermissionError,
 			)
 
-	def validate_batch_end_date(self):
+	def validate_batch_end_date(self) -> None:
 		if getdate(self.end_date) < getdate(self.start_date):
 			frappe.throw(_("Batch end date cannot be before the batch start date"))
 
-	def validate_batch_time(self):
+	def validate_batch_time(self) -> None:
 		if self.start_time and self.end_time:
 			if get_time(self.start_time) >= get_time(self.end_time):
 				frappe.throw(_("Batch start time cannot be greater than or equal to end time."))
 
-	def validate_duplicate_courses(self):
+	def validate_duplicate_courses(self) -> None:
 		courses = [row.course for row in self.courses]
 		duplicates = {course for course in courses if courses.count(course) > 1}
 		if len(duplicates):
 			title = frappe.db.get_value("LMS Course", next(iter(duplicates)), "title")
 			frappe.throw(_("Course {0} has already been added to this batch.").format(frappe.bold(title)))
 
-	def validate_payments_app(self):
+	def validate_payments_app(self) -> None:
 		if self.paid_batch:
 			installed_apps = frappe.get_installed_apps()
 			if "payments" not in installed_apps:
@@ -262,11 +265,11 @@ class LMSBatch(Document):
 					).format(documentation_link)
 				)
 
-	def validate_amount_and_currency(self):
+	def validate_amount_and_currency(self) -> None:
 		if self.paid_batch and (not self.amount or not self.currency):
 			frappe.throw(_("Amount and currency are required for paid batches."))
 
-	def validate_duplicate_assessments(self):
+	def validate_duplicate_assessments(self) -> None:
 		assessments = [row.assessment_name for row in self.assessment]
 		for assessment in self.assessment:
 			if assessments.count(assessment.assessment_name) > 1:
@@ -275,11 +278,11 @@ class LMSBatch(Document):
 					_("Assessment {0} has already been added to this batch.").format(frappe.bold(title))
 				)
 
-	def validate_evaluation_end_date(self):
+	def validate_evaluation_end_date(self) -> None:
 		if self.evaluation_end_date and getdate(self.evaluation_end_date) < getdate(self.end_date):
 			frappe.throw(_("Evaluation end date cannot be less than the batch end date."))
 
-	def validate_late_enrollment(self):
+	def validate_late_enrollment(self) -> None:
 		if not self.allow_late_enrollment:
 			self.last_enrollment_date = None
 			return
@@ -289,7 +292,7 @@ class LMSBatch(Document):
 		if last < getdate(self.start_date) or last > getdate(self.end_date):
 			frappe.throw(_("The last enrolment date must fall between the batch's start and end dates."))
 
-	def validate_seats_left(self):
+	def validate_seats_left(self) -> None:
 		if cint(self.seat_count) < 0:
 			frappe.throw(_("Seat count cannot be negative."))
 
@@ -297,7 +300,7 @@ class LMSBatch(Document):
 		if cint(self.seat_count) and cint(self.seat_count) < students:
 			frappe.throw(_("There are no seats available in this batch."))
 
-	def validate_timetable(self):
+	def validate_timetable(self) -> None:
 		for schedule in self.timetable:
 			if schedule.start_time and schedule.end_time:
 				if get_time(schedule.start_time) > get_time(schedule.end_time) or get_time(
@@ -330,7 +333,7 @@ class LMSBatch(Document):
 			if date < getdate(self.start_date) or date > getdate(self.end_date):
 				frappe.throw(_("Row #{0} Date cannot be outside the batch duration.").format(schedule.idx))
 
-	def validate_conferencing_provider(self):
+	def validate_conferencing_provider(self) -> None:
 		self.validate_conferencing_accounts()
 		if self.is_new() or not self.conferencing_provider:
 			return
@@ -356,7 +359,7 @@ class LMSBatch(Document):
 			if not self.zoom_account:
 				frappe.throw(_("Please select a Zoom account for this batch."))
 
-	def validate_conferencing_accounts(self):
+	def validate_conferencing_accounts(self) -> None:
 		"""An account newly set on the batch must be one the user may use. Not through the
 		batch's stored account: that is the one being replaced."""
 		for doctype, field in CONFERENCING_ACCOUNT_FIELDS.items():
@@ -373,7 +376,7 @@ class LMSBatch(Document):
 					frappe.PermissionError,
 				)
 
-	def on_payment_authorized(self, payment_status):
+	def on_payment_authorized(self, payment_status: str) -> None:
 		if payment_status in ["Authorized", "Completed"]:
 			update_payment_record("LMS Batch", self.name)
 
@@ -469,7 +472,7 @@ def is_enrollment_open(batch: str | dict) -> bool:
 	return bool(close_date) and getdate() <= close_date
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	user = user or frappe.session.user
 	if user == "Guest" and not guest_access_allowed():
 		return False
@@ -487,7 +490,7 @@ def has_permission(doc, ptype="read", user=None):
 	)
 
 
-def can_change_batch(doc, ptype: str, user: str) -> bool:
+def can_change_batch(doc: Document, ptype: str, user: str) -> bool:
 	"""A new batch has no People yet; creation stays governed by the DocPerm grant.
 	Graders and conductors read the batch; only editors change it, only owners delete it."""
 	if doc.is_new():
@@ -497,7 +500,7 @@ def can_change_batch(doc, ptype: str, user: str) -> bool:
 	return can_instruct_batch(doc.name, user=user)
 
 
-def get_permission_query_conditions(user=None):
+def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of has_permission above: published, enrolled, or authored."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:

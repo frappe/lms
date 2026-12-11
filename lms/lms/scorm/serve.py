@@ -5,6 +5,7 @@ import json
 import mimetypes
 import os
 import re
+from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache
 from urllib.parse import quote, unquote, urlsplit
@@ -148,7 +149,7 @@ def check_access(package: str, lessons: list[str | None]) -> str:
 
 
 @contextmanager
-def acting_as(user: str):
+def acting_as(user: str) -> Iterator[None]:
 	"""Run the access checks as the token's learner, then put this request's own
 	session back as it was: set_user also overwrites the sid and session data."""
 	session = frappe.local.session

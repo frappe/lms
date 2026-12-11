@@ -21,7 +21,7 @@ def get_unscheduled_evaluations() -> list[str]:
 	)
 
 
-def book_calendar_event(eval_name: str):
+def book_calendar_event(eval_name: str) -> None:
 	"""The request records its Event before Google is called and commits right
 	after, so the Event is the marker that stops a second set of invites. Requests
 	scheduled before the Event was recorded have only their Meet link."""
@@ -50,7 +50,7 @@ def book_calendar_event(eval_name: str):
 		raise
 
 
-def get_locked_evaluation(eval_name: str):
+def get_locked_evaluation(eval_name: str) -> frappe._dict:
 	fields = [
 		"name",
 		"member",
@@ -65,7 +65,7 @@ def get_locked_evaluation(eval_name: str):
 	return frappe.db.get_value("LMS Certificate Request", eval_name, fields, as_dict=1, for_update=True)
 
 
-def cancel_google_event(event: Document):
+def cancel_google_event(event: Document) -> None:
 	"""Google sent the invites before the request could keep its Event, so a failure
 	past that point would leave a live meeting nothing points at."""
 	if not event.google_calendar_event_id:
@@ -78,7 +78,7 @@ def cancel_google_event(event: Document):
 		frappe.log_error(title=f"Could not cancel Google Calendar event {event.name}")
 
 
-def create_event(evaluation: dict):
+def create_event(evaluation: dict) -> Document:
 	event = frappe.get_doc(
 		{
 			"doctype": "Event",
@@ -92,7 +92,7 @@ def create_event(evaluation: dict):
 	return event
 
 
-def add_participants(evaluation: dict, event: Document):
+def add_participants(evaluation: dict, event: Document) -> None:
 	for participant in get_email_addresses([evaluation.member, evaluation.evaluator]):
 		contact_name = frappe.db.get_value("Contact", {"email_id": participant}, "name")
 		frappe.get_doc(
@@ -108,7 +108,7 @@ def add_participants(evaluation: dict, event: Document):
 		).save()
 
 
-def update_meeting_details(evaluation: dict, event: Document, calendar: str):
+def update_meeting_details(evaluation: dict, event: Document, calendar: str) -> None:
 	event.reload()
 	event.update(
 		{

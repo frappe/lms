@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from pypika.terms import Criterion, Field
 
 # A Rating field stores stars / 5, and 0 when the student left it blank. Two
 # stars or fewer is "low"; a blank rating is neither low nor part of an average.
@@ -9,7 +10,7 @@ LOW_RATING = 0.4
 LATEST_COMMENTS = 2
 
 
-def is_low_rating(rating):
+def is_low_rating(rating: Field) -> Criterion:
 	return (rating > 0) & (rating <= LOW_RATING)
 
 

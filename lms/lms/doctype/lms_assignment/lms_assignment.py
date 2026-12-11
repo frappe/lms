@@ -40,13 +40,13 @@ class LMSAssignment(RenamableAssessment, ShareableAssessment, AuthoredDocument, 
 		type: DF.Literal["Document", "PDF", "URL", "Image", "Text", "Audio"]
 	# end: auto-generated types
 
-	def autoname(self):
+	def autoname(self) -> None:
 		# Insert only, so ASG-##### names and live URLs survive a retitle. "new" is
 		# the form's create route, so a title slugging to it takes "new-2".
 		if not self.name:
 			self.name = generate_slug(self.title, "LMS Assignment", reserved=frozenset({"new"}))
 
-	def validate(self):
+	def validate(self) -> None:
 		validate_schedule_fields(self)
 
 

@@ -15,7 +15,7 @@ CREATED_DOCTYPES = (
 )
 
 
-def execute():
+def execute() -> None:
 	"""Evaluators who run a batch or made batch or assessment records keep that work as instructors."""
 	evaluators = frappe.get_all(
 		"Has Role", {"role": Role.EVALUATOR, "parenttype": "User"}, pluck="parent", distinct=True

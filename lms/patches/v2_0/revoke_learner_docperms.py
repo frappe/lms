@@ -4,7 +4,7 @@ from frappe.modules.utils import get_module_list
 from lms.lms.roles import STAFF_ROLES, Role
 
 
-def execute():
+def execute() -> None:
 	"""Learners hold no DocPerm on LMS doctypes: they read and write through LMS methods,
 	since REST hands any reader `owner` and `modified_by`, which are emails until
 	Frappe v17. Take LMS Student out of customised permission sets too.

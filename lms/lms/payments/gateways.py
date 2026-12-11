@@ -96,7 +96,7 @@ def get_payment_gateway_details(payment_gateway: str) -> dict:
 	}
 
 
-def get_transformed_fields(meta: list, data: dict = None):
+def get_transformed_fields(meta: list, data: dict = None) -> list:
 	transformed_fields = []
 	for row in meta:
 		if row.fieldtype not in ["Column Break", "Section Break"]:

@@ -1,6 +1,8 @@
 # Copyright (c) 2021, Frappe and contributors
 # For license information, please see license.txt
 
+from collections.abc import Iterable
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
@@ -54,13 +56,13 @@ class LMSAssignmentSubmission(Document):
 		type: DF.Literal["Document", "PDF", "URL", "Image", "Text", "Audio"]
 	# end: auto-generated types
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		self.member = self.member or frappe.session.user
 		set_submission_scope(self)
 		# One member's submissions queue on their User row, so validate_duplicates sees them all.
 		frappe.db.get_value("User", self.member, "name", for_update=True)
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_member()
 		self.validate_grading()
 		self.validate_answer_change()
@@ -72,7 +74,7 @@ class LMSAssignmentSubmission(Document):
 		validate_attachable_file(self, "assignment_attachment")
 		self.validate_status()
 
-	def validate_audio_attachment(self):
+	def validate_audio_attachment(self) -> None:
 		"""The upload picker filters by type in the browser; a submission saved through the API skips it."""
 		if not self.assignment_attachment:
 			return
@@ -87,7 +89,7 @@ class LMSAssignmentSubmission(Document):
 				title=_("Not an Audio File"),
 			)
 
-	def sanitize_rich_text_fields(self):
+	def sanitize_rich_text_fields(self) -> None:
 		"""Drop form controls the framework's allowlist keeps: `comments` is mailed as
 		`email_content`, and both fields render outside the SPA where v-safe-html does not."""
 		for field in ("comments", "answer"):
@@ -100,7 +102,7 @@ class LMSAssignmentSubmission(Document):
 			return any(self.get(field) and self.get(field) != "Not Graded" for field in fields)
 		return any(self.get(field) != before.get(field) for field in fields)
 
-	def validate_grading(self):
+	def validate_grading(self) -> None:
 		"""Only a reviewer of the submission grades it, and never their own."""
 		if not self.changed(GRADE_FIELDS):
 			return
@@ -112,20 +114,20 @@ class LMSAssignmentSubmission(Document):
 		if not can_review_submission(self.doctype, self.as_dict()):
 			frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
 
-	def validate_answer_change(self):
+	def validate_answer_change(self) -> None:
 		"""A graded answer stays as the reviewer saw it."""
 		before = self.get_doc_before_save()
 		if before and before.status != "Not Graded" and self.changed(ANSWER_FIELDS):
 			frappe.throw(_("This submission is graded, so its answer cannot change."))
 
-	def validate_answer(self):
+	def validate_answer(self) -> None:
 		if not (self.is_new() or self.changed(ANSWER_FIELDS)):
 			return
 		if not (has_message(self.answer) or self.assignment_attachment):
 			frappe.throw(_("Add an answer before you submit."))
 		self.validate_url()
 
-	def validate_schedule_window(self):
+	def validate_schedule_window(self) -> None:
 		"""The member files and edits the answer only inside the assignment's schedule.
 		Reviewers grade outside it."""
 		if self.member != frappe.session.user or not self.changed(ANSWER_FIELDS):
@@ -147,7 +149,7 @@ class LMSAssignmentSubmission(Document):
 			label=schedule.title or _("This assignment"),
 		)
 
-	def validate_member(self):
+	def validate_member(self) -> None:
 		"""A learner files and edits only their own answer to an assignment they can
 		open; staff act for a learner only on a submission they review."""
 		user = frappe.session.user
@@ -157,18 +159,18 @@ class LMSAssignmentSubmission(Document):
 		elif not can_review_submission(self.doctype, self.as_dict(), user=user):
 			frappe.throw(_("You can only submit assignments for your own account."), frappe.PermissionError)
 
-	def on_update(self):
+	def on_update(self) -> None:
 		self.validate_private_attachments()
 		self.complete_lessons_on_pass()
 
-	def complete_lessons_on_pass(self):
+	def complete_lessons_on_pass(self) -> None:
 		if self.status != "Pass" or not self.has_value_changed("status"):
 			return
 		from lms.lms.lessons.completion import complete_lessons_after_grading
 
 		complete_lessons_after_grading(self.member, "LMS Assignment", self.assignment)
 
-	def validate_duplicates(self):
+	def validate_duplicates(self) -> None:
 		# A locking read: it sees a submission committed while before_insert waited.
 		if frappe.db.get_value(
 			"LMS Assignment Submission",
@@ -182,11 +184,11 @@ class LMSAssignmentSubmission(Document):
 			)
 			frappe.throw(_("A submission for {0} by {1} already exists.").format(title, self.member_name))
 
-	def validate_url(self):
+	def validate_url(self) -> None:
 		if self.type == "URL" and not validate_url(self.answer, True, ["http", "https"]):
 			frappe.throw(_("Please enter a valid URL."))
 
-	def validate_status(self):
+	def validate_status(self) -> None:
 		if self.is_new():
 			return
 		doc_before_save = self.get_doc_before_save()
@@ -195,7 +197,7 @@ class LMSAssignmentSubmission(Document):
 		if doc_before_save.status != self.status or doc_before_save.comments != self.comments:
 			self.trigger_update_notification()
 
-	def validate_private_attachments(self):
+	def validate_private_attachments(self) -> None:
 		if self.type == "Text":
 			from bs4 import BeautifulSoup
 
@@ -203,7 +205,7 @@ class LMSAssignmentSubmission(Document):
 			images = soup.find_all("img")
 			self.attach_images_to_document(images)
 
-	def attach_images_to_document(self, images):
+	def attach_images_to_document(self, images: Iterable) -> None:
 		sources = []
 		for img in images:
 			src = img.get("src", "")
@@ -230,7 +232,7 @@ class LMSAssignmentSubmission(Document):
 		# nosemgrep: lms-unjustified-ignore-permissions - validate_grading allows only a reviewer who is not the member
 		self.save(ignore_permissions=True)
 
-	def trigger_update_notification(self):
+	def trigger_update_notification(self) -> None:
 		notification = frappe._dict(
 			{
 				"subject": _("The instructor has left a comment on your assignment {0}").format(

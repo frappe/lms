@@ -36,7 +36,7 @@ def get_assessments(batch: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def remove_batch_assessments(batch: str, assessments: list):
+def remove_batch_assessments(batch: str, assessments: list) -> None:
 	"""Drop assessment rows through the batch's own save, so its permissions and validate decide."""
 	doc = frappe.get_doc("LMS Batch", batch)
 	doc.set("assessment", [row for row in doc.assessment if row.name not in assessments])

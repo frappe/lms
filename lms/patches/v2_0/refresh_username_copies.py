@@ -3,7 +3,7 @@ import frappe
 from lms.lms.users.signup import USERNAME_COPIES
 
 
-def execute():
+def execute() -> None:
 	"""replace_email_usernames renamed users without their copies, so links to their profiles broke."""
 	user = frappe.qb.DocType("User")
 	for doctype in USERNAME_COPIES:

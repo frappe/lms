@@ -27,11 +27,11 @@ class LMSBadgeAssignment(Document):
 		member_username: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_duplicate_badge_assignment()
 		self.validate_badge_criteria()
 
-	def validate_duplicate_badge_assignment(self):
+	def validate_duplicate_badge_assignment(self) -> None:
 		grant_only_once = frappe.db.get_value("LMS Badge", self.badge, "grant_only_once")
 		if not grant_only_once:
 			return
@@ -44,7 +44,7 @@ class LMSBadgeAssignment(Document):
 				_("Badge {0} has already been assigned to this {1}.").format(self.badge, self.member_name)
 			)
 
-	def validate_badge_criteria(self):
+	def validate_badge_criteria(self) -> None:
 		badge_details = frappe.db.get_value(
 			"LMS Badge", self.badge, ["reference_doctype", "user_field", "condition", "enabled"], as_dict=True
 		)

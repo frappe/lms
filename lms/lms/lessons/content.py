@@ -2,6 +2,7 @@
 
 import json
 import re
+from typing import Any
 from urllib.parse import urlsplit
 
 import frappe
@@ -9,7 +10,7 @@ from frappe.utils import escape_html, get_url
 from frappe.utils.html_utils import sanitize_html
 
 
-def sanitize_editorjs(raw):
+def sanitize_editorjs(raw: str | None) -> str | None:
 	"""Sanitise lesson content without treating the JSON envelope as HTML.
 
 	`content` carries `ignore_xss_filter`, so frappe's field-level `sanitize_html`
@@ -27,7 +28,7 @@ def sanitize_editorjs(raw):
 		return escape_markup(raw)
 
 
-def get_editorjs_blocks(content):
+def get_editorjs_blocks(content: str | None) -> list[dict[str, Any]]:
 	"""Return the EditorJS block list for `content`, or [] if it isn't EditorJS JSON.
 
 	The lesson content field can legitimately hold non-JSON (e.g. a lesson edited from
@@ -65,7 +66,7 @@ def get_editorjs_blocks(content):
 MAX_EDITORJS_DEPTH = 32
 
 
-def sanitize_json(node, depth=0):
+def sanitize_json(node: Any, depth: int = 0) -> Any:
 	if depth > MAX_EDITORJS_DEPTH:
 		raise ValueError("Lesson content nests too deeply")
 	if isinstance(node, dict):
@@ -86,7 +87,7 @@ SAFE_EMBED_URL = re.compile(r"https?://[^\s\\\x00-\x1f\x7f]+", re.IGNORECASE)
 YOUTUBE_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]+")
 
 
-def is_safe_embed(data):
+def is_safe_embed(data: dict[str, Any]) -> bool:
 	url = data.get("embed")
 	if not isinstance(url, str):
 		return False
@@ -101,7 +102,7 @@ def is_safe_embed(data):
 	return bool(host) and host not in {frappe.local.site, urlsplit(get_url()).hostname}
 
 
-def drop_unsafe_embeds(data):
+def drop_unsafe_embeds(data: dict[str, Any]) -> dict[str, Any]:
 	"""Drop embed blocks whose iframe source is not an external http(s) URL."""
 	if not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
 		return data
@@ -123,7 +124,7 @@ SANITISER_ARTEFACTS = (
 )
 
 
-def load_editorjs(raw):
+def load_editorjs(raw: str | None) -> tuple:
 	"""Parse lesson content as `(data, repaired)`, undoing the old sanitiser's
 	artefacts if they stop it parsing. Escaping the mangled text instead would
 	leave the lesson unreadable, so a title-only save repairs it here."""
@@ -136,18 +137,18 @@ def load_editorjs(raw):
 		return json.loads(repaired), True
 
 
-def dump_editorjs(data):
+def dump_editorjs(data: dict[str, Any]) -> str:
 	return json.dumps(data, separators=(",", ":"))
 
 
-def escape_markup(raw):
+def escape_markup(raw: str | None) -> str | None:
 	"""Text without `<` or `>` is kept, so text escaped once is not escaped again."""
 	if isinstance(raw, str) and ("<" in raw or ">" in raw):
 		return escape_html(raw)
 	return raw
 
 
-def undo_sanitiser_artefacts(raw):
+def undo_sanitiser_artefacts(raw: str | None) -> str | None:
 	if not isinstance(raw, str):
 		return raw
 	for pattern, replacement in SANITISER_ARTEFACTS:

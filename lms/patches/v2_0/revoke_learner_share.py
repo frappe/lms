@@ -2,7 +2,7 @@ import frappe
 from frappe.modules.utils import get_module_list
 
 
-def execute():
+def execute() -> None:
 	"""A share grants read, and `email` with it, past every permission hook, so learners
 	no longer hold `share` on any LMS DocType. Take it from customised permission sets too."""
 	doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")

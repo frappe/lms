@@ -8,6 +8,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from frappe.rate_limiter import rate_limit
+from pypika.terms import Criterion
+from werkzeug.wrappers import Response
 
 from lms.lms.access.assessment import ASSESSMENT_READ_PTYPES
 from lms.lms.access.assessment_lists import administrable_assessments, authored_condition, is_unrestricted
@@ -83,12 +85,12 @@ class LMSQuestion(AuthoredDocument, Document):
 		type: DF.Literal["Choices", "User Input", "Open Ended"]
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		validate_correct_answers(self)
 		update_question_title(self)
 
 
-def validate_correct_answers(question):
+def validate_correct_answers(question: LMSQuestion) -> None:
 	if question.type == "Choices":
 		validate_duplicate_options(question)
 		validate_minimum_options(question)
@@ -97,13 +99,13 @@ def validate_correct_answers(question):
 		validate_possible_answer(question)
 
 
-def validate_duplicate_options(question):
+def validate_duplicate_options(question: LMSQuestion) -> None:
 	options = [question.get(f) for f in QUESTION_OPTION_FIELDS if question.get(f)]
 	if len(set(options)) != len(options):
 		frappe.throw(_("Duplicate options found for this question."))
 
 
-def validate_correct_options(question):
+def validate_correct_options(question: LMSQuestion) -> None:
 	correct_options = get_correct_options(question)
 
 	if len(correct_options) > 1:
@@ -115,12 +117,12 @@ def validate_correct_options(question):
 		frappe.throw(_("At least one option must be correct for this question."))
 
 
-def validate_minimum_options(question):
+def validate_minimum_options(question: LMSQuestion) -> None:
 	if question.type == "Choices" and (not question.option_1 or not question.option_2):
 		frappe.throw(_("Minimum two options are required for multiple choice questions."))
 
 
-def validate_possible_answer(question):
+def validate_possible_answer(question: LMSQuestion) -> None:
 	if not any(question.get(f) for f in QUESTION_POSSIBILITY_FIELDS):
 		frappe.throw(
 			_("Add at least one possible answer for this question: {0}").format(
@@ -129,7 +131,7 @@ def validate_possible_answer(question):
 		)
 
 
-def update_question_title(question):
+def update_question_title(question: LMSQuestion) -> None:
 	if not question.is_new():
 		question_rows = frappe.get_all("LMS Quiz Question", {"question": question.name}, pluck="name")
 
@@ -139,11 +141,11 @@ def update_question_title(question):
 			)
 
 
-def get_correct_options(question):
+def get_correct_options(question: LMSQuestion) -> list[str]:
 	return [f for f in QUESTION_CORRECTNESS_FIELDS if question.get(f) == 1]
 
 
-def _deny_question_resource(file_url, reason):
+def _deny_question_resource(file_url: str, reason: str) -> None:
 	frappe.logger("lms.security").warning(
 		"Question resource access denied: user=%s file_url=%s reason=%s",
 		frappe.session.user,
@@ -156,7 +158,7 @@ def _deny_question_resource(file_url, reason):
 # broken <img> on 429 with no toast. Enumeration is held off by the visibility gate.
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
-def serve_question_resource(file_url: str):
+def serve_question_resource(file_url: str) -> Response:
 	"""Access-gated streaming of private quiz-question media.
 
 	Native /private/files/ needs a File read the learner does not hold, so
@@ -257,7 +259,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	return "" if condition is None else render_condition(condition)
 
 
-def readable_question_condition(user: str):
+def readable_question_condition(user: str) -> Criterion | None:
 	"""Questions `user` authors or that sit in a quiz they may read; None for Moderators."""
 	if is_unrestricted(user):
 		return None

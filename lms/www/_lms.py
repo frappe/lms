@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 import frappe
 from bs4 import BeautifulSoup
@@ -25,7 +26,7 @@ from lms.lms.utils import (
 no_cache = 1
 
 
-def get_context():
+def get_context() -> frappe._dict:
 	context = frappe._dict()
 	context.boot = get_boot()
 
@@ -41,7 +42,7 @@ def get_context():
 	return context
 
 
-def get_boot():
+def get_boot() -> frappe._dict:
 	warn_if_lms_path_differs_from_routes()
 	lang = get_user_lang()
 
@@ -62,7 +63,7 @@ def get_boot():
 	)
 
 
-def get_meta(app_path, title, favicon):
+def get_meta(app_path: str, title: str, favicon: str | None) -> frappe._dict:
 	meta = frappe._dict()
 	if app_path and guest_access_allowed():
 		meta = get_meta_from_document(app_path)
@@ -107,7 +108,7 @@ def get_meta(app_path, title, favicon):
 	return meta
 
 
-def can_access_batch(batch):
+def can_access_batch(batch: str) -> bool:
 	"""Published, or the caller authors or is enrolled in it."""
 	if frappe.db.get_value("LMS Batch", batch, "published"):
 		return True
@@ -116,7 +117,7 @@ def can_access_batch(batch):
 	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}))
 
 
-def get_meta_from_document(app_path):
+def get_meta_from_document(app_path: str) -> dict[str, Any] | frappe._dict:
 	if app_path == "courses":
 		return {
 			"title": _("Course List"),

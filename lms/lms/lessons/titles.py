@@ -9,7 +9,7 @@ UNTITLED_LESSON_TITLE = "Untitled lesson"
 RENAME_BATCH_LIMIT = 500
 
 
-def _untitled_placeholders():
+def _untitled_placeholders() -> list:
 	"""Placeholder titles in every language a lesson could have been created in."""
 	placeholders = {UNTITLED_LESSON_TITLE}
 	langs = set(frappe.db.get_all("User", pluck="language", distinct=True))
@@ -21,7 +21,7 @@ def _untitled_placeholders():
 	return list(placeholders)
 
 
-def rename_settled_untitled_lessons():
+def rename_settled_untitled_lessons() -> None:
 	"""Rename settled 'NNNN Untitled lesson' docnames to their real title (daily).
 
 	TODO(docs): document this maintenance job at docs.frappe.io/learning.

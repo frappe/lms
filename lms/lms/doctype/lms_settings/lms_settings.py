@@ -117,7 +117,7 @@ class LMSSettings(Document):
 		user_category: DF.Check
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_google_settings()
 		self.validate_signup()
 		self.validate_contact_us_details()
@@ -127,7 +127,7 @@ class LMSSettings(Document):
 		self.validate_embed_settings()
 		validate_sidebar_items(self)
 
-	def validate_embed_settings(self):
+	def validate_embed_settings(self) -> None:
 		for row in self.disabled_embed_services:
 			if row.service not in BUILTIN_EMBED_SERVICES:
 				frappe.throw(_("Row {0}: {1} is not a built-in embed service").format(row.idx, row.service))
@@ -143,21 +143,21 @@ class LMSSettings(Document):
 				frappe.throw(_("Row {0}: {1} is already listed").format(row.idx, row.url_pattern))
 			seen.add(key)
 
-	def validate_lesson_dwell_time(self):
+	def validate_lesson_dwell_time(self) -> None:
 		if cint(self.lesson_dwell_time) < 1:
 			frappe.throw(_("Lesson Dwell Time must be at least 1 second."))
 
-	def validate_passing_needs_completion(self):
+	def validate_passing_needs_completion(self) -> None:
 		for toggle, passing_toggle, _default in COMPLETION_ITEMS.values():
 			if not cint(self.get(toggle)):
 				self.set(passing_toggle, 0)
 
-	def validate_video_completion_needs_tracking(self):
+	def validate_video_completion_needs_tracking(self) -> None:
 		# Completion is judged from the recorded watch time, so it lapses with tracking.
 		if not cint(self.track_video_watch_time):
 			self.enforce_video_completion = 0
 
-	def validate_google_settings(self):
+	def validate_google_settings(self) -> None:
 		if self.send_calendar_invite_for_evaluations:
 			google_settings = frappe.get_single("Google Settings")
 
@@ -186,11 +186,11 @@ class LMSSettings(Document):
 					)
 				)
 
-	def validate_signup(self):
+	def validate_signup(self) -> None:
 		if self.has_value_changed("disable_signup"):
 			frappe.db.set_single_value("Website Settings", "disable_signup", self.disable_signup)
 
-	def validate_contact_us_details(self):
+	def validate_contact_us_details(self) -> None:
 		if self.contact_us_email and not validate_email_address(self.contact_us_email):
 			frappe.throw(_("Please enter a valid Contact Us Email."))
 		if self.contact_us_url and not validate_url(self.contact_us_url, True, ["http", "https"]):

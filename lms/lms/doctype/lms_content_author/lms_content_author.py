@@ -34,6 +34,6 @@ class AuthoredDocument:
 	to `owner`.
 	"""
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		if not self.authors:
 			self.append("authors", {"author": frappe.session.user})

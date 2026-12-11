@@ -3,17 +3,29 @@
 
 """Course access rules shared by LMS Course, Course Chapter and the per-learner course records."""
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.permissions import get_role_permissions
 from frappe.query_builder import Bracket
-from pypika.terms import Criterion, LiteralValue, Tuple
+from pypika.queries import Table
+from pypika.terms import Criterion, LiteralValue, Term, Tuple
 
 from lms.lms.access.authored import owns
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
 from lms.lms.people import can_own, is_grader
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import get_membership, guest_access_allowed
+
+if TYPE_CHECKING:
+	from lms.job.doctype.lms_job_application.lms_job_application import LMSJobApplication
+	from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import LMSBatchFeedback
+	from lms.lms.doctype.lms_course_progress.lms_course_progress import LMSCourseProgress
+	from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
+
 
 # The ptypes the LMS Course read rule answers. Every other ptype is authoring: write,
 # delete and create, and also share, report, export and email, each of which either
@@ -94,7 +106,7 @@ def check_can_book_evaluation(course: str, batch: str | None, member: str) -> No
 		frappe.throw(_("Purchase the certificate before you book its evaluation."), frappe.PermissionError)
 
 
-def course_or_batch_author_condition(record, user: str):
+def course_or_batch_author_condition(record: Table, user: str) -> Criterion:
 	"""qb counterpart of :func:`can_author_course_or_its_batch` for a doctype with
 	`course` and `batch_name` fields."""
 	batch_course = frappe.qb.DocType("Batch Course")
@@ -156,11 +168,11 @@ def course_read_condition(user: str | None = None) -> Criterion | None:
 	)
 
 
-def render_condition(condition) -> str:
+def render_condition(condition: Term) -> str:
 	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
 
 
-def course_record_has_permission(doc, ptype="read", user=None) -> bool:
+def course_record_has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	"""Single-document counterpart of :func:`course_record_query_conditions`: a
 	course progress, watch duration or review row belongs to its learner and to
 	the authors of its course."""
@@ -198,7 +210,7 @@ def course_record_has_permission(doc, ptype="read", user=None) -> bool:
 	return False
 
 
-def _course_of_new_record(doc) -> str | None:
+def _course_of_new_record(doc: Document) -> str | None:
 	if course := doc.get("course"):
 		return course
 	if lesson := doc.get("lesson"):
@@ -206,7 +218,7 @@ def _course_of_new_record(doc) -> str | None:
 	return None
 
 
-def course_record_query_conditions(user=None, doctype=None) -> str:
+def course_record_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
 	"""List-read counterpart of :func:`course_record_has_permission`, as SQL."""
 	member_field = COURSE_RECORD_MEMBER_FIELDS.get(doctype)
 	if not member_field:
@@ -226,7 +238,7 @@ def course_record_query_conditions(user=None, doctype=None) -> str:
 	return render_condition(condition)
 
 
-def courses_authored_by(user: str, courses) -> set[str]:
+def courses_authored_by(user: str, courses: set[str]) -> set[str]:
 	"""The subset of `courses` that `user` may author (a moderator authors every one).
 
 	can_author_course judges one course; this judges a third party --
@@ -242,7 +254,7 @@ def courses_authored_by(user: str, courses) -> set[str]:
 	return set(taught_by("LMS Course", user).where(course.name.isin(list(courses))).run(pluck=True))
 
 
-def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
+def courses_authored_by_each(users: Iterable[str], courses: Iterable[str]) -> dict[str, set[str]]:
 	"""courses_authored_by for several users at once: a fixed number of queries, not one per user.
 
 	serve_resource judges one owner per File row sharing a url, so calling the
@@ -279,7 +291,7 @@ def courses_authored_by_each(users, courses) -> dict[str, set[str]]:
 	return authored
 
 
-def validate_filed_for_self(doc, fieldname: str):
+def validate_filed_for_self(doc: Document, fieldname: str) -> None:
 	"""Default `fieldname` to the session user. Naming another user needs role-level
 	write on the doctype, which an owner-scoped DocPerm does not give."""
 	if not doc.get(fieldname):

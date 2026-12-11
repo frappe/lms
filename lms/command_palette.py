@@ -1,3 +1,6 @@
+from collections.abc import Iterable
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.utils import nowdate
@@ -82,7 +85,7 @@ def search_sqlite(query: str, category: str | None = None) -> list[dict]:
 	return prepare_search_results(result)
 
 
-def prepare_search_results(result: dict):
+def prepare_search_results(result: dict) -> list[dict[str, Any]]:
 	groups = get_grouped_results(result)
 
 	out = []
@@ -96,11 +99,11 @@ def prepare_search_results(result: dict):
 	return out
 
 
-def as_palette_item(row):
+def as_palette_item(row: dict[str, Any]) -> dict[str, Any]:
 	return {field: row.get(field) for field in RESULT_FIELDS}
 
 
-def get_grouped_results(result):
+def get_grouped_results(result: dict[str, Any]) -> dict[str, Any]:
 	roles = frappe.get_roles()
 	rows = [row for row in result["results"] if describes_its_own_doc(row)]
 	permitted = get_permitted_names(rows)
@@ -116,7 +119,7 @@ def get_grouped_results(result):
 	return groups
 
 
-def describes_its_own_doc(row):
+def describes_its_own_doc(row: dict[str, Any]) -> bool:
 	"""Whether an index row still stands for the document it names.
 
 	Course Instructor rows used to be indexed and then rewritten to look like
@@ -131,7 +134,13 @@ def describes_its_own_doc(row):
 	return row.get("id") == f"{row.get('doctype')}:{row.get('name')}"
 
 
-def is_visible(row, doctype, roles, permitted, authored=None):
+def is_visible(
+	row: dict[str, Any],
+	doctype: str,
+	roles: list[str],
+	permitted: dict,
+	authored: dict[str, set] | None = None,
+) -> bool:
 	drafts = (authored or {}).get(doctype, ())
 	if doctype == "LMS Course":
 		return can_access_course(row, drafts)
@@ -142,7 +151,7 @@ def is_visible(row, doctype, roles, permitted, authored=None):
 	return row.get("name") in permitted.get(doctype, ())
 
 
-def get_permitted_names(rows):
+def get_permitted_names(rows: list) -> dict[str, set]:
 	"""Names the session user may read, one query per doctype rather than one per row.
 
 	Going through get_readable_list means the doctype's own role permissions decide, and a
@@ -174,7 +183,7 @@ def get_permitted_names(rows):
 	return permitted
 
 
-def get_authored_drafts(rows):
+def get_authored_drafts(rows: list) -> dict[str, set]:
 	"""Unpublished courses and batches the session user authors, one query per
 	doctype rather than a can_author_* read per row on every keystroke."""
 	drafts = {}
@@ -191,7 +200,7 @@ def get_authored_drafts(rows):
 	return authored
 
 
-def get_authored_batches(names, user):
+def get_authored_batches(names: set[str], user: str) -> set:
 	"""The set form of can_author_batch."""
 	if Member(user).is_moderator:
 		return set(names)
@@ -204,7 +213,7 @@ def get_authored_batches(names, user):
 	)
 
 
-def get_authored_names(doctype, names):
+def get_authored_names(doctype: str, names: set[str]) -> set:
 	"""Quiz and assignment rows the session user authored or moderates."""
 	roles = set(frappe.get_roles())
 	if not roles & set(STAFF_ROLES):
@@ -227,7 +236,7 @@ def get_authored_names(doctype, names):
 	}
 
 
-def get_instructed_courses():
+def get_instructed_courses() -> set[str]:
 	return set(
 		frappe.get_all(
 			"Course Instructor",
@@ -237,7 +246,7 @@ def get_instructed_courses():
 	)
 
 
-def remove_duplicates(items):
+def remove_duplicates(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 	seen = set()
 	unique_items = []
 	for item in items:
@@ -247,14 +256,14 @@ def remove_duplicates(items):
 	return unique_items
 
 
-def can_access_course(course, authored):
+def can_access_course(course: dict[str, Any], authored: set | tuple) -> bool:
 	if course.get("published"):
 		return True
 	# A draft is authoring-only: holding LMS Instructor is not authoring this one.
 	return course.get("name") in authored
 
 
-def can_access_batch(batch, roles, authored):
+def can_access_batch(batch: dict[str, Any], roles: list[str], authored: set) -> bool:
 	if not batch.get("published"):
 		return batch.get("name") in authored
 	if can_create_batch(roles):
@@ -262,11 +271,11 @@ def can_access_batch(batch, roles, authored):
 	return batch.get("start_date") >= nowdate()
 
 
-def can_access_job(job, roles):
+def can_access_job(job: dict[str, str], roles: list[str]) -> bool:
 	if not set(roles).isdisjoint(MODERATOR_ROLES):
 		return True
 	return job.get("status") == "Open" or job.get("owner") == frappe.session.user
 
 
-def can_create_batch(roles):
+def can_create_batch(roles: Iterable[str]) -> bool:
 	return not set(roles).isdisjoint([Role.INSTRUCTOR, *MODERATOR_ROLES])

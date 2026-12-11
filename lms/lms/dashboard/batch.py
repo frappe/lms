@@ -171,7 +171,9 @@ def send_batch_reminder(batch: str, enrollment: str) -> dict:
 CLASS_ATTENDANCE_FILTERS = ("attended", "missed")
 
 
-def _validate_class_filter(context: frappe._dict, live_class, attendance) -> tuple[str | None, str | None]:
+def _validate_class_filter(
+	context: frappe._dict, live_class: str | None, attendance: str | None
+) -> tuple[str | None, str | None]:
 	if live_class is None or live_class == "":
 		return None, None
 	if live_class not in {row.name for row in context.classes}:

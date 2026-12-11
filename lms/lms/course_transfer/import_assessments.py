@@ -1,13 +1,18 @@
 """The quizzes, assignments and exercises of an imported course."""
 
 import json
+import zipfile
+from typing import TYPE_CHECKING, Any
 
 import frappe
 
 from lms.lms.course_transfer.archive import get_assessment_map, read_json_from_zip
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_quiz.lms_quiz import LMSQuiz
 
-def replace_assessment_names(content, assessment_names):
+
+def replace_assessment_names(content: str, assessment_names: dict[tuple[str, str], str]) -> str:
 	"""Point a lesson's blocks at the imported assessments, `assessment_names` by type and source name."""
 	assessment_types = ["quiz", "assignment", "program"]
 	try:
@@ -32,7 +37,7 @@ def replace_assessment_names(content, assessment_names):
 	return json.dumps(content, ensure_ascii=False)
 
 
-def drop_source_site_authors(data):
+def drop_source_site_authors(data: dict[str, Any]) -> None:
 	"""An imported row answers to whoever imported it, not to the site it came from.
 
 	`authors` names Users, and the export serialises those child rows. Carried
@@ -45,7 +50,7 @@ def drop_source_site_authors(data):
 	data.pop("authors", None)
 
 
-def create_question_doc(zip_file, file):
+def create_question_doc(zip_file: zipfile.ZipFile, file: str) -> dict[str, str]:
 	"""The new question's name by the name it had on the source site."""
 	question_data = read_json_from_zip(zip_file, file)
 	if question_data:
@@ -59,13 +64,15 @@ def create_question_doc(zip_file, file):
 	return {}
 
 
-def add_questions_to_quiz(quiz_doc, questions, question_names):
+def add_questions_to_quiz(
+	quiz_doc: "LMSQuiz", questions: list[dict[str, Any]], question_names: dict[str, str]
+) -> None:
 	for question in questions:
 		if question_name := question_names.get(question["question"]):
 			quiz_doc.append("questions", {"question": question_name, "marks": question.get("marks") or 1})
 
 
-def create_supporting_docs(zip_file):
+def create_supporting_docs(zip_file: zipfile.ZipFile) -> dict[str, str]:
 	question_names = {}
 	# A question two quizzes ask is in the archive twice, under one file name.
 	for file in dict.fromkeys(zip_file.namelist()):
@@ -74,7 +81,7 @@ def create_supporting_docs(zip_file):
 	return question_names
 
 
-def is_assessment_file(file):
+def is_assessment_file(file: str) -> bool:
 	return (
 		file.startswith("assessments/")
 		and file.endswith(".json")
@@ -83,7 +90,7 @@ def is_assessment_file(file):
 	)
 
 
-def build_assessment_doc(assessment_data, question_names):
+def build_assessment_doc(assessment_data: dict, question_names: dict[str, str]) -> str | None:
 	"""Create the assessment, unless the site has it, and return its name here."""
 	doctype = assessment_data.get("doctype")
 	if doctype not in ("LMS Quiz", "LMS Assignment", "LMS Programming Exercise"):
@@ -115,7 +122,9 @@ def build_assessment_doc(assessment_data, question_names):
 	return doc.name
 
 
-def create_main_assessment_docs(zip_file, question_names):
+def create_main_assessment_docs(
+	zip_file: zipfile.ZipFile, question_names: dict[str, str]
+) -> dict[tuple[str, str], str]:
 	assessment_names = {}
 	for file in zip_file.namelist():
 		if not is_assessment_file(file):
@@ -130,6 +139,6 @@ def create_main_assessment_docs(zip_file, question_names):
 	return assessment_names
 
 
-def create_assessment_docs(zip_file):
+def create_assessment_docs(zip_file: zipfile.ZipFile) -> dict[tuple[str, str], str]:
 	question_names = create_supporting_docs(zip_file)
 	return create_main_assessment_docs(zip_file, question_names)

@@ -6,7 +6,7 @@ import frappe
 REDUNDANT_BATCH_INDEX = "batch_member_index"
 
 
-def ensure_enrollment_unique_constraints():
+def ensure_enrollment_unique_constraints() -> None:
 	"""Constrain (batch, member) and (course, member) at the DB.
 
 	Defence in depth, not the fix. The fix is the FOR UPDATE lock every
@@ -29,7 +29,7 @@ def ensure_enrollment_unique_constraints():
 	_constrain("LMS Enrollment", "course")
 
 
-def _constrain(doctype, parent_field):
+def _constrain(doctype: str, parent_field: str) -> None:
 	if not frappe.db.table_exists(doctype):
 		return
 
@@ -39,7 +39,7 @@ def _constrain(doctype, parent_field):
 		_drop_redundant_batch_index()
 
 
-def _drop_redundant_batch_index():
+def _drop_redundant_batch_index() -> None:
 	if not frappe.db.has_index("tabLMS Batch Enrollment", "unique_batch_member"):
 		return
 	if not frappe.db.has_index("tabLMS Batch Enrollment", REDUNDANT_BATCH_INDEX):

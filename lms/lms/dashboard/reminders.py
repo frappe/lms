@@ -6,7 +6,7 @@ from frappe import _
 REMINDER_COOLDOWN_SECONDS = 24 * 60 * 60
 
 
-def _reminder_member(doctype: str, enrollment, field: str, value: str, missing: str) -> str:
+def _reminder_member(doctype: str, enrollment: str, field: str, value: str, missing: str) -> str:
 	member = frappe.db.get_value(doctype, {"name": enrollment, field: value}, "member")
 	if not member:
 		frappe.throw(missing, frappe.DoesNotExistError)

@@ -2,7 +2,9 @@
 # See license.txt
 """Helpers the course and batch dashboards share: filters, paging, trends, reminders and the analytics report."""
 
+import datetime
 import re
+from collections.abc import Callable
 from datetime import timedelta
 
 import frappe
@@ -16,7 +18,8 @@ from frappe.utils import (
 	getdate,
 )
 from pypika import functions as fn
-from pypika.terms import ValueWrapper
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion, Field, Term, ValueWrapper
 
 from lms.lms.roles import Member
 
@@ -47,7 +50,7 @@ MAX_STUDENT_PAGE_LENGTH = 100
 MAX_STUDENT_SEARCH_LENGTH = 140
 
 
-def _newest_first(query, Enrollment):
+def _newest_first(query: QueryBuilder, Enrollment: Table) -> QueryBuilder:
 	return query.orderby(Enrollment.creation, order=Order.desc).orderby(Enrollment.name, order=Order.desc)
 
 
@@ -55,11 +58,11 @@ def _payment_labels() -> dict:
 	return {"Paid": _("Paid"), "Pending": _("Pending"), "Free": _("Free")}
 
 
-def _sheet_datetime(value) -> str | None:
+def _sheet_datetime(value: datetime.datetime | None) -> str | None:
 	return get_datetime(value).strftime("%Y-%m-%d %H:%M:%S") if value else None
 
 
-def _validate_stage(stage, allowed: tuple[str, ...] = STUDENT_FILTERS) -> str | None:
+def _validate_stage(stage: str | None, allowed: tuple[str, ...] = STUDENT_FILTERS) -> str | None:
 	if stage is None or stage == "":
 		return None
 	if stage not in allowed:
@@ -70,7 +73,7 @@ def _validate_stage(stage, allowed: tuple[str, ...] = STUDENT_FILTERS) -> str | 
 	return stage
 
 
-def _validate_search(search) -> str | None:
+def _validate_search(search: str | None) -> str | None:
 	if search is None:
 		return None
 	search = search.strip()
@@ -90,7 +93,7 @@ def _escape_like(text: str) -> str:
 	return re.sub(r"([\\%_])", r"\\\1", text)
 
 
-def _student_search(search: str, User, Enrollment):
+def _student_search(search: str, User: Table, Enrollment: Table) -> Criterion:
 	"""Students whose full name holds `search` or whose username starts with it; Moderators
 	also match the email. Enrollment.course or .batch bounds the rows these filters scan."""
 	text = _escape_like(search)
@@ -104,7 +107,7 @@ def _student_search(search: str, User, Enrollment):
 	return condition
 
 
-def _student_email(User):
+def _student_email(User: Table) -> Term:
 	"""The student's email for Moderators; other staff see the username alone."""
 	return (User.email if Member().is_moderator else ValueWrapper(None)).as_("email")
 
@@ -114,25 +117,25 @@ def _contact_column() -> tuple[str, str]:
 	return ("email", _("Email")) if Member().is_moderator else ("username", _("Username"))
 
 
-def _count_where(condition):
+def _count_where(condition: Criterion) -> Term:
 	return fn.Sum(Case().when(condition, 1).else_(0))
 
 
-def _month_ago(now):
+def _month_ago(now: datetime.date | datetime.datetime) -> datetime.date | datetime.datetime:
 	return add_days(now, -DELTA_WINDOW_DAYS)
 
 
-def _percent(part, whole) -> float | None:
+def _percent(part: float, whole: float) -> float | None:
 	return flt(cint(part) * 100 / cint(whole), 1) if cint(whole) else None
 
 
-def _trend_weeks(now) -> list:
+def _trend_weeks(now: datetime.datetime) -> list:
 	"""Monday of each of the last TREND_WEEKS weeks, oldest first, ending with this one."""
 	this_week = getdate(now) - timedelta(days=getdate(now).weekday())
 	return [this_week - timedelta(weeks=TREND_WEEKS - 1 - index) for index in range(TREND_WEEKS)]
 
 
-def _week_index(column, weeks: list):
+def _week_index(column: Field, weeks: list) -> Term:
 	bounds = [*weeks, weeks[-1] + timedelta(weeks=1)]
 	case = Case()
 	for index in range(len(weeks)):
@@ -140,7 +143,9 @@ def _week_index(column, weeks: list):
 	return case
 
 
-def _weekly_counts(query, column, weeks: list, count=None) -> list[int]:
+def _weekly_counts(
+	query: QueryBuilder, column: Field, weeks: list, count: Criterion | None = None
+) -> list[int]:
 	week = _week_index(column, weeks)
 	end = weeks[-1] + timedelta(weeks=1)
 	by_week = dict(
@@ -152,7 +157,9 @@ def _weekly_counts(query, column, weeks: list, count=None) -> list[int]:
 	return [cint(by_week.get(index)) for index in range(len(weeks))]
 
 
-def _windowed_counts(query, column, measure_of, now) -> dict:
+def _windowed_counts(
+	query: QueryBuilder, column: Field, measure_of: Callable, now: datetime.date | datetime.datetime
+) -> dict:
 	"""`measure_of(condition)` over the last DELTA_WINDOW_DAYS and the window before it."""
 	window_start = _month_ago(now)
 	previous_start = add_days(now, -2 * DELTA_WINDOW_DAYS)

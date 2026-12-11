@@ -27,7 +27,7 @@ MAX_VIOLATION_FRAME_BYTES = 250 * 1024
 MAX_VIOLATION_FRAMES = 40
 
 
-def _save_violation_events(submission_name: str, events: list[dict]):
+def _save_violation_events(submission_name: str, events: list[dict]) -> None:
 	"""Best effort. The graded submission is already saved and carries the headline
 	violation_count, so losing the detail log must not fail the learner's submission."""
 	if not events:
@@ -79,7 +79,7 @@ def _save_violation_events(submission_name: str, events: list[dict]):
 	_attach_violation_frames(names, events)
 
 
-def _attach_violation_frames(names: list[str], events: list[dict]):
+def _attach_violation_frames(names: list[str], events: list[dict]) -> None:
 	"""Store each camera still as a private File hung off its own log row, so a frame is
 	reachable only through the row it belongs to and inherits that row's audience.
 
@@ -178,7 +178,7 @@ def get_quiz_violation_logs(submission: str) -> list[ViolationLogRow]:
 	return logs
 
 
-def _attach_frame_urls(logs: list[dict]):
+def _attach_frame_urls(logs: list[dict]) -> None:
 	"""Fold each row's camera still onto the row, in one query. Every row given was read
 	through get_list, so its frame is the caller's to see."""
 	if not logs:

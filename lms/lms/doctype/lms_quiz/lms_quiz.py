@@ -32,6 +32,10 @@ from lms.lms.users.public import without_user_ids
 from lms.lms.utils import generate_slug
 
 if TYPE_CHECKING:
+	from frappe.core.doctype.docfield.docfield import DocField
+
+
+if TYPE_CHECKING:
 	from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import LMSQuizAttempt
 
 
@@ -72,7 +76,7 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 		total_marks: DF.Int
 	# end: auto-generated types
 
-	def throw_length_exceeded_error(self, df, max_length, value):
+	def throw_length_exceeded_error(self, df: "DocField", max_length: int | None, value: object) -> None:
 		if df.fieldname == "title":
 			frappe.throw(
 				_("Title must be {0} characters or fewer.").format(max_length),
@@ -80,20 +84,20 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 			)
 		super().throw_length_exceeded_error(df, max_length, value)
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_duplicate_questions()
 		self.validate_limit()
 		self.calculate_total_marks()
 		self.validate_open_ended_questions()
 		validate_schedule_fields(self)
 
-	def validate_duplicate_questions(self):
+	def validate_duplicate_questions(self) -> None:
 		questions = [row.question for row in self.questions]
 		rows = [i + 1 for i, x in enumerate(questions) if questions.count(x) > 1]
 		if len(rows):
 			frappe.throw(_("Rows {0} have the duplicate questions.").format(frappe.bold(comma_and(rows))))
 
-	def validate_limit(self):
+	def validate_limit(self) -> None:
 		if not self.shuffle_questions and self.limit_questions_to:
 			self.limit_questions_to = 0
 
@@ -105,7 +109,7 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 			if len(set(marks)) > 1:
 				frappe.throw(_("All questions should have the same marks if the limit is set."))
 
-	def calculate_total_marks(self):
+	def calculate_total_marks(self) -> None:
 		if len(self.questions) == 0:
 			self.total_marks = 0
 			# Fill the required pass mark only when unset; never overwrite the author's.
@@ -120,7 +124,7 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 		else:
 			self.total_marks = sum(cint(question.marks) for question in self.questions)
 
-	def validate_open_ended_questions(self):
+	def validate_open_ended_questions(self) -> None:
 		types = [question.type for question in self.questions]
 		types = set(types)
 
@@ -134,15 +138,15 @@ class LMSQuiz(RenamableAssessment, ShareableAssessment, AuthoredDocument, Docume
 			else:
 				self.show_answers = 0
 
-	def autoname(self):
+	def autoname(self) -> None:
 		if not self.name:
 			self.name = generate_slug(self.title, "LMS Quiz")
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		frappe.db.delete("LMS Quiz Attempt", {"quiz": self.name})
 
 
-def _validate_quiz_results(results):
+def _validate_quiz_results(results: list) -> None:
 	"""Coarse shape check before process_results reads result["question_name"] / ["answer"].
 	Rejects genuinely malformed items (non-dict, no question_name, or an answer that isn't a
 	list) with a clean validation error. A blank/null answer element is NOT rejected here: the

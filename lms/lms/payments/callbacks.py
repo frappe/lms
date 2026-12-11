@@ -18,7 +18,7 @@ from lms.lms.payments.records import (
 )
 
 
-def update_payment_record(doctype: str, docname: str):
+def update_payment_record(doctype: str, docname: str) -> None:
 	data = get_payment_callback_data(doctype, docname)
 
 	if not data or not data.get("payment"):
@@ -154,7 +154,7 @@ def get_completed_request(payment: dict) -> dict | None:
 PAYMENT_RECHECKS = 3
 
 
-def queue_payment_recheck(data: dict, doctype: str, docname: str, recheck: int = 0):
+def queue_payment_recheck(data: dict, doctype: str, docname: str, recheck: int = 0) -> None:
 	"""The buyer has paid, so a lookup Razorpay could not answer is checked again
 	from a background job rather than refused."""
 	if recheck >= PAYMENT_RECHECKS:
@@ -171,7 +171,7 @@ def queue_payment_recheck(data: dict, doctype: str, docname: str, recheck: int =
 	)
 
 
-def recheck_payment(data: dict, doctype: str, docname: str, recheck: int):
+def recheck_payment(data: dict, doctype: str, docname: str, recheck: int) -> None:
 	time.sleep(60 * recheck)
 	frappe.flags.data = frappe._dict(data)
 	frappe.flags.payment_recheck = recheck
@@ -182,7 +182,7 @@ def recheck_payment(data: dict, doctype: str, docname: str, recheck: int):
 		frappe.flags.payment_recheck = None
 
 
-def get_integration_requests(doctype: str, docname: str):
+def get_integration_requests(doctype: str, docname: str) -> list[frappe._dict]:
 	return frappe.get_all(
 		"Integration Request",
 		{

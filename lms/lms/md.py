@@ -15,23 +15,24 @@ as argument.
 
 import html as HTML
 import re
+from collections.abc import Callable
 
 import frappe
 from frappe.utils import md_to_html
 
 
-def markdown_to_html(text):
+def markdown_to_html(text: str) -> str:
 	"""Renders markdown text into html, with macros rendered in place."""
 	macros = []
 
-	def stash(match):
+	def stash(match: re.Match) -> str:
 		macros.append(match)
 		return _macro_placeholder(len(macros) - 1)
 
 	html = md_to_html(re.sub(MACRO_RE, stash, text or "")) or ""
 
 	# macros inside code are examples, so they stay as literal text
-	def restore_literal(code):
+	def restore_literal(code: str) -> str:
 		code = code.group(0)
 		for index, macro in enumerate(macros):
 			code = code.replace(_macro_placeholder(index), HTML.escape(macro.group(0), quote=False))
@@ -45,17 +46,17 @@ def markdown_to_html(text):
 	return html
 
 
-def _macro_placeholder(index):
+def _macro_placeholder(index: int) -> str:
 	# letters and digits only, so markdown passes it through untouched
 	return f"lmsmacroplaceholder{index}x"
 
 
-def _render_macro_block(macro_name, macro_argument):
+def _render_macro_block(macro_name: str, macro_argument: str) -> str:
 	classname = "lesson-video" if macro_name == "YouTubeVideo" else ""
 	return f"<div class='{classname}'>{render_macro(macro_name, macro_argument)}</div>"
 
 
-def find_macros(text):
+def find_macros(text: str | None) -> list:
 	"""Returns all macros in the given text.
 
 	>>> find_macros(text)
@@ -72,7 +73,7 @@ def find_macros(text):
 	return [(name, _remove_quotes(arg)) for name, arg in macros]
 
 
-def _remove_quotes(value):
+def _remove_quotes(value: object) -> str:
 	"""Removes quotes around a value.
 
 	Also strips the whitespace.
@@ -87,12 +88,12 @@ def _remove_quotes(value):
 	return value.strip(" '\"")
 
 
-def get_macro_registry():
+def get_macro_registry() -> dict[str, Callable]:
 	d = frappe.get_hooks("lms_markdown_macro_renderers") or {}
 	return {name: frappe.get_attr(klass[0]) for name, klass in d.items()}
 
 
-def render_macro(macro_name, macro_argument):
+def render_macro(macro_name: str, macro_argument: str) -> str:
 	# stripping the quotes on either side of the argument
 	macro_argument = _remove_quotes(macro_argument)
 

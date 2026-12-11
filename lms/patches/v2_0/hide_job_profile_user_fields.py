@@ -21,6 +21,6 @@ JOB_PROFILE_FIELDS = (
 )
 
 
-def execute():
+def execute() -> None:
 	frappe.db.set_value("Custom Field", {"dt": "User", "fieldname": ("in", JOB_PROFILE_FIELDS)}, "hidden", 1)
 	frappe.clear_cache(doctype="User")

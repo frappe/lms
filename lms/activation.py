@@ -1,12 +1,12 @@
 import frappe
 
 
-def get_site_info(site_info):
+def get_site_info(site_info: dict) -> dict:
 	# called via hook
 	return {"activation": get_sales_data(site_info)}
 
 
-def get_sales_data(site_info):
+def get_sales_data(site_info: dict) -> dict:
 	activation_level = site_info.get("activation", {}).get("activation_level", 0)
 	sales_data = site_info.get("activation", {}).get("sales_data", [])
 	doctypes = [

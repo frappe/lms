@@ -20,7 +20,7 @@ class LMSCourseMentorMapping(Document):
 		mentor_name: DF.Data | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		duplicate_mapping = frappe.get_all(
 			"LMS Course Mentor Mapping", filters={"course": self.course, "mentor": self.mentor}
 		)

@@ -5,6 +5,7 @@ import re
 import warnings
 from binascii import Error as BinasciiError
 from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _, safe_decode
@@ -21,6 +22,10 @@ from lms.lms.quizzes.question_media import (
 )
 from lms.lms.quizzes.violations import ALLOWED_DATAURL_IMAGE_EXTENSIONS
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import LMSQuizSubmission
+
+
 # fuzzywuzzy warns on import unless python-Levenshtein is installed. That
 # package scores differently from difflib and would change which answers pass.
 with warnings.catch_warnings():
@@ -28,7 +33,7 @@ with warnings.catch_warnings():
 	from fuzzywuzzy import fuzz
 
 
-def process_results(results: list, quiz_details: dict):
+def process_results(results: list, quiz_details: dict) -> dict[str, Any]:
 	is_open_ended = False
 	answer_files: list[str] = []
 
@@ -91,7 +96,7 @@ def process_results(results: list, quiz_details: dict):
 	}
 
 
-def verify_answer(question: str, answer: list):
+def verify_answer(question: str, answer: list) -> bool | int:
 	question_details = get_question_details(question)
 
 	if question_details.multiple:
@@ -165,7 +170,7 @@ def _save_file(created: list[str], match: re.Match) -> str:
 	return f'<img src="{file_url}"'
 
 
-def get_corrupted_image_msg():
+def get_corrupted_image_msg() -> str:
 	return _("Image: Corrupted Data Stream")
 
 
@@ -176,7 +181,7 @@ def create_submission(
 	passing_percentage: float,
 	violation_count: int = 0,
 	submission_reason: str = "manual",
-):
+) -> "LMSQuizSubmission":
 	submission = frappe.new_doc("LMS Quiz Submission")
 	# Score and percentage are calculated by the controller function
 	submission.update(
@@ -215,7 +220,7 @@ def _result_rows(results: list) -> list[dict]:
 	return [{field: row.get(field) for field in RESULT_ROW_FIELDS} for row in results]
 
 
-def save_progress_after_quiz(quiz_details: dict):
+def save_progress_after_quiz(quiz_details: dict) -> None:
 	"""save_progress decides whether this attempt is enough to complete the lesson."""
 	if not quiz_details.lesson or not quiz_details.course:
 		return
@@ -235,12 +240,12 @@ def save_progress_after_quiz(quiz_details: dict):
 	save_progress(quiz_details.lesson, course)
 
 
-def get_question_details(question: str):
+def get_question_details(question: str) -> frappe._dict:
 	fields = ["multiple"] + QUESTION_OPTION_FIELDS + QUESTION_CORRECTNESS_FIELDS
 	return frappe.db.get_value("LMS Question", question, fields, as_dict=1)
 
 
-def check_choice_answers(question: str, answers: list):
+def check_choice_answers(question: str, answers: list) -> list[int]:
 	question_details = get_question_details(question)
 	is_correct = []
 
@@ -257,7 +262,7 @@ def check_choice_answers(question: str, answers: list):
 	return is_correct
 
 
-def check_input_answers(question: str, answer: str):
+def check_input_answers(question: str, answer: str) -> int:
 	question_details = frappe.db.get_value("LMS Question", question, QUESTION_POSSIBILITY_FIELDS, as_dict=1)
 	for field in QUESTION_POSSIBILITY_FIELDS:
 		possibility = question_details[field]

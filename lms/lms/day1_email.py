@@ -7,6 +7,8 @@ and links straight to it. It goes out once per site, never to self-hosted sites,
 sites, sites that already have learners, or admins who were active in the last 12 hours.
 """
 
+import datetime
+
 import frappe
 from frappe import _
 from frappe.utils import get_datetime, get_url, now_datetime
@@ -21,7 +23,7 @@ LATEST_HOURS = 48
 QUIET_HOURS = 12
 
 
-def send_day1_email():
+def send_day1_email() -> None:
 	"""Hourly. Every check before the Frappe Cloud call is a cheap local read."""
 	if frappe.db.get_default(SENT_KEY) or not on_frappe_cloud():
 		return
@@ -39,7 +41,7 @@ def send_day1_email():
 
 
 class Day1Email:
-	def __init__(self, admin):
+	def __init__(self, admin: frappe._dict) -> None:
 		self.admin = admin
 		self.courses = frappe.get_all(
 			"LMS Course",
@@ -49,12 +51,12 @@ class Day1Email:
 		)
 
 	@staticmethod
-	def due(admin) -> bool:
+	def due(admin: frappe._dict) -> bool:
 		age = hours_since(admin.creation)
 		quiet = not admin.last_active or hours_since(admin.last_active) >= QUIET_HOURS
 		return EARLIEST_HOURS <= age <= LATEST_HOURS and quiet
 
-	def send(self):
+	def send(self) -> None:
 		step = self.next_step()
 		if not step:
 			return
@@ -128,7 +130,7 @@ class Day1Email:
 		}
 
 
-def first_admin():
+def first_admin() -> frappe._dict:
 	"""The person who signed up: the oldest enabled System Manager who is a real user."""
 	admins = frappe.get_all(
 		"User",
@@ -182,5 +184,5 @@ def on_v2_trial() -> bool:
 	return trial.get("state") == "Active"
 
 
-def hours_since(moment) -> float:
+def hours_since(moment: datetime.datetime) -> float:
 	return (now_datetime() - get_datetime(moment)).total_seconds() / 3600

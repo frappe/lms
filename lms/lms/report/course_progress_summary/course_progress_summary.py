@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import cint
 
 
-def execute(filters=None):
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], list, dict | None]:
 	columns, data = [], []
 	columns = get_columns()
 	data = get_data(filters)
@@ -14,7 +14,7 @@ def execute(filters=None):
 	return columns, data, [], charts
 
 
-def get_data(filters=None):
+def get_data(filters: dict | None = None) -> list[dict]:
 	summary = []
 	query_filter = {}
 	if filters:
@@ -43,7 +43,7 @@ def get_data(filters=None):
 	return summary
 
 
-def get_columns():
+def get_columns() -> list[dict]:
 	return [
 		{
 			"fieldname": "course",
@@ -80,7 +80,7 @@ def get_columns():
 	]
 
 
-def get_charts(data):
+def get_charts(data: object) -> dict | None:
 	if not data:
 		return None
 

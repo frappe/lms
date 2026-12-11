@@ -80,7 +80,7 @@ def warn_about_shadowed_permlevels() -> None:
 	)
 
 
-def _custom_rows_cover(shipped, custom_rows: list) -> bool:
+def _custom_rows_cover(shipped: dict, custom_rows: list) -> bool:
 	"""Whether the Custom DocPerm rows replacing a shipped row still carry every grant it
 	made. Frappe ignores `if_owner` above permlevel 0, so it does not narrow these rows."""
 	return all(any(perm.get(ptype) for perm in custom_rows) for ptype in rights if shipped.get(ptype))

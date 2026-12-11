@@ -1,5 +1,7 @@
 """A member's results on the quizzes, assignments and exercises of some lessons."""
 
+import datetime
+
 import frappe
 from frappe.query_builder import Case, Order
 from frappe.utils import cint, flt
@@ -133,7 +135,9 @@ def _member_results(
 	return results
 
 
-def _result(kind: str, name: str, title: str | None, status: str, attempts: int, at) -> dict:
+def _result(
+	kind: str, name: str, title: str | None, status: str, attempts: int, at: datetime.datetime | None
+) -> dict:
 	return {
 		"type": kind,
 		"name": name,

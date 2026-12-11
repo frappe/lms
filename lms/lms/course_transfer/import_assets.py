@@ -2,6 +2,8 @@
 
 import os
 import re
+import zipfile
+from collections.abc import Iterator
 
 import frappe
 from frappe import _
@@ -20,7 +22,7 @@ from lms.lms.course_transfer.archive import (
 from lms.lms.lessons.content import get_editorjs_blocks
 
 
-def asset_file_url(asset_name, is_private):
+def asset_file_url(asset_name: str, is_private: int) -> str:
 	"""Where frappe will serve this asset, which is the URL the content cites."""
 	# frappe applies the same rewrite in save_file_on_filesystem. Not imported from
 	# there, because get_safe_file_name only exists on develop and this backports.
@@ -28,7 +30,7 @@ def asset_file_url(asset_name, is_private):
 	return ("/private/files/" if is_private else "/files/") + safe_name
 
 
-def existing_asset_urls(file_urls):
+def existing_asset_urls(file_urls: set[str]) -> set:
 	"""Which of these URLs the site already serves, in one locking query.
 
 	Locking because the answer decides whether to insert, and under REPEATABLE READ
@@ -47,7 +49,7 @@ def existing_asset_urls(file_urls):
 	return set(query.run(pluck=True))
 
 
-def create_asset_doc(asset_name, content, is_private, existing):
+def create_asset_doc(asset_name: str, content: bytes, is_private: int, existing: set) -> None:
 	"""Create the File the content cites, unless the site already serves that URL."""
 	file_url = asset_file_url(asset_name, is_private)
 	if file_url in existing:
@@ -61,7 +63,7 @@ def create_asset_doc(asset_name, content, is_private, existing):
 	asset_doc.insert()
 
 
-def get_referenced_asset_urls(zip_file):
+def get_referenced_asset_urls(zip_file: zipfile.ZipFile) -> Iterator[str | None]:
 	"""Every asset URL the archive's own JSON points at."""
 	yield (read_json_from_zip(zip_file, "course.json") or {}).get("image")
 	for instructor in read_json_from_zip(zip_file, "instructors.json") or []:
@@ -75,7 +77,7 @@ def get_referenced_asset_urls(zip_file):
 				yield block.get("data", {}).get("file_url")
 
 
-def get_asset_citations(zip_file):
+def get_asset_citations(zip_file: zipfile.ZipFile) -> tuple:
 	"""What the content says about its assets, in one pass over the archive's JSON:
 	file name -> is_private, and the exact assets/<root>/<name> paths the citations
 	expect. The names are the fallback for a flat, pre-ASSET_MEMBER_ROOTS archive and
@@ -93,7 +95,7 @@ def get_asset_citations(zip_file):
 	return privacy, member_paths
 
 
-def member_asset_privacy(member):
+def member_asset_privacy(member: str) -> int | None:
 	"""The privacy the archive path records, or None when the path records none."""
 	for root, is_private in ASSET_MEMBER_ROOTS.items():
 		if member.startswith(root):
@@ -101,7 +103,7 @@ def member_asset_privacy(member):
 	return None
 
 
-def asset_is_private(privacy, member, referenced_paths):
+def asset_is_private(privacy: dict[str, int], member: str, referenced_paths: set[str]) -> int:
 	"""Trusts the archive path only when a citation expects the asset there;
 	otherwise the citing URL wins, private by default -- except a private root,
 	which a same-named public citation can never publish."""
@@ -113,7 +115,7 @@ def asset_is_private(privacy, member, referenced_paths):
 	return privacy.get(base_name(member), 1)
 
 
-def process_asset_file(zip_file, file, is_private, existing):
+def process_asset_file(zip_file: zipfile.ZipFile, file: str, is_private: int, existing: set) -> None:
 	if not is_safe_zip_member(file):
 		return
 	asset_name = base_name(file)
@@ -121,7 +123,7 @@ def process_asset_file(zip_file, file, is_private, existing):
 	create_asset_doc(asset_name, content, is_private, existing)
 
 
-def validate_assets(members):
+def validate_assets(members: list[zipfile.ZipInfo]) -> None:
 	"""Bound what an uploaded archive may write, and to what.
 
 	Central-directory sizes only, so a compressible archive is turned away unread.
@@ -142,7 +144,7 @@ def validate_assets(members):
 		)
 
 
-def asset_member_priority(member, referenced_paths):
+def asset_member_priority(member: str, referenced_paths: set[str]) -> int:
 	"""Lower wins a destination URL collision: a member a citation confirms at its
 	own path, then any rooted member, then a flat/legacy one -- never whichever
 	the zip happened to list first."""
@@ -153,7 +155,9 @@ def asset_member_priority(member, referenced_paths):
 	return 2
 
 
-def asset_members(zip_file, privacy, referenced_paths):
+def asset_members(
+	zip_file: zipfile.ZipFile, privacy: dict[str, int], referenced_paths: set[str]
+) -> list[tuple[zipfile.ZipInfo, int]]:
 	"""(member, is_private) pairs to create, one per destination URL. Two members
 	can resolve to the same URL (assets/x.png, assets/files/x.png); the
 	higher-priority one wins it, not whichever the archive lists first."""
@@ -172,7 +176,7 @@ def asset_members(zip_file, privacy, referenced_paths):
 	return [(info, is_private) for _, info, is_private in best.values()]
 
 
-def create_assets(zip_file):
+def create_assets(zip_file: zipfile.ZipFile) -> None:
 	privacy, referenced_paths = get_asset_citations(zip_file)
 	members = asset_members(zip_file, privacy, referenced_paths)
 	validate_assets([info for info, _ in members])

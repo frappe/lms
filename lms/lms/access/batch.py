@@ -5,7 +5,8 @@
 conferencing accounts they may use."""
 
 import frappe
-from pypika.terms import LiteralValue
+from pypika.queries import QueryBuilder
+from pypika.terms import Criterion, Field, LiteralValue
 
 from lms.lms.access.authored import owns, role_parents
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
@@ -49,7 +50,7 @@ def certifies_batch(batch: str | None, *, user: str | None = None) -> bool:
 	)
 
 
-def exists_batch(batch) -> bool:
+def exists_batch(batch: str | None) -> bool:
 	return isinstance(batch, str) and bool(batch) and bool(frappe.db.exists("LMS Batch", batch))
 
 
@@ -60,7 +61,7 @@ def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) ->
 	return bool(frappe.db.exists(child_doctype, {"parent": batch, "parenttype": "LMS Batch", field: user}))
 
 
-def authored_batch_condition(field, user: str):
+def authored_batch_condition(field: Field, user: str) -> Criterion:
 	"""qb condition: `field` names a batch `user` owns or is in the People of.
 	IN subqueries rather than a UNION, which MariaDB rejects inside IN."""
 	batch = frappe.qb.DocType("LMS Batch")
@@ -104,7 +105,7 @@ def can_use_conferencing_account(
 	)
 
 
-def taught_by(doctype: str, user: str):
+def taught_by(doctype: str, user: str) -> QueryBuilder:
 	"""Names of the courses or batches (`doctype`) `user` is an Editor of or owns: the SQL
 	counterpart of can_author_course. A subquery over `doctype`'s table, to narrow by `name`."""
 	instructor = frappe.qb.DocType("Course Instructor")

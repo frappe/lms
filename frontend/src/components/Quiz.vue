@@ -2034,10 +2034,7 @@ const resumeAttempt = ({ questions: drawn, checked }: QuizAttemptStart) => {
 		drawn.includes(row.question_name)
 	)
 	localStorage.setItem(answerStorageKey.value, JSON.stringify(saved))
-	answeredEarlier.value = [
-		...checked,
-		...saved.map((row) => row.question_name),
-	]
+	answeredEarlier.value = [...checked, ...saved.map((row) => row.question_name)]
 	const isAnswered = (row: QuizQuestionRow) =>
 		answeredEarlier.value.includes(row.question)
 	questions.value.forEach((row, index) => {

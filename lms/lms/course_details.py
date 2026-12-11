@@ -29,7 +29,7 @@ def get_course_content_stats(course: str) -> dict:
 	return {"quiz_count": quiz_count, "lessons": lessons}
 
 
-def get_course_fields():
+def get_course_fields() -> list[str]:
 	return [
 		"name",
 		"title",

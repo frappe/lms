@@ -4,9 +4,12 @@
 """Who may read, administer and author LMS Quiz, LMS Assignment and LMS Programming Exercise,
 and the endpoints that show and change their authors and shares."""
 
+from typing import TYPE_CHECKING
+
 import frappe
 import frappe.share
 from frappe import _
+from frappe.model.document import Document
 
 from lms.lms.access.assessment_lists import administrable_assessment_names, is_unrestricted
 from lms.lms.access.assessment_placements import (
@@ -29,6 +32,10 @@ from lms.lms.access.sharing import (
 )
 from lms.lms.people import GRADER
 from lms.lms.roles import Member
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_programming_exercise.lms_programming_exercise import LMSProgrammingExercise
+	from lms.lms.doctype.lms_quiz.lms_quiz import LMSQuiz
 
 
 def can_access_assessment(doctype: str, name: str, *, user: str | None = None) -> bool:
@@ -88,7 +95,7 @@ def can_access_quiz(quiz: str, *, user: str | None = None) -> bool:
 	return can_access_assessment("LMS Quiz", quiz, user=user)
 
 
-def assessment_has_permission(doc, ptype="read", user=None):
+def assessment_has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	"""Document half of the assessment pair, registered for all three doctypes.
 
 	The doctype is read off the document rather than taken per registration: a quiz,

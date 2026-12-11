@@ -49,7 +49,7 @@ def send_reminders_for_class(live_class: "LMSLiveClass | frappe._dict") -> None:
 	frappe.db.set_value("LMS Live Class", live_class.name, "reminder_sent", 1, update_modified=False)
 
 
-def send_mail(live_class, student):
+def send_mail(live_class: "LMSLiveClass | frappe._dict", student: frappe._dict) -> None:
 	subject = _("Your class on {0} is today").format(live_class.title)
 	template = "live_class_reminder"
 

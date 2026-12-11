@@ -42,7 +42,7 @@ class LMSBatchEnrollment(Document):
 		source: DF.Link | None
 	# end: auto-generated types
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_against_committed_rows()
 		# An instructor walking through their own batch needs no welcome or invites.
 		if self.flags.student_view:
@@ -52,7 +52,7 @@ class LMSBatchEnrollment(Document):
 
 		add_learner_to_live_classes(self.batch)
 
-	def send_confirmation_email_or_log(self):
+	def send_confirmation_email_or_log(self) -> None:
 		"""A failed email must not roll back the enrolment; the flag stays 0 for a resend.
 		Anything the attempt wrote or said is undone with it. Any exception, since
 		rendering a template can raise anything."""
@@ -73,7 +73,7 @@ class LMSBatchEnrollment(Document):
 		else:
 			frappe.db.release_savepoint("confirmation_email")
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_owner()
 		self.validate_member_type()
 		self.validate_duplicate_members()
@@ -82,7 +82,7 @@ class LMSBatchEnrollment(Document):
 		self.validate_enrollment_window()
 		self.validate_course_enrollment()
 
-	def validate_owner(self):
+	def validate_owner(self) -> None:
 		if self.flags.via_payment and self.is_new():
 			# A verified payment enrolls the member who paid, as if they had enrolled
 			# themselves, whoever's session (often Guest) carried the callback.
@@ -95,12 +95,12 @@ class LMSBatchEnrollment(Document):
 
 		frappe.throw(_("You must be a Moderator, or this batch's instructor or evaluator, to enroll users."))
 
-	def validate_member_type(self):
+	def validate_member_type(self) -> None:
 		"""A Staff row takes no seat, so only the batch's own staff may hold one."""
 		if self.member_type == STAFF_MEMBER_TYPE and not can_author_batch(self.batch, user=self.member):
 			frappe.throw(_("Only this batch's staff can hold a staff enrollment."), frappe.PermissionError)
 
-	def validate_payment(self):
+	def validate_payment(self) -> None:
 		paid_batch = frappe.db.get_value("LMS Batch", self.batch, "paid_batch")
 		if paid_batch and not self.can_skip_payment():
 			payment = frappe.db.exists(
@@ -117,7 +117,7 @@ class LMSBatchEnrollment(Document):
 			else:
 				self.payment = payment
 
-	def validate_self_enrollment(self):
+	def validate_self_enrollment(self) -> None:
 		batch_details = frappe.db.get_value(
 			"LMS Batch", self.batch, ["allow_self_enrollment", "paid_batch"], as_dict=True
 		)
@@ -128,7 +128,7 @@ class LMSBatchEnrollment(Document):
 			return
 		frappe.throw(_("Enrollment in this batch is restricted. Please contact the Administrator."))
 
-	def validate_enrollment_window(self):
+	def validate_enrollment_window(self) -> None:
 		"""A learner enrolls themselves only in a published batch, until its enrolment close
 		date. Staff enrolling someone, student view and a verified payment are not held to
 		it: the payment was checked against the window before it was taken."""
@@ -141,7 +141,7 @@ class LMSBatchEnrollment(Document):
 		if not is_enrollment_open(self.batch):
 			frappe.throw(_("Enrollment for this batch is closed."))
 
-	def can_skip_payment(self):
+	def can_skip_payment(self) -> bool:
 		"""Only a site admin or Moderator enrolls themselves without paying. The
 		batch's tagged instructors and evaluators may also enroll others free, and
 		themselves through student view."""
@@ -151,7 +151,7 @@ class LMSBatchEnrollment(Document):
 			return can_author_batch(self.batch)
 		return Member().is_moderator
 
-	def validate_duplicate_members(self):
+	def validate_duplicate_members(self) -> None:
 		# Enrolments into one batch run one after the other from here. The check below
 		# reads this request's snapshot and can miss a row committed while it waited;
 		# validate_against_committed_rows catches that.
@@ -160,7 +160,7 @@ class LMSBatchEnrollment(Document):
 		if frappe.db.exists("LMS Batch Enrollment", {**self.duplicate_filters(), "name": ["!=", self.name]}):
 			self.throw_duplicate()
 
-	def validate_against_committed_rows(self):
+	def validate_against_committed_rows(self) -> None:
 		"""validate() reads this request's snapshot, which misses an enrolment that another
 		request committed while this one waited on the batch lock. Recount, now that this
 		row is in, with a read that sees it."""
@@ -173,13 +173,13 @@ class LMSBatchEnrollment(Document):
 		if seat_count and locked_count("LMS Batch Enrollment", batch_learners(self.batch)) > seat_count:
 			frappe.throw(_("There are no seats available in this batch."))
 
-	def duplicate_filters(self):
+	def duplicate_filters(self) -> dict[str, str]:
 		return {"batch": self.batch, "member": self.member}
 
-	def throw_duplicate(self):
+	def throw_duplicate(self) -> None:
 		frappe.throw(_("Member already enrolled in this batch"), AlreadyEnrolledError)
 
-	def validate_course_enrollment(self):
+	def validate_course_enrollment(self) -> None:
 		# Sorted, so two batches that share courses lock them in the same order.
 		courses = frappe.get_all(
 			"Batch Course", filters={"parent": self.batch}, fields=["course"], order_by="course asc"
@@ -249,7 +249,7 @@ def send_confirmation_email(doc: Document | str) -> None:
 	queue_confirmation_email(doc)
 
 
-def queue_confirmation_email(doc: Document):
+def queue_confirmation_email(doc: Document) -> None:
 	if not doc.confirmation_email_sent:
 		outgoing_email_account = frappe.get_cached_value(
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
@@ -259,7 +259,7 @@ def queue_confirmation_email(doc: Document):
 			frappe.db.set_value(doc.doctype, doc.name, "confirmation_email_sent", 1)
 
 
-def send_mail(doc):
+def send_mail(doc: Document) -> None:
 	batch = frappe.db.get_value(
 		"LMS Batch",
 		doc.batch,
@@ -305,7 +305,7 @@ def send_mail(doc):
 	)
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: LMSBatchEnrollment, ptype: str = "read", user: str | None = None) -> bool:
 	"""Staff DocPerm rows narrowed to the batches the user instructs or evaluates;
 	an enrolled member reads their own row either way."""
 	user = user or frappe.session.user
@@ -320,7 +320,7 @@ def has_permission(doc, ptype="read", user=None):
 	return can_author_batch(doc.get("batch"), user=user)
 
 
-def get_permission_query_conditions(user=None):
+def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of :func:`has_permission`, as SQL."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:

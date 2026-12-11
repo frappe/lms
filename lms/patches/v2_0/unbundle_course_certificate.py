@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""A paid certificate was always an evaluated one, and the certificate switch now covers it.
 	A paid course includes its certificate, so one also marked as selling it keeps only the evaluation."""
 	frappe.db.set_value(

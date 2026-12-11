@@ -30,7 +30,7 @@ class LMSLessonEvidence(Document):
 	# end: auto-generated types
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	# One result per learner and lesson; the learner's streak and lessons look rows up by member.
 	frappe.db.add_unique("LMS Lesson Evidence", ["enrollment", "lesson"], constraint_name="enrollment_lesson")
 	frappe.db.add_index("LMS Lesson Evidence", ["member", "lesson"])

@@ -50,22 +50,22 @@ class CourseChapter(Document):
 		title: DF.Data
 	# end: auto-generated types
 
-	def on_update(self):
+	def on_update(self) -> None:
 		self.update_lesson_count()
 
-	def update_lesson_count(self):
+	def update_lesson_count(self) -> None:
 		update_lesson_count(self.course)
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		package.release(self.scorm, self.name)
 		self._remove_from_course_outline()
 		self._delete_lessons()
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		# Once for the chapter, not once per lesson it took.
 		enqueue_progress_recalculation(self.course)
 
-	def _remove_from_course_outline(self):
+	def _remove_from_course_outline(self) -> None:
 		frappe.db.delete("Chapter Reference", {"chapter": self.name})
 		remaining = frappe.get_all(
 			"Chapter Reference",
@@ -76,7 +76,7 @@ class CourseChapter(Document):
 		for idx, name in enumerate(remaining, start=1):
 			frappe.db.set_value("Chapter Reference", name, "idx", idx)
 
-	def _delete_lessons(self):
+	def _delete_lessons(self) -> None:
 		# The lesson references link each lesson, so they go before the lessons.
 		frappe.db.delete("Lesson Reference", {"parent": self.name, "parenttype": self.doctype})
 		for lesson in frappe.get_all("Course Lesson", {"chapter": self.name}, pluck="name"):

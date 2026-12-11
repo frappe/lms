@@ -4,10 +4,16 @@ import json
 import os
 import re
 import time
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 PAGE_TITLE = "{file} · p.{page}"
 SOURCE_DOCTYPE = "Flow Knowledge Source"
@@ -51,7 +57,7 @@ def add_sources(goal: str, file_urls: list[str]) -> None:
 	)
 
 
-def knowledge_base(goal: str):
+def knowledge_base(goal: str) -> Any:
 	"""The course's knowledge base, made the first time material is read into it. Run as the system."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
@@ -230,7 +236,7 @@ def name_once_read(goal: str) -> None:
 
 
 class Reader:
-	def __init__(self, goal: str, kb, file) -> None:
+	def __init__(self, goal: str, kb: Document, file: Document) -> None:
 		self.goal = goal
 		self.kb = kb
 		self.file = file
@@ -328,7 +334,7 @@ def read_shared_pages(goal: str, document: str, total: int) -> None:
 	read_pages_from(goal, document, knowledge_base(goal), total)
 
 
-def read_pages_from(goal: str, document: str, kb, total: int) -> None:
+def read_pages_from(goal: str, document: str, kb: Document, total: int) -> None:
 	"""Take pages off the shared list and save each, until it is empty. A page the provider keeps
 	refusing empties the list, so every reader stops, as a single reader did."""
 	queue, in_hand = _page_queue(goal, document), _pages_in_hand(goal, document)
@@ -399,7 +405,7 @@ def _pages_read(kb: str, document: str) -> int:
 	return frappe.db.count(SOURCE_DOCTYPE, {"knowledge_base": kb, "title": ("like", f"{prefix}%")})
 
 
-def index_part(kb, title: str, text: str | None = None, file_url: str | None = None) -> bool:
+def index_part(kb: Document, title: str, text: str | None = None, file_url: str | None = None) -> bool:
 	"""Index one part, waiting out the provider's per-minute limit. False stops the document."""
 	for attempt in range(RATE_LIMIT_WAITS + 1):
 		_drop_title(kb.name, title)
@@ -562,11 +568,11 @@ def _remember_source_file(goal: str, title: str, file_url: str) -> None:
 	frappe.db.set_value("LMS Course", goal, "source_files", json.dumps(files))
 
 
-def _document_name(file) -> str:
+def _document_name(file: Document) -> str:
 	return os.path.splitext(file.file_name)[0]
 
 
-def _document_for(goal: str, file) -> str:
+def _document_for(goal: str, file: Document) -> str:
 	"""The name a file is cited by. Read again, it keeps its name; another file never takes it,
 	not Policy.txt after Policy.pdf, nor a new upload of the same name, or the old text would
 	stay indexed under the new file."""
@@ -593,7 +599,7 @@ def has_material(course: str) -> bool:
 	)
 
 
-def documents(course) -> list[str]:
+def documents(course: "LMSCourse") -> list[str]:
 	"""The names citations can point at: uploaded files, web pages, then linked courses."""
 	return (
 		list(json.loads(course.source_files or "{}"))

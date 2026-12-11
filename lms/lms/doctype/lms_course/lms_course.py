@@ -151,15 +151,15 @@ class LMSCourse(Document):
 		video_link: DF.Data | None
 	# end: auto-generated types
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		# Frappe fills an unset currency with the system default; a free one starts in the primary.
 		if not (self.paid_course or self.paid_certificate):
 			self.currency = get_primary_currency()
 
-	def before_validate(self):
+	def before_validate(self) -> None:
 		set_instructors_by_username(self)
 
-	def validate(self):
+	def validate(self) -> None:
 		check_moderator_fields(self)
 		self.keep_server_owned_fields()
 		self.keep_ai_material()
@@ -186,13 +186,13 @@ class LMSCourse(Document):
 		if not Member().is_moderator:
 			self.featured = stored.featured if stored else 0
 
-	def validate_published(self):
+	def validate_published(self) -> None:
 		if not self.published:
 			return
 		if self.is_new() or self.has_value_changed("published") or not self.published_on:
 			self.published_on = today()
 
-	def warn_quizzes_without_questions(self):
+	def warn_quizzes_without_questions(self) -> None:
 		"""Learners pass these quizzes by default, so tell the instructor on publish."""
 		if not self.published or not (self.is_new() or self.has_value_changed("published")):
 			return
@@ -208,11 +208,11 @@ class LMSCourse(Document):
 			indicator="orange",
 		)
 
-	def validate_instructors(self):
+	def validate_instructors(self) -> None:
 		if self.is_new() and not self.instructors:
 			self.append("instructors", {"instructor": self.owner})
 
-	def validate_video_link(self):
+	def validate_video_link(self) -> None:
 		# Store video_link exactly as entered: a YouTube/Vimeo link or an uploaded
 		# file path. The frontend normalizes links for rendering (it handles full
 		# URLs and bare ids alike), so there's no need to strip URLs down to a bare
@@ -220,11 +220,11 @@ class LMSCourse(Document):
 		# some YouTube urls into ids that don't round-trip cleanly.
 		return
 
-	def validate_status(self):
+	def validate_status(self) -> None:
 		"""Follows `published`: nothing reviews a course, so authors never set it."""
 		self.status = "Approved" if self.published else "In Progress"
 
-	def validate_payments_app(self):
+	def validate_payments_app(self) -> None:
 		if self.paid_course:
 			installed_apps = frappe.get_installed_apps()
 			if "payments" not in installed_apps:
@@ -235,7 +235,7 @@ class LMSCourse(Document):
 					).format(documentation_link)
 				)
 
-	def validate_certification(self):
+	def validate_certification(self) -> None:
 		if (self.paid_certificate or self.evaluation) and not self.enable_certification:
 			frappe.throw(_("Turn on the certificate to sell it or to evaluate learners for it."))
 
@@ -248,14 +248,14 @@ class LMSCourse(Document):
 		if self.evaluation and not self.timezone:
 			frappe.throw(_("Timezone is required for evaluations."))
 
-	def validate_amount_and_currency(self):
+	def validate_amount_and_currency(self) -> None:
 		if self.paid_course and (cint(self.course_price) <= 0 or not self.currency):
 			frappe.throw(_("Amount and currency are required for paid courses."))
 
 		if self.paid_certificate and (cint(self.course_price) <= 0 or not self.currency):
 			frappe.throw(_("Amount and currency are required for paid certificates."))
 
-	def validate_card_gradient(self):
+	def validate_card_gradient(self) -> None:
 		if not self.image and not self.card_gradient:
 			colors = [
 				"Red",
@@ -273,12 +273,12 @@ class LMSCourse(Document):
 			]
 			self.card_gradient = random.choice(colors)
 
-	def validate_icon(self):
+	def validate_icon(self) -> None:
 		self.icon = (self.icon or "").strip()
 		if self.icon and (len(self.icon) > 64 or not ICON_NAME.fullmatch(self.icon)):
 			frappe.throw(_("{0} is not a Lucide icon name.").format(frappe.bold(self.icon)))
 
-	def on_update(self):
+	def on_update(self) -> None:
 		if not self.upcoming and self.has_value_changed("upcoming"):
 			self.send_email_to_interested_users()
 		if self.published and self.has_value_changed("published") and not self.notification_sent:
@@ -287,7 +287,7 @@ class LMSCourse(Document):
 					send_notification_for_published_course, course=self.name, enqueue_after_commit=True
 				)
 
-	def keep_ai_material(self):
+	def keep_ai_material(self) -> None:
 		"""Material reaches a course only through Learning's own code, which checks each file is
 		the author's and writes these fields directly. A save never changes them: a file named
 		here is one learners can download, so it cannot be someone else's private file."""
@@ -297,7 +297,7 @@ class LMSCourse(Document):
 			if self.get(field) != kept:
 				self.set(field, kept)
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		self._cancel_evaluation_meetings()
 		for doctype in COURSE_OWNED_DOCTYPES:
 			frappe.db.delete(doctype, {"course": self.name})
@@ -310,7 +310,7 @@ class LMSCourse(Document):
 		for package in frappe.get_all("LMS SCORM Package", {"course": self.name}, pluck="name"):
 			delete_scorm_package(package)
 
-	def _cancel_evaluation_meetings(self):
+	def _cancel_evaluation_meetings(self) -> None:
 		for name in frappe.get_all(
 			"LMS Certificate Request",
 			{"course": self.name, "status": "Upcoming", "event": ["is", "set"]},
@@ -318,7 +318,7 @@ class LMSCourse(Document):
 		):
 			frappe.get_doc("LMS Certificate Request", name).drop_calendar_event()
 
-	def _remove_from_programs(self):
+	def _remove_from_programs(self) -> None:
 		# Child rows fire no doc_events and the program is not saved, so recount here.
 		programs = frappe.get_all(
 			"LMS Program Course", {"course": self.name, "parenttype": "LMS Program"}, pluck="parent"
@@ -329,16 +329,7 @@ class LMSCourse(Document):
 			frappe.db.set_value("LMS Program", program, "course_count", count)
 			queue_program_recount(program)
 
-	def _delete_drafted_quizzes(self):
-		"""The checks Lumi drafted for a course AI built belong to it and go with it, as a rebuild
-		of its plan takes them; one somebody took stays, unlinked below, with their results. Read
-		while the lessons that place them are still there."""
-		from lms.lms.ai import course_plan
-
-		for quiz in course_plan.drafted_quizzes(self.name):
-			course_plan.delete_quiz(quiz)
-
-	def _unlink_authored_work(self):
+	def _unlink_authored_work(self) -> None:
 		"""Authored assessments, graded work and certificates outlive the course. A certificate
 		keeps the course title it stored; badges never link a course."""
 		frappe.db.set_value("LMS Certificate", {"course": self.name}, "course", None)
@@ -351,16 +342,16 @@ class LMSCourse(Document):
 		)
 		frappe.db.set_value("LMS Assignment", {"course": self.name}, "course", None)
 
-	def _delete_outline(self):
+	def _delete_outline(self) -> None:
 		for chapter in frappe.get_all("Course Chapter", {"course": self.name}, pluck="name"):
 			# nosemgrep: lms-unjustified-ignore-permissions - the course delete was authorised; its chapters go with it
 			frappe.delete_doc("Course Chapter", chapter, ignore_permissions=True)
 
-	def on_payment_authorized(self, payment_status):
+	def on_payment_authorized(self, payment_status: str) -> None:
 		if payment_status in ["Authorized", "Completed"]:
 			update_payment_record("LMS Course", self.name)
 
-	def send_email_to_interested_users(self):
+	def send_email_to_interested_users(self) -> None:
 		interested_users = frappe.get_all(
 			"LMS Course Interest", {"course": self.name, "email_sent": 0}, ["name", "user"]
 		)
@@ -395,7 +386,7 @@ class LMSCourse(Document):
 				return
 			frappe.db.set_value("LMS Course Interest", user.name, "email_sent", True)
 
-	def autoname(self):
+	def autoname(self) -> None:
 		if not self.name:
 			from lms.lms.ai.course_plan import renamed_away
 
@@ -403,7 +394,7 @@ class LMSCourse(Document):
 			# a tab open on it would otherwise save into a different course.
 			self.name = generate_slug(self.title, "LMS Course", reserved=renamed_away())
 
-	def __repr__(self):
+	def __repr__(self) -> str:
 		return f"<Course#{self.name}>"
 
 
@@ -430,7 +421,7 @@ def get_quizzes_without_questions(course: str) -> list[str]:
 	return [row.title for row in placed if not get_valid_question_count(row.name)]
 
 
-def update_course_statistics():
+def update_course_statistics() -> None:
 	"""Recount every course's card numbers. The hooks keep them current; this repairs drift."""
 	for course in frappe.get_all("LMS Course", pluck="name"):
 		enrollments = frappe.db.count("LMS Enrollment", {"course": course, "member_type": "Student"})

@@ -64,7 +64,7 @@ def _existing_names(placements: dict) -> dict[str, set]:
 	}
 
 
-def _placements(body, content, instructor_content) -> dict:
+def _placements(body: str | None, content: str | None, instructor_content: str | None) -> dict:
 	"""(type, name) -> instructor_only, with the student-visible placement winning.
 	setdefault, not assignment: the other way round hides a student's own quiz."""
 	placements = {}
@@ -127,10 +127,10 @@ class RenamableAssessment:
 	"""Rename hooks shared by the three assessment controllers. Mix in ahead of
 	`Document`; a controller defining its own rename hooks shadows these."""
 
-	def before_rename(self, old, new, merge=False):
+	def before_rename(self, old: str, new: str, merge: bool = False) -> None:
 		refuse_assessment_merge(merge)
 
-	def after_rename(self, old, new, merge=False):
+	def after_rename(self, old: str, new: str, merge: bool = False) -> None:
 		rename_assessment_in_lessons(self.doctype, old, new)
 
 
@@ -182,7 +182,7 @@ def _lessons_mentioning(text: str) -> list[str]:
 	return frappe.qb.from_(lesson).select(lesson.name).where(text_match).run(pluck=True)
 
 
-def _renamed_fields(lesson, doctype: str, old: str, new: str) -> dict:
+def _renamed_fields(lesson: str, doctype: str, old: str, new: str) -> dict:
 	updates = {}
 	for field in ("content", "instructor_content"):
 		renamed = _rename_in_editorjs(lesson[field], doctype, old, new)
@@ -216,7 +216,7 @@ def _rename_in_editorjs(content: str | None, doctype: str, old: str, new: str) -
 	return _dumps_like(content, data) if changed else content
 
 
-def _rename_in_block(block_type, data: dict, doctype: str, old: str, new: str) -> bool:
+def _rename_in_block(block_type: str | None, data: dict, doctype: str, old: str, new: str) -> bool:
 	key = ASSESSMENT_BLOCK_KEYS.get(block_type)
 	if key and get_assessment_map().get(block_type) == doctype and data.get(key) == old:
 		data[key] = new
@@ -231,7 +231,7 @@ def _rename_in_block(block_type, data: dict, doctype: str, old: str, new: str) -
 	return changed
 
 
-def _dumps_like(original: str, data) -> str:
+def _dumps_like(original: str, data: object) -> str:
 	parsed = json.loads(original)
 	for style in _JSON_STYLES:
 		if json.dumps(parsed, **style) == original:
@@ -242,7 +242,7 @@ def _dumps_like(original: str, data) -> str:
 def _rename_in_macros(body: str, macro: str, old: str, new: str) -> str:
 	"""Rewrite `{{ Quiz("old") }}`-style macros, keeping their quoting and spacing."""
 
-	def rename(match):
+	def rename(match: re.Match) -> str:
 		if find_macros(match.group(0)) != [(macro, old)]:
 			return match.group(0)
 		start, end = match.span(2)

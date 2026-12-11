@@ -67,7 +67,7 @@ def _batch_analytics(context: frappe._dict, window: tuple) -> frappe._dict:
 	courses = len(context.courses)
 	state = context.timeline["state"]
 
-	def finished(row):
+	def finished(row: frappe._dict) -> bool:
 		return bool(row.certificate) or bool(courses and cint(row.courses_completed) >= courses)
 
 	completed = sum(1 for row in found if finished(row))

@@ -116,7 +116,7 @@ def can_see_job(status: str, owner: str) -> bool:
 	return status == "Open" or owner == frappe.session.user or Member().is_moderator
 
 
-def asks_only_open(status) -> bool:
+def asks_only_open(status: list | str) -> bool:
 	"""Whether a status filter, in any spelling, can match nothing but Open posts.
 	Anything else could reach a closed post, so the caller is held to their own."""
 	values = status

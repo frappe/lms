@@ -2,6 +2,7 @@
 # See license.txt
 """The course dashboard's endpoints: stats, students, a student's progress, reviews, reminders and certificates."""
 
+import datetime
 from datetime import timedelta
 
 import frappe
@@ -164,7 +165,9 @@ def get_course_students(
 	}
 
 
-def _enrollment_summary(course: str, lessons: list[str], now, checkpoints: list) -> frappe._dict:
+def _enrollment_summary(
+	course: str, lessons: list[str], now: datetime.datetime, checkpoints: list
+) -> frappe._dict:
 	query, facts = _enrollment_facts(course, lessons)
 	enrolled_on = facts.enrollment.creation
 	window_start = add_days(now, -DELTA_WINDOW_DAYS)

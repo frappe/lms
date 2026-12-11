@@ -12,7 +12,7 @@ FIELDS = ("content", "instructor_content")
 MARKUP_PATTERNS = ("%<%", "%u003c%", "%u003C%")
 
 
-def execute():
+def execute() -> None:
 	escaped = []
 	last_name = ""
 	while lessons := get_lessons_with_markup(after=last_name):
@@ -23,7 +23,7 @@ def execute():
 		print(f"Lesson content that is not EditorJS JSON was HTML-escaped in: {', '.join(escaped)}")
 
 
-def get_lessons_with_markup(after: str):
+def get_lessons_with_markup(after: str) -> list[frappe._dict]:
 	"""Every tag needs a `<`, plain or JSON-escaped, so a lesson without one has nothing to clean."""
 	return frappe.get_all(
 		"Course Lesson",
@@ -35,7 +35,7 @@ def get_lessons_with_markup(after: str):
 	)
 
 
-def clean_lesson(lesson) -> bool:
+def clean_lesson(lesson: frappe._dict) -> bool:
 	"""Write each field that changes. Returns whether a field had to be escaped."""
 	changes = {}
 	escaped = False
@@ -49,7 +49,7 @@ def clean_lesson(lesson) -> bool:
 	return escaped
 
 
-def clean_field(raw) -> tuple[str | None, bool]:
+def clean_field(raw: str) -> tuple[str | None, bool]:
 	"""`(value to write, escaped)`, with None when the field is already clean.
 
 	Mirrors `sanitize_editorjs`, but parses once and compares the parsed content,
@@ -68,5 +68,5 @@ def clean_field(raw) -> tuple[str | None, bool]:
 	return dump_editorjs(cleaned), False
 
 
-def has_markup(raw) -> bool:
+def has_markup(raw: str) -> bool:
 	return bool(raw) and ("<" in raw or "\\u003c" in raw.lower())

@@ -54,7 +54,7 @@ def is_quiz_staff(quiz: str, student_view: bool = False) -> bool:
 	return not student_view and can_administer_assessment("LMS Quiz", quiz)
 
 
-def can_view_quiz_answers(quiz: str, show_answers=None, student_view: bool = False) -> bool:
+def can_view_quiz_answers(quiz: str, show_answers: int | None = None, student_view: bool = False) -> bool:
 	"""Whether the caller may receive explanations, the quiz's answer key: its staff, and
 	learners of a quiz that shows answers, one checked question at a time (check_answer)."""
 	return bool(show_answers) or is_quiz_staff(quiz, student_view)

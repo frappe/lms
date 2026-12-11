@@ -1,7 +1,7 @@
 """The exercises a teaching agent can show, as the arguments of show_moment."""
 
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -99,7 +99,7 @@ class SortMoment(_MomentBase):
 	items: list[SortItem] = Field(description="4 to 8 short items, each in exactly one bucket")
 
 	@model_validator(mode="after")
-	def _buckets_exist(self):
+	def _buckets_exist(self) -> Self:
 		for item in self.items:
 			if not 0 <= item.bucket < len(self.buckets):
 				raise ValueError(f"bucket {item.bucket} does not exist; buckets are numbered from 0")
@@ -125,7 +125,7 @@ class FillMoment(_MomentBase):
 	extra_pieces: list[str] = Field(default_factory=list, description="1 to 3 plausible wrong pieces")
 
 	@model_validator(mode="after")
-	def _one_answer_per_blank(self):
+	def _one_answer_per_blank(self) -> Self:
 		blanks = len(re.findall(r"_{3,}", self.text))
 		if not blanks or blanks != len(self.answers):
 			raise ValueError(f"text has {blanks} blanks written as ___ but {len(self.answers)} answers")

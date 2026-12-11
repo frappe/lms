@@ -114,7 +114,7 @@ COURSE_ACTIVITY_LIMIT = 20
 
 
 def _course_student_activity(
-	student: dict, lessons: list[dict], certificate, quiz_attempts: list[dict]
+	student: dict, lessons: list[dict], certificate: frappe._dict | None, quiz_attempts: list[dict]
 ) -> list[dict]:
 	"""The member's latest lessons, quiz attempts and assignments in the course, newest first, with
 	the certificate at the top and the enrollment at the end."""

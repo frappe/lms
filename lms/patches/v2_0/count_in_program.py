@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	programs = frappe.get_all("LMS Program", pluck="name")
 
 	for program in programs:

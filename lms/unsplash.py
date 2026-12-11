@@ -30,16 +30,16 @@ def get_photos(keyword: str | None = None) -> list[dict]:
 	return photos
 
 
-def get_by_keyword(keyword):
+def get_by_keyword(keyword: str) -> list[dict]:
 	data = make_unsplash_request(f"/search/photos?query={quote(keyword)}")
 	return (data or {}).get("results") or []
 
 
-def get_list():
+def get_list() -> list:
 	return make_unsplash_request("/photos") or []
 
 
-def make_unsplash_request(path):
+def make_unsplash_request(path: str) -> list | None:
 	"""Return None when the integration is unconfigured. Callers that hand the
 	result to the UI must coerce that to an empty result; an unconfigured site
 	is the default, not an error."""

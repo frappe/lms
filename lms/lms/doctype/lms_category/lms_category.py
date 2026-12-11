@@ -24,7 +24,7 @@ class LMSCategory(Document):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete_category(category: str):
+def delete_category(category: str) -> dict:
 	"""Unlink a category from every course and batch, then delete it.
 
 	LMS Course.category and LMS Batch.category are Link fields, so Frappe

@@ -8,7 +8,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import save_unless_enrolled
 from lms.lms.payments.records import get_payment_doc, get_payment_total
 
 
-def complete_enrollment(payment_name: str, doctype: str, docname: str):
+def complete_enrollment(payment_name: str, doctype: str, docname: str) -> None:
 	payment_doc = get_payment_doc(payment_name)
 
 	if not payment_doc:
@@ -46,7 +46,7 @@ def enroll_payer(payment_doc: dict, doctype: str, docname: str) -> None:
 		enroll_paid_member(docname, member, payment_doc.name)
 
 
-def update_coupon_redemption(payment_doc: dict):
+def update_coupon_redemption(payment_doc: dict) -> None:
 	"""Count one redemption against the coupon a completed payment used.
 
 	Reached once per payment: payment_already_recorded turns a replayed callback
@@ -77,7 +77,7 @@ def update_coupon_redemption(payment_doc: dict):
 	frappe.db.set_value("LMS Coupon", payment_doc.coupon, "redemption_count", redemption_count)
 
 
-def handle_usage_limit_overshoot(payment_doc: dict, redemption_count: int, usage_limit: int):
+def handle_usage_limit_overshoot(payment_doc: dict, redemption_count: int, usage_limit: int) -> None:
 	"""The usage limit is enforced before payment, so reaching it here means a
 	redemption slipped through the window between that check and this payment
 	completing. A fully discounted order has taken no money yet, so the limit is
@@ -96,7 +96,7 @@ def handle_usage_limit_overshoot(payment_doc: dict, redemption_count: int, usage
 	)
 
 
-def enroll_in_course(course: str, payment_name: str, member: str):
+def enroll_in_course(course: str, payment_name: str, member: str) -> None:
 	# A repeated payment callback is a no-op. The second of two concurrent callbacks
 	# waits on the course lock and misses the first's row in its snapshot, so the
 	# check below passes it; save_unless_enrolled then skips the duplicate.
@@ -120,7 +120,7 @@ def enroll_in_course(course: str, payment_name: str, member: str):
 		save_unless_enrolled(enrollment, ignore_permissions=True)
 
 
-def update_certificate_purchase(course: str, payment_name: str, member: str):
+def update_certificate_purchase(course: str, payment_name: str, member: str) -> None:
 	# The purchase is recorded on the enrollment, so a learner who bought
 	# certification without enrolling first would otherwise pay for nothing:
 	# set_value with filters updates no rows and reports no error.

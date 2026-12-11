@@ -76,7 +76,7 @@ def record_watch_time(lesson: str, member: str, video: dict) -> None:
 		frappe.db.set_value("LMS Video Watch Duration", row.name, values)
 
 
-def _seconds(value) -> float:
+def _seconds(value: int | str) -> float:
 	"""A finite, non-negative number of seconds."""
 	try:
 		seconds = float(value)
@@ -87,7 +87,7 @@ def _seconds(value) -> float:
 	return seconds
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	# Backs the (member, lesson, source) lookup in track_video_watch_duration.
 	# Runs on every doctype sync (fresh install + re-sync), so new sites get the
 	# index that the one-time patch only adds to existing sites. Idempotent.

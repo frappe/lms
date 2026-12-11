@@ -20,7 +20,7 @@ from lms.lms.roles import LMS_ROLES, STAFF_ROLES, Member
 
 
 @frappe.whitelist(methods=["POST"])
-def change_owner(doctype: str, name: str, owner: str):
+def change_owner(doctype: str, name: str, owner: str) -> str:
 	"""Hands a course or batch to another LMS Instructor."""
 	from lms.lms.access.authored import owns
 

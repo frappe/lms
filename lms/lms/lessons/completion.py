@@ -129,7 +129,7 @@ def is_scorm_lesson(lesson: str) -> bool:
 	return bool(chapter and frappe.db.get_value("Course Chapter", chapter, "is_scorm_package"))
 
 
-def complete_lessons_after_grading(member: str, assessment_type: str, assessment_name: str):
+def complete_lessons_after_grading(member: str, assessment_type: str, assessment_name: str) -> None:
 	"""Complete each lesson a new grade was the last thing holding back, since the learner
 	is not on the page to ask."""
 	# Progress is recorded for the session user unless a privileged role writes it.
@@ -173,7 +173,7 @@ def _can_complete_for(course: str, lesson: str, member: str) -> bool:
 	return not is_lesson_locked_for(course, lesson, member) and can_complete_lesson(lesson, member)
 
 
-def _record_graded_completion(course: str, lesson: str, member: str):
+def _record_graded_completion(course: str, lesson: str, member: str) -> None:
 	enrollment = frappe.db.get_value(
 		"LMS Enrollment", {"course": course, "member": member}, ["name", "current_lesson"], as_dict=True
 	)
@@ -253,7 +253,7 @@ def get_lesson_course(lesson: str) -> str | None:
 	return chapter and frappe.db.get_value("Course Chapter", chapter, "course")
 
 
-def get_next_lesson(course: str, lesson: str):
+def get_next_lesson(course: str, lesson: str) -> str | None:
 	lesson_reference = frappe.db.get_value(
 		"Lesson Reference", {"lesson": lesson}, ["idx", "parent"], as_dict=1
 	)

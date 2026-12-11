@@ -51,8 +51,10 @@ select = [
     "I",
     "UP",
     "B",
+    "ANN", # every function says the types it takes and returns
 ]
 ignore = [
+    "ANN401", # Any, for values that really can be anything
     "B017", # assertRaises(Exception) - should be more specific
     "B018", # useless expression, not assigned to anything
     "B023", # function doesn't bind loop variable - will have last iteration's value
@@ -68,6 +70,12 @@ ignore = [
     "F821", # undefined name
     "W191", # indentation contains tabs
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["ANN"]
+"**/test_*.py" = ["ANN"]
+".github/**" = ["ANN"]
+"scripts/**" = ["ANN"]
 
 [tool.ruff.format]
 quote-style = "double"

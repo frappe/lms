@@ -52,15 +52,15 @@ class LMSPayment(Document):
 		source: DF.Link | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_source()
 
-	def validate_source(self):
+	def validate_source(self) -> None:
 		if self.source or self.flags.ignore_mandatory or self.is_exempt_from_source():
 			return
 		frappe.throw(_("Source is required."), frappe.MandatoryError)
 
-	def is_exempt_from_source(self):
+	def is_exempt_from_source(self) -> bool:
 		# Staff recording a payment on a student's behalf may not know where the student came from.
 		# The flag lives only for that insert, so a later save inherits the exemption from a
 		# row that was stored without a source; one stored with a source cannot drop it.
@@ -116,11 +116,11 @@ def checkout(kind: Kind, name: str, address: dict, coupon: str | None = None) ->
 UNIQUE_PAYMENT_ID = "unique_payment_id"
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	add_unique_payment_id_constraint()
 
 
-def add_unique_payment_id_constraint():
+def add_unique_payment_id_constraint() -> None:
 	"""One gateway payment belongs to one LMS Payment. Two callbacks for the same
 	payment id can be resolved to different rows, which do not lock each other,
 	so the constraint is what stops both being credited.
@@ -222,7 +222,7 @@ def remind(payment: frappe._dict) -> None:
 	)
 
 
-def allowed_payment_types():
+def allowed_payment_types() -> list[str]:
 	send_batch_reminders = frappe.db.get_single_value("LMS Settings", "send_payment_reminders_for_batch")
 	send_course_reminders = frappe.db.get_single_value("LMS Settings", "send_payment_reminders_for_course")
 
@@ -236,7 +236,7 @@ def allowed_payment_types():
 	return allowed_types
 
 
-def has_paid_later(payment):
+def has_paid_later(payment: frappe._dict) -> str | None:
 	return frappe.db.exists(
 		"LMS Payment",
 		{
@@ -248,7 +248,7 @@ def has_paid_later(payment):
 	)
 
 
-def is_batch_sold_out(payment):
+def is_batch_sold_out(payment: frappe._dict) -> bool:
 	if payment.payment_for_document_type == "LMS Batch":
 		seat_count = cint(frappe.get_cached_value("LMS Batch", payment.payment_for_document, "seat_count"))
 		number_of_students = frappe.db.count(
@@ -261,14 +261,14 @@ def is_batch_sold_out(payment):
 	return False
 
 
-def billing_type(payment) -> str:
+def billing_type(payment: frappe._dict) -> str:
 	"""What the billing page calls this purchase: certificate, course or batch."""
 	if payment.payment_for_certificate:
 		return "certificate"
 	return payment.payment_for_document_type.split(" ")[-1].lower()
 
 
-def send_mail(payment):
+def send_mail(payment: frappe._dict) -> None:
 	subject = _("Complete Your Enrollment - Don't miss out!")
 	template = "payment_reminder"
 	custom_template = frappe.db.get_single_value("LMS Settings", "payment_reminder_template")

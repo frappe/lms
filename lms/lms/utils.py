@@ -1,6 +1,8 @@
 import functools
 import hashlib
 import re
+from collections.abc import Callable, Iterable
+from typing import Any
 
 import frappe
 import requests
@@ -19,25 +21,25 @@ RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 PRIVILEGED_ROLES = {"Moderator", "LMS Instructor", "LMS Evaluator", "System Manager"}
 
 
-def get_lms_path():
+def get_lms_path() -> str:
 	path = frappe.conf.get("lms_path") or "lms"
 	return path.strip("/")
 
 
-def get_lms_route(path=""):
+def get_lms_route(path: str = "") -> str:
 	base = f"/{get_lms_path()}"
 	if not path:
 		return base
 	return f"{base}/{path.lstrip('/')}"
 
 
-def extend_bootinfo(bootinfo: dict):
+def extend_bootinfo(bootinfo: dict) -> None:
 	warn_if_lms_path_differs_from_routes()
 	bootinfo["lms_path"] = get_lms_path()
 
 
 @site_cache
-def warn_if_lms_path_differs_from_routes():
+def warn_if_lms_path_differs_from_routes() -> None:
 	"""The route rules in lms/hooks.py read lms_path once, at import, so the value
 	is bench-wide and a per-site override is not routed. Warns once per site and process."""
 	site = frappe.local.site
@@ -89,7 +91,7 @@ def resolve_text_direction(lang: str) -> str:
 		frappe.local.lang = previous
 
 
-def slugify(title: str, used_slugs: list = None):
+def slugify(title: str, used_slugs: list = None) -> str:
 	"""Converts title to a slug.
 
 	If a list of used slugs is specified, it will make sure the generated slug
@@ -125,7 +127,7 @@ def slugify(title: str, used_slugs: list = None):
 SLUGS_SHARED_WITH = {"LMS Course": "LMS Batch", "LMS Batch": "LMS Course"}
 
 
-def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset()):
+def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset()) -> str:
 	slugs = set(reserved)
 	for source in (doctype, SLUGS_SHARED_WITH.get(doctype)):
 		if source:
@@ -133,7 +135,7 @@ def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset
 	return slugify(title, used_slugs=slugs)
 
 
-def get_membership(course: str, member: str = None):
+def get_membership(course: str, member: str = None) -> bool | frappe._dict:
 	if not member:
 		member = frappe.session.user
 	if hides_own_enrollment(course, member):
@@ -161,7 +163,7 @@ def get_membership(course: str, member: str = None):
 	return False
 
 
-def get_average_rating(course: str):
+def get_average_rating(course: str) -> float | None:
 	ratings = [review.rating for review in get_course_review_rows(course)]
 	if not len(ratings):
 		return None
@@ -175,13 +177,13 @@ def guest_access_allowed(user: str | None = None) -> bool:
 	return bool(frappe.get_cached_value("LMS Settings", None, "allow_guest_access"))
 
 
-def guest_access_required(empty):
+def guest_access_required(empty: type) -> Callable:
 	"""Serve guests only when the site allows guest access; otherwise return `empty()`, such as
 	list or int, so the caller gets an empty result of the usual type."""
 
-	def decorator(fn):
+	def decorator(fn: Callable) -> Callable:
 		@functools.wraps(fn)
-		def wrapper(*args, **kwargs):
+		def wrapper(*args: dict[str, Any] | int | str, **kwargs: Any) -> Any:
 			if not guest_access_allowed():
 				return empty()
 			return fn(*args, **kwargs)
@@ -191,15 +193,15 @@ def guest_access_required(empty):
 	return decorator
 
 
-def answers_as_student(doctype: str):
+def answers_as_student(doctype: str) -> Callable:
 	"""The endpoint's `student_view` ("enrolled" or "not-enrolled") answers an author of the
 	record named by its first argument as a plain student would be."""
 
-	def decorator(fn):
+	def decorator(fn: Callable) -> Callable:
 		first = fn.__code__.co_varnames[0]
 
 		@functools.wraps(fn)
-		def wrapper(*args, **kwargs):
+		def wrapper(*args: int | str, **kwargs: Any) -> Any:
 			from lms.lms.student_view import answer_as_student
 
 			name = args[0] if args else kwargs.get(first)
@@ -265,7 +267,7 @@ def get_billing_country(country: str | None = None) -> str | None:
 
 
 @request_cache
-def get_country_code():
+def get_country_code() -> str | None:
 	ip = getattr(frappe.local, "request_ip", None)
 	# Jobs, the console and tests have no visitor to locate.
 	if not ip:
@@ -308,11 +310,11 @@ def get_palette(full_name: str) -> list:
 	return palette[idx % 8]
 
 
-def persona_captured():
+def persona_captured() -> None:
 	frappe.db.set_single_value("LMS Settings", "persona_captured", 1)
 
 
-def delete_discussions(reference_doctype: str, reference_docname: str):
+def delete_discussions(reference_doctype: str, reference_docname: str) -> None:
 	topics = frappe.get_all(
 		"Discussion Topic",
 		{"reference_doctype": reference_doctype, "reference_docname": reference_docname},
@@ -349,7 +351,7 @@ def hides_own_enrollment(course: str, member: str | None = None) -> bool:
 	return (member or frappe.session.user) == frappe.session.user and hides_enrollment("LMS Course", course)
 
 
-def get_field_meta(doctype, fieldnames):
+def get_field_meta(doctype: str, fieldnames: Iterable[str]) -> dict[str, dict]:
 	"""Returns field metadata for 'fieldnames' from 'doctype'"""
 	meta = frappe.get_meta(doctype)
 	fieldnames_meta = {}

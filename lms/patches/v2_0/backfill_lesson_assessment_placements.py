@@ -4,6 +4,8 @@ The table is derived from lesson content, and until now it was only written on s
 every lesson that has not been re-saved since the table shipped has none.
 """
 
+from collections.abc import Iterator
+
 import frappe
 from frappe import _
 
@@ -19,7 +21,7 @@ MAX_REWRITES = 5_000
 PAGE_SIZE = 500
 
 
-def execute():
+def execute() -> None:
 	if not frappe.db.exists("DocType", "LMS Lesson Assessment"):
 		return
 
@@ -38,7 +40,7 @@ def execute():
 		_write_placements(name, rows)
 
 
-def backfill_all():
+def backfill_all() -> None:
 	"""The unbounded path, for an operator to enqueue when execute() refuses the
 	volume. No intermediate commit: the caller's transaction commits it, atomically."""
 	for name, rows in _lessons_needing_placements():
@@ -78,7 +80,7 @@ def _key(rows: list[dict]) -> list[tuple]:
 	return [(row["assessment_type"], row["assessment_name"], int(row["instructor_only"])) for row in rows]
 
 
-def _lessons_with_content():
+def _lessons_with_content() -> Iterator[frappe._dict]:
 	"""Lessons a page at a time. One with all three content fields empty embeds nothing."""
 	start = 0
 	while True:
@@ -100,7 +102,7 @@ def _lessons_with_content():
 		start += PAGE_SIZE
 
 
-def _write_placements(lesson: str, rows: list[dict]):
+def _write_placements(lesson: str, rows: list[dict]) -> None:
 	frappe.db.delete("LMS Lesson Assessment", {"parent": lesson, "parenttype": "Course Lesson"})
 	for idx, row in enumerate(rows, start=1):
 		# nosemgrep: lms-unjustified-ignore-permissions - a migration patch runs as Administrator with no user to authorise, and this row is derived from the lesson, not supplied by a caller

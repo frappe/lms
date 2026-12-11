@@ -9,7 +9,7 @@ from lms.lms.md import find_macros
 from lms.lms.utils import get_lms_route
 
 
-def get_chapters(course: str):
+def get_chapters(course: str) -> list[frappe._dict]:
 	"""Returns all chapters of this course."""
 	if not course:
 		return []
@@ -25,7 +25,7 @@ def get_chapters(course: str):
 	return chapters
 
 
-def get_lessons(course: str, chapter: dict = None, progress: bool = False):
+def get_lessons(course: str, chapter: dict = None, progress: bool = False) -> list[frappe._dict]:
 	"""Returns lessons of a single chapter (when given) or all lessons of the course."""
 	if chapter:
 		return get_lesson_details(chapter, progress=progress)
@@ -36,7 +36,7 @@ def get_lessons(course: str, chapter: dict = None, progress: bool = False):
 	return lessons
 
 
-def get_lesson_details(chapter: dict, progress: bool = False):
+def get_lesson_details(chapter: dict, progress: bool = False) -> list[frappe._dict]:
 	lessons = []
 	lesson_list = frappe.get_all(
 		"Lesson Reference", {"parent": chapter.name}, ["lesson", "idx"], order_by="idx"
@@ -81,7 +81,7 @@ AI_LESSON_ICONS = {
 }
 
 
-def get_lesson_icon(body: str, content: str):
+def get_lesson_icon(body: str, content: str) -> str:
 	from lms.lms.embeds import get_embed_config, is_tracked_video_block
 
 	if content:
@@ -137,7 +137,7 @@ def get_lesson_index(lesson_name: str) -> str:
 	return f"{chapter.idx}-{lesson.idx}"
 
 
-def get_lesson_url(course: str, lesson_number: str):
+def get_lesson_url(course: str, lesson_number: str) -> str | None:
 	if not lesson_number:
 		return
 	return get_lms_route(f"courses/{course}/learn/{lesson_number}")

@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 
 
-def youtube_video_renderer(video_id):
+def youtube_video_renderer(video_id: str) -> str:
 	return f"""
     <iframe width="100%" height="400"
         src="https://www.youtube.com/embed/{video_id}"
@@ -19,7 +19,7 @@ def youtube_video_renderer(video_id):
     """
 
 
-def _pdf_embed(src, width="100%", height="700px"):
+def _pdf_embed(src: str, width: str = "100%", height: str = "700px") -> str:
 	"""Server-rendered PDF embed that stays usable on iOS.
 
 	iOS Safari (every iOS browser is WebKit) won't scroll a PDF inside an
@@ -42,7 +42,7 @@ def _pdf_embed(src, width="100%", height="700px"):
 	"""
 
 
-def embed_renderer(details):
+def embed_renderer(details: str) -> str:
 	type = details.split("|||")[0]
 	src = details.split("|||")[1]
 
@@ -61,19 +61,19 @@ def embed_renderer(details):
 	"""
 
 
-def video_renderer(src):
+def video_renderer(src: str) -> str:
 	return f"<video controls width='100%' controls controlsList='nodownload'><source src={quote(src)} type='video/mp4'></video>"
 
 
-def audio_renderer(src):
+def audio_renderer(src: str) -> str:
 	return f"<audio width='100%' controls controlsList='nodownload'><source src={quote(src)} type='audio/mp3'></audio>"
 
 
-def pdf_renderer(src):
+def pdf_renderer(src: str) -> str:
 	return _pdf_embed(src)
 
 
-def show_custom_signup():
+def show_custom_signup() -> str:
 	settings = frappe.get_single("LMS Settings")
 	if settings.custom_signup_content or settings.user_category:
 		return "lms/templates/signup-form.html"

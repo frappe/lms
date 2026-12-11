@@ -3,7 +3,7 @@ from frappe import _
 from frappe.model.rename_doc import rename_doc
 
 
-def execute():
+def execute() -> None:
 	"""Course Evaluator becomes Evaluator Schedule, after its child table Evaluator Schedule
 	becomes Evaluator Slot. Every conflict stops the migration before anything is renamed."""
 	if not frappe.db.exists("DocType", "Course Evaluator"):
@@ -34,7 +34,7 @@ def is_slot_renamed() -> bool:
 	)
 
 
-def check_conflicts(slot_renamed: bool):
+def check_conflicts(slot_renamed: bool) -> None:
 	if not slot_renamed and frappe.db.exists("DocType", "Evaluator Slot"):
 		frappe.throw(
 			_("A DocType named Evaluator Slot already exists. Rename or delete it, then migrate again.")

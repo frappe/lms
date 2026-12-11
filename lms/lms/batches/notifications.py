@@ -10,7 +10,7 @@ from lms.lms.users.public import get_instructors
 from lms.lms.utils import get_lms_route
 
 
-def send_notification_for_published_batch(batch):
+def send_notification_for_published_batch(batch: str) -> None:
 	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_batches")
 	if not send_notification:
 		return
@@ -26,7 +26,7 @@ def send_notification_for_published_batch(batch):
 		send_system_notification_for_published_batch(batch)
 
 
-def send_email_notification_for_published_batch(batch):
+def send_email_notification_for_published_batch(batch: str) -> None:
 	brand_name = frappe.db.get_single_value("Website Settings", "app_name")
 	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
 	subject = _("A new course has been published on {0}").format(brand_name)
@@ -60,7 +60,7 @@ def send_email_notification_for_published_batch(batch):
 	frappe.db.set_value("LMS Batch", batch.name, "notification_sent", 1)
 
 
-def send_system_notification_for_published_batch(batch):
+def send_system_notification_for_published_batch(batch: str) -> None:
 	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
 	instructors = frappe.get_all(
 		"Course Instructor", {"parent": batch.name, "parenttype": "LMS Batch"}, pluck="instructor"
@@ -118,7 +118,7 @@ def send_batch_start_reminder() -> None:
 			frappe.log_error(title=f"Could not remind the learners of batch {batch.name}")
 
 
-def send_mail(batch, student):
+def send_mail(batch: str, student: frappe._dict) -> None:
 	if batch.show_live_class:
 		subject = _("Your batch {0} is starting tomorrow").format(batch.title)
 		template = "batch_start_reminder"

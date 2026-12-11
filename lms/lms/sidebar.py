@@ -1,10 +1,17 @@
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, validate_url
 
 from lms.lms.roles import MODERATOR_ROLES
 from lms.lms.utils import guest_access_required
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_settings.lms_settings import LMSSettings
+
 
 # Home is the SPA's landing route; switching it off leaves a signed-in user with
 # no way back. The form disables that switch and validate() is the boundary.
@@ -129,7 +136,7 @@ def seed_sidebar_items() -> None:
 	settings.save()
 
 
-def validate_sidebar_items(settings) -> None:
+def validate_sidebar_items(settings: "LMSSettings") -> None:
 	if settings.has_value_changed("sidebar_items"):
 		renumber_sidebar_items(settings)
 	fill_in_missing_ids(settings)
@@ -137,7 +144,7 @@ def validate_sidebar_items(settings) -> None:
 	validate_sidebar_item_targets(settings)
 
 
-def renumber_sidebar_items(settings) -> None:
+def renumber_sidebar_items(settings: "LMSSettings") -> None:
 	"""Reordering assigns a new position in the python list, not a new idx on
 	the row; without this, db_update() below writes each row back at the idx
 	it already had and the reorder is silently lost on reload."""
@@ -145,7 +152,7 @@ def renumber_sidebar_items(settings) -> None:
 		row.idx = position
 
 
-def fill_in_missing_ids(settings) -> None:
+def fill_in_missing_ids(settings: "LMSSettings") -> None:
 	"""A row added from the desk carries no id. Give it one from what it points
 	at, so every row is addressable and the uniqueness check below has something
 	to compare."""
@@ -157,7 +164,7 @@ def fill_in_missing_ids(settings) -> None:
 		taken.add(row.name1)
 
 
-def do_not_allow_to_delete_standard_sidebar_items(settings) -> None:
+def do_not_allow_to_delete_standard_sidebar_items(settings: "LMSSettings") -> None:
 	"""CRM's algorithm, from fcrm_settings.do_not_allow_to_delete_if_standard:
 	diff the name1s of standard rows across the save and refuse if any went.
 	Reorder, hide and edit do not trip it; deletion does."""
@@ -179,7 +186,7 @@ def do_not_allow_to_delete_standard_sidebar_items(settings) -> None:
 		)
 
 
-def validate_sidebar_item_targets(settings) -> None:
+def validate_sidebar_item_targets(settings: "LMSSettings") -> None:
 	known = standard_names()
 	seen = set()
 
@@ -223,7 +230,7 @@ def validate_sidebar_item_targets(settings) -> None:
 			validate_sidebar_url(row)
 
 
-def validate_sidebar_route(row) -> None:
+def validate_sidebar_route(row: Document | frappe._dict) -> None:
 	if not row.route:
 		frappe.throw(
 			_("Sidebar row {0}: enter the path this link opens, for example /handbook.").format(row.idx)
@@ -238,14 +245,14 @@ def validate_sidebar_route(row) -> None:
 		)
 
 
-def validate_sidebar_url(row) -> None:
+def validate_sidebar_url(row: Document | frappe._dict) -> None:
 	if not row.url:
 		frappe.throw(_("Sidebar row {0}: enter the address this link opens.").format(row.idx))
 	if not validate_url(row.url, valid_schemes=["http", "https"]):
 		frappe.throw(_("Sidebar row {0}: the address must begin with http:// or https://.").format(row.idx))
 
 
-def get_sidebar_rows(settings) -> list[dict]:
+def get_sidebar_rows(settings: Document) -> list[dict]:
 	"""Every row, in idx order, with its target already resolved.
 
 	A Built-in row carries no label or icon: getSidebarItems() owns those, and
@@ -276,7 +283,7 @@ def get_sidebar_rows(settings) -> list[dict]:
 	return rows
 
 
-def sidebar_row_target(row) -> str | None:
+def sidebar_row_target(row: frappe._dict) -> str | None:
 	if row.item_type in ("Web Page", "Route"):
 		return row.route
 	if row.item_type == "External":

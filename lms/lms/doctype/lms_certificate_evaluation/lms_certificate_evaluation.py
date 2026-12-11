@@ -35,19 +35,19 @@ class LMSCertificateEvaluation(Document):
 		summary: DF.SmallText | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		self.validate_not_own()
 		self.validate_rating()
 
-	def validate_not_own(self):
+	def validate_not_own(self) -> None:
 		if self.status in ("Pass", "Fail") and self.member == frappe.session.user:
 			frappe.throw(_("You cannot grade your own evaluation."), frappe.PermissionError)
 
-	def validate_rating(self):
+	def validate_rating(self) -> None:
 		if self.status not in ["Pending", "In Progress"] and self.rating == 0:
 			frappe.throw(_("Rating cannot be 0"))
 
-	def on_update(self):
+	def on_update(self) -> None:
 		"""A graded evaluation completes its booking."""
 		if self.status not in ("Pass", "Fail"):
 			return
@@ -62,17 +62,17 @@ class LMSCertificateEvaluation(Document):
 		frappe.db.set_value("LMS Certificate Request", booking, "status", "Completed")
 
 
-def has_website_permission(doc, ptype, user, verbose=False):
+def has_website_permission(doc: Document, ptype: str, user: str, verbose: bool = False) -> bool:
 	user = user or frappe.session.user
 	return Member(user).is_moderator or doc.member == user
 
 
-def is_evaluation_admin(user=None):
+def is_evaluation_admin(user: str | None = None) -> bool:
 	user = user or frappe.session.user
 	return Member(user).is_moderator
 
 
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: LMSCertificateEvaluation, ptype: str = "read", user: str | None = None) -> bool:
 	"""The LMS Evaluator DocPerm grants CRUD on the whole doctype, so without
 	this every evaluator could grade, retitle or delete any other evaluator's
 	evaluations over the generic REST path. Returning False is what denies them.
@@ -118,7 +118,7 @@ def has_permission(doc, ptype="read", user=None):
 	return False
 
 
-def is_assigned_evaluator(evaluation, user):
+def is_assigned_evaluator(evaluation: LMSCertificateEvaluation | frappe._dict, user: str) -> bool:
 	return evaluation.evaluator == user and can_evaluate(
 		user, evaluation.member, evaluation.course, evaluation.batch_name
 	)
@@ -145,7 +145,7 @@ def can_evaluate(user: str, member: str, course: str, batch_name: str | None = N
 	)
 
 
-def get_permission_query_conditions(user=None):
+def get_permission_query_conditions(user: str | None = None) -> str:
 	"""List-read counterpart of has_permission above: a hook is consulted on
 	single-document reads but not on list queries, and this is the reverse, so
 	registering one without the other leaves half the doctype open."""
@@ -206,6 +206,6 @@ def grade_evaluation(request: str, status: str, rating: float = 0, summary: str 
 	return doc.name
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	# Backs the locking (member, course, batch_name) read in grade_evaluation.
 	frappe.db.add_index("LMS Certificate Evaluation", ["member", "course", "batch_name"])

@@ -51,11 +51,11 @@ class LMSQuizSubmission(Document):
 	def member_image(self) -> str | None:
 		return frappe.db.get_value("User", self.member, "user_image")
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		set_submission_scope(self)
 		self.lock_member_attempts()
 
-	def validate(self):
+	def validate(self) -> None:
 		# Graded submissions must stay saveable after the quiz's questions change.
 		if self.is_new():
 			self.validate_result_questions()
@@ -63,21 +63,21 @@ class LMSQuizSubmission(Document):
 		self.validate_marks()
 		self.set_percentage()
 
-	def sanitize_result_html(self):
+	def sanitize_result_html(self) -> None:
 		"""A child doctype fires no doc_events, so the parent cleans its rows. Both fields
 		render outside the SPA (reports, exports, the jinja portal)."""
 		for row in self.result:
 			row.answer = sanitize_rich_text(row.answer)
 			row.question = sanitize_rich_text(row.question)
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_if_max_attempts_exceeded()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		self.notify_member()
 		self.complete_lessons_on_pass()
 
-	def complete_lessons_on_pass(self):
+	def complete_lessons_on_pass(self) -> None:
 		"""A grade that lifts a saved attempt to passing. The learner's own submit records
 		its progress itself, through save_progress_after_quiz."""
 		if not self.get_doc_before_save() or not self.has_value_changed("percentage"):
@@ -103,13 +103,13 @@ class LMSQuizSubmission(Document):
 		# nosemgrep: lms-unjustified-ignore-permissions - grade_quiz_submission checked the reviewer; staff hold no write DocPerm here
 		self.save(ignore_permissions=True)
 
-	def lock_member_attempts(self):
+	def lock_member_attempts(self) -> None:
 		"""One member's attempts queue on their User row, so the count after an insert
 		sees every attempt that got in before it."""
 		if frappe.db.get_value("LMS Quiz", self.quiz, "max_attempts"):
 			frappe.db.get_value("User", self.member, "name", for_update=True)
 
-	def validate_if_max_attempts_exceeded(self):
+	def validate_if_max_attempts_exceeded(self) -> None:
 		max_attempts = frappe.db.get_value("LMS Quiz", self.quiz, "max_attempts")
 		if not max_attempts:
 			return
@@ -136,7 +136,7 @@ class LMSQuizSubmission(Document):
 				MaximumAttemptsExceededError,
 			)
 
-	def validate_result_questions(self):
+	def validate_result_questions(self) -> None:
 		quiz_questions = set(
 			frappe.get_all(
 				"LMS Quiz Question",
@@ -164,7 +164,7 @@ class LMSQuizSubmission(Document):
 		if picked and not answered <= set(picked):
 			frappe.throw(_("Answer the questions this attempt showed you."))
 
-	def validate_marks(self):
+	def validate_marks(self) -> None:
 		self.score = 0
 		for row in self.result:
 			if cint(row.marks) > cint(row.marks_out_of):
@@ -177,12 +177,12 @@ class LMSQuizSubmission(Document):
 				self.score += cint(row.marks)
 		self.score = max(0, self.score)
 
-	def set_percentage(self):
+	def set_percentage(self) -> None:
 		if self.score_out_of:
 			# Floored at zero, or negative marking throws the whole submission away.
 			self.percentage = max(0, (self.score / self.score_out_of) * 100)
 
-	def notify_member(self):
+	def notify_member(self) -> None:
 		if self.score != 0 and self.has_value_changed("score"):
 			notification = frappe._dict(
 				{

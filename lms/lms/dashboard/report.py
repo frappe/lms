@@ -1,10 +1,13 @@
 """What the course and batch analytics reports share."""
 
+import datetime
 import re
+from typing import Any
 
 import frappe
 from frappe import _
 from frappe.utils import add_days, format_date, get_datetime, getdate, nowdate
+from pypika.queries import QueryBuilder, Table
 
 from lms.lms.dashboard.common import _percent
 
@@ -14,7 +17,9 @@ ANALYTICS_FILE_FORMATS = ("xlsx", "pdf")
 ANALYTICS_PREVIEW_FORMATS = (*ANALYTICS_FILE_FORMATS, "png")
 
 
-def _analytics_report(*, window: tuple, enrolled: int, kpis, funnel, **fields) -> frappe._dict:
+def _analytics_report(
+	*, window: tuple, enrolled: int, kpis: tuple, funnel: tuple[tuple[str, int], ...], **fields: Any
+) -> frappe._dict:
 	if window[0] or window[1]:
 		note = _(
 			"Covers the {0} students who enrolled in this time frame. Their progress, activity and certificates are as of today."
@@ -33,7 +38,7 @@ def _analytics_report(*, window: tuple, enrolled: int, kpis, funnel, **fields) -
 	)
 
 
-def _validate_file_format(file_format, allowed: tuple = ANALYTICS_FILE_FORMATS) -> str:
+def _validate_file_format(file_format: str, allowed: tuple = ANALYTICS_FILE_FORMATS) -> str:
 	if file_format not in allowed:
 		frappe.throw(
 			_("File format must be one of {0}, got {1}.").format(", ".join(allowed), repr(file_format)),
@@ -42,7 +47,7 @@ def _validate_file_format(file_format, allowed: tuple = ANALYTICS_FILE_FORMATS) 
 	return file_format
 
 
-def _validate_time_frame(from_date, to_date) -> tuple:
+def _validate_time_frame(from_date: str | None, to_date: str | None) -> tuple:
 	"""The window as `(first day, last day)`, either end open; both days count in full."""
 	window = (_parse_report_date(_("From date"), from_date), _parse_report_date(_("To date"), to_date))
 	if window[0] and window[1] and window[0] > window[1]:
@@ -55,7 +60,7 @@ def _validate_time_frame(from_date, to_date) -> tuple:
 	return window
 
 
-def _parse_report_date(label: str, value):
+def _parse_report_date(label: str, value: object) -> datetime.date | None:
 	if value is None or value == "":
 		return None
 	if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
@@ -69,7 +74,7 @@ def _parse_report_date(label: str, value):
 		frappe.throw(_("{0} {1} is not a calendar date.").format(label, value), title=_("Invalid time frame"))
 
 
-def _enrolled_within(query, Enrollment, window: tuple):
+def _enrolled_within(query: QueryBuilder, Enrollment: Table, window: tuple) -> QueryBuilder:
 	start, end = window
 	if start:
 		query = query.where(Enrollment.creation >= get_datetime(start))
@@ -89,5 +94,5 @@ def _time_frame_label(window: tuple) -> str:
 	return _("All time")
 
 
-def _report_date(value) -> str:
+def _report_date(value: datetime.datetime | None) -> str:
 	return format_date(getdate(value)) if value else ""

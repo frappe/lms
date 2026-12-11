@@ -27,7 +27,7 @@ class LMSLessonNote(Document):
 		note: DF.TextEditor | None
 	# end: auto-generated types
 
-	def validate(self):
+	def validate(self) -> None:
 		"""Frappe sets `owner` once, from the session. `member` names the same learner."""
 		self.member = self.owner
 
