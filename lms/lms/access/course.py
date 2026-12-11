@@ -168,8 +168,16 @@ def course_read_condition(user: str | None = None) -> Criterion | None:
 	)
 
 
+class EscapedValues:
+	"""Inlines each value through frappe.db.escape: pypika's own quoting leaves a backslash live."""
+
+	def get_sql(self, param_value: str, **kwargs: object) -> str:
+		return frappe.db.escape(param_value)
+
+
 def render_condition(condition: Term) -> str:
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	quote_char = "`" if frappe.db.db_type == "mariadb" else '"'
+	return condition.get_sql(with_namespace=True, quote_char=quote_char, param_wrapper=EscapedValues())
 
 
 def course_record_has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
@@ -290,6 +298,16 @@ def courses_authored_by_each(users: Iterable[str], courses: Iterable[str]) -> di
 			authored.setdefault(row.owner, set()).add(row.name)
 
 	return authored
+
+
+def refuse_foreign_outline_rows(course: str, doctype: str, names: Iterable[str]) -> None:
+	"""A course's outline lists only its own chapters or lessons: its authors edit, export
+	and teach from everything it lists."""
+	foreign = frappe.get_all(doctype, {"name": ("in", list(names)), "course": ("!=", course)}, pluck="name")
+	if foreign:
+		frappe.throw(
+			_("{0} {1} belongs to another course.").format(_(doctype), foreign[0]), frappe.PermissionError
+		)
 
 
 def validate_filed_for_self(doc: Document, fieldname: str) -> None:
