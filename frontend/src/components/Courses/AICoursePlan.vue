@@ -476,6 +476,7 @@ const saveHeading = async (field: HeadingField) => {
 			course: ai.value!.name,
 			values: { [field]: value },
 		})
+		if (followRename()) return
 		fillHeading()
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
@@ -485,10 +486,26 @@ const saveHeading = async (field: HeadingField) => {
 	}
 }
 
+// A course made without a title takes a name from its title once it has one, from the plan or
+// from the author. The page holds its course by name, so it opens afresh at the new address.
+const followRename = () => {
+	const name = ai.value?.name
+	const old = props.course.data?.name
+	if (!name || !old || name === old) return false
+	const { pathname, search, hash } = window.location
+	const path = pathname.replace(
+		`/courses/${encodeURIComponent(old)}`,
+		`/courses/${encodeURIComponent(name)}`
+	)
+	window.location.replace(path + search + hash)
+	return true
+}
+
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {
 		course: props.course.data?.name,
 	})
+	if (followRename()) return
 	fillHeading()
 	if (!goal.value) goal.value = ai.value?.ai_goal || ''
 }

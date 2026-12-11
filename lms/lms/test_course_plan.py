@@ -103,7 +103,7 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(made, [f"Course {self.course}", first])
 
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 
 		course = frappe.get_doc("LMS Course", self.course)
 		self.assertEqual(course.title, "Fire exits")
@@ -130,26 +130,26 @@ class TestCoursePlan(BaseTestUtils):
 
 	def test_the_about_text_says_more_than_the_outcome(self):
 		about = "Fire alarms go off when you least expect them. This course walks you through it."
-		course_plan.apply_plan(self.course, {**_plan(), "about": about})
+		self.course = course_plan.apply_plan(self.course, {**_plan(), "about": about})
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "description"), f"<p>{about}</p>")
 
 	def test_a_plan_without_about_text_shows_its_outcome(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		self.assertEqual(
 			frappe.db.get_value("LMS Course", self.course, "description"),
 			"<p>Leave the building safely when the alarm sounds.</p>",
 		)
 
 	def test_rebuilding_replaces_the_draft(self):
-		course_plan.apply_plan(self.course, _plan())
-		course_plan.apply_plan(self.course, _plan("Fire exits again"))
+		self.course = course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan("Fire exits again"))
 
 		self.assertEqual(len(self._lessons()), 3)
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
 
 	def test_a_started_course_is_not_rebuilt(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner@example.com", "Plan", "Learner", roles=["LMS Student"])
 		frappe.get_doc(
@@ -167,7 +167,7 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(len(self._lessons()), 3)
 
 	def test_a_started_course_refuses_a_rebuild_before_the_drafter_works(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner2@example.com", "Plan", "Learner", roles=["LMS Student"])
 		frappe.get_doc(
@@ -200,7 +200,7 @@ class TestCoursePlan(BaseTestUtils):
 	def test_a_rebuild_that_fails_leaves_the_earlier_plan_ready(self):
 		from unittest.mock import patch
 
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		frappe.db.set_value("LMS Course", self.course, {"ai_status": "Drafting", "drafting_session": "s1"})
 		real = frappe.db.get_value
 

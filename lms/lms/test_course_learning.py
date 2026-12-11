@@ -35,7 +35,7 @@ class TestCourseLearning(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.course = course_plan.create(goal="Leave the building safely")
-		course_plan.apply_plan(self.course, _plan_with_scenario())
+		self.course = course_plan.apply_plan(self.course, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", self.course, {"published": 1, "passing_score": 80})
 		self.lessons = {row["kind"]: row["name"] for row in plan_lessons(self.course)}
 		self.learner = self._create_user(
@@ -144,7 +144,7 @@ class TestCourseLearning(BaseTestUtils):
 		# Another course of theirs: its brief has it, and using it there keeps it a week more.
 		frappe.set_user("Administrator")
 		other = course_plan.create(goal="Handle a data request")
-		course_plan.apply_plan(other, _plan_with_scenario())
+		other = course_plan.apply_plan(other, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", other, "published", 1)
 		second = self._create_enrollment(self.learner.name, other).name
 		self._as_learner()

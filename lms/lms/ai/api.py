@@ -402,7 +402,9 @@ AI_COURSE_FIELDS = (
 
 @frappe.whitelist()
 def get_ai_course(course: str) -> dict:
-	"""What the course page's Plan and Settings tabs show for a course built with AI."""
+	"""What the course page's Plan and Settings tabs show for a course built with AI. A course that
+	was renamed after its title answers to its old name for a while; `name` is the new one."""
+	course = course_plan.current_name(course)
 	_require_builder(course)
 	doc = frappe.get_doc("LMS Course", course)
 	state = course_plan.drafting_state(course)
@@ -442,7 +444,7 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 		if field in values:
 			doc.set(field, values[field])
 	doc.save()
-	return get_ai_course(course)
+	return get_ai_course(course_plan.name_after_title(doc.name))
 
 
 @frappe.whitelist(methods=["POST"])
