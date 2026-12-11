@@ -161,7 +161,7 @@ class TestRenameEvaluatorSchedulePatch(IntegrationTestCase):
 
 		with (
 			patch.object(frappe.db, "exists", side_effect=exists),
-			patch.object(frappe.db, "sql_list", return_value=[]),
+			patch.object(rename_patch, "name_by_evaluator"),
 			patch.object(rename_patch, "rename_doc", side_effect=rename_doc),
 			patch.dict(frappe.flags, {"ignore_route_conflict_validation": "set by the caller"}),
 		):
