@@ -71,6 +71,7 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 
 	def test_meta_tags_move_with_the_course(self):
 		old = self._untitled()
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.get_doc(
 			{
 				"doctype": "Website Route Meta",
