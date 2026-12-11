@@ -60,12 +60,15 @@
 				@clear="clearFilters"
 			>
 				<template #filters>
-					<Dropdown :options="sortMenu">
+					<Dropdown v-slot="{ open }" :options="sortMenu">
 						<Button variant="subtle" data-testid="sort-button">
 							<template #prefix>
 								<span class="lucide-arrow-down-up size-4" />
 							</template>
 							{{ sortLabel }}
+							<template #suffix>
+								<MenuChevron :open="open" />
+							</template>
 						</Button>
 					</Dropdown>
 					<FilterSelect
@@ -172,6 +175,7 @@ import {
 	usePageMeta,
 } from 'frappe-ui'
 import FilterSelect from '@/components/Controls/FilterSelect.vue'
+import MenuChevron from '@/components/Controls/MenuChevron.vue'
 import ListToolbar from '@/components/Controls/ListToolbar.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'

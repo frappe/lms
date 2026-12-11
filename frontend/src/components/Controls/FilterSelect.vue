@@ -13,17 +13,14 @@
 			<span class="lucide-check size-3.5 text-ink-gray-6" aria-hidden="true" />
 		</template>
 	</Button>
-	<Dropdown v-else :options="menuOptions">
+	<Dropdown v-else v-slot="{ open }" :options="menuOptions">
 		<Button :variant="isActive ? 'outline' : 'subtle'">
 			<template #prefix>
 				<span :class="[icon, 'size-4']" aria-hidden="true" />
 			</template>
 			{{ isActive ? selected?.label : label }}
-			<template v-if="isActive" #suffix>
-				<span
-					class="lucide-check size-3.5 text-ink-gray-6"
-					aria-hidden="true"
-				/>
+			<template #suffix>
+				<MenuChevron :open="open" />
 			</template>
 		</Button>
 	</Dropdown>
@@ -31,6 +28,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Button, Dropdown } from 'frappe-ui'
+import MenuChevron from '@/components/Controls/MenuChevron.vue'
 
 type FilterValue = string | number | boolean | null
 
