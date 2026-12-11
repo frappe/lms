@@ -310,3 +310,8 @@ class TestChartDataAccess(BaseTestUtils):
 			with self.subTest(from_date=from_date, to_date=to_date):
 				with self.assertRaises(frappe.ValidationError):
 					get_chart_data(chart_name="New Signups", from_date=from_date, to_date=to_date)
+
+	def test_the_last_day_counts(self):
+		self._create_user(f"chart-new-{frappe.generate_hash(length=8)}@example.com", "New", "Signup", [])
+		rows = get_chart_data(chart_name="New Signups", from_date=nowdate(), to_date=nowdate())
+		self.assertGreater(rows[-1]["count"], 0)

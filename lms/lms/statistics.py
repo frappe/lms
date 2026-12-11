@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.dashboard_chart.dashboard_chart import get_result
 from frappe.rate_limiter import rate_limit
-from frappe.utils import add_months, date_diff, get_datetime, getdate
+from frappe.utils import add_days, add_months, date_diff, get_datetime, getdate
 from frappe.utils.dateutils import get_period_ending
 
 from lms.lms.utils import guest_access_required
@@ -102,7 +102,8 @@ def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: st
 		[chart.document_type, "docstatus", "<", 2],
 		*json.loads(chart.filters_json),
 		[doctype, datefield, ">=", from_date],
-		[doctype, datefield, "<=", to_date],
+		# The end date's own day counts too.
+		[doctype, datefield, "<", add_days(getdate(to_date), 1)],
 	]
 
 

@@ -192,7 +192,7 @@ const canScheduleEvals = computed(() => {
 })
 
 const endDateHasPassed = computed(() => {
-	return dayjs().isSameOrAfter(dayjs(props.endDate))
+	return dayjs().isAfter(dayjs(props.endDate), 'day')
 })
 
 const cancelEvaluation = (evl) => {
