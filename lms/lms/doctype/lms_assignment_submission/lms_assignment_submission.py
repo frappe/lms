@@ -26,6 +26,17 @@ from lms.lms.utils import get_lms_route
 
 # The files an Audio assignment's player can play, as frontend/src/utils/audio.ts lists them.
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".oga", ".opus", ".weba")
+# The files each file assignment takes; the upload picker filters the same in the browser.
+FILE_EXTENSIONS = {
+	"Document": (".doc", ".docx"),
+	"PDF": (".pdf",),
+	"Image": (
+		*(".png", ".jpg", ".jpeg", ".jfif", ".gif", ".webp", ".svg", ".bmp"),
+		*(".avif", ".heic", ".heif", ".tif", ".tiff"),
+	),
+	"Audio": AUDIO_EXTENSIONS,
+	"Video": (".mp4", ".mov"),
+}
 # What the member files, and what a reviewer sets.
 ANSWER_FIELDS = ("answer", "assignment_attachment")
 GRADE_FIELDS = ("status", "comments", "evaluator")
@@ -70,23 +81,19 @@ class LMSAssignmentSubmission(Document):
 		self.validate_schedule_window()
 		self.validate_duplicates()
 		self.validate_answer()
-		self.validate_audio_attachment()
 		validate_attachable_file(self, "assignment_attachment")
 		self.validate_status()
 
-	def validate_audio_attachment(self) -> None:
-		"""The upload picker filters by type in the browser; a submission saved through the API skips it."""
-		if not self.assignment_attachment:
-			return
-		if frappe.db.get_value("LMS Assignment", self.assignment, "type") != "Audio":
-			return
-		path = self.assignment_attachment.split("?", 1)[0].lower()
-		if not path.endswith(AUDIO_EXTENSIONS):
+	def validate_file(self) -> None:
+		"""A file assignment is answered with a file of its type, through the API too."""
+		extensions = FILE_EXTENSIONS.get(frappe.db.get_value("LMS Assignment", self.assignment, "type"))
+		path = (self.assignment_attachment or "").split("?", 1)[0].lower()
+		if extensions and not path.endswith(extensions):
 			frappe.throw(
-				_("Upload an audio file: {0}.").format(
-					", ".join(ext.lstrip(".") for ext in AUDIO_EXTENSIONS)
+				_("Upload a file of one of these types: {0}.").format(
+					", ".join(ext.lstrip(".") for ext in extensions)
 				),
-				title=_("Not an Audio File"),
+				title=_("Wrong File Type"),
 			)
 
 	def sanitize_rich_text_fields(self) -> None:
@@ -126,6 +133,7 @@ class LMSAssignmentSubmission(Document):
 		if not (has_message(self.answer) or self.assignment_attachment):
 			frappe.throw(_("Add an answer before you submit."))
 		self.validate_url()
+		self.validate_file()
 
 	def validate_schedule_window(self) -> None:
 		"""The member files and edits the answer only inside the assignment's schedule.
@@ -171,6 +179,9 @@ class LMSAssignmentSubmission(Document):
 		complete_lessons_after_grading(self.member, "LMS Assignment", self.assignment)
 
 	def validate_duplicates(self) -> None:
+		# A grade is no duplicate, and locking the others from a saved row can deadlock two graders.
+		if not (self.is_new() or self.changed(("assignment", "member"))):
+			return
 		# A locking read: it sees a submission committed while before_insert waited.
 		if frappe.db.get_value(
 			"LMS Assignment Submission",

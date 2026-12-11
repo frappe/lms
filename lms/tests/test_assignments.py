@@ -152,8 +152,9 @@ class TestAssignmentSubmission(AssessmentTestCase):
 		)
 		self._place_in_lesson(self.course, "LMS Assignment", audio)
 		frappe.set_user(self.student)
-		with self.assertRaises(frappe.ValidationError):
-			save_own_submission(audio, assignment_attachment="/files/notes.pdf")
+		for answer in ({"assignment_attachment": "/files/notes.pdf"}, {"answer": "Only text."}):
+			with self.subTest(answer=answer), self.assertRaises(frappe.ValidationError):
+				save_own_submission(audio, **answer)
 		name = save_own_submission(audio, assignment_attachment="/files/pitch.m4a")
 		self.assertEqual(frappe.db.get_value("LMS Assignment Submission", name, "type"), "Audio")
 
