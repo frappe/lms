@@ -790,7 +790,7 @@ def _student_evaluation(batch: str, member: str) -> dict:
 		{"batch_name": batch, "member": member, "status": ["in", ["Pass", "Fail"]]},
 		["status", "date", "evaluator_name"],
 		as_dict=True,
-		order_by="date desc",
+		order_by="date desc, start_time desc",
 	)
 	certificate = frappe.db.get_value(
 		"LMS Certificate",

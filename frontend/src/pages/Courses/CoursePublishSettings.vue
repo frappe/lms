@@ -95,6 +95,16 @@
 					:placeholder="__('Select timezone')"
 					@update:modelValue="markDirty()"
 				/>
+				<SettingField
+					:modelValue="doc.max_evaluations || ''"
+					type="number"
+					:label="__('Maximum evaluations')"
+					:summary="__('How many each learner can book.')"
+					:placeholder="__('No limit')"
+					@update:modelValue="
+						(value) => setField('max_evaluations', Number(value) || 0)
+					"
+				/>
 			</template>
 			<SettingAction
 				:label="__('Certificate template')"

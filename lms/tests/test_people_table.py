@@ -73,6 +73,17 @@ class TestPeopleTable(BaseTestUtils):
 		self.assertEqual(graders, [self.second.name, self.first.name])
 		self.assertEqual(default_evaluators(batch), {self.second.name})
 
+	def test_adding_a_course_brings_its_graders_and_the_batch_can_remove_them(self):
+		self.set_people(self.course, [(self.editor.name, EDITOR), (self.first.name, GRADER)])
+		batch = self._create_batch(
+			self.course.name, instructor=self.editor.name, title=f"Brings {self.suffix}", evaluator=None
+		)
+		self.assertIn((self.first.name, GRADER), [(row.member, row.role) for row in batch.people])
+
+		batch = self.set_people(batch, [(self.editor.name, EDITOR), (self.second.name, GRADER)])
+		graders = [row.member for row in batch.people if row.role == GRADER]
+		self.assertEqual(graders, [self.second.name])
+
 	def test_a_revoked_grader_is_skipped_and_not_given_the_role_back(self):
 		revoked = self._create_user(
 			f"pt-revoked-{self.suffix}@example.com", "Pt", "Revoked", ["Batch Evaluator"]

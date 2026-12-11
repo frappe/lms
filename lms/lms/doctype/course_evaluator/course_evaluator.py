@@ -8,7 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, get_time, getdate, nowdate, nowtime
 
-from lms.lms.people import forget_evaluator, get_graders
+from lms.lms.people import can_grade, forget_evaluator, get_graders
 from lms.lms.utils import (
 	convert_from_system_timezone,
 	format_timezone,
@@ -107,7 +107,9 @@ def get_schedulable_graders(course: str, batch: str | None = None) -> list[str]:
 	graders = dict.fromkeys(
 		grader for grader in [get_evaluator(course, batch), *get_graders(course, batch)] if grader
 	)
-	return [grader for grader in graders if frappe.db.exists("Course Evaluator", grader)]
+	return [
+		grader for grader in graders if can_grade(grader) and frappe.db.exists("Course Evaluator", grader)
+	]
 
 
 def get_open_slots(evaluator: str, start_date, end_date) -> list:
@@ -116,16 +118,32 @@ def get_open_slots(evaluator: str, start_date, end_date) -> list:
 
 
 def get_free_grader(course: str, batch: str | None, date, start_time, end_time) -> str | None:
-	"""The first Grader free at this slot, else the default evaluator so the slot
-	checks name who is busy."""
-	for evaluator in get_schedulable_graders(course, batch):
-		for slot in get_open_slots(evaluator, date, date):
-			if (get_time(slot.start_time), get_time(slot.end_time)) == (
-				get_time(start_time),
-				get_time(end_time),
-			):
-				return evaluator
-	return get_evaluator(course, batch)
+	"""A Grader free at this slot, a batch's in turn, else the default evaluator so the
+	slot checks name who is busy."""
+	wanted = (get_time(start_time), get_time(end_time))
+	free = [
+		evaluator
+		for evaluator in get_schedulable_graders(course, batch)
+		if wanted
+		in [
+			(get_time(slot.start_time), get_time(slot.end_time))
+			for slot in get_open_slots(evaluator, date, date)
+		]
+	]
+	if not free:
+		return get_evaluator(course, batch)
+	return get_next_in_turn(free, batch) if batch else free[0]
+
+
+def get_next_in_turn(graders: list[str], batch: str) -> str:
+	"""The Grader booked longest ago in this batch; one never booked goes first."""
+	booked = frappe.get_all(
+		"LMS Certificate Request",
+		{"batch_name": batch, "evaluator": ["in", graders]},
+		pluck="evaluator",
+		order_by="creation desc",
+	)
+	return max(graders, key=lambda grader: booked.index(grader) if grader in booked else len(booked))
 
 
 def get_all_slots(evaluator, start_date, end_date):

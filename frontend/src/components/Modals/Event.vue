@@ -1,76 +1,96 @@
 <template>
-	<Dialog v-model:open="show" size="2xl" bare>
+	<Dialog v-model:open="show" size="lg" bare>
 		<template #default>
-			<div class="flex text-base">
-				<div class="flex flex-col w-1/2 p-5">
-					<div class="text-lg-semibold mb-4">
-						{{ event.title }}
-					</div>
-
-					<div class="flex flex-col space-y-4 text-sm text-ink-gray-8">
-						<Tooltip :text="__('Member')">
-							<div class="flex items-center gap-x-2 w-fit">
-								<span class="lucide-user h-4 w-4" />
-								<span>
-									{{ event.member_name }}
-								</span>
+			<div class="flex min-h-[26rem] flex-col p-6">
+				<template v-if="showPast">
+					<Button
+						ref="backButton"
+						variant="ghost"
+						size="md"
+						:label="__('Past attempts')"
+						class="-ms-2 mb-2 self-start"
+						@click="closePast()"
+					>
+						<template #prefix>
+							<span class="lucide-chevron-left size-4 rtl:rotate-180" />
+						</template>
+					</Button>
+					<div
+						class="max-h-96 divide-y divide-outline-gray-2 overflow-y-auto"
+						tabindex="0"
+						role="region"
+						:aria-label="__('Past attempts')"
+					>
+						<div
+							v-for="attempt in pastAttempts"
+							:key="attempt.name"
+							class="py-5"
+						>
+							<div class="flex items-center justify-between gap-x-2">
+								<Rating
+									:modelValue="attempt.rating * 5"
+									:aria-label="__('Rating')"
+									disabled
+								/>
+								<Badge :theme="attempt.status == 'Pass' ? 'green' : 'red'">
+									{{ __(attempt.status) }}
+								</Badge>
 							</div>
-						</Tooltip>
-						<Tooltip :text="__('Course')">
-							<a
-								:href="`/lms/courses/${event.course}`"
-								v-external
-								class="flex gap-x-2 w-fit cursor-pointer"
+							<p
+								v-if="attempt.summary"
+								class="mt-2 whitespace-pre-line text-p-base text-ink-gray-8"
 							>
-								<span class="lucide-book-open h-4 w-4" />
-								<span>
-									{{ event.course_title }}
-								</span>
-							</a>
-						</Tooltip>
-						<Tooltip v-if="event.batch_title" :text="__('Batch')">
+								{{ attempt.summary }}
+							</p>
+							<p class="mt-1 text-p-sm text-ink-gray-6">
+								{{
+									[
+										attempt.evaluator_name,
+										dayjs(attempt.date).format('DD MMM YYYY'),
+									]
+										.filter(Boolean)
+										.join(', ')
+								}}
+							</p>
+						</div>
+					</div>
+				</template>
+
+				<template v-else>
+					<div class="mb-6 flex items-start justify-between gap-x-4">
+						<div class="min-w-0 text-p-sm text-ink-gray-6">
+							<h2 class="mb-1 truncate text-xl-semibold text-ink-gray-9">
+								{{ event.member_name }}
+							</h2>
 							<a
+								v-if="event.batch_name"
 								:href="`/lms/batches/${event.batch_name}#dashboard`"
 								v-external
-								class="flex gap-x-2 w-fit cursor-pointer"
+								class="block w-fit hover:underline"
 							>
-								<span class="lucide-users h-4 w-4" />
-								<span>
-									{{ event.batch_title }}
-								</span>
+								{{ event.batch_title }}
 							</a>
-						</Tooltip>
-						<Tooltip :text="__('Date')">
-							<div class="flex items-center gap-x-2 w-fit">
-								<span class="lucide-calendar h-4 w-4" />
-								<span>
-									{{ dayjs(event.date).format('DD MMM YYYY') }}
-								</span>
+							<a
+								v-else
+								:href="`/lms/courses/${event.course}`"
+								v-external
+								class="block w-fit hover:underline"
+							>
+								{{ event.course_title }}
+							</a>
+							<div
+								:title="
+									event.timezone && formatTimezone(event.timezone, event.date)
+								"
+							>
+								{{ dayjs(event.date).format('DD MMM YYYY') }},
+								{{ formatTime(event.start_time) }} -
+								{{ formatTime(event.end_time) }}
 							</div>
-						</Tooltip>
-						<Tooltip :text="__('Time')">
-							<div class="flex items-center gap-x-2 w-fit">
-								<span class="lucide-clock h-4 w-4" />
-								<span>
-									{{ formatTime(event.start_time) }} -
-									{{ formatTime(event.end_time) }}
-								</span>
-							</div>
-						</Tooltip>
-						<Tooltip v-if="event.timezone" :text="__('Timezone')">
-							<div class="flex items-center gap-x-2 w-fit">
-								<span class="lucide-globe h-4 w-4" />
-								<span>
-									{{ formatTimezone(event.timezone, event.date) }}
-								</span>
-							</div>
-						</Tooltip>
-					</div>
-					<div class="flex items-center gap-x-2 mt-auto">
+						</div>
 						<Button
 							v-if="certificate.name"
 							@click="openCertificate(certificate)"
-							class="w-full"
 						>
 							<template #prefix>
 								<span class="lucide-file-text h-4 w-4" />
@@ -80,116 +100,140 @@
 						<Button
 							v-else-if="userIsEvaluator()"
 							@click="openCallLink(event.venue)"
-							class="w-full"
 						>
 							<template #prefix>
 								<span class="lucide-video h-4 w-4" />
 							</template>
-							<span>
-								{{ __('Join Meeting') }}
-							</span>
+							{{ __('Join') }}
 						</Button>
 					</div>
-				</div>
-				<Tabs :tabs="tabs" v-model="activeTab" class="border-s w-1/2">
-					<template #tab-panel="{ tab }">
-						<div
-							v-if="tab.value === 'evaluation'"
-							class="flex flex-col space-y-4 p-5"
-						>
-							<div class="flex items-center justify-between">
-								<Rating
-									v-model="evaluation.rating"
-									:label="__('Rating')"
-									:disabled="!userIsEvaluator()"
-								/>
-								<div class="w-1/2">
-									<FormControl
-										type="select"
-										:options="statusOptions"
-										v-model="evaluation.status"
-										:label="__('Status')"
+
+					<Tabs
+						:tabs="tabs"
+						v-model="activeTab"
+						class="grow"
+						:class="tabs.length < 2 && '[&_[role=tablist]]:hidden'"
+					>
+						<template #tab-panel="{ tab }">
+							<div
+								v-if="tab.value === 'evaluation'"
+								class="flex flex-col space-y-5"
+								:class="tabs.length > 1 && 'pt-5'"
+							>
+								<div class="flex items-center justify-between gap-x-4">
+									<Rating
+										v-model="evaluation.rating"
+										:aria-label="__('Rating')"
+										size="lg"
 										:disabled="!userIsEvaluator()"
 									/>
+									<div class="w-36">
+										<FormControl
+											type="select"
+											:options="statusOptions"
+											v-model="evaluation.status"
+											:aria-label="__('Status')"
+											:disabled="!userIsEvaluator()"
+										/>
+									</div>
+								</div>
+								<FormControl
+									type="textarea"
+									v-model="evaluation.summary"
+									:aria-label="__('Summary')"
+									:placeholder="__('How did it go?')"
+									:rows="8"
+									:disabled="!userIsEvaluator()"
+								/>
+								<div class="flex items-center justify-between gap-x-2">
+									<Button
+										v-if="pastAttempts.length"
+										ref="pastButton"
+										variant="ghost"
+										class="-ms-2"
+										:label="__('Past attempts')"
+										@click="openPast()"
+									>
+										<template #suffix>
+											<span
+												class="lucide-chevron-right size-4 rtl:rotate-180"
+											/>
+										</template>
+									</Button>
+									<Button
+										v-if="userIsEvaluator()"
+										variant="solid"
+										class="ms-auto"
+										:loading="evaluationResource.loading"
+										@click="saveEvaluation()"
+									>
+										{{ __('Save') }}
+									</Button>
 								</div>
 							</div>
-							<FormControl
-								type="textarea"
-								v-model="evaluation.summary"
-								:label="__('Summary')"
-								:rows="7"
-								:disabled="!userIsEvaluator()"
-							/>
-							<Button
-								v-if="userIsEvaluator()"
-								variant="solid"
-								:loading="evaluationResource.loading"
-								@click="saveEvaluation()"
-							>
-								{{ __('Save') }}
-							</Button>
-						</div>
-						<div v-else class="flex flex-col space-y-4 p-5">
-							<BooleanSwitch
-								size="sm"
-								v-model="certificate.published"
-								:label="__('Published')"
-								:description="
-									__('Make this certificate visible to the participant.')
-								"
-								:disabled="!userIsEvaluator()"
-							/>
-							<Link
-								v-model="certificate.template"
-								:label="__('Template')"
-								doctype="Print Format"
-								:disabled="!userIsEvaluator()"
-								:filters="{
-									doc_type: 'LMS Certificate',
-								}"
-							/>
-							<FormControl
-								type="date"
-								:format="dateFormat"
-								v-model="certificate.issue_date"
-								:disabled="!userIsEvaluator()"
-								:label="__('Issue Date')"
-							/>
-							<FormControl
-								type="date"
-								:format="dateFormat"
-								v-model="certificate.expiry_date"
-								:disabled="!userIsEvaluator()"
-								:label="__('Expiry Date')"
-							/>
-							<Button
-								v-if="userIsEvaluator()"
-								variant="solid"
-								:loading="certificateResource.loading"
-								@click="saveCertificate()"
-							>
-								{{ __('Save') }}
-							</Button>
-						</div>
-					</template>
-				</Tabs>
+							<div v-else class="flex flex-col space-y-4 pt-5">
+								<BooleanSwitch
+									size="sm"
+									v-model="certificate.published"
+									:label="__('Published')"
+									:description="
+										__('Make this certificate visible to the participant.')
+									"
+									:disabled="!userIsEvaluator()"
+								/>
+								<Link
+									v-model="certificate.template"
+									:label="__('Template')"
+									doctype="Print Format"
+									:disabled="!userIsEvaluator()"
+									:filters="{
+										doc_type: 'LMS Certificate',
+									}"
+								/>
+								<FormControl
+									type="date"
+									:format="dateFormat"
+									v-model="certificate.issue_date"
+									:disabled="!userIsEvaluator()"
+									:label="__('Issue Date')"
+								/>
+								<FormControl
+									type="date"
+									:format="dateFormat"
+									v-model="certificate.expiry_date"
+									:disabled="!userIsEvaluator()"
+									:label="__('Expiry Date')"
+								/>
+								<Button
+									v-if="userIsEvaluator()"
+									variant="solid"
+									class="self-end"
+									:loading="certificateResource.loading"
+									@click="saveCertificate()"
+								>
+									{{ __('Save') }}
+								</Button>
+							</div>
+						</template>
+					</Tabs>
+				</template>
 			</div>
 		</template>
 	</Dialog>
 </template>
 <script setup>
 import {
+	Badge,
 	Button,
 	Dialog,
 	FormControl,
 	Rating,
 	Tabs,
-	Tooltip,
 	createResource,
 	toast,
 } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
-import { inject, reactive, watch, ref, computed } from 'vue'
+import { inject, reactive, watch, ref, computed, nextTick } from 'vue'
 import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
 import { getDateFormat } from '@/utils/format'
@@ -202,6 +246,9 @@ const dayjs = inject('$dayjs')
 const activeTab = ref('evaluation')
 const dateFormat = getDateFormat()
 const showCertification = ref(false)
+const showPast = ref(false)
+const backButton = ref(null)
+const pastButton = ref(null)
 const evaluation = reactive({})
 const certificate = reactive({})
 
@@ -273,6 +320,8 @@ const evaluationDetails = createResource({
 				member: props.event.member,
 				course: props.event.course,
 				batch_name: props.event.batch_name || ['is', 'not set'],
+				date: props.event.date,
+				start_time: props.event.start_time,
 			},
 		}
 	},
@@ -285,6 +334,39 @@ const evaluationDetails = createResource({
 	},
 	auto: false,
 })
+
+const attempts = createResource({
+	url: 'lms.lms.api.get_evaluation_attempts',
+	makeParams() {
+		return {
+			member: props.event.member,
+			course: props.event.course,
+			batch_name: props.event.batch_name,
+		}
+	},
+	auto: false,
+})
+
+const startOf = (booking) => dayjs(`${booking.date} ${booking.start_time}`)
+
+const pastAttempts = computed(() =>
+	(attempts.data || []).filter((attempt) =>
+		startOf(attempt).isBefore(startOf(props.event))
+	)
+)
+
+// Each view takes the other's place, so the focused button would go with it.
+const openPast = async () => {
+	showPast.value = true
+	await nextTick()
+	backButton.value?.$el?.focus?.()
+}
+
+const closePast = async () => {
+	showPast.value = false
+	await nextTick()
+	pastButton.value?.$el?.focus?.()
+}
 
 const saveEvaluation = () => {
 	if (evaluationResource.loading) return
@@ -370,10 +452,17 @@ const saveCertificate = () => {
 
 watch(show, () => {
 	if (show.value) {
+		activeTab.value = 'evaluation'
+		showCertification.value = false
+		showPast.value = false
 		evaluation.rating = 0
 		evaluation.status = 'Pending'
 		evaluation.summary = ''
 		evaluationDetails.reload()
+		// The last learner's attempts must not show while these load.
+		attempts.reset()
+		// Someone only viewing the schedule may not see them.
+		attempts.reload().catch(() => {})
 
 		certificate.published = true
 		certificate.issue_date = dayjs().format('YYYY-MM-DD')
@@ -417,16 +506,14 @@ const tabs = computed(() => {
 	const tabsArray = [
 		{
 			value: 'evaluation',
-			label: __('Evaluation'),
-			iconLeft: 'lucide-clipboard-list',
+			label: __('Attempts'),
 		},
 	]
 
 	if (showCertification.value) {
 		tabsArray.push({
 			value: 'certification',
-			label: __('Certification'),
-			iconLeft: 'lucide-graduation-cap',
+			label: __('Certificate'),
 		})
 	}
 

@@ -29,6 +29,7 @@
   "certification",
   "evaluation",
   "evaluation_end_date",
+  "max_evaluations",
   "people_section",
   "people",
   "instructors",
@@ -315,6 +316,14 @@
   },
   {
    "depends_on": "evaluation",
+   "description": "How many evaluations a learner can book for each course in this batch. Cancelled ones do not count. 0 for no limit.",
+   "fieldname": "max_evaluations",
+   "fieldtype": "Int",
+   "label": "Maximum Evaluations",
+   "non_negative": 1
+  },
+  {
+   "depends_on": "evaluation",
    "fieldname": "evaluation_end_date",
    "fieldtype": "Date",
    "label": "Evaluation End Date"
@@ -475,7 +484,7 @@
    "link_fieldname": "payment_for_document"
   }
  ],
- "modified": "2026-12-08 22:30:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Batch",

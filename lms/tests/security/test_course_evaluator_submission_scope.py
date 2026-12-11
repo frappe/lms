@@ -101,6 +101,27 @@ class TestCourseEvaluatorSubmissionScope(BaseTestUtils):
 		self.assertFalse(self._reads(self.outsider_sub, self.evaluator.name))
 		self.assertNotIn(self.outsider_sub.name, self._listed(self.evaluator.name))
 
+	def test_a_batch_learners_submission_is_left_to_the_batchs_graders(self):
+		batch = self._create_batch(
+			self.course.name,
+			instructor=self.instructor.name,
+			title=f"CES {frappe.generate_hash(length=6)}",
+			evaluator=None,
+		)
+		people = [row for row in batch.people if row.member != self.evaluator.name]
+		batch.set("people", [*people, {"member": self.bystander.name, "role": "Grader"}])
+		batch.save()
+		learner = self._create_user(
+			f"ces-batch-{frappe.generate_hash(length=6)}@example.com", "Bea", "Batch", ["LMS Student"]
+		).name
+		self._create_batch_enrollment(learner, batch.name)
+		submission = self._submit(self.assignment.name, learner)
+
+		for grader, expected in ((self.evaluator.name, False), (self.bystander.name, True)):
+			with self.subTest(grader=grader):
+				self.assertEqual(self._reads(submission, grader), expected)
+				self.assertEqual(submission.name in self._listed(grader), expected)
+
 	def test_an_instructor_only_placement_stays_hidden(self):
 		self.assertFalse(self._reads(self.hidden_sub, self.evaluator.name))
 		self.assertNotIn(self.hidden_sub.name, self._listed(self.evaluator.name))
