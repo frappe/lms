@@ -141,11 +141,16 @@ def dump_editorjs(data: dict[str, Any]) -> str:
 	return json.dumps(data, separators=(",", ":"))
 
 
+# `<` and `>` as JSON may spell them.
+JSON_ANGLE_BRACKET = re.compile(r"\\u(003c|003e)", re.IGNORECASE)
+
+
 def escape_markup(raw: str | None) -> str | None:
 	"""Text without `<` or `>` is kept, so text escaped once is not escaped again."""
-	if isinstance(raw, str) and ("<" in raw or ">" in raw):
-		return escape_html(raw)
-	return raw
+	if not isinstance(raw, str):
+		return raw
+	raw = JSON_ANGLE_BRACKET.sub(lambda match: chr(int(match[1], 16)), raw)
+	return escape_html(raw) if "<" in raw or ">" in raw else raw
 
 
 def undo_sanitiser_artefacts(raw: str | None) -> str | None:

@@ -14,7 +14,7 @@ from lms.lms.access.course import (
 	refuse_foreign_outline_rows,
 	render_condition,
 )
-from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
+from lms.lms.doctype.course_lesson.course_lesson import LESSON_RECORDS, enqueue_progress_recalculation
 from lms.lms.learner_access import can_read
 from lms.lms.lessons.outline import (
 	build_outline,
@@ -69,6 +69,9 @@ class CourseChapter(Document):
 		package.release(self.scorm, self.name)
 		self._remove_from_course_outline()
 		self._delete_lessons()
+		# Records of a lesson that moved away before the move took its records along.
+		for doctype in LESSON_RECORDS:
+			frappe.db.set_value(doctype, {"chapter": self.name}, "chapter", None)
 
 	def after_delete(self) -> None:
 		# Once for the chapter, not once per lesson it took.

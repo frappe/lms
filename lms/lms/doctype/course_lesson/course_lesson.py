@@ -26,11 +26,16 @@ from lms.lms.access.lesson import (
 from lms.lms.embeds import get_rejected_embeds
 from lms.lms.lessons.assessments import lesson_assessment_rows
 from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
-from lms.lms.lessons.files import _references_vouched_by_owner, _resolve_lesson_references
+from lms.lms.lessons.files import (
+	_references_vouched_by_owner,
+	_resolve_lesson_references,
+	get_unvouched_files,
+)
 from lms.lms.lessons.outline import update_lesson_count
 from lms.lms.lessons.progress import (
 	recalculate_course_progress,
 )
+from lms.lms.locking import locked_count
 from lms.lms.roles import Member
 from lms.lms.utils import (
 	delete_discussions,
@@ -69,6 +74,8 @@ class CourseLesson(Document):
 		self.validate_progress_recalculation()
 
 	def on_trash(self) -> None:
+		# Every writer of a learner's progress locks their enrollment before the progress row.
+		locked_count("LMS Enrollment", {"course": self.course})
 		# Runs before delete_doc's link check, so the discussion topics that link the
 		# lesson go first.
 		delete_discussions("Course Lesson", self.name)
@@ -87,6 +94,7 @@ class CourseLesson(Document):
 		self.content = sanitize_editorjs(self.content)
 		self.instructor_content = sanitize_editorjs(self.instructor_content)
 		self.validate_embeds()
+		self.validate_private_files()
 		self.sync_lesson_assessments()
 
 	def validate_embeds(self) -> None:
@@ -94,6 +102,14 @@ class CourseLesson(Document):
 		if rejected:
 			frappe.throw(
 				_("These embeds are turned off or not from a trusted site: {0}").format(", ".join(rejected))
+			)
+
+	def validate_private_files(self) -> None:
+		refused = get_unvouched_files(self)
+		if refused:
+			frappe.throw(
+				_("You cannot use the file {0} in this lesson. Upload it yourself.").format(refused[0]),
+				frappe.PermissionError,
 			)
 
 	def sync_lesson_assessments(self) -> None:
@@ -214,11 +230,17 @@ def enqueue_progress_recalculation(course: str) -> None:
 	)
 
 
-def refile_lesson_records(lesson: str, source_course: str, target_course: str) -> None:
-	"""File a moved lesson's progress and watch time under its new course, and recount both courses."""
-	# Raw writes: `course` on these rows is a copy of the lesson's, which just moved.
-	for doctype in ("LMS Course Progress", "LMS Video Watch Duration"):
-		frappe.db.set_value(doctype, {"lesson": lesson}, "course", target_course)
+# Their `chapter` and `course` are copies of the lesson's.
+LESSON_RECORDS = ("LMS Course Progress", "LMS Video Watch Duration")
+
+
+def refile_lesson_records(lesson: str, chapter: str, source_course: str, target_course: str) -> None:
+	"""File a moved lesson's progress and watch time under its new chapter and course, and
+	recount both courses."""
+	for doctype in LESSON_RECORDS:
+		frappe.db.set_value(doctype, {"lesson": lesson}, {"chapter": chapter, "course": target_course})
+	if source_course == target_course:
+		return
 	for course in (source_course, target_course):
 		update_lesson_count(course)
 		enqueue_progress_recalculation(course)

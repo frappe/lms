@@ -58,6 +58,12 @@ class TestEditorJsSanitisation(unittest.TestCase):
 		raw = json.dumps({"blocks": real, "blocks<script></script>": [{"type": "paragraph"}]})
 		self.assertEqual(json.loads(sanitize_editorjs(raw))["blocks"], real)
 
+	def test_content_that_nests_too_deeply_hides_no_markup(self):
+		deep = "[" * 40 + r'"\u003cimg src=x onerror=alert(1)\u003E"' + "]" * 40
+		stored = sanitize_editorjs(deep)
+		self.assertIn("&lt;img", stored)
+		self.assertNotIn("u003c", stored.lower())
+
 	def test_repair_rules_match_the_frontend(self):
 		source = (Path(lms.__file__).parent.parent / "frontend/src/utils/lessonForm.ts").read_text()
 		block = source[source.index("const SANITISER_ARTEFACTS") :].split("\n]\n", 1)[0]

@@ -1,13 +1,15 @@
 """Which lessons show a private file, so serve_resource knows who may open it."""
 
+import re
 from typing import NamedTuple
 
 import frappe
+from frappe.model.document import Document
 from frappe.query_builder.functions import Locate
 
 from lms.lms.access.course import courses_authored_by_each
-from lms.lms.access.lesson import INSTRUCTOR_FIELDS
-from lms.lms.roles import moderators_among
+from lms.lms.access.lesson import INSTRUCTOR_FIELDS, can_access_lesson
+from lms.lms.roles import Member, moderators_among
 
 # Lesson content fields a student may reach vs. instructor-only fields (gated harder).
 STUDENT_CONTENT_FIELDS = ("content", "body")
@@ -26,6 +28,54 @@ class _LessonReference(NamedTuple):
 	owner: str | None  # the File row's own owner
 	canonical: bool  # that owner uploaded these bytes (the earliest File row for the url)
 	untouched: bool  # the File row has not been edited since it was inserted
+
+
+PRIVATE_FILES = "/private/files/"
+CONTENT_FIELDS = (*STUDENT_CONTENT_FIELDS, *sorted(INSTRUCTOR_FIELDS))
+
+
+def get_unvouched_files(lesson: Document) -> list[str]:
+	"""Private files this save newly cites, that a Moderator uploaded and the caller may not
+	open. Once saved, _references_vouched_by_owner could not tell who cited them: a Moderator
+	authors every course."""
+	if Member().is_moderator:
+		return []
+	before = lesson.get_doc_before_save()
+	cited = _cited_text(lesson)
+	stored = _cited_text(before) if before else ""
+	owners = {}
+	for row in _private_files_in(cited):
+		if row.file_url in cited and row.file_url not in stored:
+			# The earliest row is the upload.
+			owners.setdefault(row.file_url, row.owner)
+	moderators = moderators_among(set(owners.values()) - {frappe.session.user})
+	return [url for url, owner in owners.items() if owner in moderators and not _can_open(url)]
+
+
+def _cited_text(lesson: Document) -> str:
+	return "\n".join(lesson.get(field) or "" for field in CONTENT_FIELDS)
+
+
+def _private_files_in(text: str) -> list[dict]:
+	# Each citation with enough after it for its URL, as the rest of a lesson can be long.
+	starts = [match.start() for match in re.finditer(PRIVATE_FILES, text)]
+	if not starts:
+		return []
+	citations = "\n".join(text[start : start + 300] for start in starts)
+	file = frappe.qb.DocType("File")
+	query = (
+		frappe.qb.from_(file)
+		.select(file.file_url, file.owner)
+		.where((file.is_private == 1) & file.file_url.like(f"{PRIVATE_FILES}%"))
+		.where(Locate(file.file_url, citations) > 0)
+		.orderby(file.creation, file.name)
+	)
+	return query.run(as_dict=True)
+
+
+def _can_open(file_url: str) -> bool:
+	vouched = _references_vouched_by_owner(_resolve_lesson_references(file_url))
+	return any(can_access_lesson(lesson, instructor_only=hidden) for lesson, hidden in vouched)
 
 
 def _resolve_lesson_references(file_url: str) -> list[_LessonReference]:

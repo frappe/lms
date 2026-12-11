@@ -97,6 +97,25 @@ class TestServeResource(BaseTestUtils):
 		self.assertNotEqual(secret, self.lesson_file)
 		self.assertFalse(self.served(self.student, secret))
 
+	def test_a_lesson_cannot_newly_cite_a_moderators_file(self):
+		"""A Moderator authors every course, so a citation alone would vouch for their file."""
+		moderator = self._user("Media Moderator", "Moderator")
+		secret = self.private_file(moderator, f"payroll-{self.course.name}.txt")
+		frappe.set_user(self.attacker)
+		lesson = frappe.get_doc("Course Lesson", self.other_course.lesson)
+		lesson.content = json.dumps({"blocks": [{"type": "upload", "data": {"file_url": secret}}]})
+		with self.assertRaises(frappe.PermissionError):
+			lesson.save()
+		frappe.set_user(moderator)
+		lesson = frappe.get_doc("Course Lesson", self.other_course.lesson)
+		lesson.content = json.dumps({"blocks": [{"type": "upload", "data": {"file_url": secret}}]})
+		lesson.save()
+		frappe.set_user(self.attacker)
+		lesson = frappe.get_doc("Course Lesson", self.other_course.lesson)
+		lesson.title = "Renamed"
+		lesson.save()
+		self.assertTrue(self.served(self.attacker, secret))
+
 	def test_a_question_image_reaches_the_quiz_learners_once_the_quiz_opens(self):
 		serve = serve_question_resource
 		self.assertTrue(self.served(self.student, self.question_file, serve))

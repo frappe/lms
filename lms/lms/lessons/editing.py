@@ -106,8 +106,7 @@ def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx
 	# that read Course Lesson directly keep using the old course.
 	frappe.db.set_value("Course Lesson", lesson, {"chapter": targetChapter, "course": target_course})
 	update_target_chapter(lesson, targetChapter, idx)
-	if source_course != target_course:
-		refile_lesson_records(lesson, source_course, target_course)
+	refile_lesson_records(lesson, targetChapter, source_course, target_course)
 
 
 def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = False) -> None:
