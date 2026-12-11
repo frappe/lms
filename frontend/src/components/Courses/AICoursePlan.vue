@@ -310,6 +310,7 @@ import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
+import { openRenamedCourse } from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -492,12 +493,7 @@ const followRename = () => {
 	const name = ai.value?.name
 	const old = props.course.data?.name
 	if (!name || !old || name === old) return false
-	const { pathname, search, hash } = window.location
-	const path = pathname.replace(
-		`/courses/${encodeURIComponent(old)}`,
-		`/courses/${encodeURIComponent(name)}`
-	)
-	window.location.replace(path + search + hash)
+	openRenamedCourse(old, name)
 	return true
 }
 

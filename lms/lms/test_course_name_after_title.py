@@ -53,6 +53,29 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")
 		self.assertEqual(course_plan.name_after_title(old), old)
 
+	def test_every_course_method_follows_the_old_name(self):
+		# A Settings tab or the Make it mine panel still holds the old name when the plan lands.
+		old = self._untitled()
+		new = course_plan.apply_plan(old, _plan("Lock your screen"))
+		self.assertEqual(api.current_course_name(old), new)
+		saved = api.save_ai_course(old, {"short_introduction": "Saved through the old name."})
+		self.assertEqual(saved["name"], new)
+		self.assertEqual(
+			frappe.db.get_value("LMS Course", new, "short_introduction"), "Saved through the old name."
+		)
+
+	def test_a_new_untitled_course_never_shares_a_renamed_courses_material(self):
+		from lms.lms.ai import material
+
+		old = self._untitled()
+		new = course_plan.apply_plan(old, _plan("Lock your screen"))
+		# Its knowledge base kept the name it was made with.
+		frappe.db.set_value("LMS Course", new, "knowledge_base", f"Course {old}")
+		# The next course made without a title gets the freed name.
+		reused = self._untitled()
+		self.assertEqual(reused, old)
+		self.assertNotEqual(material._new_knowledge_base_name(reused), f"Course {old}")
+
 	def test_a_published_course_keeps_its_address(self):
 		old = self._untitled()
 		frappe.db.set_value("LMS Course", old, {"published": 1, "title": "ISMS refresher"})
