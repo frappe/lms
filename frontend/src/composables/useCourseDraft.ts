@@ -133,6 +133,8 @@ export function useCourseDraft(
 		meta,
 		markDirty: () => {},
 		isDirty: ref(true),
+		// A course not made yet has no name to be renamed from.
+		setAside: () => {},
 		draftChapters,
 	}
 	provide(COURSE_FORM, form)

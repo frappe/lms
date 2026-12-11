@@ -115,6 +115,7 @@ def read_url(goal: str, url: str, title: str) -> None:
 		frappe.log_error(title="Web page could not be read as material")
 	finally:
 		clear_reading(goal, [title])
+		_name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},
@@ -211,12 +212,20 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	finally:
 		# Clear every file the job was given, even one that failed to load before reading.
 		clear_reading(goal, [_document_for(goal, file) for file in files] or list(reading_progress(goal)))
+		_name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},
 			user=frappe.db.get_value("LMS Course", goal, "owner"),
 			after_commit=True,
 		)
+
+
+def _name_once_read(goal: str) -> None:
+	if not is_reading(goal):
+		from lms.lms.ai.course_plan import name_once_read
+
+		name_once_read(goal)
 
 
 class Reader:

@@ -182,18 +182,24 @@ def material_for(course) -> str:
 
 def name_after_title(course_name: str) -> str:
 	"""A course made without a title is named after the placeholder, untitled-course-3, and its
-	address keeps saying so. It takes a name from its title as it is first published: no learner
-	has it before then, and the author is on the page that publishes it, so nothing open is left
-	holding the old name while they work. The old name points at the new one for a day, for a tab
-	still open on it. A title with no Latin letters makes no name, and the course keeps its own."""
+	address keeps saying so. When its plan lands it takes a name from its title, the plan's or one
+	the author typed; with material still being read, once the reading ends, since a reading job
+	holds the name. Never a course that was ever published: people have its address. The old name
+	points at the new one for a day, and the course page open on it moves there with its unsaved
+	edits. A title with no Latin letters makes no name, and the course keeps its own."""
 	from frappe.model.rename_doc import rename_doc
 
 	from lms.lms.utils import generate_slug
 
 	if not UNTITLED_NAME.match(course_name):
 		return course_name
-	title, published = frappe.db.get_value("LMS Course", course_name, ["title", "published"]) or ("", 1)
-	if published or not (title or "").strip() or title == UNTITLED:
+	title, published_on = frappe.db.get_value("LMS Course", course_name, ["title", "published_on"]) or (
+		"",
+		None,
+	)
+	if published_on or not (title or "").strip() or title == UNTITLED:
+		return course_name
+	if material.is_reading(course_name):
 		return course_name
 	new_name = generate_slug(title, "LMS Course")
 	if not new_name:
@@ -202,6 +208,12 @@ def name_after_title(course_name: str) -> str:
 	rename_doc("LMS Course", course_name, new_name, ignore_permissions=True)
 	frappe.cache.set_value(_renamed_key(course_name), new_name, expires_in_sec=RENAMED_FOR_SECONDS)
 	return new_name
+
+
+def name_once_read(course_name: str) -> None:
+	"""Material read in after the plan landed: the course takes its title's name now."""
+	if frappe.db.exists("Course Lesson", {"course": course_name}):
+		name_after_title(course_name)
 
 
 def current_name(course_name: str) -> str:
@@ -216,8 +228,9 @@ def _renamed_key(course_name: str) -> str:
 
 
 def apply_plan(course_name: str, plan: dict) -> str:
-	"""Write the plan into the course, replacing an earlier draft, and return the course's name. A
-	course that learners have started keeps its lessons: rebuilding would take away what they did."""
+	"""Write the plan into the course, replacing an earlier draft, and return the course's name,
+	which its title gives a course made untitled. A course that learners have started keeps its
+	lessons: rebuilding would take away what they did."""
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
 	refuse_if_started(course.name)
@@ -243,8 +256,10 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
 
+	# Last, once the lessons are in: the course page open on the old name asks, and moves.
+	name = name_after_title(course.name)
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
-	return course.name
+	return name
 
 
 def has_started(course: str) -> bool:
