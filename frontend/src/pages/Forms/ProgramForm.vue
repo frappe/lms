@@ -512,13 +512,38 @@ const renameProgram = async () => {
 	})
 }
 
-const updateProgram = () => {
+// Saving replaces every member row, so start from the rows as they are now:
+// learners may have joined, or made progress, since the form was opened.
+const currentMembers = async (): Promise<ProgramMember[]> => {
+	const latest: Program = await call('frappe.client.get', {
+		doctype: 'LMS Program',
+		name: programId.value,
+	})
+	const loaded = new Set(savedMembers.value.map((row) => row.name))
+	const kept = new Set(program.value.program_members.map((row) => row.name))
+	return [
+		...latest.program_members.filter(
+			(row) => kept.has(row.name) || !loaded.has(row.name)
+		),
+		...program.value.program_members.filter((row) => !row.name),
+	]
+}
+
+const updateProgram = async () => {
+	let program_members: ProgramMember[]
+	try {
+		program_members = await currentMembers()
+	} catch (err) {
+		toast.warning(resourceErrorMessage(err as FrappeResourceError, __('Error')))
+		return
+	}
 	submitResource(
 		programs.setValue,
 		{
 			// Spread first: the Title input edits `program.value.name`, and the
 			// row to save is still named what it was. renameProgram renames it.
 			...program.value,
+			program_members,
 			name: programId.value,
 		},
 		{

@@ -14,7 +14,7 @@ from lms.lms.doctype.course_lesson.course_lesson import (
 from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import save_own_submission
 from lms.lms.doctype.lms_question.lms_question import serve_question_resource
 from lms.lms.doctype.lms_settings.lms_settings import send_contact_us_email
-from lms.lms.files import prepare_inline_images
+from lms.lms.files import prepare_inline_images, validate_image
 from lms.lms.test_helpers import BaseTestUtils
 
 # --- what must keep working ----------------------------------------------
@@ -221,6 +221,14 @@ class TestPrivateFileReattach(BaseTestUtils):
 			self._post_job(company_logo=secret.file_url)
 
 		self.assertEqual(self._stored(secret).is_private, 1)
+
+	def test_a_private_course_image_is_moved_to_the_public_folder(self):
+		file = self._upload(self.student, f"own-{self.hash}.png")
+		frappe.set_user(self.student)
+		public_url = validate_image(file.file_url)
+		frappe.set_user("Administrator")
+		self.assertFalse(public_url.startswith("/private/"))
+		self.assertTrue(os.path.exists(frappe.get_doc("File", file.name).get_full_path()))
 
 	def test_course_image_cannot_name_another_users_file(self):
 		creator = self._create_user(

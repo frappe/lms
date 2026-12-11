@@ -11,6 +11,7 @@ from lms.lms.access.authored import has_authored_content_permission
 from lms.lms.course_details import build_course_details
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.locking import locked_get_all
 from lms.lms.program_progress import get_member_progress, queue_program_recount, queue_progress_recount
 from lms.lms.roles import MODERATOR_ROLES, Member, Role
 from lms.lms.users.public import get_user_by_username
@@ -107,14 +108,15 @@ class LMSProgram(AuthoredDocument, Document):
 		if not self.published:
 			frappe.throw(_("You cannot enroll in an unpublished program."))
 
-		# The program row lock makes a concurrent enrolment wait, then see this one's row.
+		# The program row lock makes a concurrent enrolment wait; only a locking read then sees its row.
 		frappe.db.get_value("LMS Program", self.name, "name", for_update=True)
 		members = {"parent": self.name, "parenttype": self.doctype, "parentfield": "program_members"}
-		if frappe.db.exists("LMS Program Member", {**members, "member": member}):
+		enrolled = locked_get_all("LMS Program Member", members, ["member"])
+		if any(row.member == member for row in enrolled):
 			return
 
 		# Saving the program would rewrite every member row; insert the one row instead.
-		member_count = frappe.db.count("LMS Program Member", members) + 1
+		member_count = len(enrolled) + 1
 		row = frappe.get_doc(
 			{
 				"doctype": "LMS Program Member",

@@ -183,8 +183,9 @@ def course_record_has_permission(doc: Document, ptype: str = "read", user: str |
 
 	member_field = COURSE_RECORD_MEMBER_FIELDS.get(doc.doctype)
 	# `member` is set_only_once and Frappe sets `owner` once, so a save cannot relabel either.
-	if member_field and doc.get(member_field) == user:
-		# The learner's own row. DocPerm still decides whether they may write it.
+	if member_field and doc.get(member_field) == user and ptype not in ("create", "write", "delete"):
+		# The learner's own row, which LMS methods write for them: whoever may write it
+		# directly could mark their own lessons done or sign off their own course.
 		return True
 
 	# A saved row is judged by its STORED course: on progress and watch rows it is

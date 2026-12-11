@@ -24,7 +24,7 @@ from lms.lms.files import validate_attachable_file, validate_image
 from lms.lms.lessons.outline import get_lesson_count
 from lms.lms.lessons.results import get_valid_question_count
 from lms.lms.payments.callbacks import update_payment_record
-from lms.lms.people import GRADER, PeopleTable, can_grade
+from lms.lms.people import EDITOR, GRADER, PeopleTable, can_grade
 from lms.lms.pricing import check_moderator_fields, get_primary_currency, validate_prices
 from lms.lms.program_progress import queue_program_recount
 from lms.lms.roles import Member
@@ -209,7 +209,7 @@ class LMSCourse(Document):
 		)
 
 	def validate_instructors(self) -> None:
-		if self.is_new() and not self.instructors:
+		if self.is_new() and not self.instructors and not any(row.role == EDITOR for row in self.people):
 			self.append("instructors", {"instructor": self.owner})
 
 	def validate_video_link(self) -> None:

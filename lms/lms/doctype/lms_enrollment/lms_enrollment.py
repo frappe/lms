@@ -253,7 +253,11 @@ class AlreadyEnrolledError(frappe.ValidationError):
 @frappe.whitelist(methods=["POST"])
 def enroll_in_course(course: str) -> str:
 	"""Enroll the caller in `course`. before_insert checks publishing, self-learning and payment."""
-	if not frappe.db.exists("LMS Course", course):
+	from lms.lms.access.course import can_author_course
+
+	# Hidden and missing read the same, so the answer does not tell which names exist.
+	published = frappe.db.get_value("LMS Course", course, "published")
+	if published is None or not (published or can_author_course(course)):
 		frappe.throw(_("Course not found."), frappe.DoesNotExistError)
 	enrollment = frappe.get_doc(
 		{"doctype": "LMS Enrollment", "course": course, "member": frappe.session.user}

@@ -12,18 +12,19 @@ def validate_image(path: str) -> str:
 	if not path or "/private" not in path:
 		return path
 
-	own_files = [
-		row.name
-		for row in frappe.get_all(
-			"File", filters={"file_url": path, "owner": frappe.session.user}, fields=["name", "file_url"]
-		)
-		if row.file_url == path
-	]
-	if not own_files:
+	own_files = frappe.get_all(
+		"File", filters={"file_url": path, "owner": frappe.session.user}, fields=["name", "file_url"]
+	)
+	own_file = next((row.name for row in own_files if row.file_url == path), None)
+	if not own_file:
 		return path
 
-	frappe.db.set_value("File", {"name": ["in", own_files]}, "is_private", 0)
-	return path.replace("/private", "")
+	# Saved, not set_value: the save is what moves the file to the public folder.
+	file = frappe.get_doc("File", own_file)
+	file.is_private = 0
+	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own upload
+	file.save(ignore_permissions=True)
+	return file.file_url
 
 
 def get_attachable_files(file_urls: list[str], doc: Document, user: str) -> dict[str, "frappe._dict"]:

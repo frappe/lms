@@ -44,7 +44,7 @@ class EnrollmentTestCase(BaseTestUtils):
 class TestSelfEnrollment(EnrollmentTestCase):
 	def test_a_learner_enrolls_only_where_the_course_is_open(self):
 		refusals = {
-			"unpublished": ({"published": 0}, "unpublished course"),
+			"unpublished": ({"published": 0}, "Course not found"),
 			"self-learning off": ({"disable_self_learning": 1}, "self-learning is disabled"),
 			"upcoming": ({"upcoming": 1}, "not open for enrollment"),
 			"paid": ({"paid_course": 1, "course_price": 100, "currency": "INR"}, "complete the payment"),
@@ -105,6 +105,18 @@ class TestSelfEnrollment(EnrollmentTestCase):
 		for field, value in (("progress", 100), ("purchased_certificate", 1)):
 			with self.subTest(field=field), self.assertRaises(frappe.PermissionError):
 				frappe.client.set_value("LMS Enrollment", enrollment, field, value)
+
+	def test_staff_taking_a_colleagues_course_cannot_write_their_own_record(self):
+		"""They could sign off their own course, or mark its lessons done."""
+		course = self._course_with_lessons(self._user("Colleague", Role.INSTRUCTOR))
+		taker = self._user("Taker", Role.INSTRUCTOR)
+		enrollment = frappe.get_doc("LMS Enrollment", self._create_enrollment(taker, course.name).name)
+		frappe.set_user(taker)
+		enrollment.signed_off_by = "Administrator"
+		self.assertRaises(frappe.PermissionError, enrollment.save)
+		progress = {"doctype": "LMS Course Progress", "lesson": course.lesson, "member": taker}
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc({**progress, "course": course.name, "status": "Complete"}).insert()
 
 	def test_the_enrollment_count_follows_enrollments(self):
 		course = self.course()

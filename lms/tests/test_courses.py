@@ -142,6 +142,14 @@ class TestPublishAndPrice(CourseTestCase):
 				frappe.client.set_value(doctype, name, values)
 		frappe.client.set_value("LMS Course", self.course, "short_introduction", "Still editable")
 
+	def test_a_new_course_keeps_the_editors_it_was_given(self):
+		editor = self._user("Chosen Editor", Role.INSTRUCTOR)
+		course = frappe.new_doc("LMS Course")
+		course.update({"title": "Chosen", "short_introduction": "x", "description": "x"})
+		course.append("people", {"member": editor, "role": "Editor"})
+		course.insert()
+		self.assertEqual([row.member for row in course.people], [editor])
+
 	def test_a_new_course_cannot_start_published(self):
 		frappe.set_user(self.instructor)
 		course = frappe.get_doc(

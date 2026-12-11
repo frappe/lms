@@ -47,7 +47,11 @@ class LMSJobApplication(Document):
 			"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 		)
 		if outgoing_email_account or frappe.conf.get("mail_login"):
-			self.send_email_to_employer()
+			try:
+				self.send_email_to_employer()
+			except Exception:
+				# The application stands even when its email cannot be made.
+				self.log_error(_("Could not email the employer about a job application"))
 
 	def on_update(self) -> None:
 		# An edit that moves an application to another job or user races new
