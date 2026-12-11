@@ -235,6 +235,34 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertTrue(frappe.db.exists("LMS Quiz", quiz))
 		self.assertFalse(frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course"))
 
+	# Guards goals drawn from the first file alone when the author added two.
+	def test_the_goal_writer_hears_of_every_document(self):
+		from lms.lms.ai import outcome, prompts
+
+		frappe.db.set_value(
+			"LMS Course",
+			self.course,
+			"source_files",
+			json.dumps(
+				{
+					"Data Breach Procedure": "/private/files/a.pdf",
+					"Data Protection Policy": "/private/files/b.pdf",
+				}
+			),
+		)
+		said = []
+		session = frappe._dict(name="S1", chat=said.append)
+		with (
+			patch("frappe.flow.lib.session.new_session", return_value=session),
+			patch("lms.lms.ai.setup.ensure_agents"),
+			patch("lms.lms.ai.material.course_sources", return_value=[{"title": "x"}]),
+			patch("lms.lms.ai.material.is_reading", return_value=False),
+			patch.object(course_plan, "material_for", return_value=""),
+		):
+			outcome.suggest(self.course)
+		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
+		self.assertIn("together cover all of them", prompts.OUTCOME_WRITER)
+
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
 		self.assertEqual(course_plan.drafting_state(self.course).status, "Drafting")

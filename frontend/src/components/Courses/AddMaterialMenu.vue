@@ -1,48 +1,50 @@
 <template>
-	<FileUploader
-		:fileTypes="MATERIAL_TYPES"
-		:private="true"
-		@success="(file: { file_url: string }) => addFile(file.file_url)"
+	<!-- Several files at once: each uploads, then all are read in one go, one after another. -->
+	<input
+		ref="picker"
+		type="file"
+		multiple
+		class="hidden"
+		:accept="MATERIAL_TYPES.join(',')"
+		data-testid="material-files"
+		@change="onFiles"
+	/>
+	<Dropdown
+		:options="[
+			{
+				label: __('Upload files'),
+				icon: 'lucide-upload',
+				onClick: () => picker?.click(),
+			},
+			{
+				label: __('Add a link'),
+				icon: 'lucide-link',
+				onClick: () => (open = 'link'),
+			},
+			{
+				label: __('Add a course'),
+				icon: 'lucide-book-open',
+				onClick: () => (open = 'course'),
+			},
+			{
+				label: __('Find material for me'),
+				icon: 'lucide-search',
+				onClick: () => (open = 'find'),
+			},
+		]"
 	>
-		<template #default="{ openFileSelector, uploading, progress }">
-			<Dropdown
-				:options="[
-					{
-						label: __('Upload a file'),
-						icon: 'lucide-upload',
-						onClick: openFileSelector,
-					},
-					{
-						label: __('Add a link'),
-						icon: 'lucide-link',
-						onClick: () => (open = 'link'),
-					},
-					{
-						label: __('Add a course'),
-						icon: 'lucide-book-open',
-						onClick: () => (open = 'course'),
-					},
-					{
-						label: __('Find material for me'),
-						icon: 'lucide-search',
-						onClick: () => (open = 'find'),
-					},
-				]"
-			>
-				<Button
-					variant="subtle"
-					:class="buttonClass"
-					:aria-label="__('Add material')"
-					:loading="uploading || adding"
-					:label="uploading ? __('Uploading {0}%').format(progress) : label"
-				>
-					<template #prefix>
-						<span class="lucide-plus size-4" aria-hidden="true" />
-					</template>
-				</Button>
-			</Dropdown>
-		</template>
-	</FileUploader>
+		<Button
+			variant="subtle"
+			:class="buttonClass"
+			:aria-label="__('Add material')"
+			:loading="uploading || adding"
+			:label="uploadLabel || label"
+		>
+			<template #prefix>
+				<span class="lucide-plus size-4" aria-hidden="true" />
+			</template>
+		</Button>
+	</Dropdown>
 	<AddLinkDialog
 		v-if="open === 'link'"
 		:ensureCourse="ensureCourse"
@@ -64,8 +66,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Button, call, Dropdown, FileUploader, toast } from 'frappe-ui'
+import { computed, ref, useTemplateRef } from 'vue'
+import { Button, call, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
 import AddCourseDialog from '@/components/Courses/AddCourseDialog.vue'
 import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
 import FindMaterialDialog from '@/components/Courses/FindMaterialDialog.vue'
@@ -90,18 +92,65 @@ const adding = ref(false)
 const changed = (sources: unknown[]) =>
 	emit('changed', sources as MaterialSource[])
 
-const addFile = async (fileUrl: string) => {
+const addFiles = async (fileUrls: string[]) => {
+	if (!fileUrls.length) return
 	adding.value = true
 	try {
 		const course = await props.ensureCourse()
 		changed(
-			await call('lms.lms.ai.api.add_source', { course, file_url: fileUrl })
+			await call('lms.lms.ai.api.add_source', { course, file_urls: fileUrls })
 		)
 	} catch (err) {
 		toast.error((err as Error).message)
 	} finally {
 		adding.value = false
 	}
+}
+const addFile = (fileUrl: string) => addFiles([fileUrl])
+
+// Uploaded one at a time, so the button can say how far along it is. A file that fails is named
+// and skipped; the rest are still read.
+const picker = useTemplateRef<HTMLInputElement>('picker')
+const uploading = ref(false)
+const progress = ref({ done: 0, total: 0, percent: 0 })
+const uploadLabel = computed(() => {
+	if (!uploading.value) return ''
+	const { done, total, percent } = progress.value
+	return total > 1
+		? __('Uploading {0} of {1}').format(done + 1, total)
+		: __('Uploading {0}%').format(percent)
+})
+const onFiles = async (event: Event) => {
+	const input = event.target as HTMLInputElement
+	const files = [...(input.files || [])]
+	input.value = ''
+	if (!files.length) return
+	uploading.value = true
+	progress.value = { done: 0, total: files.length, percent: 0 }
+	const urls: string[] = []
+	for (const file of files) {
+		const uploader = new FileUploadHandler()
+		uploader.on(
+			'progress',
+			({ uploaded, total }: { uploaded: number; total: number }) => {
+				progress.value = {
+					...progress.value,
+					percent: total ? Math.round((uploaded / total) * 100) : 0,
+				}
+			}
+		)
+		try {
+			const data = (await uploader.upload(file, { private: true })) as {
+				file_url: string
+			}
+			urls.push(data.file_url)
+		} catch {
+			toast.error(__("Couldn't upload {0}. Try it again.").format(file.name))
+		}
+		progress.value = { ...progress.value, done: progress.value.done + 1 }
+	}
+	uploading.value = false
+	await addFiles(urls)
 }
 
 defineExpose({ addFile })

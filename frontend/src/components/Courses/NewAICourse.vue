@@ -100,27 +100,7 @@
 							: suggestError || __('Write it in your own words.')
 					}}
 				</p>
-				<div class="mt-3 divide-y divide-outline-gray-1">
-					<button
-						v-for="option in options"
-						:key="option.label"
-						type="button"
-						class="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-7 px-3 py-3.5 text-start hover:bg-surface-gray-2"
-						@click="pick(option.outcome)"
-					>
-						<span class="min-w-0 flex-1">
-							<span class="block truncate text-p-base text-ink-gray-9">{{
-								option.label
-							}}</span>
-							<span class="mt-1 block truncate text-p-sm text-ink-gray-6">{{
-								option.outcome
-							}}</span>
-						</span>
-						<span
-							class="lucide-arrow-right size-4 shrink-0 text-ink-gray-5 rtl:rotate-180"
-							aria-hidden="true"
-						/>
-					</button>
+				<OutcomeOptions class="mt-3" :options="options" @pick="pick">
 					<button
 						type="button"
 						class="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-7 px-3 py-3.5 text-start hover:bg-surface-gray-2"
@@ -134,7 +114,7 @@
 							aria-hidden="true"
 						/>
 					</button>
-				</div>
+				</OutcomeOptions>
 			</template>
 		</section>
 	</div>
@@ -147,11 +127,8 @@ import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import { isReading, type MaterialSource } from '@/utils/aiCourse'
-
-interface Option {
-	label: string
-	outcome: string
-}
+import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
+import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
 
 const props = defineProps<{
 	course: string | null
@@ -166,9 +143,13 @@ const sources = ref<MaterialSource[]>([])
 const goal = ref('')
 const writing = ref(false)
 const drafting = ref(false)
-const suggesting = ref(false)
-const options = ref<Option[]>([])
-const suggestError = ref('')
+const {
+	options,
+	suggesting,
+	error: suggestError,
+	suggest,
+	clear: clearOptions,
+} = useOutcomeSuggestions()
 const materialMenu = ref<InstanceType<typeof AddMaterialMenu> | null>(null)
 const files = ref<Record<string, string>>({})
 
@@ -216,7 +197,7 @@ const load = async () => {
 const onSources = (next: MaterialSource[]) => {
 	const first = !sources.value.length && next.length > 0
 	sources.value = next
-	options.value = []
+	clearOptions()
 	if (!next.length && !writing.value) writing.value = true
 	// The first material with nothing typed yet: offer goals from it once it is read.
 	else if (first && writing.value && !goal.value.trim()) suggestFromMaterial()
@@ -241,23 +222,10 @@ const watchReading = () => {
 const maybeSuggest = async () => {
 	if (writing.value || reading.value || !sources.value.length) return
 	if (options.value.length || suggesting.value) return
-	suggesting.value = true
-	suggestError.value = ''
 	try {
-		const session = await call('lms.lms.ai.api.suggest_outcome', {
-			course: await ensureCourse(),
-		})
-		let state = { running: true, options: [] as Option[], error: '' }
-		while (state.running && !unmounted) {
-			await new Promise((resolve) => setTimeout(resolve, 1500))
-			state = await call('lms.lms.ai.api.outcome_state', { session })
-		}
-		options.value = state.options
-		suggestError.value = state.error
+		await suggest(await ensureCourse())
 	} catch (err) {
 		suggestError.value = (err as Error).message
-	} finally {
-		suggesting.value = false
 	}
 }
 

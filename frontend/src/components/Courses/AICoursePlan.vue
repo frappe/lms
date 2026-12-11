@@ -210,7 +210,9 @@
 							<h2 class="text-lg-semibold text-ink-gray-9">
 								{{ __('Material') }}
 							</h2>
+							<!-- A course learners have started keeps its plan, so its material stays as it is. -->
 							<AddMaterialMenu
+								v-if="!ai.started"
 								:ensureCourse="ensureCourse"
 								@changed="onMaterialChanged"
 							/>
@@ -224,6 +226,7 @@
 						<MaterialList
 							class="mt-2"
 							:showAdd="false"
+							:readOnly="ai.started"
 							:files="ai.files"
 							:sources="ai.sources"
 							:ensureCourse="ensureCourse"
@@ -243,6 +246,42 @@
 							:disabled="ai.started"
 							:aria-label="__('What should learners be able to do?')"
 						/>
+						<!-- Goals drafted from the material: offered when new material is read, or on asking.
+						     A course learners have started keeps its plan, so it gets none. -->
+						<template v-if="!ai.started && ai.sources.length">
+							<p
+								v-if="suggesting"
+								class="mt-3 flex items-center gap-2 text-p-sm text-ink-gray-6"
+								role="status"
+							>
+								<LoadingIndicator class="size-3.5" />
+								{{ __('Drafting goals from your material') }}
+							</p>
+							<template v-else-if="goalOptions.length">
+								<p class="mt-4 text-p-sm text-ink-gray-6">
+									{{ __('Drafted from your material') }}
+								</p>
+								<OutcomeOptions
+									class="mt-1"
+									wrap
+									:options="goalOptions"
+									data-testid="goal-options"
+									@pick="pickGoal"
+								/>
+							</template>
+							<p v-else class="mt-3 text-p-sm text-ink-gray-6">
+								{{ suggestError || __('Need a starting point?') }}
+								<button
+									type="button"
+									class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
+									:disabled="reading"
+									data-testid="suggest-goals"
+									@click="suggestGoals"
+								>
+									{{ __('Suggest from my material') }}
+								</button>
+							</p>
+						</template>
 						<p
 							v-if="ai.started"
 							class="mt-3 text-p-sm text-ink-gray-6"
@@ -302,6 +341,8 @@ import {
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
+import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
+import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import CategoryField from '@/components/InlineEdit/CategoryField.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
@@ -310,7 +351,7 @@ import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
-import { openRenamedCourse } from '@/utils/courseRename'
+import { BEFORE_COURSE_MOVE, type BeforeCourseMove } from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -477,7 +518,6 @@ const saveHeading = async (field: HeadingField) => {
 			course: ai.value!.name,
 			values: { [field]: value },
 		})
-		if (followRename()) return
 		fillHeading()
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
@@ -487,21 +527,10 @@ const saveHeading = async (field: HeadingField) => {
 	}
 }
 
-// A course made without a title takes a name from its title once it has one, from the plan or
-// from the author. The page holds its course by name, so it opens afresh at the new address.
-const followRename = () => {
-	const name = ai.value?.name
-	const old = props.course.data?.name
-	if (!name || !old || name === old) return false
-	openRenamedCourse(old, name)
-	return true
-}
-
 const load = async () => {
 	ai.value = await call('lms.lms.ai.api.get_ai_course', {
 		course: props.course.data?.name,
 	})
-	if (followRename()) return
 	fillHeading()
 	if (!goal.value) goal.value = ai.value?.ai_goal || ''
 }
@@ -595,11 +624,43 @@ const watchReading = () => {
 		if (!unmounted && reading.value) watchReading()
 	}, 2000)
 }
-watch(reading, (now) => now && watchReading())
+// Material read while the page is open brings goals drafted from all of it; picking one only
+// fills the box, and the plan changes when the author rebuilds it.
+const {
+	options: goalOptions,
+	suggesting,
+	error: suggestError,
+	suggest,
+	clear: clearGoals,
+} = useOutcomeSuggestions()
+const suggestGoals = () => {
+	if (ai.value && !ai.value.started && ai.value.sources.length)
+		void suggest(ai.value.name)
+}
+const pickGoal = (outcome: string) => {
+	goal.value = outcome
+	clearGoals()
+}
+watch(reading, (now, was) => {
+	if (now) watchReading()
+	else if (was) suggestGoals()
+})
 
 const onMaterialChanged = (sources: Record<string, any>[]) => {
 	ai.value!.sources = sources
+	clearGoals()
 	void load()
+}
+
+// Before the page moves to a renamed course, text still waiting to be saved is saved: the save
+// follows the old name to the new one.
+const onBeforeMove = (event: Event) => {
+	const { wait } = (event as BeforeCourseMove).detail
+	if (aboutTimer) {
+		clearTimeout(aboutTimer)
+		wait(saveAbout())
+	}
+	if (focused.value) wait(saveHeading(focused.value))
 }
 
 // A check's new questions arrive after its dialog may have closed: the plan loads them then.
@@ -613,6 +674,7 @@ const onCheckRewritten = (event: Event) => {
 
 onMounted(async () => {
 	window.addEventListener(CHECK_REWRITTEN, onCheckRewritten)
+	window.addEventListener(BEFORE_COURSE_MOVE, onBeforeMove)
 	await load()
 	if (drafting.value) watchDrafting()
 	if (reading.value) watchReading()
@@ -625,6 +687,7 @@ onBeforeUnmount(() => {
 	}
 	unmounted = true
 	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
+	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)
 	if (poll) clearTimeout(poll)
 	if (readingPoll) clearTimeout(readingPoll)
 })
