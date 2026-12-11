@@ -45,8 +45,8 @@ from ...utils import (
 # Rows that die with the course; each one links it, so a leftover blocks the delete.
 # Certificates are not here: they outlive the course (see _unlink_authored_work).
 COURSE_OWNED_DOCTYPES = (
-	"LMS Lesson Evidence",
 	"LMS Enrollment",
+	"LMS Lesson Evidence",
 	"LMS Course Progress",
 	"LMS Video Watch Duration",
 	"LMS Certificate Request",
@@ -258,10 +258,10 @@ class LMSCourse(Document):
 			frappe.throw(_("Timezone is required for evaluations."))
 
 	def validate_amount_and_currency(self) -> None:
-		if self.paid_course and (cint(self.course_price) <= 0 or not self.currency):
+		if self.paid_course and (flt(self.course_price) <= 0 or not self.currency):
 			frappe.throw(_("Amount and currency are required for paid courses."))
 
-		if self.paid_certificate and (cint(self.course_price) <= 0 or not self.currency):
+		if self.paid_certificate and (flt(self.course_price) <= 0 or not self.currency):
 			frappe.throw(_("Amount and currency are required for paid certificates."))
 
 	def validate_card_gradient(self) -> None:
@@ -310,7 +310,7 @@ class LMSCourse(Document):
 				self.set(field, kept)
 
 	def on_trash(self) -> None:
-		self._cancel_evaluation_meetings()
+		self.flags.booked_evaluations = self._get_booked_evaluations()
 		for doctype in COURSE_OWNED_DOCTYPES:
 			frappe.db.delete(doctype, {"course": self.name})
 		self._remove_from_programs()
@@ -322,13 +322,15 @@ class LMSCourse(Document):
 		for package in frappe.get_all("LMS SCORM Package", {"course": self.name}, pluck="name"):
 			delete_scorm_package(package)
 
-	def _cancel_evaluation_meetings(self) -> None:
-		for name in frappe.get_all(
-			"LMS Certificate Request",
-			{"course": self.name, "status": "Upcoming", "event": ["is", "set"]},
-			pluck="name",
-		):
-			frappe.get_doc("LMS Certificate Request", name).drop_calendar_event()
+	def after_delete(self) -> None:
+		# Only now: Google cannot take a cancelled meeting back when a link refuses the delete.
+		for request in self.flags.booked_evaluations or []:
+			request.drop_calendar_event()
+
+	def _get_booked_evaluations(self) -> list[Document]:
+		booked = {"course": self.name, "status": "Upcoming", "event": ["is", "set"]}
+		names = frappe.get_all("LMS Certificate Request", booked, pluck="name")
+		return [frappe.get_doc("LMS Certificate Request", name) for name in names]
 
 	def _remove_from_programs(self) -> None:
 		# Child rows fire no doc_events and the program is not saved, so recount here.

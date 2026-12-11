@@ -1,8 +1,9 @@
 import json
+from unittest.mock import patch
 
 import frappe
 import frappe.client
-from frappe.utils import escape_html
+from frappe.utils import escape_html, now_datetime
 
 from lms.lms.access.lesson import resolve_lesson_course
 from lms.lms.catalog.batches import get_batches
@@ -83,8 +84,9 @@ class TestAuthoring(CourseTestCase):
 			frappe.db.get_value("Course Lesson", lesson, ["chapter", "course"]),
 			(self.other_course.chapter, self.other_course.name),
 		)
-		progress = frappe.db.get_value("LMS Course Progress", {"lesson": lesson}, "course")
-		self.assertEqual(progress, self.other_course.name)
+		progress = frappe.db.get_value("LMS Course Progress", {"lesson": lesson}, ["chapter", "course"])
+		self.assertEqual(progress, (self.other_course.chapter, self.other_course.name))
+		delete_chapter(self.course.chapter)
 
 	def test_an_outline_takes_no_chapter_or_lesson_of_another_course(self):
 		"""An outline row of one's own used to open the other author's lesson, and move it here."""
@@ -246,6 +248,32 @@ class TestDeleteCourse(CourseTestCase):
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", certificate, ["course", "course_title"]), (None, title)
 		)
+
+	def test_a_refused_delete_keeps_its_evaluation_meetings(self):
+		course = self._course_with_lessons(self.instructor)
+		event = frappe.get_doc({"doctype": "Event", "subject": "E", "starts_on": now_datetime()}).insert()
+		request = frappe.get_doc(
+			{
+				"doctype": "LMS Certificate Request",
+				"name": frappe.generate_hash(length=10),
+				"course": course.name,
+				"member": self.student,
+				"status": "Upcoming",
+				"event": event.name,
+			}
+		)
+		request.db_insert()
+		cancel = "lms.lms.doctype.lms_certificate_request.lms_certificate_request.cancel_google_event"
+		with patch(cancel) as cancel_google_event:
+			with patch("frappe.model.delete_doc.check_if_doc_is_linked", side_effect=frappe.LinkExistsError):
+				with self.assertRaises(frappe.LinkExistsError):
+					frappe.db.savepoint("refused")
+					delete_course(course.name)
+			frappe.db.rollback(save_point="refused")
+			cancel_google_event.assert_not_called()
+			delete_course(course.name)
+			cancel_google_event.assert_called_once()
+		self.assertFalse(frappe.db.exists("Event", event.name))
 
 
 class TestReviews(CourseTestCase):
