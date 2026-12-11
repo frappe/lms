@@ -182,8 +182,10 @@ def material_for(course) -> str:
 
 def name_after_title(course_name: str) -> str:
 	"""A course made without a title is named after the placeholder, untitled-course-3, and its
-	address keeps saying so. Once it has a title of its own, and before it is published, it takes
-	a name from that title. The old name points at the new one for a day, for a page open on it."""
+	address keeps saying so. When its plan lands, before it is published, it takes a name from its
+	title: the plan's, or one the author typed meanwhile. Only then, since a page drafting the plan
+	holds the old name until the plan is in. The old name points at the new one for a day, for a
+	page open on it. A title with no Latin letters makes no name, and the course keeps its own."""
 	from frappe.model.rename_doc import rename_doc
 
 	from lms.lms.utils import generate_slug
@@ -194,6 +196,8 @@ def name_after_title(course_name: str) -> str:
 	if published or not (title or "").strip() or title == UNTITLED:
 		return course_name
 	new_name = generate_slug(title, "LMS Course")
+	if not new_name:
+		return course_name
 	# nosemgrep: lms-unjustified-ignore-permissions - the callers have checked that the user builds this course; the plan also lands from the Flow worker, which has no admin session
 	rename_doc("LMS Course", course_name, new_name, ignore_permissions=True)
 	frappe.cache.set_value(_renamed_key(course_name), new_name, expires_in_sec=RENAMED_FOR_SECONDS)

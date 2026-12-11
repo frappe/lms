@@ -40,10 +40,18 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		# A page still open on the old name finds the course and learns its new name.
 		self.assertEqual(api.get_ai_course(old)["name"], new)
 
-	def test_a_title_the_author_types_names_the_course(self):
+	def test_a_title_the_author_types_names_the_course_when_the_plan_lands(self):
+		# Not at once: a page drafting the plan holds the old name until the plan is in.
 		old = self._untitled()
 		saved = api.save_ai_course(old, {"title": "Report a security incident"})
-		self.assertTrue(saved["name"].startswith("report-a-security-incident"))
+		self.assertEqual(saved["name"], old)
+		new = course_plan.apply_plan(old, _plan("A title the plan suggests"))
+		self.assertTrue(new.startswith("report-a-security-incident"))
+
+	def test_a_title_with_no_latin_letters_keeps_the_name(self):
+		old = self._untitled()
+		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")
+		self.assertEqual(course_plan.name_after_title(old), old)
 
 	def test_a_published_course_keeps_its_address(self):
 		old = self._untitled()

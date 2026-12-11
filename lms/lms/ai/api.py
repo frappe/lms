@@ -444,7 +444,7 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 		if field in values:
 			doc.set(field, values[field])
 	doc.save()
-	return get_ai_course(course_plan.name_after_title(doc.name))
+	return get_ai_course(doc.name)
 
 
 @frappe.whitelist(methods=["POST"])

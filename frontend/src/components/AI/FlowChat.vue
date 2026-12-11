@@ -537,15 +537,20 @@ const wordsShownAt = new Map<number, number>()
 const noteWords = (turn: number, again = false) => {
 	if (again || !wordsShownAt.has(turn)) wordsShownAt.set(turn, Date.now())
 }
-// Turns count from 1 in every conversation: one started over must not read the old times.
-watch(
-	() => props.session,
-	() => wordsShownAt.clear()
-)
 // A line that never streamed, such as one after the turn has asked its question, shows only once
 // it is saved: the learner starts reading it then. One that streamed was counted as it began.
 const savedWordsSeen = new Set<string>()
 let lastStreamed = ''
+// Turns and message keys count from 1 in every conversation: one started over must not read the
+// old ones.
+watch(
+	() => props.session,
+	() => {
+		wordsShownAt.clear()
+		savedWordsSeen.clear()
+		lastStreamed = ''
+	}
+)
 const noteSavedWords = () => {
 	for (const message of savedMessages.value) {
 		if (message.role !== 'assistant' || savedWordsSeen.has(message.key))
