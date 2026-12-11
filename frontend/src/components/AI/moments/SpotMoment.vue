@@ -4,7 +4,7 @@
 		<!-- Chat messages from one person read as a chat thread: a bubble per message, in the
 		     order they were sent, and the learner flags the ones that cross the line. -->
 		<div
-			v-if="sender"
+			v-if="isChat"
 			class="overflow-hidden rounded-7 border border-outline-gray-1 bg-surface-base"
 			data-testid="spot-chat"
 		>
@@ -12,10 +12,18 @@
 				class="flex items-center gap-2 border-b border-outline-gray-1 px-3 py-2.5"
 			>
 				<CharacterAvatar
-					:who="sender"
+					v-if="castSender"
+					:who="castSender"
 					:label="senderName"
 					class="size-7 shrink-0"
 				/>
+				<span
+					v-else
+					class="grid size-7 shrink-0 place-items-center rounded-full bg-surface-gray-3 text-ink-gray-6"
+					aria-hidden="true"
+				>
+					<span class="lucide-user size-4" />
+				</span>
 				<div class="min-w-0">
 					<p class="truncate text-p-sm font-medium text-ink-gray-9">
 						{{ senderName }}
@@ -127,15 +135,19 @@ const emit = defineEmits<{ answer: [result: Record<string, unknown>] }>()
 
 const picked = ref(new Set<number>(props.result?.picked || []))
 
-// Set when the scene is chat messages one cast member sent; anything else keeps the grid.
-const sender = isCastKey(props.moment.cast) ? props.moment.cast : null
-const senderName = sender ? CAST_NAMES[sender] : ''
+// Chat messages show as a thread, whoever sent them: a cast member, or someone outside the cast
+// such as "A colleague". A scene, an email or a document keeps the grid.
+const castSender = isCastKey(props.moment.cast) ? props.moment.cast : null
+const namedSender =
+	typeof props.moment.sender === 'string' ? props.moment.sender.trim() : ''
+const senderName = castSender ? CAST_NAMES[castSender] : namedSender
+const isChat = Boolean(senderName)
 
 // In a chat thread the other person's replies give the exchange its sense. They are read, not
 // tapped, so the number keys count only what the sender wrote.
 const replyFrom = (i: number): string => {
 	const who = props.moment.segments[i]?.reply_from
-	return sender && isCastKey(who) && who !== sender ? CAST_NAMES[who] : ''
+	return isChat && isCastKey(who) && who !== castSender ? CAST_NAMES[who] : ''
 }
 const tappable = computed<number[]>(() =>
 	(props.moment.segments as unknown[])

@@ -189,8 +189,15 @@ class SpotMoment(_MomentBase):
 		"They then show as a chat thread, one message each, with any reply from the other person "
 		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
 	)
+	sender: str | None = Field(
+		None,
+		max_length=40,
+		description="Only when the parts are chat or text messages from someone outside the cast: "
+		"who sent them, in two or three words, e.g. A colleague or Your manager. They show as a chat "
+		"thread, as with cast. Leave out when cast is set, and for a scene, an email or a document.",
+	)
 	channel: str | None = Field(
-		None, description="With cast: where it was sent, in two or three words, e.g. Team chat"
+		None, description="With cast or sender: where it was sent, in two or three words, e.g. Team chat"
 	)
 
 
@@ -545,9 +552,9 @@ def _reply_out_of_place(moment) -> str | None:
 	for segment in moment.get("segments") or []:
 		if not segment.get("reply_from"):
 			continue
-		if not moment.get("cast"):
-			return _("reply_from needs cast: only a chat thread has replies.")
-		if segment["reply_from"] == moment["cast"]:
+		if not (moment.get("cast") or moment.get("sender")):
+			return _("reply_from needs cast or sender: only a chat thread has replies.")
+		if segment["reply_from"] == moment.get("cast"):
 			return _("reply_from is the other person, never the cast member who sends the rest.")
 		if segment.get("is_issue"):
 			return _("A reply is never an issue: the learner taps only what the cast member sent.")

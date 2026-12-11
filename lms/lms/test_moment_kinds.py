@@ -99,6 +99,10 @@ class TestMomentKinds(BaseTestUtils):
 		good = spot("fenwick", {"is_issue": False, "reply_from": "odalie"})
 		self.assertEqual(TypeAdapter(Moment).validate_python(good).segments[1].reply_from, "odalie")
 		self.assertIsNone(_reply_out_of_place(good))
+		# A chat from someone outside the cast is still a chat: a reply from the cast belongs in it.
+		nameless = {**spot(None, {"is_issue": False, "reply_from": "odalie"}), "sender": "A colleague"}
+		self.assertEqual(TypeAdapter(Moment).validate_python(nameless).sender, "A colleague")
+		self.assertIsNone(_reply_out_of_place(nameless))
 		for cast, reply in (
 			(None, {"is_issue": False, "reply_from": "odalie"}),
 			("fenwick", {"is_issue": False, "reply_from": "fenwick"}),
