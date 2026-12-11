@@ -120,6 +120,20 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 			frappe.get_all("Website Meta Tag", {"parent": f"courses/{new}"}, pluck="value"), ["Ours."]
 		)
 
+	def test_a_title_typed_later_brings_no_endless_asking(self):
+		# The plan landed untitled; a title typed in Settings later brings no rename, so no wait.
+		old = self._untitled()
+		course_plan.apply_plan(old, _plan(course_plan.UNTITLED))
+		frappe.db.set_value("LMS Course", old, "title", "Report a security incident")
+		self.assertEqual(api.current_course_name(old), {"name": old, "busy": False})
+
+	def test_a_page_helper_after_the_reading_ended_makes_no_knowledge_base(self):
+		from lms.lms.ai import material
+
+		with patch.object(material, "knowledge_base") as knowledge_base:
+			material.read_shared_pages("untitled-course-9", "Policy", 3)
+		knowledge_base.assert_not_called()
+
 	def test_a_title_with_no_latin_letters_keeps_the_name(self):
 		old = self._untitled()
 		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")

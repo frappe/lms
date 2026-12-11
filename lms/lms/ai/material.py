@@ -319,6 +319,12 @@ def read_shared_pages(goal: str, document: str, total: int) -> None:
 	# A job: nobody to put back. Flow's knowledge records are written as the system.
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
+	# A helper that starts after the reading ended has nothing to save. It returns before it looks
+	# up the knowledge base: the course may have been renamed since, and the lookup by the old
+	# name would make a new, empty one.
+	# nosemgrep: frappe-cache-breaks-multitenancy - the cache's list calls add the site to the name
+	if not frappe.cache.llen(_page_queue(goal, document)):
+		return
 	read_pages_from(goal, document, knowledge_base(goal), total)
 
 

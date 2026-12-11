@@ -200,7 +200,10 @@ def name_after_title(course_name: str) -> str:
 	if published_on or not (title or "").strip() or title == UNTITLED:
 		return course_name
 	if material.is_reading(course_name):
+		# The reading job renames it once done; till then the page open on it keeps asking.
+		frappe.cache.set_value(_rename_due_key(course_name), 1, expires_in_sec=RENAMED_FOR_SECONDS)
 		return course_name
+	frappe.cache.delete_value(_rename_due_key(course_name))
 	new_name = generate_slug(title, "LMS Course")
 	if not new_name:
 		return course_name
@@ -213,7 +216,7 @@ def name_after_title(course_name: str) -> str:
 
 def name_once_read(course_name: str) -> None:
 	"""Material read in after the plan landed: the course takes its title's name now."""
-	if frappe.db.exists("Course Lesson", {"course": course_name}):
+	if frappe.cache.get_value(_rename_due_key(course_name)):
 		name_after_title(course_name)
 
 
@@ -239,25 +242,12 @@ def is_busy(course_name: str) -> bool:
 	landed while it was read is about to rename the course as the reading ends."""
 	if frappe.db.get_value("LMS Course", course_name, "ai_status") == "Drafting":
 		return True
-	return material.is_reading(course_name) or _rename_due(course_name)
+	return material.is_reading(course_name) or bool(frappe.cache.get_value(_rename_due_key(course_name)))
 
 
-def _rename_due(course_name: str) -> bool:
-	from lms.lms.utils import slugify
-
-	if not UNTITLED_NAME.match(course_name):
-		return False
-	title, published_on = frappe.db.get_value("LMS Course", course_name, ["title", "published_on"]) or (
-		"",
-		None,
-	)
-	return bool(
-		not published_on
-		and title
-		and title != UNTITLED
-		and slugify(title)
-		and frappe.db.exists("Course Lesson", {"course": course_name})
-	)
+def _rename_due_key(course_name: str) -> str:
+	"""Set while reading holds back a rename the plan brought, cleared when the rename runs."""
+	return f"lms:rename-due:{course_name}"
 
 
 def current_name(course_name: str) -> str:
