@@ -81,7 +81,7 @@
   },
   {
    "fieldname": "expanded_bytes",
-   "fieldtype": "Int",
+   "fieldtype": "Long Int",
    "label": "Extracted Size (Bytes)",
    "read_only": 1
   },
@@ -150,7 +150,7 @@
    "link_fieldname": "scorm"
   }
  ],
- "modified": "2026-12-09 18:00:00.000000",
+ "modified": "2026-12-11 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS SCORM Package",

@@ -6,8 +6,7 @@ from frappe.utils import add_days, nowdate
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
-from lms.lms.doctype.lms_course_review.lms_course_review import save_review
-from lms.lms.lessons.completion import save_progress
+from lms.lms.lessons.completion import save_progress, save_scorm_progress
 from lms.lms.payments.enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -119,6 +118,25 @@ class TestLockedReadsConcurrency(BaseTestUtils):
 			"LMS Enrollment", {"course": course.name, "member": member}, "progress"
 		)
 		self.assertEqual(progress, 100)
+
+	def test_parallel_scorm_reports_keep_the_lesson_complete(self):
+		course, (lesson,) = self._course_with_lessons(1)
+		chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
+		frappe.db.set_value("Course Chapter", chapter, "is_scorm_package", 1)
+		member = self._member()
+		self._enrol_committed(course.name, member)
+		for _round in range(3):
+			frappe.db.delete("LMS Course Progress", {"lesson": lesson})
+			frappe.set_user(member)
+			save_scorm_progress(lesson, {"cmi.location": "1"})
+			frappe.set_user("Administrator")
+			reports = [{"cmi.completion_status": "completed"}, {"cmi.score.raw": "90"}]
+			errors = self._in_parallel(lambda values: save_scorm_progress(lesson, values), reports, member)
+			self.assertEqual(errors, [])
+			status = frappe.db.get_value(
+				"LMS Course Progress", {"lesson": lesson, "member": member}, "status"
+			)
+			self.assertEqual(status, "Complete")
 
 	def _in_parallel(self, work, items, user=None) -> list:
 		site = frappe.local.site

@@ -29,7 +29,7 @@ TRACKED_KEYS = {
 DONE = {"passed", "completed"}
 
 
-def save_progress(enrollment: Document, lesson: str, values: dict) -> float:
+def save_progress(enrollment: Document, lesson: str, values: dict, recorded: bool = False) -> float:
 	"""Store what the package reported for `enrollment`'s member and complete the lesson when
 	the stored state says so. Returns the course progress."""
 	from lms.lms.lessons.completion import can_complete_lesson, is_scorm_lesson
@@ -37,12 +37,7 @@ def save_progress(enrollment: Document, lesson: str, values: dict) -> float:
 	if not is_scorm_lesson(lesson):
 		frappe.throw(_("This lesson is not a SCORM package."))
 	enrollment.check_lesson_open(lesson)
-	row = frappe.db.get_value(
-		"LMS Course Progress",
-		{"lesson": lesson, "member": enrollment.member},
-		["name", "status", "scorm_state"],
-		as_dict=True,
-	)
+	row = get_row(enrollment.member, lesson, recorded)
 	if row and row.status == "Complete":
 		return enrollment.update_progress(lesson, completed=False)
 
@@ -56,11 +51,29 @@ def save_progress(enrollment: Document, lesson: str, values: dict) -> float:
 		fields["scorm_content"] = ""
 	elif suspend_data is not None:
 		fields["scorm_content"] = suspend_data
-	if row:
-		frappe.db.set_value("LMS Course Progress", row.name, fields)
+	if not row:
+		if not enrollment.add_progress(lesson, **fields):
+			return save_progress(enrollment, lesson, values, recorded=True)
+	elif completed:
+		# A save, so its events fire; the reports before it are only state.
+		progress = frappe.get_doc("LMS Course Progress", row.name, for_update=True)
+		# nosemgrep: lms-unjustified-ignore-permissions - the member's own progress, after the lock, gate and requirement checks
+		progress.update(fields).save(ignore_permissions=True)
 	else:
-		enrollment.add_progress(lesson, **fields)
+		frappe.db.set_value("LMS Course Progress", row.name, fields)
 	return enrollment.update_progress(lesson, completed)
+
+
+def get_row(member: str, lesson: str, recorded: bool) -> frappe._dict | None:
+	"""The lesson's progress row as it is now, locked. This request's snapshot, which can miss
+	what a parallel report committed, only tells whether there is one, unless it is `recorded`:
+	a locking read that finds none would hold up other learners' inserts."""
+	filters = {"lesson": lesson, "member": member}
+	if not recorded:
+		filters = frappe.db.get_value("LMS Course Progress", filters)
+	return filters and frappe.db.get_value(
+		"LMS Course Progress", filters, ["name", "status", "scorm_state"], as_dict=True, for_update=True
+	)
 
 
 def clean_values(values: dict | str | None) -> dict:
@@ -94,7 +107,8 @@ def is_complete(state: dict, mastery_score: float | None) -> bool:
 	if not done or not mastery_score:
 		return done
 	score = get_score(state)
-	return score is not None and score >= mastery_score
+	# Rounded: 0.58 * 100 is 57.99999999999999.
+	return score is not None and flt(score, 6) >= flt(mastery_score, 6)
 
 
 def get_score(state: dict) -> float | None:

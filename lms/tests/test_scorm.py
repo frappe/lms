@@ -168,6 +168,21 @@ class TestScormManifestParsing(BaseTestUtils):
 			with self.assertRaisesRegex(frappe.ValidationError, "inside the package"):
 				manifest.read_manifest(root)
 
+	def test_a_migrated_package_keeps_its_launch_path_and_gets_its_mastery_score(self):
+		xml = (
+			f"<manifest {NS}><organizations><organization><item identifierref='r1'>"
+			"<adlcp:masteryscore>80</adlcp:masteryscore></item></organization></organizations>"
+			"<resources><resource identifier='r1' href='index.html'/></resources></manifest>"
+		)
+		with tempfile.TemporaryDirectory() as root:
+			for name, text in (("imsmanifest.xml", xml), ("index.html", "ok")):
+				# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal - a test fixture path
+				with open(os.path.join(root, name), "w") as f:
+					f.write(text)
+			values = package.read_package_manifest(root, "index.html?theme=1")
+		self.assertEqual(values["mastery_score"], 80)
+		self.assertNotIn("launch_path", values)
+
 
 class TestScormServing(ScormPackageMixin, BaseTestUtils):
 	def setUp(self):
@@ -269,6 +284,12 @@ class TestScormServing(ScormPackageMixin, BaseTestUtils):
 	def test_a_play_token_stops_working_once_the_learner_loses_access(self):
 		path = self._play_path()
 		frappe.db.delete("LMS Enrollment", {"member": self.learner.name, "course": self.course_a.name})
+		with self.assertRaises(frappe.PermissionError):
+			self._render_as("Guest", path)
+
+	def test_a_play_token_stops_working_once_the_account_is_disabled(self):
+		path = self._play_path()
+		frappe.db.set_value("User", self.learner.name, "enabled", 0)
 		with self.assertRaises(frappe.PermissionError):
 			self._render_as("Guest", path)
 
@@ -462,6 +483,7 @@ class TestScormCompletionRule(BaseTestUtils):
 			({"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "70"}, 80, False),
 			({"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "85"}, 80, True),
 			({"cmi.completion_status": "completed", "cmi.score.scaled": "0.9"}, 80, True),
+			({"cmi.completion_status": "completed", "cmi.score.scaled": "0.58"}, 58, True),
 			({"cmi.completion_status": "completed"}, 80, False),
 			({}, 0, False),
 		]

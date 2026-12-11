@@ -209,7 +209,8 @@ class LMSEnrollment(Document):
 				frappe.PermissionError,
 			)
 
-	def add_progress(self, lesson: str, status: str, **fields: Any) -> None:
+	def add_progress(self, lesson: str, status: str, **fields: Any) -> bool:
+		"""Record the lesson's first progress; False when a concurrent request recorded it."""
 		progress = frappe.get_doc(
 			{
 				**fields,
@@ -223,7 +224,8 @@ class LMSEnrollment(Document):
 			# nosemgrep: lms-unjustified-ignore-permissions - the member's own progress, after the lock, gate and requirement checks
 			progress.insert(ignore_permissions=True)
 		except frappe.UniqueValidationError:
-			pass  # a concurrent request recorded it
+			return False
+		return True
 
 	def update_progress(self, lesson: str, completed: bool) -> float:
 		"""Recount the progress and point current_lesson at the next lesson once this one is

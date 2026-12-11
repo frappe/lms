@@ -85,14 +85,28 @@ def extract(doc: Document) -> dict:
 		with storage.open_archive(path) as archive:
 			staging = storage.extract(archive, doc.name)
 	try:
-		# A rebuild keeps the launch path it had, as the migration stored it.
-		manifest = {} if doc.launch_path else read_manifest(staging)
+		manifest = read_package_manifest(staging, doc.launch_path)
 		storage.commit(staging, doc.name)
 	except BaseException:
 		storage.discard(staging)
 		raise
 	expanded_bytes, file_count = storage.get_folder_stats(doc.name)
 	return {**manifest, "sha256": sha256, "expanded_bytes": expanded_bytes, "file_count": file_count}
+
+
+def read_package_manifest(folder: str, launch_path: str | None) -> dict:
+	"""What the manifest in `folder` says. A package that has its launch path, as the migration
+	stored it, keeps it and plays even when its manifest cannot be read."""
+	try:
+		manifest = read_manifest(folder)
+	except frappe.ValidationError:
+		if not launch_path:
+			raise
+		frappe.clear_last_message()
+		return {}
+	if launch_path:
+		del manifest["launch_path"], manifest["manifest_path"]
+	return manifest
 
 
 def is_linked_elsewhere(package: str, chapter: str) -> bool:

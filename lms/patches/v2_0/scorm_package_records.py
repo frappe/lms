@@ -20,7 +20,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_files_path
 
-from lms.lms.scorm import manifest, package, storage
+from lms.lms.scorm import package, storage
 
 BACKUP_NAME = "lms-scorm-legacy-backup.tar.gz"
 LEGACY_TREES = (
@@ -219,14 +219,12 @@ def is_plain_dir(path: str) -> bool:
 
 def finish(record: frappe._dict) -> None:
 	"""Record what the moved folder holds, and repack it when its ZIP is gone."""
-	values = {}
-	if not record.launch_path:
-		try:
-			values = manifest.read_manifest(storage.get_package_dir(record.name))
-		except frappe.ValidationError as e:
-			log(f"{record.legacy_path}: {e}")
-			frappe.db.set_value("LMS SCORM Package", record.name, {"status": "Failed", "error": str(e)})
-			return
+	try:
+		values = package.read_package_manifest(storage.get_package_dir(record.name), record.launch_path)
+	except frappe.ValidationError as e:
+		log(f"{record.legacy_path}: {e}")
+		frappe.db.set_value("LMS SCORM Package", record.name, {"status": "Failed", "error": str(e)})
+		return
 	package_file, sha256 = record.package_file, None
 	if package_file:
 		try:
