@@ -20,7 +20,7 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
+from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DELTA_WINDOW_DAYS,
@@ -352,7 +352,7 @@ def get_batch_analytics_report(batch: str, from_date: str | None = None, to_date
 	"""The batch's analytics report as HTML, for the browser to draw as an image."""
 	context = _batch_dashboard_context(batch)
 	window = _validate_time_frame(from_date, to_date)
-	return report_html(_batch_analytics(context, window), IMAGE_STUDENTS)
+	return report_image_html(_batch_analytics(context, window))
 
 
 @frappe.whitelist(methods=["GET"])
