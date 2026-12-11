@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inject } from 'vue'
+import { inject, type App } from 'vue'
 
 vi.hoisted(() => {
 	window.matchMedia ??= (() => ({
@@ -49,9 +49,11 @@ describe('an in-video quiz in the lesson editor', () => {
 		await new Promise((resolve) => setTimeout(resolve, 0))
 
 		expect(block.querySelector('video')).not.toBeNull()
+		// Vue keeps the app on the element it mounts to; Upload does not here.
+		const app = (block as HTMLElement & { __vue_app__: App }).__vue_app__
 		// Resolved the way a component inside that app resolves it.
-		const user = tool.app!.runWithContext(() => inject('$user'))
+		const user = app.runWithContext(() => inject('$user'))
 		expect(user).toEqual({ data: { name: 'learner@example.com' } })
-		tool.destroy()
+		app.unmount()
 	})
 })

@@ -12,11 +12,7 @@ import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
 import { embedFrame } from '@/utils/blockDom'
 import { safeUrl } from '@/utils/safeUrl'
 import translationPlugin from '../translation'
-<<<<<<< HEAD
-=======
-import { AUDIO_LINK, fileExtension, isAudioType } from '@/utils/audio'
 import { usersStore } from '@/stores/user'
->>>>>>> d5bee5e (fix(video): provide the session user to an in-video quiz)
 
 // What the block saves: an uploaded file and, for a video, its in-video quizzes.
 interface UploadData {
