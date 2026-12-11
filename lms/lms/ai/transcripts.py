@@ -11,6 +11,7 @@ YouTube's streams and Vimeo's are protected, so those two are captions only.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -316,10 +317,12 @@ def _media_url(video: Video) -> str | None:
 	"""Where ffmpeg can listen to the video, when the platform allows it."""
 	if video.provider == "file":
 		try:
-			return frappe.get_doc("File", {"file_url": video.id}).get_full_path()
+			path = frappe.get_doc("File", {"file_url": video.id}).get_full_path()
 		except frappe.DoesNotExistError:
 			frappe.clear_last_message()
 			return None
+		# A File can name any URL, which ffmpeg would fetch from inside the network.
+		return path if os.path.isfile(path) else None
 	if video.provider == "cloudflare":
 		return f"https://{video.id}/manifest/video.m3u8"
 	if video.provider == "bunny":

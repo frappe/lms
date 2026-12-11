@@ -22,6 +22,7 @@ def get_assessments(batch: str) -> list[dict]:
 		order_by="idx",
 	)
 
+	assessments = [row for row in assessments if frappe.db.exists(row.assessment_type, row.assessment_name)]
 	for assessment in assessments:
 		if assessment.assessment_type == "LMS Assignment":
 			assessment = get_assignment_details(assessment, member)

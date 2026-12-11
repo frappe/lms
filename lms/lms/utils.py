@@ -1,7 +1,8 @@
 import functools
 import hashlib
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import frappe
@@ -386,6 +387,22 @@ def _latest_exercise_submissions(exercises: list, member: str) -> dict:
 	):
 		latest.setdefault(row.exercise, row)
 	return latest
+
+
+@contextmanager
+def acting_as(user: str) -> Iterator[None]:
+	"""Run a step as `user`, then put this request's own session back as it was: set_user
+	also overwrites the sid and session data."""
+	session = frappe.local.session
+	saved = (session.user, session.sid, session.data, frappe.local.form_dict)
+	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser - the callers pass the system or the learner a record belongs to; put back in finally
+	frappe.set_user(user)
+	try:
+		yield
+	finally:
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser - restores the request's own user
+		frappe.set_user(saved[0])
+		session.sid, session.data, frappe.local.form_dict = saved[1:]
 
 
 def require_existing(doctype: str, name: str) -> None:

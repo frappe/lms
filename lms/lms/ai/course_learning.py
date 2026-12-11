@@ -28,6 +28,9 @@ from lms.lms.ai import (
 	setup,
 	situations,
 )
+from lms.lms.doctype.lms_enrollment.lms_enrollment import update_enrollment
+from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import delete_attempts
+from lms.lms.utils import acting_as
 
 if TYPE_CHECKING:
 	from lms.lms.ai.learner import Outline
@@ -381,10 +384,8 @@ def finish_roleplay(lesson: str) -> None:
 	frappe.db.set_value(
 		EVIDENCE, evidence.name, {"status": "Grading", "response": json.dumps({"transcript": transcript})}
 	)
-	member = frappe.session.user
-	# nosemgrep: frappe-setuser - grading runs as the system; the learner is put back in finally
-	frappe.set_user("Administrator")
-	try:
+	# Grading runs as the system.
+	with acting_as("Administrator"):
 		if not frappe.db.exists("Flow Agent", setup.GRADER):
 			setup.ensure_agents()
 		grader = new_session(
@@ -403,9 +404,6 @@ def finish_roleplay(lesson: str) -> None:
 				}
 			)
 		)
-	finally:
-		# nosemgrep: frappe-setuser - restores the learner after a system step
-		frappe.set_user(member)
 
 
 def record_grade(evidence_name: str, score: int, criteria: list, feedback: str) -> None:
@@ -442,17 +440,9 @@ def _lesson_finished(evidence: "LMSLessonEvidence") -> None:
 	"""Mark the lesson complete for its learner, as if they had pressed Next, then recount."""
 	from lms.lms.lessons.completion import save_progress
 
-	learner_user = evidence.member
-	current = frappe.session.user
-	if current != learner_user:
-		# nosemgrep: frappe-setuser - progress is recorded as the learner it belongs to; put back in finally
-		frappe.set_user(learner_user)
-	try:
+	# Progress is recorded as the learner it belongs to.
+	with acting_as(evidence.member):
 		save_progress(evidence.lesson, evidence.course)
-	finally:
-		if current != learner_user:
-			# nosemgrep: frappe-setuser - restores the caller after recording the learner's progress
-			frappe.set_user(current)
 	refresh_enrollment(evidence.enrollment)
 	_report_finished(evidence)
 
@@ -502,8 +492,7 @@ def refresh_enrollment(enrollment_name: str) -> dict:
 		"started_on": started,
 		"passed_on": (enrollment.passed_on or now_datetime()) if passed else None,
 	}
-	if any(enrollment.get(k) != v for k, v in values.items()):
-		frappe.db.set_value("LMS Enrollment", enrollment.name, values, update_modified=False)
+	update_enrollment(enrollment.name, values)
 	if passed and not enrollment.passed_on:
 		telemetry.ai_course_passed(enrollment, score)
 	return {
@@ -581,14 +570,13 @@ def sign_off(enrollment_name: str) -> dict:
 
 def reset(enrollment_name: str) -> None:
 	"""Start an enrollment over: its lesson results, progress and opening conversations."""
-	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
+	# Locked first, as every writer of the learner's results does.
+	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name, for_update=True)
 	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name})
 	frappe.db.delete("LMS Course Progress", {"course": enrollment.course, "member": enrollment.member})
-	if quizzes := _course_quizzes(enrollment.course):
-		frappe.db.delete("LMS Quiz Submission", {"quiz": ("in", quizzes), "member": enrollment.member})
+	delete_attempts(_course_quizzes(enrollment.course), enrollment.member)
 	openings.forget(enrollment.name)
-	frappe.db.set_value(
-		"LMS Enrollment",
+	update_enrollment(
 		enrollment.name,
 		{
 			"progress": 0,
@@ -609,12 +597,12 @@ def reset(enrollment_name: str) -> None:
 def reset_lesson(enrollment_name: str, lesson: str) -> None:
 	"""Start one lesson over for a learner: its result, its progress and, for a check, its quiz
 	attempts. The Finish lesson goes with it, since the course is no longer complete."""
-	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
+	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name, for_update=True)
 	if frappe.db.get_value("Course Lesson", lesson, "course") != enrollment.course:
 		frappe.throw(_("This lesson is not part of the course."), title=_("Wrong Lesson"))
 	frappe.db.delete(EVIDENCE, {"enrollment": enrollment.name, "lesson": lesson})
 	if quiz := learner.Outline(enrollment.course).quiz(lesson):
-		frappe.db.delete("LMS Quiz Submission", {"quiz": quiz, "member": enrollment.member})
+		delete_attempts([quiz], enrollment.member)
 	openings.forget(enrollment.name)
 	from lms.lms.lessons.progress import get_course_progress
 
@@ -643,11 +631,7 @@ def _undo_lesson(enrollment: "LMSEnrollment", lesson: str) -> None:
 	lessons = [lesson, *([finish] if finish else [])]
 	frappe.db.delete("LMS Course Progress", {"member": enrollment.member, "lesson": ("in", lessons)})
 	progress = get_course_progress(enrollment.course, enrollment.member)
-	frappe.db.set_value(
-		"LMS Enrollment",
-		enrollment.name,
-		{"progress": progress, "passed_on": None, "current_lesson": lesson},
-	)
+	update_enrollment(enrollment.name, {"progress": progress, "passed_on": None, "current_lesson": lesson})
 	refresh_enrollment(enrollment.name)
 
 
@@ -725,21 +709,14 @@ def _complete_finish(course: str, member: str) -> None:
 		return
 	from lms.lms.lessons.completion import save_progress
 
-	current = frappe.session.user
-	if current != member:
-		# nosemgrep: frappe-setuser - progress is recorded as the learner it belongs to; put back in finally
-		frappe.set_user(member)
-	try:
+	# Progress is recorded as the learner it belongs to.
+	with acting_as(member):
 		save_progress(finish, course)
-	finally:
-		if current != member:
-			# nosemgrep: frappe-setuser - restores the caller after recording the learner's progress
-			frappe.set_user(current)
 
 
 def learner_activity(doc: Document, method: str | None = None) -> None:
 	"""doc_event on an enrollment's progress or a quiz submission: recount the learner's AI course.
-	The recount writes with set_value, which fires no on_update, so it never calls itself."""
+	The recount's own write calls it once more, when it finds nothing left to change."""
 	course = doc.get("course")
 	if not course or not frappe.db.get_value("LMS Course", course, "built_with_ai"):
 		return

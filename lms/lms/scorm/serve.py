@@ -5,8 +5,6 @@ import json
 import mimetypes
 import os
 import re
-from collections.abc import Iterator
-from contextlib import contextmanager
 from functools import cache
 from urllib.parse import quote, unquote, urlsplit
 
@@ -17,6 +15,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
 
 from lms.lms.scorm import storage, tracking
+from lms.lms.utils import acting_as
 
 PLAY_PREFIX = "scorm-play/"
 LEGACY_PREFIXES = ("scorm/", "files/scorm/")
@@ -116,6 +115,8 @@ def check_token_access(token: str, claims: frappe._dict, is_launch: bool) -> Non
 	if not is_launch and frappe.cache.get_value(key):
 		return
 	try:
+		if not frappe.db.get_value("User", claims.user, "enabled"):
+			raise frappe.PermissionError
 		with acting_as(claims.user):
 			check_access(claims.package, [claims.lesson])
 	except frappe.PermissionError:
@@ -146,22 +147,6 @@ def check_access(package: str, lessons: list[str | None]) -> str:
 		"SCORM resource access denied: user=%s package=%s", frappe.session.user, package
 	)
 	raise frappe.PermissionError
-
-
-@contextmanager
-def acting_as(user: str) -> Iterator[None]:
-	"""Run the access checks as the token's learner, then put this request's own
-	session back as it was: set_user also overwrites the sid and session data."""
-	session = frappe.local.session
-	saved = (session.user, session.sid, session.data, frappe.local.form_dict)
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser - the learner a valid play token was issued to, only for the access checks
-	frappe.set_user(user)
-	try:
-		yield
-	finally:
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-setuser - restores the request's own user
-		frappe.set_user(saved[0])
-		session.sid, session.data, frappe.local.form_dict = saved[1:]
 
 
 def find_file(package_dir: str, relpath: str) -> str | None:

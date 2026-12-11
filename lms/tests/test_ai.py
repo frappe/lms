@@ -21,8 +21,10 @@ from lms.lms.ai import (
 	tools,
 )
 from lms.lms.ai.lesson_authoring import plan_lessons
+from lms.lms.ai.owner import as_system
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.telemetry import demo_course
-from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.test_helpers import BaseTestUtils, submit_quiz_attempt
 
 
 def _plan(title: str = "Fire exits") -> dict:
@@ -417,6 +419,43 @@ class TestCourseLearning(BaseTestUtils):
 		self.assertFalse(saved.score)
 		self.assertFalse(saved.signed_off_by)
 		self.assertFalse(saved.passed_on)
+
+	def test_a_reset_forgets_every_quiz_attempt(self):
+		(quiz,) = learner.Outline(self.course).quizzes()
+		self._as_learner()
+		submission = submit_quiz_attempt(quiz)["submission"]
+		start_quiz_attempt(quiz)
+		frappe.set_user("Administrator")
+		frappe.db.set_value("LMS Enrollment", self.enrollment, {"progress": 50, "score": 40})
+		course_learning.reset(self.enrollment)
+		mine = {"quiz": quiz, "member": self.learner.name}
+		self.assertFalse(frappe.db.exists("LMS Quiz Attempt", mine))
+		self.assertFalse(frappe.db.exists("LMS Quiz Result", {"parent": submission}))
+		self.assertEqual(
+			frappe.db.get_value("LMS Enrollment", self.enrollment, ["progress", "score"]), (0, 0)
+		)
+
+	def test_a_step_as_the_system_keeps_the_callers_session(self):
+		self._as_learner()
+		frappe.session.data.impersonated_by = "Administrator"
+		with as_system():
+			self.assertEqual(frappe.session.user, "Administrator")
+		self.assertEqual(frappe.session.user, self.learner.name)
+		self.assertEqual(frappe.session.data.impersonated_by, "Administrator")
+
+	def test_a_drafted_quiz_a_batch_runs_outlives_its_lesson(self):
+		quizzes = course_plan.drafted_quizzes(self.course)
+		frappe.get_doc(
+			{
+				"doctype": "LMS Assessment",
+				"parent": "a-batch",
+				"parenttype": "LMS Batch",
+				"parentfield": "assessment",
+				"assessment_type": "LMS Quiz",
+				"assessment_name": quizzes[0],
+			}
+		).db_insert()
+		self.assertEqual(course_plan.drafted_quizzes(self.course), quizzes[1:])
 
 	def test_the_first_answer_to_a_scenario_is_the_one_that_counts(self):
 		self._as_learner()
