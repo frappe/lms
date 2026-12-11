@@ -284,7 +284,7 @@ def turn_stalled(rows: list[dict], shown: dict[str, str]) -> bool:
 	"""A turn that asked nothing and showed no exercise, from the session's messages in order and
 	what the one-question check made of its replies. A turn answering a keep-going nudge counts
 	as settled, so the page never loops."""
-	from lms.lms.ai.tools import exercise_shown
+	from lms.lms.ai.moments import exercise_shown
 
 	last_user = max((i for i, row in enumerate(rows) if row["role"] == "user"), default=-1)
 	if last_user < 0 or (rows[last_user]["content"] or "").startswith(KEEP_GOING):

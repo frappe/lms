@@ -10,6 +10,10 @@
 		/>
 	</SettingsGroup>
 
+	<!-- A course built with AI puts how it teaches and what passing means right after who may
+	     join, ahead of pricing and the rest. -->
+	<slot />
+
 	<!-- Only a Moderator sets prices; the server refuses anyone else. -->
 	<SettingsGroup
 		v-if="isModerator"

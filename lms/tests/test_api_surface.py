@@ -27,6 +27,7 @@ from lms.lms.profile import get_badges, get_profile_details, get_user_certificat
 from lms.lms.test_helpers import BaseTestUtils
 
 READ_ONLY_ENDPOINTS = (
+	"lms.lms.trial_feedback.can_email_support",
 	"lms.lms.learner_access.get_names_for_mentions",
 	"lms.command_palette.search_sqlite",
 	"lms.lms.batches.announcements.get_announcements",
@@ -37,7 +38,9 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.bulk_enrollment.preview.get_bulk_enrollment_preview",
 	"lms.lms.certificates.issuing.get_certification_details",
 	"lms.lms.certificates.issuing.get_default_template",
+	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_attempts",
 	"lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome",
+	"lms.lms.discussions.images.serve_image",
 	"lms.lms.course_to_continue.get_course_to_continue",
 	"lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_evaluator_details",
 	"lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes",

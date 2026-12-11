@@ -31,7 +31,10 @@ class LMSEnrollment(Document):
 		current_lesson: DF.Link | None
 		due_date: DF.Date | None
 		enrollment_from_batch: DF.Link | None
+		learner_about: DF.SmallText | None
+		learner_about_on: DF.Datetime | None
 		learner_situations: DF.JSON | None
+		learner_situations_on: DF.Datetime | None
 		member: DF.Link
 		member_image: DF.AttachImage | None
 		member_name: DF.Data | None
@@ -46,7 +49,6 @@ class LMSEnrollment(Document):
 		signed_off_by: DF.Link | None
 		started_on: DF.Datetime | None
 		tutor_persona: DF.Data | None
-		tutor_session: DF.Link | None
 	# end: auto-generated types
 
 	def on_trash(self) -> None:

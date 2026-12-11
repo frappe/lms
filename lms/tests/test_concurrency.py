@@ -6,6 +6,7 @@ from frappe.utils import add_days, nowdate
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
 from lms.lms.doctype.lms_certificate_request.lms_certificate_request import request_evaluation
+from lms.lms.doctype.lms_course_review.lms_course_review import save_review
 from lms.lms.lessons.completion import save_progress, save_scorm_progress
 from lms.lms.payments.enrollment import enroll_in_course
 from lms.lms.test_helpers import BaseTestUtils

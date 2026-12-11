@@ -572,15 +572,7 @@ def record_lesson_moment(lesson: str, idea: int | None = None, correct: bool = F
 	)
 	if not evidence:
 		frappe.throw(_("Start the lesson first."), frappe.PermissionError)
-	ideas.record_moment(
-		evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)), confidence
-	)
-
-
-@frappe.whitelist(methods=["POST"])
-def course_tutor_session(course: str) -> str:
-	"""The learner's question-and-answer chat about the course, kept across visits. Returns the session."""
-	return course_learning.tutor_session(course)
+	ideas.record_moment(evidence, None if idea in (None, "") else int(idea), bool(frappe.parse_json(correct)))
 
 
 @frappe.whitelist(methods=["POST"])

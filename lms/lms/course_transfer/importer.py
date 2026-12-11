@@ -70,6 +70,7 @@ def get_course_fields() -> list[str]:
 		"enable_country_prices",
 		"enable_certification",
 		"evaluation",
+		"max_evaluations",
 	]
 
 

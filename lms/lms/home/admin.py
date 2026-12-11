@@ -46,7 +46,9 @@ SITE_ITEMS = 6
 
 
 def _latest(doctype: str) -> set[str]:
-	"""The site's most recently changed courses or batches, the example setup made left out."""
+	"""The site's most recently changed published courses or batches, the example setup made left
+	out. Drafts show only when nothing is published: an admin who teaches none came to see what
+	learners can take."""
 	example = demo_course() if doctype == "LMS Course" else demo_batch()
 	filters = {"name": ["!=", example]} if example else {}
 

@@ -1,7 +1,3 @@
-import json
-
-from lms.lms.ai.moments import Moment
-
 """Tools Learning's Flow agents call. Each runs as the session's owner, so each checks who that is:
 a learner could start a session with any agent open to them and ask it anything."""
 
@@ -15,6 +11,8 @@ from frappe.utils import cint
 from pydantic import BaseModel, Field
 
 from lms.lms.ai.characters import CastKey
+from lms.lms.ai.moments import Moment, exercise_shown, shown_result
+from lms.lms.ai.time_spans import says_the_same
 
 SEARCH_LIMIT = 6
 # A lesson with Lumi teaches at least this many key ideas; fewer is not a lesson.
@@ -285,18 +283,7 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"Not shown: an exercise is already on screen this turn, and only one fits in a turn. "
 			"Write nothing more and wait for their answer. Next time, call show_moment once."
 		)
-	return _shown()
-
-
-def _shown() -> str:
-	return _("Shown to the learner. Your turn is over: write nothing more.")
-
-
-def exercise_shown(result: str | None) -> bool:
-	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
-	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
-	text = (result or "").strip()
-	return text.startswith("Shown to the learner.") or text == _shown()
+	return shown_result()
 
 
 def _turn_moment_key(session: str) -> str:

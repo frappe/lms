@@ -140,6 +140,7 @@ lms.patches.v2_0.mark_batch_announcements
 lms.patches.v2_0.move_instructors_and_evaluators_to_people
 lms.patches.v2_0.move_usd_amounts_to_country_prices
 lms.patches.v2_0.unbundle_course_certificate
+lms.patches.v2_0.remove_ask_lumi_agent
 lms.patches.v2_0.remove_email_from_lms_roles
 lms.patches.v2_0.make_lms_users_system_users
 lms.patches.v2_0.set_submission_course_and_batch

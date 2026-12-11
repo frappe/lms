@@ -319,13 +319,10 @@ const outcome = createResource({
 })
 
 const attempts = createResource({
-	url: 'lms.lms.api.get_evaluation_attempts',
+	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_attempts',
+	method: 'GET',
 	makeParams() {
-		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
-		}
+		return { request: props.event.name }
 	},
 	auto: false,
 })
@@ -414,6 +411,10 @@ watch(show, () => {
 		evaluation.rating = 0
 		evaluation.status = 'Pending'
 		evaluation.summary = ''
+		// The last learner's attempts must not show while these load.
+		attempts.reset()
+		// Someone only viewing the schedule may not see them.
+		attempts.reload().catch(() => {})
 
 		certificate.published = true
 		certificate.issue_date = dayjs().format('YYYY-MM-DD')

@@ -134,16 +134,16 @@ class TestCourseDashboardAPI(BaseTestUtils):
 		self.assertNotIn("member", rows[0])
 		for identifier in (student.email, student.name):
 			self.assertEqual(get_course_students(self.course, search=identifier)["total"], 0)
-		sheet = get_course_analytics_preview(self.course)["sheet"]
-		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Username")
+		sheet = get_course_analytics_preview(self.course)["sheets"][1]
+		self.assertEqual(sheet["rows"][0][1], "Username")
 		self.assertIn(student.username, str(sheet["rows"]))
 		self.assertNotIn(student.email, str(sheet["rows"]))
 
 		frappe.set_user(moderator)
 		rows = get_course_students(self.course, search=student.email)["rows"]
 		self.assertEqual([row["email"] for row in rows], [student.email])
-		sheet = get_course_analytics_preview(self.course)["sheet"]
-		self.assertEqual(sheet["rows"][sheet["header_row"]][1], "Email")
+		sheet = get_course_analytics_preview(self.course)["sheets"][1]
+		self.assertEqual(sheet["rows"][0][1], "Email")
 		self.assertIn(student.email, str(sheet["rows"]))
 
 

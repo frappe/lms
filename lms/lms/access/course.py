@@ -96,6 +96,8 @@ def check_can_book_evaluation(course: str, batch: str | None, member: str) -> No
 			frappe.throw(_("This batch does not offer the course."), frappe.PermissionError)
 		if not frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": member}):
 			frappe.throw(_("You are not enrolled in this batch."), frappe.PermissionError)
+		if not frappe.db.get_value("LMS Batch", batch, "evaluation"):
+			frappe.throw(_("This batch has no evaluation."), frappe.PermissionError)
 		return
 	details = frappe.db.get_value(
 		"LMS Course", course, ["published", "evaluation", "paid_certificate"], as_dict=True

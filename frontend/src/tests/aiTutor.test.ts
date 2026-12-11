@@ -37,13 +37,13 @@ describe('one question per turn', () => {
 		expect(oneAsk(turn)).toBe(asked)
 	})
 
-	it('takes the question out of a later message in the turn', () => {
+	it('drops a later message in the turn that asks again', () => {
 		expect(
 			shownTurn([
 				'Good. Where did you log it?',
 				'Noted. And who checked your fix?',
 			])
-		).toEqual(['Good. Where did you log it?', 'Noted.'])
+		).toEqual(['Good. Where did you log it?', ''])
 	})
 
 	it('lets the first question out while the reply still streams', () => {

@@ -126,6 +126,10 @@ export class Upload {
 			})
 			registerDirectives(app)
 			app.use(translationPlugin)
+			// The quizzes an in-video quiz renders read the session user the way
+			// mountBlock() provides it; without this they get undefined and Check
+			// and Submit throw before they ever reach the server.
+			app.provide('$user', usersStore().userResource)
 			app.mount(this.wrapper)
 			this.app = app
 			return

@@ -83,6 +83,8 @@ permission_query_conditions = {
 	"User": "lms.lms.learner_access.get_user_query_conditions",
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
 	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Note": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Email Template": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Event": "lms.lms.live_classes.invites.get_event_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
@@ -251,6 +253,7 @@ scheduler_events = {
 	],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",
+		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
 		"lms.lms.batches.notifications.send_batch_start_reminder",

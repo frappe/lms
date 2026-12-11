@@ -2,9 +2,10 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, flt, get_datetime, now_datetime
+from frappe.utils import add_days, cint, flt, get_datetime, now_datetime
+from pypika import functions as fn
 
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
+from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	_contact_column,
 	_newest_first,
@@ -28,6 +29,8 @@ from lms.lms.dashboard.report import (
 	_validate_file_format,
 	_validate_time_frame,
 )
+from lms.lms.dashboard.results import _course_lessons
+from lms.lms.student_view import learner_condition
 
 
 @frappe.whitelist(methods=["GET"])
@@ -46,7 +49,7 @@ def get_course_analytics_report(course: str, from_date: str | None = None, to_da
 	"""The course's analytics report as HTML, for the browser to draw as an image."""
 	_check_dashboard_access(course)
 	window = _validate_time_frame(from_date, to_date)
-	return report_html(_course_analytics(course, window), IMAGE_STUDENTS)
+	return report_image_html(_course_analytics(course, window))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -100,6 +103,7 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			(_("Finished"), finished),
 			(_("Certified"), certified),
 		),
+		lessons=_lesson_completions(course, window),
 		sheet_header=_course_sheet_header(contact_label),
 		sheet_rows=[_course_sheet_row(row, len(lessons), contact) for row in rows],
 		table_header=[
@@ -122,6 +126,25 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			for row in rows
 		],
 	)
+
+
+def _lesson_completions(course: str, window: tuple) -> list[dict]:
+	"""How many of the window's students completed each lesson, in course order."""
+	Progress = frappe.qb.DocType("LMS Course Progress")
+	Enrollment = frappe.qb.DocType("LMS Enrollment")
+	query = (
+		frappe.qb.from_(Progress)
+		.join(Enrollment)
+		.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
+		.select(Progress.lesson, fn.Count(Progress.member).distinct())
+		.where((Progress.course == course) & (Progress.status == "Complete") & learner_condition(Enrollment))
+		.groupby(Progress.lesson)
+	)
+	completed = dict(_enrolled_within(query, Enrollment, window).run())
+	return [
+		{"title": row.lesson_title or row.lesson, "completed": cint(completed.get(row.lesson))}
+		for row in _course_lessons([course])
+	]
 
 
 def _course_sheet_header(contact_label: str) -> list[str]:

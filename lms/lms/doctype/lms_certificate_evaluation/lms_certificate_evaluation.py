@@ -168,6 +168,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 @frappe.whitelist(methods=["POST"])
 def grade_evaluation(request: str, status: str, rating: float = 0, summary: str | None = None) -> str:
 	"""Record the evaluation of a booked request: status, a 0-5 rating and a summary.
+	A member's other attempts keep their own grading.
 	The request's evaluator or a Moderator may call. Returns the evaluation's name."""
 	# The booking first, then the evaluation: the order in which moving a booking locks them.
 	booking = frappe.get_doc("LMS Certificate Request", request, for_update=True)
@@ -182,7 +183,12 @@ def grade_evaluation(request: str, status: str, rating: float = 0, summary: str 
 	key = {"member": booking.member, "course": booking.course, "batch_name": booking.batch_name or None}
 	name = frappe.db.get_value(
 		"LMS Certificate Evaluation",
-		{**key, "batch_name": booking.batch_name or ("is", "not set")},
+		{
+			**key,
+			"batch_name": booking.batch_name or ("is", "not set"),
+			"date": booking.date,
+			"start_time": booking.start_time,
+		},
 		"name",
 		order_by="creation desc",
 		for_update=True,

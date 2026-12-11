@@ -2,7 +2,7 @@
 
 import json
 import re
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import frappe
 
@@ -30,6 +30,29 @@ def rewrite_private_media(content: str, endpoint: str | None = None) -> str:
 		r"/private/files/([^\"'\\]+)",
 		lambda m: endpoint + quote(m.group(0)),
 		_readable_json(content),
+	)
+
+
+def rewrite_private_media_links(html: str, endpoint: str) -> str:
+	"""rewrite_private_media for free-form HTML. Only src and href values change, so a
+	private URL shown as text cannot swallow the markup after it."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
+		lambda match: f'{match.group(1)}{endpoint}{quote(match.group(2))}"',
+		html,
+	)
+
+
+def restore_private_media_links(html: str, endpoint: str) -> str:
+	"""Undo rewrite_private_media_links, for HTML edited in place from what a reader was sent."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
+		lambda match: f'{match.group(1)}{unquote(match.group(2))}"',
+		html,
 	)
 
 

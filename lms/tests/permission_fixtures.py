@@ -409,7 +409,7 @@ class PermissionMatrixCase(BaseTestUtils):
 			("LMS Enrollment", "write+purchased_certificate"): Scenario({"purchased_certificate": 1}),
 			("LMS Enrollment", "write+progress"): Scenario({"progress": 100}),
 			("LMS Enrollment", "write+payment"): Scenario({"payment": cls.payment}),
-			("LMS Certificate Request", "write"): Scenario({"status": "Cancelled"}),
+			("LMS Certificate Request", "write"): Scenario({"status": "Awaiting Result"}),
 			("LMS Batch Enrollment", "write"): Scenario({"confirmation_email_sent": 1}),
 			("LMS Course Progress", "write"): Scenario({"status": "Complete"}),
 			("LMS Course", "write"): Scenario({"short_introduction": "edited"}),

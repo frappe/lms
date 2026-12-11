@@ -7,7 +7,7 @@ import frappe
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.realtime import get_website_room
 
-from lms.lms.discussions import notify
+from lms.lms.discussions import images, notify
 from lms.lms.discussions import threads as discussion
 from lms.lms.discussions.access import get_topic
 from lms.lms.discussions.notify import ReplyNotifier
@@ -42,6 +42,30 @@ class TestDiscussionParticipants(BaseTestUtils):
 			course, instructor=cls.teacher, title=f"Participants {hash}", evaluator=None
 		).name
 		cls._create_batch_enrollment(cls.learner, cls.batch)
+
+	def test_a_reply_image_reaches_the_other_participants_only(self):
+		frappe.set_user(self.learner)
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+		file = frappe.get_doc(
+			{"doctype": "File", "file_name": f"{self.lesson}.txt", "content": "x", "is_private": 1}
+		).insert(ignore_permissions=True)
+		topic = discussion.create_topic(
+			"Course Lesson", self.lesson, "A question", f'<p><img src="{file.file_url}"></p>'
+		)
+		frappe.set_user(self.teacher)
+		reply = discussion.get_replies(topic)[0]
+		self.assertIn(images.ENDPOINT, reply["reply"])
+		# Saved back as it was sent, the reply still holds the file's own address.
+		frappe.set_user(self.learner)
+		discussion.edit_reply(reply["name"], reply["reply"])
+		self.assertIn(file.file_url, frappe.db.get_value("Discussion Reply", reply["name"], "reply"))
+
+		with patch("lms.lms.doctype.course_lesson.course_lesson._serve_private_file") as served:
+			self.as_user(self.teacher, images.serve_image, file.file_url)
+			served.assert_called_once()
+			for user in (self.outsider, self.other_creator):
+				with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
+					self.as_user(user, images.serve_image, file.file_url)
 
 	def as_user(self, user, fn, *args):
 		frappe.set_user(user)

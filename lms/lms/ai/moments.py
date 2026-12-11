@@ -3,6 +3,7 @@
 import re
 from typing import Annotated, Literal, Self
 
+from frappe import _
 from pydantic import BaseModel, Field, model_validator
 
 from lms.lms.ai.characters import CastKey
@@ -15,6 +16,11 @@ class _MomentBase(BaseModel):
 class Segment(BaseModel):
 	text: str
 	is_issue: bool = Field(description="True when this part is what the learner should spot")
+	reply_from: CastKey | None = Field(
+		None,
+		description="Only in a chat thread: the other cast member, when this message is their reply. "
+		"It shows on the other side, cannot be tapped and is never an issue.",
+	)
 
 
 class SpotMoment(_MomentBase):
@@ -23,7 +29,24 @@ class SpotMoment(_MomentBase):
 		description="What to look for, e.g. Tap every part of this message that crosses the line"
 	)
 	segments: list[Segment] = Field(
-		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues"
+		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
+		"In a chat thread the other person's replies come on top of those and are not counted"
+	)
+	cast: CastKey | None = Field(
+		None,
+		description="Only when the parts are chat or text messages one cast member sent: that member. "
+		"They then show as a chat thread, one message each, with any reply from the other person "
+		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
+	)
+	sender: str | None = Field(
+		None,
+		max_length=40,
+		description="Only when the parts are chat or text messages from someone outside the cast: "
+		"who sent them, in two or three words, e.g. A colleague or Your manager. They show as a chat "
+		"thread, as with cast. Leave out when cast is set, and for a scene, an email or a document.",
+	)
+	channel: str | None = Field(
+		None, description="With cast or sender: where it was sent, in two or three words, e.g. Team chat"
 	)
 
 
@@ -54,11 +77,12 @@ class BetOption(BaseModel):
 
 
 class BetMoment(_MomentBase):
+	"""No longer set: the prompt does not name it. A lesson begun before that still holds the
+	tool as it was, so a call of this kind is taken and shown as a plain choice."""
+
 	kind: Literal["bet"]
 	question: str
-	options: list[BetOption] = Field(
-		description="3 or 4 options, exactly one correct; the learner also says how sure they are"
-	)
+	options: list[BetOption] = Field(description="Retired. Use choose instead.")
 
 
 class ChooseOption(BaseModel):
@@ -155,3 +179,14 @@ Moment = Annotated[
 	| ReplyMoment,
 	Field(discriminator="kind"),
 ]
+
+
+def shown_result() -> str:
+	return _("Shown to the learner. Your turn is over: write nothing more.")
+
+
+def exercise_shown(result: str | None) -> bool:
+	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
+	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
+	text = (result or "").strip()
+	return text.startswith("Shown to the learner.") or text == shown_result()

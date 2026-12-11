@@ -129,13 +129,31 @@ def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bra
 
 
 def _course_staff_enrollments(user: str) -> QueryBuilder:
-	"""(course, member) of every enrolment in a course `user` teaches or grades."""
+	"""(course, member) of every enrolment in a course `user` teaches, or grades for
+	learners who do not take it in a batch: that batch's Graders grade those."""
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	evaluated = role_parents("LMS Course", GRADER, user)
+	in_a_batch = _batch_courses(enrollment.member)
 	return (
 		frappe.qb.from_(enrollment)
 		.select(enrollment.course, enrollment.member)
-		.where(enrollment.course.isin(taught_by("LMS Course", user)) | enrollment.course.isin(evaluated))
+		.where(
+			enrollment.course.isin(taught_by("LMS Course", user))
+			| (enrollment.course.isin(evaluated) & enrollment.course.notin(in_a_batch))
+		)
+	)
+
+
+def _batch_courses(member: Term) -> QueryBuilder:
+	"""The courses `member` takes in a batch."""
+	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
+	batch_course = frappe.qb.DocType("Batch Course")
+	return (
+		frappe.qb.from_(enrollment)
+		.join(batch_course)
+		.on((batch_course.parent == enrollment.batch) & (batch_course.parenttype == "LMS Batch"))
+		.select(batch_course.course)
+		.where(enrollment.member == member)
 	)
 
 

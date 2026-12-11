@@ -17,6 +17,7 @@ from pypika import functions as fn
 
 from lms.lms.access.batch import can_author_batch
 from lms.lms.access.course import can_author_course
+from lms.lms.discussions import images
 from lms.lms.discussions.access import (
 	can_participate,
 	check_can_participate,
@@ -26,6 +27,7 @@ from lms.lms.discussions.access import (
 from lms.lms.discussions.notify import notify_participants
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.private_media import restore_private_media_links, rewrite_private_media_links
 from lms.lms.roles import STAFF_ROLES, Member
 
 # Sent to the topic's DISCUSSION_ROOM with the topic name only; clients refetch through get_replies.
@@ -69,7 +71,7 @@ class LMSDiscussionTopic(DiscussionTopic):
 class LMSDiscussionReply(DiscussionReply):
 	def validate(self) -> None:
 		# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
-		self.reply = sanitize_rich_text(self.reply)
+		self.reply = sanitize_rich_text(restore_private_media_links(self.reply, images.ENDPOINT))
 		# Released frappe's DiscussionReply has no validate.
 		if hasattr(super(), "validate"):
 			super().validate()
@@ -224,7 +226,7 @@ def get_replies(topic: str) -> list[Reply]:
 	return [
 		{
 			"name": reply.name,
-			"reply": reply.reply,
+			"reply": rewrite_private_media_links(reply.reply, images.ENDPOINT),
 			"creation": reply.creation,
 			"modified": reply.modified,
 			"is_own": reply.owner == frappe.session.user,

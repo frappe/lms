@@ -83,6 +83,20 @@ class TestBookingGuards(BaseTestUtils):
 				}
 			).insert()
 
+	def test_a_learner_books_no_more_evaluations_than_allowed(self):
+		frappe.db.set_value("LMS Course", self.course, "max_evaluations", 1)
+		self.addCleanup(frappe.db.set_value, "LMS Course", self.course, "max_evaluations", 0)
+		frappe.set_user(self.learner)
+		cancelled = self.book()
+		with patch("lms.lms.evaluations.meetings.cancel_google_event"):
+			cancel_evaluation(cancelled)
+		held = self.book()
+		frappe.db.set_value(
+			"LMS Certificate Request", held, {"status": "Completed", "date": add_days(nowdate(), -7)}
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Evaluations allowed: 1"):
+			self.book(variant=1)
+
 	def test_a_learner_books_only_the_courses_own_graders(self):
 		self._create_enrollment(self.other_evaluator, self.course)
 		frappe.set_user(self.other_evaluator)
