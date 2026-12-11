@@ -134,7 +134,8 @@ describe('enrollment helpers', () => {
 		).toEqual({
 			type: 'success',
 			message: '1 student enrolled, 2 email addresses processed',
-			description: 'Students with an account at these addresses are enrolled.',
+			description:
+				'Students with an account at these addresses are enrolled, unless the batch or course refused them. Check the student list.',
 		})
 		expect(
 			enrollOutcome({

@@ -6,6 +6,8 @@ from frappe.utils import add_days, nowdate
 
 from lms.lms.batches.announcements import get_announcements, send_batch_announcement
 from lms.lms.batches.details import get_batch_courses, get_batch_details
+from lms.lms.batches.notifications import send_notification_for_published_batch
+from lms.lms.bulk_enrollment.batch import add_students_to_batch
 from lms.lms.dashboard.batch import get_batch_students
 from lms.lms.doctype.lms_batch.lms_batch import delete_batch
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
@@ -152,6 +154,20 @@ class TestBatchEnrollment(BatchTestCase):
 		self.enroll(self.student, late)
 		self.assertTrue(get_batch_details(late).accept_enrollments)
 
+	def test_only_the_batchs_staff_add_people_and_a_hidden_failure_is_logged(self):
+		batch = self.batch(seat_count=1)
+		self.enroll(self.student, batch)
+		email = frappe.db.get_value("User", self.outsider, "email")
+		for user in (self.student, self.other_instructor):
+			frappe.set_user(user)
+			with self.assertRaises(frappe.PermissionError):
+				add_students_to_batch(batch, [email])
+		frappe.set_user(self.instructor)
+		with patch("lms.lms.bulk_enrollment.enroll.frappe.log_error") as log_error:
+			result = add_students_to_batch(batch, [email, "nobody@example.com"])
+		self.assertEqual((result["emails"], result["errors"]), ([email, "nobody@example.com"], []))
+		log_error.assert_called_once()
+
 	def test_staff_still_add_learners_after_the_window(self):
 		batch = self.batch(-2)
 		frappe.set_user(self.instructor)
@@ -218,6 +234,29 @@ class TestBatchReads(BatchTestCase):
 		details = frappe.as_json(get_batch_details(self.draft))
 		for identifier in (self.student, frappe.db.get_value("User", self.student, "email")):
 			self.assertNotIn(identifier, details)
+
+	def test_batch_details_hide_closed_courses_and_assessments_from_outsiders(self):
+		other = self._course_with_lessons(self.instructor).name
+		batch = self.batch(courses=[{"course": other}, {"course": self.course}])
+		row = frappe.db.get_value("Batch Course", {"parent": batch, "course": other})
+		frappe.db.set_value("Batch Course", row, "idx", 3)
+		self.enroll(self.student, batch)
+		for user, courses in ((self.outsider, [other]), (self.student, [self.course, other])):
+			frappe.set_user(user)
+			details = get_batch_details(batch)
+			self.assertEqual([course.course for course in details.courses], courses)
+			self.assertEqual(details.assessments, [])
+
+	def test_a_batch_unpublished_before_the_job_runs_announces_nothing(self):
+		batch = self.batch(published=0)
+		frappe.db.set_single_value("LMS Settings", "send_notification_for_published_batches", "In-app")
+		with patch("lms.lms.batches.notifications.make_notification_logs") as make_logs:
+			send_notification_for_published_batch(batch)
+			make_logs.assert_not_called()
+			frappe.db.set_value("LMS Batch", batch, "published", 1)
+			send_notification_for_published_batch(batch)
+			send_notification_for_published_batch(batch)
+		make_logs.assert_called_once()
 
 	def test_the_student_list_is_for_the_batchs_staff(self):
 		for user in (self.student, self.outsider, self.other_instructor):

@@ -63,7 +63,9 @@ def enroll_each(
 			frappe.db.rollback(save_point=SAVEPOINT)
 			# The row's messages are its error below, not a message for the whole request.
 			del frappe.local.message_log[messages:]
-			if member not in unseen:
+			if member in unseen:
+				log_hidden_failure(e)
+			else:
 				errors.append({"member": member, "error": str(e)})
 			outcome = None
 		else:
@@ -75,6 +77,16 @@ def enroll_each(
 			outcomes.setdefault(outcome, []).append(member)
 	add_member_names(errors)
 	return outcomes, errors
+
+
+class UnknownMemberError(frappe.ValidationError):
+	"""No user has this username or email."""
+
+
+def log_hidden_failure(error: Exception) -> None:
+	"""The caller may not learn that an email has an account, so its failure goes to the Error Log."""
+	if not isinstance(error, UnknownMemberError):
+		frappe.log_error(title="Could not enroll a member by email")
 
 
 def add_member_names(errors: list[dict]) -> None:
@@ -117,7 +129,7 @@ def require_user(member: str) -> frappe._dict:
 		if user:
 			break
 	if not user:
-		frappe.throw(_("No user found for {0}.").format(member), frappe.ValidationError)
+		frappe.throw(_("No user found for {0}.").format(member), UnknownMemberError)
 	if not user.enabled:
 		frappe.throw(_("User {0} is disabled.").format(user.full_name or member), frappe.ValidationError)
 	return user

@@ -138,7 +138,7 @@ const emailsLabel = (n: number): string =>
 		: __('{0} email addresses processed', [n])
 
 const EMAILS_NOTE = __(
-	'Students with an account at these addresses are enrolled.'
+	'Students with an account at these addresses are enrolled, unless the batch or course refused them. Check the student list.'
 )
 
 const failedLabel = (n: number): string =>

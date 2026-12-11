@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
@@ -9,15 +11,18 @@ from lms.lms.student_view import batch_learners
 from lms.lms.users.public import get_instructors
 from lms.lms.utils import get_lms_route
 
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+
 
 def send_notification_for_published_batch(batch: str) -> None:
 	send_notification = frappe.db.get_single_value("LMS Settings", "send_notification_for_published_batches")
-	if not send_notification:
+	if not send_notification or not frappe.db.exists("LMS Batch", batch):
 		return
 
-	if not batch.published:
-		return
-	if batch.notification_sent:
+	# As it is now, not when queued, and one job at a time: the batch may have been unpublished since.
+	batch = frappe.get_doc("LMS Batch", batch, for_update=True)
+	if not batch.published or batch.notification_sent:
 		return
 
 	if send_notification == "Email":
@@ -26,7 +31,7 @@ def send_notification_for_published_batch(batch: str) -> None:
 		send_system_notification_for_published_batch(batch)
 
 
-def send_email_notification_for_published_batch(batch: str) -> None:
+def send_email_notification_for_published_batch(batch: "LMSBatch") -> None:
 	brand_name = frappe.db.get_single_value("Website Settings", "app_name")
 	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
 	subject = _("A new course has been published on {0}").format(brand_name)
@@ -60,7 +65,7 @@ def send_email_notification_for_published_batch(batch: str) -> None:
 	frappe.db.set_value("LMS Batch", batch.name, "notification_sent", 1)
 
 
-def send_system_notification_for_published_batch(batch: str) -> None:
+def send_system_notification_for_published_batch(batch: "LMSBatch") -> None:
 	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
 	instructors = frappe.get_all(
 		"Course Instructor", {"parent": batch.name, "parenttype": "LMS Batch"}, pluck="instructor"

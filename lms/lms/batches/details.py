@@ -20,7 +20,7 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]
 		return []
 
 	courses = []
-	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"])
+	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"], order_by="idx")
 
 	for course in course_list:
 		details = build_course_details(course.course)
@@ -58,6 +58,7 @@ def can_view_batch(batch: str) -> bool:
 def build_batch_details(batch: str) -> dict:
 	"""The batch page: fields, public instructors, courses, price and the caller's rights; {} if hidden."""
 	from lms.lms.access.batch import can_author_batch, can_instruct_batch, can_run_live_classes
+	from lms.lms.access.course import can_access_course
 	from lms.lms.student_view import batch_learners, hides_enrollment, is_viewing_as_student
 
 	if not can_view_batch(batch):
@@ -128,16 +129,20 @@ def build_batch_details(batch: str) -> dict:
 	set_late_enrollment(batch_details)
 
 	batch_details.courses = frappe.get_all(
-		"Batch Course", filters={"parent": batch}, fields=["course", "title"]
+		"Batch Course", filters={"parent": batch}, fields=["course", "title"], order_by="idx"
 	)
+	if not can_manage:
+		batch_details.courses = [row for row in batch_details.courses if can_access_course(row.course)]
 	graders = get_active_graders(None, batch)
 	for course in batch_details.courses:
 		course.has_evaluator = bool(graders)
 		course.evaluator = get_public_user(next(iter(graders), None))
 		course.progress = (get_membership(course.course) or {}).get("progress") or 0
-	batch_details.assessments = frappe.get_all(
-		"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"]
-	)
+	batch_details.assessments = []
+	if can_manage or is_student_enrolled:
+		batch_details.assessments = frappe.get_all(
+			"LMS Assessment", {"parent": batch}, ["assessment_name", "assessment_type"], order_by="idx"
+		)
 
 	batch_details.is_student = is_student_enrolled
 	batch_details.student_count = frappe.db.count("LMS Batch Enrollment", batch_learners(batch))

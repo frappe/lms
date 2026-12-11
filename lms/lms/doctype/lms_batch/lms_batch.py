@@ -129,7 +129,7 @@ class LMSBatch(Document):
 
 	def on_update(self) -> None:
 		if self.has_value_changed("published") and self.published:
-			frappe.enqueue(send_notification_for_published_batch, batch=self, enqueue_after_commit=True)
+			frappe.enqueue(send_notification_for_published_batch, batch=self.name, enqueue_after_commit=True)
 
 	def on_trash(self) -> None:
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""
@@ -392,6 +392,10 @@ class LMSBatch(Document):
 			frappe.throw(
 				_("You do not have permission to create a live class for this batch."), frappe.PermissionError
 			)
+
+		key = {"batch_name": self.name, **{field: details[field] for field in ("title", "date", "time")}}
+		if frappe.db.exists("LMS Live Class", key):
+			frappe.throw(_("This class is already scheduled at that time."))
 
 		service = ConferencingService.for_document(self)
 		live_class = frappe.get_doc(

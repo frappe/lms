@@ -23,6 +23,8 @@ def add_students_to_batch(
 
 	if not isinstance(batch, str) or not frappe.db.exists("LMS Batch", batch):
 		frappe.throw(_("Invalid batch."))
+	if not can_enroll_others("LMS Batch", batch):
+		frappe.throw(_("You cannot enroll students in this batch."), frappe.PermissionError)
 	if not isinstance(members, list | str):
 		frappe.throw(_("Members must be a list of users."))
 	if not all(
@@ -32,11 +34,8 @@ def add_students_to_batch(
 		frappe.throw(_("Payment arguments must be JSON objects."))
 
 	has_payments = payment_details is not None or linked_payments is not None
-	if has_payments:
-		if not can_enroll_others("LMS Batch", batch):
-			frappe.throw(_("You cannot record payments for this batch."), frappe.PermissionError)
-		if get_paid_kind("LMS Batch", batch) != "batch":
-			frappe.throw(_("Payments can only be recorded for a paid batch."))
+	if has_payments and get_paid_kind("LMS Batch", batch) != "batch":
+		frappe.throw(_("Payments can only be recorded for a paid batch."))
 
 	members = parse_members(members) if has_payments else parse_members(members, limit=None)
 	details, linked, member_details = parse_payment_args(
