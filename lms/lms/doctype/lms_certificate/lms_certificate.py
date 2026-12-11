@@ -9,7 +9,7 @@ from frappe.email.doctype.email_template.email_template import get_email_templat
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 from frappe.query_builder import Bracket
-from frappe.utils import get_email_address
+from frappe.utils import get_email_address, get_fullname
 from pypika.terms import LiteralValue
 
 from lms.lms.access.authored import role_parents
@@ -21,6 +21,7 @@ from lms.lms.access.course import (
 )
 from lms.lms.certificates.issuing import has_completed
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
+from lms.lms.locking import locked_count
 from lms.lms.people import GRADER, can_grade, is_grader
 from lms.lms.roles import STAFF_ROLES, Member, Role
 from lms.lms.users.public import get_evaluator_by_username
@@ -72,7 +73,19 @@ class LMSCertificate(Document):
 		self.name = make_autoname("hash", self.doctype)
 
 	def after_insert(self) -> None:
+		self.validate_against_committed_rows()
 		self.send_certification_email_or_log()
+
+	def validate_against_committed_rows(self) -> None:
+		"""validate_duplicate_certificate reads this request's snapshot, which misses a
+		certificate another request committed meanwhile."""
+		key = {
+			"member": self.member,
+			"course": self.course or ("is", "not set"),
+			"batch_name": self.batch_name or ("is", "not set"),
+		}
+		if (self.course or self.batch_name) and locked_count("LMS Certificate", key) > 1:
+			frappe.throw(_("{0} already has this certificate.").format(self.member_name))
 
 	def send_certification_email_or_log(self) -> None:
 		"""A failed email, such as a broken template, must not stop the certificate."""
@@ -245,11 +258,8 @@ def issue_certificate(
 			_("You are not the assigned evaluator for this course and batch."), frappe.PermissionError
 		)
 	key = {"member": member, "course": course, "batch_name": batch or ("is", "not set")}
-	# The latest evaluation decides: a retake that failed withdraws an earlier pass.
-	evaluation = frappe.db.get_value(
-		"LMS Certificate Evaluation", key, ["evaluator", "status"], as_dict=True, order_by="creation desc"
-	)
-	if not evaluation or evaluation.status != "Pass":
+	evaluation = get_passed_evaluation(key)
+	if not evaluation:
 		frappe.throw(_("Issue a certificate once the evaluation has passed."))
 
 	frappe.db.get_value("User", member, "name", for_update=True)
@@ -280,6 +290,14 @@ def issue_certificate(
 	doc.flags.evaluator_from_evaluation = True
 	doc.save()
 	return doc.name
+
+
+def get_passed_evaluation(key: dict) -> frappe._dict | None:
+	"""The latest evaluation decides: a retake that failed withdraws an earlier pass."""
+	evaluation = frappe.db.get_value(
+		"LMS Certificate Evaluation", key, ["evaluator", "status"], as_dict=True, order_by="creation desc"
+	)
+	return evaluation if evaluation and evaluation.status == "Pass" else None
 
 
 def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
@@ -369,20 +387,32 @@ def generate_batch_certificates(batch: str, details: dict) -> dict:
 	if not isinstance(details, dict):
 		frappe.throw(_("Details must be an object."))
 
-	frappe.has_permission("LMS Batch", "read", doc=batch, throw=True)
+	course = details.get("course")
+	if not certifies("LMS Batch", batch) or (course and not batch_offers_course(batch, course)):
+		frappe.throw(_("You cannot certify the students of this batch."), frappe.PermissionError)
+	# One request at a time, so a second one sees what the first one issued.
+	frappe.db.get_value("LMS Batch", batch, "name", for_update=True)
 	fields = ("issue_date", "expiry_date", "template", "published", "course")
 	values = {field: details.get(field) for field in fields}
 	values["evaluator"] = get_evaluator_by_username(details.get("evaluator_username"))
 
-	results = [_insert_batch_certificate(batch, member, values) for member in get_batch_members(batch)]
+	needs_evaluation = bool(course and frappe.db.get_value("LMS Course", course, "evaluation"))
+	results = [
+		_insert_batch_certificate(batch, member, values, needs_evaluation)
+		for member in get_batch_members(batch)
+	]
 	errors = [error for error in results if error]
 	return {"created": len(results) - len(errors), "errors": errors}
 
 
-def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | None:
+def _insert_batch_certificate(batch: str, member: str, values: dict, needs_evaluation: bool) -> str | None:
 	"""The error message if the insert fails, else None."""
 	frappe.db.savepoint("batch_certificate")
 	try:
+		if needs_evaluation and not get_passed_evaluation(
+			{"member": member, "course": values["course"], "batch_name": batch}
+		):
+			frappe.throw(_("{0} has not passed the evaluation.").format(get_fullname(member)))
 		frappe.get_doc(
 			{"doctype": "LMS Certificate", "batch_name": batch, "member": member, **values}
 		).insert()

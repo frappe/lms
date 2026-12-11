@@ -362,3 +362,39 @@ class TestCertificateReaders(BaseTestUtils):
 		again = generate_batch_certificates(self.batch, details)
 		self.assertEqual((again["created"], len(again["errors"])), (0, 2))
 		self.assertNotIn("@example.com", frappe.as_json(again["errors"]))
+
+	def test_bulk_issue_is_for_the_batchs_own_staff_and_courses(self):
+		details = {"issue_date": nowdate(), "template": get_default_certificate_template()}
+		for user, course in (
+			(self._user("Outsider", Role.INSTRUCTOR), None),
+			(self.moderator, self.other_course),
+		):
+			frappe.set_user(user)
+			with self.assertRaises(frappe.PermissionError):
+				generate_batch_certificates(self.batch, {**details, "course": course})
+
+	def test_bulk_issue_skips_students_who_have_not_passed_the_evaluation(self):
+		frappe.db.set_value("LMS Course", self.course, "evaluation", 1)
+		details = {
+			"issue_date": nowdate(),
+			"template": get_default_certificate_template(),
+			"course": self.course,
+		}
+		frappe.set_user(self.moderator)
+		result = generate_batch_certificates(self.batch, details)
+		self.assertEqual((result["created"], len(result["errors"])), (0, 2))
+		self.assertIn("not passed", result["errors"][0])
+
+	def test_a_batch_certificate_prints_the_batch(self):
+		certificate = frappe.get_doc(
+			{
+				"doctype": "LMS Certificate",
+				"member": self.other,
+				"batch_name": self.batch,
+				"issue_date": nowdate(),
+				"template": "Certificate",
+			}
+		).insert()
+		html = frappe.get_print("LMS Certificate", certificate.name, "Certificate")
+		self.assertIn(frappe.db.get_value("LMS Batch", self.batch, "title"), html)
+		self.assertNotIn("no such element", html)
