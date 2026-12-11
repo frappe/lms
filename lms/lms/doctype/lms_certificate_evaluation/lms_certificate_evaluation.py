@@ -169,7 +169,8 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 def grade_evaluation(request: str, status: str, rating: float = 0, summary: str | None = None) -> str:
 	"""Record the evaluation of a booked request: status, a 0-5 rating and a summary.
 	The request's evaluator or a Moderator may call. Returns the evaluation's name."""
-	booking = frappe.get_doc("LMS Certificate Request", request)
+	# The booking first, then the evaluation: the order in which moving a booking locks them.
+	booking = frappe.get_doc("LMS Certificate Request", request, for_update=True)
 	if booking.evaluator != frappe.session.user and not Member().is_moderator:
 		frappe.throw(_("You are not the evaluator of this request."), frappe.PermissionError)
 	if booking.status == "Cancelled":

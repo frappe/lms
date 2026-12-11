@@ -46,7 +46,6 @@ def authorize_google_calendar_access(g_calendar: str, reauthorize: bool = False)
 	"""Overrides Frappe's authorize_access, so a Desk sign-in carries a `state` too and
 	google_calendar_callback can refuse a code from another sign-in. Needs write on the calendar."""
 	from frappe.integrations.doctype.google_calendar import google_calendar as frappe_google_calendar
-	from frappe.utils import get_request_site_address
 
 	calendar = frappe.get_doc("Google Calendar", g_calendar)
 	calendar.check_permission("write")
@@ -54,24 +53,15 @@ def authorize_google_calendar_access(g_calendar: str, reauthorize: bool = False)
 		# Exchanges the stored code; no code comes in from Google here.
 		return frappe_google_calendar.authorize_access(g_calendar)
 
-	# Frappe's own redirect URI, the one Desk users registered with Google.
-	google_callback = frappe_google_calendar.google_callback
-	redirect_uri = (
-		f"{get_request_site_address(full_address=True)}"
-		f"?cmd={google_callback.__module__}.{google_callback.__qualname__}"
-	)
 	state = frappe.generate_hash(length=32)
 	set_pending_sign_in(
 		frappe.session.user,
-		{
-			"calendar": calendar.name,
-			"state": state,
-			"redirect_uri": redirect_uri,
-			"location": calendar.get_url(),
-		},
+		{"calendar": calendar.name, "state": state, "location": calendar.get_url()},
 	)
 	client_id = frappe.get_cached_doc("Google Settings").client_id
-	auth = frappe_google_calendar.get_authentication_url(client_id=client_id, redirect_uri=redirect_uri)
+	auth = frappe_google_calendar.get_authentication_url(
+		client_id=client_id, redirect_uri=google_callback_uri()
+	)
 	auth["url"] += f"&state={state}"
 	return auth
 
@@ -103,14 +93,15 @@ def google_calendar_callback(code: str | None = None, state: str | None = None) 
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	calendar = frappe.get_doc("Google Calendar", pending["calendar"])
-	from_slots_tab = "redirect_uri" not in pending
+	from_slots_tab = "location" not in pending
 	if from_slots_tab and calendar.user != user:
 		frappe.throw(_("This calendar is not yours."), frappe.PermissionError)
 	if not from_slots_tab:
 		calendar.check_permission("write")
 
-	redirect_uri = pending.get("redirect_uri") or google_callback_uri()
-	authorized = bool(code) and save_calendar_tokens(calendar, code, redirect_uri, connect=from_slots_tab)
+	authorized = bool(code) and save_calendar_tokens(
+		calendar, code, google_callback_uri(), connect=from_slots_tab
+	)
 	if authorized:
 		# Google comes back with a GET, whose writes Frappe rolls back unless told
 		# to commit. Lost, the calendar would stay disconnected, and Google's code

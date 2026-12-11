@@ -221,6 +221,7 @@ doc_events = {
 		"on_update": "lms.lms.ai.course_material.lesson_changed",
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
+	"Google Calendar": {"validate": "lms.lms.evaluations.google_calendar.refuse_calendar_for_staff"},
 	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.

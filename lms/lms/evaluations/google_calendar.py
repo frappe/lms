@@ -3,10 +3,10 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, cstr, get_email_address
+from frappe.utils import cint, cstr, get_email_address, get_fullname
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 
-from lms.lms.roles import Role
+from lms.lms.roles import Member, Role
 
 
 def get_evaluator_calendar(evaluator: str) -> frappe._dict | None:
@@ -78,6 +78,18 @@ def request_google_access_token(settings: Document, calendar: str) -> dict:
 		},
 		timeout=5,
 	).json()
+
+
+def refuse_calendar_for_staff(doc: Document, method: str | None = None) -> None:
+	"""Google Calendar validate: LMS takes the record naming a staff member as that person's own,
+	so only they or a Moderator may make it."""
+	if not doc.has_value_changed("user") or doc.user == frappe.session.user or Member().is_moderator:
+		return
+	if Member(doc.user).is_staff:
+		frappe.throw(
+			_("Only {0} can connect their Google Calendar.").format(get_fullname(doc.user)),
+			frappe.PermissionError,
+		)
 
 
 def is_google_calendar_enabled() -> bool:

@@ -18,11 +18,14 @@ from lms.lms.doctype.lms_certificate_request.lms_certificate_request import (
 	schedule_meeting,
 )
 from lms.lms.evaluations.google_calendar import EVALUATOR_CALENDAR_CACHE
-from lms.lms.evaluations.google_sign_in import authorize_evaluator_calendar, google_calendar_callback
+from lms.lms.evaluations.google_sign_in import (
+	authorize_evaluator_calendar,
+	authorize_google_calendar_access,
+	google_calendar_callback,
+)
+from lms.lms.evaluations.meetings import add_participants, book_calendar_event
 from lms.lms.evaluations.slots import group_slots_by_display_date
 from lms.lms.test_helpers import BaseTestUtils
-
-MODULE = "lms.lms.doctype.lms_certificate_request.lms_certificate_request"
 
 
 class TestBookingGuards(BaseTestUtils):
@@ -164,7 +167,7 @@ class TestBookingGuards(BaseTestUtils):
 			cancel_evaluation(request)
 
 		frappe.set_user(self.learner)
-		with patch(f"{MODULE}.cancel_google_event") as cancel_google_event:
+		with patch("lms.lms.evaluations.meetings.cancel_google_event") as cancel_google_event:
 			cancel_evaluation(request)
 		cancel_google_event.assert_called_once()
 		stored = frappe.db.get_value("LMS Certificate Request", request, ["status", "event"], as_dict=True)
@@ -180,10 +183,47 @@ class TestBookingGuards(BaseTestUtils):
 		frappe.set_user("Administrator")
 		event = self.new_event("Evaluation")
 		frappe.db.set_value("LMS Certificate Request", request, "event", event)
-		with patch(f"{MODULE}.cancel_google_event") as cancel_google_event:
+		with patch("lms.lms.evaluations.meetings.cancel_google_event") as cancel_google_event:
 			frappe.delete_doc("LMS Certificate Request", request)
 		cancel_google_event.assert_called_once()
 		self.assertFalse(frappe.db.exists("Event", event))
+
+	def test_staff_cannot_point_a_booking_at_another_event(self):
+		"""Cancelling deletes the booking's event, so the field is the server's alone."""
+		event = self.new_event("Private")
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user(self.moderator)
+		frappe.client.set_value("LMS Certificate Request", request, "event", event)
+		self.assertFalse(frappe.db.get_value("LMS Certificate Request", request, "event"))
+
+	def test_moving_a_booking_to_another_course_holds_the_booking_rules(self):
+		other = self._create_course(title=f"Second Booking {frappe.generate_hash(length=6)}").name
+		self._set_evaluator(other, self.other_evaluator)
+		frappe.db.set_value("LMS Course", other, "evaluation", 1)
+		self._create_enrollment(self.learner, other)
+		frappe.set_user(self.learner)
+		self.book()
+		request = self.book(variant=1, course=other)
+		frappe.set_user(self.moderator)
+		with self.assertRaisesRegex(frappe.ValidationError, "already have an evaluation"):
+			frappe.client.set_value("LMS Certificate Request", request, "course", self.course)
+
+	def test_a_calendar_event_is_booked_without_contacts_and_never_for_a_cancelled_booking(self):
+		frappe.set_user(self.learner)
+		request = self.book()
+		frappe.set_user("Administrator")
+		emails = [frappe.db.get_value("User", user, "email") for user in (self.learner, self.evaluator)]
+		frappe.db.delete("Contact", {"email_id": ("in", emails)})
+		event = frappe.get_doc("Event", self.new_event("Evaluation"))
+		add_participants(frappe._dict(member=self.learner, evaluator=self.evaluator), event)
+		event.reload()
+		self.assertCountEqual([guest.email for guest in event.event_participants], emails)
+
+		frappe.db.set_value("LMS Certificate Request", request, "status", "Cancelled")
+		with patch("lms.lms.evaluations.meetings.create_event") as create_event:
+			book_calendar_event(request)
+		create_event.assert_not_called()
 
 	def new_event(self, subject):
 		event = frappe.get_doc({"doctype": "Event", "subject": subject, "starts_on": f"{nowdate()} 10:00"})
@@ -463,6 +503,17 @@ class TestEvaluatorCalendarSignIn(BaseTestUtils):
 			google_calendar_callback(code="code", state=pending["state"])
 		calendar = frappe.get_doc("Google Calendar", {"user": self.evaluator})
 		self.assertEqual(calendar.get_password("refresh_token"), "fresh")
+		# Desk's Authorize comes back to the same callback.
+		frappe.set_user("Administrator")
+		url = authorize_google_calendar_access(calendar.name, reauthorize=True)["url"]
+		self.assertIn("redirect_uri=https://lms.test/callback&", url)
+
+	def test_staff_cannot_make_a_calendar_for_an_evaluator(self):
+		frappe.set_user(self._user("Calendar Instructor", "LMS Instructor"))
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc(
+				{"doctype": "Google Calendar", "calendar_name": "Planted", "user": self.evaluator}
+			).insert()
 
 
 @patch("lms.lms.schedule_utils.get_system_timezone", return_value="Asia/Kolkata")

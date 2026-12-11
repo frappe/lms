@@ -28,14 +28,14 @@ from lms.lms.access.course import (
 	course_or_batch_author_condition,
 	render_condition,
 )
-from lms.lms.evaluations.meetings import book_calendar_event, cancel_google_event, get_unscheduled_evaluations
+from lms.lms.evaluations.meetings import book_calendar_event, delete_event, get_unscheduled_evaluations
 from lms.lms.evaluations.slots import (
 	get_free_grader,
 	get_schedulable_graders,
 	offers_slot,
 	slot_has_started,
 )
-from lms.lms.locking import locked_count
+from lms.lms.locking import locked_count, locked_get_all
 from lms.lms.people import can_grade
 from lms.lms.roles import Member
 from lms.lms.schedule_utils import (
@@ -46,6 +46,8 @@ from lms.lms.schedule_utils import (
 
 # A change to any of these moves the booking: its rules run again and its copies follow.
 SLOT_FIELDS = ("evaluator", "date", "start_time", "end_time")
+# Set by book_calendar_event alone: drop_calendar_event deletes whatever Event `event` names.
+CALENDAR_FIELDS = ("event", "google_meet_link")
 
 
 class LMSCertificateRequest(Document):
@@ -76,12 +78,23 @@ class LMSCertificateRequest(Document):
 	# end: auto-generated types
 
 	def validate(self) -> None:
+		self.keep_calendar_fields()
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
 		self.set_evaluator()
 		if self.is_new() or any(self.has_value_changed(field) for field in SLOT_FIELDS):
 			self.validate_booking()
+		elif self.status == "Upcoming" and any(
+			self.has_value_changed(field) for field in ("member", "course", "batch_name")
+		):
+			self.validate_if_existing_requests()
+			self.validate_evaluation_end_date()
 		self.validate_timezone()
+
+	def keep_calendar_fields(self) -> None:
+		stored = self.get_doc_before_save()
+		for field in CALENDAR_FIELDS:
+			self.set(field, stored.get(field) if stored else None)
 
 	@cached_property
 	def is_booked_by_staff(self) -> bool:
@@ -103,12 +116,14 @@ class LMSCertificateRequest(Document):
 
 	def after_insert(self) -> None:
 		self.validate_slot_against_committed_rows()
+		self.validate_requests_against_committed_rows()
 		self.send_notification()
 
 	def on_update(self) -> None:
 		"""A moved slot or a new evaluator reaches the open evaluation and the calendar."""
 		if not self.get_doc_before_save() or not any(self.has_value_changed(f) for f in SLOT_FIELDS):
 			return
+		self.validate_slot_against_committed_rows()
 		self.update_open_evaluation()
 		if self.event:
 			self.drop_calendar_event()
@@ -221,11 +236,27 @@ class LMSCertificateRequest(Document):
 
 	def validate_if_existing_requests(self) -> None:
 		"""One evaluation still to come per member and course."""
-		for existing in frappe.get_all(
-			"LMS Certificate Request",
-			{"member": self.member, "course": self.course, "name": ["!=", self.name], "status": "Upcoming"},
-			["date", "start_time"],
-		):
+		if self.is_new():
+			# One member's bookings run one after the other from here on, which
+			# validate_requests_against_committed_rows relies on.
+			frappe.db.get_value("User", self.member, "name", for_update=True)
+		filters = {**self.upcoming_filters(), "name": ["!=", self.name]}
+		self.refuse_second_upcoming(
+			frappe.get_all("LMS Certificate Request", filters, ["date", "start_time"])
+		)
+
+	def validate_requests_against_committed_rows(self) -> None:
+		"""The same for the one upcoming evaluation, across evaluators."""
+		rows = locked_get_all(
+			"LMS Certificate Request", self.upcoming_filters(), ["name", "date", "start_time"]
+		)
+		self.refuse_second_upcoming([row for row in rows if row.name != self.name])
+
+	def upcoming_filters(self) -> dict:
+		return {"member": self.member, "course": self.course, "status": "Upcoming"}
+
+	def refuse_second_upcoming(self, others: list[frappe._dict]) -> None:
+		for existing in others:
 			if get_datetime(f"{existing.date} {existing.start_time}") > now_datetime():
 				frappe.throw(
 					_("You already have an evaluation on {0} at {1} for the course {2}.").format(
@@ -271,18 +302,8 @@ class LMSCertificateRequest(Document):
 		"""Cancel the meeting on Google, then forget and delete its Event."""
 		event = self.event
 		self.db_set({"event": None, "google_meet_link": None})
-		if not event or not frappe.db.exists("Event", event):
-			return
-		event_doc = frappe.get_doc("Event", event)
-		cancel_google_event(event_doc)
-		for communication in frappe.get_all(
-			"Communication", {"reference_doctype": "Event", "reference_name": event}, pluck="name"
-		):
-			# nosemgrep: lms-unjustified-ignore-permissions - the evaluation's own Event; learners hold no Communication delete
-			frappe.delete_doc("Communication", communication, ignore_permissions=True)
-		# Google was told above, with its failure logged, so Event.on_trash must not tell it again.
-		# nosemgrep: lms-unjustified-ignore-permissions - the evaluation's own Event, made by book_calendar_event
-		frappe.delete_doc("Event", event, ignore_permissions=True, ignore_on_trash=True)
+		if event:
+			delete_event(event)
 
 	def schedule_meeting(self) -> None:
 		"""Put the evaluation on the evaluator's Google Calendar with a Meet link."""
@@ -411,7 +432,8 @@ def request_evaluation(
 @frappe.whitelist(methods=["POST"])
 def cancel_evaluation(request: str) -> None:
 	"""Cancel an upcoming evaluation. Its member or its staff may call."""
-	doc = frappe.get_doc("LMS Certificate Request", request)
+	# Locked, so an event being booked right now is seen, and dropped too.
+	doc = frappe.get_doc("LMS Certificate Request", request, for_update=True)
 	if doc.member != frappe.session.user:
 		doc.check_permission("write")
 	doc.cancel_booking()

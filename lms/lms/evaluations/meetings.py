@@ -3,9 +3,7 @@
 import frappe
 from frappe.integrations.doctype.google_calendar.google_calendar import delete_event_from_google_calendar
 from frappe.model.document import Document
-from frappe.utils import add_to_date, get_datetime
-
-from lms.lms.roles import get_email_addresses
+from frappe.utils import add_to_date, get_datetime, get_email_address
 
 
 def get_unscheduled_evaluations() -> list[str]:
@@ -26,7 +24,7 @@ def book_calendar_event(eval_name: str) -> None:
 	after, so the Event is the marker that stops a second set of invites. Requests
 	scheduled before the Event was recorded have only their Meet link."""
 	evaluation = get_locked_evaluation(eval_name)
-	if evaluation.event or evaluation.google_meet_link:
+	if evaluation.status == "Cancelled" or evaluation.event or evaluation.google_meet_link:
 		return
 
 	# Frappe pushes an Event to Google only with push_to_google_calendar on. Without it
@@ -59,6 +57,7 @@ def get_locked_evaluation(eval_name: str) -> frappe._dict:
 		"date",
 		"start_time",
 		"end_time",
+		"status",
 		"event",
 		"google_meet_link",
 	]
@@ -78,6 +77,21 @@ def cancel_google_event(event: Document) -> None:
 		frappe.log_error(title=f"Could not cancel Google Calendar event {event.name}")
 
 
+def delete_event(name: str) -> None:
+	"""Cancel an evaluation's or live class's meeting on Google, then delete its Event."""
+	if not frappe.db.exists("Event", name):
+		return
+	cancel_google_event(frappe.get_doc("Event", name))
+	for communication in frappe.get_all(
+		"Communication", {"reference_doctype": "Event", "reference_name": name}, pluck="name"
+	):
+		# nosemgrep: lms-unjustified-ignore-permissions - the Event's own; learners hold no Communication delete
+		frappe.delete_doc("Communication", communication, ignore_permissions=True)
+	# Google was told above, with its failure logged, so Event.on_trash must not tell it again.
+	# nosemgrep: lms-unjustified-ignore-permissions - an Event LMS made; whoever drops its evaluation or class drops it too
+	frappe.delete_doc("Event", name, force=True, ignore_permissions=True, ignore_on_trash=True)
+
+
 def create_event(evaluation: dict) -> Document:
 	event = frappe.get_doc(
 		{
@@ -93,14 +107,15 @@ def create_event(evaluation: dict) -> Document:
 
 
 def add_participants(evaluation: dict, event: Document) -> None:
-	for participant in get_email_addresses([evaluation.member, evaluation.evaluator]):
-		contact_name = frappe.db.get_value("Contact", {"email_id": participant}, "name")
+	for user in (evaluation.member, evaluation.evaluator):
+		email = get_email_address(user)
+		contact = frappe.db.get_value("Contact", {"email_id": email}, "name")
 		frappe.get_doc(
 			{
 				"doctype": "Event Participants",
-				"reference_doctype": "Contact",
-				"reference_docname": contact_name,
-				"email": participant,
+				"reference_doctype": "Contact" if contact else "User",
+				"reference_docname": contact or user,
+				"email": email,
 				"parent": event.name,
 				"parenttype": "Event",
 				"parentfield": "event_participants",
