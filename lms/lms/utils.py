@@ -3,7 +3,12 @@ import json
 import re
 import time
 from datetime import date, datetime
+<<<<<<< HEAD
 from urllib.parse import quote, urlsplit
+=======
+from html import escape, unescape
+from urllib.parse import quote, unquote, urlsplit
+>>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -393,6 +398,32 @@ def _readable_json(content: str) -> str:
 		return content
 
 
+<<<<<<< HEAD
+=======
+def rewrite_private_media_links(html: str, endpoint: str) -> str:
+	"""rewrite_private_media for free-form HTML. Only src and href values change, so a
+	private URL shown as text cannot swallow the markup after it."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
+		lambda match: f'{match.group(1)}{endpoint}{quote(unescape(match.group(2)))}"',
+		html,
+	)
+
+
+def restore_private_media_links(html: str, endpoint: str) -> str:
+	"""Undo rewrite_private_media_links, for HTML edited in place from what a reader was sent."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
+		lambda match: f'{match.group(1)}{escape(unquote(match.group(2)))}"',
+		html,
+	)
+
+
+>>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 def get_instructors(doctype: str, docname: str):
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
@@ -3070,6 +3101,75 @@ def get_discussion_replies(topic: str):
 	return hide_user_emails(replies, "owner")
 
 
+<<<<<<< HEAD
+=======
+# Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
+# shared NAT, and a 429 shows only as a broken image.
+@frappe.whitelist()
+@rate_limit(limit=20000, seconds=60 * 60)
+def serve_discussion_resource(file_url: str):
+	"""Stream a private image from a discussion reply to anyone who can read the discussion.
+	Only replies written by the uploader count, so pasting someone else's private file URL
+	into a reply does not open it."""
+	from lms.lms.doctype.course_lesson.course_lesson import _download_name, _serve_private_file
+
+	frappe.has_permission("Discussion Reply", "read", throw=True)
+	if not isinstance(file_url, str):
+		frappe.throw(_("file_url must be a string"))
+
+	file_url = unquote(file_url)
+	if ".." in file_url or not file_url.startswith("/private/files/"):
+		frappe.throw(_("Invalid file path"))
+
+	uploads = frappe.get_all(
+		"File",
+		filters={"file_url": file_url, "is_private": 1},
+		fields=["owner", "file_name", "file_url"],
+		order_by="creation asc, name asc",
+	)
+	# The filter matches case-insensitively; the bytes on disk belong to one exact path.
+	uploads = [row for row in uploads if row.file_url == file_url]
+	if not uploads:
+		deny_discussion_resource(file_url, "no matching private file")
+		raise frappe.PermissionError
+
+	# Frappe stores identical files once, so people who upload the same image share its URL.
+	topics = get_topics_citing_upload(file_url, {upload.owner for upload in uploads})
+	if not any(can_access_topic(topic.reference_doctype, topic.reference_docname) for topic in topics):
+		deny_discussion_resource(file_url, "no readable discussion cites the file")
+		raise frappe.PermissionError
+
+	relative_path = file_url.removeprefix("/private")
+	return _serve_private_file(relative_path, _download_name(uploads[0].file_name, relative_path))
+
+
+def get_topics_citing_upload(file_url: str, uploaders: set[str]) -> list[dict]:
+	Reply = frappe.qb.DocType("Discussion Reply")
+	Topic = frappe.qb.DocType("Discussion Topic")
+	# Replies are stored as HTML, where an & in the URL is &amp;.
+	cited_url = escape(file_url, quote=False)
+	replies = (
+		frappe.qb.from_(Reply)
+		.join(Topic)
+		.on(Topic.name == Reply.topic)
+		.select(Reply.reply, Topic.reference_doctype, Topic.reference_docname)
+		.where(Reply.owner.isin(list(uploaders)) & (Locate(cited_url, Reply.reply) > 0))
+		.run(as_dict=True)
+	)
+	# LOCATE ignores case on MariaDB, and Diagram.png and diagram.png are different files.
+	return [reply for reply in replies if cited_url in reply.reply]
+
+
+def deny_discussion_resource(file_url: str, reason: str):
+	frappe.logger("lms.security").warning(
+		"Discussion resource access denied: user=%s file_url=%s reason=%s",
+		frappe.session.user,
+		file_url,
+		reason,
+	)
+
+
+>>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 @frappe.whitelist()
 def get_order_summary(doctype: str, docname: str, coupon: str | None = None, country: str | None = None):
 	details = get_paid_course_details(docname) if doctype == "LMS Course" else get_paid_batch_details(docname)
