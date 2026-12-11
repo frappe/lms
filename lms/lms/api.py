@@ -1942,6 +1942,29 @@ def save_evaluation_details(
 		return doc.name
 
 
+@frappe.whitelist()
+def get_evaluation_attempts(member: str, course: str, batch_name: str | None = None) -> list[dict]:
+	"""A member's graded evaluations, latest first, whoever graded them, so the one grading
+	the next can compare."""
+	frappe.only_for(["Batch Evaluator", "Moderator"])
+	if not has_moderator_role() and not can_evaluate(frappe.session.user, member, course, batch_name):
+		frappe.throw(
+			_("You are not the assigned evaluator for this course and batch."),
+			frappe.PermissionError,
+		)
+	return frappe.get_all(
+		"LMS Certificate Evaluation",
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"status": ["in", ["Pass", "Fail"]],
+		},
+		["name", "date", "start_time", "status", "rating", "summary", "evaluator_name"],
+		order_by="date desc, start_time desc",
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def save_certificate_details(
 	member: str,
