@@ -58,12 +58,17 @@
 						</template>
 					</Button>
 				</div>
-				<Progress
+				<!-- The bar is full width, so the indent under the title sits on a wrapper: on the
+				     bar it pushed the bar past the row's end. -->
+				<div
 					v-if="source.status === 'Reading' && source.total"
 					class="ms-11 mt-1.5"
-					size="sm"
-					:value="Math.round(((source.page || 0) / source.total) * 100)"
-				/>
+				>
+					<Progress
+						size="sm"
+						:value="Math.round(((source.page || 0) / source.total) * 100)"
+					/>
+				</div>
 			</li>
 		</ul>
 		<AddMaterialMenu
