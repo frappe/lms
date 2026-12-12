@@ -113,6 +113,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_related_courses",
 	"lms.lms.utils.get_reviews",
 	"lms.lms.utils.get_roles",
+	"lms.lms.utils.serve_discussion_resource",
 	"lms.raven_provider.get_raven_setup",
 )
 

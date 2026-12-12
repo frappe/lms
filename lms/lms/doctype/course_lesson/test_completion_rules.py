@@ -313,8 +313,6 @@ class TestGradingCompletesTheLesson(CompletionFixtures):
 	def test_a_quiz_submit_completes_a_video_lesson_when_videos_are_not_enforced(self):
 		self._submit_quiz_on_video_lesson()
 		self.assertTrue(self._is_complete(self.video_quiz_lesson))
-<<<<<<< HEAD
-=======
 
 
 class TestScormProgressKeepsTheRules(CompletionFixtures):
@@ -368,4 +366,3 @@ class TestScormProgressKeepsTheRules(CompletionFixtures):
 				frappe.db.delete("LMS Course Progress", {"member": self.student, "lesson": self.scorm_lesson})
 				self._save_scorm_progress(self.scorm_lesson, is_complete)
 				self.assertEqual(self._status(self.scorm_lesson), "Complete")
->>>>>>> e52be33 (fix: accept SCORM progress only for the lesson the package plays)

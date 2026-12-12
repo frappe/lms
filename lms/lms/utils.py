@@ -3,12 +3,8 @@ import json
 import re
 import time
 from datetime import date, datetime
-<<<<<<< HEAD
-from urllib.parse import quote, urlsplit
-=======
 from html import escape, unescape
 from urllib.parse import quote, unquote, urlsplit
->>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -19,6 +15,7 @@ from frappe.desk.doctype.dashboard_chart.dashboard_chart import get_result
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.desk.notifications import extract_mentions
 from frappe.model.document import Document
+from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import (
 	add_months,
@@ -341,6 +338,7 @@ LESSON_PRIVATE_MEDIA_ENDPOINT = (
 QUESTION_PRIVATE_MEDIA_ENDPOINT = (
 	"/api/method/lms.lms.doctype.lms_question.lms_question.serve_question_resource?file_url="
 )
+DISCUSSION_PRIVATE_MEDIA_ENDPOINT = "/api/method/lms.lms.utils.serve_discussion_resource?file_url="
 
 
 def rewrite_private_media(content: str, endpoint: str | None = None) -> str:
@@ -373,8 +371,6 @@ def _readable_json(content: str) -> str:
 		return content
 
 
-<<<<<<< HEAD
-=======
 def rewrite_private_media_links(html: str, endpoint: str) -> str:
 	"""rewrite_private_media for free-form HTML. Only src and href values change, so a
 	private URL shown as text cannot swallow the markup after it."""
@@ -398,7 +394,6 @@ def restore_private_media_links(html: str, endpoint: str) -> str:
 	)
 
 
->>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 def get_instructors(doctype: str, docname: str):
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
@@ -3061,12 +3056,11 @@ def get_discussion_replies(topic: str):
 
 	for reply in replies:
 		reply.user = frappe.db.get_value("User", reply.owner, ["full_name", "user_image"], as_dict=True)
+		reply.reply = rewrite_private_media_links(reply.reply, DISCUSSION_PRIVATE_MEDIA_ENDPOINT)
 
 	return hide_user_emails(replies, "owner")
 
 
-<<<<<<< HEAD
-=======
 # Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
 # shared NAT, and a 429 shows only as a broken image.
 @frappe.whitelist()
@@ -3133,7 +3127,6 @@ def deny_discussion_resource(file_url: str, reason: str):
 	)
 
 
->>>>>>> d3b36f5 (fix: show discussion images with a shared upload or an ampersand in the name)
 @frappe.whitelist()
 def get_order_summary(doctype: str, docname: str, coupon: str | None = None, country: str | None = None):
 	details = get_paid_course_details(docname) if doctype == "LMS Course" else get_paid_batch_details(docname)
@@ -4092,7 +4085,7 @@ def persona_captured():
 
 def validate_discussion_reply(doc: Document, method: str):
 	# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
-	doc.reply = sanitize_rich_text(doc.reply)
+	doc.reply = sanitize_rich_text(restore_private_media_links(doc.reply, DISCUSSION_PRIVATE_MEDIA_ENDPOINT))
 	topic = frappe.db.get_value(
 		"Discussion Topic", doc.topic, ["reference_doctype", "reference_docname"], as_dict=True
 	)

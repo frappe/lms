@@ -583,12 +583,9 @@ def save_progress(lesson: str, course: str | None = None, scorm_details: dict = 
 		frappe.throw(_("This lesson does not belong to the course."))
 	course = lesson_course
 
-<<<<<<< HEAD
-=======
 	if scorm_details and not is_scorm_lesson(lesson):
 		frappe.throw(_("This lesson does not play a SCORM package."), frappe.PermissionError)
 
->>>>>>> e52be33 (fix: accept SCORM progress only for the lesson the package plays)
 	# The completion path writes the enrollment twice: LMS Course Progress.on_update
 	# recalculates progress, then this advances current_lesson. Batch them so the
 	# request emits a single on_update, as the pre-regression .save() did.
@@ -639,6 +636,7 @@ def _save_progress(lesson: str, course: str, scorm_details: dict = None):
 
 	if scorm_details:
 		scorm_details = frappe._dict(**scorm_details)
+		scorm_details.is_complete = cint(scorm_details.is_complete)
 
 	if not progress_already_exists and requirements_met and not scorm_details:
 		try:
