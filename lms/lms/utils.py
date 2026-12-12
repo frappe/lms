@@ -3,7 +3,7 @@ import json
 import re
 import time
 from datetime import date, datetime
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -14,6 +14,7 @@ from frappe.desk.doctype.dashboard_chart.dashboard_chart import get_result
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.desk.notifications import extract_mentions
 from frappe.model.document import Document
+from frappe.query_builder.functions import Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import (
 	add_months,
@@ -336,6 +337,7 @@ LESSON_PRIVATE_MEDIA_ENDPOINT = (
 QUESTION_PRIVATE_MEDIA_ENDPOINT = (
 	"/api/method/lms.lms.doctype.lms_question.lms_question.serve_question_resource?file_url="
 )
+DISCUSSION_PRIVATE_MEDIA_ENDPOINT = "/api/method/lms.lms.utils.serve_discussion_resource?file_url="
 
 
 def rewrite_private_media(content: str, endpoint: str | None = None) -> str:
@@ -366,6 +368,29 @@ def _readable_json(content: str) -> str:
 		return json.dumps(json.loads(content), ensure_ascii=False)
 	except ValueError:
 		return content
+
+
+def rewrite_private_media_links(html: str, endpoint: str) -> str:
+	"""rewrite_private_media for free-form HTML. Only src and href values change, so a
+	private URL shown as text cannot swallow the markup after it."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
+		lambda match: f'{match.group(1)}{endpoint}{quote(match.group(2))}"',
+		html,
+	)
+
+
+def restore_private_media_links(html: str, endpoint: str) -> str:
+	"""Undo rewrite_private_media_links, for HTML edited in place from what a reader was sent."""
+	if not html:
+		return html
+	return re.sub(
+		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
+		lambda match: f'{match.group(1)}{unquote(match.group(2))}"',
+		html,
+	)
 
 
 def get_instructors(doctype: str, docname: str):
@@ -3030,8 +3055,72 @@ def get_discussion_replies(topic: str):
 
 	for reply in replies:
 		reply.user = frappe.db.get_value("User", reply.owner, ["full_name", "user_image"], as_dict=True)
+		reply.reply = rewrite_private_media_links(reply.reply, DISCUSSION_PRIVATE_MEDIA_ENDPOINT)
 
 	return hide_user_emails(replies, "owner")
+
+
+# Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
+# shared NAT, and a 429 shows only as a broken image.
+@frappe.whitelist()
+@rate_limit(limit=20000, seconds=60 * 60)
+def serve_discussion_resource(file_url: str):
+	"""Stream a private image from a discussion reply to anyone who can read the discussion.
+	Only replies written by the uploader count, so pasting someone else's private file URL
+	into a reply does not open it."""
+	from lms.lms.doctype.course_lesson.course_lesson import _download_name, _serve_private_file
+
+	frappe.has_permission("Discussion Reply", "read", throw=True)
+	if not isinstance(file_url, str):
+		frappe.throw(_("file_url must be a string"))
+
+	file_url = unquote(file_url)
+	if ".." in file_url or not file_url.startswith("/private/files/"):
+		frappe.throw(_("Invalid file path"))
+
+	uploads = frappe.get_all(
+		"File",
+		filters={"file_url": file_url, "is_private": 1},
+		fields=["owner", "file_name", "file_url"],
+		order_by="creation asc, name asc",
+	)
+	# The filter matches case-insensitively; the bytes on disk belong to one exact path.
+	upload = next((row for row in uploads if row.file_url == file_url), None)
+	if not upload:
+		deny_discussion_resource(file_url, "no matching private file")
+		raise frappe.PermissionError
+
+	topics = get_topics_citing_upload(file_url, upload.owner)
+	if not any(can_access_topic(topic.reference_doctype, topic.reference_docname) for topic in topics):
+		deny_discussion_resource(file_url, "no readable discussion cites the file")
+		raise frappe.PermissionError
+
+	relative_path = file_url.removeprefix("/private")
+	return _serve_private_file(relative_path, _download_name(upload.file_name, relative_path))
+
+
+def get_topics_citing_upload(file_url: str, uploader: str) -> list[dict]:
+	Reply = frappe.qb.DocType("Discussion Reply")
+	Topic = frappe.qb.DocType("Discussion Topic")
+	replies = (
+		frappe.qb.from_(Reply)
+		.join(Topic)
+		.on(Topic.name == Reply.topic)
+		.select(Reply.reply, Topic.reference_doctype, Topic.reference_docname)
+		.where((Reply.owner == uploader) & (Locate(file_url, Reply.reply) > 0))
+		.run(as_dict=True)
+	)
+	# LOCATE ignores case on MariaDB, and Diagram.png and diagram.png are different files.
+	return [reply for reply in replies if file_url in reply.reply]
+
+
+def deny_discussion_resource(file_url: str, reason: str):
+	frappe.logger("lms.security").warning(
+		"Discussion resource access denied: user=%s file_url=%s reason=%s",
+		frappe.session.user,
+		file_url,
+		reason,
+	)
 
 
 @frappe.whitelist()
@@ -3992,7 +4081,7 @@ def persona_captured():
 
 def validate_discussion_reply(doc: Document, method: str):
 	# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
-	doc.reply = sanitize_rich_text(doc.reply)
+	doc.reply = sanitize_rich_text(restore_private_media_links(doc.reply, DISCUSSION_PRIVATE_MEDIA_ENDPOINT))
 	topic = frappe.db.get_value(
 		"Discussion Topic", doc.topic, ["reference_doctype", "reference_docname"], as_dict=True
 	)
