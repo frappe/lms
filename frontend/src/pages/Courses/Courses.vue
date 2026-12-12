@@ -1,18 +1,19 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:rows="courses.data || []"
-		:loading="courses.list.loading || reloading"
+		:rows="courses"
+		:loading="coursesLoading"
 		:total-count="courseCount"
-		:has-next-page="courses.hasNextPage"
-		v-model:page-length="pageLength"
+		:has-next-page="hasNextPage"
+		:page-length="pageLength"
+		@update:page-length="choosePageLength"
 		:empty-name="__('Courses')"
 		empty-icon="lucide-book-open"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
 		:search-query="title"
 		:filtered="Boolean(currentCategory || activeFilterCount)"
-		@load-more="courses.next()"
+		@load-more="loadMoreCourses"
 		@clear-filters="clearFilters"
 	>
 		<template v-if="emptyState" #empty-actions>
@@ -119,11 +120,7 @@
 
 		<template #after>
 			<section
-				v-if="
-					currentTab === 'live' &&
-					upcomingCourses.loading &&
-					!upcomingCourses.data
-				"
+				v-if="currentTab === 'live' && upcomingLoading"
 				class="px-5 pb-5 motion-safe:animate-pulse"
 				aria-hidden="true"
 				data-testid="coming-soon-skeleton"
@@ -141,7 +138,7 @@
 				</div>
 			</section>
 			<section
-				v-else-if="currentTab === 'live' && upcomingCourses.data?.length"
+				v-else-if="currentTab === 'live' && upcomingCourses?.length"
 				class="px-5 pb-5"
 				data-testid="coming-soon"
 			>
@@ -152,7 +149,7 @@
 					class="grid grid-cols-1 @2xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5"
 				>
 					<CourseCard
-						v-for="course in upcomingCourses.data"
+						v-for="course in upcomingCourses"
 						:key="course.name"
 						:course="course"
 						:to="{ name: 'CourseDetail', params: { courseName: course.name } }"
@@ -167,13 +164,9 @@
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
 import { useTabCategories } from '@/composables/useTabCategories'
-import {
-	Button,
-	createListResource,
-	createResource,
-	Dropdown,
-	usePageMeta,
-} from 'frappe-ui'
+import { usePagedCall } from '@/composables/usePagedCall'
+import { Button, Dropdown, usePageMeta } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import FilterSelect from '@/components/Controls/FilterSelect.vue'
 import MenuChevron from '@/components/Controls/MenuChevron.vue'
 import ListToolbar from '@/components/Controls/ListToolbar.vue'
@@ -194,7 +187,6 @@ import { useTelemetry } from '@framework/ui/telemetry/index'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
-const start = ref(0)
 const currentCategory = ref(null)
 const title = ref('')
 const certification = ref(false)
@@ -260,42 +252,63 @@ const setFiltersFromQuery = () => {
 	}
 }
 
-const courses = createListResource({
-	doctype: 'LMS Course',
-	url: 'lms.lms.catalog.courses.get_courses',
-	cache: ['courses', user.data?.name],
-	pageLength: 24,
-	start: start.value,
-})
+// The filters and sort of the last updateCourses(); the reads follow it.
+const query = ref(null)
+const pageLength = ref(24)
+
+// Paged by `start`: get_courses caps a page, so a growing limit would stop there.
+const {
+	rows: courses,
+	loading: coursesLoading,
+	hasNextPage,
+	next: loadMoreCourses,
+	reload: reloadCourses,
+} = usePagedCall(
+	'lms.lms.catalog.courses.get_courses',
+	() =>
+		query.value && {
+			filters: query.value.filters,
+			order_by: query.value.orderBy,
+		},
+	pageLength
+)
 
 // The tabs filter on `enrolled`, `created` and `live`, which are not fields,
 // so `frappe.client.get_count` cannot answer this; only the endpoint that
 // resolves them can. Without it the footer can say how many rows it has but
 // not how many there are.
-const courseCountResource = createResource({
-	url: 'lms.lms.catalog.courses.get_course_count',
-	makeParams: () => ({ filters: filters.value }),
-	onError: (error) => {
-		console.error(error)
-	},
-})
-
-const upcomingCourses = createResource({
-	url: 'lms.lms.catalog.courses.get_courses',
-	makeParams: () => ({
-		filters: { ...fieldFilters(), published: 1, upcoming: 1 },
-		limit_page_length: 12,
-	}),
-})
+const countCall = useFrappeGetCall(
+	() => (query.value ? 'lms.lms.catalog.courses.get_course_count' : null),
+	() => ({ filters: query.value.filters }),
+	undefined,
+	{ onError: (error) => console.error(error) },
+	'POST'
+)
+const courseCount = computed(() => countCall.data.value?.message ?? null)
 
 // Upcoming courses get their own section under the live ones.
-const loadUpcomingCourses = () => {
-	upcomingCourses.abort()
-	if (currentTab.value === 'live') upcomingCourses.submit()
-}
+const upcomingCall = useFrappeGetCall(
+	() =>
+		query.value?.tab === 'live' ? 'lms.lms.catalog.courses.get_courses' : null,
+	() => ({
+		filters: {
+			...fieldFilters(query.value.filters),
+			published: 1,
+			upcoming: 1,
+		},
+		limit_page_length: 12,
+	}),
+	undefined,
+	undefined,
+	'POST'
+)
+const upcomingCourses = computed(() => upcomingCall.data.value?.message)
+const upcomingLoading = computed(
+	() => upcomingCall.isValidating.value && !upcomingCourses.value
+)
 
-const fieldFilters = () => {
-	const { category, title, certification, paid_course, rating } = filters.value
+const fieldFilters = (from) => {
+	const { category, title, certification, paid_course, rating } = from
 	return Object.fromEntries(
 		Object.entries({
 			category,
@@ -307,46 +320,17 @@ const fieldFilters = () => {
 	)
 }
 
-const courseCount = computed(() => courseCountResource.data ?? null)
-
-const getCourseCount = () => {
-	// Same sequencing hazard as the list: nothing orders the responses, so a
-	// slow count for filters the user has left would overwrite the current one.
-	courseCountResource.abort()
-	courseCountResource.submit()
-}
-
-// `list.loading` goes false mid-request: the aborted fetch's tail resolves
-// after the new reload() has started and clears the flag for it, so the empty
-// state flashes until the reload lands.
-const reloading = ref(false)
-
-const reloadCourses = async () => {
-	reloading.value = true
-	try {
-		await courses.reload()
-	} finally {
-		reloading.value = false
-	}
-}
-
 useFlowChanges({
 	doctypes: ['LMS Course'],
 	reload: () => {
 		reloadCourses()
-		courseCountResource.reload()
+		countCall.mutate()
 	},
 })
 
-const pageLength = computed({
-	get: () => courses.pageLength,
-	set: (value) => {
-		// reload() refetches only the rows already loaded when start > 0, so
-		// without rewinding to the first page a bigger page size changes nothing.
-		courses.update({ pageLength: value, start: 0 })
-		reloadCourses()
-	},
-})
+const choosePageLength = (value) => {
+	pageLength.value = value
+}
 
 const { categories, categoryOptions, loadCategories } = useTabCategories(
 	'lms.lms.catalog.courses.get_course_categories',
@@ -381,19 +365,11 @@ const clearFilters = () => {
 const updateCourses = () => {
 	updateFilters()
 	loadCategories(filters.value)
-	// createResource keeps no request sequence: every response assigns
-	// `data`, so a slow fetch for filters the user has already left repaints
-	// the list with the wrong courses seconds later. Cancel it first: an
-	// aborted fetch is swallowed and never reaches the list.
-	courses.list.abort()
-	courses.update({
-		filters: filters.value,
-		start: 0,
+	query.value = {
+		filters: { ...filters.value },
 		orderBy: sortOptions.find((option) => option.value === sort.value).orderBy,
-	})
-	reloadCourses()
-	getCourseCount()
-	loadUpcomingCourses()
+		tab: currentTab.value,
+	}
 }
 
 const updateFilters = () => {
