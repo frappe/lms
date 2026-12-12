@@ -235,7 +235,8 @@
 	</StudentSheetLayout>
 </template>
 <script setup lang="ts">
-import { Badge, createResource, toast } from 'frappe-ui'
+import { Badge, toast } from 'frappe-ui'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import { certificateUrl } from '@/utils/certificate'
 import type { BadgeProps } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
@@ -293,33 +294,31 @@ const LESSON_INK: Record<LessonMark, string> = {
 }
 
 // A failed first load shows in the sheet, which offers to retry.
-const detail = createResource<CourseStudentDetail>({
-	url: 'lms.lms.dashboard.course_student.get_course_student_detail',
-	method: 'GET',
-})
-const loadError = computed(() => firstLoadError(detail))
+const detail = useFrappeGetCall<{ message: CourseStudentDetail }>(
+	'lms.lms.dashboard.course_student.get_course_student_detail',
+	() => ({ course: props.courseName, enrollment: props.enrollment })
+)
+const student = computed<CourseStudentDetail | null>(
+	() => detail.data.value?.message ?? null
+)
+const loadError = computed(() =>
+	firstLoadError({ data: student.value, error: detail.error.value })
+)
+const load = () => detail.mutate()
 
 // A failed re-load keeps the student on screen, so only a toast can say so.
-const load = (): void => {
-	detail
-		.submit({ course: props.courseName, enrollment: props.enrollment })
-		.catch((error: unknown) => {
-			if (detail.data)
-				toast.error(resourceErrorMessage(error, __('Could not load student')))
-		})
-}
+watch(detail.error, (error) => {
+	if (error && student.value)
+		toast.error(resourceErrorMessage(error, __('Could not load student')))
+})
 
 watch(
 	() => props.enrollment,
 	() => {
 		assessmentsOpen.value = true
 		lessonsOpen.value = false
-		load()
-	},
-	{ immediate: true }
+	}
 )
-
-const student = computed<CourseStudentDetail | null>(() => detail.data ?? null)
 
 const formatDate = (at: string): string => serverTime(at).format('D MMM YYYY')
 
@@ -466,24 +465,22 @@ const { reminder, sendReminder: submitReminder } = useStudentReminder(
 const sendReminder = (): void =>
 	submitReminder({ course: props.courseName, enrollment: props.enrollment })
 
-const issuing = createResource<{ name: string; course: string }>({
-	url: 'lms.lms.dashboard.course_student.issue_course_certificate',
-})
+const { call: issue, loading: issuing } = useFrappePostCall(
+	'lms.lms.dashboard.course_student.issue_course_certificate'
+)
 
 const issueCertificate = (): void => {
-	issuing
-		.submit({ course: props.courseName, enrollment: props.enrollment })
-		.then(
-			() => {
-				toast.success(__('Certificate issued'))
-				load()
-				emit('certified')
-			},
-			(error: unknown) =>
-				toast.error(
-					resourceErrorMessage(error, __('Could not issue the certificate'))
-				)
-		)
+	issue({ course: props.courseName, enrollment: props.enrollment }).then(
+		() => {
+			toast.success(__('Certificate issued'))
+			load()
+			emit('certified')
+		},
+		(error: unknown) =>
+			toast.error(
+				resourceErrorMessage(error, __('Could not issue the certificate'))
+			)
+	)
 }
 
 const certificateLink = computed<string>(() => {
@@ -503,7 +500,7 @@ const primaryAction = computed(() => {
 		if (!student.value.certification_enabled) return null
 		return {
 			label: __('Issue certificate'),
-			loading: issuing.loading,
+			loading: issuing.value,
 			run: issueCertificate,
 		}
 	}
