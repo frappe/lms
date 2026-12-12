@@ -4,6 +4,7 @@ the plan drafted for it. A check is an LMS Quiz drawn from the plan's question b
 own lesson as a quiz block."""
 
 import json
+import re
 
 import frappe
 from frappe import _
@@ -13,6 +14,10 @@ from lms.lms import telemetry
 from lms.lms.ai import characters, material, owner, setup
 
 UNTITLED = "Untitled course"
+# The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
+UNTITLED_NAME = re.compile(r"^untitled-course(-\d+)?$")
+# How long an old name points at the new one, for a page still open on it.
+RENAMED_FOR_SECONDS = 24 * 60 * 60
 
 # A plan's activity type, by the block a lesson carries for it. A check becomes a quiz block.
 BLOCK_TYPES = {"Lesson": "lumi", "Scenario": "scenario", "Role-play": "roleplay"}
@@ -175,9 +180,107 @@ def material_for(course) -> str:
 	return "\n\n".join(parts)
 
 
-def apply_plan(course_name: str, plan: dict) -> None:
-	"""Write the plan into the course, replacing an earlier draft. A course that learners have
-	started keeps its lessons: rebuilding would take away what they did."""
+def name_after_title(course_name: str) -> str:
+	"""A course made without a title is named after the placeholder, untitled-course-3, and its
+	address keeps saying so. When its plan lands it takes a name from its title, the plan's or one
+	the author typed; with material still being read, once the reading ends, since a reading job
+	holds the name. Never a course that was ever published: people have its address. The old name
+	points at the new one for a day, and the course page open on it moves there with its unsaved
+	edits. A title with no Latin letters makes no name, and the course keeps its own."""
+	from frappe.model.rename_doc import rename_doc
+
+	from lms.lms.utils import generate_slug
+
+	if not UNTITLED_NAME.match(course_name):
+		return course_name
+	title, published_on = frappe.db.get_value("LMS Course", course_name, ["title", "published_on"]) or (
+		"",
+		None,
+	)
+	if published_on or not (title or "").strip() or title == UNTITLED:
+		return course_name
+	if material.is_reading(course_name):
+		# The reading job renames it once done; till then the page open on it keeps asking.
+		frappe.cache.set_value(_rename_due_key(course_name), 1, expires_in_sec=RENAMED_FOR_SECONDS)
+		return course_name
+	frappe.cache.delete_value(_rename_due_key(course_name))
+	new_name = generate_slug(title, "LMS Course")
+	if not new_name:
+		return course_name
+	# nosemgrep: lms-unjustified-ignore-permissions - the callers have checked that the user builds this course; the plan also lands from the Flow worker, which has no admin session
+	rename_doc("LMS Course", course_name, new_name, ignore_permissions=True)
+	_move_meta_tags(course_name, new_name)
+	frappe.cache.set_value(_renamed_key(course_name), new_name, expires_in_sec=RENAMED_FOR_SECONDS)
+	return new_name
+
+
+def name_once_read(course_name: str) -> None:
+	"""Material read in after the plan landed: the course takes its title's name now. The rename is
+	no longer due either way, such as for a course published meanwhile, which keeps its name."""
+	if not frappe.cache.get_value(_rename_due_key(course_name)):
+		return
+	try:
+		name_after_title(course_name)
+	finally:
+		frappe.cache.delete_value(_rename_due_key(course_name))
+
+
+def _move_meta_tags(old: str, new: str) -> None:
+	"""Settings' meta tags live under the course's route, which a rename does not move: left there,
+	they vanished from the course and showed on the next course given the old name."""
+	from frappe.model.rename_doc import rename_doc
+
+	if frappe.db.exists("Website Route Meta", f"courses/{old}"):
+		# A deleted course leaves its route meta behind, and the rename would refuse to land on it.
+		# nosemgrep: lms-unjustified-ignore-permissions - meta left behind by a course that no longer has this name
+		frappe.delete_doc(
+			"Website Route Meta", f"courses/{new}", ignore_permissions=True, ignore_missing=True
+		)
+		# nosemgrep: lms-unjustified-ignore-permissions - the course's own meta, moved with the course the caller builds
+		rename_doc("Website Route Meta", f"courses/{old}", f"courses/{new}", ignore_permissions=True)
+	else:
+		frappe.db.set_value("Website Meta Tag", {"parent": f"courses/{old}"}, "parent", f"courses/{new}")
+
+
+def is_busy(course_name: str) -> bool:
+	"""Whether a rename may still come: the plan is drafting, material is being read, or a plan that
+	landed while it was read is about to rename the course as the reading ends."""
+	if frappe.db.get_value("LMS Course", course_name, "ai_status") == "Drafting":
+		return True
+	return material.is_reading(course_name) or bool(frappe.cache.get_value(_rename_due_key(course_name)))
+
+
+def _rename_due_key(course_name: str) -> str:
+	"""Set while reading holds back a rename the plan brought, cleared when the rename runs."""
+	return f"lms:rename-due:{course_name}"
+
+
+def current_name(course_name: str) -> str:
+	"""The course's name now: the name it was given when it was named after its title."""
+	if frappe.db.exists("LMS Course", course_name):
+		return course_name
+	return frappe.cache.get_value(_renamed_key(course_name)) or course_name
+
+
+def renamed_away() -> frozenset[str]:
+	"""Names courses were renamed from, while they still lead to the new name."""
+	prefix = _renamed_key("")
+	names = set()
+	for key in frappe.cache.get_keys(prefix):
+		key = frappe.safe_decode(key)
+		if prefix in key:
+			names.add(key.split(prefix, 1)[1])
+	return frozenset(names)
+
+
+def _renamed_key(course_name: str) -> str:
+	return f"lms:course-renamed:{course_name}"
+
+
+def apply_plan(course_name: str, plan: dict) -> str:
+	"""Write the plan into the course, replacing an earlier draft, and return the course's name,
+	which its title gives a course made untitled. A course that learners have started keeps its
+	lessons: rebuilding would take away what they did."""
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
 	refuse_if_started(course.name)
@@ -203,7 +306,10 @@ def apply_plan(course_name: str, plan: dict) -> None:
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
 
+	# Last, once the lessons are in: the course page open on the old name asks, and moves.
+	name = name_after_title(course.name)
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
+	return name
 
 
 def has_started(course: str) -> bool:
@@ -237,11 +343,12 @@ def clear_outline(course: str) -> None:
 		# nosemgrep: lms-unjustified-ignore-permissions - replacing the AI's own draft for the admin who asked
 		frappe.delete_doc("Course Chapter", chapter, ignore_permissions=True, force=True)
 	for quiz in quizzes:
-		_delete_quiz(quiz)
+		delete_quiz(quiz)
 
 
 def drafted_quizzes(course: str) -> list[str]:
-	"""Quizzes placed in this course's lessons that were drafted for it and that nobody has taken."""
+	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken and
+	that nothing else uses: a batch's assessments or another course's lesson keep theirs."""
 	from lms.lms.utils import get_editorjs_blocks
 
 	names = []
@@ -250,10 +357,29 @@ def drafted_quizzes(course: str) -> list[str]:
 			quiz = (block.get("data") or {}).get("quiz") if block.get("type") == "quiz" else None
 			if quiz and frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course") == course:
 				names.append(quiz)
-	return [q for q in names if not frappe.db.exists("LMS Quiz Submission", {"quiz": q})]
+	return [
+		q
+		for q in names
+		if not frappe.db.exists("LMS Quiz Submission", {"quiz": q}) and not _used_elsewhere(q, course)
+	]
 
 
-def _delete_quiz(quiz: str) -> None:
+def _used_elsewhere(quiz: str, course: str) -> bool:
+	if frappe.db.exists("LMS Assessment", {"assessment_type": "LMS Quiz", "assessment_name": quiz}):
+		return True
+	if frappe.db.exists("LMS Batch Timetable", {"reference_doctype": "LMS Quiz", "reference_docname": quiz}):
+		return True
+	if frappe.db.exists("Course Lesson", {"quiz_id": quiz, "course": ("!=", course)}):
+		return True
+	lessons = frappe.get_all(
+		"LMS Lesson Assessment",
+		filters={"assessment_type": "LMS Quiz", "assessment_name": quiz, "parenttype": "Course Lesson"},
+		pluck="parent",
+	)
+	return any(frappe.db.get_value("Course Lesson", lesson, "course") != course for lesson in lessons)
+
+
+def delete_quiz(quiz: str) -> None:
 	questions = frappe.get_all("LMS Quiz Question", filters={"parent": quiz}, pluck="question")
 	# nosemgrep: lms-unjustified-ignore-permissions - the quiz was drafted for this course and nobody took it
 	frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)

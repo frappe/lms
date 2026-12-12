@@ -210,7 +210,9 @@
 							<h2 class="text-lg-semibold text-ink-gray-9">
 								{{ __('Material') }}
 							</h2>
+							<!-- A course learners have started keeps its plan, so its material stays as it is. -->
 							<AddMaterialMenu
+								v-if="!ai.started"
 								:ensureCourse="ensureCourse"
 								@changed="onMaterialChanged"
 							/>
@@ -224,6 +226,7 @@
 						<MaterialList
 							class="mt-2"
 							:showAdd="false"
+							:readOnly="ai.started"
 							:files="ai.files"
 							:sources="ai.sources"
 							:ensureCourse="ensureCourse"
@@ -243,6 +246,42 @@
 							:disabled="ai.started"
 							:aria-label="__('What should learners be able to do?')"
 						/>
+						<!-- Goals drafted from the material: offered when new material is read, or on asking.
+						     A course learners have started keeps its plan, so it gets none. -->
+						<template v-if="!ai.started && ai.sources.length">
+							<p
+								v-if="suggesting"
+								class="mt-3 flex items-center gap-2 text-p-sm text-ink-gray-6"
+								role="status"
+							>
+								<LoadingIndicator class="size-3.5" />
+								{{ __('Drafting goals from your material') }}
+							</p>
+							<template v-else-if="goalOptions.length">
+								<p class="mt-4 text-p-sm text-ink-gray-6">
+									{{ __('Drafted from your material') }}
+								</p>
+								<OutcomeOptions
+									class="mt-1"
+									wrap
+									:options="goalOptions"
+									data-testid="goal-options"
+									@pick="pickGoal"
+								/>
+							</template>
+							<p v-else class="mt-3 text-p-sm text-ink-gray-6">
+								{{ suggestError || __('Need a starting point?') }}
+								<button
+									type="button"
+									class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
+									:disabled="reading"
+									data-testid="suggest-goals"
+									@click="suggestGoals"
+								>
+									{{ __('Suggest from my material') }}
+								</button>
+							</p>
+						</template>
 						<p
 							v-if="ai.started"
 							class="mt-3 text-p-sm text-ink-gray-6"
@@ -302,6 +341,8 @@ import {
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
+import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
+import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
 import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import CategoryField from '@/components/InlineEdit/CategoryField.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
@@ -310,6 +351,11 @@ import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
+import {
+	BEFORE_COURSE_MOVE,
+	COURSE_BUSY,
+	type BeforeCourseMove,
+} from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
@@ -496,7 +542,11 @@ const load = async () => {
 // While the plan is drafted, look again every three seconds; the page fills in when it lands.
 let poll: ReturnType<typeof setTimeout> | null = null
 watch(drafting, (now) => {
-	if (now) watchDrafting()
+	if (now) return watchDrafting()
+	// A plan that named the course moved it: the page asks for the new name instead of reloading
+	// the old one, which is gone and would leave the page without its plan.
+	if (ai.value?.name && ai.value.name !== props.course.data?.name)
+		window.dispatchEvent(new Event(COURSE_BUSY))
 	else props.course.reload()
 })
 let unmounted = false
@@ -582,11 +632,83 @@ const watchReading = () => {
 		if (!unmounted && reading.value) watchReading()
 	}, 2000)
 }
-watch(reading, (now) => now && watchReading())
+// Material read while the page is open brings goals drafted from all of it; picking one only
+// fills the box, and the plan changes when the author rebuilds it.
+const {
+	options: goalOptions,
+	suggesting,
+	error: suggestError,
+	suggest,
+	clear: clearGoals,
+} = useOutcomeSuggestions()
+const suggestGoals = () => {
+	if (ai.value && !ai.value.started && ai.value.sources.length)
+		void suggest(ai.value.name)
+}
+const pickGoal = (outcome: string) => {
+	goal.value = outcome
+	clearGoals()
+}
+watch(reading, (now, was) => {
+	if (now) watchReading()
+	else if (was) suggestGoals()
+})
+// Drafting or reading can end in a rename: the course page asks for the name while they run.
+watch(
+	() => drafting.value || reading.value,
+	(busy) => busy && window.dispatchEvent(new Event(COURSE_BUSY))
+)
 
 const onMaterialChanged = (sources: Record<string, any>[]) => {
 	ai.value!.sources = sources
+	clearGoals()
 	void load()
+}
+
+// Before the page moves to a renamed course, text still waiting to be saved is saved: the save
+// follows the old name to the new one.
+const onBeforeMove = (event: Event) => {
+	const { wait } = (event as BeforeCourseMove).detail
+	// Everything typed and not yet saved goes in one save: saves sent side by side refused each
+	// other as modified since.
+	const values: Record<string, string> = {}
+	if (aboutTimer) {
+		clearTimeout(aboutTimer)
+		aboutTimer = null
+		if (about.value !== (ai.value?.description || ''))
+			values.description = about.value
+	}
+	if (focused.value) {
+		const value = heading[focused.value].trim()
+		if (value !== (ai.value?.[focused.value] || ''))
+			values[focused.value] = value
+	}
+	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
+		values.ai_goal = goal.value
+	if (ai.value && Object.keys(values).length)
+		wait(
+			call('lms.lms.ai.api.save_ai_course', {
+				course: ai.value.name,
+				values,
+			})
+				.then((saved) => {
+					// A blur as the page moves then finds nothing left to save.
+					ai.value = saved as Record<string, any>
+					keepFormInStep()
+				})
+				.catch((err: Error) => toast.error(err.message))
+		)
+	// A lesson open in Change keeps the page until it is saved or closed.
+	if (editing.value)
+		wait(
+			new Promise<void>((resolve) => {
+				const stop = watch(editing, (open) => {
+					if (open) return
+					stop()
+					resolve()
+				})
+			})
+		)
 }
 
 // A check's new questions arrive after its dialog may have closed: the plan loads them then.
@@ -600,6 +722,7 @@ const onCheckRewritten = (event: Event) => {
 
 onMounted(async () => {
 	window.addEventListener(CHECK_REWRITTEN, onCheckRewritten)
+	window.addEventListener(BEFORE_COURSE_MOVE, onBeforeMove)
 	await load()
 	if (drafting.value) watchDrafting()
 	if (reading.value) watchReading()
@@ -612,6 +735,7 @@ onBeforeUnmount(() => {
 	}
 	unmounted = true
 	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
+	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)
 	if (poll) clearTimeout(poll)
 	if (readingPoll) clearTimeout(readingPoll)
 })

@@ -44,7 +44,7 @@ class TestPlanEdits(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.course = course_plan.create(goal="Leave the building safely")
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
 		lessons = {row["kind"]: row for row in course_learning.plan_lessons(self.course)}
 		self.lumi, self.check = lessons["lumi"], lessons["quiz"]

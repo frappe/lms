@@ -243,7 +243,15 @@
 </template>
 <script setup lang="ts">
 import { useExamples } from '@/composables/useExamples'
-import { computed, inject, markRaw, provide, ref, watch } from 'vue'
+import {
+	computed,
+	inject,
+	markRaw,
+	onBeforeUnmount,
+	provide,
+	ref,
+	watch,
+} from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
@@ -257,6 +265,11 @@ import {
 	usePageMeta,
 } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
+import {
+	COURSE_BUSY,
+	UNTITLED_COURSE,
+	moveToRenamedCourse,
+} from '@/utils/courseRename'
 import { useScreenSize } from '@/utils/composables'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import {
@@ -393,9 +406,15 @@ const course = createResource({
 	auto: true,
 }) as Resource<CourseDetails | null>
 
-// A course built with AI: its plan, its dashboard and its settings, as the AI drafted them.
-const builtWithAI = computed<boolean>(() =>
+// A course built with AI: its plan, its dashboard and its settings, as the AI drafted them. Also
+// while the page checks whether a course that came back empty was renamed, so its AI tabs, and
+// what is typed in them, stay until the page moves.
+const checkingRename = ref(false)
+const isAICourse = computed<boolean>(() =>
 	Boolean(course.data?.built_with_ai && isAdmin.value)
+)
+const builtWithAI = computed<boolean>(
+	() => isAICourse.value || checkingRename.value
 )
 
 const aiTabs = (): DetailTab[] => [
@@ -477,7 +496,22 @@ const tabs = computed<DetailTab[]>(() =>
 		  ]
 )
 
-watch(course, () => {
+watch(course, async () => {
+	// An AI course seen here that comes back empty may have been renamed: the page follows it
+	// there. Otherwise, such as for an editor who removed themselves, it leaves as before.
+	if (
+		wasBuiltWithAI.value &&
+		UNTITLED_COURSE.test(props.courseName) &&
+		!isAICourse.value
+	) {
+		checkingRename.value = true
+		const now = await call('lms.lms.ai.api.current_course_name', {
+			course: props.courseName,
+		}).catch(() => null)
+		if (now?.name && now.name !== props.courseName)
+			return moveToRenamedCourse(props.courseName, now.name, form)
+		checkingRename.value = false
+	}
 	if (
 		!isAdmin.value &&
 		!course.data?.membership &&
@@ -498,6 +532,48 @@ const isAdmin = computed<boolean>(() => {
 })
 
 const form = useCourseForm(props.courseName, course, () => isAdmin.value)
+
+// An untitled course is renamed after its title when its plan lands. Whichever tab is open, the
+// page then moves to the new address, with settings still being edited carried there. It asks
+// only while the plan drafts or material is read, the only times a rename comes; the Plan tab
+// says when it starts one.
+let renameTimer: ReturnType<typeof setTimeout> | null = null
+// Once seen as an AI course: a reload by the old name after the rename finds nothing, and the page
+// must still follow the course rather than fall back to a plain one.
+const wasBuiltWithAI = ref(false)
+const watchForRename = (delay = 5000) => {
+	if (renameTimer) clearTimeout(renameTimer)
+	renameTimer = null
+	if (!wasBuiltWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
+	renameTimer = setTimeout(async () => {
+		let refused = false
+		const now = await call('lms.lms.ai.api.current_course_name', {
+			course: props.courseName,
+		}).catch((err: { exc_type?: string }) => {
+			// The server answered no, such as to someone no longer on the course: no use asking again.
+			refused = Boolean(err?.exc_type)
+			return null
+		})
+		if (now?.name && now.name !== props.courseName)
+			return moveToRenamedCourse(props.courseName, now.name, form)
+		if (!refused && (!now || now.busy)) watchForRename()
+	}, delay)
+}
+watch(
+	isAICourse,
+	(now) => {
+		if (now) wasBuiltWithAI.value = true
+		// The course came back empty by its name, from any reload: it was renamed, so ask at once.
+		watchForRename(now ? 5000 : 0)
+	},
+	{ immediate: true }
+)
+const onCourseBusy = () => watchForRename()
+window.addEventListener(COURSE_BUSY, onCourseBusy)
+onBeforeUnmount(() => {
+	if (renameTimer) clearTimeout(renameTimer)
+	window.removeEventListener(COURSE_BUSY, onCourseBusy)
+})
 const { isExampleCourse } = useExamples(() => isAdmin.value)
 useUnsavedChangesGuard({ ...unsavedChangesOf(form), param: 'courseName' })
 const actions = useCourseActions(course)

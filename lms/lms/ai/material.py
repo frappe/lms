@@ -60,10 +60,23 @@ def knowledge_base(goal: str):
 		from lms.lms.ai.connect import ensure_search
 
 		ensure_search()  # Flow makes no knowledge base without an embedding model
-	kb = Knowledge(name or f"Course {goal}")
+	kb = Knowledge(name or _new_knowledge_base_name(goal))
 	if not name:
 		frappe.db.set_value("LMS Course", goal, "knowledge_base", kb.name)
 	return kb
+
+
+def _new_knowledge_base_name(goal: str) -> str:
+	"""Course <name>, unless a knowledge base of that name is already there. A course that was
+	renamed or deleted leaves its own behind, and a new course given the freed name, such as
+	untitled-course-3, read into it: it showed that course's files, and removing them took them
+	from the other course too."""
+	from frappe.flow.knowledge.knowledge import KB_DOCTYPE
+
+	name = f"Course {goal}"
+	if frappe.db.exists(KB_DOCTYPE, name):
+		name = f"{name} {frappe.generate_hash(length=6)}"
+	return name
 
 
 def add_url(goal: str, url: str) -> None:
@@ -102,6 +115,7 @@ def read_url(goal: str, url: str, title: str) -> None:
 		frappe.log_error(title="Web page could not be read as material")
 	finally:
 		clear_reading(goal, [title])
+		name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},
@@ -198,12 +212,21 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	finally:
 		# Clear every file the job was given, even one that failed to load before reading.
 		clear_reading(goal, [_document_for(goal, file) for file in files] or list(reading_progress(goal)))
+		name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},
 			user=frappe.db.get_value("LMS Course", goal, "owner"),
 			after_commit=True,
 		)
+
+
+def name_once_read(goal: str) -> None:
+	"""Reading ended: a course whose plan landed meanwhile takes its title's name now."""
+	if not is_reading(goal):
+		from lms.lms.ai import course_plan
+
+		course_plan.name_once_read(goal)
 
 
 class Reader:
@@ -296,6 +319,12 @@ def read_shared_pages(goal: str, document: str, total: int) -> None:
 	# A job: nobody to put back. Flow's knowledge records are written as the system.
 	# nosemgrep: frappe-setuser - background job for a builder Learning already checked
 	frappe.set_user("Administrator")
+	# A helper that starts after the reading ended has nothing to save. It returns before it looks
+	# up the knowledge base: the course may have been renamed since, and the lookup by the old
+	# name would make a new, empty one.
+	# nosemgrep: frappe-cache-breaks-multitenancy - the cache's list calls add the site to the name
+	if not frappe.cache.llen(_page_queue(goal, document)):
+		return
 	read_pages_from(goal, document, knowledge_base(goal), total)
 
 

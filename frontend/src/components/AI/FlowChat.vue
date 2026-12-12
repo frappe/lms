@@ -526,10 +526,47 @@ const shownText = computed(() => {
 // waits, so the learner reads the explanation before they are asked again. That holds after
 // an exercise answer and after a typed one alike. Only the typed chat holds it; the voice
 // stage already waits for the voice to finish.
+// The wait counts from when her words showed, not from when the exercise arrived: she writes
+// the exercise after her words, and that time is reading time already spent. Each new stream of
+// words in a turn starts the count again, so a slow tool between two lines does not use it up.
 const NEXT_EXERCISE_WAIT_MS = 7000
 const heldMoments = ref<Set<string>>(new Set())
 const seenMoments = new Set<string>()
 const holdTimers: number[] = []
+const wordsShownAt = new Map<number, number>()
+const noteWords = (turn: number, again = false) => {
+	if (again || !wordsShownAt.has(turn)) wordsShownAt.set(turn, Date.now())
+}
+// A line that never streamed, such as one after the turn has asked its question, shows only once
+// it is saved: the learner starts reading it then. One that streamed was counted as it began.
+const savedWordsSeen = new Set<string>()
+let lastStreamed = ''
+// Turns and message keys count from 1 in every conversation: one started over must not read the
+// old ones.
+watch(
+	() => props.session,
+	() => {
+		wordsShownAt.clear()
+		savedWordsSeen.clear()
+		lastStreamed = ''
+	}
+)
+const noteSavedWords = () => {
+	for (const message of savedMessages.value) {
+		if (message.role !== 'assistant' || savedWordsSeen.has(message.key))
+			continue
+		savedWordsSeen.add(message.key)
+		const text = (shownText.value.get(message.key) ?? message.text).trim()
+		const streamed = lastStreamed.trim().slice(0, 40)
+		if (text && primed.value && !(streamed && text.startsWith(streamed)))
+			noteWords(message.turn, true)
+	}
+}
+watch(() => savedMessages.value.map((message) => message.key), noteSavedWords)
+const turnOf = (id: string) =>
+	savedMessages.value.find((message) =>
+		message.moments.some((item) => item.id === id)
+	)?.turn ?? currentTurn.value
 const comesWithWords = (id: string) => {
 	const own = savedMessages.value.find((message) =>
 		message.moments.some((item) => item.id === id)
@@ -546,18 +583,24 @@ const comesWithWords = (id: string) => {
 watch(
 	() => savedMessages.value.flatMap((m) => m.moments.map((item) => item.id)),
 	(ids) => {
+		noteSavedWords()
 		for (const id of ids) {
 			if (seenMoments.has(id)) continue
 			seenMoments.add(id)
 			if (!primed.value || mode.value === 'speak' || !comesWithWords(id))
 				continue
+			const turn = turnOf(id)
+			noteWords(turn)
+			const wait =
+				NEXT_EXERCISE_WAIT_MS - (Date.now() - wordsShownAt.get(turn)!)
+			if (wait <= 0) continue
 			heldMoments.value = new Set(heldMoments.value).add(id)
 			holdTimers.push(
 				window.setTimeout(() => {
 					const left = new Set(heldMoments.value)
 					left.delete(id)
 					heldMoments.value = left
-				}, NEXT_EXERCISE_WAIT_MS)
+				}, wait)
 			)
 		}
 	}
@@ -595,6 +638,11 @@ const streaming = computed(() =>
 		: { text: streamedText.value, complete: false }
 )
 const partial = computed(() => streaming.value.text)
+watch(partial, (text, before) => {
+	if (!text.trim()) return
+	lastStreamed = text
+	if (!(before || '').trim()) noteWords(currentTurn.value, true)
+})
 const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return
 	checking.value = true

@@ -442,3 +442,14 @@ standard_sidebar_items = [
 	{"name1": "assignments", "is_standard": 1, "item_type": "Built-in"},
 	{"name1": "programming_exercises", "is_standard": 1, "item_type": "Built-in"},
 ]
+
+# Kept when the site cache is cleared, as renaming a course does: a learner's place in a lesson
+# or role-play, material being read, what Flow drafted or found, and where a renamed course went.
+persistent_cache_keys = [
+	"lms:*",
+	"lms_reading_*",
+	"lms_course_reading:*",
+	"lms_course_outcome:*",
+	"lms_check_rewritten:*",
+	"lms_course_found_material:*",
+]

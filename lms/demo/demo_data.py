@@ -72,7 +72,7 @@ def _create_learner(spec: dict) -> str:
 
 def clear_demo_data() -> None:
 	"""Remove the example course and batch, their sample learners and everything those learners did."""
-	from lms.lms.ai.course_plan import _delete_quiz
+	from lms.lms.ai.course_plan import delete_quiz
 
 	batch = demo_batch()
 	if batch and frappe.db.exists("LMS Batch", batch):
@@ -88,7 +88,7 @@ def clear_demo_data() -> None:
 		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Course", course, ignore_permissions=True, force=True)
 		for quiz in quizzes:
-			_delete_quiz(quiz)
+			delete_quiz(quiz)
 	for quiz in frappe.get_all("LMS Quiz", {"title": LEGACY_DEMO_QUIZ_TITLE}, pluck="name"):
 		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)

@@ -178,6 +178,7 @@ class LMSCourse(Document):
 				self.set(field, kept)
 
 	def on_trash(self):
+		self._delete_drafted_quizzes()
 		for doctype in COURSE_OWNED_DOCTYPES:
 			frappe.db.delete(doctype, {"course": self.name})
 		self._remove_from_programs()
@@ -194,9 +195,19 @@ class LMSCourse(Document):
 			count = frappe.db.count("LMS Program Course", {"parent": program, "parenttype": "LMS Program"})
 			frappe.db.set_value("LMS Program", program, "course_count", count)
 
+	def _delete_drafted_quizzes(self):
+		"""The checks Lumi drafted for a course AI built belong to it and go with it, as a rebuild
+		of its plan takes them; one somebody took stays, unlinked below, with their results. Read
+		while the lessons that place them are still there."""
+		from lms.lms.ai import course_plan
+
+		for quiz in course_plan.drafted_quizzes(self.name):
+			course_plan.delete_quiz(quiz)
+
 	def _unlink_authored_work(self):
 		"""Authored assessments and graded work outlive the course."""
 		frappe.db.set_value("LMS Quiz", {"course": self.name}, {"course": None, "lesson": None})
+		frappe.db.set_value("LMS Quiz", {"drafted_for_course": self.name}, "drafted_for_course", None)
 		frappe.db.set_value("LMS Quiz Submission", {"course": self.name}, "course", None)
 		frappe.db.set_value(
 			"LMS Assignment Submission", {"course": self.name}, {"course": None, "lesson": None}
@@ -249,7 +260,11 @@ class LMSCourse(Document):
 
 	def autoname(self):
 		if not self.name:
-			self.name = generate_slug(self.title, "LMS Course")
+			from lms.lms.ai.course_plan import renamed_away
+
+			# A name a course was renamed from stays out of use while it still leads to the new one:
+			# a tab open on it would otherwise save into a different course.
+			self.name = generate_slug(self.title, "LMS Course", reserved=renamed_away())
 
 	def __repr__(self):
 		return f"<Course#{self.name}>"
