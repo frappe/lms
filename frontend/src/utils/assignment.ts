@@ -5,7 +5,7 @@ import type { App } from 'vue'
 import type { BlockAPI } from '@editorjs/editorjs'
 import AssessmentPlugin from '@/components/AssessmentPlugin.vue'
 import translationPlugin from '../translation'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import router from '@/router'
 import { mountBlock, mountPreview } from '@/utils/blockMount'
 import AssessmentBlock from '@/components/Assessment/AssessmentBlock.vue'
@@ -77,12 +77,12 @@ export class Assignment {
 				if (this.destroyed) return
 				this.mountSubmission(assignment, submission || 'new')
 			}
-			frappeRequest({
-				url: 'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission',
-				method: 'GET',
-				params: { assignment },
-			})
-				.then(renderSubmission)
+			useFrappe()
+				.call.get<{ message: string | null }>(
+					'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_own_submission',
+					{ assignment }
+				)
+				.then((body) => renderSubmission(body.message))
 				.catch(() => renderSubmission('new'))
 			return
 		}

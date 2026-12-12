@@ -3,9 +3,9 @@
 		v-if="loadError"
 		:error="loadError"
 		:compact="embedded"
-		@retry="assignment.reload()"
+		@retry="reload"
 	/>
-	<div v-else-if="assignment.data" ref="root" :class="rootClass">
+	<div v-else-if="assignmentDoc" ref="root" :class="rootClass">
 		<div v-if="showTitle" class="mb-4 text-lg-semibold text-ink-gray-9">
 			<div v-if="currentSubmission === 'new'">
 				{{ __('Submission by {0}').format(user.data?.full_name ?? '') }}
@@ -18,7 +18,7 @@
 			<AssessmentCardHeader
 				icon="lucide-notebook-pen"
 				:title="__('Assignment')"
-				:subtitle="assignment.data.title"
+				:subtitle="assignmentDoc.title"
 			>
 				<ShortcutTooltip
 					v-if="
@@ -48,7 +48,7 @@
 				>
 					<div class="text-sm text-ink-gray-6">{{ __('Brief') }}</div>
 					<div
-						v-safe-html:rich="assignment.data.question"
+						v-safe-html:rich="assignmentDoc.question"
 						class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal"
 					></div>
 				</div>
@@ -106,7 +106,7 @@
 								</div>
 								<!-- An evaluator listens here instead of downloading the file. -->
 								<AudioBlock
-									v-if="assignment.data.type == 'Audio'"
+									v-if="assignmentDoc.type == 'Audio'"
 									:key="attachment"
 									data-testid="assignment-audio"
 									:file="attachment"
@@ -114,7 +114,7 @@
 							</template>
 							<AssignmentUploadPrompt
 								v-else-if="canModifyAssignment"
-								:type="assignment.data.type"
+								:type="assignmentDoc.type"
 							>
 								<FileUploader
 									:fileTypes="getType()"
@@ -124,9 +124,9 @@
 											validateFile(
 												file,
 												false,
-												assignment.data?.type === 'Video'
+												assignmentDoc?.type === 'Video'
 													? 'assignment-video'
-													: (assignment.data?.type ?? '').toLowerCase()
+													: (assignmentDoc?.type ?? '').toLowerCase()
 											)
 									"
 									@success="(file) => saveSubmission(file)"
@@ -153,7 +153,7 @@
 						</template>
 						<div
 							v-else-if="
-								assignment.data.type == 'URL' && (!scheduleBlocked || answer)
+								assignmentDoc.type == 'URL' && (!scheduleBlocked || answer)
 							"
 						>
 							<FormControl
@@ -261,7 +261,7 @@
 		</AssessmentCard>
 	</div>
 	<AssessmentCard
-		v-else-if="assignment.loading"
+		v-else-if="assignment.isValidating"
 		aria-busy="true"
 		data-testid="assignment-skeleton"
 	>
@@ -298,17 +298,16 @@ import {
 	Alert,
 	Badge,
 	Button,
-	call,
-	createResource,
 	ErrorMessage,
 	FileUploader,
 	FormControl,
 	Skeleton,
 	toast,
 } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
 import { InputLabel } from 'frappe-ui/experimental'
-import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
+import { computed, inject, reactive, ref, useId, watch } from 'vue'
+import { useFrappe, useFrappeGetCall } from '@/data'
+import type { FrappeError } from '@/data'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
@@ -401,33 +400,45 @@ useKeyboardShortcuts({
 	],
 })
 
-const assignment = createResource<AssignmentDetails>({
-	url: 'lms.lms.doctype.lms_assignment.lms_assignment.get_assignment',
-	method: 'GET',
-	params: {
-		name: props.assignmentID,
-	},
-	auto: true,
-	onSuccess() {
-		if (currentSubmission.value != 'new') {
-			submissionResource.value?.reload()
-		}
-	},
-})
-
-const submissionFor = (name: string) =>
-	createResource<SubmissionDoc>({
-		url: `${SUBMISSION_API}.get_submission`,
-		method: 'GET',
-		params: { name },
-	})
-
-// frappe-ui caches document resources per name, so every card holding 'new'
-// would share one. A resource exists only for a real name.
-const submissionResource = shallowRef(
-	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
+const assignment = reactive(
+	useFrappeGetCall<{ message: AssignmentDetails }>(
+		'lms.lms.doctype.lms_assignment.lms_assignment.get_assignment',
+		{ name: props.assignmentID }
+	)
 )
-const submissionDoc = computed(() => submissionResource.value?.data ?? null)
+const assignmentDoc = computed(() => assignment.data?.message ?? null)
+
+// After the assignment, and only for a real name: a card holding 'new' has none.
+const submission = reactive(
+	useFrappeGetCall<{ message: SubmissionDoc }>(
+		() =>
+			assignmentDoc.value && currentSubmission.value != 'new'
+				? `${SUBMISSION_API}.get_submission`
+				: null,
+		() => ({ name: currentSubmission.value })
+	)
+)
+// A copy: a reviewer sets the status on it before saving.
+const submissionDoc = ref<SubmissionDoc | null>(null)
+watch(
+	() => submission.data,
+	(body) => {
+		if (body) submissionDoc.value = { ...body.message }
+	},
+	{ immediate: true }
+)
+
+const reload = () => {
+	assignment.mutate()
+	submission.mutate()
+}
+
+const { call } = useFrappe()
+const sendSubmission = <T>(method: string, params: Record<string, unknown>) =>
+	call
+		.post<{ message: T }>(`${SUBMISSION_API}.${method}`, params)
+		.then((body) => body.message)
+
 const isOwnSubmission = computed<boolean>(
 	() =>
 		Boolean(user.data?.username) &&
@@ -435,7 +446,7 @@ const isOwnSubmission = computed<boolean>(
 )
 
 const loadError = computed(
-	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)
+	() => firstLoadError(assignment) ?? firstLoadError(submission)
 )
 
 watch(
@@ -487,7 +498,7 @@ const addNewSubmission = () => {
 		isSubmitting.value = false
 		return
 	}
-	call<string>(`${SUBMISSION_API}.save_own_submission`, doc)
+	sendSubmission<string>('save_own_submission', { ...doc })
 		.then((name) => {
 			toast.success(__('Assignment submitted successfully'))
 			currentSubmission.value = name
@@ -503,10 +514,8 @@ const addNewSubmission = () => {
 			}
 			markLessonProgress()
 			isDirty.value = false
-			submissionResource.value = submissionFor(name)
-			submissionResource.value.reload()
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			toast.error(err.messages?.[0] || err.message)
 			console.error(err)
 		})
@@ -518,13 +527,13 @@ const addNewSubmission = () => {
 // The learner edits their answer; a reviewer grades it.
 const saveChanges = (): Promise<unknown> => {
 	if (isOwnSubmission.value) {
-		return call(`${SUBMISSION_API}.save_own_submission`, {
+		return sendSubmission('save_own_submission', {
 			assignment: props.assignmentID,
 			answer: answer.value,
 			assignment_attachment: attachment.value,
 		})
 	}
-	return call(`${SUBMISSION_API}.grade_submission`, {
+	return sendSubmission('grade_submission', {
 		name: currentSubmission.value,
 		status: submissionDoc.value?.status,
 		comments: comments.value,
@@ -536,9 +545,9 @@ const updateSubmission = () => {
 		.then(() => {
 			isDirty.value = false
 			toast.success(__('Changes saved successfully'))
-			submissionResource.value?.reload()
+			submission.mutate()
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			toast.error(err.messages?.[0] || err.message)
 			console.error(err)
 		})
@@ -553,7 +562,7 @@ const saveSubmission = (file: { file_url: string }): void => {
 }
 
 const getType = (): string[] | undefined => {
-	const type = assignment.data?.type
+	const type = assignmentDoc.value?.type
 	if (type == 'Image') {
 		return ['image/*']
 	} else if (type == 'Document') {
@@ -609,7 +618,7 @@ const canModifyAssignment = computed(() => {
 })
 
 const { scheduleBlocked, scheduleMessage } = useAssessmentSchedule(
-	() => assignment.data,
+	() => assignmentDoc.value,
 	{
 		opensOn: (date) => __('This assignment opens on {0}.').format(date),
 		ended: () => __('The schedule for this assignment has ended.'),
@@ -642,7 +651,7 @@ const statusTheme = computed(() => {
 
 const showUploader = (): boolean => {
 	return ['PDF', 'Image', 'Document', 'Audio', 'Video'].includes(
-		assignment.data?.type ?? ''
+		assignmentDoc.value?.type ?? ''
 	)
 }
 </script>

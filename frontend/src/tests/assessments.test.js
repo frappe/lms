@@ -7,6 +7,9 @@ import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
 import Quizzes from '@/pages/Quizzes.vue'
 import QuizForm from '@/pages/Forms/QuizForm.vue'
 import QuizSubmission from '@/pages/QuizSubmission.vue'
+import Assignment from '@/components/Assignment.vue'
+import AssignmentForm from '@/pages/Forms/AssignmentForm.vue'
+import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 
 vi.mock('vue-router', async (importOriginal) => ({
@@ -16,6 +19,9 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
 	useUserRoles: () => ({ roles: { value: null } }),
+}))
+vi.mock('@/composables/useFormRoute', () => ({
+	useFormRoute: () => ({ close: vi.fn(), saveAndReplace: vi.fn() }),
 }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
 
@@ -241,5 +247,157 @@ describe('a quiz submission', () => {
 					'lms.lms.quizzes.violations.get_quiz_violation_logs'
 			)
 		).toBe(true)
+	})
+})
+
+const SUBMISSION_API =
+	'lms.lms.doctype.lms_assignment_submission.lms_assignment_submission'
+
+describe('an assignment', () => {
+	it('loads the learner submission after the assignment, and again after a save', async () => {
+		const { requests } = installFrappe((req) => {
+			const method = methodOf(req)
+			if (method.endsWith('.get_assignment'))
+				return message({
+					title: 'Essay',
+					question: 'Why?',
+					type: 'Text',
+				})
+			if (method.endsWith('.get_submission'))
+				return message({
+					name: 'AS-1',
+					username: 'ann',
+					status: 'Not Graded',
+					answer: 'Because',
+				})
+			return message('AS-1')
+		})
+		const wrapper = mount(Assignment, {
+			props: {
+				assignmentID: 'A-1',
+				submissionName: 'AS-1',
+				embedded: true,
+			},
+			shallow: true,
+			global: { provide: { $user: { data: { username: 'ann' } } } },
+		})
+		await flushPromises()
+		expect(wrapper.vm.answer).toBe('Because')
+		wrapper.vm.submitAssignment()
+		await flushPromises()
+
+		expect(requests.map((req) => [req.method, methodOf(req)])).toEqual([
+			[
+				'GET',
+				'lms.lms.doctype.lms_assignment.lms_assignment.get_assignment',
+			],
+			['GET', `${SUBMISSION_API}.get_submission`],
+			['POST', `${SUBMISSION_API}.save_own_submission`],
+			['GET', `${SUBMISSION_API}.get_submission`],
+		])
+	})
+})
+
+describe('a submissions page', () => {
+	const config = {
+		doctype: 'LMS Assignment Submission',
+		fields: ['name'],
+		orderBy: 'creation desc',
+		columns: [],
+		filters: [],
+		parentCrumb: { label: 'Assignments' },
+		title: 'Submissions',
+		pageTitle: 'Submissions',
+		emptyName: 'Submissions',
+		emptyIcon: '',
+		getRowRoute: () => ({}),
+	}
+	const mountPage = (pageConfig) => {
+		const { requests } = installFrappe((req) => {
+			if (req.url.endsWith('/count')) return { data: { data: 3 } }
+			if (req.url.startsWith('/api/resource/'))
+				return { data: { data: [{ name: 'S-1' }] } }
+			return message(
+				methodOf(req).endsWith('_count') ? 3 : [{ name: 'S-1' }]
+			)
+		})
+		const wrapper = mount(SubmissionsPage, {
+			props: { config: pageConfig },
+			global: { stubs: { ListPage: true } },
+		})
+		return { requests, wrapper }
+	}
+
+	it('reads the doctype a page at a time and counts it', async () => {
+		const { requests, wrapper } = mountPage(config)
+		await flushPromises()
+		const list = requests.find((req) =>
+			req.url.startsWith('/api/resource/')
+		)
+		expect(list.method).toBe('GET')
+		expect(list.params).toMatchObject({
+			limit: 24,
+			order_by: 'creation desc',
+		})
+		expect(wrapper.vm.totalSubmissions.data).toBe(3)
+		expect(wrapper.vm.rows).toEqual([{ name: 'S-1' }])
+	})
+
+	it("reads a learner's own rows through the list method", async () => {
+		const { requests, wrapper } = mountPage({
+			...config,
+			listUrl: 'lms.own.get_own_submissions',
+			countUrl: 'lms.own.get_own_submission_count',
+		})
+		await flushPromises()
+		expect(
+			requests.map((req) => [req.method, methodOf(req).split('?')[0]])
+		).toEqual([
+			['GET', 'lms.own.get_own_submissions'],
+			['GET', 'lms.own.get_own_submission_count'],
+		])
+		expect(Object.fromEntries(requests[0].params)).toMatchObject({
+			limit_start: '0',
+			limit_page_length: '24',
+		})
+		expect(wrapper.vm.totalSubmissions.data).toBe(3)
+	})
+})
+
+describe('the assignment form', () => {
+	it('loads the record and saves it through set_value', async () => {
+		const doc = {
+			name: 'A-1',
+			title: 'Essay',
+			type: 'Text',
+			question: '<p>Why?</p>',
+		}
+		const { requests } = installFrappe((req) => {
+			if (req.url === '/api/resource/LMS Assignment/A-1')
+				return { data: { data: doc } }
+			if (methodOf(req) === 'frappe.client.has_permission')
+				return message({ has_permission: true })
+			return message(doc)
+		})
+		const wrapper = mount(AssignmentForm, {
+			props: { assignmentID: 'A-1' },
+			shallow: true,
+			global: { provide: { $user: { data: { is_moderator: true } } } },
+		})
+		await flushPromises()
+		expect(wrapper.vm.assignment.title).toBe('Essay')
+		wrapper.vm.assignment.title = 'Long essay'
+		wrapper.vm.saveAssignment()
+		await flushPromises()
+
+		const save = requests.find(
+			(req) => methodOf(req) === 'frappe.client.set_value'
+		)
+		expect(save.method).toBe('POST')
+		expect(JSON.parse(save.data)).toMatchObject({
+			doctype: 'LMS Assignment',
+			name: 'A-1',
+			fieldname: { title: 'Long essay', type: 'Text' },
+		})
 	})
 })
