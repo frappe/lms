@@ -69,7 +69,8 @@
 	</Dialog>
 </template>
 <script setup>
-import { Dialog, FileUploader, Button, createResource, toast } from 'frappe-ui'
+import { Dialog, FileUploader, Button, toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import { ref } from 'vue'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
@@ -92,15 +93,13 @@ const validateFile = (file) => {
 	}
 }
 
-const jobApplication = createResource({
-	url: 'lms.job.doctype.lms_job_application.lms_job_application.apply',
-	makeParams: () => ({ job: props.job, resume: resume.value?.file_url }),
-})
+const { call: apply } = useFrappePostCall(
+	'lms.job.doctype.lms_job_application.lms_job_application.apply'
+)
 
 const submitResume = (close) =>
 	submitResource(
-		jobApplication,
-		{},
+		() => apply({ job: props.job, resume: resume.value?.file_url }),
 		{
 			validate() {
 				if (!resume.value) {
@@ -109,7 +108,7 @@ const submitResume = (close) =>
 			},
 			onSuccess() {
 				toast.success(__('Your application has been submitted successfully'))
-				application.value.reload()
+				application.value.mutate()
 				close()
 			},
 			onError(err) {

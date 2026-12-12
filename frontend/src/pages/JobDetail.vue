@@ -10,7 +10,7 @@
 						v-if="canManageJob && applicantCount > 0"
 						:route="{
 							name: 'JobApplications',
-							params: { job: job.data?.name },
+							params: { job: jobData?.name },
 						}"
 						:label="__('View Applications')"
 						icon="lucide-square-user-round"
@@ -20,7 +20,7 @@
 						v-if="canManageJob"
 						:route="{
 							name: 'JobForm',
-							params: { jobName: job.data?.name },
+							params: { jobName: jobData?.name },
 						}"
 						:label="__('Edit')"
 						icon="lucide-pencil"
@@ -30,16 +30,16 @@
 						:label="__('Visit Website')"
 						icon="lucide-square-arrow-out-up-right"
 						variant="subtle"
-						@click="redirectToWebsite(job.data?.company_website)"
+						@click="redirectToWebsite(jobData?.company_website)"
 					/>
 					<div
-						v-if="!jobApplication.fetched && !jobApplication.error"
+						v-if="!jobApplication.data && !jobApplication.error"
 						class="h-7 w-7 rounded-4 bg-surface-gray-2 motion-safe:animate-pulse sm:w-20"
 						aria-hidden="true"
 						data-testid="apply-skeleton"
 					/>
 					<HeaderButton
-						v-else-if="!jobApplication.data"
+						v-else-if="!jobApplication.data.message"
 						:label="__('Apply')"
 						icon="lucide-send-horizonal"
 						variant="solid"
@@ -67,19 +67,19 @@
 			:lines="10"
 			class="mx-auto max-w-3xl p-4 pt-9"
 		/>
-		<div v-else-if="job.data" class="max-w-3xl mx-auto pt-5">
+		<div v-else-if="jobData" class="max-w-3xl mx-auto pt-5">
 			<div class="p-4">
 				<div class="space-y-5 mb-12">
 					<div class="flex">
 						<a
-							:href="safeUrl(job.data.company_website)"
+							:href="safeUrl(jobData.company_website)"
 							v-external
-							:aria-label="job.data.company_name"
+							:aria-label="jobData.company_name"
 							class="me-4"
 						>
 							<Avatar
-								:image="safeUrl(job.data.company_logo)"
-								:label="job.data.company_name"
+								:image="safeUrl(jobData.company_logo)"
+								:label="jobData.company_name"
 								size="2xl"
 								shape="square"
 								class="cursor-pointer"
@@ -87,11 +87,11 @@
 						</a>
 						<div class="">
 							<h1 class="text-xl text-ink-gray-9 font-semibold mb-1">
-								{{ job.data.job_title }}
+								{{ jobData.job_title }}
 							</h1>
 							<div class="text-sm text-ink-gray-6 font-semibold">
-								{{ job.data.company_name }} - {{ job.data.location }},
-								{{ __(job.data.country) }}
+								{{ jobData.company_name }} - {{ jobData.location }},
+								{{ __(jobData.country) }}
 							</div>
 						</div>
 					</div>
@@ -101,21 +101,21 @@
 							<template #prefix>
 								<span class="lucide-calendar-days size-3 text-ink-gray-7" />
 							</template>
-							{{ serverTime(job.data.creation).fromNow() }}
+							{{ serverTime(jobData.creation).fromNow() }}
 						</Badge>
 						<Badge size="lg">
 							<template #prefix>
 								<span class="lucide-clipboard-type size-3 text-ink-gray-7" />
 							</template>
-							{{ __(job.data.type) }}
+							{{ __(jobData.type) }}
 						</Badge>
-						<Badge v-if="job.data?.work_mode" size="lg">
+						<Badge v-if="jobData?.work_mode" size="lg">
 							<template #prefix>
 								<span
 									class="lucide-briefcase-business size-3 text-ink-gray-7"
 								/>
 							</template>
-							{{ __(job.data.work_mode) }}
+							{{ __(jobData.work_mode) }}
 						</Badge>
 						<Badge v-if="applicantCount" size="lg">
 							<template #prefix>
@@ -139,22 +139,23 @@
 				</div>
 
 				<p
-					v-safe-html:rich="job.data.description"
+					v-safe-html:rich="jobData.description"
 					class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-12"
 				></p>
 			</div>
 			<JobApplicationModal
 				v-model="showApplicationModal"
-				v-model:application="jobApplication"
-				:job="job.data.name"
+				:application="jobApplication"
+				:job="jobData.name"
 			/>
 		</div>
 	</div>
 </template>
 <script setup>
-import { Avatar, Badge, createResource, usePageMeta } from 'frappe-ui'
+import { Avatar, Badge, usePageMeta } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import { useFlowChanges } from '@/composables/useFlowChanges'
-import { inject, ref, computed, watch, nextTick } from 'vue'
+import { inject, reactive, ref, computed } from 'vue'
 import { sessionStore } from '../stores/session'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -178,35 +179,38 @@ const props = defineProps({
 	},
 })
 
-const job = createResource({
-	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
-	method: 'GET',
-	params: {
-		job: props.job,
-	},
-	cache: ['job', props.job],
-	auto: true,
-})
+const job = useFrappeGetCall(
+	'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
+	{ job: props.job },
+	undefined,
+	{ persist: true }
+)
+const jobData = computed(() => job.data.value?.message)
 useFlowChanges({
 	doctypes: ['Job Opportunity'],
 	name: () => props.job,
-	reload: () => job.reload(),
+	reload: () => job.mutate(),
 })
 
-const jobApplication = createResource({
-	url: 'lms.job.doctype.lms_job_application.lms_job_application.has_applied',
-	method: 'GET',
-	makeParams: () => ({ job: job.data?.name }),
-})
-
-const isPending = computed(() => job.loading && !job.data)
-
-const loadingAnnouncement = useLoadingAnnouncement(
-	() => job.loading,
-	() => (job.data ? __('Job loaded') : '')
+// Asked once both the job and a signed-in user are known.
+const jobApplication = reactive(
+	useFrappeGetCall(
+		() =>
+			jobData.value?.name && user.data?.name
+				? 'lms.job.doctype.lms_job_application.lms_job_application.has_applied'
+				: null,
+		() => ({ job: jobData.value?.name })
+	)
 )
 
-const applicantCount = computed(() => job.data?.applicants || 0)
+const isPending = job.isLoading
+
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => job.isValidating.value,
+	() => (jobData.value ? __('Job loaded') : '')
+)
+
+const applicantCount = computed(() => jobData.value?.applicants || 0)
 
 const breadcrumbs = computed(() => [
 	{
@@ -214,21 +218,10 @@ const breadcrumbs = computed(() => [
 		route: { name: 'Jobs' },
 	},
 	{
-		label: job.data?.job_title,
-		route: { name: 'JobDetail', params: { job: job.data?.name } },
+		label: jobData.value?.job_title,
+		route: { name: 'JobDetail', params: { job: jobData.value?.name } },
 	},
 ])
-
-const stopWatch = watch(
-	() => [job.data?.name, user.data?.name],
-	([jobName, userName]) => {
-		if (jobName && userName) {
-			jobApplication.submit()
-			nextTick(() => stopWatch())
-		}
-	},
-	{ immediate: true }
-)
 
 const openApplicationModal = () => {
 	showApplicationModal.value = true
@@ -242,13 +235,13 @@ const redirectToWebsite = (url) => {
 }
 
 const canManageJob = computed(() => {
-	if (!user.data?.name || !job.data) return false
-	return user.data.name === job.data.owner || user.data?.is_moderator
+	if (!user.data?.name || !jobData.value) return false
+	return user.data.name === jobData.value.owner || user.data?.is_moderator
 })
 
 usePageMeta(() => {
 	return {
-		title: job.data?.job_title,
+		title: jobData.value?.job_title,
 		icon: brand.favicon,
 	}
 })

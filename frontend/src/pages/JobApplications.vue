@@ -4,9 +4,11 @@
 		layout="list"
 		:columns="applicationColumns"
 		:rows="applicantRows"
-		:loading="applications.loading"
-		:total-count="applications.data?.total ?? null"
-		:has-next-page="applicantRows.length < (applications.data?.total || 0)"
+		:loading="applications.isValidating"
+		:total-count="applications.data?.message.total ?? null"
+		:has-next-page="
+			applicantRows.length < (applications.data?.message.total || 0)
+		"
 		:list-options="{ showTooltip: false, selectable: false }"
 		v-model:page-length="pageLength"
 		:empty-name="__('Job Applications')"
@@ -119,11 +121,11 @@ import {
 	Dialog,
 	Dropdown,
 	FormControl,
-	createResource,
 	usePageMeta,
 	toast,
 } from 'frappe-ui'
-import { computed, inject, ref, reactive, useId, watch } from 'vue'
+import { computed, inject, ref, reactive, useId } from 'vue'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import { InputLabel } from 'frappe-ui/experimental'
 import { sessionStore } from '../stores/session'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
@@ -151,43 +153,31 @@ const props = defineProps({
 	},
 })
 
-const job = createResource({
-	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
-	method: 'GET',
-	params: { job: props.job },
-	auto: true,
-})
+const job = useFrappeGetCall(
+	'lms.job.doctype.job_opportunity.job_opportunity.get_job_details',
+	{ job: props.job }
+)
 
-const jobTitle = computed(() => job.data?.job_title || '')
+const jobTitle = computed(() => job.data.value?.message?.job_title || '')
 
 // Applicants come by name and username; their user IDs stay on the server.
-const applications = createResource({
-	url: 'lms.job.doctype.lms_job_application.lms_job_application.get_applications',
-	method: 'GET',
-	makeParams: () => ({
-		job: props.job,
-		search: search.value,
-		page_length: pageLength.value,
-	}),
-	auto: true,
-	onError(err) {
-		toast.error(err.messages?.[0] || err.message)
-	},
-})
-
-watch([pageLength, search], () => applications.reload())
+const applications = reactive(
+	useFrappeGetCall(
+		'lms.job.doctype.lms_job_application.lms_job_application.get_applications',
+		() => ({
+			job: props.job,
+			search: search.value,
+			page_length: pageLength.value,
+		}),
+		undefined,
+		{ onError: (err) => toast.error(err.messages?.[0] || err.message) }
+	)
+)
 
 // The applicant's address is looked up on the server; this page never holds it.
-const emailResource = createResource({
-	url: 'lms.job.doctype.lms_job_application.lms_job_application.email_applicant',
-	makeParams() {
-		return {
-			application: selectedApplicant.value.name,
-			subject: emailForm.subject,
-			message: emailForm.message,
-		}
-	},
-})
+const { call: emailApplicant } = useFrappePostCall(
+	'lms.job.doctype.lms_job_application.lms_job_application.email_applicant'
+)
 
 const openEmailModal = (applicant) => {
 	selectedApplicant.value = applicant
@@ -201,8 +191,12 @@ const openEmailModal = (applicant) => {
 
 const sendEmail = (close) => {
 	return submitResource(
-		emailResource,
-		{},
+		() =>
+			emailApplicant({
+				application: selectedApplicant.value.name,
+				subject: emailForm.subject,
+				message: emailForm.message,
+			}),
 		{
 			validate() {
 				if (!emailForm.subject) {
@@ -267,7 +261,7 @@ const breadcrumbs = computed(() => [
 ])
 
 const applicationCountLabel = computed(() => {
-	const count = applications.data?.total ?? 0
+	const count = applications.data?.message.total ?? 0
 	return count === 1
 		? __('1 application')
 		: __('{0} applications').format(count)
@@ -298,7 +292,7 @@ const applicationColumns = computed(() => {
 })
 
 const applicantRows = computed(() =>
-	(applications.data?.applications || []).map((application) => ({
+	(applications.data?.message.applications || []).map((application) => ({
 		...application,
 		applied_on: dayjs(application.creation).format('DD MMM YYYY'),
 	}))

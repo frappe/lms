@@ -1,10 +1,10 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:rows="jobs.data || []"
-		:total-count="jobCount.data ?? null"
-		:loading="jobs.list.loading"
-		:has-next-page="jobs.hasNextPage"
+		:rows="rows"
+		:total-count="totalCount"
+		:loading="loading"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Job Openings')"
 		empty-icon="lucide-briefcase"
@@ -12,12 +12,12 @@
 		:empty-description="emptyState?.description"
 		:search-query="searchQuery"
 		:filtered="Boolean(country || jobType?.trim() || workMode?.trim())"
-		@load-more="jobs.next()"
+		@load-more="loadMore"
 		@clear-filters="clearFilters"
 	>
 		<template #name>
 			<SkeletonText
-				v-if="jobCount.data == null"
+				v-if="totalCount == null"
 				text=""
 				width="w-28"
 				class="w-28 motion-safe:animate-pulse"
@@ -27,8 +27,8 @@
 			<template v-else>
 				{{
 					activeTab === 'Open'
-						? __('{0} Open Jobs').format(jobCount.data)
-						: __('{0} Closed Jobs').format(jobCount.data)
+						? __('{0} Open Jobs').format(totalCount)
+						: __('{0} Closed Jobs').format(totalCount)
 				}}
 			</template>
 		</template>
@@ -120,15 +120,8 @@
 	</ListPage>
 </template>
 <script setup>
-import {
-	Button,
-	call,
-	createListResource,
-	createResource,
-	FormControl,
-	TabButtons,
-	usePageMeta,
-} from 'frappe-ui'
+import { Button, FormControl, TabButtons, usePageMeta } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { sessionStore } from '@/stores/session'
 import { useSettings } from '@/stores/settings'
 import { inject, computed, ref, onMounted, watch } from 'vue'
@@ -164,25 +157,83 @@ const getClosedJobCount = () => {
 	if (!user.data?.name) return
 
 	// Answers a non-Moderator for their own closed posts only.
-	call(
-		'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count',
-		{
-			filters: { status: 'Closed' },
-		}
-	).then((count) => {
-		closedJobs.value = count
-	})
+	call
+		.post(JOB_COUNT, { filters: { status: 'Closed' } })
+		.then(({ message }) => {
+			closedJobs.value = message
+		})
 }
 
-const jobCount = createResource({
-	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count',
-	makeParams() {
-		return {
-			filters: filters.value,
-			or_filters: orFilters.value,
-		}
-	},
+const JOB_COUNT =
+	'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities_count'
+const JOBS =
+	'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities'
+const { call } = useFrappe()
+
+// The filters last applied; nothing is fetched before the first updateJobs().
+const query = ref(null)
+const pageLength = ref(24)
+
+// Both POST, as before.
+const jobCount = useFrappeGetCall(
+	() => (query.value ? JOB_COUNT : null),
+	() => query.value ?? undefined,
+	undefined,
+	undefined,
+	'POST'
+)
+const totalCount = computed(() => jobCount.data.value?.message ?? null)
+
+// The first page is cached; Load More appends the pages after it.
+const morePages = ref([])
+const lastPageFull = ref(true)
+const loadingMore = ref(false)
+let pagingRun = 0
+
+const firstPage = useFrappeGetCall(
+	() => (query.value ? JOBS : null),
+	() => ({ ...query.value, start: 0, page_length: pageLength.value }),
+	undefined,
+	{ persist: true },
+	'POST'
+)
+
+const rows = computed(() => [
+	...(firstPage.data.value?.message ?? []),
+	...morePages.value,
+])
+const hasNextPage = computed(() =>
+	morePages.value.length
+		? lastPageFull.value
+		: rows.value.length === pageLength.value
+)
+const loading = computed(
+	() => firstPage.isValidating.value || loadingMore.value
+)
+
+// New filters, a new page length or a refetch start the list over.
+watch([query, pageLength, firstPage.data], () => {
+	pagingRun++
+	morePages.value = []
+	loadingMore.value = false
 })
+
+const loadMore = async () => {
+	const run = ++pagingRun
+	loadingMore.value = true
+	try {
+		const { message } = await call.post(JOBS, {
+			...query.value,
+			start: rows.value.length,
+			page_length: pageLength.value,
+		})
+		if (run !== pagingRun) return
+		morePages.value = [...morePages.value, ...message]
+		lastPageFull.value = message.length === pageLength.value
+	} finally {
+		if (run === pagingRun) loadingMore.value = false
+	}
+}
 
 const setFiltersFromURL = () => {
 	let queries = new URLSearchParams(location.search)
@@ -193,24 +244,6 @@ const setFiltersFromURL = () => {
 		workMode.value = queries.get('work_mode')
 	}
 }
-
-const jobs = createListResource({
-	url: 'lms.job.doctype.job_opportunity.job_opportunity.get_job_opportunities',
-	doctype: 'Job Opportunity',
-	start: 0,
-	cache: ['jobs'],
-	pageLength: 24,
-})
-
-const pageLength = computed({
-	get: () => jobs.pageLength,
-	set: (value) => {
-		// reload() ignores a new pageLength while start > 0: it refetches the
-		// already loaded rows instead, so paging must be reset for it to apply.
-		jobs.update({ pageLength: value, start: 0 })
-		jobs.reload()
-	},
-})
 
 const clearFilters = () => {
 	// Country and search are watched and reload on their own.
@@ -224,13 +257,16 @@ const clearFilters = () => {
 
 const updateJobs = () => {
 	updateFilters()
-	jobs.update({
-		filters: filters.value,
-		start: 0,
-		orFilters: orFilters.value,
-	})
-	jobs.reload()
-	jobCount.reload()
+	const next = {
+		filters: { ...filters.value },
+		or_filters: { ...orFilters.value },
+	}
+	const same = JSON.stringify(next) === JSON.stringify(query.value)
+	query.value = next
+	if (same) {
+		firstPage.mutate()
+		jobCount.mutate()
+	}
 	history.replaceState(
 		{
 			...history.state,
