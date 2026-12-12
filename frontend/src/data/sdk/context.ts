@@ -75,7 +75,7 @@ function disconnectOwnedSocket(frappe: FrappeConfig) {
 }
 
 function isFrappeConfig(
-	value: FrappeVueOptions | FrappeConfig,
+	value: FrappeVueOptions | FrappeConfig
 ): value is FrappeConfig {
 	return 'db' in value && 'cache' in value
 }
@@ -103,7 +103,7 @@ export const FrappeVue: Plugin<[(FrappeVueOptions | FrappeConfig)?]> = {
  * Pass an existing config to share its cache and socket.
  */
 export function provideFrappe(
-	options: FrappeVueOptions | FrappeConfig = {},
+	options: FrappeVueOptions | FrappeConfig = {}
 ): FrappeConfig {
 	const owned = !isFrappeConfig(options)
 	const frappe = isFrappeConfig(options) ? options : createFrappe(options)
@@ -119,18 +119,20 @@ export function useFrappe(): FrappeConfig {
 	const frappe = provided ?? installed?.frappe
 	if (!frappe) {
 		throw new Error(
-			'[frappe-vue-sdk] no Frappe app found. Install the FrappeVue plugin or call provideFrappe() in a parent component.',
+			'[frappe-vue-sdk] no Frappe app found. Install the FrappeVue plugin or call provideFrappe() in a parent component.'
 		)
 	}
 	return frappe
 }
 
 /**
- * Runs `fn` where inject() sees the installed app, so swrv finds this app's
- * cache instead of its global one when called outside a component.
+ * Runs `fn` where inject() sees the installed app when no component above
+ * provides a config, so swrv finds this app's cache instead of its global one:
+ * in stores, utils, and components of another Vue app on the page.
  */
 export function runInFrappeContext<T>(fn: () => T): T {
-	if (hasInjectionContext() || !installed) return fn()
+	if (!installed) return fn()
+	if (hasInjectionContext() && inject(FrappeContextKey, null)) return fn()
 	return installed.app.runWithContext(fn)
 }
 
