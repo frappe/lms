@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 import type { MockRequest } from './helpers/frappe'
+import { FrappeVue } from '@/data'
 
 vi.mock('@framework/ui/telemetry/index', () => ({
 	useTelemetry: () => ({ capture: vi.fn() }),
@@ -24,7 +25,7 @@ const paramsOf = (req: MockRequest) => {
 }
 
 function mountBilling() {
-	const { requests } = installFrappe((req) => {
+	const { requests, frappe } = installFrappe((req) => {
 		const method = methodOf(req).replace(METHODS, '')
 		if (method === 'get_billing_details')
 			return message({ access: true, address: { country: 'India' } })
@@ -34,6 +35,7 @@ function mountBilling() {
 	const wrapper = mount(Billing, {
 		props: { type: 'course', name: 'python' },
 		global: {
+			plugins: [[FrappeVue, frappe]],
 			provide: { $user: { data: { name: 'ada@example.com' } } },
 			mocks: { __: (text: string) => text },
 			stubs: { PageHeader: true, Link: true },

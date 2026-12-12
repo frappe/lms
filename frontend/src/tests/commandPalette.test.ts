@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { resource, router, user, settings, sidebarLinks } = vi.hoisted(() => ({
-	resource: { submit: vi.fn() },
+const { search, router, user, settings, sidebarLinks } = vi.hoisted(() => ({
+	/** The search endpoint, handed the query params of each request. */
+	search: vi.fn(),
 	router: {
 		currentRoute: {
 			value: { hash: '', query: {}, fullPath: '/courses', matched: [{}] },
@@ -21,8 +22,8 @@ const { resource, router, user, settings, sidebarLinks } = vi.hoisted(() => ({
 }))
 
 // An undebounced search, so each typed query reaches the server at once.
-vi.mock('frappe-ui', () => ({
-	createResource: () => resource,
+vi.mock('frappe-ui', async (importOriginal) => ({
+	...(await importOriginal<typeof import('frappe-ui')>()),
 	debounce: (fn: () => void) => Object.assign(fn, { cancel: () => {} }),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => router }))
@@ -36,6 +37,8 @@ import {
 } from '@/components/CommandPalette/categories'
 import { routeForSearchHit } from '@/components/CommandPalette/paletteTypes'
 import { canEditPrograms } from '@/utils/recordRoutes'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
 import {
 	clickItem,
 	flush,
@@ -60,14 +63,24 @@ const ADMIN = links(
 const COURSE = { doctype: 'LMS Course', name: 'kube', title: 'Kubernetes' }
 
 const titles = () => paletteItemValues().map((item) => item.title)
-const answer = (data: unknown) => resource.submit.mockResolvedValue(data)
+const answer = (data: unknown) => search.mockResolvedValue(data)
+let requests: MockRequest[]
+
+const paramsOf = (req: MockRequest) => {
+	const params: Record<string, string> = {}
+	req.params?.forEach((value: string, key: string) => (params[key] = value))
+	return params
+}
 
 beforeEach(() => {
 	sidebarLinks.value = ADMIN
 	user.data = { is_moderator: true }
 	settings.isSettingsMounted = true
 	settings.sidebarSettings.data = null
-	resource.submit.mockReset().mockResolvedValue([])
+	search.mockReset().mockResolvedValue([])
+	;({ requests } = installFrappe(async (req) =>
+		message(await search(paramsOf(req)))
+	))
 	router.push.mockClear()
 })
 afterEach(unmountPalette)
@@ -159,7 +172,9 @@ describe('the palette', () => {
 		await mountPalette()
 		await clickItem((item) => item.title === 'Batches')
 		await type('autumn')
-		expect(resource.submit).toHaveBeenLastCalledWith({
+		expect(requests.at(-1)?.method).toBe('GET')
+		expect(methodOf(requests.at(-1)!)).toBe('lms.command_palette.search_sqlite')
+		expect(search).toHaveBeenLastCalledWith({
 			query: 'autumn',
 			category: 'batches',
 		})
@@ -191,7 +206,7 @@ describe('the palette', () => {
 
 	it('ignores a response a newer request overtook', async () => {
 		let releaseFirst: (value: unknown) => void = () => {}
-		resource.submit.mockImplementation(async ({ query }) =>
+		search.mockImplementation(async ({ query }) =>
 			query === 'kub'
 				? new Promise((resolve) => (releaseFirst = resolve))
 				: [{ title: 'Courses', items: [COURSE] }]
@@ -207,7 +222,7 @@ describe('the palette', () => {
 
 	it('drops the root search once a category is opened', async () => {
 		const releases: ((value: unknown) => void)[] = []
-		resource.submit.mockImplementation(
+		search.mockImplementation(
 			() => new Promise((resolve) => releases.push(resolve))
 		)
 		await mountPalette()
@@ -221,7 +236,7 @@ describe('the palette', () => {
 	})
 
 	it('reports a failed search even when a section matched the query', async () => {
-		resource.submit.mockRejectedValue(new Error('500'))
+		search.mockRejectedValue(new Error('500'))
 		await mountPalette()
 		await type('cour')
 		expect(titles()).toContain('Courses')
@@ -232,7 +247,7 @@ describe('the palette', () => {
 		answer([{ title: 'Courses', items: [COURSE] }])
 		await mountPalette()
 		await type('kube')
-		resource.submit.mockReturnValue(new Promise(() => {}))
+		search.mockReturnValue(new Promise(() => {}))
 		await type('docker')
 		await clickItem((item) => item.title === 'Kubernetes')
 		expect(router.push).not.toHaveBeenCalled()

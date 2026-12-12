@@ -204,7 +204,6 @@ import { useSidebar } from '@/stores/sidebar'
 import { useSettings } from '@/stores/settings'
 import {
 	Button,
-	call,
 	Dropdown,
 	ScrollArea,
 	Sidebar,
@@ -229,9 +228,10 @@ import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import { loadUnreadCount, unreadCount } from '@/stores/notifications'
-import { useRealtimeEvent } from '@/data'
+import { useFrappe, useRealtimeEvent } from '@/data'
 
 const { userResource } = usersStore()
+const { call } = useFrappe()
 let sidebarStore = useSidebar()
 const sidebarLinks = ref(null)
 const { capture } = useTelemetry()
@@ -376,7 +376,7 @@ const closeProfileNudge = () => {
 }
 const hideProfileNudgeForGood = () => {
 	closedForLogin.value = true
-	call('lms.lms.users.session.hide_profile_nudge').then(() => {
+	call.post('lms.lms.users.session.hide_profile_nudge').then(() => {
 		if (userResource.data) userResource.data.hide_profile_nudge = 1
 	})
 }

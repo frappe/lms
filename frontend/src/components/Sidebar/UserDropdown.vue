@@ -24,7 +24,8 @@
 <script setup>
 import { redirectToLogin } from '@/utils/login'
 import { sessionStore } from '@/stores/session'
-import { call, createResource, dialog, SidebarHeader, toast } from 'frappe-ui'
+import { dialog, SidebarHeader, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { useRouter } from 'vue-router'
 import { convertToTitleCase } from '@/utils'
 import { canImportData } from '@/utils/dataImport'
@@ -72,11 +73,16 @@ function isSystemUser() {
 }
 
 // Website users get a 403 from this endpoint, so don't fetch it for them at all.
-const apps = createResource({
-	url: 'frappe.apps.get_apps',
-	cache: 'apps',
-	auto: isSystemUser(),
-	transform: (data) => [deskApp(), ...siblingApps(data)],
+const appsCall = useFrappeGetCall(
+	isSystemUser() ? 'frappe.apps.get_apps' : null,
+	undefined,
+	undefined,
+	{ persist: true },
+	'POST'
+)
+const apps = computed(() => {
+	const data = appsCall.data.value?.message
+	return data ? [deskApp(), ...siblingApps(data)] : null
 })
 
 function deskApp() {
@@ -100,7 +106,7 @@ function siblingApps(data) {
 }
 
 const appMenuItems = computed(() => {
-	return (apps.data || []).map((app) => ({
+	return (apps.value || []).map((app) => ({
 		label: app.title,
 		onClick: () => {
 			window.location.href = app.route
@@ -276,8 +282,10 @@ const clearDemoDataConfirmation = () => {
 	})
 }
 
+const { call } = useFrappe()
 const clearDemoData = (close) =>
-	call('lms.lms.onboarding.clear_demo_data')
+	call
+		.post('lms.lms.onboarding.clear_demo_data')
 		.then(() => {
 			window.location.href = '/lms'
 			toast.success(__('Demo data cleared successfully'))
