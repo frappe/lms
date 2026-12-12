@@ -52,8 +52,8 @@ export function applyFieldMeta(
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { call, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe, type FrappeError } from '@/data'
 import SettingsFields from '@/components/Layouts/settings/desktop/SettingsFields.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { useAutosave, type CommitMode } from '@/composables/useAutosave'
@@ -79,6 +79,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ back: []; renamed: [string] }>()
+
+const { call } = useFrappe()
 
 const source = useSettingsSource(props.page.source, {
 	record: computed(() => props.record ?? null),
@@ -115,8 +117,8 @@ const heading = computed(() => {
 	return headed ? undefined : props.title
 })
 
-// Uses frappe-ui's own isDirty and save: submit() skips the round trip when
-// nothing changed, and the resource re-clones originalDoc on success. No
+// Uses the document's own isDirty and save: submit() skips the round trip when
+// nothing changed, and the document re-clones originalDoc on success. No
 // toast: a failed write just leaves the header reading "Not saved".
 const autosave =
 	props.page.save === 'auto'
@@ -160,7 +162,7 @@ const firstProblem = (): string => {
 	return props.page.validate?.(source.doc) ?? ''
 }
 
-const reportFailure = (error: FrappeResourceError) => {
+const reportFailure = (error: FrappeError) => {
 	reportSaveFailure(error)
 	console.error(error)
 }
@@ -190,7 +192,7 @@ const save = () => {
 			if (entries.length) {
 				await Promise.all(
 					entries.map(([fieldname, value]) =>
-						call('frappe.client.set_value', {
+						call.post('frappe.client.set_value', {
 							doctype: secretDoctype,
 							name: source.name,
 							fieldname,

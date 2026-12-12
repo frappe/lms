@@ -94,17 +94,17 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Combobox,
-	Select,
-	createDocumentResource,
-	createResource,
-} from 'frappe-ui'
+import { Combobox, Select } from 'frappe-ui'
 import { computed, inject, reactive, ref, watch, type Ref } from 'vue'
 import Link from '@/components/Controls/Link.vue'
 import SettingsFields from '@/components/Layouts/settings/desktop/SettingsFields.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { useAutosave, type AutosaveStatus } from '@/composables/useAutosave'
+import {
+	settingsDocument,
+	type SettingsDocumentResource,
+} from '@/composables/useSettingsSource'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import { useSettings } from '@/stores/settings'
 import type { User } from '@/types/settings'
 
@@ -114,25 +114,13 @@ interface SystemPreferences {
 	timezones: string[]
 }
 
-// The shape this page uses of a frappe-ui document resource. `isDirty`
-// compares doc vs originalDoc; `submit()` resolves or rejects, and skips
-// the round trip when nothing changed, so calling it on a clean doc is free.
-interface SettingsResource {
-	doc: Record<string, any>
-	isDirty?: boolean
-	save: {
-		submit: (values?: object, options?: object) => Promise<unknown>
-		loading: boolean
-	}
-}
-
 // `label` and `description` are the sidebar item's, handed down by
 // Settings.vue to every panel. Undeclared props fall through to the root
 // element, and `label="General"` on a div is not markup we want.
 const props = defineProps<{
 	label: string
 	description?: string
-	data?: SettingsResource
+	data?: SettingsDocumentResource
 }>()
 
 const settingsStore = useSettings()
@@ -143,17 +131,9 @@ settingsStore.focusField = null
 const user = inject<User>('$user')
 
 // Settings.vue hands the LMS Settings resource down as `data`. Falling
-// back to fetching it here is not a second copy: createDocumentResource
-// returns the instance already cached under this doctype + name.
-function cachedSettings(): SettingsResource {
-	return createDocumentResource({
-		doctype: 'LMS Settings',
-		name: 'LMS Settings',
-		auto: true,
-	}) as unknown as SettingsResource
-}
-
-const settings = props.data ?? cachedSettings()
+// back to fetching it here is not a second copy: settingsDocument returns
+// the instance already cached under this doctype + name.
+const settings = props.data ?? settingsDocument('LMS Settings', 'LMS Settings')
 
 const canEditSystem = computed<boolean>(
 	() => user?.data?.is_system_manager === true
@@ -194,22 +174,21 @@ const controlKey = reactive<Record<SystemField, number>>({
 	time_zone: 0,
 })
 
-const preferences = createResource({
-	url: 'lms.lms.doctype.lms_settings.lms_settings.get_system_preferences',
-	method: 'GET',
-	auto: true,
-})
+const preferencesCall = useFrappeGetCall<{ message: SystemPreferences }>(
+	'lms.lms.doctype.lms_settings.lms_settings.get_system_preferences'
+)
+const preferences = computed(() => preferencesCall.data.value?.message)
 
-const savePreferences = createResource({
-	url: 'lms.lms.doctype.lms_settings.lms_settings.set_system_preferences',
-})
+const { call: savePreferences } = useFrappePostCall(
+	'lms.lms.doctype.lms_settings.lms_settings.set_system_preferences'
+)
 // The permission AND the answer. get_system_preferences only starts
 // fetching on mount, but the panel renders as soon as LMS Settings has a
 // doc, so there's a window where systemDirty reads false and the arrival
 // watcher silently overwrites whatever was picked, with no error or "Not
 // saved" marker.
 const systemEditable = computed<boolean>(
-	() => canEditSystem.value && Boolean(preferences.data)
+	() => canEditSystem.value && Boolean(preferences.value)
 )
 
 // Seeded once, then only adopted again when the user has not moved on. `write`
@@ -218,7 +197,7 @@ const systemEditable = computed<boolean>(
 let systemSeeded = false
 
 watch(
-	() => preferences.data as SystemPreferences | undefined,
+	() => preferences.value,
 	(data) => {
 		if (!data) return
 		if (systemSeeded && systemDirty.value) return
@@ -230,7 +209,7 @@ watch(
 )
 
 const timezoneOptions = computed(() => {
-	const data = preferences.data as SystemPreferences | undefined
+	const data = preferences.value
 	return (data?.timezones || []).map((zone) => ({
 		label: zone,
 		value: zone,
@@ -323,7 +302,7 @@ const docSave = useAutosave({
 // endpoint last returned. Reloading that resource after a write takes the
 // pair out of "Not saved", the same shape as originalDoc, one level up.
 const systemDirty = computed<boolean>(() => {
-	const data = preferences.data as SystemPreferences | undefined
+	const data = preferences.value
 	if (!data) return false
 	return (
 		systemLanguage.value !== data.language ||
@@ -334,12 +313,10 @@ const systemDirty = computed<boolean>(() => {
 const systemSave = useAutosave({
 	isDirty: () => canEditSystem.value && systemDirty.value,
 	write: () =>
-		savePreferences
-			.submit({
-				language: systemLanguage.value,
-				time_zone: systemTimezone.value,
-			})
-			.then(() => preferences.reload()),
+		savePreferences({
+			language: systemLanguage.value,
+			time_zone: systemTimezone.value,
+		}).then(() => preferencesCall.mutate()),
 })
 
 // A control the user cannot edit cannot have changed, and an unchanged value
@@ -359,7 +336,7 @@ const onSystemSelect = (field: SystemField, value: string | null) => {
 		commitSystem()
 		return
 	}
-	const data = preferences.data as SystemPreferences | undefined
+	const data = preferences.value
 	current.value = data?.[field] ?? ''
 	controlKey[field] += 1
 }

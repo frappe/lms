@@ -1,4 +1,5 @@
-import { call, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { reloadSettingsLists } from '@/composables/useSettingsListResource'
 import { cleanError } from '@/utils'
 import type { SettingsListRow } from '@/types'
@@ -16,7 +17,7 @@ const report = (err: any, fallback: string) =>
 export const setRowField =
 	(doctype: string, field = 'enabled') =>
 	(row: SettingsListRow, value: 0 | 1) =>
-		call('frappe.client.set_value', {
+		useFrappe().call.post('frappe.client.set_value', {
 			doctype,
 			name: row.name,
 			fieldname: field,
@@ -57,7 +58,10 @@ export const deleteRow = (
 ) => {
 	return async (row: SettingsListRow) => {
 		try {
-			await call('frappe.client.delete', { doctype, name: row.name })
+			await useFrappe().call.post('frappe.client.delete', {
+				doctype,
+				name: row.name,
+			})
 			toast.success(__(success))
 			await reloadSettingsLists(doctype)
 		} catch (err: any) {

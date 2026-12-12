@@ -1,17 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { upload, submit, urls } = vi.hoisted(() => ({
-	upload: vi.fn(),
-	submit: vi.fn(),
-	urls: [] as string[],
-}))
+const { upload } = vi.hoisted(() => ({ upload: vi.fn() }))
 vi.mock('frappe-ui', async (importOriginal) => ({
 	...(await importOriginal<typeof import('frappe-ui')>()),
 	upload,
-	useCall: ({ url }: { url: string }) => {
-		urls.push(url)
-		return { submit }
-	},
 }))
 
 import { FileUploadHandler, UploadError } from 'frappe-ui'
@@ -22,6 +14,8 @@ import {
 } from '@/utils/chunkedUpload'
 import { uploadErrorMessage } from '@/utils/uploadErrorMessage'
 import { useBulkDeleteDocs } from '@/utils/bulkDelete'
+import { installFrappe } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
 
 const file = (text: string) => new File([text], 'a.zip')
 
@@ -128,22 +122,21 @@ describe('uploadErrorMessage', () => {
 describe('useBulkDeleteDocs', () => {
 	const names = (count: number) =>
 		new Set(Array.from({ length: count }, (_, index) => `Q-${index}`))
-
-	beforeEach(() => {
-		submit.mockReset()
-		urls.length = 0
-	})
+	let requests: MockRequest[]
+	const serve = (answer: (names: string[]) => unknown) =>
+		({ requests } = installFrappe((req) => ({
+			data: { data: answer(JSON.parse(req.data).names) },
+		})))
 
 	it('deletes in chunks below the queueing threshold', async () => {
-		submit.mockImplementation(async ({ names }: { names: string[] }) => ({
-			deleted: names,
-			failed: [],
-		}))
+		serve((names) => ({ deleted: names, failed: [] }))
 		const selections = names(45)
 		const result = await useBulkDeleteDocs('LMS Quiz')(selections)
 
-		expect(urls).toEqual(['/api/v2/document/LMS%20Quiz/bulk_delete'])
-		expect(submit.mock.calls.map(([params]) => params.names.length)).toEqual([
+		expect(requests.map((req) => [req.method, req.url])).toEqual(
+			new Array(3).fill(['POST', '/api/v2/document/LMS%20Quiz/bulk_delete'])
+		)
+		expect(requests.map((req) => JSON.parse(req.data).names.length)).toEqual([
 			20, 20, 5,
 		])
 		expect(result).toEqual({ deleted: 45, failed: [], firstError: undefined })
@@ -151,10 +144,10 @@ describe('useBulkDeleteDocs', () => {
 	})
 
 	it('keeps rows the server could not delete selected', async () => {
-		submit.mockResolvedValue({
+		serve(() => ({
 			deleted: ['Q-0'],
 			failed: [{ name: 'Q-1', error: 'Not permitted' }],
-		})
+		}))
 		const selections = names(2)
 		const result = await useBulkDeleteDocs('LMS Quiz')(selections)
 		expect(result).toEqual({
@@ -167,9 +160,23 @@ describe('useBulkDeleteDocs', () => {
 
 	it('reports a queued job as failed rows', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {})
-		submit.mockResolvedValueOnce({ job_id: 'job-1' })
+		serve(() => ({ job_id: 'job-1' }))
 		const result = await useBulkDeleteDocs('LMS Quiz')(names(1))
 		expect(result.failed).toEqual(['Q-0'])
 		expect(result.firstError).toContain('queued')
+	})
+
+	it('reports the server message of a failed chunk', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		installFrappe(() => ({
+			status: 403,
+			data: { exc_type: 'PermissionError', _error_message: 'Not allowed' },
+		}))
+		const result = await useBulkDeleteDocs('LMS Quiz')(names(1))
+		expect(result).toEqual({
+			deleted: 0,
+			failed: ['Q-0'],
+			firstError: 'Not allowed',
+		})
 	})
 })

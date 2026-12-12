@@ -1,4 +1,5 @@
-import { toast, useCall } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { computed, nextTick, ref } from 'vue'
 
 interface BulkDeleteResult {
@@ -16,14 +17,12 @@ interface BulkDeleteResponse {
 // queues a job, so a run goes in chunks of that size.
 const CHUNK_SIZE = 20
 
-// One request per chunk, in turn: useCall drops an earlier request a later one
-// overlaps. The caller refetches once after the whole run.
+// One request per chunk, in turn. The caller refetches once after the whole run.
 export function useBulkDeleteDocs(doctype: string) {
-	const request = useCall<BulkDeleteResponse, { names: string[] }>({
-		url: `/api/v2/document/${encodeURIComponent(doctype)}/bulk_delete`,
-		method: 'POST',
-		immediate: false,
-	})
+	const { app } = useFrappe()
+	const url = `/api/v2/document/${encodeURIComponent(doctype)}/bulk_delete`
+	const request = (names: string[]): Promise<BulkDeleteResponse | undefined> =>
+		app.axios.post(url, { names }).then((response) => response.data.data)
 
 	return async (selections: Set<string>): Promise<BulkDeleteResult> => {
 		const names = Array.from(selections)
@@ -32,7 +31,7 @@ export function useBulkDeleteDocs(doctype: string) {
 		for (let start = 0; start < names.length; start += CHUNK_SIZE) {
 			const chunk = names.slice(start, start + CHUNK_SIZE)
 			try {
-				const response = await request.submit({ names: chunk })
+				const response = await request(chunk)
 				// A site with a lower threshold gets only a queued job's id back.
 				if (!response?.deleted)
 					throw new Error(
@@ -46,7 +45,8 @@ export function useBulkDeleteDocs(doctype: string) {
 			} catch (error) {
 				console.error(`Error deleting ${doctype}:`, error)
 				failed.push(...chunk)
-				firstError ??= (error as Error).message
+				firstError ??=
+					(error as any)?.response?.data?.message ?? (error as Error).message
 			}
 		}
 		return { deleted: names.length - failed.length, failed, firstError }

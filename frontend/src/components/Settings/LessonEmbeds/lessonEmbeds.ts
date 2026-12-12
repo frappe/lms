@@ -1,5 +1,5 @@
-import { ref } from 'vue'
-import { call, createResource } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { toggleRowField } from '@/components/Settings/rowActions'
 import { useSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/user'
@@ -38,10 +38,13 @@ const toTrustedRow = ({ name, title, url_pattern, enabled }: TrustedEmbed) => ({
 
 /** Embed settings and the writes on them; every write posts the full state. */
 export function useLessonEmbeds() {
-	const resource = createResource<EmbedSettings | null>({
-		url: 'lms.lms.embeds.get_embed_settings',
-		method: 'GET',
-		auto: true,
+	const { call } = useFrappe()
+	const settingsCall = useFrappeGetCall<{ message: EmbedSettings }>(
+		'lms.lms.embeds.get_embed_settings'
+	)
+	const resource = reactive({
+		data: computed(() => settingsCall.data.value?.message ?? null),
+		error: settingsCall.error,
 	})
 
 	// Writes post the full state, so the page locks until each one lands.
@@ -50,7 +53,7 @@ export function useLessonEmbeds() {
 	async function save(builtin: BuiltinEmbed[], trusted: TrustedEmbed[]) {
 		saving.value = true
 		try {
-			const data: EmbedSettings = await call(
+			const { message: data } = await call.post<{ message: EmbedSettings }>(
 				'lms.lms.embeds.save_embed_settings',
 				{
 					disabled_services: builtin
@@ -59,7 +62,7 @@ export function useLessonEmbeds() {
 					trusted_embeds: trusted.map(toTrustedRow),
 				}
 			)
-			resource.setData(data)
+			await settingsCall.mutate({ message: data }, { revalidate: false })
 			useSettings().settings.mutate()
 			return data
 		} finally {

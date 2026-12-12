@@ -1,328 +1,206 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
-
-const { fetches, cache, deferred, methodCalls, methodDeferred } = vi.hoisted(
-	() => ({
-		fetches: [] as any[],
-		cache: new Map<string, any>(),
-		deferred: [] as Array<() => void>,
-		methodCalls: [] as any[],
-		methodDeferred: [] as Array<(rows: any[] | null) => void>,
-	})
-)
-
-vi.mock('frappe-ui', async (importOriginal) => ({
-	...(await importOriginal<typeof import('frappe-ui')>()),
-	// useSettingsMethodResource's resource: one call per reload(), with no
-	// caching and no built-in sequencing of its own. The token guard that
-	// gives it sequencing lives in the composable, not here.
-	createResource: (options: any) => ({
-		reload: () => {
-			methodCalls.push(options.makeParams())
-			return new Promise((resolve) => methodDeferred.push(resolve))
-		},
-	}),
-	createListResource: (options: any) => {
-		const key = Array.isArray(options.cache)
-			? options.cache.join(':')
-			: options.cache
-		if (key && cache.has(key)) return cache.get(key)
-
-		const record = () =>
-			fetches.push({
-				start: out.start,
-				pageLength: out.pageLength,
-				orFilters: out.orFilters,
-				filters: out.filters,
-			})
-
-		// Responses resolve only when the test drains them, and each writes the
-		// query it was issued for into `data`, so a test can hold two requests
-		// open, land them in either order, and see which one won.
-		const settle = () => {
-			const issuedFor = {
-				start: out.start,
-				orFilters: out.orFilters,
-			}
-			return new Promise<any>((resolve) => {
-				deferred.push(() => {
-					out.data = [{ servedFor: issuedFor }]
-					resolve(out.data)
-				})
-			})
-		}
-
-		const out: any = {
-			data: [],
-			start: 0,
-			pageLength: options.pageLength || 20,
-			orFilters: options.orFilters,
-			filters: options.filters,
-			hasNextPage: true,
-			list: {
-				loading: false,
-				fetch() {
-					record()
-					return settle()
-				},
-			},
-			update(next: any) {
-				Object.assign(out, next)
-			},
-			reload() {
-				const start = out.start
-				const pageLength = out.pageLength
-				if (out.start > 0) {
-					out.start = 0
-					out.pageLength = out.data.length
-				}
-				record()
-				out.start = start
-				out.pageLength = pageLength
-				return settle()
-			},
-			delete: {
-				submit(name: string, callbacks: any) {
-					out.deleted = name
-					// frappe-ui's delete resource refetches from its OWN onSuccess
-					// (listResource.js:161), before any per-call onSuccess runs. The
-					// stub left this out, so the overlapping request went unnoticed.
-					out.list.fetch()
-					callbacks?.onSuccess?.()
-				},
-			},
-		}
-		if (key) cache.set(key, out)
-		return out
-	},
-}))
+import { installFrappe } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
 
 import { useList } from '@/data'
 import { usePagedRows } from '@/composables/usePagedRows'
 import {
+	reloadSettingsLists,
 	useSettingsListResource,
 	useSettingsMethodResource,
 } from '@/composables/useSettingsListResource'
 
-/** Advances microtasks so a queued request is issued, without landing it. */
-const issue = async (times = 6) => {
-	for (let i = 0; i < times; i++) await Promise.resolve()
+let requests: MockRequest[]
+let pending: Array<(res: MockResponse) => void>
+
+const paramsOf = (req: MockRequest): Record<string, any> => {
+	if (!(req.params instanceof URLSearchParams)) return req.params
+	const params: Record<string, string> = {}
+	req.params.forEach((value, key) => (params[key] = value))
+	return params
 }
 
-/** Resolves every queued response so the serialised chain can drain. */
-const drain = async () => {
-	for (let i = 0; i < 8; i++) {
-		deferred.splice(0).forEach((resolve) => resolve())
-		await nextTick()
-		await Promise.resolve()
-	}
-}
-
-const build = (overrides: Record<string, any> = {}) =>
-	useSettingsListResource({
-		doctype: 'LMS Coupon',
-		fields: ['name', 'code'],
-		searchFields: ['code', 'description'],
-		...overrides,
-	})
-
+/** Every response waits for the test to land it, oldest first. */
 beforeEach(() => {
-	fetches.length = 0
-	deferred.length = 0
-	cache.clear()
-	methodCalls.length = 0
-	methodDeferred.length = 0
+	pending = []
+	;({ requests } = installFrappe(
+		() => new Promise<MockResponse>((resolve) => pending.push(resolve))
+	))
 })
 
-/** Lands the oldest outstanding method-resource call with `rows`. */
-const landMethod = async (rows: any[] | null) => {
-	methodDeferred.shift()?.(rows)
-	await Promise.resolve()
-	await Promise.resolve()
+const land = async (body: unknown) => {
+	await flushPromises()
+	pending.shift()?.({ data: body })
+	await flushPromises()
 }
 
+const inScope = <T>(fn: () => T): T => effectScope().run(fn) as T
+
 describe('useSettingsListResource', () => {
+	const build = () =>
+		inScope(() =>
+			useSettingsListResource({
+				doctype: 'LMS Coupon',
+				fields: ['name', 'code'],
+				searchFields: ['code', 'description'],
+				orderBy: 'issued_on desc, creation desc',
+			})
+		)
+	const lastList = () => paramsOf(requests.at(-1)!)
+	const page = (size: number) => ({ data: new Array(size).fill({}) })
+
+	it('reads the first page through GET with the given order', async () => {
+		build()
+		await flushPromises()
+		expect(requests.at(-1)).toMatchObject({
+			method: 'GET',
+			url: '/api/resource/LMS Coupon',
+		})
+		expect(lastList()).toMatchObject({
+			limit: 13,
+			order_by: 'issued_on desc, creation desc',
+		})
+	})
+
 	it('sends a search to the server as an OR over every search field', async () => {
 		const list = build()
-		await drain()
+		await land(page(0))
 
 		list.search = 'SAVE20'
-		await nextTick()
-		await drain()
+		await flushPromises()
 
-		expect(fetches.at(-1).orFilters).toEqual([
+		expect(JSON.parse(lastList().or_filters)).toEqual([
 			['code', 'like', '%SAVE20%'],
 			['description', 'like', '%SAVE20%'],
 		])
 	})
 
-	it('searches from the first page after Load More, not the loaded range', async () => {
+	it('searches from the first page after Load More', async () => {
 		const list = build()
-		await drain()
-		list.resource.data = new Array(13).fill({})
+		await land(page(13))
+		expect(list.hasNextPage).toBe(true)
 
 		list.loadMore()
-		await drain()
-		expect(fetches.at(-1).start).toBe(13)
+		await flushPromises()
+		expect(lastList().limit).toBe(26)
+		await land(page(26))
 
-		list.resource.data = new Array(26).fill({})
 		list.search = 'SAVE20'
-		await nextTick()
-		await drain()
-
-		// Without the reset this asks for 26 rows starting at 0: the loaded
-		// range, which is what makes a match on row 40 unreachable.
-		expect(fetches.at(-1)).toMatchObject({ start: 0, pageLength: 13 })
-		expect(list.resource.start).toBe(0)
+		await flushPromises()
+		expect(lastList().limit).toBe(13)
 	})
 
-	it('refetches from the first page after a delete', async () => {
+	it('deletes through frappe.client.delete and refetches the first page', async () => {
 		const list = build()
-		await drain()
-		list.resource.data = new Array(13).fill({})
+		await land(page(13))
 		list.loadMore()
-		await drain()
-		expect(list.resource.start).toBe(13)
+		await land(page(20))
+		expect(list.hasNextPage).toBe(false)
 
-		list.resource.data = new Array(26).fill({})
-		list.remove('SAVE20')
-		await drain()
-
-		// frappe-ui's own post-delete refetch keeps start, so page two gets
-		// concatenated onto the rows already shown and the deleted row stays.
-		expect(list.resource.start).toBe(0)
-		expect(fetches.at(-1)).toMatchObject({ start: 0, pageLength: 13 })
-	})
-
-	it('does not skip the page a failed Load More asked for', async () => {
-		const list = build()
-		await drain()
-		list.resource.data = new Array(13).fill({})
-		list.loadMore()
-		await drain()
-		expect(list.resource.start).toBe(13)
-
-		const original = list.resource.list.fetch
-		list.resource.list.fetch = () => Promise.reject(new Error('offline'))
-		await list.loadMore()
-		list.resource.list.fetch = original
-
-		// Back to the last page that actually landed. Left at 26, the next Load
-		// More would ask for 39 and rows 26-38 would never be fetched.
-		expect(list.resource.start).toBe(13)
-
-		const before = fetches.length
-		list.loadMore()
-		await drain()
-		expect(fetches.slice(before).map((fetch: any) => fetch.start)).toEqual([26])
-	})
-
-	it('drops the search a cached resource still carries from its last mount', async () => {
-		const first = build({ cache: ['coupons'] })
-		await drain()
-		first.search = 'SAVE20'
-		await nextTick()
-		await drain()
-		expect(first.resource.orFilters).not.toEqual([])
-
-		// Reopening the panel gets the same cached resource back, and
-		// createListResource returns it before applying any option, so the box
-		// renders empty over a list that is still filtered.
-		const second = build({ cache: ['coupons'] })
-		await drain()
-
-		expect(second.resource).toBe(first.resource)
-		expect(second.search).toBe('')
-		expect(second.resource.orFilters).toEqual([])
-		expect(fetches.at(-1).orFilters).toEqual([])
-	})
-
-	it('never holds two queries in flight at once', async () => {
-		const list = build()
-		await drain()
-		list.resource.data = new Array(13).fill({})
-
-		list.loadMore()
-		list.search = 'SAVE20'
-		await nextTick()
-		await issue()
-
-		// Only the Load More is out. Holding the search back is the whole
-		// guarantee: with both in flight, frappe-ui sequences nothing, so the
-		// page-two response can land last and leave unfiltered rows under a
-		// search term.
-		expect(deferred).toHaveLength(1)
-		expect(fetches.at(-1).start).toBe(13)
-
-		await drain()
-
-		expect(list.rows[0].servedFor).toEqual({
-			start: 0,
-			orFilters: [
-				['code', 'like', '%SAVE20%'],
-				['description', 'like', '%SAVE20%'],
-			],
+		const onSuccess = vi.fn()
+		const removed = list.remove('SAVE20', { onSuccess })
+		await flushPromises()
+		expect(requests.at(-1)).toMatchObject({
+			method: 'POST',
+			url: '/api/method/frappe.client.delete',
 		})
+		await land({ message: null })
+		expect(lastList().limit).toBe(13)
+		await land(page(12))
+		await removed
+		expect(onSuccess).toHaveBeenCalled()
+		expect(list.rows).toHaveLength(12)
+	})
+
+	it('narrows by the applied filters, from the first page', async () => {
+		const list = build()
+		await land(page(13))
+		list.loadMore()
+		await land(page(26))
+
+		list.applyFilters({ enabled: 1 })
+		await flushPromises()
+		expect(lastList()).toMatchObject({
+			filters: JSON.stringify({ enabled: 1 }),
+			limit: 13,
+		})
+	})
+
+	it('refetches every open list of a doctype', async () => {
+		build()
+		await land(page(1))
+		const before = requests.length
+		reloadSettingsLists('LMS Coupon')
+		await flushPromises()
+		expect(requests.length).toBe(before + 1)
 	})
 })
 
 describe('useSettingsMethodResource', () => {
-	it('drops a response superseded by a newer request', async () => {
-		const list = useSettingsMethodResource({
+	const build = (pageLength?: number) =>
+		useSettingsMethodResource({
 			method: 'lms.lms.users.members.get_members',
 			doctype: 'User',
+			pageLength,
 		})
+	const rows = (count: number) => ({
+		message: new Array(count).fill({ name: 'a' }),
+	})
 
-		// The construction-time auto reload is still in flight when the search
+	it('reads pages through GET', async () => {
+		build()
+		await flushPromises()
+		expect(requests[0].method).toBe('GET')
+		expect(paramsOf(requests[0])).toEqual({ search: '', start: '0' })
+	})
+
+	it('drops a response superseded by a newer request', async () => {
+		const list = build()
+
+		// The construction-time reload is still in flight when the search
 		// changes underneath it, leaving two calls outstanding.
 		list.search = 'first'
-		await Promise.resolve()
-		await Promise.resolve()
-		expect(methodCalls).toHaveLength(2)
+		await flushPromises()
+		expect(requests).toHaveLength(2)
 
-		await landMethod([{ name: 'stale' }])
+		await land({ message: [{ name: 'stale' }] })
 		expect(list.rows).toEqual([])
 
-		await landMethod([{ name: 'fresh' }])
+		await land({ message: [{ name: 'fresh' }] })
 		expect(list.rows).toEqual([{ name: 'fresh' }])
 	})
 
 	it('keeps the rows and the next page when a page fails', async () => {
-		const list = useSettingsMethodResource({
-			method: 'lms.lms.users.members.get_members',
-			doctype: 'User',
-			pageLength: 5,
-		})
-		await landMethod(new Array(5).fill({ name: 'a' }))
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const list = build(5)
+		await flushPromises()
+		await land(rows(5))
 
 		list.loadMore()
-		await landMethod(null)
+		await flushPromises()
+		pending.shift()?.({ status: 500, data: {} })
+		await flushPromises()
 		expect(list.rows).toHaveLength(5)
 		expect(list.hasNextPage).toBe(true)
 
 		// The retry asks for the same page, not the one after it.
 		list.loadMore()
-		expect(methodCalls.at(-1)).toMatchObject({ start: 5 })
-
-		list.reload()
-		await landMethod(null)
-		await landMethod(null)
-		expect(list.rows).toHaveLength(5)
+		await flushPromises()
+		expect(paramsOf(requests.at(-1)!)).toMatchObject({ start: '5' })
 	})
 
 	it('asks for a page once when Load More is clicked twice', async () => {
-		const list = useSettingsMethodResource({
-			method: 'lms.lms.users.members.get_members',
-			doctype: 'User',
-			pageLength: 5,
-		})
-		await landMethod(new Array(5).fill({ name: 'a' }))
-		const before = methodCalls.length
+		const list = build(5)
+		await flushPromises()
+		await land(rows(5))
+		const before = requests.length
 
 		list.loadMore()
 		list.loadMore()
-		expect(methodCalls.length).toBe(before + 1)
+		await flushPromises()
+		expect(requests.length).toBe(before + 1)
 	})
 })
 

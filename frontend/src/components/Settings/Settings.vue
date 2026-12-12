@@ -83,12 +83,12 @@ import {
 	SettingsPanel,
 	SettingsSidebar,
 	Tooltip,
-	createDocumentResource,
 } from 'frappe-ui'
 import { useElementSize } from '@vueuse/core'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSettings } from '@/stores/settings'
+import { settingsDocument } from '@/composables/useSettingsSource'
 import { confirmLeave, installDirtyGuard } from '@/composables/useDirtyGuard'
 import SettingsFieldsPanel from '@/components/Layouts/settings/desktop/SettingsFieldsPanel.vue'
 import SettingsListPanel from '@/components/Layouts/settings/desktop/SettingsListPanel.vue'
@@ -142,11 +142,7 @@ onBeforeUnmount(() => {
 // The panel area is not gated on this document: only some pages write it,
 // a list of Zoom accounts does not, and the ones that do already wait for
 // their own source to load, so gating here only blanked the rest.
-const data = createDocumentResource({
-	doctype: doctype.value,
-	name: doctype.value,
-	auto: true,
-})
+const data = settingsDocument(doctype.value, doctype.value)
 
 // Handed down so a page over this document does not enter it a second time.
 // A page over any other doctype gets nothing: passing it would hand a Zoom
