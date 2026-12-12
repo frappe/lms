@@ -1,9 +1,8 @@
-import { call, dialog, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { dialog, toast } from 'frappe-ui'
 import { markRaw } from 'vue'
 import router from '@/router'
 import Transactions from '@/components/Settings/Transactions/Transactions.vue'
-import { can } from '@/data'
+import { can, useFrappe, type FrappeError } from '@/data'
 import {
 	reloadSettingsLists,
 	type SettingsListFilters,
@@ -60,7 +59,8 @@ export const REQUIRED_FIELDS = [
 	'address',
 ]
 
-export const FIELD_META_METHOD = 'lms.lms.payments.gateways.get_payment_field_meta'
+export const FIELD_META_METHOD =
+	'lms.lms.payments.gateways.get_payment_field_meta'
 
 /**
  * The fields on LMS Payment the record page reads rather than offers.
@@ -159,13 +159,14 @@ const OPENERS: Record<
 }
 
 const removeTransaction = (name: string, close: () => void) => {
-	call('frappe.client.delete', { doctype: DOCTYPE, name })
+	useFrappe()
+		.call.post('frappe.client.delete', { doctype: DOCTYPE, name })
 		.then(() => {
 			toast.success(__('Transaction deleted successfully'))
 			if (typeof close === 'function') close()
 			return reloadSettingsLists(DOCTYPE)
 		})
-		.catch((error: FrappeResourceError) => {
+		.catch((error: FrappeError) => {
 			toast.error(error?.messages?.[0] || __('Unable to delete transaction'))
 			console.error(error)
 		})

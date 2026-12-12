@@ -102,13 +102,10 @@ import {
 	FormControl,
 	LoadingIndicator,
 	Password,
-	call,
-	createDocumentResource,
-	frappeRequest,
 	toast,
 } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { useFrappe, type FrappeError } from '@/data'
 import ImageUploadField from '@/components/Controls/ImageUploadField.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
@@ -122,7 +119,10 @@ import { reloadSettingsLists } from '@/composables/useSettingsListResource'
 import { useDirtyGuard } from '@/composables/useDirtyGuard'
 import { runSave, useSaveState } from '@/composables/useSettingsSave'
 import { cleanError } from '@/utils'
-import type { SettingsDocumentResource } from '@/composables/useSettingsSource'
+import {
+	settingsDocument,
+	type SettingsDocumentResource,
+} from '@/composables/useSettingsSource'
 import type { SettingsListRow } from '@/types'
 
 /**
@@ -136,6 +136,8 @@ import type { SettingsListRow } from '@/types'
 const props = defineProps<{ name?: string | null }>()
 
 const emit = defineEmits<{ back: [] }>()
+
+const { call } = useFrappe()
 
 interface GatewayField {
 	name: string
@@ -213,7 +215,7 @@ const seedDraft = () => {
 	for (const field of fields.value) draft[field.name] = field.default ?? ''
 }
 
-const reportError = (err: FrappeResourceError, fallback: string) =>
+const reportError = (err: FrappeError, fallback: string) =>
 	toast.error(cleanError(err?.messages?.[0] || err) || fallback)
 
 /**
@@ -226,26 +228,24 @@ const reportError = (err: FrappeResourceError, fallback: string) =>
 const loadGateway = async (gateway: string) => {
 	fetching.value = true
 	try {
-		const details: GatewayDetails = await frappeRequest({
-			url: 'lms.lms.payments.gateways.get_payment_gateway_details',
-			method: 'GET',
-			params: { payment_gateway: gateway },
-		})
+		const { message: details } = await call.get<{ message: GatewayDetails }>(
+			'lms.lms.payments.gateways.get_payment_gateway_details',
+			{ payment_gateway: gateway }
+		)
 		fields.value = details.fields || []
 		gatewayDoctype.value = details.doctype
-		settings.value = createDocumentResource({
-			doctype: details.doctype,
-			name: details.docname,
-			auto: true,
-			// The try/catch above covers get_payment_gateway_details only; this
-			// resource fetches on its own. frappe-ui nulls `doc` on a failed get,
-			// which `loading` reads as "still loading", so a deleted or
-			// unreadable record would otherwise spin forever.
-			onError: (err: FrappeResourceError) => {
+		// The try/catch here covers get_payment_gateway_details only; the
+		// document fetches on its own. A failed get nulls `doc`, which `loading`
+		// reads as "still loading", so a deleted or unreadable record would
+		// otherwise spin forever.
+		settings.value = settingsDocument(
+			details.doctype,
+			details.docname,
+			(err) => {
 				reportError(err, __('Error loading payment gateway'))
 				emit('back')
-			},
-		}) as unknown as SettingsDocumentResource
+			}
+		)
 	} catch (err: any) {
 		reportError(err, __('Error loading payment gateway'))
 		emit('back')
@@ -266,18 +266,18 @@ const loadGateway = async (gateway: string) => {
 const loadProviders = async () => {
 	fetching.value = true
 	try {
+		const getList = (params: Record<string, unknown>) =>
+			call
+				.post<{ message: SettingsListRow[] }>('frappe.client.get_list', params)
+				.then(({ message }) => message)
 		const [doctypes, configured] = await Promise.all([
-			call<SettingsListRow[]>('frappe.client.get_list', {
+			getList({
 				doctype: 'DocType',
 				filters: { module: 'Payment Gateways' },
 				fields: ['name', 'issingle'],
 				limit_page_length: 0,
 			}),
-			call<SettingsListRow[]>('frappe.client.get_list', {
-				doctype: DOCTYPE,
-				fields: ['name'],
-				limit_page_length: 0,
-			}),
+			getList({ doctype: DOCTYPE, fields: ['name'], limit_page_length: 0 }),
 		])
 		const taken = new Set((configured || []).map((row) => row.name))
 		providers.value = (doctypes || [])
@@ -315,11 +315,11 @@ watch(provider, async (doctype) => {
 	if (!doctype) return
 	fetching.value = true
 	try {
-		fields.value = await frappeRequest({
-			url: 'lms.lms.payments.gateways.get_new_gateway_fields',
-			method: 'GET',
-			params: { doctype },
-		})
+		const { message } = await call.get<{ message: GatewayField[] }>(
+			'lms.lms.payments.gateways.get_new_gateway_fields',
+			{ doctype }
+		)
+		fields.value = message
 		seedDraft()
 	} catch (err: any) {
 		reportError(err, __('Error loading provider fields'))
@@ -485,13 +485,13 @@ const createGateway = async () => {
 	const chosen = chosenProvider.value
 	if (!chosen) return
 	if (chosen.issingle) {
-		await call('frappe.client.set_value', {
+		await call.post('frappe.client.set_value', {
 			doctype: chosen.value,
 			name: chosen.value,
 			fieldname: { ...draft },
 		})
 	} else {
-		await call('frappe.client.insert', {
+		await call.post('frappe.client.insert', {
 			doc: { doctype: chosen.value, ...draft },
 		})
 	}
