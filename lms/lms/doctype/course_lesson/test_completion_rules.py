@@ -322,6 +322,11 @@ class TestScormProgressKeepsTheRules(CompletionFixtures):
 		chapter = cls._create_chapter(f"SCORM Chapter {cls.course}", cls.course)
 		frappe.db.set_value("Course Chapter", chapter.name, "is_scorm_package", 1)
 		cls.scorm_lesson = cls._create_lesson(f"SCORM Lesson {cls.course}", chapter.name, cls.course).name
+		cls.leftover_lesson = cls._create_lesson(f"Leftover {cls.course}", chapter.name, cls.course).name
+		chapter.reload()
+		for lesson in (cls.scorm_lesson, cls.leftover_lesson):
+			chapter.append("lessons", {"lesson": lesson})
+		chapter.save()
 
 		original_capture = course_lesson.capture
 		course_lesson.capture = lambda *a, **k: None
@@ -331,10 +336,6 @@ class TestScormProgressKeepsTheRules(CompletionFixtures):
 		super().setUp()
 		frappe.db.set_single_value("LMS Settings", "enforce_quiz_completion", 1)
 		frappe.clear_document_cache("LMS Settings", "LMS Settings")
-
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		super().tearDown()
 
 	def _save_scorm_progress(self, lesson, is_complete):
 		frappe.set_user(self.student)
@@ -349,6 +350,11 @@ class TestScormProgressKeepsTheRules(CompletionFixtures):
 		with self.assertRaises(frappe.PermissionError):
 			self._save_scorm_progress(self.quiz_lesson, 1)
 		self.assertIsNone(self._status(self.quiz_lesson))
+
+	def test_scorm_details_cannot_complete_a_lesson_the_player_does_not_play(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._save_scorm_progress(self.leftover_lesson, 1)
+		self.assertIsNone(self._status(self.leftover_lesson))
 
 	def test_the_string_zero_does_not_complete_a_scorm_lesson(self):
 		self._save_scorm_progress(self.scorm_lesson, "0")
