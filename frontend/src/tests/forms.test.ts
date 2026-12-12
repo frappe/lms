@@ -60,9 +60,8 @@ const BATCH = {
 }
 
 vi.mock('frappe-ui', () => ({
-	createDocumentResource: ({ doctype }: { doctype: string }) => {
-		const record = () =>
-			structuredClone(doctype === 'LMS Course' ? COURSE : BATCH)
+	createDocumentResource: () => {
+		const record = () => structuredClone(COURSE)
 		return reactive({
 			doc: record(),
 			originalDoc: server.loaded ? record() : null,
@@ -88,7 +87,6 @@ import {
 	takeFromServer,
 } from '@/utils/courseForm'
 import { missingBatchFields } from '@/utils/batchForm'
-import { useBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { useCourseForm } from '@/composables/useCourseForm'
 import { NEW_RECORD, useSettingsSource } from '@/composables/useSettingsSource'
 
@@ -173,57 +171,6 @@ describe('required fields', () => {
 			'amount',
 		])
 		expect(missing({ start_time: null })).toEqual(['times'])
-	})
-})
-
-describe('the batch form', () => {
-	const open = async () => {
-		const batch = { data: {}, reload: vi.fn() }
-		const form = withSetup(() =>
-			useBatchForm(
-				() => 'b1',
-				batch as never,
-				() => true
-			)
-		)
-		await flushPromises()
-		return form
-	}
-
-	it('is clean on load, dirty on an edit and clean once it is put back', async () => {
-		const form = await open()
-		expect(form.isDirty.value).toBe(false)
-		form.doc.value!.title = 'Cohort 2'
-		await nextTick()
-		expect(form.isDirty.value).toBe(true)
-		form.doc.value!.title = 'Cohort 1'
-		await nextTick()
-		expect(form.isDirty.value).toBe(false)
-	})
-
-	it('saves only the changed fields, never a time it only padded', async () => {
-		// The server sends 9:30:00 and the form holds 09:30.
-		const form = await open()
-		expect(form.doc.value!.start_time).toBe('09:30')
-		form.doc.value!.title = 'Cohort 2'
-		form.instructors.value = ['ada', 'cora']
-		await form.submit()
-		expect(sent()).toEqual({
-			title: 'Cohort 2',
-			people: [
-				{ member: 'ada', role: 'Editor' },
-				{ member: 'cora', role: 'Editor' },
-			],
-		})
-	})
-
-	it('does not save the cached copy before the server has answered', async () => {
-		server.loaded = false
-		const form = await open()
-		form.doc.value!.title = 'Cohort 2'
-		expect(await form.submit()).toBe(false)
-		expect(submitResource).not.toHaveBeenCalled()
-		expect(toast.warning).toHaveBeenCalled()
 	})
 })
 

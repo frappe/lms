@@ -1,9 +1,10 @@
-import { call, createResource, dialog, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { dialog, toast } from 'frappe-ui'
 import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
+import { useFrappe, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import type { BatchDetails } from '@/types'
 import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
@@ -27,33 +28,48 @@ export function useBatchManage(
 	const router = useRouter()
 	const route = useRoute()
 
-	const publishToggle = createResource({
-		url: 'frappe.client.set_value',
-		makeParams: () => ({
-			doctype: 'LMS Batch',
-			name: batch.data?.name,
-			fieldname: 'published',
-			value: batch.data?.published ? 0 : 1,
-		}),
-		onSuccess() {
-			toast.success(
-				batch.data?.published ? __('Batch unpublished') : __('Batch published')
-			)
-			batch.reload()
-		},
-		onError(error: FrappeResourceError) {
-			toast.error(error.messages?.[0] || __('Could not update publish status'))
-		},
-	})
+	const { call } = useFrappe()
+	const { call: setValue, loading: publishing } = useFrappePostCall(
+		'frappe.client.set_value'
+	)
+
+	function togglePublish(): Promise<void> {
+		return submitResource(
+			() =>
+				setValue({
+					doctype: 'LMS Batch',
+					name: batch.data?.name,
+					fieldname: 'published',
+					value: batch.data?.published ? 0 : 1,
+				}),
+			{
+				onSuccess() {
+					toast.success(
+						batch.data?.published
+							? __('Batch unpublished')
+							: __('Batch published')
+					)
+					batch.reload()
+				},
+				onError(error) {
+					toast.error(
+						error.messages?.[0] || __('Could not update publish status')
+					)
+				},
+			}
+		)
+	}
 
 	function trashBatch(close: () => void): Promise<void> {
-		return call('lms.lms.doctype.lms_batch.lms_batch.delete_batch', {
-			batch: batch.data?.name,
-		}).then(() => {
-			toast.success(__('Batch deleted successfully'))
-			close()
-			router.push({ name: 'Batches' })
-		})
+		return call
+			.post('lms.lms.doctype.lms_batch.lms_batch.delete_batch', {
+				batch: batch.data?.name,
+			})
+			.then(() => {
+				toast.success(__('Batch deleted successfully'))
+				close()
+				router.push({ name: 'Batches' })
+			})
 	}
 
 	function deleteBatch(): void {
@@ -74,9 +90,9 @@ export function useBatchManage(
 	}
 
 	const manage: BatchManage = {
-		publishing: () => Boolean(publishToggle.loading),
+		publishing: () => publishing.value,
 		togglePublish: () => {
-			if (!publishToggle.loading) publishToggle.submit().catch(() => {})
+			if (!publishing.value) void togglePublish()
 		},
 		deleteBatch,
 		generateCertificates: () =>

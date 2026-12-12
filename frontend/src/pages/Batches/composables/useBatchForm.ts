@@ -1,25 +1,18 @@
-import { createDocumentResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import {
-	computed,
-	inject,
-	provide,
-	reactive,
-	ref,
-	shallowRef,
-	toRaw,
-	watch,
-} from 'vue'
+import { toast } from 'frappe-ui'
+import { computed, inject, provide, reactive, ref, toRaw, watch } from 'vue'
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import { missingBatchFields } from '@/utils/batchForm'
 import { useRequiredRings, type RecordForm } from '@/composables/useRecordForm'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { useFrappeGetDoc, useFrappeUpdateDoc } from '@/data'
+import type { FrappeError } from '@/data'
+import type { FrappeResourceError } from 'frappe-ui'
 import { changedFields } from '@/utils/formSave'
 import { editorsOf } from '@/utils/people'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import type { BatchAssessment } from '@/pages/Batches/components/overview/assessmentTypes'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails } from '@/types'
 import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 const CHECKBOXES = [
@@ -106,20 +99,33 @@ export function useBatchForm(
 	batch: BatchDetailsResource<BatchDetails>,
 	enabled: () => boolean
 ): BatchForm {
-	const resource = shallowRef(createBatchResource(batchName()))
-	const doc = computed<LMSBatch | null>(() => resource.value.doc ?? null)
+	// The form edits its own copy, so the cached server copy stays as sent.
+	const local = ref<LMSBatch | null>(null)
+	const original = ref<LMSBatch | null>(null)
+	const doc = computed<LMSBatch | null>(() => local.value)
 	const instructors = editorsOf(() => doc.value)
 	const meta = reactive<BatchMeta>({ description: '', keywords: '' })
 	const savedState = ref<string | null>(null)
 	const savedMeta = ref<string>('')
 
-	function createBatchResource(name: string): Resource<LMSBatch | null> {
-		return createDocumentResource({
-			doctype: 'LMS Batch',
-			name,
-			auto: false,
-		}) as Resource<LMSBatch | null>
-	}
+	// Once enabled it stays loaded, as student view only hides the form.
+	const wanted = ref<boolean>(false)
+	watch(enabled, (on) => on && (wanted.value = true), { immediate: true })
+	const server = useFrappeGetDoc<LMSBatch>('LMS Batch', () =>
+		wanted.value ? batchName() : null
+	)
+	const { updateDoc, loading: saving } = useFrappeUpdateDoc<LMSBatch>()
+
+	// A save swaps in the server's doc too, so this also re-baselines after one.
+	watch(
+		server.data,
+		(loaded) => {
+			if (!loaded || loaded.name !== batchName()) return
+			original.value = structuredClone(toRaw(loaded)) as LMSBatch
+			local.value = structuredClone(toRaw(loaded)) as LMSBatch
+		},
+		{ immediate: true }
+	)
 
 	const currentState = computed<string>(() => JSON.stringify(doc.value))
 	const isMetaDirty = computed(() => JSON.stringify(meta) !== savedMeta.value)
@@ -135,21 +141,14 @@ export function useBatchForm(
 	const { showRequired, isMissing, previewRequired, checkRequired } =
 		useRequiredRings(missingFields)
 
-	watch(batchName, (name) => {
+	watch(batchName, () => {
 		savedState.value = null
-		resource.value = createBatchResource(name)
-		if (enabled()) resource.value.reload()
+		local.value = null
+		original.value = null
 	})
 
-	// A copy the browser kept from an earlier visit is not what the server holds now: the form
-	// loads until the server has answered, so a save has that to compare with.
-	const fromServer = () =>
-		Boolean((resource.value as { originalDoc?: object | null }).originalDoc)
-	watch(enabled, (on) => on && !fromServer() && resource.value.reload(), {
-		immediate: true,
-	})
+	const fromServer = () => Boolean(original.value)
 
-	// A save swaps in the server's doc too, so this also re-baselines after one.
 	watch(
 		doc,
 		(loaded, previous) => {
@@ -171,17 +170,14 @@ export function useBatchForm(
 		})
 	}
 
-	const isSaving = computed<boolean>(() =>
-		Boolean(resource.value.setValue.loading)
-	)
+	const isSaving = computed<boolean>(() => saving.value)
 
 	async function submit(): Promise<boolean> {
 		if (isSaving.value || stillLoading() || !checkRequired()) return false
 		return isDirty.value ? updateBatch() : true
 	}
 
-	// Until the server has answered, the form shows the browser's copy and a save would send all
-	// of it. The load replaces that copy when it lands, so the save waits for it.
+	// Until the server has answered there is nothing to compare a save with.
 	function stillLoading(): boolean {
 		if (fromServer()) return false
 		toast.warning(__('Still loading this batch. Save again in a moment.'))
@@ -190,11 +186,9 @@ export function useBatchForm(
 
 	// Only what was changed in the form: its copy is older than a publish from the header.
 	function payload(): Record<string, unknown> {
-		const original = (resource.value as { originalDoc?: LMSBatch | null })
-			.originalDoc
 		return changedFields(
 			toRaw(doc.value),
-			asTheFormHoldsIt(original),
+			asTheFormHoldsIt(original.value),
 			UNSAVED_KEYS
 		)
 	}
@@ -203,8 +197,10 @@ export function useBatchForm(
 		if (!doc.value) return false
 		const metaChanged = isMetaDirty.value
 		let isSaved = false
-		await submitResource<LMSBatch>(resource.value.setValue, payload(), {
+		const name = doc.value.name
+		await submitResource(() => updateDoc('LMS Batch', name, payload()), {
 			onSuccess(saved) {
+				server.mutate(saved, { revalidate: false })
 				isSaved = true
 				if (metaChanged) {
 					updateMetaInfo('batches', saved.name, meta)
@@ -213,8 +209,9 @@ export function useBatchForm(
 				toast.success(__('Batch saved'))
 				batch.reload()
 			},
-			onError(error: FrappeResourceError) {
-				reportAutosaveError(error)
+			onError(error: FrappeError) {
+				// shortcut: reportAutosaveError is still typed for frappe-ui errors; drop the cast once it takes FrappeError.
+				reportAutosaveError(error as unknown as FrappeResourceError)
 			},
 		})
 		return isSaved
@@ -222,9 +219,8 @@ export function useBatchForm(
 
 	// Adding a course adds its Graders. A form that missed them would save People without them.
 	function addPeople(rows: LMSBatch['people'] = []): void {
-		const original = (resource.value as { originalDoc?: LMSBatch | null })
-			.originalDoc
-		if (!doc.value || !original) return
+		const saved = original.value
+		if (!doc.value || !saved) return
 		const wasDirty = isDirty.value
 		const without = (held: LMSBatch['people'] = []) =>
 			rows.filter(
@@ -232,8 +228,8 @@ export function useBatchForm(
 					!held.some((h) => h.member === row.member && h.role === row.role)
 			)
 		// Compared with what the server had, so an unsaved removal is not undone.
-		const added = without(original.people)
-		original.people = [...(original.people ?? []), ...added]
+		const added = without(saved.people)
+		saved.people = [...(saved.people ?? []), ...added]
 		doc.value.people = [
 			...(doc.value.people ?? []),
 			...added.filter((row) => without(doc.value?.people).includes(row)),
@@ -244,7 +240,8 @@ export function useBatchForm(
 	function discardChanges(): void {
 		if (savedMeta.value) Object.assign(meta, JSON.parse(savedMeta.value))
 		showRequired.value = false
-		resource.value.reload()
+		if (original.value) local.value = structuredClone(toRaw(original.value))
+		server.mutate()
 	}
 
 	const form: BatchForm = {

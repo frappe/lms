@@ -3,7 +3,9 @@ import { nextTick, ref } from 'vue'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import dayjs from 'dayjs'
 import { installFrappe, message, methodOf } from './helpers/frappe'
-import { withSetup } from './helpers/withSetup'
+import { withSetup as mountSetup } from './helpers/withSetup'
+import { swrvCacheInjectionKey } from 'swrv'
+import { FrappeContextKey, FrappeVue } from '@/data/sdk'
 
 vi.mock('vue-router', async (importOriginal) => ({
 	...(await importOriginal()),
@@ -26,8 +28,15 @@ import BatchFeedback from '@/pages/Batches/components/BatchFeedback.vue'
 import BatchOverlay from '@/pages/Batches/components/BatchOverlay.vue'
 import Announcements from '@/pages/Batches/components/Announcements.vue'
 
+let frappe
 let requests
-const serve = (respond) => ({ requests } = installFrappe(respond))
+const serve = (respond) => ({ frappe, requests } = installFrappe(respond))
+// This test's SDK, so swrv keeps its cache instead of the global one.
+const withSetup = (setup) =>
+	mountSetup(setup, {
+		[FrappeContextKey]: frappe,
+		[swrvCacheInjectionKey]: frappe.cache,
+	})
 const calls = (method) =>
 	requests.filter((req) => methodOf(req).startsWith(method))
 
@@ -39,6 +48,7 @@ const mountWith = (component, props, user = learner) =>
 			provide: { $user: user, $dayjs: dayjs },
 			mocks: { __: globalThis.__ },
 			stubs: { 'router-view': true },
+			plugins: [[FrappeVue, frappe]],
 		},
 	})
 
