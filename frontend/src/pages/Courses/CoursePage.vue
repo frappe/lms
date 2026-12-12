@@ -490,9 +490,20 @@ const tabs = computed<DetailTab[]>(() =>
 		  ]
 )
 
-watch(course, () => {
-	// An AI course seen here that comes back empty was renamed: the page follows it instead.
-	if (wasBuiltWithAI.value) return
+watch(course, async () => {
+	// An AI course seen here that comes back empty may have been renamed: the page follows it
+	// there. Otherwise, such as for an editor who removed themselves, it leaves as before.
+	if (
+		wasBuiltWithAI.value &&
+		UNTITLED_COURSE.test(props.courseName) &&
+		!builtWithAI.value
+	) {
+		const now = await call('lms.lms.ai.api.current_course_name', {
+			course: props.courseName,
+		}).catch(() => null)
+		if (now?.name && now.name !== props.courseName)
+			return moveToRenamedCourse(props.courseName, now.name, form)
+	}
 	if (
 		!isAdmin.value &&
 		!course.data?.membership &&
@@ -527,12 +538,17 @@ const watchForRename = (delay = 5000) => {
 	renameTimer = null
 	if (!wasBuiltWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
 	renameTimer = setTimeout(async () => {
+		let refused = false
 		const now = await call('lms.lms.ai.api.current_course_name', {
 			course: props.courseName,
-		}).catch(() => null)
+		}).catch((err: { exc_type?: string }) => {
+			// The server answered no, such as to someone no longer on the course: no use asking again.
+			refused = Boolean(err?.exc_type)
+			return null
+		})
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
-		if (!now || now.busy) watchForRename()
+		if (!refused && (!now || now.busy)) watchForRename()
 	}, delay)
 }
 watch(

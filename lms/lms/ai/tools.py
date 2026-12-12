@@ -353,7 +353,7 @@ def search_goal_sources(
 	ctx: ToolContext,
 ) -> list[dict]:
 	"""Search the material uploaded for a course. Returns matching passages with their source."""
-	_require_builder(goal, ctx.user)
+	goal = _require_builder(goal, ctx.user)
 	return _search(_goal_knowledge_base(goal), query)
 
 
@@ -365,7 +365,7 @@ def save_goal_plan(
 	ctx: ToolContext,
 ) -> str:
 	"""Save the drafted activities as the course's lessons, replacing any earlier draft."""
-	_require_builder(goal, ctx.user)
+	goal = _require_builder(goal, ctx.user)
 
 	# A retry resends the whole conversation, which free model tiers cap per minute, so drop
 	# an incomplete activity instead of rejecting the plan, unless too little would be left.
@@ -394,7 +394,7 @@ def save_suggested_outcome(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the admin outcome options to pick from; nothing is saved until they choose one."""
-	_require_builder(goal, ctx.user)
+	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.outcome import offer
 
 	offer(goal, ctx.session_id, [option.model_dump() for option in options])
@@ -410,7 +410,7 @@ def save_check_questions(
 	ctx: ToolContext,
 ) -> str:
 	"""Replace the check's question bank with these questions."""
-	_require_builder(goal, ctx.user)
+	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai import check_questions
 
 	if frappe.db.get_value("Course Lesson", check, "course") != goal:
@@ -427,7 +427,7 @@ def offer_material(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the author web pages to pick from; nothing is added until they choose."""
-	_require_builder(goal, ctx.user)
+	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.find_material import offer
 
 	offer(goal, ctx.session_id, [page.model_dump() for page in pages])
@@ -825,10 +825,14 @@ def _goal_knowledge_base(course: str) -> str | None:
 	return frappe.db.get_value("LMS Course", course, "knowledge_base")
 
 
-def _require_builder(course: str, user: str) -> None:
-	from lms.lms.ai import owner
+def _require_builder(course: str, user: str) -> str:
+	"""Refuse anyone who does not build the course, and return its name now: a course its plan
+	renamed still answers to the old name, as a suggestion asked for before the rename does."""
+	from lms.lms.ai import course_plan, owner
 
+	course = course_plan.current_name(course)
 	owner.require_builder(course, user)
+	return course
 
 
 # Models sometimes declare a lesson done after the first reply; a lesson needs some real back-and-forth.

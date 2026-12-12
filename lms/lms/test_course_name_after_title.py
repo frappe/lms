@@ -142,6 +142,14 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		course_plan.name_once_read(old)
 		self.assertEqual(api.current_course_name(old), {"name": old, "busy": False})
 
+	def test_lumis_tools_follow_the_old_name(self):
+		# A goal suggestion asked for before the plan landed saves under the old name.
+		from lms.lms.ai import tools
+
+		old = self._untitled()
+		new = course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		self.assertEqual(tools._require_builder(old, "Administrator"), new)
+
 	def test_a_title_with_no_latin_letters_keeps_the_name(self):
 		old = self._untitled()
 		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")
