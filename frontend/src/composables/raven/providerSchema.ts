@@ -1,5 +1,5 @@
-import { createResource } from 'frappe-ui'
-import { computed, type ComputedRef } from 'vue'
+import { computed, reactive, type ComputedRef } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import { LMS_PROVIDER, isWireKey } from '@/utils/raven/ruleAdapter'
 import type {
 	ProviderDeclaration,
@@ -9,12 +9,18 @@ import type {
 	RuleFieldValue,
 } from '@/types'
 
-/** The declaration fetch itself, shared through `cache` so every rule card reads one instance. */
+/** The declaration fetch itself, shared by key so every rule card reads one answer. */
 export function useProviderDeclarations() {
-	return createResource<ProviderDeclaration[]>({
-		url: 'raven_integration.api.list_providers',
-		cache: 'raven-membership-providers',
-		auto: true,
+	const call = useFrappeGetCall<{ message: ProviderDeclaration[] }>(
+		'raven_integration.api.list_providers',
+		undefined,
+		undefined,
+		{ persist: true },
+		'POST'
+	)
+	return reactive({
+		data: computed(() => call.data.value?.message ?? null),
+		loading: call.isValidating,
 	})
 }
 

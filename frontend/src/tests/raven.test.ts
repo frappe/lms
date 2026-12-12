@@ -1,10 +1,10 @@
-// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { reactive } from 'vue'
+import { effectScope } from 'vue'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { useChannelRules } from '@/composables/raven/useChannelRules'
+import { useMappingList } from '@/composables/raven/useMappingList'
 import {
 	forgetMovedJoiners,
 	fromApiRule,
@@ -19,6 +19,8 @@ import {
 	visibleFieldsOf,
 	withoutHiddenFields,
 } from '@/composables/raven/providerSchema'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockResponse } from './helpers/frappe'
 import type {
 	ApiRule,
 	ApiRuleGroup,
@@ -28,16 +30,6 @@ import type {
 } from '@/types'
 
 const h = vi.hoisted(() => ({
-	resources: [] as any[],
-	/** Every submit, in the order they were made: what pins a write sequence. */
-	calls: [] as { url: string; payload: any }[],
-	replies: [] as {
-		match: string
-		answer?: (payload: any) => unknown
-		fail?: unknown
-		/** Reject like frappe-ui's handleError does, instead of resolving. */
-		rethrow?: boolean
-	}[],
 	errors: [] as string[],
 	providers: [] as any[],
 	/**
@@ -97,78 +89,48 @@ const h = vi.hoisted(() => ({
 	},
 }))
 
-vi.mock('frappe-ui', () => ({
+vi.mock('frappe-ui', async (importOriginal) => ({
+	...(await importOriginal<typeof import('frappe-ui')>()),
 	toast: {
 		success: vi.fn(),
 		error: (message: string) => h.errors.push(message),
 	},
-	createResource: (config: any) => {
-		const url = String(config.url)
-		// The provider declaration is the one resource with real data behind it.
-		if (url.includes('list_providers'))
-			return { url, data: h.providers, loading: false }
-		const r: any = reactive({
-			url,
-			data: null,
-			loading: false,
-			error: null,
-			_config: config,
-		})
-		r.reset = vi.fn(() => {
-			r.data = null
-		})
-		r.reload = vi.fn(async () => r.data)
-		// Per-call handlers run after the resource's own, as in frappe-ui.
-		const succeed = (value: unknown, opts?: any) => {
-			config.onSuccess?.(value)
-			opts?.onSuccess?.(value)
-			return value
-		}
-		const fail = (scripted: any, answered: unknown, opts?: any) => {
-			r.error = scripted.fail
-			config.onError?.(scripted.fail)
-			opts?.onError?.(scripted.fail)
-			if (scripted.rethrow) return Promise.reject(scripted.fail)
-			// submit() never rejects, and on a failure it resolves with the last
-			// SUCCESSFUL call's data rather than this one's.
-			return Promise.resolve(answered)
-		}
-		const deferred = (payload: any, opts?: any) =>
-			new Promise((resolve) => {
-				r._resolve = (value?: unknown) => {
-					r.loading = false
-					resolve(succeed(value ?? payload, opts))
-				}
-			})
-		r.submit = vi.fn((payload: any, opts?: any) => {
-			h.calls.push({ url, payload })
-			// Mirrors frappe-ui: loading flips before any await and only flips back
-			// when the fetch settles, which is what a re-entrancy guard reads.
-			r.loading = true
-			r.error = null
-			const scripted = h.replies.find((s) => url.includes(s.match))
-			if (!scripted) return deferred(payload, opts)
-			r.loading = false
-			const answered = scripted.answer?.(payload) ?? null
-			if (scripted.fail) return fail(scripted, answered, opts)
-			return Promise.resolve(succeed(answered, opts))
-		})
-		h.resources.push(r)
-		return r
-	},
 }))
 
-/** The most recently built resource whose endpoint contains `fragment`. */
-const res = (fragment: string): any =>
-	h.resources.filter((r) => r.url.includes(fragment)).pop()
+/** Every request, in the order it was made: what pins a write sequence. */
+let calls: { method: string; payload: any }[]
+/** The answer each in-flight method is waiting for, by method. */
+let pending: Map<string, (res: MockResponse | Error) => void>
 
 beforeEach(() => {
-	h.resources = []
-	h.calls = []
-	h.replies = []
+	calls = []
+	pending = new Map()
 	h.errors = []
 	h.providers = [h.lms]
+	installFrappe((req) => {
+		const method = methodOf(req).replace('raven_integration.api.', '')
+		// The provider declaration is the one read with real data behind it.
+		if (method === 'list_providers') return message(h.providers)
+		calls.push({ method, payload: JSON.parse(req.data || '{}') })
+		return new Promise((resolve, reject) =>
+			pending.set(method, (res) =>
+				res instanceof Error ? reject(res) : resolve(res)
+			)
+		)
+	})
 })
+
+/** The payloads sent to one endpoint. */
+const sent = (method: string) =>
+	calls.filter((call) => call.method === method).map((call) => call.payload)
+
+/** Lands the request in flight to `method`; an Error is a dropped connection. */
+async function answer(method: string, res: MockResponse | Error) {
+	await flushPromises()
+	pending.get(method)?.(res)
+	pending.delete(method)
+	await flushPromises()
+}
 
 const CHANNEL = 'RCM-Vue Basics'
 
@@ -183,42 +145,47 @@ const studentRule = (over: Record<string, unknown> = {}) => ({
 })
 
 function setup(options: Parameters<typeof useChannelRules>[1] = {}) {
-	const rules = useChannelRules(() => CHANNEL, options)
+	const rules = effectScope().run(() =>
+		useChannelRules(() => CHANNEL, options)
+	)!
 	rules.reload()
 	return rules
 }
 
 /** Serve the channel: `conjunctions` defaults to one `or` per gap. */
-function load(
+async function load(
 	conditions: unknown[] = [],
 	over: Record<string, unknown> = {},
 	conjunctions?: string[]
 ) {
-	const detail = res('get_channel')
-	detail.data = {
-		name: CHANNEL,
-		channel_label: 'Vue Basics',
-		channel_type: 'Private',
-		enabled: 1,
-		stale: 0,
-		rules: {
-			conjunctions: conjunctions ?? conditions.slice(1).map(() => 'or'),
-			conditions,
-		},
-		...over,
-	}
-	detail._config.onSuccess?.(detail.data)
+	await answer(
+		'get_channel',
+		message({
+			name: CHANNEL,
+			channel_label: 'Vue Basics',
+			channel_type: 'Private',
+			enabled: 1,
+			stale: 0,
+			rules: {
+				conjunctions: conjunctions ?? conditions.slice(1).map(() => 'or'),
+				conditions,
+			},
+			...over,
+		})
+	)
 }
 
 /** Resolve the preview so apply() runs, for a change that moves nobody. */
 async function passDiff() {
-	res('compute_rule_diff')._config.onSuccess?.({
-		added: 0,
-		removed: 0,
-		removed_users: [],
-		unknown: false,
-	} as RuleDiff)
-	await flushPromises()
+	await answer(
+		'compute_rule_diff',
+		message({
+			added: 0,
+			removed: 0,
+			removed_users: [],
+			unknown: false,
+		} as RuleDiff)
+	)
 }
 
 const PROVIDER = resolve(process.cwd(), '..', 'lms', 'raven_provider.py')
@@ -272,14 +239,14 @@ const ruleWith = (rule_type: string, given: string): RavenMemberRule => {
 describe('a channel draft', () => {
 	it('commits the name, the visibility and the conditions in one call', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Vue Advanced'
 		rules.typeDraft.value = 'Open'
 
 		rules.save()
 		await passDiff()
 
-		const payload = res('update_channel').submit.mock.calls[0][0]
+		const payload = sent('update_channel')[0]
 		expect(payload).toMatchObject({
 			name: CHANNEL,
 			label: 'Vue Advanced',
@@ -290,7 +257,7 @@ describe('a channel draft', () => {
 
 	it('refuses an empty name instead of quietly restoring the stored one', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = '   '
 
 		rules.save()
@@ -298,8 +265,8 @@ describe('a channel draft', () => {
 
 		// Nothing is sent at all, not the preview and not the write. Substituting
 		// the stored name reported "Channel saved" over a discarded edit.
-		expect(res('compute_rule_diff').submit).not.toHaveBeenCalled()
-		expect(res('update_channel').submit).not.toHaveBeenCalled()
+		expect(sent('compute_rule_diff')).toHaveLength(0)
+		expect(sent('update_channel')).toHaveLength(0)
 		expect(rules.dirty.value).toBe(true)
 	})
 
@@ -309,7 +276,7 @@ describe('a channel draft', () => {
 		// unrelated rename, flatten the `and` to `or`, which only adds members, so
 		// the confirmation gated on removals never asks.
 		const rules = setup()
-		load(
+		await load(
 			[
 				studentRule({ name: 'r1' }),
 				studentRule({ name: 'r2' }),
@@ -324,81 +291,80 @@ describe('a channel draft', () => {
 		rules.save()
 		await passDiff()
 
-		expect(
-			res('update_channel').submit.mock.calls[0][0].rules.conjunctions
-		).toEqual(['or', 'and'])
+		expect(sent('update_channel')[0].rules.conjunctions).toEqual(['or', 'and'])
 	})
 })
 
 describe('the membership confirmation', () => {
 	it('previews against the channel mapping and writes straight through when nobody is dropped', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Renamed'
 
 		rules.save()
-		expect(res('compute_rule_diff').submit).toHaveBeenCalledWith(
-			expect.objectContaining({
-				target_doctype: 'Raven Channel Mapping',
-				name: CHANNEL,
-			})
-		)
-		expect(res('update_channel').submit).not.toHaveBeenCalled()
-
-		res('compute_rule_diff')._config.onSuccess?.({
-			added: 3,
-			removed: 0,
-			removed_users: [],
-			unknown: false,
-		} as RuleDiff)
 		await flushPromises()
+		expect(sent('compute_rule_diff')[0]).toMatchObject({
+			target_doctype: 'Raven Channel Mapping',
+			name: CHANNEL,
+		})
+		expect(sent('update_channel')).toHaveLength(0)
+
+		await answer(
+			'compute_rule_diff',
+			message({
+				added: 3,
+				removed: 0,
+				removed_users: [],
+				unknown: false,
+			} as RuleDiff)
+		)
 
 		expect(rules.confirmOpen.value).toBe(false)
-		expect(res('update_channel').submit).toHaveBeenCalledTimes(1)
+		expect(sent('update_channel')).toHaveLength(1)
 	})
 
 	it('cancelling writes nothing', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Renamed'
 
 		rules.save()
-		res('compute_rule_diff')._config.onSuccess?.({
-			added: 0,
-			removed: 12,
-			removed_users: [],
-			unknown: false,
-		} as RuleDiff)
-		await flushPromises()
+		await answer(
+			'compute_rule_diff',
+			message({
+				added: 0,
+				removed: 12,
+				removed_users: [],
+				unknown: false,
+			} as RuleDiff)
+		)
 
 		rules.cancel()
 
 		expect(rules.confirmOpen.value).toBe(false)
-		expect(res('update_channel').submit).not.toHaveBeenCalled()
+		expect(sent('update_channel')).toHaveLength(0)
 	})
 
 	it('never writes on a preview it could not compute', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Renamed'
 
 		rules.save()
-		res('compute_rule_diff')._config.onError?.({ messages: [] })
-		await flushPromises()
+		await answer('compute_rule_diff', new Error('Network Error'))
 
-		expect(res('update_channel').submit).not.toHaveBeenCalled()
+		expect(sent('update_channel')).toHaveLength(0)
 		expect(h.errors).toContain('Could not check who this change affects')
 	})
 
 	it('stays dirty when the write is rejected', async () => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Vue Advanced'
 		rules.save()
 		await passDiff()
 
-		res('update_channel')._config.onError?.({ messages: ['nope'] })
-		await flushPromises()
+		await answer('update_channel', { status: 417, data: { message: 'nope' } })
 
 		// markSaved() used to run at submit time, so a rejected write cleared the
 		// Not Saved badge and greyed out Save with nothing stored.
@@ -421,19 +387,83 @@ describe('the membership confirmation', () => {
 		},
 	])('asks first when $preview', async ({ diff }) => {
 		const rules = setup()
-		load([studentRule()])
+		await load([studentRule()])
 		rules.labelDraft.value = 'Renamed'
 
 		rules.save()
-		res('compute_rule_diff')._config.onSuccess?.(diff as RuleDiff)
-		await flushPromises()
+		await answer('compute_rule_diff', message(diff as RuleDiff))
 
 		expect(rules.confirmOpen.value).toBe(true)
 		expect(rules.diff.value).toEqual(diff)
-		expect(res('update_channel').submit).not.toHaveBeenCalled()
+		expect(sent('update_channel')).toHaveLength(0)
 
 		rules.confirm()
-		expect(res('update_channel').submit).toHaveBeenCalledTimes(1)
+		await flushPromises()
+		expect(sent('update_channel')).toHaveLength(1)
+	})
+})
+
+describe('a channel mapping list', () => {
+	const RAW = {
+		name: null,
+		raven_channel: 'RC-1',
+		channel_label: 'General',
+		channel_type: 'Public',
+		enabled: 1,
+		mapped: 0,
+	}
+	const MAPPED = { ...RAW, name: 'RCM-General', mapped: 1 }
+
+	async function list() {
+		const mappings = effectScope().run(() =>
+			useMappingList({ entity: 'channel', workspace: 'W1' })
+		)!
+		await answer('list_channels', message([{ ...RAW }]))
+		expect(sent('list_channels')[0]).toEqual({ workspace: 'W1' })
+		return mappings
+	}
+
+	it('adopts a raw row before writing to it', async () => {
+		const mappings = await list()
+		mappings.toggleEnabled(mappings.rows.value[0], false)
+		await answer('link_channel', message('RCM-General'))
+
+		expect(sent('link_channel')[0]).toEqual({
+			workspace: 'W1',
+			raven_channel: 'RC-1',
+		})
+		expect(sent('set_channel_enabled')[0]).toEqual({
+			name: 'RCM-General',
+			enabled: false,
+		})
+		expect(mappings.rows.value[0]).toMatchObject({
+			name: 'RCM-General',
+			mapped: true,
+		})
+	})
+
+	it('takes the mapping another edit made first, without a toast', async () => {
+		const mappings = await list()
+		mappings.toggleEnabled(mappings.rows.value[0], false)
+		await answer('link_channel', {
+			status: 409,
+			data: { exc_type: 'DuplicateEntryError' },
+		})
+		await answer('list_channels', message([MAPPED]))
+
+		expect(sent('set_channel_enabled')[0]).toMatchObject({
+			name: 'RCM-General',
+		})
+		expect(h.errors).toEqual([])
+	})
+
+	it('writes nothing when the row cannot be adopted', async () => {
+		const mappings = await list()
+		mappings.toggleEnabled(mappings.rows.value[0], false)
+		await answer('link_channel', { status: 403, data: { message: 'No' } })
+
+		expect(sent('set_channel_enabled')).toHaveLength(0)
+		expect(h.errors).toEqual(['No'])
 	})
 })
 

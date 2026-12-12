@@ -56,7 +56,7 @@
 		<RavenSetupRow
 			v-else
 			:missing="missingApp"
-			:loading="enableIntegration.loading"
+			:loading="enabling"
 			@enable="enable"
 		/>
 	</SettingsLayout>
@@ -73,9 +73,9 @@
 // moderator without the role has nothing to read and nothing to do, so there is
 // no row to show them. Centred with flex, because the translate-x trick CRM and
 // Helpdesk use is banned here for RTL.
-import { Badge, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { Badge, toast } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { useFrappeGetCall, useFrappePostCall, type FrappeError } from '@/data'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import RavenSetupRow from './RavenSetupRow.vue'
 import WorkspaceList from './WorkspaceList.vue'
@@ -93,15 +93,20 @@ defineProps<{ label: string; description?: string }>()
 const notPermitted = ref(false)
 
 // LMS, not raven_integration: calling a method of an app that is not installed
-// raises AppNotInstalledError, and frappe-ui dumps the server traceback and
-// rethrows before onError runs. See lms.raven_provider.get_raven_setup.
-const setup = createResource<RavenSetupState>({
-	url: 'lms.raven_provider.get_raven_setup',
-	method: 'GET',
-	auto: true,
-	onError(err: FrappeResourceError) {
-		notPermitted.value = err?.exc_type === 'PermissionError'
-	},
+// raises AppNotInstalledError. See lms.raven_provider.get_raven_setup.
+const setupCall = useFrappeGetCall<{ message: RavenSetupState }>(
+	'lms.raven_provider.get_raven_setup',
+	undefined,
+	undefined,
+	{
+		onError(err: FrappeError) {
+			notPermitted.value = err?.exc_type === 'PermissionError'
+		},
+	}
+)
+const setup = reactive({
+	data: computed(() => setupCall.data.value?.message),
+	loading: setupCall.isValidating,
 })
 
 // Which app is missing, if any. `raven_integration` first: without it there is no
@@ -127,19 +132,17 @@ const ready = computed(
 )
 
 // One-way enable (no disable).
-const enableIntegration = createResource({
-	url: 'raven_integration.api.enable_integration',
-	onSuccess() {
-		setup.reload()
-	},
-	onError(err: FrappeResourceError) {
-		toast.error(err?.messages?.[0] ?? __('Could not enable the integration'))
-	},
-})
+const { call: enableIntegration, loading: enabling } = useFrappePostCall(
+	'raven_integration.api.enable_integration'
+)
 
 function enable(): void {
-	if (enableIntegration.loading) return
-	enableIntegration.submit()
+	if (enabling.value) return
+	enableIntegration().then(
+		() => setupCall.mutate(),
+		(err: FrappeError) =>
+			toast.error(err?.messages?.[0] ?? __('Could not enable the integration'))
+	)
 }
 
 /** Which of the three screens is showing. A channel always has a workspace behind it. */
