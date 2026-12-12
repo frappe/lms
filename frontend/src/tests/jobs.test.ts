@@ -160,7 +160,7 @@ describe('JobForm', () => {
 				stubs: {
 					PageHeader: { template: '<div><slot name="actions" /></div>' },
 					HeaderButton: {
-						template: '<button data-testid="save" @click="$attrs.onClick()" />',
+						template: '<button data-testid="save" />',
 					},
 					ShortcutTooltip: { template: '<div><slot /></div>' },
 					Link: true,

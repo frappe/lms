@@ -8,17 +8,17 @@
 		v-else
 		:breadcrumbs="breadcrumbs"
 		:title="__('All Programs')"
-		:rows="programs.data || []"
+		:rows="rows"
 		:total-count="count.data ?? 0"
-		:loading="programs.list.loading || reloading"
-		:has-next-page="programs.hasNextPage"
+		:loading="loading"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Programs')"
 		empty-icon="lucide-graduation-cap"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
 		:search-query="title"
-		@load-more="programs.next()"
+		@load-more="page++"
 		@clear-filters="clearFilters"
 	>
 		<template v-if="emptyState" #empty-actions>
@@ -106,17 +106,11 @@
 	/>
 </template>
 <script setup>
-import {
-	Button,
-	FormControl,
-	TabButtons,
-	usePageMeta,
-	createListResource,
-} from 'frappe-ui'
+import { Button, FormControl, TabButtons, usePageMeta } from 'frappe-ui'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { useCount } from '@/data'
+import { useCount, useFrappeGetDocList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -133,6 +127,8 @@ const readOnlyMode = window.read_only_mode
 const title = ref('')
 const currentTab = ref('published')
 const filters = ref({})
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
 
 onMounted(() => {
 	if (user.data?.is_moderator || user.data?.is_instructor) {
@@ -142,46 +138,34 @@ onMounted(() => {
 	}
 })
 
-const programs = createListResource({
-	doctype: 'LMS Program',
-	cache: ['program'],
-	fields: [
-		'name',
-		'title',
-		'member_count',
-		'course_count',
-		'published',
-		'enforce_course_order',
-	],
-	auto: false,
-	orderBy: 'creation desc',
-	pageLength: 24,
-})
+// Load More grows the limit; a new page length or new filters start over.
+const pageLength = ref(24)
+const page = ref(1)
+watch(pageLength, () => (page.value = 1))
 
-// `list.loading` goes false mid-request: the aborted fetch's tail resolves
-// after the new reload() has started and clears the flag for it, so the empty
-// state flashes until the reload lands.
-const reloading = ref(false)
-
-const reloadPrograms = async () => {
-	reloading.value = true
-	try {
-		await programs.reload()
-	} finally {
-		reloading.value = false
-	}
-}
-
-const pageLength = computed({
-	get: () => programs.pageLength,
-	set: (value) => {
-		// reload() ignores the new size while start > 0: it refetches rows 0..N
-		// of the pages already loaded and then restores start. Resetting start
-		// makes the chosen size the size that is actually requested.
-		programs.update({ pageLength: value, start: 0 })
-		reloadPrograms()
-	},
-})
+const programs = useFrappeGetDocList(
+	() => (canList.value ? 'LMS Program' : null),
+	() => ({
+		fields: [
+			'name',
+			'title',
+			'member_count',
+			'course_count',
+			'published',
+			'enforce_course_order',
+		],
+		filters: { ...filters.value },
+		orderBy: { field: 'creation', order: 'desc' },
+		limit: pageLength.value * page.value,
+	}),
+	undefined,
+	{ persist: true }
+)
+const { isValidating: loading } = programs
+const rows = computed(() => programs.data.value ?? [])
+const hasNextPage = computed(
+	() => rows.value.length === pageLength.value * page.value
+)
 
 const setFiltersFromQuery = () => {
 	let queries = new URLSearchParams(location.search)
@@ -193,22 +177,17 @@ const clearFilters = () => {
 	updatePrograms()
 }
 
+// The list follows the filters by key, so a response for filters already left
+// never reaches it.
 const updatePrograms = () => {
+	page.value = 1
 	updateFilters()
-	// createResource keeps no request sequence: every response assigns `data`,
-	// so a slow fetch for filters the user has already left repaints the list
-	// with the wrong programs seconds later. Cancel it first: an aborted fetch
-	// is swallowed and never reaches the list.
-	programs.list.abort()
-	programs.update({
-		filters: filters.value,
-	})
-	reloadPrograms()
 }
 
-// A save leaves the filters as they were, so the count does not refetch by itself.
+// A save leaves the filters as they were, so neither refetches by itself.
 const onSaved = () => {
 	updatePrograms()
+	programs.mutate()
 	count.mutate()
 }
 
@@ -217,8 +196,6 @@ const onSaved = () => {
 const debouncedUpdatePrograms = useDebounceFn(updatePrograms, 300)
 
 // Refetches whenever updatePrograms changes the filters; a newer fetch aborts the older.
-// Counts once the page has checked the user may list.
-const canList = ref(false)
 const count = reactive(
 	useCount(() => (canList.value ? 'LMS Program' : null), filters, {
 		onError: (error) => console.error(error),

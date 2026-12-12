@@ -255,18 +255,16 @@
 </template>
 <script setup lang="ts">
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
+import { Badge, Button, Dialog, dialog, FormControl, toast } from 'frappe-ui'
 import {
-	Badge,
-	Button,
-	createDocumentResource,
-	createListResource,
-	Dialog,
-	dialog,
-	FormControl,
-	toast,
-	call,
-} from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+	useFrappe,
+	useFrappeCreateDoc,
+	useFrappeDeleteDoc,
+	useFrappeGetCall,
+	useFrappeGetDoc,
+	useFrappeUpdateDoc,
+} from '@/data'
+import type { FrappeError } from '@/data'
 import {
 	ListSelectBanner,
 	ListView,
@@ -358,52 +356,62 @@ const program = ref<Program>({
 	program_members: [],
 })
 
-// This form owns its LMS Program resource instead of the parent's list resource
-// (`cache: ['program']`). Deliberately a DIFFERENT cache key: reusing the
-// parent's would hand back its cached instance and make insert.onSuccess refetch
-// it behind the page's back, which is exactly the bare reload the `saved` emit
-// exists to avoid. Edits still reach the list for free — setValue.onSuccess
-// calls updateRowInListResource, which patches the row in every registered list
-// resource for the doctype (listResource.js:144).
-const programs = createListResource({
-	doctype: 'LMS Program',
-	cache: ['programForm'],
-	auto: false,
-})
+// The parent list refetches on `saved`, so saving needs no list of its own.
+const { call } = useFrappe()
+const { createDoc, loading: creating } = useFrappeCreateDoc<Program>()
+const { updateDoc, loading: updating } = useFrappeUpdateDoc<Program>()
+const { deleteDoc } = useFrappeDeleteDoc()
 
 // C4: edit mode used to be seeded from the parent's in-memory array. On a cold
 // deep link that array is empty, so the form rendered as if the program had no
 // title and no child rows — and a Save from that state posted the emptiness
-// back over the real record. Fetch our own document instead, exactly as
-// JobForm.vue:182-190 does. createDocumentResource returns undefined when
-// `name` is falsy (documentResource.js:15), hence the optional chaining.
-const programDoc = createDocumentResource({
-	doctype: 'LMS Program',
-	name: isNew.value ? undefined : programId.value,
-	auto: !isNew.value,
-	onError(err: FrappeResourceError) {
-		toast.warning(resourceErrorMessage(err, __('Error')))
-	},
-})
+// back over the real record. Fetch our own document instead.
+const programDoc = useFrappeGetDoc<Program>(
+	'LMS Program',
+	() => (isNew.value ? null : programId.value),
+	undefined,
+	{
+		onError(err: FrappeError) {
+			toast.warning(resourceErrorMessage(err, __('Error')))
+		},
+	}
+)
 
-const programCourses = createListResource({
-	doctype: 'LMS Program Course',
-	pageLength: 99999,
-	fields: ['course', 'course_title', 'name', 'idx'],
-	parent: 'LMS Program',
-	orderBy: 'idx',
-	onSuccess(data: ProgramCourse[]) {
-		program.value.program_courses = data
+// A child doctype is listed through get_list with its parent, as before (POST).
+const programCourses = useFrappeGetCall<{ message: ProgramCourse[] }>(
+	() => (isNew.value ? null : 'frappe.client.get_list'),
+	() => ({
+		doctype: 'LMS Program Course',
+		parent: 'LMS Program',
+		fields: ['course', 'course_title', 'name', 'idx'],
+		filters: {
+			parent: programId.value,
+			parenttype: 'LMS Program',
+			parentfield: 'program_courses',
+		},
+		order_by: 'idx',
+		limit_page_length: 99999,
+	}),
+	undefined,
+	undefined,
+	'POST'
+)
+
+// Copies: reordering rewrites each row's idx, and the fetched rows are cached.
+watch(
+	() => programCourses.data.value?.message,
+	(rows) => {
+		if (rows) program.value.program_courses = rows.map((row) => ({ ...row }))
 	},
-})
+	{ immediate: true }
+)
 
 // Both halves of an existing program land before its fields show, so a Save
 // can never post a half-loaded program back.
 const isPending = computed(() => {
 	if (isNew.value) return false
-	const docPending = !programDoc?.doc && !programDoc?.get.error
-	const coursesPending = programCourses.list.loading && !programCourses.data
-	return docPending || coursesPending
+	const docPending = !programDoc.data.value && !programDoc.error.value
+	return docPending || programCourses.isLoading.value
 })
 
 const loadingAnnouncement = useLoadingAnnouncement(
@@ -411,20 +419,9 @@ const loadingAnnouncement = useLoadingAnnouncement(
 	() => ''
 )
 
-const fetchCourses = () => {
-	programCourses.update({
-		filters: {
-			parent: programId.value,
-			parenttype: 'LMS Program',
-			parentfield: 'program_courses',
-		},
-	})
-	programCourses.reload()
-}
-
 // Members come from the doc: the child list API drops permlevel-1 fields.
 const savedMembers = computed<ProgramMember[]>(() =>
-	[...(programDoc?.doc?.program_members ?? [])].sort((a, b) =>
+	[...(programDoc.data.value?.program_members ?? [])].sort((a, b) =>
 		String(b.creation).localeCompare(String(a.creation))
 	)
 )
@@ -440,20 +437,8 @@ const applyDoc = (doc: Program) => {
 	dirty.value = false
 }
 
-// C3: this watch had no `immediate: true`, so nothing loaded on mount. That was
-// invisible while the parent modal was always mounted first and only the prop
-// changed; a directly-mounted route renders blank without it.
 watch(
-	programId,
-	() => {
-		if (isNew.value) return
-		fetchCourses()
-	},
-	{ immediate: true }
-)
-
-watch(
-	() => programDoc?.doc,
+	() => programDoc.data.value,
 	(doc) => {
 		if (doc) applyDoc(doc)
 	},
@@ -464,9 +449,7 @@ const validateTitle = () => {
 	program.value.name = sanitizeOnWrite(program.value.name.trim())
 }
 
-const saving = computed(
-	() => programs.insert.loading || programs.setValue.loading
-)
+const saving = computed(() => creating.value || updating.value)
 
 const saveProgram = () => {
 	if (!canManageProgram.value || !canEdit.value || saving.value) return
@@ -484,18 +467,18 @@ const afterSave = () => {
 
 const createNewProgram = () => {
 	submitResource(
-		programs.insert,
-		{
-			...program.value,
-			title: program.value.name,
-		},
+		() =>
+			createDoc('LMS Program', {
+				...program.value,
+				title: program.value.name,
+			}),
 		{
 			onSuccess() {
 				dirty.value = false
 				toast.success(__('Program created successfully'))
 				afterSave()
 			},
-			onError(err: FrappeResourceError) {
+			onError(err: FrappeError) {
 				toast.warning(resourceErrorMessage(err, __('Error')))
 			},
 		}
@@ -505,7 +488,7 @@ const createNewProgram = () => {
 // A program's name is its title, so a new title renames the record.
 const renameProgram = async () => {
 	if (program.value.name === programId.value) return
-	await call('frappe.model.rename_doc.update_document_title', {
+	await call.post('frappe.model.rename_doc.update_document_title', {
 		doctype: 'LMS Program',
 		docname: programId.value,
 		name: program.value.name,
@@ -515,10 +498,10 @@ const renameProgram = async () => {
 // Saving replaces every member row, so start from the rows as they are now:
 // learners may have joined, or made progress, since the form was opened.
 const currentMembers = async (): Promise<ProgramMember[]> => {
-	const latest: Program = await call('frappe.client.get', {
-		doctype: 'LMS Program',
-		name: programId.value,
-	})
+	const { message: latest } = await call.post<{ message: Program }>(
+		'frappe.client.get',
+		{ doctype: 'LMS Program', name: programId.value }
+	)
 	const loaded = new Set(savedMembers.value.map((row) => row.name))
 	const kept = new Set(program.value.program_members.map((row) => row.name))
 	return [
@@ -534,33 +517,31 @@ const updateProgram = async () => {
 	try {
 		program_members = await currentMembers()
 	} catch (err) {
-		toast.warning(resourceErrorMessage(err as FrappeResourceError, __('Error')))
+		toast.warning(resourceErrorMessage(err as FrappeError, __('Error')))
 		return
 	}
 	submitResource(
-		programs.setValue,
-		{
-			// Spread first: the Title input edits `program.value.name`, and the
-			// row to save is still named what it was. renameProgram renames it.
-			...program.value,
-			program_members,
-			name: programId.value,
-		},
+		() =>
+			updateDoc('LMS Program', programId.value, {
+				// Spread first: the Title input edits `program.value.name`, and the
+				// row to save is still named what it was. renameProgram renames it.
+				...program.value,
+				program_members,
+				name: programId.value,
+			}),
 		{
 			async onSuccess() {
 				try {
 					await renameProgram()
 				} catch (err) {
-					toast.warning(
-						resourceErrorMessage(err as FrappeResourceError, __('Error'))
-					)
+					toast.warning(resourceErrorMessage(err as FrappeError, __('Error')))
 					return
 				}
 				dirty.value = false
 				toast.success(__('Program updated successfully'))
 				afterSave()
 			},
-			onError(err: FrappeResourceError) {
+			onError(err: FrappeError) {
 				toast.warning(resourceErrorMessage(err, __('Error')))
 			},
 		}
@@ -672,18 +653,21 @@ const deleteProgram = () => {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close: closeDialog }: { close: () => void }) {
-					return submitResource(programs.delete, programId.value, {
-						onSuccess() {
-							toast.success(__('Program deleted successfully'))
-							emit('saved')
-							closeDialog()
-							close()
-						},
-						onError(err: FrappeResourceError) {
-							toast.warning(resourceErrorMessage(err, __('Error')))
-							closeDialog()
-						},
-					})
+					return submitResource(
+						() => deleteDoc('LMS Program', programId.value),
+						{
+							onSuccess() {
+								toast.success(__('Program deleted successfully'))
+								emit('saved')
+								closeDialog()
+								close()
+							},
+							onError(err: FrappeError) {
+								toast.warning(resourceErrorMessage(err, __('Error')))
+								closeDialog()
+							},
+						}
+					)
 				},
 			},
 		],
