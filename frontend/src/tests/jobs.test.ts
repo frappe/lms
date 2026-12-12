@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
+import dayjs from 'dayjs'
 import { flushPromises, mount } from '@vue/test-utils'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 import type { MockRequest, Respond } from './helpers/frappe'
@@ -9,6 +10,8 @@ import type { FrappeConfig } from '@/data'
 import Jobs from '@/pages/Jobs.vue'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
 import JobDetail from '@/pages/JobDetail.vue'
+// @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
+import JobApplications from '@/pages/JobApplications.vue'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
 import JobForm from '@/pages/Forms/JobForm.vue'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
@@ -182,5 +185,60 @@ describe('JobForm', () => {
 			name: 'JobDetail',
 			params: { job: 'JOB-1' },
 		})
+	})
+})
+
+describe('JobApplications', () => {
+	const DialogStub = { props: ['actions'], template: '<div />' }
+
+	it('lists applications through a GET and emails an applicant through a POST', async () => {
+		serve((req) => {
+			if (methodOf(req).endsWith('get_applications'))
+				return message({
+					total: 1,
+					applications: [{ name: 'APP-1', full_name: 'Ada' }],
+				})
+			if (methodOf(req).endsWith('get_job_details'))
+				return message({ job_title: 'Dev' })
+			return message(null)
+		})
+		const wrapper = mount(JobApplications, {
+			props: { job: 'JOB-1' },
+			global: {
+				plugins,
+				provide: { $dayjs: dayjs },
+				stubs: { ListPage: true, Dialog: DialogStub, RichTextEditor: true },
+			},
+		})
+		await flushPromises()
+		const list = wrapper.findComponent({ name: 'ListPage' })
+		expect(list.props('totalCount')).toBe(1)
+		expect(list.props('rows')[0].full_name).toBe('Ada')
+		const read = requests.find((req) =>
+			methodOf(req).endsWith('get_applications')
+		)!
+		expect(read.method).toBe('GET')
+		expect(sent(read)).toEqual({ job: 'JOB-1', search: '', page_length: '24' })
+
+		const vm = wrapper.vm as unknown as {
+			getActionOptions: (row: object) => { onClick: () => void }[]
+		}
+		vm.getActionOptions({ name: 'APP-1', full_name: 'Ada' }).at(-1)!.onClick()
+		await flushPromises()
+		const close = vi.fn()
+		const dialog = wrapper.findComponent(DialogStub)
+		;(
+			wrapper.vm as unknown as { emailForm: { message: string } }
+		).emailForm.message = '<p>Hi</p>'
+		await dialog.props('actions')[0].onClick({ close })
+		await flushPromises()
+		const email = requests.at(-1)!
+		expect(email.method).toBe('POST')
+		expect(sent(email)).toEqual({
+			application: 'APP-1',
+			subject: 'Job Application for Dev - Ada',
+			message: '<p>Hi</p>',
+		})
+		expect(close).toHaveBeenCalled()
 	})
 })
