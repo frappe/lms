@@ -1,29 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
-const { replace, call, created } = vi.hoisted(() => ({
-	replace: vi.fn(),
-	call: vi.fn(() => Promise.resolve()),
-	created: [] as any[],
-}))
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
+import { FrappeVue } from '@/data'
+import type { FrappeConfig } from '@/data'
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }))
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('frappe-ui', async () => {
-	const { reactive } = await import('vue')
 	const passthrough = { template: '<div><slot /></div>' }
 	return {
-		createResource: (config: any) => {
-			const resource = reactive({
-				data: null,
-				error: null,
-				config,
-				reload: vi.fn(),
-				fetch: vi.fn(),
-			})
-			created.push(resource)
-			return resource
-		},
-		call,
 		toast: { error: vi.fn() },
 		usePageMeta: vi.fn(),
 		LoadingIndicator: passthrough,
@@ -40,18 +28,23 @@ import SCORMChapter from '@/pages/SCORMChapter.vue'
 
 const PLAYBACK_URL =
 	'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback'
-const SAVE_URL =
-	'lms.lms.lessons.completion.save_scorm_progress'
+const OUTLINE_URL =
+	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+const SAVE_URL = 'lms.lms.lessons.completion.save_scorm_progress'
 const LAUNCH_FILE = '/scorm-play/0123/COURSE-1/CH-SCORM/index.html'
-
-const playback = () =>
-	created.find((resource) => resource.config.url === PLAYBACK_URL)
 
 let wrapper: VueWrapper
 let vm: any
+let requests: MockRequest[]
+let frappe: FrappeConfig
+let playback: Record<string, unknown> | null
 
-async function answer(overrides: Record<string, unknown> = {}) {
-	const data = {
+const called = (method: string) =>
+	requests.filter((req) => methodOf(req) === method)
+const saves = () => called(SAVE_URL).map((req) => JSON.parse(req.data))
+
+async function open(overrides: Record<string, unknown> = {}) {
+	playback = {
 		title: 'SCORM Chapter',
 		lesson: 'L-SCORM',
 		locked: 0,
@@ -59,8 +52,12 @@ async function answer(overrides: Record<string, unknown> = {}) {
 		launch_file: LAUNCH_FILE,
 		...overrides,
 	}
-	playback().data = data
-	playback().config.onSuccess(data)
+	wrapper = mount(SCORMChapter, {
+		attachTo: document.body,
+		props: { courseName: 'COURSE-1', chapterName: 'CH-SCORM' },
+		global: { plugins: [[FrappeVue, frappe]] },
+	})
+	vm = wrapper.vm
 	await flushPromises()
 }
 
@@ -76,16 +73,13 @@ const postFromPackage = (
 		})
 	)
 
-beforeEach(async () => {
-	created.length = 0
+beforeEach(() => {
 	replace.mockReset()
-	call.mockClear()
-	wrapper = mount(SCORMChapter, {
-		attachTo: document.body,
-		props: { courseName: 'COURSE-1', chapterName: 'CH-SCORM' },
-	})
-	vm = wrapper.vm
-	await flushPromises()
+	;({ requests, frappe } = installFrappe((req) => {
+		if (methodOf(req) === PLAYBACK_URL)
+			return playback ? message(playback) : { status: 404, data: {} }
+		return message(methodOf(req) === OUTLINE_URL ? [] : null)
+	}))
 })
 afterEach(() => vi.useRealTimers())
 
@@ -122,33 +116,32 @@ describe('the SCORM player', () => {
 			['hasNoPackage'],
 		],
 	])('%s', async (_, overrides, states) => {
-		await answer(overrides)
+		await open(overrides)
+		expect(called(PLAYBACK_URL).map((req) => req.method)).toEqual(['GET'])
 		expect(STATES.filter((state) => vm[state])).toEqual(states)
 	})
 
-	it('fetches the outline only for a locked chapter', async () => {
-		const outline = created.find((r) =>
-			r.config.url.endsWith('get_course_outline')
-		)
-		await answer()
-		expect(outline.fetch).not.toHaveBeenCalled()
-		await answer({ locked: 1, launch_file: null })
-		expect(outline.fetch).toHaveBeenCalled()
+	it.each([
+		[0, 0],
+		[1, 1],
+	])('with locked %s fetches the outline %s times', async (locked, times) => {
+		await open({ locked, launch_file: null })
+		expect(called(OUTLINE_URL)).toHaveLength(times)
 	})
 
 	it('asks again while processing, less often each time, then stops', async () => {
 		vi.useFakeTimers()
+		await open({ status: 'Processing', launch_file: null })
 		const delays: number[] = []
 		for (let poll = 0; poll < 10 && !vm.hasStoppedPolling; poll++) {
-			const before = playback().reload.mock.calls.length
-			await answer({ status: 'Processing', launch_file: null })
+			const before = called(PLAYBACK_URL).length
 			const started = Date.now()
 			while (
-				playback().reload.mock.calls.length === before &&
+				called(PLAYBACK_URL).length === before &&
 				Date.now() - started < 60000
 			)
-				vi.advanceTimersByTime(1000)
-			if (playback().reload.mock.calls.length > before)
+				await vi.advanceTimersByTimeAsync(1000)
+			if (called(PLAYBACK_URL).length > before)
 				delays.push(Date.now() - started)
 		}
 		expect(delays).toEqual([
@@ -158,7 +151,10 @@ describe('the SCORM player', () => {
 	})
 
 	it('leaves for the course when the chapter does not resolve', async () => {
-		playback().config.onError(new Error('not found'))
+		await open()
+		playback = null
+		await vm.playback.mutate()
+		await flushPromises()
 		expect(replace).toHaveBeenCalledWith({
 			name: 'CourseDetail',
 			params: { courseName: 'COURSE-1' },
@@ -168,29 +164,32 @@ describe('the SCORM player', () => {
 
 describe('the SCORM bridge', () => {
 	it('saves a status change at once, against the lesson the server named', async () => {
-		await answer()
+		await open()
 		postFromPackage({ key: 'cmi.core.lesson_status', value: 'passed' })
-		expect(call).toHaveBeenCalledWith(SAVE_URL, {
-			lesson: 'L-SCORM',
-			values: { 'cmi.core.lesson_status': 'passed' },
-		})
+		await flushPromises()
+		expect(called(SAVE_URL).map((req) => req.method)).toEqual(['POST'])
+		expect(saves()).toEqual([
+			{ lesson: 'L-SCORM', values: { 'cmi.core.lesson_status': 'passed' } },
+		])
 	})
 
 	it('batches other values for a second', async () => {
+		await open()
 		vi.useFakeTimers()
-		await answer()
 		postFromPackage({ key: 'cmi.suspend_data', value: 'slide-3' })
 		postFromPackage({ key: 'cmi.core.lesson_location', value: '3' })
-		expect(call).not.toHaveBeenCalled()
-		vi.advanceTimersByTime(1000)
-		expect(call).toHaveBeenCalledOnce()
-		expect(call).toHaveBeenCalledWith(SAVE_URL, {
-			lesson: 'L-SCORM',
-			values: {
-				'cmi.suspend_data': 'slide-3',
-				'cmi.core.lesson_location': '3',
+		await vi.advanceTimersByTimeAsync(900)
+		expect(saves()).toEqual([])
+		await vi.advanceTimersByTimeAsync(100)
+		expect(saves()).toEqual([
+			{
+				lesson: 'L-SCORM',
+				values: {
+					'cmi.suspend_data': 'slide-3',
+					'cmi.core.lesson_location': '3',
+				},
 			},
-		})
+		])
 	})
 
 	it.each([
@@ -211,16 +210,18 @@ describe('the SCORM bridge', () => {
 			{},
 		],
 	])('ignores a message from %s', async (_, data, from) => {
-		await answer()
+		await open()
 		postFromPackage(data, from)
 		wrapper.unmount()
-		expect(call).not.toHaveBeenCalled()
+		await flushPromises()
+		expect(saves()).toEqual([])
 	})
 
 	it('flushes pending values on unmount', async () => {
-		await answer()
+		await open()
 		postFromPackage({ key: 'cmi.suspend_data', value: 'slide-3' })
 		wrapper.unmount()
-		expect(call).toHaveBeenCalledOnce()
+		await flushPromises()
+		expect(saves()).toHaveLength(1)
 	})
 })

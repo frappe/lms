@@ -19,7 +19,7 @@
 			:src="safeUrl(launchFile)"
 			:sandbox="PACKAGE_SANDBOX"
 			referrerpolicy="no-referrer"
-			:title="playback.data?.title || __('Lesson content')"
+			:title="playbackData?.title || __('Lesson content')"
 			class="w-full h-[calc(100vh-3.00rem)]"
 			@load="frameLoading = false"
 		/>
@@ -42,11 +42,7 @@
 				)
 			}}
 		</div>
-		<Button
-			variant="solid"
-			:loading="enrollment.loading"
-			@click="enrollStudent()"
-		>
+		<Button variant="solid" :loading="enrolling" @click="enrollStudent()">
 			{{ __('Start Learning') }}
 		</Button>
 	</div>
@@ -68,8 +64,8 @@
 	</div>
 	<div v-else-if="isFailed" class="text-center pt-10 px-5 md:px-0 pb-10">
 		<div>{{ __('This SCORM package could not be opened.') }}</div>
-		<div v-if="playback.data.error" class="mt-2 text-p-sm text-ink-red-5">
-			{{ playback.data.error }}
+		<div v-if="playbackData.error" class="mt-2 text-p-sm text-ink-red-5">
+			{{ playbackData.error }}
 		</div>
 	</div>
 	<div v-else-if="hasNoPackage" class="text-center pt-10 px-5 md:px-0 pb-10">
@@ -77,15 +73,17 @@
 	</div>
 </template>
 <script setup>
+import { Button, LoadingIndicator, toast, usePageMeta } from 'frappe-ui'
 import {
-	Button,
-	call,
-	createResource,
-	LoadingIndicator,
-	toast,
-	usePageMeta,
-} from 'frappe-ui'
-import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue'
+	computed,
+	onBeforeMount,
+	onBeforeUnmount,
+	reactive,
+	ref,
+	watch,
+} from 'vue'
+import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
@@ -127,24 +125,21 @@ const PROCESSING_MAX_POLLS = 8
 let processingTimeout = null
 let processingPolls = 0
 const hasStoppedPolling = ref(false)
-const playback = createResource({
-	url: 'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback',
-	method: 'GET',
-	makeParams() {
-		return { chapter: props.chapterName }
-	},
-	auto: true,
-	onSuccess(data) {
-		if (data?.locked) outline.fetch()
-		pollWhileProcessing(data)
-	},
-	// `/learn/:chapterName` also matches a lesson URL with no lesson number, so a
-	// mistyped or tampered address resolves to a chapter that does not exist. Without
-	// this the page renders nothing at all.
-	onError() {
-		leaveForCourse()
-	},
-})
+const playback = reactive(
+	useFrappeGetCall(
+		'lms.lms.doctype.course_chapter.course_chapter.get_scorm_playback',
+		() => ({ chapter: props.chapterName }),
+		undefined,
+		{
+			onSuccess: ({ message }) => pollWhileProcessing(message),
+			// `/learn/:chapterName` also matches a lesson URL with no lesson number, so a
+			// mistyped or tampered address resolves to a chapter that does not exist. Without
+			// this the page renders nothing at all.
+			onError: () => leaveForCourse(),
+		}
+	)
+)
+const playbackData = computed(() => playback.data?.message)
 
 // Extraction runs in the background: ask again, less often each time, then stop.
 function pollWhileProcessing(data) {
@@ -159,37 +154,40 @@ function pollWhileProcessing(data) {
 	}
 	const delay = Math.min(3000 * 2 ** processingPolls, 30000)
 	processingPolls += 1
-	processingTimeout = setTimeout(() => playback.reload(), delay)
+	processingTimeout = setTimeout(() => playback.mutate(), delay)
 }
 
 // Four states, and only the server tells them apart: locked, not entitled, no lesson,
 // playing. The page renders what it is told and derives none of them itself.
 // Nothing to show until the server answers; an error leaves for the course instead.
-const isPlaybackPending = computed(() => !playback.data && !playback.error)
+const isPlaybackPending = computed(() => !playbackData.value && !playback.error)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isPlaybackPending.value,
-	() => playback.data?.title || ''
+	() => playbackData.value?.title || ''
 )
 
-const isLocked = computed(() => !!playback.data?.locked)
+const isLocked = computed(() => !!playbackData.value?.locked)
 
 // delete_lesson drops the Lesson Reference and leaves the chapter standing. The server
 // refuses the package, but that refusal is not a missing enrolment: offered as one it
 // asks the course's own instructor to enrol in their own course.
-const hasNoLesson = computed(() => !!playback.data && !playback.data.lesson)
+const hasNoLesson = computed(
+	() => !!playbackData.value && !playbackData.value.lesson
+)
 
 const isNotEntitled = computed(
-	() => !!playback.data && !hasNoLesson.value && !playback.data.can_access
+	() =>
+		!!playbackData.value && !hasNoLesson.value && !playbackData.value.can_access
 )
 
 // Sanitised here rather than at the binding, so a URL the allowlist rejects falls
 // through to hasNoPackage instead of mounting an iframe with no src.
-const launchFile = computed(() => safeUrl(playback.data?.launch_file))
+const launchFile = computed(() => safeUrl(playbackData.value?.launch_file))
 
 const mayPlay = computed(
 	() =>
-		!!playback.data &&
+		!!playbackData.value &&
 		!isLocked.value &&
 		!hasNoLesson.value &&
 		!isNotEntitled.value &&
@@ -197,11 +195,11 @@ const mayPlay = computed(
 )
 
 const isProcessing = computed(
-	() => mayPlay.value && playback.data.status === 'Processing'
+	() => mayPlay.value && playbackData.value.status === 'Processing'
 )
 
 const isFailed = computed(
-	() => mayPlay.value && playback.data.status === 'Failed'
+	() => mayPlay.value && playbackData.value.status === 'Failed'
 )
 
 // A chapter the student may play whose package never finished uploading. Saying so
@@ -222,20 +220,20 @@ const leaveForCourse = () => {
 
 // Fetched only on the locked branch, and only to name the lesson to resume at.
 // Nothing here decides whether the package may play; the server already did.
-const outline = createResource({
-	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
-	method: 'GET',
-	cache: ['course_outline_student', props.courseName, 'progress'],
-	makeParams() {
-		return {
-			course: props.courseName,
-			progress: true,
-		}
-	},
-})
+const outline = useFrappeGetCall(
+	() =>
+		isLocked.value
+			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+			: null,
+	() => ({ course: props.courseName, progress: true }),
+	undefined,
+	{ persist: true }
+)
 
 const outlineLessons = computed(() =>
-	(outline.data ?? []).flatMap((chapter) => chapter.lessons ?? [])
+	(outline.data.value?.message ?? []).flatMap(
+		(chapter) => chapter.lessons ?? []
+	)
 )
 
 // The rule leaves exactly one incomplete lesson open: the one to resume at.
@@ -259,10 +257,10 @@ const goToCurrentLesson = () => {
 }
 
 // The shape Lesson.vue enrols with; get_scorm_playback says who may play.
-const enrollment = createResource({
-	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course',
-	makeParams: () => ({ course: props.courseName }),
-})
+const { call: enrollInCourse, loading: enrolling } = useFrappePostCall(
+	'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course'
+)
+const { call } = useFrappe()
 
 // Every value the package sets goes to the server, which keeps what completion and
 // resuming need and decides from it whether the lesson is complete. Status changes go
@@ -277,11 +275,11 @@ let saveTimeout = null
 
 const flushProgress = () => {
 	clearTimeout(saveTimeout)
-	if (!Object.keys(pendingValues).length || !playback.data?.lesson) return
+	if (!Object.keys(pendingValues).length || !playbackData.value?.lesson) return
 	const values = pendingValues
 	pendingValues = {}
-	call('lms.lms.lessons.completion.save_scorm_progress', {
-		lesson: playback.data.lesson,
+	call.post('lms.lms.lessons.completion.save_scorm_progress', {
+		lesson: playbackData.value.lesson,
 		values,
 	})
 }
@@ -295,19 +293,16 @@ const saveDataToLMS = (key, value) => {
 }
 
 const enrollStudent = () => {
-	if (enrollment.loading) return
-	enrollment.submit(
-		{},
-		{
-			onSuccess() {
-				window.location.reload()
-			},
-			onError(err) {
-				toast.error(__(err.messages?.[0] || err))
-				console.error(err)
-			},
-		}
-	)
+	if (enrolling.value) return
+	submitResource(() => enrollInCourse({ course: props.courseName }), {
+		onSuccess() {
+			window.location.reload()
+		},
+		onError(err) {
+			toast.error(__(err.messages?.[0] || err))
+			console.error(err)
+		},
+	})
 }
 
 // The package runs with an opaque origin, so it cannot reach this page or the
@@ -344,18 +339,18 @@ const breadcrumbs = computed(() => {
 			route: { name: 'Courses' },
 		},
 		{
-			label: playback.data?.course_title,
+			label: playbackData.value?.course_title,
 			route: { name: 'CourseDetail', params: { courseName: props.courseName } },
 		},
 		{
-			label: playback.data?.title,
+			label: playbackData.value?.title,
 		},
 	]
 })
 
 usePageMeta(() => {
 	return {
-		title: playback.data?.title,
+		title: playbackData.value?.title,
 		icon: brand.favicon,
 	}
 })
