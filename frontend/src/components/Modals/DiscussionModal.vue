@@ -41,7 +41,8 @@
 	</Dialog>
 </template>
 <script setup>
-import { call, Dialog, FormControl, toast } from 'frappe-ui'
+import { Dialog, FormControl, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { reactive, useId } from 'vue'
 import { InputLabel } from 'frappe-ui/experimental'
 import { singularize } from '@/utils'
@@ -49,10 +50,10 @@ import { useTelemetry } from '@framework/ui/telemetry/index'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 
 const open = defineModel('modelValue')
-const topics = defineModel('reloadTopics')
 const emit = defineEmits(['created'])
 const { capture } = useTelemetry()
 const detailsLabelId = useId()
+const { call } = useFrappe()
 
 const props = defineProps({
 	title: {
@@ -85,18 +86,17 @@ const submitTopic = (close) => {
 	}
 	// Returned so the Dialog keeps Post loading, and so disabled, until the
 	// topic and its first reply are saved.
-	return call('lms.lms.discussions.threads.create_topic', {
-		doctype: props.doctype,
-		docname: props.docname,
-		title: topic.title,
-		reply: topic.reply,
-	})
-		.then((topicName) => {
+	return call
+		.post('lms.lms.discussions.threads.create_topic', {
+			doctype: props.doctype,
+			docname: props.docname,
+			title: topic.title,
+			reply: topic.reply,
+		})
+		.then(({ message: topicName }) => {
 			topic.title = ''
 			topic.reply = ''
-			Promise.resolve(topics.value.reload()).then(() =>
-				emit('created', topicName)
-			)
+			emit('created', topicName)
 			capture('discussion_topic_created')
 			close()
 		})

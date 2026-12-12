@@ -17,24 +17,21 @@
 			{{ __(title) }}
 		</div>
 	</div>
-	<div
-		v-if="topics.data?.length && !singleThread"
-		class="mt-2 md:flex md:gap-5"
-	>
+	<div v-if="topics?.length && !singleThread" class="mt-2 md:flex md:gap-5">
 		<!-- Master: topic list (always visible at md+; hidden on mobile while a
 		     topic thread is open) -->
 		<ul
 			class="md:w-2/5 md:shrink-0 md:max-h-[60vh] md:overflow-y-auto md:border-e md:pe-5 list-none"
 			:class="{ 'hidden md:block': currentTopic }"
 		>
-			<li v-for="(topic, index) in topics.data" :key="topic.name">
+			<li v-for="(topic, index) in topics" :key="topic.name">
 				<button
 					type="button"
 					data-testid="topic-row"
 					@click="showReplies(topic)"
 					class="flex items-center cursor-pointer py-4 px-2 rounded-5 w-full text-start"
 					:class="[
-						{ 'border-b': index + 1 != topics.data.length },
+						{ 'border-b': index + 1 != topics.length },
 						currentTopic?.name === topic.name ? 'bg-surface-gray-2' : '',
 					]"
 				>
@@ -73,16 +70,16 @@
 			/>
 		</div>
 	</div>
-	<div v-else-if="singleThread && topics.data">
+	<div v-else-if="singleThread && topics">
 		<DiscussionReplies
-			:topic="topics.data"
+			:topic="topics"
 			:singleThread="singleThread"
 			:doctype="props.doctype"
 			:docname="props.docname"
 		/>
 	</div>
 	<EmptyStateLayout
-		v-else-if="singleThread && topics.error"
+		v-else-if="singleThread && topicsCall.error"
 		name="Discussions"
 		icon="lucide-message-circle"
 		width="lg"
@@ -93,10 +90,10 @@
 			)
 		"
 	>
-		<Button :label="__('Reload')" @click="topics.reload()" />
+		<Button :label="__('Reload')" @click="topicsCall.mutate()" />
 	</EmptyStateLayout>
 	<EmptyStateLayout
-		v-else-if="!singleThread && topics.data"
+		v-else-if="!singleThread && topics"
 		compact
 		name="Discussions"
 		icon="lucide-message-circle"
@@ -120,16 +117,16 @@
 		:title="__('New {0}').format(title)"
 		:doctype="props.doctype"
 		:docname="props.docname"
-		v-model:reloadTopics="topics"
 		@created="openCreatedTopic"
 	/>
 </template>
 <script setup>
-import { createResource, Button } from 'frappe-ui'
+import { Button } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { singularize, timeAgo } from '@/utils'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
-import { computed, ref, watch, onMounted, inject } from 'vue'
+import { computed, ref, watch, onMounted, inject, reactive } from 'vue'
 import DiscussionReplies from '@/components/DiscussionReplies.vue'
 import DiscussionModal from '@/components/Modals/DiscussionModal.vue'
 import { getScrollContainer } from '@/utils/scrollContainer'
@@ -177,7 +174,7 @@ const props = defineProps({
 })
 
 onMounted(() => {
-	if (user.data) topics.reload()
+	if (user.data) loadTopics.value = true
 
 	if (props.scrollToBottom) {
 		setTimeout(() => {
@@ -191,27 +188,30 @@ const scrollToEnd = () => {
 	scrollContainer.scrollTop = scrollContainer.scrollHeight
 }
 
+const loadTopics = ref(false)
 // A single thread is started on first open, so it is a POST.
-const topics = createResource({
-	url: props.singleThread
-		? 'lms.lms.discussions.threads.open_thread'
-		: 'lms.lms.discussions.threads.get_topics',
-	method: props.singleThread ? 'POST' : 'GET',
-	cache: ['topics', props.doctype, props.docname],
-	makeParams() {
-		return {
-			doctype: props.doctype,
-			docname: props.docname,
-		}
-	},
-})
+const topicsCall = reactive(
+	useFrappeGetCall(
+		() =>
+			loadTopics.value
+				? props.singleThread
+					? 'lms.lms.discussions.threads.open_thread'
+					: 'lms.lms.discussions.threads.get_topics'
+				: null,
+		() => ({ doctype: props.doctype, docname: props.docname }),
+		undefined,
+		{ persist: true },
+		props.singleThread ? 'POST' : 'GET'
+	)
+)
+const topics = computed(() => topicsCall.data?.message)
 
 // An empty or failed list gets the whole area; the heading and its New button
 // would only repeat what the empty state already says and offers.
 const showsEmptyState = computed(
 	() =>
-		(props.singleThread && Boolean(topics.error)) ||
-		(!props.singleThread && Array.isArray(topics.data) && !topics.data.length)
+		(props.singleThread && Boolean(topicsCall.error)) ||
+		(!props.singleThread && Array.isArray(topics.value) && !topics.value.length)
 )
 
 const showReplies = (topic) => {
@@ -223,7 +223,7 @@ const showReplies = (topic) => {
 // instead of leaving that side empty. Phones show the list or a thread, not
 // both, so they keep the list.
 watch(
-	() => topics.data,
+	topics,
 	(data) => {
 		if (props.singleThread || currentTopic.value || !data?.length) return
 		if (window.matchMedia?.('(min-width: 768px)').matches) {
@@ -245,8 +245,9 @@ const openTopicModal = () => {
 
 // After a new question is posted, jump straight into its thread instead of
 // leaving the user on the list.
-const openCreatedTopic = (topicName) => {
-	const topic = topics.data?.find((t) => t.name === topicName)
+const openCreatedTopic = async (topicName) => {
+	await topicsCall.mutate()
+	const topic = topics.value?.find((t) => t.name === topicName)
 	if (topic) showReplies(topic)
 }
 </script>

@@ -20,7 +20,7 @@
 import { useDebounceFn } from '@vueuse/core'
 import { ref, onBeforeUnmount, onMounted, useId, watch } from 'vue'
 import type { Note, Notes } from '@/types'
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { blockQuotesClick } from '@/utils/'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 
@@ -37,6 +37,7 @@ const props = defineProps<{
 }>()
 
 let unsaved = false
+const { call } = useFrappe()
 
 const SAVE_NOTE = 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.save_note'
 
@@ -107,12 +108,13 @@ const finishCreate = () => {
 
 const createNote = () => {
 	creating.value = true
-	call<Note>(SAVE_NOTE, {
-		lesson: props.lesson,
-		note: note.value,
-		color: 'Yellow',
-	})
-		.then((data) => {
+	call
+		.post<{ message: Note }>(SAVE_NOTE, {
+			lesson: props.lesson,
+			note: note.value,
+			color: 'Yellow',
+		})
+		.then(({ message: data }) => {
 			currentNoteName.value = data.name || null
 			emit('updateNotes')
 		})
@@ -122,11 +124,12 @@ const createNote = () => {
 
 const updateNote = () => {
 	if (!currentNoteName.value) return
-	call<Note>(SAVE_NOTE, {
-		lesson: props.lesson,
-		name: currentNoteName.value,
-		note: note.value,
-	})
+	call
+		.post(SAVE_NOTE, {
+			lesson: props.lesson,
+			name: currentNoteName.value,
+			note: note.value,
+		})
 		.then(() => emit('updateNotes'))
 		.catch((err) => console.error('Error updating note:', err))
 }

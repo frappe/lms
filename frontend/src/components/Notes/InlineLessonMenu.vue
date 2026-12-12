@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Note, Notes } from '@/types'
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { blockQuotesClick, highlightText } from '@/utils'
 import { isRtl } from '@/utils/textDirection'
 
@@ -72,14 +72,18 @@ const currentSelection = ref<Selection | null>(null)
 const selectedText = ref('')
 const saving = ref(false)
 
+const { call } = useFrappe()
 const callNotes = <T>(method: string, params: Record<string, unknown>) => {
 	saving.value = true
-	return call<T>(
-		`lms.lms.doctype.lms_lesson_note.lms_lesson_note.${method}`,
-		params
-	).finally(() => {
-		saving.value = false
-	})
+	return call
+		.post<{ message: T }>(
+			`lms.lms.doctype.lms_lesson_note.lms_lesson_note.${method}`,
+			params
+		)
+		.then(({ message }) => message)
+		.finally(() => {
+			saving.value = false
+		})
 }
 const emit = defineEmits<{
 	(e: 'updateNotes'): void
