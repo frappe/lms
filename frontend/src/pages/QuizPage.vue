@@ -2,7 +2,7 @@
 	<PageHeader
 		v-if="!fromLesson"
 		:breadcrumbs="breadcrumbs"
-		:loading="title.loading && !title.data"
+		:loading="title.isLoading"
 	/>
 	<div
 		class="md:w-7/12 md:mx-auto mx-4 py-6 flex grow flex-col"
@@ -13,9 +13,10 @@
 </template>
 <script setup>
 import Quiz from '@/components/Quiz.vue'
-import { createResource, usePageMeta } from 'frappe-ui'
+import { usePageMeta } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { sessionStore } from '../stores/session'
 
 const { brand } = sessionStore()
@@ -35,14 +36,14 @@ const props = defineProps({
 	},
 })
 
-const title = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
-	method: 'GET',
-	params: { quiz: props.quizID },
-	auto: true,
-})
+const title = reactive(
+	useFrappeGetCall(
+		'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
+		{ quiz: props.quizID }
+	)
+)
 
-const quizTitle = computed(() => title.data?.quiz?.title || __('Quiz'))
+const quizTitle = computed(() => title.data?.message?.quiz?.title || __('Quiz'))
 
 const breadcrumbs = computed(() => {
 	// A learner arrives from a shared link. The authoring trail would lead to pages

@@ -2,6 +2,7 @@ import { createApp, h } from 'vue'
 import { ConfigProvider } from 'reka-ui'
 import type { App, Component } from 'vue'
 import { registerDirectives } from '@/directives'
+import { provideFrappe, useFrappe } from '@/data'
 import { usersStore } from '@/stores/user'
 import { sharedSocket } from '@/utils/sharedSocket'
 import translationPlugin from '@/translation'
@@ -46,10 +47,16 @@ export function mountBlock(
 	// and unmounting a fragment whose nodes are gone throws "reading 'nextSibling'", while an
 	// element already gone is simply skipped. `contents` keeps it out of the layout.
 	const app = createApp({
-		render: () =>
-			h('div', { class: 'contents' }, [
-				h(ConfigProvider, { dir: textDirection() }, () => h(component, props)),
-			]),
+		setup() {
+			// The page's SDK and its cache, so a block's reads share them.
+			provideFrappe(useFrappe())
+			return () =>
+				h('div', { class: 'contents' }, [
+					h(ConfigProvider, { dir: textDirection() }, () =>
+						h(component, props)
+					),
+				])
+		},
 	})
 	// useId() counts per app, so without a prefix two blocks hand out the same ids.
 	app.config.idPrefix = `block-${++mountedBlocks}`

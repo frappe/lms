@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const QUIZ_URL = 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions'
@@ -14,6 +15,26 @@ const { server } = vi.hoisted(() => ({
 		submits: [] as Record<string, unknown>[],
 	},
 }))
+
+const respond = (req: MockRequest) => {
+	const method = methodOf(req).split('?')[0]
+	if (method === QUIZ_URL) {
+		if (server.neverLoads) return new Promise<never>(() => {})
+		return message(quizFixture(server.quiz))
+	}
+	if (method === ATTEMPT_URL) {
+		const { quiz } = quizFixture(server.quiz)
+		return message(
+			server.start ?? {
+				questions: quiz.questions.map((row) => row.question),
+				questions_by_name: {},
+				seconds_left: null,
+			}
+		)
+	}
+	if (method === SUBMIT_URL) server.submits.push(JSON.parse(req.data))
+	return message({})
+}
 
 // `duration` is in minutes. `show_answers` off, so a submit waits 500ms first.
 const quizFixture = (name: string) => ({
@@ -39,50 +60,10 @@ const quizFixture = (name: string) => ({
 	},
 })
 
-vi.mock('frappe-ui', async () => {
-	const { reactive } = await import('vue')
-	const createResource = (options: any) => {
-		const resource: any = reactive({
-			data: null,
-			loading: false,
-			reload: async () => {
-				if (options.url !== QUIZ_URL) return resource.data
-				await Promise.resolve()
-				if (server.neverLoads) return new Promise(() => {})
-				const raw = structuredClone(quizFixture(server.quiz))
-				resource.data = options.transform?.(raw) ?? raw
-				options.onSuccess?.(raw)
-				return resource.data
-			},
-			submit: (values: any, handlers: any) => {
-				if (options.url === ATTEMPT_URL) {
-					const { quiz } = quizFixture(server.quiz)
-					return handlers?.onSuccess?.(
-						server.start ?? {
-							questions: quiz.questions.map((row) => row.question),
-							questions_by_name: {},
-							seconds_left: null,
-						}
-					)
-				}
-				if (options.url === SUBMIT_URL) server.submits.push(values)
-				handlers?.onSuccess?.({})
-			},
-			setData: (data: unknown) => {
-				resource.data = data
-			},
-			abort: () => {},
-			reset: () => {
-				resource.data = null
-			},
-		})
-		resource.fetch = resource.reload
-		if (options.auto) void resource.reload()
-		return resource
-	}
+vi.mock('frappe-ui', async (importOriginal) => {
 	const passthrough = { template: '<div><slot /></div>' }
 	return {
-		createResource,
+		...(await importOriginal<typeof import('frappe-ui')>()),
 		call: vi.fn(),
 		toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
 		Button: passthrough,
@@ -97,6 +78,8 @@ vi.mock('frappe-ui', async () => {
 		Skeleton: passthrough,
 	}
 })
+vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
+vi.mock('@/translation', () => ({ default: () => {} }))
 vi.mock('@/components/ProgressBar.vue', () => ({
 	default: { template: '<div />' },
 }))
@@ -108,13 +91,20 @@ vi.mock('@/components/RichTextEditor.vue', () => ({
 }))
 
 import Quiz from '@/components/Quiz.vue'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
+import { FrappeVue, useFrappeGetCall } from '@/data'
+import { mountBlock } from '@/utils/blockMount'
+import type { FrappeConfig } from '@/data'
 import { isQuestionValid } from '@/utils/quizQuestion'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
 
+let frappe: FrappeConfig
 const mountQuiz = (quizName = 'quiz-a') =>
 	mount(Quiz, {
 		props: { quizName },
 		global: {
+			plugins: [[FrappeVue, frappe]],
 			provide: { $user: { data: { name: 'student@example.com' } } },
 			stubs: { teleport: true },
 		},
@@ -130,7 +120,9 @@ const started = async (quizName = 'quiz-a') => {
 }
 
 describe('a quiz attempt', () => {
+	let requests: MockRequest[]
 	beforeEach(() => {
+		;({ frappe, requests } = installFrappe(respond))
 		Object.assign(server, { quiz: 'quiz-a', neverLoads: false, start: null })
 		server.submits.length = 0
 		vi.useFakeTimers()
@@ -195,6 +187,8 @@ describe('a quiz attempt', () => {
 		}
 		const { vm } = await started()
 		expect(vm.quizSubmission.data).toMatchObject({ score_out_of: 1 })
+		// Past the SDK's dedupe window, so only a countdown would be left.
+		await vi.advanceTimersByTimeAsync(2000)
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
@@ -229,6 +223,8 @@ describe('a quiz attempt', () => {
 		expect(vm.activeQuestion).toBe(0)
 		expect(vm.reviewQuestions).toEqual([])
 		expect(vm.attemptedQuestions).toEqual([])
+		// Past the SDK's dedupe window, so only a countdown would be left.
+		await vi.advanceTimersByTimeAsync(2000)
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
@@ -241,6 +237,49 @@ describe('a quiz attempt', () => {
 		await wrapper.setProps({ quizName: 'quiz-b' })
 		await flushPromises()
 		expect((wrapper.vm as any).quiz.data?.name).toBe('quiz-b')
+	})
+	it('reads the quiz with GET and starts and submits it with POST', async () => {
+		await started()
+		await vi.advanceTimersByTimeAsync(60_500)
+		const verbs = requests.map((req) => [req.method, methodOf(req)])
+		expect(verbs).toEqual([
+			['GET', QUIZ_URL],
+			['POST', ATTEMPT_URL],
+			['POST', SUBMIT_URL],
+		])
+	})
+
+	it('has its questions when a remount is served from the cache', async () => {
+		mountQuiz().unmount()
+		await flushPromises()
+		const { vm } = await started()
+		expect(requests.filter((req) => methodOf(req) === QUIZ_URL)).toHaveLength(1)
+		expect(vm.activeQuestion).toBe(1)
+	})
+})
+
+describe('an in-lesson block', () => {
+	// A block is its own Vue app, so it would otherwise read into a cache the page never revalidates.
+	it('reads through the page SDK and its cache', async () => {
+		const { frappe } = installFrappe(() => message('first'))
+		const Probe = defineComponent({
+			setup() {
+				const { data } = useFrappeGetCall('lms.probe')
+				return () => h('span', data.value?.message)
+			},
+		})
+		const el = document.createElement('div')
+		const app = mountBlock(el, Probe, {})
+		await flushPromises()
+		expect(el.textContent).toBe('first')
+		await frappe.mutate(
+			'lms.probe?',
+			{ message: 'second' },
+			{ revalidate: false }
+		)
+		await flushPromises()
+		expect(el.textContent).toBe('second')
+		app.unmount()
 	})
 })
 
