@@ -262,6 +262,17 @@ def current_name(course_name: str) -> str:
 	return frappe.cache.get_value(_renamed_key(course_name)) or course_name
 
 
+def renamed_away() -> frozenset[str]:
+	"""Names courses were renamed from, while they still lead to the new name."""
+	prefix = _renamed_key("")
+	names = set()
+	for key in frappe.cache.get_keys(prefix):
+		key = frappe.safe_decode(key)
+		if prefix in key:
+			names.add(key.split(prefix, 1)[1])
+	return frozenset(names)
+
+
 def _renamed_key(course_name: str) -> str:
 	return f"lms:course-renamed:{course_name}"
 

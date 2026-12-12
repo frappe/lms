@@ -406,9 +406,15 @@ const course = createResource({
 	auto: true,
 }) as Resource<CourseDetails | null>
 
-// A course built with AI: its plan, its dashboard and its settings, as the AI drafted them.
-const builtWithAI = computed<boolean>(() =>
+// A course built with AI: its plan, its dashboard and its settings, as the AI drafted them. Also
+// while the page checks whether a course that came back empty was renamed, so its AI tabs, and
+// what is typed in them, stay until the page moves.
+const checkingRename = ref(false)
+const isAICourse = computed<boolean>(() =>
 	Boolean(course.data?.built_with_ai && isAdmin.value)
+)
+const builtWithAI = computed<boolean>(
+	() => isAICourse.value || checkingRename.value
 )
 
 const aiTabs = (): DetailTab[] => [
@@ -496,13 +502,15 @@ watch(course, async () => {
 	if (
 		wasBuiltWithAI.value &&
 		UNTITLED_COURSE.test(props.courseName) &&
-		!builtWithAI.value
+		!isAICourse.value
 	) {
+		checkingRename.value = true
 		const now = await call('lms.lms.ai.api.current_course_name', {
 			course: props.courseName,
 		}).catch(() => null)
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
+		checkingRename.value = false
 	}
 	if (
 		!isAdmin.value &&
@@ -552,7 +560,7 @@ const watchForRename = (delay = 5000) => {
 	}, delay)
 }
 watch(
-	builtWithAI,
+	isAICourse,
 	(now) => {
 		if (now) wasBuiltWithAI.value = true
 		// The course came back empty by its name, from any reload: it was renamed, so ask at once.

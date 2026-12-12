@@ -160,10 +160,12 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		self.made.append(name)
 		self.assertEqual(course_plan.apply_plan(name, _plan("Leave the building safely")), name)
 
-	def test_the_freed_name_goes_to_the_next_untitled_course(self):
+	def test_the_old_name_stays_out_of_use_while_it_leads_to_the_new_one(self):
+		# A tab still open on the old name would otherwise save into the next untitled course.
 		old = self._untitled()
 		course_plan.apply_plan(old, _plan("Lock your screen"))
-		self.assertEqual(self._untitled(), old)
+		self.assertNotEqual(self._untitled(), old)
+		frappe.cache.delete_value(f"lms:course-renamed:{old}")
 
 	def test_a_new_course_never_takes_a_left_behind_knowledge_base(self):
 		from frappe.flow.knowledge.knowledge import KB_DOCTYPE

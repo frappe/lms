@@ -260,7 +260,11 @@ class LMSCourse(Document):
 
 	def autoname(self):
 		if not self.name:
-			self.name = generate_slug(self.title, "LMS Course")
+			from lms.lms.ai.course_plan import renamed_away
+
+			# A name a course was renamed from stays out of use while it still leads to the new one:
+			# a tab open on it would otherwise save into a different course.
+			self.name = generate_slug(self.title, "LMS Course", reserved=renamed_away())
 
 	def __repr__(self):
 		return f"<Course#{self.name}>"
