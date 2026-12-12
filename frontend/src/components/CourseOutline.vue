@@ -44,8 +44,9 @@
 
 <script setup lang="ts">
 import { createResource, dialog, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { resourceErrorMessage } from '@/utils/resource'
+import { useFrappe } from '@/data'
+import type { FrappeError } from '@/data'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
@@ -105,6 +106,7 @@ defineExpose({ openChapterForm })
 
 const studentView = computed(() => studentViewMode(route.query.studentView))
 
+// shortcut: stays a frappe-ui resource, one instance with CourseEditor's and the one ChapterForm reloads, until those move to the SDK.
 const outline = createResource({
 	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
 	method: 'GET',
@@ -126,84 +128,57 @@ watch([() => props.courseName, () => props.getProgress, studentView], () => {
 	if (props.courseName) outline.reload()
 })
 
-const deleteLesson = createResource({
-	url: 'lms.lms.lessons.editing.delete_lesson',
-	makeParams(values: { lesson: string; chapter: string }) {
-		return values
-	},
-	onSuccess() {
-		outline.reload()
-		toast.success(__('Lesson deleted successfully'))
-	},
-	onError(err: FrappeResourceError) {
-		toast.error(resourceErrorMessage(err, __('Error')))
-	},
-})
+const { call } = useFrappe()
 
-const updateLessonIndex = createResource({
-	url: 'lms.lms.lessons.editing.update_lesson_index',
-	makeParams(values: {
-		lesson: string
-		sourceChapter: string
-		targetChapter: string
-		idx: number
-	}) {
-		return values
-	},
-	onSuccess() {
-		outline.reload()
-		toast.success(__('Lesson moved successfully'))
-	},
-})
+const toastError = (err: FrappeError) =>
+	toast.error(resourceErrorMessage(err, __('Error')))
 
-const updateChapterIndex = createResource({
-	url: 'lms.lms.lessons.editing.update_chapter_index',
-	makeParams(values: { chapter: string; course: string; idx: number }) {
-		return values
-	},
-	onSuccess() {
-		outline.reload()
-		toast.success(__('Chapter moved successfully'))
-	},
-})
-
-const deleteChapter = createResource({
-	url: 'lms.lms.lessons.editing.delete_chapter',
-	makeParams(values: { chapter: string }) {
-		return values
-	},
-	onSuccess() {
-		outline.reload()
-		toast.success(__('Chapter deleted successfully'))
-	},
-	onError(err: FrappeResourceError) {
-		toast.error(resourceErrorMessage(err, __('Error')))
-	},
-})
-
-const renameChapterResource = createResource({
-	url: 'lms.lms.lessons.editing.upsert_chapter',
-	makeParams(values: { chapter: OutlineChapter; title: string }) {
-		return {
-			name: values.chapter.name,
-			title: values.title,
-			course: props.courseName,
-			is_scorm_package: values.chapter.is_scorm_package ?? 0,
-			scorm_package: values.chapter.scorm_package ?? null,
+function changeOutline(
+	method: string,
+	params: Record<string, unknown>,
+	done: string,
+	handlers: {
+		onSuccess?: () => void
+		onError?: (err: FrappeError) => void
+	} = {}
+) {
+	return submitResource(
+		() => call.post(`lms.lms.lessons.editing.${method}`, params),
+		{
+			onSuccess() {
+				outline.reload()
+				toast.success(done)
+				handlers.onSuccess?.()
+			},
+			onError: handlers.onError,
 		}
-	},
-	onSuccess() {
-		outline.reload()
-		toast.success(__('Chapter renamed successfully'))
-	},
-	onError(err: FrappeResourceError) {
-		outline.reload()
-		toast.error(resourceErrorMessage(err, 'Error'))
-	},
-})
+	)
+}
 
-function renameChapter(payload: { chapter: OutlineChapter; title: string }) {
-	renameChapterResource.submit(payload)
+function renameChapter({
+	chapter,
+	title,
+}: {
+	chapter: OutlineChapter
+	title: string
+}) {
+	changeOutline(
+		'upsert_chapter',
+		{
+			name: chapter.name,
+			title,
+			course: props.courseName,
+			is_scorm_package: chapter.is_scorm_package ?? 0,
+			scorm_package: chapter.scorm_package ?? null,
+		},
+		__('Chapter renamed successfully'),
+		{
+			onError(err) {
+				outline.reload()
+				toastError(err)
+			},
+		}
+	)
 }
 
 function trashLesson(lessonName: string, chapterName: string) {
@@ -218,12 +193,16 @@ function trashLesson(lessonName: string, chapterName: string) {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					// Per-call onSuccess closes over this lessonName, so the editor is
-					// told exactly which lesson went: no shared slot to drift on
-					// concurrent deletes. Runs alongside the resource-level reload.
-					deleteLesson.submit(
+					// onSuccess closes over this lessonName, so the editor is told exactly
+					// which lesson went, even on concurrent deletes.
+					changeOutline(
+						'delete_lesson',
 						{ lesson: lessonName, chapter: chapterName },
-						{ onSuccess: () => emit('lesson-deleted', { lesson: lessonName }) }
+						__('Lesson deleted successfully'),
+						{
+							onSuccess: () => emit('lesson-deleted', { lesson: lessonName }),
+							onError: toastError,
+						}
 					)
 					close()
 				},
@@ -244,11 +223,14 @@ function trashChapter(chapterName: string) {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					deleteChapter.submit(
+					changeOutline(
+						'delete_chapter',
 						{ chapter: chapterName },
+						__('Chapter deleted successfully'),
 						{
 							onSuccess: () =>
 								emit('chapter-deleted', { chapter: chapterName }),
+							onError: toastError,
 						}
 					)
 					close()
@@ -278,19 +260,27 @@ function openChapterForm(chapter: OutlineChapter | null = null) {
 }
 
 function updateOutline(e: DraggableEvent) {
-	updateLessonIndex.submit({
-		lesson: e.item.__draggable_context.element.name,
-		sourceChapter: e.from.dataset.chapter,
-		targetChapter: e.to.dataset.chapter,
-		idx: e.newIndex,
-	})
+	changeOutline(
+		'update_lesson_index',
+		{
+			lesson: e.item.__draggable_context.element.name,
+			sourceChapter: e.from.dataset.chapter,
+			targetChapter: e.to.dataset.chapter,
+			idx: e.newIndex,
+		},
+		__('Lesson moved successfully')
+	)
 }
 
 function updateChapterOrder(e: DraggableEvent) {
-	updateChapterIndex.submit({
-		chapter: e.item.__draggable_context.element.name,
-		course: props.courseName,
-		idx: e.newIndex,
-	})
+	changeOutline(
+		'update_chapter_index',
+		{
+			chapter: e.item.__draggable_context.element.name,
+			course: props.courseName,
+			idx: e.newIndex,
+		},
+		__('Chapter moved successfully')
+	)
 }
 </script>

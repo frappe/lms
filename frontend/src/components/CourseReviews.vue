@@ -1,6 +1,6 @@
 <template>
 	<section
-		v-if="reviews.data?.length || membership || isReviewsPending"
+		v-if="reviews?.length || membership || isReviewsPending"
 		class="space-y-6"
 	>
 		<div class="flex items-center justify-between gap-3">
@@ -106,7 +106,7 @@
 
 		<!-- Only learners of the course see the section empty, and Write a Review sits above. -->
 		<EmptyStateLayout
-			v-else-if="!isReviewsPending && !reviews.data?.length"
+			v-else-if="!isReviewsPending && !reviews?.length"
 			compact
 			name="Reviews"
 			icon="lucide-star"
@@ -128,21 +128,17 @@
 </template>
 
 <script setup lang="ts">
-import { createResource, Button, Rating } from 'frappe-ui'
+import { Button, Rating } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref } from 'vue'
 import CourseReviewSummary from '@/components/CourseReviewSummary.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { starBucket } from '@/utils/reviews'
 import ReviewModal from '@/components/Modals/ReviewModal.vue'
 import type dayjsType from 'dayjs'
-import type {
-	CourseReviewInfo,
-	Membership,
-	OwnCourseReview,
-	Resource,
-} from '@/types'
+import type { CourseReviewInfo, Membership, OwnCourseReview } from '@/types'
 
 const dayjs = inject<typeof dayjsType>('$dayjs')!
 
@@ -154,35 +150,31 @@ const props = defineProps<{
 	membership?: Membership | null
 }>()
 
-const ownReviewResource = createResource({
-	url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
-	method: 'GET',
-	cache: ['own_course_review', props.courseName, props.membership?.member],
-	params: { course: props.courseName },
-	auto: Boolean(props.membership?.member),
-}) as Resource<OwnCourseReview | null>
-
+// Not persisted: the review is the member's own, and the key does not name them.
+const ownReviewCall = useFrappeGetCall<{ message: OwnCourseReview | null }>(
+	() =>
+		props.membership?.member
+			? 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review'
+			: null,
+	() => ({ course: props.courseName })
+)
 const ownReview = computed<OwnCourseReview | null>(
-	() => ownReviewResource.data || null
+	() => ownReviewCall.data.value?.message || null
 )
 
-const reviews = createResource({
-	url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_reviews',
-	method: 'GET',
-	cache: ['course_reviews', props.courseName],
-	makeParams() {
-		return { course: props.courseName }
-	},
-	auto: Boolean(props.courseName),
-}) as Resource<CourseReviewInfo[] | null>
+const reviewsCall = useFrappeGetCall<{ message: CourseReviewInfo[] }>(
+	() =>
+		props.courseName
+			? 'lms.lms.doctype.lms_course_review.lms_course_review.get_reviews'
+			: null,
+	() => ({ course: props.courseName }),
+	undefined,
+	{ persist: true }
+)
+const reviews = computed(() => reviewsCall.data.value?.message)
 
-const isReviewsPending = computed(() => reviews.loading && !reviews.data)
-
-watch(
-	() => props.courseName,
-	() => {
-		if (props.courseName) reviews.reload()
-	}
+const isReviewsPending = computed(
+	() => reviewsCall.isValidating.value && !reviews.value
 )
 
 const showReviewModal = ref(false)
@@ -194,7 +186,7 @@ const matchingReviews = computed(() => {
 	// Drop reviews whose author record is missing: owner_details can come
 	// back null for guest-authored or deleted-user reviews, and the row
 	// markup dereferences it for the avatar / profile link.
-	const all = (reviews.data || []).filter((r) => r.owner_details)
+	const all = (reviews.value || []).filter((r) => r.owner_details)
 	const own = all.filter((r) => r.name === ownReview.value?.name)
 	return [...own, ...all.filter((r) => !own.includes(r))].filter(
 		(r) => !starFilter.value || starBucket(r.rating) === starFilter.value
@@ -207,7 +199,7 @@ const visibleReviews = computed(() =>
 		: matchingReviews.value.slice(0, PREVIEW_LIMIT)
 )
 
-const ratings = computed(() => (reviews.data || []).map((r) => r.rating))
+const ratings = computed(() => (reviews.value || []).map((r) => r.rating))
 
 const canShowMore = computed(
 	() => !showAll.value && matchingReviews.value.length > PREVIEW_LIMIT
@@ -238,7 +230,7 @@ function formatReviewDate(date: string) {
 }
 
 function onSaved() {
-	reviews.reload()
-	ownReviewResource.reload()
+	reviewsCall.mutate()
+	ownReviewCall.mutate()
 }
 </script>
