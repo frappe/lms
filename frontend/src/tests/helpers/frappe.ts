@@ -2,6 +2,7 @@ import { afterEach } from 'vitest'
 import { createApp } from 'vue'
 import type { App } from 'vue'
 import { createFrappe, FrappeVue } from '@/data/sdk'
+import { swrConfig } from '@/data/config'
 import type { FrappeConfig, FrappeVueOptions } from '@/data/sdk'
 import { mockServer } from '../sdk/helpers'
 import type { MockRequest, MockResponse } from '../sdk/helpers'
@@ -29,11 +30,7 @@ export function installFrappe(
 	const frappe = createFrappe({
 		enableSocket: false,
 		...options,
-		swrConfig: {
-			revalidateOnFocus: false,
-			shouldRetryOnError: false,
-			...options.swrConfig,
-		},
+		swrConfig: { ...swrConfig, ...options.swrConfig },
 	})
 	const requests = mockServer(frappe, respond)
 	const app = createApp({ render: () => null })
