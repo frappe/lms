@@ -215,9 +215,14 @@ def name_after_title(course_name: str) -> str:
 
 
 def name_once_read(course_name: str) -> None:
-	"""Material read in after the plan landed: the course takes its title's name now."""
-	if frappe.cache.get_value(_rename_due_key(course_name)):
+	"""Material read in after the plan landed: the course takes its title's name now. The rename is
+	no longer due either way, such as for a course published meanwhile, which keeps its name."""
+	if not frappe.cache.get_value(_rename_due_key(course_name)):
+		return
+	try:
 		name_after_title(course_name)
+	finally:
+		frappe.cache.delete_value(_rename_due_key(course_name))
 
 
 def _move_meta_tags(old: str, new: str) -> None:
@@ -331,7 +336,8 @@ def clear_outline(course: str) -> None:
 
 
 def drafted_quizzes(course: str) -> list[str]:
-	"""Quizzes placed in this course's lessons that were drafted for it and that nobody has taken."""
+	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken and
+	that nothing else uses: a batch's assessments or another course's lesson keep theirs."""
 	from lms.lms.utils import get_editorjs_blocks
 
 	names = []
@@ -340,7 +346,22 @@ def drafted_quizzes(course: str) -> list[str]:
 			quiz = (block.get("data") or {}).get("quiz") if block.get("type") == "quiz" else None
 			if quiz and frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course") == course:
 				names.append(quiz)
-	return [q for q in names if not frappe.db.exists("LMS Quiz Submission", {"quiz": q})]
+	return [
+		q
+		for q in names
+		if not frappe.db.exists("LMS Quiz Submission", {"quiz": q}) and not _used_elsewhere(q, course)
+	]
+
+
+def _used_elsewhere(quiz: str, course: str) -> bool:
+	if frappe.db.exists("LMS Assessment", {"assessment_type": "LMS Quiz", "assessment_name": quiz}):
+		return True
+	lessons = frappe.get_all(
+		"LMS Lesson Assessment",
+		filters={"assessment_type": "LMS Quiz", "assessment_name": quiz, "parenttype": "Course Lesson"},
+		pluck="parent",
+	)
+	return any(frappe.db.get_value("Course Lesson", lesson, "course") != course for lesson in lessons)
 
 
 def delete_quiz(quiz: str) -> None:

@@ -134,6 +134,14 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 			material.read_shared_pages("untitled-course-9", "Policy", 3)
 		knowledge_base.assert_not_called()
 
+	def test_a_course_published_while_read_asks_no_longer(self):
+		old = self._untitled()
+		with patch("lms.lms.ai.material.is_reading", return_value=True):
+			course_plan.apply_plan(old, _plan("Handle customer data safely"))
+		frappe.db.set_value("LMS Course", old, "published_on", frappe.utils.today())
+		course_plan.name_once_read(old)
+		self.assertEqual(api.current_course_name(old), {"name": old, "busy": False})
+
 	def test_a_title_with_no_latin_letters_keeps_the_name(self):
 		old = self._untitled()
 		frappe.db.set_value("LMS Course", old, "title", "सुरक्षा प्रशिक्षण")

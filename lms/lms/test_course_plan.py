@@ -58,6 +58,9 @@ def _plan(title: str = "Fire exits") -> dict:
 	}
 
 
+real_exists = frappe.db.exists
+
+
 class TestCoursePlan(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
@@ -226,6 +229,18 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertTrue(quiz)
 		frappe.delete_doc("LMS Course", self.course)
 		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
+
+	def test_a_drafted_check_a_batch_uses_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(
+			frappe.db,
+			"exists",
+			side_effect=lambda doctype, *a, **k: doctype == "LMS Assessment"
+			or (doctype not in ("LMS Quiz Submission",) and real_exists(doctype, *a, **k)),
+		):
+			self.assertEqual(course_plan.drafted_quizzes(self.course), [])
+		self.assertTrue(quiz)
 
 	def test_a_drafted_check_somebody_took_outlives_the_course(self):
 		self.course = course_plan.apply_plan(self.course, _plan())

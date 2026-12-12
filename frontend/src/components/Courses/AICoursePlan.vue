@@ -542,7 +542,11 @@ const load = async () => {
 // While the plan is drafted, look again every three seconds; the page fills in when it lands.
 let poll: ReturnType<typeof setTimeout> | null = null
 watch(drafting, (now) => {
-	if (now) watchDrafting()
+	if (now) return watchDrafting()
+	// A plan that named the course moved it: the page asks for the new name instead of reloading
+	// the old one, which is gone and would leave the page without its plan.
+	if (ai.value?.name && ai.value.name !== props.course.data?.name)
+		window.dispatchEvent(new Event(COURSE_BUSY))
 	else props.course.reload()
 })
 let unmounted = false
@@ -670,6 +674,17 @@ const onBeforeMove = (event: Event) => {
 		wait(saveAbout())
 	}
 	if (focused.value) wait(saveHeading(focused.value))
+	// A lesson open in Change keeps the page until it is saved or closed.
+	if (editing.value)
+		wait(
+			new Promise<void>((resolve) => {
+				const stop = watch(editing, (open) => {
+					if (open) return
+					stop()
+					resolve()
+				})
+			})
+		)
 	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
 		wait(
 			call('lms.lms.ai.api.save_ai_course', {
