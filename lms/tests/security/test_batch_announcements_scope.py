@@ -103,7 +103,6 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 			frappe.set_user("Administrator")
 		self.assertNotIn("user", rows[0])
 
-<<<<<<< HEAD
 	def test_an_instructor_without_desk_access_sends_an_announcement(self):
 		"""Not mocked: frappe's make refuses every caller who is not a System User."""
 		self.assertEqual(frappe.db.get_value("User", self.instructor, "user_type"), "Website User")
@@ -124,7 +123,7 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 			"bcc",
 		)
 		self.assertEqual(bcc, self.student)
-=======
+
 	def test_a_sent_announcement_is_listed(self):
 		def make(**kwargs):
 			"""Saves the Communication the real one would, without sending mail."""
@@ -133,7 +132,7 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 
 		frappe.set_user(self.instructor)
 		try:
-			with patch("frappe.core.doctype.communication.email.make", side_effect=make):
+			with patch("frappe.core.doctype.communication.email._make", side_effect=make):
 				send_batch_announcement(self.batch, "Sent through the form", "Body", self.instructor)
 		finally:
 			frappe.set_user("Administrator")
@@ -164,12 +163,5 @@ class TestBatchAnnouncementsScope(BaseTestUtils):
 		self.assertIn("Past announcement", subjects)
 		self.assertNotIn("Past private mail", subjects)
 		self.assertNotIn("Past mail from outside", subjects)
-<<<<<<< HEAD
->>>>>>> 06b86b4 (fix(batches): list only mail sent as an announcement)
-=======
 		self.assertNotIn("Past mail to a colleague", subjects)
-<<<<<<< HEAD
->>>>>>> 5e22eee (fix(batches): mark only past mail that reached every student)
-=======
 		self.assertNotIn("Past mail to one student", subjects)
->>>>>>> ce210eb (fix(batches): count students who left since a past mail was sent)

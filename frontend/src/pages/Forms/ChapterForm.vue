@@ -100,11 +100,8 @@ import { computed, inject, onMounted, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-<<<<<<< HEAD
 import { useOnboarding } from '@framework/ui/components/Onboarding/index'
-=======
 import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
->>>>>>> 7e1f210 (fix(courses): let course creators upload course and SCORM archives)
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { takeFormSource } from '@/composables/formTracking'
 import { seesOnboarding } from '@/utils/onboarding'

@@ -284,11 +284,7 @@ describe('SCORMChapter.vue plays what the server says it may play', () => {
 		call.mockClear()
 		wrapper = await mountChapter()
 		await answerPlayback(playbackAnswer())
-<<<<<<< HEAD
-		;(window as any).API.LMSSetValue('cmi.core.lesson_status', 'passed')
-=======
 		postFromPackage({ key: 'cmi.core.lesson_status', value: 'passed' })
->>>>>>> daed572 (fix(scorm): play packages in a sandbox with no origin of their own)
 		await flushPromises()
 
 		expect(call).toHaveBeenCalledWith(

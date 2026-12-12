@@ -2063,11 +2063,7 @@ def send_batch_announcement(batch: str, subject: str, content: str, reply_to: st
 def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: str):
 	from frappe.core.doctype.communication.email import _make
 
-<<<<<<< HEAD
-	_make(
-=======
-	communication = make(
->>>>>>> 06b86b4 (fix(batches): list only mail sent as an announcement)
+	communication = _make(
 		doctype="LMS Batch",
 		name=batch,
 		recipients=reply_to,
