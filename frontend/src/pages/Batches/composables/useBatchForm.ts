@@ -7,7 +7,6 @@ import { getMetaInfo, updateMetaInfo } from '@/utils'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
 import { useFrappeGetDoc, useFrappeUpdateDoc } from '@/data'
 import type { FrappeError } from '@/data'
-import type { FrappeResourceError } from 'frappe-ui'
 import { changedFields } from '@/utils/formSave'
 import { editorsOf } from '@/utils/people'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
@@ -210,8 +209,7 @@ export function useBatchForm(
 				batch.reload()
 			},
 			onError(error: FrappeError) {
-				// shortcut: reportAutosaveError is still typed for frappe-ui errors; drop the cast once it takes FrappeError.
-				reportAutosaveError(error as unknown as FrappeResourceError)
+				reportAutosaveError(error)
 			},
 		})
 		return isSaved

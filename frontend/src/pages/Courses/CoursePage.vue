@@ -295,7 +295,7 @@ import {
 	saveShortcut,
 	useKeyboardShortcuts,
 } from '@/composables/useKeyboardShortcuts'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseDetails, CourseRecord, SessionUser } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 
@@ -386,13 +386,13 @@ const courseCall = useFrappeGetCall<{ message: CourseDetails }>(
 		student_view: studentViewMode(route.query.studentView),
 	})
 )
-// shortcut: Resource-shaped bridge for children still typed Resource<CourseDetails>, remove once they read the call.
-const course = reactive({
+// What the course's tabs and forms read; one owner, the call above.
+const course: CourseRecord = reactive({
 	data: computed(() => courseCall.data.value?.message ?? null),
 	error: courseCall.error,
 	loading: courseCall.isValidating,
 	reload: () => courseCall.mutate(),
-}) as unknown as Resource<CourseDetails | null>
+})
 
 // A course built with AI: its plan, its dashboard and its settings, as the AI drafted them. Also
 // while the page checks whether a course that came back empty was renamed, so its AI tabs, and

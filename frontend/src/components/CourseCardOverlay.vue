@@ -141,7 +141,7 @@ import CourseIncludes from '@/components/Courses/CourseIncludes.vue'
 import { redirectToLogin } from '@/utils/login'
 import { openExternal } from '@/utils/openExternal'
 import { studentViewQuery } from '@/composables/useStudentView'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
 import { certificateOffer } from '@/utils/courseForm'
 
@@ -151,7 +151,7 @@ const readOnlyMode = (window as Window & { read_only_mode?: boolean })
 	.read_only_mode
 
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	/** Student view: shows the card as a learner in that state would. */
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()

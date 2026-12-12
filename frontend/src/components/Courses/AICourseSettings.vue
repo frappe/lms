@@ -80,12 +80,12 @@ import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord } from '@/types'
 
 const { call } = useFrappe()
 
 /** Settings of a course built with AI: develop's course settings, then the AI's own. */
-const props = defineProps<{ course: Resource<CourseDetails | null> }>()
+const props = defineProps<{ course: CourseRecord }>()
 
 const ai = ref<Record<string, any> | null>(null)
 

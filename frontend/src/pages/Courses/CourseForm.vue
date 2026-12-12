@@ -115,11 +115,11 @@ import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import CoursePublishSettings from '@/pages/Courses/CoursePublishSettings.vue'
 import { COURSE_ACTIONS } from '@/composables/useCourseActions'
 import { useCourseFlowChanges } from '@/composables/useFlowChanges'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 /** The Settings tab: settings that have no place on the course page itself. */
-const props = defineProps<{ course: Resource<CourseDetails | null> }>()
+const props = defineProps<{ course: CourseRecord }>()
 
 const form = injectCourseForm()!
 useCourseFlowChanges(props.course)

@@ -9,7 +9,7 @@ import { missingCourseFields } from '@/utils/courseForm'
 import { useDraftRecord } from '@/composables/useDraftRecord'
 import { shuffleThumbnail } from '@/utils/courseIcons'
 import { sanitizeStringFields } from '@/utils/sanitizeOnWrite'
-import type { CourseFormMeta, Resource } from '@/types'
+import type { CourseFormMeta } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 export interface DraftChapter {
@@ -134,10 +134,7 @@ export function useCourseDraft(
 		failureMessage: __('Could not create the course'),
 		onCreated,
 	})
-	const resource = reactive({
-		doc,
-		setValue: { loading: draft.saving },
-	}) as unknown as Resource<LMSCourse | null>
+	const resource = reactive({ doc: doc as LMSCourse })
 
 	const form: CourseDraft = {
 		...draft,

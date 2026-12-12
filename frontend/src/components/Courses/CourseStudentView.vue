@@ -27,7 +27,7 @@ import { openFirstLesson } from '@/utils/firstLesson'
 import StudentViewBar from '@/components/StudentViewBar.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
 import { resourceErrorMessage } from '@/utils/resource'
-import type { Breadcrumb, CourseDetails, Resource } from '@/types'
+import type { Breadcrumb, CourseRecord } from '@/types'
 
 const { call } = useFrappe()
 
@@ -35,7 +35,7 @@ type PreviewMode = 'not-enrolled' | 'enrolled'
 
 /** The course page as a learner sees it, before and after enrolling. */
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	breadcrumbs: Breadcrumb[]
 }>()
 const emit = defineEmits<{ exit: [] }>()

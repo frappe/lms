@@ -30,11 +30,11 @@ import { computed, inject } from 'vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import type { CourseActions } from '@/composables/useCourseActions'
 import { useScreenSize } from '@/utils/composables'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 
 /** Course menu, Publish and Student view, on the Overview and Settings tabs. */
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	actions: CourseActions
 	canPublish: boolean
 }>()

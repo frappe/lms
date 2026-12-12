@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { toast } from 'frappe-ui'
 
 const roles = ref<string[] | null>(null)
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
@@ -277,47 +278,32 @@ describe('the resource fetcher', () => {
 		expect(resourceErrorMessage(error, 'Try again')).toBe(message)
 	})
 
-	// Mirrors frappe-ui resources.js: onSuccess runs inside the try whose catch
-	// calls onError and rethrows.
-	const fakeResource = <T>(run: () => Promise<T>) => ({
-		submit: async (_params: unknown, options: Record<string, any>) => {
-			try {
-				const data = await run()
-				options.onSuccess?.(data)
-				return data
-			} catch (error) {
-				options.onError?.(error)
-				throw error
-			}
-		},
-	})
+	// What an SDK call rejects with when the server refuses the request.
+	const refused = { httpStatus: 417, messages: ['Chapter is locked'] }
 
 	it('blocks on validate without sending anything', async () => {
-		const run = vi.fn()
+		const send = vi.fn()
 		const onError = vi.fn()
-		await submitResource(
-			fakeResource(run),
-			{},
-			{
-				validate: () => 'Title is required',
-				onError,
-			}
-		)
-		expect(run).not.toHaveBeenCalled()
+		await submitResource(send, {
+			validate: () => 'Title is required',
+			onError,
+		})
+		expect(send).not.toHaveBeenCalled()
 		expect(onError).toHaveBeenCalledWith('Title is required')
 	})
 
 	it('swallows a failed request once onError has reported it', async () => {
 		const onError = vi.fn()
-		const failure = { messages: ['Chapter is locked'] }
 		await expect(
-			submitResource(
-				fakeResource(() => Promise.reject(failure)),
-				{},
-				{ onError }
-			)
+			submitResource(() => Promise.reject(refused), { onError })
 		).resolves.toBeUndefined()
-		expect(onError).toHaveBeenCalledOnce()
+		expect(onError).toHaveBeenCalledWith(refused)
+	})
+
+	it('shows a failed request when nobody handles it', async () => {
+		const error = vi.spyOn(toast, 'error').mockImplementation(() => '')
+		await submitResource(() => Promise.reject(refused))
+		expect(error).toHaveBeenCalledWith('Chapter is locked')
 	})
 
 	it('rethrows a bug in onSuccess without calling the save a failure', async () => {
@@ -325,24 +311,18 @@ describe('the resource fetcher', () => {
 		const bug = new TypeError('x is undefined')
 		const onError = vi.fn()
 		await expect(
-			submitResource(
-				fakeResource(() => Promise.resolve('saved')),
-				{},
-				{
-					async onSuccess() {
-						throw bug
-					},
-					onError,
-				}
-			)
+			submitResource(() => Promise.resolve('saved'), {
+				async onSuccess() {
+					throw bug
+				},
+				onError,
+			})
 		).rejects.toBe(bug)
 		expect(onError).not.toHaveBeenCalled()
 	})
 
-	it('rethrows a failure that never reached onError', async () => {
-		const boom = new Error('before reporting')
-		await expect(
-			submitResource({ submit: () => Promise.reject(boom) })
-		).rejects.toBe(boom)
+	it('rethrows a failure that is not a request', async () => {
+		const boom = new Error('before sending')
+		await expect(submitResource(() => Promise.reject(boom))).rejects.toBe(boom)
 	})
 })

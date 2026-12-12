@@ -4,27 +4,6 @@ import type { LMSCourse } from './lms/LMSCourse'
 import type { LMSBatch } from './lms/LMSBatch'
 import type { EvaluatorSchedule } from './lms/EvaluatorSchedule'
 
-export interface Resource<T = unknown> {
-	data: T
-	loading: boolean
-	error: unknown
-	doc?: T
-	hasNextPage?: boolean
-	reload(): Promise<T>
-	fetch(): Promise<T>
-	next?(): void
-	// Promise, not void: frappe-ui's submit resolves or REJECTS, and typing it
-	// away is what let bare `resource.submit(...)` statements spread unnoticed —
-	// see utils/resource.ts.
-	submit(params?: unknown, opts?: unknown): Promise<T>
-	update(opts: unknown): void
-	setData(data: T): void
-	setValue: {
-		submit(values: unknown, opts?: unknown): Promise<T>
-		loading: boolean
-	}
-}
-
 export interface UserInfo {
 	name: string
 	full_name?: string
@@ -171,8 +150,16 @@ export interface CourseFormMeta {
 	keywords: string
 }
 
+/** The course a page loaded, as its tabs and forms read it. */
+export interface CourseRecord {
+	data: CourseDetails | null
+	error?: unknown
+	reload(): unknown
+}
+
 export interface CourseFormContext {
-	resource: Resource<LMSCourse | null>
+	/** The course being edited; fields read and write `doc`. */
+	resource: { doc: LMSCourse | null }
 	instructors: Ref<string[]>
 	/** The evaluator's username, for display; the Graders in People decide it. */
 	evaluator: Ref<string>

@@ -115,7 +115,7 @@ import { useCourseDraft } from '@/composables/useCourseDraft'
 import { useSettings } from '@/stores/settings'
 import { canCreateCourse } from '@/utils'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseDetails, CourseRecord, SessionUser } from '@/types'
 
 const user = inject<SessionUser>('$user')!
 const route = useRoute()
@@ -193,7 +193,7 @@ watch(title, (value) => {
 		form.resource.doc.title = value
 })
 
-const course = reactive({
+const course: CourseRecord = reactive({
 	data: computed(
 		() =>
 			({
@@ -203,5 +203,7 @@ const course = reactive({
 				instructors: [],
 			} as unknown as CourseDetails)
 	),
-}) as unknown as Resource<CourseDetails | null>
+	// A course not created yet has nothing to reload.
+	reload: () => undefined,
+})
 </script>

@@ -6,7 +6,7 @@ import { useTelemetry } from '@framework/ui/telemetry/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { useFrappePostCall } from '@/data'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 
 type PublishResponse = {
 	message: { __onload?: { quizzes_without_questions?: string[] } }
@@ -23,9 +23,7 @@ export const COURSE_ACTIONS: InjectionKey<CourseActions> =
 	Symbol('courseActions')
 
 /** Publish, export and delete: shared by the header menu and the Options tab. */
-export function useCourseActions(
-	course: Resource<CourseDetails | null>
-): CourseActions {
+export function useCourseActions(course: CourseRecord): CourseActions {
 	const router = useRouter()
 	const { capture } = useTelemetry()
 	const user = inject<SessionUser>('$user')!

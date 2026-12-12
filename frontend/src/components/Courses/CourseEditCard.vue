@@ -93,11 +93,11 @@ import CourseVideoField from '@/components/Courses/CourseVideoField.vue'
 import PriceField from '@/components/InlineEdit/PriceField.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord } from '@/types'
 import { certificateOffer } from '@/utils/courseForm'
 
 /** The enrol card as instructors edit it: learners see the same card. */
-defineProps<{ course: Resource<CourseDetails | null> }>()
+defineProps<{ course: CourseRecord }>()
 
 const { resource, isMissing, needsPaymentsApp, setField, setPaidCourse } =
 	useCourseOffer()

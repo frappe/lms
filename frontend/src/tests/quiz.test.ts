@@ -64,7 +64,6 @@ vi.mock('frappe-ui', async (importOriginal) => {
 	const passthrough = { template: '<div><slot /></div>' }
 	return {
 		...(await importOriginal<typeof import('frappe-ui')>()),
-		call: vi.fn(),
 		toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn() },
 		Button: passthrough,
 		Badge: passthrough,

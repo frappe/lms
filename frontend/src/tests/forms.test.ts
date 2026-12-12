@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, reactive, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { withSetup } from './helpers/withSetup'
 import { installFrappe, methodOf } from './helpers/frappe'
 import type { MockRequest } from './helpers/frappe'
 
-const { submitResource, toast, server } = vi.hoisted(() => ({
+const { submitResource, toast } = vi.hoisted(() => ({
 	submitResource: vi.fn(),
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
-	server: { loaded: true },
 }))
 
 const COURSE = {
@@ -61,18 +60,7 @@ const BATCH = {
 	people: [{ member: 'ada', role: 'Editor' }],
 }
 
-vi.mock('frappe-ui', () => ({
-	createDocumentResource: () => {
-		const record = () => structuredClone(COURSE)
-		return reactive({
-			doc: record(),
-			originalDoc: server.loaded ? record() : null,
-			reload: vi.fn(),
-			setValue: { loading: false },
-		})
-	},
-	toast,
-}))
+vi.mock('frappe-ui', () => ({ toast }))
 vi.mock('@/utils', () => ({
 	getMetaInfo: () => Promise.resolve(),
 	updateMetaInfo: vi.fn(),
@@ -96,7 +84,6 @@ const sent = () => submitResource.mock.calls[0][1]
 
 beforeEach(() => {
 	submitResource.mockReset()
-	server.loaded = true
 })
 
 describe('what a form sends', () => {

@@ -354,11 +354,11 @@ import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord } from '@/types'
 
 const { call } = useFrappe()
 
-const props = defineProps<{ course: Resource<CourseDetails | null> }>()
+const props = defineProps<{ course: CourseRecord }>()
 
 const ai = ref<Record<string, any> | null>(null)
 const goal = ref('')

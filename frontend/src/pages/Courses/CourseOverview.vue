@@ -106,12 +106,7 @@ import { injectCourseForm } from '@/composables/useRecordForm'
 import { chaptersToCreate } from '@/composables/useCourseDraft'
 import { computed, inject, reactive } from 'vue'
 import { useFrappeGetCall } from '@/data'
-import type {
-	CourseDetails,
-	OutlineChapter,
-	Resource,
-	SessionUser,
-} from '@/types'
+import type { CourseRecord, OutlineChapter, SessionUser } from '@/types'
 import CourseCardOverlay from '@/components/CourseCardOverlay.vue'
 import CourseOutline from '@/components/CourseOutline.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
@@ -128,7 +123,7 @@ import { useCourseFlowChanges } from '@/composables/useFlowChanges'
 
 /** The course page. Instructors edit it in place; learners and previews read it. */
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
 

@@ -1,5 +1,3 @@
-// shortcut: frappe-ui hooks for pages not yet moved to the SDK; removed once none import them.
-export { useCall, useDoc, useList, useNewDoc, useFileUpload } from 'frappe-ui'
 export * from './sdk'
 export { swrConfig } from './config'
 export { can, useCan, resetPermissions } from './can'

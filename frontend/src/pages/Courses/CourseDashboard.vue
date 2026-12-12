@@ -91,19 +91,17 @@ import { FILTER_GROUPS, groupOf } from '@/utils/dashboard/filters'
 import { firstLoadError } from '@/utils/loadError'
 import type {
 	CourseDashboardStats,
-	CourseDetails,
-	DashboardKpi as Kpi,
+	CourseRecord,
 	CourseStudentRow,
 	CourseWeeklyTrends,
 	LessonCompletionRow,
-	Resource,
 	StudentFilter,
 } from '@/types'
 
 type WeeklySeries = Exclude<keyof CourseWeeklyTrends, 'weeks'>
 
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 }>()
 
 const courseName = props.course.data?.name ?? ''

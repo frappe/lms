@@ -13,12 +13,7 @@ import { editorsOf } from '@/utils/people'
 import { useFrappeGetDoc, useFrappePostCall } from '@/data'
 import type { FrappeDoc } from '@/data'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
-import type {
-	CourseDetails,
-	CourseFormContext,
-	CourseFormMeta,
-	Resource,
-} from '@/types'
+import type { CourseFormContext, CourseFormMeta, CourseRecord } from '@/types'
 
 const CHECKBOXES: (keyof LMSCourse)[] = [
 	'published',
@@ -63,7 +58,7 @@ function takeSetAside(name: string): SetAside | null {
  */
 export function useCourseForm(
 	courseName: string,
-	course: Resource<CourseDetails | null>,
+	course: CourseRecord,
 	enabled: () => boolean
 ): CourseForm {
 	// Loaded once enabled and kept after: the form edits a copy, not the shared cache entry.
@@ -261,8 +256,7 @@ export function useCourseForm(
 					course.reload()
 				},
 				onError(error) {
-					// shortcut: typed for frappe-ui errors but reads only `messages`; widen it once forms move over.
-					reportAutosaveError(error as never)
+					reportAutosaveError(error)
 				},
 			}
 		)
@@ -277,7 +271,7 @@ export function useCourseForm(
 	}
 
 	const form: CourseForm = {
-		resource: resource as unknown as Resource<LMSCourse | null>,
+		resource,
 		instructors,
 		evaluator,
 		relatedCourses,
