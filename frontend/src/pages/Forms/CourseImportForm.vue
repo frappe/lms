@@ -97,14 +97,15 @@
 // `size="lg"` is stated because it is frappe-ui's Dialog default
 // (Dialog.vue:260), which is what this rendered at before it had a URL, while
 // FormShell defaults to 3xl. Without it the desktop dialog changes width.
-import { createResource, FileUploadHandler, toast } from 'frappe-ui'
+import { FileUploadHandler, toast } from 'frappe-ui'
 import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { usersStore } from '@/stores/user'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { useFrappePostCall } from '@/data'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const zip = ref<any | null>(null)
@@ -197,41 +198,39 @@ const uploadFile = (e: Event) => {
 		})
 }
 
-const courseImport = createResource({
-	url: 'lms.lms.course_transfer.importer.import_course_from_zip',
-})
+const courseImport = reactive(
+	useFrappePostCall<{ message: ImportResult }>(
+		'lms.lms.course_transfer.importer.import_course_from_zip'
+	)
+)
 
 const importZip = () => {
 	if (!canImport.value || courseImport.loading) return
 	if (!zip.value) return
-	submitResource(
-		courseImport,
-		{ zip_file_path: zip.value.file_url },
-		{
-			onSuccess(data: ImportResult) {
-				toast.success(__('Course imported successfully'))
-				warnSkippedPeople(data.skipped_people)
-				deleteFile()
-				// replace, not push: the form's history entry is consumed so Back
-				// reaches the list rather than a stale, empty import form.
-				saveAndReplace({
-					name: 'CourseDetail',
-					params: { courseName: data.course },
-				})
-			},
-			onError(error: any) {
-				// error.message is "<method> <exc_type>"; the reason is in
-				// error.messages, so go through resourceErrorMessage.
-				toast.error(
-					resourceErrorMessage(
-						error,
-						__('Error importing course: {0}').format(error.message)
-					)
+	const zipFilePath = zip.value.file_url
+	submitResource(() => courseImport.call({ zip_file_path: zipFilePath }), {
+		onSuccess({ message: data }) {
+			toast.success(__('Course imported successfully'))
+			warnSkippedPeople(data.skipped_people)
+			deleteFile()
+			// replace, not push: the form's history entry is consumed so Back
+			// reaches the list rather than a stale, empty import form.
+			saveAndReplace({
+				name: 'CourseDetail',
+				params: { courseName: data.course },
+			})
+		},
+		onError(error) {
+			// The reason is in error.messages, so go through resourceErrorMessage.
+			toast.error(
+				resourceErrorMessage(
+					error,
+					__('Error importing course: {0}').format(error.message)
 				)
-				console.error('Error importing course:', error)
-			},
-		}
-	)
+			)
+			console.error('Error importing course:', error)
+		},
+	})
 }
 
 type SkippedPerson = {
