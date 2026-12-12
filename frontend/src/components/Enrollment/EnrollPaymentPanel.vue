@@ -242,9 +242,9 @@ import {
 	FormControl,
 	Select,
 	TabButtons,
-	call,
 } from 'frappe-ui'
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import { useFrappe } from '@/data'
 import Link from '@/components/Controls/Link.vue'
 import {
 	ADDRESS_FIELDS,
@@ -697,18 +697,23 @@ const setAddress = (address: AddressChoice | null) => addressSetter()(address)
 const addNewAddress = () =>
 	setAddress(mode.value === 'all' ? null : emptyAddress())
 
+const { call } = useFrappe()
+
 const pickAddress = async (name: string) => {
 	if (!name) {
 		picking.value = false
 		return
 	}
 	const apply = addressSetter()
-	const fields: Partial<Record<AddressField, string | null>> | null =
-		await call('frappe.client.get_value', {
-			doctype: 'Address',
-			filters: name,
-			fieldname: ADDRESS_FIELDS,
-		}).catch(() => null)
+	const fields: Partial<Record<AddressField, string | null>> | null = await call
+		.post<{ message: Partial<Record<AddressField, string | null>> }>(
+			'frappe.client.get_value',
+			{ doctype: 'Address', filters: name, fieldname: ADDRESS_FIELDS }
+		)
+		.then(
+			({ message }) => message,
+			() => null
+		)
 	const address = emptyAddress()
 	for (const key of ADDRESS_FIELDS) address[key] = fields?.[key] ?? ''
 	apply({ name, summary: addressSummary(address) })

@@ -21,6 +21,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
+import { useSWRConfig } from '@/data'
 import type { EnrollTarget, SessionUser } from '@/types'
 
 const props = defineProps<{
@@ -63,23 +64,17 @@ const target = computed<EnrollTarget | null>(() => {
 	}
 })
 
-// The Overview overlay's Seats Left comes from get_batch_details, and enrolling
-// is what moves it. That resource deliberately carries no cache key
-// (useBatchForms.ts explains why one must never be added back), so it cannot be
-// reached by key the way the two below are — BatchDetail hosts this form in its
-// own <router-view> and hands the reload down instead.
-const reloadBatchDetails = inject<(() => void) | null>(
-	'reloadBatchDetails',
-	null
-)
+const { mutate } = useSWRConfig()
 
-// The student list and the counts live on the dashboard tab behind this form.
-// Null on a deep link, where that tab was never mounted — correct, since each
-// fetches on mount.
+// The batch details (seats left), the student list and the counts behind this form.
 const reloadDashboard = () => {
+	// shortcut: the list is still a frappe-ui resource in useDashboardStudents;
+	// revalidate it by SDK key once that composable moves.
 	getCachedResource(['batchDashboardStudents', props.batchName])?.reload()
-	getCachedResource(['batchDashboardStats', props.batchName])?.reload()
-	reloadBatchDetails?.()
+	mutate((key) =>
+		key.startsWith('lms.lms.dashboard.batch.get_batch_dashboard_stats?')
+	)
+	batch.reload()
 }
 
 const onEnrolled = () => {
