@@ -1,5 +1,5 @@
 <template>
-	<LearnerWelcome v-if="learning.fetched && !items.length" />
+	<LearnerWelcome v-if="fetched && !items.length" />
 	<div v-else class="mx-auto flex max-w-[1080px] flex-col gap-8">
 		<header class="flex flex-wrap items-end justify-between gap-4">
 			<div>
@@ -79,7 +79,7 @@
 					</div>
 				</div>
 				<p
-					v-else-if="learning.fetched"
+					v-else-if="fetched"
 					class="border-t border-outline-gray-2 pt-4 text-p-base text-ink-gray-6"
 				>
 					{{
@@ -128,7 +128,9 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
-import { createResource, TabButtons } from 'frappe-ui'
+import { TabButtons } from 'frappe-ui'
+import { until } from '@vueuse/core'
+import { useFrappeGetCall } from '@/data'
 import KindBadge from '@/components/Home/KindBadge.vue'
 import UpcomingEvaluations from '@/components/UpcomingEvaluations.vue'
 import LiveClassCard from '@/pages/Home/LiveClassCard.vue'
@@ -163,11 +165,10 @@ const tabs = [
 	{ label: __('Done'), value: 'done' },
 ]
 
-const learning = createResource({
-	url: 'lms.lms.home.learner.my_learning_home',
-	method: 'GET',
-	auto: true,
-})
+const learning = useFrappeGetCall<{ message: HomeItem[] }>(
+	'lms.lms.home.learner.my_learning_home'
+)
+const fetched = computed(() => learning.data.value !== undefined)
 
 // Product events: which home a learner sees and what they open from it. Kinds and counts only.
 const { capture } = useTelemetry()
@@ -175,11 +176,11 @@ const switchTab = (value: 'progress' | 'done') => {
 	tab.value = value
 	capture('home_tab_switched', { role: 'learner', tab: value })
 }
-watch(
-	() => learning.fetched,
-	(fetched) => {
-		if (!fetched) return
-		const all = (learning.data || []) as HomeItem[]
+// Once per visit, also when the data is already cached.
+until(fetched)
+	.toBe(true)
+	.then(() => {
+		const all = items.value
 		capture('home_viewed', {
 			role: 'learner',
 			state: all.length ? 'learning' : 'welcome',
@@ -187,11 +188,9 @@ watch(
 			done: all.filter((item) => item.done).length,
 			has_resume: Boolean(next.value),
 		})
-	},
-	{ once: true }
-)
+	})
 
-const items = computed<HomeItem[]>(() => learning.data || [])
+const items = computed<HomeItem[]>(() => learning.data.value?.message || [])
 const shown = computed(() =>
 	items.value.filter((item) => item.done === (tab.value === 'done'))
 )
