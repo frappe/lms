@@ -5,11 +5,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { getQuestion, createQuestion } from '@/composables/useQuestionDoc'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
 import Quizzes from '@/pages/Quizzes.vue'
+import QuizForm from '@/pages/Forms/QuizForm.vue'
+import QuizSubmission from '@/pages/QuizSubmission.vue'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 
 vi.mock('vue-router', async (importOriginal) => ({
 	...(await importOriginal()),
 	useRouter: () => ({ push: vi.fn(), currentRoute: ref({ query: {} }) }),
+	onBeforeRouteLeave: vi.fn(),
 }))
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
 	useUserRoles: () => ({ roles: { value: null } }),
@@ -125,5 +128,118 @@ describe('an assessment list', () => {
 		expect(page.props('rows')).toHaveLength(60)
 		expect(page.props('hasNextPage')).toBe(true)
 		expect(page.props('totalCount')).toBe(99)
+	})
+})
+
+const QUIZ = {
+	name: 'QZ-1',
+	title: 'Basics',
+	total_marks: 1,
+	questions: [{ name: 'row-1', question: 'Q-1', marks: 1 }],
+}
+const GRADE =
+	'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.grade_quiz_submission'
+
+describe('the quiz form', () => {
+	const mountForm = (respond) => {
+		const { requests } = installFrappe((req) => {
+			if (req.url === '/api/resource/LMS Quiz/QZ-1')
+				return { data: { data: QUIZ } }
+			if (methodOf(req) === 'frappe.client.has_permission')
+				return message({ has_permission: true })
+			return respond?.(req) ?? message({})
+		})
+		const wrapper = mount(QuizForm, {
+			props: { quizID: 'QZ-1' },
+			shallow: true,
+			global: {
+				provide: { $user: { data: { is_moderator: true } } },
+				stubs: { RouterLink: true },
+			},
+		})
+		return { requests, vm: wrapper.vm }
+	}
+
+	it('loads the quiz and saves it through set_value', async () => {
+		const { requests, vm } = mountForm((req) =>
+			methodOf(req) === 'frappe.client.set_value'
+				? message({ ...QUIZ, title: 'Saved' })
+				: undefined
+		)
+		await flushPromises()
+		vm.quizDetails.doc.title = 'Renamed'
+		await vm.submitQuiz({ notify: false })
+
+		const save = requests.find(
+			(req) => methodOf(req) === 'frappe.client.set_value'
+		)
+		expect(save.method).toBe('POST')
+		expect(JSON.parse(save.data)).toMatchObject({
+			doctype: 'LMS Quiz',
+			name: 'QZ-1',
+			fieldname: {
+				title: 'Renamed',
+				questions: [{ question: 'Q-1', idx: 1 }],
+			},
+		})
+		expect(vm.quizDetails.doc.title).toBe('Saved')
+		expect(vm.quizDetails.isDirty).toBe(false)
+	})
+
+	it('keeps the edit and stays dirty when the server refuses it', async () => {
+		const { vm } = mountForm((req) =>
+			methodOf(req) === 'frappe.client.set_value'
+				? { status: 417, data: { message: 'Title taken' } }
+				: undefined
+		)
+		await flushPromises()
+		vm.quizDetails.doc.title = 'Renamed'
+		await expect(vm.submitQuiz({ notify: false })).resolves.toBe(false)
+		expect(vm.quizDetails.doc.title).toBe('Renamed')
+		expect(vm.quizDetails.isDirty).toBe(true)
+	})
+})
+
+describe('a quiz submission', () => {
+	it('grades through the grading method and takes the saved doc', async () => {
+		const doc = {
+			name: 'QS-1',
+			result: [{ name: 'r1', question_type: 'Open Ended', marks: 0 }],
+		}
+		const { requests } = installFrappe((req) => {
+			if (req.url === '/api/resource/LMS Quiz Submission/QS-1')
+				return { data: { data: doc } }
+			if (methodOf(req) === GRADE)
+				return message({
+					...doc,
+					result: [{ ...doc.result[0], marks: 2 }],
+				})
+			return message([])
+		})
+		const wrapper = mount(QuizSubmission, {
+			props: { submission: 'QS-1' },
+			shallow: true,
+			global: { provide: { $user: { data: { is_evaluator: true } } } },
+		})
+		await flushPromises()
+		const vm = wrapper.vm
+		vm.submissionDetails.doc.result[0].marks = '2'
+		vm.saveSubmission()
+		await flushPromises()
+
+		const grade = requests.find((req) => methodOf(req) === GRADE)
+		expect(grade.method).toBe('POST')
+		expect(JSON.parse(grade.data)).toEqual({
+			submission: 'QS-1',
+			marks: { r1: 2 },
+		})
+		expect(vm.submissionDetails.isDirty).toBe(false)
+		expect(
+			requests.some(
+				(req) =>
+					methodOf(req) ===
+					'lms.lms.quizzes.violations.get_quiz_violation_logs'
+			)
+		).toBe(true)
 	})
 })
