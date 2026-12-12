@@ -12,7 +12,6 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { getCachedResource } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
 import { paidKindForBatch } from '@/components/Enrollment/enrollment'
@@ -68,11 +67,10 @@ const { mutate } = useSWRConfig()
 
 // The batch details (seats left), the student list and the counts behind this form.
 const reloadDashboard = () => {
-	// shortcut: the list is still a frappe-ui resource in useDashboardStudents;
-	// revalidate it by SDK key once that composable moves.
-	getCachedResource(['batchDashboardStudents', props.batchName])?.reload()
-	mutate((key) =>
-		key.startsWith('lms.lms.dashboard.batch.get_batch_dashboard_stats?')
+	mutate(
+		(key) =>
+			key.startsWith('lms.lms.dashboard.batch.get_batch_students?') ||
+			key.startsWith('lms.lms.dashboard.batch.get_batch_dashboard_stats?')
 	)
 	batch.reload()
 }

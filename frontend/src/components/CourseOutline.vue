@@ -43,11 +43,11 @@
 </template>
 
 <script setup lang="ts">
-import { createResource, dialog, toast } from 'frappe-ui'
-import { useFrappe } from '@/data'
+import { dialog, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import type { FrappeError } from '@/data'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
 
@@ -55,7 +55,7 @@ import ChapterRow from '@/components/ChapterRow.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { studentViewMode } from '@/composables/useStudentView'
 import { openFormRoute } from '@/composables/useFormRoute'
-import type { OutlineChapter, OutlineLesson, Resource } from '@/types'
+import type { OutlineChapter, OutlineLesson } from '@/types'
 import { outlineDragOptions } from '@/utils/courseOutline'
 
 interface DraggableEvent {
@@ -106,26 +106,23 @@ defineExpose({ openChapterForm })
 
 const studentView = computed(() => studentViewMode(route.query.studentView))
 
-// shortcut: stays a frappe-ui resource, one instance with CourseEditor's and the one ChapterForm reloads, until those move to the SDK.
-const outline = createResource({
-	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
-	method: 'GET',
-	// The editors reload ['course_outline', name]; only a student view gets its own.
-	cache: studentView.value
-		? ['course_outline', props.courseName, studentView.value]
-		: ['course_outline', props.courseName],
-	makeParams() {
-		return {
-			course: props.courseName,
-			progress: props.getProgress,
-			student_view: studentView.value,
-		}
-	},
-	auto: Boolean(props.courseName),
-}) as Resource<OutlineChapter[] | null>
-
-watch([() => props.courseName, () => props.getProgress, studentView], () => {
-	if (props.courseName) outline.reload()
+// Without a student view the params match CourseEditor's, so both share one read.
+const outlineCall = useFrappeGetCall<{ message: OutlineChapter[] }>(
+	() =>
+		props.courseName
+			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+			: null,
+	() => ({
+		course: props.courseName,
+		progress: props.getProgress,
+		...(studentView.value && { student_view: studentView.value }),
+	}),
+	undefined,
+	{ persist: true }
+)
+const outline = reactive({
+	data: computed(() => outlineCall.data.value?.message ?? null),
+	loading: outlineCall.isValidating,
 })
 
 const { call } = useFrappe()
@@ -146,7 +143,7 @@ function changeOutline(
 		() => call.post(`lms.lms.lessons.editing.${method}`, params),
 		{
 			onSuccess() {
-				outline.reload()
+				outlineCall.mutate()
 				toast.success(done)
 				handlers.onSuccess?.()
 			},
@@ -174,7 +171,7 @@ function renameChapter({
 		__('Chapter renamed successfully'),
 		{
 			onError(err) {
-				outline.reload()
+				outlineCall.mutate()
 				toastError(err)
 			},
 		}

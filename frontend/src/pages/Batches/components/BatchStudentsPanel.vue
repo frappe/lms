@@ -102,7 +102,6 @@ const {
 	removeActions,
 } = useDashboardStudents<BatchStudentRow, BatchFilter, BatchStudentsParams>({
 	url: 'lms.lms.dashboard.batch.get_batch_students',
-	cache: ['batchDashboardStudents', props.batchName],
 	doctype: 'LMS Batch Enrollment',
 	stage,
 	filterGroups: BATCH_FILTER_GROUPS,

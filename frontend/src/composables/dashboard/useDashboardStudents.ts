@@ -26,8 +26,6 @@ interface DashboardStudentsOptions<
 	Params extends StudentsPaging
 > {
 	url: string
-	// shortcut: unused, the SDK keys the list by url and params; drop once the panels stop passing it.
-	cache?: [string, string]
 	doctype: string
 	stage: Ref<Filter | null>
 	filterGroups: Filter[][]

@@ -106,7 +106,6 @@ const {
 } = useDashboardStudents<CourseStudentRow, StudentFilter, CourseStudentsParams>(
 	{
 		url: 'lms.lms.dashboard.course.get_course_students',
-		cache: ['courseProgress', props.courseName],
 		doctype: 'LMS Enrollment',
 		stage,
 		filterGroups: FILTER_GROUPS,

@@ -74,9 +74,8 @@
 	/>
 </template>
 <script setup lang="ts">
-import { getCachedResource } from 'frappe-ui'
 import { computed, inject, reactive, ref } from 'vue'
-import { useFrappeGetCall } from '@/data'
+import { useFrappeGetCall, useSWRConfig } from '@/data'
 import type dayjsType from 'dayjs'
 import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
 import DashboardEmptyState from '@/components/Dashboard/DashboardEmptyState.vue'
@@ -351,10 +350,10 @@ const reloadAfterRemoval = (): void => {
 	reloadBatchDetails?.()
 }
 
+const { mutate } = useSWRConfig()
+
 const reloadAfterSheetRemoval = (): void => {
 	reloadAfterRemoval()
-	// shortcut: the list is still a frappe-ui resource in useDashboardStudents;
-	// revalidate it by SDK key once that composable moves.
-	getCachedResource(['batchDashboardStudents', batchName])?.reload()
+	mutate((key) => key.startsWith('lms.lms.dashboard.batch.get_batch_students?'))
 }
 </script>

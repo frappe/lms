@@ -110,13 +110,7 @@
 	</FormShell>
 </template>
 <script setup lang="ts">
-import {
-	Button,
-	FileUploader,
-	FormControl,
-	getCachedResource,
-	toast,
-} from 'frappe-ui'
+import { Button, FileUploader, FormControl, toast } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { computed, inject, reactive, watch } from 'vue'
 import { useFrappeGetCall, useFrappePostCall, useSWRConfig } from '@/data'
@@ -297,8 +291,6 @@ const saveChapter = () => {
 				// page behind us holds. None on a deep link, where that page was
 				// never mounted; correct, since it fetches on mount.
 				mutate((key) => key.startsWith(`${OUTLINE_METHOD}?`))
-				// shortcut: CourseOutline.vue still reads through createResource; drop once it moves to the SDK.
-				getCachedResource(['course_outline', props.courseName])?.reload()
 				toast.success(
 					isEdit.value
 						? __('Chapter updated successfully')
