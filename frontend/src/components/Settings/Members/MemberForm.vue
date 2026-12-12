@@ -97,7 +97,8 @@
 </template>
 
 <script setup lang="ts">
-import { FormControl, LoadingIndicator, call, createResource } from 'frappe-ui'
+import { FormControl, LoadingIndicator } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
@@ -132,6 +133,7 @@ const props = defineProps<{
 const emit = defineEmits<{ back: [] }>()
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const { capture } = useTelemetry()
 
 const state = useSaveState()
@@ -184,19 +186,21 @@ const {
 // get_member, not the list endpoint: that one hard-filters `enabled = 1` and
 // pages, so a disabled member could never come back. It's also the only read
 // of a member's roles a moderator without System Manager can make.
-const memberFetch = createResource({
-	url: 'lms.lms.users.members.get_member',
-	method: 'GET',
-	makeParams: () => ({ member: record.value }),
-	auto: false,
-	onSuccess(row: { roles?: string[] }) {
-		const granted = rolesFrom(row?.roles)
-		// A switch flipped while the row was still in flight is the newer intent,
-		// so only the baseline moves under it.
-		if (!rolesDirty.value) Object.assign(roles, granted)
-		Object.assign(initialRoles, granted)
-	},
-}) as unknown as { fetch: () => void }
+// Read once, for the member the form mounted on.
+useFrappeGetCall<{ message: { roles?: string[] } | null }>(
+	isEdit.value && !refusal.value ? 'lms.lms.users.members.get_member' : null,
+	{ member: record.value },
+	undefined,
+	{
+		onSuccess({ message: row }) {
+			const granted = rolesFrom(row?.roles)
+			// A switch flipped while the row was still in flight is the newer intent,
+			// so only the baseline moves under it.
+			if (!rolesDirty.value) Object.assign(roles, granted)
+			Object.assign(initialRoles, granted)
+		},
+	}
+)
 
 // Named here rather than left to the server, which answers one missing field
 // per round trip. Everything past the first gap still has to survive the server
@@ -262,15 +266,18 @@ const save = () => {
 				if (doc.bio) doc.bio = sanitizeHTML(doc.bio)
 				// Moderators have no write on User, so both go through the members API.
 				if (creating && !addedName.value) {
-					const added = await call('lms.lms.users.members.add_member', {
-						email: String(doc.email ?? '').trim(),
-						first_name: doc.first_name,
-						last_name: doc.last_name,
-						profile: profileOf(doc),
-					})
+					const { message: added } = await call.post(
+						'lms.lms.users.members.add_member',
+						{
+							email: String(doc.email ?? '').trim(),
+							first_name: doc.first_name,
+							last_name: doc.last_name,
+							profile: profileOf(doc),
+						}
+					)
 					addedName.value = added.name
 				} else {
-					await call('lms.lms.users.members.update_member', {
+					await call.post('lms.lms.users.members.update_member', {
 						member: creating ? addedName.value : record.value,
 						profile: profileOf(doc),
 					})
@@ -298,9 +305,4 @@ const save = () => {
 			),
 	})
 }
-
-// The roles read ran from openForm; the form mounts on one member now, so it
-// runs at setup. Placed last because memberFetch is a const above it only by
-// declaration order, this is the first point every initialiser has run.
-if (isEdit.value && !refusal.value) memberFetch.fetch()
 </script>

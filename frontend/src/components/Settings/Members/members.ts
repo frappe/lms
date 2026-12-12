@@ -1,5 +1,5 @@
-import { call, dialog, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { dialog, toast } from 'frappe-ui'
+import { useFrappe, type FrappeError } from '@/data'
 import { markRaw } from 'vue'
 import Members from '@/components/Settings/Members/Members.vue'
 import PendingInvites from '@/components/Settings/Members/PendingInvites.vue'
@@ -95,7 +95,7 @@ export const rolesFrom = (granted: string[] | undefined): MemberRoles => {
  * takes away any role left out, so this always sends the full set.
  */
 export const setMemberRoles = (member: string, roles: MemberRoles) =>
-	call('lms.lms.users.members.set_member_roles', {
+	useFrappe().call.post('lms.lms.users.members.set_member_roles', {
 		member,
 		roles: ROLE_ROWS.filter((row) => roles[row.key]).map((row) => row.role),
 	})
@@ -153,7 +153,7 @@ export const memberColumns = (
 ]
 
 export const memberError = (
-	error: FrappeResourceError,
+	error: Pick<FrappeError, 'message' | 'messages'> | null | undefined,
 	fallback: string
 ): string => {
 	const message = error?.messages?.[0] || error?.message
@@ -165,13 +165,14 @@ const removeMember = (
 	close: (() => void) | undefined,
 	onDeleted: () => void
 ) =>
-	call('lms.lms.users.members.delete_member', { user: row.name })
+	useFrappe()
+		.call.post('lms.lms.users.members.delete_member', { user: row.name })
 		.then(() => {
 			if (typeof close === 'function') close()
 			toast.success(__('User deleted'))
 			onDeleted()
 		})
-		.catch((error: FrappeResourceError) => {
+		.catch((error: FrappeError) => {
 			toast.error(memberError(error, __('Unable to delete user')))
 			console.error(error)
 		})

@@ -53,7 +53,8 @@
 </template>
 
 <script setup lang="ts">
-import { call, Dialog, FormControl, toast } from 'frappe-ui'
+import { Dialog, FormControl, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { cleanError } from '@/utils'
@@ -66,6 +67,7 @@ import {
 } from '@/components/Settings/Members/members'
 
 const show = defineModel<boolean>({ default: false })
+const { call } = useFrappe()
 const submitting = ref(false)
 
 const props = defineProps<{
@@ -130,11 +132,14 @@ const addMember = async (close?: () => void) => {
 
 	submitting.value = true
 	try {
-		const user = await call('lms.lms.users.members.add_member', {
-			email: member.email.trim(),
-			first_name: member.first_name.trim() || undefined,
-			last_name: member.last_name.trim() || undefined,
-		})
+		const { message: user } = await call.post(
+			'lms.lms.users.members.add_member',
+			{
+				email: member.email.trim(),
+				first_name: member.first_name.trim() || undefined,
+				last_name: member.last_name.trim() || undefined,
+			}
+		)
 
 		if (ROLE_ROWS.some((row) => roles[row.key]))
 			await setNewMemberRoles(user.name, roles)

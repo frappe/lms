@@ -36,7 +36,7 @@
 					<div class="text-p-sm-medium text-ink-gray-7">
 						{{ __('Roles') }}
 					</div>
-					<SkeletonOverlay :active="memberFetch.loading && !memberFetch.data">
+					<SkeletonOverlay :active="loadingMember && !memberRow">
 						<template #skeleton>
 							<FormSkeleton :fields="0" :switches="4" :columns="2" />
 						</template>
@@ -61,9 +61,9 @@
 	</FormShell>
 </template>
 <script setup lang="ts">
-import { call, createResource, FormControl, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { FormControl, toast } from 'frappe-ui'
+import { computed, inject, reactive, ref, watch } from 'vue'
+import { useFrappe, useFrappeGetCall, type FrappeError } from '@/data'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
@@ -80,13 +80,14 @@ import {
 	setNewMemberRoles,
 } from '@/components/Settings/Members/members'
 import { cleanError } from '@/utils'
-import type { Resource, SessionUser } from '@/types'
+import type { SessionUser } from '@/types'
 
 type MemberRow = { name: string; email: string; roles?: string[] }
 
 const props = defineProps<{ memberID: string }>()
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const { capture } = useTelemetry()
 
 // House style for a route that serves both create and edit
@@ -134,22 +135,15 @@ const submitting = ref(false)
 // whose address is a substring of more than a page of other members', never
 // came back — and the form sat with Save permanently disabled and nothing on
 // screen saying why.
-const memberFetch = createResource({
-	url: 'lms.lms.users.members.get_member',
-	method: 'GET',
-	makeParams() {
-		return { member: props.memberID }
-	},
-	auto: false,
-}) as unknown as Resource<MemberRow | null>
-
-onMounted(() => {
-	if (isEdit.value && !refusal.value) memberFetch.fetch()
-})
+const memberFetch = useFrappeGetCall<{ message: MemberRow | null }>(
+	isEdit.value && !refusal.value ? 'lms.lms.users.members.get_member' : null,
+	{ member: props.memberID }
+)
 
 const memberRow = computed<MemberRow | null>(() =>
-	isEdit.value ? memberFetch.data ?? null : null
+	isEdit.value ? memberFetch.data.value?.message ?? null : null
 )
+const loadingMember = memberFetch.isValidating
 
 // `immediate` matters: the modal's watcher only ran when the dialog opened, and
 // a route component is already open by the time it mounts.
@@ -172,7 +166,7 @@ const reloadMembers = () => {
 	notifyMembersChanged()
 }
 
-const errorMessage = (err: FrappeResourceError, fallback: string): string =>
+const errorMessage = (err: FrappeError, fallback: string): string =>
 	cleanError(err.messages?.[0]) || fallback
 
 const addMember = async () => {
@@ -183,11 +177,14 @@ const addMember = async () => {
 
 	submitting.value = true
 	try {
-		const created = await call('lms.lms.users.members.add_member', {
-			email: member.email.trim(),
-			first_name: member.first_name.trim() || undefined,
-			last_name: member.last_name.trim() || undefined,
-		})
+		const { message: created } = await call.post(
+			'lms.lms.users.members.add_member',
+			{
+				email: member.email.trim(),
+				first_name: member.first_name.trim() || undefined,
+				last_name: member.last_name.trim() || undefined,
+			}
+		)
 
 		if (ROLE_ROWS.some((row) => roles[row.key]))
 			await setNewMemberRoles(created.name, roles)
