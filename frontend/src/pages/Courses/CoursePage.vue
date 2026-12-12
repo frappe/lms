@@ -491,6 +491,8 @@ const tabs = computed<DetailTab[]>(() =>
 )
 
 watch(course, () => {
+	// An AI course seen here that comes back empty was renamed: the page follows it instead.
+	if (wasBuiltWithAI.value) return
 	if (
 		!isAdmin.value &&
 		!course.data?.membership &&
