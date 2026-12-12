@@ -1,5 +1,5 @@
 <template>
-	<div v-if="!forHome || (forHome && upcoming_evals.data?.length)">
+	<div v-if="!forHome || (forHome && upcomingEvaluations?.length)">
 		<div class="flex items-center justify-between mb-4">
 			<div class="text-lg-semibold text-ink-gray-9">
 				{{ __('Upcoming Evaluations') }}
@@ -28,14 +28,14 @@
 				)
 			"
 		/>
-		<div v-if="upcoming_evals.data?.length">
+		<div v-if="upcomingEvaluations?.length">
 			<div
 				class="grid gap-4"
 				:class="
 					forHome && !stacked ? 'grid-cols-1 @2xl:grid-cols-4' : 'grid-cols-1'
 				"
 			>
-				<div v-for="evl in upcoming_evals.data" :key="evl.name">
+				<div v-for="evl in upcomingEvaluations" :key="evl.name">
 					<div
 						class="border hover:border-outline-gray-3 text-ink-gray-7 rounded-5 p-3"
 					>
@@ -113,7 +113,6 @@
 		:endDate="endDate"
 		:courses="courses"
 		v-model="showEvalModal"
-		v-model:reloadEvals="upcoming_evals"
 	/>
 </template>
 <script setup>
@@ -121,15 +120,8 @@ import { inject, ref, computed } from 'vue'
 import { inlineStartSide } from '@/utils/textDirection'
 import { formatTime } from '@/utils'
 import { formatTimezone } from '@/utils/timezone'
-import {
-	Alert,
-	Button,
-	call,
-	createResource,
-	dialog,
-	Dropdown,
-	toast,
-} from 'frappe-ui'
+import { Alert, Button, dialog, Dropdown, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import EvaluationModal from '@/components/Modals/EvaluationModal.vue'
 import { openExternal } from '@/utils/openExternal'
 
@@ -160,14 +152,18 @@ const props = defineProps({
 	},
 })
 
-const upcoming_evals = createResource({
-	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations',
-	makeParams: () => ({
+const { call } = useFrappe()
+const upcoming_evals = useFrappeGetCall(
+	'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations',
+	() => ({
 		courses: props.courses?.map((course) => course.course),
 		batch: props.batch || undefined,
 	}),
-	auto: true,
-})
+	undefined,
+	undefined,
+	'POST'
+)
+const upcomingEvaluations = computed(() => upcoming_evals.data.value?.message)
 
 function openEvalModal() {
 	showEvalModal.value = true
@@ -185,7 +181,7 @@ const evaluationCourses = computed(() => {
 
 const canScheduleEvals = computed(() => {
 	return (
-		upcoming_evals.data?.length != evaluationCourses.value?.length &&
+		upcomingEvaluations.value?.length != evaluationCourses.value?.length &&
 		!props.forHome &&
 		!endDateHasPassed.value
 	)
@@ -207,12 +203,13 @@ const cancelEvaluation = (evl) => {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					call(
-						'lms.lms.doctype.lms_certificate_request.lms_certificate_request.cancel_evaluation',
-						{ request: evl.name }
-					)
+					call
+						.post(
+							'lms.lms.doctype.lms_certificate_request.lms_certificate_request.cancel_evaluation',
+							{ request: evl.name }
+						)
 						.then(() => {
-							upcoming_evals.reload()
+							upcoming_evals.mutate()
 							toast.success(__('Evaluation cancelled successfully'))
 						})
 						.catch((err) => {

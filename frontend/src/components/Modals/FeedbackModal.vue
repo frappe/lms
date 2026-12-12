@@ -59,7 +59,7 @@
 						<LoadError compact :error="loadError" @retry="reload" />
 					</div>
 					<div
-						v-else-if="!loaded || (list.loading && !rows.length)"
+						v-else-if="!loaded || (listLoading && !rows.length)"
 						class="flex flex-col"
 						aria-hidden="true"
 					>
@@ -302,7 +302,7 @@
 					v-if="hasMore"
 					size="sm"
 					variant="subtle"
-					:loading="list.loading"
+					:loading="listLoading"
 					@click="loadMore"
 				>
 					{{ __('Load more') }}
@@ -331,7 +331,7 @@
 						icon="lucide-chevron-right"
 						class="rtl:[&_span]:rotate-180"
 						:aria-label="config.labels.next"
-						:disabled="selectedIndex >= total - 1 || list.loading"
+						:disabled="selectedIndex >= total - 1 || listLoading"
 						@click="selectNext"
 					/>
 				</template>
@@ -405,7 +405,6 @@ import {
 	Skeleton,
 	TabButtons,
 	Tooltip,
-	createResource,
 } from 'frappe-ui'
 import { NumberCard } from 'frappe-ui/charts'
 import {
@@ -427,6 +426,7 @@ import MobilePage from '@/components/MobilePage.vue'
 import RatingSummary from '@/components/RatingSummary.vue'
 import { downloadCsv } from '@/utils/dashboard/export'
 import type { FeedbackModalConfig, FeedbackRow, FeedbackTotals } from '@/types'
+import { useFrappe } from '@/data'
 
 type Filter = 'all' | 'low'
 
@@ -461,13 +461,9 @@ const exporting = ref(false)
 const listScroller = ref<HTMLElement | null>(null)
 const detailHeading = ref<HTMLElement | null>(null)
 
-const list = createResource({
-	url: props.config.url,
-	method: 'GET',
-}) as {
-	loading: boolean
-	submit: (params: Record<string, unknown>) => Promise<FeedbackRow[]>
-}
+const { call } = useFrappe()
+const pendingPages = ref(0)
+const listLoading = computed(() => pendingPages.value > 0)
 
 // One column on a phone, where the ratings fold under the comment.
 const responseColumns = computed(() => ({
@@ -497,13 +493,22 @@ const activeResponse = computed({
 	set: () => {},
 })
 
-function fetchPage(start: number, pageLength: number) {
-	return list.submit({
-		...props.config.params,
-		low_only: filter.value === 'low',
-		start,
-		page_length: pageLength,
-	})
+async function fetchPage(start: number, pageLength: number) {
+	pendingPages.value++
+	try {
+		const { message } = await call.get<{ message: FeedbackRow[] }>(
+			props.config.url,
+			{
+				...props.config.params,
+				low_only: filter.value === 'low',
+				start,
+				page_length: pageLength,
+			}
+		)
+		return message
+	} finally {
+		pendingPages.value--
+	}
 }
 
 // Switching the filter while a page loads starts another request; whichever

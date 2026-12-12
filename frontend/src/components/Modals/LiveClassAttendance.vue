@@ -23,7 +23,7 @@
 					</div>
 				</div>
 			</div>
-			<ModalLoading v-if="participants.loading && !participants.data" />
+			<ModalLoading v-if="participants.isLoading" />
 			<div v-else class="divide-y text-base">
 				<component
 					:is="participant.member_username ? 'router-link' : 'div'"
@@ -65,9 +65,9 @@
 <script setup lang="ts">
 import ModalLoading from '@/components/ModalLoading.vue'
 import { Avatar, Dialog } from 'frappe-ui'
-import { inject } from 'vue'
+import { inject, reactive } from 'vue'
 import { profileRoute } from '@/utils/routes'
-import { useList } from '@/data'
+import { useFrappeGetDocList } from '@/data'
 
 const show = defineModel()
 const dayjs = inject('$dayjs')
@@ -81,21 +81,20 @@ const props = defineProps<{
 	live_class: LiveClass | null
 }>()
 
-const participants = useList({
-	doctype: 'LMS Live Class Participant',
-	filters: {
-		live_class: props.live_class?.name,
-	},
-	fields: [
-		'name',
-		'member_name',
-		'member_image',
-		'member_username',
-		'joined_at',
-		'left_at',
-		'duration',
-	],
-	// Everyone who attended, not the default page of 20.
-	limit: 10000,
-})
+const participants = reactive(
+	useFrappeGetDocList('LMS Live Class Participant', {
+		filters: [['live_class', '=', props.live_class?.name ?? '']],
+		fields: [
+			'name',
+			'member_name',
+			'member_image',
+			'member_username',
+			'joined_at',
+			'left_at',
+			'duration',
+		],
+		// Everyone who attended, not the default page of 20.
+		limit: 10000,
+	})
+)
 </script>

@@ -19,7 +19,7 @@
 					:label="__('Course')"
 					:options="getCourses()"
 				/>
-				<div v-if="slots.data?.length" class="space-y-4 overflow-y-auto mt-4">
+				<div v-if="scheduleDays?.length" class="space-y-4 overflow-y-auto mt-4">
 					<div class="flex items-baseline justify-between gap-x-3">
 						<div class="text-ink-gray-9 font-medium">
 							{{ __('Available Slots') }}
@@ -30,7 +30,7 @@
 					</div>
 					<div class="space-y-5">
 						<div
-							v-for="row in slots.data"
+							v-for="row in scheduleDays"
 							:key="row.display_date"
 							class="space-y-2"
 						>
@@ -80,7 +80,7 @@
 						</div>
 					</div>
 				</div>
-				<ModalLoading v-else-if="slots.loading" />
+				<ModalLoading v-else-if="slots.isValidating" />
 				<div v-else-if="!evaluation.course" class="text-ink-gray-7">
 					{{ __('Please select a course to view available slots.') }}
 				</div>
@@ -93,13 +93,15 @@
 </template>
 <script setup>
 import ModalLoading from '@/components/ModalLoading.vue'
-import { call, createResource, Dialog, FormControl, toast } from 'frappe-ui'
-import { computed, ref, watch, inject } from 'vue'
+import { Dialog, FormControl, toast } from 'frappe-ui'
+import { computed, reactive, ref, inject } from 'vue'
+import { useFrappe, useFrappeGetCall, useSWRConfig } from '@/data'
 import { formatTime } from '@/utils'
 
 const dayjs = inject('$dayjs')
 const show = defineModel()
-const evaluations = defineModel('reloadEvals')
+const { call } = useFrappe()
+const { mutate } = useSWRConfig()
 
 const props = defineProps({
 	courses: {
@@ -132,12 +134,17 @@ function submitEvaluation(close) {
 		return
 	}
 	const { course, date, start_time, end_time, batch } = evaluation.value
-	return call(
-		'lms.lms.doctype.lms_certificate_request.lms_certificate_request.request_evaluation',
-		{ course, date, start_time, end_time, batch }
-	)
+	return call
+		.post(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.request_evaluation',
+			{ course, date, start_time, end_time, batch }
+		)
 		.then(() => {
-			evaluations.value.reload()
+			mutate((key) =>
+				key.startsWith(
+					'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations?'
+				)
+			)
 			close()
 		})
 		.catch((err) => {
@@ -164,29 +171,22 @@ const getCourses = () => {
 	return courses
 }
 
-const slots = createResource({
-	url: 'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule',
-	method: 'GET',
-	makeParams(values) {
-		return {
-			course: values.course,
-			batch: props.batch,
-		}
-	},
-})
-
-watch(
-	() => evaluation.value.course,
-	(course) => {
-		slots.reload(evaluation.value)
-	}
+const slots = reactive(
+	useFrappeGetCall(
+		() =>
+			evaluation.value.course
+				? 'lms.lms.doctype.evaluator_schedule.evaluator_schedule.get_schedule'
+				: null,
+		() => ({ course: evaluation.value.course, batch: props.batch })
+	)
 )
+const scheduleDays = computed(() => slots.data?.message)
 
 /* get_schedule spans 60 days, so the header label is wrong for later days once a
    DST transition falls inside the range. Each day carries its own label and only
    the ones that disagree with the header repeat it. */
 const scheduleTimezone = computed(
-	() => slots.data?.[0]?.display_timezone_label ?? ''
+	() => scheduleDays.value?.[0]?.display_timezone_label ?? ''
 )
 
 /* Conversion can push a slot's end past midnight while its start stays on the

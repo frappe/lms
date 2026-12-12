@@ -103,23 +103,17 @@
 				data-testid="live-class-save"
 				:label="__('Create')"
 				variant="solid"
-				:loading="scheduleLiveClass.loading"
+				:loading="scheduling"
 				@click="submitLiveClass()"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import {
-	Combobox,
-	createResource,
-	getCachedListResource,
-	Tooltip,
-	FormControl,
-	toast,
-} from 'frappe-ui'
+import { Combobox, Tooltip, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, inject, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useFrappePostCall, useSWRConfig } from '@/data'
 import { getTimezones, getUserTimezone, openSettings } from '@/utils/'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { canManageGoogleMeet } from '@/components/Settings/GoogleMeet/googleMeet'
@@ -156,8 +150,7 @@ const { close } = useFormRoute(
 )
 
 // Parent context a URL cannot carry: the conferencing provider and its account
-// pick which endpoint a class is created through. Its own fetch, NOT the page's
-// instance — see useBatchForms.ts for why sharing one is not available here.
+// pick which endpoint a class is created through.
 const batch = useBatchDetails(() => props.batchName)
 
 const loadingBatch = computed(() => !batch.data && batch.loading)
@@ -245,37 +238,25 @@ const getRecordingOptions = () => {
 }
 
 // The class goes on the batch's own Zoom or Google Meet account.
-const scheduleLiveClass = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class',
-	makeParams(values) {
-		return {
-			batch: values.batch,
-			title: values.title,
-			description: values.description,
-			date: values.date,
-			time: values.time,
-			duration: values.duration,
-			timezone: values.timezone,
-			auto_recording: values.auto_recording,
-		}
-	},
-})
+const { call: scheduleLiveClass, loading: scheduling } = useFrappePostCall(
+	'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
+)
+const { mutate } = useSWRConfig()
 
-// C4: the `reloadLiveClasses` defineModel is gone with the modal, so the tab's
-// list is refreshed by name instead. A lookup, NOT createListResource — a
-// constructor here would win the cache and hand LiveClass.vue an instance with
-// this file's (absent) filters/fields, because createListResource discards the
-// second caller's options. Null when the tab is not mounted (deep link), which
-// is correct: it fetches on mount anyway. Mirrors stores/notifications.js:35.
-const reloadLiveClassList = () => {
-	getCachedListResource(['liveClasses', props.batchName])?.reload()
-}
+// The class lists on the tab behind this form.
+const reloadLiveClassList = () =>
+	mutate((key) =>
+		key.startsWith(
+			'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes?'
+		)
+	)
 
 const submitLiveClass = () => {
 	if (refusal.value) return
-	if (scheduleLiveClass.loading) return
+	if (scheduling.value) return
 	calendarMissing.value = null
-	return submitResource(scheduleLiveClass, liveClass, {
+	const { host: _host, ...values } = liveClass
+	return submitResource(() => scheduleLiveClass(values), {
 		// Returned, so a missing field blocks the submit with its own message. It
 		// used to be discarded, and an empty duration reached the server as an
 		// Internal Server Error.

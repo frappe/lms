@@ -164,7 +164,7 @@
 										v-if="userIsEvaluator()"
 										variant="solid"
 										class="ms-auto"
-										:loading="evaluationResource.loading"
+										:loading="gradingEvaluation"
 										@click="saveEvaluation()"
 									>
 										{{ __('Save') }}
@@ -208,7 +208,7 @@
 									v-if="userIsEvaluator()"
 									variant="solid"
 									class="self-end"
-									:loading="certificateResource.loading"
+									:loading="issuingCertificate"
 									@click="saveCertificate()"
 								>
 									{{ __('Save') }}
@@ -229,9 +229,10 @@ import {
 	FormControl,
 	Rating,
 	Tabs,
-	createResource,
 	toast,
 } from 'frappe-ui'
+import { useFrappe, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { inject, reactive, watch, ref, computed, nextTick } from 'vue'
 import { formatTime } from '@/utils'
@@ -263,74 +264,65 @@ const userIsEvaluator = () => {
 	return user.data && user.data.name == props.event.evaluator
 }
 
+const { call } = useFrappe()
+
 // An evaluator may not read Property Setter, where the default lives.
-const defaultTemplate = createResource({
-	url: 'lms.lms.certificates.issuing.get_default_template',
-	method: 'GET',
-	onSuccess(data) {
-		if (!certificate.template) certificate.template = data
-	},
-})
+const defaultTemplate = ref(null)
+const loadDefaultTemplate = () =>
+	call
+		.get('lms.lms.certificates.issuing.get_default_template')
+		.then(({ message }) => {
+			defaultTemplate.value = message
+			if (!certificate.template) certificate.template = message
+		})
 
 const openCallLink = (link) => {
 	openExternal(link)
 }
 
-const evaluationResource = createResource({
-	url: 'lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.grade_evaluation',
-	makeParams(values) {
-		return {
-			request: props.event.name,
-			status: evaluation.status,
-			rating: evaluation.rating,
-			summary: evaluation.summary,
-		}
-	},
-	auto: false,
-	onSuccess(data) {
-		evaluation.name = data
-	},
-})
+const { call: gradeEvaluation, loading: gradingEvaluation } = useFrappePostCall(
+	'lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.grade_evaluation'
+)
 
 // Found from the request, so the page holds no member user ID.
-const outcome = createResource({
-	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome',
-	method: 'GET',
-	makeParams() {
-		return { request: props.event.name }
-	},
-	onSuccess(data) {
-		for (const key in data.evaluation) {
-			if (key in evaluation) evaluation[key] = data.evaluation[key]
-			if (key == 'rating') evaluation.rating = data.evaluation.rating * 5
-			if (evaluation.status == 'Pass') showCertification.value = true
-		}
-		if (!data.certificate) {
-			certificate.template = defaultTemplate.data ?? null
-			return
-		}
-		for (const key in data.certificate) {
-			if (key in certificate) certificate[key] = data.certificate[key]
-		}
-		certificate.name = data.certificate.name
-		showCertification.value = true
-	},
-	auto: false,
-})
+const loadOutcome = () =>
+	call
+		.get(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome',
+			{ request: props.event.name }
+		)
+		.then(({ message }) => applyOutcome(message))
 
-const attempts = createResource({
-	url: 'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_attempts',
-	method: 'GET',
-	makeParams() {
-		return { request: props.event.name }
-	},
-	auto: false,
-})
+const applyOutcome = (data) => {
+	for (const key in data.evaluation) {
+		if (key in evaluation) evaluation[key] = data.evaluation[key]
+		if (key == 'rating') evaluation.rating = data.evaluation.rating * 5
+		if (evaluation.status == 'Pass') showCertification.value = true
+	}
+	if (!data.certificate) {
+		certificate.template = defaultTemplate.value ?? null
+		return
+	}
+	for (const key in data.certificate) {
+		if (key in certificate) certificate[key] = data.certificate[key]
+	}
+	certificate.name = data.certificate.name
+	showCertification.value = true
+}
+
+const attempts = ref([])
+const loadAttempts = () =>
+	call
+		.get(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_attempts',
+			{ request: props.event.name }
+		)
+		.then(({ message }) => (attempts.value = message))
 
 const startOf = (booking) => dayjs(`${booking.date} ${booking.start_time}`)
 
 const pastAttempts = computed(() =>
-	(attempts.data || []).filter((attempt) =>
+	(attempts.value || []).filter((attempt) =>
 		startOf(attempt).isBefore(startOf(props.event))
 	)
 )
@@ -349,11 +341,18 @@ const closePast = async () => {
 }
 
 const saveEvaluation = () => {
-	if (evaluationResource.loading) return
-	evaluationResource.submit(
-		{},
+	if (gradingEvaluation.value) return
+	submitResource(
+		() =>
+			gradeEvaluation({
+				request: props.event.name,
+				status: evaluation.status,
+				rating: evaluation.rating,
+				summary: evaluation.summary,
+			}),
 		{
-			onSuccess: () => {
+			onSuccess: ({ message }) => {
+				evaluation.name = message
 				if (evaluation.status == 'Pass') {
 					showCertification.value = true
 				} else {
@@ -368,32 +367,25 @@ const saveEvaluation = () => {
 	)
 }
 
-const certificateResource = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate',
-	makeParams(values) {
-		return {
-			request: props.event.name,
-			published: certificate.published,
-			issue_date: certificate.issue_date,
-			expiry_date: certificate.expiry_date,
-			template: certificate.template,
-		}
-	},
-	auto: false,
-	onSuccess(data) {
-		certificate.name = data
-	},
-	onError(err) {
-		toast.warning(__(err.messages?.[0] || err))
-	},
-})
+const { call: issueCertificate, loading: issuingCertificate } =
+	useFrappePostCall(
+		'lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate'
+	)
 
 const saveCertificate = () => {
-	if (certificateResource.loading) return
-	certificateResource.submit(
-		{},
+	if (issuingCertificate.value) return
+	submitResource(
+		() =>
+			issueCertificate({
+				request: props.event.name,
+				published: certificate.published,
+				issue_date: certificate.issue_date,
+				expiry_date: certificate.expiry_date,
+				template: certificate.template,
+			}),
 		{
-			onSuccess: () => {
+			onSuccess: ({ message }) => {
+				certificate.name = message
 				toast.success(__('Certificate saved successfully'))
 			},
 			onError(err) {
@@ -412,9 +404,9 @@ watch(show, () => {
 		evaluation.status = 'Pending'
 		evaluation.summary = ''
 		// The last learner's attempts must not show while these load.
-		attempts.reset()
+		attempts.value = []
 		// Someone only viewing the schedule may not see them.
-		attempts.reload().catch(() => {})
+		loadAttempts().catch(() => {})
 
 		certificate.published = true
 		certificate.issue_date = dayjs().format('YYYY-MM-DD')
@@ -423,8 +415,8 @@ watch(show, () => {
 		certificate.name = null
 		showCertification.value = false
 		activeTab.value = 'evaluation'
-		if (userIsEvaluator()) defaultTemplate.reload()
-		outcome.reload()
+		if (userIsEvaluator()) loadDefaultTemplate().catch(() => {})
+		loadOutcome().catch(() => {})
 	}
 })
 

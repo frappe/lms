@@ -3,15 +3,15 @@
 		:breadcrumbs="breadcrumbs"
 		:rows="rows"
 		:total-count="memberCount"
-		:loading="participants.list.loading"
-		:has-next-page="participants.hasNextPage"
+		:loading="participantsLoading"
+		:has-next-page="hasNextPage"
 		row-key="key"
 		v-model:page-length="pageLength"
 		:empty-name="__('Certified Members')"
 		empty-icon="lucide-badge-check"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="participants.next()"
+		@load-more="loadMoreParticipants"
 	>
 		<template v-if="emptyState" #empty-actions>
 			<EmptyStateActions
@@ -47,9 +47,9 @@
 				</template>
 			</FormControl>
 			<ClearableCombobox
-				v-if="categories.data?.length"
+				v-if="categoryOptions.length"
 				v-model="currentCategory"
-				:options="categories.data.filter((c) => c.value)"
+				:options="categoryOptions.filter((c) => c.value)"
 				:placeholder="__('Category')"
 				:ariaLabel="__('Category')"
 				@update:modelValue="updateParticipants()"
@@ -113,14 +113,9 @@
 	</ListPage>
 </template>
 <script setup>
-import {
-	Badge,
-	Button,
-	call,
-	createListResource,
-	FormControl,
-	usePageMeta,
-} from 'frappe-ui'
+import { Badge, Button, FormControl, usePageMeta } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
+import { usePagedCall } from '@/composables/usePagedCall'
 import ClearableCombobox from '@/components/Controls/ClearableCombobox.vue'
 import ToggleFilter from '@/components/Controls/ToggleFilter.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
@@ -169,41 +164,41 @@ onMounted(() => {
 	watch(nameFilter, () => updateParticipants())
 })
 
-const participants = createListResource({
-	doctype: 'LMS Certificate',
-	url: 'lms.lms.certificates.directory.get_certified_participants',
-	start: 0,
-	pageLength: 24,
-	cache: ['certified_participants'],
-})
+// Set by updateParticipants; null until the query params are read on mount.
+const query = ref(null)
+const pageLength = ref(24)
+const {
+	rows: participants,
+	loading: participantsLoading,
+	hasNextPage,
+	next: loadMoreParticipants,
+} = usePagedCall(
+	'lms.lms.certificates.directory.get_certified_participants',
+	() => query.value,
+	pageLength,
+	{ persist: true }
+)
 
 // get_certified_participants pops `member`, so no row carries a `name` and
 // ListPage's default row key would be "undefined" for every card. `username` is
 // unique on User, but Frappe leaves it blank when it collides, so fall back to
 // the position to keep the keys distinct.
 const rows = computed(() =>
-	(participants.data || []).map((participant, index) => ({
+	participants.value.map((participant, index) => ({
 		...participant,
 		key: participant.username ? `u:${participant.username}` : `i:${index}`,
 	}))
 )
 
-const pageLength = computed({
-	get: () => participants.pageLength,
-	set: (value) => {
-		// reload() keeps the already-loaded row count when start > 0, so the new
-		// page size would be ignored after a Load More unless paging resets too.
-		participants.update({ pageLength: value, start: 0 })
-		participants.reload()
-	},
-})
-
+const { call } = useFrappe()
 const getMemberCount = () => {
-	call('lms.lms.certificates.directory.get_count_of_certified_members', {
-		filters: filters.value,
-	}).then((data) => {
-		memberCount.value = data
-	})
+	call
+		.post('lms.lms.certificates.directory.get_count_of_certified_members', {
+			filters: filters.value,
+		})
+		.then(({ message }) => {
+			memberCount.value = message
+		})
 }
 
 const setOpenToWork = (value) => {
@@ -216,16 +211,18 @@ const setHiring = (value) => {
 	updateParticipants()
 }
 
-const categories = createListResource({
-	doctype: 'LMS Certificate',
-	url: 'lms.lms.certificates.directory.get_certification_categories',
-	method: 'GET',
-	cache: ['certification_categories'],
-	auto: user.data ? true : false,
-	transform(data) {
-		data.unshift({ label: __(' '), value: ' ' })
-		return data
-	},
+const categories = useFrappeGetCall(
+	() =>
+		user.data
+			? 'lms.lms.certificates.directory.get_certification_categories'
+			: null,
+	undefined,
+	undefined,
+	{ persist: true }
+)
+const categoryOptions = computed(() => {
+	const rows = categories.data.value?.message
+	return rows ? [{ label: __(' '), value: ' ' }, ...rows] : []
 })
 
 const updateParticipants = () => {
@@ -233,12 +230,7 @@ const updateParticipants = () => {
 	getMemberCount()
 	setQueryParams()
 
-	// From the first page: reload() after a Load more keeps the old start.
-	participants.update({
-		filters: filters.value,
-		start: 0,
-	})
-	participants.reload()
+	query.value = { filters: filters.value }
 }
 
 const updateFilters = () => {

@@ -9,7 +9,7 @@
 			columns="@lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
 			:empty="needsProvider"
 		/>
-		<template v-if="liveClasses.data?.length">
+		<template v-if="classes?.length">
 			<Alert
 				v-if="canManageClasses() && !hasProviderAccount()"
 				theme="amber"
@@ -41,11 +41,11 @@
 			</div>
 		</template>
 		<div
-			v-if="liveClasses.data?.length"
+			v-if="classes?.length"
 			class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5 mt-5"
 		>
 			<div
-				v-for="cls in liveClasses.data"
+				v-for="cls in classes"
 				:key="cls.name"
 				class="flex flex-col border rounded-5 h-full text-ink-gray-7 hover:border-outline-gray-3 p-3"
 				:class="{
@@ -132,7 +132,7 @@
 			</div>
 		</div>
 		<EmptyStateLayout
-			v-else-if="liveClasses.data"
+			v-else-if="classes"
 			name="Live Classes"
 			icon="lucide-laptop"
 			width="lg"
@@ -170,15 +170,9 @@
 // modal — but carries nested Start/Join anchors, so it cannot become a
 // <button> without invalid nesting. Reaching it by keyboard needs a dedicated
 // action control, which is a redesign rather than an attribute.
-import {
-	Alert,
-	createListResource,
-	createResource,
-	Button,
-	Tooltip,
-	toast,
-} from 'frappe-ui'
-import { can } from '@/data'
+import { Alert, Button, Tooltip, toast } from 'frappe-ui'
+import { can, useFrappeGetCall, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import { inlineEndSide } from '@/utils/textDirection'
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -205,21 +199,18 @@ const props = defineProps({
 	},
 })
 
-// The `cache` key is what lets LiveClassForm refresh this list after a create
-// without a prop or a defineModel between them: it looks the instance up by
-// this exact key (getCachedListResource) rather than constructing one, so the
-// options below stay authoritative. Keep the key in step with the form's.
-const liveClasses = createListResource({
-	doctype: 'LMS Live Class',
-	url: 'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
-	cache: ['liveClasses', props.batch.data?.name],
-	filters: {
-		batch_name: props.batch.data?.name,
-	},
-	auto: true,
-})
+// LiveClassForm revalidates this key after a create.
+const liveClasses = useFrappeGetCall(
+	'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
+	() => ({ filters: { batch_name: props.batch.data?.name } }),
+	undefined,
+	{ persist: true }
+)
+const classes = computed(() => liveClasses.data.value?.message)
 
-const isPending = computed(() => liveClasses.list.loading && !liveClasses.data)
+const isPending = computed(
+	() => liveClasses.isValidating.value && !classes.value
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isPending.value,
@@ -228,35 +219,33 @@ const loadingAnnouncement = useLoadingAnnouncement(
 
 // A class is Failed once Google Calendar has refused its learners' invites on
 // every automatic retry; the hosts get a notification pointing here.
-const retryInvites = createResource({
-	url: 'lms.lms.live_classes.invites.retry_invites',
-})
+const { call: retryInvites, loading: retrying } = useFrappePostCall(
+	'lms.lms.live_classes.invites.retry_invites'
+)
+const retryingClass = ref(null)
 
-const isRetrying = (cls) =>
-	retryInvites.loading && retryInvites.params?.live_class === cls.name
+const isRetrying = (cls) => retrying.value && retryingClass.value === cls.name
 
 const retryClassInvites = (cls) => {
-	if (retryInvites.loading) return
-	retryInvites.submit(
-		{ live_class: cls.name },
-		{
-			onSuccess(sent) {
-				if (!sent) {
-					toast.error(
-						__(
-							"Google Calendar still isn't responding. Try again in a few minutes."
-						)
+	if (retrying.value) return
+	retryingClass.value = cls.name
+	submitResource(() => retryInvites({ live_class: cls.name }), {
+		onSuccess({ message: sent }) {
+			if (!sent) {
+				toast.error(
+					__(
+						"Google Calendar still isn't responding. Try again in a few minutes."
 					)
-					return
-				}
-				toast.success(__('Invites sent'))
-				liveClasses.reload()
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-			},
-		}
-	)
+				)
+				return
+			}
+			toast.success(__('Invites sent'))
+			liveClasses.mutate()
+		},
+		onError(err) {
+			toast.error(err.messages?.[0] || err)
+		},
+	})
 }
 
 const openLiveClassForm = () => {
