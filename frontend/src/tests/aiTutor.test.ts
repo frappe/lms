@@ -1,9 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-
-const { call } = vi.hoisted(() => ({
-	call: vi.fn(async (..._args: unknown[]): Promise<unknown> => []),
-}))
-vi.mock('frappe-ui', () => ({ call }))
+import { describe, expect, it } from 'vitest'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockResponse } from './helpers/frappe'
 
 import {
 	oneAsk,
@@ -170,14 +167,24 @@ describe('the steps after the last lesson', () => {
 			0,
 		],
 	])('count the steps due when %s', async (_, answer, due) => {
-		call.mockResolvedValueOnce(answer)
+		const { requests } = installFrappe(() => message(answer))
 		const steps = useCourseEndSteps(() => `course-${due}-${_}`)
 		await steps.load()
 		expect(steps.stepsDue.value).toBe(due)
+		expect(requests[0].method).toBe('POST')
+		expect(methodOf(requests[0])).toBe('lms.lms.ai.api.my_course_summary')
 	})
 
 	it('has none for someone not enrolled, and says why', async () => {
-		call.mockRejectedValueOnce({ messages: ['Not enrolled'] })
+		const refused: MockResponse = {
+			status: 403,
+			data: {
+				_server_messages: JSON.stringify([
+					JSON.stringify({ message: 'Not enrolled' }),
+				]),
+			},
+		}
+		installFrappe(() => refused)
 		const steps = useCourseEndSteps(() => 'not-enrolled')
 		await steps.load()
 		expect([

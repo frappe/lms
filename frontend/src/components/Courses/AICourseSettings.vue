@@ -71,7 +71,8 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { call, FormControl, toast } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import CourseForm from '@/pages/Courses/CourseForm.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
@@ -80,6 +81,8 @@ import SettingField from '@/components/InlineEdit/SettingField.vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import type { CourseDetails, Resource } from '@/types'
+
+const { call } = useFrappe()
 
 /** Settings of a course built with AI: develop's course settings, then the AI's own. */
 const props = defineProps<{ course: Resource<CourseDetails | null> }>()
@@ -92,9 +95,11 @@ const keyIdeaOptions = Array.from({ length: 10 }, (_, i) => ({
 }))
 
 const load = async () => {
-	ai.value = await call('lms.lms.ai.api.get_ai_course', {
-		course: props.course.data?.name,
-	})
+	ai.value = (
+		await call.post('lms.lms.ai.api.get_ai_course', {
+			course: props.course.data?.name,
+		})
+	).message
 }
 
 // Each change saves as it is made, as the settings above it do once saved.
@@ -102,10 +107,12 @@ const save = async (values: Record<string, unknown>) => {
 	if (!ai.value) return
 	Object.assign(ai.value, values)
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: props.course.data?.name,
-			values,
-		})
+		ai.value = (
+			await call.post('lms.lms.ai.api.save_ai_course', {
+				course: props.course.data?.name,
+				values,
+			})
+		).message
 		keepFormInStep(values)
 	} catch (err) {
 		toast.error((err as Error).message)

@@ -153,21 +153,16 @@
 
 <script setup lang="ts">
 import { computed, inject, reactive, ref, watch } from 'vue'
-import {
-	Button,
-	FormControl,
-	Rating,
-	call,
-	frappeRequest,
-	toast,
-} from 'frappe-ui'
+import { Button, FormControl, Rating, toast } from 'frappe-ui'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
+import { useFrappe } from '@/data'
 import type { SessionUser } from '@/types'
 
 /** A course's end steps, shown under its lessons once every lesson is done. */
 const props = defineProps<{ courseName: string; progress: number }>()
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const {
 	summary,
 	load,
@@ -261,13 +256,13 @@ const saving = ref(false)
 
 const loadReview = async () => {
 	if (!canReview.value || !user.data?.name) return
-	ownReview.value = await (
-		frappeRequest({
-			url: 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
-			method: 'GET',
-			params: { course: props.courseName },
-		}) as Promise<OwnReview | null>
-	).catch(() => null)
+	ownReview.value = await call
+		.get<{ message: OwnReview | null }>(
+			'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
+			{ course: props.courseName }
+		)
+		.then(({ message }) => message)
+		.catch(() => null)
 	reviewChecked.value = true
 	draft.rating = ownStars.value
 	draft.review = ownReview.value?.review || ''
@@ -291,7 +286,7 @@ const sendReview = async () => {
 	saving.value = true
 	const fields = { rating: draft.rating / 5, review: draft.review }
 	try {
-		await call(
+		await call.post(
 			'lms.lms.doctype.lms_course_review.lms_course_review.save_review',
 			{
 				course: props.courseName,

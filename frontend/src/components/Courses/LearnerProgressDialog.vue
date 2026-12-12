@@ -183,9 +183,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, dialog, Dropdown, toast } from 'frappe-ui'
+import { Badge, Button, Dialog, dialog, Dropdown, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
+
+const { call } = useFrappe()
 
 const props = defineProps<{ enrollment: string }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -250,9 +253,11 @@ const badgeOf = (row: Record<string, any>) => {
 
 const load = async () => {
 	try {
-		summary.value = await call('lms.lms.ai.api.course_learner_summary', {
-			enrollment: props.enrollment,
-		})
+		summary.value = (
+			await call.post('lms.lms.ai.api.course_learner_summary', {
+				enrollment: props.enrollment,
+			})
+		).message
 	} catch (err) {
 		toast.error((err as Error).message)
 	}
@@ -261,7 +266,7 @@ const load = async () => {
 const signOff = async () => {
 	signingOff.value = true
 	try {
-		await call('lms.lms.ai.api.sign_off_enrollment', {
+		await call.post('lms.lms.ai.api.sign_off_enrollment', {
 			enrollment: props.enrollment,
 		})
 		await load()
@@ -287,7 +292,7 @@ const resetAll = () =>
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
 					try {
-						await call('lms.lms.ai.api.reset_enrollment', {
+						await call.post('lms.lms.ai.api.reset_enrollment', {
 							enrollment: props.enrollment,
 						})
 					} catch (err) {
@@ -316,7 +321,7 @@ const resetLesson = (row: Record<string, any>) =>
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
 					try {
-						await call('lms.lms.ai.api.reset_enrollment_lesson', {
+						await call.post('lms.lms.ai.api.reset_enrollment_lesson', {
 							enrollment: props.enrollment,
 							lesson: row.name,
 						})

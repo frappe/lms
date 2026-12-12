@@ -332,13 +332,13 @@ import {
 } from 'vue'
 import {
 	Button,
-	call,
 	dialog,
 	FormControl,
 	LoadingIndicator,
 	toast,
 	Tooltip,
 } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
@@ -355,6 +355,8 @@ import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
+
+const { call } = useFrappe()
 
 const props = defineProps<{ course: Resource<CourseDetails | null> }>()
 
@@ -477,10 +479,12 @@ const saveAbout = async () => {
 	aboutTimer = null
 	if (about.value === (ai.value?.description || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { description: about.value },
-		})
+		ai.value = (
+			await call.post('lms.lms.ai.api.save_ai_course', {
+				course: ai.value!.name,
+				values: { description: about.value },
+			})
+		).message
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -490,10 +494,12 @@ const saveAbout = async () => {
 const saveCategory = async (category: string) => {
 	if (!category || category === ai.value?.category) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { category },
-		})
+		ai.value = (
+			await call.post('lms.lms.ai.api.save_ai_course', {
+				course: ai.value!.name,
+				values: { category },
+			})
+		).message
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -513,10 +519,12 @@ const saveHeading = async (field: HeadingField) => {
 	const value = heading[field].trim()
 	if (value === (ai.value?.[field] || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { [field]: value },
-		})
+		ai.value = (
+			await call.post('lms.lms.ai.api.save_ai_course', {
+				course: ai.value!.name,
+				values: { [field]: value },
+			})
+		).message
 		fillHeading()
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
@@ -527,9 +535,11 @@ const saveHeading = async (field: HeadingField) => {
 }
 
 const load = async () => {
-	ai.value = await call('lms.lms.ai.api.get_ai_course', {
-		course: props.course.data?.name,
-	})
+	ai.value = (
+		await call.post('lms.lms.ai.api.get_ai_course', {
+			course: props.course.data?.name,
+		})
+	).message
 	fillHeading()
 	if (!goal.value) goal.value = ai.value?.ai_goal || ''
 }
@@ -557,11 +567,11 @@ const watchDrafting = () => {
 const rebuild = async () => {
 	rebuilding.value = true
 	try {
-		await call('lms.lms.ai.api.save_ai_course', {
+		await call.post('lms.lms.ai.api.save_ai_course', {
 			course: ai.value!.name,
 			values: { ai_goal: goal.value },
 		})
-		await call('lms.lms.ai.api.draft_plan', { course: ai.value!.name })
+		await call.post('lms.lms.ai.api.draft_plan', { course: ai.value!.name })
 		await load()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -600,7 +610,9 @@ const confirmRemove = (lesson: Record<string, any>) =>
 const remove = async (lesson: string) => {
 	removing.value = lesson
 	try {
-		ai.value = await call('lms.lms.ai.api.remove_ai_lesson', { lesson })
+		ai.value = (
+			await call.post('lms.lms.ai.api.remove_ai_lesson', { lesson })
+		).message
 		props.course.reload()
 	} catch (err) {
 		toast.error((err as Error).message)

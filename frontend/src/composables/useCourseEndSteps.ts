@@ -1,7 +1,7 @@
-import { call } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import { computed, reactive } from 'vue'
 import { onLessonProgressMarked } from '@/utils/markLessonProgress'
+import { useFrappe } from '@/data'
 
 /** What `my_course_summary` says about the steps that close an AI course. */
 export interface CourseEndSummary {
@@ -30,6 +30,7 @@ const asking = new Map<string, Promise<void>>()
 
 /** The steps after a course's last lesson: confirming it, the sign-off and the rating. */
 export function useCourseEndSteps(course: () => string) {
+	const { call } = useFrappe()
 	const summary = computed(() => summaries.get(course()) ?? null)
 	/** Why the summary did not load, in the server's words when it gave any. */
 	const error = computed(() => errors.get(course()) ?? '')
@@ -39,15 +40,24 @@ export function useCourseEndSteps(course: () => string) {
 		if (!name) return Promise.resolve()
 		const pending =
 			asking.get(name) ??
-			(call('lms.lms.ai.api.my_course_summary', { course: name }) as Promise<CourseEndSummary>)
-				.then((data) => {
-					summaries.set(name, data)
+			call
+				.post<{ message: CourseEndSummary }>(
+					'lms.lms.ai.api.my_course_summary',
+					{
+						course: name,
+					}
+				)
+				.then(({ message }) => {
+					summaries.set(name, message)
 					errors.delete(name)
 				})
 				// Someone who is not enrolled, such as a moderator, has no end steps.
 				.catch((err: { messages?: string[] }) => {
 					summaries.set(name, null)
-					errors.set(name, err?.messages?.[0] || __('Your results could not load.'))
+					errors.set(
+						name,
+						err?.messages?.[0] || __('Your results could not load.')
+					)
 				})
 				.finally(() => asking.delete(name))
 		asking.set(name, pending)
@@ -55,7 +65,7 @@ export function useCourseEndSteps(course: () => string) {
 	}
 
 	const acknowledge = async () => {
-		await call('lms.lms.ai.api.acknowledge_course', { course: course() })
+		await call.post('lms.lms.ai.api.acknowledge_course', { course: course() })
 		await load()
 	}
 

@@ -19,7 +19,8 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { call, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { openFirstLesson } from '@/utils/firstLesson'
@@ -27,6 +28,8 @@ import StudentViewBar from '@/components/StudentViewBar.vue'
 import CourseOverview from '@/pages/Courses/CourseOverview.vue'
 import { resourceErrorMessage } from '@/utils/resource'
 import type { Breadcrumb, CourseDetails, Resource } from '@/types'
+
+const { call } = useFrappe()
 
 type PreviewMode = 'not-enrolled' | 'enrolled'
 
@@ -82,7 +85,7 @@ async function enroll(done?: () => void): Promise<void> {
 	enrolling = true
 	let opened = false
 	try {
-		await call('lms.lms.student_view.enroll_self', {
+		await call.post('lms.lms.student_view.enroll_self', {
 			doctype: 'LMS Course',
 			name: props.course.data?.name,
 		})
