@@ -125,8 +125,8 @@
 </template>
 
 <script setup lang="ts">
-import { createResource } from 'frappe-ui'
 import { computed, inject } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
@@ -136,7 +136,7 @@ import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import type { Resource, SessionUser } from '@/types'
+import type { SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
 import { membersWith } from '@/utils/people'
@@ -222,14 +222,19 @@ const certificateSummary = computed<string>(() => {
 		: __('Learners get it when they complete the course.')
 })
 
-const timezoneResource = createResource({
-	url: 'frappe.geo.country_info.get_country_timezone_info',
-	auto: true,
-	transform: (data: { all_timezones: string[] }) => data.all_timezones,
-}) as Resource<string[] | null>
+const timezones = useFrappeGetCall<{ message: { all_timezones: string[] } }>(
+	'frappe.geo.country_info.get_country_timezone_info',
+	undefined,
+	undefined,
+	undefined,
+	'POST'
+)
 
 const timezoneOptions = computed<{ label: string; value: string }[]>(() =>
-	(timezoneResource.data || []).map((zone) => ({ label: zone, value: zone }))
+	(timezones.data.value?.message.all_timezones ?? []).map((zone) => ({
+		label: zone,
+		value: zone,
+	}))
 )
 
 function openPrintFormats(): void {

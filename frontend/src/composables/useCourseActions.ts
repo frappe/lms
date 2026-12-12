@@ -1,19 +1,19 @@
-import { createResource, dialog, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { inject } from 'vue'
+import { dialog, toast } from 'frappe-ui'
+import { inject, reactive } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
-import { resourceErrorMessage } from '@/utils/resource'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { useFrappePostCall } from '@/data'
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 
 type PublishResponse = {
-	__onload?: { quizzes_without_questions?: string[] }
+	message: { __onload?: { quizzes_without_questions?: string[] } }
 }
 
 export interface CourseActions {
-	publish: Resource<unknown>
+	publish: { readonly loading: boolean }
 	togglePublish: () => void
 	exportCourse: () => void
 	deleteCourse: () => void
@@ -30,41 +30,53 @@ export function useCourseActions(
 	const { capture } = useTelemetry()
 	const user = inject<SessionUser>('$user')!
 
-	const publish = createResource({
-		url: 'frappe.client.set_value',
-		makeParams: () => ({
-			doctype: 'LMS Course',
-			name: course.data?.name,
-			fieldname: 'published',
-			value: course.data?.published ? 0 : 1,
-		}),
-		onSuccess(data: PublishResponse) {
-			const published = !course.data?.published
-			capture(published ? 'course_published' : 'course_unpublished', {
-				course: course.data?.name,
-			})
-			toast.success(
-				published ? __('Course published') : __('Course unpublished')
-			)
-			warnEmptyQuizzes(data?.__onload?.quizzes_without_questions)
-			course.reload()
-		},
-		onError(error: FrappeResourceError) {
-			toast.error(error.messages?.[0] ?? __('Could not update publish status'))
-		},
-	}) as Resource<unknown>
+	const { call: setValue, loading: publishing } =
+		useFrappePostCall<PublishResponse>('frappe.client.set_value')
+	const { call: removeCourse } = useFrappePostCall(
+		'lms.lms.doctype.lms_course.lms_course.delete_course'
+	)
 
-	const remove = createResource({
-		url: 'lms.lms.doctype.lms_course.lms_course.delete_course',
-		makeParams: () => ({ course: course.data?.name }),
-		onSuccess() {
-			toast.success(__('Course deleted successfully'))
-			router.push({ name: 'Courses', query: { tab: 'created' } })
-		},
-		onError(error: FrappeResourceError) {
-			toast.error(resourceErrorMessage(error, __('Error')))
-		},
-	}) as Resource<unknown>
+	function togglePublish(): Promise<void> {
+		return submitResource(
+			() =>
+				setValue({
+					doctype: 'LMS Course',
+					name: course.data?.name,
+					fieldname: 'published',
+					value: course.data?.published ? 0 : 1,
+				}),
+			{
+				onSuccess({ message }) {
+					const published = !course.data?.published
+					capture(published ? 'course_published' : 'course_unpublished', {
+						course: course.data?.name,
+					})
+					toast.success(
+						published ? __('Course published') : __('Course unpublished')
+					)
+					warnEmptyQuizzes(message?.__onload?.quizzes_without_questions)
+					course.reload()
+				},
+				onError(error) {
+					toast.error(
+						error.messages?.[0] ?? __('Could not update publish status')
+					)
+				},
+			}
+		)
+	}
+
+	function remove(): Promise<void> {
+		return submitResource(() => removeCourse({ course: course.data?.name }), {
+			onSuccess() {
+				toast.success(__('Course deleted successfully'))
+				router.push({ name: 'Courses', query: { tab: 'created' } })
+			},
+			onError(error) {
+				toast.error(resourceErrorMessage(error, __('Error')))
+			},
+		})
+	}
 
 	function deleteCourse(): void {
 		dialog.confirm({
@@ -78,7 +90,7 @@ export function useCourseActions(
 					theme: 'red',
 					variant: 'solid',
 					onClick({ close }) {
-						return remove.submit().finally(close)
+						return remove().finally(close)
 					},
 				},
 			],
@@ -86,9 +98,9 @@ export function useCourseActions(
 	}
 
 	return {
-		publish,
+		publish: reactive({ loading: publishing }),
 		togglePublish: () => {
-			if (!publish.loading) publish.submit()
+			if (!publishing.value) togglePublish()
 		},
 		exportCourse: () => exportCourseAsZip(course.data?.name),
 		deleteCourse,

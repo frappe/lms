@@ -55,7 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { Avatar, createResource } from 'frappe-ui'
+import { Avatar } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
 import NewMemberModal from '@/components/Modals/NewMemberModal.vue'
@@ -80,27 +81,28 @@ const showMemberModal = ref(false)
 const known = ref(new Map<string, PersonOption>())
 
 // Saved instructors arrive as bare user ids; look up their names and avatars.
-const lookup = createResource({
-	url: SEARCH_PEOPLE,
-	method: 'POST',
-	makeParams: () => ({
-		doctype: props.doctype,
-		role: 'Editor',
-		names: JSON.stringify(instructors.value),
-	}),
-	onSuccess(rows: Record<string, unknown>[]) {
-		const next = new Map(known.value)
-		for (const option of toPersonOptions(rows)) {
-			if (option.value) next.set(option.value, option)
-		}
-		known.value = next
-	},
-})
+const { call } = useFrappe()
+// A failed lookup leaves the ids shown as they are.
+const lookUp = (): Promise<void> =>
+	call
+		.post<{ message: Record<string, unknown>[] }>(SEARCH_PEOPLE, {
+			doctype: props.doctype,
+			role: 'Editor',
+			names: JSON.stringify(instructors.value),
+		})
+		.then(({ message }) => {
+			const next = new Map(known.value)
+			for (const option of toPersonOptions(message)) {
+				if (option.value) next.set(option.value, option)
+			}
+			known.value = next
+		})
+		.catch(() => undefined)
 
 watch(
 	instructors,
 	(ids) => {
-		if (ids.some((id) => !known.value.has(id))) lookup.reload()
+		if (ids.some((id) => !known.value.has(id))) lookUp()
 	},
 	{ immediate: true }
 )

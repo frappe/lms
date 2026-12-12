@@ -1,5 +1,4 @@
-import { createDocumentResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
 import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
@@ -11,6 +10,8 @@ import {
 } from '@/composables/useRecordForm'
 import { reportAutosaveError, submitResource } from '@/utils/resource'
 import { editorsOf } from '@/utils/people'
+import { useFrappeGetDoc, useFrappePostCall } from '@/data'
+import type { FrappeDoc } from '@/data'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type {
 	CourseDetails,
@@ -65,12 +66,36 @@ export function useCourseForm(
 	course: Resource<CourseDetails | null>,
 	enabled: () => boolean
 ): CourseForm {
-	const resource = createDocumentResource({
-		doctype: 'LMS Course',
-		name: courseName,
-		auto: false,
-	}) as Resource<LMSCourse | null>
-
+	// Loaded once enabled and kept after: the form edits a copy, not the shared cache entry.
+	const wanted = ref<boolean>(false)
+	watch(
+		enabled,
+		(on) => {
+			if (on) wanted.value = true
+		},
+		{ immediate: true }
+	)
+	const docCall = useFrappeGetDoc<LMSCourse>(
+		'LMS Course',
+		() => (wanted.value ? courseName : null),
+		undefined,
+		{ persist: true }
+	)
+	const { call: setValue, loading: saving } = useFrappePostCall<{
+		message: FrappeDoc<LMSCourse>
+	}>('frappe.client.set_value')
+	// `originalDoc` is what the server last sent; it stays null while the browser's copy shows.
+	const resource = reactive({
+		doc: null as LMSCourse | null,
+		originalDoc: null as LMSCourse | null,
+		reload: () => docCall.mutate(),
+		setValue: { loading: saving },
+	})
+	const clone = (doc: object): LMSCourse => JSON.parse(JSON.stringify(doc))
+	const takeServerDoc = (doc: LMSCourse): void => {
+		resource.doc = clone(doc)
+		resource.originalDoc = clone(doc)
+	}
 	const instructors = editorsOf(() => resource.doc)
 	const evaluator = ref<string>('')
 	const relatedCourses = ref<string[]>([])
@@ -106,11 +131,7 @@ export function useCourseForm(
 	// A copy the browser kept from an earlier visit fills the form at once, and is not what the
 	// server holds now. The form loads until the server has answered, so a save has that to
 	// compare with and does not send the old copy whole.
-	const fromServer = () =>
-		Boolean((resource as { originalDoc?: object | null }).originalDoc)
-	watch(enabled, (on) => on && !fromServer() && resource.reload(), {
-		immediate: true,
-	})
+	const fromServer = () => Boolean(resource.originalDoc)
 
 	watch(
 		() => resource.doc,
@@ -132,6 +153,22 @@ export function useCourseForm(
 			})
 		}
 	)
+
+	// After the watch above, so a copy already cached at setup is applied through it too.
+	watch(
+		docCall.data,
+		(doc) => {
+			if (!doc) return
+			if (docCall.isValidating.value && !resource.originalDoc)
+				resource.doc = clone(doc)
+			else takeServerDoc(doc)
+		},
+		{ immediate: true }
+	)
+	watch(docCall.isValidating, (validating) => {
+		const doc = docCall.data.value
+		if (!validating && doc && !docCall.error.value) takeServerDoc(doc)
+	})
 
 	// By username, for display: the doc's evaluator is a user ID only Moderators read.
 	watch(
@@ -181,7 +218,7 @@ export function useCourseForm(
 		edited.value = true
 	}
 
-	const isSaving = computed<boolean>(() => Boolean(resource.setValue.loading))
+	const isSaving = computed<boolean>(() => saving.value)
 
 	async function submit(): Promise<boolean> {
 		if (isSaving.value || stillLoading() || !checkRequired()) return false
@@ -199,22 +236,23 @@ export function useCourseForm(
 	// Last write wins for the fields the form changed: a stale `modified` would trip Frappe's
 	// timestamp guard after a publish toggle or lesson autosave.
 	async function updateCourse(): Promise<boolean> {
-		// frappe-ui keeps `originalDoc` as the server last sent it: it is not touched by edits, by a
-		// save that failed, or by opening the page again with the same cached copy.
-		const fields = courseFieldsToSave(
-			resource.doc,
-			(resource as { originalDoc?: object | null }).originalDoc
-		)
+		// `originalDoc` is not touched by edits or by a save that failed.
+		const fields = courseFieldsToSave(resource.doc, resource.originalDoc)
 		let saved = false
 		await submitResource(
-			resource.setValue,
+			() =>
+				setValue({
+					doctype: 'LMS Course',
+					name: courseName,
+					fieldname: {
+						...fields,
+						related_courses: relatedCourses.value.map((c) => ({ course: c })),
+					},
+				}),
 			{
-				...fields,
-				related_courses: relatedCourses.value.map((c) => ({ course: c })),
-			},
-			{
-				onSuccess() {
+				onSuccess({ message }) {
 					saved = true
+					docCall.mutate(message, { revalidate: false })
 					updateMetaInfo('courses', resource.doc?.name, meta)
 					toast.success(__('Course updated successfully'))
 					savedMeta.value = JSON.stringify(meta)
@@ -222,8 +260,9 @@ export function useCourseForm(
 					resource.reload()
 					course.reload()
 				},
-				onError(error: FrappeResourceError) {
-					reportAutosaveError(error)
+				onError(error) {
+					// shortcut: typed for frappe-ui errors but reads only `messages`; widen it once forms move over.
+					reportAutosaveError(error as never)
 				},
 			}
 		)
@@ -238,7 +277,7 @@ export function useCourseForm(
 	}
 
 	const form: CourseForm = {
-		resource,
+		resource: resource as unknown as Resource<LMSCourse | null>,
 		instructors,
 		evaluator,
 		relatedCourses,

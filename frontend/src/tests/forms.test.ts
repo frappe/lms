@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { withSetup } from './helpers/withSetup'
+import { installFrappe, methodOf } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
 
 const { submitResource, toast, server } = vi.hoisted(() => ({
 	submitResource: vi.fn(),
@@ -175,18 +177,39 @@ describe('required fields', () => {
 })
 
 describe('the course form', () => {
+	let requests: MockRequest[]
+	beforeEach(async () => {
+		const actual = await vi.importActual<typeof import('@/utils/resource')>(
+			'@/utils/resource'
+		)
+		submitResource.mockImplementation(actual.submitResource)
+		let stored = structuredClone(COURSE)
+		;({ requests } = installFrappe((req) => {
+			if (req.method === 'GET')
+				return { data: { data: structuredClone(stored) } }
+			stored = { ...stored, ...JSON.parse(req.data).fieldname }
+			return { data: { message: structuredClone(stored) } }
+		}))
+	})
+
 	const open = async () => {
 		const course = { data: null, reload: vi.fn() }
 		const form = withSetup(() =>
 			useCourseForm('c1', course as never, () => true)
 		)
-		form.resource.doc = structuredClone(COURSE) as never
 		await flushPromises()
-		return form
+		return { form, course }
 	}
 
+	it('loads the course doc through GET once enabled', async () => {
+		const { form } = await open()
+		expect(requests[0].method).toBe('GET')
+		expect(requests[0].url).toContain('/api/resource/LMS Course/c1')
+		expect(form.resource.doc?.title).toBe('Python')
+	})
+
 	it('is dirty only after an edit, and not for a switch the server answered', async () => {
-		const form = await open()
+		const { form } = await open()
 		expect(form.isDirty.value).toBe(false)
 		form.markDirty()
 		form.resource.doc!.published = 0 as never
@@ -197,12 +220,24 @@ describe('the course form', () => {
 		expect(form.isDirty.value).toBe(true)
 	})
 
-	it('saves the changed fields against the server copy', async () => {
-		const form = await open()
+	it('posts only the changed fields against the server copy, then reloads', async () => {
+		const { form, course } = await open()
 		form.markDirty()
 		form.resource.doc!.title = 'Python 3'
-		await form.submit()
-		expect(sent()).toEqual({ title: 'Python 3', related_courses: [] })
+		await nextTick()
+		expect(await form.submit()).toBe(true)
+		await flushPromises()
+		const save = requests.find((req) => req.method === 'POST')!
+		expect(methodOf(save)).toBe('frappe.client.set_value')
+		expect(JSON.parse(save.data)).toEqual({
+			doctype: 'LMS Course',
+			name: 'c1',
+			fieldname: { title: 'Python 3', related_courses: [] },
+		})
+		expect(course.reload).toHaveBeenCalled()
+		expect(
+			(form.resource as { originalDoc?: object }).originalDoc
+		).toMatchObject({ title: 'Python 3' })
 	})
 })
 
