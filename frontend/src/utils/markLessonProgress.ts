@@ -1,4 +1,4 @@
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 
 // Quizzes and assignments are mounted as separate Vue apps inside the lesson
 // editor, so the lesson page shares its enforced-video state through this
@@ -44,12 +44,12 @@ export function markLessonProgress(): void {
 	if (lessonIndex.length != 2) return
 	const course = pathname[3]
 	const [chapterNumber, lessonNumber] = lessonIndex
-	call('lms.lms.lessons.completion.mark_lesson_progress', {
-		course,
-		chapter_number: chapterNumber,
-		lesson_number: lessonNumber,
-	})
-		.then((completed: boolean) => {
+	useFrappe()
+		.call.post<{ message: boolean }>(
+			'lms.lms.lessons.completion.mark_lesson_progress',
+			{ course, chapter_number: chapterNumber, lesson_number: lessonNumber }
+		)
+		.then(({ message: completed }) => {
 			const lesson: MarkedLesson = {
 				course,
 				chapterNumber,

@@ -1,5 +1,5 @@
 <template>
-	<div v-if="lesson.data" :class="{ 'flex grow flex-col': isCompact }">
+	<div v-if="lessonData" :class="{ 'flex grow flex-col': isCompact }">
 		<StudentViewBar
 			v-if="isStudentView"
 			v-model="studentMode"
@@ -148,7 +148,7 @@
 			<div v-if="isPreviewLocked" class="min-w-0 flex-1 sm:border-e">
 				<div class="mx-auto flex max-w-6xl flex-col gap-6 px-5 pt-5">
 					<LessonTitle
-						:title="lesson.data.title"
+						:title="lessonData.title"
 						:icon="lessonIcon"
 						:index="lessonIndex"
 						:total="lessonTotal"
@@ -166,7 +166,7 @@
 						</span>
 						<span class="text-p-sm text-ink-gray-6">
 							{{
-								lesson.data.disable_self_learning
+								lessonData.disable_self_learning
 									? __('Contact the Administrator to enroll for this course.')
 									: __('Enroll in the course to open it.')
 							}}
@@ -180,10 +180,10 @@
 							{{ __('Start learning') }}
 						</Button>
 						<Button
-							v-else-if="user.data && !lesson.data.disable_self_learning"
+							v-else-if="user.data && !lessonData.disable_self_learning"
 							class="mt-3"
 							variant="solid"
-							:loading="enrollment.loading"
+							:loading="enrolling"
 							@click="enrollStudent()"
 						>
 							{{ __('Start learning') }}
@@ -201,10 +201,10 @@
 					</div>
 				</div>
 			</div>
-			<div v-else-if="lesson.data.locked" class="min-w-0 flex-1 sm:border-e">
+			<div v-else-if="lessonData.locked" class="min-w-0 flex-1 sm:border-e">
 				<LockedLessonNotice
-					:redirect="!!lesson.data.redirect_to"
-					:notFound="!!lesson.data.not_found"
+					:redirect="!!lessonData.redirect_to"
+					:notFound="!!lessonData.not_found"
 					@done="goToCurrentLesson()"
 				/>
 			</div>
@@ -251,11 +251,11 @@
 								class="min-w-0 truncate text-sm text-ink-gray-6"
 								data-testid="zen-course-title"
 							>
-								{{ lesson.data.course_title }}
+								{{ lessonData.course_title }}
 							</span>
 							<div v-if="!hidesTitle" class="flex min-w-0 flex-col">
 								<LessonTitle
-									:title="lesson.data.title"
+									:title="lessonData.title"
 									:icon="lessonIcon"
 									:index="lessonIndex"
 									:total="lessonTotal"
@@ -267,8 +267,8 @@
 									class="relative flex items-center gap-x-2 text-sm text-ink-gray-7 group w-fit mt-2"
 								>
 									<span>
-										{{ lesson.data.chapter_title }} -
-										{{ lesson.data.course_title }}
+										{{ lessonData.chapter_title }} -
+										{{ lessonData.course_title }}
 									</span>
 									<span class="lucide-info size-3" aria-hidden="true" />
 									<span class="sr-only">{{ progressLabel }}</span>
@@ -321,7 +321,7 @@
 									</template>
 								</Button>
 								<LessonNavButtons
-									:hasPrev="!!lesson.data.prev"
+									:hasPrev="!!lessonData.prev"
 									:hasNext="hasNextButton"
 									:nextLocked="isNextLocked"
 									:courseName="courseName"
@@ -333,7 +333,7 @@
 
 						<div
 							v-if="
-								hasInstructorNotesToRender(lesson.data.instructor_content) &&
+								hasInstructorNotesToRender(lessonData.instructor_content) &&
 								allowInstructorContent()
 							"
 							class="bg-surface-gray-2 p-3 rounded-5 mt-6"
@@ -347,12 +347,12 @@
 							></div>
 						</div>
 						<div
-							v-else-if="lesson.data.instructor_notes"
+							v-else-if="lessonData.instructor_notes"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
 						>
 							<LessonContent
-								:key="lesson.data.name"
-								:content="lesson.data.instructor_notes"
+								:key="lessonData.name"
+								:content="lessonData.instructor_notes"
 							/>
 						</div>
 						<div
@@ -378,7 +378,7 @@
 							</div>
 						</div>
 						<div
-							v-else-if="lesson.data.content"
+							v-else-if="lessonData.content"
 							@mouseup="toggleInlineMenu"
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
 							:class="{
@@ -393,11 +393,11 @@
 							class="ProseMirror prose prose-table:table-fixed prose-td:p-2 prose-th:p-2 prose-td:border prose-th:border prose-td:border-outline-gray-2 prose-th:border-outline-gray-2 prose-td:relative prose-th:relative prose-th:bg-surface-gray-2 prose-sm max-w-none !whitespace-normal mt-8"
 						>
 							<LessonContent
-								v-if="lesson.data?.body"
-								:key="lesson.data.name"
-								:content="lesson.data.body"
-								:youtube="lesson.data.youtube"
-								:quizId="lesson.data.quiz_id"
+								v-if="lessonData.body"
+								:key="lessonData.name"
+								:content="lessonData.body"
+								:youtube="lessonData.youtube"
+								:quizId="lessonData.quiz_id"
 							/>
 						</div>
 						<button
@@ -423,7 +423,7 @@
 							data-testid="lesson-nav"
 						>
 							<LessonNavButtons
-								:hasPrev="!!lesson.data.prev"
+								:hasPrev="!!lessonData.prev"
 								:hasNext="hasNextButton"
 								:nextLocked="isNextLocked"
 								:courseName="courseName"
@@ -433,7 +433,7 @@
 						</div>
 					</div>
 					<div
-						v-if="lesson.data && tabs.length"
+						v-if="lessonData && tabs.length"
 						class="mt-10 pb-20 pt-5 border-t px-5"
 						:class="{ 'narrow-column': narrowColumn }"
 						ref="discussionsContainer"
@@ -446,8 +446,8 @@
 						/>
 						<Notes
 							v-if="currentTab === 'Notes'"
-							:key="lesson.data.name"
-							:lesson="lesson.data.name"
+							:key="lessonData.name"
+							:lesson="lessonData.name"
 							v-model:notes="notes"
 							@updateNotes="updateNotes"
 						/>
@@ -455,8 +455,8 @@
 							v-else-if="showDiscussions"
 							:title="__('Questions')"
 							:doctype="'Course Lesson'"
-							:docname="lesson.data.name"
-							:key="lesson.data.name"
+							:docname="lessonData.name"
+							:key="lessonData.name"
 							:emptyStateText="
 								__('Ask a question to get help from the community.')
 							"
@@ -477,7 +477,7 @@
 					collapsible
 					@hide="foldChapters()"
 					:courseName="courseName"
-					:courseTitle="lesson.data.course_title"
+					:courseTitle="lessonData.course_title"
 					:progress="lessonProgress"
 					:withProgress="Boolean(user.data)"
 					:selectedLessonNumber="`${chapterNumber}-${lessonNumber}`"
@@ -505,7 +505,7 @@
 		<BottomSheet
 			v-if="isCompact"
 			v-model:open="showChapters"
-			:title="lesson.data.course_title"
+			:title="lessonData.course_title"
 		>
 			<StudentLessonSidebar
 				class="px-2 pb-4"
@@ -522,9 +522,9 @@
 	<LessonPageSkeleton v-else :chaptersOpen="chaptersOpen" />
 	<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 	<InlineLessonMenu
-		v-if="lesson.data?.name && canCreateNotes"
+		v-if="lessonData.name && canCreateNotes"
 		v-model="showInlineMenu"
-		:lesson="lesson.data?.name"
+		:lesson="lessonData.name"
 		v-model:notes="notes"
 		@updateNotes="updateNotes"
 	/>
@@ -533,15 +533,12 @@
 import { completesByItsWork } from '@/utils/lessonKind'
 import {
 	Button,
-	call,
-	createResource,
 	TabButtons,
 	Tooltip,
 	usePageMeta,
 	toast,
 	BottomSheet,
 } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
 import {
 	computed,
 	watch,
@@ -551,6 +548,7 @@ import {
 	onMounted,
 	onBeforeUnmount,
 	nextTick,
+	reactive,
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -578,7 +576,14 @@ import CertificationLinks from '@/components/CertificationLinks.vue'
 import CourseOutline from '@/components/CourseOutline.vue'
 import { useFoldablePanel } from '@/composables/useFoldablePanel'
 import { useFlowChanges } from '@/composables/useFlowChanges'
-import { useRealtimeEvent } from '@/data'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useRealtimeEvent,
+} from '@/data'
+import type { FrappeError } from '@/data'
+import { submitResource } from '@/utils/resource'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
@@ -697,8 +702,8 @@ const allowDiscussions = ref(false)
 // A lesson of an AI course is a conversation or an exercise in itself: it has no discussions.
 const canUseDiscussions = computed(
 	() =>
-		!completesByItsWork(lesson.data?.icon) &&
-		Boolean(lesson.data?.membership || isAdmin.value)
+		!completesByItsWork(lessonData.value?.icon) &&
+		Boolean(lessonData.value?.membership || isAdmin.value)
 )
 const showDiscussions = computed(
 	() => allowDiscussions.value && canUseDiscussions.value
@@ -707,9 +712,10 @@ const showDiscussions = computed(
 // A lesson of an AI course fills the page with its conversation or exercise: no notes under it.
 const canReadNotes = computed(
 	() =>
-		!completesByItsWork(lesson.data?.icon) && Boolean(lesson.data?.membership)
+		!completesByItsWork(lessonData.value?.icon) &&
+		Boolean(lessonData.value?.membership)
 )
-const canCreateNotes = computed(() => Boolean(lesson.data?.membership))
+const canCreateNotes = computed(() => Boolean(lessonData.value?.membership))
 const editor = ref<EditorJS | null>(null)
 const instructorEditor = ref<EditorJS | null>(null)
 const lessonProgress = ref(0)
@@ -773,8 +779,8 @@ const onLessonMarked = (marked: MarkedLesson): void => {
 		marked.chapterNumber === props.chapterNumber &&
 		marked.lessonNumber === props.lessonNumber
 	)
-		completedLesson.value = lesson.data?.name ?? null
-	outline.reload()
+		completedLesson.value = lessonData.value?.name ?? null
+	reloadOutline()
 }
 
 const onLessonProgress = (data: LessonProgressEvent): void => {
@@ -785,7 +791,7 @@ const onLessonProgress = (data: LessonProgressEvent): void => {
 	// resource, so this event is the only signal that they unlocked the next
 	// lesson. The server now addresses it to the completing member alone.
 	// Skip the ones the progress resource already reloaded for.
-	if (data.lesson !== completedLesson.value) outline.reload()
+	if (data.lesson !== completedLesson.value) reloadOutline()
 }
 useRealtimeEvent('update_lesson_progress', onLessonProgress)
 
@@ -810,23 +816,28 @@ onBeforeUnmount(() => {
 	trackVideoWatchDuration()
 })
 
-const lesson = createResource({
-	url: 'lms.lms.lessons.page.get_lesson',
-	method: 'GET',
-	makeParams(values?: { chapter: string; lesson: string }) {
-		return {
-			course: props.courseName,
-			chapter: values ? values.chapter : props.chapterNumber,
-			lesson: values ? values.lesson : props.lessonNumber,
-			student_view: studentViewMode(route.query.studentView),
-		}
-	},
-	auto: true,
+const { call } = useFrappe()
+// Moved by resetLessonState, not by the route, so the old editor is gone before the next lesson loads.
+const lessonAt = ref({
+	chapter: props.chapterNumber as string | string[],
+	lesson: props.lessonNumber as string | string[],
 })
+const lessonCall = useFrappeGetCall<{
+	message: LessonPayload & Record<string, any>
+}>('lms.lms.lessons.page.get_lesson', () => ({
+	course: props.courseName,
+	chapter: lessonAt.value.chapter,
+	lesson: lessonAt.value.lesson,
+	student_view: studentViewMode(route.query.studentView),
+}))
+const lessonData = computed(() => lessonCall.data.value?.message)
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => !lesson.data,
-	() => (lesson.data?.title ? __('{0} loaded').format(lesson.data.title) : '')
+	() => !lessonData.value,
+	() =>
+		lessonData.value?.title
+			? __('{0} loaded').format(lessonData.value.title)
+			: ''
 )
 
 // The stored body would not parse, so there is nothing to render and nothing
@@ -878,19 +889,6 @@ const setupLesson = (data: LessonPayload): void => {
 	editor.value?.isReady.then(() => {
 		checkIfDiscussionsAllowed()
 	})
-	checkQuiz()
-}
-
-const checkQuiz = () => {
-	if (!editor.value && lesson.body) {
-		const quizRegex = /\{\{ Quiz\(".*"\) \}\}/
-		hasQuiz.value = quizRegex.test(lesson.body)
-		if (!hasQuiz.value && !zenModeEnabled) {
-			allowDiscussions.value = true
-		} else {
-			allowDiscussions.value = false
-		}
-	}
 }
 
 // Returns null when the stored payload will not parse. Throwing aborts
@@ -908,7 +906,7 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 	const data = parseStoredEditorJs(content)
 	if (!data) return null
 	// A fresh child per editor, so a late destroy() of the previous one cannot
-	// empty it. Attached after render: the holder is under v-if="lesson.data".
+	// empty it. Attached after render: the holder is under v-if="lessonData.value".
 	const host = document.createElement('div')
 	host.addEventListener('keydown', keepSelectAllInField, true)
 	nextTick(() => document.getElementById(holder)?.replaceChildren(host))
@@ -919,7 +917,7 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 			{},
 			{
 				studentView: isStudentView.value,
-				lesson: lesson.data?.name,
+				lesson: lessonData.value?.name,
 				course: props.courseName,
 				// A getter: the outline that numbers the lesson loads after the editor.
 				stepLabel: () =>
@@ -955,9 +953,9 @@ const markProgress = async () => {
 	// vanishes on refresh.
 	if (
 		!user.data ||
-		!lesson.data ||
-		!lesson.data.membership ||
-		lesson.data.progress
+		!lessonData.value ||
+		!lessonData.value.membership ||
+		lessonData.value.progress
 	)
 		return
 	progressSubmitting = true
@@ -967,65 +965,70 @@ const markProgress = async () => {
 	// The server completes an enforced-video lesson only from a recorded watch time.
 	if (Number(settingsStore.settings?.data?.enforce_video_completion ?? 0))
 		await postWatchTime(watchedVideos()).catch(() => {})
-	progress.submit(
-		{},
-		{
-			onSuccess(data: number) {
-				progressSubmitting = false
-				// save_progress declines without an error while a quiz or an
-				// assignment still holds the lesson back, e.g. when the dwell timer
-				// runs out first. Only a completion raises the course progress, and
-				// counting a declined save as one would drop the event that later
-				// reports the real one.
-				if (data > progressBefore) completedLesson.value = lesson.data?.name
-				else if (videoFailedToLoad())
-					toast.warning(
-						__(
-							"This lesson's video did not load, so the lesson is not marked complete. Reload the page to try again."
-						)
+	call
+		.post<{ message: number }>('lms.lms.lessons.completion.save_progress', {
+			lesson: lessonData.value.name,
+			course: props.courseName,
+		})
+		.then(({ message: data }) => {
+			lessonProgress.value = data
+			// Reload here rather than waiting on the socket, so this page's own
+			// completion unlocks the next lesson even where realtime is unavailable.
+			reloadOutline()
+			progressSubmitting = false
+			// save_progress declines without an error while a quiz or an
+			// assignment still holds the lesson back, e.g. when the dwell timer
+			// runs out first. Only a completion raises the course progress, and
+			// counting a declined save as one would drop the event that later
+			// reports the real one.
+			// save_progress declines without an error while a quiz or an
+			// assignment still holds the lesson back, e.g. when the dwell timer
+			// runs out first. Only a completion raises the course progress, and
+			// counting a declined save as one would drop the event that later
+			// reports the real one.
+			if (data > progressBefore) completedLesson.value = lessonData.value?.name
+			else if (videoFailedToLoad())
+				toast.warning(
+					__(
+						"This lesson's video did not load, so the lesson is not marked complete. Reload the page to try again."
 					)
-			},
-			onError(err: unknown) {
-				progressSubmitting = false
-				console.error(err)
-			},
-		}
-	)
+				)
+		})
+		.catch((err: unknown) => {
+			progressSubmitting = false
+			console.error(err)
+		})
 }
 
-const progress = createResource({
-	url: 'lms.lms.lessons.completion.save_progress',
-	makeParams() {
-		return {
-			lesson: lesson.data.name,
-			course: props.courseName,
-		}
-	},
-	onSuccess(data: number) {
-		lessonProgress.value = data
-		// Reload here rather than waiting on the socket, so this page's own
-		// completion unlocks the next lesson even where realtime is unavailable.
-		outline.reload()
-	},
-})
-
-const notes = createResource({
-	url: 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes',
-	method: 'GET',
-	makeParams: () => ({ lesson: lesson.data?.name }),
-	onSuccess(data: Note[]) {
-		data.forEach((note) => {
-			setTimeout(() => {
-				highlightText(note)
-			}, 500)
-		})
-	},
+// The lesson whose notes are shown, set by updateNotes once the learner may read them.
+const notesLesson = ref<string | null>(null)
+const notesCall = useFrappeGetCall<{ message: Note[] }>(
+	() =>
+		notesLesson.value
+			? 'lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes'
+			: null,
+	() => ({ lesson: notesLesson.value }),
+	undefined,
+	{
+		onSuccess({ message }) {
+			message.forEach((note) => {
+				setTimeout(() => {
+					highlightText(note)
+				}, 500)
+			})
+		},
+	}
+)
+// The shape Notes and InlineLessonMenu read.
+const notes: NotesResource = reactive({
+	data: computed(() => notesCall.data.value?.message ?? null),
+	reload: () => notesCall.mutate(),
 })
 
 const breadcrumbs = computed(() => {
 	const crumbs: Crumb[] = [{ label: __('Courses'), route: { name: 'Courses' } }]
 	crumbs.push({
-		label: lesson?.data?.course_title,
+		label: lessonData.value?.course_title,
 		route: {
 			name: 'CourseDetail',
 			params: { courseName: props.courseName },
@@ -1033,7 +1036,7 @@ const breadcrumbs = computed(() => {
 		},
 	})
 	crumbs.push({
-		label: lesson?.data?.title,
+		label: lessonData.value?.title,
 		route: {
 			name: 'Lesson',
 			params: {
@@ -1047,51 +1050,40 @@ const breadcrumbs = computed(() => {
 	return crumbs
 })
 
-const outline = createResource({
-	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
-	method: 'GET',
-	cache: [
-		'course_outline_student',
-		props.courseName,
-		'progress',
-		studentViewMode(route.query.studentView),
-	],
-	makeParams() {
-		return {
-			course: props.courseName,
-			progress: true,
-			student_view: studentViewMode(route.query.studentView),
-		}
-	},
-	auto: false,
-})
-outline.fetch()
+// Same params as StudentLessonSidebar's, so both read one cache entry.
+const outlineCall = useFrappeGetCall<{ message: OutlineChapter[] }>(
+	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
+	() => ({
+		course: props.courseName,
+		progress: true,
+		student_view: studentViewMode(route.query.studentView),
+	}),
+	undefined,
+	{ persist: true }
+)
+const outlineData = computed(() => outlineCall.data.value?.message)
+const reloadOutline = () => outlineCall.mutate()
 
-// The server answers student view as a learner in that mode: switching modes,
-// enrolling or resetting progress changes the locks and the lesson itself.
+// The server answers student view as a learner in that mode: enrolling or
+// resetting progress changes the locks and the lesson itself. A mode switch
+// changes the params, which loads both again.
 const reloadAsStudent = (): void => {
-	lesson.reload()
-	outline.reload()
+	lessonCall.mutate()
+	reloadOutline()
 }
-watch(() => studentViewMode(route.query.studentView), reloadAsStudent)
 
 useFlowChanges({
 	doctypes: ['Course Lesson'],
-	name: () => lesson.data?.name,
-	reload: () => lesson.reload(),
+	name: () => lessonData.value?.name,
+	reload: () => lessonCall.mutate(),
 })
 useFlowChanges({
 	doctypes: ['LMS Course', 'Course Chapter', 'Course Lesson'],
-	reload: () => outline.reload(),
+	reload: reloadOutline,
 })
 
-watch(
-	() => props.courseName,
-	() => outline.reload()
-)
-
 const lessonNumbers = computed<string[]>(() =>
-	(outline.data ?? []).flatMap(
+	(outlineData.value ?? []).flatMap(
 		(c: OutlineChapter) => c.lessons?.map((l) => l.number) ?? []
 	)
 )
@@ -1102,13 +1094,13 @@ const lessonTotal = computed(() => lessonNumbers.value.length)
 
 // A lesson of an AI course is laid out as a skill's step was: Zen mode in the page header, and a
 // lesson with Lumi or a role-play fills the page under its own strip.
-const isAILesson = computed(() => completesByItsWork(lesson.data?.icon))
+const isAILesson = computed(() => completesByItsWork(lessonData.value?.icon))
 const fillsPage = computed(() =>
-	['icon-lumi', 'icon-roleplay'].includes(lesson.data?.icon)
+	['icon-lumi', 'icon-roleplay'].includes(lessonData.value?.icon)
 )
 // Finish says how it went in its own heading, as a skill's last step did.
 const hidesTitle = computed(
-	() => fillsPage.value || lesson.data?.icon === 'icon-finish'
+	() => fillsPage.value || lessonData.value?.icon === 'icon-finish'
 )
 // A scenario or the Finish reads in one narrow column, as a skill's step did. A check is a quiz,
 // as wide as a quiz in any other lesson.
@@ -1116,7 +1108,7 @@ const narrowColumn = computed(
 	() =>
 		isAILesson.value &&
 		!fillsPage.value &&
-		lesson.data?.icon !== 'icon-check' &&
+		lessonData.value?.icon !== 'icon-check' &&
 		!zenModeEnabled.value
 )
 // In Zen mode the bar over a lesson that fills the page is all that sits above it, so the
@@ -1127,7 +1119,9 @@ const zenFillStyle = computed(() =>
 		: undefined
 )
 const progressLabel = computed(() =>
-	__('{0}% completed').format(Math.ceil(lesson.data?.membership?.progress ?? 0))
+	__('{0}% completed').format(
+		Math.ceil(lessonData.value?.membership?.progress ?? 0)
+	)
 )
 const lessonIndex = computed(() =>
 	currentIndex.value >= 0 ? currentIndex.value + 1 : 0
@@ -1137,16 +1131,16 @@ const hasNext = computed(
 	() => currentIndex.value >= 0 && currentIndex.value < lessonTotal.value - 1
 )
 const outlineLessons = computed(() =>
-	(outline.data ?? []).flatMap((c: OutlineChapter) => c.lessons ?? [])
+	(outlineData.value ?? []).flatMap((c: OutlineChapter) => c.lessons ?? [])
 )
 // A preview-locked lesson carries no content, so its kind comes from the outline.
 const lessonIcon = computed(
-	() => lesson.data?.icon ?? outlineLessons.value[currentIndex.value]?.icon
+	() => lessonData.value?.icon ?? outlineLessons.value[currentIndex.value]?.icon
 )
 const nextLessonLocked = computed(
 	() => !!outlineLessons.value[currentIndex.value + 1]?.locked
 )
-const outlineReady = computed(() => Array.isArray(outline.data))
+const outlineReady = computed(() => Array.isArray(outlineData.value))
 const isLastLesson = computed(
 	() => outlineReady.value && lessonTotal.value > 0 && !hasNext.value
 )
@@ -1200,12 +1194,12 @@ const nextTooltip = computed(() => {
 		  )
 		: __('This is the last lesson')
 })
-// Next used to be outline-independent (v-if="lesson.data.next"). Keep that
+// Next used to be outline-independent (v-if="lessonData.value.next"). Keep that
 // behaviour until the outline resolves, and if it never does: an unresolved,
 // errored or rate-limited outline would otherwise hide Next AND the Back to
 // Course fallback, leaving no forward affordance at all — on ungated courses too.
 const canGoNext = computed(() => {
-	if (!outlineReady.value) return !!lesson.data?.next
+	if (!outlineReady.value) return !!lessonData.value?.next
 	return hasNext.value && !nextLessonLocked.value
 })
 // Sequential courses keep a locked Next in place, disabled, instead of hiding it.
@@ -1213,7 +1207,7 @@ const isNextLocked = computed(
 	() => outlineReady.value && hasNext.value && nextLessonLocked.value
 )
 const hasNextButton = computed(
-	() => !!lesson.data?.next && (canGoNext.value || isNextLocked.value)
+	() => !!lessonData.value?.next && (canGoNext.value || isNextLocked.value)
 )
 
 const goToLessonNumber = (
@@ -1236,8 +1230,8 @@ const goToLessonNumber = (
 }
 
 const goToCurrentLesson = () => {
-	if (lesson.data?.redirect_to)
-		goToLessonNumber(lesson.data.redirect_to, { replace: true })
+	if (lessonData.value?.redirect_to)
+		goToLessonNumber(lessonData.value.redirect_to, { replace: true })
 }
 
 const goPrev = () => {
@@ -1274,8 +1268,8 @@ const switchLesson = (direction: 'prev' | 'next'): void => {
 	trackVideoWatchDuration()
 	let target =
 		direction === 'prev'
-			? lesson.data.prev.split('.')
-			: lesson.data.next.split('.')
+			? lessonData.value.prev.split('.')
+			: lessonData.value.next.split('.')
 
 	const [chapterNumber, lessonNumber] = target
 	router.push({
@@ -1301,7 +1295,6 @@ watch(
 			resetLessonState(newChapterNumber, newLessonNumber)
 			updateNotes()
 			checkIfDiscussionsAllowed()
-			checkQuiz()
 		}
 	}
 )
@@ -1312,10 +1305,7 @@ const resetLessonState = (
 ): void => {
 	destroyEditors()
 	allowDiscussions.value = false
-	lesson.submit({
-		chapter: newChapterNumber,
-		lesson: newLessonNumber,
-	})
+	lessonAt.value = { chapter: newChapterNumber, lesson: newLessonNumber }
 	releaseLessonCompletion()
 	clearInterval(timerInterval)
 	timer.value = 0
@@ -1327,13 +1317,13 @@ const watchedVideos = (): WatchedVideo[] => [
 ]
 
 const postWatchTime = (videos: WatchedVideo[]): Promise<unknown> =>
-	call(
+	call.post(
 		'lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.track_video_watch_duration',
-		{ lesson: lesson.data.name, videos }
+		{ lesson: lessonData.value.name, videos }
 	)
 
 const trackVideoWatchDuration = () => {
-	if (!lesson.data?.membership) return
+	if (!lessonData.value?.membership) return
 	if (!Number(settingsStore.settings?.data?.track_video_watch_time)) return
 	postWatchTime(watchedVideos())
 }
@@ -1376,7 +1366,7 @@ const cleanYouTubeUrl = (url: string): string => {
 }
 
 watch(
-	() => lesson.data,
+	() => lessonData.value,
 	async (data: LessonPayload) => {
 		// Settings drive which embeds render, dwell and enforcement; await
 		// them so the first render and timer use the admin's values.
@@ -1417,7 +1407,7 @@ const videoFailedToLoad = () =>
 	Boolean(
 		Number(settingsStore.settings?.data?.enforce_video_completion ?? 0)
 	) &&
-	lesson.data?.icon === 'icon-youtube' &&
+	lessonData.value?.icon === 'icon-youtube' &&
 	!plyrSources.value.length &&
 	!document.querySelector('video')
 
@@ -1429,8 +1419,8 @@ const getPlyrSource = async () => {
 }
 
 const updateVideoWatchDuration = () => {
-	if (lesson.data.videos && lesson.data.videos.length > 0) {
-		lesson.data.videos.forEach((video: WatchedVideo) => {
+	if (lessonData.value.videos && lessonData.value.videos.length > 0) {
+		lessonData.value.videos.forEach((video: WatchedVideo) => {
 			if (
 				video.source.includes('youtube') ||
 				video.source.includes('vimeo') ||
@@ -1531,8 +1521,8 @@ const startTimer = () => {
 	// A second lesson load before the first clears its timer would orphan it,
 	// and the orphan ignores the video hold.
 	clearInterval(timerInterval)
-	if (!lesson.data?.membership) return
-	if (completesByItsWork(lesson.data?.icon)) return
+	if (!lessonData.value?.membership) return
+	if (completesByItsWork(lessonData.value?.icon)) return
 	const dwell = resolveDwellSeconds(
 		settingsStore.settings?.data?.lesson_dwell_time
 	)
@@ -1566,9 +1556,9 @@ const destroyEditors = (): void => {
 
 const checkIfDiscussionsAllowed = () => {
 	hasQuiz.value = false
-	if (lesson.data?.content) {
+	if (lessonData.value?.content) {
 		try {
-			JSON.parse(lesson.data.content)?.blocks?.forEach(
+			JSON.parse(lessonData.value.content)?.blocks?.forEach(
 				(block: { type: string }) => {
 					if (block.type === 'quiz') {
 						hasQuiz.value = true
@@ -1591,7 +1581,7 @@ const checkIfDiscussionsAllowed = () => {
 const isAdmin = computed(() => {
 	if (isStudentView.value) return false
 	const isInstructor = isInstructorOf(
-		lesson.data?.instructors,
+		lessonData.value?.instructors,
 		user.data?.username
 	)
 	return Boolean(user.data?.is_moderator) || isInstructor
@@ -1616,14 +1606,14 @@ const previewQuery = computed(() =>
 // editor survives ?studentView=1.
 const canEditLesson = computed(() => {
 	const isInstructor = isInstructorOf(
-		lesson.data?.instructors,
+		lessonData.value?.instructors,
 		realUser.data?.username
 	)
 	return Boolean(realUser.data?.is_moderator) || isInstructor
 })
 
 // A learner who has not enrolled sees only the lessons in the preview.
-const isPreviewLocked = computed(() => Boolean(lesson.data?.no_preview))
+const isPreviewLocked = computed(() => Boolean(lessonData.value?.no_preview))
 
 // Course editors see a lesson in the editor; the learner page is student view.
 watch(
@@ -1639,25 +1629,21 @@ const allowInstructorContent = () => {
 	return isAdmin.value
 }
 
-const enrollment = createResource({
-	url: 'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course',
-	makeParams: () => ({ course: props.courseName }),
-})
+const { call: enrollInCourse, loading: enrolling } = useFrappePostCall(
+	'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course'
+)
 
 const enrollStudent = () => {
-	if (enrollment.loading) return
-	enrollment.submit(
-		{},
-		{
-			onSuccess() {
-				window.location.reload()
-			},
-			onError(err: FrappeResourceError) {
-				toast.error(__(err.messages?.[0] || err.message))
-				console.error(err)
-			},
-		}
-	)
+	if (enrolling.value) return
+	submitResource(() => enrollInCourse({ course: props.courseName }), {
+		onSuccess() {
+			window.location.reload()
+		},
+		onError(err: FrappeError) {
+			toast.error(__(err.messages?.[0] || err.message))
+			console.error(err)
+		},
+	})
 }
 
 const toggleInlineMenu = async (): Promise<void> => {
@@ -1675,7 +1661,7 @@ const canGoZen = () => {
 		user.data?.is_evaluator
 	)
 		return true
-	if (lesson.data?.membership) return true
+	if (lessonData.value?.membership) return true
 	return false
 }
 
@@ -1721,7 +1707,9 @@ const scrollDiscussionsIntoView = () => {
 
 const updateNotes = () => {
 	if (!user.data || !canReadNotes.value) return
-	notes.reload()
+	const name = lessonData.value?.name ?? null
+	if (notesLesson.value === name) notesCall.mutate()
+	else notesLesson.value = name
 }
 
 // Built from the current lesson, not pushed on each change: a page opened
@@ -1749,7 +1737,7 @@ watch(
 
 usePageMeta(() => {
 	return {
-		title: lesson?.data?.title,
+		title: lessonData.value?.title,
 		icon: brand.favicon,
 	}
 })
@@ -1758,7 +1746,7 @@ usePageMeta(() => {
 watchEffect(() => {
 	Object.assign(lessonNav, {
 		offered: !zenModeEnabled.value && isAILesson.value && !!lessonTotal.value,
-		hasPrev: !!lesson.data?.prev,
+		hasPrev: !!lessonData.value?.prev,
 		hasNext: hasNextButton.value,
 		nextLocked: isNextLocked.value,
 		courseName: props.courseName,

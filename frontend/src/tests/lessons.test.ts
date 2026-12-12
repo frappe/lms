@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-const { call, settings } = vi.hoisted(() => ({
-	call: vi.fn((): Promise<unknown> => Promise.resolve(true)),
+import { installFrappe, message } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
+
+const { settings } = vi.hoisted(() => ({
 	settings: { data: { prevent_skipping_videos: 1 } as Record<string, unknown> },
 }))
-vi.mock('frappe-ui', () => ({ call }))
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({ settings }) }))
 
 import {
@@ -25,6 +26,7 @@ import {
 	onLessonProgressMarked,
 	releaseLessonCompletion,
 } from '@/utils/markLessonProgress'
+import { lessonApi } from '@/utils/lessonApi'
 import { allowSkipUpTo, guardPlayerSkips } from '@/utils/videoSkipGuard'
 import { getYouTubeId } from '@/utils/video'
 import {
@@ -152,20 +154,27 @@ describe('the course outline', () => {
 })
 
 describe('markLessonProgress', () => {
+	let requests: MockRequest[]
+	let answers: MockResponse[]
 	beforeEach(() => {
-		call.mockClear()
+		answers = []
+		;({ requests } = installFrappe(() => answers.shift() ?? message(true)))
 		window.history.pushState({}, '', '/lms/courses/intro/learn/1-2')
 	})
 	afterEach(() => releaseLessonCompletion())
 
 	// #2426: a quiz submit completed an enforced-video lesson before the video ended.
-	it('holds while the video is unwatched, on that lesson only', () => {
+	it('holds while the video is unwatched, on that lesson only', async () => {
 		holdLessonCompletion()
 		markLessonProgress()
-		expect(call).not.toHaveBeenCalled()
+		await flushPromises()
+		expect(requests).toHaveLength(0)
 		window.history.pushState({}, '', '/lms/courses/intro/learn/1-3')
 		markLessonProgress()
-		expect(call).toHaveBeenCalledOnce()
+		await flushPromises()
+		expect(requests.map((req) => [req.method, req.url])).toEqual([
+			['POST', '/api/method/lms.lms.lessons.completion.mark_lesson_progress'],
+		])
 	})
 
 	it('tells listeners what the server decided, and survives a refusal', async () => {
@@ -174,15 +183,39 @@ describe('markLessonProgress', () => {
 			heard.push(lesson.completed)
 		)
 		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-		call.mockResolvedValueOnce(false)
+		answers.push(message(false), {
+			status: 403,
+			data: { exc_type: 'PermissionError' },
+		})
 		markLessonProgress()
 		await flushPromises()
-		call.mockRejectedValueOnce(new Error('PermissionError'))
 		markLessonProgress()
 		await flushPromises()
 		stop()
 		expect(heard).toEqual([false])
 		expect(consoleError).toHaveBeenCalled()
+	})
+})
+
+describe('lessonApi', () => {
+	it('posts to the AI lesson methods and answers with the message', async () => {
+		const { requests } = installFrappe(() => message('session-1'))
+		await expect(lessonApi.startTeaching('L-1')).resolves.toBe('session-1')
+		await lessonApi.submitScenario('L-1', 2)
+		expect(
+			requests.map((req) => [req.method, req.url, JSON.parse(req.data)])
+		).toEqual([
+			[
+				'POST',
+				'/api/method/lms.lms.ai.api.start_lesson_teaching',
+				{ lesson: 'L-1' },
+			],
+			[
+				'POST',
+				'/api/method/lms.lms.ai.api.submit_scenario',
+				{ lesson: 'L-1', choice: 2 },
+			],
+		])
 	})
 })
 
