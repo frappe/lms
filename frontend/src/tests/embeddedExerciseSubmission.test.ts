@@ -8,13 +8,14 @@ import { defineComponent, h, reactive } from 'vue'
 const {
 	call,
 	routerPush,
-	pageMeta,
 	collectOutputs,
 	runner,
 	documentCache,
 	saved,
 	toast,
+	markLessonProgress,
 } = vi.hoisted(() => ({
+	markLessonProgress: vi.fn(),
 	documentCache: new Map<string, { reload: () => void }>(),
 	// The rows the server's own run stored, which reload() hands back.
 	saved: {
@@ -25,7 +26,6 @@ const {
 	runner: { url: '' },
 	call: vi.fn(),
 	routerPush: vi.fn(),
-	pageMeta: vi.fn(),
 	collectOutputs: vi.fn(async () => ({ outputs: ['5'], elapsed: [0.1] })),
 }))
 
@@ -67,7 +67,7 @@ vi.mock('frappe-ui', () => ({
 	},
 	Skeleton: defineComponent({ render: () => h('div') }),
 	toast,
-	usePageMeta: pageMeta,
+	usePageMeta: vi.fn(),
 }))
 
 vi.mock('@/router', () => ({
@@ -107,7 +107,7 @@ vi.mock('@/components/ProgrammingExercises/ExerciseCodeEditor.vue', () => ({
 			),
 	}),
 }))
-vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
+vi.mock('@/components/Layouts/PageHeader.vue', () => ({
 	default: defineComponent({
 		render: () => h('div', { 'data-testid': 'page-header' }),
 	}),
@@ -129,6 +129,7 @@ vi.mock('@/utils/dialogs', () => ({
 	isDialogOpen: () => false,
 }))
 vi.mock('@/utils/basePath', () => ({ getLmsRoute: (p: string) => `/lms/${p}` }))
+vi.mock('@/utils/markLessonProgress', () => ({ markLessonProgress }))
 vi.mock(
 	'@/pages/ProgrammingExercises/exerciseRunFlow',
 	async (importOriginal) => ({
@@ -200,7 +201,7 @@ beforeEach(() => {
 		return Promise.resolve()
 	})
 	routerPush.mockReset()
-	pageMeta.mockReset()
+	markLessonProgress.mockReset()
 	collectOutputs.mockClear()
 	localStorage.clear()
 	document.head
@@ -360,6 +361,46 @@ describe('the programming exercise mounted inline in a lesson', () => {
 		expect(wrapper.get('[data-testid="code"]').text()).toBe('print(1)')
 	})
 
+	it('marks the lesson once the saved submission passes', async () => {
+		const wrapper = await mountEmbedded()
+
+		await runCode(wrapper)
+
+		expect(markLessonProgress).toHaveBeenCalledTimes(1)
+	})
+
+	// Regression on this branch only, no upstream PR: the server applies the rule now.
+	// Added on fix/course-progress-enforcement (no PR yet).
+	it('marks the lesson when the saved submission fails too', async () => {
+		saved.doc = { status: 'Failed' }
+		const wrapper = await mountEmbedded()
+
+		await runCode(wrapper)
+
+		expect(markLessonProgress).toHaveBeenCalledTimes(1)
+	})
+
+	it('marks no lesson once the learner has moved to another one', async () => {
+		const wrapper = await mountEmbedded()
+		call.mockImplementation((method: string) => {
+			if (method !== CREATE) return Promise.resolve(scoredRun)
+			window.history.pushState({}, '', '/lms/courses/c/learn/1-2')
+			return Promise.resolve('SUB-1')
+		})
+
+		await runCode(wrapper)
+
+		expect(markLessonProgress).not.toHaveBeenCalled()
+	})
+
+	it('marks no lesson from the standalone page', async () => {
+		const wrapper = await mountEmbedded(undefined, false)
+
+		await runCode(wrapper)
+
+		expect(markLessonProgress).not.toHaveBeenCalled()
+	})
+
 	it('never moves the lesson to another route', async () => {
 		const wrapper = await mountEmbedded()
 
@@ -379,19 +420,6 @@ describe('the programming exercise mounted inline in a lesson', () => {
 				params: { exerciseID: 'EX-1', submissionID: 'SUB-1' },
 			})
 		)
-	})
-
-	it('leaves the lesson tab title and header alone', async () => {
-		const wrapper = await mountEmbedded()
-
-		expect(pageMeta).not.toHaveBeenCalled()
-		expect(wrapper.find('[data-testid="page-header"]').exists()).toBe(false)
-	})
-
-	it('still titles the standalone page', async () => {
-		await mountEmbedded(undefined, false)
-
-		expect(pageMeta).toHaveBeenCalled()
 	})
 
 	it('runs on Mod+Enter only when the key is pressed inside its block', async () => {

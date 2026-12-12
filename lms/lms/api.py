@@ -40,7 +40,6 @@ from frappe.utils.password import get_decrypted_password, remove_encrypted_passw
 from frappe.utils.response import Response
 from pypika import functions as fn
 
-<<<<<<< HEAD
 from lms.lms.bulk_enrollment import (
 	can_enroll_others,
 	can_record_payments,
@@ -53,14 +52,8 @@ from lms.lms.bulk_enrollment import (
 	require_user,
 	resolve_payment,
 	search_users,
-=======
-from lms.lms.code_runner import code_to_store, run_test_cases
-from lms.lms.course_import_export import export_course_zip, import_course_zip, validate_archive
-from lms.lms.doctype.course_lesson.course_lesson import (
-	cleanup_lesson_backreferences,
-	save_progress,
->>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 )
+from lms.lms.code_runner import code_to_store, run_test_cases
 from lms.lms.course_import_export import (
 	export_course_zip,
 	get_uploaded_zip_path,
@@ -3166,15 +3159,9 @@ def _score_test_case(case, produced, author: bool) -> dict:
 	}
 
 
-<<<<<<< HEAD
 @frappe.whitelist(methods=["POST"])
-def create_programming_exercise_submission(exercise: str, submission: str, code: str, test_cases: list):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
-=======
-@frappe.whitelist()
 def create_programming_exercise_submission(exercise: str, submission: str, code: str):
 	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"])
->>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	if submission == "new":
 		return make_new_exercise_submission(exercise, code)
 	update_exercise_submission(submission, code)
@@ -3216,23 +3203,8 @@ def make_new_exercise_submission(exercise: str, code: str):
 	for row in rows:
 		submission.append("test_cases", row)
 
-<<<<<<< HEAD
-	for test_case in test_cases:
-		submission.append(
-			"test_cases",
-			{
-				"input": test_case.get("input"),
-				"output": test_case.get("output"),
-				"expected_output": test_case.get("expected_output"),
-				"status": test_case.get("status", test_case.get("status", "Failed")),
-			},
-		)
-
-	submission.status = get_exercise_status(test_cases)
-	submission.flags.graded_on_server = True
-=======
 	submission.status = get_exercise_status(rows)
->>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
+	submission.flags.graded_on_server = True
 	submission.insert()
 	return submission.name
 

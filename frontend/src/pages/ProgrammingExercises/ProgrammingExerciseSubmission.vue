@@ -558,16 +558,11 @@ const createSubmission = async () => {
 	// preview would otherwise write a real submission under the author's name.
 	if (props.preview) return
 	if (!results.value.length) return
-<<<<<<< HEAD
-	const codeToSave = code.value.replace(storedPrefix.value, '')
-
 	// markLessonProgress reads the URL, which may be another lesson by the time
 	// the save lands.
 	const lessonPath = window.location.pathname
-=======
 	// Sent whole: the server runs the code the run here used and scores it itself
 	// rather than taking these results on trust, then strips the boilerplate to store.
->>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 	return call<string>('lms.lms.api.create_programming_exercise_submission', {
 		exercise: props.exerciseID,
 		submission: submissionID.value,
@@ -583,14 +578,10 @@ const createSubmission = async () => {
 					params: { exerciseID: props.exerciseID, submissionID: name },
 				})
 			}
-<<<<<<< HEAD
-			fetchSubmission(name)
-			if (props.embedded && window.location.pathname === lessonPath)
-				markLessonProgress()
-			toast.success(__('Submission saved!'))
-=======
 			const ran = results.value
 			await fetchSubmission(name)
+			if (props.embedded && window.location.pathname === lessonPath)
+				markLessonProgress()
 			if (showSavedResults(ran)) {
 				toast.warning(
 					__(
@@ -600,7 +591,6 @@ const createSubmission = async () => {
 			} else {
 				toast.success(__('Submission saved!'))
 			}
->>>>>>> f0aa0b4 (fix(programming-exercises): let learners save, and grade the save on the server)
 		})
 		.catch((error: any) => {
 			console.error('Error creating submission:', error)
