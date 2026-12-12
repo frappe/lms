@@ -1,19 +1,8 @@
-<<<<<<< HEAD
-# Copyright (c) 2023, Frappe and Contributors
-# See license.txt
-
-# import frappe
-from frappe.tests.utils import FrappeTestCase
-
-
-class TestLMSPayment(FrappeTestCase):
-	pass
-=======
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
 import frappe
-from frappe.tests import change_settings
+from frappe.tests.utils import change_settings
 from frappe.utils import add_days, now_datetime, nowdate
 
 from lms.lms.doctype.lms_payment.lms_payment import is_batch_sold_out, send_payment_reminder
@@ -129,4 +118,3 @@ class TestBatchSoldOut(BaseTestUtils):
 		payment = self.pending_payment(batch)
 		self.run_reminders()
 		self.assertEqual(self.reminders_to(payment.member), 0)
->>>>>>> a522cc0 (test: cover seat limits in payment reminders)
