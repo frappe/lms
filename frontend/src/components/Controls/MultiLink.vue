@@ -85,10 +85,10 @@
 </template>
 
 <script setup lang="ts">
-import { Button, MultiSelect, createResource } from 'frappe-ui'
+import { Button, MultiSelect } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
-import type { Resource } from '@/types'
+import { useFrappe, useFrappeGetCall } from '@/data'
 
 // The trigger is MultiSelect's own: it already carries the theme's focus ring,
 // the open/variant/size data attributes and the full aria wiring, none of which
@@ -182,23 +182,35 @@ function toOptions(data: Record<string, unknown>[]): SelectOption[] {
 	}))
 }
 
-const options = createResource({
-	url: props.url,
-	method: 'POST',
-	auto: false,
-	transform: toOptions,
-}) as Resource<SelectOption[] | null>
+// A POST read, as before; nothing is fetched until the first reload.
+const optionsParams = ref<Record<string, unknown> | null>(null)
+const optionsCall = useFrappeGetCall<{ message: Record<string, unknown>[] }>(
+	() => (optionsParams.value ? props.url : null),
+	() => optionsParams.value ?? undefined,
+	undefined,
+	undefined,
+	'POST'
+)
+// Set when the search target changes, until the new target's rows arrive.
+const cleared = ref<boolean>(false)
+watch(optionsCall.data, () => (cleared.value = false))
+const options = computed<SelectOption[] | null>(() => {
+	const rows = optionsCall.data.value?.message
+	return rows && !cleared.value ? toOptions(rows) : null
+})
 
 function reload(txt: string = '') {
 	loaded = true
-	options.update({ params: buildParams(txt) })
-	options.reload()
+	const next = buildParams(txt)
+	const same = JSON.stringify(next) === JSON.stringify(optionsParams.value)
+	optionsParams.value = next
+	if (same) optionsCall.mutate()
 }
 
 // Surfaced to MultiSelect so the list reads as pending rather than empty. Left
 // unset, the popover renders `emptyText` for the whole round trip, so every
 // dropdown opens on "No results" and only then fills in.
-const loading = computed<boolean>(() => !!options.loading)
+const loading = optionsCall.isValidating
 
 function onOpen(open: boolean) {
 	if (open) {
@@ -239,24 +251,29 @@ const resolved = ref<Map<string, SelectOption>>(new Map())
 // response is a search hit, not a resolution, and must not be treated as one.
 const requested = new Set<string>()
 
-const titleLookup = createResource({
-	url: props.url,
-	method: 'POST',
-	auto: false,
-	transform: toOptions,
-	onSuccess: (rows: SelectOption[]) => {
+const { call } = useFrappe()
+const lookups = ref<number>(0)
+
+async function lookUpTitles(params: Record<string, unknown>): Promise<void> {
+	lookups.value++
+	try {
+		const { message } = await call.post<{
+			message: Record<string, unknown>[]
+		}>(props.url, params)
 		const next = new Map(resolved.value)
-		for (const o of rows) {
+		for (const o of toOptions(message)) {
 			if (o.value && requested.has(o.value)) next.set(o.value, o)
 		}
 		resolved.value = next
-	},
-}) as Resource<SelectOption[] | null>
+	} finally {
+		lookups.value--
+	}
+}
 
 const mergedOptions = computed<SelectOption[]>(() => {
 	const seen = new Set<string>()
 	const out: SelectOption[] = []
-	for (const o of options.data || []) {
+	for (const o of options.value || []) {
 		if (seen.has(o.value)) continue
 		seen.add(o.value)
 		out.push(o)
@@ -273,7 +290,7 @@ const mergedOptions = computed<SelectOption[]>(() => {
 	}
 	// Last resort so a selection is never invisible: show the raw docname
 	// for values the endpoint could not resolve.
-	if (!titleLookup.loading) {
+	if (!lookups.value) {
 		for (const v of value.value) {
 			if (seen.has(v)) continue
 			seen.add(v)
@@ -291,7 +308,7 @@ const canSelectAll = computed<boolean>(
 
 function resolveMissing(vals: string[]): void {
 	const known = new Set<string>([
-		...(options.data || []).map((o) => o.value),
+		...(options.value || []).map((o) => o.value),
 		...props.extraOptions.map((o) => o.value),
 		...resolved.value.keys(),
 	])
@@ -306,24 +323,21 @@ function resolveMissing(vals: string[]): void {
 	// Resolve everything still outstanding, not just the fresh names, so a
 	// superseded in-flight request never drops names asked for earlier.
 	const outstanding = [...requested].filter((v) => !resolved.value.has(v))
-	titleLookup.update({
-		params: {
-			...buildParams(''),
-			// Search endpoints spell "give me these exact docnames" differently and
-			// Frappe drops kwargs a method does not declare, so send both spellings:
-			// `filters` is honoured by frappe.desk.search.search_link, `names` by
-			// lms.lms.users.people_search.search_users_by_role. Sending only `filters` degenerates
-			// into an empty-txt search on the latter, which returns arbitrary rows.
-			//
-			// Resolution pins exact docnames, so props.filters is deliberately NOT
-			// spread in: a caller filter like `published: 1` would wrongly drop a
-			// selected value that no longer matches, leaving it labelled by docname.
-			filters: JSON.stringify({ name: ['in', outstanding] }),
-			names: JSON.stringify(outstanding),
-			page_length: outstanding.length,
-		},
+	lookUpTitles({
+		...buildParams(''),
+		// Search endpoints spell "give me these exact docnames" differently and
+		// Frappe drops kwargs a method does not declare, so send both spellings:
+		// `filters` is honoured by frappe.desk.search.search_link, `names` by
+		// lms.lms.users.people_search.search_users_by_role. Sending only `filters` degenerates
+		// into an empty-txt search on the latter, which returns arbitrary rows.
+		//
+		// Resolution pins exact docnames, so props.filters is deliberately NOT
+		// spread in: a caller filter like `published: 1` would wrongly drop a
+		// selected value that no longer matches, leaving it labelled by docname.
+		filters: JSON.stringify({ name: ['in', outstanding] }),
+		names: JSON.stringify(outstanding),
+		page_length: outstanding.length,
 	})
-	titleLookup.reload()
 }
 
 watch(value, (vals) => resolveMissing(vals || []), { immediate: true })
@@ -339,7 +353,7 @@ const searchKey = computed<string>(() =>
 
 watch(searchKey, () => {
 	loaded = false
-	options.data = null
+	cleared.value = true
 	resolved.value = new Map()
 	requested.clear()
 	resolveMissing(value.value || [])

@@ -1,4 +1,4 @@
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 
 /**
  * Full names by user ID, in one call. Needs User select, which LMS staff roles
@@ -8,15 +8,14 @@ import { call } from 'frappe-ui'
 export async function getFullNames(
 	users: string[]
 ): Promise<Record<string, string>> {
-	const rows = await call<{ name: string; full_name: string }[]>(
-		'frappe.client.get_list',
-		{
-			doctype: 'User',
-			filters: { name: ['in', users] },
-			fields: ['name', 'full_name'],
-			limit_page_length: 0,
-		}
-	)
+	const { message: rows } = await useFrappe().call.post<{
+		message: { name: string; full_name: string }[]
+	}>('frappe.client.get_list', {
+		doctype: 'User',
+		filters: { name: ['in', users] },
+		fields: ['name', 'full_name'],
+		limit_page_length: 0,
+	})
 	const found = new Map(rows.map((row) => [row.name, row.full_name]))
 	return Object.fromEntries(
 		users.map((user) => [

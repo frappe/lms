@@ -1,4 +1,5 @@
-import { call, frappeRequest, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { audioUploadExtensions } from '@/utils/audio'
 import { markRaw } from 'vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
@@ -818,15 +819,16 @@ export const createLMSCategory = (name) => {
 }
 
 const insertCategory = (name) => {
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Category',
-			category: name,
-		},
-	})
-		.then((data) => {
+	return useFrappe()
+		.call.post('frappe.client.insert', {
+			doc: {
+				doctype: 'LMS Category',
+				category: name,
+			},
+		})
+		.then(({ message }) => {
 			toast.success(__('Category created successfully'))
-			return data.name
+			return message.name
 		})
 		.catch((err) => {
 			toast.error(
@@ -885,35 +887,37 @@ export const cleanError = (message) => {
 }
 
 export const getMetaInfo = (type, route, meta) => {
-	return frappeRequest({
-		url: 'lms.lms.page_meta.get_meta_info',
-		method: 'GET',
-		params: { type, route },
-	}).then((data) => {
-		if (data.length) {
-			data.forEach((row) => {
-				if (row.key == 'description') {
-					meta.description = row.value
-				} else if (row.key == 'keywords') {
-					meta.keywords = row.value
-				}
-			})
-		}
-	})
+	return useFrappe()
+		.call.get('lms.lms.page_meta.get_meta_info', { type, route })
+		.then(({ message: data }) => {
+			if (data.length) {
+				data.forEach((row) => {
+					if (row.key == 'description') {
+						meta.description = row.value
+					} else if (row.key == 'keywords') {
+						meta.keywords = row.value
+					}
+				})
+			}
+		})
 }
 
 export const updateMetaInfo = (type, route, meta) => {
-	return call('lms.lms.page_meta.update_meta_info', {
-		meta_type: type,
-		route: route,
-		meta_tags: [
-			{ key: 'description', value: meta.description },
-			{ key: 'keywords', value: meta.keywords },
-		],
-	}).catch((error) => {
-		toast.error(__('Failed to update meta tags {0}').format(error))
-		console.error(error)
-	})
+	return useFrappe()
+		.call.post('lms.lms.page_meta.update_meta_info', {
+			meta_type: type,
+			route: route,
+			meta_tags: [
+				{ key: 'description', value: meta.description },
+				{ key: 'keywords', value: meta.keywords },
+			],
+		})
+		.catch((error) => {
+			toast.error(
+				__('Failed to update meta tags {0}').format(error.message)
+			)
+			console.error(error)
+		})
 }
 
 const getRootNode = (selector = '#editor') => {

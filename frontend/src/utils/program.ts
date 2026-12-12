@@ -5,7 +5,7 @@ import { registerDirectives } from '@/directives'
 import { Code } from 'lucide-vue-next'
 import translationPlugin from '@/translation'
 import ProgrammingExerciseModal from '@/components/Modals/ProgrammingExerciseModal.vue'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { usersStore } from '@/stores/user'
 import { mountBlock, mountPreview } from '@/utils/blockMount'
 import AssessmentBlock from '@/components/Assessment/AssessmentBlock.vue'
@@ -98,11 +98,12 @@ export class Program {
 				this.mountSubmission(exercise, 'new')
 				return
 			}
-			frappeRequest({
-				url: 'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission',
-				method: 'GET',
-				params: { exercise },
-			})
+			useFrappe()
+				.call.get<{ message: string | null }>(
+					'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission',
+					{ exercise }
+				)
+				.then(({ message }) => message)
 				.catch(() => null)
 				.then((name) => {
 					// The block can be destroyed before the lookup answers.
