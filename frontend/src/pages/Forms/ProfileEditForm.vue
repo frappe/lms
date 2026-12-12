@@ -67,14 +67,15 @@
 				data-testid="profile-save"
 				:label="__('Save')"
 				variant="solid"
-				:loading="updateProfile.loading"
+				:loading="saving"
 				@click="saveProfile()"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import { Badge, createResource, FormControl, toast } from 'frappe-ui'
+import { Badge, FormControl, toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import { computed, inject, reactive, ref, useId, watch } from 'vue'
 import { InputLabel } from 'frappe-ui/experimental'
 import { useRouter } from 'vue-router'
@@ -153,19 +154,18 @@ const hasLanguageChanged = computed(
 	() => profile.language !== (profileData.value?.language ?? '')
 )
 
-const updateProfile = createResource({
-	url: 'frappe.client.set_value',
-	makeParams() {
-		return {
-			doctype: 'User',
-			name: user.data?.name,
-			fieldname: {
-				user_image: profile.image || null,
-				...profile,
-			},
-		}
-	},
-})
+const { call: setValue, loading: saving } = useFrappePostCall(
+	'frappe.client.set_value'
+)
+const updateProfile = () =>
+	setValue({
+		doctype: 'User',
+		name: user.data?.name,
+		fieldname: {
+			user_image: profile.image || null,
+			...profile,
+		},
+	})
 
 const validateMandatoryFields = () => {
 	const missingFields = []
@@ -181,7 +181,7 @@ const validateMandatoryFields = () => {
 }
 
 const saveProfile = () => {
-	if (refusal.value || !profileData.value || updateProfile.loading) return
+	if (refusal.value || !profileData.value || saving.value) return
 	if (validateMandatoryFields()) return
 
 	// Read before submitting: the computed is live against the parent resource,
@@ -189,31 +189,27 @@ const saveProfile = () => {
 	const languageChanged = hasLanguageChanged.value
 
 	profile.bio = sanitizeOnWrite(profile.bio)
-	submitResource(
-		updateProfile,
-		{},
-		{
-			onSuccess() {
-				// The modal also wrote set_value's raw User doc straight into the
-				// parent resource. Dropped: that resource holds get_profile_details'
-				// payload, and the page behind this one is now visible, so it would
-				// render a half-shaped profile for the tick before the reload lands.
-				props.profile?.reload()
-				toast.success(__('Profile updated successfully'))
-				if (languageChanged) {
-					// A language change only takes effect after the whole SPA reloads,
-					// which is what the modal did. Going through location rather than
-					// the router so the reload lands on the profile, not back here.
-					window.location.href = router.resolve(parent).href
-					return
-				}
-				saveAndReplace(parent)
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-			},
-		}
-	)
+	submitResource(updateProfile, {
+		onSuccess() {
+			// The modal also wrote set_value's raw User doc straight into the
+			// parent resource. Dropped: that resource holds get_profile_details'
+			// payload, and the page behind this one is now visible, so it would
+			// render a half-shaped profile for the tick before the reload lands.
+			props.profile?.reload()
+			toast.success(__('Profile updated successfully'))
+			if (languageChanged) {
+				// A language change only takes effect after the whole SPA reloads,
+				// which is what the modal did. Going through location rather than
+				// the router so the reload lands on the profile, not back here.
+				window.location.href = router.resolve(parent).href
+				return
+			}
+			saveAndReplace(parent)
+		},
+		onError(err) {
+			toast.error(err.messages?.[0] || err)
+		},
+	})
 }
 
 watch(

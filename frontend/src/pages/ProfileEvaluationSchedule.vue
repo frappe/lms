@@ -13,17 +13,13 @@
 				:title="__('Could not load evaluations')"
 				:description="__('The request did not get through. Try again.')"
 			>
-				<Button
-					variant="subtle"
-					:loading="evaluations.list?.loading"
-					@click="retryLoad"
-				>
+				<Button variant="subtle" :loading="isValidating" @click="retryLoad">
 					<span class="text-p-base">{{ __('Retry') }}</span>
 				</Button>
 			</EmptyStateLayout>
 		</div>
 		<div
-			v-else-if="evaluations.list?.fetched && !evaluations.data?.length"
+			v-else-if="evaluations && !evaluations.length"
 			class="rounded-6 border border-outline-gray-2"
 			data-testid="empty-schedule"
 		>
@@ -38,16 +34,16 @@
 		</div>
 		<div v-else class="flex h-dvh flex-col overflow-hidden">
 			<ListSkeleton
-				v-if="!evaluations.data && !evaluations.list?.fetched"
+				v-if="!evaluations"
 				:rows="7"
 				:columns="7"
 				bordered
 				class="flex-1"
 			/>
 			<Calendar
-				v-else-if="evaluations.data?.length"
+				v-else-if="evaluations?.length"
 				:config="calendarConfig"
-				:events="evaluations.data"
+				:events="evaluations"
 				@click="(event) => openEvent(event)"
 			>
 				<template #header="{ currentMonthYear, decrement, increment }">
@@ -80,7 +76,8 @@
 	<Event v-model="showEvent" :event="currentEvent" />
 </template>
 <script setup>
-import { createListResource, Button } from 'frappe-ui'
+import { Button } from 'frappe-ui'
+import { useFrappeGetDocList } from '@/data'
 import { Calendar } from 'frappe-ui/experimental'
 import { computed, inject, ref } from 'vue'
 import Event from '@/components/Modals/Event.vue'
@@ -102,61 +99,66 @@ const props = defineProps({
 	},
 })
 
-const evaluations = createListResource({
-	doctype: 'LMS Certificate Request',
-	filters: {
-		evaluator: props.profile.data?.name,
-		status: ['!=', 'Cancelled'],
+const evaluationsCall = useFrappeGetDocList(
+	'LMS Certificate Request',
+	{
+		filters: {
+			evaluator: props.profile.data?.name,
+			status: ['!=', 'Cancelled'],
+		},
+		fields: [
+			'name',
+			'member_name',
+			'course',
+			'course_title',
+			'batch_name',
+			'batch_title',
+			'evaluator',
+			'evaluator_name',
+			'date',
+			'start_time',
+			'end_time',
+			'timezone',
+			'google_meet_link',
+		],
+		orderBy: { field: 'creation', order: 'desc' },
+		limit: 500,
 	},
-	fields: [
-		'name',
-		'member_name',
-		'course',
-		'course_title',
-		'batch_name',
-		'batch_title',
-		'evaluator',
-		'evaluator_name',
-		'date',
-		'start_time',
-		'end_time',
-		'timezone',
-		'google_meet_link',
-	],
-	auto: true,
-	orderBy: 'creation desc',
-	pageLength: 500,
-	cache: ['schedule', props.profile.data?.name],
-	transform(data) {
-		return data.map((d) => {
-			let mappedData = Object.assign({}, d)
+	undefined,
+	{ persist: true }
+)
 
-			mappedData.title = __("{0}'s Evaluation").format(d.member_name)
-			mappedData.participant = d.member_name
-			mappedData.id = d.name
-			mappedData.venue = d.google_meet_link
-			mappedData.fromDate = `${d.date}`
-			mappedData.toDate = `${d.date}`
-			mappedData.fromTime = d.start_time
-			mappedData.toTime = d.end_time
-			mappedData.color = 'green'
+const { isValidating } = evaluationsCall
 
-			return mappedData
-		})
-	},
-})
+const evaluations = computed(() =>
+	evaluationsCall.data.value?.map((d) => {
+		let mappedData = Object.assign({}, d)
+
+		mappedData.title = __("{0}'s Evaluation").format(d.member_name)
+		mappedData.participant = d.member_name
+		mappedData.id = d.name
+		mappedData.venue = d.google_meet_link
+		mappedData.fromDate = `${d.date}`
+		mappedData.toDate = `${d.date}`
+		mappedData.fromTime = d.start_time
+		mappedData.toTime = d.end_time
+		mappedData.color = 'green'
+
+		return mappedData
+	})
+)
 
 // Cached rows still beat an error, so only an empty failed load shows one.
 const loadError = computed(
-	() => Boolean(evaluations.list?.error) && !evaluations.data?.length
+	() => Boolean(evaluationsCall.error.value) && !evaluations.value?.length
 )
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => !evaluations.data && !evaluations.list?.fetched && !loadError.value,
-	() => (evaluations.data ? __('Evaluations loaded') : '')
+	() => !evaluations.value && !loadError.value,
+	() => (evaluations.value ? __('Evaluations loaded') : '')
 )
 
 // The error state already shows the failure.
-const retryLoad = () => evaluations.reload().catch(() => {})
+const retryLoad = () => evaluationsCall.mutate().catch(() => {})
 
 const emptyDescription = computed(() =>
 	props.profile.data?.name === user.data?.name

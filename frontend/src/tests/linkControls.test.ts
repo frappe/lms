@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { Respond } from './helpers/frappe'
+import { FrappeVue } from '@/data'
+import type { FrappeConfig } from '@/data'
 import type { MockRequest } from './helpers/frappe'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
 import Link from '@/components/Controls/Link.vue'
@@ -17,18 +20,29 @@ const ROWS = [
 	{ value: 'c2', label: 'c2', description: 'Rust' },
 ]
 
+let plugins: [typeof FrappeVue, FrappeConfig][]
+/** The SDK, with this mount's swrv reading the same cache. */
+const serve = (respond: Respond) => {
+	const installed = installFrappe(respond)
+	plugins = [[FrappeVue, installed.frappe]]
+	return installed
+}
+
 let requests: MockRequest[]
 const body = (req: MockRequest) => JSON.parse(req.data)
 
 beforeEach(() => {
-	;({ requests } = installFrappe(() => message(ROWS)))
+	;({ requests } = serve(() => message(ROWS)))
 })
 
 describe('Link', () => {
 	const mountLink = (modelValue = '') =>
 		mount(Link, {
 			props: { doctype: 'LMS Course', modelValue, titleFirst: true },
-			global: { stubs: { Combobox: true } },
+			global: {
+				plugins,
+				stubs: { Combobox: true },
+			},
 		})
 	const shown = (wrapper: ReturnType<typeof mountLink>) =>
 		wrapper.findComponent({ name: 'Combobox' }).props('options')
@@ -65,7 +79,10 @@ describe('MultiLink', () => {
 	const mountMultiLink = (modelValue: string[]) =>
 		mount(MultiLink, {
 			props: { doctype: 'LMS Course', modelValue },
-			global: { stubs: { MultiSelect: true } },
+			global: {
+				plugins,
+				stubs: { MultiSelect: true },
+			},
 		})
 
 	it('labels saved values by name before the picker opens', async () => {
