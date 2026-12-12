@@ -381,7 +381,7 @@ function exampleCaption(step) {
 
 async function saveBrand({ name, logo }) {
 	await call('lms.lms.onboarding.save_brand', { name, logo })
-	branding.reload()
+	branding.mutate()
 }
 
 async function pick(step, option, done) {

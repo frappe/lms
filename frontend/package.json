@@ -38,6 +38,7 @@
     "frappe-js-sdk": "^1.14.1",
     "frappe-ui": "1.0.0-rc.1",
     "highlight.js": "11.11.1",
+    "idb-keyval": "^6.2.0",
     "lucide-static": "^1.31.0",
     "lucide-vue-next": "0.383.0",
     "markdown-it": "14.0.0",

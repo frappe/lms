@@ -25,7 +25,7 @@
 		</div>
 
 		<div
-			v-if="singleThread && replies.data && !replies.data.length"
+			v-if="singleThread && replies && !replies.length"
 			class="mb-5 flex items-start gap-3 rounded-5 bg-surface-gray-1 p-4"
 		>
 			<span
@@ -47,11 +47,8 @@
 		</div>
 
 		<ul class="list-none">
-			<li v-for="(reply, index) in replies.data" :key="reply.name">
-				<div
-					class="py-3"
-					:class="{ 'border-b': index + 1 != replies.data.length }"
-				>
+			<li v-for="(reply, index) in replies" :key="reply.name">
+				<div class="py-3" :class="{ 'border-b': index + 1 != replies.length }">
 					<div class="flex items-center justify-between mb-2">
 						<div class="flex items-center text-ink-gray-6">
 							<UserAvatar :user="reply.user" class="me-2" />
@@ -126,7 +123,7 @@
 		/>
 		<div v-if="!readOnlyMode" class="flex justify-between mt-2">
 			<span> </span>
-			<Button :loading="newReplyResource.loading" @click="postReply()">
+			<Button :loading="posting" @click="postReply()">
 				<span>
 					{{ __('Post') }}
 				</span>
@@ -135,21 +132,25 @@
 	</div>
 </template>
 <script setup>
-import { call, createResource, Button, Dropdown, toast } from 'frappe-ui'
+import { Button, Dropdown, toast } from 'frappe-ui'
 import { timeAgo } from '@/utils'
 import UserAvatar from '@/components/UserAvatar.vue'
-import { ref, inject, onMounted, onUnmounted } from 'vue'
+import { computed, ref, inject, onMounted } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { submitResource } from '@/utils/resource'
-import { useRealtimeEvent } from '@/data'
-import { subscribeToDoc } from '@framework/ui/socket'
+import {
+	useFrappe,
+	useFrappeDocumentEventListener,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useRealtimeEvent,
+} from '@/data'
 
 const showTopics = defineModel('showTopics')
 const newReply = ref('')
-const socket = inject('$socket')
 const user = inject('$user')
-const allUsers = inject('$allUsers')
+const { call } = useFrappe()
 const mentionUsers = ref([])
 const renderEditor = ref(false)
 const readOnlyMode = window.read_only_mode
@@ -176,71 +177,68 @@ const props = defineProps({
 
 // The server pings the topic's room on every reply change; the payload is the topic only.
 const onReplyChange = (data) => {
-	if (data?.topic === props.topic.name) replies.reload()
+	if (data?.topic === props.topic.name) refreshReplies()
 }
 
 useRealtimeEvent('lms_discussion_reply', onReplyChange)
-const leaveTopicRoom = subscribeToDoc(
-	socket,
+// Holds the topic's room, where the server sends lms_discussion_reply.
+useFrappeDocumentEventListener(
 	'LMS Discussion',
-	props.topic.name
+	() => props.topic.name,
+	() => {},
+	false
 )
-onUnmounted(leaveTopicRoom)
 
 onMounted(() => {
 	fetchMentionUsers()
 })
 
-const replies = createResource({
-	url: 'lms.lms.discussions.threads.get_replies',
-	method: 'GET',
-	cache: ['replies', props.topic],
-	makeParams(values) {
-		return {
-			topic: props.topic.name,
-		}
-	},
-	auto: true,
-})
+const repliesCall = useFrappeGetCall(
+	'lms.lms.discussions.threads.get_replies',
+	() => ({ topic: props.topic.name }),
+	undefined,
+	{ persist: true }
+)
+const replies = computed(() => repliesCall.data.value?.message)
+const refreshReplies = () => repliesCall.mutate()
 
 const fetchMentionUsers = () => {
 	// Render the editor right away; the @ menu reads mentionUsers live, so it
 	// fills in once the user list resolves.
 	renderEditor.value = true
 	if (user.data?.is_student) return
-	allUsers.reload(
-		{ doctype: props.doctype, docname: props.docname },
-		{
-			onSuccess(data) {
-				// The username is the stored id; the list and the mention show the name.
-				mentionUsers.value = Object.values(data).map((user) => {
-					return {
-						value: user.username,
-						label: user.full_name,
-					}
-				})
-			},
-		}
-	)
+	call
+		.get('lms.lms.discussions.threads.get_mentionable_people', {
+			doctype: props.doctype,
+			docname: props.docname,
+		})
+		.then(({ message }) => {
+			// The username is the stored id; the list and the mention show the name.
+			mentionUsers.value = Object.values(message).map((user) => {
+				return {
+					value: user.username,
+					label: user.full_name,
+				}
+			})
+		})
 }
 
-const newReplyResource = createResource({
-	url: 'lms.lms.discussions.threads.post_reply',
-})
+const { call: sendReply, loading: posting } = useFrappePostCall(
+	'lms.lms.discussions.threads.post_reply'
+)
 
 const postReply = () => {
-	if (newReplyResource.loading) return
+	if (posting.value) return
 	if (!newReply.value) {
 		toast.error(__('Reply cannot be empty.'))
 		return
 	}
 	submitResource(
-		newReplyResource,
-		{ topic: props.topic.name, reply: newReply.value },
+		() => sendReply({ topic: props.topic.name, reply: newReply.value }),
 		{
 			onSuccess() {
 				newReply.value = ''
-				replies.reload()
+				refreshReplies()
 				capture('discussion_reply_created')
 			},
 			onError(err) {
@@ -256,13 +254,14 @@ const postEdited = (reply) => {
 		toast.error(__('Reply cannot be empty.'))
 		return
 	}
-	call('lms.lms.discussions.threads.edit_reply', {
-		name: reply.name,
-		reply: reply.reply,
-	})
+	call
+		.post('lms.lms.discussions.threads.edit_reply', {
+			name: reply.name,
+			reply: reply.reply,
+		})
 		.then(() => {
 			reply.editable = false
-			replies.reload()
+			refreshReplies()
 		})
 		.catch((err) => {
 			toast.error(err.messages?.[0] || err)
@@ -271,9 +270,10 @@ const postEdited = (reply) => {
 }
 
 const deleteReply = (reply) => {
-	call('lms.lms.discussions.threads.delete_reply', { name: reply.name })
+	call
+		.post('lms.lms.discussions.threads.delete_reply', { name: reply.name })
 		.then(() => {
-			replies.reload()
+			refreshReplies()
 		})
 		.catch((err) => {
 			toast.error(err.messages?.[0] || err)

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from './data'
 import { usersStore } from './stores/user'
 import { sessionStore } from './stores/session'
 import { useSettings } from './stores/settings'
@@ -12,10 +12,9 @@ let setupChecked = false
 
 // Learning's setup page, or the desk wizard while the site itself is not set up yet.
 async function setupRoute(developerMode) {
-	const state = await frappeRequest({
-		url: 'lms.lms.onboarding.get_setup_state',
-		method: 'GET',
-	})
+	const { message: state } = await useFrappe().call.get(
+		'lms.lms.onboarding.get_setup_state'
+	)
 	if (!state?.needs_setup) return null
 	// A developer's own site skips the questions and the desk wizard, never the password.
 	if (developerMode) return state.needs_password ? { name: 'Setup' } : null
@@ -45,7 +44,7 @@ export async function guardNavigation(to, from, next) {
 
 	try {
 		if (isLoggedIn) {
-			await userResource.promise
+			await userResource.whenLoaded()
 		}
 	} catch (error) {
 		isLoggedIn = false
@@ -58,7 +57,7 @@ export async function guardNavigation(to, from, next) {
 		}
 		if (to.name == 'Home') router.push({ name: 'Courses' })
 
-		await settings.promise
+		await settings.whenLoaded()
 		if (!settings.data.allow_guest_access) {
 			redirectToLogin(getLmsRoute(to.fullPath))
 			return next(false)

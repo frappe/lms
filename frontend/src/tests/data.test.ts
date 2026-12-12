@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, effectScope, nextTick, ref } from 'vue'
-import type { App } from 'vue'
+import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const roles = ref<string[] | null>(null)
@@ -13,31 +12,13 @@ import { resetDoctypeMeta } from '@/data/useDoctypeMeta'
 import { useCount } from '@/data/useCount'
 import { useDocUpdates } from '@/data/realtime'
 import { createFrappe, FrappeVue } from '@/data/sdk'
-import type { FrappeConfig } from '@/data/sdk'
-import { mockServer } from './sdk/helpers'
-import type { MockRequest, MockResponse } from './sdk/helpers'
+import { installFrappe } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
 import {
 	dropUnsetGetParams,
 	resourceErrorMessage,
 	submitResource,
 } from '@/utils/resource'
-
-type Respond = (req: MockRequest) => MockResponse | Promise<MockResponse>
-
-// An app with the SDK installed, so helpers called outside a component find it.
-function installFrappe(respond: Respond, socket?: FrappeConfig['socket']) {
-	const frappe = createFrappe({ enableSocket: false, socket })
-	const requests = mockServer(frappe, respond)
-	const app = createApp({ render: () => null })
-	app.use(FrappeVue, frappe)
-	app.mount(document.createElement('div'))
-	apps.push(app)
-	return { frappe, requests }
-}
-const apps: App[] = []
-afterEach(() => {
-	apps.splice(0).forEach((app) => app.unmount())
-})
 
 // Runs a composable in a scope that lives until the test ends.
 const inScope = <T>(fn: () => T): T => effectScope().run(fn)!

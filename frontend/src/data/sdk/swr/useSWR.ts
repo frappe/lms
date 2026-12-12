@@ -3,6 +3,7 @@ import useSWRV from 'swrv'
 import type { IConfig } from 'swrv'
 import { runInFrappeContext, useFrappe } from '../context'
 import { registerRevalidator, type Entry } from './cache'
+import { savePersisted, usePersistedData } from './persist'
 import type {
 	FrappeError,
 	MaybeKey,
@@ -56,6 +57,7 @@ export function useSWR<Data = any, Err = FrappeError>(
 			async (k: string) => {
 				try {
 					const value = await fetcher(k)
+					if (config.persist) void savePersisted(k, value)
 					config.onSuccess?.(value, k)
 					return { key: k, value }
 				} catch (err) {
@@ -82,6 +84,8 @@ export function useSWR<Data = any, Err = FrappeError>(
 		},
 		{ immediate: true },
 	)
+
+	if (config.persist) usePersistedData(frappe.cache, currentKey, config.ttl)
 
 	const onReconnect = () => void revalidate()
 	const listensForReconnect =

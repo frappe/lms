@@ -362,7 +362,7 @@ const write = async (token: number) => {
 		})
 		if (token !== requestToken) return
 		// The cached document is behind after a server-side write.
-		await settings.reload()
+		await settings.mutate()
 		if (token !== requestToken) return
 		syncFromDoc()
 		await loadSidebarSettings(true)
@@ -376,7 +376,7 @@ const write = async (token: number) => {
 // The modal writes through its own endpoint and saves the parent server-side,
 // so the cached document is behind; refetch it and rebuild the table.
 const reloadFromServer = async () => {
-	await settings.reload()
+	await settings.mutate()
 	syncFromDoc()
 	await loadSidebarSettings(true)
 }

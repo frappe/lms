@@ -450,7 +450,7 @@ const loadFalcon = async (): Promise<void> => {
 	// The settings resource is auto-fetched and has not necessarily landed by
 	// the time this page mounts. Reading livecode_url too early falls back to
 	// the public default and loads a runtime the site did not ask for.
-	if (!settings.data) await settings.promise
+	if (!settings.data) await settings.whenLoaded()
 	// An unset livecode_url leaves the default in place rather than building
 	// `undefined/static/livecode.js`.
 	if (settings.data?.livecode_url) {

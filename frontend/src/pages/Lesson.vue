@@ -1382,7 +1382,7 @@ watch(
 		// them so the first render and timer use the admin's values.
 		if (settingsStore.settings?.promise) {
 			try {
-				await settingsStore.settings.promise
+				await settingsStore.settings.whenLoaded()
 			} catch {}
 		}
 		setupLesson(data)

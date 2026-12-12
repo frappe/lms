@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import { createResource } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { until } from '@vueuse/core'
+import { useFrappeGetCall } from '@/data'
 
 export const useSettings = defineStore('settings', () => {
 	const isSettingsOpen = ref(false)
@@ -16,32 +17,64 @@ export const useSettings = defineStore('settings', () => {
 	// than flip a flag into the void. Settings.vue owns this.
 	const isSettingsMounted = ref(false)
 
-	const settings = createResource({
-		url: 'lms.lms.doctype.lms_settings.lms_settings.get_public_settings',
-		method: 'GET',
-		auto: true,
-		cache: 'LMS Settings',
+	const settingsCall = useFrappeGetCall(
+		'lms.lms.doctype.lms_settings.lms_settings.get_public_settings',
+		undefined,
+		undefined,
+		{ persist: true }
+	)
+	const settings = reactive({
+		data: computed(() => settingsCall.data.value?.message ?? null),
+		isLoading: settingsCall.isLoading,
+		mutate: settingsCall.mutate,
+		/** Resolves with the settings once the fetch in flight answers. */
+		async whenLoaded() {
+			await until(settingsCall.isValidating).toBe(false)
+			if (settingsCall.error.value) throw settingsCall.error.value
+			return settings.data
+		},
 	})
 
-	const sidebarSettings = createResource({
-		url: 'lms.lms.sidebar.get_sidebar_settings',
-		method: 'GET',
-		cache: 'Sidebar Settings',
-		auto: false,
+	// Fetched on first ask only: a phone never shows the sidebar.
+	const sidebarWanted = ref(false)
+	const sidebarCall = useFrappeGetCall(
+		() =>
+			sidebarWanted.value ? 'lms.lms.sidebar.get_sidebar_settings' : null,
+		undefined,
+		undefined,
+		{ persist: true }
+	)
+	const sidebarSettings = reactive({
+		data: computed(() => sidebarCall.data.value?.message ?? null),
+		isLoading: sidebarCall.isLoading,
 	})
 
-	function loadSidebarSettings(force = false) {
-		if (force) return sidebarSettings.reload()
-		if (sidebarSettings.data) return Promise.resolve(sidebarSettings.data)
-		if (sidebarSettings.loading) return sidebarSettings.promise
-		return sidebarSettings.reload()
+	async function loadSidebarSettings(force = false) {
+		const asked = sidebarWanted.value
+		sidebarWanted.value = true
+		if (force && asked) await sidebarCall.mutate()
+		else await until(sidebarCall.isValidating).toBe(false)
+		return sidebarSettings.data
 	}
 
-	const programs = createResource({
-		url: 'lms.lms.doctype.lms_program.lms_program.get_programs',
-		method: 'GET',
-		auto: false,
+	const programsWanted = ref(false)
+	const programsCall = useFrappeGetCall(() =>
+		programsWanted.value
+			? 'lms.lms.doctype.lms_program.lms_program.get_programs'
+			: null
+	)
+	const programs = reactive({
+		data: computed(() => programsCall.data.value?.message ?? null),
 	})
+
+	/** Fetches the programs, again on every call after the first. */
+	async function loadPrograms() {
+		const asked = programsWanted.value
+		programsWanted.value = true
+		if (asked) await programsCall.mutate()
+		else await until(programsCall.isValidating).toBe(false)
+		return programs.data
+	}
 
 	return {
 		activeTab,
@@ -50,6 +83,7 @@ export const useSettings = defineStore('settings', () => {
 		isSettingsMounted,
 		isCommandPaletteOpen,
 		programs,
+		loadPrograms,
 		settings,
 		sidebarSettings,
 		loadSidebarSettings,

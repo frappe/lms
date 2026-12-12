@@ -231,7 +231,7 @@ const userDropdownOptions = computed(() => {
 					icon: 'lucide-log-out',
 					label: __('Log out'),
 					onClick: () => {
-						logout.submit().then(() => {
+						logout().then(() => {
 							isLoggedIn = false
 						})
 					},

@@ -333,7 +333,7 @@ watch(onBlockedTab, (blocked) => {
 const clearSession = createResource({ url: 'frappe.sessions.clear' })
 
 const isRefreshingSession = computed(
-	() => clearSession.loading || $user.loading
+	() => clearSession.loading || $user.isLoading
 )
 
 const reportRefreshFailure = (err) => {

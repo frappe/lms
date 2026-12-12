@@ -60,7 +60,7 @@ export function useLessonEmbeds() {
 				}
 			)
 			resource.setData(data)
-			useSettings().settings.reload()
+			useSettings().settings.mutate()
 			return data
 		} finally {
 			saving.value = false

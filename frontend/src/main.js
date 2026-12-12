@@ -50,9 +50,8 @@ app.use(
 	})
 )
 
-const { userResource, allUsers } = usersStore()
+const { userResource } = usersStore()
 app.provide('$user', userResource)
-app.provide('$allUsers', allUsers)
 const recordRouteContext = () => ({
 	canEditPrograms: canEditPrograms(userResource.data),
 })

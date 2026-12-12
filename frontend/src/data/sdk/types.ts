@@ -38,6 +38,12 @@ export interface SWRConfiguration<Data = any> {
 	errorRetryCount?: number
 	/** Keep returning the previous key's data while the new key loads. */
 	keepPreviousData?: boolean
+	/**
+	 * Keep the last data in IndexedDB and show it while the next page load
+	 * fetches, as frappe-ui's `cache` option does. Not for private data on a
+	 * shared device.
+	 */
+	persist?: boolean
 	isOnline?: () => boolean
 	isDocumentVisible?: () => boolean
 	onSuccess?: (data: Data, key: string) => void

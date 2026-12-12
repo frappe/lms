@@ -308,10 +308,10 @@ const setCollapsed = (collapsed) => {
 }
 
 watch(userResource, async () => {
-	await userResource.promise
+	await userResource.whenLoaded()
 	if (userResource.data) {
 		isInstructor.value = userResource.data.is_instructor
-		await programs.reload()
+		await settingsStore.loadPrograms()
 	}
 	updateSidebarLinks()
 })

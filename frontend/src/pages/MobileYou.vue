@@ -234,7 +234,7 @@ const chooseColourMode = (mode: string): void => {
 const activate = (action: string): void => {
 	if (action === 'notifications') toggleNotifications()
 	else if (action === COLOUR_MODE_ACTION) showColourMode.value = true
-	else if (action === 'logout') logout.submit()
+	else if (action === 'logout') logout()
 	// The panel Frappe's Flow launcher adds to the page, as the sidebar's Flow does
 	else if (action === 'flow') window.flow?.toggle()
 }

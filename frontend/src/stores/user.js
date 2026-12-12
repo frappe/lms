@@ -1,26 +1,44 @@
 import { defineStore } from 'pinia'
-import { createResource } from 'frappe-ui'
+import { computed, reactive } from 'vue'
+import { until } from '@vueuse/core'
+import { useFrappeGetCall } from '@/data'
+
+const USER_INFO = 'lms.lms.users.session.get_user_info'
+
+/** The signed-in user the `user_id` cookie names; null for a guest. */
+export function getCookieUser() {
+	const cookies = new URLSearchParams(document.cookie.split('; ').join('&'))
+	const user = cookies.get('user_id')
+	return user && user !== 'Guest' ? user : null
+}
 
 export const usersStore = defineStore('lms-users', () => {
-	let userResource = createResource({
-		url: 'lms.lms.users.session.get_user_info',
-		method: 'GET',
-		onError(error) {
-			if (error && error.exc_type === 'AuthenticationError') {
-				window.location.href = '/login'
-			}
+	// get_user_info is not open to guests, so a guest never asks.
+	const info = useFrappeGetCall(
+		() => (getCookieUser() ? USER_INFO : null),
+		undefined,
+		undefined,
+		{
+			onError(error) {
+				if (error?.exc_type === 'AuthenticationError') {
+					window.location.href = '/login'
+				}
+			},
+		}
+	)
+
+	const userResource = reactive({
+		data: computed(() => info.data.value?.message ?? null),
+		isLoading: info.isLoading,
+		error: info.error,
+		mutate: info.mutate,
+		/** Resolves once the user has loaded; rejects if loading failed. */
+		async whenLoaded() {
+			await until(info.isValidating).toBe(false)
+			if (info.error.value) throw info.error.value
+			return userResource.data
 		},
 	})
 
-	// The people a discussion may mention; reloaded per lesson or batch, so no
-	// shared cache key.
-	const allUsers = createResource({
-		url: 'lms.lms.discussions.threads.get_mentionable_people',
-		method: 'GET',
-	})
-
-	return {
-		userResource,
-		allUsers,
-	}
+	return { userResource }
 })

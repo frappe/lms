@@ -3,16 +3,24 @@ import { flushPromises } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, routerKey } from 'vue-router'
 import { withSetup } from './helpers/withSetup'
 
-const { session, user, settings, frappeRequest, redirectToLogin } = vi.hoisted(
+const { session, user, settings, getSetupState, redirectToLogin } = vi.hoisted(
 	() => ({
 		session: { isLoggedIn: true },
-		user: { data: {} as Record<string, unknown>, promise: Promise.resolve() },
-		settings: { data: { allow_guest_access: 1 }, promise: Promise.resolve() },
-		frappeRequest: vi.fn(),
+		user: {
+			data: {} as Record<string, unknown>,
+			whenLoaded: () => Promise.resolve(),
+		},
+		settings: {
+			data: { allow_guest_access: 1 },
+			whenLoaded: () => Promise.resolve(),
+		},
+		getSetupState: vi.fn(),
 		redirectToLogin: vi.fn(),
 	})
 )
-vi.mock('frappe-ui', () => ({ frappeRequest, createResource: vi.fn() }))
+vi.mock('@/data', () => ({
+	useFrappe: () => ({ call: { get: getSetupState } }),
+}))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: user }) }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => session }))
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({ settings }) }))
@@ -50,9 +58,11 @@ async function navigate(to = route('Courses'), from = route('')) {
 beforeEach(() => {
 	session.isLoggedIn = true
 	user.data = {}
-	user.promise = Promise.resolve()
+	user.whenLoaded = () => Promise.resolve()
 	settings.data = { allow_guest_access: 1 }
-	frappeRequest.mockReset().mockResolvedValue({ needs_setup: false })
+	getSetupState
+		.mockReset()
+		.mockResolvedValue({ message: { needs_setup: false } })
 	redirectToLogin.mockReset()
 })
 
@@ -83,7 +93,7 @@ describe('the navigation guard', () => {
 	)
 
 	it('treats a failed user load as a guest', async () => {
-		user.promise = Promise.reject(new Error('403'))
+		user.whenLoaded = () => Promise.reject(new Error('403'))
 		settings.data = { allow_guest_access: 0 }
 		expect(await navigate()).toHaveBeenCalledWith(false)
 	})
@@ -105,7 +115,7 @@ describe('the navigation guard', () => {
 		'sends a System Manager of a site in state %o (developer mode %s) to %o',
 		async (state, developerMode, target) => {
 			user.data = { is_system_manager: true, developer_mode: developerMode }
-			frappeRequest.mockResolvedValue(state)
+			getSetupState.mockResolvedValue({ message: state })
 			const next = await navigate()
 			expect(next).toHaveBeenCalledWith(...(target ? [target] : []))
 		}
@@ -113,7 +123,7 @@ describe('the navigation guard', () => {
 
 	it('fails open when the setup check fails', async () => {
 		user.data = { is_system_manager: true }
-		frappeRequest.mockRejectedValue(new Error('down'))
+		getSetupState.mockRejectedValue(new Error('down'))
 		expect(await navigate()).toHaveBeenCalledWith()
 	})
 

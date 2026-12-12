@@ -1,5 +1,6 @@
 import { toast } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
+import type { FrappeError } from '@/data'
 
 /**
  * Submitting a frappe-ui resource without leaking an unhandled rejection.
@@ -84,8 +85,23 @@ interface SubmittableResource<T> {
 	submit: (params: unknown, options: Record<string, unknown>) => Promise<T>
 }
 
+type Send<T> = () => Promise<T>
+
+/** A failure the request itself reported: an SDK error carries `httpStatus`. */
+const isRequestError = (error: unknown): boolean =>
+	typeof error === 'object' && error !== null && 'httpStatus' in error
+
 // Only a caller passing `validate` can get a validation string, so only its
 // onError has to accept one.
+export function submitResource<T>(
+	send: Send<T>,
+	handlers?: SubmitHandlers<T, FrappeError> & { validate?: undefined }
+): Promise<void>
+export function submitResource<T>(
+	send: Send<T>,
+	handlers: SubmitHandlers<T, string | FrappeError>
+): Promise<void>
+// shortcut: the frappe-ui resource form stays until every caller sends through the SDK.
 export function submitResource<T>(
 	resource: SubmittableResource<T>,
 	params?: unknown,
@@ -97,9 +113,43 @@ export function submitResource<T>(
 	handlers: SubmitHandlers<T, string | FrappeResourceError>
 ): Promise<void>
 export async function submitResource<T>(
+	target: Send<T> | SubmittableResource<T>,
+	paramsOrHandlers?: unknown,
+	maybeHandlers?: SubmitHandlers<T, never>
+): Promise<void> {
+	if (typeof target !== 'function')
+		return submitFrappeUIResource(
+			target,
+			paramsOrHandlers ?? {},
+			maybeHandlers ?? {}
+		)
+	const handlers = (paramsOrHandlers ?? {}) as SubmitHandlers<T, never>
+	// Safe per the overloads. A string reaches onError only through validate.
+	const onError = handlers.onError as
+		| SubmitHandlers<T, string | FrappeError>['onError']
+	const invalid = handlers.validate?.()
+	if (invalid) {
+		onError?.(invalid)
+		return
+	}
+	let data: T
+	try {
+		data = await target()
+	} catch (error) {
+		// Anything that is not a failed request is a bug, so it is not shown as one.
+		if (!isRequestError(error)) throw error
+		if (onError) onError(error as FrappeError)
+		else toast.error(resourceErrorMessage(error))
+		return
+	}
+	// Outside the try: a bug in onSuccess is not reported as a failed save.
+	await handlers.onSuccess?.(data)
+}
+
+async function submitFrappeUIResource<T>(
 	resource: SubmittableResource<T>,
-	params: unknown = {},
-	handlers: SubmitHandlers<T, never> = {}
+	params: unknown,
+	handlers: SubmitHandlers<T, never>
 ): Promise<void> {
 	// Safe per the overloads. A string reaches onError only through validate.
 	const onError = handlers.onError as
