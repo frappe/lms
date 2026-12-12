@@ -20,6 +20,7 @@ import { editorsOf } from '@/utils/people'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import type { BatchAssessment } from '@/pages/Batches/components/overview/assessmentTypes'
 import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 const CHECKBOXES = [
 	'published',
@@ -102,7 +103,7 @@ export function asTheFormHoldsIt(
  */
 export function useBatchForm(
 	batchName: () => string,
-	batch: Resource<BatchDetails | null>,
+	batch: BatchDetailsResource<BatchDetails>,
 	enabled: () => boolean
 ): BatchForm {
 	const resource = shallowRef(createBatchResource(batchName()))
@@ -191,7 +192,11 @@ export function useBatchForm(
 	function payload(): Record<string, unknown> {
 		const original = (resource.value as { originalDoc?: LMSBatch | null })
 			.originalDoc
-		return changedFields(toRaw(doc.value), asTheFormHoldsIt(original), UNSAVED_KEYS)
+		return changedFields(
+			toRaw(doc.value),
+			asTheFormHoldsIt(original),
+			UNSAVED_KEYS
+		)
 	}
 
 	async function updateBatch(): Promise<boolean> {

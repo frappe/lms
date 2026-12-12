@@ -36,11 +36,12 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import { useScreenSize } from '@/utils/composables'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { injectBatchManage } from '@/pages/Batches/composables/useBatchManage'
-import type { BatchDetails, Resource, SessionUser } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 const props = defineProps<{
 	tab?: string
-	batch: Resource<BatchDetails | null>
+	batch: BatchDetailsResource<BatchDetails>
 }>()
 
 const emit = defineEmits<{ 'student-view': [] }>()

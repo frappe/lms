@@ -86,10 +86,11 @@ import BatchSchedule from '@/pages/Batches/components/overview/BatchSchedule.vue
 import { useStudentView } from '@/composables/useStudentView'
 import type { StudentViewMode } from '@/composables/useStudentView'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 /** The batch page. Instructors edit it in place; learners and previews read it. */
-const props = defineProps<{ batch: Resource<BatchDetails> }>()
+const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()
 
 const form = injectBatchForm()
 const isStudentView = useStudentView()

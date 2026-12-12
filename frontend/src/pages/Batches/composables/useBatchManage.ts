@@ -4,7 +4,8 @@ import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 export interface BatchManage {
 	publishing: () => boolean
@@ -21,7 +22,7 @@ export function injectBatchManage(): BatchManage | null {
 
 /** Publish, delete and certificate actions for the header menu and Settings. */
 export function useBatchManage(
-	batch: Resource<BatchDetails | null>
+	batch: BatchDetailsResource<BatchDetails>
 ): BatchManage {
 	const router = useRouter()
 	const route = useRoute()

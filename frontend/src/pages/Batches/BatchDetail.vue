@@ -111,9 +111,9 @@
 </template>
 <script setup>
 import { useExamples } from '@/composables/useExamples'
-import { computed, inject, markRaw, provide, ref, watch } from 'vue'
+import { computed, inject, markRaw, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, createResource, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import AdminBatchDashboard from '@/pages/Batches/components/AdminBatchDashboard.vue'
 import StudentBatchDashboard from '@/pages/Batches/components/BatchDashboard.vue'
@@ -132,7 +132,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import NotFound from '@/pages/NotFound.vue'
 import { useScreenSize } from '@/utils/composables'
-import { openBatchForm } from '@/composables/useBatchForms'
+import { openBatchForm, useBatchDetails } from '@/composables/useBatchForms'
 import { provideStudentView } from '@/composables/useStudentView'
 import { provideDashboardState } from '@/composables/dashboard/useDashboard'
 import {
@@ -167,25 +167,11 @@ const props = defineProps({
 	},
 })
 
-const batch = createResource({
-	url: 'lms.lms.batches.details.get_batch_details',
-	method: 'GET',
-	makeParams: () => ({
-		batch: props.batchName,
-	}),
-	auto: true,
-})
+const batch = useBatchDetails(() => props.batchName)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => !batch.data && !batch.error,
 	() => (batch.data?.title ? __('{0} loaded').format(batch.data.title) : '')
-)
-
-// The router reuses this component when you go straight from one batch to
-// another, so setup does not run a second time.
-watch(
-	() => props.batchName,
-	() => batch.reload()
 )
 
 // The forms in the <router-view> below change what this endpoint reports.

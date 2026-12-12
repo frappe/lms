@@ -15,7 +15,8 @@ import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import BatchOverview from '@/pages/Batches/BatchOverview.vue'
 import { useBatchDraft } from '@/pages/Batches/composables/useBatchDraft'
 import { useSettings } from '@/stores/settings'
-import type { BatchDetails, Resource, SessionUser } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 const user = inject<SessionUser>('$user')!
 
@@ -43,5 +44,5 @@ const batch = reactive({
 				can_change_instructors: true,
 			} as unknown as BatchDetails)
 	),
-}) as unknown as Resource<BatchDetails>
+}) as unknown as BatchDetailsResource<BatchDetails>
 </script>

@@ -235,10 +235,11 @@ import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'
 import { membersWith } from '@/utils/people'
-import type { BatchDetails, Resource, SessionUser } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 /** Batch settings: what is not edited in place on the overview. */
-const props = defineProps<{ batch: Resource<BatchDetails | null> }>()
+const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()
 
 const router = useRouter()
 const route = useRoute()

@@ -8,9 +8,9 @@
 				v-if="ownFeedback.error"
 				compact
 				:error="ownFeedback.error"
-				@retry="ownFeedback.reload()"
+				@retry="ownFeedback.mutate()"
 			/>
-			<PanelSkeleton v-else-if="!ownFeedback.fetched" kind="rows" />
+			<PanelSkeleton v-else-if="ownFeedback.data === undefined" kind="rows" />
 			<div v-else>
 				<div class="leading-5 mb-4 text-ink-gray-7">
 					<div v-if="readOnly">
@@ -47,11 +47,7 @@
 						:rows="9"
 						:readonly="readOnly"
 					/>
-					<Button
-						v-if="!readOnly"
-						:loading="saveFeedback.loading"
-						@click="submitFeedback"
-					>
+					<Button v-if="!readOnly" :loading="saving" @click="submitFeedback">
 						{{ __('Submit Feedback') }}
 					</Button>
 				</div>
@@ -64,9 +60,11 @@
 	</div>
 </template>
 <script setup>
-import { inject, onMounted, reactive, ref, watch } from 'vue'
+import { inject, reactive, ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
-import { Button, createResource, FormControl, Rating, toast } from 'frappe-ui'
+import { Button, FormControl, Rating, toast } from 'frappe-ui'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import LoadError from '@/components/LoadError.vue'
 import PanelSkeleton from '@/components/Dashboard/PanelSkeleton.vue'
 
@@ -85,19 +83,20 @@ const props = defineProps({
 
 // Staff read every response on the admin dashboard; this is only the
 // student's own.
-onMounted(() => {
-	if (user.data?.is_student) ownFeedback.reload()
-})
-
-const ownFeedback = createResource({
-	url: 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback',
-	method: 'GET',
-	makeParams: () => ({ batch: props.batch }),
-	cache: ['ownBatchFeedback', props.batch, user.data?.name],
-})
+const ownFeedback = reactive(
+	useFrappeGetCall(
+		() =>
+			user.data?.is_student
+				? 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_own_feedback'
+				: null,
+		() => ({ batch: props.batch }),
+		undefined,
+		{ persist: true }
+	)
+)
 
 watch(
-	() => ownFeedback.data,
+	() => ownFeedback.data?.message,
 	(row) => {
 		if (!row) return
 		readOnly.value = true
@@ -105,23 +104,29 @@ watch(
 		Object.keys(row).forEach((key) => {
 			feedback[key] = ratingKeys.includes(key) ? row[key] * 5 : row[key]
 		})
-	}
+	},
+	{ immediate: true }
 )
 
-const saveFeedback = createResource({
-	url: 'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.submit_feedback',
-})
+const { call: saveFeedback, loading: saving } = useFrappePostCall(
+	'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.submit_feedback'
+)
 
 const submitFeedback = () => {
-	if (saveFeedback.loading) return
+	if (saving.value) return
 	const ratings = Object.fromEntries(
 		ratingKeys.map((key) => [key, (feedback[key] || 0) / 5])
 	)
-	saveFeedback.submit(
-		{ batch: props.batch, feedback: feedback.feedback, ...ratings },
+	submitResource(
+		() =>
+			saveFeedback({
+				batch: props.batch,
+				feedback: feedback.feedback,
+				...ratings,
+			}),
 		{
 			onSuccess: () => {
-				ownFeedback.reload()
+				ownFeedback.mutate()
 				showFeedbackForm.value = false
 				readOnly.value = true
 			},

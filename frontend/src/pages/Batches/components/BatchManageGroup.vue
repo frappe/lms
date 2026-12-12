@@ -44,10 +44,11 @@ import { computed, inject } from 'vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import { injectBatchManage } from '@/pages/Batches/composables/useBatchManage'
-import type { BatchDetails, Resource, SessionUser } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 /** The final settings box: publish, certificates and delete. */
-const props = defineProps<{ batch: Resource<BatchDetails | null> }>()
+const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()
 
 const manage = injectBatchManage()
 const published = computed(() => Boolean(props.batch.data?.published))
