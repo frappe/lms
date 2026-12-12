@@ -124,10 +124,13 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { Button, call, Checkbox, ErrorMessage, FormControl } from 'frappe-ui'
+import { Button, Checkbox, ErrorMessage, FormControl } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { safeUrl } from '@/utils/safeUrl'
+
+const { call } = useFrappe()
 
 type Page = {
 	title: string
@@ -169,10 +172,12 @@ const search = async () => {
 	searching.value = true
 	try {
 		const course = await props.ensureCourse()
-		const started = (await call('lms.lms.ai.api.find_material_for', {
+		const { message: started } = await call.post<{
+			message: { session: string; query: string }
+		}>('lms.lms.ai.api.find_material_for', {
 			course,
 			query: query.value.trim(),
-		})) as { session: string; query: string }
+		})
 		query.value = started.query
 		const gaveUpAt = Date.now() + SEARCH_LIMIT_MS
 		poll = setInterval(async () => {
@@ -182,13 +187,12 @@ const search = async () => {
 				error.value = __('The search is taking too long. Try again.')
 				return
 			}
-			const result = (await call('lms.lms.ai.api.found_material', {
-				session: started.session,
-			}).catch(() => null)) as {
-				running: boolean
-				pages: Page[]
-				error: string | null
-			} | null
+			const result = await call
+				.post<{
+					message: { running: boolean; pages: Page[]; error: string | null }
+				}>('lms.lms.ai.api.found_material', { session: started.session })
+				.then(({ message }) => message)
+				.catch(() => null)
 			if (!result || result.running) return
 			stop()
 			searching.value = false
@@ -219,10 +223,12 @@ const add = async () => {
 	try {
 		const course = await props.ensureCourse()
 		for (const url of picked.value) {
-			sources = (await call('lms.lms.ai.api.add_url', {
-				course,
-				url,
-			})) as unknown[]
+			sources = (
+				await call.post<{ message: unknown[] }>('lms.lms.ai.api.add_url', {
+					course,
+					url,
+				})
+			).message
 			pick(pages.value.find((page) => page.url === url)!, false)
 		}
 		emit('added', sources || [])
