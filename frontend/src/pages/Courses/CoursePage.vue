@@ -243,27 +243,12 @@
 </template>
 <script setup lang="ts">
 import { useExamples } from '@/composables/useExamples'
-import {
-	computed,
-	inject,
-	markRaw,
-	onBeforeUnmount,
-	provide,
-	ref,
-	watch,
-} from 'vue'
+import { computed, inject, markRaw, provide, reactive, ref, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
-import {
-	Badge,
-	Button,
-	call,
-	createResource,
-	toast,
-	Tooltip,
-	usePageMeta,
-} from 'frappe-ui'
+import { Badge, Button, toast, Tooltip, usePageMeta } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { sessionStore } from '@/stores/session'
 import {
 	COURSE_BUSY,
@@ -394,18 +379,20 @@ const props = defineProps<{
 	courseName: string
 }>()
 
-// No `cache` key: one course's data would show while the next one loads.
-const course = createResource({
-	url: 'lms.lms.doctype.lms_course.lms_course.get_course_details',
-	method: 'GET',
-	makeParams() {
-		return {
-			course: props.courseName,
-			student_view: studentViewMode(route.query.studentView),
-		}
-	},
-	auto: true,
-}) as Resource<CourseDetails | null>
+const courseCall = useFrappeGetCall<{ message: CourseDetails }>(
+	'lms.lms.doctype.lms_course.lms_course.get_course_details',
+	() => ({
+		course: props.courseName,
+		student_view: studentViewMode(route.query.studentView),
+	})
+)
+// shortcut: Resource-shaped bridge for children still typed Resource<CourseDetails>, remove once they read the call.
+const course = reactive({
+	data: computed(() => courseCall.data.value?.message ?? null),
+	error: courseCall.error,
+	loading: courseCall.isValidating,
+	reload: () => courseCall.mutate(),
+}) as unknown as Resource<CourseDetails | null>
 
 // A course built with AI: its plan, its dashboard and its settings, as the AI drafted them. Also
 // while the page checks whether a course that came back empty was renamed, so its AI tabs, and
@@ -441,11 +428,12 @@ const aiTabs = (): DetailTab[] => [
 	},
 ]
 
+const { call } = useFrappe()
 const publishing = ref(false)
 async function publishAI(): Promise<void> {
 	publishing.value = true
 	try {
-		await call('lms.lms.ai.api.publish_ai_course', {
+		await call.post('lms.lms.ai.api.publish_ai_course', {
 			course: props.courseName,
 		})
 		toast.success(__('Published'))
@@ -497,22 +485,7 @@ const tabs = computed<DetailTab[]>(() =>
 		  ]
 )
 
-watch(course, async () => {
-	// An AI course seen here that comes back empty may have been renamed: the page follows it
-	// there. Otherwise, such as for an editor who removed themselves, it leaves as before.
-	if (
-		wasBuiltWithAI.value &&
-		UNTITLED_COURSE.test(props.courseName) &&
-		!isAICourse.value
-	) {
-		checkingRename.value = true
-		const now = await call('lms.lms.ai.api.current_course_name', {
-			course: props.courseName,
-		}).catch(() => null)
-		if (now?.name && now.name !== props.courseName)
-			return moveToRenamedCourse(props.courseName, now.name, form)
-		checkingRename.value = false
-	}
+watch([() => course.data, () => course.error], () => {
 	if (
 		!isAdmin.value &&
 		!course.data?.membership &&
@@ -598,9 +571,6 @@ async function openStudentView(): Promise<void> {
 	const proceed = await confirmUnsavedChanges(unsavedChangesOf(form))
 	if (proceed) studentView.value = 'not-enrolled'
 }
-
-// The server answers student view as a learner in that state, so a mode switch refetches.
-watch(studentView, () => course.reload())
 
 const isFormTab = (key?: string): boolean =>
 	isAdmin.value &&

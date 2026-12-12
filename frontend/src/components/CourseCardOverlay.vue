@@ -98,7 +98,7 @@
 				</Button>
 				<Button
 					v-if="canGetCertificate && !preview"
-					:loading="certificate.loading"
+					:loading="certificateLoading"
 					@click="fetchCertificate()"
 					variant="subtle"
 					class="w-full mt-2"
@@ -127,11 +127,12 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { openFirstLesson } from '@/utils/firstLesson'
-import { Alert, Button, call, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { resourceErrorMessage } from '@/utils/resource'
+import { Alert, Button, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
+import type { FrappeError } from '@/data'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { useRouter } from 'vue-router'
 import CertificationLinks from '@/components/CertificationLinks.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
@@ -170,6 +171,7 @@ const membership = computed(() => {
 	return props.course.data?.membership ?? null
 })
 
+const { call } = useFrappe()
 const enrolling = ref(false)
 // Leaving the page while the enrollment is still on its way: the lesson must not open after.
 let left = false
@@ -194,9 +196,10 @@ function enrollStudent() {
 	const courseName = props.course.data?.name
 	if (!courseName) return
 	enrolling.value = true
-	call('lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course', {
-		course: courseName,
-	})
+	call
+		.post('lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course', {
+			course: courseName,
+		})
 		.then(() => {
 			if (left) return
 			// Nothing to open: the card shows the course as enrolled instead.
@@ -205,7 +208,7 @@ function enrollStudent() {
 				props.course.reload()
 			}
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			// Reset only on failure: success opens the first lesson.
 			enrolling.value = false
 			const msg = resourceErrorMessage(err, 'Error')
@@ -227,34 +230,24 @@ const certificateKind = computed(() => certificateOffer(props.course.data))
 const progress = computed<number>(() => membership.value?.progress ?? 0)
 
 // The stored progress lags lesson edits, so count the outline's completed flags.
-const outline = createResource({
-	url: 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
-	method: 'GET',
-	cache: [
-		'course_outline_student',
-		props.course.data?.name,
-		'progress',
-		props.preview ?? null,
-	],
-	makeParams() {
-		return {
-			course: props.course.data?.name,
-			progress: true,
-			student_view: props.preview ?? null,
-		}
-	},
-}) as Resource<{ lessons?: { is_complete?: boolean }[] }[] | null>
-
-watch(
-	() => props.course.data?.membership && props.course.data.name,
-	(name) => {
-		if (name) outline.reload()
-	},
-	{ immediate: true }
+const outline = useFrappeGetCall<{
+	message: { lessons?: { is_complete?: boolean }[] }[]
+}>(
+	() =>
+		props.course.data?.membership && props.course.data.name
+			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
+			: null,
+	() => ({
+		course: props.course.data?.name,
+		progress: true,
+		student_view: props.preview ?? null,
+	})
 )
 
 const lessonCounts = computed(() => {
-	const lessons = (outline.data || []).flatMap((c) => c.lessons || [])
+	const lessons = (outline.data.value?.message || []).flatMap(
+		(c) => c.lessons || []
+	)
 	return {
 		total: lessons.length,
 		completed: lessons.filter((l) => l.is_complete).length,
@@ -280,28 +273,28 @@ const canGetCertificate = computed<boolean>(() => {
 	)
 })
 
-const certificate = createResource({
-	url: 'lms.lms.certificates.issuing.create_certificate',
-	makeParams(values: { course?: string }) {
-		return {
-			course: values.course,
-		}
-	},
-	onSuccess(data: { name: string; template: string }) {
-		openExternal(
-			`/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=${
-				data.name
-			}&format=${encodeURIComponent(data.template)}&no_letterhead=1`
-		)
-	},
-}) as Resource<{ name: string; template: string } | null>
+const { call: createCertificate, loading: certificateLoading } =
+	useFrappePostCall<{ message: { name: string; template: string } }>(
+		'lms.lms.certificates.issuing.create_certificate'
+	)
 
 const fetchCertificate = () => {
-	if (certificate.loading) return
-	certificate.submit({
-		course: props.course.data?.name,
-		member: user.data?.name,
-	})
+	if (certificateLoading.value) return
+	submitResource(
+		() =>
+			createCertificate({
+				course: props.course.data?.name,
+			}),
+		{
+			onSuccess({ message }) {
+				openExternal(
+					`/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=${
+						message.name
+					}&format=${encodeURIComponent(message.template)}&no_letterhead=1`
+				)
+			},
+		}
+	)
 }
 
 const isAdmin = computed<boolean>(() => {
