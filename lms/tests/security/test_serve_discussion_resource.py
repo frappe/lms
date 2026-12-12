@@ -3,7 +3,9 @@
 
 import base64
 import os
+from html import escape
 from unittest.mock import patch
+from urllib.parse import quote
 
 import frappe
 from bs4 import BeautifulSoup
@@ -12,6 +14,7 @@ from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import (
 	DISCUSSION_PRIVATE_MEDIA_ENDPOINT,
 	get_discussion_replies,
+	restore_private_media_links,
 	serve_discussion_resource,
 )
 
@@ -173,6 +176,28 @@ class TestServeDiscussionResource(BaseTestUtils):
 
 		with self.assertRaises(frappe.PermissionError):
 			self.serve_as(self.classmate, uncited_url)
+
+	def test_an_image_two_people_uploaded_is_served_from_the_second_ones_reply(self):
+		file_name = f"shared_{frappe.generate_hash(length=6)}.png"
+		first_url = self.upload_as(self.outsider, file_name)
+		second_url = self.upload_as(self.author, file_name)
+		self.assertEqual(second_url, first_url)
+		self.reply_as(self.author, f'<p><img src="{second_url}"></p>')
+
+		self.serve_as(self.classmate, second_url).assert_called_once()
+
+	def test_an_image_with_an_ampersand_in_its_name_is_served(self):
+		file_url = self.upload_as(self.author, f"Q&A_{frappe.generate_hash(length=6)}.png")
+		self.assertIn("&", file_url)
+		reply = self.reply_as(self.author, f'<p><img src="{escape(file_url)}"></p>')
+
+		html = self.served_reply_as(self.classmate, reply.name)
+		self.assertIn(f'src="{DISCUSSION_PRIVATE_MEDIA_ENDPOINT}{quote(file_url)}"', html)
+		self.serve_as(self.classmate, file_url).assert_called_once()
+
+		self.assertIn(
+			f'src="{escape(file_url)}"', restore_private_media_links(html, DISCUSSION_PRIVATE_MEDIA_ENDPOINT)
+		)
 
 	def test_a_path_outside_private_files_is_refused(self):
 		for file_url in (

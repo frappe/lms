@@ -583,14 +583,26 @@ def save_progress(lesson: str, course: str | None = None, scorm_details: dict = 
 		frappe.throw(_("This lesson does not belong to the course."))
 	course = lesson_course
 
-	if scorm_details and not frappe.db.get_value("Course Lesson", lesson, "chapter.is_scorm_package"):
-		frappe.throw(_("This lesson is not part of a SCORM chapter."), frappe.PermissionError)
+	if scorm_details and not is_scorm_lesson(lesson):
+		frappe.throw(_("This lesson does not play a SCORM package."), frappe.PermissionError)
 
 	# The completion path writes the enrollment twice: LMS Course Progress.on_update
 	# recalculates progress, then this advances current_lesson. Batch them so the
 	# request emits a single on_update, as the pre-regression .save() did.
 	with batched_enrollment_updates():
 		return _save_progress(lesson, course, scorm_details)
+
+
+def is_scorm_lesson(lesson: str) -> bool:
+	"""Whether the SCORM player plays this lesson. A chapter switched to SCORM keeps its
+	other lessons, and those still complete by their own rules."""
+	# course_chapter imports this module.
+	from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
+
+	chapter, is_scorm_package = frappe.db.get_value(
+		"Course Lesson", lesson, ["chapter", "chapter.is_scorm_package"]
+	)
+	return bool(is_scorm_package) and get_scorm_lesson(chapter) == lesson
 
 
 def _save_progress(lesson: str, course: str, scorm_details: dict = None):
