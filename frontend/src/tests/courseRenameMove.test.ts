@@ -54,4 +54,18 @@ describe('moving to a renamed course', () => {
 		expect(replace).toHaveBeenCalledWith('/lms/courses/data-security#settings')
 		window.removeEventListener(BEFORE_COURSE_MOVE, handOver)
 	})
+
+	it('moves once when two checks find the rename together', async () => {
+		onPage()
+		const before = vi.fn()
+		window.addEventListener(BEFORE_COURSE_MOVE, before)
+		const form = { isDirty: ref(false), setAside: vi.fn() }
+		await Promise.all([
+			moveToRenamedCourse('untitled-course-3', 'data-security', form),
+			moveToRenamedCourse('untitled-course-3', 'data-security', form),
+		])
+		expect(before).toHaveBeenCalledTimes(1)
+		expect(replace).toHaveBeenCalledTimes(1)
+		window.removeEventListener(BEFORE_COURSE_MOVE, before)
+	})
 })

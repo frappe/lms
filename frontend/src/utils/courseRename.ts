@@ -32,18 +32,27 @@ export function openRenamedCourse(old: string, name: string): void {
  * the new name and put back there as unsaved edits, since this copy of the form, from before the
  * plan landed, can neither be saved to the old name nor checked against the course as it is now.
  */
+// More than one check can find the rename at once: the page moves, and saves what is pending, once.
+let moving = false
+
 export async function moveToRenamedCourse(
 	old: string,
 	name: string,
 	form: { isDirty: Readonly<Ref<boolean>>; setAside: (name: string) => void }
 ): Promise<void> {
-	const saves: Promise<unknown>[] = []
-	window.dispatchEvent(
-		new CustomEvent(BEFORE_COURSE_MOVE, {
-			detail: { wait: (save: Promise<unknown>) => saves.push(save) },
-		})
-	)
-	await Promise.allSettled(saves)
-	if (form.isDirty.value) form.setAside(name)
-	openRenamedCourse(old, name)
+	if (moving) return
+	moving = true
+	try {
+		const saves: Promise<unknown>[] = []
+		window.dispatchEvent(
+			new CustomEvent(BEFORE_COURSE_MOVE, {
+				detail: { wait: (save: Promise<unknown>) => saves.push(save) },
+			})
+		)
+		await Promise.allSettled(saves)
+		if (form.isDirty.value) form.setAside(name)
+		openRenamedCourse(old, name)
+	} finally {
+		moving = false
+	}
 }

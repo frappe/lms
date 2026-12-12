@@ -90,4 +90,27 @@ describe('the Plan tab when the plan renames the course', () => {
 		await flushPromises()
 		expect(done).toBe(true)
 	})
+
+	it('saves the goal and the About text in one save before the move', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+		server.course = course({ status: 'Ready' })
+		const { wrapper } = await mountPlan()
+		const { call } = await import('frappe-ui')
+		const state = (wrapper.vm as any).$.setupState
+		state.goal = 'Handle customer data safely'
+		state.onAbout('Who this course is for')
+		vi.mocked(call).mockClear()
+		const waits: Promise<unknown>[] = []
+		window.dispatchEvent(
+			new CustomEvent(BEFORE_COURSE_MOVE, { detail: { wait: (p: Promise<unknown>) => waits.push(p) } })
+		)
+		await Promise.all(waits)
+		await vi.advanceTimersByTimeAsync(1000)
+		const saves = vi.mocked(call).mock.calls.filter(([method]) => method === 'lms.lms.ai.api.save_ai_course')
+		expect(saves).toHaveLength(1)
+		expect(saves[0][1]).toEqual({
+			course: 'untitled-course-2',
+			values: { description: 'Who this course is for', ai_goal: 'Handle customer data safely' },
+		})
+	})
 })

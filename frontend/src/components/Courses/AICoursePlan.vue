@@ -669,11 +669,35 @@ const onMaterialChanged = (sources: Record<string, any>[]) => {
 // follows the old name to the new one.
 const onBeforeMove = (event: Event) => {
 	const { wait } = (event as BeforeCourseMove).detail
+	// Everything typed and not yet saved goes in one save: saves sent side by side refused each
+	// other as modified since.
+	const values: Record<string, string> = {}
 	if (aboutTimer) {
 		clearTimeout(aboutTimer)
-		wait(saveAbout())
+		aboutTimer = null
+		if (about.value !== (ai.value?.description || ''))
+			values.description = about.value
 	}
-	if (focused.value) wait(saveHeading(focused.value))
+	if (focused.value) {
+		const value = heading[focused.value].trim()
+		if (value !== (ai.value?.[focused.value] || ''))
+			values[focused.value] = value
+	}
+	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
+		values.ai_goal = goal.value
+	if (ai.value && Object.keys(values).length)
+		wait(
+			call('lms.lms.ai.api.save_ai_course', {
+				course: ai.value.name,
+				values,
+			})
+				.then((saved) => {
+					// A blur as the page moves then finds nothing left to save.
+					ai.value = saved as Record<string, any>
+					keepFormInStep()
+				})
+				.catch((err: Error) => toast.error(err.message))
+		)
 	// A lesson open in Change keeps the page until it is saved or closed.
 	if (editing.value)
 		wait(
@@ -683,13 +707,6 @@ const onBeforeMove = (event: Event) => {
 					stop()
 					resolve()
 				})
-			})
-		)
-	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
-		wait(
-			call('lms.lms.ai.api.save_ai_course', {
-				course: ai.value.name,
-				values: { ai_goal: goal.value },
 			})
 		)
 }
