@@ -4,10 +4,10 @@
 		:title="__('Questions')"
 		layout="list"
 		:columns="columns"
-		:rows="questions.data || []"
-		:loading="questions.loading"
+		:rows="rows"
+		:loading="questions.isValidating"
 		:total-count="count.data ?? 0"
-		:has-next-page="questions.hasNextPage"
+		:has-next-page="hasNextPage"
 		v-model:page-length="limit"
 		:list-options="listOptions"
 		v-model:search="search"
@@ -15,7 +15,7 @@
 		empty-icon="lucide-circle-help"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="questions.next()"
+		@load-more="page++"
 	>
 		<template v-if="emptyState" #empty-actions>
 			<EmptyStateActions
@@ -100,7 +100,8 @@ import type { Filters } from 'frappe-ui'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
-import { useCount, useList } from '@/data'
+import { useCount, useFrappeGetDocList } from '@/data'
+import type { Filter } from '@/data'
 import { sessionStore } from '@/stores/session'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -147,7 +148,6 @@ onMounted(() => {
 		router.push({ name: 'Courses' })
 		return
 	}
-	questions.reload()
 	canList.value = true
 })
 
@@ -183,32 +183,37 @@ function activeFilters(): Filters {
 // Debounced at the same 300ms as the question bank's own search box, which is the
 // other place in this feature an author types into a list.
 const filters = refDebounced(computed(activeFilters), 300)
-const start = ref(0)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
 const limit = ref(24)
 
 // A new filter or page size starts from the first page, in the same fetch.
-watch([filters, limit], () => (start.value = 0), { flush: 'sync' })
+watch([filters, limit], () => (page.value = 1), { flush: 'sync' })
 
-// shortcut: useList keeps a ref passed as start/limit (`ref(ref)` is the same
-// ref); upgrade once frappe-ui's useList takes MaybeRef start and limit.
-const questions = useList<LmsQuestionListRow>({
-	doctype: 'LMS Question',
-	fields: ['name', 'question', 'type', 'multiple', 'owner', 'modified'],
-	filters,
-	orderBy: 'modified desc',
-	start: start as unknown as number,
-	limit: limit as unknown as number,
-	immediate: false,
-	transform(data: LmsQuestionListRow[]) {
-		return data.map((row) => ({
-			...row,
-			modified: dayjs(row.modified).format('DD MMM YYYY'),
-		}))
-	},
-})
+// Load more grows the limit, so a reload refetches every row on screen.
+const questions = reactive(
+	useFrappeGetDocList<LmsQuestionListRow>(
+		() => (canList.value ? 'LMS Question' : null),
+		() => ({
+			fields: ['name', 'question', 'type', 'multiple', 'owner', 'modified'],
+			// The server takes a filters dict too; the SDK types only the list form.
+			filters: filters.value as unknown as Filter[],
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
+		})
+	)
+)
+const rows = computed(() =>
+	(questions.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (questions.data?.length ?? 0) === limit.value * page.value
+)
 
-// Counts once the page has checked the user may list.
-const canList = ref(false)
 const count = reactive(
 	useCount(() => (canList.value ? 'LMS Question' : null), filters, {
 		onError: (error) =>
@@ -218,8 +223,8 @@ const count = reactive(
 
 // Past the first page, going back to it refetches by itself.
 function reloadQuestions() {
-	if (start.value) start.value = 0
-	else questions.reload()
+	if (page.value > 1) page.value = 1
+	else questions.mutate()
 	count.mutate()
 }
 
@@ -227,7 +232,7 @@ const authorNames = ref<Record<string, string>>({})
 
 watch(
 	() => questions.data,
-	async (rows: LmsQuestionListRow[] | null) => {
+	async (rows?: LmsQuestionListRow[]) => {
 		const owners = [...new Set((rows ?? []).map((row) => row.owner))].filter(
 			(owner) => !(owner in authorNames.value)
 		)

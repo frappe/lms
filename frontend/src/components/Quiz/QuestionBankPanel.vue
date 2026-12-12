@@ -76,7 +76,7 @@
 				</template>
 			</ResponsiveListView>
 			<div
-				v-if="!bank.loading && !displayRows.length"
+				v-if="!bank.isValidating && !displayRows.length"
 				class="py-10 text-center text-ink-gray-6"
 			>
 				{{ __('No questions found.') }}
@@ -86,19 +86,13 @@
 </template>
 
 <script setup>
-import {
-	FormControl,
-	Button,
-	Checkbox,
-	Dropdown,
-	Badge,
-	createResource,
-} from 'frappe-ui'
+import { FormControl, Button, Checkbox, Dropdown, Badge } from 'frappe-ui'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import { questionTypeMeta, marksLabel } from '@/utils/quizQuestion'
 import { htmlToText } from '@/utils/inertHtml'
 import { useDebounceFn } from '@vueuse/core'
+import { useFrappeGetCall } from '@/data'
 
 const props = defineProps({
 	quizName: { type: String, required: true },
@@ -116,9 +110,10 @@ const search = ref('')
 const typeFilter = ref(props.initialType || '')
 const selected = reactive(new Set())
 
-const bank = createResource({
-	url: 'lms.lms.quizzes.questions.get_question_bank',
-	makeParams: () => ({
+// Taken when a fetch is asked for, so a prop change alone does not refetch.
+const bankParams = ref(null)
+const fetchBank = () =>
+	(bankParams.value = {
 		quiz: props.quizName,
 		search: search.value,
 		question_type: typeFilter.value || undefined,
@@ -127,11 +122,19 @@ const bank = createResource({
 		// whenever the quiz already held the most recently modified questions.
 		exclude: props.inQuizQuestionNames,
 		allowed_types: props.allowedTypes,
-	}),
-	auto: false,
-})
+	})
+const bank = reactive(
+	useFrappeGetCall(
+		() =>
+			bankParams.value ? 'lms.lms.quizzes.questions.get_question_bank' : null,
+		bankParams,
+		undefined,
+		undefined,
+		'POST'
+	)
+)
 
-const reload = useDebounceFn(() => bank.fetch(), 300)
+const reload = useDebounceFn(fetchBank, 300)
 // The picks are cleared with the rows they were made on. addSelected can only stage
 // what the current fetch returned, and no tally survives to say otherwise, so a pick
 // carried across a search is one the Add button counts and then silently drops.
@@ -150,7 +153,7 @@ watch(
 
 onMounted(() => {
 	selected.clear()
-	bank.fetch()
+	fetchBank()
 })
 
 // Aligned with `align`, which is RTL-correct. Deprecated `placement="end"` moves nothing.
@@ -200,7 +203,7 @@ const isSelected = (row) => selected.has(row.name)
 // The bank offers what can still be added, so a question the quiz already holds is
 // not listed. Removing one is the card's own Delete, in the list where it sits.
 const displayRows = computed(() =>
-	(bank.data || []).filter(
+	(bank.data?.message || []).filter(
 		(row) =>
 			!isInQuiz(row) &&
 			(!props.allowedTypes.length || props.allowedTypes.includes(row.type))

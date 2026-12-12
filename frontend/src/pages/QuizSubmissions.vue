@@ -4,17 +4,17 @@
 		:title="__('Submissions')"
 		layout="list"
 		:columns="columns"
-		:rows="submissions.data || []"
-		:loading="submissions.loading"
+		:rows="rows"
+		:loading="submissions.isValidating"
 		:total-count="count.data ?? 0"
-		:has-next-page="submissions.hasNextPage"
+		:has-next-page="hasNextPage"
 		v-model:page-length="limit"
 		:list-options="listOptions"
 		:empty-name="__('Quiz Submissions')"
 		empty-icon="lucide-file-check"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="submissions.next()"
+		@load-more="page++"
 	>
 		<template #actions>
 			<AssessmentAuthors doctype="LMS Quiz" :name="filters.quiz || null" />
@@ -78,7 +78,8 @@
 import { Button, toast, usePageMeta } from 'frappe-ui'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { can, useCount, useList } from '@/data'
+import { can, useCount, useFrappeGetDocList } from '@/data'
+import type { Filter } from '@/data'
 import { sessionStore } from '@/stores/session'
 import Link from '@/components/Controls/Link.vue'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
@@ -122,7 +123,6 @@ onMounted(() => {
 		router.push({ name: 'Courses' })
 		return
 	}
-	submissions.reload()
 	canList.value = true
 })
 
@@ -143,14 +143,14 @@ const activeFilters = computed(() => {
 	})
 	return active
 })
-const start = ref(0)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
 const limit = ref(24)
 
 // A new filter or page size starts from the first page, in the same fetch.
-watch([activeFilters, limit], () => (start.value = 0), { flush: 'sync' })
+watch([activeFilters, limit], () => (page.value = 1), { flush: 'sync' })
 
-// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
-// upgrade once frappe-ui's useList takes MaybeRef start and limit.
 // A Pick, not the interface: ListPage's rows need an index signature.
 type SubmissionRow = Pick<
 	LMSQuizSubmission,
@@ -165,34 +165,39 @@ type SubmissionRow = Pick<
 	| 'creation'
 >
 
-const submissions = useList<SubmissionRow>({
-	doctype: 'LMS Quiz Submission',
-	fields: [
-		'name',
-		'quiz',
-		'quiz_title',
-		'member_name',
-		'score',
-		'score_out_of',
-		'percentage',
-		'course',
-		'creation',
-	],
-	orderBy: 'creation desc',
-	filters: activeFilters,
-	start: start as unknown as number,
-	limit: limit as unknown as number,
-	immediate: false,
-	transform(data: SubmissionRow[]) {
-		return data.map((row) => ({
-			...row,
-			creation: dayjs(row.creation).format('DD MMM YYYY'),
-		}))
-	},
-})
+// Load more grows the limit, so a reload refetches every row on screen.
+const submissions = reactive(
+	useFrappeGetDocList<SubmissionRow>(
+		() => (canList.value ? 'LMS Quiz Submission' : null),
+		() => ({
+			fields: [
+				'name',
+				'quiz',
+				'quiz_title',
+				'member_name',
+				'score',
+				'score_out_of',
+				'percentage',
+				'course',
+				'creation',
+			],
+			// The server takes a filters dict too; the SDK types only the list form.
+			filters: activeFilters.value as unknown as Filter[],
+			orderBy: { field: 'creation', order: 'desc' },
+			limit: limit.value * page.value,
+		})
+	)
+)
+const rows = computed(() =>
+	(submissions.data ?? []).map((row) => ({
+		...row,
+		creation: dayjs(row.creation).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (submissions.data?.length ?? 0) === limit.value * page.value
+)
 
-// Counts once the page has checked the user may list.
-const canList = ref(false)
 const count = reactive(
 	useCount(
 		() => (canList.value ? 'LMS Quiz Submission' : null),
@@ -206,8 +211,8 @@ const count = reactive(
 
 // Past the first page, going back to it refetches by itself.
 function reloadSubmissions() {
-	if (start.value) start.value = 0
-	else submissions.reload()
+	if (page.value > 1) page.value = 1
+	else submissions.mutate()
 	count.mutate()
 }
 

@@ -3,7 +3,7 @@
 // module here would add a TS7016.
 
 import { computed, reactive, ref } from 'vue'
-import { createResource } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import {
 	MAX_OPTIONS,
 	blankOptionFields,
@@ -14,11 +14,11 @@ import {
 
 const DOCTYPE = 'LMS Question'
 
-// No onError, so the promise rejects and the caller owns the failure. Nothing
-// catches it behind them: main.js sets `resourceFetcher` only, and frappe-ui
-// rethrows when neither an onError nor a `fallbackErrorHandler` exists.
+// Rejects with the FrappeError, so the caller owns the failure.
 const submit = (url, params) =>
-	createResource({ url, auto: false }).submit(params)
+	useFrappe()
+		.call.post(url, params)
+		.then((body) => body.message)
 
 export const getQuestion = (name) =>
 	submit('frappe.client.get', { doctype: DOCTYPE, name })

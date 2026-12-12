@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { installFrappe } from './helpers/frappe'
 import type { MockRequest, MockResponse } from './helpers/frappe'
 
-import { useList } from '@/data'
 import { usePagedRows } from '@/composables/usePagedRows'
 import {
 	reloadSettingsLists,
@@ -204,47 +203,7 @@ describe('useSettingsMethodResource', () => {
 	})
 })
 
-describe('list paging with refs', () => {
-	afterEach(() => vi.unstubAllGlobals())
-
-	// Questions, Quizzes and Assignments hand useList refs for start and limit.
-	it('refetches from the start and limit refs it was given', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(() =>
-				Promise.resolve(
-					new Response(JSON.stringify({ data: [], has_next_page: false }))
-				)
-			)
-		)
-		const start = ref(0)
-		const limit = ref(24)
-		const list = useList<{ name: string }>({
-			doctype: 'LMS Question',
-			start: start as unknown as number,
-			limit: limit as unknown as number,
-		})
-		await flushPromises()
-		list.next()
-		await nextTick()
-		await flushPromises()
-		expect(start.value).toBe(24)
-
-		start.value = 0
-		limit.value = 60
-		await nextTick()
-		await flushPromises()
-		const requested = vi.mocked(fetch).mock.calls.map(([url]) => {
-			const params = new URL(String(url), 'http://x').searchParams
-			return [params.get('start'), params.get('limit')]
-		})
-		expect(requested).toEqual([
-			['0', '24'],
-			['24', '24'],
-			['0', '60'],
-		])
-	})
-
+describe('list paging', () => {
 	it('reveals a whole list a page at a time, and keeps the page on reload', () => {
 		const rows = ref([1, 2, 3, 4, 5])
 		const paged = usePagedRows(() => rows.value, 2)

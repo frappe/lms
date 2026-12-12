@@ -4,17 +4,17 @@
 		:title="__('{0} Assignments').format(count.data || 0)"
 		layout="list"
 		:columns="assignmentColumns"
-		:rows="assignments.data || []"
+		:rows="rows"
 		:list-options="listOptions"
 		:total-count="count.data ?? 0"
-		:loading="assignments.loading"
-		:has-next-page="assignments.hasNextPage"
+		:loading="assignments.isValidating"
+		:has-next-page="hasNextPage"
 		v-model:page-length="limit"
 		:empty-name="__('Assignments')"
 		empty-icon="lucide-clipboard-list"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="assignments.next()"
+		@load-more="page++"
 	>
 		<template #name>
 			<SkeletonText
@@ -103,7 +103,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { can, useCount, useList } from '@/data'
+import { can, useCount, useFrappeGetDocList } from '@/data'
 import { sessionStore } from '../stores/session'
 import { openFormRoute } from '@/composables/useFormRoute'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -139,7 +139,6 @@ onMounted(() => {
 		router.push({ name: 'Courses' })
 		return
 	}
-	assignments.reload()
 	canList.value = true
 })
 
@@ -172,8 +171,8 @@ watch([titleFilter, typeFilter], () => {
 
 // Past the first page, going back to it refetches by itself.
 const reloadAssignments = () => {
-	if (start.value) start.value = 0
-	else assignments.reload()
+	if (page.value > 1) page.value = 1
+	else assignments.mutate()
 	count.mutate()
 }
 
@@ -188,31 +187,35 @@ const assignmentFilter = computed(() => {
 	return filters
 })
 
-const start = ref(0)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
 const limit = ref(24)
 
 // A new filter or page size starts from the first page, in the same fetch.
-watch([assignmentFilter, limit], () => (start.value = 0), { flush: 'sync' })
+watch([assignmentFilter, limit], () => (page.value = 1), { flush: 'sync' })
 
-// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
-// upgrade once frappe-ui's useList takes MaybeRef start and limit.
-const assignments = useList({
-	doctype: 'LMS Assignment',
-	fields: ['name', 'title', 'type', 'modified', 'question', 'course'],
-	filters: assignmentFilter,
-	orderBy: 'modified desc',
-	start,
-	limit,
-	immediate: false,
-	transform(data) {
-		return data.map((row) => {
-			return {
-				...row,
-				modified: dayjs(row.modified).format('DD MMM YYYY'),
-			}
+// Load more grows the limit, so a reload refetches every row on screen.
+const assignments = reactive(
+	useFrappeGetDocList(
+		() => (canList.value ? 'LMS Assignment' : null),
+		() => ({
+			fields: ['name', 'title', 'type', 'modified', 'question', 'course'],
+			filters: assignmentFilter.value,
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
 		})
-	},
-})
+	)
+)
+const rows = computed(() =>
+	(assignments.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (assignments.data?.length ?? 0) === limit.value * page.value
+)
 
 const listOptions = computed(() => ({
 	showTooltip: false,
@@ -223,8 +226,6 @@ const listOptions = computed(() => ({
 	},
 }))
 
-// Counts once the page has checked the user may list.
-const canList = ref(false)
 const count = reactive(
 	useCount(() => (canList.value ? 'LMS Assignment' : null), assignmentFilter, {
 		onError: (error) =>

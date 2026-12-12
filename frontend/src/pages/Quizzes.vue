@@ -3,22 +3,22 @@
 		:breadcrumbs="breadcrumbs"
 		layout="list"
 		:columns="quizColumns"
-		:rows="quizzes.data || []"
+		:rows="rows"
 		:list-options="listOptions"
-		:loading="quizzes.loading"
+		:loading="quizzes.isValidating"
 		:total-count="count.data ?? 0"
-		:has-next-page="quizzes.hasNextPage"
+		:has-next-page="hasNextPage"
 		v-model:page-length="limit"
 		v-model:search="search"
 		:empty-name="__('Quizzes')"
 		empty-icon="lucide-circle-help"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="quizzes.next()"
+		@load-more="page++"
 	>
 		<template #name="{ totalCount }">
 			<SkeletonText
-				v-if="quizzes.loading && !quizzes.data"
+				v-if="quizzes.isLoading"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
@@ -100,7 +100,7 @@ import HeaderButton from '@/components/HeaderButton.vue'
 import { useRouter } from 'vue-router'
 import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
-import { can, useCount, useList } from '@/data'
+import { can, useCount, useFrappeGetDocList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -135,7 +135,6 @@ onMounted(() => {
 		router.push({ name: 'Courses' })
 		return
 	}
-	quizzes.reload()
 	canList.value = true
 })
 
@@ -145,42 +144,44 @@ const filters = refDebounced(
 	),
 	300
 )
-const start = ref(0)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
 const limit = ref(24)
 
 // A new filter or page size starts from the first page, in the same fetch.
-watch([filters, limit], () => (start.value = 0), { flush: 'sync' })
+watch([filters, limit], () => (page.value = 1), { flush: 'sync' })
 
-// shortcut: useList keeps a ref passed as start/limit (see Questions.vue);
-// upgrade once frappe-ui's useList takes MaybeRef start and limit.
-const quizzes = useList({
-	doctype: 'LMS Quiz',
-	filters,
-	fields: [
-		'name',
-		'title',
-		'passing_percentage',
-		'total_marks',
-		'show_answers',
-		'max_attempts',
-		'modified',
-	],
-	orderBy: 'modified desc',
-	start,
-	limit,
-	immediate: false,
-	transform(data) {
-		return data.map((quiz) => {
-			return {
-				...quiz,
-				modified: dayjs(quiz.modified).format('DD MMM YYYY'),
-			}
+// Load more grows the limit, so a reload refetches every row on screen.
+const quizzes = reactive(
+	useFrappeGetDocList(
+		() => (canList.value ? 'LMS Quiz' : null),
+		() => ({
+			fields: [
+				'name',
+				'title',
+				'passing_percentage',
+				'total_marks',
+				'show_answers',
+				'max_attempts',
+				'modified',
+			],
+			filters: filters.value,
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
 		})
-	},
-})
+	)
+)
+const rows = computed(() =>
+	(quizzes.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (quizzes.data?.length ?? 0) === limit.value * page.value
+)
 
-// Counts once the page has checked the user may list.
-const canList = ref(false)
 const count = reactive(
 	useCount(() => (canList.value ? 'LMS Quiz' : null), filters, {
 		onError: (error) =>
@@ -190,8 +191,8 @@ const count = reactive(
 
 // Past the first page, going back to it refetches by itself.
 function reloadQuizzes() {
-	if (start.value) start.value = 0
-	else quizzes.reload()
+	if (page.value > 1) page.value = 1
+	else quizzes.mutate()
 	count.mutate()
 }
 
