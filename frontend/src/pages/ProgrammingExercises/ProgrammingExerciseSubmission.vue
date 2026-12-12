@@ -57,17 +57,9 @@
 	</div>
 </template>
 <script setup lang="ts">
-import {
-	Button,
-	call,
-	frappeRequest,
-	createResource,
-	dialog,
-	toast,
-	usePageMeta,
-	type FrappeResourceError,
-} from 'frappe-ui'
-import { computed, inject, onMounted, ref, shallowRef, watch } from 'vue'
+import { Button, dialog, toast, usePageMeta } from 'frappe-ui'
+import { computed, inject, onMounted, ref, watch } from 'vue'
+import { useFrappe, type FrappeError } from '@/data'
 import { useDebounceFn } from '@vueuse/core'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
@@ -209,8 +201,8 @@ watch(
 		results.value = []
 		consoleLines.value = []
 		duration.value = null
-		submission.value = name === 'new' ? null : submissionFor(name)
-		submission.value?.reload()
+		submissionDoc.value = null
+		fetchSubmission()
 	}
 )
 
@@ -220,13 +212,9 @@ const rootClass = computed<string>(() => {
 	return 'h-[calc(100vh_-_3rem)]'
 })
 
-const fetchSubmission = (name: string = '') => {
-	if (name) submission.value = submissionFor(name)
-	return submission.value?.reload()
-}
-
 const SUBMISSION_API =
 	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
+const { call } = useFrappe()
 
 // Not createDocumentResource: a learner must never receive a hidden case's
 // expected output, and only this endpoint withholds it.
@@ -234,11 +222,10 @@ const loadExercise = async () => {
 	const requested = props.exerciseID
 	exerciseLoading.value = true
 	try {
-		const data: Exercise = await frappeRequest({
-			url: `${SUBMISSION_API}.get_exercise`,
-			method: 'GET',
-			params: { exercise: requested },
-		})
+		const { message: data } = await call.get<{ message: Exercise }>(
+			`${SUBMISSION_API}.get_exercise`,
+			{ exercise: requested }
+		)
 		// The page can be pointed at another exercise without remounting, so a
 		// late reply for the one the learner has left must not land.
 		if (requested !== props.exerciseID) return
@@ -269,19 +256,11 @@ const loading = computed<boolean>(
 	() => exerciseLoading.value || submissionPending.value
 )
 
-const submissionFor = (name: string) =>
-	createResource({
-		url: `${SUBMISSION_API}.get_submission`,
-		method: 'GET',
-		params: { name },
-		onError: onSubmissionError,
-	})
-
-const onSubmissionError = (error: FrappeResourceError) => {
+const onSubmissionError = (error: FrappeError) => {
 	submissionPending.value = false
 	if (error.messages?.[0]?.includes('not found')) {
 		submissionID.value = 'new'
-		submission.value = null
+		submissionDoc.value = null
 		if (props.embedded) return
 		router.push({
 			name: 'ProgrammingExerciseSubmission',
@@ -292,12 +271,21 @@ const onSubmissionError = (error: FrappeResourceError) => {
 	}
 }
 
-// frappe-ui caches document resources per name, so every block holding 'new'
-// would share one. A resource exists only for a real name.
-const submission = shallowRef(
-	props.submissionID === 'new' ? null : submissionFor(props.submissionID)
-)
-const submissionDoc = computed(() => submission.value?.data ?? null)
+// Read by hand, not as a cached read: a save awaits the stored result to compare
+// it with the run, and a reply for a name the page has left must not land.
+const submissionDoc = ref<Record<string, any> | null>(null)
+const fetchSubmission = async (): Promise<void> => {
+	const name = submissionID.value
+	if (name === 'new') return
+	try {
+		const { message } = await call.get(`${SUBMISSION_API}.get_submission`, {
+			name,
+		})
+		if (name === submissionID.value) submissionDoc.value = message
+	} catch (error) {
+		if (name === submissionID.value) onSubmissionError(error as FrappeError)
+	}
+}
 
 // Viewing someone else's submission neither reads nor writes this viewer's draft.
 const ownsSubmission = computed<boolean>(
@@ -500,10 +488,10 @@ const runCode = async () => {
 	// must never hold a hidden case's answer to compare against.
 	let scored: ScoredCase[]
 	try {
-		scored = await call(`${SUBMISSION_API}.score_outputs`, {
-			exercise: props.exerciseID,
-			outputs,
-		})
+		;({ message: scored } = await call.post<{ message: ScoredCase[] }>(
+			`${SUBMISSION_API}.score_outputs`,
+			{ exercise: props.exerciseID, outputs }
+		))
 	} catch (failure: unknown) {
 		consoleLines.value.push({ text: messageOf(failure), stream: 'stderr' })
 		toast.error(__('The run could not be scored. Please try again.'))
@@ -578,11 +566,12 @@ const createSubmission = async () => {
 	const lessonPath = window.location.pathname
 	// Sent whole: the server runs the code the run here used and scores it itself
 	// rather than taking these results on trust, then strips the boilerplate to store.
-	return call<string>(`${SUBMISSION_API}.submit_exercise`, {
-		exercise: props.exerciseID,
-		code: code.value,
-	})
-		.then(async (name) => {
+	return call
+		.post<{ message: string }>(`${SUBMISSION_API}.submit_exercise`, {
+			exercise: props.exerciseID,
+			code: code.value,
+		})
+		.then(async ({ message: name }) => {
 			clearDraft()
 			const created = submissionID.value == 'new'
 			submissionID.value = name
@@ -593,7 +582,7 @@ const createSubmission = async () => {
 				})
 			}
 			const ran = results.value
-			await fetchSubmission(name)
+			await fetchSubmission()
 			if (props.embedded && window.location.pathname === lessonPath)
 				markLessonProgress()
 			if (showSavedResults(ran)) {

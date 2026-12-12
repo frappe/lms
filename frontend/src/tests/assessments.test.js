@@ -9,6 +9,10 @@ import QuizForm from '@/pages/Forms/QuizForm.vue'
 import QuizSubmission from '@/pages/QuizSubmission.vue'
 import Assignment from '@/components/Assignment.vue'
 import AssignmentForm from '@/pages/Forms/AssignmentForm.vue'
+import ProgrammingExercises from '@/pages/ProgrammingExercises/ProgrammingExercises.vue'
+import ProgrammingExerciseForm from '@/pages/Forms/ProgrammingExerciseForm.vue'
+import ProgrammingExerciseSubmission from '@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
+import { messageOf } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 
@@ -22,6 +26,13 @@ vi.mock('@framework/ui/composables/useUserRoles', () => ({
 }))
 vi.mock('@/composables/useFormRoute', () => ({
 	useFormRoute: () => ({ close: vi.fn(), saveAndReplace: vi.fn() }),
+}))
+vi.mock('@/stores/settings', () => ({
+	useSettings: () => ({ settings: { data: {} } }),
+}))
+vi.mock('@/pages/ProgrammingExercises/liveCode', () => ({
+	loadLiveCode: () => Promise.resolve(),
+	runLiveCode: vi.fn(),
 }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
 
@@ -399,5 +410,104 @@ describe('the assignment form', () => {
 			name: 'A-1',
 			fieldname: { title: 'Long essay', type: 'Text' },
 		})
+	})
+})
+
+describe('programming exercises', () => {
+	it('lists them a page at a time and counts them through get_count', async () => {
+		const { requests } = installFrappe((req) =>
+			req.url.startsWith('/api/resource/')
+				? { data: { data: [{ name: 'PE-1' }] } }
+				: message(1)
+		)
+		const wrapper = mount(ProgrammingExercises, {
+			shallow: true,
+			global: {
+				provide: {
+					$user: { data: { is_moderator: true } },
+					$dayjs: () => ({}),
+				},
+			},
+		})
+		await flushPromises()
+		const list = requests.find((req) =>
+			req.url.startsWith('/api/resource/')
+		)
+		expect(list.params).toMatchObject({
+			limit: 24,
+			order_by: 'modified desc',
+		})
+		const count = requests.find(
+			(req) => methodOf(req) === 'frappe.client.get_count'
+		)
+		expect(count.method).toBe('POST')
+		expect(wrapper.vm.totalExercises.data.message).toBe(1)
+	})
+
+	it('saves an edit through set_value', async () => {
+		const doc = {
+			name: 'PE-1',
+			title: 'Sum',
+			language: 'Python',
+			problem_statement: '<p>Add</p>',
+			test_cases: [{ input: '1', expected_output: '1', hidden: 0 }],
+		}
+		const { requests } = installFrappe((req) => {
+			if (req.url === '/api/resource/LMS Programming Exercise/PE-1')
+				return { data: { data: doc } }
+			if (methodOf(req) === 'frappe.client.has_permission')
+				return message({ has_permission: true })
+			return message(doc)
+		})
+		const wrapper = mount(ProgrammingExerciseForm, {
+			props: { exerciseID: 'PE-1' },
+			shallow: true,
+			global: { provide: { $user: { data: { is_moderator: true } } } },
+		})
+		await flushPromises()
+		expect(wrapper.vm.exercise.title).toBe('Sum')
+		wrapper.vm.exercise.title = 'Sum two'
+		await flushPromises()
+		await wrapper.vm.autosave.flush()
+
+		const save = requests.find(
+			(req) => methodOf(req) === 'frappe.client.set_value'
+		)
+		expect(save.method).toBe('POST')
+		expect(JSON.parse(save.data)).toMatchObject({
+			doctype: 'LMS Programming Exercise',
+			name: 'PE-1',
+			fieldname: { title: 'Sum two' },
+		})
+	})
+
+	it('loads the exercise and the stored submission through GET', async () => {
+		const EXERCISE_API =
+			'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
+		const { requests } = installFrappe((req) =>
+			methodOf(req).endsWith('.get_exercise')
+				? message({ name: 'PE-1', language: 'Python', test_cases: [] })
+				: message({ name: 'PS-1', username: 'ann', code: 'print(1)' })
+		)
+		const wrapper = mount(ProgrammingExerciseSubmission, {
+			props: { exerciseID: 'PE-1', submissionID: 'PS-1', embedded: true },
+			shallow: true,
+			global: {
+				provide: { $user: { data: { name: 'ann', username: 'ann' } } },
+			},
+		})
+		await flushPromises()
+		expect(requests.map((req) => [req.method, methodOf(req)])).toEqual([
+			['GET', `${EXERCISE_API}.get_submission`],
+			['GET', `${EXERCISE_API}.get_exercise`],
+		])
+		expect(wrapper.vm.submissionDoc.code).toBe('print(1)')
+	})
+
+	it('reads the message off a failed request', () => {
+		expect(
+			messageOf({ message: 'Exercise not found', httpStatus: 404 })
+		).toBe('Exercise not found')
+		expect(messageOf(new Error('offline'))).toBe('offline')
 	})
 })

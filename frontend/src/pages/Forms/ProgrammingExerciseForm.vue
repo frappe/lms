@@ -34,7 +34,7 @@
 						theme="red"
 						icon="lucide-trash-2"
 						:label="__('Delete')"
-						:loading="exercises.delete.loading"
+						:loading="deleting"
 						@click="deleteExercise()"
 					/>
 				</template>
@@ -49,7 +49,7 @@
 	<LoadError
 		v-else-if="loadError"
 		:error="loadError"
-		@retry="exerciseDoc.reload()"
+		@retry="exerciseRead.mutate()"
 	/>
 	<fieldset
 		v-else
@@ -155,19 +155,13 @@
 	</fieldset>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
+import { computed, inject, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { InputDescription, InputLabel } from 'frappe-ui/experimental'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
-import {
-	Badge,
-	createDocumentResource,
-	createListResource,
-	createResource,
-	FormControl,
-	toast,
-} from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Badge, FormControl, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetDoc } from '@/data'
+import type { FrappeError } from '@/data'
 import { ProgrammingExercise, TestCase } from '@/types'
 import ChildTable from '@/components/Controls/ChildTable.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
@@ -214,34 +208,18 @@ const { data: canWrite } = useCan('LMS Programming Exercise', 'write', () =>
 )
 const canEdit = computed(() => canWrite.value === true)
 
-// Its own list resource, but every option here is deliberately byte-identical
-// to ProgrammingExercises.vue:131-138. createListResource returns whichever
-// instance was cached first under this key and DISCARDS the later caller's
-// options (listResource.js:15-22), so:
-//   - a created or deleted exercise reaches the list only because insert and
-//     delete refetch THAT instance (listResource.js:123, :161). Disambiguating
-//     either key — a filter, a tab, a start — breaks that silently.
-// setValue needs none of this: it patches every registered list resource for
-// the doctype by name (:144).
-const exercises = createListResource({
-	doctype: 'LMS Programming Exercise',
-	cache: ['programmingExercises'],
-	fields: ['name', 'title', 'language', 'problem_statement', 'modified'],
-	auto: true,
-	orderBy: 'modified desc',
-	pageLength: 24,
-})
+const DOCTYPE = 'LMS Programming Exercise'
+const { call, mutate } = useFrappe()
 
-// Same shared-instance trick for the header count, which nothing else
-// refreshes: createResource caches by key identically (resources.js:10-20).
-// The key matches ProgrammingExercises.vue:238.
-const exerciseCount = createResource({
-	url: 'frappe.client.get_count',
-	params: {
-		doctype: 'LMS Programming Exercise',
-	},
-	cache: ['programming_exercises_count', user.data?.name],
-})
+// The list page and its count, which a create or delete here leaves stale.
+const refreshList = () =>
+	mutate(
+		(key) =>
+			key.startsWith(`/api/resource/${DOCTYPE}?`) ||
+			key.startsWith(
+				`frappe.client.get_count?doctype=${encodeURIComponent(DOCTYPE)}&`
+			)
+	)
 
 // Copied from the gate ProgrammingExercises.vue puts on the Create button
 // (:33) and on row click (:152), plus the page-level role check at :119-129.
@@ -300,9 +278,17 @@ const formPayload = () => ({
 	})),
 })
 
-// Built from the prop, not at setup: /new and /edit/:exerciseID share the
-// component, so the create flow patches this page rather than remounting it.
-const exerciseDoc = shallowRef<any>(undefined)
+// Keyed on the prop: /new and /edit/:exerciseID share the component, so the
+// create flow patches this page rather than remounting it.
+const exerciseRead = useFrappeGetDoc<ProgrammingExercise>(
+	DOCTYPE,
+	() => (isNew.value ? null : props.exerciseID),
+	undefined,
+	{ keepPreviousData: false }
+)
+const exerciseDoc = computed(() =>
+	isNew.value ? undefined : exerciseRead.data.value
+)
 // Off when the record was just created here: the form already holds it.
 const isOpeningRecord = ref(false)
 
@@ -314,16 +300,9 @@ watch(
 		creating.value = false
 		committedTitle.value = ''
 		if (id === 'new') {
-			exerciseDoc.value = undefined
 			exercise.value = emptyExercise()
 			testCaseRows.value = []
-			return
 		}
-		exerciseDoc.value = createDocumentResource({
-			doctype: 'LMS Programming Exercise',
-			name: id,
-			auto: true,
-		})
 	},
 	{ immediate: true }
 )
@@ -331,16 +310,23 @@ watch(
 const isExercisePending = computed(() =>
 	Boolean(
 		isOpeningRecord.value &&
-			exerciseDoc.value?.get.loading &&
-			!exerciseDoc.value.doc
+			exerciseRead.isValidating.value &&
+			!exerciseDoc.value
 	)
 )
 
-const loadError = computed(() => firstLoadError(exerciseDoc.value))
+const loadError = computed(() =>
+	isNew.value
+		? null
+		: firstLoadError({
+				doc: exerciseDoc.value,
+				error: exerciseRead.error.value,
+		  })
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isExercisePending.value,
-	() => (exerciseDoc.value?.doc ? __('Programming exercise loaded') : '')
+	() => (exerciseDoc.value ? __('Programming exercise loaded') : '')
 )
 
 // Seeding must not read as an edit. Compared by value, not a flag: the seed
@@ -351,8 +337,8 @@ let lastSeeded = ''
 let sentOnCreate = ''
 
 watch(
-	() => exerciseDoc.value?.doc,
-	(doc: ProgrammingExercise | undefined) => {
+	exerciseDoc,
+	(doc) => {
 		if (!doc) return
 		if (sentOnCreate) {
 			lastSeeded = sentOnCreate
@@ -380,13 +366,18 @@ watch(
 
 const autosave = useAutosaveDoc({
 	payload: () => (isNew.value || !canEdit.value ? null : formPayload()),
-	// frappe-ui's submit() never rejects, so the error is read off the resource.
 	async save(body) {
-		await exercises.setValue.submit({ name: props.exerciseID, ...body })
-		const error = exercises.setValue.error
-		if (!error) return
-		toast.error(resourceErrorMessage(error, __('Error')))
-		throw error
+		try {
+			await call.post('frappe.client.set_value', {
+				doctype: DOCTYPE,
+				name: props.exerciseID,
+				fieldname: body,
+			})
+		} catch (error) {
+			toast.error(resourceErrorMessage(error, __('Error')))
+			throw error
+		}
+		refreshList()
 	},
 })
 
@@ -437,19 +428,19 @@ const createIfReady = () => {
 	creating.value = true
 	const payload = formPayload()
 	sentOnCreate = JSON.stringify(payload)
-	submitResource(exercises.insert, payload, {
-		onSuccess(doc: { name: string }) {
-			// insert already refetched the list itself (listResource.js:123).
-			exerciseCount.reload()
+	const doc = { doctype: DOCTYPE, ...payload }
+	submitResource(() => call.post('frappe.client.insert', { doc }), {
+		onSuccess({ message: created }: { message: { name: string } }) {
+			refreshList()
 			// Only if still here: the blur that created it may have been a click away.
 			// replace, not push: Back reaches the list, not an already-written form.
 			if (router.currentRoute.value.name !== 'NewProgrammingExercise') return
 			router.replace({
 				name: 'ProgrammingExerciseForm',
-				params: { exerciseID: doc.name },
+				params: { exerciseID: created.name },
 			})
 		},
-		onError(err: FrappeResourceError) {
+		onError(err: FrappeError) {
 			creating.value = false
 			sentOnCreate = ''
 			toast.warning(resourceErrorMessage(err, __('Error')))
@@ -494,20 +485,24 @@ const togglePreview = async () => {
 	previewing.value = true
 }
 
+const deleting = ref(false)
 const deleteExercise = () => {
 	if (isNew.value || !canManageExercise.value || !canEdit.value) return
-	if (exercises.delete.loading) return
-	submitResource(exercises.delete, props.exerciseID, {
-		onSuccess() {
-			// delete refetches the list (listResource.js:161); the count was
-			// left stale by the dialog this page replaces.
-			exerciseCount.reload()
-			toast.success(__('Programming Exercise deleted successfully'))
-			router.replace({ name: 'ProgrammingExercises' })
-		},
-		onError(err: FrappeResourceError) {
-			toast.warning(resourceErrorMessage(err, __('Error')))
-		},
-	})
+	if (deleting.value) return
+	deleting.value = true
+	const name = props.exerciseID
+	submitResource(
+		() => call.post('frappe.client.delete', { doctype: DOCTYPE, name }),
+		{
+			onSuccess() {
+				refreshList()
+				toast.success(__('Programming Exercise deleted successfully'))
+				router.replace({ name: 'ProgrammingExercises' })
+			},
+			onError(err: FrappeError) {
+				toast.warning(resourceErrorMessage(err, __('Error')))
+			},
+		}
+	).finally(() => (deleting.value = false))
 }
 </script>

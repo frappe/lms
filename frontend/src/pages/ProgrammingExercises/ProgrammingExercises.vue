@@ -1,24 +1,24 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="__('{0} Exercises').format(totalExercises.data || 0)"
+		:title="__('{0} Exercises').format(totalExercises.data?.message || 0)"
 		layout="list"
 		:columns="columns"
-		:rows="exercises.data || []"
+		:rows="exercises.data ?? []"
 		:list-options="listOptions"
-		:total-count="totalExercises.data ?? 0"
-		:loading="exercises.list.loading"
-		:has-next-page="exercises.hasNextPage"
+		:total-count="totalExercises.data?.message ?? 0"
+		:loading="exercises.isValidating"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Programming Exercises')"
 		empty-icon="lucide-code"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="exercises.next()"
+		@load-more="page++"
 	>
 		<template #name>
 			<SkeletonText
-				v-if="totalExercises.data == null"
+				v-if="totalExercises.data?.message == null"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
@@ -26,7 +26,7 @@
 				data-testid="count-skeleton"
 			/>
 			<template v-else>{{
-				__('{0} Exercises').format(totalExercises.data)
+				__('{0} Exercises').format(totalExercises.data?.message)
 			}}</template>
 		</template>
 
@@ -68,7 +68,6 @@
 				:options="languages"
 				:placeholder="__('Type')"
 				:aria-label="__('Type')"
-				@update:modelValue="updateList"
 			/>
 		</template>
 
@@ -93,20 +92,17 @@
 	</ListPage>
 </template>
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import type dayjsType from 'dayjs'
+import { Button, dialog, FormControl, toast, usePageMeta } from 'frappe-ui'
 import {
-	Button,
-	call,
-	createResource,
-	createListResource,
-	dialog,
-	FormControl,
-	toast,
-	usePageMeta,
-	type FrappeResourceError,
-} from 'frappe-ui'
-import { can } from '@/data'
+	can,
+	useFrappe,
+	useFrappeGetCall,
+	useFrappeGetDocList,
+	type Filter,
+	type FrappeError,
+} from '@/data'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -135,6 +131,7 @@ const canEdit = computed(
 	() => !readOnlyMode && can('LMS Programming Exercise', 'create')
 )
 const { brand } = sessionStore()
+const { call } = useFrappe()
 const user = inject<any>('$user')
 const dayjs = inject<typeof dayjsType>('$dayjs')!
 const titleFilter = ref<string>('')
@@ -157,14 +154,41 @@ const validatePermissions = () => {
 	}
 }
 
-const exercises = createListResource({
-	doctype: 'LMS Programming Exercise',
-	cache: ['programmingExercises'],
-	fields: ['name', 'title', 'language', 'problem_statement', 'modified'],
-	auto: true,
-	orderBy: 'modified desc',
-	pageLength: 24,
+const page = ref(1)
+const pageLength = ref(24)
+
+const filters = computed(() => {
+	const active: Record<string, unknown> = {}
+	if (titleFilter.value) {
+		active['title'] = ['like', `%${titleFilter.value}%`]
+	}
+	if (languageFilter.value && languageFilter.value.trim() !== '') {
+		active['language'] = languageFilter.value
+	}
+	return active
 })
+
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, pageLength], () => (page.value = 1), { flush: 'sync' })
+
+// Load more grows the limit. Kept across page loads, as the old cached list was.
+const exercises = reactive(
+	useFrappeGetDocList<ListRow>(
+		'LMS Programming Exercise',
+		() => ({
+			fields: ['name', 'title', 'language', 'problem_statement', 'modified'],
+			// The server takes a filters dict too; the SDK types only the list form.
+			filters: filters.value as unknown as Filter[],
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: pageLength.value * page.value,
+		}),
+		undefined,
+		{ persist: true }
+	)
+)
+const hasNextPage = computed(
+	() => (exercises.data?.length ?? 0) === pageLength.value * page.value
+)
 
 // A plain push, not openFormRoute: the marker it stamps exists so a dialog's
 // own close can pop the entry it opened, and the form is a page now — it goes
@@ -187,26 +211,8 @@ const listOptions = computed(() => ({
 }))
 
 const updateList = () => {
-	let filters = getFilters()
-	exercises.update({
-		filters: filters,
-	})
-	exercises.reload()
-	totalExercises.update({
-		filters: filters,
-	})
-	totalExercises.reload()
-}
-
-const getFilters = () => {
-	let filters: any = {}
-	if (titleFilter.value) {
-		filters['title'] = ['like', `%${titleFilter.value}%`]
-	}
-	if (languageFilter.value && languageFilter.value.trim() !== '') {
-		filters['language'] = languageFilter.value
-	}
-	return filters
+	exercises.mutate()
+	totalExercises.mutate()
 }
 
 const showDeleteConfirmation = (
@@ -233,17 +239,18 @@ const showDeleteConfirmation = (
 
 const deleteExercises = (selections: Set<string>, unselectAll: () => void) => {
 	const deletions = Array.from(selections).map((exerciseName) =>
-		call(
-			'lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.delete_programming_exercise',
-			{
-				exercise: exerciseName,
-			}
-		)
+		call
+			.post(
+				'lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.delete_programming_exercise',
+				{
+					exercise: exerciseName,
+				}
+			)
 			.then(() => {
 				toast.success(__('Exercise deleted successfully'))
 				updateList()
 			})
-			.catch((error: any) => {
+			.catch((error: FrappeError) => {
 				toast.error(__(error.message || error))
 				console.error('Error deleting exercise:', error)
 			})
@@ -252,32 +259,21 @@ const deleteExercises = (selections: Set<string>, unselectAll: () => void) => {
 	return Promise.all(deletions)
 }
 
-// Watch, not a listener. TextInput emits on both input and change.
-watch(titleFilter, () => updateList())
-
-const pageLength = computed({
-	get: () => exercises.pageLength,
-	set: (value) => {
-		// reload() ignores a new pageLength while start > 0: it refetches the
-		// already loaded rows instead, so paging must be reset for it to apply.
-		exercises.update({ pageLength: value, start: 0 })
-		exercises.reload()
-	},
-})
-
-const totalExercises = createResource({
-	url: 'frappe.client.get_count',
-	params: {
-		doctype: 'LMS Programming Exercise',
-		filters: getFilters(),
-	},
-	auto: true,
-	cache: ['programming_exercises_count', user.data?.name],
-	onError(err: FrappeResourceError) {
-		toast.error(err.messages?.[0] || err.message)
-		console.error(err)
-	},
-})
+const totalExercises = reactive(
+	useFrappeGetCall<{ message: number }>(
+		'frappe.client.get_count',
+		() => ({ doctype: 'LMS Programming Exercise', filters: filters.value }),
+		undefined,
+		{
+			persist: true,
+			onError(err: FrappeError) {
+				toast.error(err.messages?.[0] || err.message)
+				console.error(err)
+			},
+		},
+		'POST'
+	)
+)
 
 const languages = [
 	{ label: ' ', value: ' ' },
