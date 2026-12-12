@@ -1,5 +1,5 @@
 import { getCurrentInstance, onBeforeUnmount, ref } from 'vue'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { pickVoice } from '@/composables/useVoice'
 import { VOICES, type CharacterKey } from '@/utils/characters'
 
@@ -31,11 +31,10 @@ let hostedProviders: string[] | null = null
 export async function speechProviders(): Promise<string[]> {
 	if (hostedProviders === null) {
 		try {
-			hostedProviders =
-				(await frappeRequest({
-					url: 'lms.lms.ai.api.speech_providers',
-					method: 'GET',
-				})) || []
+			const { message } = await useFrappe().call.get<{
+				message: string[] | null
+			}>('lms.lms.ai.api.speech_providers')
+			hostedProviders = message || []
 		} catch {
 			hostedProviders = []
 		}

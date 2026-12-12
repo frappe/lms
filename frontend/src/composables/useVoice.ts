@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import type { VoiceProfile } from '@/utils/characters'
 import { withNames } from '@/utils/spokenNames'
 
@@ -71,12 +71,11 @@ export const setTranscribeSession = (session: string | null | undefined) => {
 	spokenNames = []
 	if (!transcribeSession) return
 	const asked = transcribeSession
-	frappeRequest({
-		url: 'lms.lms.ai.api.spoken_names',
-		method: 'GET',
-		params: { session: asked },
-	})
-		.then((names: string[]) => {
+	useFrappe()
+		.call.get<{ message: string[] | null }>('lms.lms.ai.api.spoken_names', {
+			session: asked,
+		})
+		.then(({ message: names }) => {
 			if (asked === transcribeSession) spokenNames = names || []
 		})
 		.catch(() => {})
@@ -86,12 +85,10 @@ export const setTranscribeSession = (session: string | null | undefined) => {
 const serverSTT = async (): Promise<boolean> => {
 	if (sidecarSTT === null) {
 		try {
-			sidecarSTT = Boolean(
-				await frappeRequest({
-					url: 'lms.lms.ai.api.transcription_available',
-					method: 'GET',
-				})
+			const { message } = await useFrappe().call.get<{ message: boolean }>(
+				'lms.lms.ai.api.transcription_available'
 			)
+			sidecarSTT = Boolean(message)
 		} catch {
 			sidecarSTT = false
 		}

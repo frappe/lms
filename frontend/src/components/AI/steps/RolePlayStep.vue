@@ -426,7 +426,6 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import {
 	Avatar,
 	Button,
-	frappeRequest,
 	LoadingIndicator,
 	Popover,
 	Progress,
@@ -438,6 +437,7 @@ import FlowChat from '@/components/AI/FlowChat.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import ProgressTiles from '@/components/AI/ProgressTiles.vue'
 import { useOpening } from '@/composables/useOpening'
+import { useFrappe } from '@/data'
 import { preferredMode, useVoice } from '@/composables/useVoice'
 import { CAST_NAMES, castTrait, isCastKey } from '@/utils/characters'
 import { countsAsReply } from '@/utils/lessonChat'
@@ -501,14 +501,15 @@ const allCovered = computed(
 	() => points.value.length > 0 && covered.value.length >= points.value.length
 )
 const ended = computed(() => outOfReplies.value || allCovered.value)
+const { call } = useFrappe()
 const loadPoints = async () => {
 	if (!session.value) return
 	try {
-		covered.value = (await frappeRequest({
-			url: 'lms.lms.ai.api.roleplay_points',
-			method: 'GET',
-			params: { session: session.value },
-		})) as number[]
+		const { message } = await call.get<{ message: number[] }>(
+			'lms.lms.ai.api.roleplay_points',
+			{ session: session.value }
+		)
+		covered.value = message
 	} catch {
 		covered.value = []
 	}

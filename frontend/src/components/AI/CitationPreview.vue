@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { frappeRequest } from 'frappe-ui'
+import { useFrappe } from '@/data'
 
 // Shows the cited passage when someone hovers or focuses a citation link inside `container`.
 const props = defineProps<{ container: HTMLElement | null }>()
@@ -33,6 +33,7 @@ const card = ref<{
 	top: number
 	left: number
 } | null>(null)
+const { call } = useFrappe()
 const cache = new Map<string, string | null>()
 let timer: ReturnType<typeof setTimeout> | null = null
 let current: HTMLAnchorElement | null = null
@@ -61,12 +62,9 @@ const show = (link: HTMLAnchorElement) => {
 		left,
 	}
 	if (cache.has(key)) return
-	frappeRequest({
-		url: 'lms.lms.ai.api.source_excerpt',
-		method: 'GET',
-		params,
-	})
-		.then((text: string | null) => {
+	call
+		.get<{ message: string | null }>('lms.lms.ai.api.source_excerpt', params)
+		.then(({ message: text }) => {
 			cache.set(
 				key,
 				text ||

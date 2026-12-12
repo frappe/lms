@@ -2,26 +2,30 @@
  * A learner's message shows the moment they send it. The chat used to wait for the server's copy
  * to come back, which takes from a blink to a few seconds, so a sent message seemed lost.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
 
-const server = vi.hoisted(() => ({
+const server = {
 	rows: [] as Record<string, unknown>[],
 	accept: null as null | (() => void),
-	refuse: null as null | ((error: Error) => void),
-}))
+	refuse: null as null | ((error: string) => void),
+	requests: [] as MockRequest[],
+}
 
-vi.mock('frappe-ui', () => ({
-	call: vi.fn((method: string) =>
-		method.endsWith('.run')
-			? new Promise<void>((resolve, reject) => {
-					server.accept = resolve
-					server.refuse = reject
+beforeEach(() => {
+	;({ requests: server.requests } = installFrappe((req) =>
+		methodOf(req).endsWith('.run')
+			? new Promise<MockResponse>((resolve) => {
+					server.accept = () => resolve(message({}))
+					server.refuse = (error) =>
+						resolve({ status: 417, data: { message: error } })
 				})
-			: Promise.resolve({ entries: server.rows, running: false }),
-	),
-}))
+			: message({ entries: server.rows, running: false }),
+	))
+})
 
 import { MOMENT_RESULT, SENDING, useFlowChat } from '@/composables/useFlowChat'
 
@@ -78,6 +82,11 @@ describe('a sent message', () => {
 			'user: I am a product engineer',
 		])
 		expect(chat.messages.value.at(-1)?.key).not.toBe(SENDING)
+		expect(server.requests.map((req) => [req.method, methodOf(req)])).toEqual([
+			['POST', 'frappe.flow.api.api.entries'],
+			['POST', 'frappe.flow.api.api.run'],
+			['POST', 'frappe.flow.api.api.entries'],
+		])
 	})
 
 	it('goes away when the server refuses it', async () => {
@@ -88,7 +97,7 @@ describe('a sent message', () => {
 		await flushPromises()
 		expect(texts(chat)).toEqual(['user: Hello'])
 
-		server.refuse?.(new Error('This conversation is closed.'))
+		server.refuse?.('This conversation is closed.')
 		await flushPromises()
 		expect(texts(chat)).toEqual([])
 		expect(chat.error.value).toBe('This conversation is closed.')
