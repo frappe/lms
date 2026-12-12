@@ -38,7 +38,7 @@
 
 <script setup>
 import { computed, inject, ref } from 'vue'
-import { FormControl, getCachedResource, toast } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
 import { useFrappePostCall, useSWRConfig } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
@@ -58,6 +58,7 @@ const props = defineProps({
 const user = inject('$user')
 const route = useRoute()
 const router = useRouter()
+const { mutate } = useSWRConfig()
 const readOnlyMode = window.read_only_mode
 
 const assessmentType = ref(null)
@@ -89,18 +90,12 @@ const assessmentTypes = computed(() => [
 const { call: insert, loading: inserting } = useFrappePostCall(
 	'frappe.client.insert'
 )
-const { mutate } = useSWRConfig()
 
 // The list this page inserted into lives on the tab behind it. Absent on a deep
 // link, where that tab was never mounted — correct, since it fetches on mount.
-// shortcut: Assessments.vue still reads through frappe-ui, so its cached
-// resource is reloaded too; drop getCachedResource once it is on the SDK.
 const reloadAssessments = () => {
-	getCachedResource(['batchAssessments', props.batchName])?.reload()
-	mutate(
-		`lms.lms.batches.assessments.get_assessments?batch=${encodeURIComponent(
-			props.batchName
-		)}`
+	mutate((key) =>
+		key.startsWith('lms.lms.batches.assessments.get_assessments?')
 	)
 }
 

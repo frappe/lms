@@ -13,7 +13,7 @@
 		</div>
 		<ListSkeleton v-if="isPending" :rows="expected || 1" icon bordered />
 		<OverviewEmptyTile
-			v-else-if="(draft || assessments.fetched) && !rows.length"
+			v-else-if="(draft || assessments.data) && !rows.length"
 			icon="lucide-clipboard-check"
 			:title="__('No assessments yet')"
 			:description="
@@ -24,7 +24,7 @@
 				:batchName="batchName"
 				:added="[]"
 				inTile
-				@added="assessments.reload()"
+				@added="assessments.mutate()"
 				@picked="addPicked"
 			/>
 		</OverviewEmptyTile>
@@ -64,7 +64,7 @@
 						assessmentKey(row.assessment_type, row.assessment_name)
 					)
 				"
-				@added="assessments.reload()"
+				@added="assessments.mutate()"
 				@picked="addPicked"
 			/>
 		</div>
@@ -72,8 +72,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Button, call, createResource, toast } from 'frappe-ui'
+import { computed, reactive } from 'vue'
+import { Button, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import InfoTip from '@/components/InfoTip.vue'
 import OverviewEmptyTile from '@/pages/Batches/components/overview/OverviewEmptyTile.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
@@ -94,14 +95,16 @@ const props = defineProps<{
 /** A new batch's assessments, kept here until the batch is first saved. */
 const draft = defineModel<BatchAssessment[]>('draft')
 
-const assessments = createResource({
-	url: 'lms.lms.batches.assessments.get_assessments',
-	method: 'GET',
-	params: { batch: props.batchName },
-	auto: Boolean(props.batchName),
-})
+const assessments = reactive(
+	useFrappeGetCall<{ message: BatchAssessment[] }>(
+		() =>
+			props.batchName ? 'lms.lms.batches.assessments.get_assessments' : null,
+		() => ({ batch: props.batchName })
+	)
+)
 
 const types = assessmentTypes()
+const { call } = useFrappe()
 
 const isPending = computed<boolean>(
 	() =>
@@ -112,7 +115,7 @@ const isPending = computed<boolean>(
 )
 
 const rows = computed<BatchAssessment[]>(
-	() => draft.value ?? assessments.data ?? []
+	() => draft.value ?? assessments.data?.message ?? []
 )
 
 function addPicked(picked: BatchAssessment[]): void {
@@ -127,11 +130,12 @@ function removeAssessment(row: BatchAssessment): void {
 		draft.value = draft.value.filter((current) => current.name !== row.name)
 		return
 	}
-	call('lms.lms.batches.assessments.remove_batch_assessments', {
-		batch: props.batchName,
-		assessments: [row.name],
-	})
-		.then(() => assessments.reload())
+	call
+		.post('lms.lms.batches.assessments.remove_batch_assessments', {
+			batch: props.batchName,
+			assessments: [row.name],
+		})
+		.then(() => assessments.mutate())
 		.catch((error: { messages?: string[] }) => {
 			toast.error(error.messages?.[0] || __('Could not remove the assessment'))
 		})

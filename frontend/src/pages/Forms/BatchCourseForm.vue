@@ -22,7 +22,7 @@
 			<HeaderButton
 				:label="__('Add')"
 				variant="solid"
-				:loading="batchCourses.insert.loading"
+				:loading="inserting"
 				@click="submit"
 			/>
 		</template>
@@ -31,7 +31,8 @@
 
 <script setup>
 import { computed, inject, ref } from 'vue'
-import { createListResource, getCachedListResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappePostCall, useSWRConfig } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -72,19 +73,14 @@ const refusal = computed(() => {
 	return ''
 })
 
-// This form's own insert resource: a routed page has no parent to receive a
-// list from, and a deep link has no parent mounted at all.
-const batchCourses = createListResource({
-	doctype: 'Batch Course',
-	parent: 'LMS Batch',
-})
+const { call: insertCourse, loading: inserting } = useFrappePostCall(
+	'frappe.client.insert'
+)
+const { mutate } = useSWRConfig()
 
-// The list this page inserted into lives on the tab behind it. Null when that
-// tab is not mounted (a deep link), which is correct — it fetches on mount
-// anyway. Mirrors LiveClassForm.vue's reloadLiveClassList().
-const reloadBatchCourses = () => {
-	getCachedListResource(['batchCourses', props.batchName])?.reload()
-}
+// The list this page inserted into lives on the tab behind it.
+const reloadBatchCourses = () =>
+	mutate((key) => key.startsWith('lms.lms.batches.details.get_batch_courses?'))
 
 // Link calls this with one argument unless it is in `inlineCreate` mode, which
 // this field is not — it closes its own dropdown first, so there is no second
@@ -93,20 +89,20 @@ const openNewCourse = () => {
 	router.push({ name: 'NewCourse' })
 }
 
-// submitResource, not a bare submit(): createResource rethrows after onError, so
-// the rejection would be unhandled, and a throw from onSuccess (updateOnboarding
-// Step, when onboarding is not registered) would be toasted as a failed request
-// even though the row was inserted.
+// submitResource: a throw from onSuccess is not toasted as a failed insert.
 const submit = () => {
-	if (refusal.value || batchCourses.insert.loading) return
+	if (refusal.value || inserting.value) return
 	return submitResource(
-		batchCourses.insert,
-		{
-			course: course.value,
-			parent: props.batchName,
-			parenttype: 'LMS Batch',
-			parentfield: 'courses',
-		},
+		() =>
+			insertCourse({
+				doc: {
+					doctype: 'Batch Course',
+					course: course.value,
+					parent: props.batchName,
+					parenttype: 'LMS Batch',
+					parentfield: 'courses',
+				},
+			}),
 		{
 			onSuccess() {
 				reloadBatchCourses()
