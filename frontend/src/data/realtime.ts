@@ -1,7 +1,6 @@
 import { onScopeDispose, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import { getSocketInstance, subscribeToDoc } from '@framework/ui/socket'
-import type { RealtimeSocket } from '@framework/ui/socket'
+import { joinRoom, useFrappe, useFrappeEventListener } from './sdk'
 
 export interface DocUpdate {
 	doctype: string
@@ -14,11 +13,7 @@ export function useRealtimeEvent<T = unknown>(
 	event: string,
 	handler: (data: T) => void
 ): void {
-	const socket = getSocketInstance()
-	if (!socket) return
-	const listener = (data: unknown) => handler(data as T)
-	socket.on(event, listener)
-	onScopeDispose(() => socket.off(event, listener))
+	if (useFrappe().socket) useFrappeEventListener<T>(event, handler)
 }
 
 /**
@@ -31,7 +26,7 @@ export function useDocUpdates(
 	name: MaybeRefOrGetter<string | undefined> | undefined,
 	onUpdate: (update: DocUpdate) => void
 ): void {
-	const socket = getSocketInstance()
+	const { socket } = useFrappe()
 	if (!socket) return
 
 	watch(
@@ -39,39 +34,25 @@ export function useDocUpdates(
 		(docname, _, onCleanup) =>
 			onCleanup(
 				docname
-					? subscribeToDoc(socket, doctype, docname)
-					: subscribeToDoctype(socket, doctype)
+					? joinRoom(socket, 'doc', doctype, docname)
+					: joinRoom(socket, 'doctype', doctype)
 			),
 		{ immediate: true }
 	)
+	// A reconnect drops the server's membership of the rooms.
+	const rejoin = () => {
+		const docname = toValue(name)
+		if (docname) socket.emit('doc_subscribe', doctype, docname)
+		else socket.emit('doctype_subscribe', doctype)
+	}
+	socket.io.on('reconnect', rejoin)
+	onScopeDispose(() => socket.io.off('reconnect', rejoin))
 
-	useRealtimeEvent<DocUpdate>('doc_update', (update) => {
+	useFrappeEventListener<DocUpdate>('doc_update', (update) => {
 		if (update.doctype === doctype && update.name === toValue(name))
 			onUpdate(update)
 	})
-	useRealtimeEvent<DocUpdate>('list_update', (update) => {
+	useFrappeEventListener<DocUpdate>('list_update', (update) => {
 		if (update.doctype === doctype && !toValue(name)) onUpdate(update)
 	})
-	// A reconnect drops the server's membership of doctype rooms.
-	useRealtimeEvent('connect', () => {
-		if (!toValue(name) && holders.get(doctype))
-			socket.emit('doctype_subscribe', doctype)
-	})
-}
-
-// `doctype_unsubscribe` is a bare leave, so the last holder leaves for everyone.
-const holders = new Map<string, number>()
-
-function subscribeToDoctype(socket: RealtimeSocket, doctype: string) {
-	const count = holders.get(doctype) ?? 0
-	if (!count) socket.emit('doctype_subscribe', doctype)
-	holders.set(doctype, count + 1)
-	let released = false
-	return () => {
-		if (released) return
-		released = true
-		const left = (holders.get(doctype) ?? 1) - 1
-		holders.set(doctype, left)
-		if (!left) socket.emit('doctype_unsubscribe', doctype)
-	}
 }

@@ -98,7 +98,7 @@ import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useRouter } from 'vue-router'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { can, useCount, useList } from '@/data'
 
@@ -136,7 +136,7 @@ onMounted(() => {
 		return
 	}
 	quizzes.reload()
-	count.reload()
+	canList.value = true
 })
 
 const filters = refDebounced(
@@ -179,17 +179,20 @@ const quizzes = useList({
 	},
 })
 
-const count = useCount('LMS Quiz', filters, {
-	immediate: false,
-	onError: (error) =>
-		toast.error(error.message || __('Could not count the list')),
-})
+// Counts once the page has checked the user may list.
+const canList = ref(false)
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Quiz' : null), filters, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
 
 // Past the first page, going back to it refetches by itself.
 function reloadQuizzes() {
 	if (start.value) start.value = 0
 	else quizzes.reload()
-	count.reload()
+	count.mutate()
 }
 
 const listOptions = computed(() => ({

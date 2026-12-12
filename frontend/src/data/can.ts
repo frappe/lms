@@ -1,6 +1,7 @@
 import { computed, effectScope, toValue } from 'vue'
-import type { ComputedRef, MaybeRefOrGetter } from 'vue'
-import { useCall } from 'frappe-ui'
+import type { ComputedRef, EffectScope, MaybeRefOrGetter } from 'vue'
+import { useFrappe, useFrappeGetCall } from './sdk'
+import type { FrappeConfig, SWRResponse } from './sdk'
 import { useUserRoles } from '@framework/ui/composables/useUserRoles'
 import { getDoctypeMeta } from './useDoctypeMeta'
 
@@ -27,13 +28,19 @@ type Answer = {
 	error: unknown
 	refetch: () => Promise<unknown>
 }
-type DocQuestion = { doctype: string; docname: string; perm_type: Action }
-type HasPermissionCall = ReturnType<
-	typeof useCall<{ has_permission: boolean }, DocQuestion>
->
+type HasPermission = { message: { has_permission: boolean } }
+
+const HAS_PERMISSION = 'frappe.client.has_permission'
 
 let roles: ComputedRef<string[] | null> | null = null
-const docAnswers = new Map<string, HasPermissionCall>()
+const docAnswers = new Map<
+	string,
+	{
+		scope: EffectScope
+		frappe: FrappeConfig
+		call: SWRResponse<HasPermission>
+	}
+>()
 
 /**
  * Display-only permission check; the server still enforces. Without `name` it
@@ -72,7 +79,7 @@ function answerOnDoctype(doctype: string, action: Action): Answer {
 	roles ??= useUserRoles().roles
 	const meta = getDoctypeMeta(doctype)
 	const held = roles.value
-	const rows = meta.data?.permissions
+	const rows = meta.data.value?.permissions
 	return {
 		data:
 			held && rows
@@ -81,8 +88,8 @@ function answerOnDoctype(doctype: string, action: Action): Answer {
 							!row.permlevel && held.includes(row.role) && Boolean(row[action])
 				  )
 				: undefined,
-		error: meta.error,
-		refetch: () => meta.reload(),
+		error: meta.error.value,
+		refetch: () => meta.mutate(),
 	}
 }
 
@@ -90,28 +97,35 @@ function answerOnDoctype(doctype: string, action: Action): Answer {
 // a ptype and misses author-only writes.
 function answerOnDoc(doctype: string, action: Action, name: string): Answer {
 	const key = JSON.stringify([doctype, name, action])
-	if (!docAnswers.has(key))
+	if (!docAnswers.has(key)) {
 		// Detached: the cache outlives the component that first asked.
-		docAnswers.set(
-			key,
-			effectScope(true).run(() =>
-				useCall<{ has_permission: boolean }, DocQuestion>({
-					url: '/api/v2/method/frappe.client.has_permission',
-					params: { doctype, docname: name, perm_type: action },
-				})
-			)!
-		)
-	const call = docAnswers.get(key)!
-	const response = call.data
+		const scope = effectScope(true)
+		const held = scope.run(() => ({
+			scope,
+			frappe: useFrappe(),
+			call: useFrappeGetCall<HasPermission>(HAS_PERMISSION, {
+				doctype,
+				docname: name,
+				perm_type: action,
+			}),
+		}))!
+		docAnswers.set(key, held)
+	}
+	const { call } = docAnswers.get(key)!
+	const response = call.data.value?.message
 	return {
 		data: response ? Boolean(response.has_permission) : undefined,
-		error: call.error,
-		refetch: () => call.reload(),
+		error: call.error.value,
+		refetch: () => call.mutate(),
 	}
 }
 
 /** Forget cached answers, e.g. after a role change or a save. */
 export function resetPermissions(): void {
-	docAnswers.clear()
 	roles = null
+	for (const { scope, frappe } of docAnswers.values()) {
+		scope.stop()
+		void frappe.mutate((key) => key.startsWith(`${HAS_PERMISSION}?`))
+	}
+	docAnswers.clear()
 }

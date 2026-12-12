@@ -17,6 +17,7 @@ import { uploadBigFilesInChunks } from '@/utils/chunkedUpload'
 import { routeFlowLinks } from '@/utils/flowLinks'
 import { followFlowChanges } from '@/utils/followFlow'
 import { canEditPrograms } from '@/utils/recordRoutes'
+import { FrappeVue, createFrappe } from '@/data'
 
 let pinia = createPinia()
 let app = createApp(App)
@@ -36,6 +37,18 @@ registerDirectives(app)
 app.provide('$dayjs', dayjs)
 const socket = initSocket()
 app.provide('$socket', socket)
+// createResource fetched once and never retried, so the SDK reads do the same.
+app.use(
+	FrappeVue,
+	createFrappe({
+		socket,
+		swrConfig: {
+			revalidateOnFocus: false,
+			revalidateOnReconnect: false,
+			shouldRetryOnError: false,
+		},
+	})
+)
 
 const { userResource, allUsers } = usersStore()
 app.provide('$user', userResource)

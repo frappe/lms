@@ -97,7 +97,7 @@
 <script setup lang="ts">
 import { Badge, Button, FormControl, toast, usePageMeta } from 'frappe-ui'
 import type { Filters } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { refDebounced } from '@vueuse/core'
 import { useCount, useList } from '@/data'
@@ -148,7 +148,7 @@ onMounted(() => {
 		return
 	}
 	questions.reload()
-	count.reload()
+	canList.value = true
 })
 
 // 'Choices' alone can't tell single from multiple; only these two filter
@@ -207,17 +207,20 @@ const questions = useList<LmsQuestionListRow>({
 	},
 })
 
-const count = useCount('LMS Question', filters, {
-	immediate: false,
-	onError: (error) =>
-		toast.error(error.message || __('Could not count the list')),
-})
+// Counts once the page has checked the user may list.
+const canList = ref(false)
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Question' : null), filters, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
 
 // Past the first page, going back to it refetches by itself.
 function reloadQuestions() {
 	if (start.value) start.value = 0
 	else questions.reload()
-	count.reload()
+	count.mutate()
 }
 
 const authorNames = ref<Record<string, string>>({})

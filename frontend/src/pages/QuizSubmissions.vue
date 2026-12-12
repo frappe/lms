@@ -76,7 +76,7 @@
 
 <script setup lang="ts">
 import { Button, toast, usePageMeta } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { can, useCount, useList } from '@/data'
 import { sessionStore } from '@/stores/session'
@@ -123,7 +123,7 @@ onMounted(() => {
 		return
 	}
 	submissions.reload()
-	count.reload()
+	canList.value = true
 })
 
 function setFiltersFromRoute(): void {
@@ -191,17 +191,24 @@ const submissions = useList<SubmissionRow>({
 	},
 })
 
-const count = useCount('LMS Quiz Submission', activeFilters, {
-	immediate: false,
-	onError: (error) =>
-		toast.error(error.message || __('Could not count the list')),
-})
+// Counts once the page has checked the user may list.
+const canList = ref(false)
+const count = reactive(
+	useCount(
+		() => (canList.value ? 'LMS Quiz Submission' : null),
+		activeFilters,
+		{
+			onError: (error) =>
+				toast.error(error.message || __('Could not count the list')),
+		}
+	)
+)
 
 // Past the first page, going back to it refetches by itself.
 function reloadSubmissions() {
 	if (start.value) start.value = 0
 	else submissions.reload()
-	count.reload()
+	count.mutate()
 }
 
 watch(

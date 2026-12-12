@@ -101,7 +101,7 @@ import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { can, useCount, useList } from '@/data'
 import { sessionStore } from '../stores/session'
@@ -140,7 +140,7 @@ onMounted(() => {
 		return
 	}
 	assignments.reload()
-	count.reload()
+	canList.value = true
 })
 
 // openFormRoute rather than a bare router.push: it stamps the history entry so
@@ -174,7 +174,7 @@ watch([titleFilter, typeFilter], () => {
 const reloadAssignments = () => {
 	if (start.value) start.value = 0
 	else assignments.reload()
-	count.reload()
+	count.mutate()
 }
 
 const assignmentFilter = computed(() => {
@@ -223,11 +223,14 @@ const listOptions = computed(() => ({
 	},
 }))
 
-const count = useCount('LMS Assignment', assignmentFilter, {
-	immediate: false,
-	onError: (error) =>
-		toast.error(error.message || __('Could not count the list')),
-})
+// Counts once the page has checked the user may list.
+const canList = ref(false)
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Assignment' : null), assignmentFilter, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
 
 const assignmentColumns = computed(() => {
 	return [

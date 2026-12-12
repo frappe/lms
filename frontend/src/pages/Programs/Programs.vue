@@ -113,7 +113,7 @@ import {
 	usePageMeta,
 	createListResource,
 } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import { useCount } from '@/data'
@@ -137,6 +137,7 @@ const filters = ref({})
 onMounted(() => {
 	if (user.data?.is_moderator || user.data?.is_instructor) {
 		setFiltersFromQuery()
+		canList.value = true
 		updatePrograms()
 	}
 })
@@ -208,7 +209,7 @@ const updatePrograms = () => {
 // A save leaves the filters as they were, so the count does not refetch by itself.
 const onSaved = () => {
 	updatePrograms()
-	count.reload()
+	count.mutate()
 }
 
 // @input fires on every keystroke, so an undebounced search costs one list
@@ -216,10 +217,13 @@ const onSaved = () => {
 const debouncedUpdatePrograms = useDebounceFn(updatePrograms, 300)
 
 // Refetches whenever updatePrograms changes the filters; a newer fetch aborts the older.
-const count = useCount('LMS Program', filters, {
-	immediate: false,
-	onError: (error) => console.error(error),
-})
+// Counts once the page has checked the user may list.
+const canList = ref(false)
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Program' : null), filters, {
+		onError: (error) => console.error(error),
+	})
+)
 
 const updateFilters = () => {
 	updateTitleFilter()

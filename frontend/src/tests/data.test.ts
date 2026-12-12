@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { createApp, defineComponent, effectScope, nextTick, ref } from 'vue'
+import type { App } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const roles = ref<string[] | null>(null)
@@ -10,21 +11,36 @@ vi.mock('@framework/ui/composables/useUserRoles', () => ({
 import { can, resetPermissions, useCan } from '@/data/can'
 import { resetDoctypeMeta } from '@/data/useDoctypeMeta'
 import { useCount } from '@/data/useCount'
-import { useSearch } from '@/data/useSearch'
 import { useDocUpdates } from '@/data/realtime'
+import { createFrappe, FrappeVue } from '@/data/sdk'
+import type { FrappeConfig } from '@/data/sdk'
+import { mockServer } from './sdk/helpers'
+import type { MockRequest, MockResponse } from './sdk/helpers'
 import {
 	dropUnsetGetParams,
 	resourceErrorMessage,
 	submitResource,
 } from '@/utils/resource'
 
-const answer = (data: unknown) => new Response(JSON.stringify({ data }))
-const fetchMock = (respond: (url: string) => Response | Promise<Response>) =>
-	vi.stubGlobal(
-		'fetch',
-		vi.fn((url: string) => Promise.resolve(respond(String(url))))
-	)
-afterEach(() => vi.unstubAllGlobals())
+type Respond = (req: MockRequest) => MockResponse | Promise<MockResponse>
+
+// An app with the SDK installed, so helpers called outside a component find it.
+function installFrappe(respond: Respond, socket?: FrappeConfig['socket']) {
+	const frappe = createFrappe({ enableSocket: false, socket })
+	const requests = mockServer(frappe, respond)
+	const app = createApp({ render: () => null })
+	app.use(FrappeVue, frappe)
+	app.mount(document.createElement('div'))
+	apps.push(app)
+	return { frappe, requests }
+}
+const apps: App[] = []
+afterEach(() => {
+	apps.splice(0).forEach((app) => app.unmount())
+})
+
+// Runs a composable in a scope that lives until the test ends.
+const inScope = <T>(fn: () => T): T => effectScope().run(fn)!
 
 describe('useCan', () => {
 	const meta = {
@@ -35,20 +51,21 @@ describe('useCan', () => {
 		],
 	}
 	let releaseMeta: () => void
-	let docAnswer: () => Response
+	let docAnswer: () => MockResponse
+	let requests: MockRequest[]
 
 	beforeEach(() => {
 		roles.value = null
 		resetPermissions()
 		resetDoctypeMeta()
-		docAnswer = () => answer({ has_permission: true })
-		fetchMock((url) =>
-			url.includes('/meta')
+		docAnswer = () => ({ data: { message: { has_permission: true } } })
+		;({ requests } = installFrappe((req) =>
+			req.url.includes('/meta')
 				? new Promise((resolve) => {
-						releaseMeta = () => resolve(answer(meta))
+						releaseMeta = () => resolve({ data: { data: meta } })
 				  })
 				: docAnswer()
-		)
+		))
 	})
 
 	const loadMeta = async () => {
@@ -63,6 +80,7 @@ describe('useCan', () => {
 		await loadMeta()
 		expect(can('LMS Question', 'create')).toBe(true)
 		expect(can('LMS Question', 'delete')).toBe(false)
+		expect(requests[0].url).toBe('/api/v2/doctype/LMS%20Question/meta')
 	})
 
 	it('ignores rows of higher permlevels', async () => {
@@ -73,21 +91,22 @@ describe('useCan', () => {
 	})
 
 	it('asks the server about one document and stays pending until it answers', async () => {
-		const { data, isLoading } = useCan('LMS Quiz', 'write', 'QZ-1')
+		const { data, isLoading } = inScope(() =>
+			useCan('LMS Quiz', 'write', 'QZ-1')
+		)
 		expect([data.value, isLoading.value]).toEqual([undefined, true])
 		await flushPromises()
 		expect([data.value, isLoading.value]).toEqual([true, false])
-		expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain(
-			'perm_type=write'
-		)
+		expect(requests[0].method).toBe('GET')
+		expect(requests[0].url).toBe('/api/method/frappe.client.has_permission')
+		expect(requests[0].params.get('perm_type')).toBe('write')
 	})
 
 	it('fails closed on an error', async () => {
-		docAnswer = () =>
-			new Response(JSON.stringify({ errors: [{ message: 'no' }] }), {
-				status: 500,
-			})
-		const { data, isLoading, error } = useCan('LMS Quiz', 'write', 'QZ-3')
+		docAnswer = () => ({ status: 500, data: {} })
+		const { data, isLoading, error } = inScope(() =>
+			useCan('LMS Quiz', 'write', 'QZ-3')
+		)
 		await flushPromises()
 		expect(data.value).toBeUndefined()
 		expect(isLoading.value).toBe(false)
@@ -97,11 +116,11 @@ describe('useCan', () => {
 
 	it('refetches and follows the name it is given', async () => {
 		const name = ref<string | undefined>('QZ-4')
-		const { data, refetch } = useCan('LMS Quiz', 'write', name)
+		const { data, refetch } = inScope(() => useCan('LMS Quiz', 'write', name))
 		await flushPromises()
 		expect(data.value).toBe(true)
 
-		docAnswer = () => answer({ has_permission: false })
+		docAnswer = () => ({ data: { message: { has_permission: false } } })
 		await refetch()
 		await flushPromises()
 		expect(data.value).toBe(false)
@@ -112,64 +131,58 @@ describe('useCan', () => {
 		await flushPromises()
 		expect(data.value).toBe(false)
 	})
+
+	it('asks again after the cached answers are reset', async () => {
+		inScope(() => useCan('LMS Quiz', 'write', 'QZ-6'))
+		await flushPromises()
+		resetPermissions()
+		docAnswer = () => ({ data: { message: { has_permission: false } } })
+		const { data } = inScope(() => useCan('LMS Quiz', 'write', 'QZ-6'))
+		expect(data.value).toBeUndefined()
+		await flushPromises()
+		expect(data.value).toBe(false)
+	})
 })
 
-describe('useCount and useSearch', () => {
-	it('counts again when the filters change', async () => {
-		fetchMock((url) => answer(url.includes('filters') ? 3 : 9))
+describe('useCount', () => {
+	it('counts again when the filters change, and waits for a doctype', async () => {
+		const { requests } = installFrappe((req) => ({
+			data: { data: req.url.includes('filters') ? 3 : 9 },
+		}))
+		const doctype = ref<string | null>(null)
 		const filters = ref<Record<string, unknown>>({})
-		const count = useCount('LMS Question', filters)
+		const count = inScope(() => useCount(doctype, filters))
 		await flushPromises()
-		expect(count.data).toBe(9)
-		expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain(
-			'/api/v2/doctype/LMS%20Question/count'
-		)
+		expect(requests).toHaveLength(0)
+
+		doctype.value = 'LMS Question'
+		await flushPromises()
+		expect(count.data.value).toBe(9)
+		expect(requests[0].url).toBe('/api/v2/doctype/LMS%20Question/count')
 
 		filters.value = { type: 'Choices' }
-		await nextTick()
 		await flushPromises()
-		expect(count.data).toBe(3)
-	})
-
-	it('searches once typing pauses', async () => {
-		vi.useFakeTimers()
-		fetchMock(() => answer([]))
-		const searchedFor = () =>
-			vi
-				.mocked(fetch)
-				.mock.calls.map(([url]) =>
-					new URL(String(url), 'http://x').searchParams.get('txt')
-				)
-		const text = ref('')
-		useSearch('User', text, { debounce: 300 })
-		await flushPromises()
-
-		for (const typed of ['a', 'ad', 'ada']) {
-			text.value = typed
-			await nextTick()
-			vi.advanceTimersByTime(100)
-		}
-		await flushPromises()
-		expect(searchedFor()).toEqual([''])
-
-		vi.advanceTimersByTime(300)
-		await nextTick()
-		await flushPromises()
-		expect(searchedFor()).toEqual(['', 'ada'])
+		expect(count.data.value).toBe(3)
+		expect(decodeURIComponent(requests[1].url)).toContain(
+			'filters={"type":"Choices"}'
+		)
 	})
 })
 
 describe('useDocUpdates', () => {
 	function fakeSocket() {
 		const listeners = new Map<string, Set<(data: unknown) => void>>()
+		const on = (event: string, handler: (data: unknown) => void) => {
+			if (!listeners.has(event)) listeners.set(event, new Set())
+			listeners.get(event)!.add(handler)
+		}
+		const off = (event: string, handler: (data: unknown) => void) =>
+			listeners.get(event)?.delete(handler)
 		return {
 			emit: vi.fn(),
-			on: (event: string, handler: (data: unknown) => void) => {
-				if (!listeners.has(event)) listeners.set(event, new Set())
-				listeners.get(event)!.add(handler)
-			},
-			off: (event: string, handler: (data: unknown) => void) =>
-				listeners.get(event)?.delete(handler),
+			on,
+			off,
+			io: { on, off },
 			serverSends: (event: string, data: unknown) =>
 				listeners.get(event)?.forEach((handler) => handler(data)),
 			listening: () => [...listeners.values()].reduce((n, s) => n + s.size, 0),
@@ -187,7 +200,11 @@ describe('useDocUpdates', () => {
 				setup: () => useDocUpdates(doctype, name, onUpdate),
 				render: () => null,
 			}),
-			{ global: { provide: { $socket: socket } } }
+			{
+				global: {
+					plugins: [[FrappeVue, createFrappe({ socket: socket as never })]],
+				},
+			}
 		)
 
 	it('joins the doctype room, hears its rows and leaves on unmount', () => {
@@ -222,7 +239,7 @@ describe('useDocUpdates', () => {
 		)
 	})
 
-	it('hears only its own document', () => {
+	it('hears only its own document and rejoins its room after a reconnect', () => {
 		const socket = fakeSocket()
 		const onUpdate = vi.fn()
 		follow(socket, 'LMS Course', 'c1', onUpdate)
@@ -234,6 +251,14 @@ describe('useDocUpdates', () => {
 		socket.serverSends('doc_update', { doctype: 'LMS Course', name: 'c2' })
 		socket.serverSends('doc_update', { doctype: 'LMS Course', name: 'c1' })
 		expect(onUpdate).toHaveBeenCalledOnce()
+
+		socket.emit.mockClear()
+		socket.serverSends('reconnect', undefined)
+		expect(socket.emit).toHaveBeenCalledWith(
+			'doc_subscribe',
+			'LMS Course',
+			'c1'
+		)
 	})
 
 	it('stays quiet when the server refuses the join', () => {

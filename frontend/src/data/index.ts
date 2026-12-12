@@ -1,9 +1,9 @@
+// shortcut: frappe-ui hooks for pages not yet moved to the SDK; removed once none import them.
 export { useCall, useDoc, useList, useNewDoc, useFileUpload } from 'frappe-ui'
+export * from './sdk'
 export { can, useCan, resetPermissions } from './can'
 export type { Action, CanQuery } from './can'
 export { useCount } from './useCount'
-export { useSearch } from './useSearch'
-export type { SearchResult, SearchOptions } from './useSearch'
 export { useRealtimeEvent, useDocUpdates } from './realtime'
 export type { DocUpdate } from './realtime'
 export { useDoctypeMeta, getDoctypeMeta } from './useDoctypeMeta'
