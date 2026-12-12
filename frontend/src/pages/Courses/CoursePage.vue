@@ -517,10 +517,13 @@ const form = useCourseForm(props.courseName, course, () => isAdmin.value)
 // only while the plan drafts or material is read, the only times a rename comes; the Plan tab
 // says when it starts one.
 let renameTimer: ReturnType<typeof setTimeout> | null = null
-const watchForRename = () => {
+// Once seen as an AI course: a reload by the old name after the rename finds nothing, and the page
+// must still follow the course rather than fall back to a plain one.
+const wasBuiltWithAI = ref(false)
+const watchForRename = (delay = 5000) => {
 	if (renameTimer) clearTimeout(renameTimer)
 	renameTimer = null
-	if (!builtWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
+	if (!wasBuiltWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
 	renameTimer = setTimeout(async () => {
 		const now = await call('lms.lms.ai.api.current_course_name', {
 			course: props.courseName,
@@ -528,13 +531,22 @@ const watchForRename = () => {
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
 		if (!now || now.busy) watchForRename()
-	}, 5000)
+	}, delay)
 }
-watch(builtWithAI, watchForRename, { immediate: true })
-window.addEventListener(COURSE_BUSY, watchForRename)
+watch(
+	builtWithAI,
+	(now) => {
+		if (now) wasBuiltWithAI.value = true
+		// The course came back empty by its name, from any reload: it was renamed, so ask at once.
+		watchForRename(now ? 5000 : 0)
+	},
+	{ immediate: true }
+)
+const onCourseBusy = () => watchForRename()
+window.addEventListener(COURSE_BUSY, onCourseBusy)
 onBeforeUnmount(() => {
 	if (renameTimer) clearTimeout(renameTimer)
-	window.removeEventListener(COURSE_BUSY, watchForRename)
+	window.removeEventListener(COURSE_BUSY, onCourseBusy)
 })
 const { isExampleCourse } = useExamples(() => isAdmin.value)
 useUnsavedChangesGuard({ ...unsavedChangesOf(form), param: 'courseName' })

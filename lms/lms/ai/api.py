@@ -48,6 +48,15 @@ def _require_builder(course: str) -> str:
 	return course
 
 
+def _refuse_material_change(course: str) -> None:
+	"""A course learners have started keeps its plan, and the material the plan was built from."""
+	if course_plan.has_started(course):
+		frappe.throw(
+			_("Learners have started this course, so its material stays as it is."),
+			title=_("Learners Have Started"),
+		)
+
+
 def _require_course_creator() -> None:
 	from lms.lms.utils import has_course_instructor_role, has_moderator_role
 
@@ -113,6 +122,7 @@ def add_source(
 ) -> list[dict]:
 	"""Read one uploaded file, or several in one go, one after another."""
 	course = _require_builder(course)
+	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
@@ -127,6 +137,7 @@ def add_source(
 def add_url(course: str, url: str) -> list[dict]:
 	"""Teach the course from a web page, such as a page of the product docs."""
 	course = _require_builder(course)
+	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	material.add_url(course, url)
 	return material.course_sources(course)
@@ -136,6 +147,7 @@ def add_url(course: str, url: str) -> list[dict]:
 def add_course(course: str, source_course: str) -> list[dict]:
 	"""Teach the course from another course's lessons, published or still a draft."""
 	course = _require_builder(course)
+	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	course_material.add_course(course, source_course)
 	return material.course_sources(course)
@@ -145,6 +157,7 @@ def add_course(course: str, source_course: str) -> list[dict]:
 def reread_course(course: str, source_course: str) -> list[dict]:
 	"""Read a linked course again, for lessons that failed the first time."""
 	course = _require_builder(course)
+	_refuse_material_change(course)
 	course_material.enqueue_sync(course, source_course)
 	return material.course_sources(course)
 
@@ -179,6 +192,7 @@ def outcome_state(session: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def remove_source(course: str, document: str) -> list[dict]:
 	course = _require_builder(course)
+	_refuse_material_change(course)
 	material.remove_source(course, document)
 	return material.course_sources(course)
 

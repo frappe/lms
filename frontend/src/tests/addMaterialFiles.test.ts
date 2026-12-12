@@ -90,3 +90,41 @@ describe('adding several files at once', () => {
 		expect(vi.mocked(toast.error).mock.calls[0][0]).toContain('Budget.xlsx')
 	})
 })
+
+describe('a move to a renamed course while files upload', () => {
+	it('waits until the files are in', async () => {
+		const { BEFORE_COURSE_MOVE } = await import('@/utils/courseRename')
+		let finishUpload!: () => void
+		const uploaded = new Promise<void>((resolve) => (finishUpload = resolve))
+		const handler = (await import('frappe-ui')).FileUploadHandler as any
+		const realUpload = handler.prototype.upload
+		handler.prototype.upload = async function (file: File) {
+			await uploaded
+			return { file_url: `/private/files/${file.name}` }
+		}
+		const wrapper = mount(AddMaterialMenu, {
+			props: { ensureCourse: async () => 'untitled-course-2' },
+			global: {
+				mocks: { __: (globalThis as any).__ },
+				stubs: { AddLinkDialog: true, AddCourseDialog: true, FindMaterialDialog: true },
+			},
+		})
+		const input = wrapper.get('[data-testid="material-files"]')
+		Object.defineProperty(input.element, 'files', { value: [new File(['a'], 'Policy.pdf')], configurable: true })
+		await input.trigger('change')
+		await flushPromises()
+
+		const waits: Promise<unknown>[] = []
+		window.dispatchEvent(new CustomEvent(BEFORE_COURSE_MOVE, { detail: { wait: (p: Promise<unknown>) => waits.push(p) } }))
+		let moved = false
+		Promise.all(waits).then(() => (moved = true))
+		await flushPromises()
+		expect(waits).toHaveLength(1)
+		expect(moved).toBe(false)
+		finishUpload()
+		await flushPromises()
+		expect(moved).toBe(true)
+		handler.prototype.upload = realUpload
+		wrapper.unmount()
+	})
+})

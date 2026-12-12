@@ -66,12 +66,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
 import { Button, call, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
 import AddCourseDialog from '@/components/Courses/AddCourseDialog.vue'
 import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
 import FindMaterialDialog from '@/components/Courses/FindMaterialDialog.vue'
 import { MATERIAL_TYPES, type MaterialSource } from '@/utils/aiCourse'
+import { BEFORE_COURSE_MOVE, type BeforeCourseMove } from '@/utils/courseRename'
 
 /** The ways to add material to a course built with AI: a file, a web page, another course, or
  * pages the AI finds on the web. */
@@ -163,6 +171,26 @@ const onFiles = async (event: Event) => {
 	uploading.value = false
 	await addFiles(urls)
 }
+
+// Files still uploading or being added keep the page from moving to a renamed course until they
+// are in: the add follows the old name to the new one.
+const busy = computed(() => uploading.value || adding.value)
+const onBeforeMove = (event: Event) => {
+	if (!busy.value) return
+	;(event as BeforeCourseMove).detail.wait(
+		new Promise<void>((resolve) => {
+			const stop = watch(busy, (now) => {
+				if (now) return
+				stop()
+				resolve()
+			})
+		})
+	)
+}
+onMounted(() => window.addEventListener(BEFORE_COURSE_MOVE, onBeforeMove))
+onBeforeUnmount(() =>
+	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)
+)
 
 defineExpose({ addFile })
 </script>

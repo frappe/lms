@@ -356,6 +356,10 @@ def drafted_quizzes(course: str) -> list[str]:
 def _used_elsewhere(quiz: str, course: str) -> bool:
 	if frappe.db.exists("LMS Assessment", {"assessment_type": "LMS Quiz", "assessment_name": quiz}):
 		return True
+	if frappe.db.exists("LMS Batch Timetable", {"reference_doctype": "LMS Quiz", "reference_docname": quiz}):
+		return True
+	if frappe.db.exists("Course Lesson", {"quiz_id": quiz, "course": ("!=", course)}):
+		return True
 	lessons = frappe.get_all(
 		"LMS Lesson Assessment",
 		filters={"assessment_type": "LMS Quiz", "assessment_name": quiz, "parenttype": "Course Lesson"},

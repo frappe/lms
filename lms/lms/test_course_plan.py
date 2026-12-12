@@ -242,6 +242,34 @@ class TestCoursePlan(BaseTestUtils):
 			self.assertEqual(course_plan.drafted_quizzes(self.course), [])
 		self.assertTrue(quiz)
 
+	def test_a_started_course_refuses_material_changes(self):
+		from lms.lms.ai import api
+
+		with patch.object(course_plan, "has_started", return_value=True):
+			for call in (
+				lambda: api.add_url(self.course, "https://example.com/policy"),
+				lambda: api.remove_source(self.course, "Policy"),
+			):
+				with self.assertRaises(frappe.ValidationError):
+					call()
+
+	def test_a_drafted_check_in_another_lesson_or_a_timetable_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		for used in ("LMS Batch Timetable", "Course Lesson"):
+			with patch.object(
+				frappe.db,
+				"exists",
+				side_effect=lambda doctype, *a, used=used, **k: doctype == used
+				or (
+					doctype != "LMS Quiz Submission"
+					and doctype not in ("LMS Assessment", "LMS Batch Timetable", "Course Lesson")
+					and real_exists(doctype, *a, **k)
+				),
+			):
+				self.assertEqual(course_plan.drafted_quizzes(self.course), [], used)
+		self.assertTrue(quiz)
+
 	def test_a_drafted_check_somebody_took_outlives_the_course(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
