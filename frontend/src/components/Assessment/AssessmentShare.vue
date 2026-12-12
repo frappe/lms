@@ -31,7 +31,7 @@
 			:aria-label="__('Add people')"
 			:options="candidates"
 			:filterable="false"
-			:loading="search.loading"
+			:loading="search.isValidating"
 			:modelValue="null"
 			@update:modelValue="add"
 		>
@@ -84,19 +84,12 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Avatar,
-	Button,
-	Dialog,
-	FormControl,
-	Select,
-	createResource,
-	toast,
-} from 'frappe-ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { Avatar, Button, Dialog, FormControl, Select, toast } from 'frappe-ui'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import { watchDebounced } from '@vueuse/core'
 import HeaderButton from '@/components/HeaderButton.vue'
-import { resourceErrorMessage } from '@/utils/resource'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import type {
 	AssessmentAccess,
 	AssessmentDoctype,
@@ -128,32 +121,35 @@ const ACCESS_LEVELS = [
 const open = ref(false)
 const query = ref('')
 
-const access = createResource<AssessmentAccess>({
-	url: 'lms.lms.access.assessment.get_assessment_access',
-	method: 'GET',
-	makeParams: () => ({ doctype: props.doctype, name: props.name }),
-})
-const update = createResource<AssessmentAccess>({
-	url: 'lms.lms.access.assessment.set_assessment_access',
-	method: 'POST',
-	onSuccess: (data: AssessmentAccess) => access.setData(data),
-	onError: (error: unknown) => toast.error(resourceErrorMessage(error)),
-})
-const search = createResource<
-	{ value: string; label: string; user_image?: string }[]
->({
-	url: 'lms.lms.users.people_search.search_users_by_role',
-	makeParams: () => ({
-		txt: query.value,
-		roles: JSON.stringify(STAFF_ROLES),
-	}),
-})
+// The search box's text, taken once typing settles.
+const searchText = ref('')
 
-const info = computed(() => access.data)
+// Both refetch on every open: the key goes from null back to the method.
+const access = useFrappeGetCall<{ message: AssessmentAccess }>(
+	() => (open.value ? 'lms.lms.access.assessment.get_assessment_access' : null),
+	() => ({ doctype: props.doctype, name: props.name })
+)
+const { call: setAccess } = useFrappePostCall<{ message: AssessmentAccess }>(
+	'lms.lms.access.assessment.set_assessment_access'
+)
+const search = reactive(
+	useFrappeGetCall<{
+		message: { value: string; label: string; user_image?: string }[]
+	}>(
+		() =>
+			open.value ? 'lms.lms.users.people_search.search_users_by_role' : null,
+		() => ({ txt: searchText.value, roles: JSON.stringify(STAFF_ROLES) }),
+		undefined,
+		undefined,
+		'POST'
+	)
+)
+
+const info = computed(() => access.data.value?.message)
 const people = computed<SharedPerson[]>(() => info.value?.people || [])
 const canShare = computed(() => Boolean(info.value?.can_share))
 const candidates = computed(() =>
-	(search.data || [])
+	(search.data?.message || [])
 		.filter((user) => !people.value.some((p) => p.username === user.value))
 		.map((user) => ({
 			value: user.value,
@@ -165,22 +161,27 @@ const candidates = computed(() =>
 watch(open, (isOpen) => {
 	if (!isOpen) return
 	query.value = ''
-	access.reload()
-	search.reload()
+	searchText.value = ''
 })
-watchDebounced(query, () => open.value && search.reload(), { debounce: 300 })
+watchDebounced(query, () => (searchText.value = query.value), {
+	debounce: 300,
+})
 
 function save(changes: {
 	general_access?: string
 	people?: { username: string; access: ShareAccessLevel }[]
 }) {
-	update.submit({
+	const params = {
 		doctype: props.doctype,
 		name: props.name,
 		general_access: changes.general_access ?? info.value?.general_access,
 		people:
 			changes.people ??
 			people.value.map((p) => ({ username: p.username, access: p.access })),
+	}
+	submitResource(() => setAccess(params), {
+		onSuccess: (body) => void access.mutate(body, { revalidate: false }),
+		onError: (error) => toast.error(resourceErrorMessage(error)),
 	})
 }
 

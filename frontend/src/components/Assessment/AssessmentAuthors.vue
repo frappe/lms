@@ -49,7 +49,7 @@ const info = useAssessmentAuthors(props.doctype, () =>
 	isReviewer.value ? props.name : null
 )
 
-const authors = computed<AssessmentAuthor[]>(() => info.data?.authors || [])
+const authors = computed<AssessmentAuthor[]>(() => info.value?.authors || [])
 
 const names = computed<string>(() =>
 	authors.value.map((author) => author.full_name).join(', ')
