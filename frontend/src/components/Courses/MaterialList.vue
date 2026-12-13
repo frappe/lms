@@ -41,13 +41,16 @@
 						class="size-3.5 shrink-0 text-ink-gray-6"
 					/>
 					<Button
-						v-else-if="source.status === 'Failed' && canRetry(source)"
+						v-else-if="
+							!readOnly && source.status === 'Failed' && canRetry(source)
+						"
 						variant="ghost"
 						:loading="retrying === source.title"
 						:label="__('Try again')"
 						@click="tryAgain(source)"
 					/>
 					<Button
+						v-if="!readOnly"
 						variant="ghost"
 						:aria-label="__('Remove {0}').format(source.title)"
 						:loading="removing === source.title"
@@ -58,12 +61,17 @@
 						</template>
 					</Button>
 				</div>
-				<Progress
+				<!-- The bar is full width, so the indent under the title sits on a wrapper: on the
+				     bar it pushed the bar past the row's end. -->
+				<div
 					v-if="source.status === 'Reading' && source.total"
 					class="ms-11 mt-1.5"
-					size="sm"
-					:value="Math.round(((source.page || 0) / source.total) * 100)"
-				/>
+				>
+					<Progress
+						size="sm"
+						:value="Math.round(((source.page || 0) / source.total) * 100)"
+					/>
+				</div>
 			</li>
 		</ul>
 		<AddMaterialMenu
@@ -94,6 +102,8 @@ const props = withDefaults(
 		/** The course's uploaded files by name, so each opens where it lives. */
 		files?: Record<string, string>
 		showAdd?: boolean
+		/** Material that can no longer change, such as a started course's: no remove or retry. */
+		readOnly?: boolean
 	}>(),
 	{ showAdd: true, files: () => ({}) }
 )

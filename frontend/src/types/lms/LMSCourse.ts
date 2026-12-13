@@ -45,6 +45,8 @@ export interface LMSCourse {
 	enable_certification?: 0 | 1
 	/**	Evaluation : Check	*/
 	evaluation?: 0 | 1
+	/**	Maximum Evaluations : Int	*/
+	max_evaluations?: number
 	/**	Related Courses : Table - Related Courses	*/
 	related_courses?: RelatedCourses[]
 	/**	Status : Select	*/

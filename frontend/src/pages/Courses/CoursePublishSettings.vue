@@ -10,6 +10,10 @@
 		/>
 	</SettingsGroup>
 
+	<!-- A course built with AI puts how it teaches and what passing means right after who may
+	     join, ahead of pricing and the rest. -->
+	<slot />
+
 	<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
 		<SettingSwitch
 			:label="__('Paid course')"
@@ -90,6 +94,16 @@
 					:options="timezoneOptions"
 					:placeholder="__('Select timezone')"
 					@update:modelValue="markDirty()"
+				/>
+				<SettingField
+					:modelValue="doc.max_evaluations || ''"
+					type="number"
+					:label="__('Maximum evaluations')"
+					:summary="__('How many each learner can book.')"
+					:placeholder="__('No limit')"
+					@update:modelValue="
+						(value) => setField('max_evaluations', Number(value) || 0)
+					"
 				/>
 			</template>
 			<SettingAction

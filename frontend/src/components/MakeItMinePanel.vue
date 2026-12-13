@@ -310,6 +310,11 @@ async function poll() {
 		})
 		status.value = state.status
 		error.value = state.error || null
+		// Once the plan lands the course takes a name from its title; the panel follows it there.
+		if (state.course && state.course !== copy.value.course) {
+			copy.value = { ...copy.value, course: state.course }
+			write(copyKey, copy.value, local)
+		}
 	} catch {
 		// The course was deleted, or the user can no longer build it: start over.
 		forget()

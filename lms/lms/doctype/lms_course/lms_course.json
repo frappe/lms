@@ -44,6 +44,7 @@
   "column_break_acoj",
   "enable_certification",
   "evaluation",
+  "max_evaluations",
   "section_break_vqbh",
   "course_price",
   "currency",
@@ -351,6 +352,14 @@
   },
   {
    "depends_on": "evaluation",
+   "description": "How many evaluations a learner can book for this course. Cancelled ones do not count. 0 for no limit.",
+   "fieldname": "max_evaluations",
+   "fieldtype": "Int",
+   "label": "Maximum Evaluations",
+   "non_negative": 1
+  },
+  {
+   "depends_on": "evaluation",
    "fieldname": "timezone",
    "fieldtype": "Data",
    "label": "Timezone"
@@ -541,7 +550,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-08 22:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",

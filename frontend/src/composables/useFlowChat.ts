@@ -58,6 +58,10 @@ const SYSTEM_NOTE = '\n\n[SYSTEM NOTE] '
 const NOT_SHOWN = 'NOT_SHOWN '
 // The start of a my_key_was_wrong that changed nothing. Kept in step with tools.py.
 const NOT_FIXED = 'NOT_FIXED '
+// Notes Flow adds to a learner's message for the model alone: today's date on a chat that
+// began on an earlier day, and what it remembers. The learner never typed them.
+const FLOW_NOTES = /\n?<(today|memory)>[\s\S]*?<\/\1>/g
+const typed = (text: string) => text.replace(FLOW_NOTES, '').trimEnd()
 
 interface FlowRow {
 	type: string
@@ -71,6 +75,8 @@ interface FlowRow {
 	session_id?: string
 	subagent_id?: string | null
 	tool_call_id?: string
+	/** On a tool_result: the call failed, such as arguments that did not fit the tool. */
+	is_error?: boolean
 }
 
 const API = 'frappe.flow.api.api'
@@ -156,17 +162,25 @@ export function useFlowChat(
 	let justSentAt = 0
 
 	// What the server said to each tool call. A moment shows only once the server took it:
-	// one refused, because the learner has not agreed to exercises yet, never appears.
+	// one refused, because the learner has not agreed to exercises yet, never appears, and nor
+	// does one whose call failed, which the model sends again.
 	const toolReplies = computed(() => {
 		const replies = new Map<string, string>()
+		const failed = new Set<string>()
 		for (const row of rows.value)
-			if (row.type === 'tool_result' && row.tool_call_id)
+			if (row.type === 'tool_result' && row.tool_call_id) {
 				replies.set(row.tool_call_id, textOf(row.content))
-		return replies
+				if (row.is_error) failed.add(row.tool_call_id)
+			}
+		return { replies, failed }
 	})
 	const shown = (moment: Moment) => {
-		const reply = toolReplies.value.get(moment.id)
-		return reply !== undefined && !reply.startsWith(NOT_SHOWN)
+		const reply = toolReplies.value.replies.get(moment.id)
+		return (
+			reply !== undefined &&
+			!reply.startsWith(NOT_SHOWN) &&
+			!toolReplies.value.failed.has(moment.id)
+		)
 	}
 
 	// Exercises whose answer key the tutor said was wrong: the learner's answer stands.
@@ -178,7 +192,7 @@ export function useFlowChat(
 				if (block?.type !== 'tool_call' || !isTool(block.name, 'my_key_was_wrong'))
 					continue
 				const moment = (block.arguments || {}).moment
-				const reply = toolReplies.value.get(block.id)
+				const reply = toolReplies.value.replies.get(block.id)
 				if (typeof moment === 'string' && reply !== undefined && !reply.startsWith(NOT_FIXED))
 					ids.add(moment)
 			}
@@ -213,7 +227,7 @@ export function useFlowChat(
 					firstUserSkipped = true
 					continue
 				}
-				const text = textOf(row.content).split(SYSTEM_NOTE)[0]
+				const text = typed(textOf(row.content).split(SYSTEM_NOTE)[0])
 				if (hidden(text)) continue
 				out.push({
 					key: `u${row.seq}`,
@@ -274,7 +288,7 @@ export function useFlowChat(
 		const found: Record<string, Record<string, any>> = {}
 		for (const row of rows.value) {
 			if (row.type !== 'user_message') continue
-			const text = textOf(row.content).split(SYSTEM_NOTE)[0]
+			const text = typed(textOf(row.content).split(SYSTEM_NOTE)[0])
 			if (!text.startsWith(MOMENT_RESULT)) continue
 			try {
 				const result = JSON.parse(text.slice(MOMENT_RESULT.length))

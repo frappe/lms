@@ -35,6 +35,12 @@ export function mountBlock(
 	{ preview = false }: MountBlockOptions = {}
 ): App {
 	markBlock(el, preview)
+	// EditorJS asks whether a block is empty by calling normalize() on it, which drops every
+	// empty text node. Vue marks the ends of its lists and slots with exactly those, so the
+	// block's next update had nowhere to insert into: "reading 'insertBefore'", then
+	// "reading 'emitsOptions'" on every update after it. It hit only when the editor's check
+	// came after the block's first render, so now and then. A block's text is Vue's to keep.
+	el.normalize = () => {}
 	// Like App.vue, so reka-based parts inside a block follow the page direction. The root is one
 	// element, not ConfigProvider's fragment: EditorJS clears a block before its destroy() runs,
 	// and unmounting a fragment whose nodes are gone throws "reading 'nextSibling'", while an

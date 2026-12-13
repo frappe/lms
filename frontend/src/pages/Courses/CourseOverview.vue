@@ -12,7 +12,7 @@
 						v-else
 						:course="course"
 						:preview="preview"
-						@enroll="emit('enroll')"
+						@enroll="(done) => emit('enroll', done)"
 					/>
 				</div>
 
@@ -84,7 +84,7 @@
 					v-else
 					:course="course"
 					:preview="preview"
-					@enroll="emit('enroll')"
+					@enroll="(done) => emit('enroll', done)"
 				/>
 			</aside>
 		</div>
@@ -132,7 +132,7 @@ const props = defineProps<{
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
 
-const emit = defineEmits<{ enroll: [] }>()
+const emit = defineEmits<{ enroll: [done: () => void] }>()
 
 const user = inject<SessionUser>('$user')
 const form = injectCourseForm()

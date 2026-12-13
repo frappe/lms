@@ -49,6 +49,8 @@ export interface BatchForm extends RecordForm {
 	doc: ComputedRef<LMSBatch | null>
 	instructors: Ref<string[]>
 	meta: BatchMeta
+	/** Takes in People rows the server added, keeping unsaved edits. */
+	addPeople?: (rows: LMSBatch['people']) => void
 	/** Set only before a new batch's first save: what to create with it. */
 	draft?: {
 		courses: Ref<string[]>
@@ -211,6 +213,27 @@ export function useBatchForm(
 		return isSaved
 	}
 
+	// Adding a course adds its Graders. A form that missed them would save People without them.
+	function addPeople(rows: LMSBatch['people'] = []): void {
+		const original = (resource.value as { originalDoc?: LMSBatch | null })
+			.originalDoc
+		if (!doc.value || !original) return
+		const wasDirty = isDirty.value
+		const without = (held: LMSBatch['people'] = []) =>
+			rows.filter(
+				(row) =>
+					!held.some((h) => h.member === row.member && h.role === row.role)
+			)
+		// Compared with what the server had, so an unsaved removal is not undone.
+		const added = without(original.people)
+		original.people = [...(original.people ?? []), ...added]
+		doc.value.people = [
+			...(doc.value.people ?? []),
+			...added.filter((row) => without(doc.value?.people).includes(row)),
+		]
+		if (!wasDirty) savedState.value = currentState.value
+	}
+
 	function discardChanges(): void {
 		if (savedMeta.value) Object.assign(meta, JSON.parse(savedMeta.value))
 		showRequired.value = false
@@ -221,6 +244,7 @@ export function useBatchForm(
 		doc,
 		instructors,
 		meta,
+		addPeople,
 		isDirty,
 		showRequired,
 		missingFields,

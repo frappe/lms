@@ -304,7 +304,6 @@ const MANIFEST: Record<string, Privacy[]> = {
 	// A trial admin's screenshot for Frappe support travels inside the email.
 	'components/Modals/TrialFeedbackModal.vue': ['private'],
 	// An AI course's material, which only its builders and the AI read.
-	'components/Courses/AddMaterialMenu.vue': ['private'],
 	// The document a new course is drafted from when the example becomes the admin's own.
 	'components/MakeItMinePanel.vue': ['private'],
 	'pages/Forms/ChapterForm.vue': ['private'],
@@ -373,6 +372,14 @@ describe('every uploader has the privacy the manifest states', () => {
 		for (const tag of withArrow) {
 			expect(tag.trimEnd().slice(-1)).toBe('>')
 		}
+	})
+
+	// The material menu uploads several files at once through FileUploadHandler, with no uploader
+	// tag to scan: material is what a course's own people read, so it stays private.
+	it('uploads course material as private files', () => {
+		const menu = readFileSync(resolve(SRC, 'components/Courses/AddMaterialMenu.vue'), 'utf8')
+		expect(menu).toContain('new FileUploadHandler()')
+		expect(menu).toMatch(/\.upload\(file, \{ private: true \}\)/)
 	})
 
 	it('matches the manifest exactly — no new, moved or flipped uploader', () => {

@@ -1,5 +1,6 @@
 <template>
-	<div class="setting-row py-3.5">
+	<!-- Bleeds as far as a switch row does, so the lines between mixed rows are one length. -->
+	<div class="setting-row -mx-2 px-2 py-3.5">
 		<!-- The control drops below the label when both don't fit on one line. -->
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
 			<div class="min-w-0 grow basis-48">

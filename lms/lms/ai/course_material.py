@@ -87,6 +87,7 @@ def sync_course(goal: str, course: str) -> None:
 				break
 	finally:
 		material.clear_reading(goal, [row.document])
+		material.name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
 			{"course": goal},

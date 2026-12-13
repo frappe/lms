@@ -1875,7 +1875,7 @@ def save_evaluation_details(
 	summary: str = None,
 ):
 	"""
-	Save evaluation details for a member against a course.
+	Save the grading of one evaluation; a member's other attempts keep their own.
 	"""
 	frappe.only_for(["Batch Evaluator", "Moderator"])
 	user = frappe.session.user
@@ -1894,7 +1894,13 @@ def save_evaluation_details(
 	frappe.db.get_value("User", member, "name", for_update=True)
 	evaluation = frappe.db.get_value(
 		"LMS Certificate Evaluation",
-		{"member": member, "course": course, "batch_name": batch_name or ("is", "not set")},
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"date": date_value,
+			"start_time": start_time,
+		},
 		"name",
 		for_update=True,
 	)
@@ -1934,6 +1940,29 @@ def save_evaluation_details(
 		doc.update(details)
 		doc.insert()
 		return doc.name
+
+
+@frappe.whitelist()
+def get_evaluation_attempts(member: str, course: str, batch_name: str | None = None) -> list[dict]:
+	"""A member's graded evaluations, latest first, whoever graded them, so the one grading
+	the next can compare."""
+	frappe.only_for(["Batch Evaluator", "Moderator"])
+	if not has_moderator_role() and not can_evaluate(frappe.session.user, member, course, batch_name):
+		frappe.throw(
+			_("You are not the assigned evaluator for this course and batch."),
+			frappe.PermissionError,
+		)
+	return frappe.get_all(
+		"LMS Certificate Evaluation",
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"status": ["in", ["Pass", "Fail"]],
+		},
+		["name", "date", "start_time", "status", "rating", "summary", "evaluator_name"],
+		order_by="date desc, start_time desc",
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2802,6 +2831,8 @@ def cancel_evaluation(evaluation: dict):
 		},
 	):
 		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
+
+	frappe.get_doc("LMS Certificate Request", evaluation.name).validate_cancellation()
 
 	frappe.db.set_value("LMS Certificate Request", evaluation.name, "status", "Cancelled")
 	events = frappe.get_all(

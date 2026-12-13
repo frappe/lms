@@ -5,29 +5,22 @@ import {
 	type StudentViewMode,
 } from '@/composables/useStudentView'
 
-/** Long enough to read the toast before the page changes. */
-export const FIRST_LESSON_DELAY = 3000
-
 /**
- * Says the learner is enrolled and, when the course has lessons, opens its first one
- * shortly after. Returns the timer, so a page that closes first can cancel the move.
+ * Says the learner is enrolled and, when the course has lessons, opens its first one at once.
+ * There is no wait in between: for those seconds the course showed a Start Learning button
+ * next to the news that the lesson was opening. Returns whether a lesson was opened.
  */
-export function openFirstLessonSoon(
+export function openFirstLesson(
 	router: Router,
 	course: { name?: string; lessons?: number } | null | undefined,
 	mode: StudentViewMode | null = null
-): ReturnType<typeof setTimeout> | null {
-	if (!course?.name || !course.lessons) {
-		toast.success(__('You are enrolled.'))
-		return null
-	}
-	toast.success(__('You are enrolled. Opening the first lesson.'))
-	const courseName = course.name
-	return setTimeout(() => {
-		router.push({
-			name: 'Lesson',
-			params: { courseName, chapterNumber: 1, lessonNumber: 1 },
-			query: studentViewQuery(mode),
-		})
-	}, FIRST_LESSON_DELAY)
+): boolean {
+	toast.success(__('You are enrolled.'))
+	if (!course?.name || !course.lessons) return false
+	router.push({
+		name: 'Lesson',
+		params: { courseName: course.name, chapterNumber: 1, lessonNumber: 1 },
+		query: studentViewQuery(mode),
+	})
+	return true
 }

@@ -2,6 +2,7 @@
 # See license.txt
 
 import frappe
+from frappe.client import set_value
 
 from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.utils import get_discussion_topics
@@ -46,3 +47,36 @@ class TestDiscussionTopics(BaseTestUtils):
 
 		self.assertEqual(topics[answered].reply_count, 2)
 		self.assertEqual(topics[unanswered].reply_count, 0)
+
+	def test_a_started_thread_stays_in_its_lesson_or_batch(self):
+		suffix = frappe.generate_hash(length=6)
+		student = self._create_user(f"topics-st-{suffix}@example.com", "St", "Udent", ["LMS Student"]).name
+		instructor = self._create_user(
+			f"topics-in-{suffix}@example.com", "In", "Str", ["Course Creator"]
+		).name
+		course = self._create_course(title=f"Topics {suffix}", instructor=instructor).name
+		chapter = self._create_chapter(f"Chapter {suffix}", course).name
+		lesson = self._create_lesson(f"First {suffix}", chapter, course).name
+		other_lesson = self._create_lesson(f"Second {suffix}", chapter, course).name
+
+		frappe.set_user(student)
+		topic = frappe.get_doc(
+			{
+				"doctype": "Discussion Topic",
+				"title": "Question",
+				"reference_doctype": "Course Lesson",
+				"reference_docname": lesson,
+			}
+		).insert()
+
+		for change in (
+			{"reference_docname": other_lesson},
+			{"reference_doctype": "LMS Course", "reference_docname": course},
+		):
+			with self.subTest(change=change), self.assertRaises(frappe.PermissionError):
+				set_value("Discussion Topic", topic.name, change)
+
+		# An edit that leaves the lesson alone still saves.
+		set_value("Discussion Topic", topic.name, {"title": "Edited", "reference_docname": lesson})
+		topic.reload()
+		self.assertEqual((topic.title, topic.reference_docname), ("Edited", lesson))

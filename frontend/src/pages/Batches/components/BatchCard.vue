@@ -148,6 +148,9 @@ const props = defineProps({
 	},
 })
 
+/** At most this many seats left is worth showing on the card. */
+const FEW_SEATS = 5
+
 const closesLabel = computed(() =>
 	enrollmentClosesLabel(props.batch.enrollment_closes_on)
 )
@@ -168,6 +171,7 @@ const status = computed(() => {
 	if (is_enrolled) return { theme: 'green', label: __('Enrolled') }
 	if (!seat_count) return null
 	if (seats_left <= 0) return { theme: 'red', label: __('Sold out') }
+	if (seats_left > FEW_SEATS) return null
 	return {
 		theme: 'amber',
 		label:

@@ -1,0 +1,27 @@
+name: Backport Reminder
+# Wednesday morning, Lumi tells the release manager on Raven which fixes merged on develop since the
+# last reminder have no version-16 backport, through the incoming webhook in RAVEN_LUMI_DM_WEBHOOK.
+on:
+  schedule:
+    # 00:47 UTC is 06:17 IST, early enough for a late start to still land in the morning.
+    - cron: '47 0 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # To find when the last reminder ran.
+  actions: read
+
+jobs:
+  remind:
+    name: List Fixes With No Backport
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/helper
+      - run: python3 .github/helper/release.py backports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAVEN_WEBHOOK_URL: ${{ secrets.RAVEN_LUMI_DM_WEBHOOK }}

@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+	Fragment,
 	defineComponent,
 	h,
 	inject,
+	nextTick,
+	ref,
 	resolveDirective,
 	useId,
 	withDirectives,
@@ -90,6 +93,29 @@ describe('mountBlock', () => {
 		expect(host.querySelector('[data-testid="html"]')?.innerHTML).toBe(
 			'<b>bold</b>'
 		)
+	})
+
+	// EditorJS asks whether a block is empty by calling normalize() on it. That drops the empty
+	// text nodes Vue ends its lists with, and the block's next update threw "reading
+	// 'insertBefore'": a lesson with Lumi that failed to render, now and then.
+	it('keeps updating after EditorJS has checked whether the block is empty', async () => {
+		const rows = ref(['one'])
+		const List = defineComponent({
+			setup: () => () =>
+				h('ul', [
+					h(Fragment, rows.value.map((row) => h('li', { key: row }, row))),
+				]),
+		})
+		const failed = vi.spyOn(console, 'error').mockImplementation(() => {})
+		app = mountBlock(host, List, {})
+
+		host.normalize()
+		rows.value = ['one', 'two']
+		await nextTick()
+
+		expect([...host.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['one', 'two'])
+		expect(failed).not.toHaveBeenCalled()
+		failed.mockRestore()
 	})
 
 	// EditorJS clears a block's wrapper before the tool's destroy() unmounts it. A fragment

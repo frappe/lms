@@ -97,6 +97,8 @@ export interface LMSBatch {
 	notification_sent?: 0 | 1
 	/**	Evaluation : Check	*/
 	evaluation?: 0 | 1
+	/**	Maximum Evaluations : Int	*/
+	max_evaluations?: number
 	/**	Allow Enrolment After Start : Check	*/
 	allow_late_enrollment?: 0 | 1
 	/**	Last Enrolment Date : Date	*/

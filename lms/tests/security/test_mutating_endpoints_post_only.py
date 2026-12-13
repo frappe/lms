@@ -38,6 +38,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.api.get_created_batches",
 	"lms.lms.api.get_created_courses",
 	"lms.lms.api.get_doc_permissions_many",
+	"lms.lms.api.get_evaluation_attempts",
 	"lms.lms.api.get_evaluator_details",
 	"lms.lms.api.get_heatmap_data",
 	"lms.lms.api.get_job_details",
@@ -141,6 +142,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.utils.get_related_courses",
 	"lms.lms.utils.get_reviews",
 	"lms.lms.utils.get_roles",
+	"lms.lms.utils.serve_discussion_resource",
 	"lms.raven_provider.get_raven_setup",
 	# Courses built with AI and the home pages: reads. found_material and outcome_state also
 	# record the flow server's latest turns, which the caller cannot steer; source_file opens a

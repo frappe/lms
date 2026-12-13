@@ -56,7 +56,9 @@ def can_own(doctype: str, user: str) -> bool:
 
 def can_grade(user: str | None = None) -> bool:
 	"""Only a Batch Evaluator grades; a Course Creator manages submissions but grades none."""
-	return GRADER_SITE_ROLE in frappe.get_roles(user or frappe.session.user)
+	user = user or frappe.session.user
+	# A disabled user keeps their roles.
+	return GRADER_SITE_ROLE in frappe.get_roles(user) and bool(frappe.db.get_value("User", user, "enabled"))
 
 
 def owner_message(doctype: str) -> str:
@@ -111,6 +113,7 @@ class PeopleTable:
 	def sync(self):
 		if self.rows(self.stored) == self.rows(self.doc):
 			self.adopt_legacy_fields()
+		self.add_course_graders()
 		self.validate_added_rows()
 		self.validate_rows()
 		self.validate_has_editor()
@@ -142,6 +145,19 @@ class PeopleTable:
 		added = [evaluator for evaluator in named if evaluator not in stored]
 		if added:
 			self.replace_members(GRADER, list(dict.fromkeys([*added, *self.members(GRADER)])))
+
+	def add_course_graders(self):
+		"""A course added to a batch brings its Graders along. Only when it is added, so the
+		batch can remove them."""
+		if self.doc.doctype != "LMS Batch":
+			return
+		stored = {row.course for row in self.stored.get("courses")} if self.stored else set()
+		for row in self.doc.get("courses") or []:
+			if row.course in stored:
+				continue
+			for grader in get_graders(row.course):
+				if can_grade(grader) and grader not in self.members(GRADER):
+					self.doc.append("people", {"member": grader, "role": GRADER})
 
 	def replace_members(self, role: str, members: list[str]):
 		rows = {other: self.members(other) for other in ROLES_BY_DOCTYPE[self.doc.doctype]}

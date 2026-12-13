@@ -22,7 +22,13 @@ def open_tutor(title: str, member: str, brief: str):
 
 
 def tutor_brief(
-	course, member: str, key_ideas: list[dict], practice: dict, their_situations: list[str]
+	course,
+	member: str,
+	key_ideas: list[dict],
+	practice: dict,
+	their_situations: list[str],
+	about_them: str | None = None,
+	taken_before: bool = False,
 ) -> str:
 	"""What Lumi is told before a lesson of `course`: the learner, the key ideas and the material."""
 	passages = _idea_passages(course, key_ideas)
@@ -34,6 +40,10 @@ def tutor_brief(
 			"has_material": material.has_material(course.name),
 			"cite_sources": course_plan.cites_sources(course),
 			"their_situations": their_situations,
+			# From a course they took within the week: their role and work, never asked twice.
+			**({"what_they_told_you_about_their_work": about_them} if about_them else {}),
+			# They finished this lesson before and chose to take it again.
+			**({"taken_before": True} if taken_before else {}),
 			"key_ideas": [
 				{
 					"idea": idea["idea"],
@@ -251,8 +261,13 @@ def checked_turn(session: str) -> dict:
 
 def _stalled(session: str, shown: dict[str, str]) -> bool:
 	"""Whether the latest turn of a lesson still being taught left the learner nothing to answer."""
+	from lms.lms.ai import ideas
+
 	conversation = learner.for_session(session, kind="lumi")
-	if not conversation or conversation.status == "Graded":
+	if not conversation:
+		return False
+	# A finished lesson is over, unless it is being gone through again with ideas still to teach.
+	if conversation.status == "Graded" and not ideas.unconfirmed(conversation.evidence):
 		return False
 	rows = frappe.get_all(
 		"Flow Session Message",
@@ -267,7 +282,7 @@ def turn_stalled(rows: list[dict], shown: dict[str, str]) -> bool:
 	"""A turn that asked nothing and showed no exercise, from the session's messages in order and
 	what the one-question check made of its replies. A turn answering a keep-going nudge counts
 	as settled, so the page never loops."""
-	from lms.lms.ai.tools import NOT_SHOWN
+	from lms.lms.ai.tools import exercise_shown
 
 	last_user = max((i for i, row in enumerate(rows) if row["role"] == "user"), default=-1)
 	if last_user < 0 or (rows[last_user]["content"] or "").startswith(KEEP_GOING):
@@ -285,7 +300,7 @@ def turn_stalled(rows: list[dict], shown: dict[str, str]) -> bool:
 	return not any(
 		row["role"] == "tool"
 		and "show_moment" in calls.get(row.get("tool_call_id"), "")
-		and not (row["content"] or "").startswith(NOT_SHOWN)
+		and exercise_shown(row["content"])
 		for row in turn
 	)
 

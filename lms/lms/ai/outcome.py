@@ -32,6 +32,7 @@ def suggest(goal_name: str) -> str:
 				f"Goal: {goal.name}",
 				f"Title: {goal.title if goal.title != UNTITLED else 'Not set'}",
 				f"What the admin wrote so far: {(goal.ai_goal or '').strip() or 'Nothing yet'}",
+				f"Documents: {'; '.join(material.documents(goal))}",
 				"",
 				"Material:",
 				material_for(goal),

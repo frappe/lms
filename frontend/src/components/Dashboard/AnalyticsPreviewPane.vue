@@ -1,26 +1,13 @@
 <template>
 	<section
-		class="flex min-w-0 shrink-0 grow flex-col bg-surface-gray-1 md:min-h-0 md:flex-1 md:shrink"
+		class="flex min-w-0 shrink-0 grow flex-col bg-surface-gray-2 md:min-h-0 md:flex-1 md:shrink"
 		:aria-label="__('Preview')"
 	>
-		<header class="shrink-0 pb-3 pe-14 ps-6 pt-6" aria-live="polite">
-			<h3 class="text-base font-semibold text-ink-gray-8">
-				{{ __('Preview') }}
-			</h3>
-			<p class="mt-1 min-h-5 text-p-sm text-ink-gray-6">
-				{{ summary }}
-			</p>
-		</header>
-		<div
-			v-if="showsContent"
-			class="min-h-0 flex-1 overflow-auto overscroll-contain px-6 pb-6 [scrollbar-gutter:stable]"
-			tabindex="0"
-			:aria-label="__('Preview of the export')"
-			role="group"
-		>
+		<p class="sr-only" aria-live="polite">{{ summary }}</p>
+		<template v-if="showsContent">
 			<AnalyticsSheetPreview
-				v-if="preview?.sheet"
-				:sheet="preview.sheet"
+				v-if="preview?.sheets"
+				:sheets="preview.sheets"
 				:hidden-rows="preview.students - preview.shown"
 			/>
 			<AnalyticsReportFrame
@@ -28,10 +15,10 @@
 				:html="preview.html"
 				:page="reportPage(format)"
 			/>
-		</div>
+		</template>
 		<div
 			v-else-if="loading"
-			class="flex min-h-64 flex-1 flex-col gap-3 px-6 pb-6"
+			class="flex min-h-64 flex-1 flex-col gap-3 p-6"
 			role="status"
 			:aria-label="__('Loading preview')"
 		>

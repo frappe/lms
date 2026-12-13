@@ -15,7 +15,7 @@ def is_flow_request() -> bool:
 
 
 def in_learner_conversation() -> bool:
-	"""Whether Flow acts in a learner's own lesson, role-play or course questions. What it writes
+	"""Whether Flow acts in a learner's own lesson or role-play. What it writes
 	there is the learner's progress, not work to show them on another page."""
 	agent = frappe.session.data.get("agent") or {}
 	if agent.get("reference_doctype") != "Flow Session" or not agent.get("reference_name"):
@@ -23,7 +23,6 @@ def in_learner_conversation() -> bool:
 	return frappe.db.get_value("Flow Session", agent["reference_name"], "agent") in (
 		setup.TUTOR,
 		setup.ROLE_PLAY,
-		setup.QUERIES,
 		setup.GRADER,
 	)
 

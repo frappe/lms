@@ -35,6 +35,25 @@ export interface CourseForm extends CourseFormContext, RecordForm {
 	isDirty: Readonly<Ref<boolean>>
 	showRequired: Ref<boolean>
 	isMissing: (key: string) => boolean
+	/** Keep the unsaved edits for the course under its new name, and leave this copy clean. */
+	setAside: (name: string) => void
+}
+
+// Edits made while a course was renamed, kept for the page that opens it under the new name.
+const editsKey = (name: string) => `lms-course-edits:${name}`
+interface SetAside {
+	fields: Record<string, unknown>
+	relatedCourses: string[]
+	meta: CourseFormMeta
+}
+function takeSetAside(name: string): SetAside | null {
+	try {
+		const kept = sessionStorage.getItem(editsKey(name))
+		sessionStorage.removeItem(editsKey(name))
+		return kept ? JSON.parse(kept) : null
+	} catch {
+		return null
+	}
 }
 
 /**
@@ -98,11 +117,17 @@ export function useCourseForm(
 			if (!doc) return
 			applyingServerData = true
 			edited.value = false
-			loadMeta(doc.name)
+			const kept = takeSetAside(doc.name)
+			loadMeta(doc.name, kept?.meta)
 			applyServerData(doc)
 			savedState.value = currentState.value
 			nextTick(() => {
 				applyingServerData = false
+				// Unsaved edits from before the course was renamed come back as unsaved edits.
+				if (!kept) return
+				Object.assign(doc, kept.fields)
+				relatedCourses.value = kept.relatedCourses
+				edited.value = true
 			})
 		}
 	)
@@ -116,10 +141,29 @@ export function useCourseForm(
 		}
 	}
 
-	function loadMeta(name: string): void {
+	function loadMeta(name: string, kept?: CourseFormMeta): void {
 		getMetaInfo('courses', name, meta).then(() => {
 			savedMeta.value = JSON.stringify(meta)
+			if (kept) Object.assign(meta, kept)
 		})
+	}
+
+	function setAside(name: string): void {
+		const kept: SetAside = {
+			fields: courseFieldsToSave(
+				resource.doc,
+				(resource as { originalDoc?: object | null }).originalDoc
+			),
+			relatedCourses: relatedCourses.value,
+			meta: { ...meta },
+		}
+		try {
+			sessionStorage.setItem(editsKey(name), JSON.stringify(kept))
+		} catch {
+			// Without storage the edits stay on this page, which asks before it is left.
+			return
+		}
+		edited.value = false
 	}
 
 	function markDirty(): void {
@@ -197,6 +241,7 @@ export function useCourseForm(
 		isSaving,
 		submit,
 		discardChanges,
+		setAside,
 	}
 	provide(COURSE_FORM, form)
 	return form

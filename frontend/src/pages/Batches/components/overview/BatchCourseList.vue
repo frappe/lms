@@ -102,6 +102,8 @@ import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 import type { StudentViewMode } from '@/composables/useStudentView'
+import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
+import type { LMSBatch } from '@/types/lms/LMSBatch'
 
 interface BatchCourseCard {
 	name: string
@@ -200,7 +202,10 @@ const selectedCourses = computed<string[]>(() =>
 const errorMessage = (error: { messages?: string[] }, fallback: string) =>
 	error.messages?.[0] || fallback
 
-function insertCourse(course: string) {
+const form = injectBatchForm()
+
+/** Resolves to the batch, whose People now have the course's Graders. */
+function insertCourse(course: string): Promise<LMSBatch> {
 	return call('frappe.client.insert', {
 		doc: {
 			doctype: 'Batch Course',
@@ -219,7 +224,10 @@ async function addCourses(names: string[]): Promise<void> {
 	}
 	// One at a time: each insert appends a row to the same batch.
 	try {
-		for (const name of names) await insertCourse(name)
+		for (const name of names) {
+			const batch = await insertCourse(name)
+			form?.addPeople?.(batch.people)
+		}
 	} catch (error) {
 		toast.error(
 			errorMessage(

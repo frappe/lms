@@ -1,9 +1,13 @@
 name: Create weekly release
-# Wednesdays open the version-16 release. version-15 releases only when a customer needs a fix:
-# run this workflow by hand and pick version-15.
+# Tuesday night opens the version-16 release, so the pull request is ready on Wednesday morning.
+# GitHub often starts scheduled runs hours late; the evening start leaves room for that.
+# version-15 releases only when a customer needs a fix: run this workflow by hand and pick version-15.
+# A run with the release pull request already open refreshes its list of pull requests,
+# and a run with nothing to release opens nothing.
 on:
   schedule:
-    - cron: '30 3 * * 3'
+    # 15:30 UTC is 21:00 IST.
+    - cron: '30 15 * * 2'
   workflow_dispatch:
     inputs:
       version:
@@ -12,23 +16,21 @@ on:
         options: [version-16, version-15]
         default: version-16
 
+concurrency:
+  group: release-pr-${{ inputs.version || 'version-16' }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ inputs.version || 'version-16' }}
-
     steps:
-      - uses: octokit/request-action@v2.x
+      - uses: actions/checkout@v4
         with:
-          route: POST /repos/{owner}/{repo}/pulls
-          owner: frappe
-          repo: lms
-          title: |-
-            "chore: merge '${{ env.VERSION }}-hotfix' into '${{ env.VERSION }}'"
-          body: "Automated weekly release"
-          base: ${{ env.VERSION }}
-          head: ${{ env.VERSION }}-hotfix
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/helper
+      - run: python3 .github/helper/release.py pr "$LINE"
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          LINE: ${{ inputs.version || 'version-16' }}
+          # A pull request opened with the workflow's own token would start no checks.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

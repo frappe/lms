@@ -227,10 +227,13 @@
 					:style="zenFillStyle"
 				>
 					<!-- A scenario or the Finish of an AI course reads in one narrow column, as a skill's
-					     step did; a check is as wide as any lesson, Lumi and role-play fill the page. -->
+					     step did; a check is as wide as any lesson, Lumi and role-play fill the page,
+					     at any width: capped, on a wide screen they sat in a box inset from the edges. -->
 					<div
 						class="mx-auto px-5"
-						:class="narrowColumn ? 'max-w-2xl pt-3' : 'max-w-6xl'"
+						:class="
+							narrowColumn ? 'max-w-2xl pt-3' : fillsPage ? '' : 'max-w-6xl'
+						"
 					>
 						<!-- A lesson with Lumi or a role-play names itself in its own strip, as skills did. -->
 						<div
@@ -589,6 +592,7 @@ import Notes from '@/components/Notes/Notes.vue'
 import InlineLessonMenu from '@/components/Notes/InlineLessonMenu.vue'
 import { parseStoredEditorJs } from '@/utils/lessonForm'
 import { isLessonSelection } from '@/utils/lessonSelection'
+import { keepSelectAllInField } from '@/utils/selectAllInField'
 import { textDirection } from '@/utils/textDirection'
 import { getLmsRoute } from '@/utils/basePath'
 import { redirectToLogin } from '@/utils/login'
@@ -923,6 +927,7 @@ const renderEditor = (holder: string, content: string): EditorJS | null => {
 	// A fresh child per editor, so a late destroy() of the previous one cannot
 	// empty it. Attached after render: the holder is under v-if="lesson.data".
 	const host = document.createElement('div')
+	host.addEventListener('keydown', keepSelectAllInField, true)
 	nextTick(() => document.getElementById(holder)?.replaceChildren(host))
 	return new EditorJS({
 		holder: host,

@@ -78,7 +78,7 @@ class TestAICourseAccess(BaseTestUtils):
 
 	def test_a_preview_is_not_an_enrollment(self):
 		course = self._course()
-		course_plan.apply_plan(course, _plan())
+		course = course_plan.apply_plan(course, _plan())
 		from lms.lms.student_view import enroll_in_course
 
 		frappe.set_user(self.creator.name)
@@ -97,7 +97,7 @@ class TestAICourseAccess(BaseTestUtils):
 
 	def test_the_check_comes_back_to_the_ideas_they_found_hard(self):
 		course = self._course()
-		course_plan.apply_plan(course, _plan_with_a_bank())
+		course = course_plan.apply_plan(course, _plan_with_a_bank())
 		frappe.db.set_value("LMS Course", course, "published", 1)
 		lessons = {row["kind"]: row["name"] for row in plan_lessons(course)}
 		quiz = learner.ai_block(lessons["quiz"], "quiz")["quiz"]
@@ -203,14 +203,14 @@ class TestAICourseAccess(BaseTestUtils):
 		with self.assertRaises(frappe.ValidationError):
 			api.draft_plan(written)
 		with self.assertRaises(frappe.ValidationError):
-			course_plan.apply_plan(written, _plan())
+			written = course_plan.apply_plan(written, _plan())
 
 	def test_a_learner_never_receives_the_answers_in_the_lesson(self):
 		from lms.lms.test_course_learning import _plan_with_scenario
 		from lms.lms.utils import get_lesson
 
 		course = self._course()
-		course_plan.apply_plan(course, _plan_with_scenario())
+		course = course_plan.apply_plan(course, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", course, "published", 1)
 		self._create_enrollment(self.learner.name, course)
 		frappe.set_user(self.learner.name)

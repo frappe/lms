@@ -191,7 +191,7 @@ test.describe("Batch Creation", () => {
 		await timezone.fill("Asia/Kol");
 		await page.getByRole("option", { name: "Asia/Kolkata" }).click();
 
-		await main.getByRole("spinbutton", { name: "Seat count" }).fill("10");
+		await main.getByRole("spinbutton", { name: "Seat count" }).fill("5");
 
 		// Last: the details editor's toolbar hides on blur, which can move the
 		// enrol card under a click aimed at it.
@@ -244,7 +244,7 @@ test.describe("Batch Creation", () => {
 		await expect(
 			batchCard.getByRole("img", { name: "By Evaluator" })
 		).toBeVisible();
-		await expect(batchCard.getByText("10 Seats Left")).toBeVisible();
+		await expect(batchCard.getByText("5 Seats Left")).toBeVisible();
 		await batchLink.click();
 
 		// Batch detail page. Its overview is the edit form for the batch's
@@ -308,7 +308,7 @@ test.describe("Batch Creation", () => {
 			.getByRole("link", { name: "Batches", exact: true })
 			.click();
 		await page.getByRole("radio", { name: "Upcoming" }).click();
-		await expect(batchCard.getByText("9 Seats Left")).toBeVisible({
+		await expect(batchCard.getByText("4 Seats Left")).toBeVisible({
 			timeout: 10000,
 		});
 	});

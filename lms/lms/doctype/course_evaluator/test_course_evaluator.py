@@ -9,6 +9,7 @@ from frappe.utils import add_days, format_time, getdate, to_timedelta
 
 from lms.lms.api import save_role
 from lms.lms.doctype.course_evaluator.course_evaluator import (
+	get_next_in_turn,
 	get_schedule,
 	get_schedule_range_end_date,
 	group_slots_by_display_date,
@@ -45,12 +46,38 @@ class TestCourseEvaluator(BaseTestUtils):
 		cls.course = cls._create_course()
 		cls.evaluator = cls._create_evaluator()
 		cls.batch = cls._create_batch(cls.course.name)
+		cls.other_grader = cls._create_user(
+			"turn-grader@example.com", "Turn", "Grader", ["Batch Evaluator"]
+		).name
+		cls._create_evaluator(cls.other_grader)
 
 	def _slots(self, schedule):
 		"""Every slot, flattened. Groups are keyed by *display* date, so nothing
 		timezone-independent can be asserted about them; the system values each
 		slot carries are what the booking is made of."""
 		return [slot for row in schedule for slot in row.get("slots")]
+
+	def test_a_batchs_graders_take_turns(self):
+		graders = [self.evaluator.name, self.other_grader]
+		turns = []
+		for hour in (10, 11, 12):
+			turns.append(get_next_in_turn(graders, self.batch.name))
+			request = frappe.new_doc("LMS Certificate Request")
+			request.update(
+				{
+					"course": self.course.name,
+					"batch_name": self.batch.name,
+					"member": self.admin.name,
+					"evaluator": turns[-1],
+					"date": add_days(getdate(), 1),
+					"start_time": f"{hour}:00:00",
+					"end_time": f"{hour}:30:00",
+				}
+			)
+			# Whose turn it is, not whether the slot is open, is what is measured.
+			request.flags.ignore_validate = True
+			request.insert()
+		self.assertEqual(turns, [graders[0], graders[1], graders[0]])
 
 	@patch(EVALUATOR_NOWTIME, return_value="00:00:00")
 	def test_schedule_day_and_time(self, _evaluator_nowtime):

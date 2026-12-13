@@ -58,6 +58,9 @@ def _plan(title: str = "Fire exits") -> dict:
 	}
 
 
+real_exists = frappe.db.exists
+
+
 class TestCoursePlan(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
@@ -103,7 +106,7 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(made, [f"Course {self.course}", first])
 
 	def test_the_plan_becomes_lessons_and_a_quiz(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 
 		course = frappe.get_doc("LMS Course", self.course)
 		self.assertEqual(course.title, "Fire exits")
@@ -130,26 +133,26 @@ class TestCoursePlan(BaseTestUtils):
 
 	def test_the_about_text_says_more_than_the_outcome(self):
 		about = "Fire alarms go off when you least expect them. This course walks you through it."
-		course_plan.apply_plan(self.course, {**_plan(), "about": about})
+		self.course = course_plan.apply_plan(self.course, {**_plan(), "about": about})
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "description"), f"<p>{about}</p>")
 
 	def test_a_plan_without_about_text_shows_its_outcome(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		self.assertEqual(
 			frappe.db.get_value("LMS Course", self.course, "description"),
 			"<p>Leave the building safely when the alarm sounds.</p>",
 		)
 
 	def test_rebuilding_replaces_the_draft(self):
-		course_plan.apply_plan(self.course, _plan())
-		course_plan.apply_plan(self.course, _plan("Fire exits again"))
+		self.course = course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan("Fire exits again"))
 
 		self.assertEqual(len(self._lessons()), 3)
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
 
 	def test_a_started_course_is_not_rebuilt(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner@example.com", "Plan", "Learner", roles=["LMS Student"])
 		frappe.get_doc(
@@ -167,7 +170,7 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(len(self._lessons()), 3)
 
 	def test_a_started_course_refuses_a_rebuild_before_the_drafter_works(self):
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner2@example.com", "Plan", "Learner", roles=["LMS Student"])
 		frappe.get_doc(
@@ -200,7 +203,7 @@ class TestCoursePlan(BaseTestUtils):
 	def test_a_rebuild_that_fails_leaves_the_earlier_plan_ready(self):
 		from unittest.mock import patch
 
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		frappe.db.set_value("LMS Course", self.course, {"ai_status": "Drafting", "drafting_session": "s1"})
 		real = frappe.db.get_value
 
@@ -218,6 +221,90 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(state.status, "Ready")
 		self.assertTrue(state.draft_error)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
+
+	# Guards deleting a course AI built: its drafted check linked back to it, and the delete was refused.
+	def test_deleting_the_course_takes_its_drafted_check(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		self.assertTrue(quiz)
+		frappe.delete_doc("LMS Course", self.course)
+		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
+
+	def test_a_drafted_check_a_batch_uses_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(
+			frappe.db,
+			"exists",
+			side_effect=lambda doctype, *a, **k: doctype == "LMS Assessment"
+			or (doctype not in ("LMS Quiz Submission",) and real_exists(doctype, *a, **k)),
+		):
+			self.assertEqual(course_plan.drafted_quizzes(self.course), [])
+		self.assertTrue(quiz)
+
+	def test_a_started_course_refuses_material_changes(self):
+		from lms.lms.ai import api
+
+		with patch.object(course_plan, "has_started", return_value=True):
+			for call in (
+				lambda: api.add_url(self.course, "https://example.com/policy"),
+				lambda: api.remove_source(self.course, "Policy"),
+			):
+				with self.assertRaises(frappe.ValidationError):
+					call()
+
+	def test_a_drafted_check_in_another_lesson_or_a_timetable_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		for used in ("LMS Batch Timetable", "Course Lesson"):
+			with patch.object(
+				frappe.db,
+				"exists",
+				side_effect=lambda doctype, *a, used=used, **k: doctype == used
+				or (
+					doctype != "LMS Quiz Submission"
+					and doctype not in ("LMS Assessment", "LMS Batch Timetable", "Course Lesson")
+					and real_exists(doctype, *a, **k)
+				),
+			):
+				self.assertEqual(course_plan.drafted_quizzes(self.course), [], used)
+		self.assertTrue(quiz)
+
+	def test_a_drafted_check_somebody_took_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(course_plan, "drafted_quizzes", return_value=[]):
+			frappe.delete_doc("LMS Course", self.course)
+		self.assertTrue(frappe.db.exists("LMS Quiz", quiz))
+		self.assertFalse(frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course"))
+
+	# Guards goals drawn from the first file alone when the author added two.
+	def test_the_goal_writer_hears_of_every_document(self):
+		from lms.lms.ai import outcome, prompts
+
+		frappe.db.set_value(
+			"LMS Course",
+			self.course,
+			"source_files",
+			json.dumps(
+				{
+					"Data Breach Procedure": "/private/files/a.pdf",
+					"Data Protection Policy": "/private/files/b.pdf",
+				}
+			),
+		)
+		said = []
+		session = frappe._dict(name="S1", chat=said.append)
+		with (
+			patch("frappe.flow.lib.session.new_session", return_value=session),
+			patch("lms.lms.ai.setup.ensure_agents"),
+			patch("lms.lms.ai.material.course_sources", return_value=[{"title": "x"}]),
+			patch("lms.lms.ai.material.is_reading", return_value=False),
+			patch.object(course_plan, "material_for", return_value=""),
+		):
+			outcome.suggest(self.course)
+		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
+		self.assertIn("every option draws on\nall of them", prompts.OUTCOME_WRITER)
 
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")

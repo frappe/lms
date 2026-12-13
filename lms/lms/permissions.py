@@ -1359,8 +1359,8 @@ def _evaluated_batch_course_submissions(doctype: str, user: str):
 
 
 def _evaluated_course_submissions(doctype: str, user: str):
-	"""The submissions whose member is enrolled in a course `user` is a Grader of,
-	with the enrolment's course for the placement joins."""
+	"""The submissions whose member is enrolled in a course `user` is a Grader of, and not
+	through a batch, with the enrolment's course for the placement joins."""
 	reviewed = frappe.qb.DocType(doctype).as_("reviewed")
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	course = frappe.qb.DocType("LMS Course")
@@ -1371,8 +1371,22 @@ def _evaluated_course_submissions(doctype: str, user: str):
 		.join(course)
 		.on((course.name == enrollment.course) & course.name.isin(_role_parents("LMS Course", GRADER, user)))
 		.select(reviewed.name)
+		.where(enrollment.course.notin(_batch_courses(reviewed.member)))
 	)
 	return query, reviewed, enrollment.course
+
+
+def _batch_courses(member):
+	"""The courses `member` takes in a batch, as a subquery: that batch's Graders grade them."""
+	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
+	batch_course = frappe.qb.DocType("Batch Course")
+	return (
+		frappe.qb.from_(enrollment)
+		.join(batch_course)
+		.on((batch_course.parent == enrollment.batch) & (batch_course.parenttype == "LMS Batch"))
+		.select(batch_course.course)
+		.where(enrollment.member == member)
+	)
 
 
 def _through_a_lesson_placement(
@@ -1592,12 +1606,14 @@ def _batch_course_evaluator_reach(doctype: str, name: str, member: str, user: st
 
 
 def _course_evaluator_reach(doctype: str, name: str, member: str, user: str) -> bool:
-	"""`user` grades a course `member` is enrolled in whose student-visible lesson
-	places this assessment."""
+	"""`user` grades a course `member` is enrolled in, and not through a batch, whose
+	student-visible lesson places this assessment."""
 	courses = set(_course_placements(doctype, name))
 	if not courses:
 		return False
-	return bool(_enrolled_in(_graded_courses(user, courses), member))
+	enrolled = _enrolled_in(_graded_courses(user, courses), member)
+	in_a_batch = _batch_courses(LiteralValue(frappe.db.escape(member))).run(pluck=True)
+	return bool(enrolled - set(in_a_batch))
 
 
 def _graded_courses(user: str, courses: set) -> set:
