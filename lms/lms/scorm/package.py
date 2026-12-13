@@ -35,9 +35,11 @@ def attach(course: str, file_name: str | None, current: str | None = None) -> st
 	# The central directory is checked now, so a hostile archive is refused in this request.
 	with storage.local_copy(file_name) as path, storage.open_archive(path) as archive:
 		storage.check_archive(archive)
+	# Only this creates packages, so no client sets a file, status or launch path of its own.
+	# nosemgrep: lms-unjustified-ignore-permissions - upsert_chapter checks the course's authors; the file is checked above
 	package = frappe.get_doc(
 		{"doctype": DOCTYPE, "course": course, "package_file": file_name, "status": "Processing"}
-	).insert()
+	).insert(ignore_permissions=True)
 	enqueue_processing(package.name, after_commit=True)
 	return package.name
 

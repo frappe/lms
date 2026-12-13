@@ -150,7 +150,7 @@
    "link_fieldname": "scorm"
   }
  ],
- "modified": "2026-12-11 18:00:00.000000",
+ "modified": "2026-12-13 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS SCORM Package",
@@ -169,7 +169,6 @@
    "write": 1
   },
   {
-   "create": 1,
    "delete": 1,
    "read": 1,
    "report": 1,
@@ -177,7 +176,6 @@
    "write": 1
   },
   {
-   "create": 1,
    "read": 1,
    "role": "LMS Instructor"
   }

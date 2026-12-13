@@ -457,6 +457,22 @@ class TestScormUploads(ScormChapterTestBase):
 		frappe.set_user("Administrator")
 		return file
 
+	def test_an_author_cannot_insert_a_package_directly(self):
+		frappe.set_user(self.creator.name)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				frappe.client.insert(
+					{
+						"doctype": "LMS SCORM Package",
+						"course": self.course.name,
+						"package_file": self.file.name,
+						"status": "Ready",
+						"launch_path": "index.html",
+					}
+				)
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_another_users_public_zip_is_refused(self):
 		with self.assertRaises(frappe.PermissionError):
 			self._upsert("Borrowed", self._public_zip_of_another_user())
