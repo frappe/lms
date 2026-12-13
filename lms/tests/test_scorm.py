@@ -519,6 +519,7 @@ class TestScormTime(BaseTestUtils):
 			("P", None),
 			("1h", None),
 			("", None),
+			("P" + "9" * 400 + "Y", None),
 		]
 		for value, seconds in cases:
 			with self.subTest(value=value):
@@ -617,6 +618,17 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 		self.assertEqual(values["cmi.total_time"], "PT720.0S")
 		self.assertNotIn("cmi.session_time", values)
 		self.assertNotIn("lms.session", values)
+
+	def test_two_open_tabs_count_their_time_once_and_a_visit_counts_a_day_at_most(self):
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:10:00"}, session="a")
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:01:00"}, session="b")
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:11:00"}, session="a")
+		spent = lambda: frappe.db.get_value(  # noqa: E731
+			"LMS Course Progress", {"member": self.learner, "lesson": self.lesson}, "time_spent"
+		)
+		self.assertEqual(spent(), 12 * 60)
+		save_scorm_progress(self.lesson, values={"cmi.session_time": "P99999999Y"}, session="c")
+		self.assertEqual(spent(), 12 * 60 + 86400)
 
 	def test_time_spent_reviewing_a_completed_lesson_still_counts(self):
 		save_scorm_progress(

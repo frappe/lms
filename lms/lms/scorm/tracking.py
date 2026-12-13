@@ -35,7 +35,12 @@ SESSION_TIMES = {"cmi.core.session_time": "cmi.core.total_time", "cmi.session_ti
 SESSION = "lms.session"
 SESSION_SECONDS = "lms.session_seconds"
 PAST_SECONDS = "lms.past_seconds"
-TIME_STATE = (SESSION, SESSION_SECONDS, PAST_SECONDS)
+SESSIONS = "lms.sessions"
+TIME_STATE = (SESSION, SESSION_SECONDS, PAST_SECONDS, SESSIONS)
+# One player visit counts for at most a day, and only the latest visits are kept apart.
+MAX_SESSION_SECONDS = 86400
+MAX_SESSIONS = 20
+MAX_DURATION_LENGTH = 40
 SCORM_12_TIME = re.compile(r"(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)")
 ISO_DURATION = re.compile(r"P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(\d+(?:\.\d+)?S)?)?")
 
@@ -101,24 +106,41 @@ def get_row(member: str, lesson: str, recorded: bool) -> frappe._dict | None:
 
 
 def track_time(state: dict[str, Any], reported: dict[str, str], session: str | None) -> float:
-	"""Count the session time the package `reported` into `state` and return the seconds
-	spent in all sessions. A new `session` closes the last one, whose time joins the past."""
-	past, current = flt(state.get(PAST_SECONDS)), flt(state.get(SESSION_SECONDS))
-	if session and session != state.get(SESSION):
-		past, current = past + current, 0.0
-		state[SESSION] = str(session)[:MAX_VALUE]
+	"""Count the session time the package `reported` into `state` and return the seconds spent
+	in all sessions. Each session keeps its own time, so two open tabs don't count twice."""
+	sessions = get_sessions(state)
+	if SESSION in state:  # rows saved before sessions were kept apart hold one open session
+		sessions.setdefault(str(state.pop(SESSION)), flt(state.get(SESSION_SECONDS)))
+	state.pop(SESSION_SECONDS, None)
 	for key in SESSION_TIMES:
 		seconds = parse_duration(reported.pop(key, None))
 		state.pop(key, None)
 		if seconds is not None:
-			current = seconds
-	state[PAST_SECONDS], state[SESSION_SECONDS] = past, current
-	return past + current
+			sessions[str(session or "")[:MAX_VALUE]] = min(seconds, MAX_SESSION_SECONDS)
+	past = flt(state.get(PAST_SECONDS))
+	while len(sessions) > MAX_SESSIONS:
+		past += flt(sessions.pop(next(iter(sessions))))
+	state[PAST_SECONDS], state[SESSIONS] = past, sessions
+	return get_time_spent(state)
+
+
+def get_sessions(state: dict[str, Any]) -> dict[str, float]:
+	sessions = state.get(SESSIONS)
+	return sessions if isinstance(sessions, dict) else {}
+
+
+def get_time_spent(state: dict[str, Any]) -> float:
+	open_seconds = flt(state.get(SESSION_SECONDS))
+	return (
+		flt(state.get(PAST_SECONDS))
+		+ open_seconds
+		+ sum(flt(value) for value in get_sessions(state).values())
+	)
 
 
 def parse_duration(value: str | None) -> float | None:
 	"""Seconds in a SCORM 1.2 time (HHHH:MM:SS.SS) or a SCORM 2004 ISO 8601 duration."""
-	if not value:
+	if not value or len(value) > MAX_DURATION_LENGTH:
 		return None
 	if match := SCORM_12_TIME.fullmatch(value):
 		hours, minutes, seconds = match.groups()
@@ -202,7 +224,7 @@ def get_initial_values(user: str, lesson: str | None, data_from_lms: str | None 
 			as_dict=True,
 		)
 	state = load_state(progress and progress.scorm_state)
-	spent = flt(state.get(PAST_SECONDS)) + flt(state.get(SESSION_SECONDS))
+	spent = get_time_spent(state)
 	state = {key: value for key, value in state.items() if key not in TIME_STATE}
 	saved = (progress and progress.scorm_content) or ""
 	complete = bool(progress and progress.status == "Complete")
