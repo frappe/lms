@@ -171,13 +171,10 @@ export class Markdown {
 			event.stopImmediatePropagation()
 
 			this._insertMarkdownAsBlocks(pastedText)
-		} else if (
-			pastedText &&
-			!pastedHTML &&
-			!/\r?\n/.test(pastedText.trim())
-		) {
+		} else if (pastedText && !pastedHTML) {
 			// EditorJS makes a block per line and keeps a rich paste's formatting, so only take over one plain line.
-			this._pasteInlineMarkdown(event, pastedText)
+			const line = pastedText.replace(/(\r?\n)+$/, '')
+			if (!/\r?\n/.test(line)) this._pasteInlineMarkdown(event, line)
 		}
 	}
 

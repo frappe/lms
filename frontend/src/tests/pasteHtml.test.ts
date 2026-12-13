@@ -364,6 +364,7 @@ describe('_onNativePaste: routing', () => {
 		block = newBlock()
 		block._insertBlocks = vi.fn()
 		block._insertMarkdownAsBlocks = vi.fn()
+		block._pasteInlineMarkdown = vi.fn()
 	})
 
 	it.each([
@@ -372,8 +373,14 @@ describe('_onNativePaste: routing', () => {
 	])('leaves multi-line or rich inline pastes to EditorJS', (data) => {
 		const e = fakeEvent(data)
 		block._onNativePaste(e)
+		expect(block._pasteInlineMarkdown).not.toHaveBeenCalled()
 		expect(e.preventDefault).not.toHaveBeenCalled()
-		expect(e.stopImmediatePropagation).not.toHaveBeenCalled()
+	})
+
+	it('formats one plain line, without its trailing newline', () => {
+		const e = fakeEvent({ 'text/plain': 'CO~2~\n' })
+		block._onNativePaste(e)
+		expect(block._pasteInlineMarkdown).toHaveBeenCalledWith(e, 'CO~2~')
 	})
 
 	it('takes over rich HTML pastes and inserts parsed blocks', () => {
