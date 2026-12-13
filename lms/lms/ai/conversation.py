@@ -125,14 +125,14 @@ def _passages_key(course: str, key_ideas: list[dict]) -> str:
 
 
 def practice_tests(roleplays: list[dict], questions: list[dict]) -> dict:
-	"""The role-plays' tasks and rubrics, and the check's questions without their answers: the brief
-	is a message in the learner's own session, which they can read before they take the check."""
+	"""The role-plays' tasks and criteria, and the check's questions, without any model answer: the
+	brief is a message in the learner's own session, which they can read before they take the check."""
 	tests: dict = {}
 	if roleplays:
 		tests["role_plays"] = [
 			{
 				"task": content.get("learner_task"),
-				"graded_on": [f"{c.get('criterion')}: {c.get('good')}" for c in content.get("rubric") or []],
+				"graded_on": [c.get("criterion") for c in content.get("rubric") or []],
 			}
 			for content in roleplays
 		]
@@ -378,7 +378,8 @@ def roleplay_reply_cap(content: dict) -> int:
 
 
 def roleplay_brief(content: dict, learner_situations: list[str] | None = None) -> str:
-	# Setting and task are written to the learner ("you are the member of staff"), so they go
+	# The learner's session stores this message, so it names each point's criterion, never its
+	# model answer. Setting and task are written to the learner ("you are the member of staff"), so they go
 	# under the learner's name: a character handed them as its own plays the learner instead.
 	return "BRIEF\n" + json.dumps(
 		{
@@ -399,7 +400,7 @@ def roleplay_brief(content: dict, learner_situations: list[str] | None = None) -
 			"learner_replies": roleplay_exchanges(content),
 			"most_replies": roleplay_reply_cap(content),
 			"what_counts": [
-				{"point": i, "criterion": row.get("criterion"), "good": row.get("good")}
+				{"point": i, "criterion": row.get("criterion")}
 				for i, row in enumerate(content.get("rubric") or [])
 			],
 		}
