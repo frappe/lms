@@ -709,7 +709,7 @@
  "types:lms/lms/scorm/serve.py:reportUnknownParameterType": 4,
  "types:lms/lms/scorm/storage.py:reportAttributeAccessIssue": 5,
  "types:lms/lms/scorm/tracking.py:reportArgumentType": 7,
- "types:lms/lms/scorm/tracking.py:reportAttributeAccessIssue": 36,
+ "types:lms/lms/scorm/tracking.py:reportAttributeAccessIssue": 35,
  "types:lms/lms/scorm/tracking.py:reportReturnType": 2,
  "types:lms/lms/scorm/tracking.py:reportUnknownParameterType": 9,
  "types:lms/lms/services/conferencing.py:reportArgumentType": 6,

@@ -3,6 +3,7 @@ them, and the manifest's mastery score, whether the lesson is complete."""
 
 import json
 import re
+from typing import Any
 
 import frappe
 from frappe import _
@@ -54,20 +55,19 @@ def save_progress(
 	reported = clean_values(values)
 	state = {**load_state(row and row.scorm_state), **reported}
 	time_spent = track_time(state, reported, session)
-	if row and row.status == "Complete":
+	was_complete = bool(row and row.status == "Complete")
+	if row and was_complete:
 		# A completed lesson keeps its state; only the time spent reviewing it still counts.
-		kept = {**load_state(row.scorm_state), **{key: state[key] for key in TIME_STATE if key in state}}
-		frappe.db.set_value(
-			"LMS Course Progress", row.name, {"scorm_state": json.dumps(kept), "time_spent": time_spent}
-		)
-		return enrollment.update_progress(lesson, completed=False)
+		state = {**load_state(row.scorm_state), **{key: state[key] for key in TIME_STATE if key in state}}
 
 	suspend_data = state.pop(SUSPEND_DATA, None)
-	completed = is_complete(state, get_mastery_score(lesson)) and can_complete_lesson(
-		lesson, enrollment.member
+	completed = (
+		not was_complete
+		and is_complete(state, get_mastery_score(lesson))
+		and can_complete_lesson(lesson, enrollment.member)
 	)
 	fields = {
-		"status": "Complete" if completed else "Partially Complete",
+		"status": "Complete" if completed or was_complete else "Partially Complete",
 		"scorm_state": json.dumps(state),
 		"time_spent": time_spent,
 	}
@@ -100,7 +100,7 @@ def get_row(member: str, lesson: str, recorded: bool) -> frappe._dict | None:
 	)
 
 
-def track_time(state: dict, reported: dict, session: str | None) -> float:
+def track_time(state: dict[str, Any], reported: dict[str, str], session: str | None) -> float:
 	"""Count the session time the package `reported` into `state` and return the seconds
 	spent in all sessions. A new `session` closes the last one, whose time joins the past."""
 	past, current = flt(state.get(PAST_SECONDS)), flt(state.get(SESSION_SECONDS))

@@ -271,10 +271,10 @@ class Checkout:
 		}
 		# A retry at the same price reuses the unpaid row: an order the gateway already made for
 		# it still names it as receipt and charges its amount, so a late payment is still credited.
-		unpaid = frappe.db.get_value(
-			"LMS Payment", {**order, "payment_received": 0}, "name", order_by="creation desc"
+		unpaid = frappe.get_all(
+			"LMS Payment", {**order, "payment_received": 0}, pluck="name", order_by="creation desc", limit=1
 		)
-		payment = frappe.get_doc("LMS Payment", unpaid) if unpaid else frappe.new_doc("LMS Payment")
+		payment = frappe.get_doc("LMS Payment", unpaid[0]) if unpaid else frappe.new_doc("LMS Payment")
 		payment.update(
 			{
 				**order,
