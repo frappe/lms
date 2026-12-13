@@ -118,6 +118,82 @@ describe('pasted HTML', () => {
 	})
 })
 
+// #1253: inline Markdown pasted as raw asterisks, and a paste wiped the text
+// of the block it went into.
+describe('pasted Markdown', () => {
+	const block = (isEmpty = true) =>
+		new Markdown({
+			data: {},
+			api: {
+				blocks: {
+					getCurrentBlockIndex: () => 0,
+					getBlockByIndex: () => ({ isEmpty }),
+					insert: vi.fn(),
+					delete: vi.fn(),
+				},
+				caret: { setToBlock: vi.fn() },
+			},
+			readOnly: false,
+			config: {},
+		}) as any
+	const paste = (markdown: any, text: string) =>
+		markdown._onNativePaste({
+			clipboardData: {
+				getData: (type: string) => (type === 'text/plain' ? text : ''),
+			},
+			preventDefault: vi.fn(),
+			stopPropagation: vi.fn(),
+			stopImmediatePropagation: vi.fn(),
+		})
+
+	it('formats one line in place, inside the sentence', () => {
+		const markdown = block()
+		markdown._insertBlocks = vi.fn()
+		document.execCommand = vi.fn()
+		paste(markdown, 'i am *formatted* with **markdown** and `code`')
+		expect(document.execCommand).toHaveBeenCalledWith(
+			'insertHTML',
+			false,
+			'i am <i>formatted</i> with <b>markdown</b> and <code class="inline-code">code</code>'
+		)
+		expect(markdown._insertBlocks).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		['Read this\n[the guide](https://x.io/guide)', true],
+		['call get_user_name with 2 * 3', false],
+	])('takes over the paste %j: %s', (text, takesOver) => {
+		const markdown = block()
+		markdown._insertMarkdownAsBlocks = vi.fn()
+		document.execCommand = vi.fn()
+		paste(markdown, text)
+		expect(markdown._insertMarkdownAsBlocks).toHaveBeenCalledTimes(
+			takesOver ? 1 : 0
+		)
+		expect(document.execCommand).not.toHaveBeenCalled()
+	})
+
+	it('adds blocks after a block with text instead of replacing it', async () => {
+		const markdown = block(false)
+		await markdown._insertBlocks([{ type: 'paragraph', data: { text: 'a' } }])
+		expect(markdown.api.blocks.insert).toHaveBeenCalledWith(
+			'paragraph',
+			{ text: 'a' },
+			{},
+			1,
+			false
+		)
+		expect(markdown.api.blocks.delete).not.toHaveBeenCalled()
+	})
+
+	it('replaces an empty block', async () => {
+		const markdown = block(true)
+		await markdown._insertBlocks([{ type: 'paragraph', data: { text: 'a' } }])
+		expect(markdown.api.blocks.insert.mock.calls[0][3]).toBe(0)
+		expect(markdown.api.blocks.delete).toHaveBeenCalledWith(1)
+	})
+})
+
 describe('a code block', () => {
 	const box = (data: Record<string, unknown>, readOnly = true) =>
 		new CodeBox({
