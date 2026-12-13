@@ -238,6 +238,10 @@ class TestDiscussionParticipants(BaseTestUtils):
 		self.assertEqual(people, {})
 		people = self.as_user(self.teacher, discussion.get_mentionable_people, "Course Lesson", self.lesson)
 		self.assertIn("Dp Learn", [person.full_name for person in people.values()])
+		people = self.as_user(
+			self.teacher, discussion.get_mentionable_people, "Course Lesson", self.lesson, "no-such-name"
+		)
+		self.assertEqual(people, {})
 
 	def test_a_learner_reads_notifications_only_through_lms(self):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test

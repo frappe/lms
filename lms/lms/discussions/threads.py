@@ -245,30 +245,49 @@ def get_authors(users: set[str]) -> dict[str, Author]:
 	return {row.pop("name"): row for row in rows}
 
 
+MAX_MENTIONABLE = 500
+MENTION_FIELDS = ["username", "full_name", "user_image"]
+
+
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_mentionable_people(doctype: str, docname: str) -> dict[str, Author]:
-	"""Who a reply under the lesson or batch may mention, keyed by username. For those who run
-	it; other staff, who may only be enrolled, get nobody."""
+def get_mentionable_people(doctype: str, docname: str, txt: str = "") -> dict[str, Author]:
+	"""Who a reply under the lesson or batch may mention, keyed by username, matching `txt` and
+	at most MAX_MENTIONABLE learners. For those who run it; other staff, who may only be
+	enrolled, get nobody."""
 	frappe.only_for(STAFF_ROLES)
 	check_can_participate(doctype, docname)
 	if doctype == "Course Lesson":
 		course = frappe.db.get_value("Course Lesson", docname, "course")
 		if not can_author_course(course):
 			return {}
-		members = frappe.get_all("LMS Enrollment", {"course": course}, pluck="member")
-		staff = get_people("LMS Course", course)
+		enrollments, enrolled, staff = "LMS Enrollment", {"course": course}, get_people("LMS Course", course)
 	else:
 		if not can_author_batch(docname):
 			return {}
-		members = frappe.get_all("LMS Batch Enrollment", {"batch": docname}, pluck="member")
-		staff = get_people("LMS Batch", docname)
-	people = set(members) | {user for user in staff if can_participate(doctype, docname, user)}
-	people -= set(frappe.STANDARD_USERS)
-	users = frappe.get_all(
-		"User", {"name": ("in", list(people)), "enabled": 1}, ["username", "full_name", "user_image"]
-	)
-	return {user.username: user for user in users if user.username}
+		enrollments, enrolled, staff = (
+			"LMS Batch Enrollment",
+			{"batch": docname},
+			get_people("LMS Batch", docname),
+		)
+	staff = {user for user in staff if user and can_participate(doctype, docname, user)}
+	match = {"full_name": ["like", f"%{txt}%"], "username": ["like", f"%{txt}%"]} if txt else None
+	usable = {"enabled": 1, "username": ["is", "set"], "name": ["not in", frappe.STANDARD_USERS]}
+	users = [
+		*frappe.get_all(
+			"User", {**usable, "name": ["in", list(staff) or [""]]}, MENTION_FIELDS, or_filters=match
+		),
+		*frappe.get_all(
+			enrollments,
+			{**enrolled, **{f"member.{key}": value for key, value in usable.items()}},
+			[f"member.{field} as {field}" for field in MENTION_FIELDS],
+			or_filters={f"member.{key}": value for key, value in match.items()} if match else None,
+			order_by="member.full_name asc",
+			distinct=True,
+			limit=MAX_MENTIONABLE,
+		),
+	]
+	return {user.username: user for user in users}
 
 
 def get_people(doctype: str, name: str) -> set[str]:
