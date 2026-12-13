@@ -28,7 +28,7 @@ QUERY_LIMITS = {
 	"get_reviews": 5,
 	"get_lesson": 20,
 	"get_quiz_with_questions": 28,
-	"start_and_submit_quiz": 110,
+	"start_and_submit_quiz": 89,
 	"admin_home": 50,
 	"get_certified_participants": 1,
 	"get_order_summary": 5,

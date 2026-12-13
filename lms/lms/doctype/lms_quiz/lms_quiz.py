@@ -270,8 +270,8 @@ def record_attempt(
 		violation_count=proctoring["violation_count"],
 		submission_reason=proctoring["submission_reason"],
 	)
-	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own attempt, now scored; learners hold no DocPerm
-	attempt.delete(ignore_permissions=True, delete_permanently=True)
+	# Nothing links to an attempt, so delete_doc's link checks and cleanup are skipped.
+	frappe.db.delete("LMS Quiz Attempt", {"name": attempt.name})
 	save_progress_after_quiz(quiz_details)
 	_save_violation_events(submission.name, proctoring["events"])
 	_attach_answer_files(data["answer_files"], submission.name)
