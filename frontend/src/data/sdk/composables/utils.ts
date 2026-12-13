@@ -2,6 +2,16 @@ import { ref, type Ref } from 'vue'
 import type { GetDocListArgs } from 'frappe-js-sdk/lib/db/types'
 import type { FrappeError } from '../types'
 
+/** The user the `user_id` cookie names, or null for a guest. */
+export function readUserCookie(): string | null {
+	if (typeof document === 'undefined') return null
+	const cookie = document.cookie
+		.split(';')
+		.find((c) => c.trim().startsWith('user_id='))
+	const user = cookie ? decodeURIComponent(cookie.split('=')[1] ?? '') : ''
+	return user && user !== 'Guest' ? user : null
+}
+
 export const getRequestURL = (
 	doctype: string,
 	url: string,

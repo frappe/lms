@@ -195,9 +195,7 @@ onMounted(() => {
 
 const repliesCall = useFrappeGetCall(
 	'lms.lms.discussions.threads.get_replies',
-	() => ({ topic: props.topic.name }),
-	undefined,
-	{ persist: true }
+	() => ({ topic: props.topic.name })
 )
 const replies = computed(() => repliesCall.data.value?.message)
 const refreshReplies = () => repliesCall.mutate()

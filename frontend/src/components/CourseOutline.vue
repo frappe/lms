@@ -117,8 +117,7 @@ const outlineCall = useFrappeGetCall<{ message: OutlineChapter[] }>(
 		progress: props.getProgress,
 		...(studentView.value && { student_view: studentView.value }),
 	}),
-	undefined,
-	{ persist: true }
+	undefined
 )
 const outline = reactive({
 	data: computed(() => outlineCall.data.value?.message ?? null),

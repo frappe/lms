@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { getCookieUser } from './user'
 import { forgetContinuePanelClosed } from '@/utils/continuePanel'
 import { computed, reactive, ref } from 'vue'
-import { useFrappe, useFrappeGetCall } from '@/data'
+import { clearPersisted, useFrappe, useFrappeGetCall } from '@/data'
 
 export const sessionStore = defineStore('lms-session', () => {
 	const brand = reactive({})
@@ -14,6 +14,7 @@ export const sessionStore = defineStore('lms-session', () => {
 
 	async function logout() {
 		await call.post('logout')
+		await clearPersisted()
 		user.value = null
 		// A closed continue-your-course panel comes back on the next sign-in.
 		forgetContinuePanelClosed()

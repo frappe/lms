@@ -72,9 +72,7 @@ export function useCourseForm(
 	)
 	const docCall = useFrappeGetDoc<LMSCourse>(
 		'LMS Course',
-		() => (wanted.value ? courseName : null),
-		undefined,
-		{ persist: true }
+		() => (wanted.value ? courseName : null)
 	)
 	const { call: setValue, loading: saving } = useFrappePostCall<{
 		message: FrappeDoc<LMSCourse>

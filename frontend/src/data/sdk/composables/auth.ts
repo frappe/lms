@@ -4,17 +4,11 @@ import type {
 	AuthResponse,
 } from 'frappe-js-sdk/lib/auth/types'
 import { useFrappe } from '../context'
+import { clearPersisted } from '../swr/persist'
 import { useSWR } from '../swr/useSWR'
 import type { SWRConfiguration } from '../types'
+import { readUserCookie } from './utils'
 
-function readUserCookie(): string | null {
-	if (typeof document === 'undefined') return null
-	const cookie = document.cookie
-		.split(';')
-		.find((c) => c.trim().startsWith('user_id='))
-	const user = cookie ? decodeURIComponent(cookie.split('=')[1] ?? '') : ''
-	return user && user !== 'Guest' ? user : null
-}
 
 /**
  * The logged-in user plus login/logout. With token auth the user is always
@@ -61,6 +55,7 @@ export function useFrappeAuth(options?: SWRConfiguration<string | null>) {
 
 	const logout = async () => {
 		await auth.logout()
+		await clearPersisted()
 		await updateCurrentUser(null, { revalidate: false })
 		userID.value = null
 	}

@@ -248,8 +248,7 @@ const outlineCall = useFrappeGetCall(
 		progress: props.withProgress,
 		student_view: studentView.value,
 	}),
-	undefined,
-	{ persist: true }
+	undefined
 )
 const outline = computed(() => outlineCall.data.value?.message)
 const outlineLoading = outlineCall.isValidating

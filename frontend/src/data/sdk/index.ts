@@ -8,6 +8,7 @@ export {
 	useFrappe,
 } from './context'
 export { useSWR } from './swr/useSWR'
+export { clearPersisted } from './swr/persist'
 export { useSWRConfig } from './swr'
 export { getAuthorizationHeader } from './token'
 export { getSocketURL } from './socket'
