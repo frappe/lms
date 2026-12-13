@@ -274,7 +274,12 @@ class Checkout:
 		unpaid = frappe.get_all(
 			"LMS Payment", {**order, "payment_received": 0}, pluck="name", order_by="creation desc", limit=1
 		)
-		payment = frappe.get_doc("LMS Payment", unpaid[0]) if unpaid else frappe.new_doc("LMS Payment")
+		# Locked, so a second tab's checkout waits for this one instead of failing on a stale row.
+		payment = (
+			frappe.get_doc("LMS Payment", unpaid[0], for_update=True)
+			if unpaid
+			else frappe.new_doc("LMS Payment")
+		)
 		payment.update(
 			{
 				**order,

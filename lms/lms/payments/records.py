@@ -32,10 +32,20 @@ def payment_already_recorded(data: dict) -> bool:
 
 	for_update holds the payment row until this transaction ends, so two retries
 	arriving together cannot both read it as unrecorded and both credit it."""
-	if frappe.db.get_value("LMS Payment", data.payment, "payment_received", for_update=True):
-		return True
-
+	recorded = frappe.db.get_value(
+		"LMS Payment", data.payment, ["payment_received", "payment_id"], as_dict=True, for_update=True
+	)
+	recorded = recorded if isinstance(recorded, dict) else {}
 	payment_id = data.get(get_payment_id(data))
+	if recorded.get("payment_received"):
+		if payment_id and payment_id != recorded.get("payment_id"):
+			# A retried checkout reuses its row, so two gateway orders can pay for one row.
+			frappe.log_error(
+				title="A learner may have paid twice",
+				message=f"LMS Payment {data['payment']} was paid as {recorded.get('payment_id')} and again as {payment_id}. Refund one of them.",
+				defer_insert=True,
+			)
+		return True
 
 	if not payment_id:
 		return False

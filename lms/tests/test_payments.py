@@ -193,6 +193,16 @@ class TestCheckout(PaymentTestCase):
 
 
 class TestPaymentCallback(PaymentTestCase):
+	def test_a_second_gateway_payment_for_a_paid_row_is_reported_for_a_refund(self):
+		payment = self.payment()
+		self.razorpay.add_payment("pay_first", receipt=payment.name, amount=PRICE * 100)
+		self.callback(payment, razorpay_payment_id="pay_first")
+		self.razorpay.add_payment("pay_second", receipt=payment.name, amount=PRICE * 100)
+		with patch("lms.lms.payments.records.frappe.log_error") as log_error:
+			self.callback(payment, razorpay_payment_id="pay_second")
+		self.assertEqual(log_error.call_args.kwargs["title"], "A learner may have paid twice")
+		self.assertEqual(frappe.db.get_value("LMS Payment", payment.name, "payment_id"), "pay_first")
+
 	def test_a_matching_gateway_payment_enrolls_the_member_who_paid(self):
 		payment = self.payment()
 		self.razorpay.add_payment("pay_x", receipt=payment.name, amount=PRICE * 100)
