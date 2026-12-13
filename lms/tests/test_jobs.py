@@ -118,6 +118,11 @@ class TestJobVisibility(BaseTestUtils):
 					)
 					self.assertNotIn(self.closed_job.name, {job.name for job in jobs})
 
+	def test_the_count_applies_the_or_filters(self):
+		or_filters = frappe._dict(job_title=f"Open job {self.hash}", location="Nowhere")
+		count = self.as_user(self.moderator.name, get_job_opportunities_count, or_filters=or_filters)
+		self.assertEqual(count, 1)
+
 	def test_a_closed_post_has_no_details_for_guest_or_another_user(self):
 		for user in ("Guest", self.student.name):
 			with self.subTest(user=user):

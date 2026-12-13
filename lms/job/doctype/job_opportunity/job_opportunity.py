@@ -216,7 +216,10 @@ def get_job_opportunities(
 def get_job_opportunities_count(filters: dict | None = None, or_filters: dict | None = None) -> int:
 	"""How many posts get_job_opportunities lists for the same filters."""
 	filters, or_filters = sanitize_job_filters(filters, or_filters)
-	return frappe.db.count("Job Opportunity", filters, or_filters)
+	rows = frappe.get_all(
+		"Job Opportunity", filters=filters, or_filters=or_filters, fields=[{"COUNT": "*", "as": "count"}]
+	)
+	return rows[0].count
 
 
 @frappe.whitelist(methods=["GET"])
