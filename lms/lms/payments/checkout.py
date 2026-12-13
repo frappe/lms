@@ -257,30 +257,38 @@ class Checkout:
 	def record_payment(
 		self, address: frappe._dict, summary: OrderSummary, coupon: str | None = None
 	) -> "LMSPayment":
-		payment = frappe.new_doc("LMS Payment")
+		order = {
+			"member": frappe.session.user,
+			"payment_for_document_type": self.doctype,
+			"payment_for_document": self.name,
+			"payment_for_certificate": int(self.for_certificate),
+			"currency": summary["currency"],
+			"original_amount": summary["original_amount"],
+			"discount_amount": summary["discount_amount"],
+			"amount": summary["amount"],
+			"amount_with_gst": summary["total_amount"] if summary["gst_applied"] else 0,
+			"coupon": summary["coupon"],
+		}
+		# A retry at the same price reuses the unpaid row: an order the gateway already made for
+		# it still names it as receipt and charges its amount, so a late payment is still credited.
+		unpaid = frappe.db.get_value(
+			"LMS Payment", {**order, "payment_received": 0}, "name", order_by="creation desc"
+		)
+		payment = frappe.get_doc("LMS Payment", unpaid) if unpaid else frappe.new_doc("LMS Payment")
 		payment.update(
 			{
-				"member": frappe.session.user,
+				**order,
 				"billing_name": address.billing_name,
 				"address": save_address(address),
-				"currency": summary["currency"],
-				"original_amount": summary["original_amount"],
-				"discount_amount": summary["discount_amount"],
-				"amount": summary["amount"],
-				"amount_with_gst": summary["total_amount"] if summary["gst_applied"] else 0,
-				"coupon": summary["coupon"],
 				"coupon_code": coupon if summary["coupon"] else None,
 				"gstin": address.gstin,
 				"pan": address.pan,
 				"source": address.source,
-				"payment_for_document_type": self.doctype,
-				"payment_for_document": self.name,
-				"payment_for_certificate": int(self.for_certificate),
 				"member_consent": cint(address.member_consent),
 			}
 		)
 		# nosemgrep: lms-unjustified-ignore-permissions - learners hold no DocPerm on LMS Payment; the server priced this row
-		payment.insert(ignore_permissions=True)
+		payment.save(ignore_permissions=True)
 		return payment
 
 

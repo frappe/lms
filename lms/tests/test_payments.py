@@ -114,7 +114,7 @@ class TestCheckout(PaymentTestCase):
 		with patch("lms.lms.payments.coupons.get_country_code", return_value=located_in):
 			checkout("course", self.course, {**BILLING, "country": country})
 		frappe.set_user("Administrator")
-		return frappe.get_last_doc("LMS Payment", filters={"member": self.buyer})
+		return frappe.get_last_doc("LMS Payment", filters={"member": self.buyer}, order_by="modified desc")
 
 	def test_the_gateway_makes_the_order_with_the_payment_as_its_receipt(self):
 		"""The callback accepts a gateway payment only for the order of the LMS Payment credited."""
@@ -124,6 +124,16 @@ class TestCheckout(PaymentTestCase):
 		self.assertEqual(
 			frappe.db.get_value("LMS Payment", payment.name, "payment_for_document"), self.course
 		)
+
+	def test_a_retry_at_the_same_price_reuses_the_unpaid_payment(self):
+		"""#2517: every checkout attempt added another unpaid LMS Payment."""
+		first = self.buy()
+		self.assertEqual(self.buy().name, first.name)
+		self.assertNotEqual(self.buy("Nepal").name, first.name)
+		self.assertEqual(frappe.db.count("LMS Payment", {"member": self.buyer, "payment_received": 0}), 2)
+		frappe.db.set_value("LMS Payment", first.name, "payment_received", 1)
+		frappe.db.delete("LMS Enrollment", {"course": self.course, "member": self.buyer})
+		self.assertNotEqual(self.buy().name, first.name)
 
 	def test_gst_follows_the_billing_country_or_where_the_buyer_is(self):
 		"""D1-6: the price and GST followed a country the learner typed."""
