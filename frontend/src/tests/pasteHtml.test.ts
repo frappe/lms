@@ -121,6 +121,46 @@ describe('inline Markdown formatting', () => {
 	})
 })
 
+describe('IME input after typed formatting', () => {
+	it('keeps the caret node while composing and saves the composed text', () => {
+		const block = newBlock()
+		const wrapper = block.render()
+		document.body.append(wrapper)
+		const selection = window.getSelection()!
+		try {
+			wrapper.append(document.createTextNode(''))
+			selection.collapse(wrapper.firstChild, 0)
+			for (const character of 'H~2~') {
+				const node = selection.anchorNode as Text
+				const offset = selection.anchorOffset
+				node.insertData(offset, character)
+				selection.collapse(node, offset + 1)
+				wrapper.dispatchEvent(
+					new InputEvent('input', { inputType: 'insertText', data: character })
+				)
+			}
+			const caret = selection.anchorNode as Text
+			caret.insertData(selection.anchorOffset, 'あ')
+			wrapper.dispatchEvent(
+				new InputEvent('input', {
+					inputType: 'insertCompositionText',
+					data: 'あ',
+					isComposing: true,
+				})
+			)
+			expect(caret.isConnected).toBe(true)
+			expect(block.save(wrapper).text).toBe('H<sub>2</sub>あ')
+
+			wrapper.dispatchEvent(new CompositionEvent('compositionend', { data: 'あ' }))
+			expect(wrapper.querySelector('[data-markdown-caret]')).toBeNull()
+			expect(block.save(wrapper).text).toBe('H<sub>2</sub>あ')
+		} finally {
+			selection.removeAllRanges()
+			wrapper.remove()
+		}
+	})
+})
+
 describe('_parsePastedHTMLToBlocks: inline formatting', () => {
 	it('preserves bold, italic and inline code inside a paragraph', () => {
 		const blocks = parse(

@@ -124,6 +124,9 @@ export class Markdown {
 			this.wrapper.addEventListener('input', (e) =>
 				this._formatTypedMarkdown(e)
 			)
+			this.wrapper.addEventListener('compositionend', () =>
+				this._clearMarkdownCaret()
+			)
 			this.wrapper.addEventListener(
 				'paste',
 				(e) => this._onNativePaste(e),
@@ -512,9 +515,10 @@ export class Markdown {
 	}
 
 	_formatTypedMarkdown(event) {
+		// The browser composes IME input into the caret node, so leave it until compositionend.
+		if (event.isComposing) return
 		this._clearMarkdownCaret()
 		if (
-			event.isComposing ||
 			event.inputType !== 'insertText' ||
 			!/^[*~^>`]$/.test(event.data)
 		) {
@@ -678,8 +682,8 @@ export class Markdown {
 	save(blockContent) {
 		return {
 			text: blockContent.innerHTML.replace(
-				'<span data-markdown-caret="">\u200B</span>',
-				''
+				/<span data-markdown-caret="">\u200B?([^<]*)<\/span>/g,
+				'$1'
 			),
 		}
 	}
