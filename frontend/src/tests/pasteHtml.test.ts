@@ -366,6 +366,16 @@ describe('_onNativePaste: routing', () => {
 		block._insertMarkdownAsBlocks = vi.fn()
 	})
 
+	it.each([
+		[{ 'text/plain': 'Para **one**\n\nPara two' }],
+		[{ 'text/plain': 'CO~2~', 'text/html': '<span>CO<sub>2</sub></span>' }],
+	])('leaves multi-line or rich inline pastes to EditorJS', (data) => {
+		const e = fakeEvent(data)
+		block._onNativePaste(e)
+		expect(e.preventDefault).not.toHaveBeenCalled()
+		expect(e.stopImmediatePropagation).not.toHaveBeenCalled()
+	})
+
 	it('takes over rich HTML pastes and inserts parsed blocks', () => {
 		const e = fakeEvent({
 			'text/html':

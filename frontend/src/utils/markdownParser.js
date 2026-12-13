@@ -171,7 +171,12 @@ export class Markdown {
 			event.stopImmediatePropagation()
 
 			this._insertMarkdownAsBlocks(pastedText)
-		} else if (pastedText) {
+		} else if (
+			pastedText &&
+			!pastedHTML &&
+			!/\r?\n/.test(pastedText.trim())
+		) {
+			// EditorJS makes a block per line and keeps a rich paste's formatting, so only take over one plain line.
 			this._pasteInlineMarkdown(event, pastedText)
 		}
 	}
@@ -518,10 +523,7 @@ export class Markdown {
 		// The browser composes IME input into the caret node, so leave it until compositionend.
 		if (event.isComposing) return
 		this._clearMarkdownCaret()
-		if (
-			event.inputType !== 'insertText' ||
-			!/^[*~^>`]$/.test(event.data)
-		) {
+		if (event.inputType !== 'insertText' || !/^[*~^>`]$/.test(event.data)) {
 			return
 		}
 
