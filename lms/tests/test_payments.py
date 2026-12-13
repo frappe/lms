@@ -341,3 +341,17 @@ class TestCoupons(PaymentTestCase):
 					)
 		frappe.set_user(self.instructor)
 		self.assertEqual(frappe.client.get("LMS Coupon", coupon.name)["name"], coupon.name)
+
+
+class TestSourceSearch(BaseTestUtils):
+	def test_the_page_length_is_capped_and_zero_lists_no_more_than_one(self):
+		from lms.lms.doctype.lms_source.lms_source import MAX_SEARCH_RESULTS, search_sources
+
+		for i in range(MAX_SEARCH_RESULTS + 1):
+			frappe.get_doc({"doctype": "LMS Source", "source": f"page-src-{i}"}).insert(
+				ignore_if_duplicate=True
+			)
+		self.assertEqual(
+			len(search_sources("LMS Source", "page-src-", "name", 0, 1000, {})), MAX_SEARCH_RESULTS
+		)
+		self.assertEqual(len(search_sources("LMS Source", "page-src-", "name", 0, 0, {})), 1)

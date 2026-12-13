@@ -160,6 +160,12 @@ class TestBulkEnrollment(EnrollmentTestCase):
 				with self.assertRaises(frappe.PermissionError):
 					search_users_to_enroll("LMS Course", course, txt="Student")
 
+	def test_a_name_lookup_takes_at_most_a_bulk_enrollments_worth(self):
+		course = self.course()
+		frappe.set_user(self.instructor)
+		with self.assertRaises(frappe.ValidationError):
+			search_users_to_enroll("LMS Course", course, names=[f"user{i}" for i in range(51)])
+
 	def test_each_student_of_a_paid_course_gets_a_received_payment(self):
 		course = self.course(paid_course=1, course_price=100, currency="INR")
 		frappe.set_user(self.instructor)

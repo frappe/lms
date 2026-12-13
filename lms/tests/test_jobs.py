@@ -266,6 +266,7 @@ class TestJobApplications(BaseTestUtils):
 		frappe.set_user(self.poster)
 		rows = get_applications(self.job)["applications"]
 		self.assertEqual([row["name"] for row in rows], [application])
+		self.assertEqual(len(get_applications(self.job, page_length=0)["applications"]), 1)
 		self.assertFalse({"user", "email"} & set(rows[0]))
 		with patch("frappe.core.doctype.communication.email._make") as make:
 			email_applicant(application, "Hi", "Body")

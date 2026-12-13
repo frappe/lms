@@ -3,6 +3,7 @@
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils import cint
 
 
 class LMSSource(Document):
@@ -20,6 +21,9 @@ class LMSSource(Document):
 	pass
 
 
+MAX_SEARCH_RESULTS = 20
+
+
 # email-ids: learners may search through Frappe's own link query once they hold a DocPerm here.
 @frappe.whitelist(methods=["GET", "POST"])
 def search_sources(
@@ -29,8 +33,9 @@ def search_sources(
 	return frappe.get_all(
 		"LMS Source",
 		filters={"name": ["like", f"%{txt}%"]},
-		start=start,
-		page_length=page_len,
+		start=max(cint(start), 0),
+		# 0 would list every source.
+		page_length=min(max(cint(page_len), 1), MAX_SEARCH_RESULTS),
 		order_by="name",
 		as_list=True,
 	)

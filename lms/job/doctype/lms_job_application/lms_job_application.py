@@ -6,12 +6,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder.functions import Count
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_email_address
+from frappe.utils import cint, get_email_address
 
 from lms.job.doctype.job_opportunity.job_opportunity import posted_job
 from lms.lms.access.course import validate_filed_for_self
 from lms.lms.files import get_attachable_file, read_file_bytes, validate_attachable_file
 from lms.lms.locking import locked_count
+
+MAX_APPLICATIONS_PAGE = 100
 
 
 class LMSJobApplication(Document):
@@ -127,6 +129,7 @@ def get_applications(job: str, search: str | None = None, page_length: int = 24)
 	"""The first `page_length` applications to a job the caller posted, newest first,
 	applicants by name, and the total. `search` matches the applicant's name or username."""
 	check_posted_job(job)
+	page_length = min(max(cint(page_length), 1), MAX_APPLICATIONS_PAGE)
 	application = frappe.qb.DocType("LMS Job Application")
 	user = frappe.qb.DocType("User")
 	query = (

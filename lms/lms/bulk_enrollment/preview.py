@@ -245,5 +245,5 @@ def search_users_to_enroll(
 		txt.strip(),
 		bool(include_enrolled),
 		max(cint(page_length), 1),
-		parse_members(names, limit=None) if names is not None else None,
+		parse_members(names) if names is not None else None,
 	)
