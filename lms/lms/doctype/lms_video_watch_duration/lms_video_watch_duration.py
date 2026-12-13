@@ -2,6 +2,8 @@
 # For license information, please see license.txt
 
 import math
+import re
+from urllib.parse import parse_qs, urlparse
 
 import frappe
 from frappe import _
@@ -37,6 +39,9 @@ class LMSVideoWatchDuration(Document):
 	pass
 
 
+MAX_VIDEOS = 20
+
+
 @frappe.whitelist(methods=["POST"])
 def track_video_watch_duration(lesson: str, videos: list[dict]) -> None:
 	"""Record how far the caller, enrolled in the lesson's course, has watched each video of
@@ -53,8 +58,56 @@ def track_video_watch_duration(lesson: str, videos: list[dict]) -> None:
 	)
 	if not enrollment:
 		return
+	# Each item is a dict: the `list[dict]` annotation refuses anything else.
+	if len(videos) > MAX_VIDEOS:
+		frappe.throw(_("Send at most {0} videos.").format(MAX_VIDEOS))
+	text = get_lesson_text(lesson)
 	for video in videos:
-		record_watch_time(lesson, member, video)
+		if is_in_lesson(video.get("source"), text):
+			record_watch_time(lesson, member, video)
+
+
+def get_lesson_text(lesson: str) -> str:
+	rows = frappe.get_all("Course Lesson", {"name": lesson}, ["content", "body", "youtube"], as_list=True)
+	return " ".join(str(field) for row in rows for field in row if field)
+
+
+YOUTUBE_HOSTS = {
+	"youtube.com",
+	"www.youtube.com",
+	"m.youtube.com",
+	"youtube-nocookie.com",
+	"www.youtube-nocookie.com",
+}
+VIMEO_HOSTS = {"vimeo.com", "player.vimeo.com", "www.vimeo.com"}
+
+
+def is_in_lesson(source: str | None, text: str) -> bool:
+	"""Whether `source`, as a player reports it, is exactly one of the lesson's videos: a YouTube or
+	Vimeo video ID the lesson holds, or a file path the lesson holds, served from this site. Any
+	other host or extra query text is refused, so one video can't be recorded under many sources."""
+	if not isinstance(source, str) or not source:
+		return False
+	parts = urlparse(source)
+	host, path = (parts.hostname or "").lower(), parts.path.rstrip("/")
+	query = parse_qs(parts.query)
+	if host in YOUTUBE_HOSTS or host == "youtu.be":
+		video_id = query.get("v", [""])[0] if path == "/watch" else path.rsplit("/", 1)[-1]
+		return set(query) <= {"v"} and _holds_token(video_id, text)
+	if host in VIMEO_HOSTS:
+		return not parts.query and _holds_token(path.rsplit("/", 1)[-1], text)
+	if parts.query or parts.fragment or (parts.netloc and parts.netloc not in _site_hosts()):
+		return False
+	return len(path) > 1 and re.search(re.escape(path) + r"(?![\w./-])", text) is not None
+
+
+def _holds_token(token: str, text: str) -> bool:
+	return len(token) >= 6 and re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", text) is not None
+
+
+def _site_hosts() -> set[str]:
+	request = getattr(frappe.local, "request", None)
+	return {urlparse(frappe.utils.get_url()).netloc, *([request.host] if request else [])}
 
 
 def record_watch_time(lesson: str, member: str, video: dict) -> None:

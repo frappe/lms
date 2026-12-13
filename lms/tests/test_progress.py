@@ -4,7 +4,10 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms.doctype.lms_lesson_note.lms_lesson_note import delete_note, get_notes, save_note
-from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import track_video_watch_duration
+from lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration import (
+	is_in_lesson,
+	track_video_watch_duration,
+)
 from lms.lms.lessons.completion import save_progress
 from lms.lms.lessons.page import get_lesson
 from lms.lms.lessons.progress import get_course_progress
@@ -200,31 +203,71 @@ class TestCompletionRules(ProgressTestCase):
 
 
 class TestVideoWatch(ProgressTestCase):
+	VIDEO = "/files/intro.mp4"
+
 	def setUp(self):
 		super().setUp()
 		self.settings(track_video_watch_time=1)
+		self.lesson = self.lesson_with(
+			{"type": "upload", "data": {"file_url": self.VIDEO, "file_type": "mp4"}}
+		)
 
-	def watched(self, member):
-		filters = {"lesson": self.course.lesson, "member": member}
+	def watched(self, member, source=VIDEO):
+		filters = {"lesson": self.lesson, "member": member, "source": source}
 		return frappe.db.get_value("LMS Video Watch Duration", filters, "watch_time")
 
 	def test_only_an_enrolled_learner_records_watch_time_and_it_only_grows(self):
 		frappe.set_user(self.outsider)
 		with self.assertRaises(frappe.PermissionError):
-			track_video_watch_duration(self.course.lesson, [{"source": "a", "watch_time": 5}])
+			track_video_watch_duration(self.lesson, [{"source": self.VIDEO, "watch_time": 5}])
 		frappe.set_user(self.student)
 		for seconds in (30, 10):
 			track_video_watch_duration(
-				self.course.lesson, [{"source": "a", "watch_time": seconds, "duration": 60}]
+				self.lesson, [{"source": self.VIDEO, "watch_time": seconds, "duration": 60}]
 			)
 		self.assertEqual(float(self.watched(self.student)), 30)
 		with self.assertRaises(frappe.ValidationError):
-			track_video_watch_duration(self.course.lesson, [{"source": "a", "watch_time": "99999999x"}])
+			track_video_watch_duration(self.lesson, [{"source": self.VIDEO, "watch_time": "99999999x"}])
+
+	def test_only_the_lessons_own_videos_are_recorded(self):
+		frappe.set_user(self.student)
+		absolute = frappe.utils.get_url(self.VIDEO)
+		track_video_watch_duration(
+			self.lesson,
+			[{"source": absolute, "watch_time": 5}, {"source": "/files/other.mp4", "watch_time": 5}],
+		)
+		self.assertEqual(float(self.watched(self.student, absolute)), 5)
+		self.assertIsNone(self.watched(self.student, "/files/other.mp4"))
+		with self.assertRaises(frappe.FrappeTypeError):
+			track_video_watch_duration(self.lesson, ["not a dict"])
+		with self.assertRaises(frappe.ValidationError):
+			track_video_watch_duration(self.lesson, [{"source": self.VIDEO, "watch_time": 1}] * 21)
+
+	def test_a_youtube_player_matches_the_lessons_video_id(self):
+		self.assertTrue(is_in_lesson("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"))
+		self.assertTrue(
+			is_in_lesson("https://www.youtube.com/embed/dQw4w9WgXcQ", '{"youtube": "dQw4w9WgXcQ"}')
+		)
+		self.assertFalse(is_in_lesson("https://www.youtube.com/watch?v=other", "dQw4w9WgXcQ"))
+
+	def test_only_an_exact_source_matches(self):
+		text = '{"youtube": "dQw4w9WgXcQ"} /files/lecture.mp4'
+		for source in (
+			"https://evil.example/watch?v=dQw4w9WgXcQ",
+			"https://www.youtube.com/watch?v=dQw4w9WgXcQ&n=1",
+			"https://evil.example/files/lecture.mp4",
+			frappe.utils.get_url("/files/lecture.mp4?n=1"),
+			frappe.utils.get_url("/files/"),
+			frappe.utils.get_url("/files/lecture.mp"),
+		):
+			self.assertFalse(is_in_lesson(source, text), source)
+		self.assertTrue(is_in_lesson(frappe.utils.get_url("/files/lecture.mp4"), text))
+		self.assertTrue(is_in_lesson("https://youtu.be/dQw4w9WgXcQ", text))
 
 	def test_nothing_is_recorded_while_tracking_is_off(self):
 		self.settings(track_video_watch_time=0)
 		frappe.set_user(self.student)
-		track_video_watch_duration(self.course.lesson, [{"source": "a", "watch_time": 5}])
+		track_video_watch_duration(self.lesson, [{"source": self.VIDEO, "watch_time": 5}])
 		self.assertIsNone(self.watched(self.student))
 
 
