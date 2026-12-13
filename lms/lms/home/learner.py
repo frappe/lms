@@ -46,6 +46,14 @@ def _courses(user: str) -> list[dict]:
 			as_list=True,
 		)
 	)
+	outlines = get_lesson_outlines(names)
+	completed = set(
+		frappe.get_all(
+			"LMS Course Progress",
+			filters={"course": ("in", names), "member": user, "status": "Complete"},
+			pluck="lesson",
+		)
+	)
 	items = []
 	for row in rows:
 		course = courses.get(row.course)
@@ -73,41 +81,47 @@ def _courses(user: str) -> list[dict]:
 				summary=_("{0} of {1} lessons").format(done, lessons),
 				due_date=row.due_date,
 				start_line=_start_line(cint(course.estimated_minutes), lessons, row.due_date),
-				route=_next_lesson_route(row.course, user),
+				route=_next_lesson_route(row.course, outlines.get(row.course, []), completed),
 			)
 		)
 	return items
 
 
-def _next_lesson_route(course: str, user: str) -> dict:
+def get_lesson_outlines(courses: list[str]) -> dict[str, list[dict[str, Any]]]:
+	"""Each course's lessons in course order, as {chapterNumber, lessonNumber, lesson}, in two queries."""
+	chapters = frappe.get_all(
+		"Chapter Reference",
+		filters={"parent": ("in", courses)},
+		fields=["parent", "chapter", "idx"],
+		order_by="idx asc",
+	)
+	lessons: dict[str, list] = {}
+	for row in frappe.get_all(
+		"Lesson Reference",
+		filters={"parent": ("in", [chapter.chapter for chapter in chapters] or [""])},
+		fields=["parent", "lesson", "idx"],
+		order_by="idx asc",
+	):
+		lessons.setdefault(row.parent, []).append(row)
+	outlines: dict[str, list[dict[str, Any]]] = {}
+	for chapter in chapters:
+		outlines.setdefault(chapter.parent, []).extend(
+			{"chapterNumber": chapter.idx, "lessonNumber": lesson.idx, "lesson": lesson.lesson}
+			for lesson in lessons.get(chapter.chapter, [])
+		)
+	return outlines
+
+
+def _next_lesson_route(course: str, outline: list[dict[str, Any]], completed: set[str]) -> dict[str, Any]:
 	"""The first lesson the learner has not finished, in course order, so Continue picks up there.
 	The course page when there is nothing to open."""
-	chapters = frappe.get_all(
-		"Chapter Reference", filters={"parent": course}, fields=["chapter", "idx"], order_by="idx asc"
+	spot = next(
+		(spot for spot in outline if spot["lesson"] not in completed), outline[0] if outline else None
 	)
-	done = set(
-		frappe.get_all(
-			"LMS Course Progress",
-			filters={"course": course, "member": user, "status": "Complete"},
-			pluck="lesson",
-		)
-	)
-	first = None
-	for chapter in chapters:
-		lessons = frappe.get_all(
-			"Lesson Reference",
-			filters={"parent": chapter.chapter},
-			fields=["lesson", "idx"],
-			order_by="idx asc",
-		)
-		for lesson in lessons:
-			spot = {"chapterNumber": chapter.idx, "lessonNumber": lesson.idx}
-			first = first or spot
-			if lesson.lesson not in done:
-				return {"name": "Lesson", "params": {"courseName": course, **spot}}
-	if first:
-		return {"name": "Lesson", "params": {"courseName": course, **first}}
-	return {"name": "CourseDetail", "params": {"courseName": course}}
+	if not spot:
+		return {"name": "CourseDetail", "params": {"courseName": course}}
+	params = {"chapterNumber": spot["chapterNumber"], "lessonNumber": spot["lessonNumber"]}
+	return {"name": "Lesson", "params": {"courseName": course, **params}}
 
 
 def _batches(user: str) -> list[dict]:
@@ -117,18 +131,29 @@ def _batches(user: str) -> list[dict]:
 		fields=["batch", "modified"],
 	)
 	today = getdate(nowdate())
+	names = [row.batch for row in rows] or [""]
+	batches = {
+		batch.name: batch
+		for batch in frappe.get_all(
+			"LMS Batch", {"name": ("in", names)}, ["name", "title", "start_date", "end_date"]
+		)
+	}
+	next_classes = dict(
+		frappe.get_all(
+			"LMS Live Class",
+			filters={"batch_name": ("in", names), "date": [">=", today]},
+			fields=["batch_name", {"MIN": "date", "as": "date"}],
+			group_by="batch_name",
+			as_list=True,
+		)
+	)
 	items = []
 	for row in rows:
-		batch = frappe.db.get_value("LMS Batch", row.batch, ["title", "start_date", "end_date"], as_dict=True)
+		batch = batches.get(row.batch)
 		if not batch:
 			continue
 		finished = bool(batch.end_date and getdate(batch.end_date) < today)
-		next_class = frappe.db.get_value(
-			"LMS Live Class",
-			{"batch_name": row.batch, "date": [">=", today]},
-			"date",
-			order_by="date asc",
-		)
+		next_class = next_classes.get(row.batch)
 		if finished:
 			meta = _("Ended {0}").format(_when(batch.end_date))
 		elif batch.start_date and getdate(batch.start_date) > today:

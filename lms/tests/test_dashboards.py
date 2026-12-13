@@ -276,9 +276,20 @@ class TestHome(BaseTestUtils):
 		return route["name"], route["params"].get("chapterNumber"), route["params"].get("lessonNumber")
 
 	def test_continue_skips_finished_lessons(self):
+		self._create_enrollment(self.learner, self.course)
 		self._create_progress(self.learner, self.course, self.first_lesson)
-		route = home._next_lesson_route(self.course, self.learner)
-		self.assertEqual(self._spot(route), ("Lesson", 2, 1))
+		frappe.set_user(self.learner)
+		items = {item["title"]: item for item in home.my_learning_home()}
+		self.assertEqual(self._spot(items["Home Test Course"]["route"]), ("Lesson", 2, 1))
+
+	def test_the_home_lists_the_learners_batches(self):
+		batch = self._create_batch(
+			self.course, instructor=self.instructor, title="Home Test Batch", evaluator=None
+		)
+		self._create_batch_enrollment(self.learner, batch.name)
+		frappe.set_user(self.learner)
+		items = {item["title"]: item for item in home.my_learning_home()}
+		self.assertEqual(items["Home Test Batch"]["route"]["params"], {"batchName": batch.name})
 
 	def test_the_authors_own_student_view_is_not_on_their_home(self):
 		from lms.lms.student_view import STAFF_MEMBER_TYPE
