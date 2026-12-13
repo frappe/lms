@@ -629,3 +629,14 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 			"LMS Course Progress", {"member": self.learner, "lesson": self.lesson}, ["status", "time_spent"]
 		)
 		self.assertEqual(progress, ("Complete", 60))
+
+	def test_a_2004_package_resumes_where_it_stopped_and_completes_the_course(self):
+		"""#2021: SCORM 2004 completion left progress at 0%, and a resumed lesson had no place."""
+		save_scorm_progress(self.lesson, values={"cmi.suspend_data": "slide-3", "cmi.location": "3"})
+		values = get_initial_values(self.learner, self.lesson)
+		self.assertEqual((values["cmi.entry"], values["cmi.suspend_data"]), ("resume", "slide-3"))
+		self.assertEqual(values["cmi.location"], "3")
+		progress = save_scorm_progress(
+			self.lesson, values={"cmi.completion_status": "completed", "cmi.score.scaled": "0.9"}
+		)
+		self.assertEqual((progress, self._progress().status), (100, "Complete"))
