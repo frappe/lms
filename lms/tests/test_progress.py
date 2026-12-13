@@ -65,6 +65,12 @@ class TestSaveProgress(ProgressTestCase):
 		self.assertAlmostEqual(save_progress(self.course.lesson), 33.3, delta=0.1)
 		self.assertEqual(self.status(self.course.lesson), "Complete")
 
+	def test_a_session_user_in_another_case_completes_their_lesson(self):
+		"""#3424: a session user typed as Jane.Doe@... for the stored jane.doe@... got a 403."""
+		frappe.set_user(self.student.capitalize())
+		self.assertAlmostEqual(save_progress(self.course.lesson), 33.3, delta=0.1)
+		self.assertEqual(self.status(self.course.lesson), "Complete")
+
 	def test_the_course_comes_from_the_lesson_not_the_caller(self):
 		other = self._course_with_lessons(self.instructor)
 		self._create_enrollment(self.student, other.name)

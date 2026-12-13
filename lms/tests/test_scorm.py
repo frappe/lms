@@ -576,3 +576,12 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 			save_scorm_progress(
 				self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"}
 			)
+
+	def test_a_session_user_in_another_case_records_progress_in_a_sequential_course(self):
+		"""#3424: Lee.Learner@... for the stored lee.learner@... got a 403 on every report."""
+		frappe.db.set_value("LMS Course", self.course, "enforce_lesson_completion", 1)
+		frappe.set_user(self.learner.capitalize())
+		save_scorm_progress(
+			self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"}
+		)
+		self.assertEqual(self._progress().status, "Complete")
