@@ -7,10 +7,6 @@ import isSameOrBefore from 'dayjs/esm/plugin/isSameOrBefore'
 import isSameOrAfter from 'dayjs/esm/plugin/isSameOrAfter'
 import utc from 'dayjs/esm/plugin/utc'
 import timezone from 'dayjs/esm/plugin/timezone'
-import 'dayjs/esm/locale/ar'
-import 'dayjs/esm/locale/he'
-import 'dayjs/esm/locale/fa'
-import 'dayjs/esm/locale/ur'
 
 dayjs.extend(updateLocale)
 dayjs.extend(relativeTime)
@@ -21,14 +17,25 @@ dayjs.extend(isSameOrAfter)
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
-// The Vite dev server renders <html lang> but not the window boot keys.
-const lang = window.lang || document.documentElement.lang
+const locales = import.meta.glob('../../node_modules/dayjs/esm/locale/*.js')
+const localePath = (name) => `../../node_modules/dayjs/esm/locale/${name}.js`
 
-if (
-	document.documentElement.dir === 'rtl' &&
-	['ar', 'he', 'fa', 'ur'].includes(lang)
+/** Month names, relative times and `LT` in the user's language, e.g. `pt-BR`. */
+export async function loadDateLocale(
+	// The Vite dev server renders <html lang> but not the window boot keys.
+	language = window.lang || document.documentElement.lang
 ) {
-	dayjs.locale(lang)
+	const code = (language || 'en').toLowerCase()
+	const name = [code, code.split('-')[0]].find(
+		(candidate) => locales[localePath(candidate)]
+	)
+	if (!name || name === 'en') return
+	try {
+		await locales[localePath(name)]()
+		dayjs.locale(name)
+	} catch (error) {
+		console.error('Could not load the date locale', error)
+	}
 }
 
 // Server datetimes are naive and in the site's timezone, not the browser's.

@@ -4,7 +4,7 @@ import { createApp, watch } from 'vue'
 import router from './router'
 import App from './App.vue'
 import { createPinia } from 'pinia'
-import dayjs from '@/utils/dayjs'
+import dayjs, { loadDateLocale } from '@/utils/dayjs'
 import { usersStore } from './stores/user'
 import { initSocket } from './socket'
 import { FrappeUI, setConfig, frappeRequest } from 'frappe-ui'
@@ -57,4 +57,6 @@ watch(userResource, () => {
 
 app.config.globalProperties.$user = userResource
 
-loadTranslations().finally(() => app.mount('#app'))
+Promise.all([loadTranslations(), loadDateLocale()]).finally(() =>
+	app.mount('#app')
+)

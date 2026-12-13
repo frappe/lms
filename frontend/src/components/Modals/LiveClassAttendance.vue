@@ -50,10 +50,10 @@
 
 					<div class="grid grid-cols-3 gap-20 text-end">
 						<div>
-							{{ dayjs(participant.joined_at).format('HH:mm a') }}
+							{{ dayjs(participant.joined_at).format('LT') }}
 						</div>
 						<div>
-							{{ dayjs(participant.left_at).format('HH:mm a') }}
+							{{ dayjs(participant.left_at).format('LT') }}
 						</div>
 						<div>{{ __('{0} minutes').format(participant.duration) }}</div>
 					</div>

@@ -73,8 +73,8 @@
 					<div class="flex items-center gap-x-2">
 						<span class="lucide-clock w-4 h-4" />
 						<span>
-							{{ dayjs(getClassStart(cls)).format('hh:mm A') }} -
-							{{ dayjs(getClassEnd(cls)).format('hh:mm A') }}
+							{{ dayjs(getClassStart(cls)).format('LT') }} -
+							{{ dayjs(getClassEnd(cls)).format('LT') }}
 						</span>
 					</div>
 					<div
