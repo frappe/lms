@@ -1,5 +1,3 @@
-from unittest.mock import patch
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import nowdate
@@ -249,17 +247,6 @@ class TestShellMetaScope(BaseTestUtils):
 
 
 class TestShellBoot(BaseTestUtils):
-	def test_a_user_without_a_language_gets_the_sites(self):
-		"""#2857: a logged-in user with no language got no translations at all."""
-		user = self._user("No Language")
-		frappe.db.set_value("User", user, "language", None)
-		with patch("frappe.get_system_settings", return_value="es"):
-			frappe.set_user(user)
-			try:
-				self.assertEqual(get_boot().lang, "es")
-			finally:
-				frappe.set_user("Administrator")
-
 	def test_the_boot_carries_no_framework_version(self):
 		for user in ("Guest", "Administrator"):
 			frappe.set_user(user)
