@@ -68,13 +68,13 @@ beforeEach(() => {
 })
 
 describe('live classes', () => {
-	it('lists them with GET and retries invites with POST, then rereads', async () => {
+	it('lists them with POST and retries invites with POST, then rereads', async () => {
 		answer({ 'lms.lms.live_classes.invites.retry_invites': true })
 		const wrapper = mountWith(LiveClass, {
 			batch: { data: { name: 'b1' } },
 		})
 		await flushPromises()
-		expect(sent(LIST)[0].method).toBe('GET')
+		expect(sent(LIST)[0].method).toBe('POST')
 		wrapper.vm.retryClassInvites({ name: 'lc1' })
 		expect(wrapper.vm.isRetrying({ name: 'lc1' })).toBe(true)
 		await flushPromises()
@@ -260,7 +260,7 @@ describe('feedback', () => {
 })
 
 describe('certified members', () => {
-	it('pages with GET by start, counts with POST and lists categories with GET', async () => {
+	it('pages with POST by start, counts with POST and lists categories with GET', async () => {
 		const page = Array.from({ length: 24 }, (_, i) => ({
 			username: `u${i}`,
 		}))
@@ -276,8 +276,8 @@ describe('certified members', () => {
 		const list = sent(
 			'lms.lms.certificates.directory.get_certified_participants'
 		)
-		expect(list[0].method).toBe('GET')
-		expect(list[0].params.get('start')).toBe('0')
+		expect(list[0].method).toBe('POST')
+		expect(body(list[0]).start).toBe(0)
 		expect(
 			sent(
 				'lms.lms.certificates.directory.get_count_of_certified_members'
@@ -294,7 +294,7 @@ describe('certified members', () => {
 		const next = sent(
 			'lms.lms.certificates.directory.get_certified_participants'
 		).at(-1)
-		expect(next.params.get('start')).toBe('24')
+		expect(body(next).start).toBe(24)
 		expect(wrapper.vm.rows).toHaveLength(48)
 	})
 })

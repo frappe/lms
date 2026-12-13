@@ -9,13 +9,15 @@ type Params = Record<string, unknown>
  * A "load more" list from a method that pages by `start` and
  * `limit_page_length`. The first page is a cached read; later pages are
  * appended. Growing the limit instead would stop at the server's page cap.
- * A `null` from `params` skips the read.
+ * A `null` from `params` skips the read. Pass `POST` when a param is a dict:
+ * a GET sends it as a JSON string, which a `dict`-typed endpoint refuses.
  */
 export function usePagedCall<Row>(
 	method: string,
 	params: () => Params | null,
 	pageLength: Ref<number>,
-	options?: SWRConfiguration<{ message: Row[] }>
+	options?: SWRConfiguration<{ message: Row[] }>,
+	type: 'GET' | 'POST' = 'GET'
 ) {
 	const { call } = useFrappe()
 	const pageParams = (start: number): Params => ({
@@ -27,7 +29,8 @@ export function usePagedCall<Row>(
 		() => (params() ? method : null),
 		() => pageParams(0),
 		undefined,
-		options
+		options,
+		type
 	)
 	const more = ref([]) as Ref<Row[]>
 	const lastPageSize = ref<number | null>(null)
@@ -54,7 +57,8 @@ export function usePagedCall<Row>(
 		const id = generation
 		loadingMore.value = true
 		try {
-			const { message } = await call.get<{ message: Row[] }>(
+			const verb = type === 'GET' ? 'get' : 'post'
+			const { message } = await call[verb]<{ message: Row[] }>(
 				method,
 				pageParams(rows.value.length)
 			)

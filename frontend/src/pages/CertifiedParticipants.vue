@@ -176,7 +176,8 @@ const {
 	'lms.lms.certificates.directory.get_certified_participants',
 	() => query.value,
 	pageLength,
-	{ persist: true }
+	{ persist: true },
+	'POST'
 )
 
 // get_certified_participants pops `member`, so no row carries a `name` and

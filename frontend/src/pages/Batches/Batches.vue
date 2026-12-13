@@ -210,7 +210,8 @@ const {
 	'lms.lms.catalog.batches.get_batches',
 	() => query.value,
 	pageLength,
-	{ persist: true }
+	{ persist: true },
+	'POST'
 )
 
 // Active, Upcoming and Archived are settled against the current time in Python
@@ -220,7 +221,8 @@ const batchCountCall = useFrappeGetCall(
 	() => (query.value ? 'lms.lms.catalog.batches.get_batch_count' : null),
 	() => ({ filters: query.value?.filters }),
 	undefined,
-	{ onError: (error) => console.error(error) }
+	{ onError: (error) => console.error(error) },
+	'POST'
 )
 
 const batchCount = computed(() => batchCountCall.data.value?.message ?? null)

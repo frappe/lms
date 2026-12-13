@@ -373,7 +373,7 @@ describe('a submissions page', () => {
 		expect(wrapper.vm.rows).toEqual([{ name: 'S-1' }])
 	})
 
-	it("reads a learner's own rows through the list method", async () => {
+	it("reads a learner's own rows through the list method, with POST for the filters dict", async () => {
 		const { requests, wrapper } = mountPage({
 			...config,
 			listUrl: 'lms.own.get_own_submissions',
@@ -383,12 +383,12 @@ describe('a submissions page', () => {
 		expect(
 			requests.map((req) => [req.method, methodOf(req).split('?')[0]])
 		).toEqual([
-			['GET', 'lms.own.get_own_submissions'],
-			['GET', 'lms.own.get_own_submission_count'],
+			['POST', 'lms.own.get_own_submissions'],
+			['POST', 'lms.own.get_own_submission_count'],
 		])
-		expect(Object.fromEntries(requests[0].params)).toMatchObject({
-			limit_start: '0',
-			limit_page_length: '24',
+		expect(JSON.parse(requests[0].data)).toMatchObject({
+			limit_start: 0,
+			limit_page_length: 24,
 		})
 		expect(wrapper.vm.totalSubmissions.data).toBe(3)
 	})

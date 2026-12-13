@@ -91,18 +91,18 @@ describe('the batch list', () => {
 		)
 	})
 
-	it('reads a page of batches and the count with GET, then grows on load more', async () => {
+	it('reads a page of batches and the count with POST, then grows on load more', async () => {
 		const wrapper = mountWith(Batches, {})
 		await flushPromises()
 		const list = calls('lms.lms.catalog.batches.get_batches')
 		expect(list).toHaveLength(1)
-		expect(list[0].method).toBe('GET')
-		expect(list[0].params.get('limit_page_length')).toBe('24')
-		expect(JSON.parse(list[0].params.get('filters'))).toMatchObject({
+		expect(list[0].method).toBe('POST')
+		expect(JSON.parse(list[0].data).limit_page_length).toBe(24)
+		expect(JSON.parse(list[0].data).filters).toMatchObject({
 			enrolled: 1,
 		})
 		expect(calls('lms.lms.catalog.batches.get_batch_count')[0].method).toBe(
-			'GET'
+			'POST'
 		)
 		const page = wrapper.findComponent({ name: 'ListPage' })
 		expect(page.props('totalCount')).toBe(30)
@@ -110,9 +110,9 @@ describe('the batch list', () => {
 		page.vm.$emit('loadMore')
 		await flushPromises()
 		const next = calls('lms.lms.catalog.batches.get_batches').at(-1)
-		expect(next.method).toBe('GET')
-		expect(next.params.get('start')).toBe('24')
-		expect(next.params.get('limit_page_length')).toBe('24')
+		expect(next.method).toBe('POST')
+		expect(JSON.parse(next.data).start).toBe(24)
+		expect(JSON.parse(next.data).limit_page_length).toBe(24)
 		expect(page.props('rows')).toHaveLength(48)
 	})
 })

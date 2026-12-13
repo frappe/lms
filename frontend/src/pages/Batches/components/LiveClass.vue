@@ -204,7 +204,8 @@ const liveClasses = useFrappeGetCall(
 	'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
 	() => ({ filters: { batch_name: props.batch.data?.name } }),
 	undefined,
-	{ persist: true }
+	{ persist: true },
+	'POST'
 )
 const classes = computed(() => liveClasses.data.value?.message)
 

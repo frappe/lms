@@ -194,7 +194,10 @@ const methodList = useFrappeGetCall<{ message: ListRow[] }>(
 		filters: filterValues.value,
 		limit_start: 0,
 		limit_page_length: limit.value,
-	})
+	}),
+	undefined,
+	undefined,
+	'POST'
 )
 const submissions = reactive(listUrl ? methodList : docList)
 const loadedRows = computed<ListRow[]>(() =>
@@ -211,7 +214,10 @@ const ownCount = useFrappeGetCall<{ message: number }>(
 	countUrl ?? null,
 	() => ({
 		filters: filterValues.value,
-	})
+	}),
+	undefined,
+	undefined,
+	'POST'
 )
 const doctypeCount = useCount(
 	countUrl ? null : props.config.doctype,

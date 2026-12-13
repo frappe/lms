@@ -36,4 +36,24 @@ describe('usePagedCall', () => {
 		await flushPromises()
 		expect(list.rows.value.map((row) => row.n)).toEqual([0, 1])
 	})
+	it('sends a dict param in a POST body when asked, for dict-typed endpoints', async () => {
+		const { requests } = installFrappe(() => message([{ n: 0 }]))
+		const list = effectScope().run(() =>
+			usePagedCall<{ n: number }>(
+				'lms.lms.catalog.batches.get_batches',
+				() => ({ filters: { published: 1 } }),
+				ref(1),
+				undefined,
+				'POST'
+			)
+		)!
+		await flushPromises()
+		await list.next()
+		expect(requests.map((req) => req.method)).toEqual(['POST', 'POST'])
+		const bodies = requests.map((req) => JSON.parse(req.data))
+		expect(bodies.map((body) => [body.filters, body.start])).toEqual([
+			[{ published: 1 }, 0],
+			[{ published: 1 }, 1],
+		])
+	})
 })

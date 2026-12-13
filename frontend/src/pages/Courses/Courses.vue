@@ -270,7 +270,9 @@ const {
 			filters: query.value.filters,
 			order_by: query.value.orderBy,
 		},
-	pageLength
+	pageLength,
+	undefined,
+	'POST'
 )
 
 // The tabs filter on `enrolled`, `created` and `live`, which are not fields,

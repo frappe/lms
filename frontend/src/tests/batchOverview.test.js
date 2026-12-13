@@ -175,14 +175,14 @@ describe('the batch courses on the overview', () => {
 })
 
 describe('the batch schedule and facts', () => {
-	it('reads the live classes with GET', async () => {
+	it('reads the live classes with POST', async () => {
 		mountWith(BatchSchedule, { batchName: 'b1' })
 		await flushPromises()
 		const read = sent(
 			'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes'
 		)
-		expect(read[0].method).toBe('GET')
-		expect(JSON.parse(read[0].params.get('filters'))).toEqual({
+		expect(read[0].method).toBe('POST')
+		expect(JSON.parse(read[0].data).filters).toEqual({
 			batch_name: 'b1',
 		})
 	})
