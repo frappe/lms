@@ -57,9 +57,11 @@ class TestDiscussionMentionScope(BaseTestUtils):
 	def reply_as(self, user, html):
 		frappe.set_user(user)
 		try:
-			return frappe.get_doc(
-				{"doctype": "Discussion Reply", "topic": self.topic, "reply": html}
-			).insert()
+			# On v15 a notification's email is sent now in tests, and sending commits, which ends the test's savepoint.
+			with patch.object(frappe, "sendmail"):
+				return frappe.get_doc(
+					{"doctype": "Discussion Reply", "topic": self.topic, "reply": html}
+				).insert()
 		finally:
 			frappe.set_user("Administrator")
 

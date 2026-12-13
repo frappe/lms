@@ -38,9 +38,11 @@ class TestSignupReplies(BaseTestUtils):
 		# get_website_settings reads it through client_cache, whose local copy is
 		# dropped only when Redis's invalidation message is handled, which can come
 		# after the next read once another test has changed the setting.
-		frappe.client_cache.delete_value(
-			frappe.get_document_cache_key("Website Settings", "Website Settings")
-		)
+		# v15 has no client_cache; clear_document_cache above is enough there.
+		if hasattr(frappe, "client_cache"):
+			frappe.client_cache.delete_value(
+				frappe.get_document_cache_key("Website Settings", "Website Settings")
+			)
 		# get_website_settings keeps its own copy for the life of the process.
 		if hasattr(frappe.local, "website_settings"):
 			del frappe.local.website_settings

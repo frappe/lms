@@ -17,7 +17,10 @@ class TestTranslations(BaseTestUtils):
 		frappe.set_user(user)
 		try:
 			with (
-				patch("frappe.get_system_settings", return_value="es"),
+				# v15's get_user_lang falls back to the "lang" default, which System Settings sets.
+				patch.object(
+					frappe.db, "get_default", side_effect=lambda key, *args: "es" if key == "lang" else None
+				),
 				patch("lms.lms.api.get_all_translations", return_value={}) as get_all,
 			):
 				get_translations()
