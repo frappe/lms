@@ -28,6 +28,7 @@ class LMSCourseProgress(Document):
 		scorm_content: DF.LongText | None
 		scorm_state: DF.JSON | None
 		status: DF.Literal["Complete", "Partially Complete", "Incomplete"]
+		time_spent: DF.Duration | None
 	# end: auto-generated types
 
 	def validate(self) -> None:

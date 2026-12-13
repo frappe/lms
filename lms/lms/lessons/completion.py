@@ -80,10 +80,15 @@ def save_progress(lesson: str, course: str | None = None) -> float:
 
 @frappe.whitelist(methods=["POST"])
 def save_scorm_progress(
-	lesson: str, values: dict | None = None, scorm_content: str | None = None, is_complete: bool = False
+	lesson: str,
+	values: dict | None = None,
+	scorm_content: str | None = None,
+	is_complete: bool = False,
+	session: str | None = None,
 ) -> float:
 	"""Store the CMI values a SCORM package set for the caller; the server completes the lesson
-	from them. Returns the caller's course progress, 0 when not enrolled."""
+	from them. `session` names the player's visit, which time spent is counted per. Returns
+	the caller's course progress, 0 when not enrolled."""
 	from lms.lms.scorm.tracking import SUSPEND_DATA, save_progress
 
 	if is_complete:
@@ -97,7 +102,7 @@ def save_scorm_progress(
 		values.setdefault(SUSPEND_DATA, scorm_content)
 	with batched_enrollment_updates():
 		enrollment = get_own_enrollment(lesson)
-		return save_progress(enrollment, lesson, values) if enrollment else 0
+		return save_progress(enrollment, lesson, values, session=session) if enrollment else 0
 
 
 def get_own_enrollment(lesson: str, course: str | None = None) -> LMSEnrollment | None:

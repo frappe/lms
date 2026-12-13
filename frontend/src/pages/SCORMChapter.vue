@@ -272,6 +272,8 @@ const STATUS_KEYS = new Set([
 ])
 let pendingValues = {}
 let saveTimeout = null
+// Names this visit, so the server adds the time the package reports to the earlier visits'.
+const session = `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 const flushProgress = () => {
 	clearTimeout(saveTimeout)
@@ -281,6 +283,7 @@ const flushProgress = () => {
 	call.post('lms.lms.lessons.completion.save_scorm_progress', {
 		lesson: playbackData.value.lesson,
 		values,
+		session,
 	})
 }
 

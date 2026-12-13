@@ -41,7 +41,13 @@ let playback: Record<string, unknown> | null
 
 const called = (method: string) =>
 	requests.filter((req) => methodOf(req) === method)
-const saves = () => called(SAVE_URL).map((req) => JSON.parse(req.data))
+// Every save names the visit; the rest is what the package set.
+const saves = () =>
+	called(SAVE_URL).map((req) => {
+		const { session, ...save } = JSON.parse(req.data)
+		expect(session).toEqual(expect.any(String))
+		return save
+	})
 
 async function open(overrides: Record<string, unknown> = {}) {
 	playback = {

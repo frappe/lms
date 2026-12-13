@@ -16,7 +16,8 @@
   "is_scorm_chapter",
   "column_break_wskp",
   "scorm_content",
-  "scorm_state"
+  "scorm_state",
+  "time_spent"
  ],
  "fields": [
   {
@@ -107,11 +108,19 @@
    "fieldtype": "JSON",
    "label": "SCORM State",
    "read_only": 1
+  },
+  {
+   "depends_on": "is_scorm_chapter",
+   "description": "Time the learner spent in the SCORM package, as the package reported it.",
+   "fieldname": "time_spent",
+   "fieldtype": "Duration",
+   "label": "Time Spent",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course Progress",

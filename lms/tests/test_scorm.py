@@ -16,7 +16,7 @@ from lms.lms.lessons.completion import save_progress, save_scorm_progress
 from lms.lms.lessons.editing import upsert_chapter
 from lms.lms.scorm import manifest, package, storage
 from lms.lms.scorm.serve import get_play_url, inject_bridge
-from lms.lms.scorm.tracking import is_complete
+from lms.lms.scorm.tracking import get_initial_values, is_complete, parse_duration
 from lms.lms.test_helpers import BaseTestUtils
 from lms.page_renderers import SCORMRenderer
 from lms.tests.scorm_helpers import (
@@ -508,6 +508,23 @@ class TestScormCompletionRule(BaseTestUtils):
 				self.assertEqual(is_complete(state, mastery), expected)
 
 
+class TestScormTime(BaseTestUtils):
+	def test_both_time_formats_parse_to_seconds(self):
+		cases = [
+			("0001:02:03.5", 3723.5),
+			("00:00:07", 7),
+			("PT1H30M", 5400),
+			("P1DT2.25S", 86402.25),
+			("PT", None),
+			("P", None),
+			("1h", None),
+			("", None),
+		]
+		for value, seconds in cases:
+			with self.subTest(value=value):
+				self.assertEqual(parse_duration(value), seconds)
+
+
 class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 	"""The learner's browser reports CMI values; the server decides completion from them."""
 
@@ -585,3 +602,30 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 			self.lesson, values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"}
 		)
 		self.assertEqual(self._progress().status, "Complete")
+
+	def test_session_time_adds_up_across_visits_and_reads_back_as_total_time(self):
+		"""#2329: cmi.session_time and cmi.core.session_time were dropped."""
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:05:00"}, session="one")
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:10:00"}, session="one")
+		save_scorm_progress(self.lesson, values={"cmi.session_time": "PT2M"}, session="two")
+		spent = frappe.db.get_value(
+			"LMS Course Progress", {"member": self.learner, "lesson": self.lesson}, "time_spent"
+		)
+		self.assertEqual(spent, 12 * 60)
+		values = get_initial_values(self.learner, self.lesson)
+		self.assertEqual(values["cmi.core.total_time"], "0000:12:00.00")
+		self.assertEqual(values["cmi.total_time"], "PT720.0S")
+		self.assertNotIn("cmi.session_time", values)
+		self.assertNotIn("lms.session", values)
+
+	def test_time_spent_reviewing_a_completed_lesson_still_counts(self):
+		save_scorm_progress(
+			self.lesson,
+			values={"cmi.core.lesson_status": "passed", "cmi.core.score.raw": "99"},
+			session="one",
+		)
+		save_scorm_progress(self.lesson, values={"cmi.core.session_time": "00:01:00"}, session="one")
+		progress = frappe.db.get_value(
+			"LMS Course Progress", {"member": self.learner, "lesson": self.lesson}, ["status", "time_spent"]
+		)
+		self.assertEqual(progress, ("Complete", 60))
