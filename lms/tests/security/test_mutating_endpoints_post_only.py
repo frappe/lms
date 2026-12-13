@@ -150,6 +150,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.ai.api.ai_course_summary",
 	"lms.lms.ai.api.ai_providers",
 	"lms.lms.ai.api.course_learner_summary",
+	"lms.lms.ai.api.current_course_name",
 	"lms.lms.ai.api.example_content",
 	"lms.lms.ai.api.found_material",
 	"lms.lms.ai.api.get_ai_course",
