@@ -66,8 +66,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Button, Dropdown, FileUploader, toast } from 'frappe-ui'
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from 'vue'
+import { Button, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
 import { useFrappe } from '@/data'
 import AddCourseDialog from '@/components/Courses/AddCourseDialog.vue'
 import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
@@ -103,7 +110,7 @@ const addFiles = async (fileUrls: string[]) => {
 		const course = await props.ensureCourse()
 		const { message } = await call.post<{ message: MaterialSource[] }>(
 			'lms.lms.ai.api.add_source',
-			{ course, file_url: fileUrl }
+			{ course, file_urls: fileUrls }
 		)
 		changed(message)
 	} catch (err) {

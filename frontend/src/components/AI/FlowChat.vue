@@ -633,6 +633,11 @@ const streaming = computed(() =>
 )
 const partial = computed(() => streaming.value.text)
 const { call } = useFrappe()
+watch(partial, (text, before) => {
+	if (!text.trim()) return
+	lastStreamed = text
+	if (!(before || '').trim()) noteWords(currentTurn.value, true)
+})
 const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return
 	checking.value = true

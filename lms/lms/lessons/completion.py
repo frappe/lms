@@ -125,8 +125,16 @@ def can_complete_lesson(lesson: str, member: str) -> bool:
 
 
 def is_scorm_lesson(lesson: str) -> bool:
+	"""Whether the SCORM player plays this lesson. A chapter switched to SCORM keeps its
+	other lessons, and those still complete by their own rules."""
+	from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
+
 	chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
-	return bool(chapter and frappe.db.get_value("Course Chapter", chapter, "is_scorm_package"))
+	return bool(
+		chapter
+		and frappe.db.get_value("Course Chapter", chapter, "is_scorm_package")
+		and get_scorm_lesson(chapter) == lesson
+	)
 
 
 def complete_lessons_after_grading(member: str, assessment_type: str, assessment_name: str) -> None:

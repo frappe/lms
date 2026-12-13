@@ -1,10 +1,114 @@
+import json
 from unittest.mock import patch
 
 import frappe
 
 from lms.lms.ai import api, course_plan
-from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
+from lms.tests.test_ai import _plan
+
+real_exists = frappe.db.exists
+
+
+class TestDraftedChecks(BaseTestUtils):
+	"""A course AI built takes its drafted check when deleted, unless something else holds it."""
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		self.course = course_plan.create(goal="Leave the building safely")
+		self.addCleanup(self._remove_course)
+
+	def _remove_course(self):
+		frappe.set_user("Administrator")
+		course = course_plan.current_name(self.course)
+		if frappe.db.exists("LMS Course", course):
+			course_plan.clear_outline(course)
+			frappe.delete_doc("LMS Course", course, force=True)
+
+	# Guards deleting a course AI built: its drafted check linked back to it, and the delete was refused.
+	def test_deleting_the_course_takes_its_drafted_check(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		self.assertTrue(quiz)
+		frappe.delete_doc("LMS Course", self.course)
+		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
+
+	def test_a_drafted_check_a_batch_uses_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(
+			frappe.db,
+			"exists",
+			side_effect=lambda doctype, *a, **k: doctype == "LMS Assessment"
+			or (doctype not in ("LMS Quiz Submission",) and real_exists(doctype, *a, **k)),
+		):
+			self.assertEqual(course_plan.drafted_quizzes(self.course), [])
+		self.assertTrue(quiz)
+
+	def test_a_started_course_refuses_material_changes(self):
+		from lms.lms.ai import api
+
+		with patch.object(course_plan, "has_started", return_value=True):
+			for call in (
+				lambda: api.add_url(self.course, "https://example.com/policy"),
+				lambda: api.remove_source(self.course, "Policy"),
+			):
+				with self.assertRaises(frappe.ValidationError):
+					call()
+
+	def test_a_drafted_check_in_another_lesson_or_a_timetable_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		for used in ("LMS Batch Timetable", "Course Lesson"):
+			with patch.object(
+				frappe.db,
+				"exists",
+				side_effect=lambda doctype, *a, used=used, **k: doctype == used
+				or (
+					doctype != "LMS Quiz Submission"
+					and doctype not in ("LMS Assessment", "LMS Batch Timetable", "Course Lesson")
+					and real_exists(doctype, *a, **k)
+				),
+			):
+				self.assertEqual(course_plan.drafted_quizzes(self.course), [], used)
+		self.assertTrue(quiz)
+
+	def test_a_drafted_check_somebody_took_outlives_the_course(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		quiz = frappe.db.get_value("LMS Quiz", {"drafted_for_course": self.course})
+		with patch.object(course_plan, "drafted_quizzes", return_value=[]):
+			frappe.delete_doc("LMS Course", self.course)
+		self.assertTrue(frappe.db.exists("LMS Quiz", quiz))
+		self.assertFalse(frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course"))
+
+	# Guards goals drawn from the first file alone when the author added two.
+	def test_the_goal_writer_hears_of_every_document(self):
+		from lms.lms.ai import outcome, prompts
+
+		frappe.db.set_value(
+			"LMS Course",
+			self.course,
+			"source_files",
+			json.dumps(
+				{
+					"Data Breach Procedure": "/private/files/a.pdf",
+					"Data Protection Policy": "/private/files/b.pdf",
+				}
+			),
+		)
+		said = []
+		session = frappe._dict(name="S1", chat=said.append)
+		with (
+			patch("frappe.flow.lib.session.new_session", return_value=session),
+			patch("lms.lms.ai.setup.ensure_agents"),
+			patch("lms.lms.ai.material.course_sources", return_value=[{"title": "x"}]),
+			patch("lms.lms.ai.material.is_reading", return_value=False),
+			patch.object(course_plan, "material_for", return_value=""),
+		):
+			outcome.suggest(self.course)
+		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
+		self.assertIn("every option draws on\nall of them", prompts.OUTCOME_WRITER)
 
 
 class TestCourseNamedAfterTitle(BaseTestUtils):

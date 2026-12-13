@@ -117,6 +117,7 @@ class TestAICourseAccess(BaseTestUtils):
 
 	def _remove(self, course: str):
 		frappe.set_user("Administrator")
+		course = course_plan.current_name(course)
 		frappe.db.delete("LMS Lesson Evidence", {"course": course})
 		frappe.db.delete("LMS Quiz Submission", {"course": course})
 		for name in frappe.get_all("LMS Enrollment", {"course": course}, pluck="name"):
@@ -143,7 +144,7 @@ class TestAICourseAccess(BaseTestUtils):
 
 	def test_a_preview_is_not_an_enrollment(self):
 		course = self._course()
-		course_plan.apply_plan(course, _plan())
+		course = course_plan.apply_plan(course, _plan())
 		from lms.lms.student_view import enroll_in_course
 
 		frappe.set_user(self.creator.name)
@@ -206,7 +207,7 @@ class TestAICourseAccess(BaseTestUtils):
 		from lms.lms.lessons.page import get_lesson
 
 		course = self._course()
-		course_plan.apply_plan(course, _plan_with_scenario())
+		course = course_plan.apply_plan(course, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", course, "published", 1)
 		self._create_enrollment(self.learner.name, course)
 		frappe.set_user(self.learner.name)
@@ -331,7 +332,7 @@ class TestCheckQuestions(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.course = course_plan.create(goal="Leave the building safely")
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
 		lessons = {row["kind"]: row for row in lesson_authoring.plan_lessons(self.course)}
 		self.check = lessons["quiz"]["name"]
@@ -385,7 +386,7 @@ class TestCourseLearning(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.course = course_plan.create(goal="Leave the building safely")
-		course_plan.apply_plan(self.course, _plan_with_scenario())
+		self.course = course_plan.apply_plan(self.course, _plan_with_scenario())
 		frappe.db.set_value("LMS Course", self.course, {"published": 1, "passing_score": 80})
 		self.lessons = {row["kind"]: row["name"] for row in plan_lessons(self.course)}
 		self.learner = self._create_user(
@@ -499,7 +500,7 @@ class TestPlanEdits(BaseTestUtils):
 		super().setUp()
 		frappe.set_user("Administrator")
 		self.course = course_plan.create(goal="Leave the building safely")
-		course_plan.apply_plan(self.course, _plan())
+		self.course = course_plan.apply_plan(self.course, _plan())
 		self.addCleanup(self._remove_course)
 		lessons = {row["kind"]: row for row in lesson_authoring.plan_lessons(self.course)}
 		self.lumi, self.check = lessons["lumi"], lessons["quiz"]

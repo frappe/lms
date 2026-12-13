@@ -186,6 +186,7 @@ declare module 'vue' {
     NumberChartGraph: typeof import('./src/components/NumberChartGraph.vue')['default']
     OptionRow: typeof import('./src/components/Assessment/OptionRow.vue')['default']
     OrderMoment: typeof import('./src/components/AI/moments/OrderMoment.vue')['default']
+    OutcomeOptions: typeof import('./src/components/Courses/OutcomeOptions.vue')['default']
     PageBody: typeof import('./src/components/Layouts/pages/PageBody.vue')['default']
     PageHeader: typeof import('./src/components/Layouts/pages/PageHeader.vue')['default']
     PanelSkeleton: typeof import('./src/components/Dashboard/PanelSkeleton.vue')['default']

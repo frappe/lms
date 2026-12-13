@@ -12,20 +12,6 @@ const server = vi.hoisted(() => ({
 }))
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string) => {
-		server.calls.push(method)
-		if (method.endsWith('suggest_outcome')) return 'S1'
-		if (method.endsWith('outcome_state'))
-			return {
-				running: false,
-				options: [
-					{ label: 'Report a breach', outcome: 'Report a data breach to the security team within an hour.' },
-					{ label: 'Handle a request', outcome: 'Answer a request for personal data within the deadline.' },
-				],
-				error: '',
-			}
-		return { ...server.course }
-	}),
 	toast: { error: vi.fn() },
 	Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
 	FormControl: {
@@ -38,6 +24,21 @@ vi.mock('frappe-ui', () => ({
 
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+
+const respond = (method: string) => {
+	if (method.endsWith('suggest_outcome')) return 'S1'
+	if (method.endsWith('outcome_state'))
+		return {
+			running: false,
+			options: [
+				{ label: 'Report a breach', outcome: 'Report a data breach to the security team within an hour.' },
+				{ label: 'Handle a request', outcome: 'Answer a request for personal data within the deadline.' },
+			],
+			error: '',
+		}
+	return { ...server.course }
+}
 
 const course = (fields: Record<string, any> = {}) => ({
 	name: 'data-handling',
@@ -54,6 +55,10 @@ const course = (fields: Record<string, any> = {}) => ({
 })
 
 const mountPlan = async () => {
+	installFrappe((req) => {
+		server.calls.push(methodOf(req))
+		return message(respond(methodOf(req)))
+	})
 	const wrapper = mount(AICoursePlan, {
 		props: { course: reactive({ data: { name: 'data-handling' }, reload: vi.fn() }) as any },
 		global: {

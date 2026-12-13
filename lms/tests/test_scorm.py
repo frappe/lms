@@ -533,6 +533,18 @@ class TestScormProgress(ScormPackageMixin, BaseTestUtils):
 		)
 		self.assertEqual(self._progress().status, "Complete")
 
+	def test_a_lesson_the_player_does_not_play_takes_no_scorm_progress(self):
+		frappe.set_user("Administrator")
+		leftover = self._create_lesson("Leftover", self.chapter.name, self.course).name
+		self._create_lesson_reference(self.chapter.name, leftover)
+		frappe.db.set_value("Lesson Reference", {"parent": self.chapter.name, "lesson": leftover}, "idx", 2)
+		frappe.set_user(self.learner)
+		with self.assertRaises(frappe.ValidationError):
+			save_scorm_progress(leftover, values={"cmi.core.lesson_status": "passed"})
+		self.assertFalse(
+			frappe.db.exists("LMS Course Progress", {"member": self.learner, "lesson": leftover})
+		)
+
 	def test_a_locked_lesson_is_refused(self):
 		frappe.set_user("Administrator")
 		intro = self._create_chapter("Intro", self.course)

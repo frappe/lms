@@ -38,7 +38,7 @@ def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
 def remove_lesson(lesson: str) -> None:
 	"""Take a lesson out of the plan, with the quiz drafted for it when nobody has taken it, and its
 	minutes off the course's estimate. Finish stays: every course ends with it."""
-	from lms.lms.ai.course_plan import _delete_quiz
+	from lms.lms.ai.course_plan import delete_quiz
 	from lms.lms.lessons.editing import delete_lesson
 
 	course, chapter = frappe.db.get_value("Course Lesson", lesson, ["course", "chapter"])
@@ -59,7 +59,7 @@ def remove_lesson(lesson: str) -> None:
 		minutes = max(0, estimate - others)
 	delete_lesson(lesson, chapter)
 	if drafted:
-		_delete_quiz(drafted)
+		delete_quiz(drafted)
 	if minutes:
 		frappe.db.set_value("LMS Course", course, "estimated_minutes", max(0, estimate - minutes))
 

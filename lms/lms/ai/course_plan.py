@@ -4,6 +4,7 @@ the plan drafted for it. A check is an LMS Quiz drawn from the plan's question b
 own lesson as a quiz block."""
 
 import json
+import re
 from typing import TYPE_CHECKING
 
 import frappe
@@ -351,8 +352,8 @@ def clear_outline(course: str) -> None:
 
 
 def drafted_quizzes(course: str) -> list[str]:
-	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken
-	and that no batch runs."""
+	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken and
+	that nothing else uses: a batch's assessments or another course's lesson keep theirs."""
 	from lms.lms.lessons.content import get_editorjs_blocks
 
 	names = []
@@ -361,9 +362,11 @@ def drafted_quizzes(course: str) -> list[str]:
 			quiz = (block.get("data") or {}).get("quiz") if block.get("type") == "quiz" else None
 			if quiz and frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course") == course:
 				names.append(quiz)
-	in_batch = {"assessment_type": "LMS Quiz", "assessment_name": ("in", names)}
-	run = set(frappe.get_all("LMS Assessment", in_batch, pluck="assessment_name"))
-	return [q for q in names if q not in run and not frappe.db.exists("LMS Quiz Submission", {"quiz": q})]
+	return [
+		q
+		for q in names
+		if not frappe.db.exists("LMS Quiz Submission", {"quiz": q}) and not _used_elsewhere(q, course)
+	]
 
 
 def _used_elsewhere(quiz: str, course: str) -> bool:

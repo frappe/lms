@@ -159,6 +159,7 @@ READ_ONLY_ENDPOINTS = (
 	# link, so it must stay a GET.
 	"lms.lms.ai.api.ai_course_summary",
 	"lms.lms.ai.api.ai_providers",
+	"lms.lms.ai.api.current_course_name",
 	"lms.lms.ai.api.example_content",
 	"lms.lms.ai.api.roleplay_points",
 	"lms.lms.ai.api.source_excerpt",

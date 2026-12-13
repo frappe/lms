@@ -128,13 +128,10 @@ import { useFrappe } from '@/data'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import { isReading, type MaterialSource } from '@/utils/aiCourse'
+import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
+import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
 
 const { call } = useFrappe()
-
-interface Option {
-	label: string
-	outcome: string
-}
 
 const props = defineProps<{
 	course: string | null
@@ -233,19 +230,7 @@ const maybeSuggest = async () => {
 	if (writing.value || reading.value || !sources.value.length) return
 	if (options.value.length || suggesting.value) return
 	try {
-		const session = (
-			await call.post('lms.lms.ai.api.suggest_outcome', {
-				course: await ensureCourse(),
-			})
-		).message
-		let state = { running: true, options: [] as Option[], error: '' }
-		while (state.running && !unmounted) {
-			await new Promise((resolve) => setTimeout(resolve, 1500))
-			state = (await call.post('lms.lms.ai.api.outcome_state', { session }))
-				.message
-		}
-		options.value = state.options
-		suggestError.value = state.error
+		await suggest(await ensureCourse())
 	} catch (err) {
 		suggestError.value = (err as Error).message
 	}

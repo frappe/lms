@@ -311,6 +311,7 @@ class LMSCourse(Document):
 
 	def on_trash(self) -> None:
 		self.flags.booked_evaluations = self._get_booked_evaluations()
+		self._delete_drafted_quizzes()
 		for doctype in COURSE_OWNED_DOCTYPES:
 			frappe.db.delete(doctype, {"course": self.name})
 		self._remove_from_programs()
@@ -342,6 +343,15 @@ class LMSCourse(Document):
 			count = frappe.db.count("LMS Program Course", {"parent": program, "parenttype": "LMS Program"})
 			frappe.db.set_value("LMS Program", program, "course_count", count)
 			queue_program_recount(program)
+
+	def _delete_drafted_quizzes(self) -> None:
+		"""The checks Lumi drafted for a course AI built belong to it and go with it, as a rebuild
+		of its plan takes them; one somebody took stays, unlinked below, with their results. Read
+		while the lessons that place them are still there."""
+		from lms.lms.ai import course_plan
+
+		for quiz in course_plan.drafted_quizzes(self.name):
+			course_plan.delete_quiz(quiz)
 
 	def _unlink_authored_work(self) -> None:
 		"""Authored assessments, graded work and certificates outlive the course. A certificate

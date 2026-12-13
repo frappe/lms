@@ -243,7 +243,16 @@
 </template>
 <script setup lang="ts">
 import { useExamples } from '@/composables/useExamples'
-import { computed, inject, markRaw, provide, reactive, ref, watch } from 'vue'
+import {
+	computed,
+	inject,
+	markRaw,
+	onBeforeUnmount,
+	provide,
+	reactive,
+	ref,
+	watch,
+} from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
@@ -485,7 +494,20 @@ const tabs = computed<DetailTab[]>(() =>
 		  ]
 )
 
-watch([() => course.data, () => course.error], () => {
+watch([() => course.data, () => course.error], async () => {
+	// An AI course seen here that comes back empty may have been renamed: the page follows it
+	// there. Otherwise, such as for an editor who removed themselves, it leaves as before.
+	if (
+		wasBuiltWithAI.value &&
+		UNTITLED_COURSE.test(props.courseName) &&
+		!isAICourse.value
+	) {
+		checkingRename.value = true
+		const now = await currentCourseName().catch(() => null)
+		if (now?.name && now.name !== props.courseName)
+			return moveToRenamedCourse(props.courseName, now.name, form)
+		checkingRename.value = false
+	}
 	if (
 		!isAdmin.value &&
 		!course.data?.membership &&
@@ -512,6 +534,13 @@ const form = useCourseForm(props.courseName, course, () => isAdmin.value)
 // only while the plan drafts or material is read, the only times a rename comes; the Plan tab
 // says when it starts one.
 let renameTimer: ReturnType<typeof setTimeout> | null = null
+const currentCourseName = async () =>
+	(
+		await call.get<{ message: { name: string; busy: boolean } }>(
+			'lms.lms.ai.api.current_course_name',
+			{ course: props.courseName }
+		)
+	).message
 // Once seen as an AI course: a reload by the old name after the rename finds nothing, and the page
 // must still follow the course rather than fall back to a plain one.
 const wasBuiltWithAI = ref(false)
@@ -521,13 +550,13 @@ const watchForRename = (delay = 5000) => {
 	if (!wasBuiltWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
 	renameTimer = setTimeout(async () => {
 		let refused = false
-		const now = await call('lms.lms.ai.api.current_course_name', {
-			course: props.courseName,
-		}).catch((err: { exc_type?: string }) => {
-			// The server answered no, such as to someone no longer on the course: no use asking again.
-			refused = Boolean(err?.exc_type)
-			return null
-		})
+		const now = await currentCourseName().catch(
+			(err: { exc_type?: string }) => {
+				// The server answered no, such as to someone no longer on the course: no use asking again.
+				refused = Boolean(err?.exc_type)
+				return null
+			}
+		)
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
 		if (!refused && (!now || now.busy)) watchForRename()

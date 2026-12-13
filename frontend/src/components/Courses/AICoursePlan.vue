@@ -352,6 +352,11 @@ import { isReading } from '@/utils/aiCourse'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { takeFromServer } from '@/utils/courseForm'
 import { CHECK_REWRITTEN } from '@/utils/checkRewrite'
+import {
+	BEFORE_COURSE_MOVE,
+	COURSE_BUSY,
+	type BeforeCourseMove,
+} from '@/utils/courseRename'
 import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
 import type { CharacterKey } from '@/utils/characters'
 import type { CourseRecord } from '@/types'
@@ -694,13 +699,14 @@ const onBeforeMove = (event: Event) => {
 		values.ai_goal = goal.value
 	if (ai.value && Object.keys(values).length)
 		wait(
-			call('lms.lms.ai.api.save_ai_course', {
-				course: ai.value.name,
-				values,
-			})
-				.then((saved) => {
+			call
+				.post<{ message: Record<string, any> }>(
+					'lms.lms.ai.api.save_ai_course',
+					{ course: ai.value.name, values }
+				)
+				.then(({ message }) => {
 					// A blur as the page moves then finds nothing left to save.
-					ai.value = saved as Record<string, any>
+					ai.value = message
 					keepFormInStep()
 				})
 				.catch((err: Error) => toast.error(err.message))

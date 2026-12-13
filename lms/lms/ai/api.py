@@ -118,9 +118,13 @@ def connect_ai(provider: str, api_key: str, source: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_source(course: str, file_url: str) -> list[dict]:
-	"""Read a file the author uploaded into the course's material. Returns the course's sources."""
-	_require_builder(course)
+def add_source(
+	course: str, file_url: str | None = None, file_urls: list[str] | str | None = None
+) -> list[dict]:
+	"""Read one uploaded file, or several in one go, one after another, into the course's
+	material. Returns the course's sources."""
+	course = _require_builder(course)
+	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
@@ -194,7 +198,8 @@ def outcome_state(session: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def remove_source(course: str, document: str) -> list[dict]:
 	"""Forget a document, so the tutor stops citing it. Returns the course's sources."""
-	_require_builder(course)
+	course = _require_builder(course)
+	_refuse_material_change(course)
 	material.remove_source(course, document)
 	return material.course_sources(course)
 
@@ -202,7 +207,7 @@ def remove_source(course: str, document: str) -> list[dict]:
 @frappe.whitelist(methods=["POST"])
 def draft_plan(course: str) -> str:
 	"""Draft the course's lessons. Returns the Flow Session the drafter works in."""
-	_require_builder(course)
+	course = _require_builder(course)
 	return course_plan.draft(course)
 
 
@@ -469,7 +474,7 @@ def get_ai_course(course: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def save_ai_course(course: str, values: dict | str) -> dict:
 	"""Set the plan and settings fields of a course built with AI. Returns the course as get_ai_course does."""
-	_require_builder(course)
+	course = _require_builder(course)
 	values = frappe.parse_json(values)
 	doc = frappe.get_doc("LMS Course", course)
 	if "title" in values:
@@ -481,7 +486,7 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 	return get_ai_course(doc.name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def current_course_name(course: str) -> dict:
 	"""The course's name now, and whether it may yet change: only while its plan drafts or material
 	is read, so a page open on it asks no longer than that."""
@@ -492,14 +497,14 @@ def current_course_name(course: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def publish_ai_course(course: str) -> None:
 	"""Publish a course built with AI, for its builders."""
-	_require_builder(course)
+	course = _require_builder(course)
 	course_learning.publish(course)
 
 
 @frappe.whitelist(methods=["GET"])
 def ai_course_summary(course: str) -> dict:
 	"""How far the course's learners are, for the people who build it."""
-	_require_builder(course)
+	course = _require_builder(course)
 	return learner_summary.course_summary(course)
 
 
@@ -600,7 +605,7 @@ def course_learner_summary(enrollment: str) -> dict:
 def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> dict:
 	"""Change a lesson's AI part from the Plan tab."""
 	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
-	_require_builder(course)
+	course = _require_builder(course)
 	lesson_authoring.save_lesson_block(lesson, title, frappe.parse_json(data))
 	return get_ai_course(course)
 
@@ -637,6 +642,6 @@ def check_questions_state(session: str) -> dict:
 def remove_ai_lesson(lesson: str) -> dict:
 	"""Take a lesson out of the plan, from the Plan tab."""
 	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
-	_require_builder(course)
+	course = _require_builder(course)
 	lesson_authoring.remove_lesson(lesson)
 	return get_ai_course(course)

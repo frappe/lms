@@ -1,5 +1,6 @@
 """Private images people attach to a discussion reply, for everyone who can read it."""
 
+from html import escape
 from urllib.parse import unquote
 
 import frappe
@@ -33,10 +34,11 @@ def serve_image(file_url: str) -> Response:
 		order_by="creation asc, name asc",
 	)
 	# The filter matches case-insensitively; the bytes on disk belong to one exact path.
-	upload = next((row for row in uploads if row.file_url == file_url), None)
-	if not upload or not any(
+	uploads = [row for row in uploads if row.file_url == file_url]
+	# Frappe stores identical files once, so people who upload the same image share its URL.
+	if not uploads or not any(
 		can_participate(topic.reference_doctype, topic.reference_docname)
-		for topic in get_topics_citing_upload(file_url, upload.owner)
+		for topic in get_topics_citing_upload(file_url, {upload.owner for upload in uploads})
 	):
 		frappe.logger("lms.security").warning(
 			"Discussion image denied: user=%s file_url=%s", frappe.session.user, file_url
@@ -44,19 +46,21 @@ def serve_image(file_url: str) -> Response:
 		raise frappe.PermissionError
 
 	relative_path = file_url.removeprefix("/private")
-	return _serve_private_file(relative_path, _download_name(upload.file_name, relative_path))
+	return _serve_private_file(relative_path, _download_name(uploads[0].file_name, relative_path))
 
 
-def get_topics_citing_upload(file_url: str, uploader: str) -> list[dict]:
+def get_topics_citing_upload(file_url: str, uploaders: set[str]) -> list[dict]:
 	Reply = frappe.qb.DocType("Discussion Reply")
 	Topic = frappe.qb.DocType("Discussion Topic")
+	# Replies are stored as HTML, where an & in the URL is &amp;.
+	cited_url = escape(file_url, quote=False)
 	replies = (
 		frappe.qb.from_(Reply)
 		.join(Topic)
 		.on(Topic.name == Reply.topic)
 		.select(Reply.reply, Topic.reference_doctype, Topic.reference_docname)
-		.where((Reply.owner == uploader) & (Locate(file_url, Reply.reply) > 0))
+		.where(Reply.owner.isin(list(uploaders)) & (Locate(cited_url, Reply.reply) > 0))
 		.run(as_dict=True)
 	)
 	# LOCATE ignores case on MariaDB, and Diagram.png and diagram.png are different files.
-	return [reply for reply in replies if file_url in reply.reply]
+	return [reply for reply in replies if cited_url in reply.reply]

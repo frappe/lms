@@ -1,7 +1,9 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
+from html import escape
 from unittest.mock import patch
+from urllib.parse import quote
 
 import frappe
 from frappe.email.doctype.email_account.email_account import EmailAccount
@@ -12,6 +14,7 @@ from lms.lms.discussions import threads as discussion
 from lms.lms.discussions.access import get_topic
 from lms.lms.discussions.notify import ReplyNotifier
 from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.private_media import restore_private_media_links
 from lms.lms.test_helpers import BaseTestUtils, released_frappe_sanitizer
 
 JSON_SHAPED_XSS = '{"a":"<img src=x onerror=alert(1)>"}'
@@ -66,6 +69,52 @@ class TestDiscussionParticipants(BaseTestUtils):
 			for user in (self.outsider, self.other_creator):
 				with self.subTest(user=user), self.assertRaises(frappe.PermissionError):
 					self.as_user(user, images.serve_image, file.file_url)
+
+	def upload_as(self, user, file_name, content):
+		frappe.set_user(user)
+		try:
+			# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+			return frappe.get_doc(
+				{"doctype": "File", "file_name": file_name, "content": content, "is_private": 1}
+			).insert(ignore_permissions=True)
+		finally:
+			frappe.set_user("Administrator")
+
+	def assert_teacher_is_served(self, file_url):
+		with patch("lms.lms.doctype.course_lesson.course_lesson._serve_private_file") as served:
+			self.as_user(self.teacher, images.serve_image, file_url)
+			served.assert_called_once()
+
+	def test_an_image_two_people_uploaded_is_served_from_the_second_ones_reply(self):
+		file_name = f"shared_{frappe.generate_hash(length=6)}.txt"
+		first = self.upload_as(self.outsider, file_name, file_name)
+		second = self.upload_as(self.learner, file_name, file_name)
+		self.assertEqual(second.file_url, first.file_url)
+		self.as_user(
+			self.learner,
+			discussion.create_topic,
+			"Course Lesson",
+			self.lesson,
+			"Shared",
+			f'<p><img src="{second.file_url}"></p>',
+		)
+		self.assert_teacher_is_served(second.file_url)
+
+	def test_an_image_with_an_ampersand_in_its_name_is_served(self):
+		file_url = self.upload_as(self.learner, f"Q&A_{frappe.generate_hash(length=6)}.txt", "x&").file_url
+		self.assertIn("&", file_url)
+		topic = self.as_user(
+			self.learner,
+			discussion.create_topic,
+			"Course Lesson",
+			self.lesson,
+			"Ampersand",
+			f'<p><img src="{escape(file_url)}"></p>',
+		)
+		html = self.as_user(self.teacher, discussion.get_replies, topic)[0]["reply"]
+		self.assertIn(f'src="{images.ENDPOINT}{quote(file_url)}"', html)
+		self.assert_teacher_is_served(file_url)
+		self.assertIn(f'src="{escape(file_url)}"', restore_private_media_links(html, images.ENDPOINT))
 
 	def as_user(self, user, fn, *args):
 		frappe.set_user(user)

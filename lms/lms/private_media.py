@@ -2,6 +2,7 @@
 
 import json
 import re
+from html import escape, unescape
 from urllib.parse import quote, unquote
 
 import frappe
@@ -40,7 +41,7 @@ def rewrite_private_media_links(html: str, endpoint: str) -> str:
 		return html
 	return re.sub(
 		r'(\b(?:src|href)=")(/private/files/[^"]+)"',
-		lambda match: f'{match.group(1)}{endpoint}{quote(match.group(2))}"',
+		lambda match: f'{match.group(1)}{endpoint}{quote(unescape(match.group(2)))}"',
 		html,
 	)
 
@@ -51,7 +52,7 @@ def restore_private_media_links(html: str, endpoint: str) -> str:
 		return html
 	return re.sub(
 		r'(\b(?:src|href)=")' + re.escape(endpoint) + r'([^"]+)"',
-		lambda match: f'{match.group(1)}{unquote(match.group(2))}"',
+		lambda match: f'{match.group(1)}{escape(unquote(match.group(2)))}"',
 		html,
 	)
 

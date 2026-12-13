@@ -9,7 +9,6 @@ import { nextTick, reactive } from 'vue'
 const server = vi.hoisted(() => ({ course: {} as Record<string, any> }))
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async () => ({ ...server.course })),
 	toast: { error: vi.fn() },
 	Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
 	FormControl: { props: ['modelValue'], template: '<textarea :value="modelValue" />' },
@@ -20,6 +19,7 @@ vi.mock('frappe-ui', () => ({
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
 import { BEFORE_COURSE_MOVE, COURSE_BUSY } from '@/utils/courseRename'
+import { installFrappe, message, methodOf } from './helpers/frappe'
 
 const course = (fields: Record<string, any> = {}) => ({
 	name: 'untitled-course-2',
@@ -34,6 +34,7 @@ const course = (fields: Record<string, any> = {}) => ({
 })
 
 const mountPlan = async () => {
+	const { requests } = installFrappe(() => message({ ...server.course }))
 	const page = reactive({ data: { name: 'untitled-course-2' }, reload: vi.fn() })
 	const wrapper = mount(AICoursePlan, {
 		props: { course: page as any },
@@ -51,7 +52,7 @@ const mountPlan = async () => {
 		},
 	})
 	await flushPromises()
-	return { wrapper, page }
+	return { wrapper, page, requests }
 }
 
 afterEach(() => vi.useRealTimers())
@@ -94,21 +95,20 @@ describe('the Plan tab when the plan renames the course', () => {
 	it('saves the goal and the About text in one save before the move', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 		server.course = course({ status: 'Ready' })
-		const { wrapper } = await mountPlan()
-		const { call } = await import('frappe-ui')
+		const { wrapper, requests } = await mountPlan()
 		const state = (wrapper.vm as any).$.setupState
 		state.goal = 'Handle customer data safely'
 		state.onAbout('Who this course is for')
-		vi.mocked(call).mockClear()
+		requests.length = 0
 		const waits: Promise<unknown>[] = []
 		window.dispatchEvent(
 			new CustomEvent(BEFORE_COURSE_MOVE, { detail: { wait: (p: Promise<unknown>) => waits.push(p) } })
 		)
 		await Promise.all(waits)
 		await vi.advanceTimersByTimeAsync(1000)
-		const saves = vi.mocked(call).mock.calls.filter(([method]) => method === 'lms.lms.ai.api.save_ai_course')
+		const saves = requests.filter((req) => methodOf(req) === 'lms.lms.ai.api.save_ai_course')
 		expect(saves).toHaveLength(1)
-		expect(saves[0][1]).toEqual({
+		expect(JSON.parse(saves[0].data)).toEqual({
 			course: 'untitled-course-2',
 			values: { description: 'Who this course is for', ai_goal: 'Handle customer data safely' },
 		})
