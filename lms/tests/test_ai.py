@@ -142,6 +142,18 @@ class TestAICourseAccess(BaseTestUtils):
 		frappe.set_user(self.learner.name)
 		self.assertRaises(frappe.PermissionError, api.create_ai_course, "Fire exits")
 
+	def test_voice_is_only_for_learners_of_an_ai_course(self):
+		course = self._course()
+		frappe.set_user(self.learner.name)
+		with self.assertRaises(frappe.PermissionError):
+			api.speech("Hello")
+		frappe.set_user("Administrator")
+		self._create_enrollment(self.learner.name, course)
+		frappe.set_user(self.learner.name)
+		with patch("lms.lms.ai.tts.synthesize", return_value=(b"audio", "audio/mpeg")):
+			api.speech("Hello")
+		self.assertEqual(frappe.local.response.get("filecontent"), b"audio")
+
 	def test_a_preview_is_not_an_enrollment(self):
 		course = self._course()
 		course = course_plan.apply_plan(course, _plan())
@@ -220,6 +232,15 @@ class TestAICourseAccess(BaseTestUtils):
 		frappe.set_user(self.creator.name)
 		author_view = json.loads(get_lesson(course, 1, 2)["content"])["blocks"][0]["data"]
 		self.assertIn("correct", author_view["choices"][0])
+
+	def test_the_learners_session_gets_no_model_answer(self):
+		from lms.lms.ai.conversation import practice_tests, roleplay_brief
+
+		roleplay = {"learner_task": "Calm them", "rubric": [{"criterion": "Stays calm", "good": "SECRET"}]}
+		self.assertNotIn("SECRET", json.dumps(practice_tests([roleplay], [])))
+		brief = roleplay_brief(roleplay)
+		self.assertIn("Stays calm", brief)
+		self.assertNotIn("SECRET", brief)
 
 	def test_the_grader_grades_only_the_role_play_it_was_opened_for(self):
 		from frappe.flow.lib.tool import ToolContext

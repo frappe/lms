@@ -301,15 +301,26 @@ def spoken_names(session: str) -> list[str]:
 	return conversation.spoken_names(session, frappe.session.user)
 
 
+def _require_voice_user() -> None:
+	"""Voice runs on paid services: for the learners of an AI course and those who build courses."""
+	member = Member()
+	if member.is_moderator or member.is_instructor:
+		return
+	learns_with_ai = frappe.get_all(
+		"LMS Enrollment", {"member": member.user, "course.built_with_ai": 1}, pluck="name", limit=1
+	)
+	if member.user == "Guest" or not learns_with_ai:
+		frappe.throw(_("Voice is for the learners of an AI course."), frappe.PermissionError)
+
+
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=30, seconds=60)
+@rate_limit(limit=10, seconds=60)
 def transcribe(session: str | None = None) -> dict:
 	"""The learner's recorded turn as text, from the same Whisper that reads video lessons.
 
 	With the conversation's session, Whisper is primed with the course's own words.
 	"""
-	if frappe.session.user == "Guest":
-		frappe.throw(_("Sign in to use voice."), frappe.PermissionError)
+	_require_voice_user()
 	upload = frappe.request.files.get("audio")
 	if not upload:
 		frappe.throw(_("Nothing was recorded."), frappe.ValidationError)
@@ -329,11 +340,10 @@ def transcribe(session: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=120, seconds=60)
+@rate_limit(limit=40, seconds=60)
 def speech(text: str, character: str = "lumi", provider: str | None = None) -> None:
 	"""One sentence of a reply as audio, in the character's voice."""
-	if frappe.session.user == "Guest":
-		frappe.throw(_("Sign in to use voice."), frappe.PermissionError)
+	_require_voice_user()
 	audio, mimetype = tts.synthesize(text, character, provider)
 	frappe.local.response.update(
 		{
