@@ -134,19 +134,16 @@ class TestAssessmentPlacementAccess(BaseTestUtils):
 		self.assertFalse(can_access_assessment("LMS Quiz", self.quiz.name, user=self.outsider.name))
 
 	def test_the_quiz_endpoints_read_every_placement_the_table_holds(self):
-		"""`LMS Quiz.course` holds one value for a quiz that can sit in many courses,
-		with the last lesson saved winning. can_access_quiz now delegates to
-		can_access_assessment, which reads the placement table instead."""
+		"""Quiz endpoints use placement rows even when the quiz is stamped to another course."""
 		other_course = self._create_course(
 			title=f"Second Gate {self.course.name}", instructor=self.author.name
 		)
 		self._create_enrollment(self.member.name, other_course.name)
-		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
 		self._place_in_lesson(other_course.name, "LMS Quiz", self.quiz.name)
+		self._place_in_lesson(self.course.name, "LMS Quiz", self.quiz.name)
 		self.assertEqual(
 			frappe.db.get_value("LMS Quiz", self.quiz.name, "course"),
 			other_course.name,
-			"the stamp does not name the last course saved, so this fixture proves nothing",
 		)
 
 		self.assertTrue(can_access_assessment("LMS Quiz", self.quiz.name, user=self.instructor.name))
