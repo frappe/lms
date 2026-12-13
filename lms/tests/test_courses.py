@@ -88,6 +88,11 @@ class TestAuthoring(CourseTestCase):
 		self.assertEqual(progress, (self.other_course.chapter, self.other_course.name))
 		delete_chapter(self.course.chapter)
 
+	def test_moving_a_lesson_from_a_chapter_it_is_not_in_is_refused(self):
+		frappe.set_user(self.moderator)
+		with self.assertRaisesRegex(frappe.ValidationError, "is not in chapter"):
+			update_lesson_index(self.course.lessons[0], self.other_course.chapter, self.course.chapter, 0)
+
 	def test_an_outline_takes_no_chapter_or_lesson_of_another_course(self):
 		"""An outline row of one's own used to open the other author's lesson, and move it here."""
 		foreign = self.other_course.lesson

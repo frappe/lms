@@ -119,6 +119,8 @@ def update_source_chapter(lesson: str, chapter: str, idx: int, hasMoved: bool = 
 		order_by="idx",
 	)
 
+	if lesson not in lessons:
+		frappe.throw(_("Lesson {0} is not in chapter {1}.").format(lesson, chapter), frappe.ValidationError)
 	lessons.remove(lesson)
 	if not hasMoved:
 		frappe.db.delete("Lesson Reference", {"parent": chapter, "lesson": lesson})
