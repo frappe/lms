@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 import frappe
 from frappe import _
 
-from lms.lms.ai import material, owner, setup
+from lms.lms.ai import material, owner, public_web, setup
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_course.lms_course import LMSCourse
@@ -109,18 +109,10 @@ def _reason(code: str) -> str:
 
 def _problem(url: str) -> str:
 	"""What stops the page from being read: "", login, blocked, private or closed."""
-	import requests
-
 	try:
 		# Each redirect is checked to stay on the public internet, as when the page is added.
-		final = material._final_address(url)
-		response = requests.get(
-			final,
-			timeout=CHECK_SECONDS,
-			allow_redirects=False,
-			stream=True,
-			headers={"User-Agent": "Flow-Knowledge/1.0"},
-		)
+		final = public_web.get_final_address(url)
+		response = public_web.fetch("GET", final, timeout=CHECK_SECONDS, stream=True)
 		response.close()
 	except frappe.ValidationError:
 		return "private"

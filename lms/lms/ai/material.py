@@ -11,6 +11,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint
 
+from lms.lms.ai import public_web
+
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_course.lms_course import LMSCourse
 
@@ -87,7 +89,7 @@ def _new_knowledge_base_name(goal: str) -> str:
 
 def add_url(goal: str, url: str) -> None:
 	"""Read a web page in the background: one page, cited by its title, opened at its address."""
-	given, url = url.strip(), _final_address(url)
+	given, url = url.strip(), public_web.get_final_address(url)
 	urls = source_urls(goal)
 	# Try again on a page keeps its name and place; a new address gets a name of its own.
 	title = next((t for t, u in urls.items() if u in (given, url)), None) or _unique_document(
@@ -134,56 +136,16 @@ def source_urls(goal: str) -> dict[str, str]:
 	return json.loads(frappe.db.get_value("LMS Course", goal, "source_urls") or "{}")
 
 
-def _public_url(url: str) -> str:
-	"""An http(s) address on the public internet; Flow refuses anything else when it reads it, and
-	refusing here keeps the title fetch to the same rule."""
-	from frappe.utils import validate_url
-
-	url = (url or "").strip()
-	if not validate_url(url, valid_schemes=("http", "https")):
-		frappe.throw(_("Enter a full web address, starting with https://."))
-	try:
-		from frappe.flow.knowledge.extract import _validate_public_url
-
-		_validate_public_url(url)
-	except ImportError:
-		pass
-	return url
-
-
-def _final_address(url: str) -> str:
-	"""Where the address really leads: Flow refuses a page that redirects, so follow the redirects
-	here, checking each step is still a public address, and keep the last one."""
-	import requests
-
-	url = _public_url(url)
-	for _hop in range(5):
-		try:
-			response = requests.head(
-				url, timeout=15, allow_redirects=False, headers={"User-Agent": "Flow-Knowledge/1.0"}
-			)
-		except requests.RequestException:
-			return url
-		if not response.is_redirect or not response.headers.get("Location"):
-			return url
-		url = _public_url(requests.compat.urljoin(url, response.headers["Location"]))
-	return url
-
-
 def _page_title(url: str) -> str:
 	"""The page's own title, else its last path part and host: "Sales Invoice · docs.frappe.io"."""
 	from urllib.parse import urlparse
-
-	import requests
 
 	parts = urlparse(url)
 	slug = [part for part in parts.path.split("/") if part]
 	words = re.sub(r"[-_]+", " ", slug[-1]).strip().title() if slug else ""
 	fallback = f"{words} · {parts.hostname}" if words else (parts.hostname or url)
 	try:
-		response = requests.get(
-			url, timeout=15, stream=True, allow_redirects=False, headers={"User-Agent": "Flow-Knowledge/1.0"}
-		)
+		response = public_web.fetch("GET", url, stream=True)
 		if not response.ok or "html" not in response.headers.get("Content-Type", "").lower():
 			return fallback[:140]
 		head = response.raw.read(256 * 1024, decode_content=True).decode("utf-8", errors="ignore")
