@@ -127,18 +127,8 @@ def search_users_by_role(
 	if invalid_roles:
 		frappe.throw(_("Cannot search for roles: {0}").format(", ".join(invalid_roles)))
 
-	users_with_roles = frappe.get_all(
-		"Has Role",
-		filters={"role": ["in", roles], "parenttype": "User"},
-		pluck="parent",
-		distinct=True,
-	)
-
-	if not users_with_roles:
-		return []
-
 	filters = [
-		["name", "in", users_with_roles],
+		["Has Role", "role", "in", roles],
 		["name", "not in", ["Administrator", "Guest"]],
 		["enabled", "=", 1],
 		["username", "is", "set"],
@@ -158,6 +148,7 @@ def search_users_by_role(
 		filters=filters,
 		or_filters=or_filters,
 		fields=["username", "full_name", "user_image"],
+		distinct=True,
 		limit_page_length=limit,
 		order_by="full_name asc",
 	)

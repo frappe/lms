@@ -331,3 +331,21 @@ class TestStreak(BaseTestUtils):
 				self.assertEqual(calculate_current_streak(active, 3), 3)
 		with patch("lms.lms.profile.getdate", return_value=getdate("2026-12-15")):
 			self.assertEqual(calculate_current_streak([friday], 3), 0)
+
+
+class TestSearchUsersByRole(BaseTestUtils):
+	def test_lists_each_holder_of_the_roles_once(self):
+		from lms.lms.users.people_search import search_users_by_role
+
+		hash = frappe.generate_hash(length=6)
+		both = self._create_user(
+			f"sr-both-{hash}@example.com", f"Both{hash}", None, [Role.INSTRUCTOR, Role.EVALUATOR]
+		)
+		learner = self._create_user(f"sr-learner-{hash}@example.com", f"Learner{hash}", None, [Role.STUDENT])
+		frappe.set_user(both.name)
+		try:
+			found = search_users_by_role(hash, [Role.INSTRUCTOR, Role.EVALUATOR])
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual([row["value"] for row in found], [both.username])
+		self.assertNotIn(learner.username, [row["value"] for row in found])
