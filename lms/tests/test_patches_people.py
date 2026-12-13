@@ -87,6 +87,23 @@ class TestLearnersAreSystemUsers(IntegrationTestCase):
 		)
 
 
+class TestRefreshUsernameCopies(BaseTestUtils):
+	def test_the_enrollment_takes_the_users_current_username(self):
+		from lms.patches.v2_0 import refresh_username_copies
+
+		learner = self._create_user_with_other_email("Copy", [Role.STUDENT])
+		instructor = self._create_user_with_other_email("Copy Teacher", [Role.INSTRUCTOR])
+		course = self._create_course(f"Copies {frappe.generate_hash(length=6)}", instructor=instructor.name)
+		enrollment = self._create_enrollment(learner.name, course.name)
+		frappe.db.set_value("LMS Enrollment", enrollment.name, "member_username", "stale-name")
+
+		refresh_username_copies.execute()
+
+		self.assertEqual(
+			frappe.db.get_value("LMS Enrollment", enrollment.name, "member_username"), learner.username
+		)
+
+
 class TestLearnerRestOffPatches(BaseTestUtils):
 	@classmethod
 	def setUpClass(cls):
