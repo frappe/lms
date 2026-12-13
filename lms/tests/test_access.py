@@ -113,6 +113,16 @@ class TestRoles(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("User", self.site_manager, "enabled"), 1)
 		self.assertNotIn(Role.SYSTEM_MANAGER, frappe.get_roles(self.learner))
 
+	def test_a_moderator_deletes_an_evaluator_and_their_schedule(self):
+		"""#3406: the evaluator's schedule blocked the delete with a LinkExistsError."""
+		evaluator = self._user("Evaluator")
+		frappe.set_user(self.moderator)
+		set_member_roles(evaluator, [Role.STUDENT, Role.EVALUATOR])
+		self.assertTrue(frappe.db.exists("Evaluator Schedule", evaluator))
+		delete_member(evaluator)
+		self.assertFalse(frappe.db.exists("User", evaluator))
+		self.assertFalse(frappe.db.exists("Evaluator Schedule", evaluator))
+
 	def test_every_new_user_is_a_learner_who_lands_in_lms(self):
 		learner = frappe.get_doc("User", self.learner)
 		self.assertIn(Role.STUDENT, frappe.get_roles(learner.name))
