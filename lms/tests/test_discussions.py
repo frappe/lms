@@ -305,3 +305,9 @@ class TestDiscussionParticipants(BaseTestUtils):
 		self.assertTrue(subjects)
 		for subject in subjects:
 			self.assertNotIn("<img", subject)
+
+
+class TestDiscussionIndexes(BaseTestUtils):
+	def test_the_image_check_finds_replies_by_uploader_through_an_index(self):
+		"""images.get_topics_citing_upload scans the uploader's replies only, by this index."""
+		self.assertTrue(frappe.db.has_index("tabDiscussion Reply", "owner_index"))

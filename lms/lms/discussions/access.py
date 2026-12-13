@@ -66,9 +66,11 @@ def has_permission(doc: Document, ptype: str | None = None, user: str | None = N
 
 
 def add_discussion_indexes() -> None:
-	"""Frappe ships no index on the columns the Discussion permission queries filter on.
-	After migrate, as these are Frappe's doctypes; add_index skips an index that exists."""
+	"""Frappe ships no index on the columns the Discussion permission queries and the image check
+	(images.get_topics_citing_upload, by uploader) filter on. After migrate, as these are Frappe's
+	doctypes; add_index skips an index that exists."""
 	frappe.db.add_index("Discussion Reply", ["topic"])
+	frappe.db.add_index("Discussion Reply", ["owner"])
 	frappe.db.add_index("Discussion Topic", ["reference_doctype", "reference_docname"])
 
 
