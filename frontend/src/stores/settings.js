@@ -35,6 +35,14 @@ export const useSettings = defineStore('settings', () => {
 		},
 	})
 
+	// Waits for an answer, not for isValidating: a key that has just turned on
+	// fetches on the next tick, so isValidating is still false right after.
+	const answered = (call) =>
+		until(
+			() =>
+				call.data.value !== undefined || call.error.value !== undefined
+		).toBe(true)
+
 	// Fetched on first ask only: a phone never shows the sidebar.
 	const sidebarWanted = ref(false)
 	const sidebarCall = useFrappeGetCall(
@@ -53,7 +61,7 @@ export const useSettings = defineStore('settings', () => {
 		const asked = sidebarWanted.value
 		sidebarWanted.value = true
 		if (force && asked) await sidebarCall.mutate()
-		else await until(sidebarCall.isValidating).toBe(false)
+		else await answered(sidebarCall)
 		return sidebarSettings.data
 	}
 
@@ -72,7 +80,7 @@ export const useSettings = defineStore('settings', () => {
 		const asked = programsWanted.value
 		programsWanted.value = true
 		if (asked) await programsCall.mutate()
-		else await until(programsCall.isValidating).toBe(false)
+		else await answered(programsCall)
 		return programs.data
 	}
 
