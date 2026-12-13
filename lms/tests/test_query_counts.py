@@ -7,6 +7,7 @@ import frappe
 
 from lms.lms.batches.details import get_batch_courses
 from lms.lms.certificates.directory import get_certified_participants
+from lms.lms.course_details import build_course_details
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
@@ -20,15 +21,15 @@ from lms.lms.test_helpers import BaseTestUtils
 
 # Ceilings on the SQL each endpoint runs with warm caches, so a regression shows up here.
 QUERY_LIMITS = {
-	"get_course_details": 15,
+	"get_course_details": 11,
 	"get_course_outline": 9,
-	"get_related_courses": 48,
-	"get_batch_courses": 62,
+	"get_related_courses": 26,
+	"get_batch_courses": 32,
 	"get_reviews": 5,
 	"get_lesson": 20,
 	"get_quiz_with_questions": 28,
 	"start_and_submit_quiz": 110,
-	"admin_home": 95,
+	"admin_home": 50,
 	"get_certified_participants": 1,
 	"get_order_summary": 5,
 }
@@ -88,6 +89,9 @@ class TestQueryCounts(BaseTestUtils):
 		self.assertTrue(self.count_queries("get_course_details", lambda: get_course_details(self.course)))
 		self.count_queries("get_course_outline", lambda: get_course_outline(self.course, progress=True))
 		self.count_queries("get_related_courses", lambda: get_related_courses(self.course))
+		frappe.db.set_value("LMS Course", self.courses[3].name, "published", 0)
+		related = [card["name"] for card in get_related_courses(self.course)]
+		self.assertEqual(related, [course.name for course in self.courses[1:3]])
 		self.count_queries("get_reviews", lambda: get_reviews(self.course))
 		self.count_queries("get_lesson", lambda: get_lesson(self.course, 1, 1))
 
@@ -113,6 +117,9 @@ class TestQueryCounts(BaseTestUtils):
 		frappe.set_user(self.instructor)
 		self.assertEqual(len([item for item in admin_home()["items"] if item["type"] == "Course"]), 5)
 		self.count_queries("admin_home", admin_home)
+		item = next(item for item in admin_home()["items"] if item["name"] == self.course)
+		self.assertEqual(item["meta"], "1 enrolled")
+		self.assertEqual(item["card"], build_course_details(self.course) | {"membership": None})
 
 	def test_certified_participants(self):
 		frappe.set_user(self.student)

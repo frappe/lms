@@ -98,6 +98,29 @@ def get_active_graders(course: str, batch: str | None = None) -> list[str]:
 	return [grader for grader in get_graders(course, batch) if can_grade(grader)]
 
 
+def get_first_active_graders(courses: list[str]) -> dict[str, str]:
+	"""The first of get_active_graders for each of `courses` that has one, in one query."""
+	if not courses:
+		return {}
+	rows = frappe.get_all(
+		"LMS Role Assignment",
+		filters={
+			"parenttype": "LMS Course",
+			"parent": ["in", courses],
+			"parentfield": "people",
+			"role": GRADER,
+		},
+		fields=["parent", "member"],
+		order_by="idx asc",
+	)
+	active = {member for member in {row.member for row in rows} if can_grade(member)}
+	first: dict[str, str] = {}
+	for row in rows:
+		if row.member in active:
+			first.setdefault(row.parent, row.member)
+	return first
+
+
 def is_grader(user: str, course: str | None, batch: str | None = None) -> bool:
 	"""A Grader row held by an LMS Evaluator, so a revoked site role ends grading."""
 	if not user or not can_grade(user):

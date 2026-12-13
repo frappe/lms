@@ -2,7 +2,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import fmt_money, get_time, getdate, nowtime, to_timedelta
 
-from lms.lms.course_details import build_course_details
+from lms.lms.course_details import build_course_cards
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.users.public import get_public_instructors, get_public_user
@@ -19,15 +19,12 @@ def get_batch_courses(batch: str, student_view: str | None = None) -> list[dict]
 	if not can_view_batch(batch):
 		return []
 
-	courses = []
 	course_list = frappe.get_all("Batch Course", {"parent": batch}, ["name", "course"], order_by="idx")
-
+	cards = {card["name"]: card for card in build_course_cards([course.course for course in course_list])}
+	courses = []
 	for course in course_list:
-		details = build_course_details(course.course)
-		if details.get("name"):
-			details.batch_course = course.name
-			courses.append(details)
-
+		if details := cards.get(course.course):
+			courses.append(details | {"batch_course": course.name})
 	return courses
 
 

@@ -8,7 +8,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from lms.lms.access.authored import has_authored_content_permission
-from lms.lms.course_details import build_course_details
+from lms.lms.course_details import build_course_cards
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.locking import locked_get_all
@@ -308,10 +308,11 @@ def get_course_cards(program: str) -> list[dict]:
 	courses = frappe.get_all(
 		"LMS Program Course", {"parent": program, "parenttype": "LMS Program"}, pluck="course", order_by="idx"
 	)
+	readable = {card["name"]: card for card in build_course_cards(courses)}
 	cards = []
 	previous_progress = 100
 	for course in courses:
-		details = build_course_details(course)
+		details = readable.get(course)
 		if details:
 			details.eligible = previous_progress == 100
 			cards.append(details)

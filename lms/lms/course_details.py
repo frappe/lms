@@ -1,11 +1,13 @@
 """What a course page and a course card show."""
 
+from typing import Any
+
 import frappe
 from frappe.utils import fmt_money
 
 from lms.lms.lessons.content import get_editorjs_blocks
-from lms.lms.lessons.outline import get_chapters, get_lesson_index
-from lms.lms.people import get_active_graders
+from lms.lms.lessons.outline import get_lesson_index
+from lms.lms.people import get_active_graders, get_first_active_graders
 from lms.lms.pricing import get_price
 from lms.lms.users.public import get_public_instructors, get_public_user
 from lms.lms.utils import can_read_course, get_membership
@@ -14,19 +16,13 @@ from lms.lms.utils import can_read_course, get_membership
 def get_course_content_stats(course: str) -> dict:
 	"""Counts a course's lessons and the quiz blocks across them. The lesson count is read live:
 	the course's stored count waits for the hourly statistics job after a lesson is added."""
-	quiz_count = 0
-	lessons = 0
-
-	for chapter in get_chapters(course):
-		lesson_rows = frappe.get_all("Lesson Reference", {"parent": chapter.name}, ["lesson"])
-		lessons += len(lesson_rows)
-		for row in lesson_rows:
-			content = frappe.db.get_value("Course Lesson", row.lesson, "content")
-			for block in get_editorjs_blocks(content):
-				if block.get("type") == "quiz":
-					quiz_count += 1
-
-	return {"quiz_count": quiz_count, "lessons": lessons}
+	chapters = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter")
+	rows = frappe.get_all("Lesson Reference", {"parent": ["in", chapters]}, ["lesson.content as content"])
+	contents = [row.content for row in rows] if chapters else []
+	quiz_count = sum(
+		block.get("type") == "quiz" for content in contents for block in get_editorjs_blocks(content)
+	)
+	return {"quiz_count": quiz_count, "lessons": len(contents)}
 
 
 def get_course_fields() -> list[str]:
@@ -69,11 +65,26 @@ def build_course_details(course: str) -> dict:
 	"""The course card and page details, or {} for a course the caller may not read."""
 	if not can_read_course(course):
 		return {}
+	return get_course_card(course, next(iter(get_active_graders(course)), None))
 
+
+def build_course_cards(courses: list[str]) -> list[dict[str, Any]]:
+	"""build_course_details of each course the caller may read, in order, checked in one query."""
+	from lms.lms.learner_access import get_readable_list
+
+	if not courses:
+		return []
+	readable = set(get_readable_list("LMS Course", filters={"name": ["in", courses]}, pluck="name"))
+	graders = get_first_active_graders(list(readable))
+	return [get_course_card(course, graders.get(course)) for course in courses if course in readable]
+
+
+def get_course_card(course: str, evaluator: str | None) -> dict[str, Any]:
+	"""The details of a course already checked readable, with `evaluator` as its grader."""
 	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
 	membership = get_membership(course)
 	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
-	course_details.evaluator = get_public_user(next(iter(get_active_graders(course)), None))
+	course_details.evaluator = get_public_user(evaluator)
 	course_details.membership = membership
 	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
 	course_details.update(get_course_content_stats(course))

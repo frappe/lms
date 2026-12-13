@@ -19,7 +19,7 @@ from lms.lms.access.course import (
 	refuse_foreign_outline_rows,
 	render_condition,
 )
-from lms.lms.course_details import build_course_details
+from lms.lms.course_details import build_course_cards, build_course_details
 from lms.lms.course_notifications import send_notification_for_published_course
 from lms.lms.files import validate_attachable_file, validate_image
 from lms.lms.lessons.outline import get_lesson_count
@@ -511,17 +511,10 @@ def get_related_courses(course: str) -> list[dict]:
 	"""Cards of the related courses the caller may read, for a course they may read."""
 	if not can_read_course(course):
 		return []
-	related_course_details = []
-	related_courses = frappe.get_all("Related Courses", {"parent": course}, order_by="idx", pluck="course")
-
-	for related_course in related_courses:
-		# get_course_details returns {} for courses the viewer can't see (e.g. a
-		# related course that was unpublished after being tagged); skip those so
-		# the frontend doesn't render a blank card.
-		details = build_course_details(related_course)
-		if details:
-			related_course_details.append(details)
-	return related_course_details
+	# A related course unpublished after it was tagged is left out, not sent as a blank card.
+	return build_course_cards(
+		frappe.get_all("Related Courses", {"parent": course}, order_by="idx", pluck="course")
+	)
 
 
 @frappe.whitelist(methods=["POST"])

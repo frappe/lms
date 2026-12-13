@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, date_diff, flt, formatdate, getdate, nowdate
 
-from lms.lms.course_details import build_course_details
+from lms.lms.course_details import build_course_cards
 from lms.lms.student_view import STAFF_MEMBER_TYPE
 
 
@@ -237,7 +237,7 @@ def _popular_courses(limit: int = 3) -> list[dict]:
 		.limit(limit)
 		.run(pluck=True)
 	)
-	return [details for details in (build_course_details(name) for name in names) if details]
+	return build_course_cards(names)
 
 
 def _upcoming_batches(limit: int = 3) -> list[dict]:

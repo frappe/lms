@@ -61,7 +61,7 @@ def _latest(doctype: str) -> set[str]:
 
 
 def _course_items(names: set[str]) -> list[dict]:
-	from lms.lms.course_details import build_course_details
+	from lms.lms.course_details import build_course_cards
 
 	if not names:
 		return []
@@ -70,16 +70,13 @@ def _course_items(names: set[str]) -> list[dict]:
 		filters={"name": ["in", list(names)]},
 		fields=["name", "title", "published", "modified"],
 	)
-	week_ago = add_days(nowdate(), -7)
+	cards = {card["name"]: card for card in build_course_cards([row.name for row in rows])}
+	counts = _learner_counts([row.name for row in rows if row.published])
 	demo = demo_course()
 	items = []
 	for row in rows:
 		if row.published:
-			learners = {"course": row.name, "member_type": ["!=", STAFF_MEMBER_TYPE]}
-			enrolled = frappe.db.count("LMS Enrollment", learners)
-			finished = frappe.db.count(
-				"LMS Enrollment", {**learners, "progress": [">=", 100], "modified": [">=", week_ago]}
-			)
+			enrolled, finished = counts.get(row.name, (0, 0))
 			if not enrolled:
 				meta = _("No one enrolled yet")
 			elif finished:
@@ -99,10 +96,28 @@ def _course_items(names: set[str]) -> list[dict]:
 				{"name": "CourseDetail", "params": {"courseName": row.name}},
 				example=row.name == demo,
 				# The author's own run through it, from Student view, is not progress to show here.
-				card=build_course_details(row.name) | {"membership": None},
+				card=cards.get(row.name, {}) | {"membership": None},
 			)
 		)
 	return items
+
+
+def _learner_counts(courses: list[str]) -> dict[str, tuple[int, int]]:
+	"""Each course's learners, and how many of them finished it this week."""
+	if not courses:
+		return {}
+	learners = {"course": ["in", courses], "member_type": ["!=", STAFF_MEMBER_TYPE]}
+	week_ago = add_days(nowdate(), -7)
+
+	def count(filters: dict[str, object]) -> dict[str, int]:
+		fields = ["course", {"COUNT": "*", "as": "count"}]
+		return dict(
+			frappe.get_all("LMS Enrollment", filters=filters, fields=fields, group_by="course", as_list=True)
+		)
+
+	enrolled = count(learners)
+	finished = count({**learners, "progress": [">=", 100], "modified": [">=", week_ago]})
+	return {course: (enrolled[course], finished.get(course, 0)) for course in enrolled}
 
 
 def _batch_items(names: set[str]) -> list[dict]:
