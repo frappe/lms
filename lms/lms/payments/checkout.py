@@ -172,7 +172,9 @@ class Checkout:
 	def check_for_sale(self) -> None:
 		if refusal := self.refusal:
 			frappe.throw(refusal)
-		if self.kind == "course" and not self.is_author:
+		# A certificate enrolls its buyer too, so it waits for the program's earlier courses.
+		enrolls = self.kind == "course" or (self.for_certificate and not self.is_enrolled_in_course)
+		if enrolls and not self.is_author:
 			check_course_order(self.name, frappe.session.user)
 
 	def get_summary(self, coupon: str | None = None, country: str | None = None) -> OrderSummary:

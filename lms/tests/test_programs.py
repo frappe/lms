@@ -4,6 +4,7 @@ import frappe
 
 from lms.lms.doctype.lms_enrollment.lms_enrollment import enroll_in_course
 from lms.lms.doctype.lms_program.lms_program import enroll_in_program, get_program_details, get_programs
+from lms.lms.payments.checkout import Checkout
 from lms.lms.program_progress import recount_program_progress, recount_progress
 from lms.lms.test_helpers import BaseTestUtils
 
@@ -127,6 +128,18 @@ class TestProgramGuards(BaseTestUtils):
 
 		self.set_progress(self.first, 100)
 		self.assertTrue(self.as_learner(enroll_in_course, self.second))
+
+	def test_course_order_holds_for_a_certificate_checkout(self):
+		self.new_program(enforce_course_order=1, program_members=[{"member": self.learner}])
+		frappe.db.set_value(
+			"LMS Course", self.second, {"published": 1, "paid_course": 0, "paid_certificate": 1}
+		)
+
+		with self.assertRaisesRegex(frappe.PermissionError, "previous course"):
+			self.as_learner(Checkout("certificate", self.second).check_for_sale)
+
+		self.set_progress(self.first, 100)
+		self.as_learner(Checkout("certificate", self.second).check_for_sale)
 
 	def test_a_hidden_course_is_left_out_of_the_program_page(self):
 		# B-11: build_course_details returned {} and the page raised AttributeError.
