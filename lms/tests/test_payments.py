@@ -135,6 +135,27 @@ class TestCheckout(PaymentTestCase):
 		frappe.db.delete("LMS Enrollment", {"course": self.course, "member": self.buyer})
 		self.assertNotEqual(self.buy().name, first.name)
 
+	def test_a_row_paid_while_a_retry_waited_for_it_is_not_reused(self):
+		first = self.buy()
+		frappe.db.set_value("LMS Payment", first.name, "payment_received", 1)
+		get_all = frappe.get_all
+
+		def stale_read(doctype, *args, **kwargs):
+			# The retry's unlocked read, taken before the callback committed the payment.
+			filters = args[0] if args else kwargs.get("filters")
+			if (
+				doctype == "LMS Payment"
+				and isinstance(filters, dict)
+				and filters.get("payment_received") == 0
+			):
+				return [first.name]
+			return get_all(doctype, *args, **kwargs)
+
+		with patch.object(payments_module.frappe, "get_all", stale_read):
+			retry = self.buy()
+		self.assertNotEqual(retry.name, first.name)
+		self.assertEqual(frappe.db.get_value("LMS Payment", first.name, "payment_received"), 1)
+
 	def test_gst_follows_the_billing_country_or_where_the_buyer_is(self):
 		"""D1-6: the price and GST followed a country the learner typed."""
 		for country, located_in, charged in (

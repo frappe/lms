@@ -275,11 +275,10 @@ class Checkout:
 			"LMS Payment", {**order, "payment_received": 0}, pluck="name", order_by="creation desc", limit=1
 		)
 		# Locked, so a second tab's checkout waits for this one instead of failing on a stale row.
-		payment = (
-			frappe.get_doc("LMS Payment", unpaid[0], for_update=True)
-			if unpaid
-			else frappe.new_doc("LMS Payment")
-		)
+		payment = frappe.get_doc("LMS Payment", unpaid[0], for_update=True) if unpaid else None
+		# A callback may have paid the row while this checkout waited for its lock.
+		if not payment or payment.get("payment_received"):
+			payment = frappe.new_doc("LMS Payment")
 		payment.update(
 			{
 				**order,
