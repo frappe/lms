@@ -1,5 +1,7 @@
 """A course's chapters and lessons, as its outline shows them."""
 
+from collections.abc import Iterable
+
 import frappe
 from frappe import _
 
@@ -63,12 +65,13 @@ def get_lesson_details(chapter: dict, progress: bool = False) -> list[frappe._di
 			as_dict=True,
 		)
 		lesson_details.number = f"{chapter.idx}-{row.idx}"
-		lesson_details.icon = get_lesson_icon(lesson_details.body, lesson_details.content)
-
 		if progress:
 			lesson_details.is_complete = get_progress(lesson_details.course, lesson_details.name)
-
 		lessons.append(lesson_details)
+
+	drafted_quizzes = get_drafted_quizzes(lesson.content for lesson in lessons)
+	for lesson in lessons:
+		lesson.icon = get_lesson_icon(lesson.body, lesson.content, drafted_quizzes)
 	return lessons
 
 
@@ -81,7 +84,22 @@ AI_LESSON_ICONS = {
 }
 
 
-def get_lesson_icon(body: str, content: str) -> str:
+def get_drafted_quizzes(contents: Iterable[str | None]) -> set[str]:
+	"""The quizzes placed in `contents` that were drafted with an AI course."""
+	quizzes = {
+		block["data"]["quiz"]
+		for content in contents
+		for block in get_editorjs_blocks(content)
+		if block.get("type") == "quiz" and (block.get("data") or {}).get("quiz")
+	}
+	if not quizzes:
+		return set()
+	filters = {"name": ["in", list(quizzes)], "drafted_for_course": ["is", "set"]}
+	return set(frappe.get_all("LMS Quiz", filters=filters, pluck="name"))
+
+
+def get_lesson_icon(body: str, content: str, drafted_quizzes: set[str] | None = None) -> str:
+	"""`drafted_quizzes` is get_drafted_quizzes of the lessons being listed; read when not given."""
 	from lms.lms.embeds import get_embed_config, is_tracked_video_block
 
 	if content:
@@ -101,10 +119,9 @@ def get_lesson_icon(body: str, content: str) -> str:
 
 			if block.get("type") == "quiz":
 				# An AI course's check is a quiz drafted with the course.
-				drafted = data.get("quiz") and frappe.db.get_value(
-					"LMS Quiz", data["quiz"], "drafted_for_course"
-				)
-				return "icon-check" if drafted else "icon-quiz"
+				if drafted_quizzes is None:
+					drafted_quizzes = get_drafted_quizzes([content])
+				return "icon-check" if data.get("quiz") in drafted_quizzes else "icon-quiz"
 			if block.get("type") in AI_LESSON_ICONS:
 				return AI_LESSON_ICONS[block["type"]]
 			if block.get("type") == "assignment":
@@ -227,13 +244,14 @@ def build_outline(
 	# The outline is the course sidebar: titles, order and icons. Lesson content
 	# (video, quiz, question) belongs to get_lesson, which checks who may open it.
 	chapter_idx_by_name = {c.name: c.idx for c in chapters}
+	drafted_quizzes = get_drafted_quizzes(lr.content for lr in lesson_rows)
 	lessons_by_chapter = {}
 	for lr in lesson_rows:
 		lesson = frappe._dict(
 			name=lr.name,
 			title=lr.title,
 			include_in_preview=lr.include_in_preview,
-			icon=get_lesson_icon(lr.body, lr.content),
+			icon=get_lesson_icon(lr.body, lr.content, drafted_quizzes),
 			file_type=lr.file_type,
 			course=lr.course,
 			chapter=lr.chapter,

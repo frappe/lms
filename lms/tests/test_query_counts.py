@@ -95,6 +95,25 @@ class TestQueryCounts(BaseTestUtils):
 		self.count_queries("get_reviews", lambda: get_reviews(self.course))
 		self.count_queries("get_lesson", lambda: get_lesson(self.course, 1, 1))
 
+	def test_outline_reads_drafted_quizzes_once(self):
+		def place_quiz(lesson: str, quiz: str) -> None:
+			content = json.dumps({"blocks": [{"type": "quiz", "data": {"quiz": quiz}}]})
+			frappe.db.set_value("Course Lesson", lesson, "content", content)
+
+		lessons = self.courses[0].lessons
+		drafted = self._create_quiz(self.questions, f"Quiz {frappe.generate_hash(length=6)}")
+		drafted.db_set("drafted_for_course", self.course)
+		place_quiz(lessons[0], self.quiz)
+		frappe.set_user(self.student)
+		single = self.count_queries("get_course_outline", lambda: get_course_outline(self.course))
+		place_quiz(lessons[1], drafted.name)
+		place_quiz(lessons[2], self.quiz)
+		self.assertEqual(
+			self.count_queries("get_course_outline", lambda: get_course_outline(self.course)), single
+		)
+		icons = [lesson.icon for lesson in get_course_outline(self.course)[0].lessons]
+		self.assertEqual(icons, ["icon-quiz", "icon-check", "icon-quiz"])
+
 	def test_batch_courses(self):
 		self._create_batch_enrollment(self.student, self.batch.name)
 		frappe.set_user(self.student)
