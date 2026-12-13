@@ -55,9 +55,15 @@ class TestLearnersAreSystemUsers(IntegrationTestCase):
 	def test_the_patch_moves_existing_learners_and_leaves_staff_defaults(self):
 		from lms.patches.v2_0 import make_lms_users_system_users
 
-		learner = self.new_user(f"{frappe.generate_hash(length=8)}@example.com")
-		staff = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", "Website Manager")
-		for user in (learner, staff):
+		portal_role = "LMS Test Portal Role"
+		frappe.get_doc({"doctype": "Role", "role_name": portal_role, "desk_access": 0}).insert(
+			ignore_if_duplicate=True
+		)
+		learner = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", portal_role)
+		staff = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", Role.INSTRUCTOR)
+		desk_user = self.new_user(f"{frappe.generate_hash(length=8)}@example.com", "Website Manager")
+		users = (learner, staff, desk_user)
+		for user in users:
 			frappe.db.set_value(
 				"User",
 				user.name,
@@ -71,10 +77,11 @@ class TestLearnersAreSystemUsers(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Role", Role.STUDENT, "desk_access"), 1)
 		rows = {
 			user.name: frappe.db.get_value("User", user.name, ["user_type", "default_app"], as_dict=True)
-			for user in (learner, staff)
+			for user in users
 		}
 		self.assertEqual(rows[learner.name], {"user_type": "System User", "default_app": "lms"})
 		self.assertEqual(rows[staff.name], {"user_type": "System User", "default_app": None})
+		self.assertEqual(rows[desk_user.name], {"user_type": "Website User", "default_app": None})
 		self.assertEqual(
 			frappe.db.get_value("Notification Settings", learner.name, "enable_email_event_reminders"), 0
 		)
