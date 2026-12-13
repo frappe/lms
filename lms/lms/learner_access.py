@@ -37,10 +37,12 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe import email as frappe_email
 from frappe.core.doctype.communication import email
 from frappe.core.doctype.user.user import User
 from frappe.database.query import Engine
 from frappe.desk import search
+from frappe.desk.form import load
 from frappe.model.document import Document
 from frappe.permissions import AUTOMATIC_ROLES, get_role_permissions, has_user_permission
 from frappe.utils import cint
@@ -146,6 +148,22 @@ def get_names_for_mentions(search_term: str, page_length: int = 10) -> list[dict
 	if not frappe.only_has_select_perm("User"):
 		return search.get_names_for_mentions(search_term, page_length)
 	return search_mentions(search_term, min(cint(page_length), search.MAX_MENTIONS_PAGE_LENGTH))
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_user_info_for_viewers(users: str | list[str]) -> dict[str, Any]:
+	"""Frappe's Desk viewer list, which names users with their emails; nothing for learners."""
+	if Member().is_learner_only:
+		return {}
+	return load.get_user_info_for_viewers(users)
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def get_recipient_avatars(emails: str | list[str]) -> dict[str, Any]:
+	"""Frappe's avatars for email recipients, which name users by email; nothing for learners."""
+	if Member().is_learner_only:
+		return {"user_info": {}, "contact_images": {}}
+	return frappe_email.get_recipient_avatars(emails)
 
 
 @frappe.whitelist(methods=["POST"])

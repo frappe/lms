@@ -21,6 +21,8 @@ from lms.lms.learner_access import (
 	HIDDEN_FROM_LEARNERS,
 	get_names_for_mentions,
 	get_readable_list,
+	get_recipient_avatars,
+	get_user_info_for_viewers,
 	make_communication,
 )
 from lms.lms.lessons.editing import add_lesson
@@ -156,6 +158,14 @@ class TestLearnerDeskAccess(BaseTestUtils):
 			make(doctype="Note", name=note.name, recipients="someone@example.org", content="x")
 		# A Notification on the learner's own action records its mail through _make.
 		self.assertTrue(_make(doctype="Note", name=note.name, recipients="someone@example.org", content="x"))
+
+	def test_a_learner_reads_no_other_users_email_or_name(self):
+		email = frappe.db.get_value("User", self.instructor.name, "email")
+		frappe.set_user(self.learner)
+		self.assertEqual(get_user_info_for_viewers([self.instructor.name]), {})
+		self.assertEqual(get_recipient_avatars([email]), {"user_info": {}, "contact_images": {}})
+		frappe.set_user(self.colleague.name)
+		self.assertIn(self.instructor.name, get_user_info_for_viewers([self.instructor.name]))
 
 	def test_no_lms_role_holds_email_on_an_lms_doctype(self):
 		doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")

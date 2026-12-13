@@ -29,6 +29,8 @@ from lms.lms.test_helpers import BaseTestUtils
 READ_ONLY_ENDPOINTS = (
 	"lms.lms.trial_feedback.can_email_support",
 	"lms.lms.learner_access.get_names_for_mentions",
+	"lms.lms.learner_access.get_recipient_avatars",
+	"lms.lms.learner_access.get_user_info_for_viewers",
 	"lms.command_palette.search_sqlite",
 	"lms.lms.batches.announcements.get_announcements",
 	"lms.lms.access.assessment.get_assessment_authors",

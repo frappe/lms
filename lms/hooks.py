@@ -273,6 +273,10 @@ override_whitelisted_methods = {
 	# The same two, as other Frappe modules import them: an override matches the exact path.
 	"frappe.tests.test_search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
 	"frappe.automation.doctype.auto_repeat.auto_repeat.make": "lms.lms.learner_access.make_communication",
+	# Both return any user's email and full name to any System User.
+	"frappe.desk.form.load.get_user_info_for_viewers": "lms.lms.learner_access.get_user_info_for_viewers",
+	"frappe.email.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",
+	"frappe.contacts.doctype.contact.test_contact.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",
 	"frappe.realtime.has_permission": "lms.lms.discussions.threads.can_join_room",
 	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
 	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluations.google_sign_in.authorize_google_calendar_access",
