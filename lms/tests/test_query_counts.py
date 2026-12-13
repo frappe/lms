@@ -1,0 +1,129 @@
+import json
+import os
+from collections.abc import Callable
+from typing import Any
+
+import frappe
+
+from lms.lms.batches.details import get_batch_courses
+from lms.lms.certificates.directory import get_certified_participants
+from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
+from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
+from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
+from lms.lms.doctype.lms_payment.lms_payment import get_order_summary
+from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions, submit_quiz
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
+from lms.lms.home.admin import admin_home
+from lms.lms.lessons.page import get_lesson
+from lms.lms.roles import Role
+from lms.lms.test_helpers import BaseTestUtils
+
+# Ceilings on the SQL each endpoint runs with warm caches, so a regression shows up here.
+QUERY_LIMITS = {
+	"get_course_details": 15,
+	"get_course_outline": 9,
+	"get_related_courses": 48,
+	"get_batch_courses": 62,
+	"get_reviews": 5,
+	"get_lesson": 20,
+	"get_quiz_with_questions": 28,
+	"start_and_submit_quiz": 110,
+	"admin_home": 95,
+	"get_certified_participants": 1,
+	"get_order_summary": 5,
+}
+
+
+class TestQueryCounts(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.instructor = cls._user("Instructor", Role.INSTRUCTOR, Role.EVALUATOR)
+		cls.student = cls._user("Student")
+		cls.courses = [cls._course_with_lessons(cls.instructor, lessons=3) for _ in range(5)]
+		cls.course = cls.courses[0].name
+		course = frappe.get_doc("LMS Course", cls.course)
+		for related in cls.courses[1:4]:
+			course.append("related_courses", {"course": related.name})
+		course.save()
+		for course in cls.courses[:3]:
+			cls._create_enrollment(cls.student, course.name)
+		cls.questions = cls._create_quiz_questions()
+		cls.quiz = cls._create_quiz(cls.questions, f"Quiz {frappe.generate_hash(length=6)}").name
+		cls._place_in_lesson(cls.course, "LMS Quiz", cls.quiz)
+		cls.batch = cls._create_batch(
+			cls.course, instructor=cls.instructor, title="Query Count Batch", evaluator=cls.instructor
+		)
+		for extra in cls.courses[1:4]:
+			cls.batch.append("courses", {"course": extra.name})
+		cls.batch.save()
+		for course in cls.courses[:3]:
+			cls._create_certificate(course.name, cls.student)
+
+	def count_queries(self, label: str, call: Callable[[], Any]) -> int:
+		"""Queries `call` runs once caches are warm, asserted under QUERY_LIMITS[label]."""
+		call()
+		queries: list[str] = []
+		original = frappe.db.__class__.sql
+
+		def counting_sql(db, *args, **kwargs):
+			result = original(db, *args, **kwargs)
+			queries.append(str(db.last_query))
+			return result
+
+		frappe.db.__class__.sql = counting_sql
+		try:
+			call()
+		finally:
+			frappe.db.__class__.sql = original
+		if os.environ.get("LMS_PRINT_QUERY_COUNTS"):
+			print(f"QUERYCOUNT {label} {len(queries)}")
+		if os.environ.get("LMS_PRINT_QUERIES") == label:
+			print("\n".join(f"Q| {query[:300]}" for query in queries))
+		self.assertLessEqual(len(queries), QUERY_LIMITS[label], "\n\n".join(queries))
+		return len(queries)
+
+	def test_course_page(self):
+		frappe.set_user(self.student)
+		self.assertTrue(self.count_queries("get_course_details", lambda: get_course_details(self.course)))
+		self.count_queries("get_course_outline", lambda: get_course_outline(self.course, progress=True))
+		self.count_queries("get_related_courses", lambda: get_related_courses(self.course))
+		self.count_queries("get_reviews", lambda: get_reviews(self.course))
+		self.count_queries("get_lesson", lambda: get_lesson(self.course, 1, 1))
+
+	def test_batch_courses(self):
+		self._create_batch_enrollment(self.student, self.batch.name)
+		frappe.set_user(self.student)
+		self.assertEqual(len(get_batch_courses(self.batch.name)), 4)
+		self.count_queries("get_batch_courses", lambda: get_batch_courses(self.batch.name))
+
+	def test_quiz(self):
+		frappe.set_user(self.student)
+		self.count_queries("get_quiz_with_questions", lambda: get_quiz_with_questions(self.quiz))
+		answers = json.dumps([{"question_name": self.questions[0].name, "answer": ["Option 1"]}])
+
+		def take_quiz() -> None:
+			start_quiz_attempt(self.quiz)
+			submit_quiz(self.quiz, answers)
+			frappe.db.delete("LMS Quiz Submission", {"quiz": self.quiz, "member": self.student})
+
+		self.count_queries("start_and_submit_quiz", take_quiz)
+
+	def test_admin_home(self):
+		frappe.set_user(self.instructor)
+		self.assertEqual(len([item for item in admin_home()["items"] if item["type"] == "Course"]), 5)
+		self.count_queries("admin_home", admin_home)
+
+	def test_certified_participants(self):
+		frappe.set_user(self.student)
+		self.assertTrue(get_certified_participants())
+		self.count_queries("get_certified_participants", get_certified_participants)
+
+	def test_order_summary(self):
+		frappe.db.set_value(
+			"LMS Course", self.courses[4].name, {"paid_course": 1, "course_price": 500, "currency": "INR"}
+		)
+		frappe.set_user(self.student)
+		self.count_queries(
+			"get_order_summary", lambda: get_order_summary("course", self.courses[4].name, country="India")
+		)

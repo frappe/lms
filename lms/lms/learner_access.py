@@ -85,7 +85,8 @@ def can_read(doctype: str, doc: str | Document, user: str | None = None) -> bool
 	if get_role_permissions(doctype, user=user).get("read"):
 		return frappe.has_permission(doctype, "read", doc=doc, user=user)
 	if isinstance(doc, str):
-		doc = frappe.get_doc(doctype, doc)
+		# Child tables load only if a hook reads them.
+		doc = frappe.get_lazy_doc(doctype, doc)
 	if not has_user_permission(doc, user=user):
 		return False
 	hooks = frappe.get_hooks("has_permission").get(doctype, [])
