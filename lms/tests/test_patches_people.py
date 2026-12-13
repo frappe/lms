@@ -110,13 +110,19 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 		super().setUpClass()
 		cls.learner = cls._create_user("rest-off-learner@example.com", "Rest", "Learner", [Role.STUDENT])
 		cls.staff = cls._create_user("rest-off-staff@example.com", "Rest", "Staff", [Role.INSTRUCTOR])
+		cls.desk_user = cls._create_user("rest-off-desk@example.com", "Rest", "Desk", ["Website Manager"])
 
 	def test_learner_and_everyone_shares_go_and_staff_shares_stay(self):
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
 		source = frappe.get_doc({"doctype": "LMS Source", "source": "rest-off-source"}).insert(
 			ignore_permissions=True, ignore_if_duplicate=True
 		)
-		for user, everyone in ((self.learner.name, 0), (self.staff.name, 0), (None, 1)):
+		for user, everyone in (
+			(self.learner.name, 0),
+			(self.staff.name, 0),
+			(self.desk_user.name, 0),
+			(None, 1),
+		):
 			frappe.share.add_docshare(
 				"LMS Source", source.name, user, everyone=everyone, flags={"ignore_share_permission": True}
 			)
@@ -126,7 +132,10 @@ class TestLearnerRestOffPatches(BaseTestUtils):
 		shares = frappe.get_all(
 			"DocShare", {"share_doctype": "LMS Source", "share_name": source.name}, ["user", "everyone"]
 		)
-		self.assertEqual([(row.user, row.everyone) for row in shares], [(self.staff.name, 0)])
+		self.assertEqual(
+			sorted((row.user, row.everyone) for row in shares),
+			sorted([(self.staff.name, 0), (self.desk_user.name, 0)]),
+		)
 
 
 class TestPeopleTable(BaseTestUtils):
