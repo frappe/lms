@@ -136,41 +136,83 @@ describe('pasted Markdown', () => {
 			readOnly: false,
 			config: {},
 		}) as any
-	const paste = (markdown: any, text: string) =>
-		markdown._onNativePaste({
-			clipboardData: {
-				getData: (type: string) => (type === 'text/plain' ? text : ''),
-			},
-			preventDefault: vi.fn(),
-			stopPropagation: vi.fn(),
-			stopImmediatePropagation: vi.fn(),
-		})
-
-	it('formats one line in place, inside the sentence', () => {
-		const markdown = block()
-		markdown._insertBlocks = vi.fn()
-		document.execCommand = vi.fn()
-		paste(markdown, 'i am *formatted* with **markdown** and `code`')
-		expect(document.execCommand).toHaveBeenCalledWith(
-			'insertHTML',
-			false,
-			'i am <i>formatted</i> with <b>markdown</b> and <code class="inline-code">code</code>'
-		)
-		expect(markdown._insertBlocks).not.toHaveBeenCalled()
+	const paste = (data: Record<string, string>) => ({
+		clipboardData: { getData: (type: string) => data[type] || '' },
+		preventDefault: vi.fn(),
+		stopPropagation: vi.fn(),
+		stopImmediatePropagation: vi.fn(),
 	})
 
 	it.each([
-		['Read this\n[the guide](https://x.io/guide)', true],
-		['call get_user_name with 2 * 3', false],
-	])('takes over the paste %j: %s', (text, takesOver) => {
-		const markdown = block()
-		markdown._insertMarkdownAsBlocks = vi.fn()
-		document.execCommand = vi.fn()
-		paste(markdown, text)
-		expect(markdown._insertMarkdownAsBlocks).toHaveBeenCalledTimes(
-			takesOver ? 1 : 0
+		['2*3*4 and CO~2~', '2*3*4 and CO<sub>2</sub>'],
+		['x^2^ and x<sup>2</sup>', 'x<sup>2</sup> and x<sup>2</sup>'],
+		[
+			'`**text**` ~~old~~',
+			'<code class="inline-code">**text**</code> <s>old</s>',
+		],
+		[
+			'i am *formatted* with **markdown**',
+			'i am <i>formatted</i> with <b>markdown</b>',
+		],
+		[String.raw`\~~hello~~`, '~~hello~~'],
+	])(
+		'formats one pasted line %s in place, keeping the text around it',
+		(input, expected) => {
+			const markdown = block()
+			const wrapper = markdown.render()
+			document.body.append(wrapper)
+			const selection = window.getSelection()!
+			try {
+				wrapper.textContent = 'Before replace after'
+				selection.setBaseAndExtent(
+					wrapper.firstChild!,
+					7,
+					wrapper.firstChild!,
+					14
+				)
+				const event = new Event('paste', { bubbles: true, cancelable: true })
+				Object.defineProperty(event, 'clipboardData', {
+					value: {
+						getData: (type: string) => (type === 'text/plain' ? input : ''),
+					},
+				})
+				wrapper.dispatchEvent(event)
+				expect(event.defaultPrevented).toBe(true)
+				expect(markdown.save(wrapper).text).toBe(
+					'Before ' + expected + ' after'
+				)
+				expect(selection.isCollapsed).toBe(true)
+			} finally {
+				selection.removeAllRanges()
+				wrapper.remove()
+			}
+		}
+	)
+
+	it('keeps Markdown delimiters in link destinations', () => {
+		expect(block()._parseInlineMarkdown('[*link*](/~a~/~~b~~)')).toBe(
+			'<a href="/~a~/~~b~~"><i>link</i></a>'
 		)
-		expect(document.execCommand).not.toHaveBeenCalled()
+	})
+
+	it.each([
+		[{ 'text/plain': 'Para **one**\n\nPara two' }],
+		[{ 'text/plain': 'CO~2~', 'text/html': '<span>CO<sub>2</sub></span>' }],
+	])('leaves multi-line or rich inline pastes to EditorJS: %o', (data) => {
+		const markdown = block()
+		markdown._pasteInlineMarkdown = vi.fn()
+		const event = paste(data)
+		markdown._onNativePaste(event)
+		expect(markdown._pasteInlineMarkdown).not.toHaveBeenCalled()
+		expect(event.preventDefault).not.toHaveBeenCalled()
+	})
+
+	it('formats one plain line, without its trailing newline', () => {
+		const markdown = block()
+		markdown._pasteInlineMarkdown = vi.fn()
+		const event = paste({ 'text/plain': 'CO~2~\n' })
+		markdown._onNativePaste(event)
+		expect(markdown._pasteInlineMarkdown).toHaveBeenCalledWith(event, 'CO~2~')
 	})
 
 	it('adds blocks after a block with text instead of replacing it', async () => {
@@ -191,6 +233,82 @@ describe('pasted Markdown', () => {
 		await markdown._insertBlocks([{ type: 'paragraph', data: { text: 'a' } }])
 		expect(markdown.api.blocks.insert.mock.calls[0][3]).toBe(0)
 		expect(markdown.api.blocks.delete).toHaveBeenCalledWith(1)
+	})
+})
+
+describe('typed Markdown', () => {
+	const block = () =>
+		new Markdown({ data: {}, api: {}, readOnly: false, config: {} }) as any
+	const type = (wrapper: HTMLElement, text: string) => {
+		const selection = window.getSelection()!
+		for (const character of text) {
+			const node = selection.anchorNode as Text
+			const offset = selection.anchorOffset
+			node.insertData(offset, character)
+			selection.collapse(node, offset + character.length)
+			wrapper.dispatchEvent(
+				new InputEvent('input', { inputType: 'insertText', data: character })
+			)
+		}
+	}
+	const typing = (test: (markdown: any, wrapper: HTMLElement) => void) => {
+		const markdown = block()
+		const wrapper = markdown.render()
+		document.body.append(wrapper)
+		try {
+			wrapper.append(document.createTextNode(''))
+			window.getSelection()!.collapse(wrapper.firstChild, 0)
+			test(markdown, wrapper)
+		} finally {
+			window.getSelection()!.removeAllRanges()
+			wrapper.remove()
+		}
+	}
+
+	it.each([
+		['*hello*', '<i>hello</i>'],
+		['**hello**', '<b>hello</b>'],
+		['def f(*args, **kwargs) and 2*3*4', 'def f(*args, **kwargs) and 2*3*4'],
+		['call _get_value() now', 'call _get_value() now'],
+		['~~hello~~', '<s>hello</s>'],
+		['H~2~', 'H<sub>2</sub>'],
+		['<a href="/courses">Courses</a>', '<a href="/courses">Courses</a>'],
+		[
+			'<a href="//example.com">Example</a>',
+			'&lt;a href="//example.com"&gt;Example&lt;/a&gt;',
+		],
+		['`*text*`', '<code class="inline-code">*text*</code>'],
+		['x^2^', 'x<sup>2</sup>'],
+		[String.raw`\~~hello~~`, '~~hello~~'],
+	])('saves %s after typing the closing character', (input, expected) => {
+		typing((markdown, wrapper) => {
+			type(wrapper, input)
+			expect(markdown.save(wrapper).text).toBe(expected)
+		})
+	})
+
+	it('keeps the caret node while an IME composes and saves the composed text', () => {
+		typing((markdown, wrapper) => {
+			type(wrapper, 'H~2~')
+			const selection = window.getSelection()!
+			const caret = selection.anchorNode as Text
+			caret.insertData(selection.anchorOffset, 'あ')
+			wrapper.dispatchEvent(
+				new InputEvent('input', {
+					inputType: 'insertCompositionText',
+					data: 'あ',
+					isComposing: true,
+				})
+			)
+			expect(caret.isConnected).toBe(true)
+			expect(markdown.save(wrapper).text).toBe('H<sub>2</sub>あ')
+
+			wrapper.dispatchEvent(
+				new CompositionEvent('compositionend', { data: 'あ' })
+			)
+			expect(wrapper.querySelector('[data-markdown-caret]')).toBeNull()
+			expect(markdown.save(wrapper).text).toBe('H<sub>2</sub>あ')
+		})
 	})
 })
 

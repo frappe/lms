@@ -11,13 +11,13 @@ from urllib.parse import unquote
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.query_builder import Bracket
+from frappe.query_builder import Bracket, Case
 from frappe.rate_limiter import rate_limit
 from frappe.utils.response import send_private_file
 from pypika.terms import LiteralValue
 from werkzeug.wrappers import Response
 
-from lms.lms.access.assessment import can_author_assessment, unplaceable_assessments
+from lms.lms.access.assessment import unplaceable_assessments
 from lms.lms.access.course import can_author_course, render_condition
 from lms.lms.access.lesson import (
 	can_access_lesson,
@@ -25,6 +25,7 @@ from lms.lms.access.lesson import (
 )
 from lms.lms.embeds import get_rejected_embeds
 from lms.lms.lessons.assessments import lesson_assessment_rows
+from lms.lms.lessons.completion import get_lesson_course
 from lms.lms.lessons.content import get_editorjs_blocks, sanitize_editorjs
 from lms.lms.lessons.files import (
 	_references_vouched_by_owner,
@@ -188,7 +189,7 @@ class CourseLesson(Document):
 					},
 				)
 
-	def restamp_removed_quizzes(self, placed):
+	def restamp_removed_quizzes(self, placed: set[str | None]) -> None:
 		stamped = frappe.get_all("LMS Quiz", filters={"lesson": self.name}, pluck="name")
 		lesson = frappe.qb.DocType("Course Lesson")
 		placement = frappe.qb.DocType("LMS Lesson Assessment")

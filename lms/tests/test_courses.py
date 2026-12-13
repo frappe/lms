@@ -416,3 +416,26 @@ class TestLessonContent(CourseTestCase):
 		frappe.set_user(self.instructor)
 		with self.assertRaises(frappe.PermissionError):
 			self.save(editor_content({"type": "quiz", "data": {"quiz": quiz}}))
+
+	def test_removing_and_deleting_quiz_placements_restamps_the_oldest_remaining_lesson(self):
+		quiz = self._create_quiz(self._create_quiz_questions(), title="Placed Quiz").name
+		content = editor_content({"type": "quiz", "data": {"quiz": quiz}})
+		original = self.save(content)
+		other = self._course_with_lessons(self.instructor)
+		remaining = frappe.get_doc("Course Lesson", other.lesson)
+		remaining.content = content
+		remaining.save()
+		oldest_course = self._course_with_lessons(self.instructor)
+		oldest = frappe.get_doc("Course Lesson", oldest_course.lesson)
+		oldest.content = content
+		oldest.save()
+		frappe.db.set_value("Course Lesson", oldest.name, "creation", "2020-01-01")
+		self.assertEqual(frappe.db.get_value("LMS Quiz", quiz, "lesson"), original.name)
+
+		self.save(editor_content())
+		self.assertEqual(frappe.db.get_value("LMS Quiz", quiz, "lesson"), oldest.name)
+
+		delete_lesson(oldest.name, oldest_course.chapter)
+		self.assertEqual(
+			frappe.db.get_value("LMS Quiz", quiz, ["course", "lesson"]), (other.name, remaining.name)
+		)

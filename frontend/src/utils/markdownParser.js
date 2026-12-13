@@ -32,10 +32,6 @@ const INLINE_TAG_MAP = {
 	A: 'a',
 }
 
-// Bold, italic, inline code or a link; `_x_` is left alone so snake_case pastes as typed.
-const INLINE_MARKDOWN =
-	/\*\*[^*\n]+\*\*|(?<!\w)\*[^*\s][^*\n]*\*(?!\w)|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)/
-
 // Inline elements that, when they appear at the top level, should become a
 // single paragraph rather than being recursed into as a container.
 const INLINE_TAGS = new Set([
@@ -169,25 +165,7 @@ export class Markdown {
 			return
 		}
 
-		// One line of inline Markdown lands at the caret, inside the sentence it is pasted into.
-		if (
-			pastedText &&
-			!pastedText.includes('\n') &&
-			INLINE_MARKDOWN.test(pastedText)
-		) {
-			event.preventDefault()
-			event.stopPropagation()
-			event.stopImmediatePropagation()
-
-			document.execCommand(
-				'insertHTML',
-				false,
-				this._parseInlineMarkdown(pastedText)
-			)
-			return
-		}
-
-		if (pastedText && this._looksLikeMarkdown(pastedText)) {
+		if (pastedText && this._looksLikeBlockMarkdown(pastedText)) {
 			event.preventDefault()
 			event.stopPropagation()
 			event.stopImmediatePropagation()
@@ -243,7 +221,6 @@ export class Markdown {
 			/^[\-\*]\s+/m,
 			/^\d+\.\s+/m,
 			/```[\s\S]*```/,
-			INLINE_MARKDOWN,
 		]
 
 		return markdownPatterns.some((pattern) => pattern.test(text))
@@ -523,21 +500,11 @@ export class Markdown {
 		)
 		if (!tag) return null
 
-		// escapeHTML has turned the backticks into &#x60;.
-		html = html.replace(
-			/&#x60;(.+?)&#x60;/g,
-			'<code class="inline-code">$1</code>'
-		)
-
-		html = html.replace(/\*\*([^\*\n]+?)\*\*/g, '<b>$1</b>')
-		html = html.replace(/__([^_\n]+?)__/g, '<b>$1</b>')
-
-		html = html.replace(/\*([^\*\n]+?)\*/g, '<i>$1</i>')
-		html = html.replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, '<i>$1</i>')
-
-		html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-
-		return html
+		const element = document.createElement(tag)
+		element.textContent = textByTag[tag]
+		if (tag === 'a') element.setAttribute('href', url)
+		if (tag === 'code') element.className = 'inline-code'
+		return element
 	}
 
 	_togglePlaceholder() {
