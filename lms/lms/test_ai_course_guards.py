@@ -42,6 +42,7 @@ class TestAICourseGuards(BaseTestUtils):
 
 	def test_material_shows_while_waiting_for_its_knowledge_base(self):
 		frappe.db.set_value("LMS Course", self.course, "knowledge_base", None)
+		frappe.cache.delete_value(f"{material.READING_CACHE}:{self.course}")
 		material.set_reading(self.course, "Policy.pdf", 0, 0)
 		try:
 			sources = material.course_sources(self.course)

@@ -29,6 +29,8 @@ class TestAIMaterialGuards(BaseTestUtils):
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		# add_sources keeps reading progress in the cache, which the rollback leaves behind.
+		frappe.cache.delete_value(f"{material.READING_CACHE}:{self.course}")
 		super().tearDown()
 
 	def _file(self, owner: str, name: str, private: int = 1):
