@@ -4,7 +4,7 @@
 import json
 import secrets
 from datetime import timedelta
-from typing import TypedDict
+from typing import TypedDict, cast
 
 import frappe
 from frappe import _
@@ -159,22 +159,25 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 	"""Draw the caller's questions and start the clock, inside the schedule and the attempt limit."""
 	from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import MaximumAttemptsExceededError
 
-	details = frappe.db.get_value(
-		"LMS Quiz",
-		quiz,
-		[
-			"name",
-			"title",
-			"duration",
-			"max_attempts",
-			"shuffle_questions",
-			"limit_questions_to",
-			"drafted_for_course",
-			"enable_scheduling",
-			"schedule_start",
-			"schedule_end",
-		],
-		as_dict=True,
+	details = cast(
+		frappe._dict,
+		frappe.db.get_value(
+			"LMS Quiz",
+			quiz,
+			[
+				"name",
+				"title",
+				"duration",
+				"max_attempts",
+				"shuffle_questions",
+				"limit_questions_to",
+				"drafted_for_course",
+				"enable_scheduling",
+				"schedule_start",
+				"schedule_end",
+			],
+			as_dict=True,
+		),
 	)
 	assert_within_schedule(
 		details.enable_scheduling,
@@ -193,6 +196,9 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 			MaximumAttemptsExceededError,
 		)
 	minutes = cint(details.duration)
+	deadline = now_datetime() + timedelta(minutes=minutes) if minutes else None
+	if deadline and details.enable_scheduling and details.schedule_end:
+		deadline = min(deadline, get_datetime(details.schedule_end))
 	attempt = frappe.get_doc(
 		{
 			"doctype": "LMS Quiz Attempt",
@@ -200,7 +206,7 @@ def new_attempt(quiz: str) -> LMSQuizAttempt:
 			"member": member,
 			"questions": json.dumps(draw_questions(details)),
 			"checked": "{}",
-			"deadline": now_datetime() + timedelta(minutes=minutes) if minutes else None,
+			"deadline": deadline,
 		}
 	)
 	# nosemgrep: lms-unjustified-ignore-permissions - the caller's own attempt at a quiz checked by start_quiz_attempt

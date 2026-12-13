@@ -248,12 +248,14 @@ def record_attempt(
 	)
 	if not can_access_quiz(attempt.quiz):
 		frappe.throw(_("You are not authorized to submit this quiz."), frappe.PermissionError)
-	assert_within_schedule(
-		quiz_details.enable_scheduling,
-		quiz_details.schedule_start,
-		quiz_details.schedule_end,
-		label=quiz_details.title or _("This quiz"),
-	)
+	# A timed attempt ends by the schedule's end, so it closes as timer_expired after it.
+	if not attempt.deadline:
+		assert_within_schedule(
+			quiz_details.enable_scheduling,
+			quiz_details.schedule_start,
+			quiz_details.schedule_end,
+			label=quiz_details.title or _("This quiz"),
+		)
 	if attempt.is_expired:
 		submission_reason = "timer_expired"
 

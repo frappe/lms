@@ -2,7 +2,7 @@ import base64
 import json
 
 import frappe
-from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils import add_days, add_to_date, get_datetime, now_datetime
 
 from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions, submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import (
@@ -191,6 +191,24 @@ class TestQuizAttempt(QuizTestCase):
 		result = self.submit(self.limited, self.answers(drawn))
 		reason = frappe.db.get_value("LMS Quiz Submission", result["submission"], "submission_reason")
 		self.assertEqual((result["score"], reason), (5, "timer_expired"))
+
+	def test_a_timed_attempt_ends_with_the_schedule_and_can_still_be_submitted(self):
+		end = add_to_date(now_datetime(), minutes=5)
+		frappe.set_user(self.instructor)
+		quiz = self.new_quiz(
+			duration=60, enable_scheduling=1, schedule_start=add_days(now_datetime(), -1), schedule_end=end
+		)
+		frappe.set_user(self.student)
+		drawn = start_quiz_attempt(quiz)["questions"]
+		attempt = get_open_attempt(quiz)
+		self.assertEqual(get_datetime(attempt.deadline), get_datetime(end))
+		frappe.db.set_value("LMS Quiz", quiz, "schedule_end", add_to_date(now_datetime(), hours=-1))
+		frappe.db.set_value(
+			"LMS Quiz Attempt", attempt.name, "deadline", add_to_date(now_datetime(), hours=-1)
+		)
+		result = self.submit(quiz, self.answers(drawn))
+		reason = frappe.db.get_value("LMS Quiz Submission", result["submission"], "submission_reason")
+		self.assertEqual(reason, "timer_expired")
 
 	def test_resetting_student_view_closes_the_callers_open_attempt(self):
 		frappe.set_user(self.instructor)
