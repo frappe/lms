@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import '@/translation'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
+import ExerciseWorkspace from '@/components/ProgrammingExercises/ExerciseWorkspace.vue'
 
 afterEach(() => {
 	delete (window as any).translatedMessages
@@ -22,5 +23,33 @@ describe('an empty list', () => {
 
 		expect(wrapper.text()).toContain('No se encontraron Cursos')
 		expect(wrapper.text()).toContain('No hay cursos por ahora.')
+	})
+})
+
+// #2857: the submission badge showed the raw status, "Passed" or "Failed".
+describe('a programming exercise submission', () => {
+	it('shows its status in the learner language', () => {
+		;(window as any).translatedMessages = { Failed: 'Fallido' }
+
+		const wrapper = mount(ExerciseWorkspace, {
+			props: {
+				title: 'Sum',
+				language: 'Python',
+				problemStatement: '',
+				results: [],
+				consoleLines: [],
+				duration: null,
+				running: false,
+				canRun: true,
+				saved: true,
+				submissionStatus: 'Failed',
+			},
+			global: {
+				mocks: { __: (window as any).__ },
+				stubs: { ExerciseTestCases: true, ExerciseConsole: true },
+			},
+		})
+
+		expect(wrapper.text()).toContain('Fallido')
 	})
 })
