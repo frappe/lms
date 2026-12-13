@@ -38,6 +38,7 @@ def get_certified_participants(
 	query = (
 		get_certification_query(filters)
 		.select(
+			fn.Max(Certificate.issue_date).as_("issue_date"),
 			User.full_name,
 			User.user_image,
 			User.username,
@@ -45,7 +46,9 @@ def get_certified_participants(
 			User.open_to,
 			fn.Count(Certificate.name).as_("certificate_count"),
 		)
-		.groupby(User.full_name, User.user_image, User.username, User.headline, User.open_to)
+		.groupby(
+			Certificate.member, User.full_name, User.user_image, User.username, User.headline, User.open_to
+		)
 		# Many members share an issue date; the username tie-break keeps each page the same on every load.
 		.orderby("issue_date", order=frappe.qb.desc)
 		.orderby(User.username)
@@ -60,11 +63,13 @@ def get_certified_participants(
 @frappe.read_only()
 def get_count_of_certified_members(filters: dict | None = None) -> int:
 	"""How many people hold a published certificate matching `filters`."""
-	return len(get_certification_query(filters).run())
+	Certificate = frappe.qb.DocType("LMS Certificate")
+	query = get_certification_query(filters).select(fn.Count(Certificate.member).distinct())
+	return query.run()[0][0]
 
 
 def get_certification_query(filters: dict | None = None) -> QueryBuilder:
-	"""One row per enabled holder of published certificates, under live course and batch titles."""
+	"""Published certificates of enabled users matching `filters`, under live course and batch titles."""
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	User = frappe.qb.DocType("User")
 	Course = frappe.qb.DocType("LMS Course")
@@ -77,10 +82,8 @@ def get_certification_query(filters: dict | None = None) -> QueryBuilder:
 		.on(Certificate.course == Course.name)
 		.left_join(Batch)
 		.on(Certificate.batch_name == Batch.name)
-		.select(fn.Max(Certificate.issue_date).as_("issue_date"))
 		.where(Certificate.published == 1)
 		.where(User.enabled == 1)
-		.groupby(Certificate.member)
 	)
 	filters = filters or {}
 	if filters.get("category"):

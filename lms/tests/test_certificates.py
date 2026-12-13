@@ -6,7 +6,7 @@ import frappe.share
 from frappe.exceptions import FrappeTypeError
 from frappe.utils import add_days, nowdate
 
-from lms.lms.certificates.directory import get_certified_participants
+from lms.lms.certificates.directory import get_certified_participants, get_count_of_certified_members
 from lms.lms.certificates.issuing import get_default_certificate_template, get_latest_certificate
 from lms.lms.doctype.lms_certificate.lms_certificate import (
 	LMSCertificate,
@@ -351,6 +351,17 @@ class TestCertificateReaders(BaseTestUtils):
 		self.assertNotIn("creation", mine[0])
 		for identifier in (self.learner, frappe.db.get_value("User", self.learner, "email")):
 			self.assertNotIn(identifier, frappe.as_json(rows))
+
+	def test_the_holder_count_counts_each_holder_once(self):
+		frappe.db.set_value("LMS Certificate", self.certificate.name, "published", 1)
+		name = frappe.db.get_value("User", self.learner, "full_name")
+		filters = {"member_name": name}
+		before = get_count_of_certified_members(filters)
+		second = frappe.copy_doc(frappe.get_doc("LMS Certificate", self.certificate.name))
+		second.name = frappe.generate_hash(length=10)
+		second.db_insert()
+		self.assertEqual(get_count_of_certified_members(filters), before)
+		self.assertEqual(before, len(get_certified_participants(filters, limit_page_length=100)))
 
 	def test_bulk_issue_covers_every_student_and_reports_failures_without_emails(self):
 		details = {"issue_date": nowdate(), "template": get_default_certificate_template(), "published": 1}
