@@ -32,6 +32,7 @@ QUERY_LIMITS = {
 	"admin_home": 50,
 	"get_certified_participants": 1,
 	"get_order_summary": 5,
+	"get_certificate_order_summary": 2,
 }
 
 
@@ -152,4 +153,11 @@ class TestQueryCounts(BaseTestUtils):
 		frappe.set_user(self.student)
 		self.count_queries(
 			"get_order_summary", lambda: get_order_summary("course", self.courses[4].name, country="India")
+		)
+		frappe.db.set_value(
+			"LMS Course", self.course, {"paid_certificate": 1, "course_price": 500, "currency": "INR"}
+		)
+		self.count_queries(
+			"get_certificate_order_summary",
+			lambda: get_order_summary("certificate", self.course, country="India"),
 		)

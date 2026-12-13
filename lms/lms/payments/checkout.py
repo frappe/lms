@@ -98,7 +98,7 @@ class Checkout:
 			frappe.throw(_("This {0} does not exist.").format(_(self.kind)), frappe.DoesNotExistError)
 		return item
 
-	@property
+	@cached_property
 	def is_enrolled_in_course(self) -> bool:
 		return bool(frappe.db.exists("LMS Enrollment", {"member": frappe.session.user, "course": self.name}))
 
