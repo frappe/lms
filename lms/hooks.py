@@ -204,6 +204,7 @@ doc_events = {
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
+	"Communication": {"before_insert": "lms.lms.learner_access.refuse_learner_mail"},
 	"User": {
 		"validate": "lms.lms.users.signup.set_username",
 		"before_insert": "lms.lms.users.signup.add_lms_student_role",

@@ -146,6 +146,17 @@ class TestLearnerDeskAccess(BaseTestUtils):
 				self.assertFalse(frappe.has_permission(doctype, "share"))
 				self.assertFalse(frappe.has_permission(doctype, "email"))
 
+	def test_a_learner_cannot_mail_through_another_path_to_make(self):
+		from frappe.core.doctype.communication.email import _make, make
+
+		note = frappe.get_doc({"doctype": "Note", "title": "shared"}).insert()
+		frappe.share.add("Note", note.name, self.learner, read=1, notify=0)
+		frappe.set_user(self.learner)
+		with self.assertRaises(frappe.PermissionError):
+			make(doctype="Note", name=note.name, recipients="someone@example.org", content="x")
+		# A Notification on the learner's own action records its mail through _make.
+		self.assertTrue(_make(doctype="Note", name=note.name, recipients="someone@example.org", content="x"))
+
 	def test_no_lms_role_holds_email_on_an_lms_doctype(self):
 		doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")
 		for table in ("DocPerm", "Custom DocPerm"):

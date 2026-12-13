@@ -29,7 +29,10 @@ relax; `grep -rn "email-ids:" lms` lists each place: learners may get read DocPe
 back, and these methods may reduce to Frappe's own.
 """
 
+import inspect
+import sys
 from functools import wraps
+from types import CodeType
 from typing import Any
 
 import frappe
@@ -153,6 +156,26 @@ def make_communication(*args: Any, **kwargs: Any) -> dict[str, str]:
 	if Member().is_learner_only:
 		frappe.throw(_("Learners cannot send email from records."), frappe.PermissionError)
 	return email.make(*args, **kwargs)
+
+
+MAKE_CODE = inspect.unwrap(email.make).__code__
+
+
+def refuse_learner_mail(doc: Document, method: str | None = None) -> None:
+	"""Communication before_insert: email.make refused to learners by whatever module path a
+	request names it; the override in hooks.py matches only the paths it lists. Mail Frappe
+	sends for a learner's action, such as a Notification, goes through `_make` and stays."""
+	if is_called_from(MAKE_CODE) and Member().is_learner_only:
+		frappe.throw(_("Learners cannot send email from records."), frappe.PermissionError)
+
+
+def is_called_from(code: CodeType) -> bool:
+	frame = sys._getframe(1)
+	while frame:
+		if frame.f_code is code:
+			return True
+		frame = frame.f_back
+	return False
 
 
 def set_learner_defaults(doc: User, method: str | None = None) -> None:
