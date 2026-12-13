@@ -363,6 +363,17 @@ class TestCertificateReaders(BaseTestUtils):
 		self.assertEqual(get_count_of_certified_members(filters), before)
 		self.assertEqual(before, len(get_certified_participants(filters, limit_page_length=100)))
 
+	def test_the_holders_directory_lists_the_latest_certified_first(self):
+		self.certificate.db_set({"published": 1, "issue_date": add_days(nowdate(), 1000)})
+		older = frappe.copy_doc(frappe.get_doc("LMS Certificate", self.certificate.name))
+		older.name = frappe.generate_hash(length=10)
+		older.issue_date = add_days(nowdate(), -1000)
+		older.db_insert()
+		frappe.set_user(self.other)
+		first = get_certified_participants(limit_page_length=1)[0]
+		self.assertEqual(first["full_name"], frappe.db.get_value("User", self.learner, "full_name"))
+		self.assertEqual(first["certificate_count"], 2)
+
 	def test_bulk_issue_covers_every_student_and_reports_failures_without_emails(self):
 		details = {"issue_date": nowdate(), "template": get_default_certificate_template(), "published": 1}
 		frappe.set_user(self.other)
