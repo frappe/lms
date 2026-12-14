@@ -114,7 +114,12 @@ import {
 	onMounted,
 	watchEffect,
 } from 'vue'
-import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { sessionStore } from '@/stores/session'
@@ -131,7 +136,6 @@ import ChangePasswordDialog from '@/components/Profile/ChangePasswordDialog.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { openFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const { user, brand } = sessionStore()
 const $user = inject('$user')
@@ -216,15 +220,16 @@ watch(
 
 const { call: setValue } = useFrappePostCall('frappe.client.set_value')
 
+const setValueMutation = useFrappeMutation({ run: setValue })
+
 const setCoverImage = (url) =>
-	submitResource(
-		() =>
-			setValue({
-				doctype: 'User',
-				name: profile.data?.name,
-				fieldname: 'cover_image',
-				value: url,
-			}),
+	setValueMutation.run(
+		{
+			doctype: 'User',
+			name: profile.data?.name,
+			fieldname: 'cover_image',
+			value: url,
+		},
 		{ onSuccess: () => profile.reload() }
 	)
 
@@ -337,9 +342,11 @@ const reportRefreshFailure = (err) => {
 	console.error(err)
 }
 
+const clearSessionMutation = useFrappeMutation({ run: clearSession })
+
 const reloadUser = () => {
 	if (isRefreshingSession.value) return
-	submitResource(() => clearSession(), {
+	clearSessionMutation.run(undefined, {
 		onSuccess() {
 			return $user
 				.mutate()

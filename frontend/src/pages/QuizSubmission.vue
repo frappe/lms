@@ -375,8 +375,13 @@ import {
 	ref,
 	watch,
 } from 'vue'
-import { useFrappeGetCall, useFrappeGetDoc, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import {
+	useFrappeGetCall,
+	useFrappeGetDoc,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
+
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
 import { violationLabel } from '@/utils/proctoring'
@@ -576,13 +581,15 @@ const marksByRow = () =>
 		submissionDetails.doc.result.map((row) => [row.name, row.marks])
 	)
 
+const sendGradeMutation = useFrappeMutation({ run: sendGrade })
+
 const saveSubmission = (opts = {}) => {
 	if (isOwnSubmission.value || !canGrade.value || !submissionDetails.doc) return
 	// Silent autosaves still run so the unmount flush is never dropped.
 	if (!opts.silent && grading.value) return
 	const sent = marksByRow()
 	const params = gradeParams()
-	submitResource(() => sendGrade(params), {
+	sendGradeMutation.run(params, {
 		onSuccess({ message: doc }) {
 			const typed = marksByRow()
 			setSubmissionDoc(doc)

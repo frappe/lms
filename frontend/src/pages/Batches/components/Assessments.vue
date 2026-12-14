@@ -67,8 +67,8 @@
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
 import { Button, Badge } from 'frappe-ui'
 import { computed, inject, reactive } from 'vue'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
@@ -133,14 +133,15 @@ const { call: deleteAssessments, loading: removing } = useFrappePostCall(
 	'lms.lms.batches.assessments.remove_batch_assessments'
 )
 
+const deleteAssessmentsMutation = useFrappeMutation({ run: deleteAssessments })
+
 const removeAssessments = (selections, unselectAll) => {
 	if (removing.value) return
-	submitResource(
-		() =>
-			deleteAssessments({
-				batch: props.batch,
-				assessments: Array.from(selections),
-			}),
+	deleteAssessmentsMutation.run(
+		{
+			batch: props.batch,
+			assessments: Array.from(selections),
+		},
 		{
 			onSuccess() {
 				assessments.mutate()

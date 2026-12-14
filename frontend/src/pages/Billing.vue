@@ -261,8 +261,8 @@ import {
 } from 'frappe-ui'
 import { reactive, inject, onMounted, computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import { studentViewMode } from '@/composables/useStudentView'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import PageBody from '@/components/Layouts/pages/PageBody.vue'
@@ -407,6 +407,20 @@ const canCheckout = computed(
 	() => Boolean(access.data?.access) || isPreview.value
 )
 
+const checkoutMutation = useFrappeMutation({
+	run: checkout,
+	validate() {
+		if (!billingDetails.source && fieldMeta.source?.reqd) {
+			return __('Please let us know where you heard about us from.')
+		}
+		if (!billingDetails.member_consent) {
+			showConsentWarning.value = true
+			return __('Please provide your consent to proceed with the payment.')
+		}
+		return validateAddress()
+	},
+})
+
 const generatePaymentLink = () => {
 	if (isPreview.value) {
 		router.push({
@@ -417,25 +431,14 @@ const generatePaymentLink = () => {
 		return
 	}
 	if (checkingOut.value) return
-	submitResource(
-		() =>
-			checkout({
-				kind: props.type,
-				name: props.name,
-				address: billingDetails,
-				coupon: couponCode(),
-			}),
+	checkoutMutation.run(
 		{
-			validate() {
-				if (!billingDetails.source && fieldMeta.source?.reqd) {
-					return __('Please let us know where you heard about us from.')
-				}
-				if (!billingDetails.member_consent) {
-					showConsentWarning.value = true
-					return __('Please provide your consent to proceed with the payment.')
-				}
-				return validateAddress()
-			},
+			kind: props.type,
+			name: props.name,
+			address: billingDetails,
+			coupon: couponCode(),
+		},
+		{
 			onSuccess({ message: data }) {
 				if (typeof data !== 'string' || !data) {
 					toast.error(

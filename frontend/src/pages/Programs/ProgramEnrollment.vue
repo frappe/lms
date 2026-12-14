@@ -107,7 +107,7 @@
 </template>
 <script setup lang="ts">
 import { toast, Tooltip, usePageMeta } from 'frappe-ui'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 import { computed, inject, onBeforeUnmount } from 'vue'
 import FormShell from '@/components/FormShell.vue'
@@ -117,7 +117,7 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { sessionStore } from '@/stores/session'
-import { submitResource } from '@/utils/resource'
+
 import type { SessionUser } from '@/types'
 
 const props = defineProps<{
@@ -185,24 +185,29 @@ const { call: enroll, loading: enrolling } = useFrappePostCall(
 	'lms.lms.doctype.lms_program.lms_program.enroll_in_program'
 )
 
+const enrollMutation = useFrappeMutation({ run: enroll })
+
 const enrollInProgram = () => {
 	if (refusal.value || enrolling.value) return
-	submitResource(() => enroll({ program: props.programName }), {
-		onSuccess() {
-			toast.success(__('Successfully enrolled in program'))
-			// replace, not push: enrolling moves the student onward to the
-			// program, and Back from there should reach the list rather than a
-			// confirmation page for a program they have already joined.
-			saveAndReplace({
-				name: 'ProgramDetail',
-				params: { programName: props.programName },
-			})
-		},
-		onError(err: FrappeError) {
-			toast.error(
-				__('Failed to enroll in program: {0}').format(err.messages?.[0] ?? '')
-			)
-		},
-	})
+	enrollMutation.run(
+		{ program: props.programName },
+		{
+			onSuccess() {
+				toast.success(__('Successfully enrolled in program'))
+				// replace, not push: enrolling moves the student onward to the
+				// program, and Back from there should reach the list rather than a
+				// confirmation page for a program they have already joined.
+				saveAndReplace({
+					name: 'ProgramDetail',
+					params: { programName: props.programName },
+				})
+			},
+			onError(err: FrappeError) {
+				toast.error(
+					__('Failed to enroll in program: {0}').format(err.messages?.[0] ?? '')
+				)
+			},
+		}
+	)
 }
 </script>

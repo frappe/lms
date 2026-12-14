@@ -98,8 +98,8 @@
 <script setup>
 import { inject, computed } from 'vue'
 import { Badge, Button, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
+
 import { formatNumberIntoCurrency } from '@/utils'
 import { redirectToLogin } from '@/utils/login'
 import VideoPreview from '@/components/VideoPreview.vue'
@@ -136,6 +136,8 @@ const { call: enrollSelf, loading: enrolling } = useFrappePostCall(
 	'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.enroll_in_batch'
 )
 
+const enrollSelfMutation = useFrappeMutation({ run: enrollSelf })
+
 const enrollInBatch = () => {
 	if (enrolling.value) return
 	if (preview.value) {
@@ -146,18 +148,21 @@ const enrollInBatch = () => {
 		redirectToLogin()
 		return
 	}
-	submitResource(() => enrollSelf({ batch: props.batch.data.name }), {
-		onSuccess() {
-			toast.success(__('You have been enrolled in this batch'))
-			// Refetch the batch: once `students` includes the user, BatchDetail
-			// swaps the enroll view for the enrolled one reactively.
-			props.batch.reload()
-		},
-		onError(err) {
-			toast.error(__(err.messages?.[0] || err))
-			console.error(err)
-		},
-	})
+	enrollSelfMutation.run(
+		{ batch: props.batch.data.name },
+		{
+			onSuccess() {
+				toast.success(__('You have been enrolled in this batch'))
+				// Refetch the batch: once `students` includes the user, BatchDetail
+				// swaps the enroll view for the enrolled one reactively.
+				props.batch.reload()
+			},
+			onError(err) {
+				toast.error(__(err.messages?.[0] || err))
+				console.error(err)
+			},
+		}
+	)
 }
 
 const hasSeatsLeft = computed(() => {

@@ -171,8 +171,13 @@
 // <button> without invalid nesting. Reaching it by keyboard needs a dedicated
 // action control, which is a redesign rather than an attribute.
 import { Alert, Button, Tooltip, toast } from 'frappe-ui'
-import { can, useFrappeGetCall, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import {
+	can,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
+
 import { inlineEndSide } from '@/utils/textDirection'
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -227,26 +232,31 @@ const retryingClass = ref(null)
 
 const isRetrying = (cls) => retrying.value && retryingClass.value === cls.name
 
+const retryInvitesMutation = useFrappeMutation({ run: retryInvites })
+
 const retryClassInvites = (cls) => {
 	if (retrying.value) return
 	retryingClass.value = cls.name
-	submitResource(() => retryInvites({ live_class: cls.name }), {
-		onSuccess({ message: sent }) {
-			if (!sent) {
-				toast.error(
-					__(
-						"Google Calendar still isn't responding. Try again in a few minutes."
+	retryInvitesMutation.run(
+		{ live_class: cls.name },
+		{
+			onSuccess({ message: sent }) {
+				if (!sent) {
+					toast.error(
+						__(
+							"Google Calendar still isn't responding. Try again in a few minutes."
+						)
 					)
-				)
-				return
-			}
-			toast.success(__('Invites sent'))
-			liveClasses.mutate()
-		},
-		onError(err) {
-			toast.error(err.messages?.[0] || err)
-		},
-	})
+					return
+				}
+				toast.success(__('Invites sent'))
+				liveClasses.mutate()
+			},
+			onError(err) {
+				toast.error(err.messages?.[0] || err)
+			},
+		}
+	)
 }
 
 const openLiveClassForm = () => {

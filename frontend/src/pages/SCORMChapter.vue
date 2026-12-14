@@ -82,8 +82,13 @@ import {
 	ref,
 	watch,
 } from 'vue'
-import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
+
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
@@ -295,17 +300,22 @@ const saveDataToLMS = (key, value) => {
 	else saveTimeout = setTimeout(flushProgress, 1000)
 }
 
+const enrollInCourseMutation = useFrappeMutation({ run: enrollInCourse })
+
 const enrollStudent = () => {
 	if (enrolling.value) return
-	submitResource(() => enrollInCourse({ course: props.courseName }), {
-		onSuccess() {
-			window.location.reload()
-		},
-		onError(err) {
-			toast.error(__(err.messages?.[0] || err))
-			console.error(err)
-		},
-	})
+	enrollInCourseMutation.run(
+		{ course: props.courseName },
+		{
+			onSuccess() {
+				window.location.reload()
+			},
+			onError(err) {
+				toast.error(__(err.messages?.[0] || err))
+				console.error(err)
+			},
+		}
+	)
 }
 
 // The package runs with an opaque origin, so it cannot reach this page or the

@@ -125,13 +125,12 @@ import {
 	toast,
 } from 'frappe-ui'
 import { computed, inject, ref, reactive, useId } from 'vue'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import { InputLabel } from 'frappe-ui/experimental'
 import { sessionStore } from '../stores/session'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { openExternal } from '@/utils/openExternal'
-import { submitResource } from '@/utils/resource'
 
 const dayjs = inject('$dayjs')
 const { brand } = sessionStore()
@@ -189,23 +188,26 @@ const openEmailModal = (applicant) => {
 	showEmailModal.value = true
 }
 
+const emailApplicantMutation = useFrappeMutation({
+	run: emailApplicant,
+	validate() {
+		if (!emailForm.subject) {
+			return __('Subject is required')
+		}
+		if (!emailForm.message) {
+			return __('Message is required')
+		}
+	},
+})
+
 const sendEmail = (close) => {
-	return submitResource(
-		() =>
-			emailApplicant({
-				application: selectedApplicant.value.name,
-				subject: emailForm.subject,
-				message: emailForm.message,
-			}),
+	return emailApplicantMutation.run(
 		{
-			validate() {
-				if (!emailForm.subject) {
-					return __('Subject is required')
-				}
-				if (!emailForm.message) {
-					return __('Message is required')
-				}
-			},
+			application: selectedApplicant.value.name,
+			subject: emailForm.subject,
+			message: emailForm.message,
+		},
+		{
 			onSuccess: () => {
 				toast.success(__('Email sent successfully'))
 				close()

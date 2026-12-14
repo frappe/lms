@@ -581,9 +581,10 @@ import {
 	useFrappeGetCall,
 	useFrappePostCall,
 	useRealtimeEvent,
+	useFrappeMutation,
 } from '@/data'
 import type { FrappeError } from '@/data'
-import { submitResource } from '@/utils/resource'
+
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
@@ -1633,17 +1634,22 @@ const { call: enrollInCourse, loading: enrolling } = useFrappePostCall(
 	'lms.lms.doctype.lms_enrollment.lms_enrollment.enroll_in_course'
 )
 
+const enrollInCourseMutation = useFrappeMutation({ run: enrollInCourse })
+
 const enrollStudent = () => {
 	if (enrolling.value) return
-	submitResource(() => enrollInCourse({ course: props.courseName }), {
-		onSuccess() {
-			window.location.reload()
-		},
-		onError(err: FrappeError) {
-			toast.error(__(err.messages?.[0] || err.message))
-			console.error(err)
-		},
-	})
+	enrollInCourseMutation.run(
+		{ course: props.courseName },
+		{
+			onSuccess() {
+				window.location.reload()
+			},
+			onError(err: FrappeError) {
+				toast.error(__(err.messages?.[0] || err.message))
+				console.error(err)
+			},
+		}
+	)
 }
 
 const toggleInlineMenu = async (): Promise<void> => {

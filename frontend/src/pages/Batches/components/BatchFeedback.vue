@@ -63,8 +63,8 @@
 import { inject, reactive, ref, watch } from 'vue'
 import { convertToTitleCase } from '@/utils'
 import { Button, FormControl, Rating, toast } from 'frappe-ui'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import LoadError from '@/components/LoadError.vue'
 import PanelSkeleton from '@/components/Dashboard/PanelSkeleton.vue'
 
@@ -112,18 +112,19 @@ const { call: saveFeedback, loading: saving } = useFrappePostCall(
 	'lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.submit_feedback'
 )
 
+const saveFeedbackMutation = useFrappeMutation({ run: saveFeedback })
+
 const submitFeedback = () => {
 	if (saving.value) return
 	const ratings = Object.fromEntries(
 		ratingKeys.map((key) => [key, (feedback[key] || 0) / 5])
 	)
-	submitResource(
-		() =>
-			saveFeedback({
-				batch: props.batch,
-				feedback: feedback.feedback,
-				...ratings,
-			}),
+	saveFeedbackMutation.run(
+		{
+			batch: props.batch,
+			feedback: feedback.feedback,
+			...ratings,
+		},
 		{
 			onSuccess: () => {
 				ownFeedback.mutate()

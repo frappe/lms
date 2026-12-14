@@ -3,8 +3,8 @@ import { inject, provide } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
-import { useFrappe, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappe, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import type { BatchDetails } from '@/types'
 import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
@@ -33,15 +33,16 @@ export function useBatchManage(
 		'frappe.client.set_value'
 	)
 
+	const setValueMutation = useFrappeMutation({ run: setValue })
+
 	function togglePublish(): Promise<void> {
-		return submitResource(
-			() =>
-				setValue({
-					doctype: 'LMS Batch',
-					name: batch.data?.name,
-					fieldname: 'published',
-					value: batch.data?.published ? 0 : 1,
-				}),
+		return setValueMutation.run(
+			{
+				doctype: 'LMS Batch',
+				name: batch.data?.name,
+				fieldname: 'published',
+				value: batch.data?.published ? 0 : 1,
+			},
 			{
 				onSuccess() {
 					toast.success(

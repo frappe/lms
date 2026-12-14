@@ -4,8 +4,8 @@ import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import { missingBatchFields } from '@/utils/batchForm'
 import { useRequiredRings, type RecordForm } from '@/composables/useRecordForm'
 import { getMetaInfo, updateMetaInfo } from '@/utils'
-import { reportAutosaveError, submitResource } from '@/utils/resource'
-import { useFrappeGetDoc, useFrappeUpdateDoc } from '@/data'
+import { reportAutosaveError } from '@/utils/resource'
+import { useFrappeGetDoc, useFrappeUpdateDoc, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 import { changedFields } from '@/utils/formSave'
 import { editorsOf } from '@/utils/people'
@@ -192,26 +192,34 @@ export function useBatchForm(
 		)
 	}
 
+	const updateDocMutation = useFrappeMutation({
+		run: ({ name, batch }: { name: string; batch: Partial<LMSBatch> }) =>
+			updateDoc('LMS Batch', name, batch),
+	})
+
 	async function updateBatch(): Promise<boolean> {
 		if (!doc.value) return false
 		const metaChanged = isMetaDirty.value
 		let isSaved = false
 		const name = doc.value.name
-		await submitResource(() => updateDoc('LMS Batch', name, payload()), {
-			onSuccess(saved) {
-				server.mutate(saved, { revalidate: false })
-				isSaved = true
-				if (metaChanged) {
-					updateMetaInfo('batches', saved.name, meta)
-					savedMeta.value = JSON.stringify(meta)
-				}
-				toast.success(__('Batch saved'))
-				batch.reload()
-			},
-			onError(error: FrappeError) {
-				reportAutosaveError(error)
-			},
-		})
+		await updateDocMutation.run(
+			{ name, batch: payload() },
+			{
+				onSuccess(saved) {
+					server.mutate(saved, { revalidate: false })
+					isSaved = true
+					if (metaChanged) {
+						updateMetaInfo('batches', saved.name, meta)
+						savedMeta.value = JSON.stringify(meta)
+					}
+					toast.success(__('Batch saved'))
+					batch.reload()
+				},
+				onError(error: FrappeError) {
+					reportAutosaveError(error)
+				},
+			}
+		)
 		return isSaved
 	}
 

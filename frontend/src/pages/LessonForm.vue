@@ -136,8 +136,13 @@ import {
 	toSingleLineTitle,
 } from '@/utils/lessonForm'
 import { convertBodyToBlocks as convertToJSON } from '@/utils/lessonMacros'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
+import { resourceErrorMessage } from '@/utils/resource'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
 import { hasVideoContent } from '@/utils/video'
 import BlockEditor from '@/components/BlockEditor.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
@@ -358,6 +363,8 @@ let createdTitle = ''
 
 const createDraftAfterIdle = useDebounceFn(() => createDraftLesson(), 3000)
 
+const createLessonMutation = useFrappeMutation({ run: createLesson })
+
 function createDraftLesson({ flush = false } = {}) {
 	if (!isDraft.value || creatingDraft || lessonDeleted) return
 	if (isUnmounting && !flush) return
@@ -365,13 +372,16 @@ function createDraftLesson({ flush = false } = {}) {
 	if (!title) return
 	creatingDraft = true
 	createdTitle = title
-	return submitResource(() => createLesson({ chapter: draftChapter, title }), {
-		onSuccess: ({ message }) => promoteDraft(message),
-		onError(err) {
-			creatingDraft = false
-			toast.error(resourceErrorMessage(err))
-		},
-	})
+	return createLessonMutation.run(
+		{ chapter: draftChapter, title },
+		{
+			onSuccess: ({ message }) => promoteDraft(message),
+			onError(err) {
+				creatingDraft = false
+				toast.error(resourceErrorMessage(err))
+			},
+		}
+	)
 }
 
 // The form stays mounted, so the title keeps its focus and caret. From here on
@@ -646,23 +656,30 @@ const createNewLesson = () => {
 	return createInFlight
 }
 
-// submitResource awaits the chained reference insert, so the create settles
-// once the lesson is in a chapter.
+const editLessonMutation = useFrappeMutation({
+	run: editLesson,
+	validate: () => validateLesson(),
+})
+// run awaits the chained reference insert, so the create settles once the
+// lesson is in a chapter.
+const insertNewLessonMutation = useFrappeMutation({
+	run: insertNewLesson,
+	validate: () => validateLesson(),
+})
+
 const insertLesson = () => {
 	// A previous attempt created the lesson and failed on the reference; another
 	// insert would leave a second, orphaned lesson behind. Reuse that one, saving
 	// the title the user may have edited before retrying.
 	if (createdLesson.value) {
-		return submitResource(() => editLesson(createdLesson.value), {
-			validate: validateLesson,
+		return editLessonMutation.run(createdLesson.value, {
 			onSuccess: () => linkLesson(createdLesson.value),
 			onError(err) {
 				toast.error(resourceErrorMessage(err))
 			},
 		})
 	}
-	return submitResource(insertNewLesson, {
-		validate: validateLesson,
+	return insertNewLessonMutation.run(undefined, {
 		onSuccess({ message }) {
 			createdLesson.value = message.name
 			return linkLesson(message.name)
@@ -673,8 +690,12 @@ const insertLesson = () => {
 	})
 }
 
+const insertLessonReferenceMutation = useFrappeMutation({
+	run: insertLessonReference,
+})
+
 const linkLesson = (lessonName) =>
-	submitResource(() => insertLessonReference(lessonName), {
+	insertLessonReferenceMutation.run(lessonName, {
 		onSuccess() {
 			toast.success(__('Lesson created successfully'))
 			isDirty.value = false
