@@ -127,6 +127,7 @@
 		<Quiz
 			v-if="showQuiz"
 			:quizName="currentQuiz"
+			:courseName="courseName"
 			:inVideo="true"
 			:backToVideo="resumeVideo"
 		/>
@@ -222,6 +223,10 @@ const props = defineProps({
 	saveQuizzes: {
 		type: Function,
 		default: () => {},
+	},
+	courseName: {
+		type: String,
+		default: '',
 	},
 })
 

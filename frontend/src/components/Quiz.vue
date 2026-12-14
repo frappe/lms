@@ -990,13 +990,7 @@
 		:icon="noQuizAccess ? 'lucide-lock' : 'lucide-circle-alert'"
 		width="lg"
 		:title="quizErrorTitle"
-		:description="
-			noQuizAccess
-				? __(
-						'Only students in a course or batch that uses this quiz can take it. Ask your instructor to add you.'
-				  )
-				: __('Check your connection and try again.')
-		"
+		:description="quizErrorDescription"
 	>
 		<Button v-if="!noQuizAccess" :loading="quiz.loading" @click="quiz.reload()">
 			{{ __('Try again') }}
@@ -1238,6 +1232,8 @@ let submitTimeout: ReturnType<typeof setTimeout> | undefined
 const props = withDefaults(
 	defineProps<{
 		quizName: string
+		courseName?: string
+		batchName?: string
 		// Author preview: rendered as shipped, but writes nothing. A submission
 		// here would be real, notify, and spend one of the author's attempts.
 		preview?: boolean
@@ -1443,6 +1439,8 @@ const sendSubmitBeacon = (reason: SubmissionReason): void => {
 			results: localStorage.getItem(answerStorageKey.value) || '[]',
 			violation_count: String(violationCount.value),
 			submission_reason: reason,
+			course: props.courseName || '',
+			batch: props.batchName || '',
 		})
 		if (window.csrf_token) params.set('csrf_token', window.csrf_token)
 		if (violationLog.value.length) {
@@ -1479,6 +1477,8 @@ const quiz = createResource<QuizDetails>({
 	makeParams() {
 		return {
 			quiz: props.quizName,
+			course: props.courseName || undefined,
+			batch: props.batchName || undefined,
 			// Lesson blocks mount outside the page's provide(), so read the URL.
 			student_view: studentViewMode(
 				router.currentRoute.value.query.studentView
@@ -1516,6 +1516,19 @@ const quizErrorTitle = computed(() =>
 		? __("You don't have access to this quiz")
 		: __("This quiz couldn't load")
 )
+
+const quizErrorDescription = computed(() => {
+	if (!noQuizAccess.value) {
+		return __('Check your connection and try again.')
+	}
+	const serverMessage = (quiz.error as FrappeResourceError | null)?.messages?.[0]
+	if (serverMessage?.includes('Open this quiz from your course or batch')) {
+		return __('Open this quiz from your course or batch')
+	}
+	return __(
+		'Only students in a course or batch that uses this quiz can take it. Ask your instructor to add you.'
+	)
+})
 
 const populateQuestions = () => {
 	const data = quiz.data
@@ -1767,12 +1780,17 @@ const attemptsExhausted = computed(
 		(attempts.data?.length ?? 0) >= quiz.data.max_attempts
 )
 
-const { now, scheduleBlockReason, scheduleBlocked } = useAssessmentSchedule(
-	() => quiz.data,
-	{
-		opensOn: (date) => __('This quiz opens on {0}.').format(date),
-		ended: () => __('The schedule for this quiz has ended.'),
-	}
+const {
+	now,
+	scheduleBlockReason,
+	scheduleBlocked: assessmentScheduleBlocked,
+} = useAssessmentSchedule(() => quiz.data, {
+	opensOn: (date) => __('This quiz opens on {0}.').format(date),
+	ended: () => __('The schedule for this quiz has ended.'),
+})
+
+const scheduleBlocked = computed(
+	() => !props.preview && assessmentScheduleBlocked.value
 )
 
 const SCHEDULE_ICONS = {
@@ -1785,6 +1803,7 @@ const SCHEDULE_ICONS = {
 // While the quiz is open the notice sits beside Start, so it goes when there
 // is nothing to start.
 const scheduleNotice = computed(() => {
+	if (props.preview) return null
 	if (
 		!scheduleBlocked.value &&
 		(!questions.value.length || attemptsExhausted.value)
@@ -1862,6 +1881,8 @@ const quizSubmission = createResource<QuizSubmissionResult>({
 			violation_count: values?.violation_count ?? violationCount.value,
 			submission_reason: values?.submission_reason ?? 'manual',
 			violation_events: serialiseViolationLog(),
+			course: props.courseName || undefined,
+			batch: props.batchName || undefined,
 		}
 	},
 })

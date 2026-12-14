@@ -8,7 +8,11 @@
 		class="md:w-7/12 md:mx-auto mx-4 py-6 flex grow flex-col"
 		:class="{ 'pt-4 md:w-full': fromLesson }"
 	>
-		<Quiz :quizName="quizID" />
+		<Quiz
+			:quizName="quizID"
+			:courseName="courseName"
+			:batchName="batchName"
+		/>
 	</div>
 </template>
 <script setup>
@@ -32,6 +36,14 @@ const props = defineProps({
 	quizID: {
 		type: String,
 		required: true,
+	},
+	courseName: {
+		type: String,
+		default: '',
+	},
+	batchName: {
+		type: String,
+		default: '',
 	},
 })
 

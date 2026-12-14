@@ -41,8 +41,12 @@ export interface LMSQuiz {
 	marks_to_cut?: number
 	/**	Enable Scheduling : Check	*/
 	enable_scheduling?: 0 | 1
+	/**	Scheduling Type : Select	*/
+	scheduling_type?: 'Fixed' | 'Based on Enrollment'
 	/**	Schedule Start : Datetime	*/
 	schedule_start?: string
 	/**	Schedule End : Datetime	*/
 	schedule_end?: string
+	/**	Days After Enrollment : Int	*/
+	days_after_enrollment?: number
 }

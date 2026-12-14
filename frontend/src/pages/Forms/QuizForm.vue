@@ -361,6 +361,18 @@
 					/>
 					<FormControl
 						v-if="doc.enable_scheduling"
+						v-model="doc.scheduling_type"
+						type="select"
+						:options="[
+							{ label: __('Fixed'), value: 'Fixed' },
+							{ label: __('Based on Enrollment'), value: 'Based on Enrollment' },
+						]"
+						:label="__('Scheduling Type')"
+						variant="outline"
+						:required="true"
+					/>
+					<FormControl
+						v-if="doc.enable_scheduling && doc.scheduling_type == 'Fixed'"
 						type="datetime-local"
 						:model-value="toDatetimeLocal(doc.schedule_start)"
 						@update:model-value="
@@ -371,7 +383,7 @@
 						:required="true"
 					/>
 					<FormControl
-						v-if="doc.enable_scheduling"
+						v-if="doc.enable_scheduling && doc.scheduling_type == 'Fixed'"
 						type="datetime-local"
 						:model-value="toDatetimeLocal(doc.schedule_end)"
 						@update:model-value="
@@ -382,6 +394,15 @@
 							__('Optional. Leave empty to keep the quiz open after it starts.')
 						"
 						variant="outline"
+					/>
+					<FormControl
+						v-if="doc.enable_scheduling && doc.scheduling_type == 'Based on Enrollment'"
+						v-model="doc.days_after_enrollment"
+						type="number"
+						:label="__('Days After Enrollment')"
+						variant="outline"
+						:min="0"
+						:required="true"
 					/>
 				</div>
 			</fieldset>
@@ -551,13 +572,32 @@ const savedQuestions = () =>
 		return row
 	})
 
+const scheduleConfigurationValid = computed(() => {
+	const current = quizDetails.value.doc
+	if (!current?.enable_scheduling) return true
+	if (!current.scheduling_type) return false
+	if (current.scheduling_type == 'Based on Enrollment')
+		return (
+			current.days_after_enrollment !== null &&
+			current.days_after_enrollment !== undefined &&
+			current.days_after_enrollment !== '' &&
+			Number(current.days_after_enrollment) >= 0
+		)
+	if (!current.schedule_start) return false
+	return (
+		!current.schedule_end ||
+		new Date(current.schedule_end) > new Date(current.schedule_start)
+	)
+})
+
 // setValue replaces doc wholesale and unmounts every open editor, so a save waits for them.
 const canSave = computed(
 	() =>
 		!locked.value &&
 		quizDetails.value.isDirty &&
 		!draft.value &&
-		editingNames.size === 0
+		editingNames.size === 0 &&
+		scheduleConfigurationValid.value
 )
 
 // After a delete, doc is null while originalDoc is not, so isDirty alone would prompt.

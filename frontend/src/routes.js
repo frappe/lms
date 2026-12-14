@@ -255,7 +255,11 @@ export const routes = [
 		path: '/quiz/:quizID',
 		name: 'QuizPage',
 		component: () => import('@/pages/QuizPage.vue'),
-		props: true,
+		props: (route) => ({
+			quizID: route.params.quizID,
+			courseName: String(route.query.course || ''),
+			batchName: String(route.query.batch || ''),
+		}),
 		meta: { requiresLogin: true },
 	},
 	{

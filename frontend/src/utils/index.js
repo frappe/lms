@@ -170,13 +170,16 @@ export function getEditorTools(
 		},
 		upload: {
 			class: Upload,
-			config: uploadContext,
+			config: { ...uploadContext, course },
 		},
 		table: {
 			class: Table,
 			inlineToolbar: INLINE_TOOLBAR_ORDER,
 		},
-		quiz: Quiz,
+		quiz: {
+			class: Quiz,
+			config: { course },
+		},
 		// The submission renders in an iframe (a separate app instance), so
 		// provide/inject can't reach it. Pass Student View through the tool
 		// config and on into the iframe URL.

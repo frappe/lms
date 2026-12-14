@@ -224,7 +224,14 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 	row = frappe.db.get_value(
 		"LMS Quiz",
 		quiz,
-		["enable_scheduling", "schedule_start", "schedule_end", "show_answers"],
+		[
+			"enable_scheduling",
+			"scheduling_type",
+			"schedule_start",
+			"schedule_end",
+			"days_after_enrollment",
+			"show_answers",
+		],
 		as_dict=True,
 	)
 	if not row:
@@ -232,7 +239,14 @@ def _learner_may_receive_question_media(quiz: str, *, explanation_only: bool) ->
 
 	privileged = bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
 	if (
-		get_schedule_block_reason(row.enable_scheduling, row.schedule_start, row.schedule_end)
+		get_schedule_block_reason(
+			row.enable_scheduling,
+			row.schedule_start,
+			row.schedule_end,
+			scheduling_type=row.scheduling_type,
+			days_after_enrollment=row.days_after_enrollment,
+			quiz=quiz,
+		)
 		and not privileged
 	):
 		return False

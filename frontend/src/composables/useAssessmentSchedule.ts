@@ -3,10 +3,12 @@ import { getScheduleBlockReason } from '@/utils/schedule'
 
 export interface ScheduledAssessment {
 	enable_scheduling?: 0 | 1
+	scheduling_type?: 'Fixed' | 'Based on Enrollment'
 	schedule_start?: string | null
 	schedule_start_iso?: string | null
 	schedule_end?: string | null
 	schedule_end_iso?: string | null
+	days_after_enrollment?: number
 }
 
 type BlockReason = 'not_started' | 'ended' | null

@@ -378,6 +378,28 @@ describe('Quiz in an author preview', () => {
 			vi.useRealTimers()
 		}
 	})
+
+	it('allows starting a scheduled Based on Enrollment quiz in preview mode', async () => {
+		const response = choicesQuizResponse(1)
+		Object.assign(response.quiz, {
+			enable_scheduling: 1,
+			scheduling_type: 'Based on Enrollment',
+			days_after_enrollment: 3,
+			schedule_block_reason: 'not_started',
+		})
+		resourceState.response = response
+
+		const wrapper = mountQuiz({ preview: true })
+		await flushPromises()
+
+		expect(
+			wrapper.findAll('button').find((b) => b.text() === 'Start Quiz')
+		).toBeDefined()
+		expect(wrapper.find('[data-testid="quiz-schedule-notice"]').exists()).toBe(
+			false
+		)
+		wrapper.unmount()
+	})
 })
 
 describe('Quiz choices', () => {
@@ -689,6 +711,26 @@ describe('Quiz closed while submitting', () => {
 		await wrapper.vm.$nextTick()
 
 		expect(submitButton().attributes('disabled')).toBeDefined()
+		wrapper.unmount()
+	})
+})
+
+describe('Quiz PermissionError message', () => {
+	it('shows the enrollment-context message when returned by the server', async () => {
+		resourceState.response = choicesQuizResponse(1)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		;(wrapper.vm as any).quiz.data = null
+		;(wrapper.vm as any).quiz.error = {
+			exc_type: 'PermissionError',
+			messages: ['Open this quiz from your course or batch'],
+		}
+		await wrapper.vm.$nextTick()
+
+		expect(wrapper.text()).toContain('Open this quiz from your course or batch')
+		expect(wrapper.text()).not.toContain(
+			'Only students in a course or batch that uses this quiz can take it.'
+		)
 		wrapper.unmount()
 	})
 })

@@ -15,6 +15,7 @@ export class Quiz {
 	data: QuizData
 	readOnly: boolean
 	block?: BlockAPI
+	course?: string
 	wrapper!: HTMLDivElement
 	quizApp: App | null = null
 
@@ -22,14 +23,17 @@ export class Quiz {
 		data,
 		readOnly,
 		block,
+		config,
 	}: {
 		data: QuizData
 		readOnly: boolean
 		block?: BlockAPI
+		config?: { course?: string }
 	}) {
 		this.data = data
 		this.readOnly = readOnly
 		this.block = block
+		this.course = config?.course
 	}
 
 	static get toolbox() {
@@ -64,7 +68,7 @@ export class Quiz {
 
 	renderQuiz(quiz: string): void {
 		this.quizApp = this.readOnly
-			? mountBlock(this.wrapper, QuizBlock, { quiz })
+			? mountBlock(this.wrapper, QuizBlock, { quiz, courseName: this.course })
 			: mountPreview(this.wrapper, 'quiz', quiz)
 	}
 
