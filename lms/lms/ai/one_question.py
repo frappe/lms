@@ -26,6 +26,13 @@ NARRATION = re.compile(
 	r"(?:now\s+)?(?:confirm|tick|mark)\b",
 	re.I,
 )
+# A sentence ends at a full stop, question or exclamation mark followed by a space or the end of
+# the text. The dot inside frappe.io, 2.5 or e.g. ends nothing: split there, a reply that lost one
+# sentence was joined back as "frappe. io".
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# Where the sentence holding a question starts: after a full stop or exclamation mark followed by
+# a space, or after a line break.
+SENTENCE_START = re.compile(r"[.!](?=\s)|\n")
 # A short line that only hands an exercise over, such as "Over to you." or "Here's the first
 # one.": the exercise says what to do, so the line adds nothing and the voice reads it out.
 HANDOVER = re.compile(
@@ -46,6 +53,17 @@ INVITATION = re.compile(
 )
 # Longer than this, a sentence is teaching something, whatever it starts with.
 NARRATION_WORDS = 8
+# The tutor reading out its own checklist ("Only the timeline is left, and it's the last piece.")
+# is its task list, not the learner's: the page shows their progress. A line like this runs a
+# little longer than a tool announcement, so it has its own limit.
+PROGRESS = re.compile(
+	r"\b(?:only|just)\s+(?:the\s+|one\s+)?\w+(?:\s+\w+)?\s+(?:is|are)\s+(?:still\s+)?left\b|"
+	r"\b(?:the|one)\s+last\s+(?:piece|idea)\b|"
+	r"\b(?:one|two|three|just one|only one)\s+(?:more\s+)?(?:idea|piece|thing|bit)s?\s+(?:left|to go)\b|"
+	r"\b(?:still|left)\s+to\s+cover\b",
+	re.I,
+)
+PROGRESS_WORDS = 14
 # What the learner saw stays known for this long, for the next message to carry.
 SEEN_FOR = 24 * 60 * 60
 
@@ -61,7 +79,9 @@ def check_turn(session_name: str) -> dict[str, str]:
 		asked = asked or asks(shown)
 		if shown != text:
 			changed[text] = shown
-	if changed:
+	# Tell the tutor only when an ask was cut: a dropped "I'll confirm that now" leaves nothing
+	# they could expect an answer to.
+	if any(shown != without_narration(original) for original, shown in changed.items()):
 		seen = " ".join(changed.get(text, text) for text in texts if changed.get(text, text))
 		frappe.cache.set_value(_seen_key(session_name), seen, expires_in_sec=SEEN_FOR)
 	return changed
@@ -88,7 +108,7 @@ def one_ask(text: str) -> str:
 	end = (text or "").find("?")
 	if end < 0:
 		return text
-	start = max(text.rfind(mark, 0, end) for mark in (".", "!", "\n")) + 1
+	start = max((mark.end() for mark in SENTENCE_START.finditer(text, 0, end)), default=0)
 	question = text[start : end + 1]
 	joined = JOINED_ASK.search(question)
 	if not joined and "?" not in text[end + 1 :]:
@@ -100,26 +120,33 @@ def one_ask(text: str) -> str:
 
 def without_narration(text: str) -> str:
 	"""The reply without sentences that only announce a tool call, such as "I'll tick that off."."""
-	sentences = re.findall(r"[^.!?]+[.!?]*", text or "")
-	kept = [s.strip() for s in sentences if not _narrates(s.strip())]
+	sentences = _sentences(text)
+	kept = [s for s in sentences if not _narrates(s)]
 	return text if len(kept) == len(sentences) else " ".join(kept).strip()
 
 
+def _sentences(text: str | None) -> list[str]:
+	return [sentence for sentence in SENTENCE_END.split((text or "").strip()) if sentence]
+
+
 def _narrates(sentence: str) -> bool:
-	"""A short statement, never a question, that only says what the tutor is about to tick or
-	only hands an exercise over."""
+	"""A short statement, never a question, that only says what the tutor is about to tick, what
+	is left on its checklist, or only hands an exercise over."""
+	if sentence.endswith("?"):
+		return False
+	words = len(sentence.split())
 	return (
 		bool(NARRATION.search(sentence) or HANDOVER.search(sentence))
-		and not sentence.endswith("?")
-		and len(sentence.split()) <= NARRATION_WORDS
+		and words <= NARRATION_WORDS
+		or (bool(PROGRESS.search(sentence)) and words <= PROGRESS_WORDS)
 	)
 
 
 def asks(text: str) -> bool:
 	"""Whether a reply leaves the learner something to answer: a question, or an invitation in
 	its last sentence."""
-	sentences = re.findall(r"[^.!?]+[.!?]*", text or "")
-	return "?" in (text or "") or bool(sentences and INVITATION.search(sentences[-1].strip()))
+	sentences = _sentences(text)
+	return "?" in (text or "") or bool(sentences and INVITATION.search(sentences[-1]))
 
 
 def after_the_ask(text: str) -> str:

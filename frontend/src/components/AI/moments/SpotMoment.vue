@@ -35,14 +35,27 @@
 			</div>
 			<div class="flex flex-col items-start gap-1 p-3">
 				<template v-for="(segment, i) in moment.segments" :key="i">
-					<!-- The other person's reply: on their side, read but never tapped. -->
+					<!-- When the chat picks up again, as a real chat shows the time. -->
+					<p
+						v-if="segment.time"
+						class="w-full py-1 text-center text-p-xs text-ink-gray-6"
+						:class="{ 'mt-2': i > 0 }"
+						data-testid="spot-time"
+					>
+						{{ segment.time }}
+					</p>
+					<!-- The learner's own message, or another person's reply: on the other side,
+					     read but never tapped. -->
 					<div
-						v-if="replyFrom(i)"
+						v-if="otherSide(i)"
 						class="max-w-[min(88%,28rem)] self-end"
 						data-testid="spot-reply"
 					>
-						<p class="mb-0.5 text-end text-p-xs text-ink-gray-6">
-							{{ replyFrom(i) }}
+						<p
+							v-if="otherSide(i) !== otherSide(i - 1) || segment.time"
+							class="mb-0.5 text-end text-p-xs text-ink-gray-6"
+						>
+							{{ otherSide(i) }}
 						</p>
 						<p
 							class="rounded-[16px_4px_4px_16px] border border-outline-gray-2 bg-surface-base px-3 py-2 text-p-sm text-ink-gray-8"
@@ -143,16 +156,20 @@ const namedSender =
 const senderName = castSender ? CAST_NAMES[castSender] : namedSender
 const isChat = Boolean(senderName)
 
-// In a chat thread the other person's replies give the exchange its sense. They are read, not
-// tapped, so the number keys count only what the sender wrote.
-const replyFrom = (i: number): string => {
-	const who = props.moment.segments[i]?.reply_from
-	return isChat && isCastKey(who) && who !== castSender ? CAST_NAMES[who] : ''
+// In a chat thread the learner's own messages, and any other person's replies, give the exchange
+// its sense. They are read, not tapped, so the number keys count only what the sender wrote.
+// Named here by who sent them: "You", or the cast member replying.
+const otherSide = (i: number): string => {
+	const segment = props.moment.segments[i]
+	if (!isChat || !segment) return ''
+	if (segment.from_you) return __('You')
+	const who = segment.reply_from
+	return isCastKey(who) && who !== castSender ? CAST_NAMES[who] : ''
 }
 const tappable = computed<number[]>(() =>
 	(props.moment.segments as unknown[])
 		.map((_, i) => i)
-		.filter((i) => !replyFrom(i))
+		.filter((i) => !otherSide(i))
 )
 
 const toggle = (i: number) => {

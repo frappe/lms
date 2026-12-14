@@ -1,6 +1,7 @@
 /**
  * The Plan tab offers goals drafted from the course's material, as the new course page does: when
- * new material is read, or on asking. A course learners have started keeps its plan, so none.
+ * new material is read, or on asking. A course learners have started is changed the same way, and
+ * its rebuild asks first, since the new plan undoes their progress.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -35,6 +36,9 @@ vi.mock('frappe-ui', () => ({
 	LoadingIndicator: { template: '<span />' },
 	Tooltip: { template: '<span><slot /></span>' },
 }))
+
+const dialogs = vi.hoisted(() => ({ create: vi.fn() }))
+vi.mock('@/utils/dialogs', () => ({ createDialog: dialogs.create }))
 
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
@@ -110,13 +114,23 @@ describe('goals from the material on the Plan tab', () => {
 		expect(server.calls).toContain('lms.lms.ai.api.suggest_outcome')
 	})
 
-	it('offers none, and no material changes, on a course learners have started', async () => {
-		server.course = course({ started: true })
+	it('keeps a started course open to change, and asks before a rebuild resets progress', async () => {
+		server.course = course({ started: true, started_learners: 2, ai_goal: 'Handle data safely', lessons: [{ name: 'L1' }] })
 		const wrapper = await mountPlan()
-		expect(wrapper.find('[data-testid="suggest-goals"]').exists()).toBe(false)
-		expect(wrapper.text()).toContain('Learners have started, so the plan stays.')
-		// Its material stays as it is: nothing to add, nothing to remove.
-		expect(wrapper.findComponent({ name: 'AddMaterialMenu' }).exists()).toBe(false)
-		expect(wrapper.findComponent({ name: 'MaterialList' }).props('readOnly')).toBe(true)
+		expect(wrapper.findComponent({ name: 'AddMaterialMenu' }).exists()).toBe(true)
+		expect(wrapper.find('[data-testid="suggest-goals"]').exists()).toBe(true)
+
+		await wrapper.get('[data-testid="rebuild"]').trigger('click')
+		expect(server.calls).not.toContain('lms.lms.ai.api.draft_plan')
+		const dialog = dialogs.create.mock.calls[0][0]
+		expect(dialog.message).toContain("2 learners' progress is undone")
+
+		const { call } = await import('frappe-ui')
+		dialog.actions[0].onClick({ close: vi.fn() })
+		await flushPromises()
+		expect(vi.mocked(call)).toHaveBeenCalledWith('lms.lms.ai.api.draft_plan', {
+			course: 'data-handling',
+			reset_progress: 1,
+		})
 	})
 })

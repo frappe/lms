@@ -91,13 +91,16 @@ class TestMomentKinds(BaseTestUtils):
 				"prompt": "Tap what crosses the line.",
 				"cast": cast,
 				"segments": [
+					{"text": "Is the release plan ready?", "is_issue": False, "time": "Mon 10:12 AM"},
+					{"text": "Nearly, sending it by noon.", "is_issue": False, "from_you": True},
 					{"text": "Come to my place and you get the lead.", "is_issue": True},
+					{"text": "Let's keep it to the review.", "is_issue": False, "from_you": True},
 					{"text": "I would rather keep this about work.", **reply},
 				],
 			}
 
 		good = spot("fenwick", {"is_issue": False, "reply_from": "odalie"})
-		self.assertEqual(TypeAdapter(Moment).validate_python(good).segments[1].reply_from, "odalie")
+		self.assertEqual(TypeAdapter(Moment).validate_python(good).segments[4].reply_from, "odalie")
 		self.assertIsNone(_reply_out_of_place(good))
 		# A chat from someone outside the cast is still a chat: a reply from the cast belongs in it.
 		nameless = {**spot(None, {"is_issue": False, "reply_from": "odalie"}), "sender": "A colleague"}
@@ -186,6 +189,78 @@ class TestMomentKinds(BaseTestUtils):
 			answer = call(moment, ctx=ctx)
 		self.assertTrue(answer.startswith(tools.NOT_SHOWN))
 		claimed.assert_not_called()
+
+	# Guards an exercise that answers itself: "The Quality team checks this target at ___" for
+	# "quality audits", and "every audit must log ___" for "audits".
+	def test_a_fill_whose_sentence_repeats_its_answer_is_sent_back(self):
+		from lms.lms.ai.tools import _blank_given_away
+
+		def fill(text, answers, prompt="Complete the rule"):
+			return {"kind": "fill", "prompt": prompt, "text": text, "answers": answers}
+
+		self.assertTrue(
+			_blank_given_away(
+				fill(
+					"Every audit must log ___ of its issues. The Quality team checks this target at ___.",
+					["all", "quality audits"],
+				)
+			)
+		)
+		self.assertTrue(
+			_blank_given_away(fill("A complaint goes to the ___.", ["IC"], "Who takes a complaint?")) is None
+		)
+		self.assertTrue(
+			_blank_given_away(fill("Report a breach within ___ hours.", ["6"], "Breach reports")) is None
+		)
+		self.assertTrue(
+			_blank_given_away(fill("Send it to ___.", ["the Security Team"], "Who gets a security report?"))
+		)
+		# A shared topic word alone gives nothing away.
+		self.assertIsNone(
+			_blank_given_away(
+				fill(
+					"Tell the ___ about any data breach.",
+					["data protection officer"],
+					"Who hears of a breach?",
+				)
+			)
+		)
+		self.assertIn("no word of the answer appears around it", " ".join(prompts_text().split()))
+
+	# Guards a chat that reads as a list of lines: every Spot it chat has the learner's own side of
+	# the conversation, and a time on its first message.
+	def test_a_chat_goes_both_ways_and_starts_with_a_time(self):
+		from lms.lms.ai.tools import _reply_out_of_place
+
+		def chat(*segments):
+			return {
+				"kind": "spot",
+				"idea": 0,
+				"prompt": "Tap what crosses the line.",
+				"sender": "A colleague",
+				"segments": list(segments),
+			}
+
+		first = {"text": "Release notes are ready.", "is_issue": False, "time": "Mon 10:12 AM"}
+		mine = {"text": "Thanks, reading now.", "is_issue": False, "from_you": True}
+		issue = {"text": "That blue top suits you.", "is_issue": True}
+		later = {"text": "Drink after standup?", "is_issue": True, "time": "Tue 9:40 AM"}
+		self.assertIsNone(_reply_out_of_place(chat(first, mine, issue, mine, later)))
+		self.assertIn("from_you", _reply_out_of_place(chat(first, issue, later)))
+		untimed = {**first, "time": None}
+		self.assertIn("time", _reply_out_of_place(chat(untimed, mine, issue, mine)))
+		self.assertTrue(_reply_out_of_place(chat(first, mine, {**issue, "from_you": True}, mine)))
+		# A scene or a document is not a chat: no replies, no times asked for.
+		scene = {
+			"kind": "spot",
+			"idea": 0,
+			"prompt": "Tap the risks.",
+			"segments": [issue, {"text": "A tidy desk.", "is_issue": False}],
+		}
+		self.assertIsNone(_reply_out_of_place(scene))
+		self.assertTrue(_reply_out_of_place({**scene, "segments": [issue, mine]}))
+		self.assertIn("Every chat goes both ways", " ".join(prompts_text().split()))
+		self.assertIn("The whole chat agrees with itself", " ".join(prompts_text().split()))
 
 
 def prompts_text() -> str:

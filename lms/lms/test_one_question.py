@@ -109,3 +109,44 @@ class TestOneQuestion(IntegrationTestCase):
 		self.assertEqual(
 			one_question.without_narration("Let me confirm, is it Friday?"), "Let me confirm, is it Friday?"
 		)
+
+	def test_a_dot_inside_a_word_or_number_ends_no_sentence(self):
+		self.assertEqual(
+			one_question.without_narration(
+				"Spot on, the register is on frappe.io and is kept for 2.5 years. I'll tick that off."
+			),
+			"Spot on, the register is on frappe.io and is kept for 2.5 years.",
+		)
+		self.assertEqual(
+			one_question.one_ask("Right. Which register, the one on frappe.io? And who keeps it?"),
+			"Right. Which register, the one on frappe.io?",
+		)
+		self.assertTrue(one_question.asks("Thanks for that. Tell me how you would log it on frappe.io."))
+
+	# Guards the tutor reading out its own checklist to the learner.
+	def test_a_line_that_says_what_is_left_is_dropped(self):
+		self.assertEqual(
+			one_question.without_narration(
+				"Good, you have that one. Only the timeline is left, and it's the last piece."
+			),
+			"Good, you have that one.",
+		)
+		self.assertEqual(
+			one_question.without_narration("Nice. Just one more idea to go. When does the clock start?"),
+			"Nice. When does the clock start?",
+		)
+		teaching = "The forms that are left on the desk overnight go in the locked drawer."
+		self.assertEqual(one_question.without_narration(teaching), teaching)
+		self.assertEqual(one_question.without_narration("Which one is left?"), "Which one is left?")
+		for rule in ("If any budget is left, return it to Finance.", "Keep the last one for your records."):
+			self.assertEqual(one_question.without_narration(rule), rule)
+
+	# Guards Lumi being told a question was cut when only "I'll confirm that now" was dropped.
+	def test_the_tutor_hears_of_a_shortened_reply_only_when_a_question_was_cut(self):
+		self._check(["Spot on, you caught both. I'll confirm that idea now."])
+		self.assertEqual(one_question.with_what_they_saw("one-q-session", "ok"), "ok")
+		self._check(["Which system did you log it in? And what is the reference?"])
+		self.assertIn("shortened", one_question.with_what_they_saw("one-q-session", "ok"))
+		# A joined ask cut to its first half keeps one question mark, and is still told.
+		self._check(["What would you do, and why does it matter?"])
+		self.assertIn("shortened", one_question.with_what_they_saw("one-q-session", "ok"))

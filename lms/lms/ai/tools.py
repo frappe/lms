@@ -172,6 +172,16 @@ class Segment(BaseModel):
 		description="Only in a chat thread: the other cast member, when this message is their reply. "
 		"It shows on the other side, cannot be tapped and is never an issue.",
 	)
+	from_you: bool = Field(
+		False,
+		description="Only in a chat thread: true when the learner sent this message. It shows on "
+		"their side, cannot be tapped and is never an issue.",
+	)
+	time: str | None = Field(
+		None,
+		description="Only in a chat thread: when this message was sent, shown above it, e.g. Mon 10:12 "
+		"AM or Yesterday, 6:40 PM. Set it on the first message and wherever the chat picks up later.",
+	)
 
 
 class SpotMoment(_MomentBase):
@@ -181,7 +191,8 @@ class SpotMoment(_MomentBase):
 	)
 	segments: list[Segment] = Field(
 		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
-		"In a chat thread the other person's replies come on top of those and are not counted"
+		"In a chat thread the learner's own messages (from_you) and any other person's replies come "
+		"on top of those and are not counted"
 	)
 	cast: CastKey | None = Field(
 		None,
@@ -492,7 +503,12 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"detail to the others, then call show_moment again straight away. Write no text before "
 			"it: the learner has already heard your line."
 		)
-	if refusal := _reply_out_of_place(moment) or _answer_in_other_words(moment):
+	if refusal := (
+		_reply_out_of_place(moment)
+		or _answer_in_other_words(moment)
+		or _blank_given_away(moment)
+		or _kind_repeated(ctx.session_id, moment)
+	):
 		# Refused here, not by the model's schema: a call the schema refuses still reaches the page,
 		# and the learner would see the exercise that is being sent back.
 		return (
@@ -554,22 +570,66 @@ def _answer_stands_out(moment) -> bool:
 	return bool(right and wrong) and length_gives_away(right[0], wrong)
 
 
+# A chat with fewer of the learner's own messages reads as a list of lines, not a conversation.
+CHAT_MESSAGES_FROM_YOU = 2
+# A chat's time label is short; a longer one is sent back, not refused by the schema.
+CHAT_TIME_LENGTH = 30
+
+
 def _reply_out_of_place(moment) -> str | None:
-	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, come
-	from the other person, and are never what the learner taps."""
+	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, are
+	never what the learner taps, and a chat has the learner's own side of it, with a time to start."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
 	if moment.get("kind") != "spot":
 		return None
-	for segment in moment.get("segments") or []:
-		if not segment.get("reply_from"):
+	segments = moment.get("segments") or []
+	is_chat = bool(moment.get("cast") or moment.get("sender"))
+	for segment in segments:
+		if not (segment.get("reply_from") or segment.get("from_you")):
 			continue
-		if not (moment.get("cast") or moment.get("sender")):
-			return _("reply_from needs cast or sender: only a chat thread has replies.")
-		if segment["reply_from"] == moment.get("cast"):
+		if not is_chat:
+			return _("from_you and reply_from need cast or sender: only a chat thread has replies.")
+		if segment.get("reply_from") and segment.get("from_you"):
+			return _(
+				"A message is from the learner (from_you) or from another person (reply_from), never both."
+			)
+		if segment.get("reply_from") and segment["reply_from"] == moment.get("cast"):
 			return _("reply_from is the other person, never the cast member who sends the rest.")
 		if segment.get("is_issue"):
-			return _("A reply is never an issue: the learner taps only what the cast member sent.")
+			return _("A reply is never an issue: the learner taps only what the sender wrote.")
+	if not is_chat:
+		return None
+	if sum(1 for segment in segments if segment.get("from_you")) < CHAT_MESSAGES_FROM_YOU:
+		return _(
+			"Write the chat as a conversation between the sender and the learner: add at least {0} of "
+			"the learner's own short replies (from_you) between the sender's messages, each answering "
+			"the message before it."
+		).format(CHAT_MESSAGES_FROM_YOU)
+	if segments and not segments[0].get("time"):
+		return _(
+			"Give the first message a time, such as Mon 10:12 AM, and a new one wherever the chat picks "
+			"up later."
+		)
+	if any(len(segment.get("time") or "") > CHAT_TIME_LENGTH for segment in segments):
+		return _("Keep each time short, as a chat shows it: Mon 10:12 AM, or Yesterday, 6:40 PM.")
 	return None
+
+
+# Two exercises of one kind in a row are fine; a third turns the lesson into a drill.
+SAME_KIND_RUN = 2
+
+
+def _kind_repeated(session: str, moment) -> str | None:
+	"""Why a moment is sent back for being the same kind as the ones just before it, if it is."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	kind = moment.get("kind")
+	recent = [answer.get("kind") for answer in _answered_moments(session)][-SAME_KIND_RUN:]
+	if len(recent) < SAME_KIND_RUN or any(seen != kind for seen in recent):
+		return None
+	return _(
+		"The last {0} exercises were all {1}. Check this idea with another kind that fits it, such as "
+		"a reply, spot, order, sort, match, fill or build."
+	).format(SAME_KIND_RUN, kind)
 
 
 def _answer_in_other_words(moment) -> str | None:
@@ -596,6 +656,41 @@ def _answer_in_other_words(moment) -> str | None:
 					"is right. Use a wrong one that is really different."
 				).format(piece, answer)
 	return None
+
+
+# Words too common to point to an answer when the sentence around a blank repeats them.
+COMMON_WORDS = frozenset(
+	"about after also been before being does each every from have into must only other over some "
+	"such than that their them then there these they this through under were what when where "
+	"which while will with within without would your".split()
+)
+
+
+def _blank_given_away(moment) -> str | None:
+	"""The answer of a fill that its own sentence or prompt points to, if it has one: a word of the
+	answer said again around the blank, such as "the Quality team checks this at ___" for
+	"quality audits", leaves nothing to recall."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	if moment.get("kind") != "fill":
+		return None
+	around = _words(re.sub(r"_{3,}", " ", moment.get("text") or "") + " " + (moment.get("prompt") or ""))
+	for answer in moment.get("answers") or []:
+		telling = _words(answer)
+		repeated = sorted(telling & around)
+		# One shared topic word, such as data in "data protection officer" beside "a data breach",
+		# says little; half the answer's telling words said again gives it away.
+		if repeated and 2 * len(repeated) >= len(telling):
+			return _(
+				'The sentence or prompt says "{0}" too, which points to the answer "{1}". Write the '
+				"sentence so that nothing around a blank repeats or means its answer."
+			).format(repeated[0], answer)
+	return None
+
+
+def _words(text: str) -> set[str]:
+	"""The telling words of a text, lowercased, with a plural s taken off: audits counts as audit."""
+	words = (word.lower() for word in re.findall(r"[A-Za-z]+", text))
+	return {word.removesuffix("s") for word in words if len(word) > 3 and word not in COMMON_WORDS}
 
 
 def length_gives_away(right: str, wrong: list[str]) -> bool:
@@ -757,13 +852,26 @@ def confirm_idea(
 	left = confirm(evidence, idea, needed_teaching)
 	# The checklist on the page ticks itself; saying "I'll tick that off" only interrupts.
 	if left:
-		return _("Confirmed. Never mention ticking, marking or confirming it. Still to confirm: {0}.").format(
-			", ".join(str(i) for i in left)
-		)
+		return _(
+			"Confirmed. Still to confirm, for you only: {0}. Never mention ticking, marking or "
+			"confirming, and never tell the learner what is left or how much: go straight on to the "
+			"next idea with a question or a moment."
+		).format(", ".join(str(i) for i in left))
 	return _(
 		"All key ideas confirmed. Never mention ticking or marking them. Call finish_teaching when "
 		"you are ready."
 	)
+
+
+def _confirm_answered(evidence: str, missing: list[dict], answers: list[dict]) -> None:
+	"""Confirm the ideas whose latest exercise the learner got right: an idea left unconfirmed
+	only because the tutor forgot to call confirm_idea is not taught again."""
+	from lms.lms.ai.ideas import confirm
+
+	latest = {answer.get("idea"): answer for answer in answers}
+	for idea in missing:
+		if (latest.get(idea["idea"]) or {}).get("correct") is True:
+			confirm(evidence, idea["idea"], False)
 
 
 @tool
@@ -782,10 +890,22 @@ def finish_teaching(
 			"Too early: the learner has answered only {0} times. Keep checking and teaching each key idea first."
 		).format(answered)
 	evidence = _teaching_evidence(ctx)
-	missing = unconfirmed(evidence)
-	if missing:
-		return _("Not yet. These key ideas are not confirmed: {0}. Check them first.").format(
-			"; ".join(f"{idea['idea']}: {idea['heading']}" for idea in missing)
+	answers = _answered_moments(ctx.session_id)
+	_confirm_answered(evidence, unconfirmed(evidence), answers)
+	if missing := unconfirmed(evidence):
+		# Their last message is already on screen: a new one that teaches the idea and then tests
+		# it at once hands them the answer, so the idea is checked with no new text.
+		return _(
+			"Not yet. These key ideas are not checked: {0}. Show one exercise on the first of them, "
+			"from a situation like theirs. Write no text before it: your last message is already on "
+			"screen, so never teach, sum up or announce anything now."
+		).format("; ".join(f"{idea['idea']}: {idea['heading']}" for idea in missing))
+	# Only a lesson with exercises: one whose learner never agreed to them has nowhere to show it.
+	if answers and not any(answer.get("kind") == "reply" for answer in answers):
+		return _(
+			"Not yet. Every lesson has one reply moment, answered in their own words. Show one now on "
+			"what they told you they find hard about the topic, or on the idea they found hardest, "
+			"in a situation like theirs. Write no text before it: your last message is already on screen."
 		)
 	finish(evidence, summary)
 	# The page shows its own "You're ready to practise" card under the last reply.
@@ -874,6 +994,30 @@ def _learner_turns(session: str) -> int:
 # A learner's answer to an exercise arrives as a message with this prefix; kept in step with
 # useFlowChat.ts.
 MOMENT_RESULT = "MOMENT_RESULT "
+
+
+def _answered_moments(session: str) -> list[dict]:
+	"""The learner's answers to this lesson's exercises, oldest first."""
+	from frappe.flow.lib.session import sync_with_retry
+
+	if not frappe.db.exists("Flow Session", session):
+		return []
+	sync_with_retry(frappe.get_doc("Flow Session", session))
+	answers = []
+	for content in frappe.get_all(
+		"Flow Session Message",
+		filters={"parent": session, "role": "user", "content": ("like", f"{MOMENT_RESULT}%")},
+		pluck="content",
+		order_by="idx asc",
+	):
+		# The server may add a note after the answer; the answer itself is one line of JSON.
+		try:
+			answer = json.loads((content or "")[len(MOMENT_RESULT) :].split("\n", 1)[0])
+		except ValueError:
+			continue
+		if isinstance(answer, dict):
+			answers.append(answer)
+	return answers
 
 
 def _moment_result(session: str, moment: str) -> dict | None:
