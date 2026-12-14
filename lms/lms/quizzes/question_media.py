@@ -4,6 +4,7 @@ from typing import NamedTuple
 
 import frappe
 from frappe.query_builder.functions import Locate
+from pypika.terms import Criterion, LiteralValue
 
 from lms.lms.access.assessment import can_access_quiz
 from lms.lms.access.authored import is_content_author
@@ -42,15 +43,39 @@ class _QuestionReference(NamedTuple):
 	untouched: bool
 
 
-def _names_containing_url(file_url: str, fields: tuple[str, ...]) -> list[str]:
-	"""Questions whose any of `fields` contain file_url, in one LOCATE query."""
-	if not fields:
-		return []
+def _cites_by_author(file_url: str, author: str) -> list[tuple[str, bool]]:
+	"""(question, explanation_only) for each question `author` may have written that cites
+	file_url, in one query. A content match vouches only through its author, so other
+	questions are not searched."""
 	question = frappe.qb.DocType("LMS Question")
-	criterion = Locate(file_url, question[fields[0]]) > 0
-	for field in fields[1:]:
-		criterion |= Locate(file_url, question[field]) > 0
-	return frappe.qb.from_(question).select(question.name).where(criterion).run(pluck=True)
+	content_author = frappe.qb.DocType("LMS Content Author")
+	authored = (
+		frappe.qb.from_(content_author)
+		.select(content_author.parent)
+		.where(
+			(content_author.parenttype == "LMS Question")
+			& (content_author.author == LiteralValue(frappe.db.escape(author)))
+		)
+	)
+	cited = Criterion.any([Locate(file_url, question[field]) > 0 for field in QUESTION_MEDIA_FIELDS])
+	rows = (
+		frappe.qb.from_(question)
+		.select(question.name, *(question[field] for field in QUESTION_MEDIA_FIELDS))
+		.where(cited & (question.name.isin(authored) | (question.owner == author)))
+		.run()
+	)
+	cites = []
+	for name, *values in rows:
+		found = {
+			field
+			for field, value in zip(QUESTION_MEDIA_FIELDS, values, strict=True)
+			if value and file_url in value
+		}
+		if found & set(STUDENT_QUESTION_FIELDS):
+			cites.append((name, False))
+		if found & set(QUESTION_EXPLANATION_FIELDS):
+			cites.append((name, True))
+	return cites
 
 
 def _attachment_is_explanation_only(attached_to_field: str | None) -> bool:
@@ -106,10 +131,9 @@ def _resolve_question_references(file_url: str) -> list[_QuestionReference]:
 		if r.attached_to_doctype == "LMS Question" and r.attached_to_name
 	]
 
-	for name in _names_containing_url(file_url, STUDENT_QUESTION_FIELDS):
-		refs.append(_QuestionReference(name, False, False, canonical_owner, True, True))
-	for name in _names_containing_url(file_url, tuple(QUESTION_EXPLANATION_FIELDS)):
-		refs.append(_QuestionReference(name, True, False, canonical_owner, True, True))
+	if canonical_owner:
+		for name, explanation_only in _cites_by_author(file_url, canonical_owner):
+			refs.append(_QuestionReference(name, explanation_only, False, canonical_owner, True, True))
 
 	return refs
 

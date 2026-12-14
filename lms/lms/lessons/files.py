@@ -6,7 +6,9 @@ from typing import NamedTuple
 import frappe
 from frappe.model.document import Document
 from frappe.query_builder.functions import Locate
+from pypika.terms import Criterion
 
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import courses_authored_by_each
 from lms.lms.access.lesson import INSTRUCTOR_FIELDS, can_access_lesson
 from lms.lms.roles import Member, moderators_among
@@ -132,17 +134,22 @@ def _resolve_lesson_references(file_url: str) -> list[_LessonReference]:
 	# escaped pattern, so any file_url containing "_" or "%" (e.g.
 	# Module_1_Introduction.pdf) silently matched nothing, denying enrolled students and
 	# preview guests their own lesson media.
+	# A content match vouches only through a course the uploader authors (rule 1 of
+	# _references_vouched_by_owner), so only those courses' lessons are searched.
+	if not canonical_owner:
+		return refs
 	lesson = frappe.qb.DocType("Course Lesson")
-	fields = [(f, False) for f in STUDENT_CONTENT_FIELDS] + [(f, True) for f in INSTRUCTOR_FIELDS]
-	for field, instructor_only in fields:
-		rows = (
-			frappe.qb.from_(lesson)
-			.select(lesson.name, lesson[field])
-			.where(Locate(file_url, lesson[field]) > 0)
-			.run()
-		)
-		for name, value in rows:
-			if file_url in value:
+	fields = [(f, False) for f in STUDENT_CONTENT_FIELDS] + [(f, True) for f in sorted(INSTRUCTOR_FIELDS)]
+	query = (
+		frappe.qb.from_(lesson)
+		.select(lesson.name, *(lesson[field] for field, _ in fields))
+		.where(Criterion.any([Locate(file_url, lesson[field]) > 0 for field, _ in fields]))
+	)
+	if not Member(canonical_owner).is_moderator:
+		query = query.where(lesson.course.isin(taught_by("LMS Course", canonical_owner)))
+	for name, *values in query.run():
+		for (_field, instructor_only), value in zip(fields, values, strict=True):
+			if value and file_url in value:
 				refs.append(_LessonReference(name, instructor_only, False, canonical_owner, True, True))
 
 	return refs

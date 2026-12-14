@@ -15,6 +15,8 @@ from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import 
 from lms.lms.doctype.lms_question.lms_question import serve_question_resource
 from lms.lms.doctype.lms_settings.lms_settings import send_contact_us_email
 from lms.lms.files import prepare_inline_images, validate_image
+from lms.lms.lessons.files import _resolve_lesson_references
+from lms.lms.quizzes.question_media import _resolve_question_references
 from lms.lms.test_helpers import BaseTestUtils
 
 # --- what must keep working ----------------------------------------------
@@ -96,6 +98,20 @@ class TestServeResource(BaseTestUtils):
 		self.assertEqual(secret.lower(), self.lesson_file.lower())
 		self.assertNotEqual(secret, self.lesson_file)
 		self.assertFalse(self.served(self.student, secret))
+
+	def test_a_file_is_looked_for_only_in_what_its_uploader_wrote(self):
+		self.cite(self.other_course.lesson, self.lesson_file)
+		lessons = {ref.lesson for ref in _resolve_lesson_references(self.lesson_file)}
+		self.assertIn(self.course.lesson, lessons)
+		self.assertNotIn(self.other_course.lesson, lessons)
+		other_question = self._create_quiz_questions()[0].name
+		frappe.db.set_value(
+			"LMS Question",
+			other_question,
+			{"question": f'<img src="{self.question_file}">', "owner": self.attacker},
+		)
+		questions = {ref.question for ref in _resolve_question_references(self.question_file)}
+		self.assertEqual(questions, {self.question})
 
 	def test_a_lesson_cannot_newly_cite_a_moderators_file(self):
 		"""A Moderator authors every course, so a citation alone would vouch for their file."""
