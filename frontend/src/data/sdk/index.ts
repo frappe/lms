@@ -9,7 +9,6 @@ export {
 } from './context'
 export { useSWR } from './cache/useSWR'
 export { clearPersisted } from './cache/persist'
-export { useSWRConfig } from './cache'
 export type { QueryKey } from './cache/keys'
 export { getAuthorizationHeader } from './token'
 export { getSocketURL } from './socket'
@@ -42,6 +41,7 @@ export {
 	useFrappeQuery,
 	prefetch,
 	useFrappeCache,
+	useSWRConfig,
 	type FrappeQueryOptions,
 } from './composables/query'
 export {

@@ -28,6 +28,12 @@ export function prefetch<T = any>(query: FrappeQueryOptions<T>) {
 	return resolved ? preload(resolved, fetch) : Promise.resolve()
 }
 
+/** The app's cache controls, mirroring SWR's `useSWRConfig()`. */
+export function useSWRConfig() {
+	const { mutate, preload, cache, swrConfig } = useFrappe()
+	return { mutate, preload, cache, config: swrConfig }
+}
+
 /** The app's cache by key prefix: `invalidate(['course', name])` refreshes all of a course. */
 export function useFrappeCache() {
 	const { cache } = useFrappe()

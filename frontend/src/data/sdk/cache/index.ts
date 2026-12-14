@@ -1,13 +1,6 @@
-import { useFrappe } from '../context'
 import { hashKey, normalizeKey, type QueryKey } from './keys'
 import type { QueryCache } from './store'
 import type { GlobalMutator, SWRConfiguration } from '../types'
-
-/** The app's cache controls, mirroring SWR's `useSWRConfig()`. */
-export function useSWRConfig() {
-	const { mutate, preload, cache, swrConfig } = useFrappe()
-	return { mutate, preload, cache, config: swrConfig }
-}
 
 /** SWR's `mutate`: a string or array key matches exactly; a function gets each key. */
 export function createGlobalMutate(cache: QueryCache): GlobalMutator {
