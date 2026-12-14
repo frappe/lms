@@ -209,17 +209,13 @@ const { data: canWrite } = useCan('LMS Programming Exercise', 'write', () =>
 const canEdit = computed(() => canWrite.value === true)
 
 const DOCTYPE = 'LMS Programming Exercise'
-const { call, mutate } = useFrappe()
+const { call, cache } = useFrappe()
 
 // The list page and its count, which a create or delete here leaves stale.
-const refreshList = () =>
-	mutate(
-		(key) =>
-			key.startsWith(`/api/resource/${DOCTYPE}?`) ||
-			key.startsWith(
-				`frappe.client.get_count?doctype=${encodeURIComponent(DOCTYPE)}&`
-			)
-	)
+const refreshList = () => {
+	cache.invalidate(['list', DOCTYPE])
+	cache.invalidate(['frappe.client.get_count', { doctype: DOCTYPE }])
+}
 
 // Copied from the gate ProgrammingExercises.vue puts on the Create button
 // (:33) and on row click (:152), plus the page-level role check at :119-129.

@@ -34,8 +34,8 @@ export function useFrappeInfiniteCall<Row = any>(
 	const fetchPage = async (start: number) => {
 		const p = { ...toValue(params), start, ...limit() }
 		const send = (options.post ?? shouldPost(p, method)) ? call.post : call.get
-		const { message } = await send.call(call, method, p)
-		return message as Row[]
+		const body = await send.call(call, method, p)
+		return (body as { message: Row[] }).message
 	}
 	const pages = useSWR<Row[][]>(key, async () => [await fetchPage(0)], options)
 
