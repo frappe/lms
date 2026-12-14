@@ -270,6 +270,7 @@ const {
 			order_by: query.value.orderBy,
 		},
 	pageLength,
+	persist: true,
 	post: true,
 })
 
