@@ -6,78 +6,131 @@ import type {
 } from 'frappe-js-sdk/lib/db/types'
 import { useFrappe } from '../context'
 import { useSWR } from '../cache/useSWR'
-import { normalizeKey } from '../cache/keys'
+import { normalizeKey, type KeyInput } from '../cache/keys'
 import type { MaybeKey, SWRConfiguration, SWRResponse } from '../types'
 import { useAsyncAction } from './utils'
+import { isOptions } from './call'
 
+type MaybeDoctype = MaybeRefOrGetter<string | null>
 type MaybeName = MaybeRefOrGetter<string | null | undefined>
+type Query<T> = { key: () => KeyInput; fetch: () => Promise<T> }
 
-function docKey(
-	doctype: MaybeRefOrGetter<string | null>,
-	name: MaybeName,
-	swrKey: MaybeKey | undefined,
-) {
-	if (swrKey !== undefined) return toValue(swrKey)
-	const d = toValue(doctype)
-	const n = toValue(name)
-	if (!d || n === null) return null
-	return ['doc', d, n]
+interface ReadOptions<T> extends SWRConfiguration<T> {
+	doctype: MaybeDoctype
+	/** Replaces the default key. */
+	key?: MaybeKey
+}
+export interface DocOptions<T> extends ReadOptions<FrappeDoc<T>> {
+	name?: MaybeName
+}
+export interface DocListOptions<T, K> extends ReadOptions<T[]> {
+	args?: MaybeRefOrGetter<GetDocListArgs<K> | undefined>
+}
+export interface DocCountOptions<T> extends ReadOptions<number> {
+	filters?: MaybeRefOrGetter<Filter<T>[] | undefined>
+	debug?: MaybeRefOrGetter<boolean>
 }
 
-function listKey<K>(
-	doctype: MaybeRefOrGetter<string | null>,
-	args: MaybeRefOrGetter<GetDocListArgs<K> | undefined>,
-	swrKey: MaybeKey | undefined,
-) {
-	if (swrKey !== undefined) return toValue(swrKey)
-	const d = toValue(doctype)
-	return d ? ['list', d, toValue(args) ?? {}] : null
+const keyOr = (key: MaybeKey | undefined, fallback: () => KeyInput) =>
+	key !== undefined ? toValue(key) : fallback()
+
+// Positional `(doctype, second, key, options)`, or one options object.
+function readOptions<O>(args: any[], second: string): O {
+	if (isOptions(args[0], 'doctype')) return args[0]
+	const [doctype, value, key, options] = args
+	return { ...options, doctype, [second]: value, key }
 }
 
-function countKey<T>(
-	doctype: MaybeRefOrGetter<string | null>,
-	filters: MaybeRefOrGetter<Filter<T>[] | undefined>,
-	swrKey: MaybeKey | undefined,
-) {
-	if (swrKey !== undefined) return toValue(swrKey)
-	const d = toValue(doctype)
-	return d ? ['count', d, toValue(filters) ?? []] : null
+function docQuery<T>(o: DocOptions<T>): Query<FrappeDoc<T>> {
+	const { db } = useFrappe()
+	return {
+		key: () =>
+			keyOr(o.key, () => {
+				const d = toValue(o.doctype)
+				const n = toValue(o.name)
+				return d && n !== null ? ['doc', d, n] : null
+			}),
+		fetch: () =>
+			db.getDoc<T>(toValue(o.doctype) ?? '', toValue(o.name) ?? undefined),
+	}
+}
+
+function listQuery<T, K>(o: DocListOptions<T, K>): Query<T[]> {
+	const { db } = useFrappe()
+	return {
+		key: () =>
+			keyOr(o.key, () => {
+				const d = toValue(o.doctype)
+				return d ? ['list', d, toValue(o.args) ?? {}] : null
+			}),
+		fetch: () => db.getDocList<T, K>(toValue(o.doctype) ?? '', toValue(o.args)),
+	}
+}
+
+function countQuery<T>(o: DocCountOptions<T>): Query<number> {
+	const { db } = useFrappe()
+	return {
+		key: () =>
+			keyOr(o.key, () => {
+				const d = toValue(o.doctype)
+				return d ? ['count', d, toValue(o.filters) ?? []] : null
+			}),
+		fetch: () =>
+			db.getCount<T>(
+				toValue(o.doctype) ?? '',
+				toValue(o.filters),
+				toValue(o.debug) ?? false,
+			),
+	}
+}
+
+function prefetcher<T>(query: Query<T>) {
+	const { preload } = useFrappe()
+	return () => {
+		const key = normalizeKey(query.key())
+		if (key) preload(key, query.fetch)
+	}
+}
+
+function countOptions<T>(args: any[]): DocCountOptions<T> {
+	if (isOptions(args[0], 'doctype')) return args[0]
+	const [doctype, filters, debug, key, options] = args
+	return { ...options, doctype, filters, debug, key }
 }
 
 /**
- * Fetches one document. `name` set to `null` (or a `null` swrKey) skips the
+ * Fetches one document. `name` set to `null` (or a `null` key) skips the
  * fetch; `undefined` fetches the doctype itself, for Single doctypes.
  *
  * @example
- * const { data, error, isLoading } = useFrappeGetDoc<User>('User', () => route.params.id as string)
+ * const { data } = useFrappeGetDoc<User>({ doctype: 'User', name: () => route.params.id as string })
+ * useFrappeGetDoc<User>('User', () => route.params.id as string) // positional
  */
 export function useFrappeGetDoc<T = any>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocOptions<T>,
+): SWRResponse<FrappeDoc<T>>
+export function useFrappeGetDoc<T = any>(
+	doctype: MaybeDoctype,
 	name?: MaybeName,
 	swrKey?: MaybeKey,
 	options?: SWRConfiguration<FrappeDoc<T>>,
-): SWRResponse<FrappeDoc<T>> {
-	const { db } = useFrappe()
-	return useSWR<FrappeDoc<T>>(
-		() => docKey(doctype, name, swrKey),
-		() => db.getDoc<T>(toValue(doctype) ?? '', toValue(name) ?? undefined),
-		options,
-	)
+): SWRResponse<FrappeDoc<T>>
+export function useFrappeGetDoc<T = any>(...args: any[]) {
+	const options = readOptions<DocOptions<T>>(args, 'name')
+	const query = docQuery(options)
+	return useSWR(query.key, query.fetch, options)
 }
 
 export function useFrappePrefetchDoc<T = any>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocOptions<T>,
+): () => void
+export function useFrappePrefetchDoc<T = any>(
+	doctype: MaybeDoctype,
 	name?: MaybeName,
 	swrKey?: MaybeKey,
-) {
-	const { db, preload } = useFrappe()
-	return () => {
-		const key = normalizeKey(docKey(doctype, name, swrKey))
-		if (!key) return
-		preload(key, () =>
-			db.getDoc<T>(toValue(doctype) ?? '', toValue(name) ?? undefined),
-		)
-	}
+): () => void
+export function useFrappePrefetchDoc<T = any>(...args: any[]) {
+	return prefetcher(docQuery<T>(readOptions(args, 'name')))
 }
 
 /**
@@ -85,67 +138,64 @@ export function useFrappePrefetchDoc<T = any>(
  * changing it refetches.
  *
  * @example
- * const { data } = useFrappeGetDocList<Todo>('ToDo', () => ({ filters: [['status', '=', status.value]] }))
+ * const { data } = useFrappeGetDocList<Todo>({ doctype: 'ToDo', args: () => ({ filters: [['status', '=', status.value]] }) })
  */
 export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocListOptions<T, K>,
+): SWRResponse<T[]>
+export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(
+	doctype: MaybeDoctype,
 	args?: MaybeRefOrGetter<GetDocListArgs<K> | undefined>,
 	swrKey?: MaybeKey,
 	options?: SWRConfiguration<T[]>,
-): SWRResponse<T[]> {
-	const { db } = useFrappe()
-	return useSWR<T[]>(
-		() => listKey(doctype, args, swrKey),
-		() => db.getDocList<T, K>(toValue(doctype) ?? '', toValue(args)),
-		options,
-	)
+): SWRResponse<T[]>
+export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(...args: any[]) {
+	const options = readOptions<DocListOptions<T, K>>(args, 'args')
+	const query = listQuery(options)
+	return useSWR(query.key, query.fetch, options)
 }
 
 export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocListOptions<T, K>,
+): () => void
+export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
+	doctype: MaybeDoctype,
 	args?: MaybeRefOrGetter<GetDocListArgs<K> | undefined>,
 	swrKey?: MaybeKey,
+): () => void
+export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
+	...args: any[]
 ) {
-	const { db, preload } = useFrappe()
-	return () => {
-		const key = normalizeKey(listKey(doctype, args, swrKey))
-		if (!key) return
-		preload(key, () =>
-			db.getDocList<T, K>(toValue(doctype) ?? '', toValue(args)),
-		)
-	}
+	return prefetcher(listQuery<T, K>(readOptions(args, 'args')))
 }
 
 export function useFrappeGetDocCount<T = any>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocCountOptions<T>,
+): SWRResponse<number>
+export function useFrappeGetDocCount<T = any>(
+	doctype: MaybeDoctype,
 	filters?: MaybeRefOrGetter<Filter<T>[] | undefined>,
-	debug: MaybeRefOrGetter<boolean> = false,
+	debug?: MaybeRefOrGetter<boolean>,
 	swrKey?: MaybeKey,
 	options?: SWRConfiguration<number>,
-): SWRResponse<number> {
-	const { db } = useFrappe()
-	return useSWR<number>(
-		() => countKey(doctype, filters, swrKey),
-		() =>
-			db.getCount<T>(toValue(doctype) ?? '', toValue(filters), toValue(debug)),
-		options,
-	)
+): SWRResponse<number>
+export function useFrappeGetDocCount<T = any>(...args: any[]) {
+	const options = countOptions<T>(args)
+	const query = countQuery(options)
+	return useSWR(query.key, query.fetch, options)
 }
 
 export function useFrappePrefetchDocCount<T = any>(
-	doctype: MaybeRefOrGetter<string | null>,
+	options: DocCountOptions<T>,
+): () => void
+export function useFrappePrefetchDocCount<T = any>(
+	doctype: MaybeDoctype,
 	filters?: MaybeRefOrGetter<Filter<T>[] | undefined>,
-	debug: MaybeRefOrGetter<boolean> = false,
+	debug?: MaybeRefOrGetter<boolean>,
 	swrKey?: MaybeKey,
-) {
-	const { db, preload } = useFrappe()
-	return () => {
-		const key = normalizeKey(countKey(doctype, filters, swrKey))
-		if (!key) return
-		preload(key, () =>
-			db.getCount<T>(toValue(doctype) ?? '', toValue(filters), false),
-		)
-	}
+): () => void
+export function useFrappePrefetchDocCount<T = any>(...args: any[]) {
+	return prefetcher(countQuery<T>(countOptions(args)))
 }
 
 /**

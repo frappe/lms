@@ -9,6 +9,7 @@ import {
 	useFrappePutCall,
 	useSearch,
 } from '@/data/sdk'
+import { shouldPost } from '@/data/sdk/composables/call'
 import { flush, setup, setupWith, waitFor } from './helpers'
 
 const URL = 'https://site.test'
@@ -316,5 +317,67 @@ describe('errors and same-origin requests', () => {
 		expect(requests[0]!.headers['X-Frappe-CSRF-Token']).toBe('csrf-1')
 		expect(requests[0]!.withCredentials).toBe(true)
 		expect(requests[0]!.url).toBe('/api/method/m.save')
+	})
+})
+
+describe('the options form', () => {
+	it('options form and positional form hit the same key', async () => {
+		const { result, requests } = setup(
+			() => [
+				useFrappeGetCall('ping', { a: 1 }),
+				useFrappeGetCall({ method: 'ping', params: { a: 1 } }),
+			],
+			() => ({ data: { message: 'pong' } }),
+		)
+		await waitFor(() => result.every((r) => r.data.value !== undefined))
+		expect(requests).toHaveLength(1)
+	})
+
+	it('a dict param posts', async () => {
+		const { result, requests } = setup(
+			() => useFrappeGetCall({ method: 'm', params: { filters: { a: 1 } } }),
+			() => ({ data: { message: 1 } }),
+		)
+		await waitFor(() => result.data.value !== undefined)
+		expect(requests[0]!.method).toBe('POST')
+	})
+
+	it('an explicit GET with a dict param stays GET', async () => {
+		const { result, requests } = setup(
+			() => ({
+				positional: useFrappeGetCall(
+					'm',
+					{ f: { a: 1 } },
+					undefined,
+					{},
+					'GET',
+				),
+				options: useFrappeGetCall({
+					method: 'n',
+					params: { f: [1] },
+					post: false,
+				}),
+			}),
+			() => ({ data: { message: 1 } }),
+		)
+		await waitFor(() => result.options.data.value !== undefined)
+		await waitFor(() => result.positional.data.value !== undefined)
+		expect(requests.map((r) => r.method)).toEqual(['GET', 'GET'])
+	})
+
+	it('a 2,100-character GET URL posts', async () => {
+		expect(shouldPost({ q: 'x'.repeat(2100) }, 'm')).toBe(true)
+		expect(shouldPost({ q: 'x' }, 'm')).toBe(false)
+	})
+
+	it('a custom array key replaces the default', async () => {
+		const { result, frappe } = setup(
+			() => useFrappeGetCall({ method: 'ping', key: ['mine', 1] }),
+			() => ({ data: { message: 'pong' } }),
+		)
+		await waitFor(() => result.data.value !== undefined)
+		expect(frappe.cache.find([]).map((entry) => entry.key)).toEqual([
+			['mine', 1],
+		])
 	})
 })

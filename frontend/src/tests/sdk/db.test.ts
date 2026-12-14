@@ -26,7 +26,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDoc('User', 'a@b.c'),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		expect(result.isLoading.value).toBe(true)
 		expect(result.data.value).toBeUndefined()
@@ -49,7 +49,7 @@ describe('useFrappeGetDoc', () => {
 				status: 404,
 				data: { exc_type: 'DoesNotExistError', message: 'Not found' },
 			}),
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.error.value !== undefined)
 		expect(result.error.value?.httpStatus).toBe(404)
@@ -63,7 +63,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDoc('User', name),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value?.name === 'one')
 		name.value = 'two'
@@ -82,7 +82,7 @@ describe('useFrappeGetDoc', () => {
 			() =>
 				useFrappeGetDoc('User', name, undefined, { keepPreviousData: true }),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value?.name === 'one')
 		name.value = 'two'
@@ -99,7 +99,7 @@ describe('useFrappeGetDoc', () => {
 				byKey: useFrappeGetDoc('User', 'x', null),
 			}),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await flush()
 		expect(requests).toHaveLength(0)
@@ -116,7 +116,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDoc<{ full_name: string }>('User', 'a'),
 			() => ({ data: { data: { name: 'a', full_name: fullName } } }),
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value?.full_name === 'Server')
 
@@ -141,7 +141,7 @@ describe('useFrappeGetDoc', () => {
 			{
 				url: URL,
 				tokenParams: { useToken: true, token: getter, type: 'Bearer' },
-			}
+			},
 		)
 		await waitFor(() => result.data.value !== undefined)
 		await result.mutate()
@@ -156,7 +156,7 @@ describe('useFrappeGetDoc', () => {
 	it('sends cookies and no Authorization header without token auth', async () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDoc('User', 'a'),
-			docHandler
+			docHandler,
 		)
 		await waitFor(() => result.data.value !== undefined)
 		expect(requests[0]!.headers.Authorization).toBeUndefined()
@@ -175,7 +175,7 @@ describe('useFrappeGetDoc', () => {
 					token: () => 'key:secret',
 					type: 'token',
 				},
-			}
+			},
 		)
 		await waitFor(() => result.data.value !== undefined)
 		expect(requests[0]!.headers.Authorization).toBe('token key:secret')
@@ -185,7 +185,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests } = setup(
 			() => [useFrappeGetDoc('User', 'a'), useFrappeGetDoc('User', 'a')],
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.every((r) => r.data.value !== undefined))
 		expect(requests).toHaveLength(1)
@@ -195,7 +195,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDoc('User', 'a', undefined, { dedupingInterval: 0 }),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value !== undefined)
 		window.dispatchEvent(new Event('online'))
@@ -206,7 +206,7 @@ describe('useFrappeGetDoc', () => {
 		const { result, requests, stop } = setup(
 			() => useFrappeGetDoc('User', 'a', undefined, { dedupingInterval: 0 }),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value !== undefined)
 		stop()
@@ -230,7 +230,7 @@ describe('global mutate', () => {
 			(req) => ({
 				data: { data: { name: req.url.split('/').pop(), version } },
 			}),
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => requests.length === 3 && !result.a.isLoading.value)
 		await waitFor(() => result.todo.data.value !== undefined)
@@ -246,7 +246,7 @@ describe('global mutate', () => {
 		const { result, frappe } = setup(
 			() => useFrappeGetDoc('User', 'a'),
 			docHandler,
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value !== undefined)
 		await frappe.mutate(
@@ -254,7 +254,7 @@ describe('global mutate', () => {
 			{ name: 'patched' },
 			{
 				revalidate: false,
-			}
+			},
 		)
 		expect(result.data.value?.name).toBe('patched')
 	})
@@ -285,7 +285,7 @@ describe('useFrappeGetDocList', () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDocList<{ name: string; status: string }>('ToDo', args),
 			(req) => ({ data: { data: [{ name: req.params.filters }] } }),
-			{ url: URL, tokenParams: token }
+			{ url: URL, tokenParams: token },
 		)
 		await waitFor(() => result.data.value !== undefined)
 		expect(requests[0]!.url).toBe(`${URL}/api/resource/ToDo`)
@@ -298,14 +298,14 @@ describe('useFrappeGetDocList', () => {
 		await waitFor(() => requests.length === 2)
 		expect(requests[1]!.params.filters).toBe('[["status","=","Closed"]]')
 		await waitFor(
-			() => result.data.value?.[0]?.name === requests[1]!.params.filters
+			() => result.data.value?.[0]?.name === requests[1]!.params.filters,
 		)
 	})
 
 	it('skips when the doctype is null', async () => {
 		const { result, requests } = setup(
 			() => useFrappeGetDocList(null),
-			() => ({ data: { data: [] } })
+			() => ({ data: { data: [] } }),
 		)
 		await flush()
 		expect(requests).toHaveLength(0)
@@ -321,7 +321,7 @@ describe('useFrappeGetDocCount', () => {
 			(req) => ({
 				data: { message: req.params.filters.includes('Open') ? 3 : 7 },
 			}),
-			{ url: URL }
+			{ url: URL },
 		)
 		await waitFor(() => result.data.value === 3)
 		expect(requests[0]!.url).toBe(`${URL}/api/method/frappe.client.get_count`)
@@ -340,7 +340,7 @@ describe('document mutations', () => {
 				await gate
 				return { data: { data: { name: 'T-1', ...JSON.parse(req.data) } } }
 			},
-			{ url: URL, tokenParams: token }
+			{ url: URL, tokenParams: token },
 		)
 		const promise = result.createDoc('ToDo', { description: 'x' })
 		expect(result.loading.value).toBe(true)
@@ -362,7 +362,7 @@ describe('document mutations', () => {
 				req.method === 'PUT'
 					? { data: { data: { name: 'a', done: 1 } } }
 					: { status: 403, data: { exc_type: 'PermissionError' } },
-			{ url: URL }
+			{ url: URL },
 		)
 		const doc = await result.update.updateDoc('ToDo', 'a', { done: 1 })
 		expect(doc.done).toBe(1)
@@ -395,8 +395,35 @@ describe('useFrappe outside a component', () => {
 		other.mount(document.createElement('div'))
 		await flush()
 		expect(read.data.value).toEqual({ message: 'served' })
-		await frappe.mutate(['m.read', {}], { message: 'set' }, { revalidate: false })
+		await frappe.mutate(
+			['m.read', {}],
+			{ message: 'set' },
+			{ revalidate: false },
+		)
 		expect(read.data.value).toEqual({ message: 'set' })
 		other.unmount()
+	})
+})
+
+describe('the options form of the db hooks', () => {
+	it('shares the positional key and takes a custom one', async () => {
+		const { result, requests, frappe } = setup(
+			() => ({
+				positional: useFrappeGetDoc('User', 'a'),
+				options: useFrappeGetDoc({ doctype: 'User', name: 'a' }),
+				list: useFrappeGetDocList({ doctype: 'ToDo', key: ['todos'] }),
+				count: useFrappeGetDocCount({ doctype: 'ToDo' }),
+			}),
+			(req) => ({ data: { data: [], message: 0 } }),
+			{ url: URL },
+		)
+		await waitFor(() => result.count.data.value !== undefined)
+		await waitFor(() => result.list.data.value !== undefined)
+		expect(requests).toHaveLength(3)
+		expect(frappe.cache.find([]).map((entry) => entry.key)).toEqual([
+			['doc', 'User', 'a'],
+			['todos'],
+			['count', 'ToDo', []],
+		])
 	})
 })
