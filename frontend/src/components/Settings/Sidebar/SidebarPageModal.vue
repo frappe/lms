@@ -88,7 +88,7 @@ const itemSave = useFrappeMutation({
 	},
 })
 
-const submit = ({ close }: { close: () => void }) => {
+const submit = async ({ close }: { close: () => void }) => {
 	error.value = ''
 	if (!draft.web_page) {
 		error.value = __('Choose the web page this link opens.')
@@ -98,7 +98,7 @@ const submit = ({ close }: { close: () => void }) => {
 		error.value = __('Choose an icon for this link.')
 		return
 	}
-	return itemSave.run(undefined, {
+	await itemSave.run(undefined, {
 		onSuccess() {
 			close()
 			toast.success(

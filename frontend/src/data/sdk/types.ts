@@ -121,3 +121,26 @@ export interface FrappeConfig {
 	preload: <Data>(key: QueryKey, fetcher: () => Promise<Data>) => Promise<void>
 	onError?: (error: FrappeError) => void
 }
+
+/**
+ * Method path → `{ params, result }`. Empty here; an app fills it by declaration
+ * merging (LMS: the generated `src/data/methods.d.ts`). Other paths stay `any`.
+ */
+export interface FrappeMethods {}
+
+export type MethodPath = keyof FrappeMethods & string
+
+type MethodEntry<M> = M extends MethodPath ? FrappeMethods[M] : never
+
+export type MethodParams<M> =
+	MethodEntry<M> extends { params: infer P } ? P : never
+
+/** The response body, as `call.get` and `call.post` return it. */
+export type MethodResponse<M> =
+	MethodEntry<M> extends { result: infer R } ? { message: R } : never
+
+/** Each param may be a ref or getter, unwrapped one level down when the call runs. */
+export type RefParams<P> = { [K in keyof P]: MaybeRefOrGetter<P[K]> }
+
+/** A literal path the app has types for is checked by the typed overload, not the `any` one. */
+export type UntypedMethod<M> = M & (M extends MethodPath ? never : M)

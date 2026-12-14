@@ -79,7 +79,7 @@ const reviewSave = useFrappeMutation({
 	},
 })
 
-function submitReview(close: () => void) {
-	return reviewSave.run(undefined, { onSuccess: close })
+async function submitReview(close: () => void) {
+	await reviewSave.run(undefined, { onSuccess: close })
 }
 </script>

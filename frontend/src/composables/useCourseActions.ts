@@ -68,8 +68,10 @@ export function useCourseActions(course: CourseRecord): CourseActions {
 	const removeCourseMutation = useFrappeMutation({ run: removeCourse })
 
 	async function remove(): Promise<void> {
+		const name = course.data?.name
+		if (!name) return
 		await removeCourseMutation.run(
-			{ course: course.data?.name },
+			{ course: name },
 			{
 				onSuccess() {
 					toast.success(__('Course deleted successfully'))

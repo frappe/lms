@@ -3,8 +3,18 @@ import { useFrappe } from '../context'
 import { clearPersisted } from '../cache/persist'
 import { normalizeKey, type QueryKey } from '../cache/keys'
 import type { Updater } from '../cache/store'
-import type { SWRResponse } from '../types'
-import { callQuery, useFrappeGetCall, type CallOptions } from './call'
+import type {
+	MethodPath,
+	MethodResponse,
+	SWRResponse,
+	UntypedMethod,
+} from '../types'
+import {
+	callQuery,
+	useFrappeGetCall,
+	type CallOptions,
+	type TypedCallOptions,
+} from './call'
 
 export interface FrappeQueryOptions<T = any> extends CallOptions<T> {
 	key: MaybeRefOrGetter<QueryKey>
@@ -12,7 +22,15 @@ export interface FrappeQueryOptions<T = any> extends CallOptions<T> {
 }
 
 /** Bundles a query's options once, typed, for `useFrappeQuery` and `prefetch`. */
-export const frappeQuery = <T = any>(options: FrappeQueryOptions<T>) => options
+export function frappeQuery<M extends MethodPath>(
+	options: TypedCallOptions<M> & { key: MaybeRefOrGetter<QueryKey> },
+): FrappeQueryOptions<MethodResponse<M>>
+export function frappeQuery<T = any, M extends string = string>(
+	options: FrappeQueryOptions<T> & { method: UntypedMethod<M> },
+): FrappeQueryOptions<T>
+export function frappeQuery(options: FrappeQueryOptions) {
+	return options
+}
 
 export function useFrappeQuery<T = any>(
 	query: FrappeQueryOptions<T>,

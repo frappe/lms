@@ -3,7 +3,16 @@ import type { FrappeCall } from 'frappe-js-sdk'
 import { useFrappe } from '../context'
 import { useSWR } from '../cache/useSWR'
 import { normalizeKey } from '../cache/keys'
-import type { MaybeKey, SWRConfiguration, SWRResponse } from '../types'
+import type {
+	MaybeKey,
+	MethodParams,
+	MethodPath,
+	MethodResponse,
+	RefParams,
+	SWRConfiguration,
+	SWRResponse,
+	UntypedMethod,
+} from '../types'
 import { encodeQueryData, useAsyncAction } from './utils'
 
 export type Params = Record<string, any> | undefined
@@ -61,15 +70,18 @@ export function callQuery<T>(call: FrappeCall, options: CallOptions<T>) {
 	}
 }
 
-type CallArgs<T> =
-	| [CallOptions<T>]
-	| [
-			MaybeMethod,
-			MaybeRefOrGetter<Params>?,
-			MaybeKey?,
-			SWRConfiguration<T>?,
-			('GET' | 'POST')?,
-	  ]
+/** Options for a method the app has types for. */
+export type TypedCallOptions<M extends MethodPath> = Omit<
+	CallOptions<MethodResponse<M>>,
+	'method' | 'params'
+> & {
+	method: M
+	params?: MaybeRefOrGetter<RefParams<MethodParams<M>>>
+}
+
+type UntypedCallOptions<T, M> = Omit<CallOptions<T>, 'method'> & {
+	method: MaybeRefOrGetter<UntypedMethod<M> | null | undefined>
+}
 
 /**
  * Calls a whitelisted method and caches the response body (`{ message }`).
@@ -80,9 +92,27 @@ type CallArgs<T> =
  * const { data } = useFrappeGetCall({ method: 'frappe.auth.get_logged_user' })
  * useFrappeGetCall<{ message: string }>('frappe.auth.get_logged_user') // positional
  */
-export function useFrappeGetCall<T = any>(
-	...args: CallArgs<T>
-): SWRResponse<T> {
+export function useFrappeGetCall<M extends MethodPath>(
+	options: TypedCallOptions<M>,
+): SWRResponse<MethodResponse<M>>
+export function useFrappeGetCall<M extends MethodPath>(
+	method: M,
+	params?: MaybeRefOrGetter<RefParams<MethodParams<M>>>,
+	key?: MaybeKey,
+	options?: SWRConfiguration<MethodResponse<M>>,
+	type?: 'GET' | 'POST',
+): SWRResponse<MethodResponse<M>>
+export function useFrappeGetCall<T = any, M extends string = string>(
+	options: UntypedCallOptions<T, M>,
+): SWRResponse<T>
+export function useFrappeGetCall<T = any, M extends string = string>(
+	method: MaybeRefOrGetter<UntypedMethod<M> | null | undefined>,
+	params?: MaybeRefOrGetter<Params>,
+	key?: MaybeKey,
+	options?: SWRConfiguration<T>,
+	type?: 'GET' | 'POST',
+): SWRResponse<T>
+export function useFrappeGetCall<T = any>(...args: any[]): SWRResponse<T> {
 	const options = toOptions<T>(args)
 	const query = callQuery<T>(useFrappe().call, options)
 	return useSWR<T>(query.key, query.fetch, options)
@@ -106,12 +136,12 @@ export function useFrappePrefetchCall<T = any>(
 	}
 }
 
-function useMethodCall<T>(
-	send: (method: string, params: Record<string, any>) => Promise<T>,
+function useMethodCall<T, P = Record<string, any>>(
+	send: (method: string, params: P) => Promise<T>,
 	method: MaybeRefOrGetter<string>,
 ) {
 	const { run, result, loading, error, isCompleted, reset } = useAsyncAction(
-		(params: Record<string, any> = {}) => send(toValue(method), params),
+		(params: P = {} as P) => send(toValue(method), params),
 	)
 	return {
 		call: run,
@@ -129,10 +159,20 @@ function useMethodCall<T>(
  * const { call, result, loading, error } = useFrappePostCall('frappe.client.set_value')
  * await call({ doctype: 'User', name: 'test@example.com', fieldname: 'full_name', value: 'Test' })
  */
-export function useFrappePostCall<T = any>(method: MaybeRefOrGetter<string>) {
+export function useFrappePostCall<M extends MethodPath>(
+	method: M,
+): MethodCall<MethodResponse<M>, MethodParams<M>>
+export function useFrappePostCall<T = any, M extends string = string>(
+	method: MaybeRefOrGetter<UntypedMethod<M>>,
+): MethodCall<T>
+export function useFrappePostCall(method: MaybeRefOrGetter<string>) {
 	const { call } = useFrappe()
-	return useMethodCall<T>((m, p) => call.post<T>(m, p), method)
+	return useMethodCall((m, p) => call.post(m, p), method)
 }
+
+type MethodCall<T, P = Record<string, any>> = ReturnType<
+	typeof useMethodCall<T, P>
+>
 
 export function useFrappePutCall<T = any>(method: MaybeRefOrGetter<string>) {
 	const { call } = useFrappe()

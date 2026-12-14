@@ -2,7 +2,13 @@ import type { Ref } from 'vue'
 import { useFrappe } from '../context'
 import { hashKey, type QueryKey } from '../cache/keys'
 import type { QueryCache } from '../cache/store'
-import type { FrappeError } from '../types'
+import type {
+	FrappeError,
+	MethodParams,
+	MethodPath,
+	MethodResponse,
+	UntypedMethod,
+} from '../types'
 import { useAsyncAction } from './utils'
 
 type Update<V> = (old: any, vars: V) => any
@@ -22,6 +28,15 @@ export interface MutationOptions<T, V, E = FrappeError | string> {
 	onError?: (error: E, vars: V) => void
 	onSettled?: (vars: V) => void
 }
+
+/** The `method` shortcut for a method the app has types for. */
+type MethodMutationOptions<
+	M extends MethodPath,
+	E = FrappeError | string,
+> = Omit<
+	MutationOptions<MethodResponse<M>, MethodParams<M>, E>,
+	'method' | 'run'
+> & { method: M }
 
 /** Per-call handlers, run after the hook's own. */
 export type MutationCallbacks<T, V, E = FrappeError | string> = Pick<
@@ -85,11 +100,20 @@ function applyOptimistic(
  * const save = useFrappeMutation({ method: 'lms.save_note', refreshes: [['note']] })
  * await save.run({ note }, { onSuccess: close })
  */
-export function useFrappeMutation<T = any, V = void>(
-	options: MutationOptions<T, V, FrappeError> & { validate?: undefined },
+export function useFrappeMutation<M extends MethodPath>(
+	options: MethodMutationOptions<M, FrappeError> & { validate?: undefined },
+): Mutation<MethodResponse<M>, MethodParams<M>, FrappeError>
+export function useFrappeMutation<M extends MethodPath>(
+	options: MethodMutationOptions<M>,
+): Mutation<MethodResponse<M>, MethodParams<M>, FrappeError | string>
+export function useFrappeMutation<T = any, V = void, M extends string = string>(
+	options: MutationOptions<T, V, FrappeError> & {
+		validate?: undefined
+		method?: UntypedMethod<M>
+	},
 ): Mutation<T, V, FrappeError>
-export function useFrappeMutation<T = any, V = void>(
-	options: MutationOptions<T, V>,
+export function useFrappeMutation<T = any, V = void, M extends string = string>(
+	options: MutationOptions<T, V> & { method?: UntypedMethod<M> },
 ): Mutation<T, V, FrappeError | string>
 export function useFrappeMutation<T = any, V = void>(
 	options: MutationOptions<T, V, any>,

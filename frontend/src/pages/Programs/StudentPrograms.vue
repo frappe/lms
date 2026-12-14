@@ -54,7 +54,7 @@
 							</div>
 						</div>
 
-						<div v-if="Object.keys(program).includes('progress')" class="mt-5">
+						<div v-if="program.progress !== undefined" class="mt-5">
 							<ProgressBar :progress="program.progress" />
 							<div class="text-sm text-ink-gray-7 mt-1">
 								{{ __('{0}% completed').format(Math.ceil(program.progress)) }}
