@@ -115,7 +115,15 @@ function useMethodCall<T>(
 	const { run, result, loading, error, isCompleted, reset } = useAsyncAction(
 		(params: Record<string, any> = {}) => send(toValue(method), params),
 	)
-	return { call: run, result, loading, error, isCompleted, reset }
+	return {
+		call: run,
+		result,
+		loading,
+		isLoading: loading,
+		error,
+		isCompleted,
+		reset,
+	}
 }
 
 /**

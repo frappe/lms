@@ -208,7 +208,14 @@ export function useFrappeCreateDoc<T = any>() {
 	const { run, loading, error, isCompleted, reset } = useAsyncAction(
 		(doctype: string, doc: T) => db.createDoc<T>(doctype, doc),
 	)
-	return { createDoc: run, loading, error, isCompleted, reset }
+	return {
+		createDoc: run,
+		loading,
+		isLoading: loading,
+		error,
+		isCompleted,
+		reset,
+	}
 }
 
 export function useFrappeUpdateDoc<T = any>() {
@@ -217,7 +224,14 @@ export function useFrappeUpdateDoc<T = any>() {
 		(doctype: string, docname: string | null, doc: Partial<T>) =>
 			db.updateDoc<T>(doctype, docname, doc),
 	)
-	return { updateDoc: run, loading, error, isCompleted, reset }
+	return {
+		updateDoc: run,
+		loading,
+		isLoading: loading,
+		error,
+		isCompleted,
+		reset,
+	}
 }
 
 export function useFrappeDeleteDoc() {
@@ -226,5 +240,12 @@ export function useFrappeDeleteDoc() {
 		(doctype: string, docname?: string | null) =>
 			db.deleteDoc(doctype, docname),
 	)
-	return { deleteDoc: run, loading, error, isCompleted, reset }
+	return {
+		deleteDoc: run,
+		loading,
+		isLoading: loading,
+		error,
+		isCompleted,
+		reset,
+	}
 }

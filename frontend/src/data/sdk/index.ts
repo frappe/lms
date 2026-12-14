@@ -32,6 +32,7 @@ export {
 	useFrappePutCall,
 	useFrappeDeleteCall,
 } from './composables/call'
+export { useFrappeMutation, type MutationOptions } from './composables/mutation'
 export {
 	frappeQuery,
 	useFrappeQuery,

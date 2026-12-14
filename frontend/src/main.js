@@ -7,11 +7,11 @@ import { createPinia } from 'pinia'
 import dayjs, { loadDateLocale } from '@/utils/dayjs'
 import { usersStore } from './stores/user'
 import { initSocket } from './socket'
-import { FrappeUI, setConfig, frappeRequest } from 'frappe-ui'
+import { FrappeUI, setConfig, frappeRequest, toast } from 'frappe-ui'
 import { telemetryPlugin } from '@framework/ui/telemetry/index'
 import { registerDirectives } from './directives'
 import { dedupeToasts } from '@/utils/toastDedupe'
-import { dropUnsetGetParams } from '@/utils/resource'
+import { dropUnsetGetParams, resourceErrorMessage } from '@/utils/resource'
 import { keepFlowUsableBesideDialogs } from '@/utils/flowBesideDialogs'
 import { uploadBigFilesInChunks } from '@/utils/chunkedUpload'
 import { routeFlowLinks } from '@/utils/flowLinks'
@@ -37,7 +37,9 @@ registerDirectives(app)
 app.provide('$dayjs', dayjs)
 const socket = initSocket()
 app.provide('$socket', socket)
-app.use(FrappeVue, createFrappe({ socket, swrConfig }))
+// A failed save with no onError of its own shows as a toast, as submitResource did.
+const onError = (error) => toast.error(resourceErrorMessage(error))
+app.use(FrappeVue, createFrappe({ socket, swrConfig, onError }))
 
 const { userResource } = usersStore()
 app.provide('$user', userResource)
