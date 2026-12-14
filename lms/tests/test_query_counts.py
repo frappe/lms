@@ -30,12 +30,12 @@ from lms.lms.users.members import get_members
 
 # Ceilings on the SQL each endpoint runs with warm caches, so a regression shows up here.
 QUERY_LIMITS = {
-	"get_course_details": 10,
-	"get_course_outline": 8,
-	"get_related_courses": 12,
+	"get_course_details": 8,
+	"get_course_outline": 4,
+	"get_related_courses": 10,
 	"get_batch_courses": 10,
-	"get_reviews": 5,
-	"get_lesson": 13,
+	"get_reviews": 3,
+	"get_lesson": 11,
 	"get_quiz_with_questions": 9,
 	"start_and_submit_quiz": 67,
 	"admin_home": 26,

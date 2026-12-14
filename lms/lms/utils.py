@@ -347,7 +347,7 @@ def can_read_course(course: str) -> bool:
 
 	return (
 		isinstance(course, str)
-		and bool(frappe.db.exists("LMS Course", course))
+		and frappe.get_cached_value("LMS Course", course, "name") is not None
 		and can_read("LMS Course", course)
 	)
 

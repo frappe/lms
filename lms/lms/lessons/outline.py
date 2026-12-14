@@ -218,9 +218,12 @@ def get_outline_lessons(chapter_names: list) -> list:
 
 def get_scorm_files(chapters: list) -> dict:
 	"""Each linked SCORM package's ZIP File, status and error, by package."""
+	package_names = [c.scorm for c in chapters if c.is_scorm_package and c.scorm]
+	if not package_names:
+		return {}
 	packages = frappe.get_all(
 		"LMS SCORM Package",
-		filters={"name": ("in", [c.scorm for c in chapters if c.is_scorm_package and c.scorm])},
+		filters={"name": ("in", package_names)},
 		fields=["name", "package_file", "status", "error"],
 	)
 	file_names = [p.package_file for p in packages if p.package_file]

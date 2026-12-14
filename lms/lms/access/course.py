@@ -135,7 +135,7 @@ def can_access_course(course: str, *, user: str | None = None) -> bool:
 	if not guest_access_allowed(user):
 		return False
 
-	published = frappe.db.get_value("LMS Course", course, "published")
+	published = frappe.get_cached_value("LMS Course", course, "published")
 	if published is None:
 		# A course that is not there is not readable, rather than not decided.
 		return False
