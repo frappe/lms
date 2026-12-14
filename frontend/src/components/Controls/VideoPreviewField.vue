@@ -52,7 +52,7 @@
 						class="lucide-video size-8 text-ink-gray-4"
 						aria-hidden="true"
 					/>
-					<FileUploader
+					<ChunkedFileUploader
 						:fileTypes="PLAYABLE_VIDEO_TYPES"
 						:private="false"
 						:validateFile="validatePlayableVideo"
@@ -72,7 +72,7 @@
 								{{ uploading ? `${progress}%` : __('Upload video') }}
 							</Button>
 						</template>
-					</FileUploader>
+					</ChunkedFileUploader>
 				</div>
 				<Button
 					v-if="modelValue"
@@ -117,14 +117,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Button,
-	FileUploader,
-	FormControl,
-	Tooltip,
-	UploadError,
-	toast,
-} from 'frappe-ui'
+import { Button, FormControl, Tooltip, UploadError, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import {
 	InputDescription,
 	InputError,

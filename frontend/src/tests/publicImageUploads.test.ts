@@ -160,6 +160,7 @@ const vueFilesUnder = (dir: string): string[] => {
  */
 const UPLOADER_TAGS = [
 	'<FileUploader',
+	'<ChunkedFileUploader',
 	'<RichTextEditor',
 	'<ImageUploader',
 	'<ImageUploadField',
