@@ -77,6 +77,14 @@ describe('useFrappeMutation', () => {
 		await expect(result.run()).rejects.toThrow('bug')
 	})
 
+	it('rethrows a failure that is not a request', async () => {
+		const boom = new Error('before sending')
+		const { result } = setup(() =>
+			useFrappeMutation({ run: () => Promise.reject(boom) }),
+		)
+		await expect(result.run()).rejects.toBe(boom)
+	})
+
 	it('refreshes invalidates the given prefixes', async () => {
 		let version = 1
 		const { result, requests } = setup(

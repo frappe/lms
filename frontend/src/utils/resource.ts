@@ -43,64 +43,6 @@ export const reportAutosaveError = (
 	console.error(error)
 }
 
-export interface SubmitHandlers<T, E = FrappeError> {
-	/** Return a user-facing message to block the submit; undefined to proceed. */
-	validate?: () => string | undefined
-	/** May be async — a chained submit is awaited before this call settles. */
-	onSuccess?: (data: T) => void | Promise<void>
-	/** Receives the validation string, or the resource's error object. */
-	onError?: (error: E) => void
-}
-
-type Send<T> = () => Promise<T>
-
-/** A failure the request itself reported: an SDK error carries `httpStatus`. */
-const isRequestError = (error: unknown): boolean =>
-	typeof error === 'object' && error !== null && 'httpStatus' in error
-
-/**
- * Sends without leaking an unhandled rejection. frappe-ui's Dialog awaits an
- * action inside a try/finally with no catch, so a bare failing send would print
- * an uncaught error. A failed request is shown (by onError, or a toast) and
- * swallowed; a bug, including one thrown from onSuccess after the save landed,
- * is rethrown and never reported as a failed save. Validation runs before
- * sending and hands its message string to onError.
- */
-// Only a caller passing `validate` can get a validation string, so only its
-// onError has to accept one.
-export function submitResource<T>(
-	send: Send<T>,
-	handlers?: SubmitHandlers<T> & { validate?: undefined }
-): Promise<void>
-export function submitResource<T>(
-	send: Send<T>,
-	handlers: SubmitHandlers<T, string | FrappeError>
-): Promise<void>
-export async function submitResource<T>(
-	send: Send<T>,
-	handlers: SubmitHandlers<T, never> = {}
-): Promise<void> {
-	// Safe per the overloads. A string reaches onError only through validate.
-	const onError = handlers.onError as
-		| SubmitHandlers<T, string | FrappeError>['onError']
-	const invalid = handlers.validate?.()
-	if (invalid) {
-		onError?.(invalid)
-		return
-	}
-	let data: T
-	try {
-		data = await send()
-	} catch (error) {
-		if (!isRequestError(error)) throw error
-		if (onError) onError(error as FrappeError)
-		else toast.error(resourceErrorMessage(error))
-		return
-	}
-	// Outside the try: a bug in onSuccess is not reported as a failed save.
-	await handlers.onSuccess?.(data)
-}
-
 interface FetchOptions {
 	method?: string
 	params?: Record<string, unknown> | null

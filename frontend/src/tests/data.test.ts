@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { toast } from 'frappe-ui'
 
 const roles = ref<string[] | null>(null)
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
@@ -15,11 +14,7 @@ import { useDocUpdates } from '@/data/realtime'
 import { createFrappe, FrappeVue } from '@/data/sdk'
 import { installFrappe } from './helpers/frappe'
 import type { MockRequest, MockResponse } from './helpers/frappe'
-import {
-	dropUnsetGetParams,
-	resourceErrorMessage,
-	submitResource,
-} from '@/utils/resource'
+import { dropUnsetGetParams, resourceErrorMessage } from '@/utils/resource'
 
 // Runs a composable in a scope that lives until the test ends.
 const inScope = <T>(fn: () => T): T => effectScope().run(fn)!
@@ -45,7 +40,7 @@ describe('useCan', () => {
 			req.url.includes('/meta')
 				? new Promise((resolve) => {
 						releaseMeta = () => resolve({ data: { data: meta } })
-				  })
+					})
 				: docAnswer()
 		))
 	})
@@ -276,53 +271,5 @@ describe('the resource fetcher', () => {
 		[new TypeError('Failed to fetch'), 'Try again'],
 	])('shows %o as %s', (error, message) => {
 		expect(resourceErrorMessage(error, 'Try again')).toBe(message)
-	})
-
-	// What an SDK call rejects with when the server refuses the request.
-	const refused = { httpStatus: 417, messages: ['Chapter is locked'] }
-
-	it('blocks on validate without sending anything', async () => {
-		const send = vi.fn()
-		const onError = vi.fn()
-		await submitResource(send, {
-			validate: () => 'Title is required',
-			onError,
-		})
-		expect(send).not.toHaveBeenCalled()
-		expect(onError).toHaveBeenCalledWith('Title is required')
-	})
-
-	it('swallows a failed request once onError has reported it', async () => {
-		const onError = vi.fn()
-		await expect(
-			submitResource(() => Promise.reject(refused), { onError })
-		).resolves.toBeUndefined()
-		expect(onError).toHaveBeenCalledWith(refused)
-	})
-
-	it('shows a failed request when nobody handles it', async () => {
-		const error = vi.spyOn(toast, 'error').mockImplementation(() => '')
-		await submitResource(() => Promise.reject(refused))
-		expect(error).toHaveBeenCalledWith('Chapter is locked')
-	})
-
-	it('rethrows a bug in onSuccess without calling the save a failure', async () => {
-		// Reporting a saved record as failed made a moderator retry and create a duplicate chapter.
-		const bug = new TypeError('x is undefined')
-		const onError = vi.fn()
-		await expect(
-			submitResource(() => Promise.resolve('saved'), {
-				async onSuccess() {
-					throw bug
-				},
-				onError,
-			})
-		).rejects.toBe(bug)
-		expect(onError).not.toHaveBeenCalled()
-	})
-
-	it('rethrows a failure that is not a request', async () => {
-		const boom = new Error('before sending')
-		await expect(submitResource(() => Promise.reject(boom))).rejects.toBe(boom)
 	})
 })

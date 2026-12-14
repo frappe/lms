@@ -78,7 +78,7 @@ function applyOptimistic(
 }
 
 /**
- * A save with `submitResource`'s rules: a failed request goes to `onError`, or
+ * A save: a failed request goes to `onError`, or
  * the app's `onError` toast, and `run` resolves undefined; a bug is rethrown.
  *
  * @example

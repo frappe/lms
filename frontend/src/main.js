@@ -37,7 +37,7 @@ registerDirectives(app)
 app.provide('$dayjs', dayjs)
 const socket = initSocket()
 app.provide('$socket', socket)
-// A failed save with no onError of its own shows as a toast, as submitResource did.
+// A failed save with no onError of its own shows as a toast.
 const onError = (error) => toast.error(resourceErrorMessage(error))
 app.use(FrappeVue, createFrappe({ socket, swrConfig, onError }))
 
