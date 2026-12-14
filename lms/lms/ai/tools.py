@@ -661,12 +661,25 @@ def _learner_named(session: str, moment) -> str | None:
 	if len(name) < 2:
 		return None
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
-	if not re.search(rf"\b{re.escape(name)}\b", json.dumps(moment, ensure_ascii=False)):
+	# Only a name inside a sentence: at its start "Mark the email" or "Will you" are plain words.
+	inside = re.compile(rf"(?<=[\w,:;] ){re.escape(name)}\b")
+	if not any(inside.search(text) for text in _texts(moment)):
 		return None
 	return _(
 		"{0} is the learner taking the exercise, so their name is never in it: they are you, and "
 		"anyone else is a cast member or a nameless role, such as a colleague."
 	).format(name)
+
+
+def _texts(value) -> list[str]:
+	"""Every piece of text in an exercise, however deep it sits."""
+	if isinstance(value, str):
+		return [value]
+	if isinstance(value, dict):
+		value = list(value.values())
+	if isinstance(value, list):
+		return [text for item in value for text in _texts(item)]
+	return []
 
 
 # Two exercises of one kind in a row are fine; a third turns the lesson into a drill.

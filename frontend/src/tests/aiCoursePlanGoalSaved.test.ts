@@ -86,6 +86,15 @@ describe('The goal on the Plan tab', () => {
 		expect(goalSaves()[0][1].values.ai_goal).toContain('ROPA')
 	})
 
+	it('sends the goal once when the tab is left while its blur save is on its way', async () => {
+		const wrapper = await mountPlan()
+		await goalBox(wrapper).setValue('Keep access need-to-know. Report breaches at once.')
+		await goalBox(wrapper).trigger('blur')
+		wrapper.unmount()
+		await flushPromises()
+		expect(goalSaves()).toHaveLength(1)
+	})
+
 	it('saves nothing when the goal did not change', async () => {
 		const wrapper = await mountPlan()
 		await goalBox(wrapper).trigger('blur')

@@ -582,7 +582,7 @@ def suggest_key_ideas(lesson: str, points: list | str) -> str:
 	return more_ideas.suggest(lesson, points)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def key_ideas_state(session: str) -> dict:
 	_require_session_owner(session)
 	return more_ideas.state(session)

@@ -304,3 +304,9 @@ class TestLearnerNotNamed(BaseTestUtils):
 			self.assertIn("Jannat is the learner", tools._learner_named("S1", reply))
 			reply["prompt"] = "What do you do?"
 			self.assertIsNone(tools._learner_named("S1", reply))
+			# At the start of a sentence a name like Mark is a plain word.
+			names["User"] = "Mark"
+			reply["message"] = "Mark the email as phishing. Will you report it?"
+			self.assertIsNone(tools._learner_named("S1", reply))
+			reply["message"] = "Hi Mark, can you send me the file?"
+			self.assertIn("Mark is the learner", tools._learner_named("S1", reply))

@@ -489,13 +489,34 @@ const saveAbout = async () => {
 // was lost, and the rebuild after it drafted from the old one.
 const goalChanged = () =>
 	Boolean(ai.value) && goal.value.trim() !== (ai.value!.ai_goal || '').trim()
-const saveGoal = async () => {
-	if (!goalChanged()) return
+// A goal save still on its way: the saves that follow wait for it, since saves sent side by side
+// refused each other as modified since.
+let goalSaving: Promise<void> | null = null
+const saveGoal = () => {
+	if (goalSaving || !goalChanged()) return
+	goalSaving = call('lms.lms.ai.api.save_ai_course', {
+		course: ai.value!.name,
+		values: { ai_goal: goal.value },
+	})
+		.then((saved) => {
+			ai.value = saved as Record<string, any>
+			keepFormInStep()
+		})
+		.catch((err: Error) => toast.error(err.message))
+		.finally(() => (goalSaving = null))
+}
+
+/** Saves what was typed and not yet saved, with the goal, in one save after any goal save. */
+const saveTyped = async (values: Record<string, string>) => {
+	await goalSaving
+	if (goalChanged()) values.ai_goal = goal.value
+	if (!ai.value || !Object.keys(values).length) return
 	try {
 		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { ai_goal: goal.value },
+			course: ai.value.name,
+			values,
 		})
+		// A blur as the page moves then finds nothing left to save.
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -723,20 +744,7 @@ const onBeforeMove = (event: Event) => {
 		if (value !== (ai.value?.[focused.value] || ''))
 			values[focused.value] = value
 	}
-	if (goalChanged()) values.ai_goal = goal.value
-	if (ai.value && Object.keys(values).length)
-		wait(
-			call('lms.lms.ai.api.save_ai_course', {
-				course: ai.value.name,
-				values,
-			})
-				.then((saved) => {
-					// A blur as the page moves then finds nothing left to save.
-					ai.value = saved as Record<string, any>
-					keepFormInStep()
-				})
-				.catch((err: Error) => toast.error(err.message))
-		)
+	wait(saveTyped(values))
 	// A lesson open in Change keeps the page until it is saved or closed.
 	if (editing.value)
 		wait(
@@ -776,11 +784,7 @@ onBeforeUnmount(() => {
 		if (about.value !== (ai.value?.description || ''))
 			values.description = about.value
 	}
-	if (goalChanged()) values.ai_goal = goal.value
-	if (ai.value && Object.keys(values).length)
-		call('lms.lms.ai.api.save_ai_course', { course: ai.value.name, values })
-			.then(() => takeFromServer(form?.resource, values))
-			.catch((err: Error) => toast.error(err.message))
+	void saveTyped(values)
 	unmounted = true
 	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
 	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)

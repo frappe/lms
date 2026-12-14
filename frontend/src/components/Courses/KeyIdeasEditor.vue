@@ -6,7 +6,11 @@
 					{{ __('Key ideas') }}
 				</h3>
 				<p class="mt-0.5 text-p-sm text-ink-gray-6">
-					{{ full ? __('A lesson holds at most 12') : __('What Lumi checks before practice') }}
+					{{
+						full
+							? __('A lesson holds at most 12')
+							: __('What Lumi checks before practice')
+					}}
 				</p>
 			</div>
 			<div class="flex gap-2">
@@ -45,7 +49,9 @@
 					<button
 						type="button"
 						class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start"
-						:class="i === open ? 'bg-surface-gray-3' : 'hover:bg-surface-gray-2'"
+						:class="
+							i === open ? 'bg-surface-gray-3' : 'hover:bg-surface-gray-2'
+						"
 						:aria-current="i === open"
 						@click="show(i)"
 					>
@@ -140,7 +146,8 @@ const open = ref(0)
 const editingOnPhone = ref(false)
 const full = computed(() => points.value.length >= MAX_KEY_IDEAS)
 const tooFew = computed(
-	() => points.value.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
+	() =>
+		points.value.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
 )
 
 const show = (i: number) => {
