@@ -111,6 +111,8 @@ export type SettingsField =
 				filters?: Record<string, unknown>
 				/** A whitelisted search_link `query`, for doctypes the user cannot read. */
 				query?: string
+				/** See Link's `titleOnly`. */
+				titleOnly?: boolean
 				onCreate?: (value: string, close: () => void) => void
 			})
 	| (FieldBase & { type: 'checkbox'; default?: 0 | 1 })

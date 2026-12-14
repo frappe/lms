@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_certificate")
 	default_certificate_template = frappe.db.get_value(
 		"Property Setter",

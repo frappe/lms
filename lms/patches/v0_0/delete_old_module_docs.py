@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.db.delete("DocType", {"module": "Conference"})
 	frappe.db.delete("DocType", {"module": "Hackathon"})
 	frappe.db.delete("DocType", {"module": "Event Management"})

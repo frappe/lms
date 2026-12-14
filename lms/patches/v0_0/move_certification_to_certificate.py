@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_certification")
 	frappe.reload_doc("lms", "doctype", "lms_certificate")
 	old = frappe.get_all(

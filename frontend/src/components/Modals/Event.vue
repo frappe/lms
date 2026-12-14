@@ -164,7 +164,7 @@
 										v-if="userIsEvaluator()"
 										variant="solid"
 										class="ms-auto"
-										:loading="evaluationResource.loading"
+										:loading="gradingEvaluation"
 										@click="saveEvaluation()"
 									>
 										{{ __('Save') }}
@@ -208,7 +208,7 @@
 									v-if="userIsEvaluator()"
 									variant="solid"
 									class="self-end"
-									:loading="certificateResource.loading"
+									:loading="issuingCertificate"
 									@click="saveCertificate()"
 								>
 									{{ __('Save') }}
@@ -229,9 +229,10 @@ import {
 	FormControl,
 	Rating,
 	Tabs,
-	createResource,
 	toast,
 } from 'frappe-ui'
+import { useFrappe, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { inject, reactive, watch, ref, computed, nextTick } from 'vue'
 import { formatTime } from '@/utils'
@@ -259,98 +260,69 @@ const props = defineProps({
 	},
 })
 
-watch(user, () => {
-	if (userIsEvaluator()) {
-		defaultTemplate.reload()
-	}
-})
-
 const userIsEvaluator = () => {
 	return user.data && user.data.name == props.event.evaluator
 }
 
-const defaultTemplate = createResource({
-	url: 'frappe.client.get_value',
-	makeParams(values) {
-		return {
-			doctype: 'Property Setter',
-			fieldname: 'value',
-			filters: {
-				doc_type: 'LMS Certificate',
-				property: 'default_print_format',
-			},
-		}
-	},
-	onSuccess(data) {
-		certificate.template = data.value
-	},
-})
+const { call } = useFrappe()
+
+// An evaluator may not read Property Setter, where the default lives.
+const defaultTemplate = ref(null)
+const loadDefaultTemplate = () =>
+	call
+		.get('lms.lms.certificates.issuing.get_default_template')
+		.then(({ message }) => {
+			defaultTemplate.value = message
+			if (!certificate.template) certificate.template = message
+		})
 
 const openCallLink = (link) => {
 	openExternal(link)
 }
 
-const evaluationResource = createResource({
-	url: 'lms.lms.api.save_evaluation_details',
-	makeParams(values) {
-		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
-			date_value: props.event.date,
-			start_time: props.event.start_time,
-			end_time: props.event.end_time,
-			status: evaluation.status,
-			rating: evaluation.rating,
-			summary: evaluation.summary,
-		}
-	},
-	auto: false,
-	onSuccess(data) {
-		evaluation.name = data.name
-	},
-})
+const { call: gradeEvaluation, loading: gradingEvaluation } = useFrappePostCall(
+	'lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.grade_evaluation'
+)
 
-const evaluationDetails = createResource({
-	url: 'frappe.client.get',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Certificate Evaluation',
-			filters: {
-				member: props.event.member,
-				course: props.event.course,
-				batch_name: props.event.batch_name || ['is', 'not set'],
-				date: props.event.date,
-				start_time: props.event.start_time,
-			},
-		}
-	},
-	onSuccess(data) {
-		for (const key in data) {
-			if (key in evaluation) evaluation[key] = data[key]
-			if (key == 'rating') evaluation.rating = data.rating * 5
-			if (evaluation.status == 'Pass') showCertification.value = true
-		}
-	},
-	auto: false,
-})
+// Found from the request, so the page holds no member user ID.
+const loadOutcome = () =>
+	call
+		.get(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_outcome',
+			{ request: props.event.name }
+		)
+		.then(({ message }) => applyOutcome(message))
 
-const attempts = createResource({
-	url: 'lms.lms.api.get_evaluation_attempts',
-	makeParams() {
-		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
-		}
-	},
-	auto: false,
-})
+const applyOutcome = (data) => {
+	for (const key in data.evaluation) {
+		if (key in evaluation) evaluation[key] = data.evaluation[key]
+		if (key == 'rating') evaluation.rating = data.evaluation.rating * 5
+		if (evaluation.status == 'Pass') showCertification.value = true
+	}
+	if (!data.certificate) {
+		certificate.template = defaultTemplate.value ?? null
+		return
+	}
+	for (const key in data.certificate) {
+		if (key in certificate) certificate[key] = data.certificate[key]
+	}
+	certificate.name = data.certificate.name
+	showCertification.value = true
+}
+
+const attempts = ref([])
+const loadAttempts = () =>
+	call
+		.get(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_evaluation_attempts',
+			{ request: props.event.name }
+		)
+		.then(({ message }) => (attempts.value = message))
 
 const startOf = (booking) => dayjs(`${booking.date} ${booking.start_time}`)
 
 const pastAttempts = computed(() =>
-	(attempts.data || []).filter((attempt) =>
+	(attempts.value || []).filter((attempt) =>
 		startOf(attempt).isBefore(startOf(props.event))
 	)
 )
@@ -369,11 +341,18 @@ const closePast = async () => {
 }
 
 const saveEvaluation = () => {
-	if (evaluationResource.loading) return
-	evaluationResource.submit(
-		{},
+	if (gradingEvaluation.value) return
+	submitResource(
+		() =>
+			gradeEvaluation({
+				request: props.event.name,
+				status: evaluation.status,
+				rating: evaluation.rating,
+				summary: evaluation.summary,
+			}),
 		{
-			onSuccess: () => {
+			onSuccess: ({ message }) => {
+				evaluation.name = message
 				if (evaluation.status == 'Pass') {
 					showCertification.value = true
 				} else {
@@ -388,59 +367,25 @@ const saveEvaluation = () => {
 	)
 }
 
-const certificateResource = createResource({
-	url: 'lms.lms.api.save_certificate_details',
-	makeParams(values) {
-		return {
-			member: props.event.member,
-			course: props.event.course,
-			batch_name: props.event.batch_name,
-			published: certificate.published,
-			issue_date: certificate.issue_date,
-			expiry_date: certificate.expiry_date,
-			template: certificate.template,
-		}
-	},
-	auto: false,
-	onSuccess(data) {
-		certificate.name = data
-	},
-	onError(err) {
-		toast.warning(__(err.messages?.[0] || err))
-	},
-})
-
-const certificateDetails = createResource({
-	url: 'frappe.client.get',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Certificate',
-			filters: {
-				member: props.event.member,
-				course: props.event.course,
-				batch_name: props.event.batch_name || ['is', 'not set'],
-			},
-		}
-	},
-	onSuccess(data) {
-		for (const key in data) {
-			if (key in certificate) certificate[key] = data[key]
-			certificate.name = data.name
-			showCertification.value = true
-		}
-	},
-	onError(err) {
-		certificate.template = defaultTemplate.data?.value
-	},
-	auto: false,
-})
+const { call: issueCertificate, loading: issuingCertificate } =
+	useFrappePostCall(
+		'lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate'
+	)
 
 const saveCertificate = () => {
-	if (certificateResource.loading) return
-	certificateResource.submit(
-		{},
+	if (issuingCertificate.value) return
+	submitResource(
+		() =>
+			issueCertificate({
+				request: props.event.name,
+				published: certificate.published,
+				issue_date: certificate.issue_date,
+				expiry_date: certificate.expiry_date,
+				template: certificate.template,
+			}),
 		{
-			onSuccess: () => {
+			onSuccess: ({ message }) => {
+				certificate.name = message
 				toast.success(__('Certificate saved successfully'))
 			},
 			onError(err) {
@@ -458,18 +403,20 @@ watch(show, () => {
 		evaluation.rating = 0
 		evaluation.status = 'Pending'
 		evaluation.summary = ''
-		evaluationDetails.reload()
 		// The last learner's attempts must not show while these load.
-		attempts.reset()
+		attempts.value = []
 		// Someone only viewing the schedule may not see them.
-		attempts.reload().catch(() => {})
+		loadAttempts().catch(() => {})
 
 		certificate.published = true
 		certificate.issue_date = dayjs().format('YYYY-MM-DD')
 		certificate.expiry_date = null
 		certificate.template = null
 		certificate.name = null
-		certificateDetails.reload()
+		showCertification.value = false
+		activeTab.value = 'evaluation'
+		if (userIsEvaluator()) loadDefaultTemplate().catch(() => {})
+		loadOutcome().catch(() => {})
 	}
 })
 

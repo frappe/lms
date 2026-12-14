@@ -1,5 +1,5 @@
 import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import type { Socket } from 'socket.io-client'
 import { withLearnerKey } from '@/utils/momentKey'
 
@@ -144,6 +144,7 @@ export function useFlowChat(
 	} = {},
 ) {
 	const socket = inject<Socket>('$socket')
+	const { call } = useFrappe()
 	const rows = ref<FlowRow[]>([])
 	const partial = ref('')
 	const activeTool = ref<string | null>(null)
@@ -352,7 +353,7 @@ export function useFlowChat(
 		loading.value = true
 		try {
 			// The active view is a snapshot; catching up from a cursor needs every row since it.
-			const data = await call(`${API}.entries`, {
+			const { message: data } = await call.post(`${API}.entries`, {
 				session: session.value,
 				since: cursor,
 				path: cursor ? 'all' : 'active',
@@ -457,7 +458,7 @@ export function useFlowChat(
 		justSentAt = Date.now() / 1000
 		justSent.value = text
 		try {
-			await call(runMethod, { session: session.value, message: text })
+			await call.post(runMethod, { session: session.value, message: text })
 			sending = false
 			await load()
 		} catch (err) {

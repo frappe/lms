@@ -15,7 +15,9 @@
   "section_break_uoob",
   "is_scorm_chapter",
   "column_break_wskp",
-  "scorm_content"
+  "scorm_content",
+  "scorm_state",
+  "time_spent"
  ],
  "fields": [
   {
@@ -64,7 +66,8 @@
    "fieldtype": "Link",
    "label": "Member",
    "options": "User",
-   "search_index": 1
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -97,11 +100,27 @@
    "fieldtype": "Long Text",
    "label": "SCORM Content",
    "read_only": 1
+  },
+  {
+   "depends_on": "is_scorm_chapter",
+   "description": "The SCORM values the package reported, which completion is decided from.",
+   "fieldname": "scorm_state",
+   "fieldtype": "JSON",
+   "label": "SCORM State",
+   "read_only": 1
+  },
+  {
+   "depends_on": "is_scorm_chapter",
+   "description": "Time the learner spent in the SCORM package, as the package reported it.",
+   "fieldname": "time_spent",
+   "fieldtype": "Duration",
+   "label": "Time Spent",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-01-28 18:10:51.370989",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course Progress",
@@ -120,19 +139,8 @@
    "write": 1
   },
   {
-   "email": 1,
-   "export": 1,
-   "if_owner": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "share": 1
-  },
-  {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -144,12 +152,11 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   }

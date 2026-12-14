@@ -151,14 +151,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, toRaw, watch } from 'vue'
-import {
-	Button,
-	Checkbox,
-	Dropdown,
-	call,
-	createDocumentResource,
-	toast,
-} from 'frappe-ui'
+import { Button, Checkbox, Dropdown, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import Draggable from 'vuedraggable'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import SidebarPageModal from '@/components/Settings/Sidebar/SidebarPageModal.vue'
@@ -172,6 +166,7 @@ import {
 	type SidebarRowDraft,
 } from '@/components/Settings/Sidebar/sidebar'
 import { useSettings } from '@/stores/settings'
+import { settingsDocument } from '@/composables/useSettingsSource'
 import { cleanError } from '@/utils'
 import type { LMSSidebarItem } from '@/types/lms/LMSSidebarItem'
 
@@ -181,11 +176,8 @@ const { loadSidebarSettings } = useSettings()
 
 // Same cache key Settings.vue uses, so this is the document the dialog already
 // loaded rather than a second copy of it.
-const settings = createDocumentResource({
-	doctype: 'LMS Settings',
-	name: 'LMS Settings',
-	auto: true,
-})
+const settings = settingsDocument('LMS Settings', 'LMS Settings')
+const { call } = useFrappe()
 
 // A working copy: drag reorders an array, and reordering the resource's own
 // child table in place would fight the render. Every edit is written straight
@@ -357,7 +349,7 @@ const persist = () => {
 const write = async (token: number) => {
 	if (token !== requestToken) return
 	try {
-		await call('lms.lms.api.save_sidebar_items', {
+		await call.post('lms.lms.sidebar.save_sidebar_items', {
 			rows: withoutClientId(rows.value),
 		})
 		if (token !== requestToken) return

@@ -3,9 +3,10 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import today
 
-ONBOARDING_ROLES = ("System Manager", "Moderator")
+from lms.lms.roles import MODERATOR_ROLES, Member
+
 # What the admin who answers setup is given, so they can create courses and batches.
-SETUP_ROLES = ("Moderator", "Course Creator")
+SETUP_ROLES = ("Moderator", "LMS Instructor")
 
 
 # The goal an admin picks in setup.
@@ -20,10 +21,10 @@ FIRST_GOALS = (
 )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_setup_state() -> dict:
 	"""Whether to send this admin to setup, and the goal they picked there."""
-	frappe.only_for(ONBOARDING_ROLES)
+	frappe.only_for(MODERATOR_ROLES)
 	from lms.lms.telemetry import own_courses
 
 	if not frappe.is_setup_complete():
@@ -52,6 +53,10 @@ def needs_password_setup(user: str | None = None) -> bool:
 
 	user = user or frappe.session.user
 	if user in ("Administrator", "Guest") or has_password(user):
+		return False
+	# Only the site owner answers setup. Anyone else without a password, such as a learner
+	# signed in by an email link, sets one through a reset link sent to their email.
+	if not Member(user).is_site_administrator:
 		return False
 	if frappe.get_system_settings("disable_user_pass_login"):
 		return False
@@ -136,3 +141,27 @@ def save_setup(first_goal: str | None = None) -> None:
 	if first_goal:
 		frappe.db.set_default(FIRST_GOAL, first_goal)
 	frappe.db.set_single_value("LMS Settings", "persona_captured", 1)
+
+
+@frappe.whitelist(methods=["POST"])
+def capture_user_persona(responses: str) -> dict:
+	"""Send the setup answers to Frappe and mark them asked once Frappe keeps them. System Managers only."""
+	frappe.only_for("System Manager")
+	response = frappe.integrations.utils.make_post_request(
+		"https://school.frappe.io/api/method/capture-persona",
+		data={"response": frappe.as_json(frappe.parse_json(responses), indent=None)},
+	)
+	if (response.get("message") or {}).get("name"):
+		frappe.db.set_single_value("LMS Settings", "persona_captured", True)
+	return response
+
+
+@frappe.whitelist(methods=["POST"])
+def clear_demo_data() -> None:
+	"""Remove the example course, batch and sample learners setup created. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+	if not frappe.db.get_single_value("LMS Settings", "demo_data_present"):
+		frappe.throw(_("This site has no demo data to clear."))
+	from lms.demo.demo_data import clear_demo_data as clear
+
+	clear()

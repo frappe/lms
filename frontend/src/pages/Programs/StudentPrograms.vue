@@ -8,10 +8,13 @@
 		</div>
 		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 		<CardGridSkeleton
-			v-if="programs.loading && !programs.data"
+			v-if="programs.isLoading"
 			columns="@4xl:grid-cols-3 @6xl:grid-cols-4"
 		/>
-		<template v-for="(data, category) in programs.data" :key="category">
+		<template
+			v-for="(data, category) in programs.data?.message"
+			:key="category"
+		>
 			<template v-if="category == currentTab">
 				<div
 					v-if="data.length > 0"
@@ -69,8 +72,9 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { createResource, TabButtons } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { TabButtons } from 'frappe-ui'
+import { computed, reactive, ref } from 'vue'
+import { useFrappeGetCall } from '@/data'
 
 import { useRouter } from 'vue-router'
 import { convertToTitleCase } from '@/utils'
@@ -83,13 +87,12 @@ import { useLoadingAnnouncement } from '@/utils/a11y'
 const currentTab = ref('enrolled')
 const router = useRouter()
 
-const programs = createResource({
-	url: 'lms.lms.utils.get_programs',
-	auto: true,
-})
+const programs = reactive(
+	useFrappeGetCall('lms.lms.doctype.lms_program.lms_program.get_programs')
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => programs.loading,
+	() => programs.isValidating,
 	() => (programs.data ? __('Programs loaded') : '')
 )
 

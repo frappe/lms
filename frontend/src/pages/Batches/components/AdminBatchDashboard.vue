@@ -4,7 +4,11 @@
 		class="flex flex-col p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
 	>
 		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
-		<LoadError v-if="statsError" :error="statsError" @retry="stats.reload()" />
+		<LoadError
+			v-if="statsError"
+			:error="statsError"
+			@retry="statsCall.mutate()"
+		/>
 		<DashboardEmptyState
 			v-else-if="showStudentsEmptyState"
 			:description="
@@ -20,7 +24,7 @@
 			:class="gridClass"
 		>
 			<div class="flex min-w-0 flex-col gap-5 lg:min-h-0">
-				<DashboardKpiCards :kpis="kpis" :loading="!stats.data">
+				<DashboardKpiCards :kpis="kpis" :loading="!stats">
 					<template #empty-on_track>
 						<span class="text-3xl-semibold text-ink-gray-4">—</span>
 						<span class="text-sm text-ink-gray-6">{{ startsText }}</span>
@@ -40,19 +44,19 @@
 				<BatchFeedbackPanel
 					class="lg:min-h-0"
 					:batch-name="batchName"
-					:feedback="stats.data?.feedback ?? null"
+					:feedback="stats?.feedback ?? null"
 				/>
 				<BatchFunnelPanel
 					class="h-60 lg:h-auto lg:min-h-[12rem] lg:flex-1"
-					:funnel="stats.data?.funnel ?? null"
+					:funnel="stats?.funnel ?? null"
 					:active-filter="stage"
 					@select-stage="selectStage"
 				/>
 				<BatchAttendancePanel
-					v-if="!stats.data || stats.data.attendance.held"
+					v-if="!stats || stats.attendance.held"
 					class="h-80 lg:h-auto lg:min-h-[13rem] lg:flex-[1.4]"
-					:attendance="stats.data?.attendance ?? null"
-					:enrolled="stats.data?.enrolled ?? 0"
+					:attendance="stats?.attendance ?? null"
+					:enrolled="stats?.enrolled ?? 0"
 					:active="classFilter"
 					@select="selectClass"
 				/>
@@ -60,18 +64,18 @@
 		</div>
 	</div>
 	<BatchStudentSheet
-		v-if="showProgressModal && stats.data"
+		v-if="showProgressModal && stats"
 		v-model="showProgressModal"
 		:batch-name="batchName"
 		:enrollment="currentStudent"
-		:state="stats.data.timeline.state"
-		:start-date="stats.data.timeline.start_date"
+		:state="stats.timeline.state"
+		:start-date="stats.timeline.start_date"
 		@removed="reloadAfterSheetRemoval"
 	/>
 </template>
 <script setup lang="ts">
-import { createResource, getCachedResource } from 'frappe-ui'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, reactive, ref } from 'vue'
+import { useFrappeGetCall, useSWRConfig } from '@/data'
 import type dayjsType from 'dayjs'
 import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
 import DashboardEmptyState from '@/components/Dashboard/DashboardEmptyState.vue'
@@ -121,29 +125,31 @@ const classFilter = ref<ClassAttendanceFilter | null>(null)
 const showProgressModal = ref<boolean>(false)
 const currentStudent = ref<string>('')
 
-// `batchDashboardStats` lets BatchStudentForm refresh the counts too.
-const stats = createResource<BatchDashboardStats>({
-	url: 'lms.lms.dashboard.batch.get_batch_dashboard_stats',
-	params: { batch: batchName },
-	cache: ['batchDashboardStats', batchName],
-	auto: true,
-})
+const statsCall = reactive(
+	useFrappeGetCall<{ message: BatchDashboardStats }>(
+		'lms.lms.dashboard.batch.get_batch_dashboard_stats',
+		{ batch: batchName },
+		undefined,
+		{ persist: true }
+	)
+)
+const stats = computed(() => statsCall.data?.message)
 
 // A failed reload keeps the stats on screen; only a first load fails the body.
-const statsError = computed(() => firstLoadError(stats))
+const statsError = computed(() => firstLoadError(statsCall))
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => !stats.data && !statsError.value,
-	() => (stats.data ? __('Dashboard loaded') : '')
+	() => !stats.value && !statsError.value,
+	() => (stats.value ? __('Dashboard loaded') : '')
 )
 
 const showStudentsEmptyState = computed<boolean>(
-	() => stats.data?.enrolled === 0
+	() => stats.value?.enrolled === 0
 )
 
 syncDashboardState(() => {
 	if (statsError.value) return 'failed'
-	if (!stats.data) return 'loading'
+	if (!stats.value) return 'loading'
 	return showStudentsEmptyState.value ? 'empty' : 'ready'
 })
 
@@ -201,7 +207,7 @@ const studentsKpi = (data: BatchDashboardStats): Kpi => ({
 	select: filterBy(null, __('Show all students')),
 })
 
-const ended = computed<boolean>(() => stats.data?.timeline.state === 'ended')
+const ended = computed<boolean>(() => stats.value?.timeline.state === 'ended')
 
 // Once the batch is over, being on schedule means having finished, and the
 // students still behind are the ones who did not.
@@ -264,7 +270,7 @@ const atRiskKpi = (data: BatchDashboardStats): Kpi => {
 }
 
 const startsText = computed<string>(() => {
-	const start = stats.data?.timeline.start_date
+	const start = stats.value?.timeline.start_date
 	return start
 		? __('Starts {0}').format(dayjs(start).format('D MMM'))
 		: __('The batch has not started')
@@ -298,7 +304,7 @@ const certifiedKpi = (data: BatchDashboardStats): Kpi => ({
 })
 
 const kpis = computed<Kpi[]>(() => {
-	const data = stats.data
+	const data = stats.value
 	if (!data)
 		return Object.values(KPI_TITLES()).map((title) => ({
 			key: title,
@@ -332,7 +338,7 @@ const selectClass = (filter: ClassAttendanceFilter): void => {
 			: filter
 }
 
-// The enrollment, which get_batch_student_progress resolves within the batch;
+// The enrollment, which get_batch_student_detail resolves within the batch;
 // member_username is copied at enrollment and goes stale on a rename.
 const openProgress = (student: BatchStudentRow): void => {
 	currentStudent.value = student.enrollment
@@ -340,12 +346,14 @@ const openProgress = (student: BatchStudentRow): void => {
 }
 
 const reloadAfterRemoval = (): void => {
-	stats.reload()
+	statsCall.mutate()
 	reloadBatchDetails?.()
 }
 
+const { mutate } = useSWRConfig()
+
 const reloadAfterSheetRemoval = (): void => {
 	reloadAfterRemoval()
-	getCachedResource(['batchDashboardStudents', batchName])?.reload()
+	mutate((key) => key.startsWith('lms.lms.dashboard.batch.get_batch_students?'))
 }
 </script>

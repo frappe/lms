@@ -74,7 +74,8 @@
 			"fieldname": "hide_private",
 			"fieldtype": "Check",
 			"insert_after": "profession",
-			"label": "Hide my Private Information from others"
+			"label": "Hide my Private Information from others",
+			"hidden": 1
 		},
 		{
 			"fieldname": "education_details",
@@ -87,7 +88,8 @@
 			"fieldtype": "Table",
 			"insert_after": "education_details",
 			"label": "Education",
-			"options": "Education Detail"
+			"options": "Education Detail",
+			"hidden": 1
 		},
 		{
 			"fieldname": "work_experience_details",
@@ -100,14 +102,16 @@
 			"fieldtype": "Table",
 			"insert_after": "work_experience_details",
 			"label": "Work Experience",
-			"options": "Work Experience"
+			"options": "Work Experience",
+			"hidden": 1
 		},
 		{
 			"fieldname": "internship",
 			"fieldtype": "Table",
 			"insert_after": "work_experience",
 			"label": "Volunteering or Internship",
-			"options": "Work Experience"
+			"options": "Work Experience",
+			"hidden": 1
 		},
 		{
 			"fieldname": "certification_details",
@@ -133,7 +137,8 @@
 			"fieldtype": "Table MultiSelect",
 			"insert_after": "skill_details",
 			"label": "Skill",
-			"options": "Skills"
+			"options": "Skills",
+			"hidden": 1
 		},
 		{
 			"fieldname": "carrer_preference_details",
@@ -146,13 +151,15 @@
 			"fieldtype": "Table MultiSelect",
 			"insert_after": "carrer_preference_details",
 			"label": "Preferred Functions",
-			"options": "Preferred Function"
+			"options": "Preferred Function",
+			"hidden": 1
 		},
 		{
 			"fieldname": "preferred_location",
 			"fieldtype": "Data",
 			"insert_after": "preferred_functions",
-			"label": "Preferred Location"
+			"label": "Preferred Location",
+			"hidden": 1
 		},
 		{
 			"fieldname": "career_preference_column",
@@ -164,13 +171,15 @@
 			"fieldtype": "Table MultiSelect",
 			"insert_after": "career_preference_column",
 			"label": "Preferred Industries",
-			"options": "Preferred Industry"
+			"options": "Preferred Industry",
+			"hidden": 1
 		},
 		{
 			"fieldname": "dream_companies",
 			"fieldtype": "Data",
 			"insert_after": "preferred_industries",
-			"label": "Dream Companies"
+			"label": "Dream Companies",
+			"hidden": 1
 		},
 		{
 			"fieldname": "work_environment",
@@ -183,21 +192,24 @@
 			"fieldtype": "Select",
 			"insert_after": "work_environment",
 			"label": "Attire Preference",
-			"options": "Casual Wear\nFormal Wear"
+			"options": "Casual Wear\nFormal Wear",
+			"hidden": 1
 		},
 		{
 			"fieldname": "collaboration",
 			"fieldtype": "Select",
 			"insert_after": "attire",
 			"label": "Collaboration Preference",
-			"options": "Individual Work\nTeam Work\nBoth Individual and Team Work"
+			"options": "Individual Work\nTeam Work\nBoth Individual and Team Work",
+			"hidden": 1
 		},
 		{
 			"fieldname": "role",
 			"fieldtype": "Select",
 			"insert_after": "collaboration",
 			"label": "Role Preference",
-			"options": "Clearly Defined Role\nUnstructured Role"
+			"options": "Clearly Defined Role\nUnstructured Role",
+			"hidden": 1
 		},
 		{
 			"fieldname": "work_environment_column",
@@ -209,21 +221,24 @@
 			"fieldtype": "Select",
 			"insert_after": "work_environment_column",
 			"label": "Location Preference",
-			"options": "Travel\nOffice close to Home"
+			"options": "Travel\nOffice close to Home",
+			"hidden": 1
 		},
 		{
 			"fieldname": "time",
 			"fieldtype": "Select",
 			"insert_after": "location_preference",
 			"label": "Time Preference",
-			"options": "Flexible Time\nFixed 9-5"
+			"options": "Flexible Time\nFixed 9-5",
+			"hidden": 1
 		},
 		{
 			"fieldname": "company_type",
 			"fieldtype": "Select",
 			"insert_after": "time",
 			"label": "Company Type",
-			"options": "Corporate Organization\nStartup Organization"
+			"options": "Corporate Organization\nStartup Organization",
+			"hidden": 1
 		},
 		{
 			"fieldname": "headline",
@@ -244,7 +259,8 @@
 			"fieldtype": "Data",
 			"insert_after": "desk_theme",
 			"label": "College Name",
-			"translatable": 1
+			"translatable": 1,
+			"hidden": 1
 		},
 		{
 			"fieldname": "branch",

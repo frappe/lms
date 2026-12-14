@@ -76,4 +76,4 @@ if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
 		})
 }
 
-export { setThemePreference, theme, themePreference }
+export { setThemePreference, themePreference }

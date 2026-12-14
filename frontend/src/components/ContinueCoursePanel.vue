@@ -85,8 +85,9 @@
 </template>
 
 <script setup lang="ts">
-import { Button, createResource } from 'frappe-ui'
+import { Button } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { serverTime } from '@/utils/dayjs'
@@ -141,13 +142,16 @@ function readClosed(): boolean {
 }
 
 const settled = ref(false)
-const toContinue = createResource({
-	url: 'lms.lms.api.get_course_to_continue',
-	auto: true,
-	onSuccess(data: Answer) {
-		if (data && 'done' in data) settled.value = true
-	},
-}) as { data: Answer; loading: boolean; reload: () => void }
+const toContinue = useFrappeGetCall<{ message: Answer }>(
+	'lms.lms.course_to_continue.get_course_to_continue',
+	undefined,
+	undefined,
+	{
+		onSuccess({ message }) {
+			if (message && 'done' in message) settled.value = true
+		},
+	}
+)
 
 // Adding a chapter or lesson, or publishing, changes what the panel says, and
 // every one of those ends in a navigation. One light call per route change
@@ -156,15 +160,15 @@ const toContinue = createResource({
 let reloadPending = false
 function refresh() {
 	if (settled.value) return
-	if (toContinue.loading) {
+	if (toContinue.isValidating.value) {
 		reloadPending = true
 		return
 	}
-	toContinue.reload()
+	toContinue.mutate()
 }
 watch(() => route.fullPath, refresh)
 watch(
-	() => toContinue.loading,
+	() => toContinue.isValidating.value,
 	(loading) => {
 		if (loading || !reloadPending) return
 		reloadPending = false
@@ -173,7 +177,7 @@ watch(
 )
 
 const draft = computed<CourseToContinue | null>(() => {
-	const data = toContinue.data
+	const data = toContinue.data.value?.message
 	return data && 'course' in data ? data : null
 })
 
@@ -190,8 +194,17 @@ const underPhoneCoursePage = computed(
 	() => isMobile.value && route.name === 'CourseDetail'
 )
 
+// Pages for taking content keep their own actions in this corner, like Start Quiz.
+const TAKING_ROUTES = ['QuizPage', 'Lesson', 'SCORMChapter']
+const onTakingPage = computed(() =>
+	TAKING_ROUTES.includes(route.name as string)
+)
+
 const course = computed(() =>
-	closed.value || onOwnCourse.value || underPhoneCoursePage.value
+	closed.value ||
+	onOwnCourse.value ||
+	underPhoneCoursePage.value ||
+	onTakingPage.value
 		? null
 		: draft.value
 )

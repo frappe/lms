@@ -230,6 +230,10 @@ export class Markdown {
 		if (blocks.length === 0) return
 
 		const currentIndex = this.api.blocks.getCurrentBlockIndex()
+		// The pasted blocks replace an empty block and follow one with text in it.
+		const replaces =
+			this.api.blocks.getBlockByIndex(currentIndex)?.isEmpty ?? true
+		const start = replaces ? currentIndex : currentIndex + 1
 
 		for (let i = 0; i < blocks.length; i++) {
 			try {
@@ -237,7 +241,7 @@ export class Markdown {
 					blocks[i].type,
 					blocks[i].data,
 					{},
-					currentIndex + i,
+					start + i,
 					false
 				)
 			} catch (error) {
@@ -245,14 +249,16 @@ export class Markdown {
 			}
 		}
 
-		try {
-			await this.api.blocks.delete(currentIndex + blocks.length)
-		} catch (e) {
-			// original block may already be gone
+		if (replaces) {
+			try {
+				await this.api.blocks.delete(currentIndex + blocks.length)
+			} catch (e) {
+				// original block may already be gone
+			}
 		}
 
 		setTimeout(() => {
-			this.api.caret.setToBlock(currentIndex, 'end')
+			this.api.caret.setToBlock(start + blocks.length - 1, 'end')
 		}, 100)
 	}
 

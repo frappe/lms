@@ -1,6 +1,6 @@
 <template>
 	<SubmissionsPage
-		:config="config"
+		:config="isStudent ? studentConfig : config"
 		:locked-filters="lockedFilters"
 		:can-delete="!isStudent"
 	>
@@ -48,7 +48,8 @@ const isStudent = computed<boolean>(
 
 const lockedFilters = computed<Record<string, string>>(() => {
 	const locked: Record<string, string> = {}
-	if (isStudent.value && user.data?.name) locked.member = user.data.name
+	if (isStudent.value && user.data?.username)
+		locked['member.username'] = user.data.username
 	return locked
 })
 
@@ -93,7 +94,12 @@ const config: SubmissionsConfig = {
 			doctype: 'LMS Programming Exercise',
 			placeholder: __('Filter by Exercise'),
 		},
-		{ key: 'member', doctype: 'User', placeholder: __('Filter by Member') },
+		{
+			key: 'member.username',
+			doctype: 'User',
+			query: 'lms.lms.users.search.search_users',
+			placeholder: __('Filter by Member'),
+		},
 		{
 			key: 'status',
 			placeholder: __('Filter by Status'),
@@ -137,5 +143,14 @@ const config: SubmissionsConfig = {
 			...row,
 			modified: serverTime(row.modified as string).fromNow(),
 		})),
+}
+
+// Learners hold no read on submissions; their own come from LMS methods.
+const SUBMISSION_API =
+	'lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission'
+const studentConfig: SubmissionsConfig = {
+	...config,
+	listUrl: `${SUBMISSION_API}.get_own_submissions`,
+	countUrl: `${SUBMISSION_API}.get_own_submission_count`,
 }
 </script>

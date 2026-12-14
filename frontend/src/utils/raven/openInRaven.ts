@@ -20,7 +20,7 @@ export interface RavenTarget {
 }
 
 /** Empty when there is nothing to open, which is the caller's cue to offer nothing. */
-export function ravenHref(target: RavenTarget): string {
+function ravenHref(target: RavenTarget): string {
 	if (target.stale || !target.ravenWorkspace) return ''
 	if (target.ravenChannel === undefined)
 		return ravenWorkspaceUrl(target.ravenWorkspace)

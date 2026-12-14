@@ -12,7 +12,7 @@
 			:variant="attrs.variant as ComboboxVariant"
 			:trigger="isButton ? 'button' : 'input'"
 			:align="props.align"
-			:loading="options.loading"
+			:loading="searching"
 			:filterable="false"
 			:label="label ? __(label) : undefined"
 			:required="required"
@@ -98,12 +98,13 @@
 </template>
 
 <script setup lang="ts">
-import { Combobox, Button, FormControl, createResource } from 'frappe-ui'
+import { Combobox, Button, FormControl } from 'frappe-ui'
 import type { ComboboxOptionValue } from 'frappe-ui'
 import { useDebounceFn, watchDebounced } from '@vueuse/core'
 import { useAttrs, computed, ref, watch } from 'vue'
+import type { Ref } from 'vue'
 import { useSettings } from '@/stores/settings'
-import type { Resource } from '@/types'
+import { useFrappeGetCall } from '@/data'
 
 type ComboboxSize = 'xs' | 'sm' | 'md' | 'lg'
 type ComboboxVariant = 'subtle' | 'outline' | 'ghost'
@@ -140,6 +141,11 @@ const props = withDefaults(
 		 * `description`. Swaps which shows bold, for this caller only.
 		 */
 		titleFirst?: boolean
+		/**
+		 * Show the description alone, never the record name: for a `query` such as
+		 * search_user_ids, whose record names are user IDs.
+		 */
+		titleOnly?: boolean
 	}>(),
 	{ inlineCreatePlaceholder: 'Enter...', align: 'start' }
 )
@@ -170,6 +176,8 @@ const value = computed<string>(() =>
 
 const searchTransform = (data: LinkOption[]): LinkOption[] =>
 	data.map((o) => {
+		if (props.titleOnly)
+			return { label: o.description || o.value, value: o.value }
 		const label = o.label || o.value
 		// Drop the description when it just repeats the label.
 		const hasDescription = o.description && o.description !== label
@@ -179,55 +187,64 @@ const searchTransform = (data: LinkOption[]): LinkOption[] =>
 			: { label, value: o.value, description: o.description }
 	})
 
-const options = createResource({
-	url: 'frappe.desk.search.search_link',
-	method: 'POST',
-	auto: false,
-	transform: searchTransform,
-}) as Resource<LinkOption[] | null>
+type SearchParams = Record<string, string | undefined>
+
+const SEARCH_LINK = 'frappe.desk.search.search_link'
+
+const searchParams = (txt: string): SearchParams => ({
+	txt,
+	doctype: props.doctype,
+	query: props.query,
+	filters: JSON.stringify(props.filters),
+})
+
+// A POST read, as before; nothing is fetched until the first reload.
+const useSearchLink = (params: Ref<SearchParams | null>) =>
+	useFrappeGetCall<{ message: LinkOption[] }>(
+		() => (params.value ? SEARCH_LINK : null),
+		() => params.value ?? undefined,
+		undefined,
+		undefined,
+		'POST'
+	)
+
+const optionsParams = ref<SearchParams | null>(null)
+const optionsCall = useSearchLink(optionsParams)
+const searching = optionsCall.isValidating
+const options = computed<LinkOption[] | null>(() => {
+	const rows = optionsCall.data.value?.message
+	return rows ? searchTransform(rows) : null
+})
 
 // A preselected value arrives as a raw docname. Resolve its title (the link's
 // label) so the control shows e.g. the course title instead of "abce1234".
-const currentLabel = ref<string>('')
-let resolvedFor = ''
-
-const titleResource = createResource({
-	url: 'frappe.desk.search.search_link',
-	method: 'POST',
-	auto: false,
-	transform: searchTransform,
-	onSuccess(data: LinkOption[]) {
-		const match = (data || []).find((o) => o.value === resolvedFor)
-		if (match) currentLabel.value = match.label
-	},
-}) as Resource<LinkOption[] | null>
+const resolvedFor = ref<string>('')
+const titleParams = ref<SearchParams | null>(null)
+const titleCall = useSearchLink(titleParams)
+const currentLabel = computed<string>(() => {
+	if (!resolvedFor.value) return ''
+	const rows = searchTransform(titleCall.data.value?.message ?? [])
+	return rows.find((o) => o.value === resolvedFor.value)?.label ?? ''
+})
 
 watch(
 	value,
 	(v) => {
 		if (!v) {
-			currentLabel.value = ''
-			resolvedFor = ''
+			resolvedFor.value = ''
 			return
 		}
 		// Skip if the value is already known (just picked, or already resolved).
-		if (v === resolvedFor || options.data?.some((o) => o.value === v)) return
-		resolvedFor = v
-		titleResource.update({
-			params: {
-				txt: v,
-				doctype: props.doctype,
-				query: props.query,
-				filters: JSON.stringify(props.filters),
-			},
-		})
-		titleResource.reload()
+		if (v === resolvedFor.value || options.value?.some((o) => o.value === v))
+			return
+		resolvedFor.value = v
+		titleParams.value = searchParams(v)
 	},
 	{ immediate: true }
 )
 
 const resolvedOptions = computed<LinkOption[]>(() => {
-	const list = options.data || []
+	const list = options.value || []
 	const current = value.value
 	if (current && !list.some((o) => o.value === current)) {
 		return [{ label: currentLabel.value || current, value: current }, ...list]
@@ -237,15 +254,10 @@ const resolvedOptions = computed<LinkOption[]>(() => {
 
 function reload(txt: string = ''): void {
 	searchedFor = txt
-	options.update({
-		params: {
-			txt,
-			doctype: props.doctype,
-			query: props.query,
-			filters: JSON.stringify(props.filters),
-		},
-	})
-	options.reload()
+	const next = searchParams(txt)
+	const same = JSON.stringify(next) === JSON.stringify(optionsParams.value)
+	optionsParams.value = next
+	if (same) optionsCall.mutate()
 }
 
 function onOpen(open: unknown): void {

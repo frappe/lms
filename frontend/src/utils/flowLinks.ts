@@ -1,4 +1,4 @@
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import { MODAL_FORM_ROUTES } from '@/components/CommandPalette/paletteTypes'
 import { openFormRoute } from '@/composables/useFormRoute'
@@ -66,13 +66,12 @@ async function getRecordValues(
 ): Promise<RecordValues> {
 	const fields = getRecordRouteFields(doctype)
 	if (!fields.length) return {}
-	return (
-		(await call('frappe.client.get_value', {
-			doctype,
-			filters: name,
-			fieldname: fields,
-		})) ?? {}
-	)
+	const { message } = await useFrappe().call.post('frappe.client.get_value', {
+		doctype,
+		filters: name,
+		fieldname: fields,
+	})
+	return message ?? {}
 }
 
 /** The route a target opens, or null when the record has no LMS page. */

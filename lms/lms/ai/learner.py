@@ -5,6 +5,7 @@ The tutor, the grader and the key idea checklist work from a Conversation or an 
 from dataclasses import dataclass, field
 
 import frappe
+from frappe.model.document import Document
 
 from lms.lms.ai import characters
 
@@ -58,13 +59,13 @@ def _conversation(name: str) -> Conversation:
 # Idea records
 
 
-def idea_record(name: str):
+def idea_record(name: str) -> tuple[Document, list]:
 	"""The lesson evidence that keeps a learner's key ideas, and those ideas."""
 	doc = frappe.get_doc(LESSON_EVIDENCE, name)
 	return doc, lesson_key_ideas(doc.lesson, doc.course)
 
 
-def situations_record(name: str):
+def situations_record(name: str) -> Document:
 	"""The enrollment that keeps the learner's own situations, so every lesson builds on them."""
 	return frappe.get_doc("LMS Enrollment", frappe.db.get_value(LESSON_EVIDENCE, name, "enrollment"))
 
@@ -91,7 +92,7 @@ def _content(lesson: str) -> str | None:
 
 
 def _find_block(content: str | None, kind: str | None = None) -> tuple[str | None, dict]:
-	from lms.lms.utils import get_editorjs_blocks
+	from lms.lms.lessons.content import get_editorjs_blocks
 
 	for block in get_editorjs_blocks(content):
 		if block.get("type") == kind or (not kind and block.get("type") in AI_KINDS):

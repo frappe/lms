@@ -1,3 +1,5 @@
+import { EvaluatorSlot } from './EvaluatorSlot'
+
 export interface EvaluatorSchedule {
 	creation: string
 	name: string
@@ -9,17 +11,18 @@ export interface EvaluatorSchedule {
 	parentfield?: string
 	parenttype?: string
 	idx?: number
-	/**	Day : Select	*/
-	day:
-		| 'Sunday'
-		| 'Monday'
-		| 'Tuesday'
-		| 'Wednesday'
-		| 'Thursday'
-		| 'Friday'
-		| 'Saturday'
-	/**	Start Time : Time	*/
-	start_time: string
-	/**	End Time : Time	*/
-	end_time: string
+	/**	Evaluator : Link - User	*/
+	evaluator: string
+	/**	Schedule : Table - Evaluator Slot	*/
+	schedule?: EvaluatorSlot[]
+	/**	From : Date	*/
+	unavailable_from?: string
+	/**	To : Date	*/
+	unavailable_to?: string
+	/**	Full Name : Data	*/
+	full_name?: string
+	/**	User Image : Attach Image	*/
+	user_image?: string
+	/**	Username : Data	*/
+	username?: string
 }

@@ -15,8 +15,7 @@ declare module '@/components/PdfBlock.vue' {
 // because its icon-lookup code (`icons[selectedIcon]`, a reduce building an
 // object keyed by icon name) would need a real typing pass to convert
 // cleanly under `strict`; converting it just to silence TS7016 would trade
-// one tolerated error for several new ones. controlLabeling.test.ts (a .ts
-// file) imports it directly, which trips the same TS7016 as PdfBlock.vue did.
+// one tolerated error for several new ones.
 //
 // DELETE this entry the moment IconPicker.vue gains `lang="ts"`.
 declare module '@/components/Controls/IconPicker.vue' {

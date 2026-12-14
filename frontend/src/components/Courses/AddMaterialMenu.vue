@@ -74,12 +74,15 @@ import {
 	useTemplateRef,
 	watch,
 } from 'vue'
-import { Button, call, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
+import { Button, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import AddCourseDialog from '@/components/Courses/AddCourseDialog.vue'
 import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
 import FindMaterialDialog from '@/components/Courses/FindMaterialDialog.vue'
 import { MATERIAL_TYPES, type MaterialSource } from '@/utils/aiCourse'
 import { BEFORE_COURSE_MOVE, type BeforeCourseMove } from '@/utils/courseRename'
+
+const { call } = useFrappe()
 
 /** The ways to add material to a course built with AI: a file, a web page, another course, or
  * pages the AI finds on the web. */
@@ -105,9 +108,11 @@ const addFiles = async (fileUrls: string[]) => {
 	adding.value = true
 	try {
 		const course = await props.ensureCourse()
-		changed(
-			await call('lms.lms.ai.api.add_source', { course, file_urls: fileUrls })
+		const { message } = await call.post<{ message: MaterialSource[] }>(
+			'lms.lms.ai.api.add_source',
+			{ course, file_urls: fileUrls }
 		)
+		changed(message)
 	} catch (err) {
 		toast.error((err as Error).message)
 	} finally {

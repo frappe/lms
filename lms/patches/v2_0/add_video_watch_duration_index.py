@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Add a composite index backing the (member, lesson, source) lookup in
 	track_video_watch_duration. Without it every call is a full table scan and
 	the table grows one row per user x lesson x video. Idempotent: add_index

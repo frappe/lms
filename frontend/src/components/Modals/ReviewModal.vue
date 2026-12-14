@@ -25,8 +25,9 @@
 	</Dialog>
 </template>
 <script setup lang="ts">
-import { Dialog, FormControl, createResource, toast, Rating } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Dialog, FormControl, toast, Rating } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
+import type { FrappeError } from '@/data'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { reactive, watch } from 'vue'
 import type { OwnCourseReview } from '@/types'
@@ -59,40 +60,27 @@ watch(
 
 const fields = () => ({ review: review.review, rating: review.rating / 5 })
 
-const createReview = createResource({
-	url: 'frappe.client.insert',
-	makeParams: () => ({
-		doc: {
-			doctype: 'LMS Course Review',
-			course: props.courseName,
-			...fields(),
-		},
-	}),
-})
-
-const updateReview = createResource({
-	url: 'frappe.client.set_value',
-	makeParams: () => ({
-		doctype: 'LMS Course Review',
-		name: props.ownReview?.name,
-		fieldname: fields(),
-	}),
-})
+const { call: saveReview } = useFrappePostCall(
+	'lms.lms.doctype.lms_course_review.lms_course_review.save_review'
+)
 
 function submitReview(close: () => void) {
-	return submitResource(props.ownReview ? updateReview : createReview, review, {
-		validate() {
-			if (!review.rating) {
-				return __('Please enter a rating.')
-			}
-		},
-		onSuccess() {
-			emit('saved')
-			close()
-		},
-		onError(err: string | FrappeResourceError) {
-			toast.error(resourceErrorMessage(err, __('Error')))
-		},
-	})
+	return submitResource(
+		() => saveReview({ course: props.courseName, ...fields() }),
+		{
+			validate() {
+				if (!review.rating) {
+					return __('Please enter a rating.')
+				}
+			},
+			onSuccess() {
+				emit('saved')
+				close()
+			},
+			onError(err: string | FrappeError) {
+				toast.error(resourceErrorMessage(err, __('Error')))
+			},
+		}
+	)
 }
 </script>

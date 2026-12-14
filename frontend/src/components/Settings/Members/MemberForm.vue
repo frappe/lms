@@ -97,7 +97,8 @@
 </template>
 
 <script setup lang="ts">
-import { FormControl, LoadingIndicator, call, createResource } from 'frappe-ui'
+import { FormControl, LoadingIndicator } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
@@ -108,6 +109,8 @@ import {
 	memberError,
 	noRoles,
 	rolesFrom,
+	setMemberRoles,
+	setNewMemberRoles,
 } from '@/components/Settings/Members/members'
 import { useSettingsRecord } from '@/composables/useSettingsRecord'
 import { runSave, useSaveState } from '@/composables/useSettingsSave'
@@ -119,7 +122,7 @@ import type { SessionUser, SettingsListRow } from '@/types'
 /**
  * One member, behind both New and a row. Hand-rolled rather than routed
  * through SettingsFields, because a member is two things saved two different
- * ways: a User document, and four roles each saved via `save_role`.
+ * ways: a User document, and its four roles, set in one `set_member_roles`.
  */
 
 const props = defineProps<{
@@ -130,6 +133,7 @@ const props = defineProps<{
 const emit = defineEmits<{ back: [] }>()
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const { capture } = useTelemetry()
 
 const state = useSaveState()
@@ -148,7 +152,8 @@ const formTitle = computed(() => {
 
 // The settings surface is gated already (UserDropdown.vue), but this form is
 // one click away from a list a deep link opens. `is_moderator` alone,
-// deliberately: get_members and save_role both `frappe.only_for("Moderator")`.
+// deliberately: get_members and set_member_roles both
+// `frappe.only_for(MODERATOR_ROLES)`.
 // This is a UX gate, not the authorization boundary; those only_for calls are.
 const refusal = computed(() => {
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
@@ -181,18 +186,21 @@ const {
 // get_member, not the list endpoint: that one hard-filters `enabled = 1` and
 // pages, so a disabled member could never come back. It's also the only read
 // of a member's roles a moderator without System Manager can make.
-const memberFetch = createResource({
-	url: 'lms.lms.api.get_member',
-	makeParams: () => ({ member: record.value }),
-	auto: false,
-	onSuccess(row: { roles?: string[] }) {
-		const granted = rolesFrom(row?.roles)
-		// A switch flipped while the row was still in flight is the newer intent,
-		// so only the baseline moves under it.
-		if (!rolesDirty.value) Object.assign(roles, granted)
-		Object.assign(initialRoles, granted)
-	},
-}) as unknown as { fetch: () => void }
+// Read once, for the member the form mounted on.
+useFrappeGetCall<{ message: { roles?: string[] } | null }>(
+	isEdit.value && !refusal.value ? 'lms.lms.users.members.get_member' : null,
+	{ member: record.value },
+	undefined,
+	{
+		onSuccess({ message: row }) {
+			const granted = rolesFrom(row?.roles)
+			// A switch flipped while the row was still in flight is the newer intent,
+			// so only the baseline moves under it.
+			if (!rolesDirty.value) Object.assign(roles, granted)
+			Object.assign(initialRoles, granted)
+		},
+	}
+)
 
 // Named here rather than left to the server, which answers one missing field
 // per round trip. Everything past the first gap still has to survive the server
@@ -206,19 +214,12 @@ const validate = (): string => {
 	return ''
 }
 
-const saveRoles = async (name: string) => {
-	for (const row of ROLE_ROWS) {
-		if (roles[row.key] === initialRoles[row.key]) continue
-		await call('lms.lms.api.save_role', {
-			user: name,
-			role: row.role,
-			value: roles[row.key] ? 1 : 0,
-		})
-		// Recorded per row, not after the loop. A refused write partway through
-		// leaves the rows already saved reported as saved, so a retry sends only
-		// what is still outstanding.
-		initialRoles[row.key] = roles[row.key]
-	}
+const saveRoles = async (name: string, creating: boolean) => {
+	if (!rolesDirty.value) return
+	await (creating ? setNewMemberRoles : setMemberRoles)(name, roles)
+	// Only after the call: it is all or nothing, so a refusal leaves every
+	// switch still dirty for the retry.
+	Object.assign(initialRoles, roles)
 }
 
 const PROFILE_FIELDS = [
@@ -265,15 +266,18 @@ const save = () => {
 				if (doc.bio) doc.bio = sanitizeHTML(doc.bio)
 				// Moderators have no write on User, so both go through the members API.
 				if (creating && !addedName.value) {
-					const added = await call('lms.lms.api.add_member', {
-						email: String(doc.email ?? '').trim(),
-						first_name: doc.first_name,
-						last_name: doc.last_name,
-						profile: profileOf(doc),
-					})
+					const { message: added } = await call.post(
+						'lms.lms.users.members.add_member',
+						{
+							email: String(doc.email ?? '').trim(),
+							first_name: doc.first_name,
+							last_name: doc.last_name,
+							profile: profileOf(doc),
+						}
+					)
 					addedName.value = added.name
 				} else {
-					await call('lms.lms.api.update_member', {
+					await call.post('lms.lms.users.members.update_member', {
 						member: creating ? addedName.value : record.value,
 						profile: profileOf(doc),
 					})
@@ -281,7 +285,7 @@ const save = () => {
 			}
 
 			const name = creating ? addedName.value : record.value
-			if (name && name !== NEW_RECORD) await saveRoles(name)
+			if (name && name !== NEW_RECORD) await saveRoles(name, creating)
 			// Last, so a failed step leaves the draft in place for the retry.
 			if (doc) await settleSaved(doc, creating)
 
@@ -301,9 +305,4 @@ const save = () => {
 			),
 	})
 }
-
-// The roles read ran from openForm; the form mounts on one member now, so it
-// runs at setup. Placed last because memberFetch is a const above it only by
-// declaration order, this is the first point every initialiser has run.
-if (isEdit.value && !refusal.value) memberFetch.fetch()
 </script>

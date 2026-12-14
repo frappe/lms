@@ -37,8 +37,11 @@
 				</template>
 			</SwitchRow>
 
-			<BottomSheet v-model="showLessonDetails" :title="__('Lesson details')">
-				<div class="px-3 pb-5 pt-3">
+			<BottomSheet
+				v-model:open="showLessonDetails"
+				:title="__('Lesson details')"
+			>
+				<div class="px-5 pb-9 pt-3">
 					<SwitchRow
 						v-model="lesson.include_in_preview"
 						:label="__('Include in preview')"
@@ -113,7 +116,7 @@ import { redirectToLogin } from '@/utils/login'
 // The title textarea is `block` because a textarea is inline-block by default,
 // so it would sit on the parent's line box and carry its descender — 5px of
 // space under the title belonging to no rule and no gap.
-import { Badge, Button, call, createResource, toast, Tooltip } from 'frappe-ui'
+import { Badge, BottomSheet, Button, toast, Tooltip } from 'frappe-ui'
 import {
 	reactive,
 	computed,
@@ -134,9 +137,9 @@ import {
 } from '@/utils/lessonForm'
 import { convertBodyToBlocks as convertToJSON } from '@/utils/lessonMacros'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
 import { hasVideoContent } from '@/utils/video'
 import BlockEditor from '@/components/BlockEditor.vue'
-import BottomSheet from '@/components/BottomSheet.vue'
 import SwitchRow from '@/components/Controls/SwitchRow.vue'
 import { useScreenSize } from '@/utils/composables'
 import { useTelemetry } from '@framework/ui/telemetry/index'
@@ -285,13 +288,13 @@ function markDeleted() {
 
 const autoSave = useDebounceFn(() => {
 	if (lessonDeleted) return
-	if (isDirty.value && lessonDetails.data?.lesson) saveLesson()
+	if (isDirty.value && details.value?.lesson) saveLesson()
 }, 800)
 
 function markDirty({ fromTitle = false } = {}) {
 	if (lessonDeleted) return
 	if (isDraft.value) return markDraftDirty(fromTitle)
-	if (!lessonDetails.data?.lesson) return
+	if (!details.value?.lesson) return
 	// render() fires onChange; gate non-title saves until loaded.
 	if (!fromTitle && !initialLoadComplete) return
 	isDirty.value = true
@@ -305,7 +308,7 @@ defineExpose({
 	markDeleted,
 	isDirty,
 	lessonHasVideo: () => lessonHasVideo.value,
-	lessonName: () => lessonDetails.data?.lesson?.name,
+	lessonName: () => details.value?.lesson?.name,
 	lessonTitle: () => lesson.title,
 })
 
@@ -344,10 +347,9 @@ function markDraftDirty(fromTitle) {
 	captureEditors()
 }
 
-const createLessonResource = createResource({
-	url: 'lms.lms.api.create_lesson',
-	makeParams: (values) => values,
-})
+const { call: createLesson } = useFrappePostCall(
+	'lms.lms.lessons.editing.create_lesson'
+)
 
 // Guards the one create: idle ticks, blur and Ctrl+S during the request must
 // not insert a second lesson. Cleared only when the request fails.
@@ -363,24 +365,20 @@ function createDraftLesson({ flush = false } = {}) {
 	if (!title) return
 	creatingDraft = true
 	createdTitle = title
-	return submitResource(
-		createLessonResource,
-		{ chapter: draftChapter, title },
-		{
-			onSuccess: promoteDraft,
-			onError(err) {
-				creatingDraft = false
-				toast.error(resourceErrorMessage(err))
-			},
-		}
-	)
+	return submitResource(() => createLesson({ chapter: draftChapter, title }), {
+		onSuccess: ({ message }) => promoteDraft(message),
+		onError(err) {
+			creatingDraft = false
+			toast.error(resourceErrorMessage(err))
+		},
+	})
 }
 
 // The form stays mounted, so the title keeps its focus and caret. From here on
 // it is an ordinary lesson and saves through the 800 ms autosave.
 function promoteDraft(name) {
 	isDraft.value = false
-	lessonDetails.data = {
+	details.value = {
 		chapter: { name: draftChapter },
 		lesson: { name, title: createdTitle },
 	}
@@ -415,50 +413,58 @@ const lesson = reactive({
 
 const lessonHasVideo = computed(() => hasVideoContent(lesson))
 
-const lessonDetails = createResource({
-	url: 'lms.lms.utils.get_lesson_creation_details',
-	params: {
-		course: props.courseName,
-		chapter: props.chapterNumber,
-		lesson: props.lessonNumber,
-	},
-	auto: !isDraft.value,
-	onSuccess(data) {
-		if (data.lesson) {
-			unreadable.content = false
-			unreadable.instructor_content = false
-			warnedAbout = ''
-			Object.keys(data.lesson).forEach((key) => {
-				lesson[key] = data.lesson[key]
-			})
-			// Titles saved before Enter was refused still hold breaks.
-			lesson.title = toSingleLineTitle(lesson.title)
-			lesson.include_in_preview = data?.lesson?.include_in_preview
-				? true
-				: false
-			contentUploadContext.docname = data.lesson.name
-			instructorUploadContext.docname = data.lesson.name
-			nextTick(autoGrowTitle)
-			Promise.all([addLessonContent(data), addInstructorNotes(data)]).then(
-				() => {
-					nextTick(() => {
-						// Loaded content isn't user input; arm autosave after render.
-						isDirty.value = false
-						initialLoadComplete = true
-						// An empty lesson focuses the title so it can be named (and so
-						// the block editor doesn't grab the caret out from under the
-						// title). Lessons with a body focus the body for editing.
-						if (!data.lesson.content && !data.lesson.body) {
-							titleRef.value?.focus()
-						} else {
-							editor.value?.focus()
-						}
-					})
+const { call } = useFrappe()
+const lessonParams = {
+	course: props.courseName,
+	chapter: props.chapterNumber,
+	lesson: props.lessonNumber,
+}
+// The form's copy of what the server answered: promoteDraft and a rename retry
+// change it, so it is not the shared cache entry.
+const details = ref(null)
+// The last load, awaited before a save that waited on a create runs again.
+let detailsLoad = null
+// dedupingInterval 0: every mount fills the form from the server, never from an
+// earlier visit's cache alone.
+const lessonDetails = useFrappeGetCall(
+	isDraft.value ? null : 'lms.lms.lessons.page.get_lesson_creation_details',
+	lessonParams,
+	undefined,
+	{ dedupingInterval: 0, onSuccess: ({ message }) => fillForm(message) }
+)
+
+function fillForm(data) {
+	details.value = structuredClone(data)
+	if (data.lesson) {
+		unreadable.content = false
+		unreadable.instructor_content = false
+		warnedAbout = ''
+		Object.keys(data.lesson).forEach((key) => {
+			lesson[key] = data.lesson[key]
+		})
+		// Titles saved before Enter was refused still hold breaks.
+		lesson.title = toSingleLineTitle(lesson.title)
+		lesson.include_in_preview = data?.lesson?.include_in_preview ? true : false
+		contentUploadContext.docname = data.lesson.name
+		instructorUploadContext.docname = data.lesson.name
+		nextTick(autoGrowTitle)
+		Promise.all([addLessonContent(data), addInstructorNotes(data)]).then(() => {
+			nextTick(() => {
+				// Loaded content isn't user input; arm autosave after render.
+				isDirty.value = false
+				initialLoadComplete = true
+				// An empty lesson focuses the title so it can be named (and so
+				// the block editor doesn't grab the caret out from under the
+				// title). Lessons with a body focus the body for editing.
+				if (!data.lesson.content && !data.lesson.body) {
+					titleRef.value?.focus()
+				} else {
+					editor.value?.focus()
 				}
-			)
-		}
-	},
-})
+			})
+		})
+	}
+}
 
 const addLessonContent = (data) => {
 	// Editor can unmount mid-load; render() on a null ref throws.
@@ -508,49 +514,37 @@ onBeforeUnmount(() => {
 		createDraftLesson({ flush: true })
 		return
 	}
-	if (isDirty.value && lessonDetails.data?.lesson) saveLesson({ flush: true })
+	if (isDirty.value && details.value?.lesson) saveLesson({ flush: true })
 })
 
-const newLessonResource = createResource({
-	url: 'frappe.client.insert',
-	makeParams(values) {
-		return {
-			doc: {
-				doctype: 'Course Lesson',
-				course: props.courseName,
-				chapter: lessonDetails.data?.chapter.name,
-				...lesson,
-			},
-		}
-	},
-})
-
-const editLesson = createResource({
-	url: 'frappe.client.set_value',
-	makeParams(values) {
-		return {
+const insertNewLesson = () =>
+	call.post('frappe.client.insert', {
+		doc: {
 			doctype: 'Course Lesson',
-			name: values.lesson,
-			fieldname: lesson,
-		}
-	},
-})
+			course: props.courseName,
+			chapter: details.value?.chapter.name,
+			...lesson,
+		},
+	})
 
-const lessonReference = createResource({
-	url: 'frappe.client.insert',
-	makeParams(values) {
-		return {
-			doc: {
-				doctype: 'Lesson Reference',
-				parent: lessonDetails.data?.chapter.name,
-				parenttype: 'Course Chapter',
-				parentfield: 'lessons',
-				lesson: values.lesson,
-				idx: props.lessonNumber,
-			},
-		}
-	},
-})
+const editLesson = (name) =>
+	call.post('frappe.client.set_value', {
+		doctype: 'Course Lesson',
+		name,
+		fieldname: lesson,
+	})
+
+const insertLessonReference = (name) =>
+	call.post('frappe.client.insert', {
+		doc: {
+			doctype: 'Lesson Reference',
+			parent: details.value?.chapter.name,
+			parenttype: 'Course Chapter',
+			parentfield: 'lessons',
+			lesson: name,
+			idx: props.lessonNumber,
+		},
+	})
 
 // Stored body has real content? Lets title-only edits skip re-serialising.
 const storedContentHasBody = () => {
@@ -615,7 +609,7 @@ function persistLesson(bodyData, notesData, flush) {
 	// During teardown only an explicit flush may persist.
 	if (isUnmounting && !flush) return
 	if (lessonDeleted) return
-	if (lessonDetails.data?.lesson) {
+	if (details.value?.lesson) {
 		editCurrentLesson()
 	} else {
 		createNewLesson()
@@ -645,90 +639,69 @@ const createNewLesson = () => {
 		saveAfterCreate = false
 		// Re-run only once the edit path is open, or if nothing was created;
 		// re-running the create path after a success would link the lesson twice.
-		return Promise.resolve(lessonDetails.promise).then(() => {
-			if (lessonDetails.data?.lesson || !createdLesson.value) saveLesson()
+		return Promise.resolve(detailsLoad).then(() => {
+			if (details.value?.lesson || !createdLesson.value) saveLesson()
 		})
 	})
 	return createInFlight
 }
 
-// submitResource, not a bare submit(): createResource rethrows after onError,
-// leaving a rejected promise nobody handled. It also awaits the chained
-// reference insert, so the create settles once the lesson is in a chapter.
+// submitResource awaits the chained reference insert, so the create settles
+// once the lesson is in a chapter.
 const insertLesson = () => {
 	// A previous attempt created the lesson and failed on the reference; another
 	// insert would leave a second, orphaned lesson behind. Reuse that one, saving
 	// the title the user may have edited before retrying.
 	if (createdLesson.value) {
-		return submitResource(
-			editLesson,
-			{ lesson: createdLesson.value },
-			{
-				validate: validateLesson,
-				onSuccess: () => linkLesson(createdLesson.value),
-				onError(err) {
-					toast.error(resourceErrorMessage(err))
-				},
-			}
-		)
-	}
-	return submitResource(
-		newLessonResource,
-		{},
-		{
+		return submitResource(() => editLesson(createdLesson.value), {
 			validate: validateLesson,
-			onSuccess(data) {
-				createdLesson.value = data.name
-				return linkLesson(data.name)
-			},
+			onSuccess: () => linkLesson(createdLesson.value),
 			onError(err) {
 				toast.error(resourceErrorMessage(err))
 			},
-		}
-	)
+		})
+	}
+	return submitResource(insertNewLesson, {
+		validate: validateLesson,
+		onSuccess({ message }) {
+			createdLesson.value = message.name
+			return linkLesson(message.name)
+		},
+		onError(err) {
+			toast.error(resourceErrorMessage(err))
+		},
+	})
 }
 
 const linkLesson = (lessonName) =>
-	submitResource(
-		lessonReference,
-		{ lesson: lessonName },
-		{
-			onSuccess() {
-				toast.success(__('Lesson created successfully'))
-				isDirty.value = false
-				emit('saved', { isNew: true })
-				lessonDetails.reload()
-			},
-			// The reference insert had no handler at all: it failed silently, and
-			// the lesson stayed out of the chapter with nothing said about it.
-			onError(err) {
-				toast.error(resourceErrorMessage(err))
-			},
-		}
-	)
+	submitResource(() => insertLessonReference(lessonName), {
+		onSuccess() {
+			toast.success(__('Lesson created successfully'))
+			isDirty.value = false
+			emit('saved', { isNew: true })
+			detailsLoad = lessonDetails.mutate()
+		},
+		// The reference insert had no handler at all: it failed silently, and
+		// the lesson stayed out of the chapter with nothing said about it.
+		onError(err) {
+			toast.error(resourceErrorMessage(err))
+		},
+	})
 
 const editCurrentLesson = (isRetry = false) => {
-	// Catch the re-thrown rejection: a save racing a delete 404s harmlessly.
-	editLesson
-		.submit(
-			{
-				lesson: lessonDetails.data.lesson.name,
-			},
-			{
-				validate() {
-					return validateLesson()
-				},
-				onSuccess() {
-					isDirty.value = false
-					emit('saved', {
-						name: lessonDetails.data.lesson.name,
-						title: lesson.title,
-						include_in_preview: lesson.include_in_preview,
-						isNew: false,
-					})
-				},
-			}
-		)
+	const invalid = validateLesson()
+	if (invalid) return toast.error(invalid)
+	// A save racing a delete 404s harmlessly.
+	editLesson(details.value.lesson.name)
+		.then(() => {
+			isDirty.value = false
+			emit('saved', {
+				name: details.value.lesson.name,
+				title: lesson.title,
+				include_in_preview: lesson.include_in_preview,
+				isNew: false,
+			})
+		})
 		.catch((err) => {
 			if (lessonDeleted) return
 			// The daily untitled-lesson rename can move the docname under an open
@@ -746,15 +719,12 @@ const editCurrentLesson = (isRetry = false) => {
 }
 
 const resolveLessonName = () =>
-	call('lms.lms.utils.get_lesson_creation_details', {
-		course: props.courseName,
-		chapter: props.chapterNumber,
-		lesson: props.lessonNumber,
-	})
-		.then((data) => {
+	call
+		.get('lms.lms.lessons.page.get_lesson_creation_details', lessonParams)
+		.then(({ message: data }) => {
 			const name = data?.lesson?.name
 			if (name) {
-				lessonDetails.data.lesson.name = name
+				details.value.lesson.name = name
 				contentUploadContext.docname = name
 				instructorUploadContext.docname = name
 			}

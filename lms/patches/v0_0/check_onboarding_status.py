@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	if (
 		frappe.db.count("LMS Course")
 		and frappe.db.count("Course Chapter")

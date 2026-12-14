@@ -1,11 +1,11 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	create_settings()
 
 
-def create_settings():
+def create_settings() -> None:
 	current_settings = frappe.get_single("Zoom Settings")
 
 	if not current_settings.enable:

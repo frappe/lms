@@ -1,6 +1,7 @@
 import { inject } from 'vue'
 import type { InjectionKey } from 'vue'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 export interface BatchPreview {
 	/** Stands in for enrolling while an instructor previews the page. */
@@ -18,9 +19,9 @@ export function injectBatchPreview(): BatchPreview | null {
  * not as previewed. Presentation only; the session keeps its permissions.
  */
 export function studentBatch(
-	batch: Resource<BatchDetails | null>,
+	batch: BatchDetailsResource<BatchDetails>,
 	enrolled: boolean
-): Resource<BatchDetails | null> {
+): BatchDetailsResource<BatchDetails> {
 	return new Proxy(batch, {
 		get(target, key, receiver) {
 			if (key !== 'data' || !target.data) {

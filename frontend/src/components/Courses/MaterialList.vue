@@ -87,12 +87,14 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Button, call, LoadingIndicator, Progress, toast } from 'frappe-ui'
+import { Button, dialog, LoadingIndicator, Progress, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
-import { createDialog } from '@/utils/dialogs'
 import { getLmsRoute } from '@/utils/basePath'
 import { safeUrl } from '@/utils/safeUrl'
 import { sourceDetail, sourceKind, type MaterialSource } from '@/utils/aiCourse'
+
+const { call } = useFrappe()
 
 const props = withDefaults(
 	defineProps<{
@@ -131,7 +133,10 @@ const tryAgain = async (source: MaterialSource) => {
 			: source.url
 			? ['add_url', { url: source.url }]
 			: ['add_source', { file_url: props.files[source.title] }]
-		emit('changed', await call(`lms.lms.ai.api.${method}`, { course, ...args }))
+		emit(
+			'changed',
+			(await call.post(`lms.lms.ai.api.${method}`, { course, ...args })).message
+		)
 	} catch (err) {
 		toast.error((err as Error).message)
 	} finally {
@@ -141,7 +146,7 @@ const tryAgain = async (source: MaterialSource) => {
 
 // Removing material changes what Lumi teaches from, so it asks first.
 const confirmRemove = (source: MaterialSource) =>
-	createDialog({
+	dialog.confirm({
 		title: __('Remove {0}?').format(source.title),
 		message: source.course
 			? __(
@@ -169,7 +174,7 @@ const remove = async (document: string) => {
 		const course = await props.ensureCourse()
 		emit(
 			'changed',
-			await call('lms.lms.ai.api.remove_source', { course, document })
+			await call.post('lms.lms.ai.api.remove_source', { course, document })
 		)
 	} catch (err) {
 		toast.error((err as Error).message)

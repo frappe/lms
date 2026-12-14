@@ -1,18 +1,18 @@
-import json
-import re
-
 """Tools Learning's Flow agents call. Each runs as the session's owner, so each checks who that is:
 a learner could start a session with any agent open to them and ask it anything."""
 
-from typing import Annotated, Literal
+import json
+from typing import Annotated, Any, Literal
 
 import frappe
 from frappe import _
 from frappe.flow.lib.tool import ToolContext, tool
 from frappe.utils import cint
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from lms.lms.ai.characters import CastKey
+from lms.lms.ai.moments import Moment, exercise_shown, shown_result
+from lms.lms.ai.time_spans import says_the_same
 
 SEARCH_LIMIT = 6
 # A lesson with Lumi teaches at least this many key ideas; fewer is not a lesson.
@@ -102,233 +102,6 @@ class CheckActivity(_ActivityBase):
 Activity = Annotated[
 	LessonActivity | ScenarioActivity | RolePlayActivity | CheckActivity,
 	Field(discriminator="activity_type"),
-]
-
-
-_UNITS = (
-	"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
-	"sixteen seventeen eighteen nineteen"
-).split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-_NUMBER_WORDS = {word: n for n, word in enumerate(_UNITS, 1)} | {
-	f"{ten}{joint}{unit}".strip("- "): 10 * t + u
-	for t, ten in enumerate(_TENS, 2)
-	for u, unit in enumerate(["", *_UNITS[:9]])
-	for joint in ("-", " ")
-}
-# A month as thirty days, the way a policy's "three months" and "ninety days" are read as one.
-_DAYS_IN = {"day": 1, "week": 7, "month": 30, "year": 360}
-_TIME_SPAN = re.compile(r"(\d+|[a-z]+(?:[- ][a-z]+)?)\s+(day|week|month|year)s?\b")
-
-
-def days_in(text: str) -> int | None:
-	"""The length of time a short piece names, in days: "ninety days" and "3 months" are both 90.
-	None when it names none, or one this cannot read, such as a range or a number past 99."""
-	span = _time_span(text)
-	return span[0] if span else None
-
-
-def says_the_same(one: str, other: str) -> bool:
-	"""Whether two pieces give the same length of time in other words or units, with the same
-	words around it: "ninety days" and "three months", but not "within" and "after" three months."""
-	first, second = _time_span(one), _time_span(other)
-	return bool(first and second) and first == second and one.strip().lower() != other.strip().lower()
-
-
-def _time_span(text: str) -> tuple[int, str] | None:
-	"""The days a piece's length of time comes to, and the piece's other words."""
-	text = text.lower()
-	found = _TIME_SPAN.search(text)
-	if not found:
-		return None
-	amount, unit = found.groups()
-	start = found.start()
-	if amount.isdigit():
-		number = int(amount)
-	elif amount in _NUMBER_WORDS:
-		number = _NUMBER_WORDS[amount]
-	else:
-		# "within three months": the word before the number is not part of it. A number or a
-		# joining word there is ("one hundred twenty", "two to three"), and that is left unread.
-		before, _, last = amount.rpartition(" ")
-		unread = before in _NUMBER_WORDS or before in ("to", "or", "and", "hundred", "thousand")
-		number = None if unread or not before else _NUMBER_WORDS.get(last)
-		start += len(before) + 1
-	if not number:
-		return None
-	around = " ".join((text[:start] + " " + text[found.end() :]).split()).strip(" .")
-	return number * _DAYS_IN[unit], around
-
-
-class _MomentBase(BaseModel):
-	idea: int = Field(description="The key idea this moment checks, numbered from 0 as in the brief")
-
-
-class Segment(BaseModel):
-	text: str
-	is_issue: bool = Field(description="True when this part is what the learner should spot")
-	reply_from: CastKey | None = Field(
-		None,
-		description="Only in a chat thread: the other cast member, when this message is their reply. "
-		"It shows on the other side, cannot be tapped and is never an issue.",
-	)
-
-
-class SpotMoment(_MomentBase):
-	kind: Literal["spot"]
-	prompt: str = Field(
-		description="What to look for, e.g. Tap every part of this message that crosses the line"
-	)
-	segments: list[Segment] = Field(
-		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
-		"In a chat thread the other person's replies come on top of those and are not counted"
-	)
-	cast: CastKey | None = Field(
-		None,
-		description="Only when the parts are chat or text messages one cast member sent: that member. "
-		"They then show as a chat thread, one message each, with any reply from the other person "
-		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
-	)
-	sender: str | None = Field(
-		None,
-		max_length=40,
-		description="Only when the parts are chat or text messages from someone outside the cast: "
-		"who sent them, in two or three words, e.g. A colleague or Your manager. They show as a chat "
-		"thread, as with cast. Leave out when cast is set, and for a scene, an email or a document.",
-	)
-	channel: str | None = Field(
-		None, description="With cast or sender: where it was sent, in two or three words, e.g. Team chat"
-	)
-
-
-class OrderMoment(_MomentBase):
-	kind: Literal["order"]
-	prompt: str
-	steps: list[str] = Field(
-		description=(
-			"3 to 6 steps in the order a person really does them, first step first, and only steps "
-			"inside the moment the prompt names. This order is the answer key: never shuffle it "
-			"yourself, the page shuffles them for the learner"
-		)
-	)
-
-
-class RateMoment(_MomentBase):
-	kind: Literal["rate"]
-	prompt: str = Field(description="The question, e.g. How serious is this?")
-	situation: str
-	low_label: str = Field(description="Label for the low end, e.g. Fine")
-	high_label: str = Field(description="Label for the high end, e.g. Report it now")
-	answer: int = Field(description="Where the material puts it, from 0 to 100")
-
-
-class BetOption(BaseModel):
-	text: str
-	correct: bool
-
-
-class BetMoment(_MomentBase):
-	"""No longer set: the prompt does not name it. A lesson begun before that still holds the
-	tool as it was, so a call of this kind is taken and shown as a plain choice."""
-
-	kind: Literal["bet"]
-	question: str
-	options: list[BetOption] = Field(description="Retired. Use choose instead.")
-
-
-class ChooseOption(BaseModel):
-	text: str
-	correct: bool
-	why: str = Field(description="One sentence on why this is or is not the better choice")
-
-
-class ChooseMoment(_MomentBase):
-	kind: Literal["choose"]
-	prompt: str
-	options: list[ChooseOption] = Field(
-		description="3 short options, exactly one better, the others as tempting as it"
-	)
-
-
-class BuildSlot(BaseModel):
-	label: str = Field(description="What goes here, e.g. Debit, Credit, First step")
-	answer: str = Field(description="The piece that belongs in this slot")
-
-
-class BuildMoment(_MomentBase):
-	kind: Literal["build"]
-	prompt: str
-	slots: list[BuildSlot] = Field(description="2 to 5 slots to fill")
-	extra_pieces: list[str] = Field(default_factory=list, description="0 to 3 plausible wrong pieces")
-
-
-class SortItem(BaseModel):
-	text: str
-	bucket: int = Field(description="The bucket this item belongs in, numbered from 0")
-
-
-class SortMoment(_MomentBase):
-	kind: Literal["sort"]
-	prompt: str
-	buckets: list[str] = Field(description="2 or 3 short bucket names")
-	items: list[SortItem] = Field(description="4 to 8 short items, each in exactly one bucket")
-
-	@model_validator(mode="after")
-	def _buckets_exist(self):
-		for item in self.items:
-			if not 0 <= item.bucket < len(self.buckets):
-				raise ValueError(f"bucket {item.bucket} does not exist; buckets are numbered from 0")
-		return self
-
-
-class MatchPair(BaseModel):
-	left: str
-	right: str
-
-
-class MatchMoment(_MomentBase):
-	kind: Literal["match"]
-	prompt: str
-	pairs: list[MatchPair] = Field(description="3 to 5 pairs; the right sides are shuffled for the learner")
-
-
-class FillMoment(_MomentBase):
-	kind: Literal["fill"]
-	prompt: str = Field(description="One line of context, e.g. Complete the rule")
-	text: str = Field(description="The sentence with each blank written as ___, 1 to 3 blanks")
-	answers: list[str] = Field(description="The piece for each blank, in order")
-	extra_pieces: list[str] = Field(default_factory=list, description="1 to 3 plausible wrong pieces")
-
-	@model_validator(mode="after")
-	def _one_answer_per_blank(self):
-		blanks = len(re.findall(r"_{3,}", self.text))
-		if not blanks or blanks != len(self.answers):
-			raise ValueError(f"text has {blanks} blanks written as ___ but {len(self.answers)} answers")
-		return self
-
-
-class ReplyMoment(_MomentBase):
-	kind: Literal["reply"]
-	prompt: str = Field(
-		description="What they must do, e.g. Quilla asks you this in the corridor. What do you say?"
-	)
-	message: str = Field(description="The cast member's words, or the situation, as the learner hears it")
-	cast: CastKey | None = Field(None, description="The cast member speaking, when one is")
-	criteria: list[str] = Field(description="2 or 3 things a good answer does, each a short phrase")
-
-
-Moment = Annotated[
-	SpotMoment
-	| OrderMoment
-	| RateMoment
-	| BetMoment
-	| ChooseMoment
-	| BuildMoment
-	| SortMoment
-	| MatchMoment
-	| FillMoment
-	| ReplyMoment,
-	Field(discriminator="kind"),
 ]
 
 
@@ -510,18 +283,7 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"Not shown: an exercise is already on screen this turn, and only one fits in a turn. "
 			"Write nothing more and wait for their answer. Next time, call show_moment once."
 		)
-	return _shown()
-
-
-def _shown() -> str:
-	return _("Shown to the learner. Your turn is over: write nothing more.")
-
-
-def exercise_shown(result: str | None) -> bool:
-	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
-	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
-	text = (result or "").strip()
-	return text.startswith("Shown to the learner.") or text == _shown()
+	return shown_result()
 
 
 def _turn_moment_key(session: str) -> str:
@@ -544,7 +306,7 @@ def free_turn_moment(session: str) -> None:
 LENGTH_TELL = 1.25
 
 
-def _answer_stands_out(moment) -> bool:
+def _answer_stands_out(moment: dict) -> bool:
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
 	if moment.get("kind") not in ("choose", "bet"):
 		return False
@@ -554,7 +316,7 @@ def _answer_stands_out(moment) -> bool:
 	return bool(right and wrong) and length_gives_away(right[0], wrong)
 
 
-def _reply_out_of_place(moment) -> str | None:
+def _reply_out_of_place(moment: dict) -> str | None:
 	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, come
 	from the other person, and are never what the learner taps."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -572,7 +334,7 @@ def _reply_out_of_place(moment) -> str | None:
 	return None
 
 
-def _answer_in_other_words(moment) -> str | None:
+def _answer_in_other_words(moment: dict) -> str | None:
 	"""The wrong piece or option that is the right answer said another way, if a moment has one:
 	the learner who picks it is right, and would be marked wrong."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -821,7 +583,7 @@ def submit_grade(
 MIN_ACTIVITIES = 3
 
 
-def _missing_parts(activity) -> list[str]:
+def _missing_parts(activity: Any) -> list[str]:
 	"""What a schema cannot enforce: a scenario with exactly one right choice."""
 	if activity.activity_type == "Scenario" and sum(c.correct for c in activity.choices) != 1:
 		return ["exactly one correct choice"]

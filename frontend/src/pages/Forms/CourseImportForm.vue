@@ -97,17 +97,15 @@
 // `size="lg"` is stated because it is frappe-ui's Dialog default
 // (Dialog.vue:260), which is what this rendered at before it had a URL, while
 // FormShell defaults to 3xl. Without it the desktop dialog changes width.
-import { createResource, FileUploadHandler, toast } from 'frappe-ui'
+import { FileUploadHandler, toast } from 'frappe-ui'
 import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
-// @ts-expect-error utils/index.js has no type declarations yet — same pattern
-// as composables/useKeyboardShortcuts.ts:3. Without this the import raises a
-// fresh TS7016 and pushes vue-tsc past its baseline.
-import { canCreateCourse } from '@/utils'
+import { usersStore } from '@/stores/user'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { useFrappePostCall } from '@/data'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const zip = ref<any | null>(null)
@@ -118,14 +116,15 @@ const uploadingFile = ref<any | null>(null)
 
 const { close, saveAndReplace } = useFormRoute({ name: 'Courses' })
 
-// The same gate Courses.vue:18 puts on the Create dropdown that owns the
-// "Import via ZIP" item. A URL does not go through a button, so re-check it
-// here. UX gate only — lms.lms.api.import_course_from_zip's own server-side
-// permission check is the authorization boundary.
-const canCreate = computed(() => canCreateCourse())
+// The gate Courses.vue puts on its "Import via ZIP" item, re-checked for a
+// typed URL. UX only: import_course_from_zip checks the role itself.
+const { userResource } = usersStore()
+const canImport = computed(() => Boolean(userResource.data?.is_system_manager))
 
 const refusal = computed(() =>
-	canCreate.value ? null : __('You are not permitted to create a course.')
+	canImport.value
+		? null
+		: __('Only a System Manager can import courses from a ZIP.')
 )
 
 const openFileSelector = () => {
@@ -199,39 +198,61 @@ const uploadFile = (e: Event) => {
 		})
 }
 
-const courseImport = createResource({
-	url: 'lms.lms.api.import_course_from_zip',
-})
+const courseImport = reactive(
+	useFrappePostCall<{ message: ImportResult }>(
+		'lms.lms.course_transfer.importer.import_course_from_zip'
+	)
+)
 
 const importZip = () => {
-	if (!canCreate.value || courseImport.loading) return
+	if (!canImport.value || courseImport.loading) return
 	if (!zip.value) return
-	submitResource(
-		courseImport,
-		{ zip_file_path: zip.value.file_url },
-		{
-			onSuccess(data: any) {
-				toast.success(__('Course imported successfully'))
-				deleteFile()
-				// replace, not push: the form's history entry is consumed so Back
-				// reaches the list rather than a stale, empty import form.
-				saveAndReplace({
-					name: 'CourseDetail',
-					params: { courseName: data },
-				})
-			},
-			onError(error: any) {
-				// error.message is "<method> <exc_type>"; the reason is in
-				// error.messages, so go through resourceErrorMessage.
-				toast.error(
-					resourceErrorMessage(
-						error,
-						__('Error importing course: {0}').format(error.message)
-					)
+	const zipFilePath = zip.value.file_url
+	submitResource(() => courseImport.call({ zip_file_path: zipFilePath }), {
+		onSuccess({ message: data }) {
+			toast.success(__('Course imported successfully'))
+			warnSkippedPeople(data.skipped_people)
+			deleteFile()
+			// replace, not push: the form's history entry is consumed so Back
+			// reaches the list rather than a stale, empty import form.
+			saveAndReplace({
+				name: 'CourseDetail',
+				params: { courseName: data.course },
+			})
+		},
+		onError(error) {
+			// The reason is in error.messages, so go through resourceErrorMessage.
+			toast.error(
+				resourceErrorMessage(
+					error,
+					__('Error importing course: {0}').format(error.message)
 				)
-				console.error('Error importing course:', error)
-			},
-		}
+			)
+			console.error('Error importing course:', error)
+		},
+	})
+}
+
+type SkippedPerson = {
+	email: string
+	username: string
+	mobile_no: string
+	reason: string
+}
+type ImportResult = { course: string; skipped_people: SkippedPerson[] }
+
+const warnSkippedPeople = (people: SkippedPerson[]) => {
+	if (!people.length) return
+	const names = people.map(
+		(person) =>
+			`${person.email || person.username || person.mobile_no} (${
+				person.reason
+			})`
+	)
+	toast.warning(
+		__('These people were not added to the course: {0}').format(
+			names.join(', ')
+		)
 	)
 }
 

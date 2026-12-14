@@ -1,4 +1,5 @@
-import { call, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { audioUploadExtensions } from '@/utils/audio'
 import { markRaw } from 'vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
@@ -54,7 +55,7 @@ export function formatTime(timeString) {
 	if (!timeString) return ''
 	const [hour, minute] = timeString.split(':').map(Number)
 	const dummyDate = new Date(0, 0, 0, hour, minute)
-	return dayjs(dummyDate).format('h:mm A')
+	return dayjs(dummyDate).format('LT')
 }
 
 export function formatNumber(number) {
@@ -520,13 +521,15 @@ const getSidebarItems = (forMobile = false) => {
 				{
 					label: 'Contact Us',
 					icon: settings.data?.contact_us_url ? 'Headset' : 'Mail',
-					to: settings.data?.contact_us_url
-						? settings.data?.contact_us_url
-						: settings.data?.contact_us_email,
+					// The address stays on the server; the form posts to send_contact_us_email.
+					to: settings.data?.contact_us_url,
+					action: settings.data?.contact_us_url
+						? undefined
+						: 'contactForm',
 					condition: () => {
 						return (
 							(!forMobile &&
-								settings?.data?.contact_us_email &&
+								settings?.data?.has_contact_email &&
 								userResource?.data) ||
 							settings?.data?.contact_us_url
 						)
@@ -816,15 +819,16 @@ export const createLMSCategory = (name) => {
 }
 
 const insertCategory = (name) => {
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Category',
-			category: name,
-		},
-	})
-		.then((data) => {
+	return useFrappe()
+		.call.post('frappe.client.insert', {
+			doc: {
+				doctype: 'LMS Category',
+				category: name,
+			},
+		})
+		.then(({ message }) => {
 			toast.success(__('Category created successfully'))
-			return data.name
+			return message.name
 		})
 		.catch((err) => {
 			toast.error(
@@ -883,34 +887,37 @@ export const cleanError = (message) => {
 }
 
 export const getMetaInfo = (type, route, meta) => {
-	return call('lms.lms.api.get_meta_info', {
-		type: type,
-		route: route,
-	}).then((data) => {
-		if (data.length) {
-			data.forEach((row) => {
-				if (row.key == 'description') {
-					meta.description = row.value
-				} else if (row.key == 'keywords') {
-					meta.keywords = row.value
-				}
-			})
-		}
-	})
+	return useFrappe()
+		.call.get('lms.lms.page_meta.get_meta_info', { type, route })
+		.then(({ message: data }) => {
+			if (data.length) {
+				data.forEach((row) => {
+					if (row.key == 'description') {
+						meta.description = row.value
+					} else if (row.key == 'keywords') {
+						meta.keywords = row.value
+					}
+				})
+			}
+		})
 }
 
 export const updateMetaInfo = (type, route, meta) => {
-	return call('lms.lms.api.update_meta_info', {
-		meta_type: type,
-		route: route,
-		meta_tags: [
-			{ key: 'description', value: meta.description },
-			{ key: 'keywords', value: meta.keywords },
-		],
-	}).catch((error) => {
-		toast.error(__('Failed to update meta tags {0}').format(error))
-		console.error(error)
-	})
+	return useFrappe()
+		.call.post('lms.lms.page_meta.update_meta_info', {
+			meta_type: type,
+			route: route,
+			meta_tags: [
+				{ key: 'description', value: meta.description },
+				{ key: 'keywords', value: meta.keywords },
+			],
+		})
+		.catch((error) => {
+			toast.error(
+				__('Failed to update meta tags {0}').format(error.message)
+			)
+			console.error(error)
+		})
 }
 
 const getRootNode = (selector = '#editor') => {

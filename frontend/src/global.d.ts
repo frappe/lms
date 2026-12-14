@@ -18,6 +18,10 @@ declare global {
 		flow?: { toggle: () => void }
 		// Session CSRF token from the boot (guests too); for beacons, which cannot set headers.
 		csrf_token?: string
+		/** Bytes per request for an upload bigger than this; site config `file_chunk_size`. */
+		file_chunk_size?: number
+		/** Bytes; System Settings `max_file_size`. */
+		max_file_size?: number
 	}
 }
 

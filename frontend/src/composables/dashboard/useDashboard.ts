@@ -3,13 +3,15 @@ import {
 	onBeforeUnmount,
 	onScopeDispose,
 	provide,
+	reactive,
 	ref,
 	shallowRef,
 	toValue,
 	watchEffect,
 } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import { createResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import { resourceErrorMessage } from '@/utils/resource'
 import { fetchAnalyticsPreview } from '@/utils/dashboard/export'
 import type {
@@ -40,12 +42,17 @@ export const syncDashboardState = (current: () => DashboardState): void => {
 }
 
 export function useStudentReminder(url: string) {
-	const reminder = createResource<{ sent_to: string }>({ url })
+	const { call, loading } = useFrappePostCall<{
+		message: { sent_to: string } | null
+	}>(url)
+	const reminder = reactive({ loading })
 
 	const sendReminder = (params: Record<string, string>): void => {
-		reminder.submit(params).then(
-			(result: { sent_to: string } | null) =>
-				toast.success(__('Reminder sent to {0}').format(result?.sent_to ?? '')),
+		call(params).then(
+			({ message }) =>
+				toast.success(
+					__('Reminder sent to {0}').format(message?.sent_to ?? '')
+				),
 			(error: unknown) =>
 				toast.error(
 					resourceErrorMessage(error, __('Could not send the reminder'))

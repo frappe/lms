@@ -19,7 +19,7 @@ required_apps = ["frappe/payments"]
 email_as_user_id_in_tests = True
 
 
-def get_lms_path():
+def get_lms_path() -> str:
 	"""Bench-wide: read once at import. Set lms_path in common_site_config.json."""
 	path = "lms"
 	if frappe.conf and frappe.conf.get("lms_path"):
@@ -27,57 +27,10 @@ def get_lms_path():
 	return path.strip("/")
 
 
-# Includes in <head>
-# ------------------
-
-# include js, css files in header of desk.html
-# app_include_css = "/assets/lms/css/lms.css"
-# app_include_js = "/assets/lms/js/lms.js"
-
-# include js, css files in header of web template
-# web_include_css = "/assets/lms/css/lms.css"
-web_include_js = []
-
-# include custom scss in every website theme (without file extension ".scss")
-# website_theme_scss = "lms/public/scss/website"
-
-# include js, css files in header of web form
-# webform_include_js = {"doctype": "public/js/doctype.js"}
-# webform_include_css = {"doctype": "public/css/doctype.css"}
-
-# include js in page
-# page_js = {"page" : "public/js/file.js"}
-
-# include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
-# doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
-# doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
-
-# Home Pages
-# ----------
-
-# application home page (will override Website Settings)
-# home_page = "login"
-
-# website user home page (by Role)
-# role_home_page = {
-# 	"Role": "home_page"
-# }
-
-# Generators
-# ----------
-
-# automatically create page for each record of this doctype
-# website_generators = ["Web Page"]
-
-# Installation
-# ------------
-
-# before_install = "lms.install.before_install"
 after_install = [
 	"lms.install.after_install",
 	"lms.lms.connector.ensure_gateway_client",
+	"lms.lms.doctype.lms_settings.lms_settings.link_payment_gateway",
 ]
 after_sync = "lms.install.after_sync"
 before_uninstall = "lms.install.before_uninstall"
@@ -89,12 +42,13 @@ setup_wizard_auto_complete = True
 setup_wizard_success = "lms.demo.demo_data.create_demo_data"
 
 # Who may invite through the framework's User Invitation, and the roles they can give.
-_invitable_roles = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
+_invitable_roles = ["Moderator", "LMS Instructor", "LMS Evaluator", "LMS Student"]
 user_invitation = {
 	"allowed_roles": {"System Manager": _invitable_roles, "Moderator": _invitable_roles},
 }
 after_migrate = [
 	"lms.lms.doctype.lms_payment.lms_payment.add_unique_payment_id_constraint",
+	"lms.lms.doctype.lms_settings.lms_settings.link_payment_gateway",
 	"lms.lms.ai.setup.ensure_learner_access",
 	# Agent prompts and tool lists live in code; a deploy must roll them out without an admin action.
 	"lms.lms.ai.setup.refresh_agents",
@@ -107,28 +61,43 @@ after_migrate = [
 	# Also on migrate: a site that already has Learning gets the client from an update, and a
 	# changed `mcp_gateway_url` is picked up. It returns early when the client is current.
 	"lms.lms.connector.ensure_gateway_client",
+	"lms.lms.discussions.access.add_discussion_indexes",
+	# Site backups keep a package's ZIP, not its extracted folder; a restore rebuilds it.
+	"lms.lms.scorm.package.rebuild_missing",
 ]
 
-# Desk Notifications
-# ------------------
-# See frappe.core.notifications.get_notification_config
-
-# notification_config = "lms.notifications.get_notification_config"
+# /files/ never reaches the page renderers, so the old /files/scorm/ package URLs redirect here.
+before_request = ["lms.lms.scorm.serve.redirect_old_file_urls"]
 
 # Permissions
 # -----------
 # Permissions evaluated in scripted ways
 
+# User Link searches match the full name or username unless the user may read User.
+standard_queries = {
+	"User": "lms.lms.users.search.user_query",
+	"LMS Source": "lms.lms.doctype.lms_source.lms_source.search_sources",
+}
+
 permission_query_conditions = {
-	"LMS Course": "lms.lms.permissions.course_query_conditions",
-	"Course Chapter": "lms.lms.permissions.chapter_query_conditions",
-	"LMS Course Progress": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Video Watch Duration": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Course Review": "lms.lms.permissions.course_record_query_conditions",
-	"LMS Enrollment": "lms.lms.permissions.enrollment_query_conditions",
-	"LMS Lesson Note": "lms.lms.permissions.lesson_note_query_conditions",
-	"LMS Coupon": "lms.lms.permissions.coupon_query_conditions",
+	"User": "lms.lms.learner_access.get_user_query_conditions",
+	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
+	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Note": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Email Template": "lms.lms.learner_access.get_hidden_query_conditions",
+	"Event": "lms.lms.live_classes.invites.get_event_query_conditions",
+	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
+	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
+	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
+	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.get_permission_query_conditions",
+	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.get_permission_query_conditions",
+	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.get_permission_query_conditions",
+	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.get_permission_query_conditions",
+	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.get_permission_query_conditions",
+	"LMS Enrollment": "lms.lms.doctype.lms_enrollment.lms_enrollment.get_permission_query_conditions",
+	"LMS Coupon": "lms.lms.doctype.lms_coupon.lms_coupon.get_permission_query_conditions",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.get_permission_query_conditions",
+	"LMS Certificate Request": "lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_permission_query_conditions",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.get_permission_query_conditions",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.get_permission_query_conditions",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.get_permission_query_conditions",
@@ -136,56 +105,88 @@ permission_query_conditions = {
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.get_permission_query_conditions",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.get_permission_query_conditions",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.get_permission_query_conditions",
-	"LMS Quiz": "lms.lms.permissions.quiz_query_conditions",
-	"LMS Assignment": "lms.lms.permissions.assignment_query_conditions",
-	"LMS Programming Exercise": "lms.lms.permissions.programming_exercise_query_conditions",
-	"LMS Quiz Submission": "lms.lms.permissions.quiz_submission_query_conditions",
-	"LMS Assignment Submission": "lms.lms.permissions.assignment_submission_query_conditions",
-	"LMS Programming Exercise Submission": "lms.lms.permissions.programming_exercise_submission_query_conditions",
+	"LMS Batch Feedback": "lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.get_permission_query_conditions",
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.get_permission_query_conditions",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.get_permission_query_conditions",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.get_permission_query_conditions",
+	"LMS Question": "lms.lms.doctype.lms_question.lms_question.get_permission_query_conditions",
+	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_permission_query_conditions",
+	"LMS Quiz Violation Log": "lms.lms.doctype.lms_quiz_violation_log.lms_quiz_violation_log.get_permission_query_conditions",
+	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.get_permission_query_conditions",
+	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_permission_query_conditions",
 }
 
 has_permission = {
-	"LMS Course": "lms.lms.permissions.course_has_permission",
-	"Course Chapter": "lms.lms.permissions.chapter_has_permission",
-	"LMS Course Progress": "lms.lms.permissions.course_record_has_permission",
-	"LMS Video Watch Duration": "lms.lms.permissions.course_record_has_permission",
-	"LMS Course Review": "lms.lms.permissions.course_record_has_permission",
-	"LMS Enrollment": "lms.lms.permissions.enrollment_has_permission",
-	"LMS Lesson Note": "lms.lms.permissions.lesson_note_has_permission",
-	"LMS Coupon": "lms.lms.permissions.coupon_has_permission",
+	"*": "lms.lms.learner_access.has_permission",
+	"Event": "lms.lms.live_classes.invites.event_has_permission",
+	"Discussion Topic": "lms.lms.discussions.access.has_permission",
+	"Discussion Reply": "lms.lms.discussions.access.has_permission",
+	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
+	"Course Chapter": "lms.lms.doctype.course_chapter.course_chapter.has_permission",
+	"LMS SCORM Package": "lms.lms.doctype.lms_scorm_package.lms_scorm_package.has_permission",
+	"LMS Course Progress": "lms.lms.doctype.lms_course_progress.lms_course_progress.has_permission",
+	"LMS Video Watch Duration": "lms.lms.doctype.lms_video_watch_duration.lms_video_watch_duration.has_permission",
+	"LMS Course Review": "lms.lms.doctype.lms_course_review.lms_course_review.has_permission",
+	"LMS Enrollment": "lms.lms.doctype.lms_enrollment.lms_enrollment.has_permission",
+	"LMS Coupon": "lms.lms.doctype.lms_coupon.lms_coupon.has_permission",
 	"LMS Live Class": "lms.lms.doctype.lms_live_class.lms_live_class.has_permission",
 	"LMS Live Class Participant": "lms.lms.doctype.lms_live_class_participant.lms_live_class_participant.has_permission",
 	"LMS Batch": "lms.lms.doctype.lms_batch.lms_batch.has_permission",
 	"LMS Program": "lms.lms.doctype.lms_program.lms_program.has_permission",
 	"LMS Certificate": "lms.lms.doctype.lms_certificate.lms_certificate.has_permission",
+	"LMS Certificate Request": "lms.lms.doctype.lms_certificate_request.lms_certificate_request.has_permission",
 	"Course Lesson": "lms.lms.doctype.course_lesson.course_lesson.has_permission",
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.has_permission",
 	"LMS Batch Enrollment": "lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.has_permission",
-	"File": "lms.lms.permissions.file_has_permission",
-	"LMS Quiz": "lms.lms.permissions.assessment_has_permission",
-	"LMS Assignment": "lms.lms.permissions.assessment_has_permission",
-	"LMS Programming Exercise": "lms.lms.permissions.assessment_has_permission",
-	"LMS Question": "lms.lms.permissions.has_authored_content_permission",
-	"LMS Quiz Submission": "lms.lms.permissions.assessment_submission_has_permission",
-	"LMS Assignment Submission": "lms.lms.permissions.assessment_submission_has_permission",
-	"LMS Programming Exercise Submission": "lms.lms.permissions.assessment_submission_has_permission",
+	"LMS Batch Feedback": "lms.lms.doctype.lms_batch_feedback.lms_batch_feedback.has_permission",
+	"File": "lms.lms.access.lesson.file_has_permission",
+	"LMS Quiz": "lms.lms.doctype.lms_quiz.lms_quiz.has_permission",
+	"LMS Assignment": "lms.lms.doctype.lms_assignment.lms_assignment.has_permission",
+	"LMS Programming Exercise": "lms.lms.doctype.lms_programming_exercise.lms_programming_exercise.has_permission",
+	"LMS Question": "lms.lms.doctype.lms_question.lms_question.has_permission",
+	"LMS Quiz Submission": "lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.has_permission",
+	"LMS Quiz Violation Log": "lms.lms.doctype.lms_quiz_violation_log.lms_quiz_violation_log.has_permission",
+	"LMS Assignment Submission": "lms.lms.doctype.lms_assignment_submission.lms_assignment_submission.has_permission",
+	"LMS Programming Exercise Submission": "lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.has_permission",
 }
 
 # DocType Class
 # ---------------
 # Override standard doctype classes
 
+# nosemgrep: override-doctype-class - each extends the frappe class: Web Template adds LMS widgets to its context, Discussion Topic keeps its reference fixed, Discussion Reply sanitises its HTML
 override_doctype_class = {
 	"Web Template": "lms.overrides.web_template.CustomWebTemplate",
+	"Discussion Topic": "lms.lms.discussions.threads.LMSDiscussionTopic",
+	"Discussion Reply": "lms.lms.discussions.threads.LMSDiscussionReply",
 }
 
 # Document Events
 # ---------------
 # Hook on document methods and events
 
-CHILD_ROW_MOVE_GATE = "lms.lms.permissions.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+CHILD_ROW_MOVE_GATE = "lms.lms.access.authored.refuse_moving_child_rows_out_of_content_the_user_cannot_write"
+
+# Child rows whose parent's `validate` holds their rules.
+CHILD_ROWS = (
+	"Batch Course",
+	"Course Instructor",
+	"LMS Assessment",
+	"LMS Content Author",
+	"LMS Coupon Item",
+	"LMS Course Source",
+	"LMS Lesson Assessment",
+	"LMS Price",
+	"LMS Program Course",
+	"LMS Program Member",
+	"LMS Quiz Question",
+	"LMS Role Assignment",
+	"LMS Test Case",
+)
+CHILD_ROW_GATE = "lms.lms.access.authored.refuse_row_saved_without_its_parent"
 
 doc_events = {
+	**{doctype: {"validate": CHILD_ROW_GATE, "on_trash": CHILD_ROW_GATE} for doctype in CHILD_ROWS},
 	"*": {
 		"on_change": [
 			"lms.lms.doctype.lms_badge.lms_badge.process_badges",
@@ -193,25 +194,8 @@ doc_events = {
 		],
 		"on_trash": "lms.lms.flow.publish_flow_change",
 	},
-	"Discussion Reply": {
-		"after_insert": "lms.lms.utils.handle_notifications",
-		"validate": "lms.lms.utils.validate_discussion_reply",
-	},
-	"Discussion Topic": {"validate": "lms.lms.utils.validate_discussion_topic"},
-	"Notification Log": {"on_change": "lms.lms.utils.publish_notifications"},
-	# One rule, two entry points: a child row whose stored parent is not the one it is
-	# being saved under answers to the parent it is leaving.
-	#
-	# On the child, because has_child_permission is only ever shown the parent named on
-	# the row being saved, so a row moved out of somebody else's quiz is checked against
-	# the destination alone. A has_permission entry for a child would never be called --
-	# frappe.has_permission returns has_child_permission for an istable doctype before
-	# any controller hook for the child is reached.
-	#
-	# On the parent, because doc_events on a child do NOT fire when its parent saves its
-	# own children, and Document.update_child_table db_updates every submitted row by
-	# name with no ownership check. A save of the thief's own quiz naming a foreign row
-	# is checked for `write` on the destination only, and reaches the child gate never.
+	# A row may not be taken out of a parent the user can't write: update_child_table
+	# saves every submitted row by name with no ownership check.
 	"LMS Quiz": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.quiz_created"},
 	"LMS Programming Exercise": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Assignment": {
@@ -219,29 +203,31 @@ doc_events = {
 		"after_insert": "lms.lms.telemetry.assignment_created",
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Quiz Question": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Test Case": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Content Author": {"validate": CHILD_ROW_MOVE_GATE},
-	# LMS Program carries `authors` too -- composed into its own has_permission hook
-	# rather than registered on the shared gate -- so the same two doors reach its
-	# child tables.
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Program Course": {"validate": CHILD_ROW_MOVE_GATE},
-	"LMS Program Member": {"validate": CHILD_ROW_MOVE_GATE},
+	"Communication": {"before_insert": "lms.lms.learner_access.refuse_learner_mail"},
 	"User": {
-		"validate": "lms.lms.user.validate_username_duplicates",
-		"before_insert": "lms.lms.user.add_lms_student_role",
+		"validate": "lms.lms.users.signup.set_username",
+		"before_insert": "lms.lms.users.signup.add_lms_student_role",
+		"before_save": "lms.lms.learner_access.set_learner_defaults",
+		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
+		"on_update": [
+			"lms.lms.access.sharing.unshare_from_former_staff",
+			"lms.lms.users.signup.update_username_copies",
+			"lms.lms.doctype.evaluator_schedule.evaluator_schedule.sync_evaluator_schedule",
+		],
+		"on_trash": "lms.lms.doctype.evaluator_schedule.evaluator_schedule.delete_evaluator_schedule",
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
-	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},
-	"Course Chapter": {"after_insert": "lms.lms.telemetry.chapter_created"},
+	"LMS Course": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.course_saved"},
+	"Course Chapter": {"validate": CHILD_ROW_MOVE_GATE, "after_insert": "lms.lms.telemetry.chapter_created"},
 	# A course built with AI from another course reads each lesson edit, so Lumi never teaches a stale copy.
 	"Course Lesson": {
 		"after_insert": "lms.lms.telemetry.lesson_created",
 		"on_update": "lms.lms.ai.course_material.lesson_changed",
 		"on_trash": "lms.lms.ai.course_material.lesson_changed",
 	},
-	"LMS Batch": {"on_update": "lms.lms.telemetry.batch_saved"},
+	"Google Calendar": {"validate": "lms.lms.evaluations.google_calendar.refuse_calendar_for_staff"},
+	"LMS Batch": {"validate": CHILD_ROW_MOVE_GATE, "on_update": "lms.lms.telemetry.batch_saved"},
 	"LMS Live Class": {"after_insert": "lms.lms.telemetry.live_class_created"},
 	# An AI course's score and pass date follow the learner's progress and quiz results.
 	"LMS Enrollment": {
@@ -258,53 +244,47 @@ doc_events = {
 # ---------------
 scheduler_events = {
 	"all": [
-		"lms.lms.doctype.lms_live_class.lms_live_class.retry_pending_invites",
+		"lms.lms.live_classes.invites.retry_pending_invites",
 	],
 	"hourly": [
 		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.schedule_evals",
-		"lms.lms.doctype.lms_course.lms_course.update_course_statistics",
-		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.mark_eval_as_completed",
+		"lms.lms.doctype.lms_certificate_request.lms_certificate_request.mark_past_evals_awaiting_result",
 		"lms.lms.doctype.lms_live_class.lms_live_class.update_attendance",
 		"lms.lms.day1_email.send_day1_email",
 	],
 	"daily": [
+		"lms.lms.scorm.package.remove_superseded",
 		"lms.lms.ai.about_learner.forget_expired",
 		"lms.job.doctype.job_opportunity.job_opportunity.update_job_openings",
 		"lms.lms.doctype.lms_payment.lms_payment.send_payment_reminder",
-		"lms.lms.doctype.lms_batch.lms_batch.send_batch_start_reminder",
-		"lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder",
-		"lms.lms.doctype.lms_course.lms_course.send_notification_for_published_courses",
-		"lms.lms.doctype.course_lesson.course_lesson.rename_settled_untitled_lessons",
-		"lms.lms.doctype.course_evaluator.course_evaluator.clear_expired_time_off",
+		"lms.lms.batches.notifications.send_batch_start_reminder",
+		"lms.lms.live_classes.reminders.send_live_class_reminder",
+		"lms.lms.lessons.titles.rename_settled_untitled_lessons",
+		"lms.lms.doctype.evaluator_schedule.evaluator_schedule.clear_expired_time_off",
 	],
 }
 
-# Testing
-# -------
-
-# before_tests = "lms.install.before_tests"
 
 # Overriding Methods
 # ------------------------------
-#
 override_whitelisted_methods = {
-	# Finishes Google Calendar sign-in started from an evaluator's Slots tab.
-	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.api.google_calendar_callback",
+	"frappe.desk.search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
+	"frappe.core.doctype.communication.email.make": "lms.lms.learner_access.make_communication",
+	# The same two, as other Frappe modules import them: an override matches the exact path.
+	"frappe.tests.test_search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
+	"frappe.automation.doctype.auto_repeat.auto_repeat.make": "lms.lms.learner_access.make_communication",
+	# Both return any user's email and full name to any System User.
+	"frappe.desk.form.load.get_user_info_for_viewers": "lms.lms.learner_access.get_user_info_for_viewers",
+	"frappe.email.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",
+	"frappe.contacts.doctype.contact.test_contact.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",
+	"frappe.realtime.has_permission": "lms.lms.discussions.threads.can_join_room",
+	# Every Google Calendar sign-in, Slots tab or Desk, carries a `state` the callback checks.
+	"frappe.integrations.doctype.google_calendar.google_calendar.authorize_access": "lms.lms.evaluations.google_sign_in.authorize_google_calendar_access",
+	"frappe.integrations.doctype.google_calendar.google_calendar.google_callback": "lms.lms.evaluations.google_sign_in.google_calendar_callback",
 	# The framework's setup password step saves through this, which also asks on Frappe Cloud v2
 	# and sites with email login links; drop it once the framework's own check does.
 	"frappe.core.doctype.user.user.set_first_password": "lms.lms.onboarding.set_first_password",
 }
-#
-# each overriding function accepts a `data` argument;
-# generated from the base implementation of the doctype dashboard,
-# along with any modifications made in other Frappe apps
-# override_doctype_dashboards = {
-# 	"Task": "lms.task.get_dashboard_data"
-# }
-
-# exempt linked doctypes from being automatically cancelled
-#
-# auto_cancel_exempted_doctypes = ["Auto Repeat"]
 
 # Add all simple route rules here
 website_route_rules = [
@@ -345,10 +325,10 @@ update_website_context = [
 
 jinja = {
 	"methods": [
-		"lms.lms.utils.get_lesson_count",
-		"lms.lms.utils.get_instructors",
-		"lms.lms.utils.get_lesson_index",
-		"lms.lms.utils.get_lesson_url",
+		"lms.lms.lessons.outline.get_lesson_count",
+		"lms.lms.users.public.get_instructors",
+		"lms.lms.lessons.outline.get_lesson_index",
+		"lms.lms.lessons.outline.get_lesson_url",
 		"lms.lms.utils.get_lms_route",
 		"lms.lms.utils.is_instructor",
 		"lms.lms.utils.get_palette",
@@ -359,14 +339,6 @@ jinja = {
 extend_bootinfo = [
 	"lms.lms.utils.extend_bootinfo",
 ]
-## Specify the additional tabs to be included in the user profile page.
-## Each entry must be a subclass of lms.lms.plugins.ProfileTab
-# profile_tabs = []
-
-## Specify the extension to be used to control what scripts and stylesheets
-## to be included in lesson pages. The specified value must be be a
-## subclass of lms.plugins.PageExtension
-# lms_lesson_page_extension = None
 
 has_website_permission = {
 	"LMS Certificate Evaluation": "lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation.has_website_permission",
@@ -386,12 +358,9 @@ page_renderer = [
 	"lms.page_renderers.SCORMRenderer",
 ]
 
-# set this to "/" to have profiles on the top-level
-profile_url_prefix = "/users/"
-
 signup_form_template = "lms.plugins.show_custom_signup"
 
-on_login = "lms.lms.user.on_login"
+on_login = "lms.lms.users.signup.on_login"
 
 get_site_info = "lms.activation.get_site_info"
 
@@ -406,8 +375,8 @@ add_to_apps_screen = [
 ]
 
 sqlite_search = ["lms.sqlite.LearningSearch"]
-auth_hooks = ["lms.auth.authenticate"]
 require_type_annotated_api_methods = True
+export_python_type_annotations = True
 
 # === Raven membership provider ===
 # Hook contract + admin setup: ../raven-membership-provider.md

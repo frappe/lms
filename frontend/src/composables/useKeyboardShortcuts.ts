@@ -1,7 +1,5 @@
 import { onBeforeUnmount, onMounted, unref } from 'vue'
 import type { Ref } from 'vue'
-// @ts-expect-error utils/dialogs.js has no type declarations yet
-import { isDialogOpen } from '@/utils/dialogs'
 import { ASSESSMENT_BLOCK_SELECTOR } from '@/utils/blockMount'
 
 // Ported from apps/crm/frontend/src/composables/useKeyboardShortcuts.js
@@ -30,6 +28,13 @@ interface KeyboardShortcutsOptions {
 interface KeyboardShortcutsHandle {
 	stop: () => void
 }
+
+// shortcut: frappe-ui keeps its dialog.* stack under this key but does not export it; switch to its export once frappe-ui has one.
+const isDialogOpen = (): boolean =>
+	Boolean(
+		(globalThis as Record<symbol, any>)[Symbol.for('frappe-ui.dialog-stack')]
+			?.dialogs.value.length
+	)
 
 function isTypingEvent(e: KeyboardEvent): boolean {
 	const el = e.target as HTMLElement | null

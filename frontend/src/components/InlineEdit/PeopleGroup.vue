@@ -13,10 +13,10 @@
 					variant="outline"
 					class="w-60"
 					:filterable="false"
-					:loading="ownerSearch.loading"
+					:loading="searchingOwners"
 					:disabled="!canChangeOwner"
 					:aria-label="__('Owner')"
-					@update:open="(open: boolean) => open && ownerSearch.reload()"
+					@update:open="(open: boolean) => open && searchOwners()"
 					@update:modelValue="confirmOwner"
 				/>
 			</template>
@@ -67,13 +67,13 @@
 </template>
 
 <script setup lang="ts">
-import { call, Combobox, createResource, MultiSelect, toast } from 'frappe-ui'
+import { Combobox, dialog, MultiSelect, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { useDebounceFn } from '@vueuse/core'
 import { computed, inject, ref, watch } from 'vue'
 import MultiLink from '@/components/Controls/MultiLink.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import { createDialog } from '@/utils/dialogs'
 import {
 	roleDescription,
 	roleLabel,
@@ -85,7 +85,7 @@ import {
 	type PersonRow,
 } from '@/utils/people'
 import type { PeopleRole } from '@/types/lms/LMSRoleAssignment'
-import type { Resource, SessionUser } from '@/types'
+import type { SessionUser } from '@/types'
 
 interface PersonDetails {
 	name: string
@@ -103,6 +103,7 @@ const props = defineProps<{
 const people = defineModel<PersonRow[]>({ required: true })
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const details = ref<Record<string, PersonDetails>>({})
 // change_owner saves straight away, so the owner is not form state.
 const owner = ref(props.owner)
@@ -121,8 +122,8 @@ const canChangeOwner = computed(() =>
 async function load(users: string[]): Promise<void> {
 	const missing = users.filter((each) => each && !details.value[each])
 	if (!missing.length) return
-	const rows: PersonDetails[] = await call(
-		'lms.lms.people.get_people_details',
+	const { message: rows } = await call.post<{ message: PersonDetails[] }>(
+		'lms.lms.users.people_search.get_people_details',
 		{ users: missing, doctype: props.doctype }
 	)
 	details.value = {
@@ -170,27 +171,39 @@ async function setMembers(next: string[]): Promise<void> {
 }
 
 const ownerQuery = ref('')
-const ownerSearch = createResource({
-	url: SEARCH_PEOPLE,
-	makeParams: () => ({
+// The text last searched for; null until the picker first opens. A POST, as before.
+const ownerSearchText = ref<string | null>(null)
+const ownerSearch = useFrappeGetCall<{ message: Record<string, unknown>[] }>(
+	() => (ownerSearchText.value === null ? null : SEARCH_PEOPLE),
+	() => ({
 		doctype: props.doctype,
 		role: 'owner',
-		txt: ownerQuery.value,
+		txt: ownerSearchText.value,
 	}),
-	transform: toPersonOptions,
-}) as Resource<{ value: string; label: string }[] | null>
-watch(ownerQuery, useDebounceFn(ownerSearch.reload, 300))
+	undefined,
+	undefined,
+	'POST'
+)
+const searchingOwners = ownerSearch.isValidating
+
+function searchOwners(): void {
+	if (ownerSearchText.value === ownerQuery.value) ownerSearch.mutate()
+	else ownerSearchText.value = ownerQuery.value
+}
+watch(ownerQuery, useDebounceFn(searchOwners, 300))
 
 const ownerOptions = computed(() => [
 	{ label: nameOf(owner.value), value: owner.value },
-	...(ownerSearch.data || []).filter((hit) => hit.value !== owner.value),
+	...toPersonOptions(ownerSearch.data.value?.message ?? []).filter(
+		(hit) => hit.value !== owner.value
+	),
 ])
 
 function confirmOwner(next?: string | number | null): void {
 	if (!next || next === owner.value) return
 	const label =
 		ownerOptions.value.find((option) => option.value === next)?.label || next
-	createDialog({
+	dialog.confirm({
 		title: __('Change owner'),
 		message: __(
 			'{0} will own this and can do everything, including deleting it. You keep your roles in People.'
@@ -200,13 +213,13 @@ function confirmOwner(next?: string | number | null): void {
 				label: __('Change owner'),
 				variant: 'solid',
 				onClick: ({ close }: { close: () => void }) =>
-					call('lms.lms.people.change_owner', {
-						doctype: props.doctype,
-						name: props.name,
-						owner: next,
-					})
-						.then((saved) => {
-							owner.value = saved as string
+					call
+						.post<{ message: string }>(
+							'lms.lms.users.people_search.change_owner',
+							{ doctype: props.doctype, name: props.name, owner: next }
+						)
+						.then(({ message: saved }) => {
+							owner.value = saved
 							toast.success(__('Owner changed'))
 							close()
 						})

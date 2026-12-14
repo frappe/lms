@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import flt
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_course_progress")
 	progress_records = frappe.get_all("LMS Enrollment", fields=["name", "progress"])
 	for progress in progress_records:

@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "course_lesson")
 	if not all(frappe.db.has_column("Course Lesson", column) for column in ("file_type", "question")):
 		return

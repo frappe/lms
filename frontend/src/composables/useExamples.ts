@@ -1,6 +1,6 @@
-import { computed, watch, watchEffect } from 'vue'
-import { createResource } from 'frappe-ui'
+import { computed, effectScope, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
+import { useFrappeGetCall } from '@/data'
 
 type Examples = {
 	course: string | null
@@ -9,43 +9,44 @@ type Examples = {
 }
 
 // One call per page load, shared by every page that marks the examples.
-let examples: {
-	data: Examples | null
-	fetch: () => void
-	fetched: boolean
-	loading: boolean
-} | null =
-	null
+const createExamples = () => {
+	const wanted = ref<boolean>(false)
+	const call = useFrappeGetCall<{ message: Examples }>(() =>
+		wanted.value ? 'lms.lms.ai.api.example_content' : null
+	)
+	return { wanted, call }
+}
+let examples: ReturnType<typeof createExamples> | null = null
 
 /** The example course and batch setup made, and whether the page on screen belongs to one. Only
  * people who build courses ask; for anyone else nothing is an example. */
 export function useExamples(canBuild: () => boolean) {
 	const route = useRoute()
-	if (!examples) {
-		examples = createResource({ url: 'lms.lms.ai.api.example_content' })
-	}
-	const resource = examples
+	examples ??= effectScope(true).run(createExamples)!
+	const { wanted, call } = examples
+	const data = computed(() => call.data.value?.message)
 	// The user loads after the first pages mount, so ask once they turn out to build courses.
 	watchEffect(() => {
-		if (canBuild() && !resource.fetched && !resource.loading) resource.fetch()
+		if (canBuild()) wanted.value = true
 	})
 
-	const course = computed(() => (canBuild() ? resource.data?.course : null))
-	const batch = computed(() => (canBuild() ? resource.data?.batch : null))
+	const course = computed(() => (canBuild() ? data.value?.course : null))
+	const batch = computed(() => (canBuild() ? data.value?.batch : null))
 	const onExample = computed(
 		() =>
 			Boolean(course.value && route.params.courseName === course.value) ||
 			Boolean(batch.value && route.params.batchName === batch.value)
 	)
 	// Making a course of their own happens elsewhere, so ask again on each visit to an example.
-	watch(onExample, (now) => now && resource.fetched && resource.fetch())
+	watch(onExample, (now) => now && wanted.value && call.mutate())
 	const onExampleBatch = computed(() =>
 		Boolean(batch.value && route.params.batchName === batch.value)
 	)
-	const hasOwnCourse = computed(() => Boolean(resource.data?.has_own_course))
+	const hasOwnCourse = computed(() => Boolean(data.value?.has_own_course))
 	const isExampleCourse = (name?: string) =>
 		Boolean(name && course.value === name)
-	const isExampleBatch = (name?: string) => Boolean(name && batch.value === name)
+	const isExampleBatch = (name?: string) =>
+		Boolean(name && batch.value === name)
 	return {
 		course,
 		batch,

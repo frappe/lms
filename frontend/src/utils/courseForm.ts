@@ -79,12 +79,18 @@ export function certificateOffer(
 /**
  * What the form sends when it saves the course: only what was changed in it. A save of its whole
  * copy took a drafted course's chapters away, and the outline is never the form's to save.
+ * Instructors and evaluator derive from People, and only Moderators may write them.
  */
 export function courseFieldsToSave(
 	doc: object | null | undefined,
 	loaded: object | null | undefined
 ): Record<string, unknown> {
-	return changedFields(doc, loaded, ['modified', 'chapters'])
+	return changedFields(doc, loaded, [
+		'modified',
+		'chapters',
+		'instructors',
+		'evaluator',
+	])
 }
 
 /**

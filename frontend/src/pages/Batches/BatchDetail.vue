@@ -111,9 +111,9 @@
 </template>
 <script setup>
 import { useExamples } from '@/composables/useExamples'
-import { computed, inject, markRaw, provide, ref, watch } from 'vue'
+import { computed, inject, markRaw, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, createResource, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import AdminBatchDashboard from '@/pages/Batches/components/AdminBatchDashboard.vue'
 import StudentBatchDashboard from '@/pages/Batches/components/BatchDashboard.vue'
@@ -131,9 +131,8 @@ import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import NotFound from '@/pages/NotFound.vue'
-import { canReadDiscussions } from '@/utils/doctypePermissions'
 import { useScreenSize } from '@/utils/composables'
-import { openBatchForm } from '@/composables/useBatchForms'
+import { openBatchForm, useBatchDetails } from '@/composables/useBatchForms'
 import { provideStudentView } from '@/composables/useStudentView'
 import { provideDashboardState } from '@/composables/dashboard/useDashboard'
 import {
@@ -168,24 +167,11 @@ const props = defineProps({
 	},
 })
 
-const batch = createResource({
-	url: 'lms.lms.utils.get_batch_details',
-	makeParams: () => ({
-		batch: props.batchName,
-	}),
-	auto: true,
-})
+const batch = useBatchDetails(() => props.batchName)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => !batch.data && !batch.error,
 	() => (batch.data?.title ? __('{0} loaded').format(batch.data.title) : '')
-)
-
-// The router reuses this component when you go straight from one batch to
-// another, so setup does not run a second time.
-watch(
-	() => props.batchName,
-	() => batch.reload()
 )
 
 // The forms in the <router-view> below change what this endpoint reports.
@@ -209,11 +195,9 @@ const refreshStudentView = () => {
 }
 
 const canManage = computed(() => {
-	// is_moderator/is_evaluator are session-wide roles; can_manage is this
-	// batch's own tag, since a Course Creator only manages batches they author.
-	return Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
+	// can_manage is this batch's own instructor or evaluator tag; the Batch
+	// Evaluator role alone manages no batch.
+	return Boolean(user.data?.is_moderator || batch.data?.can_manage)
 })
 
 const isAdmin = computed(() => canManage.value && !studentMode.value)
@@ -317,7 +301,7 @@ const tabs = computed(() => {
 			label: __('Discussions'),
 			component: markRaw(Discussions),
 			icon: 'lucide-message-circle',
-			when: enrolled && canReadDiscussions(user),
+			when: enrolled,
 		},
 		{
 			key: 'settings',

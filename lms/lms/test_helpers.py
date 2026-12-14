@@ -5,13 +5,15 @@ from unittest.mock import patch
 import frappe
 from frappe.cache_manager import user_cache_keys
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, nowdate
+from frappe.utils import add_days, getdate, nowdate
 from frappe.utils.html_utils import sanitize_html
 
-from lms.lms.course_import_export import get_assessment_map
-from lms.lms.doctype.lms_certificate.lms_certificate import get_default_certificate_template
+from lms.lms.certificates.issuing import get_default_certificate_template
+from lms.lms.course_transfer.archive import get_assessment_map
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
-from lms.lms.lesson_assessments import ASSESSMENT_BLOCK_KEYS
+from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
+from lms.lms.lessons.assessments import ASSESSMENT_BLOCK_KEYS
+from lms.lms.roles import Member, Role
 
 # frappe keys cached documents as f"document_cache::{doctype}::{name}"
 # (frappe/model/document.py, get_document_cache_key).
@@ -23,6 +25,12 @@ ASSESSMENT_BLOCK_TYPES = {
 	doctype: (block_type, ASSESSMENT_BLOCK_KEYS[block_type])
 	for block_type, doctype in get_assessment_map().items()
 }
+
+
+def submit_quiz_attempt(quiz: str, results: str | None = None, **kwargs):
+	"""Start the caller's attempt at `quiz`, then submit `results` for it."""
+	start_quiz_attempt(quiz)
+	return submit_quiz(quiz, results, **kwargs)
 
 
 def released_sanitize_html(html, *args, always_sanitize=False, **kwargs):
@@ -129,6 +137,34 @@ class BaseTestUtils(IntegrationTestCase):
 			user.append("roles", {"role": role})
 		user.save()
 		return user
+
+	@classmethod
+	def _create_user_with_other_email(cls, first_name, roles):
+		"""A user whose email is not their ID, as for users created on Frappe v17.
+		Set in the database: older Frappe's User.validate copies the ID into `email`."""
+		suffix = frappe.generate_hash(length=8)
+		user = cls._create_user(f"uid-{suffix}@example.com", first_name, "Tester", roles)
+		user.db_set("email", f"mail-{suffix}@example.com", update_modified=False)
+		return user
+
+	@classmethod
+	def _user(cls, label: str, *roles: str) -> str:
+		"""A new user holding `roles`, and LMS Student as every user does. Its ID is not its email."""
+		return cls._create_user_with_other_email(label, list(roles)).name
+
+	@classmethod
+	def _course_with_lessons(cls, instructor: str, lessons: int = 1, **values) -> frappe._dict:
+		"""A published course with one chapter of `lessons` lessons, filed in its outline."""
+		from lms.lms.lessons.editing import add_lesson
+
+		course = cls._create_course(f"Course {frappe.generate_hash(length=8)}", instructor).name
+		if values:
+			frappe.db.set_value("LMS Course", course, values)
+		chapter = cls._create_chapter(None, course).name
+		position = frappe.db.count("Chapter Reference", {"parent": course}) + 1
+		cls._create_chapter_reference(course, chapter, idx=position)
+		names = [add_lesson(f"Lesson {idx}", chapter, course, idx) for idx in range(1, lessons + 1)]
+		return frappe._dict(name=course, chapter=chapter, lessons=names, lesson=names[0] if names else None)
 
 	@classmethod
 	def _create_course(cls, title="Utility Course", instructor="frappe@example.com"):
@@ -249,39 +285,45 @@ class BaseTestUtils(IntegrationTestCase):
 
 	@classmethod
 	def _create_evaluator(cls, evaluator_email="frappe@example.com"):
-		if frappe.db.exists("Course Evaluator", evaluator_email):
-			evaluator = frappe.get_doc("Course Evaluator", evaluator_email)
-			# The window is relative to the day it was written, and this doc
-			# outlives the run that made it. Left stale, it swallows the dates
-			# callers compute from today and the failure looks like a date bug.
-			evaluator.unavailable_from = add_days(nowdate(), 5)
-			evaluator.unavailable_to = add_days(nowdate(), 12)
-			evaluator.save()
-			return evaluator
-
-		evaluator = frappe.new_doc("Course Evaluator")
-		evaluator.update(
-			{
-				"evaluator": evaluator_email,
-				"schedule": [
+		# Granting the role makes the schedule (sync_evaluator_schedule); this fills it in.
+		Member(evaluator_email).grant(Role.EVALUATOR)
+		evaluator = frappe.get_doc("Evaluator Schedule", evaluator_email)
+		if not evaluator.schedule:
+			evaluator.set(
+				"schedule",
+				[
 					{"day": "Monday", "start_time": "10:00", "end_time": "12:00"},
 					{"day": "Wednesday", "start_time": "14:00", "end_time": "16:00"},
 				],
-				"unavailable_from": add_days(nowdate(), 5),
-				"unavailable_to": add_days(nowdate(), 12),
-			}
-		)
+			)
+		# The window is relative to the day it was written, and this doc
+		# outlives the run that made it. Left stale, it swallows the dates
+		# callers compute from today and the failure looks like a date bug.
+		evaluator.unavailable_from = add_days(nowdate(), 5)
+		evaluator.unavailable_to = add_days(nowdate(), 12)
 		evaluator.save()
 		return evaluator
 
 	@classmethod
+	def _evaluator_slot(cls, variant: int = 0) -> tuple:
+		"""(date, start_time, end_time) of the `variant`th future slot in _create_evaluator's
+		schedule, outside its time off: what get_schedule offers a learner."""
+		schedule = {"Monday": ("10:00:00", "12:00:00"), "Wednesday": ("14:00:00", "16:00:00")}
+		date, slots = getdate(), []
+		while len(slots) <= variant:
+			date = add_days(date, 1)
+			time_off = add_days(nowdate(), 5) <= str(date) <= add_days(nowdate(), 12)
+			if not time_off and date.strftime("%A") in schedule:
+				slots.append((str(date), *schedule[date.strftime("%A")]))
+		return slots[variant]
+
+	@classmethod
 	def _set_evaluator(cls, course: str, evaluator: str):
-		"""Makes `evaluator` the course's Grader and legacy evaluator without saving
+		"""Makes `evaluator` the course's Grader without saving
 		the course, so a fixture skips the paid-certificate validation."""
 		from lms.lms.people import GRADER, add_missing_rows
 
 		add_missing_rows("LMS Course", course, [(evaluator, GRADER)])
-		frappe.db.set_value("LMS Course", course, "evaluator", evaluator)
 
 	@classmethod
 	def _create_batch(
@@ -295,6 +337,8 @@ class BaseTestUtils(IntegrationTestCase):
 		if existing:
 			return frappe.get_doc("LMS Batch", existing)
 
+		if evaluator:
+			Member(evaluator).grant(Role.EVALUATOR)
 		batch = frappe.new_doc("LMS Batch")
 		batch.update(
 			{
@@ -309,7 +353,8 @@ class BaseTestUtils(IntegrationTestCase):
 				"batch_details": "This batch is created to test utility functions.",
 				"evaluation_end_date": add_days(nowdate(), 120),
 				"instructors": [{"instructor": instructor}],
-				"courses": [{"course": course, "evaluator": evaluator}],
+				"courses": [{"course": course}],
+				"people": [{"member": evaluator, "role": "Grader"}] if evaluator else [],
 			}
 		)
 		batch.save()
@@ -332,19 +377,15 @@ class BaseTestUtils(IntegrationTestCase):
 		if existing:
 			return frappe.get_doc("LMS Course Review", existing)
 
+		from lms.lms.doctype.lms_course_review.lms_course_review import save_review
+
 		original_user = frappe.session.user
 		frappe.session.user = member
-		review_doc = frappe.new_doc("LMS Course Review")
-		review_doc.update(
-			{
-				"course": course,
-				"rating": rating,
-				"review": review_text,
-			}
-		)
-		review_doc.save()
-		frappe.session.user = original_user
-		return review_doc
+		try:
+			name = save_review(course, rating, review_text)
+		finally:
+			frappe.session.user = original_user
+		return frappe.get_doc("LMS Course Review", name)
 
 	@classmethod
 	def _create_certificate(cls, course, member):
@@ -419,12 +460,6 @@ class BaseTestUtils(IntegrationTestCase):
 		doc.save(ignore_permissions=True)
 
 	@classmethod
-	def _stamp_legacy_quiz_placement(cls, quiz: str, course: str, lesson: str | None = None):
-		"""Write the frozen pre-placement-table LMS Quiz.course/.lesson stamp, deliberately.
-		Use _place_in_lesson for a placement the app itself would make."""
-		frappe.db.set_value("LMS Quiz", quiz, {"course": course, "lesson": lesson})
-
-	@classmethod
 	def _place_in_lesson(
 		cls,
 		course: str,
@@ -465,135 +500,6 @@ class BaseTestUtils(IntegrationTestCase):
 		return assignment
 
 	@classmethod
-	def _setup_course_flow(cls):
-		cls.student1 = cls._create_user("student1@example.com", "Ashley", "Smith", ["LMS Student"])
-		cls.student2 = cls._create_user("student2@example.com", "John", "Doe", ["LMS Student"])
-		cls.admin = cls._create_user(
-			"frappe@example.com", "Frappe", "Admin", ["Moderator", "Course Creator", "Batch Evaluator"]
-		)
-		cls.course = cls._create_course()
-		cls._setup_quiz()
-		cls._setup_assignment()
-		cls._setup_programming_exercise()
-		cls._setup_chapters()
-
-		cls._create_enrollment(cls.student1.email, cls.course.name)
-		cls._add_student_progress(cls.student1.email, cls.course.name)
-		cls._create_enrollment(cls.student2.email, cls.course.name)
-		cls._add_student_progress(cls.student2.email, cls.course.name)
-
-		cls._add_rating(cls.course.name, cls.student1.email, 0.8, "Good course")
-		cls._add_rating(cls.course.name, cls.student2.email, 1, "Excellent course")
-
-		cls._create_certificate(cls.course.name, cls.student1.email)
-
-	@classmethod
-	def _setup_quiz(cls):
-		cls.questions = cls._create_quiz_questions()
-		cls.quiz = cls._create_quiz(cls.questions)
-
-	@classmethod
-	def _setup_assignment(cls):
-		cls.assignment = cls._create_assignment()
-
-	@classmethod
-	def _setup_programming_exercise(cls):
-		cls.programming_exercise = cls._create_programming_exercise()
-
-	@classmethod
-	def _setup_chapters(cls):
-		chapters = []
-		for i in range(1, 4):
-			chapter = cls._create_chapter(f"Chapter {i}", cls.course.name)
-			chapters.append(chapter)
-		cls.course.reload()
-		for chapter in chapters:
-			if not any(c.chapter == chapter.name for c in cls.course.chapters):
-				cls.course.append("chapters", {"chapter": chapter.name})
-		cls.course.save()
-		cls._setup_lessons()
-
-	@classmethod
-	def _setup_lessons(cls):
-		for index, chapter_ref in enumerate(cls.course.chapters):
-			chapter_doc = frappe.get_doc("Course Chapter", chapter_ref.chapter)
-			for j in range(1, 5):
-				content = None
-				if j == 2 and index == 2:
-					content = cls._get_quiz_lesson_content()
-				if j == 3 and index == 2:
-					content = cls._get_assignment_lesson_content()
-				if j == 4 and index == 2:
-					content = cls._get_exercise_lesson_content()
-				lesson_title = f"Lesson {j} of {chapter_ref.chapter}"
-				lesson = cls._create_lesson(lesson_title, chapter_ref.chapter, cls.course.name, content)
-
-				if not any(l.lesson == lesson.name for l in chapter_doc.lessons):
-					chapter_doc.append("lessons", {"lesson": lesson.name})
-
-			chapter_doc.save()
-
-	@classmethod
-	def _get_quiz_lesson_content(cls):
-		return f"""{{
-			"time": 1765194986690,
-			"blocks": [
-				{{
-					"id": "dkLzbW14ds",
-					"type": "quiz",
-					"data": {{ "quiz": "{cls.quiz.name}" }}
-				}}
-			],
-			"version": "2.29.0"
-		}}"""
-
-	@classmethod
-	def _get_assignment_lesson_content(cls):
-		return f"""{{
-			"time": 1765194986690,
-			"blocks": [
-				{{
-					"id": "dkLzbW14ds",
-					"type": "assignment",
-					"data": {{ "assignment": "{cls.assignment.name}" }}
-				}}
-			],
-			"version": "2.29.0"
-		}}"""
-
-	@classmethod
-	def _get_exercise_lesson_content(cls):
-		return f"""{{
-			"time": 1765194986690,
-			"blocks": [
-				{{
-					"id": "dkLzbW14ds",
-					"type": "program",
-					"data": {{ "exercise": "{cls.programming_exercise.name}" }}
-				}}
-			],
-			"version": "2.29.0"
-		}}"""
-
-	@classmethod
-	def _setup_batch_flow(cls):
-		cls.evaluator = cls._create_evaluator()
-		cls.batch = cls._create_batch(cls.course.name)
-		cls._create_batch_enrollment(cls.student1.email, cls.batch.name)
-		cls._create_batch_enrollment(cls.student2.email, cls.batch.name)
-
-	@classmethod
-	def _add_student_progress(cls, member, course):
-		cls._create_quiz_submission(member)
-		cls._create_assignment_submission(member)
-		cls._create_programming_exercise_submission(member)
-		lessons = frappe.db.get_all(
-			"Course Lesson", {"course": course}, pluck="name", limit=2, order_by="creation desc"
-		)
-		for lesson in lessons:
-			cls._create_lesson_progress(member, course, lesson)
-
-	@classmethod
 	def _create_lesson_progress(cls, member, course, lesson):
 		existing = frappe.db.exists(
 			"LMS Course Progress", {"member": member, "course": course, "lesson": lesson}
@@ -605,46 +511,6 @@ class BaseTestUtils(IntegrationTestCase):
 		progress.update({"member": member, "course": course, "lesson": lesson, "status": "Complete"})
 		progress.insert()
 		return progress
-
-	@classmethod
-	def _create_quiz_submission(cls, member):
-		existing = frappe.db.exists("LMS Quiz Submission", {"quiz": cls.quiz.name, "member": member})
-		if existing:
-			return frappe.get_doc("LMS Quiz Submission", existing)
-
-		original_user = frappe.session.user
-		frappe.session.user = member
-		results = []
-		for index, question in enumerate(cls.questions):
-			results.append(
-				{
-					"question_name": question.name,
-					"answer": [question.option_1 if index % 2 == 0 else question.option_2],
-				}
-			)
-		submit_quiz(cls.quiz.name, json.dumps(results))
-		frappe.session.user = original_user
-
-	@classmethod
-	def _create_assignment_submission(cls, member):
-		existing = frappe.db.exists(
-			"LMS Assignment Submission", {"assignment": cls.assignment.name, "member": member}
-		)
-		if existing:
-			return frappe.get_doc("LMS Assignment Submission", existing)
-
-		submission = frappe.new_doc("LMS Assignment Submission")
-		submission.update(
-			{
-				"assignment": cls.assignment.name,
-				"member": member,
-				"answer": "This is the submission content for the utility assignment.",
-				"status": "Pass",
-			}
-		)
-
-		submission.insert()
-		return submission
 
 	@classmethod
 	def _create_programming_exercise(cls, title="Utility Programming Exercise"):
@@ -666,62 +532,3 @@ class BaseTestUtils(IntegrationTestCase):
 		)
 		programming_exercise.save()
 		return programming_exercise
-
-	@classmethod
-	def _create_programming_exercise_submission(cls, member):
-		existing = frappe.db.exists(
-			"LMS Programming Exercise Submission",
-			{"exercise": cls.programming_exercise.name, "member": member},
-		)
-		if existing:
-			return frappe.get_doc("LMS Programming Exercise Submission", existing)
-
-		submission = frappe.new_doc("LMS Programming Exercise Submission")
-		submission.update(
-			{
-				"exercise": cls.programming_exercise.name,
-				"member": member,
-				"code": "print(inputs[0] + 1)",
-				"status": "Passed",
-			}
-		)
-
-		submission.insert()
-		return submission
-
-
-class MemberOwnershipTestMixin:
-	"""Shared member-ownership rules for a doctype where a student may only act
-	on their own `member` row unless privileged (Moderator etc.). Concrete
-	classes provide `_new_doc(member=None, variant=0)`; `variant` lets a
-	subclass avoid colliding with itself across the rows below when its
-	fixtures dedupe on some other field (e.g. a booking slot)."""
-
-	def test_student_cannot_act_for_another_member(self):
-		frappe.set_user(self.student_a.name)
-		doc = self._new_doc(member=self.student_b.name, variant=1)
-		with self.assertRaises(frappe.PermissionError):
-			doc.insert()
-
-	def test_student_member_defaults_to_or_matches_session_user(self):
-		frappe.set_user(self.student_a.name)
-		cases = [
-			("defaults_when_unset", None, 2),
-			("explicit_self", self.student_a.name, 3),
-		]
-		for case, member, variant in cases:
-			with self.subTest(case=case):
-				doc = self._new_doc(member=member, variant=variant)
-				doc.insert()
-				self.assertEqual(doc.member, self.student_a.name)
-				# Both rows hit the same (member, record) pair, so the duplicate
-				# guard would reject the second one. Separate test methods never
-				# collided because each had its own savepoint.
-				# nosemgrep: lms-unjustified-ignore-permissions - removing a row this test just made
-				frappe.delete_doc(doc.doctype, doc.name, ignore_permissions=True)
-
-	def test_privileged_user_can_act_on_behalf_of_member(self):
-		frappe.set_user(self.moderator.name)
-		doc = self._new_doc(member=self.student_b.name, variant=4)
-		doc.insert()
-		self.assertEqual(doc.member, self.student_b.name)

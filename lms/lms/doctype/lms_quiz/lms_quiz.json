@@ -34,6 +34,7 @@
   "lesson",
   "column_break_5",
   "course",
+  "general_access",
   "drafted_for_course"
  ],
  "fields": [
@@ -204,6 +205,14 @@
    "options": "LMS Content Author"
   },
   {
+   "default": "Restricted",
+   "description": "Restricted: its authors, the people it is shared with, and the staff of the courses and batches it is placed in. All staff: every LMS Instructor, LMS Evaluator and Moderator.",
+   "fieldname": "general_access",
+   "fieldtype": "Select",
+   "label": "General Access",
+   "options": "Restricted\nAll staff"
+  },
+  {
    "description": "The AI course this check was drafted for; rebuilding its plan replaces it.",
    "fieldname": "drafted_for_course",
    "fieldtype": "Link",
@@ -221,7 +230,7 @@
    "link_fieldname": "quiz"
   }
  ],
- "modified": "2026-12-01 15:10:00.000000",
+ "modified": "2026-12-08 19:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Quiz",
@@ -242,7 +251,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -254,35 +262,17 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
   {
-   "email": 1,
-   "export": 1,
-   "print": 1,
    "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "share": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Batch Evaluator",
-   "share": 1,
-   "write": 1
+   "role": "LMS Evaluator"
   }
  ],
  "row_format": "Dynamic",

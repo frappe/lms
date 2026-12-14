@@ -6,15 +6,14 @@ needs a Flow Model, and a site has none until an admin adds a provider key.
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.permissions import add_permission, update_permission_property
 
 LEARNER_ROLE = "LMS Student"
 # Anyone who builds courses drafts them with AI; Learning checks each course is theirs.
-BUILDER_ROLE = "Course Creator"
-from lms.lms.permissions import (
-	LEARNING_ADMIN_ROLES as ADMIN_ROLES,  # noqa: E402 - one definition of who runs Learning
-)
-from lms.lms.permissions import is_learning_admin  # noqa: E402
+BUILDER_ROLE = "LMS Instructor"
+from lms.lms.roles import MODERATOR_ROLES as ADMIN_ROLES  # noqa: E402 - one definition of who runs Learning
+from lms.lms.roles import is_learning_admin  # noqa: E402
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.
 PLAN_DRAFTER = "lms/Learning Plan Drafter"
@@ -188,7 +187,7 @@ def ensure_agents() -> None:
 		doc.save(ignore_permissions=True)
 
 
-def _allow_web_search(doc) -> None:
+def _allow_web_search(doc: Document) -> None:
 	"""Flow's own web search runs on the Flow server, so it is attached by name, not as an app tool.
 	The agent's sync resets its tools, so this runs after every sync."""
 	from frappe.flow.tools.builtins import builtin_name

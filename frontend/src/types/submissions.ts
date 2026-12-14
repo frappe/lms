@@ -11,6 +11,8 @@ export interface SubmissionFilterField {
 	/** Raw English; translated by the page, and doubles as the control's name. */
 	placeholder: string
 	doctype?: string
+	/** A whitelisted search_link `query` for the Link. */
+	query?: string
 	options?: { label: string; value: string }[]
 }
 
@@ -45,4 +47,7 @@ export interface SubmissionsConfig {
 	emptyTitle?: string
 	emptyDescription?: string
 	transform?: (rows: ListRow[]) => ListRow[]
+	/** Methods that answer like frappe.client.get_list and get_count, for learners. */
+	listUrl?: string
+	countUrl?: string
 }

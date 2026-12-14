@@ -1,10 +1,14 @@
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Coalesce
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion
 
-from lms.lms.permissions import can_author_batch, can_author_course
+from lms.lms.access.batch import can_author_batch
+from lms.lms.access.course import can_author_course
 
 # Marks the author's own enrollment, so course counts and dashboards that count
 # Students leave it out.
@@ -21,13 +25,23 @@ SUBMISSIONS = {
 }
 
 
-def learner_condition(enrollment):
+def learner_condition(enrollment: Table) -> Criterion:
 	"""Leaves out staff preview rows of an enrollment table. Batch rows from before
 	member_type existed have it blank and are learners."""
 	return Coalesce(enrollment.member_type, "") != STAFF_MEMBER_TYPE
 
 
-def batch_learners(batch: str):
+def course_previewers(course: str) -> QueryBuilder:
+	"""A query for the staff enrolled in a course to preview it, to leave their progress out."""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	return (
+		frappe.qb.from_(enrollment)
+		.select(enrollment.member)
+		.where((enrollment.course == course) & (enrollment.member_type == STAFF_MEMBER_TYPE))
+	)
+
+
+def batch_learners(batch: str) -> Criterion:
 	"""Filters for a batch's learner enrollments."""
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	return (enrollment.batch == batch) & learner_condition(enrollment)
@@ -65,7 +79,7 @@ def reset_own_progress(doctype: str, name: str) -> None:
 
 
 @contextmanager
-def answer_as_student(doctype: str, name: str, mode: str | None):
+def answer_as_student(doctype: str, name: str, mode: str | None) -> Iterator[None]:
 	"""Inside, reads of this course or batch (and a batch's courses) are answered as for
 	a plain LMS Student: no author bypass, and in "not-enrolled" mode no enrollment or
 	progress. It only ever removes access. Ignored unless the caller authors `name`."""
@@ -142,7 +156,12 @@ def reset_course_progress(course: str) -> None:
 		"LMS Assignment Submission",
 	):
 		delete_rows(doctype, {"course": course, "member": member})
-	delete_submissions(get_course_assessments(course))
+	assessments = get_course_assessments(course)
+	delete_submissions(assessments)
+	for assessment in assessments:
+		if assessment.assessment_type == "LMS Quiz":
+			# An attempt left open would come back with the answers already checked in it.
+			delete_rows("LMS Quiz Attempt", {"quiz": assessment.assessment_name, "member": member})
 
 	enrollment = frappe.db.exists("LMS Enrollment", {"course": course, "member": member})
 	if enrollment:

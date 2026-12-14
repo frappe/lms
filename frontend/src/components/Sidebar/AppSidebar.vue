@@ -204,7 +204,6 @@ import { useSidebar } from '@/stores/sidebar'
 import { useSettings } from '@/stores/settings'
 import {
 	Button,
-	call,
 	Dropdown,
 	ScrollArea,
 	Sidebar,
@@ -216,7 +215,7 @@ import {
 import { buildSidebarRows } from '@/utils/sidebarRows'
 import LMSLogo from '@/components/Icons/LMSLogo.vue'
 import { useRouter } from 'vue-router'
-import { ref, onMounted, inject, watch, onUnmounted, computed } from 'vue'
+import { ref, onMounted, watch, onUnmounted, computed } from 'vue'
 import { TrialBanner } from '@framework/ui/components/TrialBanner/index'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import UserDropdown from '@/components/Sidebar/UserDropdown.vue'
@@ -228,15 +227,12 @@ import { isV1CloudAdmin } from '@/composables/cloudSettings'
 import SidebarLink from '@/components/Sidebar/SidebarLink.vue'
 import SidebarCollapseButton from '@/components/Sidebar/SidebarCollapseButton.vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
-import {
-	loadUnreadCount,
-	unreadCount,
-	unreadNotifications,
-} from '@/stores/notifications'
+import { loadUnreadCount, unreadCount } from '@/stores/notifications'
+import { useFrappe, useRealtimeEvent } from '@/data'
 
 const { userResource } = usersStore()
+const { call } = useFrappe()
 let sidebarStore = useSidebar()
-const socket = inject('$socket')
 const sidebarLinks = ref(null)
 const { capture } = useTelemetry()
 const canSendFeedback = useCanSendTrialFeedback()
@@ -265,10 +261,8 @@ onMounted(() => {
 	addKeyboardShortcut()
 	updateSidebarLinks()
 	loadUnreadCount()
-	socket.on('publish_lms_notifications', () => {
-		unreadNotifications.reload()
-	})
 })
+useRealtimeEvent('notification', loadUnreadCount)
 
 // The count lives in stores/notifications now, so the badge follows it rather
 // than being written from the resource's onSuccess.
@@ -314,10 +308,10 @@ const setCollapsed = (collapsed) => {
 }
 
 watch(userResource, async () => {
-	await userResource.promise
+	await userResource.whenLoaded()
 	if (userResource.data) {
 		isInstructor.value = userResource.data.is_instructor
-		await programs.reload()
+		await settingsStore.loadPrograms()
 	}
 	updateSidebarLinks()
 })
@@ -382,7 +376,7 @@ const closeProfileNudge = () => {
 }
 const hideProfileNudgeForGood = () => {
 	closedForLogin.value = true
-	call('lms.lms.api.hide_profile_nudge').then(() => {
+	call.post('lms.lms.users.session.hide_profile_nudge').then(() => {
 		if (userResource.data) userResource.data.hide_profile_nudge = 1
 	})
 }
@@ -405,7 +399,6 @@ const profileIsComplete = computed(() => {
 })
 
 onUnmounted(() => {
-	socket.off('publish_lms_notifications')
 	window.removeEventListener('keydown', onKeyboardShortcut)
 })
 </script>

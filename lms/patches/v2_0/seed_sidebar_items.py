@@ -1,7 +1,7 @@
 from lms.lms.sidebar import seed_sidebar_items
 
 
-def execute():
+def execute() -> None:
 	"""Give sites installed before this shipped the thirteen built-in sidebar rows.
 
 	Bounded by the catalogue: thirteen appends and one save on a Single, plus a

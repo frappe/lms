@@ -180,13 +180,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, call, FileUploader, Textarea, toast } from 'frappe-ui'
+import { Button, FileUploader, Textarea, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import AiConnect from '@/components/AI/AiConnect.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import { useScreenSize } from '@/utils/composables'
 import { MATERIAL_TYPES } from '@/utils/aiCourse'
 import { helpOpen } from '@/utils/help'
+
+const { call } = useFrappe()
 
 /** On the example course, its lessons and the example batch: one sentence turns the example into
  * the admin's own course, drafted by Lumi in the background while they keep exploring. */
@@ -269,7 +272,7 @@ const connectStep = ref(false)
 
 async function aiReady() {
 	if (!props.canConnectAi || ai.value?.ready) return true
-	ai.value = await call('lms.lms.ai.api.ai_status')
+	ai.value = (await call.post('lms.lms.ai.api.ai_status')).message
 	return Boolean(ai.value?.ready)
 }
 
@@ -282,8 +285,12 @@ async function start() {
 		if (connectStep.value) return
 		const args = { goal: goal.value.trim(), file_url: document.value?.file_url }
 		const made = props.onBatch
-			? await call('lms.lms.ai.api.make_example_batch_mine', args)
-			: { course: await call('lms.lms.ai.api.make_example_mine', args) }
+			? (await call.post('lms.lms.ai.api.make_example_batch_mine', args))
+					.message
+			: {
+					course: (await call.post('lms.lms.ai.api.make_example_mine', args))
+						.message,
+			  }
 		copy.value = { ...made, goal: goal.value.trim() }
 		write(copyKey, copy.value, local)
 		status.value = document.value ? 'Reading' : 'Drafting'
@@ -304,10 +311,12 @@ let timer: ReturnType<typeof setTimeout> | null = null
 async function poll() {
 	if (!copy.value) return
 	try {
-		const state = await call('lms.lms.ai.api.example_copy_state', {
-			course: copy.value.course,
-			batch: copy.value.batch,
-		})
+		const state = (
+			await call.post('lms.lms.ai.api.example_copy_state', {
+				course: copy.value.course,
+				batch: copy.value.batch,
+			})
+		).message
 		status.value = state.status
 		error.value = state.error || null
 		// Once the plan lands the course takes a name from its title; the panel follows it there.

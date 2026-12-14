@@ -4,10 +4,18 @@ import json
 import os
 import re
 import time
+from typing import TYPE_CHECKING, Any
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint
+
+from lms.lms.ai import public_web
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 PAGE_TITLE = "{file} · p.{page}"
 SOURCE_DOCTYPE = "Flow Knowledge Source"
@@ -51,7 +59,7 @@ def add_sources(goal: str, file_urls: list[str]) -> None:
 	)
 
 
-def knowledge_base(goal: str):
+def knowledge_base(goal: str) -> Any:
 	"""The course's knowledge base, made the first time material is read into it. Run as the system."""
 	from frappe.flow.knowledge.knowledge import Knowledge
 
@@ -81,7 +89,7 @@ def _new_knowledge_base_name(goal: str) -> str:
 
 def add_url(goal: str, url: str) -> None:
 	"""Read a web page in the background: one page, cited by its title, opened at its address."""
-	given, url = url.strip(), _final_address(url)
+	given, url = url.strip(), public_web.get_final_address(url)
 	urls = source_urls(goal)
 	# Try again on a page keeps its name and place; a new address gets a name of its own.
 	title = next((t for t, u in urls.items() if u in (given, url)), None) or _unique_document(
@@ -128,56 +136,16 @@ def source_urls(goal: str) -> dict[str, str]:
 	return json.loads(frappe.db.get_value("LMS Course", goal, "source_urls") or "{}")
 
 
-def _public_url(url: str) -> str:
-	"""An http(s) address on the public internet; Flow refuses anything else when it reads it, and
-	refusing here keeps the title fetch to the same rule."""
-	from frappe.utils import validate_url
-
-	url = (url or "").strip()
-	if not validate_url(url, valid_schemes=("http", "https")):
-		frappe.throw(_("Enter a full web address, starting with https://."))
-	try:
-		from frappe.flow.knowledge.extract import _validate_public_url
-
-		_validate_public_url(url)
-	except ImportError:
-		pass
-	return url
-
-
-def _final_address(url: str) -> str:
-	"""Where the address really leads: Flow refuses a page that redirects, so follow the redirects
-	here, checking each step is still a public address, and keep the last one."""
-	import requests
-
-	url = _public_url(url)
-	for _hop in range(5):
-		try:
-			response = requests.head(
-				url, timeout=15, allow_redirects=False, headers={"User-Agent": "Flow-Knowledge/1.0"}
-			)
-		except requests.RequestException:
-			return url
-		if not response.is_redirect or not response.headers.get("Location"):
-			return url
-		url = _public_url(requests.compat.urljoin(url, response.headers["Location"]))
-	return url
-
-
 def _page_title(url: str) -> str:
 	"""The page's own title, else its last path part and host: "Sales Invoice · docs.frappe.io"."""
 	from urllib.parse import urlparse
-
-	import requests
 
 	parts = urlparse(url)
 	slug = [part for part in parts.path.split("/") if part]
 	words = re.sub(r"[-_]+", " ", slug[-1]).strip().title() if slug else ""
 	fallback = f"{words} · {parts.hostname}" if words else (parts.hostname or url)
 	try:
-		response = requests.get(
-			url, timeout=15, stream=True, allow_redirects=False, headers={"User-Agent": "Flow-Knowledge/1.0"}
-		)
+		response = public_web.fetch("GET", url, stream=True)
 		if not response.ok or "html" not in response.headers.get("Content-Type", "").lower():
 			return fallback[:140]
 		head = response.raw.read(256 * 1024, decode_content=True).decode("utf-8", errors="ignore")
@@ -230,7 +198,7 @@ def name_once_read(goal: str) -> None:
 
 
 class Reader:
-	def __init__(self, goal: str, kb, file) -> None:
+	def __init__(self, goal: str, kb: Document, file: Document) -> None:
 		self.goal = goal
 		self.kb = kb
 		self.file = file
@@ -328,7 +296,7 @@ def read_shared_pages(goal: str, document: str, total: int) -> None:
 	read_pages_from(goal, document, knowledge_base(goal), total)
 
 
-def read_pages_from(goal: str, document: str, kb, total: int) -> None:
+def read_pages_from(goal: str, document: str, kb: Document, total: int) -> None:
 	"""Take pages off the shared list and save each, until it is empty. A page the provider keeps
 	refusing empties the list, so every reader stops, as a single reader did."""
 	queue, in_hand = _page_queue(goal, document), _pages_in_hand(goal, document)
@@ -399,7 +367,7 @@ def _pages_read(kb: str, document: str) -> int:
 	return frappe.db.count(SOURCE_DOCTYPE, {"knowledge_base": kb, "title": ("like", f"{prefix}%")})
 
 
-def index_part(kb, title: str, text: str | None = None, file_url: str | None = None) -> bool:
+def index_part(kb: Document, title: str, text: str | None = None, file_url: str | None = None) -> bool:
 	"""Index one part, waiting out the provider's per-minute limit. False stops the document."""
 	for attempt in range(RATE_LIMIT_WAITS + 1):
 		_drop_title(kb.name, title)
@@ -562,11 +530,11 @@ def _remember_source_file(goal: str, title: str, file_url: str) -> None:
 	frappe.db.set_value("LMS Course", goal, "source_files", json.dumps(files))
 
 
-def _document_name(file) -> str:
+def _document_name(file: Document) -> str:
 	return os.path.splitext(file.file_name)[0]
 
 
-def _document_for(goal: str, file) -> str:
+def _document_for(goal: str, file: Document) -> str:
 	"""The name a file is cited by. Read again, it keeps its name; another file never takes it,
 	not Policy.txt after Policy.pdf, nor a new upload of the same name, or the old text would
 	stay indexed under the new file."""
@@ -593,7 +561,7 @@ def has_material(course: str) -> bool:
 	)
 
 
-def documents(course) -> list[str]:
+def documents(course: "LMSCourse") -> list[str]:
 	"""The names citations can point at: uploaded files, web pages, then linked courses."""
 	return (
 		list(json.loads(course.source_files or "{}"))

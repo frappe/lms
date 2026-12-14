@@ -175,17 +175,3 @@ export function pathKey(path: RulePath): string {
 	return path.join('.')
 }
 
-/** The leaf at `path`, or null if nothing is there or a group is. */
-export function leafAt(
-	tree: RuleGroup,
-	path: RulePath
-): RavenMemberRule | null {
-	let node: RuleNode = tree
-	for (const index of path) {
-		if (!isRuleGroup(node)) return null
-		const child: RuleNode | undefined = node.conditions[index]
-		if (child === undefined) return null
-		node = child
-	}
-	return isRuleGroup(node) ? null : node
-}

@@ -29,7 +29,7 @@
 			<HeaderButton
 				:label="__('Add')"
 				variant="solid"
-				:loading="assessmentResource.loading"
+				:loading="inserting"
 				@click="submit"
 			/>
 		</template>
@@ -38,12 +38,8 @@
 
 <script setup>
 import { computed, inject, ref } from 'vue'
-import {
-	FormControl,
-	createResource,
-	getCachedResource,
-	toast,
-} from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
+import { useFrappePostCall, useSWRConfig } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -62,6 +58,7 @@ const props = defineProps({
 const user = inject('$user')
 const route = useRoute()
 const router = useRouter()
+const { mutate } = useSWRConfig()
 const readOnlyMode = window.read_only_mode
 
 const assessmentType = ref(null)
@@ -90,26 +87,16 @@ const assessmentTypes = computed(() => [
 	{ label: __('Programming Exercise'), value: 'LMS Programming Exercise' },
 ])
 
-const assessmentResource = createResource({
-	url: 'frappe.client.insert',
-	makeParams() {
-		return {
-			doc: {
-				doctype: 'LMS Assessment',
-				parent: props.batchName,
-				parenttype: 'LMS Batch',
-				parentfield: 'assessment',
-				assessment_type: assessmentType.value,
-				assessment_name: assessment.value,
-			},
-		}
-	},
-})
+const { call: insert, loading: inserting } = useFrappePostCall(
+	'frappe.client.insert'
+)
 
-// The list this page inserted into lives on the tab behind it. Null on a deep
+// The list this page inserted into lives on the tab behind it. Absent on a deep
 // link, where that tab was never mounted — correct, since it fetches on mount.
 const reloadAssessments = () => {
-	getCachedResource(['batchAssessments', props.batchName])?.reload()
+	mutate((key) =>
+		key.startsWith('lms.lms.batches.assessments.get_assessments?')
+	)
 }
 
 // Creating the underlying quiz or assignment is a different page, so leave the
@@ -134,22 +121,26 @@ const createAssessment = () => {
 }
 
 const submit = () => {
-	if (refusal.value || assessmentResource.loading) return
-	submitResource(
-		assessmentResource,
-		{},
-		{
-			onSuccess() {
-				reloadAssessments()
-				toast.success(__('Assessment added successfully'))
-				saveAndReplace(
-					batchRouteLocation('BatchDetail', props.batchName, route.hash)
-				)
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-			},
-		}
-	)
+	if (refusal.value || inserting.value) return
+	const doc = {
+		doctype: 'LMS Assessment',
+		parent: props.batchName,
+		parenttype: 'LMS Batch',
+		parentfield: 'assessment',
+		assessment_type: assessmentType.value,
+		assessment_name: assessment.value,
+	}
+	submitResource(() => insert({ doc }), {
+		onSuccess() {
+			reloadAssessments()
+			toast.success(__('Assessment added successfully'))
+			saveAndReplace(
+				batchRouteLocation('BatchDetail', props.batchName, route.hash)
+			)
+		},
+		onError(err) {
+			toast.error(err.messages?.[0] || err)
+		},
+	})
 }
 </script>

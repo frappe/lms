@@ -22,7 +22,8 @@
 				<Link
 					v-model="details.evaluator"
 					:label="__('Evaluator')"
-					doctype="Course Evaluator"
+					doctype="Evaluator Schedule"
+					query="lms.lms.doctype.evaluator_schedule.evaluator_schedule.search_evaluators"
 				/>
 				<FormControl
 					type="date"
@@ -75,7 +76,8 @@
 </template>
 <script setup>
 import { computed, inject, reactive, ref } from 'vue'
-import { createResource, FormControl, toast } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -110,17 +112,14 @@ const { close } = useFormRoute(
 )
 
 // Parent context a URL cannot carry: `students` (who we mint certificates for)
-// and `courses` (the Course select). Its own fetch, NOT the page's instance —
-// see useBatchForms.ts for why sharing one is not available here.
+// and `courses` (the Course select).
 const batch = useBatchDetails(() => props.batchName)
 
 const loadingBatch = computed(() => !batch.data && batch.loading)
 const failedBatch = computed(() => !batch.data && Boolean(batch.error))
 
 const isAdmin = computed(() =>
-	Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
+	Boolean(user.data?.is_moderator || batch.data?.can_manage)
 )
 
 // Lifted off the opener in BatchDetail.vue — "Generate Certificates" only
@@ -152,22 +151,9 @@ const details = reactive({
 // The server certifies each student under the caller's own permissions, so this
 // form never holds their addresses. On any failure the form stays open, so the
 // toasts land where the user can act on them.
-const createCertificates = createResource({
-	url: 'lms.lms.api.generate_batch_certificates',
-	makeParams() {
-		return {
-			batch: props.batchName,
-			details: {
-				issue_date: details.issue_date,
-				expiry_date: details.expiry_date,
-				template: details.template,
-				published: details.published,
-				course: details.course,
-				evaluator: details.evaluator,
-			},
-		}
-	},
-})
+const { call: createCertificates } = useFrappePostCall(
+	'lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates'
+)
 
 const generating = ref(false)
 
@@ -178,10 +164,20 @@ const generateCertificates = async () => {
 	let failed = false
 	try {
 		await submitResource(
-			createCertificates,
-			{},
+			() =>
+				createCertificates({
+					batch: props.batchName,
+					details: {
+						issue_date: details.issue_date,
+						expiry_date: details.expiry_date,
+						template: details.template,
+						published: details.published,
+						course: details.course,
+						evaluator_username: details.evaluator,
+					},
+				}),
 			{
-				onSuccess(result) {
+				onSuccess({ message: result }) {
 					errors = result?.errors || []
 				},
 				onError(err) {

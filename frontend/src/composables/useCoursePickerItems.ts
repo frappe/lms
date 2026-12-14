@@ -1,5 +1,5 @@
-import { computed } from 'vue'
-import { createResource } from 'frappe-ui'
+import { computed, ref } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import type { PickerItem } from '@/components/InlineEdit/PickerDialog.vue'
 import { courseIcon, hasCourseIcon } from '@/utils/courseIcons'
 import { courseGradient, courseTint } from '@/utils/courseTints'
@@ -53,28 +53,29 @@ export function useCoursePickerItems(
 	exclude: () => string[],
 	suggestedCategory: () => string | null | undefined
 ) {
-	const courses = createResource({
-		url: 'lms.lms.utils.get_courses',
-		makeParams: () => ({
+	// Fetched on the first load() only.
+	const wanted = ref<boolean>(false)
+	const courses = useFrappeGetCall<{ message: CourseRow[] }>(
+		() => (wanted.value ? 'lms.lms.catalog.courses.get_courses' : null),
+		{
 			filters: { published: 1 },
 			order_by: 'title asc',
 			limit_page_length: 120,
-		}),
-	})
+		},
+		undefined,
+		undefined,
+		'POST'
+	)
+	const rows = computed<CourseRow[]>(() => courses.data.value?.message ?? [])
 
 	const items = computed<PickerItem[]>(() =>
-		((courses.data as CourseRow[] | null) || [])
+		rows.value
 			.filter((course) => !exclude().includes(course.name))
 			.map((course) => toItem(course, suggestedCategory()))
 	)
 
 	const byName = computed<Record<string, CourseRow>>(() =>
-		Object.fromEntries(
-			((courses.data as CourseRow[] | null) || []).map((course) => [
-				course.name,
-				course,
-			])
-		)
+		Object.fromEntries(rows.value.map((course) => [course.name, course]))
 	)
 
 	const categories = computed<string[]>(
@@ -85,7 +86,7 @@ export function useCoursePickerItems(
 	)
 
 	const load = (): void => {
-		if (!courses.data && !courses.loading) courses.fetch()
+		wanted.value = true
 	}
 
 	return { items, categories, byName, load }

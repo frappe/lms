@@ -43,8 +43,8 @@
 						:can-go-back="canGoBack"
 						:first-role="
 							answers.first_milestone === 'Onboard my existing learners'
-								? 'Batch Evaluator'
-								: 'Course Creator'
+								? 'LMS Evaluator'
+								: 'LMS Instructor'
 						"
 						@invitees="(emails) => (invitees = emails)"
 						@done="done"
@@ -142,7 +142,7 @@
 					<SetupPreview
 						:step="step"
 						:answers="answers"
-						:email="user.data?.email || user.data?.name || ''"
+						:email="user.data?.email || ''"
 						:user-name="user.data?.full_name || ''"
 						:password-length="passwordLength"
 						:password-ready="passwordReady"
@@ -188,14 +188,7 @@
 </template>
 
 <script setup>
-import {
-	Button,
-	call,
-	createListResource,
-	createResource,
-	toast,
-	usePageMeta,
-} from 'frappe-ui'
+import { Button, toast, usePageMeta } from 'frappe-ui'
 import {
 	BrandStep,
 	ChoiceStep,
@@ -214,6 +207,7 @@ import PersonaToolIcon from '@/components/PersonaToolIcon.vue'
 import SetupInvite from '@/components/Setup/SetupInvite.vue'
 import SetupPreview from '@/components/Setup/SetupPreview.vue'
 import { sessionStore } from '@/stores/session'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { setupQuestions } from '@/utils/setupQuestions'
 
 const user = inject('$user')
@@ -248,15 +242,26 @@ const TOOL_PICK_MS = 800
 const dayjs = inject('$dayjs')
 let goalRoute = { name: 'Home' }
 
-const setupState = createResource({
-	url: 'lms.lms.onboarding.get_setup_state',
-	auto: true,
-	onSuccess(data) {
-		// The site itself is not set up yet: the desk wizard comes first.
-		if (data?.setup_url) window.location.href = data.setup_url
-		// Nothing left to ask, so an old bookmark or a second visit goes home.
-		else if (data?.needs_setup === false) router.replace({ name: 'Home' })
-	},
+const { call } = useFrappe()
+
+const setupCall = useFrappeGetCall(
+	'lms.lms.onboarding.get_setup_state',
+	undefined,
+	undefined,
+	{
+		onSuccess({ message: data }) {
+			// The site itself is not set up yet: the desk wizard comes first.
+			if (data?.setup_url) window.location.href = data.setup_url
+			// Nothing left to ask, so an old bookmark or a second visit goes home.
+			else if (data?.needs_setup === false) router.replace({ name: 'Home' })
+		},
+	}
+)
+const setupState = reactive({
+	data: computed(() => setupCall.data.value?.message),
+	fetched: computed(() => setupCall.data.value !== undefined),
+	error: setupCall.error,
+	reload: () => setupCall.mutate(),
 })
 
 const steps = computed(() => {
@@ -379,8 +384,8 @@ function exampleCaption(step) {
 }
 
 async function saveBrand({ name, logo }) {
-	await call('lms.lms.onboarding.save_brand', { name, logo })
-	branding.reload()
+	await call.post('lms.lms.onboarding.save_brand', { name, logo })
+	branding.mutate()
 }
 
 async function pick(step, option, done) {
@@ -411,7 +416,7 @@ async function finish() {
 	if (finishing) return
 	finishing = true
 	try {
-		await call('lms.lms.onboarding.save_setup', {
+		await call.post('lms.lms.onboarding.save_setup', {
 			first_goal: answers.first_milestone,
 		})
 	} catch (e) {
@@ -424,9 +429,11 @@ async function finish() {
 	}
 	if (Object.keys(answers).length) {
 		capture('onboarding_persona', { ...answers })
-		call('lms.lms.api.capture_user_persona', {
-			responses: JSON.stringify({ site: user.data?.sitename, ...answers }),
-		}).catch(() => {})
+		call
+			.post('lms.lms.onboarding.capture_user_persona', {
+				responses: JSON.stringify({ site: user.data?.sitename, ...answers }),
+			})
+			.catch(() => {})
 	}
 	// Below lg the preview is hidden, so there is nothing to grow into the app.
 	if (!window.matchMedia?.('(min-width: 1024px)').matches) return openApp()
@@ -439,7 +446,7 @@ async function finish() {
 async function showSite() {
 	const toBatches = goalRoute.name === 'Batches'
 	try {
-		const rows = await siteList(toBatches).reload()
+		const rows = await siteRows(toBatches)
 		landing.value = {
 			view: toBatches ? 'Batches' : 'Courses',
 			rows: rows || [],
@@ -450,30 +457,25 @@ async function showSite() {
 	}
 }
 
-// The list the page opens with: same resource and cache key as the Courses or Batches
-// page, which reuses it, so the page has its rows on arrival instead of loading cards.
-// Keep these options in step with that page's own `createListResource`.
-function siteList(toBatches) {
-	const shared = { pageLength: 24, start: 0 }
-	return toBatches
-		? createListResource({
-				...shared,
+// The first page of the list the page opens with, asked the way that page asks.
+async function siteRows(toBatches) {
+	const page = { start: 0, limit: 24, limit_start: 0, limit_page_length: 24 }
+	const { message } = toBatches
+		? await call.post('lms.lms.catalog.batches.get_batches', {
+				...page,
 				doctype: 'LMS Batch',
-				url: 'lms.lms.utils.get_batches',
-				cache: ['batches', user.data?.name],
 				filters: {
 					end_date: ['>=', dayjs().format('YYYY-MM-DD')],
 					published: 1,
 				},
-				orderBy: 'start_date',
+				order_by: 'start_date',
 		  })
-		: createListResource({
-				...shared,
+		: await call.post('lms.lms.catalog.courses.get_courses', {
+				...page,
 				doctype: 'LMS Course',
-				url: 'lms.lms.utils.get_courses',
-				cache: ['courses', user.data?.name],
 				filters: { published: 1, upcoming: 0, live: 1 },
 		  })
+	return message
 }
 
 // No full load: the app's sidebar, which builds the getting-started checklist in the

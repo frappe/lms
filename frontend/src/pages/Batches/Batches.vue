@@ -1,10 +1,10 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:rows="batches.data || []"
-		:loading="batches.list.loading"
+		:rows="batchRows"
+		:loading="batchesLoading"
 		:total-count="batchCount"
-		:has-next-page="batches.hasNextPage"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Batches')"
 		empty-icon="lucide-users"
@@ -12,7 +12,7 @@
 		:empty-description="emptyState?.description"
 		:search-query="title"
 		:filtered="Boolean(currentCategory || activeFilterCount)"
-		@load-more="batches.next()"
+		@load-more="loadMoreBatches"
 		@clear-filters="clearFilters"
 	>
 		<template #actions>
@@ -109,15 +109,10 @@
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
 import { useTabCategories } from '@/composables/useTabCategories'
-import {
-	Button,
-	createListResource,
-	createResource,
-	usePageMeta,
-} from 'frappe-ui'
+import { Button, usePageMeta } from 'frappe-ui'
 import FilterSelect from '@/components/Controls/FilterSelect.vue'
 import ListToolbar from '@/components/Controls/ListToolbar.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, toRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
@@ -128,11 +123,12 @@ import { setFormSource } from '@/composables/formTracking'
 import { canImportData } from '@/utils/dataImport'
 import { useFlowChanges } from '@/composables/useFlowChanges'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
+import { useFrappeGetCall } from '@/data'
+import { usePagedCall } from '@/composables/usePagedCall'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
 const { brand } = sessionStore()
-const start = ref(0)
 const currentCategory = ref(null)
 const title = ref('')
 const certification = ref(false)
@@ -196,46 +192,46 @@ const activeFilterCount = computed(
 )
 
 const { categories, categoryOptions, loadCategories } = useTabCategories(
-	'lms.lms.utils.get_batch_categories',
+	'lms.lms.catalog.batches.get_batch_categories',
 	currentCategory
 )
 
-const batches = createListResource({
-	doctype: 'LMS Batch',
-	url: 'lms.lms.utils.get_batches',
-	cache: ['batches', user.data?.name],
-	pageLength: 24,
-	start: start.value,
-})
+// Set by updateBatches; null until the query params are read on mount.
+const query = ref(null)
+const pageLength = ref(24)
 
-const pageLength = computed({
-	get: () => batches.pageLength,
-	set: (value) => {
-		// reload() ignores pageLength while start > 0 and refetches the rows
-		// already loaded, so a size change after Load More would do nothing.
-		batches.update({ pageLength: value, start: 0 })
-		batches.reload()
-	},
-})
+const {
+	rows: batchRows,
+	loading: batchesLoading,
+	hasNextPage,
+	next: loadMoreBatches,
+	reload: reloadBatches,
+} = usePagedCall(
+	'lms.lms.catalog.batches.get_batches',
+	() => query.value,
+	pageLength,
+	{ persist: true },
+	'POST'
+)
 
 // Active, Upcoming and Archived are settled against the current time in Python
 // rather than in the query, and `enrolled` is not a field, so only the
 // endpoint that resolves both can say how many batches a tab really holds.
-const batchCountResource = createResource({
-	url: 'lms.lms.utils.get_batch_count',
-	makeParams: () => ({ filters: filters.value }),
-	onError: (error) => {
-		console.error(error)
-	},
-})
+const batchCountCall = useFrappeGetCall(
+	() => (query.value ? 'lms.lms.catalog.batches.get_batch_count' : null),
+	() => ({ filters: query.value?.filters }),
+	undefined,
+	{ onError: (error) => console.error(error) },
+	'POST'
+)
 
-const batchCount = computed(() => batchCountResource.data ?? null)
+const batchCount = computed(() => batchCountCall.data.value?.message ?? null)
 
 useFlowChanges({
 	doctypes: ['LMS Batch'],
 	reload: () => {
-		batches.reload()
-		batchCountResource.reload()
+		reloadBatches()
+		batchCountCall.mutate()
 	},
 })
 
@@ -251,16 +247,11 @@ const clearFilters = () => {
 const updateBatches = () => {
 	updateFilters()
 	loadCategories(filters.value)
-	batches.update({
-		filters: filters.value,
-		start: 0,
-		orderBy: orderBy.value,
-	})
-	batches.reload()
-	// Nothing orders the responses, so a slow count for a tab the user has
-	// left would overwrite the current one.
-	batchCountResource.abort()
-	batchCountResource.submit()
+	// A copy, so the in-place filter edits above never refetch half-done.
+	query.value = {
+		filters: structuredClone(toRaw(filters.value)),
+		order_by: orderBy.value,
+	}
 }
 
 const updateFilters = () => {
@@ -384,7 +375,9 @@ const setQueryParams = () => {
 	history.replaceState(
 		{},
 		'',
-		`${location.pathname}${queries.size > 0 ? `?${queries.toString()}` : ''}`
+		`${location.pathname}${queries.size > 0 ? `?${queries.toString()}` : ''}${
+			location.hash
+		}`
 	)
 }
 
@@ -424,7 +417,7 @@ watch(batchTabs, (tabs) => {
 
 const canCreateBatch = () => {
 	if (readOnlyMode) return false
-	return Boolean(user.data?.is_moderator || user.data?.is_evaluator)
+	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
 }
 
 const openNewBatch = () => {

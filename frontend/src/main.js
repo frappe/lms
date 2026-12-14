@@ -4,25 +4,30 @@ import { createApp, watch } from 'vue'
 import router from './router'
 import App from './App.vue'
 import { createPinia } from 'pinia'
-import dayjs from '@/utils/dayjs'
-import { createDialog } from '@/utils/dialogs'
+import dayjs, { loadDateLocale } from '@/utils/dayjs'
 import { usersStore } from './stores/user'
 import { initSocket } from './socket'
 import { FrappeUI, setConfig, frappeRequest } from 'frappe-ui'
 import { telemetryPlugin } from '@framework/ui/telemetry/index'
 import { registerDirectives } from './directives'
 import { dedupeToasts } from '@/utils/toastDedupe'
+import { dropUnsetGetParams } from '@/utils/resource'
 import { keepFlowUsableBesideDialogs } from '@/utils/flowBesideDialogs'
+import { uploadBigFilesInChunks } from '@/utils/chunkedUpload'
 import { routeFlowLinks } from '@/utils/flowLinks'
 import { followFlowChanges } from '@/utils/followFlow'
 import { canEditPrograms } from '@/utils/recordRoutes'
+import { FrappeVue, createFrappe, swrConfig } from '@/data'
 
 let pinia = createPinia()
 let app = createApp(App)
-setConfig('resourceFetcher', frappeRequest)
+setConfig('resourceFetcher', (options) =>
+	frappeRequest(dropUnsetGetParams(options))
+)
 dedupeToasts()
 keepFlowUsableBesideDialogs()
 setConfig('maxFileSize', window.max_file_size)
+uploadBigFilesInChunks()
 
 app.use(FrappeUI)
 app.use(pinia)
@@ -32,10 +37,10 @@ registerDirectives(app)
 app.provide('$dayjs', dayjs)
 const socket = initSocket()
 app.provide('$socket', socket)
+app.use(FrappeVue, createFrappe({ socket, swrConfig }))
 
-const { userResource, allUsers } = usersStore()
+const { userResource } = usersStore()
 app.provide('$user', userResource)
-app.provide('$allUsers', allUsers)
 const recordRouteContext = () => ({
 	canEditPrograms: canEditPrograms(userResource.data),
 })
@@ -51,6 +56,7 @@ watch(userResource, () => {
 })
 
 app.config.globalProperties.$user = userResource
-app.config.globalProperties.$dialog = createDialog
 
-loadTranslations().finally(() => app.mount('#app'))
+Promise.all([loadTranslations(), loadDateLocale()]).finally(() =>
+	app.mount('#app')
+)

@@ -14,7 +14,12 @@
 	     join, ahead of pricing and the rest. -->
 	<slot />
 
-	<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
+	<!-- Only a Moderator sets prices; the server refuses anyone else. -->
+	<SettingsGroup
+		v-if="isModerator"
+		:title="__('Pricing')"
+		icon="lucide-credit-card"
+	>
 		<SettingSwitch
 			:label="__('Paid course')"
 			:summary="__('Learners pay to enroll.')"
@@ -43,11 +48,12 @@
 		<SettingSwitch
 			:label="__('Certificate')"
 			:summary="certificateSummary"
+			:disabled="isCertificateLocked"
 			:modelValue="Boolean(doc.enable_certification)"
 			@update:modelValue="setCertificate"
 		/>
 		<template v-if="doc.enable_certification">
-			<template v-if="!doc.paid_course">
+			<template v-if="!doc.paid_course && isModerator">
 				<SettingSwitch
 					:label="__('Paid certificate')"
 					:summary="__('Learners buy the certificate. The course stays free.')"
@@ -119,8 +125,8 @@
 </template>
 
 <script setup lang="ts">
-import { createResource } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import SettingRow from '@/components/InlineEdit/SettingRow.vue'
@@ -130,7 +136,7 @@ import CountryPrices from '@/components/InlineEdit/CountryPrices.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
-import type { Resource } from '@/types'
+import type { SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import { openExternal } from '@/utils/openExternal'
 import { membersWith } from '@/utils/people'
@@ -145,7 +151,10 @@ const {
 	setPaidCourse,
 	setCertificate,
 	setPaidCertificate,
+	isCertificateLocked,
 } = useCourseOffer()
+const user = inject<SessionUser>('$user')
+const isModerator = computed(() => Boolean(user?.data?.is_moderator))
 
 const doc = computed(() => resource.doc!)
 // A course sells either itself or its certificate, both at course_price.
@@ -205,20 +214,27 @@ const accessRows = computed(() => [
 ])
 
 const certificateSummary = computed<string>(() => {
+	if (isCertificateLocked.value)
+		return __('The certificate is paid. Only a Moderator can turn it off.')
 	if (!doc.value.enable_certification) return __('No certificate.')
 	return doc.value.evaluation
 		? __('Learners book an evaluation; an evaluator passing them issues it.')
 		: __('Learners get it when they complete the course.')
 })
 
-const timezoneResource = createResource({
-	url: 'frappe.geo.country_info.get_country_timezone_info',
-	auto: true,
-	transform: (data: { all_timezones: string[] }) => data.all_timezones,
-}) as Resource<string[] | null>
+const timezones = useFrappeGetCall<{ message: { all_timezones: string[] } }>(
+	'frappe.geo.country_info.get_country_timezone_info',
+	undefined,
+	undefined,
+	undefined,
+	'POST'
+)
 
 const timezoneOptions = computed<{ label: string; value: string }[]>(() =>
-	(timezoneResource.data || []).map((zone) => ({ label: zone, value: zone }))
+	(timezones.data.value?.message.all_timezones ?? []).map((zone) => ({
+		label: zone,
+		value: zone,
+	}))
 )
 
 function openPrintFormats(): void {

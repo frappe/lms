@@ -106,6 +106,7 @@
    "fieldname": "progress",
    "fieldtype": "Float",
    "label": "Progress",
+   "permlevel": 1,
    "read_only": 1
   },
   {
@@ -121,7 +122,8 @@
    "fieldname": "payment",
    "fieldtype": "Link",
    "label": "Payment",
-   "options": "LMS Payment"
+   "options": "LMS Payment",
+   "permlevel": 1
   },
   {
    "fieldname": "certification_section",
@@ -132,13 +134,15 @@
    "default": "0",
    "fieldname": "purchased_certificate",
    "fieldtype": "Check",
-   "label": "Purchased Certificate"
+   "label": "Purchased Certificate",
+   "permlevel": 1
   },
   {
    "fieldname": "certificate",
    "fieldtype": "Link",
    "label": "Certificate",
-   "options": "LMS Certificate"
+   "options": "LMS Certificate",
+   "permlevel": 1
   },
   {
    "fetch_from": "member.user_image",
@@ -255,21 +259,7 @@
   },
   {
    "create": 1,
-   "email": 1,
-   "export": 1,
-   "if_owner": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "select": 1,
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -282,14 +272,33 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "doctype": "DocPerm",
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Instructor"
   }
  ],
  "quick_entry": 1,

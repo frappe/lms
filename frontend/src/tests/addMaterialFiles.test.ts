@@ -8,10 +8,6 @@ import { flushPromises, mount } from '@vue/test-utils'
 const server = vi.hoisted(() => ({ calls: [] as [string, any][], uploads: [] as [string, any][] }))
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string, args: any) => {
-		server.calls.push([method, args])
-		return []
-	}),
 	toast: { error: vi.fn() },
 	Button: { props: ['label'], template: '<button>{{ label }}</button>' },
 	Dropdown: { template: '<div><slot /></div>' },
@@ -26,8 +22,13 @@ vi.mock('frappe-ui', () => ({
 
 import { toast } from 'frappe-ui'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
+import { installFrappe, message, methodOf } from './helpers/frappe'
 
 beforeEach(() => {
+	installFrappe((req) => {
+		server.calls.push([methodOf(req), JSON.parse(req.data)])
+		return message([])
+	})
 	server.calls = []
 	server.uploads = []
 	vi.mocked(toast.error).mockClear()

@@ -13,8 +13,7 @@
 			   preference here, before the stylesheet can paint, is the only place
 			   early enough: the preference lives in localStorage, so the server
 			   cannot render it into <html> the way frappe/www/desk.html does.
-			   Keep these rules in step with src/utils/theme.ts —
-			   src/tests/themeBootstrap.test.ts asserts the two agree. */
+			   Keep these rules in step with src/utils/theme.ts. */
 			try {
 				var preference = localStorage.getItem('themePreference')
 				if (
@@ -39,7 +38,7 @@
 			}
 		</script>
 		<link rel="icon" href="{{ favicon }}" />
-		<link rel="manifest" href="/api/method/lms.lms.api.get_pwa_manifest" />
+		<link rel="manifest" href="/api/method/lms.lms.branding.get_pwa_manifest" />
 		<link rel="apple-touch-icon" href="public/manifest/apple-icon-180.png" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />

@@ -18,6 +18,7 @@ import type { BadgeProps } from 'frappe-ui'
 import { computed, inject, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import SubmissionsPage from '@/components/Submissions/SubmissionsPage.vue'
+import { can } from '@/data'
 import type { ListRow, SessionUser, SubmissionsConfig } from '@/types'
 import { serverTime } from '@/utils/dayjs'
 
@@ -25,15 +26,18 @@ const user = inject<SessionUser>('$user')!
 const router = useRouter()
 
 onMounted(() => {
-	if (!user.data?.is_instructor && !user.data?.is_moderator) {
+	if (
+		!user.data?.is_instructor &&
+		!user.data?.is_moderator &&
+		!user.data?.is_evaluator
+	) {
 		router.push({ name: 'Courses' })
 		return
 	}
 })
 
-// Course Creators (is_instructor) can read LMS Assignment Submission but not
-// delete it, and DocPerm is the only gate.
-const canDelete = computed<boolean>(() => Boolean(user.data?.is_moderator))
+// LMS Instructors can read LMS Assignment Submission but not delete it.
+const canDelete = computed(() => can('LMS Assignment Submission', 'delete'))
 
 const statusTheme = (status: string): BadgeProps['theme'] => {
 	if (status === 'Pass') return 'green'
@@ -81,7 +85,12 @@ const config: SubmissionsConfig = {
 			doctype: 'LMS Assignment',
 			placeholder: __('Filter by Assignment'),
 		},
-		{ key: 'member', doctype: 'User', placeholder: __('Filter by Member') },
+		{
+			key: 'member.username',
+			doctype: 'User',
+			query: 'lms.lms.users.search.search_users',
+			placeholder: __('Filter by Member'),
+		},
 		{
 			key: 'status',
 			placeholder: __('Filter by Status'),

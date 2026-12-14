@@ -4,17 +4,18 @@
 		:title="__('Questions')"
 		layout="list"
 		:columns="columns"
-		:rows="questions.data || []"
-		:loading="questions.list.loading"
-		:list-resource="questions"
-		:has-next-page="questions.hasNextPage"
+		:rows="rows"
+		:loading="questions.isValidating"
+		:total-count="count.data ?? 0"
+		:has-next-page="hasNextPage"
+		v-model:page-length="limit"
 		:list-options="listOptions"
 		v-model:search="search"
 		:empty-name="__('Questions')"
 		empty-icon="lucide-circle-help"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="questions.next()"
+		@load-more="page++"
 	>
 		<template v-if="emptyState" #empty-actions>
 			<EmptyStateActions
@@ -89,21 +90,18 @@
 	<QuestionDialog
 		v-model:open="dialogOpen"
 		:questionName="editing"
-		@saved="questions.reload()"
+		@saved="reloadQuestions"
 	/>
 </template>
 
 <script setup lang="ts">
-import {
-	Badge,
-	Button,
-	createListResource,
-	FormControl,
-	usePageMeta,
-} from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { Badge, Button, FormControl, toast, usePageMeta } from 'frappe-ui'
+import type { Filters } from 'frappe-ui'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDebounceFn } from '@vueuse/core'
+import { refDebounced } from '@vueuse/core'
+import { useCount, useFrappeGetDocList } from '@/data'
+import type { Filter } from '@/data'
 import { sessionStore } from '@/stores/session'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
@@ -144,18 +142,18 @@ const typeFilter = ref<QuestionTypeFilter>('')
 
 onMounted(() => {
 	// Evaluators are deliberately out: LMS Question grants read to System Manager,
-	// Moderator and Course Creator only, and both quiz endpoints reject them, so an
+	// Moderator and LMS Instructor only, and both quiz endpoints reject them, so an
 	// evaluator would land on an empty list behind a New question button that 403s.
 	if (!user.data?.is_moderator && !user.data?.is_instructor) {
 		router.push({ name: 'Courses' })
 		return
 	}
-	questions.reload()
+	canList.value = true
 })
 
 // 'Choices' alone can't tell single from multiple; only these two filter
 // values add `multiple` on top of `type`.
-function typeDbFilters(): Record<string, unknown> {
+function typeDbFilters(): Filters {
 	switch (typeFilter.value) {
 		case 'single':
 			return { type: 'Choices', multiple: 0 }
@@ -176,40 +174,65 @@ function escapeLike(value: string): string {
 	return value.replace(/[\\%_]/g, (match) => `\\${match}`)
 }
 
-function activeFilters(): Record<string, unknown> {
-	const active: Record<string, unknown> = { ...typeDbFilters() }
+function activeFilters(): Filters {
+	const active: Filters = { ...typeDbFilters() }
 	if (search.value) active.question = ['like', `%${escapeLike(search.value)}%`]
 	return active
 }
 
 // Debounced at the same 300ms as the question bank's own search box, which is the
 // other place in this feature an author types into a list.
-const reloadQuestions = useDebounceFn(() => {
-	questions.update({ filters: activeFilters(), start: 0 })
-	questions.reload()
-}, 300)
+const filters = refDebounced(computed(activeFilters), 300)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
+const limit = ref(24)
 
-watch([search, typeFilter], reloadQuestions)
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, limit], () => (page.value = 1), { flush: 'sync' })
 
-const questions = createListResource<LmsQuestionListRow>({
-	doctype: 'LMS Question',
-	fields: ['name', 'question', 'type', 'multiple', 'owner', 'modified'],
-	orderBy: 'modified desc',
-	pageLength: 24,
-	auto: false,
-	transform(data: LmsQuestionListRow[]) {
-		return data.map((row) => ({
-			...row,
-			modified: dayjs(row.modified).format('DD MMM YYYY'),
-		}))
-	},
-})
+// Load more grows the limit, so a reload refetches every row on screen.
+const questions = reactive(
+	useFrappeGetDocList<LmsQuestionListRow>(
+		() => (canList.value ? 'LMS Question' : null),
+		() => ({
+			fields: ['name', 'question', 'type', 'multiple', 'owner', 'modified'],
+			// The server takes a filters dict too; the SDK types only the list form.
+			filters: filters.value as unknown as Filter[],
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
+		})
+	)
+)
+const rows = computed(() =>
+	(questions.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (questions.data?.length ?? 0) === limit.value * page.value
+)
+
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Question' : null), filters, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
+
+// Past the first page, going back to it refetches by itself.
+function reloadQuestions() {
+	if (page.value > 1) page.value = 1
+	else questions.mutate()
+	count.mutate()
+}
 
 const authorNames = ref<Record<string, string>>({})
 
 watch(
 	() => questions.data,
-	async (rows: LmsQuestionListRow[] | null) => {
+	async (rows?: LmsQuestionListRow[]) => {
 		const owners = [...new Set((rows ?? []).map((row) => row.owner))].filter(
 			(owner) => !(owner in authorNames.value)
 		)
@@ -280,9 +303,7 @@ const {
 	run: deleteQuestions,
 } = useBulkDeleteAction('LMS Question', {
 	announcement: () => __('Deleting questions…'),
-	onDeleted: () => {
-		questions.reload()
-	},
+	onDeleted: reloadQuestions,
 	success: (deleted) =>
 		deleted === 1
 			? __('Question deleted successfully')

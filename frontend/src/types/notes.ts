@@ -1,5 +1,3 @@
-import type { FrappeResourceError } from 'frappe-ui'
-
 export type Note = {
 	highlighted_text?: string
 	color?: string
@@ -12,34 +10,4 @@ export type Note = {
 export type Notes = {
 	data: Note[] | null
 	reload: () => void
-	insert: {
-		loading: boolean
-		submit: (
-			data: Note,
-			options: {
-				onSuccess: (data: Note) => void
-				onError: (err: FrappeResourceError) => void
-			}
-		) => void
-	}
-	setValue: {
-		loading: boolean
-		submit: (
-			data: Note,
-			options: {
-				onSuccess: (data: Note) => void
-				onError: (err: FrappeResourceError) => void
-			}
-		) => void
-	}
-	delete: {
-		loading: boolean
-		submit: (
-			data: Note | string,
-			options?: {
-				onSuccess: () => void
-				onError: (err: FrappeResourceError) => void
-			}
-		) => void
-	}
 }

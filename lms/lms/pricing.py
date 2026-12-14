@@ -1,9 +1,17 @@
 # Copyright (c) 2026, Frappe and Contributors
 # For license information, please see license.txt
 
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import flt, rounded
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 FIXED = "Fixed"
 PRICE_FIELDS = ["country", "price_type", "amount", "currency", "percent_off"]
@@ -40,11 +48,13 @@ def get_price(
 
 
 def get_percent_price(amount: float, percent_off: float) -> float:
-	"""Whole units, rounded half up as the Settings preview does, so the charge matches what was shown."""
-	return rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
+	"""Whole units, rounded half up as the Settings preview does, so the charge matches what was shown.
+	Never above the regular price, which rounding up could pass."""
+	price = rounded(flt(amount) * (100 - flt(percent_off)) / 100, 0, "Commercial Rounding")
+	return min(price, flt(amount))
 
 
-def validate_prices(doc, amount: float, currency: str | None) -> None:
+def validate_prices(doc: Document, amount: float, currency: str | None) -> None:
 	"""One row per country, each with a usable value below the regular price."""
 	seen = set()
 	for row in doc.get("prices") or []:
@@ -76,3 +86,55 @@ def validate_prices(doc, amount: float, currency: str | None) -> None:
 						row.idx, row.country
 					)
 				)
+
+
+# What only a Moderator sets, besides the `prices` table: publishing and the sale price.
+MODERATOR_FIELDS = {
+	"LMS Course": (
+		"published",
+		"paid_course",
+		"paid_certificate",
+		"course_price",
+		"currency",
+		"enable_country_prices",
+	),
+	"LMS Batch": ("published", "paid_batch", "amount", "currency", "enable_country_prices"),
+}
+
+
+def check_moderator_fields(doc: Document) -> None:
+	"""Only a Moderator publishes or prices a course or batch, however the save arrives.
+	A new record may not start published or priced; currency only counts once stored,
+	since a new record gets the primary one."""
+	from lms.lms.roles import Member
+
+	if Member().is_moderator:
+		return
+	stored = None if doc.is_new() else doc.get_doc_before_save()
+	# The certificate is what a paid certificate sells, so switching it changes the sale.
+	if stored and stored.get("paid_certificate") and is_changed(doc, stored, "enable_certification"):
+		frappe.throw(_("Only a Moderator can turn a paid certificate on or off."), frappe.PermissionError)
+	changed = [field for field in MODERATOR_FIELDS[doc.doctype] if is_changed(doc, stored, field)]
+	if price_rows(doc) != price_rows(stored):
+		changed.append("prices")
+	if changed:
+		frappe.throw(
+			_("Only a Moderator can publish or set the price of a {0}: {1}.").format(
+				_(doc.doctype), ", ".join(_(doc.meta.get_label(field)) for field in changed)
+			),
+			frappe.PermissionError,
+		)
+
+
+def is_changed(doc: Document, stored: Document | None, field: str) -> bool:
+	if stored is None:
+		return field != "currency" and bool(doc.get(field))
+	if doc.meta.get_field(field).fieldtype in ("Check", "Currency", "Float", "Int"):
+		return flt(doc.get(field)) != flt(stored.get(field))
+	return (doc.get(field) or None) != (stored.get(field) or None)
+
+
+def price_rows(doc: Document | None) -> list[tuple]:
+	if not doc:
+		return []
+	return [tuple(row.get(field) for field in PRICE_FIELDS) for row in doc.get("prices") or []]

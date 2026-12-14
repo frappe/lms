@@ -1,5 +1,6 @@
-import { createResource } from 'frappe-ui'
-import { watch } from 'vue'
+import { computed, reactive } from 'vue'
+import { useFrappeGetCall } from '@/data'
+import type { FrappeError } from '@/data'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import { openFormRoute } from '@/composables/useFormRoute'
 
@@ -42,7 +43,7 @@ export function openBatchForm(
 }
 
 /**
- * The subset of `lms.lms.utils.get_batch_details` the three routed batch forms
+ * The subset of `lms.lms.batches.details.get_batch_details` the three routed batch forms
  * read. It is deliberately partial — the endpoint returns the whole LMS Batch
  * doc plus these extras, and nothing here should imply otherwise.
  */
@@ -59,7 +60,7 @@ export type BatchDetails = {
 	student_count?: number
 	is_student?: boolean
 	/** Per-batch, unlike the session-wide `user.data.is_instructor`: a tagged
-	 * instructor/evaluator on THIS batch, or a Moderator/Batch Evaluator. */
+	 * instructor/evaluator on THIS batch, or a Moderator. */
 	can_manage?: boolean
 	/** Narrower than `can_manage`: a listed instructor of THIS batch, or a
 	 * Moderator. Only they may schedule its live classes. */
@@ -71,42 +72,33 @@ export type BatchDetails = {
 	conferencing_provider?: string
 }
 
-export type BatchDetailsResource = {
-	data: BatchDetails | null
+export type BatchDetailsResource<T = BatchDetails> = {
+	data: T | null
+	/** True during every fetch. */
 	loading: boolean
+	/** The endpoint has answered at least once. */
 	fetched: boolean
-	error?: unknown
-	reload: () => Promise<BatchDetails | null>
+	error?: FrappeError
+	reload: () => Promise<unknown>
 }
 
 /**
- * Bulk Certificates, Live Class and Announcement all need batch context that a
- * URL cannot carry — `students`, `courses`, and the conferencing account that
- * selects which endpoint a live class is created through. None of it is on a
- * plain `LMS Batch` fetch; all of it comes from this one endpoint.
- *
- * **This does NOT share BatchDetail's instance, and must not try to.** The
- * page's resource deliberately carries no `cache` key: the router reuses
- * BatchDetail when you go straight from one batch to another, and a cache key
- * is read once at setup, so the second batch's data would be written into the
- * first batch's cache entry (`BatchDetail.vue`, and `resources.js:112`). Adding
- * a key back here to piggy-back on it would reintroduce exactly that bug, and
- * `getCachedResource` has nothing to hand back either way.
- *
- * So each form owns its own fetch: one extra `get_batch_details` request per
- * form open, in exchange for a form that is correct on a cold deep link with no
- * page state at all — which is the whole point of routing it. `batchName` is a
- * getter rather than a string for the same reuse reason: the resource follows
- * the route param instead of freezing the one setup happened to see.
+ * `get_batch_details` for a batch, shared by the page and its routed forms
+ * through the SDK cache. `batchName` is a getter, so a reused page follows the
+ * route param.
  */
-export function useBatchDetails(batchName: () => string): BatchDetailsResource {
-	const batch = createResource({
-		url: 'lms.lms.utils.get_batch_details',
-		makeParams: () => ({ batch: batchName() }),
-		auto: true,
-	}) as unknown as BatchDetailsResource
-
-	watch(batchName, () => batch.reload())
-
-	return batch
+export function useBatchDetails<T = BatchDetails>(
+	batchName: () => string
+): BatchDetailsResource<T> {
+	const call = useFrappeGetCall<{ message: T | null }>(
+		'lms.lms.batches.details.get_batch_details',
+		() => ({ batch: batchName() })
+	)
+	return reactive({
+		data: computed(() => call.data.value?.message ?? null),
+		loading: call.isValidating,
+		fetched: computed(() => call.data.value !== undefined),
+		error: call.error,
+		reload: () => call.mutate(),
+	}) as BatchDetailsResource<T>
 }

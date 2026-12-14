@@ -1,0 +1,351 @@
+from unittest.mock import patch
+
+import frappe
+import frappe.client
+from frappe.core.doctype.user.user import change_password
+from frappe.utils import getdate, set_request
+
+from lms.install import give_user_list_permission
+from lms.lms.profile import calculate_current_streak, get_profile_details
+from lms.lms.roles import Member, Role
+from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.users.members import add_member
+from lms.lms.users.signup import MIN_USERNAME_LENGTH, on_login, sign_up
+from lms.patches.v2_0.limit_moderator_user_access import execute as limit_moderator_user_access
+
+OUTGOING = "frappe.email.doctype.email_account.email_account.EmailAccount.find_default_outgoing"
+
+
+class TestSignupReplies(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.hash = hash
+		cls.enabled = cls._create_user(f"su-enabled-{hash}@example.com", "Ena", "Bled", ["LMS Student"]).name
+		cls.disabled = cls._create_user(
+			f"su-disabled-{hash}@example.com", "Dis", "Abled", ["LMS Student"]
+		).name
+		frappe.db.set_value("User", cls.disabled, "enabled", 0)
+
+	def setUp(self):
+		super().setUp()
+		self._set_signup_disabled(0)
+		frappe.set_user("Guest")
+
+	def _set_signup_disabled(self, value):
+		frappe.db.set_single_value("Website Settings", "disable_signup", value)
+		frappe.clear_document_cache("Website Settings", "Website Settings")
+		frappe.client_cache.delete_value(
+			frappe.get_document_cache_key("Website Settings", "Website Settings")
+		)
+		# get_website_settings keeps its own copy for the life of the process.
+		if hasattr(frappe.local, "website_settings"):
+			del frappe.local.website_settings
+
+	def _sign_up(self, email):
+		return sign_up(email, "Some One", True, "")
+
+	def _replies(self):
+		return {
+			"new": self._sign_up(f"su-new-{frappe.generate_hash(length=6)}@example.com"),
+			"registered": self._sign_up(self.enabled),
+			"disabled": self._sign_up(self.disabled),
+		}
+
+	def test_every_address_gets_the_same_reply_with_mail(self):
+		with patch(OUTGOING, return_value=frappe._dict(name="Outgoing")), patch("frappe.sendmail"):
+			replies = self._replies()
+		self.assertEqual(len(set(replies.values())), 1, replies)
+		self.assertEqual(replies["new"][0], 1)
+
+	def test_an_existing_address_gets_no_mail_and_no_new_user(self):
+		before = frappe.db.count("User")
+		with (
+			patch(OUTGOING, return_value=frappe._dict(name="Outgoing")),
+			patch("frappe.sendmail") as sendmail,
+		):
+			self._sign_up(self.enabled)
+			self._sign_up(self.disabled)
+		sendmail.assert_not_called()
+		self.assertEqual(frappe.db.count("User"), before)
+
+	def test_sign_up_is_rate_limited_per_minute(self):
+		"""The limiter counts only inside a request; a sign-up page call is one."""
+		frappe.db.set_single_value("Website Settings", "max_signups_per_minute", 2)
+		frappe.clear_document_cache("Website Settings", "Website Settings")
+		set_request(method="POST", path="/api/method/lms.lms.users.signup.sign_up")
+		frappe.local.request_ip = f"10.0.0.{frappe.generate_hash(length=2)}"
+		try:
+			with patch(OUTGOING, return_value=None):
+				self._sign_up(self.enabled)
+				self._sign_up(self.enabled)
+				# The decorator's own error, or the global limiter's, whichever trips.
+				with self.assertRaises((frappe.RateLimitExceededError, frappe.TooManyRequestsError)):
+					self._sign_up(self.enabled)
+		finally:
+			del frappe.local.request
+
+
+class TestUsername(BaseTestUtils):
+	"""Usernames are public, so they never come from the email."""
+
+	def _new_user(self, first_name: str) -> str:
+		email = f"tom.smith.{frappe.generate_hash(length=6)}@example.com"
+		return self._create_user(email, first_name, None, ["LMS Student"]).username
+
+	def test_a_short_name_gets_a_padded_username_not_the_email(self):
+		first, second = self._new_user("Al"), self._new_user("Al")
+		for username in (first, second):
+			self.assertGreaterEqual(len(username), MIN_USERNAME_LENGTH)
+			self.assertTrue(username.startswith("al"))
+			self.assertNotIn("example", username)
+		self.assertNotEqual(first, second)
+
+
+class TestUserIdNotEmail(BaseTestUtils):
+	def setUp(self):
+		super().setUp()
+		self._create_user("frappe@example.com", "Frappe", "Admin", ["Moderator", "LMS Instructor"])
+		self.learner = self._create_user_with_other_email("Learner", ["LMS Student"])
+		self.instructor = self._create_user_with_other_email("Teacher", ["LMS Instructor"])
+		self.course = self._create_course(
+			title=f"UID Course {frappe.generate_hash(length=6)}", instructor=self.instructor.name
+		)
+		self.assertNotEqual(self.learner.name, self.learner.email)
+
+	def test_add_member_refuses_an_email_an_existing_user_holds(self):
+		frappe.set_user("frappe@example.com")
+		with self.assertRaises(frappe.DuplicateEntryError):
+			add_member(self.learner.email, first_name="Again")
+
+	def test_login_by_email_resolves_to_the_user_id(self):
+		login_manager = frappe._dict(user=self.learner.email)
+		on_login(login_manager)
+		self.assertEqual(login_manager.user, self.learner.name)
+
+
+class TestModeratorUserAccess(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		hash = frappe.generate_hash(length=6)
+		cls.hash = hash
+		cls.moderator = cls._create_user(f"muamod-{hash}@example.com", "Mo", "Derator", ["Moderator"])
+		cls.creator = cls._create_user(f"muacc-{hash}@example.com", "Cy", "Creator", ["LMS Instructor"])
+		cls.admin = cls._create_user(
+			f"muasm-{hash}@example.com", "Sam", "Manager", ["System Manager"], user_type="System User"
+		)
+
+	def setUp(self):
+		# Inside the per-test savepoint, so the grant never outlives the test.
+		super().setUp()
+		# What earlier installs left on a site, so the tests see the same grant.
+		give_user_list_permission()
+		frappe.db.set_value(
+			"Custom DocPerm",
+			{"parent": "User", "role": "Moderator", "permlevel": 0},
+			{"write": 1, "create": 1},
+		)
+		limit_moderator_user_access()
+
+	def tearDown(self):
+		super().tearDown()
+		# The rollback restores the rows; drop the permissions cached from them.
+		frappe.clear_cache(doctype="User")
+
+	def test_a_moderator_cannot_change_a_system_managers_password(self):
+		frappe.set_user(self.moderator.name)
+		with self.assertRaises(frappe.PermissionError):
+			change_password(self.admin.name, "Another-Pass-2026!")
+
+	def test_a_moderator_adds_a_learner(self):
+		frappe.set_user(self.moderator.name)
+		email = f"muanew-{self.hash}@example.com"
+		member = add_member(email, "Nia", "New")
+
+		self.assertEqual(member["name"], email)
+		self.assertEqual(Member(email).lms_roles, [Role.STUDENT])
+		self.assertTrue(Member(email).is_learner_only)
+
+
+class TestProfileDetails(BaseTestUtils):
+	USERS = {
+		"member": ("profile-member@example.com", ["LMS Student"], "profilemember"),
+		"roleless": ("profile-roleless@example.com", [], "profileroleless"),
+		"moderator": ("profile-moderator@example.com", ["Moderator"], "profilemoderator"),
+		"admin": ("profile-admin@example.com", ["System Manager", "LMS Student"], "profileadmin"),
+	}
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		original_in_import = frappe.flags.in_import
+		frappe.flags.in_import = True
+		try:
+			for attr, (email, roles, username) in cls.USERS.items():
+				# nosemgrep: lms-exists-then-insert - test fixture; a duplicate fails on the primary key
+				if not frappe.db.exists("User", email):
+					user = frappe.new_doc("User")
+					user.update(
+						{
+							"email": email,
+							"first_name": attr,
+							"username": username,
+							"user_type": "Website User",
+							"send_welcome_email": False,
+						}
+					)
+					for role in roles:
+						user.append("roles", {"role": role})
+					# nosemgrep: lms-unjustified-ignore-permissions - test fixture seeding, not the permission under test
+					user.insert(ignore_permissions=True)
+				if not roles:
+					frappe.db.delete("Has Role", {"parent": email})
+					frappe.clear_cache(user=email)
+				frappe.db.set_value("User", email, "username", username, update_modified=False)
+				setattr(cls, attr, frappe._dict(email=email, username=username))
+		finally:
+			frappe.flags.in_import = original_in_import
+
+	def setUp(self):
+		super().setUp()
+		self.original_user = frappe.session.user
+		self.addCleanup(self._restore_user)
+
+	def _restore_user(self):
+		frappe.session.user = self.original_user
+
+	def test_unknown_username_does_not_leak_existence_to_a_roleless_caller(self):
+		frappe.session.user = self.roleless.email
+
+		with self.assertRaises(frappe.PermissionError):
+			get_profile_details(self.member.username)
+		with self.assertRaises(frappe.PermissionError):
+			get_profile_details("no-such-username-at-all")
+
+	def test_student_does_not_see_privileged_roles_of_other_user(self):
+		frappe.session.user = self.member.email
+		details = get_profile_details(self.admin.username)
+		self.assertNotIn("System Manager", details.roles)
+		# LMS-facing roles the UI needs are still exposed.
+		self.assertIn("LMS Student", details.roles)
+
+
+class TestLMSBadge(BaseTestUtils):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.hash = frappe.generate_hash(length=6)
+		cls.student = cls._create_user(f"badge-{cls.hash}@example.com", "Bea", "Student", ["LMS Student"])
+
+	def setUp(self):
+		super().setUp()
+		# The badge map lives in redis, so it outlives the rolled-back badges of each test.
+		frappe.cache_manager.clear_doctype_map("LMS Badge", "ToDo")
+		self.addCleanup(frappe.cache_manager.clear_doctype_map, "LMS Badge", "ToDo")
+
+	def _create_badge(self, title, event, condition, **extra):
+		badge = frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"{title} {self.hash} {frappe.generate_hash(length=4)}",
+				"event": event,
+				"reference_doctype": "ToDo",
+				"user_field": "allocated_to",
+				"condition": condition,
+				"image": "/assets/lms/images/badge.png",
+				"description": "A badge for testing automatic awards",
+				"enabled": 1,
+				**extra,
+			}
+		)
+		# nosemgrep: lms-unjustified-ignore-permissions - fixture seeding, not the permission under test
+		badge.insert(ignore_permissions=True)
+		return badge
+
+	def _save_todo_as_student(self, **values):
+		frappe.set_user(self.student.name)
+		try:
+			todo = frappe.get_doc({"doctype": "ToDo", "allocated_to": self.student.name, **values})
+			todo.insert()
+			return todo
+		finally:
+			frappe.set_user("Administrator")
+
+	def _assignments(self, badge):
+		return frappe.db.count("LMS Badge Assignment", {"badge": badge.name, "member": self.student.name})
+
+	def test_failing_badge_condition_does_not_fail_the_save(self):
+		badge = self._create_badge("Broken", "New", "doc.description.missing_attribute.upper()")
+
+		# Asserted on the call, not the row: Error Log is not a database table on every
+		# frappe version.
+		with patch("frappe.log_error", wraps=frappe.log_error) as log_error:
+			todo = self._save_todo_as_student(description="broken badge")
+
+		self.assertTrue(frappe.db.exists("ToDo", todo.name))
+		self.assertEqual(self._assignments(badge), 0)
+		log_error.assert_called_once()
+		logged = log_error.call_args.kwargs
+		self.assertIn(badge.name, logged["title"])
+		self.assertEqual((logged["reference_doctype"], logged["reference_name"]), ("ToDo", todo.name))
+
+	def test_value_change_badge_awards_once_on_the_transition(self):
+		badge = self._create_badge("Closer", "Value Change", "doc.status == 'Closed'")
+		todo = self._save_todo_as_student(description="open task")
+		todo.save()
+		self.assertEqual(self._assignments(badge), 0)
+
+		todo.status = "Closed"
+		todo.save()
+		self.assertEqual(self._assignments(badge), 1)
+
+		todo.description = "still closed"
+		todo.save()
+		todo.db_set("description", "closed again")
+		self.assertEqual(self._assignments(badge), 1)
+
+
+class TestUsernameCopies(BaseTestUtils):
+	def test_a_new_username_reaches_the_rows_that_copy_it(self):
+		"""Profiles are opened by username, so a stale copy links to a page that is not there."""
+		course = self._course_with_lessons(self._user("Author", Role.INSTRUCTOR)).name
+		learner = self._user("Learner")
+		enrollment = self._create_enrollment(learner, course).name
+		user = frappe.get_doc("User", learner)
+		user.username = f"renamed-{frappe.generate_hash(length=6)}"
+		user.save()
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "member_username"), user.username)
+
+
+class TestStreak(BaseTestUtils):
+	def test_a_weekend_does_not_break_a_streak(self):
+		friday, saturday, monday = getdate("2026-12-11"), getdate("2026-12-12"), getdate("2026-12-14")
+		for today, active in (
+			(monday, [friday]),
+			(saturday, [friday, saturday]),
+			(monday, [friday, saturday]),
+		):
+			with self.subTest(today=today), patch("lms.lms.profile.getdate", return_value=today):
+				self.assertEqual(calculate_current_streak(active, 3), 3)
+		with patch("lms.lms.profile.getdate", return_value=getdate("2026-12-15")):
+			self.assertEqual(calculate_current_streak([friday], 3), 0)
+
+
+class TestSearchUsersByRole(BaseTestUtils):
+	def test_lists_each_holder_of_the_roles_once(self):
+		from lms.lms.users.people_search import search_users_by_role
+
+		hash = frappe.generate_hash(length=6)
+		both = self._create_user(
+			f"sr-both-{hash}@example.com", f"Both{hash}", None, [Role.INSTRUCTOR, Role.EVALUATOR]
+		)
+		learner = self._create_user(f"sr-learner-{hash}@example.com", f"Learner{hash}", None, [Role.STUDENT])
+		frappe.set_user(both.name)
+		try:
+			found = search_users_by_role(hash, [Role.INSTRUCTOR, Role.EVALUATOR])
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual([row["value"] for row in found], [both.username])
+		self.assertNotIn(learner.username, [row["value"] for row in found])

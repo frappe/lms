@@ -12,16 +12,16 @@
 			</Button>
 		</div>
 		<ListSkeleton
-			v-if="!assessments.data && assessments.loading"
+			v-if="!assessmentRows && assessments.isValidating"
 			:rows="expected || 1"
 			:columns="3"
 			bordered
 		/>
-		<div v-else-if="assessments.data?.length" class="text-sm">
+		<div v-else-if="assessmentRows?.length" class="text-sm">
 			<ResponsiveListView
 				docked-banner
 				:columns="assessmentColumns"
-				:rows="assessments.data"
+				:rows="assessmentRows"
 				row-key="name"
 				class="sm:border sm:rounded-6"
 				:options="listOptions"
@@ -42,7 +42,7 @@
 					<Button
 						variant="ghost"
 						:label="__('Delete')"
-						:loading="deleteAssessments.loading"
+						:loading="removing"
 						@click="removeAssessments(selections, unselectAll)"
 					>
 						<template #icon>
@@ -65,8 +65,10 @@
 </template>
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
-import { call, createResource, Button, Badge } from 'frappe-ui'
-import { computed, inject } from 'vue'
+import { Button, Badge } from 'frappe-ui'
+import { computed, inject, reactive } from 'vue'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
@@ -80,7 +82,7 @@ const props = defineProps({
 		type: String,
 		required: true,
 	},
-	// Per-batch: a Course Creator only manages a batch they author, unlike the
+	// Per-batch: an LMS Instructor only manages a batch they author, unlike the
 	// session-wide user.data.is_instructor.
 	canManage: {
 		type: Boolean,
@@ -107,16 +109,16 @@ const props = defineProps({
 	},
 })
 
-const assessments = createResource({
-	url: 'lms.lms.utils.get_assessments',
-	params: {
-		batch: props.batch,
-	},
-	auto: true,
-	// Named so AssessmentForm can reload it through getCachedResource after
-	// inserting. Keyed by batch, because BatchDetail is per-batch.
-	cache: ['batchAssessments', props.batch],
-})
+// AssessmentForm revalidates this key after inserting.
+const assessments = reactive(
+	useFrappeGetCall(
+		'lms.lms.batches.assessments.get_assessments',
+		() => ({ batch: props.batch }),
+		undefined,
+		{ persist: true }
+	)
+)
+const assessmentRows = computed(() => assessments.data?.message)
 
 const route = useRoute()
 const router = useRouter()
@@ -127,20 +129,21 @@ const openAssessmentForm = () => {
 
 // Batch rows: removing one needs write on the batch, as adding it does. One at
 // a time, since each removal saves the same batch.
-const deleteAssessments = createResource({
-	async resourceFetcher({ params }) {
-		for (const name of params.assessments)
-			await call('frappe.client.delete', { doctype: 'LMS Assessment', name })
-	},
-})
+const { call: deleteAssessments, loading: removing } = useFrappePostCall(
+	'lms.lms.batches.assessments.remove_batch_assessments'
+)
 
 const removeAssessments = (selections, unselectAll) => {
-	if (deleteAssessments.loading) return
-	deleteAssessments.submit(
-		{ assessments: Array.from(selections) },
+	if (removing.value) return
+	submitResource(
+		() =>
+			deleteAssessments({
+				batch: props.batch,
+				assessments: Array.from(selections),
+			}),
 		{
-			onSuccess(data) {
-				assessments.reload()
+			onSuccess() {
+				assessments.mutate()
 				unselectAll()
 			},
 		}
@@ -196,7 +199,7 @@ const getRowRoute = (row) => {
 
 const canAddAssessments = () => {
 	if (readOnlyMode) return false
-	return user.data?.is_moderator || user.data?.is_evaluator || props.canManage
+	return user.data?.is_moderator || props.canManage
 }
 
 const assessmentColumns = computed(() => {

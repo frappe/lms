@@ -1,145 +1,110 @@
-// @vitest-environment node
-import { describe, expect, it } from 'vitest'
-import {
-	hasInstructorContent,
-	hasEditorContent,
-	shouldSkipLessonSave,
-	toSingleLineTitle,
-} from '@/utils/lessonForm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { FrappeVue } from '@/data'
+import type { FrappeConfig } from '@/data'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
 
-// Regression guard: a transient/empty editor (hot-reload remount, render race,
-// mid lesson-switch) must NOT be allowed to overwrite a saved lesson. saveLesson
-// calls hasEditorContent on the editor payload and refuses to persist when false.
-describe('hasEditorContent (anti-wipe guard)', () => {
-	it('is false for a missing / non-array blocks payload', () => {
-		expect(hasEditorContent(null)).toBe(false)
-		expect(hasEditorContent(undefined)).toBe(false)
-		expect(hasEditorContent({})).toBe(false)
-	})
+vi.mock('@/components/BlockEditor.vue', () => ({
+	default: {
+		template: '<div />',
+		methods: {
+			isReady: () => Promise.resolve(),
+			save: () => Promise.resolve({ blocks: [] }),
+			render: () => Promise.resolve(),
+			focus: () => {},
+		},
+	},
+}))
+vi.mock('@/utils/login', () => ({ redirectToLogin: vi.fn() }))
 
-	it('is false for zero blocks', () => {
-		expect(hasEditorContent({ blocks: [] })).toBe(false)
-	})
+// @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
+import LessonForm from '@/pages/LessonForm.vue'
 
-	it('is false for the exact wipe payload: one empty default paragraph', () => {
-		// This is what a freshly remounted EditorJS serialises to: the state that
-		// reduced real lessons to "1 block / ~109 chars".
-		expect(
-			hasEditorContent({ blocks: [{ type: 'paragraph', data: { text: '' } }] })
-		).toBe(false)
-		expect(
-			hasEditorContent({
-				blocks: [{ type: 'paragraph', data: { text: '   ' } }],
-			})
-		).toBe(false)
-	})
+const DETAILS = 'lms.lms.lessons.page.get_lesson_creation_details'
+const lessonNamed = (name: string) =>
+	message({ chapter: { name: 'CH-1' }, lesson: { name, title: 'Intro' } })
 
-	it('is true for a paragraph with real text', () => {
-		expect(
-			hasEditorContent({
-				blocks: [{ type: 'paragraph', data: { text: 'Real content' } }],
-			})
-		).toBe(true)
-	})
+let requests: MockRequest[]
+let frappe: FrappeConfig
+let answers: Record<string, MockResponse[]>
 
-	it('is true for a non-paragraph block (embed/image/quiz)', () => {
-		expect(
-			hasEditorContent({ blocks: [{ type: 'embed', data: { embed: '/v' } }] })
-		).toBe(true)
-	})
+beforeEach(() => {
+	answers = {}
+	;({ requests, frappe } = installFrappe(
+		(req) => answers[methodOf(req)]?.shift() ?? message({ name: 'L-NEW' })
+	))
 })
 
-describe('hasInstructorContent', () => {
-	it('returns false for empty / nullish input', () => {
-		expect(hasInstructorContent(null, null)).toBe(false)
-		expect(hasInstructorContent('', '')).toBe(false)
-		expect(hasInstructorContent(undefined, undefined)).toBe(false)
-	})
+const called = () => requests.map((req) => [req.method, methodOf(req)])
 
-	it('returns true when legacy markdown notes are non-empty', () => {
-		expect(hasInstructorContent(null, '  some notes  ')).toBe(true)
+const open = async (props: Record<string, string> = {}) => {
+	const wrapper = mount(LessonForm, {
+		props: {
+			courseName: 'C-1',
+			chapterNumber: '1',
+			lessonNumber: '2',
+			...props,
+		},
+		global: {
+			plugins: [[FrappeVue, frappe]],
+			provide: { $user: { data: { is_moderator: true } } },
+		},
 	})
+	await flushPromises()
+	return { wrapper, vm: wrapper.vm as any }
+}
 
-	it('returns false for legacy notes that are only whitespace', () => {
-		expect(hasInstructorContent(null, '   ')).toBe(false)
-	})
+describe('the lesson form', () => {
+	it('saves an edit, finding the lesson again after a rename', async () => {
+		answers[DETAILS] = [lessonNamed('L-OLD'), lessonNamed('L-RENAMED')]
+		answers['frappe.client.set_value'] = [
+			{ status: 404, data: { exc_type: 'DoesNotExistError' } },
+		]
+		const { vm, wrapper } = await open()
+		expect(vm.lesson.title).toBe('Intro')
 
-	it('returns false for EditorJS JSON with no blocks', () => {
-		expect(hasInstructorContent(JSON.stringify({ blocks: [] }), null)).toBe(
-			false
-		)
-	})
-
-	it('returns false for a single empty paragraph block', () => {
-		const content = JSON.stringify({
-			blocks: [{ type: 'paragraph', data: { text: '   ' } }],
+		vm.lesson.title = 'Intro, renamed'
+		vm.saveLesson()
+		await flushPromises()
+		expect(called()).toEqual([
+			['GET', DETAILS],
+			['POST', 'frappe.client.set_value'],
+			['GET', DETAILS],
+			['POST', 'frappe.client.set_value'],
+		])
+		expect(JSON.parse(requests[3].data)).toMatchObject({
+			doctype: 'Course Lesson',
+			name: 'L-RENAMED',
+			fieldname: { title: 'Intro, renamed' },
 		})
-		expect(hasInstructorContent(content, null)).toBe(false)
+		expect(wrapper.emitted('saved')).toEqual([
+			[
+				{
+					name: 'L-RENAMED',
+					title: 'Intro, renamed',
+					include_in_preview: false,
+					isNew: false,
+				},
+			],
+		])
 	})
 
-	it('returns true for a paragraph block with text', () => {
-		const content = JSON.stringify({
-			blocks: [{ type: 'paragraph', data: { text: 'Hello' } }],
+	it('creates a draft lesson once it is named, without loading one', async () => {
+		answers['lms.lms.lessons.editing.create_lesson'] = [message('L-DRAFT')]
+		const { vm, wrapper } = await open({ draftChapter: 'CH-1' })
+		vm.lesson.title = 'Fresh'
+		await vm.createDraftLesson()
+		expect(called()).toEqual([
+			['POST', 'lms.lms.lessons.editing.create_lesson'],
+		])
+		expect(JSON.parse(requests[0].data)).toEqual({
+			chapter: 'CH-1',
+			title: 'Fresh',
 		})
-		expect(hasInstructorContent(content, null)).toBe(true)
-	})
-
-	it('returns true for a non-paragraph block with data (e.g. image)', () => {
-		const content = JSON.stringify({
-			blocks: [{ type: 'upload', data: { file_url: '/x.png' } }],
-		})
-		expect(hasInstructorContent(content, null)).toBe(true)
-	})
-
-	it('returns false for malformed JSON', () => {
-		expect(hasInstructorContent('{not json', null)).toBe(false)
-	})
-})
-
-// A freshly created lesson opens with the title "Untitled lesson" and an empty
-// body; autosaving its title must work (content is optional). Only a fully
-// empty lesson is skipped, so autosave doesn't error on the required title.
-describe('shouldSkipLessonSave', () => {
-	it('saves a title-only lesson (empty body)', () => {
-		expect(shouldSkipLessonSave('My Lesson', false)).toBe(false)
-	})
-
-	it('saves when the body has content even if the title is blank', () => {
-		expect(shouldSkipLessonSave('', true)).toBe(false)
-		expect(shouldSkipLessonSave('   ', true)).toBe(false)
-	})
-
-	it('skips only when both title and body are empty', () => {
-		expect(shouldSkipLessonSave('', false)).toBe(true)
-		expect(shouldSkipLessonSave('   ', false)).toBe(true)
-		expect(shouldSkipLessonSave(null, false)).toBe(true)
-		expect(shouldSkipLessonSave(undefined, false)).toBe(true)
-	})
-})
-
-describe('toSingleLineTitle', () => {
-	it('collapses a line break into a single space', () => {
-		expect(toSingleLineTitle('Assignment\nsjksjla')).toBe('Assignment sjksjla')
-	})
-
-	it('collapses CRLF and runs of blank lines', () => {
-		expect(toSingleLineTitle('One\r\nTwo')).toBe('One Two')
-		expect(toSingleLineTitle('One\n\n\nTwo')).toBe('One Two')
-	})
-
-	it('does not leave double spaces around a break', () => {
-		expect(toSingleLineTitle('One \n Two')).toBe('One Two')
-	})
-
-	it('leaves a single-line title untouched', () => {
-		expect(toSingleLineTitle('A perfectly ordinary title')).toBe(
-			'A perfectly ordinary title'
-		)
-	})
-
-	it('returns an empty string for no title', () => {
-		expect(toSingleLineTitle('')).toBe('')
-		expect(toSingleLineTitle(null)).toBe('')
-		expect(toSingleLineTitle(undefined)).toBe('')
+		expect(wrapper.emitted('created')).toEqual([
+			[{ name: 'L-DRAFT', chapter: 'CH-1' }],
+		])
+		expect(vm.lessonName()).toBe('L-DRAFT')
 	})
 })

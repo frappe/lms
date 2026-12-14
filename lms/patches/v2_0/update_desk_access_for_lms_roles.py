@@ -1,8 +1,8 @@
 import frappe
 
 
-def execute():
-	roles = ["Course Creator", "Moderator", "Batch Evaluator", "LMS Student"]
+def execute() -> None:
+	roles = ["LMS Instructor", "Moderator", "LMS Evaluator", "LMS Student"]
 
 	for role in roles:
 		if frappe.db.exists("Role", role):

@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
-import { useFileUpload } from 'frappe-ui'
+import { uploadInChunks } from '@/utils/chunkedUpload'
 import type { UploadOptions } from 'frappe-ui'
 import {
 	AlignCenter,
@@ -209,10 +209,8 @@ const extensions = [
 
 // Uploads default to private so editor images are not served from the
 // unauthenticated /files/ path.
-const fileUpload = useFileUpload()
-
 const uploadFile: UploadFunction = (file, options) =>
-	fileUpload.upload(file, {
+	uploadInChunks(file, {
 		private: true,
 		...props.uploadArgs,
 		signal: options?.signal,

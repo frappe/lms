@@ -18,9 +18,8 @@ earn certificates.
 | Path | What lives there |
 |---|---|
 | `lms/lms/doctype/` | The DocTypes and their controllers |
-| `lms/lms/api.py` | Whitelisted methods the frontend calls |
-| `lms/lms/utils.py` | Reads for lists and pages: courses, batches, quizzes, progress |
-| `lms/lms/permissions.py` | Who may read, change or enroll in courses, batches, lessons and assessments |
+| `lms/lms/<topic>/` | Whitelisted methods and logic by topic, e.g. `lessons/`, `payments/`, `users/`; what is about one DocType lives in its controller |
+| `lms/lms/access/` | Shared access rules: who may read, change or enroll in courses, batches, lessons and assessments. Each DocType's `has_permission` / `get_permission_query_conditions` hooks live in its controller |
 | `lms/hooks.py` | App hooks: permissions, scheduler jobs, website routes |
 | `lms/patches.txt`, `lms/patches/` | Data patches for existing sites |
 | `lms/www/` | Web entry points; `_lms.html` is the built SPA shell |
@@ -40,7 +39,7 @@ earn certificates.
 
 ## Conventions
 
-- Access checks go through the helpers in `lms/lms/permissions.py`, not role checks
+- Access checks go through the helpers in `lms/lms/access/`, not role checks
   written inline. A method with `allow_guest=True` needs a rate limit and must not
   return content a guest cannot open.
 - Business logic and validation belong in the DocType controller, not only in a

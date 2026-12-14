@@ -2,15 +2,15 @@
 	<!-- First time only when there is nothing at all to show: an evaluator or moderator with
 	     evaluations or live classes ahead still gets them. -->
 	<AdminWelcome
-		v-if="home.fetched && !items.length && !hasSchedule"
-		:example="home.data?.example"
+		v-if="canCreate && homeFetched && !items.length && !hasSchedule"
+		:example="home.data?.message.example"
 	/>
 	<div v-else class="mx-auto flex max-w-[1080px] flex-col gap-8">
 		<header>
 			<h1 class="text-2xl-semibold text-ink-gray-9">
 				{{ greeting(user.data?.full_name) }}
 			</h1>
-			<p v-if="home.fetched" class="mt-1.5 text-base text-ink-gray-6">
+			<p v-if="homeFetched" class="mt-1.5 text-base text-ink-gray-6">
 				{{ subtitle }}
 			</p>
 		</header>
@@ -18,14 +18,14 @@
 		<!-- Lumi needs a model for every AI lesson, the examples' included, so this comes next. -->
 		<!-- Only an admin can connect one; a course creator is told who can. -->
 		<AiConnect
-			v-if="aiStatus.data && !aiStatus.data.ready && canConnectAi"
+			v-if="aiStatus && !aiStatus.ready && canConnectAi"
 			id="connect-ai"
 			foldable
 			source="home"
-			@connected="aiStatus.reload()"
+			@connected="aiStatusCall.mutate()"
 		/>
 		<p
-			v-else-if="aiStatus.data && !aiStatus.data.ready"
+			v-else-if="aiStatus && !aiStatus.ready"
 			id="connect-ai"
 			class="rounded-6 bg-surface-gray-1 px-5 py-4 text-p-base text-ink-gray-7"
 		>
@@ -50,8 +50,16 @@
 			"
 		/>
 
+		<p
+			v-if="!canCreate && homeFetched && !items.length && !hasSchedule"
+			class="text-p-base text-ink-gray-6"
+		>
+			{{ __('Evaluations students book with you will show up here.') }}
+		</p>
+
 		<div class="flex flex-wrap items-start gap-8">
 			<section
+				v-if="canCreate || items.length"
 				aria-labelledby="created-by-you"
 				class="min-w-0 flex-[999_1_520px]"
 			>
@@ -110,7 +118,7 @@
 						/>
 					</div>
 				</div>
-				<p v-else-if="home.fetched" class="text-p-base text-ink-gray-6">
+				<p v-else-if="homeFetched" class="text-p-base text-ink-gray-6">
 					{{
 						tab === 'Batch'
 							? __('No batches yet. Run a course with a group on a schedule.')
@@ -211,8 +219,9 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
-import { Button, createResource, TabButtons } from 'frappe-ui'
+import { computed, inject, reactive, ref, watch } from 'vue'
+import { Button, TabButtons } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import CourseCard from '@/components/CourseCard.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import { formatTime } from '@/utils'
@@ -244,23 +253,46 @@ const props = defineProps<{
 	evals?: { data?: any[] }
 }>()
 
-const aiStatus = createResource({ url: 'lms.lms.ai.api.ai_status', auto: true })
 const user = inject<any>('$user')
+// An evaluator builds no courses.
+const canCreate = Boolean(
+	user.data?.is_instructor ||
+		user.data?.is_moderator ||
+		user.data?.is_system_manager
+)
+// ai_status is POST-only.
+const aiStatusCall = useFrappeGetCall<{ message: { ready: boolean } }>(
+	canCreate ? 'lms.lms.ai.api.ai_status' : null,
+	undefined,
+	undefined,
+	undefined,
+	'POST'
+)
+const aiStatus = computed(() => aiStatusCall.data.value?.message)
 // lms.lms.ai.api.connect_ai checks the same: Learning admins connect AI.
 const canConnectAi = computed(() =>
 	Boolean(user.data?.is_moderator || user.data?.is_system_manager)
 )
 const dayjs = inject<any>('$dayjs')
 
-const home = createResource({
-	url: 'lms.lms.home.admin_home',
-	auto: true,
-})
+const home = reactive(
+	useFrappeGetCall<{
+		message: {
+			items: MadeItem[]
+			resume: MadeItem | null
+			scope: string
+			example: unknown
+		}
+	}>('lms.lms.home.admin.admin_home')
+)
+const homeFetched = computed(() => home.data !== undefined)
 
-const items = computed<MadeItem[]>(() => home.data?.items || [])
-const resume = computed<MadeItem | null>(() => home.data?.resume || null)
+const items = computed<MadeItem[]>(() => home.data?.message.items || [])
+const resume = computed<MadeItem | null>(
+	() => home.data?.message.resume || null
+)
 // Someone who runs Learning but teaches nothing sees the site's latest courses and batches.
-const onSite = computed(() => home.data?.scope === 'site')
+const onSite = computed(() => home.data?.message.scope === 'site')
 const ownItems = computed(() =>
 	onSite.value ? [] : items.value.filter((item) => !item.example)
 )
@@ -284,11 +316,12 @@ const SHOWN_ON_HOME = 3
 const onHome = computed(() => shown.value.slice(0, SHOWN_ON_HOME))
 // Someone who has only batches lands on them.
 watch(
-	() => home.fetched,
+	homeFetched,
 	() => {
 		const kinds = new Set(items.value.map((item) => item.type))
 		if (!kinds.has('Course') && kinds.has('Batch')) tab.value = 'Batch'
-	}
+	},
+	{ immediate: true }
 )
 
 // Product events: which home people see and what they open from it. Kinds and counts only.
@@ -309,7 +342,8 @@ const openedCard = (item: MadeItem, index: number) =>
 let viewed = false
 watch(
 	// Counted once, after ai_status answers or fails, so the event carries it.
-	() => home.fetched && Boolean(aiStatus.data || aiStatus.error),
+	() =>
+		homeFetched.value && Boolean(aiStatus.value || aiStatusCall.error.value),
 	(ready) => {
 		if (!ready || viewed) return
 		viewed = true
@@ -327,7 +361,7 @@ watch(
 			own_batches: own.filter((item) => item.type === 'Batch').length,
 			drafts: drafts.value.length,
 			has_resume: Boolean(resume.value),
-			ai_ready: aiStatus.data ? Boolean(aiStatus.data.ready) : null,
+			ai_ready: aiStatus.value ? Boolean(aiStatus.value.ready) : null,
 		})
 	},
 	{ immediate: true }

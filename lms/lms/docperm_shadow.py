@@ -18,7 +18,7 @@ from frappe.permissions import rights
 ALERT_TITLE = "Custom DocPerm rows are shadowing the permlevel permissions LMS ships"
 
 # Doctypes LMS shadows on purpose, on every site: install.py (User, Event),
-# lms/patches/v1_0/custom_perm_for_discussions.py and api.py::give_discussions_permission
+# lms/patches/v1_0/custom_perm_for_discussions.py and install.py::give_discussion_permission
 # (Discussion Topic, Discussion Reply). The list is the one
 # lms/patches/v2_0/restore_system_manager_perms.py already carries the standard rows across
 # for. They are frappe's doctypes, so the module scope below excludes them too; this is here
@@ -80,7 +80,7 @@ def warn_about_shadowed_permlevels() -> None:
 	)
 
 
-def _custom_rows_cover(shipped, custom_rows: list) -> bool:
+def _custom_rows_cover(shipped: dict, custom_rows: list) -> bool:
 	"""Whether the Custom DocPerm rows replacing a shipped row still carry every grant it
 	made. Frappe ignores `if_owner` above permlevel 0, so it does not narrow these rows."""
 	return all(any(perm.get(ptype) for perm in custom_rows) for ptype in rights if shipped.get(ptype))

@@ -41,6 +41,14 @@
 						{{ chapter.title }}
 					</div>
 				</div>
+				<Badge
+					v-if="scormStatusLabel"
+					class="ms-3 shrink-0"
+					size="sm"
+					:theme="chapter.scorm_status === 'Failed' ? 'red' : 'gray'"
+					:label="scormStatusLabel"
+					:title="chapter.scorm_error || undefined"
+				/>
 				<span
 					v-if="!chapter.is_scorm_package && chapter.lessons?.length"
 					class="ms-3 shrink-0 text-sm text-ink-gray-6"
@@ -228,7 +236,7 @@
 
 <script setup lang="ts">
 import { lessonKindIcon } from '@/utils/lessonKind'
-import { Button, TextInput, Tooltip, toast } from 'frappe-ui'
+import { Badge, Button, TextInput, Tooltip, toast } from 'frappe-ui'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import Draggable from 'vuedraggable'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
@@ -324,6 +332,13 @@ const defaultOpen = computed<boolean>(() => {
 		editChapter ||
 		props.selectedLessonNumber.split('-')[0]
 	return active ? props.chapter.idx == Number(active) : props.chapter.idx == 1
+})
+
+// Only authors get scorm_status: a package being extracted, or one that failed.
+const scormStatusLabel = computed<string | null>(() => {
+	if (props.chapter.scorm_status === 'Processing') return __('Processing…')
+	if (props.chapter.scorm_status === 'Failed') return __('Failed')
+	return null
 })
 
 const isScormChapterComplete = computed<boolean>(() =>

@@ -32,8 +32,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { createResource, ErrorMessage } from 'frappe-ui'
+import { reactive, ref } from 'vue'
+import { ErrorMessage } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -46,16 +47,19 @@ const emit = defineEmits<{ close: []; added: [sources: unknown[]] }>()
 
 const course = ref('')
 
-const addCourse = createResource({
-	url: 'lms.lms.ai.api.add_course',
-	onSuccess: (sources: unknown[]) => {
-		emit('added', sources)
-		emit('close')
-	},
-})
+const addCourse = reactive(
+	useFrappePostCall<{ message: unknown[] }>('lms.lms.ai.api.add_course')
+)
 
+// A failure shows in the ErrorMessage, from `addCourse.error`.
 const add = (source: string) =>
-	props
-		.ensureCourse()
-		.then((course) => addCourse.submit({ course, source_course: source }))
+	props.ensureCourse().then((course) =>
+		addCourse.call({ course, source_course: source }).then(
+			({ message }) => {
+				emit('added', message)
+				emit('close')
+			},
+			() => undefined
+		)
+	)
 </script>

@@ -54,22 +54,21 @@
 </template>
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { createResource } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import CourseCard from '@/components/CourseCard.vue'
 import BatchCard from '@/pages/Batches/components/BatchCard.vue'
 import { welcome } from '@/pages/Home/greeting'
 
 const user = inject<any>('$user')
 
-const discover = createResource({
-	url: 'lms.lms.home.discover_home',
-	auto: true,
-})
+const { data } = useFrappeGetCall<{
+	message: { courses: any[]; batches: any[] }
+}>('lms.lms.home.learner.discover_home')
 
-const courses = computed<any[]>(() => discover.data?.courses || [])
-const batches = computed<any[]>(() => discover.data?.batches || [])
+const courses = computed<any[]>(() => data.value?.message.courses || [])
+const batches = computed<any[]>(() => data.value?.message.batches || [])
 
 const hasAny = computed(
-	() => !discover.fetched || courses.value.length + batches.value.length > 0
+	() => !data.value || courses.value.length + batches.value.length > 0
 )
 </script>

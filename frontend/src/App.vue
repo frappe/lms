@@ -21,7 +21,6 @@
 				:besideHelp="helpPanelOpen"
 			/>
 			<InstallPrompt v-if="isMobile && !settings.data?.disable_pwa" />
-			<Dialogs />
 		</FrappeUIProvider>
 	</ConfigProvider>
 </template>
@@ -29,7 +28,6 @@
 import { FrappeUIProvider } from 'frappe-ui'
 import { ConfigProvider } from 'reka-ui'
 import { textDirection } from '@/utils/textDirection'
-import { Dialogs } from '@/utils/dialogs'
 import { computed, ref } from 'vue'
 import { useScreenSize } from './utils/composables'
 import { useSettings } from '@/stores/settings'

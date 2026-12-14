@@ -224,7 +224,7 @@
 <script setup lang="ts">
 import { lessonApi } from '@/utils/lessonApi'
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { Button, dialog, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/AI/FlowChat.vue'
 import InfoTip from '@/components/InfoTip.vue'
@@ -240,7 +240,6 @@ import {
 } from '@/composables/useVoice'
 import { TUTOR_NAME } from '@/utils/characters'
 import { toolLabels } from '@/utils/lessonChat'
-import { createDialog } from '@/utils/dialogs'
 
 const props = withDefaults(
 	defineProps<{
@@ -328,7 +327,7 @@ const start = async () => {
 
 // Starting over opens a new conversation and unticks the key ideas, so it is asked for twice.
 const startOver = () =>
-	createDialog({
+	dialog.confirm({
 		title: __('Start this lesson over?'),
 		message: __(
 			'{0} starts again from the beginning, and the key ideas you have covered are cleared.'

@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { call } from 'frappe-ui'
 import { getSidebarLinks } from '@/utils'
 import { useSettings } from '@/stores/settings'
 import { isLinkEnabled, type NavLink } from '@/utils/mobileNav'
@@ -63,7 +62,7 @@ const addPrograms = async (
 	if (sidebarLinks.value.some((link) => link.label === 'Programs')) return
 	if (!viewer.isSignedIn) return
 	if (!viewer.isModerator && !viewer.isInstructor) {
-		const programs = await call('lms.lms.utils.get_programs')
+		const programs = await useSettings().loadPrograms()
 		if (!isCurrent()) return
 		if (!programs.enrolled.length && !programs.published.length) return
 	}

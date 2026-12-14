@@ -16,7 +16,7 @@
 		<!-- Nothing here works without a model. The composer waits until one is connected; the
 		     card that connects it sits at the bottom, so the page first shows what Learning is. -->
 		<section
-			v-if="aiStatus.data?.ready"
+			v-if="aiStatus?.ready"
 			ref="composer"
 			aria-labelledby="teach"
 			class="rounded-8 border border-outline-gray-2 bg-surface-base transition-shadow focus-within:shadow-md"
@@ -177,15 +177,15 @@
 		</section>
 
 		<AiConnect
-			v-if="aiStatus.data && !aiStatus.data.ready && canConnectAi"
+			v-if="aiStatus && !aiStatus.ready && canConnectAi"
 			id="connect-ai"
 			ref="setupCard"
 			source="home"
-			:flash="flash && !aiStatus.data.ready"
-			@connected="aiStatus.reload()"
+			:flash="flash && !aiStatus.ready"
+			@connected="aiStatusCall.mutate()"
 		/>
 		<p
-			v-else-if="aiStatus.data && !aiStatus.data.ready"
+			v-else-if="aiStatus && !aiStatus.ready"
 			id="connect-ai"
 			ref="setupNote"
 			:class="flash ? 'ring-2 ring-outline-gray-3' : ''"
@@ -207,7 +207,8 @@ import {
 	ref,
 } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button, call, createResource, Textarea, toast } from 'frappe-ui'
+import { Button, Textarea, toast } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { greeting } from '@/pages/Home/greeting'
 import AiConnect from '@/components/AI/AiConnect.vue'
 
@@ -229,6 +230,7 @@ const canConnectAi = computed(() =>
 	Boolean(user.data?.is_moderator || user.data?.is_system_manager)
 )
 const router = useRouter()
+const { call } = useFrappe()
 
 const text = ref('')
 const focused = ref(false)
@@ -249,12 +251,13 @@ const startCourse = async (draft: boolean) => {
 	if (busy.value || (draft && !goal)) return
 	busy.value = draft ? 'build' : 'material'
 	try {
-		const course = await call('lms.lms.ai.api.create_ai_course', {
-			goal: goal || null,
-		})
+		const { message: course } = await call.post<{ message: string }>(
+			'lms.lms.ai.api.create_ai_course',
+			{ goal: goal || null }
+		)
 		if (!draft)
 			return await router.push({ name: 'NewCourse', query: { ai: course } })
-		await call('lms.lms.ai.api.draft_plan', { course })
+		await call.post('lms.lms.ai.api.draft_plan', { course })
 		await router.push({
 			name: 'CourseDetail',
 			params: { courseName: course },
@@ -282,13 +285,13 @@ const flash = ref(false)
 // for a moment, put the cursor in the box. Without a model yet, it leads to the card that
 // connects one instead.
 const pick = () => {
-	const target = aiStatus.data?.ready
+	const target = aiStatus.value?.ready
 		? composer.value
 		: setupCard.value?.$el || setupNote.value
 	target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 	flash.value = true
 	setTimeout(() => (flash.value = false), 1200)
-	if (aiStatus.data?.ready)
+	if (aiStatus.value?.ready)
 		nextTick(() =>
 			composer.value?.querySelector('textarea')?.focus({ preventScroll: true })
 		)
@@ -296,9 +299,17 @@ const pick = () => {
 
 // Whether the site has a chat model and an embedding model. Checked again whenever this tab
 // comes back into focus, since the settings open in another tab.
-const aiStatus = createResource({ url: 'lms.lms.ai.api.ai_status', auto: true })
+// ai_status is POST-only.
+const aiStatusCall = useFrappeGetCall<{ message: { ready: boolean } }>(
+	'lms.lms.ai.api.ai_status',
+	undefined,
+	undefined,
+	undefined,
+	'POST'
+)
+const aiStatus = computed(() => aiStatusCall.data.value?.message)
 const recheck = () => {
-	if (aiStatus.data && !aiStatus.data.ready) aiStatus.reload()
+	if (aiStatus.value && !aiStatus.value.ready) aiStatusCall.mutate()
 }
 onMounted(() => {
 	window.addEventListener('focus', recheck)

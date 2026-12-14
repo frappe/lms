@@ -1,11 +1,10 @@
-import { defineAsyncComponent, h, markRaw } from 'vue'
+import { h, markRaw } from 'vue'
 import type { SettingsGroup } from '@/types/settingsSchema'
 import Categories from '@/components/Settings/Categories.vue'
 import {
 	invitesSettingsPage,
 	membersSettingsPage,
 } from '@/components/Settings/Members/members'
-import { emailAccountsPage } from '@/components/Settings/EmailAccount/emailAccounts'
 import { emailTemplateSettingsPage } from '@/components/Settings/EmailTemplate/emailTemplate'
 import { sidebarSettingsPage } from '@/components/Settings/Sidebar/sidebar'
 // BrandSettings.vue is still `<script setup>` with no `lang="ts"`, so a TS
@@ -23,6 +22,7 @@ import {
 	canManageGoogleMeet,
 	googleMeetSettingsPage,
 } from '@/components/Settings/GoogleMeet/googleMeet'
+import { canManagePaymentGateways } from '@/components/Settings/PaymentGateways/paymentGateways'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import Services from '@/components/Settings/Services/Services.vue'
 import LessonEmbeds from '@/components/Settings/LessonEmbeds/LessonEmbeds.vue'
@@ -30,19 +30,14 @@ import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lesson
 import { googleCalendarSettingsPage } from '@/components/Settings/GoogleCalendar/googleCalendar'
 import RavenSettings from '@/components/Settings/Raven/RavenSettings.vue'
 import Preferences from '@/components/Settings/Preferences.vue'
+import EmailAccounts from '@/components/Settings/EmailAccounts.vue'
 import CloudPanel from '@/components/Settings/CloudPanel.vue'
 import { hasCloudSettings } from '@/composables/cloudSettings'
 import { usersStore } from '@/stores/user'
 import type { CloudSettingsPanel } from '@frappe/cloud-sdk'
 
-// Loaded on demand, same as the Email Accounts form below it in the tree:
-// Communication > General renders every time Settings opens, and this reads
-// a second list nothing else on the page needs.
-const emailAccountDefaults = markRaw(
-	defineAsyncComponent(
-		() => import('@/components/Settings/EmailAccount/EmailAccountDefaults.vue')
-	)
-)
+const isSystemManager = (): boolean =>
+	Boolean(usersStore().userResource.data?.is_system_manager)
 
 const cloudPanel = (panel: CloudSettingsPanel) =>
 	markRaw(() => h(CloudPanel, { panel }))
@@ -144,8 +139,9 @@ export const settingsTree: SettingsGroup[] = [
 										{
 											label: __('Videos'),
 											name: 'enforce_video_completion',
+											requires: 'track_video_watch_time',
 											caution: __(
-												'A video that fails to load, or comes from Cloudflare Stream, Google Drive, Aparat or another embedded link, cannot be tracked, so its lesson completes on the completion time instead.'
+												'A video from Cloudflare Stream, Google Drive, Aparat or another embedded link cannot be tracked, so its lesson completes on the completion time instead. A video that fails to load keeps its lesson open until it plays.'
 											),
 										},
 										{
@@ -208,6 +204,28 @@ export const settingsTree: SettingsGroup[] = [
 									caution: __(
 										'This is not enforced for videos from Cloudflare Stream, Google Drive, Aparat or other embedded links.'
 									),
+								},
+							],
+						},
+						{
+							label: __('Background Jobs'),
+							fields: [
+								{
+									label: __('Track'),
+									name: 'background_jobs',
+									type: 'checkboxGroup',
+									description: __(
+										'Turn off what you do not need to save server work.'
+									),
+									options: [
+										{
+											label: __('Video watch time'),
+											name: 'track_video_watch_time',
+											caution: __(
+												'Video statistics, resuming a video and enforcing video completion need this.'
+											),
+										},
+									],
 								},
 							],
 						},
@@ -299,7 +317,6 @@ export const settingsTree: SettingsGroup[] = [
 							],
 						},
 					],
-					extra: { component: emailAccountDefaults },
 				},
 			},
 			{
@@ -313,8 +330,8 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Email Accounts'),
 				slug: 'email-accounts',
 				icon: 'lucide-mail',
-				records: true,
-				page: emailAccountsPage,
+				condition: isSystemManager,
+				page: { kind: 'custom', component: markRaw(EmailAccounts) },
 			},
 		],
 	},
@@ -356,7 +373,7 @@ export const settingsTree: SettingsGroup[] = [
 									name: 'default_currency',
 									type: 'link',
 									doctype: 'Currency',
-									query: 'lms.lms.api.search_currencies',
+									query: 'lms.lms.payments.gateways.search_currencies',
 									description: __('New courses and batches are priced in it.'),
 									// Shown, never written by being shown: the server reads a
 									// blank one as USD too (get_primary_currency).
@@ -409,6 +426,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Gateways'),
 				slug: 'payment-gateways',
 				icon: 'lucide-dollar-sign',
+				condition: canManagePaymentGateways,
 				records: true,
 				page: { kind: 'custom', component: markRaw(PaymentGateways) },
 			},

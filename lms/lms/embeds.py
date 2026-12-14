@@ -1,11 +1,16 @@
 import re
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import frappe
 from frappe.utils import cint, get_url
 
+from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.md import find_macros
-from lms.lms.utils import get_editorjs_blocks
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
+
 
 TRACKED_VIDEO_SERVICES = frozenset({"youtube", "vimeo", "cloudflareStream", "bunnyStream"})
 TRUSTED_SERVICE = "trusted"
@@ -122,7 +127,7 @@ def is_embed_enabled(data: dict, config: dict) -> bool:
 	return False
 
 
-def has_builtin_embed_url(service: str, embed) -> bool:
+def has_builtin_embed_url(service: str, embed: str) -> bool:
 	"""A built-in block's embed must point at its provider; YouTube may store a bare video id."""
 	if not isinstance(embed, str):
 		return False
@@ -181,7 +186,7 @@ def get_block_embeds(*contents: str | None) -> list[tuple]:
 	]
 
 
-def get_saved_embeds(doc) -> set[tuple]:
+def get_saved_embeds(doc: "CourseLesson") -> set[tuple]:
 	"""(service, embed) pairs this lesson already had before this save."""
 	previous = doc.get_doc_before_save()
 	if not previous:
@@ -194,7 +199,7 @@ def get_saved_embeds(doc) -> set[tuple]:
 	return embeds
 
 
-def get_rejected_embeds(doc) -> list[str]:
+def get_rejected_embeds(doc: "CourseLesson") -> list[str]:
 	"""Embed blocks and body macros that are switched off or untrusted and were not already saved on this lesson."""
 	config = get_embed_config()
 	saved_embeds = get_saved_embeds(doc)
@@ -227,8 +232,9 @@ def get_embed_usage_counts(trusted_patterns: list[str]) -> tuple[dict[str, int],
 	return builtin, trusted
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET"])
 def get_embed_settings() -> dict:
+	"""Which embed services are off and which sites are trusted, for Moderators."""
 	frappe.only_for(["System Manager", "Moderator"])
 	settings = frappe.get_doc("LMS Settings")
 	rows = settings.get("trusted_embeds") or []
@@ -254,6 +260,7 @@ def get_embed_settings() -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_embed_settings(disabled_services: list[str], trusted_embeds: list[dict]) -> dict:
+	"""Set which embed services are off and which sites are trusted, for Moderators."""
 	frappe.only_for(["System Manager", "Moderator"])
 	settings = frappe.get_doc("LMS Settings")
 	settings.disabled_embed_services = []

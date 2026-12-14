@@ -56,7 +56,7 @@
 				"
 				variant="solid"
 				class="w-full"
-				:loading="enroll.loading"
+				:loading="enrolling"
 				@click="enrollInBatch()"
 			>
 				<template #prefix>
@@ -97,7 +97,9 @@
 </template>
 <script setup>
 import { inject, computed } from 'vue'
-import { Badge, Button, createResource, toast } from 'frappe-ui'
+import { Badge, Button, toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
+import { submitResource } from '@/utils/resource'
 import { formatNumberIntoCurrency } from '@/utils'
 import { redirectToLogin } from '@/utils/login'
 import VideoPreview from '@/components/VideoPreview.vue'
@@ -130,17 +132,12 @@ const billingRoute = computed(() => ({
 	params: { type: 'batch', name: props.batch.data.name },
 }))
 
-const enroll = createResource({
-	url: 'lms.lms.utils.enroll_in_batch',
-	makeParams() {
-		return {
-			batch: props.batch.data.name,
-		}
-	},
-})
+const { call: enrollSelf, loading: enrolling } = useFrappePostCall(
+	'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.enroll_in_batch'
+)
 
 const enrollInBatch = () => {
-	if (enroll.loading) return
+	if (enrolling.value) return
 	if (preview.value) {
 		preview.value.enroll()
 		return
@@ -149,21 +146,18 @@ const enrollInBatch = () => {
 		redirectToLogin()
 		return
 	}
-	enroll.submit(
-		{},
-		{
-			onSuccess() {
-				toast.success(__('You have been enrolled in this batch'))
-				// Refetch the batch: once `students` includes the user, BatchDetail
-				// swaps the enroll view for the enrolled one reactively.
-				props.batch.reload()
-			},
-			onError(err) {
-				toast.error(__(err.messages?.[0] || err))
-				console.error(err)
-			},
-		}
-	)
+	submitResource(() => enrollSelf({ batch: props.batch.data.name }), {
+		onSuccess() {
+			toast.success(__('You have been enrolled in this batch'))
+			// Refetch the batch: once `students` includes the user, BatchDetail
+			// swaps the enroll view for the enrolled one reactively.
+			props.batch.reload()
+		},
+		onError(err) {
+			toast.error(__(err.messages?.[0] || err))
+			console.error(err)
+		},
+	})
 }
 
 const hasSeatsLeft = computed(() => {
@@ -178,12 +172,10 @@ const canAccessBatch = computed(() => {
 	if (!user.data) {
 		return false
 	}
-	// can_manage is per-batch: a Course Creator only manages a batch they are
-	// tagged an instructor/evaluator on, unlike the global moderator/evaluator.
+	// can_manage is per-batch: an instructor only manages a batch they own or edit.
 	return (
 		user.data?.is_moderator ||
 		isStudent.value ||
-		user.data?.is_evaluator ||
 		Boolean(props.batch.data?.can_manage)
 	)
 })

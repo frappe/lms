@@ -6,7 +6,7 @@
 		@close="close"
 	>
 		<template #default>
-			<SkeletonOverlay :active="outline.loading && !outline.data">
+			<SkeletonOverlay :active="outline.isValidating && !outline.data">
 				<template #skeleton>
 					<FormSkeleton :fields="1" :switches="1" />
 				</template>
@@ -63,6 +63,23 @@
 								>
 									{{ getFileSize(chapter.scorm_package.file_size) }}
 								</span>
+								<span
+									v-if="scormStatus === 'Processing'"
+									data-testid="scorm-status"
+									class="text-sm text-ink-gray-6 mt-1"
+								>
+									{{ __('Processing… The chapter plays once this is done.') }}
+								</span>
+								<span
+									v-else-if="scormStatus === 'Failed'"
+									data-testid="scorm-status"
+									class="text-sm text-ink-red-5 mt-1"
+								>
+									{{
+										chapterDetail?.scorm_error ||
+										__('This package could not be opened.')
+									}}
+								</span>
 							</div>
 							<button
 								type="button"
@@ -85,7 +102,7 @@
 				data-testid="chapter-save"
 				:label="isEdit ? __('Save') : __('Add')"
 				variant="solid"
-				:loading="chapterResource.loading"
+				:loading="saving"
 				:disabled="isEdit && !chapterDetail"
 				@click="saveChapter()"
 			/>
@@ -93,17 +110,11 @@
 	</FormShell>
 </template>
 <script setup lang="ts">
-import {
-	Button,
-	createResource,
-	FileUploader,
-	FormControl,
-	getCachedResource,
-	toast,
-} from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Button, FileUploader, FormControl, toast } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
-import { computed, inject, onMounted, reactive, watch } from 'vue'
+import { computed, inject, reactive, watch } from 'vue'
+import { useFrappeGetCall, useFrappePostCall, useSWRConfig } from '@/data'
+import type { FrappeError } from '@/data'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
@@ -115,7 +126,10 @@ import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import SkeletonOverlay from '@/components/Skeletons/SkeletonOverlay.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
-import type { OutlineChapter, Resource, SessionUser } from '@/types'
+import type { OutlineChapter, SessionUser } from '@/types'
+
+const OUTLINE_METHOD =
+	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
 
 // Both strings were translated before the modal became this page and lost their
 // __() wrappers. In the script rather than the template because vue-tsc does not
@@ -123,12 +137,8 @@ import type { OutlineChapter, Resource, SessionUser } from '@/types'
 const uploadLabel = (uploading: boolean, progress: number): string =>
 	uploading ? __('Uploading {0}%').format(progress) : __('Upload a ZIP file')
 
-// build_outline expands scorm_package into {name, file_name, file_size,
-// file_url} only while the File row still exists; once it is deleted the raw
-// Course Chapter.scorm_package DOCNAME comes through instead (utils.py
-// build_outline). Both shapes have to survive as far as makeParams, which must
-// always post an object — upsert_chapter does frappe._dict(scorm_package or {})
-// and a string there is a ValueError, i.e. a 500 on renaming the chapter.
+// The package's ZIP File, from build_outline. upsert_chapter keeps the chapter's
+// package when the same File comes back, and makes a new package otherwise.
 type ScormPackage = {
 	name?: string
 	file_name?: string
@@ -189,56 +199,42 @@ const chapter = reactive<ChapterFields>({
 // which is empty on a cold deep link. There is no single-chapter endpoint in
 // the app, so the form fetches the course outline itself.
 //
-// Deliberately NOT `cache: ['course_outline', courseName]`, the key
-// CourseOutline.vue:160-167 and CourseEditor.vue:231-238 use: createResource
-// keeps the FIRST constructor's options and hands that instance to every later
-// caller (resources.js:12-20). On a deep link to this form the outline tab is
-// not mounted yet, so this file would win the shared key with its own
-// `auto: false` and `progress: false` — and CourseOutline, whose only other
-// fetch trigger is a non-immediate watch, would then render an empty chapter
-// list on a course that has chapters. Same rule as MemberForm.vue:158-162.
-//
 // The outline row, not the Course Chapter doc, is the right source: build_outline
 // expands `scorm_package` into its File record, which the summary here and the re-save
 // both need. Since the field moved to permlevel 1 a document fetch would return nothing
 // to a role without that grant, and the outline answers off the same can_author_course
 // predicate upsert_chapter refuses this form's save on.
-const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
-	cache: ['chapter_form_outline', props.courseName],
-	makeParams() {
-		return { course: props.courseName, progress: false }
-	},
-	auto: false,
-	// Double cast: createResource is typed Resource<any>, which TS will not
-	// narrow directly.
-}) as unknown as Resource<OutlineChapter[] | null>
+const outline = reactive(
+	useFrappeGetCall<{ message: OutlineChapter[] | null }>(
+		() => (isEdit.value ? OUTLINE_METHOD : null),
+		() => ({ course: props.courseName, progress: false }),
+		undefined,
+		{ persist: true }
+	)
+)
 
-// C3 — the old watch had no `immediate`, so a directly-mounted route rendered
-// an empty form. Nothing else fills this key, so edit mode always fetches.
 const { capture } = useTelemetry()
 // Read once, at mount: the opener sets it just before navigating here.
 const formSource = takeFormSource()
 
-onMounted(() => {
-	if (isEdit.value) outline.fetch()
-})
-
 const chapterDetail = computed<OutlineChapter | null>(() => {
 	if (!isEdit.value) return null
 	return (
-		(outline.data ?? []).find((row) => row.name === props.chapterName) ?? null
+		(outline.data?.message ?? []).find(
+			(row) => row.name === props.chapterName
+		) ?? null
 	)
 })
 
-// A bare docname is all that survives a deleted File; keep it as the name so
-// the save still identifies the package, and show it in place of a filename
-// rather than rendering "undefined".
-const toScormPackage = (value: unknown): ScormPackage => {
-	if (!value) return null
-	if (typeof value === 'string') return { name: value, file_name: value }
-	return value as ScormPackage
-}
+const toScormPackage = (value: unknown): ScormPackage =>
+	value ? (value as ScormPackage) : null
+
+// The stored package's extraction state, while the form still shows that package.
+const scormStatus = computed(() =>
+	chapterDetail.value?.scorm_package?.name === chapter.scorm_package?.name
+		? chapterDetail.value?.scorm_status
+		: null
+)
 
 watch(
 	chapterDetail,
@@ -250,18 +246,10 @@ watch(
 	{ immediate: true }
 )
 
-const chapterResource = createResource({
-	url: 'lms.lms.api.upsert_chapter',
-	makeParams() {
-		return {
-			title: chapter.title,
-			course: props.courseName,
-			is_scorm_package: chapter.is_scorm_package,
-			scorm_package: chapter.scorm_package,
-			name: isEdit.value ? props.chapterName : undefined,
-		}
-	},
-})
+const { call: upsertChapter, loading: saving } = useFrappePostCall(
+	'lms.lms.lessons.editing.upsert_chapter'
+)
+const { mutate } = useSWRConfig()
 
 const validateChapter = (): string | undefined => {
 	if (!chapter.title) {
@@ -274,20 +262,21 @@ const validateChapter = (): string | undefined => {
 }
 
 const saveChapter = () => {
-	if (!canManageChapters.value || chapterResource.loading) return
+	if (!canManageChapters.value || saving.value) return
 	// Edit mode before the outline lands would post a blank title over a real
 	// chapter; the button is disabled for the same reason.
 	if (isEdit.value && !chapterDetail.value) return
-	// submitResource, not a bare submit(): createResource's handleError calls
-	// onError and then RETHROWS, so a bare statement leaves a rejected promise
-	// nobody handles on every validation failure or 500. It also keeps a throw
-	// from onSuccess out of frappe-ui's error path, so a saved chapter is never
-	// reported as a failed one. Validation runs in the helper because
-	// createResource's `validate` wraps the message in new Error(), which this
-	// onError could only ever render as a bare "Error".
+	// submitResource keeps a throw from onSuccess out of the error path, so a
+	// saved chapter is never reported as a failed one.
 	return submitResource(
-		chapterResource,
-		{},
+		() =>
+			upsertChapter({
+				title: chapter.title,
+				course: props.courseName,
+				is_scorm_package: chapter.is_scorm_package,
+				scorm_package: chapter.scorm_package,
+				name: isEdit.value ? props.chapterName : undefined,
+			}),
 		{
 			validate: validateChapter,
 			onSuccess() {
@@ -298,12 +287,10 @@ const saveChapter = () => {
 					})
 				}
 				// Stands in for the modal's `created`/`updated` emits: a route
-				// component has no parent listening, so refresh the outline the
-				// page behind us holds. Reloading our own instance would do
-				// nothing for it — the keys are separate, and saving navigates
-				// away from this one. Null on a deep link, where that page was
+				// component has no parent listening, so refresh the outlines the
+				// page behind us holds. None on a deep link, where that page was
 				// never mounted; correct, since it fetches on mount.
-				getCachedResource(['course_outline', props.courseName])?.reload()
+				mutate((key) => key.startsWith(`${OUTLINE_METHOD}?`))
 				toast.success(
 					isEdit.value
 						? __('Chapter updated successfully')
@@ -313,7 +300,7 @@ const saveChapter = () => {
 				// the course rather than a stale form.
 				saveAndReplace(parent)
 			},
-			onError(err: string | FrappeResourceError) {
+			onError(err: string | FrappeError) {
 				toast.error(resourceErrorMessage(err))
 			},
 		}

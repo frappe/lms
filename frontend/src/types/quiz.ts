@@ -1,4 +1,4 @@
-/** What `lms.lms.utils.get_quiz_with_questions` returns, as the quiz card reads it. */
+/** What `lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions` returns, as the quiz card reads it. */
 
 export type QuizQuestionType = 'Choices' | 'User Input' | 'Open Ended'
 
@@ -49,6 +49,29 @@ export interface QuizDetails {
 export interface QuizWithQuestions {
 	quiz?: QuizDetails
 	questions_by_name?: Record<string, QuizQuestionDetails>
+}
+
+/** What `lms_quiz_attempt.start_quiz_attempt` returns: the questions drawn, in order. */
+export interface QuizAttemptStart {
+	questions: string[]
+	questions_by_name: Record<string, QuizQuestionDetails>
+	/** null when the quiz has no time limit. */
+	seconds_left: number | null
+	checked: string[]
+	/** The learner left this attempt open earlier. */
+	resumed: boolean
+}
+
+/** What `start_quiz_attempt` returns when the open attempt's time was up: it is
+ * submitted, and no new attempt starts. */
+export interface ExpiredQuizAttempt {
+	expired_result: QuizSubmissionResult
+}
+
+/** What `lms_quiz_attempt.check_answer` returns. */
+export interface AnswerCheck {
+	result: AnswerVerdict[] | AnswerVerdict
+	explanations: Record<string, string>
 }
 
 /** A past attempt, as the history list shows it. A type, not an interface, so it

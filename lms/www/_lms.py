@@ -1,19 +1,24 @@
 import re
+from typing import Any
 
 import frappe
 from bs4 import BeautifulSoup
 from frappe import _
-from frappe.core.api.file import get_max_file_size
+from frappe.core.api.file import get_file_chunk_size, get_max_file_size
 from frappe.translate import get_translation_version, get_user_lang
 from frappe.utils import get_system_timezone
 from frappe.utils.data import escape_html
 from frappe.utils.telemetry import capture
 
-from lms.lms.api import can_see_job
-from lms.lms.permissions import can_access_course, can_author_batch
+from lms.job.doctype.job_opportunity.job_opportunity import can_see_job
+from lms.lms.access.batch import can_author_batch
+from lms.lms.access.course import can_access_course
+from lms.lms.learner_access import can_read
+from lms.lms.roles import Member
 from lms.lms.utils import (
 	get_lms_path,
 	get_lms_route,
+	guest_access_allowed,
 	resolve_text_direction,
 	warn_if_lms_path_differs_from_routes,
 )
@@ -21,7 +26,7 @@ from lms.lms.utils import (
 no_cache = 1
 
 
-def get_context():
+def get_context() -> frappe._dict:
 	context = frappe._dict()
 	context.boot = get_boot()
 
@@ -37,7 +42,7 @@ def get_context():
 	return context
 
 
-def get_boot():
+def get_boot() -> frappe._dict:
 	warn_if_lms_path_differs_from_routes()
 	lang = get_user_lang()
 
@@ -46,6 +51,7 @@ def get_boot():
 			"read_only_mode": frappe.flags.read_only,
 			"csrf_token": frappe.sessions.get_csrf_token(),
 			"max_file_size": get_max_file_size(),
+			"file_chunk_size": get_file_chunk_size(),
 			"site_name": frappe.local.site,
 			"lms_path": get_lms_path(),
 			"lang": lang,
@@ -57,12 +63,13 @@ def get_boot():
 	)
 
 
-def get_meta(app_path, title, favicon):
+def get_meta(app_path: str, title: str, favicon: str | None) -> frappe._dict:
 	meta = frappe._dict()
-	if app_path:
+	if app_path and guest_access_allowed():
 		meta = get_meta_from_document(app_path)
 
-	route_meta = frappe.get_all("Website Meta Tag", {"parent": app_path}, ["key", "value"])
+	# A page the caller may not see gets no route tags either.
+	route_meta = frappe.get_all("Website Meta Tag", {"parent": app_path}, ["key", "value"]) if meta else []
 	description = frappe.db.get_single_value("LMS Settings", "meta_description")
 	image = frappe.db.get_single_value("LMS Settings", "meta_image")
 	keywords = frappe.db.get_single_value("LMS Settings", "meta_keywords")
@@ -101,7 +108,7 @@ def get_meta(app_path, title, favicon):
 	return meta
 
 
-def can_access_batch(batch):
+def can_access_batch(batch: str) -> bool:
 	"""Published, or the caller authors or is enrolled in it."""
 	if frappe.db.get_value("LMS Batch", batch, "published"):
 		return True
@@ -110,7 +117,7 @@ def can_access_batch(batch):
 	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": batch, "member": frappe.session.user}))
 
 
-def get_meta_from_document(app_path):
+def get_meta_from_document(app_path: str) -> dict[str, Any] | frappe._dict:
 	if app_path == "courses":
 		return {
 			"title": _("Course List"),
@@ -257,14 +264,12 @@ def get_meta_from_document(app_path):
 		username = app_path.split("/")[1]
 		user = frappe.db.get_value(
 			"User",
-			{
-				"username": username,
-			},
-			["full_name", "user_image", "bio"],
+			{"username": username, "enabled": 1},
+			["name", "full_name", "user_image", "bio"],
 			as_dict=True,
 		)
-
-		if not user:
+		# get_profile_details' rule: your own profile, or anyone's with an LMS role.
+		if not user or (user.name != frappe.session.user and not Member().has_lms_role):
 			return frappe._dict()
 
 		if user.bio:
@@ -308,21 +313,14 @@ def get_meta_from_document(app_path):
 
 	if re.match(r"^quizzes/[^/]+$", app_path):
 		quiz_name = app_path.split("/")[1]
-		quiz = frappe.db.get_value(
-			"LMS Quiz",
-			quiz_name,
-			["title"],
-			as_dict=True,
-		)
-
-		if not quiz:
+		if not frappe.db.exists("LMS Quiz", quiz_name) or not can_read("LMS Quiz", quiz_name):
 			return frappe._dict()
-		if quiz:
-			return {
-				"title": quiz.title,
-				"keywords": quiz.title,
-				"link": get_lms_route(f"quizzes/{quiz_name}"),
-			}
+		title = frappe.db.get_value("LMS Quiz", quiz_name, "title")
+		return {
+			"title": title,
+			"keywords": title,
+			"link": get_lms_route(f"quizzes/{quiz_name}"),
+		}
 
 	if app_path == "assignments":
 		return {
@@ -333,21 +331,16 @@ def get_meta_from_document(app_path):
 
 	if re.match(r"^assignments/edit/[^/]+$", app_path):
 		assignment_name = app_path.split("/")[2]
-		assignment = frappe.db.get_value(
-			"LMS Assignment",
-			assignment_name,
-			["title"],
-			as_dict=True,
-		)
-
-		if not assignment:
+		if not frappe.db.exists("LMS Assignment", assignment_name) or not can_read(
+			"LMS Assignment", assignment_name
+		):
 			return frappe._dict()
-		if assignment:
-			return {
-				"title": assignment.title,
-				"keywords": assignment.title,
-				"link": get_lms_route(f"assignments/edit/{assignment_name}"),
-			}
+		title = frappe.db.get_value("LMS Assignment", assignment_name, "title")
+		return {
+			"title": title,
+			"keywords": title,
+			"link": get_lms_route(f"assignments/edit/{assignment_name}"),
+		}
 
 	if app_path == "programs":
 		return {

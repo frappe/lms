@@ -8,14 +8,54 @@ from frappe.model.document import Document
 from frappe.query_builder.functions import Count
 from frappe.utils import cint
 
+from lms.lms.access.submission import (
+	assessment_submission_has_permission,
+	can_review_submission,
+	set_submission_scope,
+	submission_query_conditions,
+)
 from lms.lms.html_sanitizer import sanitize_rich_text
+from lms.lms.people import can_grade
+from lms.lms.roles import Member
+from lms.lms.users.public import without_user_ids
 
 
 class LMSQuizSubmission(Document):
-	def before_insert(self):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		from lms.lms.doctype.lms_quiz_result.lms_quiz_result import LMSQuizResult
+
+		batch: DF.Link | None
+		course: DF.Link | None
+		member: DF.Link | None
+		member_image: DF.AttachImage | None
+		member_name: DF.Data | None
+		passing_percentage: DF.Int
+		percentage: DF.Int
+		quiz: DF.Link | None
+		quiz_title: DF.Data | None
+		result: DF.Table[LMSQuizResult]
+		score: DF.Int
+		score_out_of: DF.Int
+		submission_reason: DF.Data | None
+		violation_count: DF.Int
+	# end: auto-generated types
+
+	@property
+	def member_image(self) -> str | None:
+		return frappe.db.get_value("User", self.member, "user_image")
+
+	def before_insert(self) -> None:
+		set_submission_scope(self)
 		self.lock_member_attempts()
 
-	def validate(self):
+	def validate(self) -> None:
 		# Graded submissions must stay saveable after the quiz's questions change.
 		if self.is_new():
 			self.validate_result_questions()
@@ -23,21 +63,26 @@ class LMSQuizSubmission(Document):
 		self.validate_marks()
 		self.set_percentage()
 
-	def sanitize_result_html(self):
+	def sanitize_result_html(self) -> None:
 		"""A child doctype fires no doc_events, so the parent cleans its rows. Both fields
 		render outside the SPA (reports, exports, the jinja portal)."""
 		for row in self.result:
 			row.answer = sanitize_rich_text(row.answer)
 			row.question = sanitize_rich_text(row.question)
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.validate_if_max_attempts_exceeded()
 
-	def on_update(self):
+	def on_trash(self) -> None:
+		for log in frappe.get_all("LMS Quiz Violation Log", {"quiz_submission": self.name}, pluck="name"):
+			# nosemgrep: lms-unjustified-ignore-permissions - the log of the submission whose delete was authorised
+			frappe.delete_doc("LMS Quiz Violation Log", log, ignore_permissions=True)
+
+	def on_update(self) -> None:
 		self.notify_member()
 		self.complete_lessons_on_pass()
 
-	def complete_lessons_on_pass(self):
+	def complete_lessons_on_pass(self) -> None:
 		"""A grade that lifts a saved attempt to passing. The learner's own submit records
 		its progress itself, through save_progress_after_quiz."""
 		if not self.get_doc_before_save() or not self.has_value_changed("percentage"):
@@ -45,17 +90,31 @@ class LMSQuizSubmission(Document):
 		passing_percentage = frappe.db.get_value("LMS Quiz", self.quiz, "passing_percentage")
 		if (self.percentage or 0) < (passing_percentage or 0):
 			return
-		from lms.lms.doctype.course_lesson.course_lesson import complete_lessons_after_grading
+		from lms.lms.lessons.completion import complete_lessons_after_grading
 
 		complete_lessons_after_grading(self.member, "LMS Quiz", self.quiz)
 
-	def lock_member_attempts(self):
+	def grade(self, marks: dict[str, int]) -> None:
+		"""Set the marks of open-ended answers, by result row. Choice and input answers
+		were marked on submit. grade_quiz_submission checks who may call it."""
+		rows = {row.name: row for row in self.result}
+		for name, value in marks.items():
+			row = rows.get(name)
+			if not row or row.question_type != "Open Ended":
+				frappe.throw(_("Only open-ended answers are graded by hand."))
+			if cint(value) < 0:
+				frappe.throw(_("Marks cannot be negative."))
+			row.marks = cint(value)
+		# nosemgrep: lms-unjustified-ignore-permissions - grade_quiz_submission checked the reviewer; staff hold no write DocPerm here
+		self.save(ignore_permissions=True)
+
+	def lock_member_attempts(self) -> None:
 		"""One member's attempts queue on their User row, so the count after an insert
 		sees every attempt that got in before it."""
 		if frappe.db.get_value("LMS Quiz", self.quiz, "max_attempts"):
 			frappe.db.get_value("User", self.member, "name", for_update=True)
 
-	def validate_if_max_attempts_exceeded(self):
+	def validate_if_max_attempts_exceeded(self) -> None:
 		max_attempts = frappe.db.get_value("LMS Quiz", self.quiz, "max_attempts")
 		if not max_attempts:
 			return
@@ -63,9 +122,12 @@ class LMSQuizSubmission(Document):
 		# Counted after the insert, as a locking read so it sees attempts committed while
 		# this one queued. Counting first would lock the index gap another learner inserts
 		# into while that learner's count locks the same gap, deadlocking the two inserts.
+		# On the (member, quiz) index only: through the quiz index the count locks other
+		# learners' uncommitted rows of the same quiz, and two of them deadlock.
 		submission = frappe.qb.DocType(self.doctype)
 		current_user_submission_count = (
 			frappe.qb.from_(submission)
+			.force_index(MEMBER_QUIZ_INDEX)
 			.select(Count("*"))
 			.where((submission.member == self.member) & (submission.quiz == self.quiz))
 			.for_update()
@@ -79,7 +141,7 @@ class LMSQuizSubmission(Document):
 				MaximumAttemptsExceededError,
 			)
 
-	def validate_result_questions(self):
+	def validate_result_questions(self) -> None:
 		quiz_questions = set(
 			frappe.get_all(
 				"LMS Quiz Question",
@@ -107,7 +169,7 @@ class LMSQuizSubmission(Document):
 		if picked and not answered <= set(picked):
 			frappe.throw(_("Answer the questions this attempt showed you."))
 
-	def validate_marks(self):
+	def validate_marks(self) -> None:
 		self.score = 0
 		for row in self.result:
 			if cint(row.marks) > cint(row.marks_out_of):
@@ -120,12 +182,12 @@ class LMSQuizSubmission(Document):
 				self.score += cint(row.marks)
 		self.score = max(0, self.score)
 
-	def set_percentage(self):
+	def set_percentage(self) -> None:
 		if self.score_out_of:
 			# Floored at zero, or negative marking throws the whole submission away.
-			self.percentage = max(0, (self.score / self.score_out_of) * 100)
+			self.percentage = max(0, self.score * 100 / self.score_out_of)
 
-	def notify_member(self):
+	def notify_member(self) -> None:
 		if self.score != 0 and self.has_value_changed("score"):
 			notification = frappe._dict(
 				{
@@ -147,5 +209,63 @@ class LMSQuizSubmission(Document):
 			make_notification_logs(notification, [self.member])
 
 
+def delete_attempts(quizzes: list[str], member: str) -> None:
+	"""Forget `member`'s attempts at `quizzes`: the open one and every submission."""
+	attempts = {"quiz": ("in", quizzes), "member": member}
+	frappe.db.delete("LMS Quiz Attempt", attempts)
+	for submission in frappe.get_all("LMS Quiz Submission", attempts, pluck="name"):
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller checked who may start the learner over
+		frappe.delete_doc("LMS Quiz Submission", submission, ignore_permissions=True)
+
+
+# The attempt count locks the member's own rows through this index.
+MEMBER_QUIZ_INDEX = "member_quiz_index"
+
+
+def on_doctype_update() -> None:
+	frappe.db.add_index("LMS Quiz Submission", ["member", "quiz"], MEMBER_QUIZ_INDEX)
+
+
 class MaximumAttemptsExceededError(frappe.DuplicateEntryError):
 	pass
+
+
+@frappe.whitelist(methods=["POST"])
+def grade_quiz_submission(submission: str, marks: dict[str, int]) -> dict:
+	"""Grade the open-ended answers of a submission: marks by result row. For its reviewers,
+	never its own member. Returns the saved submission."""
+	doc = frappe.get_doc("LMS Quiz Submission", submission)
+	if doc.member == frappe.session.user:
+		frappe.throw(_("You cannot grade your own submission."), frappe.PermissionError)
+	# An LMS Instructor manages submissions but grades none.
+	if not (can_grade() or Member().is_moderator):
+		frappe.throw(_("Only evaluators can grade submissions."), frappe.PermissionError)
+	if not can_review_submission(doc.doctype, doc.as_dict()):
+		frappe.throw(_("You cannot grade this submission."), frappe.PermissionError)
+	doc.grade(marks)
+	doc.apply_fieldlevel_read_permissions()
+	# email-ids: graders may get `member`, `owner` and `modified_by` again once no user ID is an email.
+	submission = without_user_ids(doc.as_dict())
+	submission["username"] = frappe.db.get_value("User", submission.pop("member"), "username")
+	return submission
+
+
+# email-ids: learners may list their attempts through REST again once no user ID is an email.
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_own_attempts(quiz: str) -> list[dict]:
+	"""The caller's attempts at `quiz`, newest first."""
+	return frappe.get_all(
+		"LMS Quiz Submission",
+		{"quiz": quiz, "member": frappe.session.user},
+		["name", "creation", "score", "score_out_of", "percentage", "passing_percentage"],
+		order_by="creation desc",
+	)
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	return assessment_submission_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	return submission_query_conditions("LMS Quiz Submission", user)

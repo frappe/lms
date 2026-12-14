@@ -103,23 +103,17 @@
 				data-testid="live-class-save"
 				:label="__('Create')"
 				variant="solid"
-				:loading="createLiveClass.loading || createGoogleMeetLiveClass.loading"
+				:loading="scheduling"
 				@click="submitLiveClass()"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import {
-	Combobox,
-	createResource,
-	getCachedListResource,
-	Tooltip,
-	FormControl,
-	toast,
-} from 'frappe-ui'
+import { Combobox, Tooltip, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, inject, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useFrappePostCall, useSWRConfig } from '@/data'
 import { getTimezones, getUserTimezone, openSettings } from '@/utils/'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { canManageGoogleMeet } from '@/components/Settings/GoogleMeet/googleMeet'
@@ -156,8 +150,7 @@ const { close } = useFormRoute(
 )
 
 // Parent context a URL cannot carry: the conferencing provider and its account
-// pick which endpoint a class is created through. Its own fetch, NOT the page's
-// instance — see useBatchForms.ts for why sharing one is not available here.
+// pick which endpoint a class is created through.
 const batch = useBatchDetails(() => props.batchName)
 
 const loadingBatch = computed(() => !batch.data && batch.loading)
@@ -167,8 +160,8 @@ const conferencingProvider = computed(
 	() => batch.data?.conferencing_provider || null
 )
 
-// can_schedule_classes, not the Batch Evaluator role or can_manage:
-// create_live_class accepts only the batch's instructors.
+// can_schedule_classes, not a role or can_manage:
+// schedule_live_class accepts only the batch's instructors.
 const isAdmin = computed(() =>
 	Boolean(user.data?.is_moderator || batch.data?.can_schedule_classes)
 )
@@ -177,7 +170,7 @@ const isAdmin = computed(() =>
 // the "Add" button. A URL does not go through a button.
 //
 // UX gate, not an authorization boundary — the server-side permission check in
-// lms_batch.create_live_class is.
+// lms_batch.schedule_live_class is.
 const hasProviderAccount = computed(() => {
 	const data = batch.data
 	if (data?.conferencing_provider === 'Zoom' && data?.zoom_account) return true
@@ -244,48 +237,26 @@ const getRecordingOptions = () => {
 	]
 }
 
-const createLiveClass = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.create_live_class',
-	makeParams(values) {
-		return {
-			doctype: 'LMS Live Class',
-			batch_name: values.batch,
-			zoom_account: batch.data?.zoom_account,
-			...values,
-		}
-	},
-})
+// The class goes on the batch's own Zoom or Google Meet account.
+const { call: scheduleLiveClass, loading: scheduling } = useFrappePostCall(
+	'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
+)
+const { mutate } = useSWRConfig()
 
-const createGoogleMeetLiveClass = createResource({
-	url: 'lms.lms.doctype.lms_batch.lms_batch.create_google_meet_live_class',
-	makeParams(values) {
-		return {
-			batch_name: values.batch,
-			google_meet_account: batch.data?.google_meet_account,
-			...values,
-		}
-	},
-})
-
-// C4: the `reloadLiveClasses` defineModel is gone with the modal, so the tab's
-// list is refreshed by name instead. A lookup, NOT createListResource — a
-// constructor here would win the cache and hand LiveClass.vue an instance with
-// this file's (absent) filters/fields, because createListResource discards the
-// second caller's options. Null when the tab is not mounted (deep link), which
-// is correct: it fetches on mount anyway. Mirrors stores/notifications.js:35.
-const reloadLiveClassList = () => {
-	getCachedListResource(['liveClasses', props.batchName])?.reload()
-}
+// The class lists on the tab behind this form.
+const reloadLiveClassList = () =>
+	mutate((key) =>
+		key.startsWith(
+			'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes?'
+		)
+	)
 
 const submitLiveClass = () => {
 	if (refusal.value) return
-	if (createLiveClass.loading || createGoogleMeetLiveClass.loading) return
-	const resource =
-		conferencingProvider.value === 'Google Meet'
-			? createGoogleMeetLiveClass
-			: createLiveClass
+	if (scheduling.value) return
 	calendarMissing.value = null
-	return submitResource(resource, liveClass, {
+	const { host: _host, ...values } = liveClass
+	return submitResource(() => scheduleLiveClass(values), {
 		// Returned, so a missing field blocks the submit with its own message. It
 		// used to be discarded, and an empty duration reached the server as an
 		// Internal Server Error.

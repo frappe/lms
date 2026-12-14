@@ -1,5 +1,5 @@
-import { createListResource, createResource } from 'frappe-ui'
 import { ref } from 'vue'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { sessionStore } from '@/stores/session'
 
 // Slide-over panel visibility (module-level singleton, CRM pattern). Both the
@@ -18,15 +18,20 @@ export function closeNotifications() {
 	panelVisible.value = false
 }
 
+const NOTIFICATIONS = 'lms.lms.notifications.get_notifications'
+const UNREAD_COUNT = 'lms.lms.notifications.get_unread_notification_count'
+const NOTIFICATION_LOG = 'frappe.desk.doctype.notification_log.notification_log'
+
 // One list of ALL notifications (read + unread), like CRM. Unread state is
-// shown per-row with a dot. Fetched on panel open.
-export const notifications = createListResource({
-	doctype: 'Notification Log',
-	url: 'lms.lms.api.get_notifications',
-	filters: {},
-	auto: false,
-	cache: 'LMS Notifications',
-})
+// shown per-row with a dot. Read while the panel is open, so each open refetches.
+export function useNotifications() {
+	return useFrappeGetCall(
+		() => (panelVisible.value ? NOTIFICATIONS : null),
+		undefined,
+		undefined,
+		{ persist: true }
+	)
+}
 
 // How many are unread, for whoever wants to show it: the desk sidebar's badge
 // and the You page's Notifications row.
@@ -43,45 +48,28 @@ export const notifications = createListResource({
 // Module-level state has neither problem. Nothing here closes over a component.
 export const unreadCount = ref(0)
 
-export const unreadNotifications = createResource({
-	url: 'frappe.client.get_count',
-	makeParams() {
-		return {
-			doctype: 'Notification Log',
-			filters: { for_user: sessionStore().user, read: 0 },
-		}
-	},
-	onSuccess(data) {
-		unreadCount.value = data || 0
-	},
-	auto: false,
-})
-
 /** No-op for a signed-out visitor, who has no notifications to count. */
-export function loadUnreadCount() {
+export async function loadUnreadCount() {
 	if (!sessionStore().user) return
-	return unreadNotifications.reload()
+	const { message } = await useFrappe().call.get(UNREAD_COUNT)
+	unreadCount.value = message || 0
 }
 
-const refreshSidebarCount = () => {
-	if (sessionStore().user) unreadNotifications.reload()
+async function afterMarking() {
+	await Promise.all([
+		useFrappe().mutate((key) => key.startsWith(`${NOTIFICATIONS}?`)),
+		loadUnreadCount(),
+	])
 }
 
-export const markAsRead = createResource({
-	url: 'frappe.desk.doctype.notification_log.notification_log.mark_as_read',
-	makeParams(values) {
-		return { docname: values.name }
-	},
-	onSuccess() {
-		notifications.reload()
-		refreshSidebarCount()
-	},
-})
+export async function markAsRead(name) {
+	await useFrappe().call.post(`${NOTIFICATION_LOG}.mark_as_read`, {
+		docname: name,
+	})
+	await afterMarking()
+}
 
-export const markAllAsRead = createResource({
-	url: 'frappe.desk.doctype.notification_log.notification_log.mark_all_as_read',
-	onSuccess() {
-		notifications.reload()
-		refreshSidebarCount()
-	},
-})
+export async function markAllAsRead() {
+	await useFrappe().call.post(`${NOTIFICATION_LOG}.mark_all_as_read`)
+	await afterMarking()
+}

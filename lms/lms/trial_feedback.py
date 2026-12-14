@@ -5,9 +5,9 @@ from frappe.utils import escape_html, get_url
 from frappe.utils.change_log import get_versions
 
 from lms.lms.day1_email import on_frappe_cloud
+from lms.lms.files import has_message, prepare_inline_images
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.onboarding import can_send_email
-from lms.lms.utils import has_message, prepare_inline_images
 
 SUPPORT_EMAIL = "support@frappe.io"
 MAX_ISSUE_LENGTH = 100_000

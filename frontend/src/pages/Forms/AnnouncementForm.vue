@@ -24,14 +24,15 @@
 				data-testid="announcement-save"
 				:label="__('Send')"
 				variant="solid"
-				:loading="announcementResource.loading"
+				:loading="sending"
 				@click="makeAnnouncement()"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import { createResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
 import { computed, inject, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -69,10 +70,9 @@ const { close } = useFormRoute(
 )
 
 // Parent context a URL cannot carry: the student list, used both as the BCC
-// recipients and as the form's own precondition. Its own fetch, NOT the page's
-// instance — see useBatchForms.ts for why sharing one is not available here.
+// recipients and as the form's own precondition.
 //
-// Nor is there a shared LIST cache key, unlike the create forms elsewhere in
+// There is no list key to revalidate, unlike the create forms elsewhere in
 // this cycle: this sends a Communication through frappe.core...email.make
 // rather than inserting a row, so there is no list row for a shared instance
 // to make appear. The Announcements tab reads its own resource and, exactly as
@@ -83,9 +83,7 @@ const loadingBatch = computed(() => !batch.data && batch.loading)
 const failedBatch = computed(() => !batch.data && Boolean(batch.error))
 
 const isAdmin = computed(() =>
-	Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
+	Boolean(user.data?.is_moderator || batch.data?.can_manage)
 )
 
 // Lifted off BatchDetail.vue's "Make Announcement" button, which renders only
@@ -104,7 +102,6 @@ const refusal = computed(() => {
 
 const doc = ref({
 	subject: '',
-	replyTo: '',
 	announcement: '',
 })
 
@@ -119,12 +116,6 @@ const layout = [
 								fieldname: 'subject',
 								fieldtype: 'Data',
 								label: __('Subject'),
-								reqd: true,
-							},
-							{
-								fieldname: 'replyTo',
-								fieldtype: 'Data',
-								label: __('Reply To'),
 								reqd: true,
 							},
 							{
@@ -149,23 +140,19 @@ const layout = [
 ]
 
 // The students are BCC'd on the server; this form never holds their addresses.
-const announcementResource = createResource({
-	url: 'lms.lms.api.send_batch_announcement',
-	makeParams() {
-		return {
-			batch: props.batchName,
-			subject: doc.value.subject,
-			content: doc.value.announcement,
-			reply_to: doc.value.replyTo,
-		}
-	},
-})
+const { call: sendAnnouncement, loading: sending } = useFrappePostCall(
+	'lms.lms.batches.announcements.send_batch_announcement'
+)
 
 const makeAnnouncement = () => {
 	if (refusal.value) return
 	submitResource(
-		announcementResource,
-		{},
+		() =>
+			sendAnnouncement({
+				batch: props.batchName,
+				subject: doc.value.subject,
+				content: doc.value.announcement,
+			}),
 		{
 			validate() {
 				if (!batch.data?.student_count) {
@@ -176,9 +163,6 @@ const makeAnnouncement = () => {
 				}
 				if (!doc.value.announcement) {
 					return __('Announcement is required')
-				}
-				if (!doc.value.replyTo) {
-					return __('Reply To is required')
 				}
 			},
 			onSuccess() {

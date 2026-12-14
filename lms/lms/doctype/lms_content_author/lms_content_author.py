@@ -6,6 +6,20 @@ from frappe.model.document import Document
 
 
 class LMSContentAuthor(Document):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		author: DF.Link
+		parent: DF.Data
+		parentfield: DF.Data
+		parenttype: DF.Data
+	# end: auto-generated types
+
 	pass
 
 
@@ -20,6 +34,6 @@ class AuthoredDocument:
 	to `owner`.
 	"""
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		if not self.authors:
 			self.append("authors", {"author": frappe.session.user})

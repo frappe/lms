@@ -53,14 +53,12 @@ import {
 	ErrorMessage,
 	FormControl,
 	LoadingIndicator,
-	call,
-	createResource,
 	toast,
+	dialog,
 } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
 import { computed, ref } from 'vue'
+import { useFrappe, type FrappeError } from '@/data'
 import { cleanError } from '@/utils'
-import { createDialog } from '@/utils/dialogs'
 import dayjs from '@/utils/dayjs'
 import SettingsList from '@/components/Layouts/settings/desktop/SettingsList.vue'
 import { useSettingsListResource } from '@/composables/useSettingsListResource'
@@ -84,6 +82,8 @@ let saveToken = 0
 defineProps<{
 	label: string
 }>()
+
+const { call } = useFrappe()
 
 const list = useSettingsListResource({
 	doctype: 'LMS Category',
@@ -124,12 +124,12 @@ const openForm = (row?: SettingsListRow) => {
 	showForm.value = true
 }
 
-const messageOf = (err: FrappeResourceError, fallback: string): string =>
+const messageOf = (err: FrappeError, fallback: string): string =>
 	cleanError(err.messages?.[0] || err.message) || fallback
 
 // A refused write keeps the dialog, and what was typed, where it is, and
 // puts the server's message under the field.
-const onSaveError = (err: FrappeResourceError, fallback: string) => {
+const onSaveError = (err: FrappeError, fallback: string) => {
 	saving.value = false
 	error.value = messageOf(err, fallback)
 }
@@ -143,61 +143,48 @@ const onSaved = (message: string) => {
 
 // LMS Category is named `field:category` with the field itself unique, so the
 // name IS the category and editing it is a rename rather than a field write.
-const updateCategory = createResource({
-	url: 'frappe.client.rename_doc',
-	makeParams(values: { name: string; category: string }) {
-		return {
-			doctype: 'LMS Category',
-			old_name: values.name,
-			new_name: values.category,
-		}
-	},
-})
+const send = (value: string) =>
+	isNew.value
+		? call.post('frappe.client.insert', {
+				doc: { doctype: 'LMS Category', category: value },
+		  })
+		: call.post('frappe.client.rename_doc', {
+				doctype: 'LMS Category',
+				old_name: editing.value,
+				new_name: value,
+		  })
 
 // Returns a promise, which is what Dialog keeps the action button loading on
 // until the request settles either way.
-const save = (): Promise<void> => {
-	if (!isDirty.value || saving.value) return Promise.resolve()
+const save = async (): Promise<void> => {
+	if (!isDirty.value || saving.value) return
 	const value = draft.value.trim()
+	const creating = isNew.value
 	error.value = ''
 	saving.value = true
 	const token = ++saveToken
-
-	return new Promise<void>((resolve) => {
-		const callbacks = (saved: string, fallback: string) => ({
-			onSuccess: () => {
-				if (token === saveToken) onSaved(saved)
-				resolve()
-			},
-			onError: (err: FrappeResourceError) => {
-				if (token === saveToken) onSaveError(err, fallback)
-				resolve()
-			},
-		})
-
-		if (isNew.value) {
-			list.resource.insert.submit(
-				{ category: value },
-				callbacks(
-					__('Category added successfully'),
-					__('Unable to add category')
-				)
+	try {
+		await send(value)
+	} catch (err) {
+		if (token === saveToken)
+			onSaveError(
+				err as FrappeError,
+				creating
+					? __('Unable to add category')
+					: __('Unable to update category')
 			)
-			return
-		}
-
-		updateCategory.submit(
-			{ name: editing.value, category: value },
-			callbacks(
-				__('Category updated successfully'),
-				__('Unable to update category')
-			)
+		return
+	}
+	if (token === saveToken)
+		onSaved(
+			creating
+				? __('Category added successfully')
+				: __('Category updated successfully')
 		)
-	})
 }
 
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete this category?'),
 		message: __(
 			'This will unlink this category from all courses and batches using it, and then delete it. This cannot be undone.'
@@ -247,13 +234,16 @@ const columns: SettingsListColumn[] = [
 const deleteCategory = (name: string, close: () => void) => {
 	if (deleting.value) return Promise.resolve()
 	deleting.value = true
-	return call('lms.lms.api.delete_category', { category: name })
+	return call
+		.post('lms.lms.doctype.lms_category.lms_category.delete_category', {
+			category: name,
+		})
 		.then(() => {
 			list.reload()
 			if (typeof close === 'function') close()
 			toast.success(__('Category deleted successfully'))
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			toast.error(messageOf(err, __('Unable to delete category')))
 		})
 		.finally(() => {

@@ -144,7 +144,7 @@ def estimated_size(file_format: str, students: int) -> int:
 	return base + per_student * students
 
 
-def sheet_cell(value):
+def sheet_cell(value: float | str | None) -> float | str:
 	if value is None:
 		return ""
 	if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):

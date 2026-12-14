@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	if frappe.db.exists("DocType", "Class Student Registration"):
 		frappe.reload_doc("lms", "doctype", "class_student")
 

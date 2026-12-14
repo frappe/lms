@@ -5,7 +5,7 @@ from frappe.utils import get_datetime, parse_addr, split_emails
 from lms.install import load_install_data
 
 
-def execute():
+def execute() -> None:
 	"""Announcements are now told apart from other batch mail by a flag. Mail sent
 	before it existed counts as one when the batch's staff sent it to every student
 	of the batch in BCC, which is how each announcement went out. Mail that cannot
@@ -13,7 +13,7 @@ def execute():
 	fields = load_install_data("custom_field.json")
 	create_custom_fields({"Communication": fields["Communication"]}, update=False)
 
-	from lms.lms.permissions import can_author_batch
+	from lms.lms.access.batch import can_author_batch
 
 	sent = frappe.get_all(
 		"Communication",
@@ -35,7 +35,7 @@ def execute():
 			frappe.db.set_value("Communication", row.name, "lms_batch_announcement", 1, update_modified=False)
 
 
-def get_enrollments():
+def get_enrollments() -> dict:
 	"""(member, enrolled at, removed at) for every batch enrollment there has been.
 	A removed one is read back from its Deleted Document: without it, mail to only
 	some students would look like a broadcast once the others had left."""
@@ -55,7 +55,7 @@ def get_enrollments():
 	return enrollments
 
 
-def reached_every_student(mail, enrollments):
+def reached_every_student(mail: frappe._dict, enrollments: dict) -> bool:
 	"""Every student the batch had when the mail went out is in its BCC. Staff mail
 	to one colleague, or to a few students, is not a broadcast."""
 	if not mail.communication_date:

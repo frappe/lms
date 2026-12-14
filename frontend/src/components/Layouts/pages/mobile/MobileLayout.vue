@@ -124,7 +124,7 @@ const updateSidebarLinks = () =>
 watch(
 	userResource,
 	async () => {
-		await userResource.promise
+		await userResource.whenLoaded()
 		if (userResource.data) {
 			isModerator.value = userResource.data.is_moderator
 			isInstructor.value = userResource.data.is_instructor

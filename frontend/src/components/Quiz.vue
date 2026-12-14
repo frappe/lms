@@ -361,7 +361,7 @@
 								<!-- A personal retake reloads for its new questions; it starts once they are in. -->
 								<Button
 									variant="solid"
-									:loading="quiz.loading"
+									:loading="quiz.loading || attemptLoading"
 									:disabled="
 										quiz.loading ||
 										(!!quiz.data.enable_proctoring && !cameraReady) ||
@@ -457,7 +457,11 @@
 														"
 														:name="`${optionGroup}-${activeQuestion}`"
 														class="absolute size-px opacity-0"
-														:disabled="!!showAnswers.length"
+														:disabled="
+															!!showAnswers.length ||
+															(!!quiz.data.show_answers &&
+																answeredEarlier.includes(currentQuestion))
+														"
 														:checked="!!selectedOptions[index - 1]"
 														@change="markAnswer(index)"
 													/>
@@ -552,10 +556,11 @@
 											v-if="
 												quiz.data.show_answers &&
 												!showAnswers.length &&
+												!answeredEarlier.includes(currentQuestion) &&
 												questionDetails.data.type != 'Open Ended'
 											"
 											variant="solid"
-											:loading="answerCheck.loading"
+											:loading="answerCheckLoading"
 											@click="checkAnswer()"
 										>
 											<span>{{ __('Check') }}</span>
@@ -1140,14 +1145,12 @@ import {
 	Badge,
 	Button,
 	Checkbox,
-	createResource,
 	Dialog,
 	FormControl,
 	Progress,
 	Skeleton,
 	toast,
 } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
 import { CalendarClock, CircleCheck, Lock, Timer } from 'lucide-vue-next'
 import { quizAnswerStorageKey } from '@/utils/quizStorage'
 import {
@@ -1159,16 +1162,19 @@ import {
 	provide,
 	reactive,
 	ref,
+	toRaw,
 	useId,
 	watch,
 } from 'vue'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import type { FrappeError } from '@/data'
 import { timeAgo } from '@/utils/format'
 import { isFullscreenSupported, violationLabel } from '@/utils/proctoring'
 import { useQuizFullscreen } from '@/composables/useQuizFullscreen'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
-import { submitResource } from '@/utils/resource'
+import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import router from '@/router'
@@ -1185,8 +1191,11 @@ import LessonNavButtons from '@/components/LessonNavButtons.vue'
 import { lessonNav } from '@/utils/lessonNav'
 import { attemptsLeftLabel, formatQuizSubtitle } from '@/utils/quizSummary'
 import type {
+	AnswerCheck,
 	AnswerVerdict,
+	ExpiredQuizAttempt,
 	QuizAttempt,
+	QuizAttemptStart,
 	QuizDetails,
 	QuizQuestionDetails,
 	QuizQuestionRow,
@@ -1216,6 +1225,8 @@ const selectedOptions = ref<number[]>(Array(MAX_OPTIONS).fill(0))
 const showAnswers = reactive<AnswerVerdict[]>([])
 const questions = ref<QuizQuestionRow[]>([])
 const attemptedQuestions = ref<number[]>([])
+// Answered before the page was opened again, so there is nothing left to check in them.
+const answeredEarlier = ref<string[]>([])
 const reviewQuestions = ref<number[]>([])
 const showSubmissionConfirmation = ref(false)
 const possibleAnswer = ref<string | null>(null)
@@ -1474,30 +1485,25 @@ const optionGroup = useId()
 const questionTextId = useId()
 const summaryHeading = ref<HTMLElement | null>(null)
 
-const quiz = createResource<QuizDetails>({
-	url: 'lms.lms.utils.get_quiz_with_questions',
-	makeParams() {
-		return {
-			quiz: props.quizName,
-			// Lesson blocks mount outside the page's provide(), so read the URL.
-			student_view: studentViewMode(
-				router.currentRoute.value.query.studentView
-			),
-		}
-	},
-	// Keep this resource instance-local: its callbacks update component-local
-	// question and timer state on every mount.
-	auto: true,
-	transform(data: QuizWithQuestions) {
-		const quizDoc = data?.quiz || ({} as QuizDetails)
-		quizDoc.duration = parseInt(String(quizDoc.duration))
-		questionsByName.value = data?.questions_by_name || {}
-		return quizDoc
-	},
-	onSuccess() {
-		populateQuestions()
-		setupTimer()
-	},
+// Data drives the questions and timer, not onSuccess: a remount can be served
+// from the cache without a fetch of its own.
+const quizRead = useFrappeGetCall<{ message: QuizWithQuestions }>(
+	'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions',
+	() => ({
+		quiz: props.quizName,
+		// Lesson blocks mount outside the page's provide(), so read the URL.
+		student_view: studentViewMode(router.currentRoute.value.query.studentView),
+	})
+)
+
+const quiz = reactive({
+	data: computed<QuizDetails | null>(() => {
+		const doc = quizRead.data.value?.message?.quiz
+		return doc ? { ...doc, duration: parseInt(String(doc.duration)) } : null
+	}),
+	error: quizRead.error,
+	loading: quizRead.isValidating,
+	reload: () => quizRead.mutate(),
 })
 
 const answerStorageKey = computed(() =>
@@ -1506,10 +1512,7 @@ const answerStorageKey = computed(() =>
 
 // A shared link reaches students who are not in a course or batch that uses the
 // quiz. The server refuses them, and without this the page rendered nothing.
-const noQuizAccess = computed(
-	() =>
-		(quiz.error as FrappeResourceError | null)?.exc_type === 'PermissionError'
-)
+const noQuizAccess = computed(() => quiz.error?.exc_type === 'PermissionError')
 
 const quizErrorTitle = computed(() =>
 	noQuizAccess.value
@@ -1524,11 +1527,14 @@ const populateQuestions = () => {
 	// was deleted while still referenced by the quiz). Keeping a phantom row
 	// lets questionDetails.data go null mid-quiz and crash getAnswers and the
 	// unload handlers, which, since the quiz now mounts inline in the lesson,
-	// blanks the whole lesson view.
-	const resolvable = rawQuestions.filter(
-		(row: QuizQuestionRow) =>
-			row?.question && questionsByName.value[row.question]
-	)
+	// blanks the whole lesson view. Learners get no question content until
+	// they start (the attempt draws it), so their rows only count questions.
+	const resolvable = Object.keys(questionsByName.value).length
+		? rawQuestions.filter(
+				(row: QuizQuestionRow) =>
+					row?.question && questionsByName.value[row.question]
+		  )
+		: rawQuestions
 	if (data?.shuffle_questions) {
 		let next = shuffleArray([...resolvable])
 		if (data.limit_questions_to) {
@@ -1617,7 +1623,9 @@ const attemptsLeft = computed(() => {
 
 const quizSubtitle = computed(() =>
 	formatQuizSubtitle(
-		questions.value.map((row) => questionsByName.value[row.question]?.type),
+		questions.value.map(
+			(row) => questionsByName.value[row.question]?.type ?? row.type
+		),
 		quiz.data?.passing_percentage
 	)
 )
@@ -1809,32 +1817,48 @@ const shuffleArray = <T>(array: T[]): T[] => {
 	return array
 }
 
-const attempts = createResource<QuizAttempt[]>({
-	url: 'frappe.client.get_list',
-	makeParams() {
-		return {
-			doctype: 'LMS Quiz Submission',
-			filters: {
-				member: user.data?.name,
-				quiz: quiz.data?.name,
-			},
-			fields: [
-				'name',
-				'creation',
-				'score',
-				'score_out_of',
-				'percentage',
-				'passing_percentage',
-			],
-			order_by: 'creation desc',
-		}
+watch(
+	quizRead.data,
+	(body) => {
+		if (!body) return
+		// A copy: checking an answer writes explanations into these rows.
+		questionsByName.value = structuredClone(
+			toRaw(body.message?.questions_by_name || {})
+		)
+		populateQuestions()
+		setupTimer()
 	},
-	transform(data: QuizAttempt[]) {
-		data.forEach((submission, index) => {
-			submission.creation = timeAgo(submission.creation)
-			submission.idx = index + 1
-		})
+	{ immediate: true }
+)
+
+// Asked for once the quiz says it caps attempts; null until then and after a switch.
+const attemptsOf = ref<string | null>(null)
+const attemptsRead = useFrappeGetCall<{ message: QuizAttempt[] }>(
+	() =>
+		attemptsOf.value
+			? 'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.get_own_attempts'
+			: null,
+	() => ({ quiz: attemptsOf.value }),
+	undefined,
+	{ keepPreviousData: false }
+)
+
+const attempts = reactive({
+	data: computed(() =>
+		attemptsRead.data.value?.message?.map((submission, index) => ({
+			...submission,
+			creation: timeAgo(submission.creation),
+			idx: index + 1,
+		}))
+	),
+	error: attemptsRead.error,
+	loading: attemptsRead.isValidating,
+	reload: () => {
+		const name = quiz.data?.name ?? null
+		if (name && attemptsOf.value === name) attemptsRead.mutate()
+		else attemptsOf.value = name
 	},
+	reset: () => (attemptsOf.value = null),
 })
 
 watch(
@@ -1850,20 +1874,13 @@ watch(
 	}
 )
 
-const quizSubmission = createResource<QuizSubmissionResult>({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz',
-	makeParams(values?: {
-		violation_count?: number
-		submission_reason?: SubmissionReason
-	}) {
-		return {
-			quiz: quiz.data?.name,
-			results: localStorage.getItem(answerStorageKey.value) || '[]',
-			violation_count: values?.violation_count ?? violationCount.value,
-			submission_reason: values?.submission_reason ?? 'manual',
-			violation_events: serialiseViolationLog(),
-		}
-	},
+const { call: sendSubmission, loading: submissionLoading } = useFrappePostCall<{
+	message: QuizSubmissionResult
+}>('lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz')
+
+const quizSubmission = reactive({
+	data: null as QuizSubmissionResult | null,
+	loading: submissionLoading,
 })
 
 watch(isFullscreenLocked, async (locked) => {
@@ -1891,7 +1908,10 @@ watch(activeQuestion, (value) => {
 	if (!row?.question) return
 	currentQuestion.value = row.question
 	questionDetails.data = questionsByName.value[currentQuestion.value] || null
-	if (!quiz.data?.show_answers) {
+	if (
+		!quiz.data?.show_answers ||
+		answeredEarlier.value.includes(currentQuestion.value)
+	) {
 		loadSavedAnswers()
 	}
 })
@@ -1962,6 +1982,12 @@ watch(
 	}
 )
 
+// The server draws the attempt's questions and keeps its clock; resuming an
+// open attempt returns the same draw and the time it has left.
+const { call: startAttempt, loading: attemptLoading } = useFrappePostCall<{
+	message: QuizAttemptStart | ExpiredQuizAttempt
+}>('lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.start_quiz_attempt')
+
 const startQuiz = async (): Promise<void> => {
 	if (scheduleBlocked.value) return
 	if (!quiz.data || !questions.value.length || quiz.loading) return
@@ -1971,26 +1997,75 @@ const startQuiz = async (): Promise<void> => {
 			return
 		}
 	}
-	activeQuestion.value = 1
-	attemptStartedAt = Date.now()
-	localStorage.removeItem(answerStorageKey.value)
 	// Neither in an author preview. Nothing may be submitted there, so a countdown
 	// would reach zero with no way to end the attempt and the camera would stay on
 	// with it, and a violation cap would do the same.
-	if (props.preview) return
-	if (quiz.data.duration) startTimer()
-	if (quiz.data.enable_proctoring) proctoringActive.value = true
+	if (props.preview) return beginAttempt()
+	const name = quiz.data.name
+	submitResource(() => startAttempt({ quiz: name }), {
+		onSuccess({ message: data }) {
+			if (data && 'expired_result' in data) {
+				quizSubmission.data = data.expired_result
+				activeQuestion.value = 1
+				if (quiz.data?.max_attempts) attempts.reload()
+				void exitFullscreenSafe()
+				return
+			}
+			questionsByName.value = {
+				...questionsByName.value,
+				...data.questions_by_name,
+			}
+			const rows = new Map(
+				(quiz.data?.questions ?? []).map((row) => [row.question, row])
+			)
+			questions.value = data.questions
+				.filter((name) => questionsByName.value[name])
+				.map((name) => rows.get(name) ?? { question: name })
+			if (data.seconds_left !== null) timer.value = data.seconds_left
+			if (data.resumed) resumeAttempt(data)
+			else beginAttempt()
+			if (quiz.data?.duration) startTimer()
+			if (quiz.data?.enable_proctoring) proctoringActive.value = true
+		},
+		onError(error) {
+			toast.error(resourceErrorMessage(error, __('Could not start the quiz.')))
+		},
+	})
+}
+
+const beginAttempt = () => {
+	activeQuestion.value = 1
+	attemptStartedAt = Date.now()
+	localStorage.removeItem(answerStorageKey.value)
+}
+
+// The server kept the answers checked so far, and refuses to check one twice.
+const resumeAttempt = ({ questions: drawn, checked }: QuizAttemptStart) => {
+	attemptStartedAt = Date.now()
+	const saved = (readSavedAnswers() ?? []).filter((row) =>
+		drawn.includes(row.question_name)
+	)
+	localStorage.setItem(answerStorageKey.value, JSON.stringify(saved))
+	answeredEarlier.value = [...checked, ...saved.map((row) => row.question_name)]
+	const isAnswered = (row: QuizQuestionRow) =>
+		answeredEarlier.value.includes(row.question)
+	questions.value.forEach((row, index) => {
+		if (isAnswered(row)) attemptedQuestions.value.push(index + 1)
+	})
+	const next = questions.value.findIndex((row) => !isAnswered(row))
+	activeQuestion.value = next === -1 ? questions.value.length : next + 1
 }
 
 // The stored log, read back after submitting. It is the same rows an instructor
 // sees, and unlike the client's own list it carries the camera stills as file URLs
 // rather than data: URIs.
-const storedViolationLog = createResource<StoredViolationRow[]>({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_violation_logs',
-	makeParams() {
-		return { submission: quizSubmission.data?.submission }
-	},
-})
+const storedViolationLog = useFrappeGetCall<{ message: StoredViolationRow[] }>(
+	() =>
+		quizSubmission.data?.submission
+			? 'lms.lms.quizzes.violations.get_quiz_violation_logs'
+			: null,
+	() => ({ submission: quizSubmission.data?.submission })
+)
 
 // The summary replaces the question in place, so move focus onto it or a
 // screen reader user is left on a control that no longer exists. Only after a
@@ -2007,25 +2082,20 @@ watch(
 	}
 )
 
-watch(
-	() => quizSubmission.data?.submission,
-	(submission) => {
-		if (submission) storedViolationLog.fetch()
-	}
-)
-
 // This attempt's own list first: it is the same events, and it carries the time
 // into the attempt, which the stored rows (site-time timestamps) cannot give. The
 // stored log stands in when this page has none of its own.
 const summaryLog = computed<ViolationEvent[]>(() =>
 	violationLog.value.length
 		? violationLog.value
-		: (storedViolationLog.data ?? []).map((row: StoredViolationRow) => ({
-				eventType: row.event_type,
-				severity: row.severity,
-				timestamp: row.timestamp,
-				frame: row.frame,
-		  }))
+		: (storedViolationLog.data.value?.message ?? []).map(
+				(row: StoredViolationRow) => ({
+					eventType: row.event_type,
+					severity: row.severity,
+					timestamp: row.timestamp,
+					frame: row.frame,
+				})
+		  )
 )
 
 let attemptStartedAt: number | null = null
@@ -2186,12 +2256,13 @@ const getAnswers = (): Answer[] => {
 	return answers
 }
 
-const answerCheck = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.check_answer',
-})
+const { call: sendAnswerCheck, loading: answerCheckLoading } =
+	useFrappePostCall<{
+		message: AnswerCheck
+	}>('lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.check_answer')
 
 const checkAnswer = (): void => {
-	if (answerCheck.loading) return
+	if (answerCheckLoading.value) return
 	const answers = getAnswers()
 	const details = questionDetails.data
 	if (!quiz.data || !details) return
@@ -2200,39 +2271,38 @@ const checkAnswer = (): void => {
 		return
 	}
 
-	submitResource<AnswerVerdict[] | AnswerVerdict>(
-		answerCheck,
-		{
-			quiz: quiz.data.name,
-			question: currentQuestion.value,
-			question_type: details.type,
-			answers: JSON.stringify(answers),
+	const params = {
+		quiz: quiz.data.name,
+		question: currentQuestion.value,
+		answers,
+	}
+	submitResource(() => sendAnswerCheck(params), {
+		onSuccess({ message: { result: data, explanations } }) {
+			Object.assign(details, explanations)
+			if (details.type == 'Choices' && Array.isArray(data)) {
+				selectedOptions.value.forEach((option, index) => {
+					if (option) {
+						showAnswers[index] = data[index]
+					} else if (data[index] == 2) {
+						showAnswers[index] = 2
+					} else {
+						showAnswers[index] = undefined
+					}
+				})
+			} else if (!Array.isArray(data)) {
+				showAnswers.push(data)
+			}
+			addToLocalStorage()
+			if (!quiz.data?.show_answers) {
+				resetQuestion()
+			}
 		},
-		{
-			onSuccess(data) {
-				if (details.type == 'Choices' && Array.isArray(data)) {
-					selectedOptions.value.forEach((option, index) => {
-						if (option) {
-							showAnswers[index] = data[index]
-						} else if (data[index] == 2) {
-							showAnswers[index] = 2
-						} else {
-							showAnswers[index] = undefined
-						}
-					})
-				} else if (!Array.isArray(data)) {
-					showAnswers.push(data)
-				}
-				addToLocalStorage()
-				if (!quiz.data?.show_answers) {
-					resetQuestion()
-				}
-			},
-			onError(error) {
-				console.error(error)
-			},
-		}
-	)
+		onError(error) {
+			toast.error(
+				resourceErrorMessage(error, __('Could not check your answer.'))
+			)
+		},
+	})
 }
 
 const addToLocalStorage = (): void => {
@@ -2328,48 +2398,48 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 	// on — and markLessonProgress() reads window.location.pathname at that
 	// moment, which would credit whatever lesson is open by then.
 	const submittedQuiz = props.quizName
-	quizSubmission.submit(
-		{
-			violation_count: violationCount.value,
-			submission_reason: reason,
+	const params = {
+		quiz: quiz.data?.name,
+		results: localStorage.getItem(answerStorageKey.value) || '[]',
+		violation_count: violationCount.value,
+		submission_reason: reason,
+		violation_events: serialiseViolationLog(),
+	}
+	submitResource(() => sendSubmission(params), {
+		onSuccess({ message }) {
+			quizSubmission.data = message
+			endSubmitting(true)
+			proctoringActive.value = false
+			void exitFullscreenSafe()
+			if (props.quizName !== submittedQuiz) return
+			markLessonProgress()
+			if (quiz.data && quiz.data.max_attempts) attempts.reload()
+			stopTimer()
 		},
-		{
-			onSuccess() {
-				endSubmitting(true)
-				proctoringActive.value = false
-				void exitFullscreenSafe()
-				if (props.quizName !== submittedQuiz) return
-				markLessonProgress()
-				if (quiz.data && quiz.data.max_attempts) attempts.reload()
-				stopTimer()
-			},
-			onError(err: FrappeResourceError) {
-				endSubmitting(false)
-				restoreLockIfNeeded()
-				const errorTitle = err?.message || ''
-				if (errorTitle.includes('MaximumAttemptsExceededError')) {
-					const errorMessage = err.messages?.[0] || err.message
-					toast.error(__(errorMessage))
-					setTimeout(() => {
-						window.location.reload()
-					}, 3000)
-				} else {
-					// Never re-submit automatically here. A failure can land after the
-					// server already created the submission — or its response can simply
-					// be lost — and a second POST would spend another attempt and record
-					// a duplicate. Saving the violation log is best effort on the server,
-					// so it can no longer be the thing that fails a submission; anything
-					// reaching this branch is worth showing to the learner instead.
-					toast.error(
-						__(
-							err?.messages?.[0] ||
-								'Could not submit the quiz. Please try again.'
-						)
+		onError(err: FrappeError) {
+			endSubmitting(false)
+			restoreLockIfNeeded()
+			if (err.exc_type === 'MaximumAttemptsExceededError') {
+				const errorMessage = err.messages?.[0] || err.message
+				toast.error(__(errorMessage))
+				setTimeout(() => {
+					window.location.reload()
+				}, 3000)
+			} else {
+				// Never re-submit automatically here. A failure can land after the
+				// server already created the submission — or its response can simply
+				// be lost — and a second POST would spend another attempt and record
+				// a duplicate. Saving the violation log is best effort on the server,
+				// so it can no longer be the thing that fails a submission; anything
+				// reaching this branch is worth showing to the learner instead.
+				toast.error(
+					__(
+						err?.messages?.[0] || 'Could not submit the quiz. Please try again.'
 					)
-				}
-			},
-		}
-	)
+				)
+			}
+		},
+	})
 }
 
 const resetQuiz = () => {
@@ -2382,8 +2452,9 @@ const resetQuiz = () => {
 	showAnswers.length = 0
 	possibleAnswer.value = null
 	attemptedQuestions.value = []
+	answeredEarlier.value = []
 	reviewQuestions.value = []
-	quizSubmission.reset()
+	quizSubmission.data = null
 	violationCount.value = 0
 	proctoringActive.value = false
 	cameraReady.value = false

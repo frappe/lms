@@ -1,5 +1,7 @@
+import { computed, inject } from 'vue'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { usePaymentsApp } from '@/composables/usePaymentsApp'
+import type { SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 type Fields = Record<string, unknown>
@@ -36,11 +38,26 @@ function restore(doc: LMSCourse, fields: (keyof LMSCourse)[]): void {
  * shared by the Overview card and the Settings tab, which edit the same form.
  */
 export function useCourseOffer() {
-	const { resource, markDirty, isMissing } = injectCourseForm()!
+	const { resource, evaluator, markDirty, isMissing } = injectCourseForm()!
 	const { needsPaymentsApp, canSell } = usePaymentsApp()
+	const user = inject<SessionUser>('$user')
+	const isModerator = computed(() => Boolean(user?.data?.is_moderator))
+	// Switching a stored paid certificate changes what is sold, so only a Moderator may.
+	const isCertificateLocked = computed(
+		() =>
+			!user?.data?.is_moderator &&
+			Boolean(
+				(resource as { originalDoc?: LMSCourse | null }).originalDoc
+					?.paid_certificate
+			)
+	)
 	function setField(field: keyof LMSCourse, value: unknown): void {
 		if (!resource.doc) return
-		;(resource.doc as Record<string, unknown>)[field] = value
+		const doc = resource.doc
+		;(doc as Record<string, unknown>)[field] = value
+		// Evaluation slots are shown in it, so evaluation starts with one, as a batch does.
+		if (field === 'evaluation' && value && !doc.timezone)
+			doc.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 		markDirty()
 	}
 
@@ -58,10 +75,14 @@ export function useCourseOffer() {
 	/** Selling and evaluating are parts of the certificate, so they go with it. */
 	function setCertificate(on: boolean): void {
 		const doc = resource.doc
-		if (!doc) return
+		if (!doc || isCertificateLocked.value) return
 		doc.enable_certification = on ? 1 : 0
 		if (!on) clear(doc, ['paid_certificate', 'evaluation'])
-		else restore(doc, doc.paid_course ? ['evaluation'] : ['paid_certificate', 'evaluation'])
+		else
+			restore(
+				doc,
+				doc.paid_course ? ['evaluation'] : ['paid_certificate', 'evaluation']
+			)
 		markDirty()
 	}
 
@@ -72,6 +93,7 @@ export function useCourseOffer() {
 
 	return {
 		resource,
+		evaluator,
 		markDirty,
 		isMissing,
 		needsPaymentsApp,
@@ -79,5 +101,7 @@ export function useCourseOffer() {
 		setPaidCourse,
 		setCertificate,
 		setPaidCertificate,
+		isCertificateLocked,
+		isModerator,
 	}
 }

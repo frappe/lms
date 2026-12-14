@@ -17,7 +17,7 @@
 	/>
 	<template v-if="isEditTab && form">
 		<Button
-			v-if="!isMobile && manage && !batch.data?.published"
+			v-if="!isMobile && manage && isModerator && !batch.data?.published"
 			variant="subtle"
 			:loading="manage.publishing()"
 			@click="manage.togglePublish()"
@@ -29,18 +29,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { Button, Dropdown } from 'frappe-ui'
 import FormSaveButton from '@/components/InlineEdit/FormSaveButton.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useScreenSize } from '@/utils/composables'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { injectBatchManage } from '@/pages/Batches/composables/useBatchManage'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 const props = defineProps<{
 	tab?: string
-	batch: Resource<BatchDetails | null>
+	batch: BatchDetailsResource<BatchDetails>
 }>()
 
 const emit = defineEmits<{ 'student-view': [] }>()
@@ -48,6 +49,9 @@ const emit = defineEmits<{ 'student-view': [] }>()
 const { isMobile } = useScreenSize()
 const form = injectBatchForm()
 const manage = injectBatchManage()
+// Only a Moderator publishes; the server refuses anyone else.
+const user = inject<SessionUser>('$user')
+const isModerator = computed(() => Boolean(user?.data?.is_moderator))
 
 const isEditTab = computed(() =>
 	['overview', 'settings'].includes(props.tab ?? 'overview')
@@ -64,7 +68,7 @@ const menu = computed(() => {
 		})
 	}
 	// Unpublish lives here; on a phone Publish does too.
-	if (props.batch.data?.published || isMobile.value) {
+	if (isModerator.value && (props.batch.data?.published || isMobile.value)) {
 		options.push({
 			label: props.batch.data?.published
 				? __('Unpublish batch')

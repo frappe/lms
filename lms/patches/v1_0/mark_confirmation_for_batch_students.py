@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "batch_student")
 	students = frappe.get_all("Batch Student", pluck="name")
 

@@ -127,9 +127,10 @@
 	</div>
 </template>
 <script setup>
-import { createResource, Tooltip, usePageMeta } from 'frappe-ui'
+import { Tooltip, usePageMeta } from 'frappe-ui'
 import { ChartCard, DonutChart, LineChart, NumberCard } from 'frappe-ui/charts'
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import ChartEmptyState from '@/components/ChartEmptyState.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
@@ -170,43 +171,33 @@ const breadcrumbs = computed(() => {
 	]
 })
 
-const chartDetails = createResource({
-	url: 'lms.lms.api.get_chart_details',
-	cache: ['statistics'],
-	auto: true,
-})
+// `{ data, error }` for the template; `persist` where the old resource was cached.
+const statistic = (method, params, persist = false) => {
+	const read = useFrappeGetCall(method, params, undefined, { persist })
+	return reactive({
+		data: computed(() => read.data.value?.message),
+		error: read.error,
+	})
+}
 
-const signupsChart = createResource({
-	url: 'lms.lms.utils.get_chart_data',
-	params: {
-		chart_name: 'New Signups',
-	},
-	auto: true,
-})
-
-const enrollmentChart = createResource({
-	url: 'lms.lms.utils.get_chart_data',
-	cache: ['enrollments'],
-	params: {
-		chart_name: 'Course Enrollments',
-	},
-	auto: true,
-})
-
-const certification = createResource({
-	url: 'lms.lms.utils.get_chart_data',
-	cache: ['certifications'],
-	params: {
-		chart_name: 'Certification',
-	},
-	auto: true,
-})
-
-const courseCompletion = createResource({
-	url: 'lms.lms.utils.get_course_completion_data',
-	auto: true,
-	cache: ['courseCompletion'],
-})
+const CHART_DATA = 'lms.lms.statistics.get_chart_data'
+const chartDetails = statistic('lms.lms.statistics.get_totals', undefined, true)
+const signupsChart = statistic(CHART_DATA, { chart_name: 'New Signups' })
+const enrollmentChart = statistic(
+	CHART_DATA,
+	{ chart_name: 'Course Enrollments' },
+	true
+)
+const certification = statistic(
+	CHART_DATA,
+	{ chart_name: 'Certification' },
+	true
+)
+const courseCompletion = statistic(
+	'lms.lms.statistics.get_course_completion_data',
+	undefined,
+	true
+)
 
 // A flat line at zero says nothing on a new site, so it gives way to a
 // sentence about what will show up there.

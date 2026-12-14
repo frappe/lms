@@ -1,5 +1,6 @@
 import { COURSE_FORM } from '@/composables/useRecordForm'
-import { call, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { computed, provide, reactive, ref, toRaw } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import type { CourseForm } from '@/composables/useCourseForm'
@@ -8,7 +9,7 @@ import { missingCourseFields } from '@/utils/courseForm'
 import { useDraftRecord } from '@/composables/useDraftRecord'
 import { shuffleThumbnail } from '@/utils/courseIcons'
 import { sanitizeStringFields } from '@/utils/sanitizeOnWrite'
-import type { CourseFormMeta, Resource } from '@/types'
+import type { CourseFormMeta } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 export interface DraftChapter {
@@ -56,13 +57,17 @@ async function createOutline(
 	course: string,
 	chapters: DraftChapter[]
 ): Promise<void> {
+	const { call } = useFrappe()
 	for (const chapter of chaptersToCreate(chapters)) {
-		const created = await call('lms.lms.api.upsert_chapter', {
-			course,
-			title: chapter.title || __('Untitled chapter'),
-		})
+		const { message: created } = await call.post<{ message: { name: string } }>(
+			'lms.lms.lessons.editing.upsert_chapter',
+			{ course, title: chapter.title || __('Untitled chapter') }
+		)
 		for (const title of chapter.lessons) {
-			await call('lms.lms.api.create_lesson', { chapter: created.name, title })
+			await call.post('lms.lms.lessons.editing.create_lesson', {
+				chapter: created.name,
+				title,
+			})
 		}
 	}
 }
@@ -82,18 +87,27 @@ export function useCourseDraft(
 	const relatedCourses = ref<string[]>([])
 	const meta = reactive<CourseFormMeta>({ description: '', keywords: '' })
 	const draftChapters = ref<DraftChapter[]>([{ title: '', lessons: [''] }])
+	const { call } = useFrappe()
 
 	async function create(): Promise<string> {
 		const fields = { ...toRaw(doc) } as Record<string, unknown>
 		sanitizeStringFields(fields)
-		const course = await call('frappe.client.insert', {
-			doc: {
-				...fields,
-				doctype: 'LMS Course',
-				instructors: instructors.value.map((name) => ({ instructor: name })),
-				related_courses: relatedCourses.value.map((name) => ({ course: name })),
-			},
-		})
+		const { message: course } = await call.post<{ message: LMSCourse }>(
+			'frappe.client.insert',
+			{
+				doc: {
+					...fields,
+					doctype: 'LMS Course',
+					people: instructors.value.map((member) => ({
+						member,
+						role: 'Editor',
+					})),
+					related_courses: relatedCourses.value.map((name) => ({
+						course: name,
+					})),
+				},
+			}
+		)
 		if (meta.description || meta.keywords) {
 			updateMetaInfo('courses', course.name, meta)
 		}
@@ -120,15 +134,13 @@ export function useCourseDraft(
 		failureMessage: __('Could not create the course'),
 		onCreated,
 	})
-	const resource = reactive({
-		doc,
-		setValue: { loading: draft.saving },
-	}) as unknown as Resource<LMSCourse | null>
+	const resource = reactive({ doc: doc as LMSCourse })
 
 	const form: CourseDraft = {
 		...draft,
 		resource,
 		instructors,
+		evaluator: ref(''),
 		relatedCourses,
 		meta,
 		markDirty: () => {},

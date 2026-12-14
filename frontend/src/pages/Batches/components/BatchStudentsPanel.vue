@@ -14,7 +14,7 @@
 		:filter-label="filterLabel"
 		:filter-choices="filterChoices"
 		:filter-value="stage"
-		:empty-description="__('Try a different name, email or filter')"
+		:empty-description="__('Try a different name, username or filter')"
 		@page="showPage"
 		@retry="reload"
 		@clear-filter="clearFilter"
@@ -102,7 +102,6 @@ const {
 	removeActions,
 } = useDashboardStudents<BatchStudentRow, BatchFilter, BatchStudentsParams>({
 	url: 'lms.lms.dashboard.batch.get_batch_students',
-	cache: ['batchDashboardStudents', props.batchName],
 	doctype: 'LMS Batch Enrollment',
 	stage,
 	filterGroups: BATCH_FILTER_GROUPS,

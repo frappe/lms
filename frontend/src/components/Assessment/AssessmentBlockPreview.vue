@@ -151,7 +151,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Badge, Button, call, FormControl, Skeleton } from 'frappe-ui'
+import { Badge, Button, FormControl, Skeleton } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
@@ -189,6 +190,10 @@ const label = {
 	exercise: __('Programming Exercise'),
 }[props.kind]
 
+const { call } = useFrappe()
+const post = <T>(method: string, params: Record<string, unknown>) =>
+	call.post<{ message: T }>(method, params).then((body) => body.message)
+
 const loading = ref(true)
 const details = ref<Details | null>(null)
 
@@ -218,14 +223,14 @@ const quizSummary = computed(() => {
 // output) are never requested.
 const fetchDetails = async (): Promise<Details | null> => {
 	if (props.kind == 'quiz') {
-		const doc = await call<QuizDetails>('frappe.client.get', {
+		const doc = await post<QuizDetails>('frappe.client.get', {
 			doctype: 'LMS Quiz',
 			name: props.name,
 		})
 		return doc ? { kind: 'quiz', doc } : null
 	}
 	if (props.kind == 'assignment') {
-		const doc = await call<AssignmentSummary | null>(
+		const doc = await post<AssignmentSummary | null>(
 			'frappe.client.get_value',
 			{
 				doctype: 'LMS Assignment',
@@ -235,7 +240,7 @@ const fetchDetails = async (): Promise<Details | null> => {
 		)
 		return doc ? { kind: 'assignment', doc } : null
 	}
-	const doc = await call<ExerciseSummary | null>('frappe.client.get_value', {
+	const doc = await post<ExerciseSummary | null>('frappe.client.get_value', {
 		doctype: 'LMS Programming Exercise',
 		filters: { name: props.name },
 		fieldname: ['title', 'problem_statement', 'language'],

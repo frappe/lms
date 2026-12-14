@@ -1,27 +1,66 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
 
+from typing import TypedDict
+
 import frappe
 from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
-from frappe.utils import add_days, cint, flt, get_email_address, get_email_addresses, nowdate
+from frappe.rate_limiter import rate_limit
+from frappe.utils import add_days, cint, get_email_address, nowdate
 from pypika import functions as fn
 
+from lms.lms.payments.checkout import Checkout, Kind, OrderSummary, get_billing_address
+from lms.lms.roles import get_email_addresses
 from lms.lms.student_view import batch_learners
-from lms.lms.utils import get_lms_route
+from lms.lms.utils import get_field_meta, get_lms_route
+
+BILLING_FIELDS = ["billing_name", "source", "gstin", "pan", "member_consent"]
+ADDRESS_META_FIELDS = ["address_line1", "address_line2", "city", "state", "country", "pincode", "phone"]
 
 
 class LMSPayment(Document):
-	def validate(self):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		address: DF.Link | None
+		amount: DF.Currency
+		amount_with_gst: DF.Currency
+		billing_name: DF.Data
+		coupon: DF.Link | None
+		coupon_code: DF.Data | None
+		currency: DF.Link
+		discount_amount: DF.Currency
+		gstin: DF.Data | None
+		member: DF.Link
+		member_consent: DF.Check
+		order_id: DF.Data | None
+		original_amount: DF.Currency
+		pan: DF.Data | None
+		payment_for_certificate: DF.Check
+		payment_for_document: DF.DynamicLink
+		payment_for_document_type: DF.Literal["", "LMS Course", "LMS Batch"]
+		payment_id: DF.Data | None
+		payment_received: DF.Check
+		reminder_sent: DF.Check
+		source: DF.Link | None
+	# end: auto-generated types
+
+	def validate(self) -> None:
 		self.validate_source()
 
-	def validate_source(self):
+	def validate_source(self) -> None:
 		if self.source or self.flags.ignore_mandatory or self.is_exempt_from_source():
 			return
 		frappe.throw(_("Source is required."), frappe.MandatoryError)
 
-	def is_exempt_from_source(self):
+	def is_exempt_from_source(self) -> bool:
 		# Staff recording a payment on a student's behalf may not know where the student came from.
 		# The flag lives only for that insert, so a later save inherits the exemption from a
 		# row that was stored without a source; one stored with a source cannot drop it.
@@ -31,14 +70,57 @@ class LMSPayment(Document):
 		return bool(self.flags.recorded_by_staff)
 
 
+class BillingDetails(TypedDict):
+	access: bool
+	message: str
+	address: dict | None
+	billing_field_meta: dict
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_billing_details(kind: Kind, name: str) -> BillingDetails:
+	"""Whether the caller may buy this course, batch or certificate now, with their saved billing address."""
+	checkout = Checkout(kind, name)
+	message = checkout.access_message if checkout.has_access else checkout.refusal
+	return {
+		"access": not message,
+		"message": message or "",
+		"address": get_billing_address(),
+		"billing_field_meta": {
+			**get_field_meta("LMS Payment", BILLING_FIELDS),
+			**get_field_meta("Address", ADDRESS_META_FIELDS),
+		},
+	}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@rate_limit(limit=120, seconds=60 * 60)
+def get_order_summary(
+	kind: Kind, name: str, coupon: str | None = None, country: str | None = None
+) -> OrderSummary:
+	"""The caller's price for a course, batch or certificate on sale: country price, coupon and GST."""
+	checkout = Checkout(kind, name)
+	checkout.check_for_sale()
+	return checkout.get_summary(coupon, country)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=120, seconds=60 * 60)
+def checkout(kind: Kind, name: str, address: dict, coupon: str | None = None) -> str:
+	"""Buy a course, batch or certificate as the caller: the gateway URL, or where to go when nothing is due."""
+	return Checkout(kind, name).start(address, coupon)
+
+
 UNIQUE_PAYMENT_ID = "unique_payment_id"
 
 
-def on_doctype_update():
+def on_doctype_update() -> None:
 	add_unique_payment_id_constraint()
 
 
-def add_unique_payment_id_constraint():
+def add_unique_payment_id_constraint() -> None:
 	"""One gateway payment belongs to one LMS Payment. Two callbacks for the same
 	payment id can be resolved to different rows, which do not lock each other,
 	so the constraint is what stops both being credited.
@@ -85,7 +167,9 @@ def get_duplicate_payment_ids() -> list[str]:
 	).run(pluck=True)
 
 
-def send_payment_reminder():
+def send_payment_reminder() -> None:
+	"""Daily: one reminder per learner and course or batch left unpaid since yesterday. One
+	failing leaves the others, and a re-run reminds nobody twice."""
 	outgoing_email_account = frappe.get_cached_value(
 		"Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "name"
 	)
@@ -97,6 +181,7 @@ def send_payment_reminder():
 		"LMS Payment",
 		{
 			"payment_received": 0,
+			"reminder_sent": 0,
 			"creation": [">", add_days(nowdate(), -1)],
 			"payment_for_document_type": ["in", allowed_payment_types()],
 		},
@@ -106,20 +191,38 @@ def send_payment_reminder():
 			"payment_for_document",
 			"payment_for_document_type",
 			"billing_name",
+			"payment_for_certificate",
 		],
 	)
+	unique = {(p.member, p.payment_for_document_type, p.payment_for_document): p for p in incomplete_payments}
+	for payment in unique.values():
+		frappe.db.savepoint("payment_reminder")
+		try:
+			remind(payment)
+		except Exception:
+			frappe.db.rollback(save_point="payment_reminder")
+			frappe.log_error(title=f"Could not send the payment reminder for {payment.name}")
 
-	for payment in incomplete_payments:
-		if has_paid_later(payment):
-			continue
 
-		if is_batch_sold_out(payment):
-			continue
-
+def remind(payment: frappe._dict) -> None:
+	"""Mail the reminder unless paid since or sold out, and mark the learner's unpaid rows for it."""
+	if not has_paid_later(payment) and not is_batch_sold_out(payment):
 		send_mail(payment)
+	frappe.db.set_value(
+		"LMS Payment",
+		{
+			"member": payment.member,
+			"payment_for_document_type": payment.payment_for_document_type,
+			"payment_for_document": payment.payment_for_document,
+			"payment_received": 0,
+		},
+		"reminder_sent",
+		1,
+		update_modified=False,
+	)
 
 
-def allowed_payment_types():
+def allowed_payment_types() -> list[str]:
 	send_batch_reminders = frappe.db.get_single_value("LMS Settings", "send_payment_reminders_for_batch")
 	send_course_reminders = frappe.db.get_single_value("LMS Settings", "send_payment_reminders_for_course")
 
@@ -133,7 +236,7 @@ def allowed_payment_types():
 	return allowed_types
 
 
-def has_paid_later(payment):
+def has_paid_later(payment: frappe._dict) -> str | None:
 	return frappe.db.exists(
 		"LMS Payment",
 		{
@@ -145,7 +248,7 @@ def has_paid_later(payment):
 	)
 
 
-def is_batch_sold_out(payment):
+def is_batch_sold_out(payment: frappe._dict) -> bool:
 	if payment.payment_for_document_type == "LMS Batch":
 		seat_count = cint(frappe.get_cached_value("LMS Batch", payment.payment_for_document, "seat_count"))
 		number_of_students = frappe.db.count(
@@ -158,7 +261,14 @@ def is_batch_sold_out(payment):
 	return False
 
 
-def send_mail(payment):
+def billing_type(payment: frappe._dict) -> str:
+	"""What the billing page calls this purchase: certificate, course or batch."""
+	if payment.payment_for_certificate:
+		return "certificate"
+	return payment.payment_for_document_type.split(" ")[-1].lower()
+
+
+def send_mail(payment: frappe._dict) -> None:
 	subject = _("Complete Your Enrollment - Don't miss out!")
 	template = "payment_reminder"
 	custom_template = frappe.db.get_single_value("LMS Settings", "payment_reminder_template")
@@ -169,9 +279,7 @@ def send_mail(payment):
 		"title": frappe.db.get_value(
 			payment.payment_for_document_type, payment.payment_for_document, "title"
 		),
-		"link": get_lms_route(
-			f"billing/{payment.payment_for_document_type.split(' ')[-1].lower()}/{payment.payment_for_document}"
-		),
+		"link": get_lms_route(f"billing/{billing_type(payment)}/{payment.payment_for_document}"),
 	}
 
 	if custom_template:
@@ -190,7 +298,8 @@ def send_mail(payment):
 
 	frappe.sendmail(
 		recipients=get_email_address(payment.member),
-		cc=get_email_addresses(instructors),
+		# Bcc: a learner must not see the instructors' addresses.
+		bcc=list(get_email_addresses(instructors)),
 		subject=subject,
 		template=template if not custom_template else None,
 		content=content if custom_template else None,

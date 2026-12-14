@@ -25,6 +25,7 @@
   "event",
   "invite_status",
   "invite_attempts",
+  "reminder_sent",
   "auto_recording",
   "section_break_fhet",
   "meeting_id",
@@ -55,7 +56,8 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "Date",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fieldname": "duration",
@@ -98,8 +100,8 @@
    "fieldname": "start_url",
    "fieldtype": "Small Text",
    "label": "Start URL",
-   "read_only": 1,
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "fieldname": "column_break_yokr",
@@ -152,20 +154,20 @@
    "options": "Zoom\nGoogle Meet"
   },
   {
+   "depends_on": "eval:doc.conferencing_provider=='Zoom'",
    "fieldname": "zoom_account",
    "fieldtype": "Link",
    "label": "Zoom Account",
-   "options": "LMS Zoom Settings",
-   "depends_on": "eval:doc.conferencing_provider=='Zoom'",
-   "mandatory_depends_on": "eval:doc.conferencing_provider=='Zoom'"
+   "mandatory_depends_on": "eval:doc.conferencing_provider=='Zoom'",
+   "options": "LMS Zoom Settings"
   },
   {
+   "depends_on": "eval:doc.conferencing_provider=='Google Meet'",
    "fieldname": "google_meet_account",
    "fieldtype": "Link",
    "label": "Google Meet Account",
-   "options": "LMS Google Meet Settings",
-   "depends_on": "eval:doc.conferencing_provider=='Google Meet'",
-   "mandatory_depends_on": "eval:doc.conferencing_provider=='Google Meet'"
+   "mandatory_depends_on": "eval:doc.conferencing_provider=='Google Meet'",
+   "options": "LMS Google Meet Settings"
   },
   {
    "depends_on": "eval:doc.conferencing_provider=='Zoom'",
@@ -200,13 +202,23 @@
    "label": "Invite Status",
    "no_copy": 1,
    "options": "\nRetrying\nFailed",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "fieldname": "invite_attempts",
    "fieldtype": "Int",
    "hidden": 1,
    "label": "Invite Attempts",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "reminder_sent",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Reminder Sent",
    "no_copy": 1,
    "read_only": 1
   }
@@ -220,7 +232,7 @@
    "link_fieldname": "live_class"
   }
  ],
- "modified": "2026-11-13 18:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Live Class",
@@ -241,7 +253,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -252,37 +263,14 @@
    "write": 1
   },
   {
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "share": 1
-  },
-  {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Batch Evaluator",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "import": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
@@ -296,12 +284,6 @@
    "permlevel": 1,
    "read": 1,
    "role": "Moderator",
-   "write": 1
-  },
-  {
-   "permlevel": 1,
-   "read": 1,
-   "role": "Batch Evaluator",
    "write": 1
   }
  ],

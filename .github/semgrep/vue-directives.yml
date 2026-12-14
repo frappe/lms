@@ -1,9 +1,7 @@
 # Local run: semgrep scan --config .github/semgrep/vue-directives.yml frontend/src
 #
-# These are generic-mode regexes, so they see the whole file including comments.
-# The vitest scanners in src/tests/safeHtmlDirective.test.ts strip commented-out
-# markup before matching; this pair does not, which is the stricter reading and
-# the right one for a CI gate: a commented-out sink is one uncomment away.
+# These are generic-mode regexes, so they see the whole file including comments:
+# a commented-out sink is one uncomment away.
 rules:
     - id: no-raw-v-html
       message: |

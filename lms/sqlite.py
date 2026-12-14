@@ -1,6 +1,7 @@
 from contextlib import suppress
 
 import frappe
+from frappe.model.document import Document
 from frappe.search.sqlite_search import SQLiteSearch, SQLiteSearchIndexMissingError
 from frappe.utils import get_datetime, getdate, nowdate
 
@@ -136,10 +137,10 @@ class LearningSearch(SQLiteSearch):
 		"Job Opportunity": JOB_FIELDS,
 	}
 
-	def get_search_filters(self):
+	def get_search_filters(self) -> dict:
 		return {}
 
-	def prepare_document(self, doc):
+	def prepare_document(self, doc: Document) -> dict | None:
 		document = super().prepare_document(doc)
 		if not document:
 			return None
@@ -149,7 +150,7 @@ class LearningSearch(SQLiteSearch):
 
 		return document
 
-	def set_modified_date(self, details, doctype, document):
+	def set_modified_date(self, details: Document, doctype: str, document: dict) -> None:
 		modified_value = None
 		if doctype == "LMS Course":
 			modified_value = details.get("published_on")
@@ -168,7 +169,7 @@ class LearningSearch(SQLiteSearch):
 		document["modified"] = modified_value.timestamp()
 
 	@SQLiteSearch.scoring_function
-	def get_doctype_boost(self, row, query, query_words):
+	def get_doctype_boost(self, row: frappe._dict, query: str, query_words: list[str]) -> float:
 		doctype = row["doctype"]
 		if doctype == "LMS Course":
 			if row["published"]:

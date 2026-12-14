@@ -35,11 +35,12 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { Dialog, ErrorMessage, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Dialog, ErrorMessage, toast } from 'frappe-ui'
+import { useFrappePostCall } from '@/data'
 import Link from '@/components/Controls/Link.vue'
 import IconPicker from '@/components/Controls/IconPicker.vue'
 import { cleanError } from '@/utils'
+import { submitResource } from '@/utils/resource'
 import type { LMSSidebarItem } from '@/types/lms/LMSSidebarItem'
 
 const open = defineModel<boolean>({ required: true })
@@ -73,10 +74,9 @@ watch(
 	}
 )
 
-const resource = createResource({
-	url: 'lms.lms.api.update_sidebar_item',
-	makeParams: () => ({ webpage: draft.web_page, icon: draft.icon }),
-})
+const { call: updateItem } = useFrappePostCall(
+	'lms.lms.sidebar.update_sidebar_item'
+)
 
 const submit = ({ close }: { close: () => void }) => {
 	error.value = ''
@@ -88,26 +88,23 @@ const submit = ({ close }: { close: () => void }) => {
 		error.value = __('Choose an icon for this link.')
 		return
 	}
-	// submit() rethrows after onError has shown the message.
-	return resource
-		.submit(
-			{},
-			{
-				onSuccess() {
-					emit('saved')
-					close()
-					toast.success(
-						props.page
-							? __('Sidebar link updated')
-							: __('Web page added to sidebar')
-					)
-				},
-				onError(err: FrappeResourceError) {
-					error.value =
-						cleanError(err.messages?.[0]) || __('Error saving the link')
-				},
-			}
-		)
-		.catch(() => {})
+	return submitResource(
+		() => updateItem({ webpage: draft.web_page, icon: draft.icon }),
+		{
+			onSuccess() {
+				emit('saved')
+				close()
+				toast.success(
+					props.page
+						? __('Sidebar link updated')
+						: __('Web page added to sidebar')
+				)
+			},
+			onError(err) {
+				error.value =
+					cleanError(err.messages?.[0]) || __('Error saving the link')
+			},
+		}
+	)
 }
 </script>

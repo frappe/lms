@@ -1,33 +1,31 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="__('{0} Assignments').format(totalAssignments.data || 0)"
+		:title="__('{0} Assignments').format(count.data || 0)"
 		layout="list"
 		:columns="assignmentColumns"
-		:rows="assignments.data || []"
+		:rows="rows"
 		:list-options="listOptions"
-		:total-count="totalAssignments.data ?? 0"
-		:loading="assignments.list.loading"
-		:has-next-page="assignments.hasNextPage"
-		v-model:page-length="pageLength"
+		:total-count="count.data ?? 0"
+		:loading="assignments.isValidating"
+		:has-next-page="hasNextPage"
+		v-model:page-length="limit"
 		:empty-name="__('Assignments')"
 		empty-icon="lucide-clipboard-list"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="assignments.next()"
+		@load-more="page++"
 	>
 		<template #name>
 			<SkeletonText
-				v-if="totalAssignments.data == null"
+				v-if="count.data == null"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
 				aria-hidden="true"
 				data-testid="count-skeleton"
 			/>
-			<template v-else>{{
-				__('{0} Assignments').format(totalAssignments.data)
-			}}</template>
+			<template v-else>{{ __('{0} Assignments').format(count.data) }}</template>
 		</template>
 
 		<template v-if="emptyState" #empty-actions>
@@ -45,11 +43,7 @@
 				:label="__('Submissions')"
 				icon="lucide-clipboard-list"
 			/>
-			<Button
-				v-if="!readOnlyMode"
-				variant="solid"
-				@click="openAssignmentForm('new')"
-			>
+			<Button v-if="canEdit" variant="solid" @click="openAssignmentForm('new')">
 				<template #prefix>
 					<span class="lucide-plus size-4" />
 				</template>
@@ -101,35 +95,29 @@
 	<router-view @created="onAssignmentCreated" />
 </template>
 <script setup>
-import {
-	Button,
-	createListResource,
-	createResource,
-	FormControl,
-	toast,
-	usePageMeta,
-} from 'frappe-ui'
+import { Button, FormControl, toast, usePageMeta } from 'frappe-ui'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { can, useCount, useFrappeGetDocList } from '@/data'
 import { sessionStore } from '../stores/session'
 import { openFormRoute } from '@/composables/useFormRoute'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
-const titleFilter = ref('')
-const typeFilter = ref('')
 const { brand } = sessionStore()
 const router = useRouter()
+const titleFilter = ref(router.currentRoute.value.query.title || '')
+const typeFilter = ref(router.currentRoute.value.query.type || '')
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first assignment'),
 		description: __(
@@ -139,14 +127,19 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(() => !readOnlyMode && can('LMS Assignment', 'create'))
 
 onMounted(() => {
-	if (!user.data?.is_moderator && !user.data?.is_instructor) {
+	if (
+		!user.data?.is_moderator &&
+		!user.data?.is_instructor &&
+		!user.data?.is_evaluator
+	) {
 		router.push({ name: 'Courses' })
 		return
 	}
-	titleFilter.value = router.currentRoute.value.query.title
-	typeFilter.value = router.currentRoute.value.query.type
+	canList.value = true
 })
 
 // openFormRoute rather than a bare router.push: it stamps the history entry so
@@ -165,13 +158,7 @@ const openAssignmentForm = (assignmentID) => {
 // The form does not share this page's list resource — see the comment in
 // AssignmentForm.vue — so a created assignment reaches the list only through
 // this handler.
-const onAssignmentCreated = () => {
-	reloadAssignments()
-	// The header count is its own resource and nothing else refetches it, so
-	// without this a created assignment left "N Assignments" stale until the
-	// next filter change.
-	totalAssignments.reload()
-}
+const onAssignmentCreated = () => reloadAssignments()
 
 watch([titleFilter, typeFilter], () => {
 	router.push({
@@ -180,18 +167,13 @@ watch([titleFilter, typeFilter], () => {
 			type: typeFilter.value,
 		},
 	})
-	reloadAssignments()
-	totalAssignments.update({
-		filters: assignmentFilter.value,
-	})
-	totalAssignments.reload()
 })
 
+// Past the first page, going back to it refetches by itself.
 const reloadAssignments = () => {
-	assignments.update({
-		filters: assignmentFilter.value,
-	})
-	assignments.reload()
+	if (page.value > 1) page.value = 1
+	else assignments.mutate()
+	count.mutate()
 }
 
 const assignmentFilter = computed(() => {
@@ -205,54 +187,51 @@ const assignmentFilter = computed(() => {
 	return filters
 })
 
-const assignments = createListResource({
-	doctype: 'LMS Assignment',
-	fields: ['name', 'title', 'type', 'modified', 'question', 'course'],
-	orderBy: 'modified desc',
-	cache: ['assignments'],
-	pageLength: 24,
-	transform(data) {
-		return data.map((row) => {
-			return {
-				...row,
-				modified: dayjs(row.modified).format('DD MMM YYYY'),
-			}
-		})
-	},
-})
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
+const limit = ref(24)
 
-const pageLength = computed({
-	get: () => assignments.pageLength,
-	set: (value) => {
-		// reload() ignores a new pageLength while start > 0: it refetches the
-		// already loaded rows instead, so paging must be reset for it to apply.
-		assignments.update({ pageLength: value, start: 0 })
-		assignments.reload()
-	},
-})
+// A new filter or page size starts from the first page, in the same fetch.
+watch([assignmentFilter, limit], () => (page.value = 1), { flush: 'sync' })
+
+// Load more grows the limit, so a reload refetches every row on screen.
+const assignments = reactive(
+	useFrappeGetDocList(
+		() => (canList.value ? 'LMS Assignment' : null),
+		() => ({
+			fields: ['name', 'title', 'type', 'modified', 'question', 'course'],
+			filters: assignmentFilter.value,
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
+		})
+	)
+)
+const rows = computed(() =>
+	(assignments.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (assignments.data?.length ?? 0) === limit.value * page.value
+)
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
+	selectable: canEdit.value,
 	onRowClick: (row) => {
-		if (readOnlyMode) return
+		if (!canEdit.value) return
 		openAssignmentForm(row.name)
 	},
 }))
 
-const totalAssignments = createResource({
-	url: 'frappe.client.get_count',
-	params: {
-		doctype: 'LMS Assignment',
-		filters: assignmentFilter.value,
-	},
-	auto: true,
-	cache: ['assignments_count', user.data?.name],
-	onError(err) {
-		toast.error(err.messages?.[0] || err)
-		console.error(err)
-	},
-})
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Assignment' : null), assignmentFilter, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
 
 const assignmentColumns = computed(() => {
 	return [
@@ -292,10 +271,7 @@ const assignmentTypes = computed(() => {
 const { deleting, run: deleteAssignments } = useBulkDeleteAction(
 	'LMS Assignment',
 	{
-		onDeleted: () => {
-			assignments.reload()
-			totalAssignments.reload()
-		},
+		onDeleted: reloadAssignments,
 		success: (deleted) =>
 			deleted === 1
 				? __('Assignment deleted successfully')

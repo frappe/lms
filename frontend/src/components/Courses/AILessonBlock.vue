@@ -51,13 +51,15 @@
 
 <script setup lang="ts">
 import { computed, onMounted, provide, reactive, ref } from 'vue'
-import { call } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import TeachStep from '@/components/AI/steps/TeachStep.vue'
 import RolePlayStep from '@/components/AI/steps/RolePlayStep.vue'
 import ScenarioStep from '@/components/AI/steps/ScenarioStep.vue'
 import CourseFinish from '@/components/Courses/CourseFinish.vue'
 import type { AIBlockKind } from '@/utils/aiLessonBlock'
 import { sourceLinkFor } from '@/utils/lessonChat'
+
+const { call } = useFrappe()
 
 const props = defineProps<{
 	kind: AIBlockKind
@@ -80,9 +82,11 @@ const state = reactive<{ data: Record<string, any> | null; error: string }>({
 const load = async () => {
 	if (props.kind === 'finish') return
 	try {
-		state.data = await call('lms.lms.ai.api.ai_lesson_state', {
-			lesson: props.lesson,
-		})
+		state.data = (
+			await call.post('lms.lms.ai.api.ai_lesson_state', {
+				lesson: props.lesson,
+			})
+		).message
 		state.error = ''
 	} catch (err) {
 		state.error =

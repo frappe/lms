@@ -4,13 +4,21 @@ built with AI, kept in step as its lessons change, and cited by lesson so a cita
 import hashlib
 import json
 import re
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import cint, strip_html_tags
 
 from lms.lms.ai import material, transcripts
-from lms.lms.utils import get_editorjs_blocks, get_lesson_index, get_lesson_url, get_lessons
+from lms.lms.lessons.content import get_editorjs_blocks
+from lms.lms.lessons.outline import get_lesson_index, get_lesson_url, get_lessons
+
+if TYPE_CHECKING:
+	from lms.lms.ai.transcripts import Video
+	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
+
 
 LESSON_TITLE = "{course} · {lesson}"
 SOURCE_TABLE = "LMS Course Source"
@@ -20,7 +28,7 @@ def add_course(goal: str, course: str) -> None:
 	"""Teach from another course's lessons, read in the background and kept in step with it. Draft
 	courses count too, but only one the author may build: its lessons become this course's
 	material, which Lumi quotes to learners."""
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	if course == goal:
 		frappe.throw(_("A course can't teach from itself."))
@@ -96,7 +104,7 @@ def sync_course(goal: str, course: str) -> None:
 		)
 
 
-def _sync_pass(goal: str, row, kb, lessons: list[tuple[str, str, str]]) -> bool:
+def _sync_pass(goal: str, row: frappe._dict, kb: Document, lessons: list[tuple[str, str, str]]) -> bool:
 	"""One pass over the course. True when a lesson changed while it ran, so it is worth another."""
 	before = _read_lessons(row)
 	after = {}
@@ -146,12 +154,12 @@ def course_lessons(course: str, document: str) -> list[tuple[str, str, str]]:
 	return lessons
 
 
-def _may_hear(video, course: str) -> bool:
+def _may_hear(video: "Video", course: str) -> bool:
 	"""An uploaded video is read as the system, so only one this course may play: public, or
 	uploaded by one of its authors, as serve_resource allows. A lesson can name any file."""
 	if video.provider != "file":
 		return True
-	from lms.lms.permissions import can_author_course
+	from lms.lms.access.course import can_author_course
 
 	file = frappe.db.get_value("File", {"file_url": video.id}, ["is_private", "owner"], as_dict=True)
 	return bool(file) and (not file.is_private or can_author_course(course, user=file.owner))
@@ -217,7 +225,7 @@ def course_documents(goal: str) -> dict[str, dict]:
 	}
 
 
-def lesson_changed(doc, method=None) -> None:
+def lesson_changed(doc: "CourseLesson", method: str | None = None) -> None:
 	"""doc_event on Course Lesson: every course teaching from this lesson's course reads the change."""
 	course = doc.course or frappe.db.get_value("Course Chapter", doc.chapter, "course")
 	if not course:
@@ -245,7 +253,7 @@ def _block_text(block: dict) -> str:
 	return ""
 
 
-def _list_items(items, depth: int = 0) -> list[str]:
+def _list_items(items: object, depth: int = 0) -> list[str]:
 	"""EditorJS lists hold plain strings or {content, items} with nested lists."""
 	found = []
 	if not isinstance(items, list) or depth > 5:
@@ -259,13 +267,13 @@ def _list_items(items, depth: int = 0) -> list[str]:
 	return [item for item in found if item]
 
 
-def _plain(html) -> str:
+def _plain(html: object) -> str:
 	if not isinstance(html, str):
 		return ""
 	return re.sub(r"[ \t]+", " ", strip_html_tags(html.replace("<br>", "\n"))).strip()
 
 
-def _row(goal: str, course: str):
+def _row(goal: str, course: str) -> frappe._dict | None:
 	return frappe.db.get_value(
 		SOURCE_TABLE,
 		{"parent": goal, "parenttype": "LMS Course", "course": course},
@@ -274,7 +282,7 @@ def _row(goal: str, course: str):
 	)
 
 
-def _read_lessons(row) -> dict[str, dict]:
+def _read_lessons(row: frappe._dict) -> dict[str, dict]:
 	return json.loads(row.lessons or "{}")
 
 

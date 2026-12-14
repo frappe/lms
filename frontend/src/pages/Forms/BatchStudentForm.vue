@@ -12,7 +12,6 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { getCachedResource } from 'frappe-ui'
 import { useRoute } from 'vue-router'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
 import { paidKindForBatch } from '@/components/Enrollment/enrollment'
@@ -21,6 +20,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
+import { useSWRConfig } from '@/data'
 import type { EnrollTarget, SessionUser } from '@/types'
 
 const props = defineProps<{
@@ -44,14 +44,10 @@ const loadingBatch = computed(() => !batch.data && batch.loading)
 // converted form checks it and a read-only site cannot insert.
 //
 // UX gate, not an authorization boundary — validate_owner() on LMS Batch
-// Enrollment is, and it now also passes a tagged Course Creator via can_author_batch.
+// Enrollment is, and it now also passes a tagged LMS Instructor via can_author_batch.
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (
-		!user.data?.is_moderator &&
-		!user.data?.is_evaluator &&
-		!batch.data?.can_manage
-	) {
+	if (!user.data?.is_moderator && !batch.data?.can_manage) {
 		return __('You do not have permission to enroll students in this batch.')
 	}
 	return ''
@@ -67,23 +63,16 @@ const target = computed<EnrollTarget | null>(() => {
 	}
 })
 
-// The Overview overlay's Seats Left comes from get_batch_details, and enrolling
-// is what moves it. That resource deliberately carries no cache key
-// (useBatchForms.ts explains why one must never be added back), so it cannot be
-// reached by key the way the two below are — BatchDetail hosts this form in its
-// own <router-view> and hands the reload down instead.
-const reloadBatchDetails = inject<(() => void) | null>(
-	'reloadBatchDetails',
-	null
-)
+const { mutate } = useSWRConfig()
 
-// The student list and the counts live on the dashboard tab behind this form.
-// Null on a deep link, where that tab was never mounted — correct, since each
-// fetches on mount.
+// The batch details (seats left), the student list and the counts behind this form.
 const reloadDashboard = () => {
-	getCachedResource(['batchDashboardStudents', props.batchName])?.reload()
-	getCachedResource(['batchDashboardStats', props.batchName])?.reload()
-	reloadBatchDetails?.()
+	mutate(
+		(key) =>
+			key.startsWith('lms.lms.dashboard.batch.get_batch_students?') ||
+			key.startsWith('lms.lms.dashboard.batch.get_batch_dashboard_stats?')
+	)
+	batch.reload()
 }
 
 const onEnrolled = () => {

@@ -80,7 +80,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Button, createListResource } from 'frappe-ui'
+import { Button } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import InfoTip from '@/components/InfoTip.vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from '@/utils/dayjs'
@@ -110,20 +111,23 @@ const props = defineProps<{
 	editable?: boolean
 }>()
 
-const liveClasses = createListResource({
-	doctype: 'LMS Live Class',
-	filters: { batch_name: props.batchName },
-	fields: ['name', 'title', 'date'],
-	orderBy: 'date asc, time asc',
-	pageLength: 500,
-	auto: Boolean(props.batchName),
-})
+const liveClasses = useFrappeGetCall<{ message: LiveClassRow[] }>(
+	() =>
+		props.batchName
+			? 'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes'
+			: null,
+	() => ({ filters: { batch_name: props.batchName } }),
+	undefined,
+	undefined,
+	'POST'
+)
 
-const classes = computed<LiveClassRow[]>(() => liveClasses.data || [])
+const classes = computed<LiveClassRow[]>(
+	() => liveClasses.data.value?.message || []
+)
 
 const isPending = computed<boolean>(
-	() =>
-		Boolean(props.batchName) && liveClasses.list.loading && !liveClasses.data
+	() => liveClasses.isValidating.value && !liveClasses.data.value
 )
 
 // Upcoming first; once the batch is over, its last few.

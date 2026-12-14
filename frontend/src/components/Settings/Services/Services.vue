@@ -113,7 +113,8 @@
 // loads as Frappe's dummy mask or empty, so `secretInput` lives outside
 // `googleSource.doc` and the write only carries it when actually typed into.
 import { computed, ref } from 'vue'
-import { FormControl, Password, call, toast } from 'frappe-ui'
+import { FormControl, Password, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { useDirtyGuard } from '@/composables/useDirtyGuard'
@@ -134,6 +135,8 @@ const googleSource = canManageGoogleIntegrations()
 	: null
 
 const lmsSource = useSettingsSource({ doc: 'LMS Settings' })
+
+const { call } = useFrappe()
 
 const setGoogleField = (field: 'enable' | 'client_id', value: unknown) => {
 	if (googleSource?.doc) googleSource.doc[field] = value
@@ -211,7 +214,7 @@ const save = () => {
 	])
 		.then(() =>
 			secretValue
-				? call('frappe.client.set_value', {
+				? call.post('frappe.client.set_value', {
 						doctype: GOOGLE_DOCTYPE,
 						name: GOOGLE_NAME,
 						fieldname: 'client_secret',

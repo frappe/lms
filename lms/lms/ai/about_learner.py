@@ -6,6 +6,8 @@ questions about their job. Their answer is kept on the enrollment it was given i
 their courses reads the newest one. Only their work is kept this way: what they said about a
 topic, such as something they saw happen, stays in that topic's course."""
 
+import datetime
+
 import frappe
 from frappe.utils import add_days, get_datetime, now_datetime
 
@@ -29,7 +31,7 @@ def recall(member: str) -> str | None:
 	return (kept[0] or "").strip() or None if kept else None
 
 
-def still_remembered(since) -> bool:
+def still_remembered(since: datetime.datetime | str | None) -> bool:
 	"""Whether something kept at `since` is within the week."""
 	return bool(since) and get_datetime(since) > add_days(now_datetime(), -REMEMBERED_FOR_DAYS)
 

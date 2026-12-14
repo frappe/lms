@@ -11,6 +11,12 @@
 				variant="ghost"
 				size="sm"
 				:aria-label="__('Certificate')"
+				:disabled="isCertificateLocked"
+				:title="
+					isCertificateLocked
+						? __('Only a Moderator can change a paid certificate.')
+						: undefined
+				"
 				class="-me-2 w-24"
 				@update:modelValue="(value) => setKind(value as Kind)"
 			/>
@@ -50,23 +56,25 @@
 
 <script setup lang="ts">
 import { Select } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
 import { certificateOffer } from '@/utils/courseForm'
-import { getFullNames } from '@/utils/userNames'
 
 type Kind = 'none' | 'free' | 'paid'
 
 /** No certificate, a free one or a paid one. Evaluation is set in Settings. */
 const {
 	resource,
+	evaluator,
 	isMissing,
 	needsPaymentsApp,
 	setField,
 	setCertificate,
 	setPaidCertificate,
+	isCertificateLocked,
+	isModerator,
 } = useCourseOffer()
 
 const kind = computed<Kind>(() => certificateOffer(resource.doc) ?? 'none')
@@ -84,32 +92,18 @@ const labels: Record<Kind, string> = {
 	paid: __('Paid'),
 }
 
-// A paid course already charges, so its certificate can only be free.
+// A paid course already charges, so its certificate can only be free; only a Moderator prices one.
 const options = computed(() => {
-	const kinds: Kind[] = resource.doc?.paid_course
-		? ['none', 'free']
-		: ['none', 'free', 'paid']
+	const canPrice =
+		!resource.doc?.paid_course && (isModerator.value || kind.value === 'paid')
+	const kinds: Kind[] = canPrice ? ['none', 'free', 'paid'] : ['none', 'free']
 	return kinds.map((value) => ({ label: labels[value], value }))
 })
 
-const evaluatorName = ref<string>('')
-watch(
-	() => resource.doc?.evaluator,
-	async (evaluator) => {
-		evaluatorName.value = ''
-		if (!evaluator) return
-		const names = await getFullNames([evaluator])
-		if (resource.doc?.evaluator === evaluator)
-			evaluatorName.value = names[evaluator]
-	},
-	{ immediate: true }
-)
-
 const evaluatorLabel = computed<string>(() => {
 	if (!resource.doc?.evaluation) return ''
-	if (!resource.doc.evaluator) return __('No evaluator yet')
-	return evaluatorName.value
-		? __('Evaluated by {0}').format(evaluatorName.value)
-		: ''
+	return evaluator.value
+		? __('Evaluated by {0}').format(evaluator.value)
+		: __('No evaluator yet')
 })
 </script>

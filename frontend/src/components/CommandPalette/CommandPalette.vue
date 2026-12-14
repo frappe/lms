@@ -85,7 +85,7 @@
 	</CommandPalette>
 </template>
 <script setup lang="ts">
-import { createResource, debounce } from 'frappe-ui'
+import { debounce } from 'frappe-ui'
 import {
 	CommandPalette,
 	CommandPaletteFooter,
@@ -107,6 +107,7 @@ import {
 import type dayjsType from 'dayjs'
 import { useRouter } from 'vue-router'
 import { usersStore } from '@/stores/user'
+import { useFrappe } from '@/data'
 import { useSettings } from '@/stores/settings'
 // @ts-expect-error utils/index.js has no type declarations yet
 import { getSidebarLinks } from '@/utils'
@@ -148,7 +149,7 @@ const paletteRef = useTemplateRef<HTMLElement>('paletteRef')
 
 // One token per request. Comparing against the current query instead would miss
 // two requests for *different* queries overlapping and landing out of order:
-// frappe-ui never aborts the one already in flight. Everything that invalidates
+// nothing aborts the one already in flight. Everything that invalidates
 // the search in progress — a scope change, a close, unmounting — bumps this, so
 // a response already on its way lands in a scope that no longer wants it and is
 // dropped.
@@ -171,12 +172,12 @@ const searchFailed = ref(false)
 const resultsQuery = ref<string | null>(null)
 
 // Whether a search for the current typing run has come back at all. Tying the
-// empty message to `search.loading` instead made it blink off and on with every
+// empty message to the request's loading state instead made it blink off and on with every
 // keystroke — the results area collapsed to nothing and the dialog resized on
 // each letter, which read as the palette tearing itself apart.
 const hasSettled = ref(false)
 
-const search = createResource({ url: 'lms.command_palette.search_sqlite' })
+const { call } = useFrappe()
 
 // `getSidebarLinks()` is the list before the site's own on/off flags are applied
 // — AppSidebar filters it a second time against these — so a site with Jobs
@@ -191,7 +192,10 @@ const runSearch = async (token: number) => {
 		? { query: query.value, category: scope.value }
 		: { query: query.value }
 	try {
-		const data = await search.submit(params)
+		const { message: data } = await call.get(
+			'lms.command_palette.search_sqlite',
+			params
+		)
 		if (token !== searchToken) return
 		searchResults.value = toGroups(data)
 		resultsQuery.value = asked

@@ -52,7 +52,7 @@ const CONTENT_ROWS = 8
 // report success with the old name still in place.
 const isBlank = (value: unknown) => !String(value ?? '').trim()
 
-export const validateTemplate = (doc: SettingsListRow): string => {
+const validateTemplate = (doc: SettingsListRow): string => {
 	if (isBlank(doc.name)) return __('Name is required')
 	if (isBlank(doc.subject)) return __('Subject is required')
 	if (isBlank(doc.use_html ? doc.response_html : doc.response))

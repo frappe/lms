@@ -1,9 +1,11 @@
 import json
+from typing import TYPE_CHECKING, Any
 
 import frappe
-from frappe.utils import add_days, get_user_by_email, getdate, now, now_datetime
+from frappe.utils import add_days, getdate, now, now_datetime
 
 from lms.demo import phishing
+from lms.lms.roles import Member, get_user_by_email
 from lms.lms.telemetry import (
 	DEMO_BATCH_KEY,
 	DEMO_COURSE_KEY,
@@ -11,10 +13,15 @@ from lms.lms.telemetry import (
 	LEGACY_DEMO_QUIZ_TITLE,
 	demo_batch,
 )
-from lms.lms.utils import create_user
+from lms.lms.users.signup import create_user
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_batch.lms_batch import LMSBatch
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+	from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
 
 
-def create_demo_data(setup_args: dict | None = None):
+def create_demo_data(setup_args: dict | None = None) -> None:
 	# Sample content, not the site's own: kept out of product telemetry.
 	frappe.flags.in_lms_demo = True
 	user = frappe.session.user
@@ -42,7 +49,7 @@ def admin_of(setup_args: dict | None, fallback: str) -> str:
 	return (email and frappe.db.get_value("User", {"email": email}, "name")) or fallback
 
 
-def _create_demo_data(admin: str):
+def _create_demo_data(admin: str) -> None:
 	"""An example AI course and a batch around it, both taught by the admin so they can open,
 	change and run them, with sample learners at every stage."""
 	learners = [_create_learner(spec) for spec in phishing.LEARNERS]
@@ -93,7 +100,8 @@ def clear_demo_data() -> None:
 		# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 		frappe.delete_doc("LMS Quiz", quiz, ignore_permissions=True, force=True)
 	for email in [spec["email"] for spec in phishing.LEARNERS] + LEGACY_USERS:
-		if user := get_user_by_email(email):
+		# A real account that took a sample address holds more than the learner role.
+		if (user := get_user_by_email(email)) and Member(user).is_learner_only:
 			# nosemgrep: lms-unjustified-ignore-permissions - sample content written by setup or removed by a Moderator, not by a user acting on their own records
 			frappe.delete_doc("User", user, ignore_permissions=True, force=True)
 	used = frappe.db.exists("LMS Course", {"category": phishing.CATEGORY}) or frappe.db.exists(
@@ -114,7 +122,7 @@ LEGACY_USERS = ["ash@ipp.com", "john.doe@example.com", "jane.smith@example.com",
 # The course
 
 
-def create_course(admin: str):
+def create_course(admin: str) -> "LMSCourse":
 	existing = frappe.db.get_default(DEMO_COURSE_KEY)
 	if existing and frappe.db.exists("LMS Course", existing):
 		return frappe.get_doc("LMS Course", existing)
@@ -206,7 +214,7 @@ def play(course: str, member: str, spec: dict) -> None:
 
 def _finish_lesson(course: str, lesson: str, spec: dict) -> None:
 	from lms.lms.ai import course_learning, learner
-	from lms.lms.doctype.course_lesson.course_lesson import save_progress
+	from lms.lms.lessons.completion import save_progress
 
 	kind = learner.lesson_kind(lesson)
 	enrollment = course_learning.get_enrollment(course)
@@ -246,7 +254,7 @@ def _finish_lesson(course: str, lesson: str, spec: dict) -> None:
 	save_progress(lesson, course)
 
 
-def _save(enrollment, lesson: str, kind: str, **values) -> None:
+def _save(enrollment: "LMSEnrollment", lesson: str, kind: str, **values: Any) -> None:
 	from lms.lms.ai import course_learning
 
 	evidence = course_learning._save_evidence(enrollment, lesson, kind, **values)
@@ -311,7 +319,7 @@ def _submit_quiz(course: str, quiz: str, right: int) -> None:
 # The batch
 
 
-def create_batch(course: str, admin: str, learners: list[str]):
+def create_batch(course: str, admin: str, learners: list[str]) -> "LMSBatch":
 	existing = demo_batch()
 	if existing and frappe.db.exists("LMS Batch", existing):
 		return frappe.get_doc("LMS Batch", existing)

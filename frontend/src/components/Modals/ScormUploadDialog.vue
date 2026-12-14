@@ -87,7 +87,8 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, call, Dialog, FileUploadHandler, toast } from 'frappe-ui'
+import { Button, Dialog, FileUploadHandler, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage } from '@/utils/resource'
 
@@ -105,6 +106,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const packages = ref<ScormPackage[]>([])
 const adding = ref(false)
 let nextId = 0
+const { call } = useFrappe()
 
 const submitLabel = computed(() =>
 	packages.value.length > 1
@@ -153,7 +155,7 @@ async function addChapter(item: ScormPackage) {
 	const file = await new FileUploadHandler().upload(item.file, {
 		private: true,
 	})
-	await call('lms.lms.api.upsert_chapter', {
+	await call.post('lms.lms.lessons.editing.upsert_chapter', {
 		title: item.title,
 		course: props.courseName,
 		is_scorm_package: 1,

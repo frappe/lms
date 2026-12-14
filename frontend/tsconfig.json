@@ -14,6 +14,12 @@
 		"paths": {
 			"@/*": ["./src/*"],
 			"vue": ["./node_modules/vue"],
+			"@framework/ui/composables/*": [
+				"./node_modules/@framework/ui/src/composables/*"
+			],
+			"@framework/ui/socket": [
+				"./node_modules/@framework/ui/src/socket.ts"
+			],
 			"@framework/ui/telemetry/index": [
 				"./node_modules/@framework/ui/src/telemetry/index.ts"
 			],

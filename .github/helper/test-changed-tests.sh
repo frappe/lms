@@ -48,7 +48,7 @@ check vitest "$full" \
 check vitest "$full" M frontend/src/tests/_helpers/mount.ts
 check vitest "$full" M frontend/vitest.config.ts
 check vitest "$full" M e2e/a.spec.ts
-# Outside frontend/, but read by ravenRuleModel.test.ts.
+# Outside frontend/, but read by raven.test.ts.
 check vitest "$full" \
 	M frontend/src/tests/a.test.ts \
 	M lms/raven_provider.py

@@ -250,13 +250,13 @@ const CERTIFICATE = 'Award my first certificate'
 const PAID = 'Launch a paid course'
 const ONBOARD = 'Onboard my existing learners'
 const STUDENT = 'LMS Student'
-const TEACHERS = ['Course Creator', 'Moderator']
+const TEACHERS = ['LMS Instructor', 'Moderator']
 // TabButtons measures its sliding active pill in screen pixels, and the preview is the app
 // scaled down to fit, so the pill lands small and off its tab. Here the active tab carries
 // the pill's own surface and the measured one is hidden.
 const ACTIVE_TAB_ON_ITSELF =
 	'[&_[data-slot=tab-indicator]]:hidden [&_[data-slot=tab-button][data-state=active]]:bg-surface-elevation-3 [&_[data-slot=tab-button][data-state=active]]:shadow-base'
-const EVALUATOR = 'Batch Evaluator'
+const EVALUATOR = 'LMS Evaluator'
 
 // The Import menu opens on the tool question to show where existing courses come in. A
 // spreadsheet tool lights its import; starting from nothing points at New Course instead.
@@ -346,7 +346,7 @@ const courses = computed(() => {
 	}))
 	if (goal.value === CERTIFICATE)
 		rows = rows.filter((row) => row.enable_certification)
-	// Course Creators and Moderators teach; students add to the enrolled count; evaluators
+	// LMS Instructors and Moderators teach; students add to the enrolled count; evaluators
 	// grade batches, so the course card shows neither.
 	const teachers = invited(TEACHERS)
 	const students = invited([STUDENT]).length

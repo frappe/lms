@@ -118,19 +118,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-	Combobox,
-	createResource,
-	DateRangePicker,
-	FormControl,
-	Select,
-} from 'frappe-ui'
+import { Combobox, DateRangePicker, FormControl, Select } from 'frappe-ui'
 import { missingRing } from '@/components/InlineEdit/fieldClasses'
 import TimeRangeField from '@/components/InlineEdit/TimeRangeField.vue'
 import BatchSwitchFact from '@/pages/Batches/components/overview/BatchSwitchFact.vue'
 import type { BatchForm } from '@/pages/Batches/composables/useBatchForm'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
 import { membersWith } from '@/utils/people'
+import { useFrappeGetCall } from '@/data'
 
 /** The enrol card's facts in BatchFacts' order and pitch, editable in place. */
 const props = defineProps<{
@@ -173,15 +168,16 @@ const seatsLabel = computed<string>(() =>
 	props.doc.seat_count ? __('seats') : __('No seat limit')
 )
 
-const timezones = createResource({
-	url: 'frappe.geo.country_info.get_country_timezone_info',
-	auto: true,
-	cache: 'timezones',
-	transform: (data: { all_timezones: string[] }) => data.all_timezones,
-})
+const timezones = useFrappeGetCall<{ message: { all_timezones: string[] } }>(
+	'frappe.geo.country_info.get_country_timezone_info',
+	undefined,
+	undefined,
+	{ persist: true },
+	'POST'
+)
 
 const timezoneOptions = computed(() =>
-	((timezones.data as string[] | null) || []).map((zone) => ({
+	(timezones.data.value?.message.all_timezones || []).map((zone) => ({
 		label: zone,
 		value: zone,
 	}))

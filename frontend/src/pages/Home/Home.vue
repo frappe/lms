@@ -22,8 +22,9 @@
 	<Streak v-model="showStreakModal" :streakInfo="streakInfo" />
 </template>
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
-import { call, createResource, LoadingIndicator, usePageMeta } from 'frappe-ui'
+import { computed, inject, onMounted, reactive, ref } from 'vue'
+import { LoadingIndicator, usePageMeta } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import { sessionStore } from '@/stores/session'
 import StudentHome from '@/pages/Home/StudentHome.vue'
 import AdminHome from '@/pages/Home/AdminHome.vue'
@@ -35,17 +36,19 @@ const evalCount = ref(0)
 const currentTab = ref<'student' | 'instructor'>('student')
 const showStreakModal = ref(false)
 
+const { call } = useFrappe()
+
 const fetchEvalCount = () => {
-	call('frappe.client.get_count', {
-		doctype: 'LMS Certificate Request',
-		filters: {
-			member: user?.data?.name,
-			status: 'Upcoming',
-			date: ['>=', inject<any>('$dayjs')().format('YYYY-MM-DD')],
-		},
-	}).then((data: any) => {
-		evalCount.value = data
-	})
+	call
+		.post<{ message: unknown[] }>(
+			'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations'
+		)
+		.then(({ message }) => {
+			evalCount.value = message.length
+		})
+		.catch(() => {
+			evalCount.value = 0
+		})
 }
 
 // The same people the server counts as running Learning (LEARNING_ADMIN_ROLES), plus
@@ -61,12 +64,9 @@ const isAdmin = computed(() => {
 
 const isHomeLoading = computed(() => {
 	if (isAdmin.value) {
-		return (
-			(adminLiveClasses.loading && !adminLiveClasses.data) ||
-			(adminEvals.loading && !adminEvals.data)
-		)
+		return adminLiveClasses.isLoading || adminEvals.isLoading
 	}
-	return myLiveClasses.loading && !myLiveClasses.data
+	return myLiveClasses.isLoading
 })
 
 onMounted(() => {
@@ -78,25 +78,25 @@ onMounted(() => {
 	}
 })
 
-const myLiveClasses = createResource({
-	url: 'lms.lms.api.get_my_live_classes',
-	auto: !isAdmin.value ? true : false,
-})
+// The children and Streak read these as `{ data }`. Which ones load is decided once, at setup.
+const homeRead = (method: string, wanted: boolean) => {
+	const read = useFrappeGetCall<{ message: any }>(wanted ? method : null)
+	return reactive({
+		data: computed(() => read.data.value?.message),
+		isLoading: read.isLoading,
+	})
+}
 
-const adminLiveClasses = createResource({
-	url: 'lms.lms.api.get_admin_live_classes',
-	auto: isAdmin.value ? true : false,
-})
-
-const adminEvals = createResource({
-	url: 'lms.lms.api.get_admin_evals',
-	auto: isAdmin.value ? true : false,
-})
-
-const streakInfo = createResource({
-	url: 'lms.lms.api.get_streak_info',
-	auto: true,
-})
+const myLiveClasses = homeRead(
+	'lms.lms.home.lists.get_my_live_classes',
+	!isAdmin.value
+)
+const adminLiveClasses = homeRead(
+	'lms.lms.home.lists.get_admin_live_classes',
+	isAdmin.value
+)
+const adminEvals = homeRead('lms.lms.home.lists.get_admin_evals', isAdmin.value)
+const streakInfo = homeRead('lms.lms.profile.get_streak_info', true)
 
 usePageMeta(() => {
 	return {

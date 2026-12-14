@@ -173,10 +173,13 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { Button, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { isRewriting, rewriteCheck } from '@/utils/checkRewrite'
+
+const { call } = useFrappe()
 
 interface Point {
 	heading: string
@@ -236,16 +239,20 @@ const save = async () => {
 			data.points = points.filter((point) => point.heading.trim())
 		const course =
 			props.lesson.kind === 'quiz'
-				? await call('lms.lms.ai.api.save_ai_check', {
-						lesson: props.lesson.name,
-						title: title.value.trim(),
-						questions: Number(questions.value),
-				  })
-				: await call('lms.lms.ai.api.save_ai_lesson', {
-						lesson: props.lesson.name,
-						title: title.value,
-						data,
-				  })
+				? (
+						await call.post('lms.lms.ai.api.save_ai_check', {
+							lesson: props.lesson.name,
+							title: title.value.trim(),
+							questions: Number(questions.value),
+						})
+				  ).message
+				: (
+						await call.post('lms.lms.ai.api.save_ai_lesson', {
+							lesson: props.lesson.name,
+							title: title.value,
+							data,
+						})
+				  ).message
 		emit('saved', course)
 	} catch (err) {
 		toast.error((err as Error).message)

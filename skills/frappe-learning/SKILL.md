@@ -25,18 +25,18 @@ Read and change these documents with `frappectl`. Use the app's own methods wher
 
 ## 1. Connect
 
-Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.utils.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. A Moderator or Batch Evaluator can also read the user's Learning roles with `method call lms.lms.utils.get_roles -F name=<user>`.
+Ask the human for a frappectl profile with write access, and pass it as `-s <p>`. Check it with `frappectl -s <p> method call lms.lms.catalog.courses.get_courses -F 'filters:={"created":1}'`, which any signed-in user can call. `method call lms.lms.users.session.get_user_info` shows the profile's own roles.
 
 The user needs a Learning role:
 
 - **Moderator** manages everything: all courses, batches, members and roles.
-- **Course Creator** makes courses and edits only the courses where they are an instructor. They cannot make batches.
-- **Batch Evaluator** makes batches, adds students, and records evaluations and certificates for the courses they evaluate.
+- **LMS Instructor** makes courses and batches, and edits only the ones where they are an owner or Editor. Only a Moderator publishes them or sets their prices.
+- **LMS Evaluator** grades, records evaluations and issues certificates where they are a Grader. They do not manage batches.
 - **LMS Student** is the role every new user gets. A student reads published content, enrolls themselves, and takes quizzes, assignments and exercises. Methods that act only for the signed-in user, such as `enroll_in_batch` and `mark_lesson_progress`, work only when the frappectl profile is the student's own.
 
 System Manager alone is not enough. The course and batch methods check for the Moderator role or an instructor row, not for System Manager. Administrator counts as a Moderator only when it has the Moderator role, so work as a named user.
 
-The Learning roles give no desk access, so most Learning users are not System Users. When the site sets `block_endpoints`, such a user can still make every `method call` to `lms.` methods and to `frappe.client.get`, `get_list`, `insert`, `set_value` and `delete`. Learning refuses their `doc` commands and `auth whoami`. Use those `frappe.client` methods in place of `doc` commands, or ask the human to give the user a desk role, such as Desk User.
+Learning users are System Users, so `doc` commands and `method call` work for them as for anyone in Desk, and what they reach is set by their roles. An account whose only role is LMS Student cannot send email from records, change Events, or list other users.
 
 - `frappectl doc create` and `doc update` read stdin when it is not a terminal, and hang in an agent's shell. Pass `--input <file>`, or `< /dev/null` with `--set`.
 - Send dict and list arguments as JSON: `-F 'filters:={"published":1}'`.
@@ -51,7 +51,7 @@ frappectl -s <p> doc get "Course Lesson" "<lesson name>"                        
 frappectl -s <p> method call $L.get_batch_details -F batch=<batch>                # courses, instructors, student count, seats left
 ```
 
-Lists such as `lms.lms.api.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
+Lists such as `lms.lms.home.lists.get_created_courses` return a few rows at a time (3 for that one). Pass `-F start=<n>` and `-F limit_page_length=<n>` (up to 120) for more. A Moderator who instructs no course gets every course from `get_created_courses`.
 
 Names come from titles. A course or batch name is a slug of its title. A chapter or lesson name is `<4 digits> <title>`. A program name is its title. Find a name with a list call. Do not build it yourself.
 
@@ -59,25 +59,25 @@ Names come from titles. A course or batch name is a slug of its title. A chapter
 
 | Task | Call |
 |---|---|
-| New course | `doc create "LMS Course"` with `title`, `short_introduction`, `description` (HTML) and `instructors` `[{"instructor": "<user>"}]` |
-| Add a chapter | `method call lms.lms.api.upsert_chapter -F course=<c> -F title=<t>` |
-| Add a lesson | `method call lms.lms.api.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
-| Reorder | `method call lms.lms.api.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |
+| New course | `doc create "LMS Course"` with `title`, `short_introduction`, `description` (HTML) and `instructor_usernames` `["<username>"]` |
+| Add a chapter | `method call lms.lms.lessons.editing.upsert_chapter -F course=<c> -F title=<t>` |
+| Add a lesson | `method call lms.lms.lessons.editing.create_lesson -F chapter=<chapter name> -F title=<t> -F 'content:=<Editor.js JSON>'` |
+| Reorder | `method call lms.lms.lessons.editing.update_chapter_index -F chapter=<ch> -F course=<c> -F idx=<n>`, or `update_lesson_index -F lesson=<l> -F sourceChapter=<ch> -F targetChapter=<ch> -F idx=<n>` to move a lesson, also to another chapter. `idx` counts from 0. |
 | Publish a course | `doc update "LMS Course" <c> --set published=1` |
-| Enroll a learner | `doc create "LMS Enrollment" --set course=<c> --set member=<user>` Many at once: `method call lms.lms.api.enroll_students_in_course -F course=<c> -F 'members:=[...]'` (up to 50; `purchased_certificate:=1` upgrades enrolled learners; same payment arguments as `add_students_to_batch`). |
-| Course progress | `method call lms.lms.api.get_course_progress_distribution -F course=<c>` |
+| Enroll a learner | `doc create "LMS Enrollment" --set course=<c> --set member=<user>` Many at once: `method call lms.lms.bulk_enrollment.course.enroll_students_in_course -F course=<c> -F 'members:=["<username or email>", ...]'` (up to 50; `purchased_certificate:=1` upgrades enrolled learners; same payment arguments as `add_students_to_batch`). |
+| Course progress | `method call lms.lms.dashboard.course.get_course_dashboard_stats -F course=<c>` for the totals by stage, or `get_course_students -F course=<c>` for each learner's progress |
 | New batch | `doc create "LMS Batch"`. See `reference/batches.md`. |
-| Add students to a batch | `method call lms.lms.api.add_students_to_batch -F batch=<b> -F 'members:=["<user>", ...]'`. It also enrolls them in each batch course, and lists the ones it could not add. Pass `payment_details` (`source` and `address` optional), `member_payment_details` for per-student overrides, or `linked_payments` to record payments for a paid batch. |
+| Add students to a batch | `method call lms.lms.bulk_enrollment.batch.add_students_to_batch -F batch=<b> -F 'members:=["<username or email>", ...]'`. Emails from a non-Moderator come back in `emails`, whether or not they have accounts. It also enrolls them in each batch course, and lists the ones it could not add. Pass `payment_details` (`source` and `address` optional), `member_payment_details` for per-student overrides, or `linked_payments` to record payments for a paid batch. |
 | Make a quiz, assignment or exercise | `doc create "LMS Quiz"`, `"LMS Assignment"` or `"LMS Programming Exercise"`, then add its block to a lesson. See `reference/courses.md`. |
 | Read submissions | `doc list "LMS Quiz Submission" -f quiz=<q>`. Also `"LMS Assignment Submission"` (`-f assignment=<a>`) and `"LMS Programming Exercise Submission"` (`-f exercise=<e>`). Add `-f member=<user>` for one learner. |
 | Grade an assignment | `doc update "LMS Assignment Submission" <name> --set status=Pass --set comments="<feedback>" < /dev/null`. `status` is `Pass`, `Fail`, `Not Graded` or `Not Applicable`. |
 | Read payments | `doc list "LMS Payment" -f payment_for_document=<course or batch> -f payment_received=1`. Each row has the member, amount, currency and any coupon. |
 | Make a coupon | `doc create "LMS Coupon"` with `code`, `discount_type` (`Percentage` or `Fixed Amount`), `percentage_discount` or `fixed_amount_discount`, `applicable_items` `[{"reference_doctype": "LMS Course", "reference_name": "<c>"}]`, and optional `expires_on` and `usage_limit` |
-| Price after a coupon | `method call lms.lms.utils.get_order_summary -F doctype="LMS Course" -F docname=<c> -F coupon=<code> -F country=<country>`. It refuses a free course or batch. |
-| Export a course | `method call lms.lms.api.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
-| Issue a certificate | `method call lms.lms.api.save_certificate_details` (one learner) or `generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
-| Add a member | `method call lms.lms.api.add_member -F email=<e> -F first_name=<n>` |
-| Give or remove a role | `method call lms.lms.api.save_role -F user=<u> -F role="Course Creator" -F value:=1` |
+| Price after a coupon | `method call lms.lms.doctype.lms_payment.lms_payment.get_order_summary -F kind=course -F name=<c> -F coupon=<code> -F country=<country>`. It refuses a free course or batch. |
+| Export a course | `method call lms.lms.course_transfer.exporter.export_course_as_file -F course_name=<c>` returns the link of a private ZIP that only you can open |
+| Issue a certificate | `method call lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate` (one learner, after a passed evaluation) or `lms.lms.doctype.lms_certificate.lms_certificate.generate_batch_certificates` (a batch). Needs a Moderator or the course's assigned evaluator. |
+| Add a member | `method call lms.lms.users.members.add_member -F email=<e> -F first_name=<n>` |
+| Set a member's roles | `method call lms.lms.users.members.set_member_roles -F member=<u> -F 'roles:=["LMS Student", "LMS Instructor"]'`. Send every role they should keep: any left out is taken away. |
 
 Courses, programs, lesson content, quizzes, assignments and exercises: `reference/courses.md`. Batches, live classes and certificates: `reference/batches.md`. Members and roles: `reference/people.md`.
 
@@ -88,7 +88,7 @@ Several methods act only for the signed-in user: `enroll_in_batch`, `enroll_in_p
 ## 4. Traps
 
 - **Deletes cannot be undone.** There is no trash and no prompt. Ask the human first, and name what will go:
-  - `delete_course` removes its chapters, lessons, enrollments, progress, evaluations, certificates, reviews and discussions. It keeps its quizzes, assignments and their submissions, and clears their link to the course.
+  - `delete_course` removes its chapters, lessons, enrollments, progress, evaluations, reviews and discussions. It keeps its certificates (with the course title), badges, quizzes, assignments and their submissions, and clears their link to the course.
   - `delete_chapter` removes its lessons, their progress and their discussions.
   - `delete_batch` removes its student list, timetable, feedback and discussions. It keeps the batch certificates and the students' course enrollments.
 - **Publishing can notify everyone.** When the site's notification setting is Email or In-app, every enabled user gets an email or an in-app notification. A batch sends it as soon as it is published. A course sends it in the daily job, for the courses published that day. Clearing `upcoming` on a course emails each user who asked to be told. Ask before you publish.

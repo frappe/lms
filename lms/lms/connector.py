@@ -8,7 +8,7 @@ CLIENT_ID = "mcp-gateway"
 
 
 @frappe.whitelist(methods=["GET"])
-def return_to_connector(return_to: str):
+def return_to_connector(return_to: str) -> None:
 	"""Send a user who signed in from an AI app back to the gateway, with this site's address."""
 	if not is_gateway(return_to):
 		frappe.throw(_("This app cannot connect to your site."), frappe.PermissionError)
@@ -30,7 +30,7 @@ def is_gateway(url: str) -> bool:
 	return (parts.scheme, parts.netloc) == (gateway.scheme, gateway.netloc)
 
 
-def ensure_gateway_client():
+def ensure_gateway_client() -> None:
 	"""The public OAuth client the gateway signs users in with. Its only redirect is the gateway,
 	so no other app can receive its codes. Its scope is `all`, the one the gateway asks a site
 	for: a client with another scope refuses that request."""

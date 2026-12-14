@@ -1,8 +1,6 @@
 <template>
 	<section
-		v-if="
-			canReadReviews && (reviews.data?.length || membership || isReviewsPending)
-		"
+		v-if="reviews?.length || membership || isReviewsPending"
 		class="space-y-6"
 	>
 		<div class="flex items-center justify-between gap-3">
@@ -10,7 +8,7 @@
 				{{ __('Reviews') }}
 			</h2>
 			<Button
-				v-if="membership && !ownReview && canCreateReview"
+				v-if="membership && !ownReview"
 				iconLeft="lucide-star"
 				data-testid="write-review"
 				@click="showReviewModal = true"
@@ -64,7 +62,12 @@
 					data-testid="edit-review"
 					@click="showReviewModal = true"
 				/>
-				<ReviewStars :rating="review.rating" />
+				<Rating
+					:model-value="starBucket(review.rating)"
+					disabled
+					role="img"
+					:aria-label="__('{0} out of 5').format(starBucket(review.rating))"
+				/>
 				<div v-if="review.review" class="flex-1">
 					<p
 						class="text-p-base leading-6 text-ink-gray-8"
@@ -103,7 +106,7 @@
 
 		<!-- Only learners of the course see the section empty, and Write a Review sits above. -->
 		<EmptyStateLayout
-			v-else-if="!isReviewsPending && !reviews.data?.length"
+			v-else-if="!isReviewsPending && !reviews?.length"
 			compact
 			name="Reviews"
 			icon="lucide-star"
@@ -125,26 +128,18 @@
 </template>
 
 <script setup lang="ts">
-import { createResource, Button } from 'frappe-ui'
+import { Button, Rating } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { computed, inject, reactive, ref } from 'vue'
 import CourseReviewSummary from '@/components/CourseReviewSummary.vue'
-import ReviewStars from '@/components/ReviewStars.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { starBucket } from '@/utils/reviews'
-import { hasDoctypePermission, hasLmsRole } from '@/utils/doctypePermissions'
 import ReviewModal from '@/components/Modals/ReviewModal.vue'
 import type dayjsType from 'dayjs'
-import type {
-	CourseReviewInfo,
-	Membership,
-	OwnCourseReview,
-	Resource,
-	SessionUser,
-} from '@/types'
+import type { CourseReviewInfo, Membership, OwnCourseReview } from '@/types'
 
-const user = inject<SessionUser>('$user')!
 const dayjs = inject<typeof dayjsType>('$dayjs')!
 
 const PREVIEW_LIMIT = 4
@@ -155,50 +150,31 @@ const props = defineProps<{
 	membership?: Membership | null
 }>()
 
-// Guests, and anyone without an LMS role, get the public list get_reviews serves
-// when the site allows guest access. An LMS role is gated on its LMS Course
-// Review DocPerms, so a site can turn reviews off for students.
-const canReadReviews = computed(
-	() => !hasLmsRole(user) || hasDoctypePermission(user, 'LMS Course Review')
+// Not persisted: the review is the member's own, and the key does not name them.
+const ownReviewCall = useFrappeGetCall<{ message: OwnCourseReview | null }>(
+	() =>
+		props.membership?.member
+			? 'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review'
+			: null,
+	() => ({ course: props.courseName })
 )
-const canCreateReview = computed(() =>
-	hasDoctypePermission(user, 'LMS Course Review', 'create')
-)
-
-// Only the signed-in member's own row comes back: students read and write
-// reviews `if_owner`.
-const ownReviewResource = createResource({
-	url: 'frappe.client.get_list',
-	cache: ['own_course_review', props.courseName, props.membership?.member],
-	params: {
-		doctype: 'LMS Course Review',
-		filters: { course: props.courseName, owner: props.membership?.member },
-		fields: ['name', 'rating', 'review'],
-		limit_page_length: 1,
-	},
-	auto: Boolean(props.membership?.member && canReadReviews.value),
-}) as Resource<OwnCourseReview[] | null>
-
 const ownReview = computed<OwnCourseReview | null>(
-	() => ownReviewResource.data?.[0] || null
+	() => ownReviewCall.data.value?.message || null
 )
 
-const reviews = createResource({
-	url: 'lms.lms.utils.get_reviews',
-	cache: ['course_reviews', props.courseName],
-	makeParams() {
-		return { course: props.courseName }
-	},
-	auto: Boolean(props.courseName && canReadReviews.value),
-}) as Resource<CourseReviewInfo[] | null>
+const reviewsCall = useFrappeGetCall<{ message: CourseReviewInfo[] }>(
+	() =>
+		props.courseName
+			? 'lms.lms.doctype.lms_course_review.lms_course_review.get_reviews'
+			: null,
+	() => ({ course: props.courseName }),
+	undefined,
+	{ persist: true }
+)
+const reviews = computed(() => reviewsCall.data.value?.message)
 
-const isReviewsPending = computed(() => reviews.loading && !reviews.data)
-
-watch(
-	() => props.courseName,
-	() => {
-		if (props.courseName && canReadReviews.value) reviews.reload()
-	}
+const isReviewsPending = computed(
+	() => reviewsCall.isValidating.value && !reviews.value
 )
 
 const showReviewModal = ref(false)
@@ -210,7 +186,7 @@ const matchingReviews = computed(() => {
 	// Drop reviews whose author record is missing: owner_details can come
 	// back null for guest-authored or deleted-user reviews, and the row
 	// markup dereferences it for the avatar / profile link.
-	const all = (reviews.data || []).filter((r) => r.owner_details)
+	const all = (reviews.value || []).filter((r) => r.owner_details)
 	const own = all.filter((r) => r.name === ownReview.value?.name)
 	return [...own, ...all.filter((r) => !own.includes(r))].filter(
 		(r) => !starFilter.value || starBucket(r.rating) === starFilter.value
@@ -223,7 +199,7 @@ const visibleReviews = computed(() =>
 		: matchingReviews.value.slice(0, PREVIEW_LIMIT)
 )
 
-const ratings = computed(() => (reviews.data || []).map((r) => r.rating))
+const ratings = computed(() => (reviews.value || []).map((r) => r.rating))
 
 const canShowMore = computed(
 	() => !showAll.value && matchingReviews.value.length > PREVIEW_LIMIT
@@ -254,7 +230,7 @@ function formatReviewDate(date: string) {
 }
 
 function onSaved() {
-	reviews.reload()
-	ownReviewResource.reload()
+	reviewsCall.mutate()
+	ownReviewCall.mutate()
 }
 </script>

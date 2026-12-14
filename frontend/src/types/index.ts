@@ -4,7 +4,6 @@
 export * from './api'
 export * from './coupons'
 export * from './dashboard'
-export * from './email'
 export * from './enrollment'
 export * from './listPage'
 export * from './notes'

@@ -4,7 +4,7 @@ from frappe.utils import cint
 PASSING_FIELDS = ("enforce_quiz_passing", "enforce_open_ended_quiz_passing")
 
 
-def execute():
+def execute() -> None:
 	"""Keep both quiz passing switches on where quizzes gate completion: before this
 	change every gated quiz, open-ended included, needed a pass. Only fills switches
 	never stored."""

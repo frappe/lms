@@ -5,6 +5,7 @@
 		icon="lucide-sliders-horizontal"
 	>
 		<SettingAction
+			v-if="isModerator"
 			:label="published ? __('Unpublish batch') : __('Publish batch')"
 			:summary="
 				published
@@ -39,15 +40,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import SettingAction from '@/components/InlineEdit/SettingAction.vue'
 import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import { injectBatchManage } from '@/pages/Batches/composables/useBatchManage'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 /** The final settings box: publish, certificates and delete. */
-const props = defineProps<{ batch: Resource<BatchDetails | null> }>()
+const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()
 
 const manage = injectBatchManage()
 const published = computed(() => Boolean(props.batch.data?.published))
+// Only a Moderator publishes; the server refuses anyone else.
+const user = inject<SessionUser>('$user')
+const isModerator = computed(() => Boolean(user?.data?.is_moderator))
 </script>

@@ -9,7 +9,7 @@ from lms.widgets import Widgets
 class CustomWebTemplate(WebTemplate):
 	"""Same as WebTemplate.render in frappe, with `widgets` added to the context."""
 
-	def render(self, values=None):
+	def render(self, values: object | None = None) -> str:
 		if not values:
 			values = {}
 		values = frappe.parse_json(values)
