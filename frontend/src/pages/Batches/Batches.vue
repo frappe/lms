@@ -123,8 +123,7 @@ import { setFormSource } from '@/composables/formTracking'
 import { canImportData } from '@/utils/dataImport'
 import { useFlowChanges } from '@/composables/useFlowChanges'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
-import { useFrappeGetCall } from '@/data'
-import { usePagedCall } from '@/composables/usePagedCall'
+import { useFrappeGetCall, useFrappeInfiniteCall } from '@/data'
 
 const user = inject('$user')
 const dayjs = inject('$dayjs')
@@ -202,17 +201,17 @@ const pageLength = ref(24)
 
 const {
 	rows: batchRows,
-	loading: batchesLoading,
-	hasNextPage,
-	next: loadMoreBatches,
-	reload: reloadBatches,
-} = usePagedCall(
-	'lms.lms.catalog.batches.get_batches',
-	() => query.value,
+	isFetching: batchesLoading,
+	hasMore: hasNextPage,
+	loadMore: loadMoreBatches,
+	refresh: reloadBatches,
+} = useFrappeInfiniteCall({
+	method: 'lms.lms.catalog.batches.get_batches',
+	params: () => query.value,
 	pageLength,
-	{ persist: true },
-	'POST'
-)
+	persist: true,
+	post: true,
+})
 
 // Active, Upcoming and Archived are settled against the current time in Python
 // rather than in the query, and `enrolled` is not a field, so only the

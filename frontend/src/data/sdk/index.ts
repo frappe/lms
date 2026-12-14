@@ -34,6 +34,10 @@ export {
 } from './composables/call'
 export { useFrappeMutation, type MutationOptions } from './composables/mutation'
 export {
+	useFrappeInfiniteCall,
+	type InfiniteOptions,
+} from './composables/infinite'
+export {
 	frappeQuery,
 	useFrappeQuery,
 	prefetch,

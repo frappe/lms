@@ -114,8 +114,7 @@
 </template>
 <script setup>
 import { Badge, Button, FormControl, usePageMeta } from 'frappe-ui'
-import { useFrappe, useFrappeGetCall } from '@/data'
-import { usePagedCall } from '@/composables/usePagedCall'
+import { useFrappe, useFrappeGetCall, useFrappeInfiniteCall } from '@/data'
 import ClearableCombobox from '@/components/Controls/ClearableCombobox.vue'
 import ToggleFilter from '@/components/Controls/ToggleFilter.vue'
 import { computed, inject, onMounted, ref, watch } from 'vue'
@@ -169,16 +168,16 @@ const query = ref(null)
 const pageLength = ref(24)
 const {
 	rows: participants,
-	loading: participantsLoading,
-	hasNextPage,
-	next: loadMoreParticipants,
-} = usePagedCall(
-	'lms.lms.certificates.directory.get_certified_participants',
-	() => query.value,
+	isFetching: participantsLoading,
+	hasMore: hasNextPage,
+	loadMore: loadMoreParticipants,
+} = useFrappeInfiniteCall({
+	method: 'lms.lms.certificates.directory.get_certified_participants',
+	params: () => query.value,
 	pageLength,
-	{ persist: true },
-	'POST'
-)
+	persist: true,
+	post: true,
+})
 
 // get_certified_participants pops `member`, so no row carries a `name` and
 // ListPage's default row key would be "undefined" for every card. `username` is

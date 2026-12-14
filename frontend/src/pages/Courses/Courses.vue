@@ -164,9 +164,8 @@
 <script setup>
 import CategoryChips from '@/components/CategoryChips.vue'
 import { useTabCategories } from '@/composables/useTabCategories'
-import { usePagedCall } from '@/composables/usePagedCall'
 import { Button, Dropdown, usePageMeta } from 'frappe-ui'
-import { useFrappeGetCall } from '@/data'
+import { useFrappeGetCall, useFrappeInfiniteCall } from '@/data'
 import FilterSelect from '@/components/Controls/FilterSelect.vue'
 import MenuChevron from '@/components/Controls/MenuChevron.vue'
 import ListToolbar from '@/components/Controls/ListToolbar.vue'
@@ -259,21 +258,20 @@ const pageLength = ref(24)
 // Paged by `start`: get_courses caps a page, so a growing limit would stop there.
 const {
 	rows: courses,
-	loading: coursesLoading,
-	hasNextPage,
-	next: loadMoreCourses,
-	reload: reloadCourses,
-} = usePagedCall(
-	'lms.lms.catalog.courses.get_courses',
-	() =>
+	isFetching: coursesLoading,
+	hasMore: hasNextPage,
+	loadMore: loadMoreCourses,
+	refresh: reloadCourses,
+} = useFrappeInfiniteCall({
+	method: 'lms.lms.catalog.courses.get_courses',
+	params: () =>
 		query.value && {
 			filters: query.value.filters,
 			order_by: query.value.orderBy,
 		},
 	pageLength,
-	undefined,
-	'POST'
-)
+	post: true,
+})
 
 // The tabs filter on `enrolled`, `created` and `live`, which are not fields,
 // so `frappe.client.get_count` cannot answer this; only the endpoint that
