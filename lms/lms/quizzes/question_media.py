@@ -61,7 +61,8 @@ def _cites_by_author(file_url: str, author: str) -> list[tuple[str, bool]]:
 	rows = (
 		frappe.qb.from_(question)
 		.select(question.name, *(question[field] for field in QUESTION_MEDIA_FIELDS))
-		.where(cited & (question.name.isin(authored) | (question.owner == author)))
+		.where(cited)
+		.where(question.name.isin(authored) | (question.owner == author))
 		.run()
 	)
 	cites = []
