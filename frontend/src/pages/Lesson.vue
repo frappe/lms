@@ -583,9 +583,14 @@ import {
 	useFrappePostCall,
 	useRealtimeEvent,
 	useFrappeMutation,
+	useFrappeCache,
 } from '@/data'
 import type { FrappeError } from '@/data'
-import { courseOutlineQuery } from '@/data/queries/courses'
+import {
+	applyLessonCompletion,
+	courseOutlineQuery,
+	type LessonCompletion,
+} from '@/data/queries/courses'
 import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
 import { prefetchQueries } from '@/directives/prefetch'
 
@@ -627,12 +632,6 @@ import {
 	releaseLessonCompletion,
 } from '@/utils/markLessonProgress'
 import type { MarkedLesson } from '@/utils/markLessonProgress'
-
-interface LessonProgressEvent {
-	course: string
-	lesson: string
-	progress: number
-}
 
 interface LessonPayload {
 	locked?: boolean
@@ -788,7 +787,8 @@ const onLessonMarked = (marked: MarkedLesson): void => {
 	reloadOutline()
 }
 
-const onLessonProgress = (data: LessonProgressEvent): void => {
+const cache = useFrappeCache()
+const onLessonProgress = (data: LessonCompletion): void => {
 	if (data.course !== props.courseName) return
 	lessonProgress.value = data.progress
 	// A quiz or an assignment completes its lesson by calling
@@ -796,7 +796,7 @@ const onLessonProgress = (data: LessonProgressEvent): void => {
 	// resource, so this event is the only signal that they unlocked the next
 	// lesson. The server now addresses it to the completing member alone.
 	// Skip the ones the progress resource already reloaded for.
-	if (data.lesson !== completedLesson.value) reloadOutline()
+	if (data.lesson !== completedLesson.value) applyLessonCompletion(cache, data)
 }
 useRealtimeEvent('update_lesson_progress', onLessonProgress)
 
