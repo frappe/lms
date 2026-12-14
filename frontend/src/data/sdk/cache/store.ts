@@ -1,5 +1,8 @@
 import { hashKey, matchesKey, type QueryKey } from './keys'
 
+/** A fetch dropped because its key is no longer the one on screen; not shown as an error. */
+export class SupersededError extends Error {}
+
 export interface CacheEntry<T = unknown> {
 	key: QueryKey
 	data?: T
@@ -88,7 +91,8 @@ export function createQueryCache(): QueryCache {
 				return data
 			},
 			(error) => {
-				if (isCurrent()) entry.error = error
+				if (isCurrent() && !(error instanceof SupersededError))
+					entry.error = error
 				throw error
 			},
 		)

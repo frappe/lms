@@ -104,4 +104,35 @@ describe('useFrappeInfiniteCall', () => {
 		expect(numbers(result.rows.value)).toEqual([0, 1])
 		expect(requests).toHaveLength(3)
 	})
+
+	it('a page that lands after a refresh is dropped instead of leaving a gap', async () => {
+		let version = 0
+		let release: () => void = () => {}
+		const { result } = setup(
+			() =>
+				useFrappeInfiniteCall<{ n: number }>({
+					method: 'm',
+					params: {},
+					pageLength: 2,
+				}),
+			async (req) => {
+				const start = startOf(req)
+				if (start === 2)
+					await new Promise<void>((resolve) => (release = resolve))
+				return {
+					data: {
+						message: [start, start + 1].map((n) => ({ n: n + version })),
+					},
+				}
+			},
+		)
+		await waitFor(() => result.rows.value.length === 2)
+		const more = result.loadMore()
+		await flush()
+		version = 100
+		await result.refresh()
+		release()
+		await more
+		expect(numbers(result.rows.value)).toEqual([100, 101])
+	})
 })

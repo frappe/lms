@@ -1,4 +1,4 @@
-import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { computed, ref, toRaw, toValue, type MaybeRefOrGetter } from 'vue'
 import { useFrappe } from '../context'
 import { useSWR } from '../cache/useSWR'
 import { hashKey, normalizeKey } from '../cache/keys'
@@ -52,12 +52,19 @@ export function useFrappeInfiniteCall<Row = any>(
 	async function loadMore(): Promise<void> {
 		if (isLoadingMore.value) return
 		const loadingFor = currentHash()
+		const base = toRaw(pages.data.value)
 		isLoadingMore.value = true
 		try {
 			const next = await fetchPage(rows.value.length)
-			// A page for the old params must not land under the new ones.
-			if (currentHash() !== loadingFor) return
-			await pages.mutate((old) => [...(old ?? []), next], { revalidate: false })
+			// A page for old params, or after a refresh replaced the pages, would leave a gap.
+			if (currentHash() !== loadingFor || pages.isFetching.value) return
+			await pages.mutate(
+				(old) =>
+					toRaw(old) === base ? [...(old ?? []), next] : (old as Row[][]),
+				{
+					revalidate: false,
+				},
+			)
 		} catch {
 			// The rows loaded so far stay; Load more can be pressed again.
 		} finally {

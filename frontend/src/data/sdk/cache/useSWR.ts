@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import { useFrappe } from '../context'
 import { hashKey, normalizeKey, type KeyInput, type QueryKey } from './keys'
+import { SupersededError } from './store'
 import { savePersisted, usePersistedData } from './persist'
 import type { FrappeError, SWRConfiguration, SWRResponse } from '../types'
 
@@ -62,13 +63,16 @@ export function useSWR<Data = any, Err = FrappeError>(
 		hash.value ? JSON.parse(hash.value) : null,
 	)
 	const version = shallowRef(0)
+	const previous = shallowRef<Data>()
 	const entry = () => {
 		void version.value
 		return currentKey.value ? cache.get<Data>(currentKey.value) : undefined
 	}
 
-	const load = (k: QueryKey) =>
-		fetcher(k).then(
+	const load = (k: QueryKey) => {
+		// A refetch deferred past a key change would send the new params under the old key.
+		if (hash.value !== hashKey(k)) return Promise.reject(new SupersededError())
+		return fetcher(k).then(
 			(value) => {
 				if (config.persist) void savePersisted(hashKey(k), value)
 				config.onSuccess?.(value, k)
@@ -79,6 +83,7 @@ export function useSWR<Data = any, Err = FrappeError>(
 				throw error
 			},
 		)
+	}
 
 	let attempts = 0
 	let disposed = false
@@ -95,7 +100,8 @@ export function useSWR<Data = any, Err = FrappeError>(
 			await cache.fetch(k, () => load(k), options)
 			attempts = 0
 		} catch (error) {
-			if (!retry || !shouldRetry(error)) return
+			if (!retry || error instanceof SupersededError || !shouldRetry(error))
+				return
 			attempts++
 			setTimeout(
 				() => {
@@ -112,7 +118,12 @@ export function useSWR<Data = any, Err = FrappeError>(
 			attempts = 0
 			version.value++
 			if (!currentKey.value) return
-			const bump = () => version.value++
+			const bump = () => {
+				version.value++
+				// Cleared or removed, as on logout: show nothing kept from before.
+				if (currentKey.value && !cache.get(currentKey.value))
+					previous.value = undefined
+			}
 			onCleanup(
 				cache.subscribe(currentKey.value, bump, () => run(false, false)),
 			)
@@ -145,7 +156,6 @@ export function useSWR<Data = any, Err = FrappeError>(
 	onScopeDispose(() => (disposed = true))
 
 	const latest = computed(() => asReactive(entry()?.data))
-	const previous = shallowRef<Data>()
 	watch(latest, (value) => value !== undefined && (previous.value = value), {
 		flush: 'sync',
 		immediate: true,

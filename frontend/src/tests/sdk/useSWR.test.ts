@@ -86,4 +86,45 @@ describe('useSWR', () => {
 		expect(frappe.cache.find([])).toEqual([])
 		expect(result.read.data.value).toBeUndefined()
 	})
+
+	it('a clear shows nothing from before, even with keepPreviousData', async () => {
+		let calls = 0
+		const { result, frappe } = setup(() =>
+			useSWR(['k'], async () => `v${++calls}`, { keepPreviousData: true }),
+		)
+		await waitFor(() => result.data.value === 'v1')
+		frappe.cache.clear()
+		expect(result.data.value).toBeUndefined()
+		await result.refresh()
+		expect(result.data.value).toBe('v2')
+	})
+
+	it('a refetch deferred past a key change never sends the new params under the old key', async () => {
+		const id = ref('a')
+		const gates: (() => void)[] = []
+		const sent: string[] = []
+		const { result, frappe } = setup(() =>
+			useSWR(
+				() => ['item', id.value],
+				() => {
+					const which = id.value
+					sent.push(which)
+					return new Promise<string>((resolve) =>
+						gates.push(() => resolve(`${which}-data`)),
+					)
+				},
+			),
+		)
+		await flush()
+		void frappe.cache.invalidate(['item'])
+		id.value = 'b'
+		await flush()
+		gates.forEach((open) => open())
+		await waitFor(() => result.data.value === 'b-data')
+		await flush()
+		expect(sent).toEqual(['a', 'b'])
+		const old = frappe.cache.get(['item', 'a'])
+		expect(old?.data).toBeUndefined()
+		expect(old?.error).toBeUndefined()
+	})
 })
