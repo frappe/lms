@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-04 22:56+0000\n"
-"PO-Revision-Date: 2026-12-07 14:48\n"
+"POT-Creation-Date: 2026-12-12 07:58+0000\n"
+"PO-Revision-Date: 2026-12-14 20:30\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Esperanto\n"
 "MIME-Version: 1.0\n"
@@ -221,9 +221,13 @@ msgstr "crwdns300321:0crwdne300321:0"
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr "crwdns300323:0crwdne300323:0"
 
-#: lms/lms/api.py:1154
+#: lms/lms/api.py:1174
 msgid "A date is required."
 msgstr "crwdns300325:0crwdne300325:0"
+
+#: lms/lms/utils.py:4200
+msgid "A discussion cannot be moved to another lesson or batch."
+msgstr "crwdns322433:0crwdne322433:0"
 
 #: frontend/src/utils/setupPreviewData.js:203
 msgid "A guide to Frappe Learning"
@@ -261,6 +265,10 @@ msgstr "crwdns300335:0crwdne300335:0"
 msgid "A new course has been published on {0}"
 msgstr "crwdns300337:0{0}crwdne300337:0"
 
+#: frontend/src/components/Sidebar/AppSidebar.vue:103
+msgid "A photo, a headline and a short bio help people know you."
+msgstr "crwdns322435:0crwdne322435:0"
+
 #: frontend/src/pages/Programs/Programs.vue:300
 msgid "A program puts courses in order, like a path for new hires or a full certification track."
 msgstr "crwdns300339:0crwdne300339:0"
@@ -287,7 +295,7 @@ msgstr "crwdns300343:0crwdne300343:0"
 msgid "A submission for {0} by {1} already exists."
 msgstr "crwdns300345:0{0}crwdnd300345:0{1}crwdne300345:0"
 
-#: lms/lms/api.py:1137
+#: lms/lms/api.py:1157
 msgid "A time is required."
 msgstr "crwdns300347:0crwdne300347:0"
 
@@ -333,7 +341,7 @@ msgstr "crwdns317759:0crwdne317759:0"
 msgid "Access courses, join batches, and track learning progress"
 msgstr "crwdns300359:0crwdne300359:0"
 
-#: lms/auth.py:92
+#: lms/auth.py:98
 #, python-brace-format
 msgid "Access not allowed for this URL: {0}"
 msgstr "crwdns317761:0{0}crwdne317761:0"
@@ -529,7 +537,7 @@ msgid "Add a billing address for {0}"
 msgstr "crwdns300409:0{0}crwdne300409:0"
 
 #: frontend/src/components/ContinueCoursePanel.vue:124
-#: frontend/src/components/Sidebar/AppSidebar.vue:431
+#: frontend/src/components/Sidebar/AppSidebar.vue:509
 msgid "Add a chapter"
 msgstr "crwdns300411:0crwdne300411:0"
 
@@ -540,7 +548,7 @@ msgstr "crwdns300413:0crwdne300413:0"
 #: frontend/src/components/CourseEditorEmptyState.vue:116
 #: frontend/src/components/CourseEditorEmptyState.vue:157
 #: frontend/src/components/CourseEditorEmptyState.vue:175
-#: frontend/src/components/Sidebar/AppSidebar.vue:434 lms/lms/day1_email.py:93
+#: frontend/src/components/Sidebar/AppSidebar.vue:512 lms/lms/day1_email.py:93
 msgid "Add a lesson"
 msgstr "crwdns300415:0crwdne300415:0"
 
@@ -548,7 +556,7 @@ msgstr "crwdns300415:0crwdne300415:0"
 msgid "Add a lesson with content"
 msgstr "crwdns300417:0crwdne300417:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:449
+#: frontend/src/components/Sidebar/AppSidebar.vue:527
 msgid "Add a program"
 msgstr "crwdns300419:0crwdne300419:0"
 
@@ -699,7 +707,7 @@ msgid "Add web page to sidebar"
 msgstr "crwdns300483:0crwdne300483:0"
 
 #: frontend/src/components/CourseEditorEmptyState.vue:153
-#: frontend/src/components/Sidebar/AppSidebar.vue:328
+#: frontend/src/components/Sidebar/AppSidebar.vue:406
 msgid "Add your first lesson"
 msgstr "crwdns300487:0crwdne300487:0"
 
@@ -966,7 +974,7 @@ msgstr "crwdns317801:0{0}crwdne317801:0"
 msgid "Amount with GST"
 msgstr "crwdns300569:0crwdne300569:0"
 
-#: lms/lms/utils.py:1211
+#: lms/lms/utils.py:1237
 #, python-brace-format
 msgid "An email can carry at most {0} images. Please send the rest separately."
 msgstr "crwdns300571:0{0}crwdne300571:0"
@@ -1023,7 +1031,7 @@ msgstr "crwdns300581:0crwdne300581:0"
 msgid "Announcements reach everyone enrolled in this batch. Enroll students first, then send them updates like a schedule change or a class reminder."
 msgstr "crwdns314633:0crwdne314633:0"
 
-#: lms/lms/api.py:796
+#: lms/lms/api.py:816
 msgid "Another calendar already has this name. Pick a different one."
 msgstr "crwdns300583:0crwdne300583:0"
 
@@ -1055,6 +1063,10 @@ msgstr "crwdns300591:0crwdne300591:0"
 msgid "Anyone matching these is kept in this channel, and in its workspace."
 msgstr "crwdns300593:0crwdne300593:0"
 
+#: frontend/src/utils/trialFeedback.ts:62
+msgid "Anything else?"
+msgstr "crwdns322437:0crwdne322437:0"
+
 #: frontend/src/utils/index.js:268
 msgid "Aparat embed"
 msgstr "crwdns314635:0crwdne314635:0"
@@ -1081,7 +1093,7 @@ msgstr "crwdns300601:0crwdne300601:0"
 msgid "Application Form Link"
 msgstr "crwdns300605:0crwdne300605:0"
 
-#: lms/lms/api.py:445
+#: lms/lms/api.py:465
 msgid "Application, subject and message must be strings."
 msgstr "crwdns300607:0crwdne300607:0"
 
@@ -1094,7 +1106,7 @@ msgstr "crwdns300609:0crwdne300609:0"
 msgid "Applications - {0}"
 msgstr "crwdns317811:0{0}crwdne317811:0"
 
-#: lms/lms/api.py:413
+#: lms/lms/api.py:433
 msgid "Applications must be a list of names."
 msgstr "crwdns300611:0crwdne300611:0"
 
@@ -1175,6 +1187,10 @@ msgstr "crwdns317817:0crwdne317817:0"
 msgid "As a part of this batch's curriculum you will have to complete the following courses and assessments."
 msgstr "crwdns300641:0crwdne300641:0"
 
+#: frontend/src/utils/trialFeedback.ts:63
+msgid "Ask Frappe to contact us about plans"
+msgstr "crwdns322439:0crwdne322439:0"
+
 #: frontend/src/components/LoadError.vue:78
 msgid "Ask a moderator for access if you need it."
 msgstr "crwdns314637:0crwdne314637:0"
@@ -1239,7 +1255,7 @@ msgstr "crwdns300663:0{0}crwdne300663:0"
 
 #. Label of the assessments (Table) field in DocType 'Course Lesson'
 #. Label of the show_assessments (Check) field in DocType 'LMS Settings'
-#: frontend/src/components/Sidebar/AppSidebar.vue:452
+#: frontend/src/components/Sidebar/AppSidebar.vue:530
 #: frontend/src/pages/Batches/components/Assessments.vue:5
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:111
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:120
@@ -1333,7 +1349,7 @@ msgstr "crwdns300677:0crwdne300677:0"
 msgid "Assignment deleted successfully"
 msgstr "crwdns314643:0crwdne314643:0"
 
-#: lms/lms/api.py:397 lms/lms/utils.py:2561
+#: lms/lms/api.py:417 lms/lms/utils.py:2587
 msgid "Assignment must be a string."
 msgstr "crwdns300679:0crwdne300679:0"
 
@@ -1357,7 +1373,7 @@ msgstr "crwdns300685:0crwdne300685:0"
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:32
 #: frontend/src/components/Settings/settings.ts:154
 #: frontend/src/components/Settings/settings.ts:185
-#: frontend/src/components/Sidebar/AppSidebar.vue:456
+#: frontend/src/components/Sidebar/AppSidebar.vue:534
 #: frontend/src/pages/AssignmentSubmission.vue:69
 #: frontend/src/pages/AssignmentSubmissions.vue:103
 #: frontend/src/pages/Assignments.vue:13 frontend/src/pages/Assignments.vue:302
@@ -1387,7 +1403,7 @@ msgstr "crwdns300693:0crwdne300693:0"
 msgid "At least one test case is required for the programming exercise."
 msgstr "crwdns300695:0crwdne300695:0"
 
-#: lms/lms/api.py:178
+#: lms/lms/api.py:198
 #, python-brace-format
 msgid "At most {0} documents per request"
 msgstr "crwdns300697:0{0}crwdne300697:0"
@@ -1561,6 +1577,7 @@ msgstr "crwdns317841:0crwdne317841:0"
 #: frontend/src/components/Layouts/PageHeader.vue:9
 #: frontend/src/components/Layouts/pages/mobile/MobilePageLayout.vue:11
 #: frontend/src/components/MobilePage.vue:24
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:111
 #: frontend/src/components/Setup/SetupInvite.vue:46
 #: frontend/src/pages/Setup.vue:91 frontend/src/pages/Setup.vue:315
 msgid "Back"
@@ -1665,7 +1682,7 @@ msgstr "crwdns317857:0crwdne317857:0"
 #: frontend/src/components/Settings/Badges/badges.ts:124
 #: frontend/src/components/Settings/Coupons/coupons.ts:46
 #: frontend/src/components/Settings/Transactions/transactions.ts:104
-#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2195
+#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2215
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:67
@@ -1793,15 +1810,15 @@ msgstr "crwdns300805:0crwdne300805:0"
 msgid "Batch end date cannot be before the batch start date"
 msgstr "crwdns300807:0crwdne300807:0"
 
-#: lms/lms/api.py:331
+#: lms/lms/api.py:351
 msgid "Batch has already started."
 msgstr "crwdns300809:0crwdne300809:0"
 
-#: lms/lms/api.py:326
+#: lms/lms/api.py:346
 msgid "Batch is sold out."
 msgstr "crwdns300811:0crwdne300811:0"
 
-#: lms/lms/api.py:2144
+#: lms/lms/api.py:2164
 msgid "Batch must be a string."
 msgstr "crwdns300813:0crwdne300813:0"
 
@@ -1856,7 +1873,7 @@ msgstr "crwdns300825:0crwdne300825:0"
 msgid "Batch {0} does not exist."
 msgstr "crwdns314675:0{0}crwdne314675:0"
 
-#: lms/lms/api.py:2100
+#: lms/lms/api.py:2120
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr "crwdns300827:0crwdne300827:0"
 
@@ -2025,6 +2042,10 @@ msgstr "crwdns300877:0crwdne300877:0"
 msgid "Build, test and ship automations that save your team hours."
 msgstr "crwdns317875:0crwdne317875:0"
 
+#: frontend/src/utils/trialFeedback.ts:42
+msgid "Building courses takes too long"
+msgstr "crwdns322441:0crwdne322441:0"
+
 #. Option for the 'Type' (Select) field in DocType 'LMS Sidebar Item'
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:72
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:76
@@ -2088,14 +2109,18 @@ msgstr "crwdns300893:0crwdne300893:0"
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:34
 #: frontend/src/components/Quiz/QuizActivityLog.vue:41
-#: frontend/src/pages/QuizSubmission.vue:329
+#: frontend/src/pages/QuizSubmission.vue:327
 #, python-brace-format
 msgid "Camera at {0}"
 msgstr "crwdns300895:0{0}crwdne300895:0"
 
-#: frontend/src/pages/QuizSubmission.vue:442 frontend/src/utils/proctoring.ts:8
+#: frontend/src/utils/proctoring.ts:8
 msgid "Camera disconnected"
 msgstr "crwdns300897:0crwdne300897:0"
+
+#: frontend/src/utils/trialFeedback.ts:47
+msgid "Can't sell courses the way we need"
+msgstr "crwdns322443:0crwdne322443:0"
 
 #: frontend/src/components/Controls/Link.vue:33
 #: frontend/src/components/Dashboard/StudentSheetLayout.vue:302
@@ -2131,7 +2156,7 @@ msgstr "crwdns300901:0crwdne300901:0"
 msgid "Cannot delete the built-in sidebar links {0}. Switch them off instead."
 msgstr "crwdns317887:0{0}crwdne317887:0"
 
-#: lms/lms/api.py:4628
+#: lms/lms/api.py:4648
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr "crwdns300903:0{0}crwdne300903:0"
@@ -2187,7 +2212,7 @@ msgstr "crwdns300917:0crwdne300917:0"
 msgid "Category deleted successfully"
 msgstr "crwdns300919:0crwdne300919:0"
 
-#: lms/lms/api.py:4736
+#: lms/lms/api.py:4756
 msgid "Category is required."
 msgstr "crwdns300921:0crwdne300921:0"
 
@@ -2200,7 +2225,7 @@ msgstr "crwdns300923:0crwdne300923:0"
 msgid "Category updated successfully"
 msgstr "crwdns300925:0crwdne300925:0"
 
-#: lms/lms/api.py:4739
+#: lms/lms/api.py:4759
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr "crwdns300927:0{0}crwdne300927:0"
@@ -2225,7 +2250,7 @@ msgstr "crwdns300931:0crwdne300931:0"
 msgid "Certificate Link"
 msgstr "crwdns300933:0crwdne300933:0"
 
-#: lms/lms/api.py:3763
+#: lms/lms/api.py:3783
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr "crwdns300935:0{0}crwdne300935:0"
@@ -2292,7 +2317,7 @@ msgstr "crwdns300951:0crwdne300951:0"
 #. Label of a Link in the Learning Workspace
 #: frontend/src/components/Modals/Event.vue:428
 #: frontend/src/components/Setup/SetupPreview.vue:140
-#: frontend/src/components/Sidebar/AppSidebar.vue:460
+#: frontend/src/components/Sidebar/AppSidebar.vue:538
 #: frontend/src/pages/Batches/BatchForm.vue:93
 #: frontend/src/pages/Batches/Batches.vue:60
 #: frontend/src/pages/Courses/CourseCertification.vue:3
@@ -2428,7 +2453,7 @@ msgstr "crwdns300987:0crwdne300987:0"
 #. Label of the chapter (Link) field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:231
-#: lms/lms/api.py:2487
+#: lms/lms/api.py:2507
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -2453,7 +2478,7 @@ msgstr "crwdns300995:0crwdne300995:0"
 msgid "Chapter moved successfully"
 msgstr "crwdns300997:0crwdne300997:0"
 
-#: lms/lms/api.py:1584
+#: lms/lms/api.py:1604
 msgid "Chapter must be a string."
 msgstr "crwdns300999:0crwdne300999:0"
 
@@ -2465,7 +2490,7 @@ msgstr "crwdns301001:0crwdne301001:0"
 msgid "Chapter updated successfully"
 msgstr "crwdns301003:0crwdne301003:0"
 
-#: lms/lms/api.py:1633
+#: lms/lms/api.py:1653
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr "crwdns301005:0{0}crwdne301005:0"
@@ -2590,7 +2615,7 @@ msgstr "crwdns317917:0crwdne317917:0"
 msgid "Choose a provider to configure its credentials."
 msgstr "crwdns301045:0crwdne301045:0"
 
-#: lms/lms/utils.py:973
+#: lms/lms/utils.py:999
 msgid "Choose a shorter date range, or show the chart by a longer period."
 msgstr "crwdns301047:0crwdne301047:0"
 
@@ -2598,7 +2623,7 @@ msgstr "crwdns301047:0crwdne301047:0"
 msgid "Choose all answers that apply"
 msgstr "crwdns301049:0crwdne301049:0"
 
-#: lms/lms/utils.py:970
+#: lms/lms/utils.py:996
 msgid "Choose an end date on or after the start date."
 msgstr "crwdns301051:0crwdne301051:0"
 
@@ -2748,10 +2773,13 @@ msgstr "crwdns301089:0crwdne301089:0"
 #: frontend/src/components/Dashboard/StudentSheetLayout.vue:133
 #: frontend/src/components/InstallPrompt.vue:37
 #: frontend/src/components/Modals/FeedbackModal.vue:368
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:16
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:94
 #: frontend/src/components/Notifications/NotificationPanel.vue:41
 #: frontend/src/components/Quiz/QuestionCard.vue:84
 #: frontend/src/components/Settings/Categories.vue:10
 #: frontend/src/components/Settings/Settings.vue:56
+#: frontend/src/components/Sidebar/AppSidebar.vue:96
 msgid "Close"
 msgstr "crwdns301091:0crwdne301091:0"
 
@@ -2769,7 +2797,7 @@ msgstr "crwdns301097:0crwdne301097:0"
 
 #. Option for the 'Status' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:328 frontend/src/pages/Jobs.vue:314
+#: frontend/src/pages/Forms/JobForm.vue:328 frontend/src/pages/Jobs.vue:321
 #: lms/job/doctype/job_opportunity/job_opportunity.json:62
 #: lms/job/web_form/job_opportunity/job_opportunity.json:85
 msgid "Closed"
@@ -2971,7 +2999,7 @@ msgstr "crwdns301161:0crwdne301161:0"
 msgid "Complete Your Enrollment - Don't miss out!"
 msgstr "crwdns301163:0crwdne301163:0"
 
-#: lms/lms/doctype/course_lesson/course_lesson.py:608
+#: lms/lms/doctype/course_lesson/course_lesson.py:623
 msgid "Complete the previous lesson before marking this one as done."
 msgstr "crwdns301165:0crwdne301165:0"
 
@@ -2988,11 +3016,6 @@ msgstr "crwdns301169:0crwdne301169:0"
 #, python-brace-format
 msgid "Complete the upcoming quiz to continue watching the video. The quiz will open in {0} {1}."
 msgstr "crwdns301171:0{0}crwdnd301171:0{1}crwdne301171:0"
-
-#: frontend/src/components/Sidebar/AppSidebar.vue:64
-#: frontend/src/components/Sidebar/AppSidebar.vue:71
-msgid "Complete your profile"
-msgstr "crwdns301173:0crwdne301173:0"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Certificate Request'
 #: frontend/src/components/ChapterRow.vue:71
@@ -3267,7 +3290,7 @@ msgstr "crwdns301249:0crwdne301249:0"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:312 frontend/src/pages/Jobs.vue:327
+#: frontend/src/pages/Forms/JobForm.vue:312 frontend/src/pages/Jobs.vue:334
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Contract"
@@ -3329,6 +3352,10 @@ msgstr "crwdns317971:0crwdne317971:0"
 #: frontend/src/pages/Forms/QuizForm.vue:516
 msgid "Could not delete the quiz"
 msgstr "crwdns301267:0crwdne301267:0"
+
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:258
+msgid "Could not email Frappe support. Try again."
+msgstr "crwdns322445:0crwdne322445:0"
 
 #: frontend/src/components/Settings/Raven/RavenSettings.vue:135
 msgid "Could not enable the integration"
@@ -3590,7 +3617,7 @@ msgstr "crwdns318003:0crwdne318003:0"
 #: frontend/src/pages/Forms/AssignmentForm.vue:30
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:42
-#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2175
+#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2195
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
@@ -3826,7 +3853,7 @@ msgstr "crwdns301385:0crwdne301385:0"
 msgid "Course imported successfully"
 msgstr "crwdns314753:0crwdne314753:0"
 
-#: lms/lms/utils.py:1859
+#: lms/lms/utils.py:1885
 msgid "Course must be a string."
 msgstr "crwdns301387:0crwdne301387:0"
 
@@ -4005,7 +4032,7 @@ msgstr "crwdns301437:0crwdne301437:0"
 msgid "Create a Course"
 msgstr "crwdns301439:0crwdne301439:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:442
+#: frontend/src/components/Sidebar/AppSidebar.vue:520
 msgid "Create a batch"
 msgstr "crwdns301441:0crwdne301441:0"
 
@@ -4013,11 +4040,11 @@ msgstr "crwdns301441:0crwdne301441:0"
 msgid "Create a chapter"
 msgstr "crwdns301443:0crwdne301443:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:430
+#: frontend/src/components/Sidebar/AppSidebar.vue:508
 msgid "Create a course"
 msgstr "crwdns301445:0crwdne301445:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:443
+#: frontend/src/components/Sidebar/AppSidebar.vue:521
 msgid "Create a live class"
 msgstr "crwdns301447:0crwdne301447:0"
 
@@ -4033,11 +4060,11 @@ msgstr "crwdns301451:0crwdne301451:0"
 msgid "Create your first assignment"
 msgstr "crwdns301453:0crwdne301453:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:374
+#: frontend/src/components/Sidebar/AppSidebar.vue:452
 msgid "Create your first batch"
 msgstr "crwdns301455:0crwdne301455:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:316
+#: frontend/src/components/Sidebar/AppSidebar.vue:394
 msgid "Create your first course"
 msgstr "crwdns301457:0crwdne301457:0"
 
@@ -4056,11 +4083,11 @@ msgstr "crwdns301461:0crwdne301461:0"
 msgid "Created"
 msgstr "crwdns301463:0crwdne301463:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:439
+#: frontend/src/components/Sidebar/AppSidebar.vue:517
 msgid "Creating a batch"
 msgstr "crwdns301465:0crwdne301465:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:427
+#: frontend/src/components/Sidebar/AppSidebar.vue:505
 msgid "Creating a course"
 msgstr "crwdns301467:0crwdne301467:0"
 
@@ -4133,7 +4160,7 @@ msgstr "crwdns301475:0crwdne301475:0"
 msgid "Custom"
 msgstr "crwdns318021:0crwdne318021:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:466
+#: frontend/src/components/Sidebar/AppSidebar.vue:544
 msgid "Custom Certificate Templates"
 msgstr "crwdns301477:0crwdne301477:0"
 
@@ -4475,7 +4502,7 @@ msgstr "crwdns301571:0crwdne301571:0"
 msgid "Deleting…"
 msgstr "crwdns301573:0crwdne301573:0"
 
-#: lms/lms/api.py:1955
+#: lms/lms/api.py:1975
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr "crwdns301575:0{0}crwdne301575:0"
@@ -4493,6 +4520,14 @@ msgstr "crwdns301579:0crwdne301579:0"
 #: lms/lms/doctype/course_lesson/course_lesson.json:166
 msgid "Derived from the lesson content on save. Not hand-edited."
 msgstr "crwdns301581:0crwdne301581:0"
+
+#: frontend/src/utils/trialFeedback.ts:56
+msgid "Describe what happened. Paste screenshots if they help."
+msgstr "crwdns322447:0crwdne322447:0"
+
+#: lms/lms/trial_feedback.py:37
+msgid "Describe what went wrong."
+msgstr "crwdns322449:0crwdne322449:0"
 
 #. Label of the description (Text Editor) field in DocType 'Job Opportunity'
 #. Label of a field in the job-opportunity Web Form
@@ -4546,7 +4581,7 @@ msgstr "crwdns301591:0{0}crwdne301591:0"
 msgid "Details for {0} students"
 msgstr "crwdns301593:0{0}crwdne301593:0"
 
-#: lms/lms/api.py:2148
+#: lms/lms/api.py:2168
 msgid "Details must be an object."
 msgstr "crwdns301595:0crwdne301595:0"
 
@@ -4700,6 +4735,10 @@ msgstr "crwdns318053:0crwdne318053:0"
 msgid "Domains"
 msgstr "crwdns318055:0crwdne318055:0"
 
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:146
+msgid "Done"
+msgstr "crwdns322451:0crwdne322451:0"
+
 #: lms/templates/emails/payment_reminder.html:11
 msgid "Don’t miss this opportunity to enhance your skills. Click below to complete your enrollment"
 msgstr "crwdns301645:0crwdne301645:0"
@@ -4741,7 +4780,7 @@ msgstr "crwdns301659:0crwdne301659:0"
 msgid "Each booked evaluation is added to this calendar with a Google Meet link."
 msgstr "crwdns301661:0crwdne301661:0"
 
-#: lms/lms/api.py:1533
+#: lms/lms/api.py:1553
 msgid "Each sidebar row must be an object."
 msgstr "crwdns318057:0crwdne318057:0"
 
@@ -5313,7 +5352,7 @@ msgstr "crwdns314799:0crwdne314799:0"
 msgid "Enter a valid email address"
 msgstr "crwdns314801:0crwdne314801:0"
 
-#: lms/lms/api.py:2917
+#: lms/lms/api.py:2937
 msgid "Enter a valid email address."
 msgstr "crwdns301841:0crwdne301841:0"
 
@@ -5633,11 +5672,11 @@ msgstr "crwdns301931:0crwdne301931:0"
 msgid "Evaluator is required for paid certificates."
 msgstr "crwdns301933:0crwdne301933:0"
 
-#: lms/lms/api.py:1069
+#: lms/lms/api.py:1089
 msgid "Evaluator is required."
 msgstr "crwdns301935:0crwdne301935:0"
 
-#: lms/lms/api.py:1086
+#: lms/lms/api.py:1106
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr "crwdns301937:0{0}crwdne301937:0"
@@ -5729,7 +5768,7 @@ msgstr "crwdns301961:0crwdne301961:0"
 msgid "Expected Output"
 msgstr "crwdns301963:0crwdne301963:0"
 
-#: lms/lms/api.py:3205
+#: lms/lms/api.py:3225
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr "crwdns301965:0{0}crwdnd301965:0{1}crwdne301965:0"
@@ -5960,6 +5999,7 @@ msgid "Featured"
 msgstr "crwdns302033:0crwdne302033:0"
 
 #. Label of the feedback (Small Text) field in DocType 'LMS Batch Feedback'
+#: frontend/src/components/Sidebar/AppSidebar.vue:180
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:4
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:45
 #: frontend/src/pages/Batches/components/BatchFeedbackPanel.vue:4
@@ -6024,6 +6064,11 @@ msgstr "crwdns302055:0{0}crwdne302055:0"
 #: frontend/src/pages/Forms/QuizForm.vue:114
 msgid "Fill in the title under Details. The quiz is created then, and questions can go in."
 msgstr "crwdns318123:0crwdne318123:0"
+
+#: frontend/src/components/Sidebar/AppSidebar.vue:64
+#: frontend/src/components/Sidebar/AppSidebar.vue:75
+msgid "Fill in your profile"
+msgstr "crwdns322453:0crwdne322453:0"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:559
 #, python-brace-format
@@ -6106,13 +6151,17 @@ msgstr "crwdns318133:0crwdne318133:0"
 msgid "Filters"
 msgstr "crwdns302083:0crwdne302083:0"
 
-#: lms/lms/utils.py:1464
+#: lms/lms/utils.py:1490
 msgid "Filters must be given as field and value pairs."
 msgstr "crwdns302085:0crwdne302085:0"
 
 #: frontend/src/components/Settings/Raven/RuleConditions.vue:169
 msgid "Finish every condition before saving."
 msgstr "crwdns302087:0crwdne302087:0"
+
+#: frontend/src/components/Sidebar/AppSidebar.vue:135
+msgid "Finish my profile"
+msgstr "crwdns322455:0crwdne322455:0"
 
 #: frontend/src/components/LockedLessonNotice.vue:19
 msgid "Finish the lessons before it to unlock this one."
@@ -6187,6 +6236,10 @@ msgstr "crwdns314831:0crwdne314831:0"
 msgid "Frappe Cloud"
 msgstr "crwdns318149:0crwdne318149:0"
 
+#: lms/lms/trial_feedback.py:57
+msgid "Frappe Cloud team"
+msgstr "crwdns322457:0crwdne322457:0"
+
 #. Label of a Desktop Icon
 #: frontend/src/pages/Setup.vue:15 frontend/src/pages/Setup.vue:122
 #: lms/desktop_icon/frappe_learning.json:9
@@ -6197,6 +6250,10 @@ msgstr "crwdns302107:0crwdne302107:0"
 msgid "Frappe Mail site"
 msgstr "crwdns318151:0crwdne318151:0"
 
+#: frontend/src/utils/trialFeedback.ts:71
+msgid "Frappe support will email you to follow up and help fix it."
+msgstr "crwdns322459:0crwdne322459:0"
+
 #: frontend/src/components/CourseCardOverlay.vue:229
 #: frontend/src/utils/dashboard/filters.ts:80 lms/lms/dashboard/common.py:311
 #: lms/lms/widgets/CourseCard.html:114
@@ -6205,7 +6262,7 @@ msgstr "crwdns302109:0crwdne302109:0"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:313 frontend/src/pages/Jobs.vue:328
+#: frontend/src/pages/Forms/JobForm.vue:313 frontend/src/pages/Jobs.vue:335
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Freelance"
@@ -6268,7 +6325,7 @@ msgstr "crwdns302127:0crwdne302127:0"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:310 frontend/src/pages/Jobs.vue:325
+#: frontend/src/pages/Forms/JobForm.vue:310 frontend/src/pages/Jobs.vue:332
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Full Time"
@@ -6394,7 +6451,7 @@ msgstr "crwdns302163:0crwdne302163:0"
 msgid "Give this channel a name before saving"
 msgstr "crwdns318169:0crwdne318169:0"
 
-#: lms/lms/api.py:790
+#: lms/lms/api.py:810
 msgid "Give your calendar a name."
 msgstr "crwdns302167:0crwdne302167:0"
 
@@ -6440,7 +6497,7 @@ msgstr "crwdns302179:0crwdne302179:0"
 msgid "Google Calendar created successfully"
 msgstr "crwdns302181:0crwdne302181:0"
 
-#: lms/lms/api.py:840
+#: lms/lms/api.py:860
 msgid "Google Calendar didn't take the new name. Try again in a few minutes."
 msgstr "crwdns302183:0crwdne302183:0"
 
@@ -6460,7 +6517,7 @@ msgstr "crwdns302189:0crwdne302189:0"
 msgid "Google Calendar enabled"
 msgstr "crwdns302191:0crwdne302191:0"
 
-#: lms/lms/api.py:759
+#: lms/lms/api.py:779
 msgid "Google Calendar is not set up on this site yet. Ask your site administrator to turn it on."
 msgstr "crwdns302193:0crwdne302193:0"
 
@@ -6628,7 +6685,7 @@ msgstr "crwdns302235:0crwdne302235:0"
 msgid "Hello Learner"
 msgstr "crwdns302237:0crwdne302237:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:114
+#: frontend/src/components/Sidebar/AppSidebar.vue:173
 msgid "Help"
 msgstr "crwdns302239:0crwdne302239:0"
 
@@ -6696,6 +6753,10 @@ msgstr "crwdns302261:0crwdne302261:0"
 msgid "Hide"
 msgstr "crwdns314855:0crwdne314855:0"
 
+#: frontend/src/components/Sidebar/AppSidebar.vue:80
+msgid "Hide for now"
+msgstr "crwdns322461:0crwdne322461:0"
+
 #: frontend/src/components/Notes/InlineLessonMenu.vue:12
 msgid "Highlight"
 msgstr "crwdns302265:0crwdne302265:0"
@@ -6703,10 +6764,6 @@ msgstr "crwdns302265:0crwdne302265:0"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:16
 msgid "Highlight on the homepage."
 msgstr "crwdns302267:0crwdne302267:0"
-
-#: frontend/src/components/Sidebar/AppSidebar.vue:73
-msgid "Highlight what makes you unique and show your skills."
-msgstr "crwdns302269:0crwdne302269:0"
 
 #. Label of the highlighted_text (Small Text) field in DocType 'LMS Lesson
 #. Note'
@@ -6767,7 +6824,7 @@ msgid "How to upload content from your system?"
 msgstr "crwdns318199:0crwdne318199:0"
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Forms/JobForm.vue:320 frontend/src/pages/Jobs.vue:336
+#: frontend/src/pages/Forms/JobForm.vue:320 frontend/src/pages/Jobs.vue:343
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "Hybrid"
 msgstr "crwdns302287:0crwdne302287:0"
@@ -7009,7 +7066,7 @@ msgstr "crwdns318229:0crwdne318229:0"
 msgid "Include In Preview"
 msgstr "crwdns302347:0crwdne302347:0"
 
-#: lms/lms/api.py:3829
+#: lms/lms/api.py:3849
 msgid "Include enrolled must be true or false."
 msgstr "crwdns302349:0crwdne302349:0"
 
@@ -7159,8 +7216,8 @@ msgstr "crwdns318241:0crwdne318241:0"
 msgid "Interest"
 msgstr "crwdns302391:0crwdne302391:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:419
-#: frontend/src/components/Sidebar/AppSidebar.vue:422
+#: frontend/src/components/Sidebar/AppSidebar.vue:497
+#: frontend/src/components/Sidebar/AppSidebar.vue:500
 msgid "Introduction"
 msgstr "crwdns302393:0crwdne302393:0"
 
@@ -7192,11 +7249,11 @@ msgstr "crwdns314863:0crwdne314863:0"
 msgid "Invalid batch"
 msgstr "crwdns314865:0crwdne314865:0"
 
-#: lms/lms/api.py:3667
+#: lms/lms/api.py:3687
 msgid "Invalid batch."
 msgstr "crwdns302403:0crwdne302403:0"
 
-#: lms/lms/api.py:1588
+#: lms/lms/api.py:1608
 msgid "Invalid chapter."
 msgstr "crwdns302405:0crwdne302405:0"
 
@@ -7208,19 +7265,19 @@ msgstr "crwdns314867:0crwdne314867:0"
 msgid "Invalid course ZIP: Missing course.json"
 msgstr "crwdns302407:0crwdne302407:0"
 
-#: lms/lms/api.py:3804 lms/lms/api.py:3824 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3824 lms/lms/api.py:3844 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr "crwdns302409:0crwdne302409:0"
 
-#: lms/lms/api.py:2346 lms/lms/api.py:2352 lms/lms/api.py:2358
+#: lms/lms/api.py:2366 lms/lms/api.py:2372 lms/lms/api.py:2378
 msgid "Invalid course or chapter name"
 msgstr "crwdns302411:0crwdne302411:0"
 
-#: lms/lms/api.py:3716
+#: lms/lms/api.py:3736
 msgid "Invalid course."
 msgstr "crwdns302413:0crwdne302413:0"
 
-#: lms/lms/api.py:1958
+#: lms/lms/api.py:1978
 msgid "Invalid document name"
 msgstr "crwdns302415:0crwdne302415:0"
 
@@ -7243,11 +7300,11 @@ msgid "Invalid file format"
 msgstr "crwdns314871:0crwdne314871:0"
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:442
-#: lms/lms/doctype/lms_question/lms_question.py:278
+#: lms/lms/doctype/lms_question/lms_question.py:278 lms/lms/utils.py:3116
 msgid "Invalid file path"
 msgstr "crwdns302417:0crwdne302417:0"
 
-#: lms/lms/api.py:2379 lms/lms/api.py:2382
+#: lms/lms/api.py:2399 lms/lms/api.py:2402
 msgid "Invalid file path in package"
 msgstr "crwdns302419:0crwdne302419:0"
 
@@ -7263,7 +7320,7 @@ msgstr "crwdns302421:0crwdne302421:0"
 msgid "Invalid live class"
 msgstr "crwdns314875:0crwdne314875:0"
 
-#: lms/lms/api.py:1754 lms/lms/api.py:1758
+#: lms/lms/api.py:1774 lms/lms/api.py:1778
 msgid "Invalid member."
 msgstr "crwdns302423:0crwdne302423:0"
 
@@ -7283,7 +7340,7 @@ msgstr "crwdns302425:0crwdne302425:0"
 msgid "Invalid quiz."
 msgstr "crwdns302427:0crwdne302427:0"
 
-#: lms/lms/api.py:1774
+#: lms/lms/api.py:1794
 msgid "Invalid role filter."
 msgstr "crwdns302429:0crwdne302429:0"
 
@@ -7291,7 +7348,7 @@ msgstr "crwdns302429:0crwdne302429:0"
 msgid "Invalid search"
 msgstr "crwdns314879:0crwdne314879:0"
 
-#: lms/lms/api.py:1776
+#: lms/lms/api.py:1796
 msgid "Invalid search query."
 msgstr "crwdns302431:0crwdne302431:0"
 
@@ -7353,7 +7410,7 @@ msgstr "crwdns302443:0{0}crwdne302443:0"
 msgid "Invite your team"
 msgstr "crwdns314887:0crwdne314887:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:364
+#: frontend/src/components/Sidebar/AppSidebar.vue:442
 msgid "Invite your team and students"
 msgstr "crwdns302445:0crwdne302445:0"
 
@@ -7452,7 +7509,7 @@ msgstr "crwdns318255:0crwdne318255:0"
 msgid "Issue Date"
 msgstr "crwdns302477:0crwdne302477:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:463
+#: frontend/src/components/Sidebar/AppSidebar.vue:541
 msgid "Issue a Certificate"
 msgstr "crwdns302479:0crwdne302479:0"
 
@@ -7574,7 +7631,7 @@ msgstr "crwdns302505:0crwdne302505:0"
 msgid "Job Title"
 msgstr "crwdns302507:0crwdne302507:0"
 
-#: lms/lms/api.py:353
+#: lms/lms/api.py:373
 msgid "Job must be a string."
 msgstr "crwdns302509:0crwdne302509:0"
 
@@ -7582,8 +7639,8 @@ msgstr "crwdns302509:0crwdne302509:0"
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:28
 #: frontend/src/pages/Forms/JobForm.vue:335
 #: frontend/src/pages/JobApplications.vue:276
-#: frontend/src/pages/JobDetail.vue:192 frontend/src/pages/Jobs.vue:342
-#: frontend/src/pages/Jobs.vue:347
+#: frontend/src/pages/JobDetail.vue:192 frontend/src/pages/Jobs.vue:349
+#: frontend/src/pages/Jobs.vue:354
 #: lms/lms/doctype/lms_settings/lms_settings.json:509
 msgid "Jobs"
 msgstr "crwdns302511:0crwdne302511:0"
@@ -7593,7 +7650,7 @@ msgstr "crwdns302511:0crwdne302511:0"
 msgid "Jobs (Deprecated)"
 msgstr "crwdns318271:0crwdne318271:0"
 
-#: frontend/src/pages/Jobs.vue:295
+#: frontend/src/pages/Jobs.vue:302
 msgid "Jobs you close move here, so you keep a record of past openings."
 msgstr "crwdns302513:0crwdne302513:0"
 
@@ -7687,16 +7744,16 @@ msgstr "crwdns318277:0crwdne318277:0"
 msgid "Keep going: {0}"
 msgstr "crwdns314905:0{0}crwdne314905:0"
 
-#: lms/lms/api.py:792
+#: lms/lms/api.py:812
 msgid "Keep the calendar name under 140 characters."
 msgstr "crwdns302539:0crwdne302539:0"
 
-#: lms/lms/api.py:1265
+#: lms/lms/api.py:1285
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr "crwdns302541:0{0}crwdne302541:0"
 
-#: lms/lms/api.py:622
+#: lms/lms/api.py:642
 msgid "Keyword must be a string."
 msgstr "crwdns302543:0crwdne302543:0"
 
@@ -8064,6 +8121,10 @@ msgstr "crwdns318283:0crwdne318283:0"
 msgid "LearnDash"
 msgstr "crwdns302657:0crwdne302657:0"
 
+#: frontend/src/utils/trialFeedback.ts:48
+msgid "Learners aren't using it yet"
+msgstr "crwdns322463:0crwdne322463:0"
+
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
 msgstr "crwdns302659:0crwdne302659:0"
@@ -8110,9 +8171,14 @@ msgstr "crwdns302669:0crwdne302669:0"
 msgid "Learning Consistency"
 msgstr "crwdns302671:0crwdne302671:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:447
+#: frontend/src/components/Sidebar/AppSidebar.vue:525
 msgid "Learning Paths"
 msgstr "crwdns302673:0crwdne302673:0"
+
+#: lms/lms/trial_feedback.py:46
+#, python-brace-format
+msgid "Learning trial issue on {0}"
+msgstr "crwdns322465:0{0}crwdne322465:0"
 
 #: frontend/src/components/Settings/Raven/UnsavedChangesDialog.vue:36
 msgid "Leave"
@@ -8224,11 +8290,11 @@ msgstr "crwdns302715:0crwdne302715:0"
 msgid "Lesson moved successfully"
 msgstr "crwdns302717:0crwdne302717:0"
 
-#: lms/lms/api.py:3330
+#: lms/lms/api.py:3350
 msgid "Lesson must be a string."
 msgstr "crwdns302719:0crwdne302719:0"
 
-#: frontend/src/components/LockedLessonNotice.vue:13 lms/lms/utils.py:2116
+#: frontend/src/components/LockedLessonNotice.vue:13 lms/lms/utils.py:2142
 msgid "Lesson not found"
 msgstr "crwdns302721:0crwdne302721:0"
 
@@ -8241,16 +8307,16 @@ msgstr "crwdns302723:0{0}crwdne302723:0"
 msgid "Lesson title"
 msgstr "crwdns302725:0crwdne302725:0"
 
-#: lms/lms/api.py:1608
+#: lms/lms/api.py:1628
 msgid "Lesson title cannot be empty."
 msgstr "crwdns302727:0crwdne302727:0"
 
-#: lms/lms/api.py:1611
+#: lms/lms/api.py:1631
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr "crwdns302729:0{0}crwdne302729:0"
 
-#: lms/lms/api.py:1605
+#: lms/lms/api.py:1625
 msgid "Lesson title must be a string."
 msgstr "crwdns302731:0crwdne302731:0"
 
@@ -8356,7 +8422,7 @@ msgstr "crwdns302763:0crwdne302763:0"
 msgid "Live Class"
 msgstr "crwdns302765:0crwdne302765:0"
 
-#: lms/lms/api.py:4323
+#: lms/lms/api.py:4343
 msgid "Live Classes"
 msgstr "crwdns314923:0crwdne314923:0"
 
@@ -8874,7 +8940,7 @@ msgstr "crwdns302893:0{0}crwdne302893:0"
 msgid "Member is required"
 msgstr "crwdns318325:0crwdne318325:0"
 
-#: lms/lms/api.py:4552 lms/lms/utils.py:2717
+#: lms/lms/api.py:4572 lms/lms/utils.py:2743
 msgid "Member must be a string."
 msgstr "crwdns302895:0crwdne302895:0"
 
@@ -8907,7 +8973,7 @@ msgstr "crwdns302905:0{0}crwdne302905:0"
 msgid "Member updated"
 msgstr "crwdns302907:0crwdne302907:0"
 
-#: lms/lms/api.py:1762 lms/lms/api.py:2946 lms/lms/api.py:2973
+#: lms/lms/api.py:1782 lms/lms/api.py:2966 lms/lms/api.py:2993
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr "crwdns302909:0{0}crwdne302909:0"
@@ -8931,7 +8997,7 @@ msgstr "crwdns302913:0crwdne302913:0"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr "crwdns302915:0crwdne302915:0"
 
-#: lms/lms/api.py:3669 lms/lms/api.py:3722 lms/lms/api.py:3807
+#: lms/lms/api.py:3689 lms/lms/api.py:3742 lms/lms/api.py:3827
 msgid "Members must be a list of users."
 msgstr "crwdns302917:0crwdne302917:0"
 
@@ -9023,11 +9089,11 @@ msgstr "crwdns302945:0crwdne302945:0"
 msgid "Meta keywords"
 msgstr "crwdns302947:0crwdne302947:0"
 
-#: lms/lms/api.py:3110
+#: lms/lms/api.py:3130
 msgid "Meta tags should be a list."
 msgstr "crwdns302949:0crwdne302949:0"
 
-#: lms/lms/api.py:3072
+#: lms/lms/api.py:3092
 msgid "Meta type and route must be strings."
 msgstr "crwdns302951:0crwdne302951:0"
 
@@ -9054,6 +9120,10 @@ msgstr "crwdns314941:0crwdne314941:0"
 #, python-brace-format
 msgid "Missed {0}"
 msgstr "crwdns314943:0{0}crwdne314943:0"
+
+#: frontend/src/utils/trialFeedback.ts:40
+msgid "Missing a feature or integration"
+msgstr "crwdns322467:0crwdne322467:0"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:64
 #, python-brace-format
@@ -9117,11 +9187,11 @@ msgstr "crwdns302965:0crwdne302965:0"
 msgid "Modified By"
 msgstr "crwdns302967:0crwdne302967:0"
 
-#: lms/lms/api.py:307
+#: lms/lms/api.py:327
 msgid "Module Name is incorrect or does not exist."
 msgstr "crwdns302969:0crwdne302969:0"
 
-#: lms/lms/api.py:303
+#: lms/lms/api.py:323
 msgid "Module is incorrect."
 msgstr "crwdns302971:0crwdne302971:0"
 
@@ -9132,7 +9202,7 @@ msgstr "crwdns302971:0crwdne302971:0"
 msgid "Monday"
 msgstr "crwdns302973:0crwdne302973:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:471
+#: frontend/src/components/Sidebar/AppSidebar.vue:549
 msgid "Monetization"
 msgstr "crwdns302975:0crwdne302975:0"
 
@@ -9173,7 +9243,7 @@ msgstr "crwdns302991:0crwdne302991:0"
 msgid "Multiple choice"
 msgstr "crwdns302993:0crwdne302993:0"
 
-#: frontend/src/pages/QuizSubmission.vue:440 frontend/src/utils/proctoring.ts:6
+#: frontend/src/utils/proctoring.ts:6
 msgid "Multiple faces"
 msgstr "crwdns302995:0crwdne302995:0"
 
@@ -9202,7 +9272,6 @@ msgstr "crwdns303005:0crwdne303005:0"
 msgid "My Notes"
 msgstr "crwdns303007:0crwdne303007:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:77
 #: frontend/src/components/Sidebar/UserDropdown.vue:131
 msgid "My Profile"
 msgstr "crwdns303009:0crwdne303009:0"
@@ -9230,9 +9299,13 @@ msgstr "crwdns318327:0crwdne318327:0"
 msgid "Name the quiz first"
 msgstr "crwdns303013:0crwdne303013:0"
 
-#: lms/lms/api.py:3833
+#: lms/lms/api.py:3853
 msgid "Names must be a list of users."
 msgstr "crwdns303015:0crwdne303015:0"
+
+#: frontend/src/utils/trialFeedback.ts:45
+msgid "Need to move courses from another platform"
+msgstr "crwdns322469:0crwdne322469:0"
 
 #: frontend/src/pages/Batches/components/BatchStudentRowCell.vue:78
 #: frontend/src/pages/Courses/components/StudentRowCell.vue:90
@@ -9390,7 +9463,7 @@ msgstr "crwdns303063:0crwdne303063:0"
 msgid "New batches wait here until you publish them, so learners never see a half-ready batch."
 msgstr "crwdns303065:0crwdne303065:0"
 
-#: lms/lms/utils.py:744
+#: lms/lms/utils.py:770
 #, python-brace-format
 msgid "New comment in batch {0}"
 msgstr "crwdns303067:0{0}crwdne303067:0"
@@ -9430,7 +9503,7 @@ msgstr "crwdns303077:0crwdne303077:0"
 msgid "New question"
 msgstr "crwdns303079:0crwdne303079:0"
 
-#: lms/lms/utils.py:735
+#: lms/lms/utils.py:761
 #, python-brace-format
 msgid "New reply on the topic {0} in course {1}"
 msgstr "crwdns303081:0{0}crwdnd303081:0{1}crwdne303081:0"
@@ -9452,6 +9525,7 @@ msgstr "crwdns303083:0{0}crwdne303083:0"
 
 #: frontend/src/components/Dashboard/DashboardStudentList.vue:184
 #: frontend/src/components/LessonNavButtons.vue:12
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:73
 #: frontend/src/components/Quiz.vue:578
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:59
 msgid "Next"
@@ -9538,7 +9612,7 @@ msgstr "crwdns303113:0crwdne303113:0"
 msgid "No changes to save"
 msgstr "crwdns303115:0crwdne303115:0"
 
-#: frontend/src/pages/Jobs.vue:294
+#: frontend/src/pages/Jobs.vue:301
 msgid "No closed jobs"
 msgstr "crwdns303117:0crwdne303117:0"
 
@@ -9585,13 +9659,9 @@ msgstr "crwdns318351:0crwdne318351:0"
 msgid "No evaluations yet"
 msgstr "crwdns303129:0crwdne303129:0"
 
-#: frontend/src/pages/QuizSubmission.vue:345
+#: frontend/src/pages/QuizSubmission.vue:342
 msgid "No event details were recorded for this attempt."
 msgstr "crwdns303131:0crwdne303131:0"
-
-#: frontend/src/pages/QuizSubmission.vue:439
-msgid "No face detected"
-msgstr "crwdns303133:0crwdne303133:0"
 
 #: frontend/src/components/ProctoringMonitor.vue:199
 msgid "No face detected — look at the camera"
@@ -9677,7 +9747,7 @@ msgstr "crwdns318353:0crwdne318353:0"
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr "crwdns303161:0crwdne303161:0"
 
-#: lms/lms/api.py:3693 lms/lms/api.py:3769
+#: lms/lms/api.py:3713 lms/lms/api.py:3789
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
 msgstr "crwdns303163:0{0}crwdne303163:0"
@@ -9744,7 +9814,7 @@ msgstr "crwdns303185:0crwdne303185:0"
 msgid "No students enrolled in this time frame."
 msgstr "crwdns314975:0crwdne314975:0"
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2104
+#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2124
 msgid "No students in this batch"
 msgstr "crwdns303189:0crwdne303189:0"
 
@@ -9918,7 +9988,7 @@ msgstr "crwdns303251:0crwdne303251:0"
 msgid "Not an Audio File"
 msgstr "crwdns303253:0crwdne303253:0"
 
-#: lms/lms/api.py:1097
+#: lms/lms/api.py:1117
 msgid "Not an evaluator"
 msgstr "crwdns303255:0crwdne303255:0"
 
@@ -10114,7 +10184,7 @@ msgid "On track"
 msgstr "crwdns315007:0crwdne315007:0"
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Jobs.vue:335
+#: frontend/src/pages/Jobs.vue:342
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "On-site"
 msgstr "crwdns303305:0crwdne303305:0"
@@ -10154,7 +10224,7 @@ msgstr "crwdns303317:0crwdne303317:0"
 msgid "Only ZIP files are allowed."
 msgstr "crwdns303319:0crwdne303319:0"
 
-#: lms/lms/api.py:2966
+#: lms/lms/api.py:2986
 msgid "Only a System Manager can change this account."
 msgstr "crwdns303321:0crwdne303321:0"
 
@@ -10210,7 +10280,7 @@ msgstr "crwdns303343:0crwdne303343:0"
 msgid "Only the batch's instructors can schedule live classes."
 msgstr "crwdns303345:0crwdne303345:0"
 
-#: lms/lms/api.py:449
+#: lms/lms/api.py:469
 msgid "Only the job's poster can email an applicant."
 msgstr "crwdns303347:0crwdne303347:0"
 
@@ -10237,7 +10307,7 @@ msgstr "crwdns303351:0{0}crwdne303351:0"
 
 #. Option for the 'Status' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:327 frontend/src/pages/Jobs.vue:307
+#: frontend/src/pages/Forms/JobForm.vue:327 frontend/src/pages/Jobs.vue:314
 #: lms/job/doctype/job_opportunity/job_opportunity.json:62
 #: lms/job/web_form/job_opportunity/job_opportunity.json:85
 msgid "Open"
@@ -10549,11 +10619,11 @@ msgid "PDF"
 msgstr "crwdns303443:0crwdne303443:0"
 
 #: frontend/src/components/LessonContent.vue:57
-#: frontend/src/utils/upload.ts:158
+#: frontend/src/utils/upload.ts:163
 msgid "PDF document"
 msgstr "crwdns303445:0crwdne303445:0"
 
-#: lms/lms/api.py:3831
+#: lms/lms/api.py:3851
 msgid "Page length must be a number."
 msgstr "crwdns303449:0crwdne303449:0"
 
@@ -10605,7 +10675,7 @@ msgstr "crwdns318413:0crwdne318413:0"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:311 frontend/src/pages/Jobs.vue:326
+#: frontend/src/pages/Forms/JobForm.vue:311 frontend/src/pages/Jobs.vue:333
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Part Time"
@@ -10782,7 +10852,7 @@ msgstr "crwdns303501:0crwdne303501:0"
 msgid "Payment amount must be a number that is zero or more."
 msgstr "crwdns303503:0crwdne303503:0"
 
-#: lms/lms/api.py:3674 lms/lms/api.py:3727
+#: lms/lms/api.py:3694 lms/lms/api.py:3747
 msgid "Payment arguments must be JSON objects."
 msgstr "crwdns303505:0crwdne303505:0"
 
@@ -10879,11 +10949,11 @@ msgstr "crwdns303535:0crwdne303535:0"
 msgid "Payments app required"
 msgstr "crwdns303537:0crwdne303537:0"
 
-#: lms/lms/api.py:3681
+#: lms/lms/api.py:3701
 msgid "Payments can only be recorded for a paid batch."
 msgstr "crwdns303539:0crwdne303539:0"
 
-#: lms/lms/api.py:3742
+#: lms/lms/api.py:3762
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr "crwdns303541:0crwdne303541:0"
 
@@ -10976,6 +11046,10 @@ msgstr "crwdns303569:0crwdne303569:0"
 msgid "Pick a wider time frame to have something to export."
 msgstr "crwdns315039:0crwdne315039:0"
 
+#: frontend/src/utils/trialFeedback.ts:31
+msgid "Pick all that apply."
+msgstr "crwdns322471:0crwdne322471:0"
+
 #: lms/lms/onboarding.py:142
 msgid "Pick one of the goals shown in setup."
 msgstr "crwdns315041:0crwdne315041:0"
@@ -11013,11 +11087,11 @@ msgstr "crwdns303579:0crwdne303579:0"
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr "crwdns303581:0{0}crwdnd303581:0{1}crwdnd303581:0{2}crwdnd303581:0{3}crwdne303581:0"
 
-#: lms/lms/api.py:2793
+#: lms/lms/api.py:2813
 msgid "Please add a subject."
 msgstr "crwdns303583:0crwdne303583:0"
 
-#: lms/lms/api.py:2257
+#: lms/lms/api.py:2277
 msgid "Please attach a SCORM package before saving this chapter."
 msgstr "crwdns303585:0crwdne303585:0"
 
@@ -11112,7 +11186,7 @@ msgstr "crwdns303627:0crwdne303627:0"
 msgid "Please login to access this page."
 msgstr "crwdns303629:0crwdne303629:0"
 
-#: lms/lms/api.py:299
+#: lms/lms/api.py:319
 msgid "Please login to continue with payment."
 msgstr "crwdns303631:0crwdne303631:0"
 
@@ -11120,11 +11194,11 @@ msgstr "crwdns303631:0crwdne303631:0"
 msgid "Please login to continue."
 msgstr "crwdns303633:0crwdne303633:0"
 
-#: lms/lms/utils.py:3797
+#: lms/lms/utils.py:3890
 msgid "Please login to view program details."
 msgstr "crwdns303635:0crwdne303635:0"
 
-#: lms/lms/utils.py:3762
+#: lms/lms/utils.py:3855
 msgid "Please login to view programs."
 msgstr "crwdns303637:0crwdne303637:0"
 
@@ -11233,7 +11307,7 @@ msgstr "crwdns303683:0{0}crwdne303683:0"
 msgid "Please upload a SCORM package"
 msgstr "crwdns303685:0crwdne303685:0"
 
-#: lms/lms/api.py:4704
+#: lms/lms/api.py:4724
 msgid "Please upload a ZIP file."
 msgstr "crwdns318437:0crwdne318437:0"
 
@@ -11241,7 +11315,7 @@ msgstr "crwdns318437:0crwdne318437:0"
 msgid "Please upload an MP4, WebM, or OGG video. Formats like .MOV can't be played in the browser."
 msgstr "crwdns303687:0crwdne303687:0"
 
-#: lms/lms/utils.py:699
+#: lms/lms/utils.py:725
 #, python-brace-format
 msgid "Please upload the file for {0} again. Only a file you uploaded can be attached."
 msgstr "crwdns303689:0{0}crwdne303689:0"
@@ -11254,7 +11328,7 @@ msgstr "crwdns303691:0crwdne303691:0"
 msgid "Please upload your resume"
 msgstr "crwdns303693:0crwdne303693:0"
 
-#: lms/lms/api.py:2796
+#: lms/lms/api.py:2816
 msgid "Please write a message."
 msgstr "crwdns303695:0crwdne303695:0"
 
@@ -11331,7 +11405,7 @@ msgstr "crwdns303723:0crwdne303723:0"
 msgid "Post"
 msgstr "crwdns303725:0crwdne303725:0"
 
-#: frontend/src/pages/Jobs.vue:287
+#: frontend/src/pages/Jobs.vue:294
 msgid "Post a job"
 msgstr "crwdns303727:0crwdne303727:0"
 
@@ -11455,6 +11529,10 @@ msgstr "crwdns303767:0crwdne303767:0"
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:37
 msgid "Pricing and certification"
 msgstr "crwdns303769:0crwdne303769:0"
+
+#: frontend/src/utils/trialFeedback.ts:49
+msgid "Pricing isn't clear"
+msgstr "crwdns322473:0crwdne322473:0"
 
 #: frontend/src/components/Layouts/MobileLayout.vue:21
 msgid "Primary"
@@ -11665,7 +11743,7 @@ msgstr "crwdns303847:0crwdne303847:0"
 msgid "Publish the course"
 msgstr "crwdns303849:0crwdne303849:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:348 lms/lms/day1_email.py:103
+#: frontend/src/components/Sidebar/AppSidebar.vue:426 lms/lms/day1_email.py:103
 msgid "Publish your course"
 msgstr "crwdns303851:0crwdne303851:0"
 
@@ -11710,7 +11788,7 @@ msgstr "crwdns303861:0crwdne303861:0"
 msgid "Purchased Certificate"
 msgstr "crwdns303863:0crwdne303863:0"
 
-#: lms/lms/api.py:3720 lms/lms/api.py:3809
+#: lms/lms/api.py:3740 lms/lms/api.py:3829
 msgid "Purchased certificate must be true or false."
 msgstr "crwdns303865:0crwdne303865:0"
 
@@ -11852,7 +11930,7 @@ msgstr "crwdns303905:0crwdne303905:0"
 #. Label of a Link in the Learning Workspace
 #: frontend/src/components/Settings/Badges/badges.ts:46
 #: frontend/src/components/Settings/Badges/badges.ts:126
-#: frontend/src/pages/QuizSubmission.vue:573
+#: frontend/src/pages/QuizSubmission.vue:563
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:19
 #: lms/lms/workspace/learning/learning.json:79
 msgid "Quiz Submission"
@@ -11885,7 +11963,7 @@ msgstr "crwdns315053:0crwdne315053:0"
 msgid "Quiz deleted successfully"
 msgstr "crwdns303919:0crwdne303919:0"
 
-#: lms/lms/utils.py:2484
+#: lms/lms/utils.py:2510
 msgid "Quiz must be a string."
 msgstr "crwdns303921:0crwdne303921:0"
 
@@ -11914,10 +11992,10 @@ msgstr "crwdns318461:0{0}crwdne318461:0"
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:31
 #: frontend/src/components/Settings/settings.ts:150
 #: frontend/src/components/Settings/settings.ts:172
-#: frontend/src/components/Sidebar/AppSidebar.vue:455
+#: frontend/src/components/Sidebar/AppSidebar.vue:533
 #: frontend/src/pages/Forms/QuizForm.vue:1100
 #: frontend/src/pages/Questions.vue:251 frontend/src/pages/QuizPage.vue:60
-#: frontend/src/pages/QuizSubmission.vue:524
+#: frontend/src/pages/QuizSubmission.vue:514
 #: frontend/src/pages/QuizSubmissions.vue:245 frontend/src/pages/Quizzes.vue:12
 #: frontend/src/pages/Quizzes.vue:252 frontend/src/pages/Quizzes.vue:262
 #: lms/www/_lms.py:321
@@ -12125,7 +12203,7 @@ msgid "Reminder sent to {0}"
 msgstr "crwdns318479:0{0}crwdne318479:0"
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Forms/JobForm.vue:321 frontend/src/pages/Jobs.vue:337
+#: frontend/src/pages/Forms/JobForm.vue:321 frontend/src/pages/Jobs.vue:344
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "Remote"
 msgstr "crwdns303995:0crwdne303995:0"
@@ -12271,7 +12349,7 @@ msgstr "crwdns318485:0crwdne318485:0"
 msgid "Replaces the wording of the certification notification."
 msgstr "crwdns318487:0crwdne318487:0"
 
-#: lms/lms/utils.py:4099
+#: lms/lms/utils.py:4192
 msgid "Replies can only be posted under a lesson or a batch."
 msgstr "crwdns304033:0crwdne304033:0"
 
@@ -12300,6 +12378,14 @@ msgstr "crwdns315073:0{0}crwdne315073:0"
 #: frontend/src/components/DiscussionReplies.vue:257
 msgid "Reply cannot be empty."
 msgstr "crwdns304043:0crwdne304043:0"
+
+#: frontend/src/utils/trialFeedback.ts:61
+msgid "Report it to Frappe support"
+msgstr "crwdns322475:0crwdne322475:0"
+
+#: lms/lms/trial_feedback.py:58
+msgid "Reported by"
+msgstr "crwdns322477:0crwdne322477:0"
 
 #: lms/lms/widgets/RequestInvite.html:7
 msgid "Request Invite"
@@ -12438,7 +12524,7 @@ msgstr "crwdns315077:0{0}crwdne315077:0"
 #: frontend/src/components/Modals/NewMemberModal.vue:43
 #: frontend/src/components/Settings/Members/MemberForm.vue:89
 #: frontend/src/components/Settings/Members/members.ts:115
-#: frontend/src/components/Sidebar/AppSidebar.vue:483
+#: frontend/src/components/Sidebar/AppSidebar.vue:561
 #: frontend/src/pages/Forms/MemberForm.vue:37
 #: frontend/src/pages/Profile.vue:293
 msgid "Roles"
@@ -12480,7 +12566,7 @@ msgstr "crwdns304095:0#{0}crwdne304095:0"
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr "crwdns304097:0#{0}crwdne304097:0"
 
-#: lms/lms/api.py:1242
+#: lms/lms/api.py:1262
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr "crwdns304099:0{0}crwdne304099:0"
@@ -12495,7 +12581,7 @@ msgstr "crwdns304101:0{0}crwdne304101:0"
 msgid "Row {0}: this question is not part of the quiz."
 msgstr "crwdns304103:0{0}crwdne304103:0"
 
-#: lms/lms/api.py:1246
+#: lms/lms/api.py:1266
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr "crwdns304105:0{0}crwdnd304105:0{1}crwdne304105:0"
@@ -12655,7 +12741,7 @@ msgstr "crwdns304149:0crwdne304149:0"
 #: frontend/src/components/Layouts/settings/desktop/SettingsHeader.vue:119
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:6
 #: frontend/src/pages/Forms/QuizForm.vue:9
-#: frontend/src/pages/QuizSubmission.vue:546
+#: frontend/src/pages/QuizSubmission.vue:536
 msgid "Saved"
 msgstr "crwdns304151:0crwdne304151:0"
 
@@ -12721,7 +12807,7 @@ msgstr "crwdns304169:0crwdne304169:0"
 msgid "Schedule an evaluation to get certified."
 msgstr "crwdns304171:0crwdne304171:0"
 
-#: lms/lms/api.py:1263
+#: lms/lms/api.py:1283
 msgid "Schedule must be a list of time ranges."
 msgstr "crwdns304173:0crwdne304173:0"
 
@@ -12883,7 +12969,7 @@ msgstr "crwdns304209:0crwdne304209:0"
 msgid "Search students"
 msgstr "crwdns304211:0crwdne304211:0"
 
-#: lms/lms/api.py:1436 lms/lms/api.py:3827
+#: lms/lms/api.py:1456 lms/lms/api.py:3847
 msgid "Search text must be text."
 msgstr "crwdns304213:0crwdne304213:0"
 
@@ -13126,6 +13212,10 @@ msgstr "crwdns304297:0crwdne304297:0"
 msgid "Send everyone in this batch a message, like a schedule change or a reminder before a live class."
 msgstr "crwdns304299:0crwdne304299:0"
 
+#: frontend/src/utils/trialFeedback.ts:65
+msgid "Send feedback"
+msgstr "crwdns322479:0crwdne322479:0"
+
 #: frontend/src/components/Settings/Members/PendingInvites.vue:32
 #: frontend/src/components/Setup/SetupInvite.vue:42
 msgid "Send invites"
@@ -13153,6 +13243,10 @@ msgstr "crwdns318541:0crwdne318541:0"
 #: frontend/src/components/Settings/EmailAccount/emailAccounts.ts:368
 msgid "Send through your SparkPost account"
 msgstr "crwdns318543:0crwdne318543:0"
+
+#: frontend/src/utils/trialFeedback.ts:60
+msgid "Send to support"
+msgstr "crwdns322481:0crwdne322481:0"
 
 #: frontend/src/components/Settings/EmailAccount/emailAccounts.ts:539
 msgid "Sending"
@@ -13197,7 +13291,7 @@ msgstr "crwdns304309:0crwdne304309:0"
 msgid "Set both a start and an end time."
 msgstr "crwdns318553:0crwdne318553:0"
 
-#: lms/lms/api.py:1271
+#: lms/lms/api.py:1291
 msgid "Set both dates of the time off, or clear it."
 msgstr "crwdns304311:0crwdne304311:0"
 
@@ -13253,7 +13347,7 @@ msgstr "crwdns315099:0crwdne315099:0"
 msgid "Set your password"
 msgstr "crwdns315101:0crwdne315101:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:423
+#: frontend/src/components/Sidebar/AppSidebar.vue:501
 msgid "Setting up"
 msgstr "crwdns304329:0crwdne304329:0"
 
@@ -13261,7 +13355,7 @@ msgstr "crwdns304329:0crwdne304329:0"
 msgid "Setting up Frappe Mail requires you to have an API key and API Secret of your email account. Read more"
 msgstr "crwdns318559:0crwdne318559:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:476
+#: frontend/src/components/Sidebar/AppSidebar.vue:554
 msgid "Setting up payment gateway"
 msgstr "crwdns304331:0crwdne304331:0"
 
@@ -13277,7 +13371,7 @@ msgstr "crwdns318561:0{0}crwdne318561:0"
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:501
 #: frontend/src/components/Settings/Settings.vue:3
-#: frontend/src/components/Sidebar/AppSidebar.vue:481
+#: frontend/src/components/Sidebar/AppSidebar.vue:559
 #: frontend/src/components/Sidebar/UserDropdown.vue:174
 #: frontend/src/pages/Batches/BatchDetail.vue:253
 #: frontend/src/pages/Courses/CourseDetail.vue:496
@@ -13308,7 +13402,7 @@ msgstr "crwdns315105:0crwdne315105:0"
 msgid "Share on"
 msgstr "crwdns304341:0crwdne304341:0"
 
-#: frontend/src/pages/Jobs.vue:288
+#: frontend/src/pages/Jobs.vue:295
 msgid "Share openings with the people who learn on your site, from internships to full-time roles."
 msgstr "crwdns304343:0crwdne304343:0"
 
@@ -13421,7 +13515,7 @@ msgstr "crwdns315119:0crwdne315119:0"
 msgid "Show students who finished"
 msgstr "crwdns315121:0crwdne315121:0"
 
-#: lms/lms/utils.py:930
+#: lms/lms/utils.py:956
 msgid "Show the chart by day, week, month, quarter or year."
 msgstr "crwdns304373:0crwdne304373:0"
 
@@ -13504,7 +13598,7 @@ msgstr "crwdns318583:0{0}crwdne318583:0"
 msgid "Sidebar row {0}: {1} is not a built-in link. Choose another type for it."
 msgstr "crwdns318585:0{0}crwdnd318585:0{1}crwdne318585:0"
 
-#: lms/lms/api.py:1527
+#: lms/lms/api.py:1547
 msgid "Sidebar rows must be a list."
 msgstr "crwdns318587:0crwdne318587:0"
 
@@ -13562,6 +13656,10 @@ msgstr "crwdns304393:0crwdne304393:0"
 msgid "Single choice"
 msgstr "crwdns304395:0crwdne304395:0"
 
+#: lms/lms/trial_feedback.py:55
+msgid "Site"
+msgstr "crwdns322483:0crwdne322483:0"
+
 #. Label of the skill (Data) field in DocType 'User Skill'
 #: lms/lms/doctype/user_skill/user_skill.json:16
 msgid "Skill"
@@ -13607,7 +13705,7 @@ msgstr "crwdns304409:0crwdne304409:0"
 msgid "Slot Times are overlapping for some schedules."
 msgstr "crwdns304411:0crwdne304411:0"
 
-#: lms/lms/api.py:1173
+#: lms/lms/api.py:1193
 msgid "Slot is required."
 msgstr "crwdns304413:0crwdne304413:0"
 
@@ -13615,7 +13713,7 @@ msgstr "crwdns304413:0crwdne304413:0"
 msgid "Slots"
 msgstr "crwdns304415:0crwdne304415:0"
 
-#: frontend/src/pages/QuizSubmission.vue:319
+#: frontend/src/pages/QuizSubmission.vue:317
 msgid "Snapshot"
 msgstr "crwdns304417:0crwdne304417:0"
 
@@ -13623,6 +13721,14 @@ msgstr "crwdns304417:0crwdne304417:0"
 #: frontend/src/pages/Batches/components/BatchOverlay.vue:30
 msgid "Sold Out"
 msgstr "crwdns304421:0crwdne304421:0"
+
+#: frontend/src/utils/trialFeedback.ts:68
+msgid "Someone from Frappe will reach out about plans."
+msgstr "crwdns322485:0crwdne322485:0"
+
+#: frontend/src/utils/trialFeedback.ts:35
+msgid "Something didn't work"
+msgstr "crwdns322487:0crwdne322487:0"
 
 #: frontend/src/components/LoadError.vue:93
 msgid "Something went wrong on the server. Try again."
@@ -13749,7 +13855,7 @@ msgstr "crwdns315145:0crwdne315145:0"
 msgid "Start the conversation"
 msgstr "crwdns304455:0crwdne304455:0"
 
-#: lms/lms/api.py:914
+#: lms/lms/api.py:934
 msgid "Start the sign-in again from your Slots tab."
 msgstr "crwdns304457:0crwdne304457:0"
 
@@ -13860,6 +13966,10 @@ msgstr "crwdns315151:0{0}crwdnd315151:0{1}crwdne315151:0"
 msgid "Steps to publish"
 msgstr "crwdns304477:0crwdne304477:0"
 
+#: frontend/src/utils/trialFeedback.ts:52
+msgid "Still comparing with other learning platforms"
+msgstr "crwdns322489:0crwdne322489:0"
+
 #: frontend/src/utils/inline/Strikethrough.ts:6
 msgid "Strikethrough"
 msgstr "crwdns318605:0crwdne318605:0"
@@ -13893,7 +14003,7 @@ msgstr "crwdns315153:0crwdne315153:0"
 msgid "Student is already enrolled in this course."
 msgstr "crwdns304483:0crwdne304483:0"
 
-#: lms/lms/utils.py:2723
+#: lms/lms/utils.py:2749
 msgid "Student not found."
 msgstr "crwdns304485:0crwdne304485:0"
 
@@ -13956,7 +14066,7 @@ msgstr "crwdns304503:0crwdne304503:0"
 msgid "Subject"
 msgstr "crwdns304505:0crwdne304505:0"
 
-#: lms/lms/api.py:2790
+#: lms/lms/api.py:2810
 msgid "Subject and message must both be text."
 msgstr "crwdns304507:0crwdne304507:0"
 
@@ -14005,7 +14115,7 @@ msgstr "crwdns304521:0crwdne304521:0"
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue:619
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue:127
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:31
-#: frontend/src/pages/QuizSubmission.vue:525
+#: frontend/src/pages/QuizSubmission.vue:515
 #: frontend/src/pages/QuizSubmissions.vue:4
 #: frontend/src/pages/QuizSubmissions.vue:246 frontend/src/pages/Quizzes.vue:34
 msgid "Submissions"
@@ -14127,7 +14237,7 @@ msgstr "crwdns318621:0crwdne318621:0"
 msgid "Support / Sales"
 msgstr "crwdns318623:0crwdne318623:0"
 
-#: lms/lms/api.py:2421
+#: lms/lms/api.py:2441
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr "crwdns304549:0{0}crwdnd304549:0{1}crwdne304549:0"
@@ -14214,10 +14324,6 @@ msgstr "crwdns304563:0crwdne304563:0"
 #: frontend/src/utils/proctoring.ts:4
 msgid "Tab switch"
 msgstr "crwdns318627:0crwdne318627:0"
-
-#: frontend/src/pages/QuizSubmission.vue:438
-msgid "Tab switched"
-msgstr "crwdns304565:0crwdne304565:0"
 
 #. Label of the tags (Data) field in DocType 'LMS Course'
 #: frontend/src/components/Courses/CourseDetailsSection.vue:27
@@ -14328,6 +14434,10 @@ msgstr "crwdns304607:0crwdne304607:0"
 msgid "Thanks and Regards"
 msgstr "crwdns304609:0crwdne304609:0"
 
+#: frontend/src/utils/trialFeedback.ts:66
+msgid "Thanks, that helps"
+msgstr "crwdns322491:0crwdne322491:0"
+
 #: frontend/src/pages/Setup.vue:347
 msgid "That logo could not be uploaded. Try another."
 msgstr "crwdns318631:0crwdne318631:0"
@@ -14336,7 +14446,7 @@ msgstr "crwdns318631:0crwdne318631:0"
 msgid "That password could not be saved. Try another."
 msgstr "crwdns315163:0crwdne315163:0"
 
-#: lms/lms/api.py:1179
+#: lms/lms/api.py:1199
 msgid "That slot does not belong to this evaluator."
 msgstr "crwdns304611:0crwdne304611:0"
 
@@ -14349,6 +14459,10 @@ msgstr "crwdns318633:0{0}crwdne318633:0"
 #, python-brace-format
 msgid "That's {0}. Start soon so you have time to finish."
 msgstr "crwdns318635:0{0}crwdne318635:0"
+
+#: frontend/src/utils/trialFeedback.ts:67
+msgid "The Learning team reads every note."
+msgstr "crwdns322493:0crwdne322493:0"
 
 #: lms/lms/payments.py:30
 msgid "The Payments app is not installed. Please contact the administrator."
@@ -14377,7 +14491,7 @@ msgstr "crwdns304621:0{0}crwdne304621:0"
 msgid "The badge being awarded."
 msgstr "crwdns318637:0crwdne318637:0"
 
-#: lms/lms/utils.py:4120
+#: lms/lms/utils.py:4221
 msgid "The batch does not exist."
 msgstr "crwdns304623:0crwdne304623:0"
 
@@ -14393,7 +14507,7 @@ msgstr "crwdns304625:0crwdne304625:0"
 msgid "The calendar this account books its meetings on"
 msgstr "crwdns318639:0crwdne318639:0"
 
-#: lms/lms/api.py:3734
+#: lms/lms/api.py:3754
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr "crwdns304627:0crwdne304627:0"
 
@@ -14427,7 +14541,7 @@ msgstr "crwdns304633:0{0}crwdne304633:0"
 msgid "The configured payment gateway {0} does not exist. Please contact the administrator."
 msgstr "crwdns304635:0{0}crwdne304635:0"
 
-#: lms/lms/utils.py:3158
+#: lms/lms/utils.py:3251
 #, python-brace-format
 msgid "The coupon code '{0}' is invalid."
 msgstr "crwdns304637:0{0}crwdne304637:0"
@@ -14479,7 +14593,7 @@ msgstr "crwdns318649:0crwdne318649:0"
 msgid "The evaluator whose meetings this account books"
 msgstr "crwdns318651:0crwdne318651:0"
 
-#: lms/lms/utils.py:1487
+#: lms/lms/utils.py:1513
 #, python-brace-format
 msgid "The filter on {0} is not in a form this list accepts."
 msgstr "crwdns304655:0{0}crwdne304655:0"
@@ -14521,7 +14635,7 @@ msgstr "crwdns304663:0crwdne304663:0"
 msgid "The lesson completes only after an instructor grades it."
 msgstr "crwdns318655:0crwdne318655:0"
 
-#: lms/lms/utils.py:4104
+#: lms/lms/utils.py:4205
 msgid "The lesson does not exist."
 msgstr "crwdns304665:0crwdne304665:0"
 
@@ -14604,7 +14718,7 @@ msgstr "crwdns315173:0crwdne315173:0"
 msgid "The slot is already booked by another participant."
 msgstr "crwdns304687:0crwdne304687:0"
 
-#: lms/lms/utils.py:2822 lms/lms/utils.py:3706
+#: lms/lms/utils.py:2848 lms/lms/utils.py:3799
 msgid "The specified batch does not exist."
 msgstr "crwdns304689:0crwdne304689:0"
 
@@ -14689,7 +14803,7 @@ msgstr "crwdns304717:0crwdne304717:0"
 msgid "These customisations will work on the main batch page."
 msgstr "crwdns304719:0crwdne304719:0"
 
-#: lms/lms/utils.py:1221 lms/lms/utils.py:1230
+#: lms/lms/utils.py:1247 lms/lms/utils.py:1256
 #, python-brace-format
 msgid "These images come to more than {0} MB. Please send smaller ones."
 msgstr "crwdns304721:0{0}crwdne304721:0"
@@ -14717,6 +14831,10 @@ msgstr "crwdns304727:0crwdne304727:0"
 msgid "This ZIP can't be imported. Ask your System Manager to check the file."
 msgstr "crwdns304729:0crwdne304729:0"
 
+#: lms/lms/connector.py:14
+msgid "This app cannot connect to your site."
+msgstr "crwdns322495:0crwdne322495:0"
+
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:78
 msgid "This assignment"
 msgstr "crwdns304731:0crwdne304731:0"
@@ -14726,7 +14844,7 @@ msgstr "crwdns304731:0crwdne304731:0"
 msgid "This assignment opens on {0}."
 msgstr "crwdns304733:0{0}crwdne304733:0"
 
-#: lms/lms/utils.py:3129
+#: lms/lms/utils.py:3222
 msgid "This batch does not exist."
 msgstr "crwdns315181:0crwdne315181:0"
 
@@ -14755,7 +14873,7 @@ msgstr "crwdns304737:0crwdne304737:0"
 msgid "This browser cannot draw images."
 msgstr "crwdns318671:0crwdne318671:0"
 
-#: lms/lms/api.py:920
+#: lms/lms/api.py:940
 msgid "This calendar is not yours."
 msgstr "crwdns304739:0crwdne304739:0"
 
@@ -14772,7 +14890,7 @@ msgstr "crwdns304743:0crwdne304743:0"
 msgid "This chapter has no lesson to play yet."
 msgstr "crwdns304745:0crwdne304745:0"
 
-#: lms/lms/utils.py:927 lms/lms/utils.py:936 lms/lms/utils.py:939
+#: lms/lms/utils.py:953 lms/lms/utils.py:962 lms/lms/utils.py:965
 msgid "This chart is not available."
 msgstr "crwdns304747:0crwdne304747:0"
 
@@ -14785,20 +14903,20 @@ msgstr "crwdns304749:0crwdne304749:0"
 msgid "This content is not available"
 msgstr "crwdns318673:0crwdne318673:0"
 
-#: lms/lms/utils.py:3187
+#: lms/lms/utils.py:3280
 msgid "This coupon has expired."
 msgstr "crwdns304751:0crwdne304751:0"
 
-#: lms/lms/utils.py:3190 lms/lms/utils.py:3663
+#: lms/lms/utils.py:3283 lms/lms/utils.py:3756
 msgid "This coupon has reached its maximum usage limit."
 msgstr "crwdns304753:0crwdne304753:0"
 
-#: lms/lms/utils.py:3199
+#: lms/lms/utils.py:3292
 #, python-brace-format
 msgid "This coupon is not applicable to this {0}."
 msgstr "crwdns304755:0{0}crwdne304755:0"
 
-#: lms/lms/utils.py:3112
+#: lms/lms/utils.py:3205
 msgid "This course does not exist."
 msgstr "crwdns315189:0crwdne315189:0"
 
@@ -14810,7 +14928,7 @@ msgstr "crwdns315191:0crwdne315191:0"
 msgid "This course includes:"
 msgstr "crwdns304757:0crwdne304757:0"
 
-#: lms/lms/utils.py:3115
+#: lms/lms/utils.py:3208
 msgid "This course is free."
 msgstr "crwdns304759:0crwdne304759:0"
 
@@ -14849,7 +14967,7 @@ msgstr "crwdns318677:0crwdne318677:0"
 msgid "This exam has to stay in full-screen. Return to full screen to continue."
 msgstr "crwdns318679:0crwdne318679:0"
 
-#: lms/lms/api.py:4708
+#: lms/lms/api.py:4728
 msgid "This file is not a valid ZIP archive."
 msgstr "crwdns318681:0crwdne318681:0"
 
@@ -14887,6 +15005,10 @@ msgstr "crwdns304781:0crwdne304781:0"
 msgid "This lesson does not belong to the course."
 msgstr "crwdns304783:0crwdne304783:0"
 
+#: lms/lms/doctype/course_lesson/course_lesson.py:587
+msgid "This lesson does not play a SCORM package."
+msgstr "crwdns322497:0crwdne322497:0"
+
 #: frontend/src/pages/SCORMChapter.vue:53
 msgid "This lesson has no content to play yet."
 msgstr "crwdns304785:0crwdne304785:0"
@@ -14909,7 +15031,7 @@ msgstr "crwdns304791:0crwdne304791:0"
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr "crwdns304793:0crwdne304793:0"
 
-#: lms/lms/api.py:1569
+#: lms/lms/api.py:1589
 msgid "This lesson is not in that chapter."
 msgstr "crwdns304795:0crwdne304795:0"
 
@@ -14924,6 +15046,10 @@ msgstr "crwdns315197:0crwdne315197:0"
 #: frontend/src/components/Settings/Members/MemberForm.vue:205
 msgid "This member has not loaded yet"
 msgstr "crwdns304799:0crwdne304799:0"
+
+#: lms/lms/trial_feedback.py:39
+msgid "This message is too long. Please shorten it."
+msgstr "crwdns322499:0crwdne322499:0"
 
 #: frontend/src/components/LoadError.vue:82
 msgid "This no longer exists"
@@ -14985,11 +15111,15 @@ msgstr "crwdns304809:0{0}crwdne304809:0"
 msgid "This replaces what is in the editor with the starting code. Your run results are cleared too."
 msgstr "crwdns304811:0crwdne304811:0"
 
-#: lms/lms/api.py:2800
+#: lms/lms/trial_feedback.py:35
+msgid "This site cannot email Frappe support."
+msgstr "crwdns322501:0crwdne322501:0"
+
+#: lms/lms/api.py:2820
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr "crwdns304813:0crwdne304813:0"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:226
+#: frontend/src/components/Sidebar/AppSidebar.vue:304
 msgid "This site is being updated. You will not be able to make any changes. Full access will be restored shortly."
 msgstr "crwdns304815:0crwdne304815:0"
 
@@ -15022,7 +15152,7 @@ msgid "This student has not completed every lesson of the course yet."
 msgstr "crwdns315203:0crwdne315203:0"
 
 #: lms/lms/dashboard/batch.py:279 lms/lms/dashboard/batch.py:501
-#: lms/lms/utils.py:2726
+#: lms/lms/utils.py:2752
 msgid "This student is not enrolled in this batch."
 msgstr "crwdns304819:0crwdne304819:0"
 
@@ -15031,7 +15161,7 @@ msgstr "crwdns304819:0crwdne304819:0"
 msgid "This student is not enrolled in this course."
 msgstr "crwdns315205:0crwdne315205:0"
 
-#: lms/lms/api.py:3029
+#: lms/lms/api.py:3049
 msgid "This user cannot be deleted."
 msgstr "crwdns304821:0crwdne304821:0"
 
@@ -15118,7 +15248,7 @@ msgstr "crwdns304851:0crwdne304851:0"
 msgid "Time off"
 msgstr "crwdns304853:0crwdne304853:0"
 
-#: lms/lms/api.py:1271
+#: lms/lms/api.py:1291
 msgid "Time off incomplete"
 msgstr "crwdns304855:0crwdne304855:0"
 
@@ -15262,7 +15392,7 @@ msgstr "crwdns304885:0crwdne304885:0"
 msgid "To date"
 msgstr "crwdns315209:0crwdne315209:0"
 
-#: lms/lms/utils.py:3132
+#: lms/lms/utils.py:3225
 msgid "To join this batch, please contact the Administrator."
 msgstr "crwdns304887:0crwdne304887:0"
 
@@ -15467,6 +15597,7 @@ msgstr "crwdns304945:0crwdne304945:0"
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:90
+#: lms/lms/trial_feedback.py:56
 msgid "URL"
 msgstr "crwdns304947:0crwdne304947:0"
 
@@ -15501,7 +15632,7 @@ msgstr "crwdns318721:0crwdne318721:0"
 msgid "Unable to delete user"
 msgstr "crwdns318723:0crwdne318723:0"
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2168
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2188
 msgid "Unable to generate certificate"
 msgstr "crwdns304959:0crwdne304959:0"
 
@@ -15537,7 +15668,7 @@ msgstr "crwdns304971:0crwdne304971:0"
 msgid "Underline"
 msgstr "crwdns318725:0crwdne318725:0"
 
-#: lms/lms/api.py:181
+#: lms/lms/api.py:201
 msgid "Unknown doctype"
 msgstr "crwdns304973:0crwdne304973:0"
 
@@ -15625,7 +15756,7 @@ msgstr "crwdns315223:0{0}crwdne315223:0"
 msgid "Untitled"
 msgstr "crwdns318729:0crwdne318729:0"
 
-#: lms/lms/api.py:1593
+#: lms/lms/api.py:1613
 msgid "Untitled lesson"
 msgstr "crwdns305003:0crwdne305003:0"
 
@@ -15866,7 +15997,7 @@ msgstr "crwdns305083:0crwdne305083:0"
 msgid "User deleted"
 msgstr "crwdns318739:0crwdne318739:0"
 
-#: lms/lms/api.py:3542
+#: lms/lms/api.py:3562
 msgid "User does not have permission to access this user's profile details."
 msgstr "crwdns305085:0crwdne305085:0"
 
@@ -15876,7 +16007,7 @@ msgstr "crwdns305085:0crwdne305085:0"
 msgid "User input"
 msgstr "crwdns305087:0crwdne305087:0"
 
-#: lms/lms/api.py:3031
+#: lms/lms/api.py:3051
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr "crwdns305089:0{0}crwdne305089:0"
@@ -15891,7 +16022,7 @@ msgstr "crwdns305091:0{0}crwdnd305091:0{1}crwdne305091:0"
 msgid "User {0} is disabled."
 msgstr "crwdns305093:0{0}crwdne305093:0"
 
-#: lms/lms/api.py:3546
+#: lms/lms/api.py:3566
 #, python-brace-format
 msgid "User {0} not found"
 msgstr "crwdns305095:0{0}crwdne305095:0"
@@ -15903,11 +16034,11 @@ msgstr "crwdns305095:0{0}crwdne305095:0"
 msgid "Username"
 msgstr "crwdns305097:0crwdne305097:0"
 
-#: lms/lms/api.py:3509
+#: lms/lms/api.py:3529
 msgid "Username is required."
 msgstr "crwdns305099:0crwdne305099:0"
 
-#: lms/lms/api.py:4571
+#: lms/lms/api.py:4591
 msgid "Username must be a string."
 msgstr "crwdns305101:0crwdne305101:0"
 
@@ -16025,7 +16156,7 @@ msgid "View progress"
 msgstr "crwdns315233:0crwdne315233:0"
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:48
-#: frontend/src/pages/QuizSubmission.vue:512
+#: frontend/src/pages/QuizSubmission.vue:502
 msgid "Violation"
 msgstr "crwdns305139:0crwdne305139:0"
 
@@ -16079,7 +16210,7 @@ msgid "Wait a moment and try again."
 msgstr "crwdns315235:0crwdne315235:0"
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:48
-#: frontend/src/pages/QuizSubmission.vue:512
+#: frontend/src/pages/QuizSubmission.vue:502
 msgid "Warning"
 msgstr "crwdns305155:0crwdne305155:0"
 
@@ -16100,7 +16231,7 @@ msgstr "crwdns315237:0crwdne315237:0"
 msgid "We are pleased to inform you that you have been enrolled in our upcoming batch. Congratulations!"
 msgstr "crwdns305161:0crwdne305161:0"
 
-#: lms/lms/utils.py:3559
+#: lms/lms/utils.py:3652
 msgid "We could not find your payment record. Please contact the administrator."
 msgstr "crwdns305163:0crwdne305163:0"
 
@@ -16111,6 +16242,14 @@ msgstr "crwdns305165:0crwdne305165:0"
 #: lms/templates/emails/payment_reminder.html:4
 msgid "We noticed that you started enrolling in the"
 msgstr "crwdns305167:0crwdne305167:0"
+
+#: frontend/src/utils/trialFeedback.ts:59
+msgid "We'll email this to Frappe support with your site details."
+msgstr "crwdns322505:0crwdne322505:0"
+
+#: frontend/src/utils/trialFeedback.ts:64
+msgid "We'll email your Frappe Cloud account address."
+msgstr "crwdns322507:0crwdne322507:0"
 
 #. Label of the web_page (Link) field in DocType 'LMS Sidebar Item'
 #. Option for the 'Type' (Select) field in DocType 'LMS Sidebar Item'
@@ -16163,6 +16302,14 @@ msgstr "crwdns318757:0crwdne318757:0"
 msgid "What this payment paid for."
 msgstr "crwdns305179:0crwdne305179:0"
 
+#: frontend/src/utils/trialFeedback.ts:55
+msgid "What went wrong?"
+msgstr "crwdns322509:0crwdne322509:0"
+
+#: frontend/src/utils/trialFeedback.ts:30
+msgid "What would help you decide?"
+msgstr "crwdns322511:0crwdne322511:0"
+
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:391
 #, python-brace-format
 msgid "What you enter applies to these {0}. Empty fields use the details for all."
@@ -16212,7 +16359,7 @@ msgstr "crwdns318761:0crwdne318761:0"
 msgid "Who we are, how we work and what to expect in the field."
 msgstr "crwdns318763:0crwdne318763:0"
 
-#: frontend/src/pages/QuizSubmission.vue:441 frontend/src/utils/proctoring.ts:7
+#: frontend/src/utils/proctoring.ts:7
 msgid "Window focus lost"
 msgstr "crwdns305199:0crwdne305199:0"
 
@@ -16318,11 +16465,11 @@ msgstr "crwdns305235:0{0}crwdnd305235:0{1}crwdnd305235:0{2}crwdne305235:0"
 msgid "You are already certified for this course. Click on the card below to open your certificate."
 msgstr "crwdns305237:0crwdne305237:0"
 
-#: lms/lms/api.py:319
+#: lms/lms/api.py:339
 msgid "You are already enrolled for this batch."
 msgstr "crwdns305239:0crwdne305239:0"
 
-#: lms/lms/api.py:313
+#: lms/lms/api.py:333
 msgid "You are already enrolled for this course."
 msgstr "crwdns305241:0crwdne305241:0"
 
@@ -16345,31 +16492,31 @@ msgstr "crwdns305247:0crwdne305247:0"
 msgid "You are not authorized to submit this quiz."
 msgstr "crwdns305249:0crwdne305249:0"
 
-#: lms/lms/utils.py:2596
+#: lms/lms/utils.py:2622
 msgid "You are not authorized to view the assessments of this batch."
 msgstr "crwdns305251:0crwdne305251:0"
 
-#: lms/lms/utils.py:2820
+#: lms/lms/utils.py:2846
 msgid "You are not authorized to view the chart data of this batch."
 msgstr "crwdns305253:0crwdne305253:0"
 
-#: lms/lms/utils.py:3807
+#: lms/lms/utils.py:3900
 msgid "You are not authorized to view the details of this program."
 msgstr "crwdns305255:0crwdne305255:0"
 
-#: lms/lms/utils.py:3056
+#: lms/lms/utils.py:3082
 msgid "You are not authorized to view the discussion replies for this topic."
 msgstr "crwdns305257:0crwdne305257:0"
 
-#: lms/lms/utils.py:2990
+#: lms/lms/utils.py:3016
 msgid "You are not authorized to view the discussion topics for this item."
 msgstr "crwdns305259:0crwdne305259:0"
 
-#: lms/lms/utils.py:2715
+#: lms/lms/utils.py:2741
 msgid "You are not authorized to view the students of this batch."
 msgstr "crwdns305261:0crwdne305261:0"
 
-#: lms/lms/doctype/lms_quiz/lms_quiz.py:808 lms/lms/utils.py:2490
+#: lms/lms/doctype/lms_quiz/lms_quiz.py:808 lms/lms/utils.py:2516
 msgid "You are not authorized to view this quiz."
 msgstr "crwdns305263:0crwdne305263:0"
 
@@ -16432,7 +16579,7 @@ msgstr "crwdns305289:0crwdne305289:0"
 msgid "You are not permitted to read question details."
 msgstr "crwdns305291:0crwdne305291:0"
 
-#: lms/lms/api.py:1840 lms/lms/api.py:1909
+#: lms/lms/api.py:1860 lms/lms/api.py:1929
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr "crwdns305293:0crwdne305293:0"
 
@@ -16475,7 +16622,7 @@ msgstr "crwdns305303:0crwdne305303:0"
 msgid "You can invite people later. The getting started checklist will guide you from here."
 msgstr "crwdns315245:0crwdne315245:0"
 
-#: lms/lms/api.py:1109
+#: lms/lms/api.py:1129
 msgid "You can only change your own availability."
 msgstr "crwdns305305:0crwdne305305:0"
 
@@ -16487,7 +16634,7 @@ msgstr "crwdns305307:0crwdne305307:0"
 msgid "You can only record progress for your own account."
 msgstr "crwdns305309:0crwdne305309:0"
 
-#: lms/lms/api.py:1083
+#: lms/lms/api.py:1103
 msgid "You can only see or change your own availability."
 msgstr "crwdns305311:0crwdne305311:0"
 
@@ -16537,7 +16684,7 @@ msgstr "crwdns305331:0crwdne305331:0"
 msgid "You cannot enroll in an unpublished course."
 msgstr "crwdns305333:0crwdne305333:0"
 
-#: lms/lms/utils.py:3874
+#: lms/lms/utils.py:3967
 msgid "You cannot enroll in an unpublished program."
 msgstr "crwdns305335:0crwdne305335:0"
 
@@ -16545,7 +16692,7 @@ msgstr "crwdns305335:0crwdne305335:0"
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr "crwdns305337:0crwdne305337:0"
 
-#: lms/lms/api.py:3718
+#: lms/lms/api.py:3738
 msgid "You cannot enroll students in this course."
 msgstr "crwdns305339:0crwdne305339:0"
 
@@ -16554,15 +16701,15 @@ msgstr "crwdns305339:0crwdne305339:0"
 msgid "You cannot enroll students in this {0}."
 msgstr "crwdns305341:0{0}crwdne305341:0"
 
-#: frontend/src/pages/QuizSubmission.vue:435
+#: frontend/src/pages/QuizSubmission.vue:433
 msgid "You cannot grade your own submission."
 msgstr "crwdns305343:0crwdne305343:0"
 
-#: lms/lms/api.py:3679
+#: lms/lms/api.py:3699
 msgid "You cannot record payments for this batch."
 msgstr "crwdns305345:0crwdne305345:0"
 
-#: lms/lms/api.py:3740
+#: lms/lms/api.py:3760
 msgid "You cannot record payments for this course."
 msgstr "crwdns305347:0crwdne305347:0"
 
@@ -16575,7 +16722,7 @@ msgstr "crwdns305349:0{0}crwdne305349:0"
 msgid "You cannot schedule evaluations for past slots."
 msgstr "crwdns305351:0crwdne305351:0"
 
-#: lms/lms/api.py:3638 lms/lms/api.py:3651
+#: lms/lms/api.py:3658 lms/lms/api.py:3671
 msgid "You cannot start this live class."
 msgstr "crwdns305353:0crwdne305353:0"
 
@@ -16587,43 +16734,43 @@ msgstr "crwdns315247:0crwdne315247:0"
 msgid "You do not have access to this assignment."
 msgstr "crwdns305355:0crwdne305355:0"
 
-#: lms/lms/utils.py:4132
+#: lms/lms/utils.py:4233
 msgid "You do not have access to this batch."
 msgstr "crwdns305357:0crwdne305357:0"
 
-#: lms/lms/utils.py:4115
+#: lms/lms/utils.py:4216
 msgid "You do not have access to this course."
 msgstr "crwdns305359:0crwdne305359:0"
 
-#: lms/lms/api.py:1392
+#: lms/lms/api.py:1412
 msgid "You do not have access to this discussion."
 msgstr "crwdns305361:0crwdne305361:0"
 
-#: lms/lms/api.py:3333
+#: lms/lms/api.py:3353
 msgid "You do not have access to this lesson."
 msgstr "crwdns305363:0crwdne305363:0"
 
-#: lms/lms/api.py:2052
+#: lms/lms/api.py:2072
 msgid "You do not have permission to access announcements for this batch."
 msgstr "crwdns305365:0crwdne305365:0"
 
-#: lms/lms/api.py:4550
+#: lms/lms/api.py:4570
 msgid "You do not have permission to access badges."
 msgstr "crwdns305367:0crwdne305367:0"
 
-#: lms/lms/api.py:2569
+#: lms/lms/api.py:2589
 msgid "You do not have permission to access heatmap data."
 msgstr "crwdns305369:0crwdne305369:0"
 
-#: lms/lms/api.py:4366
+#: lms/lms/api.py:4386
 msgid "You do not have permission to access lesson completion stats."
 msgstr "crwdns305371:0crwdne305371:0"
 
-#: lms/lms/api.py:4438
+#: lms/lms/api.py:4458
 msgid "You do not have permission to access this course's assessment data."
 msgstr "crwdns305373:0crwdne305373:0"
 
-#: lms/lms/api.py:3371
+#: lms/lms/api.py:3391
 msgid "You do not have permission to access this course's progress data."
 msgstr "crwdns305375:0crwdne305375:0"
 
@@ -16631,7 +16778,7 @@ msgstr "crwdns305375:0crwdne305375:0"
 msgid "You do not have permission to access this page."
 msgstr "crwdns305377:0crwdne305377:0"
 
-#: lms/lms/api.py:1590
+#: lms/lms/api.py:1610
 msgid "You do not have permission to add a lesson."
 msgstr "crwdns305379:0crwdne305379:0"
 
@@ -16643,7 +16790,7 @@ msgstr "crwdns305381:0crwdne305381:0"
 msgid "You do not have permission to add courses to this batch."
 msgstr "crwdns305383:0crwdne305383:0"
 
-#: lms/lms/api.py:2743 lms/lms/api.py:2752
+#: lms/lms/api.py:2763 lms/lms/api.py:2772
 msgid "You do not have permission to cancel this evaluation."
 msgstr "crwdns305385:0crwdne305385:0"
 
@@ -16655,23 +16802,23 @@ msgstr "crwdns305387:0crwdne305387:0"
 msgid "You do not have permission to create email templates."
 msgstr "crwdns305389:0crwdne305389:0"
 
-#: lms/lms/api.py:2197
+#: lms/lms/api.py:2217
 msgid "You do not have permission to delete this batch."
 msgstr "crwdns305391:0crwdne305391:0"
 
-#: lms/lms/api.py:2490
+#: lms/lms/api.py:2510
 msgid "You do not have permission to delete this chapter."
 msgstr "crwdns305393:0crwdne305393:0"
 
-#: lms/lms/api.py:2177
+#: lms/lms/api.py:2197
 msgid "You do not have permission to delete this course."
 msgstr "crwdns305395:0crwdne305395:0"
 
-#: lms/lms/api.py:1560
+#: lms/lms/api.py:1580
 msgid "You do not have permission to delete this lesson."
 msgstr "crwdns305397:0crwdne305397:0"
 
-#: lms/lms/utils.py:3219
+#: lms/lms/utils.py:3312
 msgid "You do not have permission to edit this course."
 msgstr "crwdns305399:0crwdne305399:0"
 
@@ -16683,19 +16830,19 @@ msgstr "crwdns305401:0crwdne305401:0"
 msgid "You do not have permission to enroll students in this course."
 msgstr "crwdns305403:0crwdne305403:0"
 
-#: lms/lms/api.py:4679 lms/lms/api.py:4690
+#: lms/lms/api.py:4699 lms/lms/api.py:4710
 msgid "You do not have permission to export this course."
 msgstr "crwdns305405:0crwdne305405:0"
 
-#: lms/lms/api.py:1707 lms/lms/api.py:2238
+#: lms/lms/api.py:1727 lms/lms/api.py:2258
 msgid "You do not have permission to modify this chapter."
 msgstr "crwdns305407:0crwdne305407:0"
 
-#: lms/lms/api.py:1628 lms/lms/api.py:1635 lms/lms/api.py:1642
+#: lms/lms/api.py:1648 lms/lms/api.py:1655 lms/lms/api.py:1662
 msgid "You do not have permission to modify this lesson."
 msgstr "crwdns305409:0crwdne305409:0"
 
-#: lms/lms/api.py:2976
+#: lms/lms/api.py:2996
 msgid "You do not have permission to modify this role."
 msgstr "crwdns305411:0crwdne305411:0"
 
@@ -16716,15 +16863,15 @@ msgstr "crwdns305417:0crwdne305417:0"
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr "crwdns305419:0crwdne305419:0"
 
-#: lms/lms/api.py:3144
+#: lms/lms/api.py:3164
 msgid "You do not have permission to update meta tags."
 msgstr "crwdns305421:0crwdne305421:0"
 
-#: lms/lms/api.py:3281
+#: lms/lms/api.py:3301
 msgid "You do not have permission to update this submission."
 msgstr "crwdns305423:0crwdne305423:0"
 
-#: lms/lms/api.py:2872
+#: lms/lms/api.py:2892
 msgid "You do not have permission to view this course."
 msgstr "crwdns305425:0crwdne305425:0"
 
@@ -16744,7 +16891,7 @@ msgstr "crwdns305429:0crwdne305429:0"
 msgid "You have already applied for this job."
 msgstr "crwdns305431:0crwdne305431:0"
 
-#: lms/lms/api.py:344
+#: lms/lms/api.py:364
 msgid "You have already purchased the certificate for this course."
 msgstr "crwdns305433:0crwdne305433:0"
 
@@ -16774,7 +16921,7 @@ msgstr "crwdns305443:0{0}crwdne305443:0"
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr "crwdns305445:0{0}crwdnd305445:0{1}crwdne305445:0"
 
-#: lms/lms/api.py:982
+#: lms/lms/api.py:1002
 msgid "You have no Google Calendar to disconnect."
 msgstr "crwdns305447:0crwdne305447:0"
 
@@ -17125,7 +17272,7 @@ msgstr "crwdns305569:0crwdne305569:0"
 msgid "chapter must be a non-empty string"
 msgstr "crwdns305575:0crwdne305575:0"
 
-#: lms/lms/api.py:2233 lms/lms/api.py:2853
+#: lms/lms/api.py:2253 lms/lms/api.py:2873
 msgid "course must be a string"
 msgstr "crwdns305583:0crwdne305583:0"
 
@@ -17175,12 +17322,12 @@ msgstr "crwdns305607:0crwdne305607:0"
 msgid "evaluations"
 msgstr "crwdns305609:0crwdne305609:0"
 
-#: lms/lms/api.py:3163 lms/lms/api.py:3194
+#: lms/lms/api.py:3183 lms/lms/api.py:3214
 msgid "exercise must be a string"
 msgstr "crwdns305611:0crwdne305611:0"
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:434
-#: lms/lms/doctype/lms_question/lms_question.py:273
+#: lms/lms/doctype/lms_question/lms_question.py:273 lms/lms/utils.py:3112
 msgid "file_url must be a string"
 msgstr "crwdns305613:0crwdne305613:0"
 
@@ -17189,6 +17336,12 @@ msgstr "crwdns305613:0crwdne305613:0"
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:28
 msgid "focus_loss"
 msgstr "crwdns305615:0crwdne305615:0"
+
+#. Option for the 'Event Type' (Select) field in DocType 'LMS Quiz Violation
+#. Log'
+#: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:28
+msgid "fullscreen_exit"
+msgstr "crwdns322515:0crwdne322515:0"
 
 #: lms/templates/emails/mentor_request_status_update_email.html:4
 msgid "has been"
@@ -17238,11 +17391,11 @@ msgstr "crwdns305635:0crwdne305635:0"
 msgid "multiple_faces"
 msgstr "crwdns305649:0crwdne305649:0"
 
-#: lms/lms/api.py:2235
+#: lms/lms/api.py:2255
 msgid "name must be a string"
 msgstr "crwdns305651:0crwdne305651:0"
 
-#: lms/lms/api.py:175
+#: lms/lms/api.py:195
 msgid "names must be a list"
 msgstr "crwdns305653:0crwdne305653:0"
 
@@ -17260,7 +17413,7 @@ msgstr "crwdns318831:0crwdne318831:0"
 msgid "of"
 msgstr "crwdns305657:0crwdne305657:0"
 
-#: lms/lms/api.py:3196
+#: lms/lms/api.py:3216
 msgid "outputs must be a list"
 msgstr "crwdns305661:0crwdne305661:0"
 
@@ -17313,7 +17466,7 @@ msgstr "crwdns305673:0crwdne305673:0"
 msgid "saving..."
 msgstr "crwdns305675:0crwdne305675:0"
 
-#: lms/lms/api.py:2259
+#: lms/lms/api.py:2279
 msgid "scorm_package name must be a string"
 msgstr "crwdns305677:0crwdne305677:0"
 
@@ -17353,7 +17506,7 @@ msgstr "crwdns318841:0{0}crwdne318841:0"
 msgid "there"
 msgstr "crwdns305697:0crwdne305697:0"
 
-#: lms/lms/api.py:2231
+#: lms/lms/api.py:2251
 msgid "title must be a string"
 msgstr "crwdns305699:0crwdne305699:0"
 
@@ -17365,6 +17518,10 @@ msgstr "crwdns305701:0crwdne305701:0"
 msgid "to close"
 msgstr "crwdns305703:0crwdne305703:0"
 
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:69
+msgid "to continue"
+msgstr "crwdns322517:0crwdne322517:0"
+
 #: frontend/src/components/CommandPalette/CommandPalette.vue:64
 msgid "to navigate"
 msgstr "crwdns305705:0crwdne305705:0"
@@ -17372,6 +17529,10 @@ msgstr "crwdns305705:0crwdne305705:0"
 #: frontend/src/components/CommandPalette/CommandPalette.vue:72
 msgid "to select"
 msgstr "crwdns305707:0crwdne305707:0"
+
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:69
+msgid "to send"
+msgstr "crwdns322519:0crwdne322519:0"
 
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:26
 msgid "to view your feedback."
@@ -17381,7 +17542,7 @@ msgstr "crwdns305709:0crwdne305709:0"
 msgid "today"
 msgstr "crwdns318843:0crwdne318843:0"
 
-#: lms/lms/api.py:3027
+#: lms/lms/api.py:3047
 msgid "user must be a string"
 msgstr "crwdns305713:0crwdne305713:0"
 
@@ -17461,7 +17622,7 @@ msgstr "crwdns318855:0{0}crwdne318855:0"
 msgid "{0} Quizzes"
 msgstr "crwdns305739:0{0}crwdne305739:0"
 
-#: lms/lms/api.py:1974 lms/lms/api.py:1982
+#: lms/lms/api.py:1994 lms/lms/api.py:2002
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr "crwdns305741:0{0}crwdne305741:0"
@@ -17512,7 +17673,7 @@ msgstr "crwdns318865:0{0}crwdne318865:0"
 msgid "{0} behind schedule"
 msgstr "crwdns315263:0{0}crwdne315263:0"
 
-#: lms/lms/api.py:773 lms/lms/api.py:1205 lms/lms/api.py:1231
+#: lms/lms/api.py:793 lms/lms/api.py:1225 lms/lms/api.py:1251
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr "crwdns305747:0{0}crwdne305747:0"
@@ -17560,7 +17721,7 @@ msgstr "crwdns318873:0{0}crwdne318873:0"
 msgid "{0} days ago"
 msgstr "crwdns318875:0{0}crwdne318875:0"
 
-#: lms/lms/api.py:1093
+#: lms/lms/api.py:1113
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr "crwdns305751:0{0}crwdne305751:0"
@@ -17606,7 +17767,7 @@ msgstr "crwdns305759:0{0}crwdne305759:0"
 msgid "{0} has applied for the job position {1}"
 msgstr "crwdns305761:0{0}crwdnd305761:0{1}crwdne305761:0"
 
-#: lms/lms/api.py:1117
+#: lms/lms/api.py:1137
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr "crwdns305763:0{0}crwdne305763:0"
@@ -17663,7 +17824,7 @@ msgstr "crwdns315277:0{0}crwdne315277:0"
 msgid "{0} invites could not be sent"
 msgstr "crwdns318877:0{0}crwdne318877:0"
 
-#: lms/lms/api.py:2919
+#: lms/lms/api.py:2939
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr "crwdns305779:0{0}crwdne305779:0"
@@ -17693,37 +17854,37 @@ msgstr "crwdns305787:0{0}crwdnd305787:0{1}crwdne305787:0"
 msgid "{0} is not a field on LMS Enrollment"
 msgstr "crwdns305789:0{0}crwdne305789:0"
 
-#: lms/lms/utils.py:1468
+#: lms/lms/utils.py:1494
 #, python-brace-format
 msgid "{0} is not a filter this list accepts."
 msgstr "crwdns305791:0{0}crwdne305791:0"
 
-#: lms/lms/api.py:1498
+#: lms/lms/api.py:1518
 #, python-brace-format
 msgid "{0} is not a published web page."
 msgstr "crwdns318879:0{0}crwdne318879:0"
 
-#: lms/lms/api.py:1159
+#: lms/lms/api.py:1179
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr "crwdns305793:0{0}crwdne305793:0"
 
-#: lms/lms/api.py:1185 lms/lms/api.py:1209
+#: lms/lms/api.py:1205 lms/lms/api.py:1229
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr "crwdns305795:0{0}crwdne305795:0"
 
-#: lms/lms/api.py:4771
+#: lms/lms/api.py:4791
 #, python-brace-format
 msgid "{0} is not a valid language"
 msgstr "crwdns305797:0{0}crwdne305797:0"
 
-#: lms/lms/api.py:1142
+#: lms/lms/api.py:1162
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr "crwdns305799:0{0}crwdne305799:0"
 
-#: lms/lms/api.py:4776
+#: lms/lms/api.py:4796
 #, python-brace-format
 msgid "{0} is not a valid timezone"
 msgstr "crwdns305801:0{0}crwdne305801:0"
@@ -17777,7 +17938,7 @@ msgstr "crwdns305815:0{0}crwdne305815:0"
 msgid "{0} members"
 msgstr "crwdns318881:0{0}crwdne318881:0"
 
-#: lms/lms/utils.py:848
+#: lms/lms/utils.py:874
 #, python-brace-format
 msgid "{0} mentioned you in a comment"
 msgstr "crwdns305817:0{0}crwdne305817:0"
@@ -17787,7 +17948,7 @@ msgstr "crwdns305817:0{0}crwdne305817:0"
 msgid "{0} mentioned you in a comment in your batch."
 msgstr "crwdns305819:0{0}crwdne305819:0"
 
-#: lms/lms/utils.py:801 lms/lms/utils.py:807
+#: lms/lms/utils.py:827 lms/lms/utils.py:833
 #, python-brace-format
 msgid "{0} mentioned you in a comment in {1}"
 msgstr "crwdns305821:0{0}crwdnd305821:0{1}crwdne305821:0"
@@ -17833,7 +17994,7 @@ msgstr "crwdns305827:0{0}crwdne305827:0"
 msgid "{0} must be a string"
 msgstr "crwdns305829:0{0}crwdne305829:0"
 
-#: lms/lms/api.py:2184
+#: lms/lms/api.py:2204
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr "crwdns315283:0{0}crwdne315283:0"
@@ -17853,7 +18014,7 @@ msgstr "crwdns305831:0{0}crwdne305831:0"
 msgid "{0} not answered"
 msgstr "crwdns305833:0{0}crwdne305833:0"
 
-#: lms/lms/api.py:2036
+#: lms/lms/api.py:2056
 #, python-brace-format
 msgid "{0} not found"
 msgstr "crwdns305835:0{0}crwdne305835:0"
@@ -17864,6 +18025,7 @@ msgid "{0} of 5"
 msgstr "crwdns315287:0{0}crwdne315287:0"
 
 #: frontend/src/components/Modals/FeedbackModal.vue:317
+#: frontend/src/components/Sidebar/AppSidebar.vue:124
 #, python-brace-format
 msgid "{0} of {1}"
 msgstr "crwdns315289:0{0}crwdnd315289:0{1}crwdne315289:0"
@@ -18117,7 +18279,7 @@ msgstr "crwdns305873:0{0}crwdne305873:0"
 msgid "{0} {1} could not be loaded."
 msgstr "crwdns305877:0{0}crwdnd305877:0{1}crwdne305877:0"
 
-#: lms/lms/api.py:2190
+#: lms/lms/api.py:2210
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr "crwdns315325:0{0}crwdnd315325:0{1}crwdne315325:0"
