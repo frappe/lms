@@ -17,8 +17,16 @@ vi.mock('vue-router', async (importOriginal) => ({
 	useRoute: () => ({ query: {} }),
 	useRouter: () => ({ push: vi.fn() }),
 }))
+vi.mock('frappe-ui', async (importOriginal) => ({
+	...(await importOriginal<typeof import('frappe-ui')>()),
+	toast: { success: vi.fn(), error: vi.fn() },
+}))
+
+// @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
+import CourseOutline from '@/components/CourseOutline.vue'
 
 const DETAILS = 'lms.lms.doctype.lms_course.lms_course.get_course_details'
+const RENAME = 'lms.lms.lessons.editing.upsert_chapter'
 
 const outline = (locked = 0) => [
 	{
@@ -101,4 +109,70 @@ describe('a lesson completion from realtime', () => {
 			expect(requests.map(methodOf)).toEqual(Array(reads).fill(OUTLINE_METHOD))
 		}
 	)
+})
+
+describe('renaming a chapter', () => {
+	let rename: (value: unknown) => void
+	let fail: (value: unknown) => void
+	const RowStub = defineComponent({
+		props: ['chapter'],
+		emits: ['rename-chapter'],
+		setup: (props) => () => h('span', { class: 'row' }, props.chapter.title),
+	})
+	const DraggableStub = defineComponent({
+		props: ['list'],
+		setup:
+			(props, { slots }) =>
+			() =>
+				h(
+					'div',
+					(props.list ?? []).map((element: any) => slots.item?.({ element }))
+				),
+	})
+
+	beforeEach(() =>
+		install((req) => {
+			if (methodOf(req) !== RENAME) return message(outline())
+			return new Promise((resolve) => {
+				rename = () => resolve(message(null))
+				fail = () =>
+					resolve({ status: 417, data: { exc_type: 'ValidationError' } })
+			})
+		})
+	)
+
+	const mountOutline = async () => {
+		const wrapper = mount(CourseOutline, {
+			props: { courseName: 'C-1', allowEdit: true },
+			global: {
+				plugins: [[FrappeVue, frappe]],
+				stubs: { ChapterRow: RowStub, Draggable: DraggableStub },
+			},
+		})
+		await flushPromises()
+		return wrapper
+	}
+	const renameTo = async (wrapper: any, title: string) => {
+		wrapper
+			.findComponent(RowStub)
+			.vm.$emit('rename-chapter', { chapter: outline()[0], title })
+		await flushPromises()
+	}
+
+	it('shows the new title before the save answers', async () => {
+		const wrapper = await mountOutline()
+		await renameTo(wrapper, 'Foundations')
+		expect(wrapper.find('.row').text()).toBe('Foundations')
+		rename(null)
+		await flushPromises()
+		expect(requests.filter((req) => methodOf(req) === RENAME)).toHaveLength(1)
+	})
+
+	it('puts the old title back when the save fails', async () => {
+		const wrapper = await mountOutline()
+		await renameTo(wrapper, 'Foundations')
+		fail(null)
+		await flushPromises()
+		expect(wrapper.find('.row').text()).toBe('Basics')
+	})
 })

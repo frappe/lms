@@ -48,7 +48,7 @@ import { useFrappe, useFrappeQuery, useFrappeMutation } from '@/data'
 import { courseOutlineQuery } from '@/data/queries/courses'
 import type { FrappeError } from '@/data'
 import { resourceErrorMessage } from '@/utils/resource'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, toValue } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
 
@@ -132,6 +132,22 @@ const outlineChange = useFrappeMutation({
 	},
 })
 
+// Only the title changes, so it shows at once; a failed save puts the old one back.
+const chapterRename = useFrappeMutation({
+	method: 'lms.lms.lessons.editing.upsert_chapter',
+	optimistic: {
+		key: () => toValue(outlineQuery.key),
+		update: (old: { message: OutlineChapter[] } | undefined, vars) =>
+			old && {
+				message: old.message.map((chapter) =>
+					chapter.name === vars.name
+						? { ...chapter, title: vars.title }
+						: chapter
+				),
+			},
+	},
+})
+
 function changeOutline(
 	method: string,
 	params: Record<string, unknown>,
@@ -160,8 +176,7 @@ function renameChapter({
 	chapter: OutlineChapter
 	title: string
 }) {
-	changeOutline(
-		'upsert_chapter',
+	chapterRename.run(
 		{
 			name: chapter.name,
 			title,
@@ -169,12 +184,9 @@ function renameChapter({
 			is_scorm_package: chapter.is_scorm_package ?? 0,
 			scorm_package: chapter.scorm_package ?? null,
 		},
-		__('Chapter renamed successfully'),
 		{
-			onError(err) {
-				outlineCall.mutate()
-				toastError(err)
-			},
+			onSuccess: () => toast.success(__('Chapter renamed successfully')),
+			onError: toastError,
 		}
 	)
 }
