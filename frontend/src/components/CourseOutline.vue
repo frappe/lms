@@ -44,9 +44,9 @@
 
 <script setup lang="ts">
 import { dialog, toast } from 'frappe-ui'
-import { useFrappe, useFrappeGetCall } from '@/data'
+import { useFrappe, useFrappeGetCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Draggable from 'vuedraggable'
@@ -129,6 +129,14 @@ const { call } = useFrappe()
 const toastError = (err: FrappeError) =>
 	toast.error(resourceErrorMessage(err, __('Error')))
 
+const outlineChange = useFrappeMutation({
+	run: ({ method, params }: { method: string; params: object }) =>
+		call.post(`lms.lms.lessons.editing.${method}`, params),
+	onSuccess() {
+		outlineCall.mutate()
+	},
+})
+
 function changeOutline(
 	method: string,
 	params: Record<string, unknown>,
@@ -138,11 +146,10 @@ function changeOutline(
 		onError?: (err: FrappeError) => void
 	} = {}
 ) {
-	return submitResource(
-		() => call.post(`lms.lms.lessons.editing.${method}`, params),
+	return outlineChange.run(
+		{ method, params },
 		{
 			onSuccess() {
-				outlineCall.mutate()
 				toast.success(done)
 				handlers.onSuccess?.()
 			},

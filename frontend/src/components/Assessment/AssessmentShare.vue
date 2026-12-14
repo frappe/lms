@@ -86,10 +86,10 @@
 <script setup lang="ts">
 import { Avatar, Button, Dialog, FormControl, Select, toast } from 'frappe-ui'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import { watchDebounced } from '@vueuse/core'
 import HeaderButton from '@/components/HeaderButton.vue'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import type {
 	AssessmentAccess,
 	AssessmentDoctype,
@@ -179,11 +179,14 @@ function save(changes: {
 			changes.people ??
 			people.value.map((p) => ({ username: p.username, access: p.access })),
 	}
-	submitResource(() => setAccess(params), {
-		onSuccess: (body) => void access.mutate(body, { revalidate: false }),
-		onError: (error) => toast.error(resourceErrorMessage(error)),
-	})
+	accessSave.run(params)
 }
+
+const accessSave = useFrappeMutation({
+	run: (params: Parameters<typeof setAccess>[0]) => setAccess(params),
+	onSuccess: (body) => void access.mutate(body, { revalidate: false }),
+	onError: (error) => toast.error(resourceErrorMessage(error)),
+})
 
 function setPerson(username: string, level: ShareAccessLevel | null) {
 	const others = people.value

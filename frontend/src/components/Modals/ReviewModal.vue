@@ -26,9 +26,9 @@
 </template>
 <script setup lang="ts">
 import { Dialog, FormControl, toast, Rating } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { reactive, watch } from 'vue'
 import type { OwnCourseReview } from '@/types'
 
@@ -64,23 +64,22 @@ const { call: saveReview } = useFrappePostCall(
 	'lms.lms.doctype.lms_course_review.lms_course_review.save_review'
 )
 
-function submitReview(close: () => void) {
-	return submitResource(
-		() => saveReview({ course: props.courseName, ...fields() }),
-		{
-			validate() {
-				if (!review.rating) {
-					return __('Please enter a rating.')
-				}
-			},
-			onSuccess() {
-				emit('saved')
-				close()
-			},
-			onError(err: string | FrappeError) {
-				toast.error(resourceErrorMessage(err, __('Error')))
-			},
+const reviewSave = useFrappeMutation({
+	run: () => saveReview({ course: props.courseName, ...fields() }),
+	validate() {
+		if (!review.rating) {
+			return __('Please enter a rating.')
 		}
-	)
+	},
+	onSuccess() {
+		emit('saved')
+	},
+	onError(err: string | FrappeError) {
+		toast.error(resourceErrorMessage(err, __('Error')))
+	},
+})
+
+function submitReview(close: () => void) {
+	return reviewSave.run(undefined, { onSuccess: close })
 }
 </script>

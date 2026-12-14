@@ -70,10 +70,10 @@
 </template>
 <script setup>
 import { Dialog, FileUploader, Button, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { ref } from 'vue'
 import { getFileSize } from '@/utils/'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const resume = ref(null)
 const show = defineModel()
@@ -97,23 +97,22 @@ const { call: apply } = useFrappePostCall(
 	'lms.job.doctype.lms_job_application.lms_job_application.apply'
 )
 
-const submitResume = (close) =>
-	submitResource(
-		() => apply({ job: props.job, resume: resume.value?.file_url }),
-		{
-			validate() {
-				if (!resume.value) {
-					return __('Please upload your resume')
-				}
-			},
-			onSuccess() {
-				toast.success(__('Your application has been submitted successfully'))
-				application.value.mutate()
-				close()
-			},
-			onError(err) {
-				toast.error(resourceErrorMessage(err))
-			},
+const applicationSend = useFrappeMutation({
+	run: () => apply({ job: props.job, resume: resume.value?.file_url }),
+	validate() {
+		if (!resume.value) {
+			return __('Please upload your resume')
 		}
-	)
+	},
+	onSuccess() {
+		toast.success(__('Your application has been submitted successfully'))
+		application.value.mutate()
+	},
+	onError(err) {
+		toast.error(resourceErrorMessage(err))
+	},
+})
+
+const submitResume = (close) =>
+	applicationSend.run(undefined, { onSuccess: () => close() })
 </script>

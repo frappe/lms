@@ -231,8 +231,8 @@ import {
 	Tabs,
 	toast,
 } from 'frappe-ui'
-import { useFrappe, useFrappePostCall } from '@/data'
-import { submitResource } from '@/utils/resource'
+import { useFrappe, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { inject, reactive, watch, ref, computed, nextTick } from 'vue'
 import { formatTime } from '@/utils'
@@ -340,31 +340,31 @@ const closePast = async () => {
 	pastButton.value?.$el?.focus?.()
 }
 
+const evaluationSave = useFrappeMutation({
+	run: () =>
+		gradeEvaluation({
+			request: props.event.name,
+			status: evaluation.status,
+			rating: evaluation.rating,
+			summary: evaluation.summary,
+		}),
+	onSuccess: ({ message }) => {
+		evaluation.name = message
+		if (evaluation.status == 'Pass') {
+			showCertification.value = true
+		} else {
+			show.value = false
+		}
+		toast.success(__('Evaluation saved successfully'))
+	},
+	onError(err) {
+		toast.warning(__(err.messages?.[0] || err))
+	},
+})
+
 const saveEvaluation = () => {
 	if (gradingEvaluation.value) return
-	submitResource(
-		() =>
-			gradeEvaluation({
-				request: props.event.name,
-				status: evaluation.status,
-				rating: evaluation.rating,
-				summary: evaluation.summary,
-			}),
-		{
-			onSuccess: ({ message }) => {
-				evaluation.name = message
-				if (evaluation.status == 'Pass') {
-					showCertification.value = true
-				} else {
-					show.value = false
-				}
-				toast.success(__('Evaluation saved successfully'))
-			},
-			onError(err) {
-				toast.warning(__(err.messages?.[0] || err))
-			},
-		}
-	)
+	evaluationSave.run()
 }
 
 const { call: issueCertificate, loading: issuingCertificate } =
@@ -372,27 +372,27 @@ const { call: issueCertificate, loading: issuingCertificate } =
 		'lms.lms.doctype.lms_certificate.lms_certificate.issue_certificate'
 	)
 
+const certificateSave = useFrappeMutation({
+	run: () =>
+		issueCertificate({
+			request: props.event.name,
+			published: certificate.published,
+			issue_date: certificate.issue_date,
+			expiry_date: certificate.expiry_date,
+			template: certificate.template,
+		}),
+	onSuccess: ({ message }) => {
+		certificate.name = message
+		toast.success(__('Certificate saved successfully'))
+	},
+	onError(err) {
+		toast.error(__(err.messages?.[0] || err))
+	},
+})
+
 const saveCertificate = () => {
 	if (issuingCertificate.value) return
-	submitResource(
-		() =>
-			issueCertificate({
-				request: props.event.name,
-				published: certificate.published,
-				issue_date: certificate.issue_date,
-				expiry_date: certificate.expiry_date,
-				template: certificate.template,
-			}),
-		{
-			onSuccess: ({ message }) => {
-				certificate.name = message
-				toast.success(__('Certificate saved successfully'))
-			},
-			onError(err) {
-				toast.error(__(err.messages?.[0] || err))
-			},
-		}
-	)
+	certificateSave.run()
 }
 
 watch(show, () => {

@@ -130,9 +130,14 @@
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { openFirstLesson } from '@/utils/firstLesson'
 import { Alert, Button, toast } from 'frappe-ui'
-import { useFrappe, useFrappeGetCall, useFrappePostCall } from '@/data'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
 import type { FrappeError } from '@/data'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { useRouter } from 'vue-router'
 import CertificationLinks from '@/components/CertificationLinks.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
@@ -278,23 +283,20 @@ const { call: createCertificate, loading: certificateLoading } =
 		'lms.lms.certificates.issuing.create_certificate'
 	)
 
+const certificateCreate = useFrappeMutation({
+	run: () => createCertificate({ course: props.course.data?.name }),
+	onSuccess({ message }) {
+		openExternal(
+			`/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=${
+				message.name
+			}&format=${encodeURIComponent(message.template)}&no_letterhead=1`
+		)
+	},
+})
+
 const fetchCertificate = () => {
 	if (certificateLoading.value) return
-	submitResource(
-		() =>
-			createCertificate({
-				course: props.course.data?.name,
-			}),
-		{
-			onSuccess({ message }) {
-				openExternal(
-					`/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=${
-						message.name
-					}&format=${encodeURIComponent(message.template)}&no_letterhead=1`
-				)
-			},
-		}
-	)
+	certificateCreate.run()
 }
 
 const isAdmin = computed<boolean>(() => {

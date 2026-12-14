@@ -138,13 +138,14 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { computed, ref, inject, onMounted } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import RichTextEditor from '@/components/RichTextEditor.vue'
-import { submitResource } from '@/utils/resource'
+
 import {
 	useFrappe,
 	useFrappeDocumentEventListener,
 	useFrappeGetCall,
 	useFrappePostCall,
 	useRealtimeEvent,
+	useFrappeMutation,
 } from '@/data'
 
 const showTopics = defineModel('showTopics')
@@ -225,26 +226,26 @@ const { call: sendReply, loading: posting } = useFrappePostCall(
 	'lms.lms.discussions.threads.post_reply'
 )
 
+const replySend = useFrappeMutation({
+	run: () => sendReply({ topic: props.topic.name, reply: newReply.value }),
+	onSuccess() {
+		newReply.value = ''
+		refreshReplies()
+		capture('discussion_reply_created')
+	},
+	onError(err) {
+		toast.error(err.messages?.[0] || err)
+		console.error(err)
+	},
+})
+
 const postReply = () => {
 	if (posting.value) return
 	if (!newReply.value) {
 		toast.error(__('Reply cannot be empty.'))
 		return
 	}
-	submitResource(
-		() => sendReply({ topic: props.topic.name, reply: newReply.value }),
-		{
-			onSuccess() {
-				newReply.value = ''
-				refreshReplies()
-				capture('discussion_reply_created')
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-				console.error(err)
-			},
-		}
-	)
+	replySend.run()
 }
 
 const postEdited = (reply) => {

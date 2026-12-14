@@ -7,7 +7,8 @@ import { useAsyncAction } from './utils'
 
 type Update<V> = (old: any, vars: V) => any
 
-export interface MutationOptions<T, V> {
+/** `E` holds a string only when `validate` can return one. */
+export interface MutationOptions<T, V, E = FrappeError | string> {
 	run?: (vars: V) => Promise<T>
 	/** Shortcut for `run: (vars) => call.post(method, vars)`. */
 	method?: string
@@ -18,8 +19,23 @@ export interface MutationOptions<T, V> {
 	/** Shown at once, rolled back on error; the key refetches once every save on it settles. */
 	optimistic?: { key: QueryKey | ((vars: V) => QueryKey); update: Update<V> }
 	onSuccess?: (data: T, vars: V) => void | Promise<void>
-	onError?: (error: FrappeError | string, vars: V) => void
+	onError?: (error: E, vars: V) => void
 	onSettled?: (vars: V) => void
+}
+
+/** Per-call handlers, run after the hook's own. */
+export type MutationCallbacks<T, V, E = FrappeError | string> = Pick<
+	MutationOptions<T, V, E>,
+	'onSuccess' | 'onError'
+>
+
+export interface Mutation<T, V, E> {
+	run(vars: V, callbacks?: MutationCallbacks<T, V, E>): Promise<T | undefined>
+	data: Ref<T | null>
+	error: Ref<E | null>
+	isLoading: Ref<boolean>
+	isCompleted: Ref<boolean>
+	reset(): void
 }
 
 /** A failure the request itself reported: an SDK error carries `httpStatus`. */
@@ -67,10 +83,16 @@ function applyOptimistic(
  *
  * @example
  * const save = useFrappeMutation({ method: 'lms.save_note', refreshes: [['note']] })
- * await save.run({ note })
+ * await save.run({ note }, { onSuccess: close })
  */
 export function useFrappeMutation<T = any, V = void>(
+	options: MutationOptions<T, V, FrappeError> & { validate?: undefined },
+): Mutation<T, V, FrappeError>
+export function useFrappeMutation<T = any, V = void>(
 	options: MutationOptions<T, V>,
+): Mutation<T, V, FrappeError | string>
+export function useFrappeMutation<T = any, V = void>(
+	options: MutationOptions<T, V, any>,
 ) {
 	const frappe = useFrappe()
 	const send =
@@ -78,11 +100,15 @@ export function useFrappeMutation<T = any, V = void>(
 		((vars: V) => frappe.call.post<T>(options.method!, vars as any))
 	const action = useAsyncAction(send)
 
-	async function run(vars: V): Promise<T | undefined> {
+	async function run(
+		vars: V,
+		callbacks: MutationCallbacks<T, V, any> = {},
+	): Promise<T | undefined> {
+		const onErrors = [options.onError, callbacks.onError].filter((h) => !!h)
 		const invalid = options.validate?.(vars)
 		if (invalid) {
 			action.error.value = invalid as unknown as FrappeError
-			options.onError?.(invalid, vars)
+			onErrors.forEach((onError) => onError(invalid, vars))
 			return undefined
 		}
 		const { optimistic } = options
@@ -99,8 +125,8 @@ export function useFrappeMutation<T = any, V = void>(
 		} catch (error) {
 			settle?.(true)
 			if (!isRequestError(error)) throw error
-			if (options.onError) options.onError(error as FrappeError, vars)
-			else frappe.onError?.(error as FrappeError)
+			if (!onErrors.length) frappe.onError?.(error as FrappeError)
+			onErrors.forEach((onError) => onError(error as FrappeError, vars))
 			options.onSettled?.(vars)
 			return undefined
 		}
@@ -111,6 +137,7 @@ export function useFrappeMutation<T = any, V = void>(
 		for (const prefix of keys) void frappe.cache.invalidate(prefix)
 		// Outside the try: a bug in onSuccess is not reported as a failed save.
 		await options.onSuccess?.(data, vars)
+		await callbacks.onSuccess?.(data, vars)
 		options.onSettled?.(vars)
 		return data
 	}
@@ -118,7 +145,7 @@ export function useFrappeMutation<T = any, V = void>(
 	return {
 		run,
 		data: action.result,
-		error: action.error as Ref<FrappeError | string | null>,
+		error: action.error,
 		isLoading: action.loading,
 		isCompleted: action.isCompleted,
 		reset: action.reset,

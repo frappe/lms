@@ -34,10 +34,10 @@
 </template>
 <script setup lang="ts">
 import { Button, Dialog, FormControl, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { ref, useId } from 'vue'
 import { InputLabel } from 'frappe-ui/experimental'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 
 const messageLabelId = useId()
@@ -54,24 +54,23 @@ const { call: sendContactUsEmail, loading: sending } = useFrappePostCall(
 	'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email'
 )
 
+const sendMailCall = useFrappeMutation({
+	run: () =>
+		sendContactUsEmail({ subject: subject.value, content: message.value }),
+	onSuccess() {
+		toast.success(__('Email sent successfully'))
+		subject.value = ''
+		message.value = ''
+	},
+	onError(error) {
+		// The dialog stays open: the message is worth keeping when the
+		// failure is something the sender can fix.
+		toast.error(resourceErrorMessage(error, __('Failed to send email')))
+	},
+})
+
 const sendMail = (close: Function) => {
 	if (sending.value) return
-	submitResource(
-		() =>
-			sendContactUsEmail({ subject: subject.value, content: message.value }),
-		{
-			onSuccess() {
-				toast.success(__('Email sent successfully'))
-				close()
-				subject.value = ''
-				message.value = ''
-			},
-			onError(error) {
-				// The dialog stays open: the message is worth keeping when the
-				// failure is something the sender can fix.
-				toast.error(resourceErrorMessage(error, __('Failed to send email')))
-			},
-		}
-	)
+	sendMailCall.run(undefined, { onSuccess: () => close() })
 }
 </script>

@@ -57,10 +57,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Button, Dialog, TabButtons, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { useScreenSize } from '@/utils/composables'
 import { useStickyStackHeight } from '@/composables/useStickyStackHeight'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import type { StudentViewMode } from '@/composables/useStudentView'
 
 /**
@@ -123,6 +123,22 @@ function failed(error: unknown): void {
 	toast.error(resourceErrorMessage(error))
 }
 
+const enrollSelf = useFrappeMutation({
+	run: () => enroll(params()),
+	onError(error) {
+		mode.value = 'not-enrolled'
+		failed(error)
+	},
+})
+const progressReset = useFrappeMutation({
+	run: () => reset(params()),
+	onSuccess() {
+		toast.success(__('Your progress was reset'))
+		emit('change')
+	},
+	onError: failed,
+})
+
 // Waits for the name: a page arriving in enrolled mode may not have loaded
 // its course yet, and enrolling into nothing fails back to not enrolled.
 watch(
@@ -132,16 +148,12 @@ watch(
 		// Arriving on Enrolled is not a switch to it, also when the name comes after the page.
 		const was = before?.[0]
 		const switched = was !== undefined && was !== value
-		submitResource(() => enroll(params()), {
+		enrollSelf.run(undefined, {
 			// Someone already enrolled who arrives on Enrolled got the page as a learner on
 			// its first load. Loading it again made a lesson with Lumi open twice, and Start
 			// then waited for both. A switch to Enrolled always tells the page.
 			onSuccess: ({ message: enrolled }) => {
 				if (enrolled || switched) emit('change')
-			},
-			onError(error) {
-				mode.value = 'not-enrolled'
-				failed(error)
 			},
 		})
 	},
@@ -150,12 +162,6 @@ watch(
 
 function resetProgress(): void {
 	showReset.value = false
-	submitResource(() => reset(params()), {
-		onSuccess() {
-			toast.success(__('Your progress was reset'))
-			emit('change')
-		},
-		onError: failed,
-	})
+	progressReset.run()
 }
 </script>

@@ -35,7 +35,7 @@ describe('useFrappeMutation', () => {
 			() => useFrappeMutation({ method: 'm.save', onError }),
 			() => failure,
 		)
-		expect(await result.run()).toBeUndefined()
+		expect(await result.run(undefined)).toBeUndefined()
 		expect(onError.mock.calls[0]![0]).toMatchObject({ httpStatus: 417 })
 		expect(result.error.value).toMatchObject({ httpStatus: 417 })
 	})
@@ -49,6 +49,20 @@ describe('useFrappeMutation', () => {
 		)
 		await result.run()
 		expect(onError.mock.calls[0]![0]).toMatchObject({ httpStatus: 417 })
+	})
+
+	it('per-call handlers run after the hook ones', async () => {
+		const calls: string[] = []
+		const { result } = setup(
+			() =>
+				useFrappeMutation({
+					method: 'm.save',
+					onError: () => calls.push('hook'),
+				}),
+			() => failure,
+		)
+		await result.run(undefined, { onError: () => calls.push('call') })
+		expect(calls).toEqual(['hook', 'call'])
 	})
 
 	it('a bug in onSuccess is rethrown', async () => {
