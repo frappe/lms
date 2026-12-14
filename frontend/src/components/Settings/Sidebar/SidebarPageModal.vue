@@ -7,7 +7,7 @@
 			{
 				label: page ? __('Save') : __('Add'),
 				variant: 'solid',
-				loading: resource.loading,
+				loading: itemSave.isLoading.value,
 				onClick: submit,
 			},
 		]"
