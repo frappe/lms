@@ -29,23 +29,21 @@
 						v-model="chapter.is_scorm_package"
 					/>
 					<div v-if="chapter.is_scorm_package">
-						<FileUploader
-							v-if="!chapter.scorm_package"
-							:fileTypes="['.zip']"
-							:private="true"
-							:uploadEndpoint="ZIP_UPLOAD_ENDPOINT"
-							:validateFile="validateFile"
-							@success="(file) => (chapter.scorm_package = file)"
-							@failure="onUploadFailure"
-						>
-							<template
-								v-slot="{ file, progress, uploading, openFileSelector }"
+						<div v-if="!chapter.scorm_package">
+							<input
+								ref="scormInput"
+								type="file"
+								class="hidden"
+								accept=".zip"
+								@change="uploadScormPackage"
+							/>
+							<Button
+								@click="scormInput?.click()"
+								:loading="scormUpload.uploading"
 							>
-								<Button @click="openFileSelector" :loading="uploading">
-									{{ uploadLabel(uploading, progress) }}
-								</Button>
-							</template>
-						</FileUploader>
+								{{ uploadLabel(scormUpload.uploading, scormUpload.progress) }}
+							</Button>
+						</div>
 						<div v-else class="flex items-center">
 							<div class="border rounded-5 p-2 me-2 shrink-0">
 								<span class="lucide-file-text h-5 w-5 text-ink-gray-7" />
@@ -96,18 +94,17 @@
 import {
 	Button,
 	createResource,
-	FileUploader,
 	FormControl,
 	getCachedResource,
 	toast,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
-import { computed, inject, onMounted, reactive, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
+import { uploadZip } from '@/utils/zipUpload'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { takeFormSource } from '@/composables/formTracking'
 import FormShell from '@/components/FormShell.vue'
@@ -320,8 +317,10 @@ const saveChapter = () => {
 	)
 }
 
-// The custom slot hides FileUploader's own error line, so a rejected zip has to
-// be reported here. Validation fails with a string, an upload with an Error.
+const scormInput = ref<HTMLInputElement | null>(null)
+const scormUpload = reactive({ uploading: false, progress: 0 })
+
+// Validation fails with a string, an upload with an Error.
 const onUploadFailure = (err: unknown) => {
 	toast.error(
 		err instanceof Error && err.message
@@ -336,5 +335,27 @@ const validateFile = (file: File): string | undefined => {
 		return __('Only zip files are allowed')
 	}
 	return undefined
+}
+
+const uploadScormPackage = async (event: Event) => {
+	const input = event.target as HTMLInputElement
+	const file = input.files?.[0]
+	input.value = ''
+	if (!file) return
+
+	const invalid = validateFile(file)
+	if (invalid) return onUploadFailure(invalid)
+
+	scormUpload.uploading = true
+	scormUpload.progress = 0
+	try {
+		chapter.scorm_package = await uploadZip(file, (done, size) => {
+			scormUpload.progress = size ? Math.floor((done / size) * 100) : 100
+		})
+	} catch (err) {
+		onUploadFailure(err)
+	} finally {
+		scormUpload.uploading = false
+	}
 }
 </script>

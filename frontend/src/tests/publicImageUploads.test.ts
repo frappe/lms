@@ -306,7 +306,6 @@ const MANIFEST: Record<string, Privacy[]> = {
 	// An AI course's material, which only its builders and the AI read.
 	// The document a new course is drafted from when the example becomes the admin's own.
 	'components/MakeItMinePanel.vue': ['private'],
-	'pages/Forms/ChapterForm.vue': ['private'],
 	'components/Notes/Notes.vue': ['private'],
 	// A gateway's attachment keeps the privacy SettingsFields gave it before the
 	// form was hand-rolled: get_transformed_fields sets no `public` flag on any

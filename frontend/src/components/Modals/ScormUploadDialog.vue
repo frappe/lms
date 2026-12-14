@@ -87,7 +87,8 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, call, Dialog, FileUploadHandler, toast } from 'frappe-ui'
+import { Button, call, Dialog, toast } from 'frappe-ui'
+import { uploadZip } from '@/utils/zipUpload'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage } from '@/utils/resource'
 
@@ -150,9 +151,7 @@ function remove(id: number) {
 }
 
 async function addChapter(item: ScormPackage) {
-	const file = await new FileUploadHandler().upload(item.file, {
-		private: true,
-	})
+	const file = await uploadZip(item.file)
 	await call('lms.lms.api.upsert_chapter', {
 		title: item.title,
 		course: props.courseName,
@@ -171,7 +170,9 @@ async function addChapters() {
 			await addChapter(item)
 		} catch (error) {
 			failed.push(item)
-			toast.error(`${item.file.name}: ${resourceErrorMessage(error)}`)
+			// uploadZip throws a plain Error with the server message; call() attaches messages.
+			const fallback = error instanceof Error ? error.message : undefined
+			toast.error(`${item.file.name}: ${resourceErrorMessage(error, fallback)}`)
 		}
 	}
 	adding.value = false

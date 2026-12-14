@@ -9,11 +9,12 @@ import {
 } from 'vue-router'
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import { toast } from 'frappe-ui'
+import { translate } from './helpers/translate'
 
-vi.stubGlobal('__', (text: string) => text)
+vi.stubGlobal('__', translate)
 
 // Stubbed so tests control resource data and render light stand-ins.
-const { createResourceMock, getCachedResourceMock, passthrough } = vi.hoisted(
+const { createResourceMock, getCachedResourceMock, uploadZipMock } = vi.hoisted(
 	() => {
 		// @/utils pulls in plyr, which touches matchMedia at import time.
 		window.matchMedia ??= (() => ({
@@ -24,10 +25,7 @@ const { createResourceMock, getCachedResourceMock, passthrough } = vi.hoisted(
 		return {
 			createResourceMock: vi.fn(),
 			getCachedResourceMock: vi.fn(),
-			passthrough: {
-				inheritAttrs: false,
-				template: `<div><slot name="icon" /><slot /></div>`,
-			},
+			uploadZipMock: vi.fn(),
 		}
 	},
 )
@@ -43,6 +41,7 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 	},
 }))
 
+vi.mock('@/utils/zipUpload', () => ({ uploadZip: uploadZipMock }))
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource: {} }) }))
 
@@ -66,7 +65,6 @@ vi.mock('frappe-ui', () => ({
 		emits: ['update:modelValue'],
 		template: `<label>{{ label }}<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
 	},
-	FileUploader: passthrough,
 }))
 
 vi.mock('@framework/ui/telemetry/index', async (importOriginal) => ({
@@ -335,22 +333,54 @@ describe('ChapterForm as a route', () => {
 		expect(outlineResource.reload).not.toHaveBeenCalled()
 	})
 
-	// A rejected SCORM zip (validation or a 413) showed nothing: the custom slot
-	// hides FileUploader's own error and nothing handled @failure (428d364db).
-	it.each([
-		['a validation message', 'Only zip files are allowed'],
-		['an upload Error', new Error('File too large')],
-	])('toasts %s when the SCORM upload fails', async (_label, failure) => {
+	const pickScormFile = async (wrapper: any, name: string) => {
+		const input = wrapper.find('input[type="file"]')
+		Object.defineProperty(input.element, 'files', {
+			value: [new File(['zip-bytes'], name)],
+			configurable: true,
+		})
+		await input.trigger('change')
+		await flushPromises()
+	}
+
+	it('uploads the SCORM package in chunks and shows the saved file', async () => {
 		outlineResource.data = [chapterRow({ is_scorm_package: 1 })]
 		const router = makeRouter()
 		await openForm(router, 'CHAPTER-1')
 		const wrapper = await mountForm(router)
-		vi.mocked(toast.error).mockClear()
+		uploadZipMock
+			.mockReset()
+			.mockResolvedValueOnce({ name: 'FILE-1', file_name: 'pkg.zip' })
 
-		wrapper.findComponent(passthrough).vm.$emit('failure', failure)
+		await pickScormFile(wrapper, 'pkg.zip')
 
-		const expected = failure instanceof Error ? failure.message : failure
-		expect(toast.error).toHaveBeenCalledWith(expected)
-		expect(upsertResource.submit).not.toHaveBeenCalled()
+		expect(uploadZipMock).toHaveBeenCalledWith(
+			expect.any(File),
+			expect.any(Function),
+		)
+		expect(wrapper.text()).toContain('pkg.zip')
 	})
+
+	// A rejected SCORM zip (validation or a refused chunk) has to reach a toast.
+	it.each([
+		['a validation message', 'notes.txt', 'Only zip files are allowed'],
+		['an upload Error', 'pkg.zip', 'File too large'],
+	])(
+		'toasts %s when the SCORM upload fails',
+		async (_label, name, expected) => {
+			outlineResource.data = [chapterRow({ is_scorm_package: 1 })]
+			const router = makeRouter()
+			await openForm(router, 'CHAPTER-1')
+			const wrapper = await mountForm(router)
+			vi.mocked(toast.error).mockClear()
+			uploadZipMock
+				.mockReset()
+				.mockRejectedValueOnce(new Error('File too large'))
+
+			await pickScormFile(wrapper, name)
+
+			expect(toast.error).toHaveBeenCalledWith(expected)
+			expect(upsertResource.submit).not.toHaveBeenCalled()
+		},
+	)
 })
