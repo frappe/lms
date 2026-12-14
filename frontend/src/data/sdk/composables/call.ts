@@ -61,6 +61,16 @@ export function callQuery<T>(call: FrappeCall, options: CallOptions<T>) {
 	}
 }
 
+type CallArgs<T> =
+	| [CallOptions<T>]
+	| [
+			MaybeMethod,
+			MaybeRefOrGetter<Params>?,
+			MaybeKey?,
+			SWRConfiguration<T>?,
+			('GET' | 'POST')?,
+	  ]
+
 /**
  * Calls a whitelisted method and caches the response body (`{ message }`).
  * `params` may be a ref or getter; changing it refetches. A `null` method or
@@ -71,31 +81,19 @@ export function callQuery<T>(call: FrappeCall, options: CallOptions<T>) {
  * useFrappeGetCall<{ message: string }>('frappe.auth.get_logged_user') // positional
  */
 export function useFrappeGetCall<T = any>(
-	options: CallOptions<T>,
-): SWRResponse<T>
-export function useFrappeGetCall<T = any>(
-	method: MaybeMethod,
-	params?: MaybeRefOrGetter<Params>,
-	swrKey?: MaybeKey,
-	options?: SWRConfiguration<T>,
-	type?: 'GET' | 'POST',
-): SWRResponse<T>
-export function useFrappeGetCall<T = any>(...args: any[]): SWRResponse<T> {
+	...args: CallArgs<T>
+): SWRResponse<T> {
 	const options = toOptions<T>(args)
 	const query = callQuery<T>(useFrappe().call, options)
 	return useSWR<T>(query.key, query.fetch, options)
 }
 
+/** Positional: `(method, params, key, type)`. */
 export function useFrappePrefetchCall<T = any>(
-	options: CallOptions<T>,
-): () => void
-export function useFrappePrefetchCall<T = any>(
-	method: MaybeMethod,
-	params?: MaybeRefOrGetter<Params>,
-	swrKey?: MaybeKey,
-	type?: 'GET' | 'POST',
-): () => void
-export function useFrappePrefetchCall<T = any>(...args: any[]) {
+	...args:
+		| [CallOptions<T>]
+		| [MaybeMethod, MaybeRefOrGetter<Params>?, MaybeKey?, ('GET' | 'POST')?]
+) {
 	const [method, params, key, type] = args
 	const options = toOptions<T>(
 		isOptions(method, 'method') ? args : [method, params, key, {}, type],

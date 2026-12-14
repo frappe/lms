@@ -98,6 +98,28 @@ function countOptions<T>(args: any[]): DocCountOptions<T> {
 	return { ...options, doctype, filters, debug, key }
 }
 
+// One options object, or the positional style frappe-react-sdk uses.
+type DocArgs<T> =
+	| [DocOptions<T>]
+	| [MaybeDoctype, MaybeName?, MaybeKey?, SWRConfiguration<FrappeDoc<T>>?]
+type ListArgs<T, K> =
+	| [DocListOptions<T, K>]
+	| [
+			MaybeDoctype,
+			DocListOptions<T, K>['args']?,
+			MaybeKey?,
+			SWRConfiguration<T[]>?,
+	  ]
+type CountArgs<T> =
+	| [DocCountOptions<T>]
+	| [
+			MaybeDoctype,
+			DocCountOptions<T>['filters']?,
+			MaybeRefOrGetter<boolean>?,
+			MaybeKey?,
+			SWRConfiguration<number>?,
+	  ]
+
 /**
  * Fetches one document. `name` set to `null` (or a `null` key) skips the
  * fetch; `undefined` fetches the doctype itself, for Single doctypes.
@@ -107,29 +129,14 @@ function countOptions<T>(args: any[]): DocCountOptions<T> {
  * useFrappeGetDoc<User>('User', () => route.params.id as string) // positional
  */
 export function useFrappeGetDoc<T = any>(
-	options: DocOptions<T>,
-): SWRResponse<FrappeDoc<T>>
-export function useFrappeGetDoc<T = any>(
-	doctype: MaybeDoctype,
-	name?: MaybeName,
-	swrKey?: MaybeKey,
-	options?: SWRConfiguration<FrappeDoc<T>>,
-): SWRResponse<FrappeDoc<T>>
-export function useFrappeGetDoc<T = any>(...args: any[]) {
+	...args: DocArgs<T>
+): SWRResponse<FrappeDoc<T>> {
 	const options = readOptions<DocOptions<T>>(args, 'name')
 	const query = docQuery(options)
 	return useSWR(query.key, query.fetch, options)
 }
 
-export function useFrappePrefetchDoc<T = any>(
-	options: DocOptions<T>,
-): () => void
-export function useFrappePrefetchDoc<T = any>(
-	doctype: MaybeDoctype,
-	name?: MaybeName,
-	swrKey?: MaybeKey,
-): () => void
-export function useFrappePrefetchDoc<T = any>(...args: any[]) {
+export function useFrappePrefetchDoc<T = any>(...args: DocArgs<T>) {
 	return prefetcher(docQuery<T>(readOptions(args, 'name')))
 }
 
@@ -141,60 +148,28 @@ export function useFrappePrefetchDoc<T = any>(...args: any[]) {
  * const { data } = useFrappeGetDocList<Todo>({ doctype: 'ToDo', args: () => ({ filters: [['status', '=', status.value]] }) })
  */
 export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(
-	options: DocListOptions<T, K>,
-): SWRResponse<T[]>
-export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(
-	doctype: MaybeDoctype,
-	args?: MaybeRefOrGetter<GetDocListArgs<K> | undefined>,
-	swrKey?: MaybeKey,
-	options?: SWRConfiguration<T[]>,
-): SWRResponse<T[]>
-export function useFrappeGetDocList<T = any, K = FrappeDoc<T>>(...args: any[]) {
+	...args: ListArgs<T, K>
+): SWRResponse<T[]> {
 	const options = readOptions<DocListOptions<T, K>>(args, 'args')
 	const query = listQuery(options)
 	return useSWR(query.key, query.fetch, options)
 }
 
 export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
-	options: DocListOptions<T, K>,
-): () => void
-export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
-	doctype: MaybeDoctype,
-	args?: MaybeRefOrGetter<GetDocListArgs<K> | undefined>,
-	swrKey?: MaybeKey,
-): () => void
-export function useFrappePrefetchDocList<T = any, K = FrappeDoc<T>>(
-	...args: any[]
+	...args: ListArgs<T, K>
 ) {
 	return prefetcher(listQuery<T, K>(readOptions(args, 'args')))
 }
 
 export function useFrappeGetDocCount<T = any>(
-	options: DocCountOptions<T>,
-): SWRResponse<number>
-export function useFrappeGetDocCount<T = any>(
-	doctype: MaybeDoctype,
-	filters?: MaybeRefOrGetter<Filter<T>[] | undefined>,
-	debug?: MaybeRefOrGetter<boolean>,
-	swrKey?: MaybeKey,
-	options?: SWRConfiguration<number>,
-): SWRResponse<number>
-export function useFrappeGetDocCount<T = any>(...args: any[]) {
+	...args: CountArgs<T>
+): SWRResponse<number> {
 	const options = countOptions<T>(args)
 	const query = countQuery(options)
 	return useSWR(query.key, query.fetch, options)
 }
 
-export function useFrappePrefetchDocCount<T = any>(
-	options: DocCountOptions<T>,
-): () => void
-export function useFrappePrefetchDocCount<T = any>(
-	doctype: MaybeDoctype,
-	filters?: MaybeRefOrGetter<Filter<T>[] | undefined>,
-	debug?: MaybeRefOrGetter<boolean>,
-	swrKey?: MaybeKey,
-): () => void
-export function useFrappePrefetchDocCount<T = any>(...args: any[]) {
+export function useFrappePrefetchDocCount<T = any>(...args: CountArgs<T>) {
 	return prefetcher(countQuery<T>(countOptions(args)))
 }
 
