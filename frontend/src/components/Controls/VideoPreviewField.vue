@@ -65,7 +65,7 @@
 				<div
 					class="flex flex-col items-start gap-2 md:max-xl:flex-row md:max-xl:flex-wrap md:max-xl:items-center"
 				>
-					<FileUploader
+					<ChunkedFileUploader
 						:fileTypes="['video/mp4', 'video/webm', 'video/ogg']"
 						:private="false"
 						:validateFile="validatePlayableVideo"
@@ -84,7 +84,7 @@
 								{{ uploading ? `${progress}%` : __('Replace') }}
 							</Button>
 						</template>
-					</FileUploader>
+					</ChunkedFileUploader>
 					<Button theme="red" variant="ghost" @click="update('')">
 						<template #prefix>
 							<span class="lucide-trash-2 size-4" />
@@ -104,7 +104,7 @@
 					:placeholder="__('Paste a YouTube link')"
 					variant="outline"
 				/>
-				<FileUploader
+				<ChunkedFileUploader
 					:fileTypes="['video/*']"
 					:private="false"
 					@success="(file: { file_url: string }) => update(file.file_url)"
@@ -117,7 +117,7 @@
 							{{ uploading ? `${progress}%` : __('Upload video') }}
 						</Button>
 					</template>
-				</FileUploader>
+				</ChunkedFileUploader>
 			</div>
 		</div>
 		<InputDescription
@@ -130,14 +130,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-	Button,
-	FileUploader,
-	FormControl,
-	Tooltip,
-	UploadError,
-	toast,
-} from 'frappe-ui'
+import { Button, FormControl, Tooltip, UploadError, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import {
 	InputDescription,
 	InputError,
