@@ -220,3 +220,71 @@ class TestOneIdeaPerReply(IntegrationTestCase):
 			self.assertTrue(conversation._stalled("session-x", {}))
 			left.return_value = []
 			self.assertFalse(conversation._stalled("session-x", {}))
+
+
+class TestExerciseVariety(IntegrationTestCase):
+	"""A lesson mixes its exercises and ends on the learner's own words, not a run of one kind."""
+
+	def setUp(self):
+		self.ctx = ToolContext(session_id="variety-test-session", agent="lms/Learning Tutor", user="Guest")
+		frappe.cache.set_value(tools._agreed_key(self.ctx.session_id), 1)
+		frappe.cache.delete_value(tools._reply_asked_key(self.ctx.session_id))
+		tools.free_turn_moment(self.ctx.session_id)
+
+	def tearDown(self):
+		frappe.cache.delete_value(tools._agreed_key(self.ctx.session_id))
+		frappe.cache.delete_value(tools._reply_asked_key(self.ctx.session_id))
+		tools.free_turn_moment(self.ctx.session_id)
+
+	# Guards a POSH lesson of five choose exercises in a row (14 Dec 2026).
+	def test_a_third_exercise_of_one_kind_in_a_row_is_sent_back(self):
+		answered = [{"kind": "spot"}, {"kind": "choose"}, {"kind": "choose"}]
+		with patch.object(tools, "_answered_moments", return_value=answered):
+			self.assertTrue(tools._kind_repeated(self.ctx.session_id, {"kind": "choose"}))
+			self.assertIsNone(tools._kind_repeated(self.ctx.session_id, {"kind": "order"}))
+		with patch.object(tools, "_answered_moments", return_value=answered[:2]):
+			self.assertIsNone(tools._kind_repeated(self.ctx.session_id, {"kind": "choose"}))
+
+	# Guards Lumi teaching the last idea again, and testing it at once, when it only forgot to
+	# confirm an exercise the learner got right.
+	def test_finishing_confirms_an_idea_whose_last_exercise_was_right(self):
+		from lms.lms.ai import ideas
+
+		answers = [{"idea": 5, "correct": False}, {"idea": 5, "correct": True}, {"idea": 6, "correct": False}]
+		with patch.object(ideas, "confirm") as confirm:
+			tools._confirm_answered("evidence-x", [{"idea": 5}, {"idea": 6}], answers)
+		confirm.assert_called_once_with("evidence-x", 5, False)
+
+	def _finish(self, answers: list[dict], missing: list[dict] | None = None) -> str:
+		from lms.lms.ai import course_learning, ideas
+
+		with (
+			patch.object(tools, "_learner_turns", return_value=10),
+			patch.object(tools, "_teaching_evidence", return_value="evidence-x"),
+			patch.object(tools, "_answered_moments", return_value=answers),
+			patch.object(ideas, "unconfirmed", return_value=missing or []),
+			patch.object(ideas, "confirm"),
+			patch.object(course_learning, "finish_teaching") as finish,
+		):
+			reply = tools.finish_teaching.func("Knew it; taught the rest.", ctx=self.ctx)
+		self.finished = finish.called
+		return reply
+
+	def test_a_lesson_with_exercises_ends_only_after_a_reply_in_their_own_words(self):
+		reply = self._finish([{"kind": "choose", "idea": 0, "correct": True}])
+		self.assertIn("reply moment", reply)
+		self.assertFalse(self.finished)
+		# Asked once: a learner who said no to more exercises still finishes.
+		self._finish([{"kind": "choose", "idea": 0, "correct": True}])
+		self.assertTrue(self.finished)
+		self._finish([{"kind": "reply", "idea": 0, "correct": None}])
+		self.assertTrue(self.finished)
+		# A learner who never agreed to exercises is not held back by it.
+		self._finish([])
+		self.assertTrue(self.finished)
+
+	def test_an_unchecked_idea_is_checked_with_no_new_teaching(self):
+		reply = self._finish([], missing=[{"idea": 6, "heading": "The timeline"}])
+		self.assertIn("never teach", reply)
+		self.assertIn("one question", reply)
+		self.assertFalse(self.finished)

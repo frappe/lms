@@ -119,4 +119,32 @@ describe('spot it as a chat', () => {
 			expect(chat.findAll('button')).toHaveLength(2)
 		})
 	})
+
+	// A chat reads as one: the learner's own messages on their side, never tapped, and a time
+	// wherever the chat picks up.
+	it('shows your messages on your side and a time where the chat picks up', async () => {
+		const wrapper = mountSpot({
+			sender: 'A colleague',
+			segments: [
+				{ text: 'Release notes are ready.', is_issue: false, time: 'Mon 10:12 AM' },
+				{ text: 'Thanks, reading now.', is_issue: false, from_you: true },
+				{ text: 'That blue top suits you.', is_issue: true },
+				{ text: 'Drink after standup?', is_issue: true, time: 'Tue 9:40 AM' },
+				{ text: "Let's keep it to the sprint.", is_issue: false, from_you: true },
+			],
+		})
+		const chat = wrapper.get('[data-testid="spot-chat"]')
+		expect(chat.findAll('[data-testid="spot-time"]').map((t) => t.text())).toEqual([
+			'Mon 10:12 AM',
+			'Tue 9:40 AM',
+		])
+		const mine = chat.findAll('[data-testid="spot-reply"]')
+		expect(mine).toHaveLength(2)
+		expect(mine[0].text()).toContain('You')
+		const bubbles = chat.findAll('button')
+		expect(bubbles).toHaveLength(3)
+		await bubbles[1].trigger('click')
+		await wrapper.findAll('button').at(-1)!.trigger('click')
+		expect(wrapper.emitted('answer')![0][0]).toMatchObject({ picked: [2] })
+	})
 })

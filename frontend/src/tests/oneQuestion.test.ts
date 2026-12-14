@@ -127,4 +127,52 @@ describe('one question per turn', () => {
 		expect(withoutNarration(teaching)).toBe(teaching)
 		expect(withoutNarration('Let me confirm, is it Friday?')).toBe('Let me confirm, is it Friday?')
 	})
+
+	it('keeps a dot inside a word or number in its sentence', () => {
+		expect(
+			withoutNarration('Your site lives at frappe.io. I will confirm that one now.')
+		).toBe('Your site lives at frappe.io.')
+		expect(withoutNarration('Version 2.5 fixed it. Over to you.')).toBe(
+			'Version 2.5 fixed it.'
+		)
+	})
+
+	it('drops a line that says what is left on the checklist, and keeps teaching', () => {
+		expect(withoutNarration('Good, you have that one. That was the last idea.')).toBe(
+			'Good, you have that one.'
+		)
+		expect(
+			withoutNarration('Nice. Just one more idea to go. When does the clock start?')
+		).toBe('Nice. When does the clock start?')
+		for (const rule of [
+			'Good point. Only two days are left to report it.',
+			'Keep the last piece of evidence safe.',
+			'There are two things left to check: the date and the signature.',
+			'The last idea is that you report within 24 hours, in writing.',
+			'Remember the last idea: report within 10 days.',
+		])
+			expect(withoutNarration(rule)).toBe(rule)
+	})
+
+	it('ends a sentence at a line break', () => {
+		expect(
+			withoutNarration('Exactly, report it to your manager first\nThat was the last idea.')
+		).toBe('Exactly, report it to your manager first')
+	})
+
+	it('keeps the line breaks after a dropped line', () => {
+		expect(
+			withoutNarration("I'll tick that off.\nTwo steps:\n1. Tell HR\n2. Keep the evidence")
+		).toBe('Two steps:\n1. Tell HR\n2. Keep the evidence')
+		expect(withoutNarration("Right. I'll confirm that now. Next, the deadline.")).toBe(
+			'Right. Next, the deadline.'
+		)
+	})
+
+	it('keeps a quoted message whole', () => {
+		const quoted =
+			'Brannoc messages you: "Great work today, and how about dinner tonight, just us." What do you do?'
+		expect(oneAsk(quoted)).toBe(quoted)
+		expect(shownTurn([quoted])).toEqual([quoted])
+	})
 })

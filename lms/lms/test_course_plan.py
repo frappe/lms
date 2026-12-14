@@ -151,38 +151,87 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
 
-	def test_a_started_course_is_not_rebuilt(self):
+	def test_a_rebuild_undoes_every_learners_progress(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner@example.com", "Plan", "Learner", roles=["LMS Student"])
+		enrollment = self._enroll(learner.name)
+		self._progress(lesson, learner.name)
+		frappe.db.set_value("LMS Enrollment", enrollment, "progress", 33)
+		# Left by someone no longer enrolled: it goes too, or the new plan counts it.
+		gone = self._create_user("plan.gone@example.com", "Plan", "Gone", roles=["LMS Student"])
+		self._progress(lesson, gone.name)
+
+		# Without the author's yes, a plan that lands on a started course is refused.
+		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
+		self.assertTrue(frappe.db.exists("LMS Course Progress", {"course": self.course}))
+
+		frappe.cache.set_value(course_plan._reset_agreed_key(self.course), 1)
+		self.course = course_plan.apply_plan(self.course, _plan())
+
+		self.assertEqual(len(self._lessons()), 3)
+		self.assertFalse(frappe.db.exists("LMS Course Progress", {"course": self.course}))
+		self.assertFalse(frappe.cache.get_value(course_plan._reset_agreed_key(self.course)))
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "progress"), 0)
+		self.assertFalse(course_plan.has_started(self.course))
+
+	# Guards a rebuild clearing a sign-off given in person, before any lesson: it counts as started,
+	# so the rebuild asks first, and one nobody confirmed is refused and keeps it.
+	def test_a_sign_off_counts_as_started_and_survives_an_unconfirmed_rebuild(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		enrollment = self._enroll("Administrator")
+		frappe.db.set_value("LMS Enrollment", enrollment, "signed_off_by", "Administrator")
+
+		self.assertEqual(course_plan.started_learners(self.course), ["Administrator"])
+		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "signed_off_by"), "Administrator")
+
+	def _enroll(self, member: str) -> str:
+		enrollment = frappe.get_doc({"doctype": "LMS Enrollment", "course": self.course, "member": member})
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
+		return enrollment.insert(ignore_permissions=True).name
+
+	def _progress(self, lesson, member: str) -> None:
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.get_doc(
 			{
 				"doctype": "LMS Course Progress",
 				"course": self.course,
 				"chapter": lesson.chapter,
 				"lesson": lesson.name,
-				"member": learner.name,
+				"member": member,
 				"status": "Complete",
 			}
-		).insert()
+		).insert(ignore_permissions=True)
 
-		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
-		self.assertEqual(len(self._lessons()), 3)
+	# Guards a plan locked by no one in the learner list: progress left by someone no longer
+	# enrolled counted as a learner who had started.
+	def test_only_learners_enrolled_now_lock_the_plan(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		lesson = self._lessons()[0]
+		gone = self._create_user("plan.gone@example.com", "Plan", "Gone", roles=["LMS Student"])
+		self._progress(lesson, gone.name)
+		self.assertFalse(course_plan.has_started(self.course))
+
+		learner = self._create_user("plan.learner3@example.com", "Plan", "Learner", roles=["LMS Student"])
+		enrollment = self._enroll(learner.name)
+		self._progress(lesson, learner.name)
+		self.assertEqual(course_plan.started_learners(self.course), [learner.name])
+
+		# Removed from the course, their progress goes with them.
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
+		frappe.delete_doc("LMS Enrollment", enrollment, force=True, ignore_permissions=True)
+		self.assertFalse(
+			frappe.db.exists("LMS Course Progress", {"course": self.course, "member": learner.name})
+		)
+		self.assertFalse(course_plan.has_started(self.course))
 
 	def test_a_started_course_refuses_a_rebuild_before_the_drafter_works(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
 		learner = self._create_user("plan.learner2@example.com", "Plan", "Learner", roles=["LMS Student"])
-		frappe.get_doc(
-			{
-				"doctype": "LMS Course Progress",
-				"course": self.course,
-				"chapter": lesson.chapter,
-				"lesson": lesson.name,
-				"member": learner.name,
-				"status": "Complete",
-			}
-		).insert()
+		self._enroll(learner.name)
+		self._progress(lesson, learner.name)
 
 		self.assertTrue(course_plan.has_started(self.course))
 		self.assertRaisesRegex(
@@ -191,13 +240,13 @@ class TestCoursePlan(BaseTestUtils):
 		# The plan in place stays on the page: the course never went back to drafting.
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_status"), "Ready")
 
-		# A draft that failed before learners started has nothing left to say: no building it again.
+		# A started course can be rebuilt, after agreeing to reset, so a failed rebuild is still told.
 		from lms.lms.ai import api
 
 		frappe.db.set_value("LMS Course", self.course, "draft_error", "The plan did not come through.")
 		shown = api.get_ai_course(self.course)
 		self.assertTrue(shown["started"])
-		self.assertIsNone(shown["draft_error"])
+		self.assertEqual(shown["draft_error"], "The plan did not come through.")
 		self.assertEqual(len(shown["lessons"]), 3)
 
 	def test_a_rebuild_that_fails_leaves_the_earlier_plan_ready(self):
@@ -241,17 +290,6 @@ class TestCoursePlan(BaseTestUtils):
 		):
 			self.assertEqual(course_plan.drafted_quizzes(self.course), [])
 		self.assertTrue(quiz)
-
-	def test_a_started_course_refuses_material_changes(self):
-		from lms.lms.ai import api
-
-		with patch.object(course_plan, "has_started", return_value=True):
-			for call in (
-				lambda: api.add_url(self.course, "https://example.com/policy"),
-				lambda: api.remove_source(self.course, "Policy"),
-			):
-				with self.assertRaises(frappe.ValidationError):
-					call()
 
 	def test_a_drafted_check_in_another_lesson_or_a_timetable_outlives_the_course(self):
 		self.course = course_plan.apply_plan(self.course, _plan())

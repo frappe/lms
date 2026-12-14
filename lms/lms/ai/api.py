@@ -48,15 +48,6 @@ def _require_builder(course: str) -> str:
 	return course
 
 
-def _refuse_material_change(course: str) -> None:
-	"""A course learners have started keeps its plan, and the material the plan was built from."""
-	if course_plan.has_started(course):
-		frappe.throw(
-			_("Learners have started this course, so its material stays as it is."),
-			title=_("Learners Have Started"),
-		)
-
-
 def _require_course_creator() -> None:
 	from lms.lms.utils import has_course_instructor_role, has_moderator_role
 
@@ -122,7 +113,6 @@ def add_source(
 ) -> list[dict]:
 	"""Read one uploaded file, or several in one go, one after another."""
 	course = _require_builder(course)
-	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	urls = frappe.parse_json(file_urls) if file_urls else [file_url]
 	if not urls or not all(isinstance(url, str) and url for url in urls):
@@ -137,7 +127,6 @@ def add_source(
 def add_url(course: str, url: str) -> list[dict]:
 	"""Teach the course from a web page, such as a page of the product docs."""
 	course = _require_builder(course)
-	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	material.add_url(course, url)
 	return material.course_sources(course)
@@ -147,7 +136,6 @@ def add_url(course: str, url: str) -> list[dict]:
 def add_course(course: str, source_course: str) -> list[dict]:
 	"""Teach the course from another course's lessons, published or still a draft."""
 	course = _require_builder(course)
-	_refuse_material_change(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	course_material.add_course(course, source_course)
 	return material.course_sources(course)
@@ -157,7 +145,6 @@ def add_course(course: str, source_course: str) -> list[dict]:
 def reread_course(course: str, source_course: str) -> list[dict]:
 	"""Read a linked course again, for lessons that failed the first time."""
 	course = _require_builder(course)
-	_refuse_material_change(course)
 	course_material.enqueue_sync(course, source_course)
 	return material.course_sources(course)
 
@@ -192,15 +179,14 @@ def outcome_state(session: str) -> dict:
 @frappe.whitelist(methods=["POST"])
 def remove_source(course: str, document: str) -> list[dict]:
 	course = _require_builder(course)
-	_refuse_material_change(course)
 	material.remove_source(course, document)
 	return material.course_sources(course)
 
 
 @frappe.whitelist(methods=["POST"])
-def draft_plan(course: str) -> str:
+def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 	course = _require_builder(course)
-	return course_plan.draft(course)
+	return course_plan.draft(course, reset_progress=bool(cint(reset_progress)))
 
 
 # Conversations
@@ -433,8 +419,9 @@ def get_ai_course(course: str) -> dict:
 	course = _require_builder(course)
 	doc = frappe.get_doc("LMS Course", course)
 	state = course_plan.drafting_state(course)
-	# The page asks every few seconds while a draft runs, and a started course is never drafting.
-	started = state.status != "Drafting" and course_plan.has_started(course)
+	# The page asks every few seconds while a draft runs: the learners are counted once it is done.
+	learners = [] if state.status == "Drafting" else course_plan.started_learners(course)
+	started = bool(learners)
 	data = {field: doc.get(field) for field in AI_COURSE_FIELDS}
 	data.update(
 		{
@@ -442,10 +429,11 @@ def get_ai_course(course: str) -> dict:
 			"published": doc.published,
 			"estimated_minutes": doc.estimated_minutes,
 			"status": state.status,
-			# A course learners have started keeps its plan, so a draft that failed before then has
-			# nothing left to say: there is no building it again.
-			"draft_error": None if started else state.draft_error,
+			# Also on a started course: its rebuild can fail too, and the author must know.
+			"draft_error": state.draft_error,
 			"started": started,
+			# How many: an author who sees no one in the learner list can tell what locks the plan.
+			"started_learners": len(learners),
 			"sources": material.course_sources(course),
 			"documents": material.documents(doc),
 			# Each uploaded file's address by its name, so the author can open it or read it again.

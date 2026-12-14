@@ -53,14 +53,21 @@ def create(title: str | None = None, goal: str | None = None) -> str:
 # Drafting
 
 
-def draft(course_name: str) -> str:
-	"""Ask the plan drafter for this course's lessons. Returns the Flow Session it works in."""
+def draft(course_name: str, reset_progress: bool = False) -> str:
+	"""Ask the plan drafter for this course's lessons. Returns the Flow Session it works in.
+
+	A course learners have started is rebuilt only when the author agrees to `reset_progress`:
+	the new plan replaces the lessons they took, so their progress is undone when it lands."""
 	from frappe.flow.lib.session import new_session
 
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
 	# Asked before the drafter works, so the plan in place stays on the page and nothing is spent.
-	refuse_if_started(course.name)
+	if reset_progress:
+		frappe.cache.set_value(_reset_agreed_key(course.name), 1, expires_in_sec=RESET_AGREED_FOR)
+	else:
+		frappe.cache.delete_value(_reset_agreed_key(course.name))
+		refuse_if_started(course.name)
 	if material.is_reading(course.name):
 		frappe.throw(
 			_("Still reading your material. Build the plan once it's done."), title=_("Still Reading")
@@ -279,11 +286,17 @@ def _renamed_key(course_name: str) -> str:
 
 def apply_plan(course_name: str, plan: dict) -> str:
 	"""Write the plan into the course, replacing an earlier draft, and return the course's name,
-	which its title gives a course made untitled. A course that learners have started keeps its
-	lessons: rebuilding would take away what they did."""
+	which its title gives a course made untitled. Learners' progress belongs to lessons the new
+	plan replaces, so it is undone, but only when the author agreed to that when the draft
+	started. Undone here, as the plan lands, a draft that fails leaves everything as it was."""
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
-	refuse_if_started(course.name)
+	if frappe.cache.get_value(_reset_agreed_key(course.name)):
+		reset_progress(course.name)
+	else:
+		# Someone who started while a draft nobody agreed to reset ran keeps what they did, and a
+		# sign-off given before anyone started stays.
+		refuse_if_started(course.name)
 	clear_outline(course.name)
 	course.reload()
 
@@ -306,6 +319,9 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
 
+	# The yes is used up only once the lessons are in: a save that fails and rolls back leaves it
+	# for the drafter's retry.
+	frappe.cache.delete_value(_reset_agreed_key(course.name))
 	# Last, once the lessons are in: the course page open on the old name asks, and moves.
 	name = name_after_title(course.name)
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)
@@ -313,24 +329,54 @@ def apply_plan(course_name: str, plan: dict) -> str:
 
 
 def has_started(course: str) -> bool:
-	"""Whether a learner has done anything in the course. The authors' own student view runs do
-	not count: they rebuild while trying it out."""
+	return bool(started_learners(course))
+
+
+def started_learners(course: str) -> list[str]:
+	"""The learners enrolled in the course now who have done anything in it. The authors' own
+	student view runs do not count: they rebuild while trying it out. Nor do people no longer
+	enrolled: what they left behind would lock the plan with no one in the list to show for it."""
 	from lms.lms.student_view import STAFF_MEMBER_TYPE
 
-	staff = frappe.get_all(
-		"LMS Enrollment", {"course": course, "member_type": STAFF_MEMBER_TYPE}, pluck="member"
+	enrolled = frappe.get_all(
+		"LMS Enrollment", {"course": course}, ["member", "member_type", "signed_off_by"]
 	)
-	learners = {"course": course, "member": ("not in", staff or [""])}
-	return bool(
-		frappe.db.exists("LMS Course Progress", learners) or frappe.db.exists("LMS Lesson Evidence", learners)
-	)
+	learners = [row for row in enrolled if row.member_type != STAFF_MEMBER_TYPE]
+	if not learners:
+		return []
+	filters = {"course": course, "member": ("in", [row.member for row in learners])}
+	progress = frappe.get_all("LMS Course Progress", filters, pluck="member", distinct=True)
+	evidence = frappe.get_all("LMS Lesson Evidence", filters, pluck="member", distinct=True)
+	# A sign-off given in person, before any lesson, is undone by a rebuild too, so it counts.
+	signed_off = [row.member for row in learners if row.signed_off_by]
+	return sorted(set(progress) | set(evidence) | set(signed_off))
+
+
+# How long an author's yes to resetting progress waits for the plan it was given for.
+RESET_AGREED_FOR = 24 * 60 * 60
+
+
+def _reset_agreed_key(course: str) -> str:
+	return f"lms:rebuild-resets-progress:{course}"
+
+
+def reset_progress(course: str) -> None:
+	"""Start every enrollment in the course over: lesson results, progress, quiz attempts and
+	sign-offs. Run before the outline goes, while its quizzes still say whose attempts to remove.
+	Rows left by people no longer enrolled go too, so nothing of the old plan is counted."""
+	from lms.lms.ai.course_learning import EVIDENCE, reset
+
+	for enrollment in frappe.get_all("LMS Enrollment", {"course": course}, pluck="name"):
+		reset(enrollment)
+	frappe.db.delete(EVIDENCE, {"course": course})
+	frappe.db.delete("LMS Course Progress", {"course": course})
 
 
 def refuse_if_started(course: str) -> None:
 	if has_started(course):
 		frappe.throw(
 			_(
-				"Learners have started this course, so its plan can't be rebuilt. Change its lessons one at a time instead."
+				"Learners have started this course. Rebuilding resets their progress, so confirm that to rebuild it."
 			),
 			title=_("Learners Have Started"),
 		)

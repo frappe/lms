@@ -1,6 +1,6 @@
 /**
- * A course that learners have started keeps its plan: the Plan tab offers no rebuild, and a
- * draft that failed says so above the lessons, never instead of them.
+ * A course that learners have started can still be rebuilt, after a warning that its learners'
+ * progress is undone; a draft that failed says so above the lessons, never instead of them.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -65,21 +65,19 @@ const mountPlan = async (values: Record<string, unknown>) => {
 }
 
 describe('AI course Plan tab, once the plan is in place', () => {
-	it('offers no rebuild after learners have started', async () => {
-		const wrapper = await mountPlan({ started: true })
-		expect(wrapper.find('[data-testid="plan-kept"]').exists()).toBe(true)
-		expect(wrapper.text()).not.toContain('Rebuild the plan')
-		// The goal is only saved by a rebuild, so it is not left open to edits that go nowhere.
+	it('still offers the rebuild after learners have started', async () => {
+		const wrapper = await mountPlan({ started: true, started_learners: 3 })
+		expect(wrapper.text()).toContain('Rebuild the plan')
+		// The goal stays open: a rebuild saves it.
 		expect(
 			wrapper
 				.findAll('[data-testid="field"]')
 				.some((field) => field.attributes('data-disabled') === 'true')
-		).toBe(true)
+		).toBe(false)
 	})
 
 	it('offers the rebuild while nobody has started', async () => {
 		const wrapper = await mountPlan({ started: false })
-		expect(wrapper.find('[data-testid="plan-kept"]').exists()).toBe(false)
 		expect(wrapper.text()).toContain('Rebuild the plan')
 	})
 

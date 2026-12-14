@@ -210,9 +210,7 @@
 							<h2 class="text-lg-semibold text-ink-gray-9">
 								{{ __('Material') }}
 							</h2>
-							<!-- A course learners have started keeps its plan, so its material stays as it is. -->
 							<AddMaterialMenu
-								v-if="!ai.started"
 								:ensureCourse="ensureCourse"
 								@changed="onMaterialChanged"
 							/>
@@ -226,7 +224,6 @@
 						<MaterialList
 							class="mt-2"
 							:showAdd="false"
-							:readOnly="ai.started"
 							:files="ai.files"
 							:sources="ai.sources"
 							:ensureCourse="ensureCourse"
@@ -243,73 +240,62 @@
 							variant="subtle"
 							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
 							:rows="goalRows"
-							:disabled="ai.started"
 							:aria-label="__('What should learners be able to do?')"
 						/>
-						<!-- One row under the box: what the goals stand on at the start, the plan's button at
-						     the end. Goals drafted from the material are offered when new material is read, or
-						     on asking; a course learners have started keeps its plan, so it gets none. -->
-						<div class="mt-3 flex items-center justify-between gap-3">
-							<div class="min-w-0 text-p-sm text-ink-gray-6">
-								<p v-if="ai.started" data-testid="plan-kept">
-									{{ __('Learners have started, so the plan stays.') }}
-								</p>
-								<template v-else-if="ai.sources.length">
-									<p
-										v-if="suggesting"
-										class="flex items-center gap-2"
-										role="status"
-									>
-										<LoadingIndicator class="size-3.5" />
-										{{ __('Drafting goals from your material') }}
-									</p>
-									<p v-else-if="goalOptions.length">
-										{{ __('Drafted from your material') }}
-									</p>
-									<p v-else>
-										{{ suggestError || __('Need a starting point?') }}
-										<button
-											type="button"
-											class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
-											:disabled="reading"
-											data-testid="suggest-goals"
-											@click="suggestGoals"
-										>
-											{{ __('Suggest from my material') }}
-										</button>
-									</p>
-								</template>
-							</div>
-							<Button
-								v-if="!ai.started"
-								class="shrink-0"
-								:loading="rebuilding"
-								:disabled="drafting || !goal.trim()"
-								@click="rebuild"
+						<!-- Goals drafted from the material, under the box: offered when new material is
+						     read, or on asking. The plan's button comes after them, on its own line; on a
+						     course learners have started it asks first, since the new plan undoes their
+						     progress. -->
+						<template v-if="ai.sources.length">
+							<p
+								v-if="suggesting"
+								class="mt-2 flex items-center gap-2 text-p-sm text-ink-gray-6"
+								role="status"
 							>
-								<template #prefix
-									><span class="lucide-sparkles size-4"
-								/></template>
-								{{
-									planLessons.length
-										? __('Rebuild the plan')
-										: __('Draft the plan')
-								}}
-							</Button>
-						</div>
-						<OutcomeOptions
-							v-if="
-								!ai.started &&
-								ai.sources.length &&
-								!suggesting &&
-								goalOptions.length
-							"
-							class="mt-1"
-							wrap
-							:options="goalOptions"
-							data-testid="goal-options"
-							@pick="pickGoal"
-						/>
+								<LoadingIndicator class="size-3.5" />
+								{{ __('Drafting goals from your material') }}
+							</p>
+							<template v-else-if="goalOptions.length">
+								<p class="mt-2 text-p-sm text-ink-gray-6">
+									{{ __('Drafted from your material') }}
+								</p>
+								<OutcomeOptions
+									class="mt-1"
+									wrap
+									:options="goalOptions"
+									data-testid="goal-options"
+									@pick="pickGoal"
+								/>
+							</template>
+							<p v-else class="mt-2 text-p-sm text-ink-gray-6">
+								{{ suggestError || __('Need a starting point?') }}
+								<button
+									type="button"
+									class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
+									:disabled="reading"
+									data-testid="suggest-goals"
+									@click="suggestGoals"
+								>
+									{{ __('Suggest from my material') }}
+								</button>
+							</p>
+						</template>
+						<Button
+							class="mt-4"
+							:loading="rebuilding"
+							:disabled="drafting || !goal.trim()"
+							data-testid="rebuild"
+							@click="askToRebuild"
+						>
+							<template #prefix
+								><span class="lucide-sparkles size-4"
+							/></template>
+							{{
+								planLessons.length
+									? __('Rebuild the plan')
+									: __('Draft the plan')
+							}}
+						</Button>
 					</section>
 				</aside>
 			</div>
@@ -565,14 +551,45 @@ const watchDrafting = () => {
 	}, 3000)
 }
 
-const rebuild = async () => {
+// Rebuilding a course learners have started undoes their progress, so it asks first.
+const askToRebuild = () => {
+	const count = ai.value?.started_learners || 0
+	if (!ai.value?.started) return rebuild(false)
+	createDialog({
+		title: __('Rebuild and reset progress?'),
+		message:
+			count === 1
+				? __(
+						"The course gets a new plan, and 1 learner's progress is undone: lesson results, quiz attempts and sign-offs. This can't be undone."
+				  )
+				: __(
+						"The course gets a new plan, and {0} learners' progress is undone: lesson results, quiz attempts and sign-offs. This can't be undone."
+				  ).format(count || __('all')),
+		actions: [
+			{
+				label: __('Rebuild and reset progress'),
+				theme: 'red',
+				variant: 'solid',
+				onClick: ({ close }: { close: () => void }) => {
+					close()
+					void rebuild(true)
+				},
+			},
+		],
+	})
+}
+
+const rebuild = async (resetProgress: boolean) => {
 	rebuilding.value = true
 	try {
 		await call('lms.lms.ai.api.save_ai_course', {
 			course: ai.value!.name,
 			values: { ai_goal: goal.value },
 		})
-		await call('lms.lms.ai.api.draft_plan', { course: ai.value!.name })
+		await call('lms.lms.ai.api.draft_plan', {
+			course: ai.value!.name,
+			reset_progress: resetProgress ? 1 : 0,
+		})
 		await load()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -648,8 +665,7 @@ const {
 	clear: clearGoals,
 } = useOutcomeSuggestions()
 const suggestGoals = () => {
-	if (ai.value && !ai.value.started && ai.value.sources.length)
-		void suggest(ai.value.name)
+	if (ai.value && ai.value.sources.length) void suggest(ai.value.name)
 }
 const pickGoal = (outcome: string) => {
 	goal.value = outcome

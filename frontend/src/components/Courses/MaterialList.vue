@@ -41,16 +41,13 @@
 						class="size-3.5 shrink-0 text-ink-gray-6"
 					/>
 					<Button
-						v-else-if="
-							!readOnly && source.status === 'Failed' && canRetry(source)
-						"
+						v-else-if="source.status === 'Failed' && canRetry(source)"
 						variant="ghost"
 						:loading="retrying === source.title"
 						:label="__('Try again')"
 						@click="tryAgain(source)"
 					/>
 					<Button
-						v-if="!readOnly"
 						variant="ghost"
 						:aria-label="__('Remove {0}').format(source.title)"
 						:loading="removing === source.title"
@@ -102,8 +99,6 @@ const props = withDefaults(
 		/** The course's uploaded files by name, so each opens where it lives. */
 		files?: Record<string, string>
 		showAdd?: boolean
-		/** Material that can no longer change, such as a started course's: no remove or retry. */
-		readOnly?: boolean
 	}>(),
 	{ showAdd: true, files: () => ({}) }
 )
