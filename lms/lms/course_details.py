@@ -3,7 +3,6 @@
 from typing import Any
 
 import frappe
-from frappe.query_builder.functions import Count
 from frappe.utils import fmt_money
 
 from lms.lms.lessons.content import get_editorjs_blocks
@@ -14,7 +13,7 @@ from lms.lms.users.public import get_public_instructors_of, get_public_user
 from lms.lms.utils import can_read_course, get_memberships
 
 
-def get_content_stats_of(courses: list[str]) -> dict[str, dict]:
+def get_content_stats_of(courses: list[str]) -> dict[str, dict[str, int]]:
 	"""Counts each course's lessons and the quiz blocks across them, in two queries. The lesson
 	count is read live: the stored count waits for the hourly statistics job after a lesson is added."""
 	chapters = dict(
@@ -96,7 +95,7 @@ def get_course_card(course: str, evaluator: str | None) -> dict[str, Any]:
 	return get_course_cards([course], {course: evaluator})[0]
 
 
-def get_course_cards(courses: list[str], evaluators: dict[str, str]) -> list[dict[str, Any]]:
+def get_course_cards(courses: list[str], evaluators: dict[str, str | None]) -> list[dict[str, Any]]:
 	"""get_course_card of each of `courses`, in order, with a fixed number of queries
 	for the lot; only an enrolled course's resume lesson and a regional price add one."""
 	if not courses:
@@ -122,17 +121,16 @@ def get_course_cards(courses: list[str], evaluators: dict[str, str]) -> list[dic
 
 
 def get_rating_counts(courses: list[str]) -> dict[str, int]:
-	review = frappe.qb.DocType("LMS Course Review")
-	return dict(
-		frappe.qb.from_(review)
-		.select(review.course, Count("*"))
-		.where(review.course.isin(courses))
-		.groupby(review.course)
-		.run()
+	rows = frappe.get_all(
+		"LMS Course Review",
+		filters={"course": ["in", courses]},
+		fields=["course", {"COUNT": "*", "as": "count"}],
+		group_by="course",
 	)
+	return {row.course: row.count for row in rows}
 
 
-def add_price_and_resume(card: frappe._dict) -> None:
+def add_price_and_resume(card: frappe._dict[str, Any]) -> None:
 	"""The card's price for the caller's country, and the lesson an enrolled learner resumes at."""
 	if card.paid_course or card.paid_certificate:
 		amount, currency = get_price(

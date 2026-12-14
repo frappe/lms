@@ -14,6 +14,7 @@ from frappe.utils import (
 )
 from frappe.utils.caching import request_cache, site_cache
 
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.payments.callbacks import recheck_payment  # noqa: F401 - rechecks queued before the move
 from lms.lms.users.public import get_instructors
 
@@ -147,16 +148,22 @@ MEMBERSHIP_FIELDS = [
 ]
 
 
-def get_membership(course: str, member: str = None) -> bool | frappe._dict:
+def get_membership(course: str, member: str = None) -> bool | frappe._dict[str, Any]:
 	if not member:
 		member = frappe.session.user
 	if hides_own_enrollment(course, member):
 		return False
+	return get_enrollment(course, member)
+
+
+@memoize_for_request
+def get_enrollment(course: str, member: str) -> bool | frappe._dict[str, Any]:
+	"""`member`'s LMS Enrollment in `course`, or False; get_membership also honours student view."""
 	filters = {"member": member, "course": course}
 	return frappe.db.get_value("LMS Enrollment", filters, MEMBERSHIP_FIELDS, as_dict=True) or False
 
 
-def get_memberships(courses: list[str]) -> dict[str, frappe._dict]:
+def get_memberships(courses: list[str]) -> dict[str, frappe._dict[str, Any]]:
 	"""The caller's get_membership of each of `courses` they are enrolled in, in one query."""
 	rows = frappe.get_all(
 		"LMS Enrollment",
@@ -164,7 +171,7 @@ def get_memberships(courses: list[str]) -> dict[str, frappe._dict]:
 		fields=MEMBERSHIP_FIELDS,
 		order_by="creation desc",
 	)
-	memberships: dict[str, frappe._dict] = {}
+	memberships: dict[str, frappe._dict[str, Any]] = {}
 	for row in rows:
 		if not hides_own_enrollment(row.course):
 			memberships.setdefault(row.course, row)

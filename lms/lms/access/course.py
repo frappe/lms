@@ -16,6 +16,7 @@ from pypika.terms import Criterion, LiteralValue, Term, Tuple
 
 from lms.lms.access.authored import owns
 from lms.lms.access.batch import authored_batch_condition, can_author_batch, certifies_batch, taught_by
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.people import can_own, is_grader
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import get_membership, guest_access_allowed
@@ -49,6 +50,7 @@ def can_author_course(course: str, *, user: str | None = None) -> bool:
 	return owns("LMS Course", course, user=user) or is_course_editor(course, user)
 
 
+@memoize_for_request
 def is_course_editor(course: str | None, user: str) -> bool:
 	"""An Editor of the course, mirrored into Course Instructor."""
 	return isinstance(course, str) and bool(

@@ -24,6 +24,7 @@ from lms.lms.access.assessment_placements import (
 )
 from lms.lms.access.authored import is_content_author, role_parents, stored_authors
 from lms.lms.access.batch import taught_by
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.access.sharing import (
 	AssessmentAccess,
 	get_access,
@@ -143,7 +144,7 @@ def _assessment_answer(
 	a batch that runs it."""
 	if doctype not in ASSESSMENT_DOCTYPES or not isinstance(name, str) or not name:
 		return False
-	if not frappe.db.exists(doctype, name):
+	if not exists(doctype, name):
 		return False
 
 	original_user = frappe.session.user
@@ -178,8 +179,7 @@ def _reaches_through_a_course(
 	if not courses:
 		return False
 
-	course = frappe.qb.DocType("LMS Course")
-	if taught_by("LMS Course", user).where(course.name.isin(courses)).run(pluck=True):
+	if teaches_one_of("LMS Course", tuple(sorted(courses)), user):
 		return True
 	if include_evaluators and placements and _evaluates_a_course(user, set(placements)):
 		return True
@@ -192,6 +192,17 @@ def _reaches_through_a_course(
 		for course, lessons in placements.items()
 		if course in enrolled
 	)
+
+
+def exists(doctype: str, name: str) -> bool:
+	return frappe.get_cached_value(doctype, name, "name") is not None
+
+
+@memoize_for_request
+def teaches_one_of(doctype: str, names: tuple[str, ...], user: str) -> bool:
+	"""Whether `user` is an Editor or the owner of one of these courses or batches."""
+	table = frappe.qb.DocType(doctype)
+	return bool(taught_by(doctype, user).where(table.name.isin(names)).run(pluck=True))
 
 
 def _evaluates_a_course(user: str, courses: set) -> bool:
@@ -210,8 +221,7 @@ def _reaches_through_a_batch(doctype: str, name: str, user: str, *, include_memb
 	if not batches:
 		return False
 
-	batch = frappe.qb.DocType("LMS Batch")
-	if taught_by("LMS Batch", user).where(batch.name.isin(batches)).run(pluck=True):
+	if teaches_one_of("LMS Batch", tuple(sorted(batches)), user):
 		return True
 	if set(batches) & set(role_parents("LMS Batch", GRADER, user).run(pluck=True)):
 		return True

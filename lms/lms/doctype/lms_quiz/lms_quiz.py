@@ -316,7 +316,7 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 		)
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 
-	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_doc("LMS Quiz", quiz).as_dict()))
+	quiz_doc = without_user_ids(enrich_schedule_payload(frappe.get_cached_doc("LMS Quiz", quiz).as_dict()))
 	staff = is_quiz_staff(quiz, student_view in MODES)
 	rows = quiz_doc.get("questions") or []
 	if quiz_doc.get("schedule_block_reason") and not staff:

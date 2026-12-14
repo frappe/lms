@@ -12,6 +12,7 @@ from frappe.model.document import Document
 from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue
 
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.people import can_own, is_eligible
 from lms.lms.roles import Member
 
@@ -73,7 +74,7 @@ def is_record_owner(doctype: str, name: str | None, *, user: str | None = None) 
 	return (
 		isinstance(name, str)
 		and bool(name)
-		and frappe.db.get_value(doctype, name, "owner") == user
+		and frappe.get_cached_value(doctype, name, "owner") == user
 		and can_own(doctype, user)
 	)
 
@@ -112,6 +113,7 @@ def stored_authors(doctype: str, name: str) -> list[str]:
 	return [author for author in rows if author]
 
 
+@memoize_for_request
 def is_content_author(doctype: str, name: str, user: str | None = None) -> bool:
 	"""Whether `user` is one of the people responsible for this row.
 

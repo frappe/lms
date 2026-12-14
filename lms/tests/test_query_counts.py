@@ -31,25 +31,25 @@ from lms.lms.users.members import get_members
 # Ceilings on the SQL each endpoint runs with warm caches, so a regression shows up here.
 QUERY_LIMITS = {
 	"get_course_details": 10,
-	"get_course_outline": 9,
+	"get_course_outline": 8,
 	"get_related_courses": 12,
 	"get_batch_courses": 10,
 	"get_reviews": 5,
-	"get_lesson": 18,
-	"get_quiz_with_questions": 28,
-	"start_and_submit_quiz": 89,
+	"get_lesson": 14,
+	"get_quiz_with_questions": 9,
+	"start_and_submit_quiz": 79,
 	"admin_home": 26,
 	"get_certified_participants": 1,
-	"get_order_summary": 5,
-	"get_certificate_order_summary": 2,
+	"get_order_summary": 7,
+	"get_certificate_order_summary": 5,
 	"my_learning_home": 9,
 	"discover_home": 13,
 	"get_my_live_classes": 2,
 	"get_announcements": 2,
 	"get_assessments": 2,
 	"get_batch_live_classes": 1,
-	"get_batch_students": 11,
-	"get_course_students": 6,
+	"get_batch_students": 10,
+	"get_course_students": 5,
 	"get_members": 1,
 }
 
@@ -83,6 +83,9 @@ class TestQueryCounts(BaseTestUtils):
 	def count_queries(self, label: str, call: Callable[[], Any]) -> int:
 		"""Queries `call` runs once caches are warm, asserted under QUERY_LIMITS[label]."""
 		call()
+		# A new request starts with these empty; only Redis and the document cache stay warm.
+		frappe.db.value_cache.clear()
+		frappe.local.request_cache.clear()
 		started = time.perf_counter()
 		queries: list[str] = []
 		original = frappe.db.__class__.sql
@@ -151,6 +154,17 @@ class TestQueryCounts(BaseTestUtils):
 			frappe.db.delete("LMS Quiz Submission", {"quiz": self.quiz, "member": self.student})
 
 		self.count_queries("start_and_submit_quiz", take_quiz)
+
+	def test_quiz_shows_an_edited_question(self):
+		frappe.set_user(self.instructor)
+		get_quiz_with_questions(self.quiz)
+		frappe.set_user("Administrator")
+		question = frappe.get_doc("LMS Question", self.questions[0].name)
+		question.question = "Edited prompt"
+		question.save()
+		frappe.set_user(self.instructor)
+		rows = get_quiz_with_questions(self.quiz)["quiz"]["questions"]
+		self.assertIn("Edited prompt", [row["question_detail"] for row in rows])
 
 	def test_admin_home(self):
 		frappe.set_user(self.instructor)

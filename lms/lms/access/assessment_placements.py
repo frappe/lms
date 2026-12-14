@@ -6,7 +6,8 @@ from pypika.queries import QueryBuilder
 
 from lms.lms.access.authored import role_parents
 from lms.lms.access.lesson import get_locked_lessons, resolve_lesson_course
-from lms.lms.people import GRADER
+from lms.lms.access.request_memo import memoize_for_request
+from lms.lms.people import GRADER, is_eligible
 
 # Doctypes an assessment placement can name; anything else is refused outright.
 ASSESSMENT_DOCTYPES = ("LMS Quiz", "LMS Assignment", "LMS Programming Exercise")
@@ -57,6 +58,7 @@ def _member_reaches_a_placement(course: str, lessons: set) -> bool:
 	return not locked or any(lesson and lesson not in locked for lesson in lessons)
 
 
+@memoize_for_request
 def running_batches(doctype: str, name: str) -> list:
 	"""Batches whose assessment list references this assessment, joined against
 	LMS Batch so a deleted batch's stray row is dropped."""
@@ -88,10 +90,11 @@ def _resolve_lesson_courses(lessons: list) -> dict:
 	return {row.name: row.course for row in rows if row.course}
 
 
+@memoize_for_request
 def course_placements(doctype: str, name: str) -> dict:
 	"""``{course: {lesson, ...}}`` for every course a student-visible lesson places
 	it in, plus (for a quiz) the lessons naming it by the hand-set `quiz_id`."""
-	lessons = _placement_lessons(doctype, name, instructor_only=0)
+	lessons = _placement_lessons(doctype, name)[0]
 	if doctype == "LMS Quiz":
 		lessons = lessons + frappe.get_all("Course Lesson", filters={"quiz_id": name}, pluck="name")
 
@@ -101,26 +104,29 @@ def course_placements(doctype: str, name: str) -> dict:
 	return placements
 
 
+@memoize_for_request
 def _author_only_courses(doctype: str, name: str) -> set:
 	"""Courses that reach this assessment only through authorship: an
 	instructor_only placement, or the pre-placement-table course stamp."""
-	lessons = _placement_lessons(doctype, name, instructor_only=1)
+	lessons = _placement_lessons(doctype, name)[1]
 	courses = set(_resolve_lesson_courses(lessons).values())
 	_add_legacy_stamp_course(doctype, name, courses)
 	return courses
 
 
-def _placement_lessons(doctype: str, name: str, *, instructor_only: int) -> list:
-	"""The lessons placing this assessment, from the table a lesson save rebuilds."""
-	return frappe.get_all(
+@memoize_for_request
+def _placement_lessons(doctype: str, name: str) -> tuple[list, list]:
+	"""The lessons placing this assessment for learners, then those placing it for instructors
+	only, from the table a lesson save rebuilds."""
+	rows = frappe.get_all(
 		"LMS Lesson Assessment",
-		filters={
-			"assessment_type": doctype,
-			"assessment_name": name,
-			"parenttype": "Course Lesson",
-			"instructor_only": instructor_only,
-		},
-		pluck="parent",
+		filters={"assessment_type": doctype, "assessment_name": name, "parenttype": "Course Lesson"},
+		fields=["parent", "instructor_only"],
+		order_by="creation desc",
+	)
+	return (
+		[row.parent for row in rows if not row.instructor_only],
+		[row.parent for row in rows if row.instructor_only],
 	)
 
 
@@ -133,7 +139,7 @@ def _add_legacy_stamp_course(doctype: str, name: str, courses: set) -> None:
 	# LMS Assignment has a course and no lesson: its course is author-picked, so
 	# there was never a lesson stamp to resolve through.
 	fields = ["course", "lesson"] if doctype == "LMS Quiz" else ["course"]
-	stamp = frappe.db.get_value(doctype, name, fields, as_dict=True)
+	stamp = frappe.get_cached_value(doctype, name, fields, as_dict=True)
 	resolved = resolve_lesson_course(stamp.lesson) if stamp.get("lesson") else None
 	course = resolved or stamp.course
 	if course:
@@ -142,6 +148,6 @@ def _add_legacy_stamp_course(doctype: str, name: str, courses: set) -> None:
 
 def _graded_courses(user: str, courses: set) -> set:
 	"""Which of `courses` `user` is a Grader of."""
-	if not courses:
+	if not courses or not is_eligible(user, GRADER, "LMS Course"):
 		return set()
 	return set(courses) & set(role_parents("LMS Course", GRADER, user).run(pluck=True))

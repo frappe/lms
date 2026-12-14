@@ -83,10 +83,7 @@ def resolve_lesson_course(lesson: str) -> str | None:
 	if not isinstance(lesson, str) or not lesson:
 		return None
 
-	chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
-	if not chapter:
-		return None
-	return frappe.db.get_value("Course Chapter", chapter, "course") or None
+	return frappe.db.get_value("Course Lesson", lesson, "chapter.course") or None
 
 
 def enforces_lesson_completion(course: str) -> bool:
@@ -99,7 +96,7 @@ def enforces_lesson_completion(course: str) -> bool:
 	"""
 	if not isinstance(course, str) or not course:
 		return False
-	if not frappe.db.get_value("LMS Course", course, "enforce_lesson_completion"):
+	if not frappe.get_cached_value("LMS Course", course, "enforce_lesson_completion"):
 		return False
 	if views_as_author(course):
 		return False

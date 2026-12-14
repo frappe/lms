@@ -1,5 +1,7 @@
 """Other people as learners may see them: names and images, never emails."""
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -8,11 +10,11 @@ from frappe.utils import get_email_address
 from lms.lms.people import can_grade
 
 
-def get_instructors(doctype: str, docname: str) -> list[frappe._dict]:
+def get_instructors(doctype: str, docname: str) -> list[frappe._dict[str, Any]]:
 	return get_instructors_of(doctype, [docname]).get(docname, [])
 
 
-def get_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frappe._dict]]:
+def get_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frappe._dict[str, Any]]]:
 	"""Each of `docnames`'s instructors in their order, in one query."""
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
@@ -33,18 +35,18 @@ def get_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frap
 		.where(CourseInstructor.parenttype == doctype)
 		.orderby(CourseInstructor.idx)
 	).run(as_dict=True)
-	instructors: dict[str, list[frappe._dict]] = {}
+	instructors: dict[str, list[frappe._dict[str, Any]]] = {}
 	for row in rows:
 		instructors.setdefault(row.pop("parent"), []).append(row)
 	return instructors
 
 
-def get_public_instructors(doctype: str, docname: str) -> list:
+def get_public_instructors(doctype: str, docname: str) -> list[frappe._dict[str, Any]]:
 	"""Instructors without their emails; guests also get no bio, in the same shape."""
 	return get_public_instructors_of(doctype, [docname]).get(docname, [])
 
 
-def get_public_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list]:
+def get_public_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frappe._dict[str, Any]]]:
 	"""get_public_instructors of each of `docnames`, in one query."""
 	instructors = get_instructors_of(doctype, docnames)
 	for rows in instructors.values():

@@ -14,6 +14,7 @@ from frappe.model.document import Document
 from pypika.queries import QueryBuilder
 from pypika.terms import LiteralValue
 
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.roles import STAFF_ROLES, Member
 
 RESTRICTED = "Restricted"
@@ -77,6 +78,7 @@ def shared_names(doctype: str, user: str, right: Access = "read") -> QueryBuilde
 	)
 
 
+@memoize_for_request
 def is_open_to_staff(doctype: str, name: str, user: str) -> bool:
 	"""Whether `user` is staff and the assessment is "All staff" or shared with them for read."""
 	if not Member(user).is_staff:

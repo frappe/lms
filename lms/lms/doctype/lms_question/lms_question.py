@@ -150,12 +150,14 @@ def validate_possible_answer(question: LMSQuestion) -> None:
 
 def update_question_title(question: LMSQuestion) -> None:
 	if not question.is_new():
-		question_rows = frappe.get_all("LMS Quiz Question", {"question": question.name}, pluck="name")
+		question_rows = frappe.get_all("LMS Quiz Question", {"question": question.name}, ["name", "parent"])
 
 		for row in question_rows:
 			frappe.db.set_value(
-				"LMS Quiz Question", row, {"question_detail": question.question, "type": question.type}
+				"LMS Quiz Question", row.name, {"question_detail": question.question, "type": question.type}
 			)
+			# get_quiz_with_questions reads the quiz from the document cache.
+			frappe.clear_document_cache("LMS Quiz", row.parent)
 
 
 def get_correct_options(question: LMSQuestion) -> list[str]:
