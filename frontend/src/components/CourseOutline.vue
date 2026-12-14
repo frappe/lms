@@ -45,7 +45,7 @@
 <script setup lang="ts">
 import { dialog, toast } from 'frappe-ui'
 import { useFrappe, useFrappeQuery, useFrappeMutation } from '@/data'
-import { courseOutlineQuery } from '@/data/queries/courses'
+import { OUTLINE_METHOD, courseOutlineQuery } from '@/data/queries/courses'
 import type { FrappeError } from '@/data'
 import { resourceErrorMessage } from '@/utils/resource'
 import { computed, reactive, ref, toValue } from 'vue'
@@ -135,6 +135,8 @@ const outlineChange = useFrappeMutation({
 // Only the title changes, so it shows at once; a failed save puts the old one back.
 const chapterRename = useFrappeMutation({
 	method: 'lms.lms.lessons.editing.upsert_chapter',
+	// Other outline reads of this course (the lesson sidebar's) show the title too.
+	refreshes: () => [[OUTLINE_METHOD, { course: props.courseName }]],
 	optimistic: {
 		key: () => toValue(outlineQuery.key),
 		update: (old: { message: OutlineChapter[] } | undefined, vars) =>
