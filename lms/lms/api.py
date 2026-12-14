@@ -16,7 +16,6 @@ from xml.dom.minidom import parseString
 
 import frappe
 from frappe import _
-from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
 from frappe.email.email_body import get_message_id
 from frappe.integrations.frappe_providers.frappecloud_billing import (
 	current_site_info,
@@ -46,7 +45,6 @@ from frappe.utils import (
 	now,
 	strip_html,
 )
-from frappe.utils.file_manager import get_max_file_size
 from frappe.utils.password import get_decrypted_password, remove_encrypted_password
 from frappe.utils.response import Response
 from pypika import functions as fn
@@ -92,6 +90,7 @@ from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
+from lms.lms.uploads import get_upload_content
 from lms.lms.utils import (
 	LMS_ROLES,
 	_latest_exercise_submissions,
@@ -4810,11 +4809,6 @@ def export_course_as_file(course_name: str) -> str:
 	return export_course_zip(course_name, as_file=True)
 
 
-# The last chunk reads the whole archive into the worker's memory, so it is capped
-# below max_file_size.
-ZIP_UPLOAD_MAX_SIZE = 1024 * 1024 * 1024
-
-
 @frappe.whitelist(methods=["POST"])
 # About 5 GB an hour in 25 MB chunks, so several 1 GB packages fit in one go.
 @rate_limit(limit=200, seconds=60 * 60, user_based=True)
@@ -4822,24 +4816,18 @@ def upload_zip():
 	"""Save a course archive or a SCORM package as a private File of the caller's.
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so the people who build courses could not upload either.
+	role, so the people who build courses could not upload either. Once
+	frappe/lms#3557 gives LMS roles desk access, upload_file takes a ZIP and this can go.
 
-	A large archive comes in chunks (`chunk_index`, `total_chunk_count`,
-	`chunk_byte_offset`, `total_file_size`), so no request goes over the web
-	server's body limit. Every chunk but the last returns None. An archive is at most
-	1 GB, or the site's max_file_size when that is lower."""
+	Takes chunks like lms.lms.uploads.upload_file. Every chunk but the last returns None."""
 	frappe.only_for(["Moderator", "Course Creator"])
 	upload = frappe.request.files.get("file")
 	if not upload or not (upload.filename or "").lower().endswith(".zip"):
 		frappe.throw(_("Please upload a ZIP file."))
 
-	if frappe.form_dict.get("chunk_index") is None:
-		content = upload.stream.read()
-		check_zip_upload_size(len(content))
-	else:
-		content = get_zip_chunks_content(upload)
-		if content is None:
-			return None
+	content = get_upload_content(upload)
+	if content is None:
+		return None
 
 	if not zipfile.is_zipfile(io.BytesIO(content)):
 		frappe.throw(_("This file is not a valid ZIP archive."))
@@ -4849,47 +4837,6 @@ def upload_zip():
 		{"doctype": "File", "file_name": upload.filename, "is_private": 1, "content": content}
 	).insert()
 	return file.as_dict()
-
-
-def get_zip_chunks_content(upload) -> bytes | None:
-	"""Append one chunk to the caller's buffer. Returns the whole file after the last chunk.
-
-	A chunk is written at its own offset, so a retried chunk replaces itself."""
-	form = frappe.form_dict
-	chunk_index, offset = cint(form.chunk_index), cint(form.chunk_byte_offset)
-	key = hashlib.sha256(f"{frappe.session.user}:{upload.filename}".encode()).hexdigest()[:32]
-	buffer = Path(frappe.get_site_path("private", "files", f".zip-upload-{key}"))
-
-	if chunk_index == 0:
-		buffer.write_bytes(b"")
-	if not buffer.exists() or buffer.stat().st_size < offset:
-		frappe.throw(_("Part of the upload is missing. Please upload the file again."))
-
-	with buffer.open("r+b") as file:
-		file.truncate(offset)
-		file.seek(offset)
-		file.write(upload.stream.read())
-
-	try:
-		check_zip_upload_size(max(buffer.stat().st_size, cint(form.total_file_size)))
-	except MaxFileSizeReachedError:
-		buffer.unlink()
-		raise
-	if chunk_index < cint(form.total_chunk_count) - 1:
-		return None
-
-	content = buffer.read_bytes()
-	buffer.unlink()
-	return content
-
-
-def check_zip_upload_size(size: int):
-	limit = min(get_max_file_size(), ZIP_UPLOAD_MAX_SIZE)
-	if size > limit:
-		frappe.throw(
-			_("File size exceeded the maximum allowed size of {0} MB").format(limit // 1048576),
-			MaxFileSizeReachedError,
-		)
 
 
 @frappe.whitelist(methods=["POST"])

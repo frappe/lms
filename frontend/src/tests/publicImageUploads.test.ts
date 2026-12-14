@@ -160,6 +160,7 @@ const vueFilesUnder = (dir: string): string[] => {
  */
 const UPLOADER_TAGS = [
 	'<FileUploader',
+	'<ChunkedFileUploader',
 	'<RichTextEditor',
 	'<ImageUploader',
 	'<ImageUploadField',
@@ -373,12 +374,11 @@ describe('every uploader has the privacy the manifest states', () => {
 		}
 	})
 
-	// The material menu uploads several files at once through FileUploadHandler, with no uploader
+	// The material menu uploads several files at once through uploadFile, with no uploader
 	// tag to scan: material is what a course's own people read, so it stays private.
 	it('uploads course material as private files', () => {
 		const menu = readFileSync(resolve(SRC, 'components/Courses/AddMaterialMenu.vue'), 'utf8')
-		expect(menu).toContain('new FileUploadHandler()')
-		expect(menu).toMatch(/\.upload\(file, \{ private: true \}\)/)
+		expect(menu).toMatch(/uploadFile\(file, \{ private: true \}/)
 	})
 
 	it('matches the manifest exactly — no new, moved or flipped uploader', () => {

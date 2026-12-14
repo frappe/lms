@@ -106,7 +106,8 @@
 <script setup lang="ts">
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { FileUploadHandler, toast, usePageMeta } from 'frappe-ui'
+import { toast, usePageMeta } from 'frappe-ui'
+import { uploadFile } from '@/utils/chunkedUpload'
 import DraftPage from '@/components/InlineEdit/DraftPage.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import NewAICourse from '@/components/Courses/NewAICourse.vue'
@@ -161,9 +162,7 @@ const onDrop = async (event: DragEvent) => {
 		return toast.error(__('Add a PDF, Word, text or Markdown file.'))
 	uploading.value = true
 	try {
-		const uploaded = await new FileUploadHandler().upload(file, {
-			private: true,
-		})
+		const uploaded = await uploadFile(file, { private: true })
 		startWithAI(uploaded)
 	} catch (err) {
 		toast.error((err as Error).message)

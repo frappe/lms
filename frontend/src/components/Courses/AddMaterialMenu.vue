@@ -74,7 +74,8 @@ import {
 	useTemplateRef,
 	watch,
 } from 'vue'
-import { Button, call, Dropdown, FileUploadHandler, toast } from 'frappe-ui'
+import { Button, call, Dropdown, toast } from 'frappe-ui'
+import { uploadFile } from '@/utils/chunkedUpload'
 import AddCourseDialog from '@/components/Courses/AddCourseDialog.vue'
 import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
 import FindMaterialDialog from '@/components/Courses/FindMaterialDialog.vue'
@@ -147,19 +148,15 @@ const onFiles = async (event: Event) => {
 	uploading.value = true
 	progress.value = { done: 0, total: files.length, percent: 0 }
 	const urls: string[] = []
+	const onProgress = (uploaded: number, total: number) => {
+		progress.value = {
+			...progress.value,
+			percent: total ? Math.round((uploaded / total) * 100) : 0,
+		}
+	}
 	for (const file of files) {
-		const uploader = new FileUploadHandler()
-		uploader.on(
-			'progress',
-			({ uploaded, total }: { uploaded: number; total: number }) => {
-				progress.value = {
-					...progress.value,
-					percent: total ? Math.round((uploaded / total) * 100) : 0,
-				}
-			}
-		)
 		try {
-			const data = (await uploader.upload(file, { private: true })) as {
+			const data = (await uploadFile(file, { private: true }, onProgress)) as {
 				file_url: string
 			}
 			urls.push(data.file_url)

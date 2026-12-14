@@ -11,6 +11,7 @@ from frappe.utils.telemetry import capture
 
 from lms.lms.api import can_see_job
 from lms.lms.permissions import can_access_course, can_author_batch
+from lms.lms.uploads import frappe_takes_upload_chunks
 from lms.lms.utils import (
 	get_lms_path,
 	get_lms_route,
@@ -46,6 +47,7 @@ def get_boot():
 			"read_only_mode": frappe.flags.read_only,
 			"csrf_token": frappe.sessions.get_csrf_token(),
 			"max_file_size": get_max_file_size(),
+			"frappe_takes_upload_chunks": frappe_takes_upload_chunks(),
 			"site_name": frappe.local.site,
 			"lms_path": get_lms_path(),
 			"lang": lang,

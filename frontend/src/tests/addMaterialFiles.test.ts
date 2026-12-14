@@ -15,13 +15,12 @@ vi.mock('frappe-ui', () => ({
 	toast: { error: vi.fn() },
 	Button: { props: ['label'], template: '<button>{{ label }}</button>' },
 	Dropdown: { template: '<div><slot /></div>' },
-	FileUploadHandler: class {
-		on() {}
-		async upload(file: File, options: any) {
-			server.uploads.push([file.name, options])
-			return { file_url: `/private/files/${file.name}` }
-		}
-	},
+}))
+vi.mock('@/utils/chunkedUpload', () => ({
+	uploadFile: vi.fn(async (file: File, options: any) => {
+		server.uploads.push([file.name, options])
+		return { file_url: `/private/files/${file.name}` }
+	}),
 }))
 
 import { toast } from 'frappe-ui'
@@ -96,12 +95,11 @@ describe('a move to a renamed course while files upload', () => {
 		const { BEFORE_COURSE_MOVE } = await import('@/utils/courseRename')
 		let finishUpload!: () => void
 		const uploaded = new Promise<void>((resolve) => (finishUpload = resolve))
-		const handler = (await import('frappe-ui')).FileUploadHandler as any
-		const realUpload = handler.prototype.upload
-		handler.prototype.upload = async function (file: File) {
+		const { uploadFile } = await import('@/utils/chunkedUpload')
+		vi.mocked(uploadFile).mockImplementationOnce(async (file: File) => {
 			await uploaded
 			return { file_url: `/private/files/${file.name}` }
-		}
+		})
 		const wrapper = mount(AddMaterialMenu, {
 			props: { ensureCourse: async () => 'untitled-course-2' },
 			global: {
@@ -124,7 +122,6 @@ describe('a move to a renamed course while files upload', () => {
 		finishUpload()
 		await flushPromises()
 		expect(moved).toBe(true)
-		handler.prototype.upload = realUpload
 		wrapper.unmount()
 	})
 })

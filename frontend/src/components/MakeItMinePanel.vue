@@ -66,7 +66,7 @@
 				class="mt-4 flex items-center justify-between gap-3 border-t px-4 py-3"
 			>
 				<!-- A batch runs courses; the material belongs to the course, made from the course pages. -->
-				<FileUploader
+				<ChunkedFileUploader
 					v-if="!isBatch"
 					class="min-w-0"
 					:fileTypes="MATERIAL_TYPES"
@@ -104,7 +104,7 @@
 							</template>
 						</Button>
 					</template>
-				</FileUploader>
+				</ChunkedFileUploader>
 				<Button
 					type="submit"
 					variant="solid"
@@ -180,7 +180,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, call, FileUploader, Textarea, toast } from 'frappe-ui'
+import { Button, call, Textarea, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import AiConnect from '@/components/AI/AiConnect.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'

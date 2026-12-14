@@ -119,7 +119,7 @@ class TestUploadZip(BaseTestUtils):
 			)
 
 	def test_a_chunked_upload_over_the_size_limit_is_refused(self):
-		with patch("lms.lms.api.get_max_file_size", return_value=10):
+		with patch("lms.lms.uploads.get_max_file_size", return_value=10):
 			with self.assertRaises(MaxFileSizeReachedError):
 				self._upload_as(
 					self.creator.name,
@@ -134,8 +134,8 @@ class TestUploadZip(BaseTestUtils):
 		"""The last chunk reads the whole archive into memory, so a 50 GB site limit must not apply."""
 		content = _zip_bytes()
 		with (
-			patch("lms.lms.api.get_max_file_size", return_value=50 * 1024**3),
-			patch("lms.lms.api.ZIP_UPLOAD_MAX_SIZE", len(content) - 1),
+			patch("lms.lms.uploads.get_max_file_size", return_value=50 * 1024**3),
+			patch("lms.lms.uploads.UPLOAD_MAX_SIZE", len(content) - 1),
 		):
 			with self.subTest(upload="in chunks"), self.assertRaises(MaxFileSizeReachedError):
 				self._upload_in_chunks(content, chunk_size=40)
