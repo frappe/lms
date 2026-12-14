@@ -12,8 +12,9 @@
 						option.label
 					}}</span>
 					<span
-						class="mt-1 block text-p-sm text-ink-gray-6"
-						:class="{ truncate: !wrap }"
+						class="mt-1 text-p-sm text-ink-gray-6"
+						:class="wrap ? 'line-clamp-2' : 'block truncate'"
+						:title="option.outcome"
 						>{{ option.outcome }}</span
 					>
 				</span>
@@ -34,7 +35,7 @@ import type { OutcomeOption } from '@/composables/useOutcomeSuggestions'
 
 /**
  * The goals Lumi drafted from the material, one row each; picking one fills the goal. `wrap`
- * shows each goal whole, for a narrow column.
+ * gives each goal two lines, for a narrow column: picked, it shows whole in the goal box.
  */
 defineProps<{ options: OutcomeOption[]; wrap?: boolean }>()
 const emit = defineEmits<{ pick: [outcome: string] }>()

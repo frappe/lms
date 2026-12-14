@@ -246,65 +246,70 @@
 							:disabled="ai.started"
 							:aria-label="__('What should learners be able to do?')"
 						/>
-						<!-- Goals drafted from the material: offered when new material is read, or on asking.
-						     A course learners have started keeps its plan, so it gets none. -->
-						<template v-if="!ai.started && ai.sources.length">
-							<p
-								v-if="suggesting"
-								class="mt-3 flex items-center gap-2 text-p-sm text-ink-gray-6"
-								role="status"
-							>
-								<LoadingIndicator class="size-3.5" />
-								{{ __('Drafting goals from your material') }}
-							</p>
-							<template v-else-if="goalOptions.length">
-								<p class="mt-4 text-p-sm text-ink-gray-6">
-									{{ __('Drafted from your material') }}
+						<!-- One row under the box: what the goals stand on at the start, the plan's button at
+						     the end. Goals drafted from the material are offered when new material is read, or
+						     on asking; a course learners have started keeps its plan, so it gets none. -->
+						<div class="mt-3 flex items-center justify-between gap-3">
+							<div class="min-w-0 text-p-sm text-ink-gray-6">
+								<p v-if="ai.started" data-testid="plan-kept">
+									{{ __('Learners have started, so the plan stays.') }}
 								</p>
-								<OutcomeOptions
-									class="mt-1"
-									wrap
-									:options="goalOptions"
-									data-testid="goal-options"
-									@pick="pickGoal"
-								/>
-							</template>
-							<p v-else class="mt-3 text-p-sm text-ink-gray-6">
-								{{ suggestError || __('Need a starting point?') }}
-								<button
-									type="button"
-									class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
-									:disabled="reading"
-									data-testid="suggest-goals"
-									@click="suggestGoals"
-								>
-									{{ __('Suggest from my material') }}
-								</button>
-							</p>
-						</template>
-						<p
-							v-if="ai.started"
-							class="mt-3 text-p-sm text-ink-gray-6"
-							data-testid="plan-kept"
-						>
-							{{ __('Learners have started, so the plan stays.') }}
-						</p>
-						<Button
-							v-else
-							class="mt-3"
-							:loading="rebuilding"
-							:disabled="drafting || !goal.trim()"
-							@click="rebuild"
-						>
-							<template #prefix
-								><span class="lucide-sparkles size-4"
-							/></template>
-							{{
-								planLessons.length
-									? __('Rebuild the plan')
-									: __('Draft the plan')
-							}}
-						</Button>
+								<template v-else-if="ai.sources.length">
+									<p
+										v-if="suggesting"
+										class="flex items-center gap-2"
+										role="status"
+									>
+										<LoadingIndicator class="size-3.5" />
+										{{ __('Drafting goals from your material') }}
+									</p>
+									<p v-else-if="goalOptions.length">
+										{{ __('Drafted from your material') }}
+									</p>
+									<p v-else>
+										{{ suggestError || __('Need a starting point?') }}
+										<button
+											type="button"
+											class="font-medium text-ink-gray-8 underline decoration-[var(--outline-gray-3)] underline-offset-2 hover:text-ink-gray-9 disabled:cursor-not-allowed disabled:opacity-50"
+											:disabled="reading"
+											data-testid="suggest-goals"
+											@click="suggestGoals"
+										>
+											{{ __('Suggest from my material') }}
+										</button>
+									</p>
+								</template>
+							</div>
+							<Button
+								v-if="!ai.started"
+								class="shrink-0"
+								:loading="rebuilding"
+								:disabled="drafting || !goal.trim()"
+								@click="rebuild"
+							>
+								<template #prefix
+									><span class="lucide-sparkles size-4"
+								/></template>
+								{{
+									planLessons.length
+										? __('Rebuild the plan')
+										: __('Draft the plan')
+								}}
+							</Button>
+						</div>
+						<OutcomeOptions
+							v-if="
+								!ai.started &&
+								ai.sources.length &&
+								!suggesting &&
+								goalOptions.length
+							"
+							class="mt-1"
+							wrap
+							:options="goalOptions"
+							data-testid="goal-options"
+							@pick="pickGoal"
+						/>
 					</section>
 				</aside>
 			</div>
@@ -373,9 +378,10 @@ const planLessons = computed<Record<string, any>[]>(
 	() => ai.value?.lessons || []
 )
 
-// Each step about 45 characters a line in this column, so nothing is cut off.
+// The box grows with the goal, about 40 characters a line in this column, up to 5 lines; a longer
+// goal scrolls inside it, so the suggestions below stay in view.
 const goalRows = computed(() =>
-	Math.min(10, Math.max(3, Math.ceil(goal.value.length / 40)))
+	Math.min(5, Math.max(3, Math.ceil(goal.value.length / 40)))
 )
 
 const lessonCount = computed(() => {
