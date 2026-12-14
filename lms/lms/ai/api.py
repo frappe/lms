@@ -20,6 +20,7 @@ from lms.lms.ai import (
 	find_material,
 	ideas,
 	material,
+	more_ideas,
 	outcome,
 	owner,
 	transcripts,
@@ -401,7 +402,6 @@ AI_COURSE_FIELDS = (
 	"description",
 	"ai_goal",
 	"ai_notes",
-	"key_ideas",
 	"check_questions",
 	"require_passing_score",
 	"passing_score",
@@ -568,6 +568,24 @@ def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> d
 	course = _require_builder(course)
 	course_learning.save_lesson_block(lesson, title, frappe.parse_json(data))
 	return get_ai_course(course)
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60)
+def suggest_key_ideas(lesson: str, points: list | str) -> str:
+	"""Draft key ideas a lesson with Lumi does not have yet, from the course's material. `points` are
+	the key ideas the Change dialog holds, saved or not. Returns the session to follow."""
+	_require_builder(frappe.db.get_value("Course Lesson", lesson, "course") or "")
+	points = frappe.parse_json(points)
+	if not isinstance(points, list) or not all(isinstance(point, dict) for point in points):
+		frappe.throw(_("Key ideas must be a list."), title=_("Invalid Key Ideas"))
+	return more_ideas.suggest(lesson, points)
+
+
+@frappe.whitelist()
+def key_ideas_state(session: str) -> dict:
+	_require_session_owner(session)
+	return more_ideas.state(session)
 
 
 @frappe.whitelist(methods=["POST"])

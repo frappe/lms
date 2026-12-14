@@ -17,6 +17,16 @@ from lms.lms.ai.characters import CastKey
 SEARCH_LIMIT = 6
 # A lesson with Lumi teaches at least this many key ideas; fewer is not a lesson.
 MIN_KEY_IDEAS = 3
+# What one lesson with Lumi can hold.
+MAX_KEY_IDEAS = 12
+# A check's question bank: enough that learners who retake it, or sit side by side, get different
+# questions, and at least two for every key idea.
+MIN_QUESTION_BANK = 25
+QUESTIONS_PER_IDEA = 2
+
+
+def question_bank_size(ideas: int) -> int:
+	return max(MIN_QUESTION_BANK, QUESTIONS_PER_IDEA * ideas)
 
 
 class OutcomeOption(BaseModel):
@@ -65,7 +75,9 @@ class _ActivityBase(BaseModel):
 class LessonActivity(_ActivityBase):
 	activity_type: Literal["Lesson"]
 	points: list[Point] = Field(
-		description="Exactly as many key ideas as the request asks for", min_length=MIN_KEY_IDEAS
+		description="As many key ideas as the request and the material need",
+		min_length=MIN_KEY_IDEAS,
+		max_length=MAX_KEY_IDEAS,
 	)
 
 
@@ -95,7 +107,7 @@ class RolePlayActivity(_ActivityBase):
 class CheckActivity(_ActivityBase):
 	activity_type: Literal["Check"]
 	questions: list[Question] = Field(
-		description="A question bank: 2 or 3 questions for every Lesson key idea, each tagged with its idea"
+		description=f"A question bank of at least {MIN_QUESTION_BANK} questions, spread evenly over the Lesson key ideas with at least {QUESTIONS_PER_IDEA} for each, each tagged with its idea"
 	)
 
 
@@ -398,6 +410,16 @@ def save_goal_plan(
 			title=_("Incomplete Plan"),
 		)
 	plan.activities = complete
+	# Too few questions is put right, not dropped: a plan without its check has no test at the end.
+	ideas = sum(len(a.points) for a in complete if a.activity_type == "Lesson")
+	for activity in complete:
+		if activity.activity_type == "Check" and len(activity.questions) < question_bank_size(ideas):
+			frappe.throw(
+				_(
+					"The Check has {0} questions; write at least {1}, at least {2} for every key idea, and save the whole plan again."
+				).format(len(activity.questions), question_bank_size(ideas), QUESTIONS_PER_IDEA),
+				title=_("Too Few Questions"),
+			)
 	from lms.lms.ai import course_plan
 
 	course_plan.apply_plan(goal, plan.model_dump())
@@ -416,6 +438,21 @@ def save_suggested_outcome(
 	from lms.lms.ai.outcome import offer
 
 	offer(goal, ctx.session_id, [option.model_dump() for option in options])
+	return _("Suggested.")
+
+
+@tool
+def offer_key_ideas(
+	goal: Annotated[str, "The course name, from the Goal line of the request"],
+	ideas: Annotated[list[Point], "New key ideas, no more than the request's At most line"],
+	*,
+	ctx: ToolContext,
+) -> str:
+	"""Offer the admin new key ideas for the lesson; nothing is saved until they save the lesson."""
+	goal = _require_builder(goal, ctx.user)
+	from lms.lms.ai.more_ideas import offer
+
+	offer(goal, ctx.session_id, [idea.model_dump() for idea in ideas])
 	return _("Suggested.")
 
 
@@ -508,6 +545,7 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 		or _answer_in_other_words(moment)
 		or _blank_given_away(moment)
 		or _kind_repeated(ctx.session_id, moment)
+		or _learner_named(ctx.session_id, moment)
 	):
 		# Refused here, not by the model's schema: a call the schema refuses still reaches the page,
 		# and the learner would see the exercise that is being sent back.
@@ -613,6 +651,22 @@ def _reply_out_of_place(moment) -> str | None:
 	if any(len(segment.get("time") or "") > CHAT_TIME_LENGTH for segment in segments):
 		return _("Keep each time short, as a chat shows it: Mon 10:12 AM, or Yesterday, 6:40 PM.")
 	return None
+
+
+def _learner_named(session: str, moment) -> str | None:
+	"""The learner is "you" in an exercise. Their own name on someone else, such as a reply to the
+	learner by name, makes the exercise read as if someone else took the lesson."""
+	learner = frappe.db.get_value("Flow Session", session, "owner")
+	name = (frappe.db.get_value("User", learner, "first_name") or "").strip() if learner else ""
+	if len(name) < 2:
+		return None
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	if not re.search(rf"\b{re.escape(name)}\b", json.dumps(moment, ensure_ascii=False)):
+		return None
+	return _(
+		"{0} is the learner taking the exercise, so their name is never in it: they are you, and "
+		"anyone else is a cast member or a nameless role, such as a colleague."
+	).format(name)
 
 
 # Two exercises of one kind in a row are fine; a third turns the lesson into a drill.

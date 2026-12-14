@@ -34,10 +34,9 @@ class TestMakeItMine(BaseTestUtils):
 
 		draft.assert_called_once_with(course)
 		values = frappe.db.get_value(
-			"LMS Course", course, ["ai_goal", "key_ideas", "passing_score", "published"], as_dict=True
+			"LMS Course", course, ["ai_goal", "passing_score", "published"], as_dict=True
 		)
 		self.assertEqual(values.ai_goal, "Handle a refund request calmly")
-		self.assertEqual(values.key_ideas, phishing.SETTINGS["key_ideas"])
 		self.assertEqual(values.passing_score, phishing.SETTINGS["passing_score"])
 		self.assertFalse(values.published)
 		self.assertEqual(

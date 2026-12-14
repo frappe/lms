@@ -72,7 +72,6 @@
   "source_urls",
   "source_courses",
   "ai_teaching_section",
-  "key_ideas",
   "check_questions",
   "estimated_minutes",
   "ai_passing_section",
@@ -457,13 +456,6 @@
    "fieldname": "ai_teaching_section",
    "fieldtype": "Section Break",
    "label": "Teaching"
-  },
-  {
-   "default": "7",
-   "description": "How many key ideas a lesson with Lumi covers when the plan is built.",
-   "fieldname": "key_ideas",
-   "fieldtype": "Int",
-   "label": "Key Ideas"
   },
   {
    "default": "5",

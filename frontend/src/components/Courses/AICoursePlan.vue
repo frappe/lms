@@ -241,6 +241,7 @@
 							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
 							:rows="goalRows"
 							:aria-label="__('What should learners be able to do?')"
+							@blur="saveGoal"
 						/>
 						<!-- Goals drafted from the material, under the box: offered when new material is
 						     read, or on asking. The plan's button comes after them, on its own line; on a
@@ -484,6 +485,23 @@ const saveAbout = async () => {
 	}
 }
 
+// The goal saves as the box is left, and as the tab is: a goal typed before visiting another tab
+// was lost, and the rebuild after it drafted from the old one.
+const goalChanged = () =>
+	Boolean(ai.value) && goal.value.trim() !== (ai.value!.ai_goal || '').trim()
+const saveGoal = async () => {
+	if (!goalChanged()) return
+	try {
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: { ai_goal: goal.value },
+		})
+		keepFormInStep()
+	} catch (err) {
+		toast.error((err as Error).message)
+	}
+}
+
 const saveCategory = async (category: string) => {
 	if (!category || category === ai.value?.category) return
 	try {
@@ -705,8 +723,7 @@ const onBeforeMove = (event: Event) => {
 		if (value !== (ai.value?.[focused.value] || ''))
 			values[focused.value] = value
 	}
-	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
-		values.ai_goal = goal.value
+	if (goalChanged()) values.ai_goal = goal.value
 	if (ai.value && Object.keys(values).length)
 		wait(
 			call('lms.lms.ai.api.save_ai_course', {
@@ -750,11 +767,20 @@ onMounted(async () => {
 	if (reading.value) watchReading()
 })
 onBeforeUnmount(() => {
-	// Text typed just before leaving the tab is still saved.
+	// Text typed just before leaving the tab is still saved, in one save: saves sent side by side
+	// refused each other as modified since.
+	const values: Record<string, string> = {}
 	if (aboutTimer) {
 		clearTimeout(aboutTimer)
-		void saveAbout()
+		aboutTimer = null
+		if (about.value !== (ai.value?.description || ''))
+			values.description = about.value
 	}
+	if (goalChanged()) values.ai_goal = goal.value
+	if (ai.value && Object.keys(values).length)
+		call('lms.lms.ai.api.save_ai_course', { course: ai.value.name, values })
+			.then(() => takeFromServer(form?.resource, values))
+			.catch((err: Error) => toast.error(err.message))
 	unmounted = true
 	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
 	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)

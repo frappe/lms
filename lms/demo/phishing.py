@@ -296,7 +296,6 @@ INTRO_BLOCKS = [
 
 # The course's own rules, as an admin would set them on its Settings tab.
 SETTINGS = {
-	"key_ideas": 5,
 	"check_questions": 5,
 	"require_passing_score": 1,
 	"passing_score": 80,

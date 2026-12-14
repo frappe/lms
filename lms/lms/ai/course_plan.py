@@ -12,6 +12,7 @@ from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
 from lms.lms.ai import characters, material, owner, setup
+from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -92,7 +93,7 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 				"Plan for: the people who will take this, practising the situations they will face.",
 				# Every lesson with Lumi is taught in conversation; a reading mode is not built yet.
 				"Starts with the Lumi tutor: Yes",
-				f"Key ideas in the Lesson: {key_idea_count(course)}",
+				f"Key ideas in the Lesson: {MIN_KEY_IDEAS} to {MAX_KEY_IDEAS}, as many as the request and material need",
 				"",
 				*material_lines(sources),
 			]
@@ -141,14 +142,6 @@ NO_MATERIAL = "None. Build from the admin's request alone."
 
 def material_lines(sources: str) -> list[str]:
 	return ["Material:", sources] if sources else [f"Material: {NO_MATERIAL}"]
-
-
-DEFAULT_KEY_IDEAS = 7
-
-
-def key_idea_count(course) -> int:
-	"""How many key ideas the author wants the lesson to cover, kept to what one lesson can hold."""
-	return min(max(cint(course.key_ideas) or DEFAULT_KEY_IDEAS, 3), 12)
 
 
 def cites_sources(course) -> bool:

@@ -4,8 +4,16 @@
 import frappe
 
 from lms.lms.ai import check_questions, course_learning, course_plan
+from lms.lms.ai.tools import MIN_QUESTION_BANK
 from lms.lms.test_course_plan import _plan
 from lms.lms.test_helpers import BaseTestUtils
+
+# Every new bank holds at least this many; the course here has fewer than 13 key ideas.
+BANK = MIN_QUESTION_BANK
+
+
+def _full_bank(count: int = BANK) -> list[dict]:
+	return [_question(f"Question {i}") for i in range(count)]
 
 
 def _question(text: str, **changes) -> dict:
@@ -45,10 +53,10 @@ class TestCheckQuestions(BaseTestUtils):
 
 	def test_the_quiz_stays_and_its_bank_is_replaced(self):
 		old = self._bank()
-		saved = check_questions.replace(self.check, "s1", [_question(f"Question {i}") for i in range(4)])
-		self.assertEqual(saved, 4)
+		saved = check_questions.replace(self.check, "s1", _full_bank())
+		self.assertEqual(saved, BANK)
 		new = self._bank()
-		self.assertEqual(len(new), 4)
+		self.assertEqual(len(new), BANK)
 		self.assertFalse(set(old) & set(new))
 		self.assertEqual(course_learning.plan_lessons(self.course)[-1]["quiz"]["name"], self.quiz)
 		self.assertFalse(any(frappe.db.exists("LMS Question", name) for name in old))
@@ -68,7 +76,7 @@ class TestCheckQuestions(BaseTestUtils):
 				"result": [{"question_name": answered, "answer": "x", "is_correct": 1}],
 			}
 		).insert()
-		check_questions.replace(self.check, "s2", [_question(f"Question {i}") for i in range(3)])
+		check_questions.replace(self.check, "s2", _full_bank())
 		self.assertTrue(frappe.db.exists("LMS Question", answered))
 		self.assertNotIn(answered, self._bank())
 		self.assertEqual(frappe.db.count("LMS Quiz Submission", {"quiz": self.quiz}), 1)
@@ -78,19 +86,20 @@ class TestCheckQuestions(BaseTestUtils):
 
 		key = quiz_pick._key(self.quiz, "Administrator")
 		frappe.cache.set_value(key, self._bank()[:1])
-		check_questions.replace(self.check, "s8", [_question(f"Question {i}") for i in range(3)])
+		check_questions.replace(self.check, "s8", _full_bank())
 		self.assertIsNone(quiz_pick.picked_for(self.quiz, "Administrator"))
 
 	def test_each_learner_still_gets_the_number_the_plan_tab_set(self):
 		# 2 of 2 turns the quiz's own limit off; the course remembers the 2.
 		course_learning.save_check(self.check, "Check", 2)
 		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz, "limit_questions_to"), 0)
-		check_questions.replace(self.check, "s9", [_question(f"Question {i}") for i in range(5)])
+		check_questions.replace(self.check, "s9", _full_bank())
 		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz, "limit_questions_to"), 2)
 
 	def test_a_limit_the_new_bank_cannot_meet_is_lifted(self):
-		frappe.db.set_value("LMS Quiz", self.quiz, "limit_questions_to", 5)
-		check_questions.replace(self.check, "s3", [_question(f"Question {i}") for i in range(3)])
+		frappe.db.set_value("LMS Quiz", self.quiz, "limit_questions_to", BANK + 5)
+		frappe.db.set_value("LMS Course", self.course, "check_questions", BANK + 5)
+		check_questions.replace(self.check, "s3", _full_bank())
 		self.assertEqual(frappe.db.get_value("LMS Quiz", self.quiz, "limit_questions_to"), 0)
 
 	def test_incomplete_questions_are_sent_back_and_the_bank_is_untouched(self):
@@ -114,7 +123,7 @@ class TestCheckQuestions(BaseTestUtils):
 				"Tell the front desk",
 			],
 		)
-		questions = [telling, _question("One"), _question("Two"), _question("Three")]
+		questions = [telling, *_full_bank(BANK - 1)]
 		self.assertRaisesRegex(
 			frappe.ValidationError,
 			"Who keeps the count",
@@ -133,7 +142,7 @@ class TestCheckQuestions(BaseTestUtils):
 			"By when must a complaint be filed?",
 			options=["Within three months", "Within 90 days", "Within one month", "After three months"],
 		)
-		questions = [twice, _question("One"), _question("Two"), _question("Three")]
+		questions = [twice, *_full_bank(BANK - 1)]
 		self.assertRaisesRegex(
 			frappe.ValidationError,
 			"By when must a complaint be filed",
@@ -148,6 +157,18 @@ class TestCheckQuestions(BaseTestUtils):
 		check_questions.replace(self.check, "s9", questions)
 		self.assertNotEqual(self._bank(), old)
 
+	def test_a_bank_of_fewer_than_twenty_five_is_sent_back(self):
+		old = self._bank()
+		self.assertRaisesRegex(
+			frappe.ValidationError,
+			f"write at least {BANK}",
+			check_questions.replace,
+			self.check,
+			"s10",
+			_full_bank(BANK - 1),
+		)
+		self.assertEqual(self._bank(), old)
+
 	def test_only_a_check_the_plan_wrote_is_rewritten(self):
 		frappe.db.set_value("LMS Quiz", self.quiz, "drafted_for_course", None)
 		self.assertRaises(
@@ -156,5 +177,5 @@ class TestCheckQuestions(BaseTestUtils):
 		frappe.db.set_value("LMS Quiz", self.quiz, "drafted_for_course", self.course)
 
 	def test_the_page_hears_when_the_questions_are_in(self):
-		check_questions.replace(self.check, "s6", [_question(f"Question {i}") for i in range(3)])
+		check_questions.replace(self.check, "s6", _full_bank())
 		self.assertEqual(check_questions.state("s6"), {"running": False, "error": None})

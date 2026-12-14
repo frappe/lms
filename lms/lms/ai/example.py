@@ -10,7 +10,6 @@ from lms.lms.ai import course_plan, learner, material
 
 # The settings an admin sets on the course's Settings tab, carried over from the example.
 SETTINGS = (
-	"key_ideas",
 	"check_questions",
 	"require_passing_score",
 	"passing_score",

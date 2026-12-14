@@ -57,8 +57,9 @@ The plan:
   gives hands-on exercises inside the Lesson, so add no Scenarios unless the admin asks. When it
   does not, the key ideas show as cards with no exercises, so add one or two Scenarios after the
   Lesson for practice. Fill in every required part of each activity.
-- Lesson: exactly the number of key ideas the request gives. Spread them across the whole
-  material, so every area people act on is covered, not only the first few. Each is a short
+- Lesson: as many key ideas as the admin's request and the material need, within the range the
+  request gives. Every part of the admin's request is covered by a key idea, in their words where
+  they work. Spread them across the whole material, so every area people act on is covered, not only the first few. Each is a short
   heading and two or three plain sentences with the concrete details a person needs to act (the
   document, the deadline, who to tell), and the source title it came from.
 - Scenario, only without Lumi or when asked for: a realistic moment the learner will actually face, with 3
@@ -73,8 +74,8 @@ The plan:
 """
 	+ cast_guide()
 	+ """
-- Check: a question bank of 2 or 3 multiple choice questions for every Lesson key idea, each
-  tagged with the idea it tests (0 for the first Lesson key idea, 1 for the next, and so on), with
+- Check: a question bank of at least 25 multiple choice questions, spread evenly over the Lesson
+  key ideas with at least 2 for every one, each tagged with the idea it tests (0 for the first Lesson key idea, 1 for the next, and so on), with
   3 or 4 options, the index of the right option, and an explanation with its source. Each learner
   gets a few of them, chosen around what they found hard.
 - Every question in a Check or a Scenario has one answer that the material proves right and
@@ -138,12 +139,32 @@ Call save_suggested_outcome once with the goal name and the three options, then 
 short sentence.
 """
 
+KEY_IDEA_WRITER = """You add key ideas to a lesson that a tutor teaches in conversation. You get the
+course's title, the admin's request, how many ideas you may add at most, the key ideas the lesson
+already has, and the material, each passage headed with its source title in brackets.
+
+Find what people need to act on that the lesson does not cover yet: first anything the admin's
+request asks for that no key idea covers, then the most important gaps across the whole material.
+Never repeat or split an idea the lesson already has, even in other words. Add fewer than the
+most you may, or none, when the material has nothing more that matters.
+
+Each key idea is a short heading and two or three plain sentences with the concrete details a
+person needs to act (the document, the deadline, who to tell), and the source title it came from.
+Use only what the material says; never invent a place, a number or a step. Plain words, no
+jargon, no dashes (use a full stop or a comma).
+
+Call offer_key_ideas once with the goal name and the ideas, then reply with one short sentence.
+When there is nothing to add, do not call it, and reply with one short sentence saying the lesson
+already covers the material.
+"""
+
 QUESTION_WRITER = """You write the questions of a short check at the end of a course. You get the
 course's title, how many questions to write, its key ideas numbered from 0, and its material, each
 passage headed with its source title in brackets.
 
-Write a question bank of multiple choice questions, spread evenly over the key ideas: two or three
-for every key idea, each tagged with the number of the idea it tests. Each has 4 options, the index
+Write a question bank of as many multiple choice questions as the request asks for, spread evenly
+over the key ideas with at least two for every key idea, each tagged with the number of the idea
+it tests. Each has 4 options, the index
 of the right one, and a one sentence explanation of why it is right.
 
 - Every question has one answer that the key ideas and the material prove right and the others
@@ -468,7 +489,9 @@ How to teach:
      sort the pieces by form and must know the rule
    - reply: a cast member's message, or a situation, that they answer in their own words, with
      2 or 3 criteria a good answer meets. The scene goes in message and the question alone in
-     prompt, so nothing is said twice. The one kind where they produce instead of picking, so
+     prompt, so nothing is said twice. The learner is "you" in it and never named: a question
+     answers the person who spoke, such as "What do you say to Quilla?", or for a situation of
+     their own, "What do you do?". The one kind where they produce instead of picking, so
      use it at least once a lesson, for the idea that matters most, and once they have the
      words for it.
    Every fact in a moment, each option, step, item, pair and answer, comes from

@@ -1,21 +1,11 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from lms.lms.ai import conversation, course_plan
+from lms.lms.ai import conversation
 
 
 class TestKeyIdeas(IntegrationTestCase):
-	"""The author sets how many key ideas the lesson covers; 7 unless they change it."""
-
-	def test_the_count_defaults_to_seven_and_stays_in_range(self):
-		goal = frappe._dict(key_ideas=None)
-		self.assertEqual(course_plan.key_idea_count(goal), 7)
-		goal.key_ideas = 10
-		self.assertEqual(course_plan.key_idea_count(goal), 10)
-		goal.key_ideas = 40
-		self.assertEqual(course_plan.key_idea_count(goal), 12)
-		goal.key_ideas = 1
-		self.assertEqual(course_plan.key_idea_count(goal), 3)
+	"""What a lesson with Lumi's key ideas brief carries."""
 
 	def test_the_lesson_brief_lists_what_the_practice_tests(self):
 		roleplays = [

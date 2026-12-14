@@ -1,61 +1,19 @@
 <template>
-	<FormShell :title="__('Change lesson')" size="xl" @close="emit('close')">
+	<!-- Wider for a lesson with Lumi: its key ideas are listed beside the open one. -->
+	<FormShell
+		:title="__('Change lesson')"
+		:size="lesson.kind === 'lumi' ? '4xl' : 'xl'"
+		@close="emit('close')"
+	>
 		<template #default>
 			<div class="flex flex-col gap-4">
 				<FormControl v-model="title" variant="outline" :label="__('Title')" />
 
-				<template v-if="lesson.kind === 'lumi'">
-					<div>
-						<div class="divide-y divide-outline-gray-1">
-							<div
-								v-for="(point, i) in points"
-								:key="i"
-								class="flex gap-3 py-4 first:pt-0"
-							>
-								<div class="flex min-w-0 flex-1 flex-col gap-3">
-									<FormControl
-										v-model="point.heading"
-										variant="outline"
-										:label="__('Key idea {0}').format(i + 1)"
-									/>
-									<!-- Grows with its text, so nothing is cut off mid-line. -->
-									<FormControl
-										v-model="point.body"
-										type="textarea"
-										variant="outline"
-										class="[&_textarea]:resize-none"
-										:rows="rowsFor(point.body)"
-										:label="__('What Lumi teaches')"
-									/>
-								</div>
-								<Button
-									variant="ghost"
-									class="mt-6"
-									:aria-label="__('Remove key idea {0}').format(i + 1)"
-									:disabled="points.length <= MIN_KEY_IDEAS"
-									@click="points.splice(i, 1)"
-								>
-									<template #icon
-										><span class="lucide-x size-4 text-ink-gray-6"
-									/></template>
-								</Button>
-							</div>
-						</div>
-						<Button
-							variant="subtle"
-							class="mt-2"
-							:label="__('Add a key idea')"
-							@click="points.push({ heading: '', body: '', source: '' })"
-						>
-							<template #prefix
-								><span class="lucide-plus size-4 text-ink-gray-7"
-							/></template>
-						</Button>
-						<p v-if="tooFewIdeas" class="mt-2 text-p-sm text-ink-gray-6">
-							{{ __('A lesson needs at least 3 key ideas.') }}
-						</p>
-					</div>
-				</template>
+				<KeyIdeasEditor
+					v-if="lesson.kind === 'lumi'"
+					v-model:points="points"
+					:lesson="lesson.name"
+				/>
 
 				<template v-else-if="lesson.kind === 'roleplay'">
 					<FormControl
@@ -176,13 +134,10 @@ import { computed, reactive, ref } from 'vue'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import KeyIdeasEditor, {
+	type KeyIdea,
+} from '@/components/Courses/KeyIdeasEditor.vue'
 import { isRewriting, rewriteCheck } from '@/utils/checkRewrite'
-
-interface Point {
-	heading: string
-	body: string
-	source?: string
-}
 
 const props = defineProps<{ lesson: Record<string, any> }>()
 const emit = defineEmits<{ close: []; saved: [course: Record<string, any>] }>()
@@ -192,7 +147,7 @@ const title = ref<string>(props.lesson.title || '')
 const data = reactive<Record<string, any>>(
 	JSON.parse(JSON.stringify(props.lesson.data || {}))
 )
-const points = reactive<Point[]>(data.points || [])
+const points = ref<KeyIdea[]>(data.points || [])
 const saving = ref(false)
 
 // A check gives each learner some of its bank's questions.
@@ -217,23 +172,19 @@ const rewrite = () => {
 	})
 }
 
-// A textarea is as tall as its text, about 70 characters a line, so none is cut off.
-const rowsFor = (text?: string) =>
-	Math.min(10, Math.max(2, Math.ceil((text || '').length / 70) + 1))
-
 // A lesson with Lumi teaches at least three key ideas, as the server holds it to.
 const MIN_KEY_IDEAS = 3
 const tooFewIdeas = computed(
 	() =>
 		props.lesson.kind === 'lumi' &&
-		points.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
+		points.value.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
 )
 
 const save = async () => {
 	saving.value = true
 	try {
 		if (props.lesson.kind === 'lumi')
-			data.points = points.filter((point) => point.heading.trim())
+			data.points = points.value.filter((point) => point.heading.trim())
 		const course =
 			props.lesson.kind === 'quiz'
 				? await call('lms.lms.ai.api.save_ai_check', {
