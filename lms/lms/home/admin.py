@@ -6,8 +6,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, nowdate, pretty_date
 
-from lms.lms.home.learner import _when
-from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
+from lms.lms.home.learner import _when, get_next_class_dates
+from lms.lms.student_view import STAFF_MEMBER_TYPE
 from lms.lms.telemetry import demo_batch, demo_course
 
 
@@ -72,6 +72,7 @@ def _course_items(names: set[str]) -> list[dict]:
 	)
 	cards = {card["name"]: card for card in build_course_cards([row.name for row in rows])}
 	counts = _learner_counts([row.name for row in rows if row.published])
+	chapter_counts = _chapter_counts([row.name for row in rows if not row.published])
 	demo = demo_course()
 	items = []
 	for row in rows:
@@ -84,7 +85,7 @@ def _course_items(names: set[str]) -> list[dict]:
 			else:
 				meta = _("{0} enrolled").format(enrolled)
 		else:
-			chapters = frappe.db.count("Course Chapter", {"course": row.name})
+			chapters = chapter_counts.get(row.name, 0)
 			meta = _("{0} chapters").format(chapters) if chapters else _("No chapters yet")
 			meta += " · " + _("edited {0}").format(pretty_date(row.modified))
 		items.append(
@@ -120,8 +121,18 @@ def _learner_counts(courses: list[str]) -> dict[str, tuple[int, int]]:
 	return {course: (enrolled[course], finished.get(course, 0)) for course in enrolled}
 
 
+def _chapter_counts(courses: list[str]) -> dict[str, int]:
+	if not courses:
+		return {}
+	fields = ["course", {"COUNT": "*", "as": "count"}]
+	rows = frappe.get_all(
+		"Course Chapter", {"course": ["in", courses]}, fields, group_by="course", as_list=True
+	)
+	return dict(rows)
+
+
 def _batch_items(names: set[str]) -> list[dict]:
-	from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details
+	from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details, get_learner_counts
 
 	if not names:
 		return []
@@ -131,18 +142,15 @@ def _batch_items(names: set[str]) -> list[dict]:
 		fields=[*BATCH_CARD_FIELDS, "modified"],
 	)
 	cards = {card.name: card for card in get_batch_card_details(rows)}
+	people_counts = get_learner_counts(list(names))
+	next_classes = get_next_class_dates([row.name for row in rows if row.published])
 	today = getdate(nowdate())
 	demo = demo_batch()
 	items = []
 	for row in rows:
-		people = frappe.db.count("LMS Batch Enrollment", batch_learners(row.name))
+		people = people_counts.get(row.name, 0)
 		if row.published:
-			next_class = frappe.db.get_value(
-				"LMS Live Class",
-				{"batch_name": row.name, "date": [">=", today]},
-				"date",
-				order_by="date asc",
-			)
+			next_class = next_classes.get(row.name)
 			if row.end_date and getdate(row.end_date) < today:
 				meta = _("Ended {0}").format(_when(row.end_date))
 			elif row.start_date and getdate(row.start_date) > today:
@@ -176,9 +184,12 @@ def _taught_by(user: str, doctype: str) -> set[str]:
 			"Course Instructor", filters={"instructor": user, "parenttype": doctype}, pluck="parent"
 		)
 	)
-	taught = set(frappe.get_all("Course Instructor", filters={"parenttype": doctype}, pluck="parent"))
 	saved = frappe.get_all(doctype, filters={"owner": user}, pluck="name")
-	names.update(name for name in saved if name not in taught)
+	if saved:
+		taught = frappe.get_all(
+			"Course Instructor", filters={"parenttype": doctype, "parent": ["in", saved]}, pluck="parent"
+		)
+		names.update(set(saved) - set(taught))
 	return names
 
 

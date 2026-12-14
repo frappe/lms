@@ -33,12 +33,12 @@ QUERY_LIMITS = {
 	"get_course_details": 8,
 	"get_course_outline": 4,
 	"get_related_courses": 10,
-	"get_batch_courses": 10,
+	"get_batch_courses": 9,
 	"get_reviews": 3,
 	"get_lesson": 11,
 	"get_quiz_with_questions": 9,
 	"start_and_submit_quiz": 67,
-	"admin_home": 26,
+	"admin_home": 23,
 	"get_certified_participants": 1,
 	"get_order_summary": 7,
 	"get_certificate_order_summary": 5,
@@ -48,8 +48,11 @@ QUERY_LIMITS = {
 	"get_announcements": 2,
 	"get_assessments": 2,
 	"get_batch_live_classes": 1,
-	"get_batch_students": 10,
+	"get_batch_students": 9,
 	"get_course_students": 5,
+	"get_courses": 3,
+	"get_batches": 4,
+	"get_batch_details": 13,
 	"get_members": 1,
 }
 
@@ -173,6 +176,11 @@ class TestQueryCounts(BaseTestUtils):
 		item = next(item for item in admin_home()["items"] if item["name"] == self.course)
 		self.assertEqual(item["meta"], "1 enrolled")
 		self.assertEqual(item["card"], build_course_details(self.course) | {"membership": None})
+		draft = self.courses[4].name
+		frappe.db.set_value("LMS Course", draft, "published", 0)
+		item = next(item for item in admin_home()["items"] if item["name"] == draft)
+		self.assertTrue(item["meta"].startswith("1 chapters"))
+		frappe.db.set_value("LMS Course", draft, "published", 1)
 
 	def test_certified_participants(self):
 		frappe.set_user(self.student)
@@ -221,3 +229,17 @@ class TestQueryCounts(BaseTestUtils):
 		frappe.set_user(moderator)
 		self.assertTrue(get_members())
 		self.count_queries("get_members", get_members)
+
+	def test_catalogs(self):
+		from lms.lms.batches.details import get_batch_details
+		from lms.lms.catalog.batches import get_batches
+		from lms.lms.catalog.courses import get_courses
+
+		self._create_batch_enrollment(self.student, self.batch.name)
+		frappe.db.set_value("LMS Batch", self.batch.name, "published", 1)
+		frappe.set_user(self.student)
+		self.assertGreaterEqual(len(get_courses()), 5)
+		self.count_queries("get_courses", get_courses)
+		self.assertTrue(get_batches())
+		self.count_queries("get_batches", get_batches)
+		self.count_queries("get_batch_details", lambda: get_batch_details(self.batch.name))

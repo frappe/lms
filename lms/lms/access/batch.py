@@ -9,6 +9,7 @@ from pypika.queries import QueryBuilder
 from pypika.terms import Criterion, Field, LiteralValue
 
 from lms.lms.access.authored import owns, role_parents
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
 from lms.lms.roles import Member
 
@@ -51,9 +52,14 @@ def certifies_batch(batch: str | None, *, user: str | None = None) -> bool:
 
 
 def exists_batch(batch: str | None) -> bool:
-	return isinstance(batch, str) and bool(batch) and bool(frappe.db.exists("LMS Batch", batch))
+	return (
+		isinstance(batch, str)
+		and bool(batch)
+		and frappe.get_cached_value("LMS Batch", batch, "name") is not None
+	)
 
 
+@memoize_for_request
 def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) -> bool:
 	# A deleted batch leaves its Course Instructor rows behind.
 	if not exists_batch(batch):

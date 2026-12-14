@@ -15,7 +15,7 @@ from lms.lms.catalog.filters import (
 from lms.lms.course_details import get_course_fields
 from lms.lms.list_filters import COURSE_SEARCH_FIELDS, get_search_term, resolve_page_length
 from lms.lms.pricing import get_price
-from lms.lms.users.public import get_public_instructors
+from lms.lms.users.public import get_public_instructors_of
 from lms.lms.utils import guest_access_required
 
 
@@ -167,8 +167,9 @@ def count_readable_courses(filters: dict, or_filters: list) -> int:
 
 
 def get_course_card_details(courses: list) -> list:
+	instructors = get_public_instructors_of("LMS Course", [course.name for course in courses])
 	for course in courses:
-		course.instructors = get_public_instructors("LMS Course", course.name)
+		course.instructors = instructors.get(course.name, [])
 
 		if course.paid_course and course.published == 1:
 			course.amount, course.currency = get_price(
@@ -217,20 +218,20 @@ def update_course_filters(filters: dict) -> tuple:
 
 
 def get_enrollment_details(courses: list) -> list:
+	"""Set the caller's enrollment, if any, as `membership` on each of `courses`, in one query."""
+	if not courses:
+		return courses
+	memberships = {}
+	for row in frappe.get_all(
+		"LMS Enrollment",
+		filters={"course": ["in", [course.name for course in courses]], "member": frappe.session.user},
+		fields=["name", "course", "current_lesson", "progress", "member"],
+		order_by="creation desc",
+	):
+		memberships.setdefault(row.course, row)
 	for course in courses:
-		filters = {
-			"course": course.name,
-			"member": frappe.session.user,
-		}
-
-		if frappe.db.exists("LMS Enrollment", filters):
-			course.membership = frappe.db.get_value(
-				"LMS Enrollment",
-				filters,
-				["name", "course", "current_lesson", "progress", "member"],
-				as_dict=1,
-			)
-
+		if course.name in memberships:
+			course.membership = memberships[course.name]
 	return courses
 
 

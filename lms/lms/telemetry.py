@@ -21,6 +21,8 @@ from frappe.model.document import Document
 from frappe.utils.telemetry import capture
 from frappe.utils.telemetry.pulse.client import is_enabled as pulse_enabled
 
+from lms.lms.access.request_memo import memoize_for_request
+
 if TYPE_CHECKING:
 	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
 	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
@@ -122,6 +124,7 @@ def turned_off(doc: Document, fieldname: str) -> bool:
 	return bool(previous and previous.get(fieldname)) and not doc.get(fieldname)
 
 
+@memoize_for_request
 def demo_course() -> str | None:
 	"""The example course setup made, kept by name: a real course may have the same title."""
 	return _existing("LMS Course", frappe.db.get_default(DEMO_COURSE_KEY)) or frappe.db.get_value(

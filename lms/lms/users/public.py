@@ -16,6 +16,8 @@ def get_instructors(doctype: str, docname: str) -> list[frappe._dict[str, Any]]:
 
 def get_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frappe._dict[str, Any]]]:
 	"""Each of `docnames`'s instructors in their order, in one query."""
+	if not docnames:
+		return {}
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
 	rows = (

@@ -165,6 +165,8 @@ def get_enrollment(course: str, member: str) -> bool | frappe._dict[str, Any]:
 
 def get_memberships(courses: list[str]) -> dict[str, frappe._dict[str, Any]]:
 	"""The caller's get_membership of each of `courses` they are enrolled in, in one query."""
+	if not courses:
+		return {}
 	rows = frappe.get_all(
 		"LMS Enrollment",
 		filters={"member": frappe.session.user, "course": ["in", courses]},

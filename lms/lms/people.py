@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.roles import Role
 
 if TYPE_CHECKING:
@@ -71,6 +72,7 @@ def owner_message(doctype: str) -> str:
 	return _("Only an Instructor or a Moderator can own a course.")
 
 
+@memoize_for_request
 def has_role(doctype: str, name: str | None, role: str, user: str) -> bool:
 	if not isinstance(name, str) or not name or not user:
 		return False

@@ -138,15 +138,7 @@ def _batches(user: str) -> list[dict]:
 			"LMS Batch", {"name": ("in", names)}, ["name", "title", "start_date", "end_date"]
 		)
 	}
-	next_classes = dict(
-		frappe.get_all(
-			"LMS Live Class",
-			filters={"batch_name": ("in", names), "date": [">=", today]},
-			fields=["batch_name", {"MIN": "date", "as": "date"}],
-			group_by="batch_name",
-			as_list=True,
-		)
-	)
+	next_classes = get_next_class_dates(names)
 	items = []
 	for row in rows:
 		batch = batches.get(row.batch)
@@ -175,6 +167,21 @@ def _batches(user: str) -> list[dict]:
 			)
 		)
 	return items
+
+
+def get_next_class_dates(batches: list[str]) -> dict[str, datetime.date]:
+	"""The date of each batch's next live class, from today on, in one query."""
+	if not batches:
+		return {}
+	return dict(
+		frappe.get_all(
+			"LMS Live Class",
+			filters={"batch_name": ("in", batches), "date": [">=", getdate(nowdate())]},
+			fields=["batch_name", {"MIN": "date", "as": "date"}],
+			group_by="batch_name",
+			as_list=True,
+		)
+	)
 
 
 def _when(date: datetime.date | str) -> str:

@@ -5,8 +5,8 @@ from frappe.utils import fmt_money, get_time, getdate, nowtime, to_timedelta
 from lms.lms.course_details import build_course_cards
 from lms.lms.people import get_active_graders
 from lms.lms.pricing import get_price
-from lms.lms.users.public import get_public_instructors, get_public_user
-from lms.lms.utils import answers_as_student, get_membership, guest_access_required
+from lms.lms.users.public import get_public_instructors, get_public_instructors_of, get_public_user
+from lms.lms.utils import answers_as_student, get_memberships, guest_access_required
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch page's courses; guests only when guest access is on.
@@ -42,7 +42,7 @@ def can_view_batch(batch: str) -> bool:
 	"""Who reads a batch: anyone once it is published, its students, and its staff."""
 	from lms.lms.access.batch import can_author_batch
 
-	published = frappe.db.get_value("LMS Batch", batch, "published")
+	published = frappe.get_cached_value("LMS Batch", batch, "published")
 	if published is None:
 		return False
 	if published:
@@ -58,11 +58,13 @@ def _visible_courses(batch: str, can_manage: bool) -> list[frappe._dict]:
 
 	courses = frappe.get_all("Batch Course", {"parent": batch}, ["course", "title"], order_by="idx")
 	grader = next(iter(get_active_graders(None, batch)), None)
+	evaluator = get_public_user(grader)
 	visible = [row for row in courses if can_manage or can_access_course(row.course)]
+	memberships = get_memberships([course.course for course in visible])
 	for course in visible:
 		course.has_evaluator = bool(grader)
-		course.evaluator = get_public_user(grader)
-		course.progress = (get_membership(course.course) or {}).get("progress") or 0
+		course.evaluator = evaluator
+		course.progress = memberships.get(course.course, {}).get("progress") or 0
 	return visible
 
 
@@ -215,13 +217,14 @@ def has_started_today(batch: frappe._dict) -> bool:
 
 
 def get_batch_card_details(batches: list) -> list:
-	from lms.lms.student_view import batch_learners
-
-	enrolled = get_enrolled_batches([batch.name for batch in batches])
+	names = [batch.name for batch in batches]
+	enrolled = get_enrolled_batches(names)
+	instructors = get_public_instructors_of("LMS Batch", names)
+	learner_counts = get_learner_counts(names)
 	for batch in batches:
-		batch.instructors = get_public_instructors("LMS Batch", batch.name)
+		batch.instructors = instructors.get(batch.name, [])
 		batch.is_enrolled = batch.name in enrolled
-		students_count = frappe.db.count("LMS Batch Enrollment", batch_learners(batch.name))
+		students_count = learner_counts.get(batch.name, 0)
 
 		if batch.seat_count:
 			batch.seats_left = batch.seat_count - students_count
@@ -234,6 +237,21 @@ def get_batch_card_details(batches: list) -> list:
 			batch.price = fmt_money(batch.amount, 0, batch.currency)
 
 	return batches
+
+
+def get_learner_counts(batches: list[str]) -> dict[str, int]:
+	"""How many learners, not staff previewing it, each of `batches` has."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	if not batches:
+		return {}
+	rows = frappe.get_all(
+		"LMS Batch Enrollment",
+		filters={"batch": ["in", batches], "member_type": ["!=", STAFF_MEMBER_TYPE]},
+		fields=["batch", {"COUNT": "*", "as": "count"}],
+		group_by="batch",
+	)
+	return {row.batch: row.count for row in rows}
 
 
 def get_enrolled_batches(batches: list) -> set:
