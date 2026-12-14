@@ -291,10 +291,12 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	started. Undone here, as the plan lands, a draft that fails leaves everything as it was."""
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
-	if not frappe.cache.get_value(_reset_agreed_key(course.name)):
-		# Someone who started while a draft nobody agreed to reset ran keeps what they did.
+	if frappe.cache.get_value(_reset_agreed_key(course.name)):
+		reset_progress(course.name)
+	else:
+		# Someone who started while a draft nobody agreed to reset ran keeps what they did, and a
+		# sign-off given before anyone started stays.
 		refuse_if_started(course.name)
-	reset_progress(course.name)
 	clear_outline(course.name)
 	course.reload()
 

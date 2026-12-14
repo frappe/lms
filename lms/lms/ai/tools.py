@@ -689,7 +689,11 @@ def _blank_given_away(moment) -> str | None:
 	return None
 
 
-UNIT_WORDS = {"minute", "hour", "day", "week", "month", "year", "working", "business", "calendar"}
+# Kept as _words gives them, with a final s taken off: business is busines there.
+UNIT_WORDS = {
+	word.removesuffix("s")
+	for word in ("minute", "hour", "day", "week", "month", "year", "working", "business", "calendar")
+}
 
 
 def _words(text: str) -> set[str]:

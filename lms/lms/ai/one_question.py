@@ -58,8 +58,7 @@ NARRATION_WORDS = 8
 # little longer than a tool announcement, so it has its own limit.
 PROGRESS = re.compile(
 	r"\b(?:the|one)\s+last\s+idea\b|\bideas?\s+(?:is|are)\s+(?:still\s+)?left\b|"
-	r"\b(?:one|two|three|just one|only one)\s+(?:more\s+)?(?:idea|piece|thing|bit)s?\s+(?:left|to go)\b|"
-	r"\b(?:still|left)\s+to\s+cover\b",
+	r"\b(?:one|two|three|just one|only one)\s+(?:more\s+)?ideas?\s+(?:left|to go)\b",
 	re.I,
 )
 PROGRESS_WORDS = 14

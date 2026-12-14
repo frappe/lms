@@ -175,6 +175,17 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "progress"), 0)
 		self.assertFalse(course_plan.has_started(self.course))
 
+	# Guards a rebuild nobody was asked to confirm, on a course with no started learners, clearing
+	# a sign-off given in person.
+	def test_a_rebuild_nobody_agreed_to_reset_keeps_sign_offs(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		enrollment = self._enroll("Administrator")
+		frappe.db.set_value("LMS Enrollment", enrollment, "signed_off_by", "Administrator")
+
+		self.course = course_plan.apply_plan(self.course, _plan())
+
+		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "signed_off_by"), "Administrator")
+
 	def _enroll(self, member: str) -> str:
 		enrollment = frappe.get_doc({"doctype": "LMS Enrollment", "course": self.course, "member": member})
 		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user

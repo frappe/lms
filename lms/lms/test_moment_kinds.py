@@ -225,6 +225,11 @@ class TestMomentKinds(BaseTestUtils):
 				)
 			)
 		)
+		self.assertIsNone(
+			_blank_given_away(
+				fill("Reply within ___, and escalate within 2 business days.", ["5 business days"], "Replies")
+			)
+		)
 		# A shared topic word alone gives nothing away.
 		self.assertIsNone(
 			_blank_given_away(
