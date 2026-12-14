@@ -5,8 +5,7 @@ import { withSetup } from './helpers/withSetup'
 import { installFrappe, methodOf } from './helpers/frappe'
 import type { MockRequest } from './helpers/frappe'
 
-const { submitResource, toast } = vi.hoisted(() => ({
-	submitResource: vi.fn(),
+const { toast } = vi.hoisted(() => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }))
 
@@ -66,7 +65,6 @@ vi.mock('@/utils', () => ({
 	updateMetaInfo: vi.fn(),
 }))
 vi.mock('@/utils/resource', () => ({
-	submitResource,
 	reportAutosaveError: vi.fn(),
 }))
 
@@ -79,12 +77,6 @@ import {
 import { missingBatchFields } from '@/utils/batchForm'
 import { useCourseForm } from '@/composables/useCourseForm'
 import { NEW_RECORD, useSettingsSource } from '@/composables/useSettingsSource'
-
-const sent = () => submitResource.mock.calls[0][1]
-
-beforeEach(() => {
-	submitResource.mockReset()
-})
 
 describe('what a form sends', () => {
 	const original = {
@@ -166,10 +158,6 @@ describe('required fields', () => {
 describe('the course form', () => {
 	let requests: MockRequest[]
 	beforeEach(async () => {
-		const actual = await vi.importActual<typeof import('@/utils/resource')>(
-			'@/utils/resource'
-		)
-		submitResource.mockImplementation(actual.submitResource)
 		let stored = structuredClone(COURSE)
 		;({ requests } = installFrappe((req) => {
 			if (req.method === 'GET')

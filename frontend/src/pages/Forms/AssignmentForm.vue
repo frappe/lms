@@ -131,10 +131,15 @@ import RichTextEditor from '@/components/RichTextEditor.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { InputLabel } from 'frappe-ui/experimental'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
 import { useCan } from '@/data/can'
-import { useFrappeGetDoc, useFrappePostCall, useFrappeCache } from '@/data'
+import {
+	useFrappeGetDoc,
+	useFrappePostCall,
+	useFrappeCache,
+	useFrappeMutation,
+} from '@/data'
 import type { FrappeError } from '@/data'
 
 const questionLabelId = useId()
@@ -249,18 +254,23 @@ const { call: setAssignment, loading: updating } = useFrappePostCall(
 )
 const cache = useFrappeCache()
 
+const insertAssignmentMutation = useFrappeMutation({ run: insertAssignment })
+
 const createAssignment = (): void => {
 	const doc = { doctype: 'LMS Assignment', ...assignment }
-	submitResource(() => insertAssignment({ doc }), {
-		onSuccess() {
-			toast.success(__('Assignment created successfully'))
-			emit('created')
-			// replace, not push: the form entry is consumed so Back reaches the list
-			// rather than a stale, already-saved form.
-			saveAndReplace({ name: 'Assignments' })
-		},
-		onError: reportError,
-	})
+	insertAssignmentMutation.run(
+		{ doc },
+		{
+			onSuccess() {
+				toast.success(__('Assignment created successfully'))
+				emit('created')
+				// replace, not push: the form entry is consumed so Back reaches the list
+				// rather than a stale, already-saved form.
+				saveAndReplace({ name: 'Assignments' })
+			},
+			onError: reportError,
+		}
+	)
 }
 
 const saving = computed<boolean>(() => inserting.value || updating.value)
@@ -309,16 +319,17 @@ const validateFields = (): boolean => {
 	return validateSchedule()
 }
 
+const setAssignmentMutation = useFrappeMutation({ run: setAssignment })
+
 const updateAssignment = (): void => {
 	if (!editingName || !assignmentDoc.data.value) return
 	const fieldname = { ...assignment }
-	submitResource(
-		() =>
-			setAssignment({
-				doctype: 'LMS Assignment',
-				name: editingName,
-				fieldname,
-			}),
+	setAssignmentMutation.run(
+		{
+			doctype: 'LMS Assignment',
+			name: editingName,
+			fieldname,
+		},
 		{
 			onSuccess() {
 				toast.success(__('Assignment updated successfully'))

@@ -32,14 +32,14 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import { toast } from 'frappe-ui'
-import { useFrappePostCall, useFrappeCache } from '@/data'
+import { useFrappePostCall, useFrappeCache, useFrappeMutation } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps({
 	batchName: {
@@ -89,20 +89,21 @@ const openNewCourse = () => {
 	router.push({ name: 'NewCourse' })
 }
 
-// submitResource: a throw from onSuccess is not toasted as a failed insert.
+// useFrappeMutation: a throw from onSuccess is not toasted as a failed insert.
+const insertCourseMutation = useFrappeMutation({ run: insertCourse })
+
 const submit = () => {
 	if (refusal.value || inserting.value) return
-	return submitResource(
-		() =>
-			insertCourse({
-				doc: {
-					doctype: 'Batch Course',
-					course: course.value,
-					parent: props.batchName,
-					parenttype: 'LMS Batch',
-					parentfield: 'courses',
-				},
-			}),
+	return insertCourseMutation.run(
+		{
+			doc: {
+				doctype: 'Batch Course',
+				course: course.value,
+				parent: props.batchName,
+				parenttype: 'LMS Batch',
+				parentfield: 'courses',
+			},
+		},
 		{
 			onSuccess() {
 				reloadBatchCourses()

@@ -104,8 +104,8 @@ import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import { usersStore } from '@/stores/user'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useFrappePostCall } from '@/data'
+import { resourceErrorMessage } from '@/utils/resource'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const zip = ref<any | null>(null)
@@ -204,33 +204,38 @@ const courseImport = reactive(
 	)
 )
 
+const courseImportMutation = useFrappeMutation({ run: courseImport.call })
+
 const importZip = () => {
 	if (!canImport.value || courseImport.loading) return
 	if (!zip.value) return
 	const zipFilePath = zip.value.file_url
-	submitResource(() => courseImport.call({ zip_file_path: zipFilePath }), {
-		onSuccess({ message: data }) {
-			toast.success(__('Course imported successfully'))
-			warnSkippedPeople(data.skipped_people)
-			deleteFile()
-			// replace, not push: the form's history entry is consumed so Back
-			// reaches the list rather than a stale, empty import form.
-			saveAndReplace({
-				name: 'CourseDetail',
-				params: { courseName: data.course },
-			})
-		},
-		onError(error) {
-			// The reason is in error.messages, so go through resourceErrorMessage.
-			toast.error(
-				resourceErrorMessage(
-					error,
-					__('Error importing course: {0}').format(error.message)
+	courseImportMutation.run(
+		{ zip_file_path: zipFilePath },
+		{
+			onSuccess({ message: data }) {
+				toast.success(__('Course imported successfully'))
+				warnSkippedPeople(data.skipped_people)
+				deleteFile()
+				// replace, not push: the form's history entry is consumed so Back
+				// reaches the list rather than a stale, empty import form.
+				saveAndReplace({
+					name: 'CourseDetail',
+					params: { courseName: data.course },
+				})
+			},
+			onError(error) {
+				// The reason is in error.messages, so go through resourceErrorMessage.
+				toast.error(
+					resourceErrorMessage(
+						error,
+						__('Error importing course: {0}').format(error.message)
+					)
 				)
-			)
-			console.error('Error importing course:', error)
-		},
-	})
+				console.error('Error importing course:', error)
+			},
+		}
+	)
 }
 
 type SkippedPerson = {

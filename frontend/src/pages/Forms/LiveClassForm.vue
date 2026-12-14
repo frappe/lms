@@ -113,7 +113,7 @@
 import { Combobox, Tooltip, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, inject, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useFrappePostCall, useFrappeCache } from '@/data'
+import { useFrappePostCall, useFrappeCache, useFrappeMutation } from '@/data'
 import { getTimezones, getUserTimezone, openSettings } from '@/utils/'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { canManageGoogleMeet } from '@/components/Settings/GoogleMeet/googleMeet'
@@ -125,7 +125,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
+
 import { getDateFormat } from '@/utils/format'
 
 const props = defineProps({
@@ -249,18 +249,22 @@ const reloadLiveClassList = () =>
 		'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
 	])
 
+const scheduleLiveClassMutation = useFrappeMutation({
+	run: scheduleLiveClass,
+	validate() {
+		return validateFormFields()
+	},
+})
+
 const submitLiveClass = () => {
 	if (refusal.value) return
 	if (scheduling.value) return
 	calendarMissing.value = null
 	const { host: _host, ...values } = liveClass
-	return submitResource(() => scheduleLiveClass(values), {
+	return scheduleLiveClassMutation.run(values, {
 		// Returned, so a missing field blocks the submit with its own message. It
 		// used to be discarded, and an empty duration reached the server as an
 		// Internal Server Error.
-		validate() {
-			return validateFormFields()
-		},
 		onSuccess() {
 			reloadLiveClassList()
 			close()

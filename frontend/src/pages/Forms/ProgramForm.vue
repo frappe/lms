@@ -263,6 +263,7 @@ import {
 	useFrappeGetCall,
 	useFrappeGetDoc,
 	useFrappeUpdateDoc,
+	useFrappeMutation,
 } from '@/data'
 import type { FrappeError } from '@/data'
 import {
@@ -287,7 +288,7 @@ import Draggable from 'vuedraggable'
 import ProgramProgressSummary from '@/components/Programs/ProgramProgressSummary.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
 import { useCan } from '@/data/can'
 
@@ -465,13 +466,16 @@ const afterSave = () => {
 	saveAndReplace({ name: 'Programs' })
 }
 
+const createDocMutation = useFrappeMutation({
+	run: (program: Program) => createDoc('LMS Program', program),
+})
+
 const createNewProgram = () => {
-	submitResource(
-		() =>
-			createDoc('LMS Program', {
-				...program.value,
-				title: program.value.name,
-			}),
+	createDocMutation.run(
+		{
+			...program.value,
+			title: program.value.name,
+		},
 		{
 			onSuccess() {
 				dirty.value = false
@@ -512,6 +516,11 @@ const currentMembers = async (): Promise<ProgramMember[]> => {
 	]
 }
 
+const updateDocMutation = useFrappeMutation({
+	run: (program: Partial<Program>) =>
+		updateDoc('LMS Program', programId.value, program),
+})
+
 const updateProgram = async () => {
 	let program_members: ProgramMember[]
 	try {
@@ -520,15 +529,14 @@ const updateProgram = async () => {
 		toast.warning(resourceErrorMessage(err as FrappeError, __('Error')))
 		return
 	}
-	submitResource(
-		() =>
-			updateDoc('LMS Program', programId.value, {
-				// Spread first: the Title input edits `program.value.name`, and the
-				// row to save is still named what it was. renameProgram renames it.
-				...program.value,
-				program_members,
-				name: programId.value,
-			}),
+	updateDocMutation.run(
+		{
+			// Spread first: the Title input edits `program.value.name`, and the
+			// row to save is still named what it was. renameProgram renames it.
+			...program.value,
+			program_members,
+			name: programId.value,
+		},
 		{
 			async onSuccess() {
 				try {
@@ -640,6 +648,10 @@ const remove = (
 	unselectAll()
 }
 
+const deleteDocMutation = useFrappeMutation({
+	run: () => deleteDoc('LMS Program', programId.value),
+})
+
 const deleteProgram = () => {
 	if (isNew.value || !canEdit.value) return
 	dialog.confirm({
@@ -652,22 +664,19 @@ const deleteProgram = () => {
 				label: __('Delete'),
 				theme: 'red',
 				variant: 'solid',
-				onClick({ close: closeDialog }: { close: () => void }) {
-					return submitResource(
-						() => deleteDoc('LMS Program', programId.value),
-						{
-							onSuccess() {
-								toast.success(__('Program deleted successfully'))
-								emit('saved')
-								closeDialog()
-								close()
-							},
-							onError(err: FrappeError) {
-								toast.warning(resourceErrorMessage(err, __('Error')))
-								closeDialog()
-							},
-						}
-					)
+				async onClick({ close: closeDialog }: { close: () => void }) {
+					await deleteDocMutation.run(undefined, {
+						onSuccess() {
+							toast.success(__('Program deleted successfully'))
+							emit('saved')
+							closeDialog()
+							close()
+						},
+						onError(err: FrappeError) {
+							toast.warning(resourceErrorMessage(err, __('Error')))
+							closeDialog()
+						},
+					})
 				},
 			},
 		],

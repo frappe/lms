@@ -75,7 +75,7 @@
 </template>
 <script setup>
 import { Badge, FormControl, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { computed, inject, reactive, ref, useId, watch } from 'vue'
 import { InputLabel } from 'frappe-ui/experimental'
 import { useRouter } from 'vue-router'
@@ -86,7 +86,6 @@ import Link from '@/components/Controls/Link.vue'
 import Uploader from '@/components/Controls/Uploader.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const props = defineProps({
 	username: {
@@ -180,6 +179,8 @@ const validateMandatoryFields = () => {
 	return missingFields.length
 }
 
+const updateProfileMutation = useFrappeMutation({ run: updateProfile })
+
 const saveProfile = () => {
 	if (refusal.value || !profileData.value || saving.value) return
 	if (validateMandatoryFields()) return
@@ -189,7 +190,7 @@ const saveProfile = () => {
 	const languageChanged = hasLanguageChanged.value
 
 	profile.bio = sanitizeOnWrite(profile.bio)
-	submitResource(updateProfile, {
+	updateProfileMutation.run(undefined, {
 		onSuccess() {
 			// The modal also wrote set_value's raw User doc straight into the
 			// parent resource. Dropped: that resource holds get_profile_details'

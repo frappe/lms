@@ -72,7 +72,7 @@
 </template>
 <script setup>
 import { FormControl, toast } from 'frappe-ui'
-import { can, useFrappePostCall } from '@/data'
+import { can, useFrappePostCall, useFrappeMutation } from '@/data'
 import { computed, inject, reactive, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
@@ -83,7 +83,7 @@ import RichTextEditor from '@/components/RichTextEditor.vue'
 import { cleanError } from '@/utils'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
+
 import { reloadSettingsLists } from '@/composables/useSettingsListResource'
 
 const props = defineProps({
@@ -147,9 +147,11 @@ const createTemplate = () =>
 		},
 	})
 
+const createTemplateMutation = useFrappeMutation({ run: createTemplate })
+
 const submit = () => {
 	if (refusal.value || creating.value) return
-	submitResource(createTemplate, {
+	createTemplateMutation.run(undefined, {
 		onSuccess() {
 			// Settings' template list, when one is open.
 			reloadSettingsLists('Email Template')

@@ -160,7 +160,7 @@ import { useRouter } from 'vue-router'
 import { InputDescription, InputLabel } from 'frappe-ui/experimental'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { Badge, FormControl, toast } from 'frappe-ui'
-import { useFrappe, useFrappeGetDoc } from '@/data'
+import { useFrappe, useFrappeGetDoc, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 import { ProgrammingExercise, TestCase } from '@/types'
 import ChildTable from '@/components/Controls/ChildTable.vue'
@@ -180,7 +180,7 @@ import {
 	saveShortcut,
 	useKeyboardShortcuts,
 } from '@/composables/useKeyboardShortcuts'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const user = inject<any>('$user')
 const router = useRouter()
@@ -418,6 +418,10 @@ const onTitleBlur = () => {
 	createIfReady()
 }
 
+const insertMutation = useFrappeMutation({
+	run: (params: { doc: object }) => call.post('frappe.client.insert', params),
+})
+
 const createIfReady = () => {
 	if (!isNew.value || creating.value || !canManageExercise.value) return
 	if (!readyToCreate()) return
@@ -425,23 +429,26 @@ const createIfReady = () => {
 	const payload = formPayload()
 	sentOnCreate = JSON.stringify(payload)
 	const doc = { doctype: DOCTYPE, ...payload }
-	submitResource(() => call.post('frappe.client.insert', { doc }), {
-		onSuccess({ message: created }: { message: { name: string } }) {
-			refreshList()
-			// Only if still here: the blur that created it may have been a click away.
-			// replace, not push: Back reaches the list, not an already-written form.
-			if (router.currentRoute.value.name !== 'NewProgrammingExercise') return
-			router.replace({
-				name: 'ProgrammingExerciseForm',
-				params: { exerciseID: created.name },
-			})
-		},
-		onError(err: FrappeError) {
-			creating.value = false
-			sentOnCreate = ''
-			toast.warning(resourceErrorMessage(err, __('Error')))
-		},
-	})
+	insertMutation.run(
+		{ doc },
+		{
+			onSuccess({ message: created }: { message: { name: string } }) {
+				refreshList()
+				// Only if still here: the blur that created it may have been a click away.
+				// replace, not push: Back reaches the list, not an already-written form.
+				if (router.currentRoute.value.name !== 'NewProgrammingExercise') return
+				router.replace({
+					name: 'ProgrammingExerciseForm',
+					params: { exerciseID: created.name },
+				})
+			},
+			onError(err: FrappeError) {
+				creating.value = false
+				sentOnCreate = ''
+				toast.warning(resourceErrorMessage(err, __('Error')))
+			},
+		}
+	)
 }
 
 const breadcrumbs = computed(() => [
@@ -482,14 +489,17 @@ const togglePreview = async () => {
 }
 
 const deleting = ref(false)
+const deleteMutation = useFrappeMutation({
+	run: (name: string) =>
+		call.post('frappe.client.delete', { doctype: DOCTYPE, name }),
+})
 const deleteExercise = () => {
 	if (isNew.value || !canManageExercise.value || !canEdit.value) return
 	if (deleting.value) return
 	deleting.value = true
 	const name = props.exerciseID
-	submitResource(
-		() => call.post('frappe.client.delete', { doctype: DOCTYPE, name }),
-		{
+	deleteMutation
+		.run(name, {
 			onSuccess() {
 				refreshList()
 				toast.success(__('Programming Exercise deleted successfully'))
@@ -498,7 +508,7 @@ const deleteExercise = () => {
 			onError(err: FrappeError) {
 				toast.warning(resourceErrorMessage(err, __('Error')))
 			},
-		}
-	).finally(() => (deleting.value = false))
+		})
+		.finally(() => (deleting.value = false))
 }
 </script>

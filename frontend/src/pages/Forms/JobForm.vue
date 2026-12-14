@@ -127,7 +127,7 @@
 </template>
 <script setup>
 import { Badge, FormControl, usePageMeta, toast } from 'frappe-ui'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import { computed, inject, onMounted, reactive, ref, useId, watch } from 'vue'
 import { sessionStore } from '@/stores/session'
 import { useRouter } from 'vue-router'
@@ -144,7 +144,7 @@ import {
 } from '@/composables/useKeyboardShortcuts'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { InputLabel } from 'frappe-ui/experimental'
-import { submitResource } from '@/utils/resource'
+
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 
@@ -238,11 +238,15 @@ const { call: saveJobOpportunity, loading: isSaving } = useFrappePostCall(
 	'lms.job.doctype.job_opportunity.job_opportunity.save_job_opportunity'
 )
 
+const saveJobOpportunityMutation = useFrappeMutation({
+	run: saveJobOpportunity,
+})
+
 const saveJob = () => {
 	if (isSaving.value) return
 	validateJobFields()
-	return submitResource(
-		() => saveJobOpportunity({ job: props.jobName, details: { ...job } }),
+	return saveJobOpportunityMutation.run(
+		{ job: props.jobName, details: { ...job } },
 		{
 			onSuccess({ message: name }) {
 				router.push({ name: 'JobDetail', params: { job: name } })

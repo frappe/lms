@@ -443,9 +443,9 @@ import { useDebounceFn } from '@vueuse/core'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { getLmsRoute } from '@/utils/basePath'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { useCan } from '@/data/can'
-import { useFrappe, useFrappeGetDoc } from '@/data'
+import { useFrappe, useFrappeGetDoc, useFrappeMutation } from '@/data'
 
 const { brand } = sessionStore()
 const { call } = useFrappe()
@@ -1032,6 +1032,8 @@ let saveInFlight = null
 // rather than stacking a toast per attempt. A save that lands clears it.
 const SAVE_FAILED_TOAST = 'quiz-save-failed'
 
+const saveQuizMutation = useFrappeMutation({ run: saveQuiz })
+
 const submitQuiz = ({ notify = true } = {}) => {
 	// Nothing to save once the quiz is deleted, and no side effect may re-insert it.
 	if (!quizDetails.doc) return Promise.resolve(false)
@@ -1044,26 +1046,29 @@ const submitQuiz = ({ notify = true } = {}) => {
 		questions: savedQuestions(),
 		total_marks: calculateTotalMarks(),
 	}
-	saveInFlight = submitResource(() => saveQuiz(values), {
-		onSuccess() {
-			saved = true
-			rejectedSnapshot = null
-			toast.dismiss(SAVE_FAILED_TOAST)
-			// Silent for an autosave. The failure below still speaks either way.
-			if (notify) toast.success(__('Quiz updated successfully'))
-		},
-		onError(err) {
-			// saveQuiz has already restored the doc by now, so this is the
-			// content the retry guard measures a later edit against.
-			rejectedSnapshot = JSON.stringify(quizDetails.doc)
-			// The server message is the actionable half, so the warning wraps around it.
-			// It stays up until dismissed, because nobody is watching an autosave fail.
-			toast.error(
-				__('{0} Your changes are not saved.').format(err.messages?.[0] || err),
-				{ id: SAVE_FAILED_TOAST, duration: Infinity }
-			)
-		},
-	})
+	saveInFlight = saveQuizMutation
+		.run(values, {
+			onSuccess() {
+				saved = true
+				rejectedSnapshot = null
+				toast.dismiss(SAVE_FAILED_TOAST)
+				// Silent for an autosave. The failure below still speaks either way.
+				if (notify) toast.success(__('Quiz updated successfully'))
+			},
+			onError(err) {
+				// saveQuiz has already restored the doc by now, so this is the
+				// content the retry guard measures a later edit against.
+				rejectedSnapshot = JSON.stringify(quizDetails.doc)
+				// The server message is the actionable half, so the warning wraps around it.
+				// It stays up until dismissed, because nobody is watching an autosave fail.
+				toast.error(
+					__('{0} Your changes are not saved.').format(
+						err.messages?.[0] || err
+					),
+					{ id: SAVE_FAILED_TOAST, duration: Infinity }
+				)
+			},
+		})
 		.then(() => saved)
 		.finally(() => {
 			saveInFlight = null

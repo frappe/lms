@@ -32,7 +32,7 @@
 </template>
 <script setup>
 import { toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
 import { computed, inject, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -45,7 +45,6 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const props = defineProps({
 	batchName: {
@@ -144,27 +143,30 @@ const { call: sendAnnouncement, loading: sending } = useFrappePostCall(
 	'lms.lms.batches.announcements.send_batch_announcement'
 )
 
+const sendAnnouncementMutation = useFrappeMutation({
+	run: sendAnnouncement,
+	validate() {
+		if (!batch.data?.student_count) {
+			return __('No students in this batch')
+		}
+		if (!doc.value.subject) {
+			return __('Subject is required')
+		}
+		if (!doc.value.announcement) {
+			return __('Announcement is required')
+		}
+	},
+})
+
 const makeAnnouncement = () => {
 	if (refusal.value) return
-	submitResource(
-		() =>
-			sendAnnouncement({
-				batch: props.batchName,
-				subject: doc.value.subject,
-				content: doc.value.announcement,
-			}),
+	sendAnnouncementMutation.run(
 		{
-			validate() {
-				if (!batch.data?.student_count) {
-					return __('No students in this batch')
-				}
-				if (!doc.value.subject) {
-					return __('Subject is required')
-				}
-				if (!doc.value.announcement) {
-					return __('Announcement is required')
-				}
-			},
+			batch: props.batchName,
+			subject: doc.value.subject,
+			content: doc.value.announcement,
+		},
+		{
 			onSuccess() {
 				close()
 				toast.success(

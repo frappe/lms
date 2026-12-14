@@ -39,14 +39,13 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
-import { useFrappePostCall, useFrappeCache } from '@/data'
+import { useFrappePostCall, useFrappeCache, useFrappeMutation } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const props = defineProps({
 	batchName: {
@@ -118,6 +117,8 @@ const createAssessment = () => {
 	}
 }
 
+const insertMutation = useFrappeMutation({ run: insert })
+
 const submit = () => {
 	if (refusal.value || inserting.value) return
 	const doc = {
@@ -128,17 +129,20 @@ const submit = () => {
 		assessment_type: assessmentType.value,
 		assessment_name: assessment.value,
 	}
-	submitResource(() => insert({ doc }), {
-		onSuccess() {
-			reloadAssessments()
-			toast.success(__('Assessment added successfully'))
-			saveAndReplace(
-				batchRouteLocation('BatchDetail', props.batchName, route.hash)
-			)
-		},
-		onError(err) {
-			toast.error(err.messages?.[0] || err)
-		},
-	})
+	insertMutation.run(
+		{ doc },
+		{
+			onSuccess() {
+				reloadAssessments()
+				toast.success(__('Assessment added successfully'))
+				saveAndReplace(
+					batchRouteLocation('BatchDetail', props.batchName, route.hash)
+				)
+			},
+			onError(err) {
+				toast.error(err.messages?.[0] || err)
+			},
+		}
+	)
 }
 </script>

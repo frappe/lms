@@ -113,11 +113,16 @@
 import { Button, FileUploader, FormControl, toast } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { computed, inject, reactive, watch } from 'vue'
-import { useFrappeGetCall, useFrappePostCall, useFrappeCache } from '@/data'
+import {
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeCache,
+	useFrappeMutation,
+} from '@/data'
 import type { FrappeError } from '@/data'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { takeFormSource } from '@/composables/formTracking'
@@ -261,24 +266,27 @@ const validateChapter = (): string | undefined => {
 	return undefined
 }
 
+const upsertChapterMutation = useFrappeMutation({
+	run: upsertChapter,
+	validate: () => validateChapter(),
+})
+
 const saveChapter = () => {
 	if (!canManageChapters.value || saving.value) return
 	// Edit mode before the outline lands would post a blank title over a real
 	// chapter; the button is disabled for the same reason.
 	if (isEdit.value && !chapterDetail.value) return
-	// submitResource keeps a throw from onSuccess out of the error path, so a
+	// useFrappeMutation keeps a throw from onSuccess out of the error path, so a
 	// saved chapter is never reported as a failed one.
-	return submitResource(
-		() =>
-			upsertChapter({
-				title: chapter.title,
-				course: props.courseName,
-				is_scorm_package: chapter.is_scorm_package,
-				scorm_package: chapter.scorm_package,
-				name: isEdit.value ? props.chapterName : undefined,
-			}),
+	return upsertChapterMutation.run(
 		{
-			validate: validateChapter,
+			title: chapter.title,
+			course: props.courseName,
+			is_scorm_package: chapter.is_scorm_package,
+			scorm_package: chapter.scorm_package,
+			name: isEdit.value ? props.chapterName : undefined,
+		},
+		{
 			onSuccess() {
 				if (!isEdit.value) {
 					capture('chapter_created', {

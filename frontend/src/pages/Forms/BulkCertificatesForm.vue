@@ -77,7 +77,7 @@
 <script setup>
 import { computed, inject, reactive, ref } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
-import { useFrappePostCall } from '@/data'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -89,7 +89,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { getDateFormat } from '@/utils/format'
 
 const props = defineProps({
@@ -157,25 +157,28 @@ const { call: createCertificates } = useFrappePostCall(
 
 const generating = ref(false)
 
+const createCertificatesMutation = useFrappeMutation({
+	run: createCertificates,
+})
+
 const generateCertificates = async () => {
 	if (refusal.value || generating.value) return
 	generating.value = true
 	let errors = []
 	let failed = false
 	try {
-		await submitResource(
-			() =>
-				createCertificates({
-					batch: props.batchName,
-					details: {
-						issue_date: details.issue_date,
-						expiry_date: details.expiry_date,
-						template: details.template,
-						published: details.published,
-						course: details.course,
-						evaluator_username: details.evaluator,
-					},
-				}),
+		await createCertificatesMutation.run(
+			{
+				batch: props.batchName,
+				details: {
+					issue_date: details.issue_date,
+					expiry_date: details.expiry_date,
+					template: details.template,
+					published: details.published,
+					course: details.course,
+					evaluator_username: details.evaluator,
+				},
+			},
 			{
 				onSuccess({ message: result }) {
 					errors = result?.errors || []
