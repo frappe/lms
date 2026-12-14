@@ -35,7 +35,9 @@ def get_quiz_progress(
 
 
 def get_lesson_quizzes(lesson: str) -> list:
-	lesson_details = frappe.db.get_value("Course Lesson", lesson, ["body", "content", "quiz_id"], as_dict=1)
+	lesson_details = frappe.get_cached_value(
+		"Course Lesson", lesson, ["body", "content", "quiz_id"], as_dict=True
+	)
 	quizzes = []
 
 	if lesson_details.content:
@@ -78,7 +80,7 @@ def is_open_ended_quiz(quiz: str) -> bool:
 def quiz_meets_rule(quiz: str, member: str, rule: str) -> bool:
 	filters = {"quiz": quiz, "member": member}
 	if rule == "Passed":
-		passing_percentage = frappe.db.get_value("LMS Quiz", quiz, "passing_percentage")
+		passing_percentage = frappe.get_cached_value("LMS Quiz", quiz, "passing_percentage")
 		filters["percentage"] = [">=", passing_percentage]
 	return bool(frappe.db.exists("LMS Quiz Submission", filters))
 
@@ -104,7 +106,7 @@ def get_programming_exercise_progress(
 	if not rule:
 		return True
 	member = member or frappe.session.user
-	content = frappe.db.get_value("Course Lesson", lesson, "content")
+	content = frappe.get_cached_value("Course Lesson", lesson, "content")
 	exercises = {
 		(block.get("data") or {}).get("exercise")
 		for block in get_editorjs_blocks(content)
@@ -123,7 +125,7 @@ def get_assignment_progress(lesson: str, member: str | None = None, rule: str | 
 	if not rule:
 		return True
 	member = member or frappe.session.user
-	lesson_details = frappe.db.get_value("Course Lesson", lesson, ["body", "content"], as_dict=1)
+	lesson_details = frappe.get_cached_value("Course Lesson", lesson, ["body", "content"], as_dict=True)
 	assignments = []
 
 	if lesson_details.content:

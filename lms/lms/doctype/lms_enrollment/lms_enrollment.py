@@ -294,6 +294,7 @@ def _update_course_enrollments(course: str, increment: bool = True) -> None:
 	frappe.qb.update(LMSCourse).set(LMSCourse.enrollments, LMSCourse.enrollments + value).where(
 		LMSCourse.name == course
 	).run()
+	frappe.clear_document_cache("LMS Course", course)
 
 
 @contextmanager

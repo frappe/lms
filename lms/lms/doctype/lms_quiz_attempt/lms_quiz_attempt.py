@@ -239,7 +239,7 @@ def check_answer(quiz: str, question: str, answers: list[str | None]) -> AnswerC
 	if not can_access_quiz(quiz):
 		frappe.throw(_("You are not authorized to view this quiz."), frappe.PermissionError)
 	is_staff = can_administer_assessment("LMS Quiz", quiz)
-	if not is_staff and not frappe.db.get_value("LMS Quiz", quiz, "show_answers"):
+	if not is_staff and not frappe.get_cached_value("LMS Quiz", quiz, "show_answers"):
 		frappe.throw(_("Live answer checking is not enabled for this quiz."), frappe.PermissionError)
 	attempt = get_open_attempt(quiz, for_update=True)
 	if attempt:

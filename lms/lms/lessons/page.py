@@ -83,7 +83,7 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 		return {
 			"locked": 1,
 			"title": lesson_details.title,
-			"course_title": frappe.db.get_value("LMS Course", course, "title"),
+			"course_title": frappe.get_cached_value("LMS Course", course, "title"),
 			"redirect_to": get_lesson_index(resume) if resume else "1-1",
 		}
 
@@ -94,11 +94,11 @@ def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None 
 		}
 
 	membership = get_membership(course)
-	course_info = frappe.db.get_value(
+	course_info = frappe.get_cached_value(
 		"LMS Course",
 		course,
 		["title", "paid_certificate", "disable_self_learning"],
-		as_dict=1,
+		as_dict=True,
 	)
 
 	# Local import: permissions imports from utils at module load, so importing it

@@ -308,6 +308,6 @@ def gate_redirect(course: str) -> dict:
 		"locked": 1,
 		"not_found": 1,
 		"title": _("Lesson not found"),
-		"course_title": frappe.db.get_value("LMS Course", course, "title"),
+		"course_title": frappe.get_cached_value("LMS Course", course, "title"),
 		"redirect_to": get_lesson_index(resume),
 	}

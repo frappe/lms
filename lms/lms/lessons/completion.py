@@ -134,10 +134,10 @@ def is_scorm_lesson(lesson: str) -> bool:
 	other lessons, and those still complete by their own rules."""
 	from lms.lms.doctype.course_chapter.course_chapter import get_scorm_lesson
 
-	chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
+	chapter = frappe.get_cached_value("Course Lesson", lesson, "chapter")
 	return bool(
 		chapter
-		and frappe.db.get_value("Course Chapter", chapter, "is_scorm_package")
+		and frappe.get_cached_value("Course Chapter", chapter, "is_scorm_package")
 		and get_scorm_lesson(chapter) == lesson
 	)
 
@@ -229,7 +229,7 @@ VIDEO_FILE_TYPES = {"mp4", "webm", "ogg", "mov"}
 
 def lesson_has_video(lesson: str) -> bool:
 	"""The videos get_lesson_icon recognises, plus the legacy YouTube field."""
-	details = frappe.db.get_value("Course Lesson", lesson, ["body", "content", "youtube"], as_dict=True)
+	details = frappe.get_cached_value("Course Lesson", lesson, ["body", "content", "youtube"], as_dict=True)
 	if details.youtube:
 		return True
 	if details.content:
@@ -247,7 +247,7 @@ def _is_video_block(block: dict, config: dict) -> bool:
 
 def is_lesson_locked_for(course: str, lesson: str, member: str) -> bool:
 	"""get_locked_lessons for a member other than the session user."""
-	if not frappe.db.get_value("LMS Course", course, "enforce_lesson_completion"):
+	if not frappe.get_cached_value("LMS Course", course, "enforce_lesson_completion"):
 		return False
 	completed = set(
 		frappe.get_all(
@@ -262,8 +262,8 @@ def is_lesson_locked_for(course: str, lesson: str, member: str) -> bool:
 
 def get_lesson_course(lesson: str) -> str | None:
 	"""The course LMS Course Progress fetches for this lesson (lesson.chapter.course)."""
-	chapter = frappe.db.get_value("Course Lesson", lesson, "chapter")
-	return chapter and frappe.db.get_value("Course Chapter", chapter, "course")
+	chapter = frappe.get_cached_value("Course Lesson", lesson, "chapter")
+	return chapter and frappe.get_cached_value("Course Chapter", chapter, "course")
 
 
 def get_next_lesson(course: str, lesson: str) -> str | None:
