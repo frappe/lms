@@ -338,14 +338,18 @@ def started_learners(course: str) -> list[str]:
 	enrolled: what they left behind would lock the plan with no one in the list to show for it."""
 	from lms.lms.student_view import STAFF_MEMBER_TYPE
 
-	enrolled = frappe.get_all("LMS Enrollment", {"course": course}, ["member", "member_type"])
-	learners = [row.member for row in enrolled if row.member_type != STAFF_MEMBER_TYPE]
+	enrolled = frappe.get_all(
+		"LMS Enrollment", {"course": course}, ["member", "member_type", "signed_off_by"]
+	)
+	learners = [row for row in enrolled if row.member_type != STAFF_MEMBER_TYPE]
 	if not learners:
 		return []
-	filters = {"course": course, "member": ("in", learners)}
+	filters = {"course": course, "member": ("in", [row.member for row in learners])}
 	progress = frappe.get_all("LMS Course Progress", filters, pluck="member", distinct=True)
 	evidence = frappe.get_all("LMS Lesson Evidence", filters, pluck="member", distinct=True)
-	return sorted(set(progress) | set(evidence))
+	# A sign-off given in person, before any lesson, is undone by a rebuild too, so it counts.
+	signed_off = [row.member for row in learners if row.signed_off_by]
+	return sorted(set(progress) | set(evidence) | set(signed_off))
 
 
 # How long an author's yes to resetting progress waits for the plan it was given for.

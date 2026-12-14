@@ -145,6 +145,8 @@ class TestOneQuestion(IntegrationTestCase):
 			"Keep the last piece of evidence safe.",
 			"There are two things left to check: the date and the signature.",
 			"Any travel costs still to cover are paid by the company.",
+			"The last idea is that you report within 24 hours, in writing.",
+			"Remember the last idea: report within 10 days.",
 		):
 			self.assertEqual(one_question.without_narration(rule), rule)
 

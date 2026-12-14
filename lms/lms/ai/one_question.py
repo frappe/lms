@@ -57,7 +57,7 @@ NARRATION_WORDS = 8
 # is its task list, not the learner's: the page shows their progress. A line like this runs a
 # little longer than a tool announcement, so it has its own limit.
 PROGRESS = re.compile(
-	r"\b(?:the|one)\s+last\s+idea\b|\bideas?\s+(?:is|are)\s+(?:still\s+)?left\b|"
+	r"\b(?:the|one)\s+last\s+idea\s*[.!]?$|\bideas?\s+(?:is|are)\s+(?:still\s+)?left\b|"
 	r"\b(?:one|two|three|just one|only one)\s+(?:more\s+)?ideas?\s+(?:left|to go)\b",
 	re.I,
 )

@@ -175,15 +175,15 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "progress"), 0)
 		self.assertFalse(course_plan.has_started(self.course))
 
-	# Guards a rebuild nobody was asked to confirm, on a course with no started learners, clearing
-	# a sign-off given in person.
-	def test_a_rebuild_nobody_agreed_to_reset_keeps_sign_offs(self):
+	# Guards a rebuild clearing a sign-off given in person, before any lesson: it counts as started,
+	# so the rebuild asks first, and one nobody confirmed is refused and keeps it.
+	def test_a_sign_off_counts_as_started_and_survives_an_unconfirmed_rebuild(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		enrollment = self._enroll("Administrator")
 		frappe.db.set_value("LMS Enrollment", enrollment, "signed_off_by", "Administrator")
 
-		self.course = course_plan.apply_plan(self.course, _plan())
-
+		self.assertEqual(course_plan.started_learners(self.course), ["Administrator"])
+		self.assertRaises(frappe.ValidationError, course_plan.apply_plan, self.course, _plan())
 		self.assertEqual(frappe.db.get_value("LMS Enrollment", enrollment, "signed_off_by"), "Administrator")
 
 	def _enroll(self, member: str) -> str:
