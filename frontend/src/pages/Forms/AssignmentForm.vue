@@ -134,7 +134,7 @@ import { InputLabel } from 'frappe-ui/experimental'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
 import { useCan } from '@/data/can'
-import { useFrappeGetDoc, useFrappePostCall, useSWRConfig } from '@/data'
+import { useFrappeGetDoc, useFrappePostCall, useFrappeCache } from '@/data'
 import type { FrappeError } from '@/data'
 
 const questionLabelId = useId()
@@ -247,7 +247,7 @@ const { call: insertAssignment, loading: inserting } = useFrappePostCall(
 const { call: setAssignment, loading: updating } = useFrappePostCall(
 	'frappe.client.set_value'
 )
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 const createAssignment = (): void => {
 	const doc = { doctype: 'LMS Assignment', ...assignment }

@@ -33,6 +33,13 @@ export {
 	useFrappeDeleteCall,
 } from './composables/call'
 export {
+	frappeQuery,
+	useFrappeQuery,
+	prefetch,
+	useFrappeCache,
+	type FrappeQueryOptions,
+} from './composables/query'
+export {
 	useFrappeFileUpload,
 	type FrappeFileUploadResponse,
 } from './composables/file'

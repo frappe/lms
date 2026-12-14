@@ -118,6 +118,6 @@ export interface FrappeConfig {
 	swrConfig: SWRConfiguration
 	cache: QueryCache
 	mutate: GlobalMutator
-	preload: <Data>(key: QueryKey, fetcher: () => Promise<Data>) => void
+	preload: <Data>(key: QueryKey, fetcher: () => Promise<Data>) => Promise<void>
 	onError?: (error: FrappeError) => void
 }

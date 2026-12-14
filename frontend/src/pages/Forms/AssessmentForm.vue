@@ -39,7 +39,7 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import { FormControl, toast } from 'frappe-ui'
-import { useFrappePostCall, useSWRConfig } from '@/data'
+import { useFrappePostCall, useFrappeCache } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -58,7 +58,7 @@ const props = defineProps({
 const user = inject('$user')
 const route = useRoute()
 const router = useRouter()
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 const readOnlyMode = window.read_only_mode
 
 const assessmentType = ref(null)

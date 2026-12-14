@@ -131,7 +131,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BottomSheet, Button } from 'frappe-ui'
-import { useFrappeGetCall, useSWRConfig } from '@/data'
+import { useFrappeGetCall, useFrappeCache } from '@/data'
 import { useSidebar } from '@/stores/sidebar'
 import { useSettings } from '@/stores/settings'
 import { useScreenSize } from '@/utils/composables'
@@ -278,7 +278,7 @@ function onLessonSaved({ name, title, include_in_preview, isNew }) {
 		}
 		return body
 	}
-	for (const { key } of cache.find(outlineKey())) cache.setData(key, rename)
+	for (const key of cache.getKeys(outlineKey())) cache.setData(key, rename)
 }
 
 // The outline reports a specific lesson/chapter delete. If the lesson open in the
@@ -329,7 +329,7 @@ const outline = reactive({
 })
 
 // Every cached outline of this course, so CourseOutline's sidebar follows too.
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 const outlineKey = () => [OUTLINE_METHOD, { course: courseName.value }]
 const reloadOutline = () => cache.invalidate(outlineKey())
 

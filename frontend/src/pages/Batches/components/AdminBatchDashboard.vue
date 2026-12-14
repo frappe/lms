@@ -75,7 +75,7 @@
 </template>
 <script setup lang="ts">
 import { computed, inject, reactive, ref } from 'vue'
-import { useFrappeGetCall, useSWRConfig } from '@/data'
+import { useFrappeGetCall, useFrappeCache } from '@/data'
 import type dayjsType from 'dayjs'
 import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
 import DashboardEmptyState from '@/components/Dashboard/DashboardEmptyState.vue'
@@ -350,7 +350,7 @@ const reloadAfterRemoval = (): void => {
 	reloadBatchDetails?.()
 }
 
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 const reloadAfterSheetRemoval = (): void => {
 	reloadAfterRemoval()

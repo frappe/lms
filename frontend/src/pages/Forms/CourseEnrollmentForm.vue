@@ -22,7 +22,7 @@ import type {
 	SessionUser,
 } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
-import { useFrappeGetCall, useSWRConfig } from '@/data'
+import { useFrappeGetCall, useFrappeCache } from '@/data'
 
 const props = defineProps<{
 	courseName: string
@@ -92,7 +92,7 @@ const target = computed<EnrollTarget | null>(() => {
 // The list and counts this page inserted into live on the tab behind it. None
 // are cached on a deep link, where that tab was never mounted — correct, since
 // it fetches on mount.
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 const DASHBOARD_READS = [
 	'lms.lms.dashboard.course.get_course_students',
 	'lms.lms.dashboard.course.get_course_dashboard_stats',

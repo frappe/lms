@@ -113,7 +113,7 @@
 import { Button, FileUploader, FormControl, toast } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { computed, inject, reactive, watch } from 'vue'
-import { useFrappeGetCall, useFrappePostCall, useSWRConfig } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeCache } from '@/data'
 import type { FrappeError } from '@/data'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
@@ -249,7 +249,7 @@ watch(
 const { call: upsertChapter, loading: saving } = useFrappePostCall(
 	'lms.lms.lessons.editing.upsert_chapter'
 )
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 const validateChapter = (): string | undefined => {
 	if (!chapter.title) {

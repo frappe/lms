@@ -64,7 +64,7 @@
 	/>
 </template>
 <script setup lang="ts">
-import { useFrappeGetCall, useSWRConfig } from '@/data'
+import { useFrappeGetCall, useFrappeCache } from '@/data'
 import type { NumberCardSparkline } from 'frappe-ui/charts'
 import { computed, ref } from 'vue'
 import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
@@ -286,7 +286,7 @@ const reloadAfterUnenroll = (): void => {
 	props.course.reload()
 }
 
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 const reloadAfterSheetChange = (): void => {
 	reloadAfterUnenroll()
 	cache.invalidate(['lms.lms.dashboard.course.get_course_students'])

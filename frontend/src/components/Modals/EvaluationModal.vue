@@ -95,13 +95,13 @@
 import ModalLoading from '@/components/ModalLoading.vue'
 import { Dialog, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, ref, inject } from 'vue'
-import { useFrappe, useFrappeGetCall, useSWRConfig } from '@/data'
+import { useFrappe, useFrappeGetCall, useFrappeCache } from '@/data'
 import { formatTime } from '@/utils'
 
 const dayjs = inject('$dayjs')
 const show = defineModel()
 const { call } = useFrappe()
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 const props = defineProps({
 	courses: {

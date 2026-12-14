@@ -113,7 +113,7 @@
 import { Combobox, Tooltip, FormControl, toast } from 'frappe-ui'
 import { computed, reactive, inject, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useFrappePostCall, useSWRConfig } from '@/data'
+import { useFrappePostCall, useFrappeCache } from '@/data'
 import { getTimezones, getUserTimezone, openSettings } from '@/utils/'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { canManageGoogleMeet } from '@/components/Settings/GoogleMeet/googleMeet'
@@ -241,7 +241,7 @@ const getRecordingOptions = () => {
 const { call: scheduleLiveClass, loading: scheduling } = useFrappePostCall(
 	'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
 )
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 // The class lists on the tab behind this form.
 const reloadLiveClassList = () =>

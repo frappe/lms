@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { useFrappe, useFrappeGetCall } from '@/data'
+import { useFrappe, useFrappeCache, useFrappeGetCall } from '@/data'
 import { sessionStore } from '@/stores/session'
 
 // Slide-over panel visibility (module-level singleton, CRM pattern). Both the
@@ -57,7 +57,7 @@ export async function loadUnreadCount() {
 
 async function afterMarking() {
 	await Promise.all([
-		useFrappe().cache.invalidate([NOTIFICATIONS]),
+		useFrappeCache().invalidate([NOTIFICATIONS]),
 		loadUnreadCount(),
 	])
 }

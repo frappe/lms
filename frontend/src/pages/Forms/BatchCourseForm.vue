@@ -32,7 +32,7 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import { toast } from 'frappe-ui'
-import { useFrappePostCall, useSWRConfig } from '@/data'
+import { useFrappePostCall, useFrappeCache } from '@/data'
 import { useRoute, useRouter } from 'vue-router'
 import Link from '@/components/Controls/Link.vue'
 import FormShell from '@/components/FormShell.vue'
@@ -76,7 +76,7 @@ const refusal = computed(() => {
 const { call: insertCourse, loading: inserting } = useFrappePostCall(
 	'frappe.client.insert'
 )
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 // The list this page inserted into lives on the tab behind it.
 const reloadBatchCourses = () =>

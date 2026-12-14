@@ -45,9 +45,12 @@ const snapshot = (key: QueryKey): QueryKey => JSON.parse(hashKey(key))
 
 export function createPreload(cache: QueryCache, config: SWRConfiguration) {
 	return <Data>(key: QueryKey, fetcher: () => Promise<Data>) =>
-		void cache
+		cache
 			.fetch(snapshot(key), fetcher, {
 				dedupingInterval: config.dedupingInterval ?? 2000,
 			})
-			.catch(() => undefined)
+			.then(
+				() => undefined,
+				() => undefined,
+			)
 }

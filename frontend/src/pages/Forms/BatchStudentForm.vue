@@ -20,7 +20,7 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { useSWRConfig } from '@/data'
+import { useFrappeCache } from '@/data'
 import type { EnrollTarget, SessionUser } from '@/types'
 
 const props = defineProps<{
@@ -63,7 +63,7 @@ const target = computed<EnrollTarget | null>(() => {
 	}
 })
 
-const { cache } = useSWRConfig()
+const cache = useFrappeCache()
 
 // The batch details (seats left), the student list and the counts behind this form.
 const reloadDashboard = () => {
