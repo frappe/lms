@@ -586,7 +586,8 @@ import {
 } from '@/data'
 import type { FrappeError } from '@/data'
 import { courseOutlineQuery } from '@/data/queries/courses'
-import { lessonQuery } from '@/data/queries/lessons'
+import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
+import { prefetchQueries } from '@/directives/prefetch'
 
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
@@ -1210,6 +1211,26 @@ const isNextLocked = computed(
 )
 const hasNextButton = computed(
 	() => !!lessonData.value?.next && (canGoNext.value || isNextLocked.value)
+)
+
+// The likeliest next clicks. Next waits for the outline to call it open, so a
+// locked copy of it is not what the cache holds once it unlocks.
+watch(
+	[lessonData, () => outlineReady.value && canGoNext.value],
+	([data, nextOpen]) => {
+		const numbers = [data?.prev, nextOpen && data?.next].filter(
+			Boolean
+		) as string[]
+		prefetchQueries(
+			numbers.map((number) =>
+				lessonQuery(
+					props.courseName,
+					...splitLessonNumber(number),
+					studentView.value
+				)
+			)
+		)
+	}
 )
 
 const goToLessonNumber = (

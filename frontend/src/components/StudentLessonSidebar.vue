@@ -133,6 +133,15 @@
 														query: previewQuery,
 												  }
 										"
+										v-prefetch="
+											lesson.locked || inlineSelect
+												? null
+												: lessonQuery(
+														courseName,
+														...splitLessonNumber(lesson.number),
+														studentView
+												  )
+										"
 										class="flex w-full items-center gap-3 rounded-4 ps-9 pe-3 py-2 text-start text-sm leading-5 text-ink-gray-8 hover:bg-surface-gray-2"
 										:class="[
 											lesson.locked
@@ -194,6 +203,8 @@ import { useRoute } from 'vue-router'
 import { Button, Tooltip } from 'frappe-ui'
 import { useFrappeQuery } from '@/data'
 import { courseOutlineQuery } from '@/data/queries/courses'
+import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
+import { vPrefetch } from '@/directives/prefetch'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'

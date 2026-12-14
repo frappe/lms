@@ -25,3 +25,7 @@ export function lessonQuery(
 		key: () => [LESSON_METHOD, params()],
 	})
 }
+
+/** `"2-1"` (outline) or `"2.1"` (a lesson's prev/next) as `[chapter, lesson]`. */
+export const splitLessonNumber = (number: string) =>
+	number.split(/[-.]/) as [string, string]

@@ -138,6 +138,7 @@
 							:to="
 								inlineSelect || lesson.locked ? undefined : lessonRoute(lesson)
 							"
+							v-prefetch="lessonPageQuery(lesson)"
 							class="flex-1 min-w-0"
 							:class="
 								lesson.locked
@@ -246,6 +247,8 @@ import type { InputExposed } from 'frappe-ui'
 import type { OutlineChapter, OutlineLesson, SessionUser } from '@/types'
 import { draftLessonNumber, outlineDragOptions } from '@/utils/courseOutline'
 import { studentViewMode, studentViewQuery } from '@/composables/useStudentView'
+import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
+import { vPrefetch } from '@/directives/prefetch'
 
 interface DraggableEvent {
 	item: { __draggable_context: { element: OutlineChapter | OutlineLesson } }
@@ -396,6 +399,16 @@ function lessonRoute(lesson: OutlineLesson): RouteLocationRaw {
 		params: { courseName: props.courseName, chapterNumber, lessonNumber },
 		query: studentViewQuery(studentViewMode(route.query.studentView)),
 	}
+}
+
+// Only a row that opens the lesson page loads that page's lesson ahead.
+function lessonPageQuery(lesson: OutlineLesson) {
+	if (lesson.locked || props.inlineSelect || props.editorLinks) return null
+	return lessonQuery(
+		props.courseName,
+		...splitLessonNumber(lesson.number),
+		studentViewMode(route.query.studentView)
+	)
 }
 
 function onLessonClick(lesson: OutlineLesson) {
