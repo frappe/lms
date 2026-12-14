@@ -123,12 +123,12 @@ class TestOneQuestion(IntegrationTestCase):
 		)
 		self.assertTrue(one_question.asks("Thanks for that. Tell me how you would log it on frappe.io."))
 
-	# Guards the tutor reading out its own checklist to the learner.
+	# Guards the tutor reading out its own checklist to the learner. Only its checklist words are
+	# dropped: "Only the timeline is left" is left to the prompt rule, since "Only two days are
+	# left to report it" is teaching.
 	def test_a_line_that_says_what_is_left_is_dropped(self):
 		self.assertEqual(
-			one_question.without_narration(
-				"Good, you have that one. Only the timeline is left, and it's the last piece."
-			),
+			one_question.without_narration("Good, you have that one. That was the last idea."),
 			"Good, you have that one.",
 		)
 		self.assertEqual(
@@ -138,8 +138,21 @@ class TestOneQuestion(IntegrationTestCase):
 		teaching = "The forms that are left on the desk overnight go in the locked drawer."
 		self.assertEqual(one_question.without_narration(teaching), teaching)
 		self.assertEqual(one_question.without_narration("Which one is left?"), "Which one is left?")
-		for rule in ("If any budget is left, return it to Finance.", "Keep the last one for your records."):
+		for rule in (
+			"If any budget is left, return it to Finance.",
+			"Keep the last one for your records.",
+			"Good point. Only two days are left to report it.",
+			"Keep the last piece of evidence safe.",
+		):
 			self.assertEqual(one_question.without_narration(rule), rule)
+
+	# Guards a quoted message cut at its own full stop: `."` ends the quote's sentence too.
+	def test_a_quoted_message_reaches_the_learner_whole(self):
+		quoted = (
+			'Brannoc messages you: "Great work today, and how about dinner tonight, just us." What do you do?'
+		)
+		self.assertEqual(one_question.one_ask(quoted), quoted)
+		self.assertEqual(self._check([quoted]), {})
 
 	# Guards Lumi being told a question was cut when only "I'll confirm that now" was dropped.
 	def test_the_tutor_hears_of_a_shortened_reply_only_when_a_question_was_cut(self):

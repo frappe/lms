@@ -675,7 +675,9 @@ def _blank_given_away(moment) -> str | None:
 		return None
 	around = _words(re.sub(r"_{3,}", " ", moment.get("text") or "") + " " + (moment.get("prompt") or ""))
 	for answer in moment.get("answers") or []:
-		telling = _words(answer)
+		# A unit such as days says nothing on its own: "within ___, and replies within 10 days"
+		# for "90 days" asks for the number.
+		telling = _words(answer) - UNIT_WORDS
 		repeated = sorted(telling & around)
 		# One shared topic word, such as data in "data protection officer" beside "a data breach",
 		# says little; half the answer's telling words said again gives it away.
@@ -685,6 +687,9 @@ def _blank_given_away(moment) -> str | None:
 				"sentence so that nothing around a blank repeats or means its answer."
 			).format(repeated[0], answer)
 	return None
+
+
+UNIT_WORDS = {"minute", "hour", "day", "week", "month", "year", "working", "business", "calendar"}
 
 
 def _words(text: str) -> set[str]:

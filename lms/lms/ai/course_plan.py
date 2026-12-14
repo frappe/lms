@@ -295,7 +295,6 @@ def apply_plan(course_name: str, plan: dict) -> str:
 		# Someone who started while a draft nobody agreed to reset ran keeps what they did.
 		refuse_if_started(course.name)
 	reset_progress(course.name)
-	frappe.cache.delete_value(_reset_agreed_key(course.name))
 	clear_outline(course.name)
 	course.reload()
 
@@ -318,6 +317,9 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	for index, activity in enumerate(plan["activities"], 1):
 		_add_lesson(course, chapter, index, activity)
 
+	# The yes is used up only once the lessons are in: a save that fails and rolls back leaves it
+	# for the drafter's retry.
+	frappe.cache.delete_value(_reset_agreed_key(course.name))
 	# Last, once the lessons are in: the course page open on the old name asks, and moves.
 	name = name_after_title(course.name)
 	frappe.publish_realtime("lms_course_drafted", {"course": course.name}, user=course.owner)

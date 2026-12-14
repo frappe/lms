@@ -29,10 +29,10 @@ NARRATION = re.compile(
 # A sentence ends at a full stop, question or exclamation mark followed by a space or the end of
 # the text. The dot inside frappe.io, 2.5 or e.g. ends nothing: split there, a reply that lost one
 # sentence was joined back as "frappe. io".
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
-# Where the sentence holding a question starts: after a full stop or exclamation mark followed by
-# a space, or after a line break.
-SENTENCE_START = re.compile(r"[.!](?=\s)|\n")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"')\]”’])\s+")
+# Where the sentence holding a question starts: after a full stop or exclamation mark, and any
+# closing quote or bracket, followed by a space, or after a line break.
+SENTENCE_START = re.compile(r"[.!][\"')\]”’]*(?=\s)|\n")
 # A short line that only hands an exercise over, such as "Over to you." or "Here's the first
 # one.": the exercise says what to do, so the line adds nothing and the voice reads it out.
 HANDOVER = re.compile(
@@ -57,8 +57,7 @@ NARRATION_WORDS = 8
 # is its task list, not the learner's: the page shows their progress. A line like this runs a
 # little longer than a tool announcement, so it has its own limit.
 PROGRESS = re.compile(
-	r"\b(?:only|just)\s+(?:the\s+|one\s+)?\w+(?:\s+\w+)?\s+(?:is|are)\s+(?:still\s+)?left\b|"
-	r"\b(?:the|one)\s+last\s+(?:piece|idea)\b|"
+	r"\b(?:the|one)\s+last\s+idea\b|\bideas?\s+(?:is|are)\s+(?:still\s+)?left\b|"
 	r"\b(?:one|two|three|just one|only one)\s+(?:more\s+)?(?:idea|piece|thing|bit)s?\s+(?:left|to go)\b|"
 	r"\b(?:still|left)\s+to\s+cover\b",
 	re.I,

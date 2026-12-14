@@ -215,6 +215,16 @@ class TestMomentKinds(BaseTestUtils):
 		self.assertTrue(
 			_blank_given_away(fill("Send it to ___.", ["the Security Team"], "Who gets a security report?"))
 		)
+		# A unit says nothing on its own: the blank asks for the number.
+		self.assertIsNone(
+			_blank_given_away(
+				fill(
+					"Report a complaint within ___, and the committee replies within 10 days.",
+					["90 days"],
+					"Complaint deadlines",
+				)
+			)
+		)
 		# A shared topic word alone gives nothing away.
 		self.assertIsNone(
 			_blank_given_away(
