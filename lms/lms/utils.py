@@ -136,32 +136,39 @@ def generate_slug(title: str, doctype: str, reserved: frozenset[str] = frozenset
 	return slugify(title, used_slugs=slugs)
 
 
+MEMBERSHIP_FIELDS = [
+	"name",
+	"current_lesson",
+	"progress",
+	"member",
+	"course",
+	"purchased_certificate",
+	"certificate",
+]
+
+
 def get_membership(course: str, member: str = None) -> bool | frappe._dict:
 	if not member:
 		member = frappe.session.user
 	if hides_own_enrollment(course, member):
 		return False
-
 	filters = {"member": member, "course": course}
+	return frappe.db.get_value("LMS Enrollment", filters, MEMBERSHIP_FIELDS, as_dict=True) or False
 
-	if frappe.db.exists("LMS Enrollment", filters):
-		membership = frappe.db.get_value(
-			"LMS Enrollment",
-			filters,
-			[
-				"name",
-				"current_lesson",
-				"progress",
-				"member",
-				"course",
-				"purchased_certificate",
-				"certificate",
-			],
-			as_dict=True,
-		)
-		return membership
 
-	return False
+def get_memberships(courses: list[str]) -> dict[str, frappe._dict]:
+	"""The caller's get_membership of each of `courses` they are enrolled in, in one query."""
+	rows = frappe.get_all(
+		"LMS Enrollment",
+		filters={"member": frappe.session.user, "course": ["in", courses]},
+		fields=MEMBERSHIP_FIELDS,
+		order_by="creation desc",
+	)
+	memberships: dict[str, frappe._dict] = {}
+	for row in rows:
+		if not hides_own_enrollment(row.course):
+			memberships.setdefault(row.course, row)
+	return memberships
 
 
 def get_average_rating(course: str) -> float | None:

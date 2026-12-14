@@ -9,28 +9,49 @@ from lms.lms.people import can_grade
 
 
 def get_instructors(doctype: str, docname: str) -> list[frappe._dict]:
+	return get_instructors_of(doctype, [docname]).get(docname, [])
+
+
+def get_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list[frappe._dict]]:
+	"""Each of `docnames`'s instructors in their order, in one query."""
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	User = frappe.qb.DocType("User")
-
-	instructor_details = (
+	rows = (
 		frappe.qb.from_(CourseInstructor)
 		.join(User)
 		.on(User.name == CourseInstructor.instructor)
-		.select(User.name, User.username, User.full_name, User.user_image, User.first_name, User.bio)
-		.where(CourseInstructor.parent == docname)
+		.select(
+			CourseInstructor.parent,
+			User.name,
+			User.username,
+			User.full_name,
+			User.user_image,
+			User.first_name,
+			User.bio,
+		)
+		.where(CourseInstructor.parent.isin(docnames))
 		.where(CourseInstructor.parenttype == doctype)
 		.orderby(CourseInstructor.idx)
 	).run(as_dict=True)
-
-	return instructor_details
+	instructors: dict[str, list[frappe._dict]] = {}
+	for row in rows:
+		instructors.setdefault(row.pop("parent"), []).append(row)
+	return instructors
 
 
 def get_public_instructors(doctype: str, docname: str) -> list:
 	"""Instructors without their emails; guests also get no bio, in the same shape."""
-	instructors = hide_user_emails(get_instructors(doctype, docname), "name")
-	if frappe.session.user == "Guest":
-		for instructor in instructors:
-			instructor.bio = None
+	return get_public_instructors_of(doctype, [docname]).get(docname, [])
+
+
+def get_public_instructors_of(doctype: str, docnames: list[str]) -> dict[str, list]:
+	"""get_public_instructors of each of `docnames`, in one query."""
+	instructors = get_instructors_of(doctype, docnames)
+	for rows in instructors.values():
+		hide_user_emails(rows, "name")
+		if frappe.session.user == "Guest":
+			for instructor in rows:
+				instructor.bio = None
 	return instructors
 
 

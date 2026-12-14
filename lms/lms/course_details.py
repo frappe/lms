@@ -3,26 +3,38 @@
 from typing import Any
 
 import frappe
+from frappe.query_builder.functions import Count
 from frappe.utils import fmt_money
 
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.lessons.outline import get_lesson_index
 from lms.lms.people import get_active_graders, get_first_active_graders
 from lms.lms.pricing import get_price
-from lms.lms.users.public import get_public_instructors, get_public_user
-from lms.lms.utils import can_read_course, get_membership
+from lms.lms.users.public import get_public_instructors_of, get_public_user
+from lms.lms.utils import can_read_course, get_memberships
 
 
-def get_course_content_stats(course: str) -> dict:
-	"""Counts a course's lessons and the quiz blocks across them. The lesson count is read live:
-	the course's stored count waits for the hourly statistics job after a lesson is added."""
-	chapters = frappe.get_all("Chapter Reference", {"parent": course}, pluck="chapter")
-	rows = frappe.get_all("Lesson Reference", {"parent": ["in", chapters]}, ["lesson.content as content"])
-	contents = [row.content for row in rows] if chapters else []
-	quiz_count = sum(
-		block.get("type") == "quiz" for content in contents for block in get_editorjs_blocks(content)
+def get_content_stats_of(courses: list[str]) -> dict[str, dict]:
+	"""Counts each course's lessons and the quiz blocks across them, in two queries. The lesson
+	count is read live: the stored count waits for the hourly statistics job after a lesson is added."""
+	chapters = dict(
+		frappe.get_all("Chapter Reference", {"parent": ["in", courses]}, ["chapter", "parent"], as_list=True)
 	)
-	return {"quiz_count": quiz_count, "lessons": len(contents)}
+	stats = {course: {"quiz_count": 0, "lessons": 0} for course in courses}
+	if not chapters:
+		return stats
+	rows = frappe.get_all(
+		"Lesson Reference",
+		{"parent": ["in", list(chapters)]},
+		["parent", "lesson.content as content"],
+	)
+	for row in rows:
+		course_stats = stats[chapters[row.parent]]
+		course_stats["lessons"] += 1
+		course_stats["quiz_count"] += sum(
+			block.get("type") == "quiz" for block in get_editorjs_blocks(row.content)
+		)
+	return stats
 
 
 def get_course_fields() -> list[str]:
@@ -76,39 +88,66 @@ def build_course_cards(courses: list[str]) -> list[dict[str, Any]]:
 		return []
 	readable = set(get_readable_list("LMS Course", filters={"name": ["in", courses]}, pluck="name"))
 	graders = get_first_active_graders(list(readable))
-	return [get_course_card(course, graders.get(course)) for course in courses if course in readable]
+	return get_course_cards([course for course in courses if course in readable], graders)
 
 
 def get_course_card(course: str, evaluator: str | None) -> dict[str, Any]:
 	"""The details of a course already checked readable, with `evaluator` as its grader."""
-	course_details = frappe.db.get_value("LMS Course", course, get_course_fields(), as_dict=1)
-	membership = get_membership(course)
-	course_details.instructors = get_public_instructors("LMS Course", course_details.name)
-	course_details.evaluator = get_public_user(evaluator)
-	course_details.membership = membership
-	course_details.rating_count = frappe.db.count("LMS Course Review", {"course": course})
-	course_details.update(get_course_content_stats(course))
-	# course_details.is_instructor = is_instructor(course_details.name)
-	if course_details.paid_course or course_details.paid_certificate:
+	return get_course_cards([course], {course: evaluator})[0]
+
+
+def get_course_cards(courses: list[str], evaluators: dict[str, str]) -> list[dict[str, Any]]:
+	"""get_course_card of each of `courses`, in order, with a fixed number of queries
+	for the lot; only an enrolled course's resume lesson and a regional price add one."""
+	if not courses:
+		return []
+	details = {
+		row.name: row for row in frappe.get_all("LMS Course", {"name": ["in", courses]}, get_course_fields())
+	}
+	memberships = get_memberships(courses)
+	instructors = get_public_instructors_of("LMS Course", courses)
+	rating_counts = get_rating_counts(courses)
+	stats = get_content_stats_of(courses)
+	cards = []
+	for course in courses:
+		card = details[course]
+		card.instructors = instructors.get(course, [])
+		card.evaluator = get_public_user(evaluators.get(course))
+		card.membership = memberships.get(course, False)
+		card.rating_count = rating_counts.get(course, 0)
+		card.update(stats[course])
+		add_price_and_resume(card)
+		cards.append(card)
+	return cards
+
+
+def get_rating_counts(courses: list[str]) -> dict[str, int]:
+	review = frappe.qb.DocType("LMS Course Review")
+	return dict(
+		frappe.qb.from_(review)
+		.select(review.course, Count("*"))
+		.where(review.course.isin(courses))
+		.groupby(review.course)
+		.run()
+	)
+
+
+def add_price_and_resume(card: frappe._dict) -> None:
+	"""The card's price for the caller's country, and the lesson an enrolled learner resumes at."""
+	if card.paid_course or card.paid_certificate:
 		amount, currency = get_price(
-			"LMS Course",
-			course_details.name,
-			course_details.course_price,
-			course_details.currency,
-			course_details.enable_country_prices,
+			"LMS Course", card.name, card.course_price, card.currency, card.enable_country_prices
 		)
-		course_details.price = fmt_money(amount, 0, currency)
+		card.price = fmt_money(amount, 0, currency)
 
 	if frappe.session.user == "Guest":
-		course_details.is_instructor = False
+		card.is_instructor = False
 
-	if course_details.membership and course_details.membership.current_lesson:
+	if card.membership and card.membership.current_lesson:
 		# "Continue Learning" must not point at a locked lesson. get_lesson_gate keeps
 		# the enrollment pointer when it is unlocked and substitutes the lesson the
 		# student may actually open otherwise; it returns None when no gate applies.
 		from lms.lms.access.lesson import get_lesson_gate
 
-		_locked, resume = get_lesson_gate(course)
-		course_details.current_lesson = get_lesson_index(resume or course_details.membership.current_lesson)
-
-	return course_details
+		_locked, resume = get_lesson_gate(card.name)
+		card.current_lesson = get_lesson_index(resume or card.membership.current_lesson)
