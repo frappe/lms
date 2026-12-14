@@ -168,11 +168,11 @@ import {
 import type { TextInputExposed } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { EvaluatorDetails } from '@/types/api'
-import { useFrappeGetDoc, useFrappePostCall } from '@/data'
+import { useFrappeGetDoc, useFrappePostCall, useFrappeMutation } from '@/data'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 // @ts-expect-error utils/index.js has no type declarations yet
 import { openSettings } from '@/utils'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { safeUrl } from '@/utils/safeUrl'
 
 type Calendar = EvaluatorDetails['calendar']
@@ -291,8 +291,10 @@ const { call: authorize, loading: authorizeLoading } = useFrappePostCall<{
 	message: { url?: string } | null
 }>('lms.lms.evaluations.google_sign_in.authorize_evaluator_calendar')
 
+const authorizeMutation = useFrappeMutation({ run: authorize })
+
 const authorizeCalendar = () =>
-	submitResource(() => authorize(), {
+	authorizeMutation.run(undefined, {
 		onSuccess({ message }) {
 			const href = safeUrl(message?.url)
 			if (href) window.location.href = href
@@ -303,8 +305,10 @@ const { call: disconnect, loading: disconnectLoading } = useFrappePostCall<{
 	message: Calendar
 }>('lms.lms.evaluations.google_calendar.disconnect_evaluator_calendar')
 
+const disconnectMutation = useFrappeMutation({ run: disconnect })
+
 const disconnectCalendar = () =>
-	submitResource(() => disconnect(), {
+	disconnectMutation.run(undefined, {
 		onSuccess({ message: calendar }) {
 			emit('changed', calendar)
 			toast.success(__('Google Calendar disconnected'))

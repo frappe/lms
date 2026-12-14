@@ -1166,7 +1166,7 @@ import {
 	useId,
 	watch,
 } from 'vue'
-import { useFrappeGetCall, useFrappePostCall } from '@/data'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 import { timeAgo } from '@/utils/format'
 import { isFullscreenSupported, violationLabel } from '@/utils/proctoring'
@@ -1174,7 +1174,7 @@ import { useQuizFullscreen } from '@/composables/useQuizFullscreen'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import router from '@/router'
@@ -1988,6 +1988,8 @@ const { call: startAttempt, loading: attemptLoading } = useFrappePostCall<{
 	message: QuizAttemptStart | ExpiredQuizAttempt
 }>('lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.start_quiz_attempt')
 
+const startAttemptMutation = useFrappeMutation({ run: startAttempt })
+
 const startQuiz = async (): Promise<void> => {
 	if (scheduleBlocked.value) return
 	if (!quiz.data || !questions.value.length || quiz.loading) return
@@ -2002,35 +2004,40 @@ const startQuiz = async (): Promise<void> => {
 	// with it, and a violation cap would do the same.
 	if (props.preview) return beginAttempt()
 	const name = quiz.data.name
-	submitResource(() => startAttempt({ quiz: name }), {
-		onSuccess({ message: data }) {
-			if (data && 'expired_result' in data) {
-				quizSubmission.data = data.expired_result
-				activeQuestion.value = 1
-				if (quiz.data?.max_attempts) attempts.reload()
-				void exitFullscreenSafe()
-				return
-			}
-			questionsByName.value = {
-				...questionsByName.value,
-				...data.questions_by_name,
-			}
-			const rows = new Map(
-				(quiz.data?.questions ?? []).map((row) => [row.question, row])
-			)
-			questions.value = data.questions
-				.filter((name) => questionsByName.value[name])
-				.map((name) => rows.get(name) ?? { question: name })
-			if (data.seconds_left !== null) timer.value = data.seconds_left
-			if (data.resumed) resumeAttempt(data)
-			else beginAttempt()
-			if (quiz.data?.duration) startTimer()
-			if (quiz.data?.enable_proctoring) proctoringActive.value = true
-		},
-		onError(error) {
-			toast.error(resourceErrorMessage(error, __('Could not start the quiz.')))
-		},
-	})
+	startAttemptMutation.run(
+		{ quiz: name },
+		{
+			onSuccess({ message: data }) {
+				if (data && 'expired_result' in data) {
+					quizSubmission.data = data.expired_result
+					activeQuestion.value = 1
+					if (quiz.data?.max_attempts) attempts.reload()
+					void exitFullscreenSafe()
+					return
+				}
+				questionsByName.value = {
+					...questionsByName.value,
+					...data.questions_by_name,
+				}
+				const rows = new Map(
+					(quiz.data?.questions ?? []).map((row) => [row.question, row])
+				)
+				questions.value = data.questions
+					.filter((name) => questionsByName.value[name])
+					.map((name) => rows.get(name) ?? { question: name })
+				if (data.seconds_left !== null) timer.value = data.seconds_left
+				if (data.resumed) resumeAttempt(data)
+				else beginAttempt()
+				if (quiz.data?.duration) startTimer()
+				if (quiz.data?.enable_proctoring) proctoringActive.value = true
+			},
+			onError(error) {
+				toast.error(
+					resourceErrorMessage(error, __('Could not start the quiz.'))
+				)
+			},
+		}
+	)
 }
 
 const beginAttempt = () => {
@@ -2261,6 +2268,8 @@ const { call: sendAnswerCheck, loading: answerCheckLoading } =
 		message: AnswerCheck
 	}>('lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt.check_answer')
 
+const sendAnswerCheckMutation = useFrappeMutation({ run: sendAnswerCheck })
+
 const checkAnswer = (): void => {
 	if (answerCheckLoading.value) return
 	const answers = getAnswers()
@@ -2276,7 +2285,7 @@ const checkAnswer = (): void => {
 		question: currentQuestion.value,
 		answers,
 	}
-	submitResource(() => sendAnswerCheck(params), {
+	sendAnswerCheckMutation.run(params, {
 		onSuccess({ message: { result: data, explanations } }) {
 			Object.assign(details, explanations)
 			if (details.type == 'Choices' && Array.isArray(data)) {
@@ -2390,6 +2399,8 @@ const submitQuiz = (reason: SubmissionReason = 'manual'): void => {
 	createSubmission(reason)
 }
 
+const sendSubmissionMutation = useFrappeMutation({ run: sendSubmission })
+
 const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 	if (props.preview) return endSubmitting(false)
 	beginSubmitting()
@@ -2405,7 +2416,7 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 		submission_reason: reason,
 		violation_events: serialiseViolationLog(),
 	}
-	submitResource(() => sendSubmission(params), {
+	sendSubmissionMutation.run(params, {
 		onSuccess({ message }) {
 			quizSubmission.data = message
 			endSubmitting(true)

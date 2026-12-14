@@ -194,8 +194,8 @@ import type {
 	StudentRow,
 } from '@/types'
 import { useScreenSize } from '@/utils/composables'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useFrappePostCall } from '@/data'
+import { resourceErrorMessage } from '@/utils/resource'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeError } from '@/data'
 
 type RawResult = Parameters<typeof normalizeResult>[0]
@@ -612,19 +612,20 @@ const seedPayments = (data: EnrollPreview) => {
 
 let previewId = 0
 
+const fetchPreviewMutation = useFrappeMutation({ run: fetchPreview })
+
 const loadPreview = async () => {
 	const target = props.target
 	if (!target || !paid.value || !members.value.length) return
 	const id = ++previewId
 	previewLoading.value = true
-	await submitResource(
-		() =>
-			fetchPreview({
-				doctype: target.doctype,
-				docname: target.name,
-				members: JSON.stringify(members.value),
-				purchased_certificate: target.paidKind === 'certificate',
-			}),
+	await fetchPreviewMutation.run(
+		{
+			doctype: target.doctype,
+			docname: target.name,
+			members: JSON.stringify(members.value),
+			purchased_certificate: target.paidKind === 'certificate',
+		},
 		{
 			onSuccess({ message: data }) {
 				if (id !== previewId || !data) return
@@ -691,10 +692,16 @@ const afterEnroll = (data: RawResult) => {
 	members.value = members.value.filter((member) => failed.has(keyOf(member)))
 }
 
+const enrollMutation = useFrappeMutation({
+	run: (params: Record<string, unknown>) =>
+		(props.target?.doctype === 'LMS Course' ? courseSubmit : batchSubmit).call(
+			params
+		),
+})
+
 const enroll = () => {
 	const target = props.target
 	if (!target || submitting.value || !canEnroll.value) return
-	const { call } = target.doctype === 'LMS Course' ? courseSubmit : batchSubmit
 	const params = buildSubmitParams(
 		target,
 		submitMembers.value,
@@ -703,7 +710,7 @@ const enroll = () => {
 		choices.value,
 		overrides.value
 	)
-	submitResource(() => call(params), {
+	enrollMutation.run(params, {
 		onSuccess: ({ message }) => afterEnroll(message),
 		onError(err: FrappeError) {
 			toast.error(resourceErrorMessage(err, __('Could not enroll students')))

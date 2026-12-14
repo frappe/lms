@@ -4,8 +4,8 @@ import type { InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useFrappePostCall } from '@/data'
+import { resourceErrorMessage } from '@/utils/resource'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import type { CourseRecord, SessionUser } from '@/types'
 
 type PublishResponse = {
@@ -34,15 +34,16 @@ export function useCourseActions(course: CourseRecord): CourseActions {
 		'lms.lms.doctype.lms_course.lms_course.delete_course'
 	)
 
-	function togglePublish(): Promise<void> {
-		return submitResource(
-			() =>
-				setValue({
-					doctype: 'LMS Course',
-					name: course.data?.name,
-					fieldname: 'published',
-					value: course.data?.published ? 0 : 1,
-				}),
+	const setValueMutation = useFrappeMutation({ run: setValue })
+
+	async function togglePublish(): Promise<void> {
+		await setValueMutation.run(
+			{
+				doctype: 'LMS Course',
+				name: course.data?.name,
+				fieldname: 'published',
+				value: course.data?.published ? 0 : 1,
+			},
 			{
 				onSuccess({ message }) {
 					const published = !course.data?.published
@@ -64,16 +65,21 @@ export function useCourseActions(course: CourseRecord): CourseActions {
 		)
 	}
 
-	function remove(): Promise<void> {
-		return submitResource(() => removeCourse({ course: course.data?.name }), {
-			onSuccess() {
-				toast.success(__('Course deleted successfully'))
-				router.push({ name: 'Courses', query: { tab: 'created' } })
-			},
-			onError(error) {
-				toast.error(resourceErrorMessage(error, __('Error')))
-			},
-		})
+	const removeCourseMutation = useFrappeMutation({ run: removeCourse })
+
+	async function remove(): Promise<void> {
+		await removeCourseMutation.run(
+			{ course: course.data?.name },
+			{
+				onSuccess() {
+					toast.success(__('Course deleted successfully'))
+					router.push({ name: 'Courses', query: { tab: 'created' } })
+				},
+				onError(error) {
+					toast.error(resourceErrorMessage(error, __('Error')))
+				},
+			}
+		)
 	}
 
 	function deleteCourse(): void {

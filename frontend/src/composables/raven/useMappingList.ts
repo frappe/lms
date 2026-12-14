@@ -7,9 +7,9 @@ import {
 	useFrappeGetCall,
 	useFrappePostCall,
 	type FrappeError,
+	useFrappeMutation,
 } from '@/data'
 import type { RavenChannel, RavenWorkspace } from '@/types'
-import { submitResource } from '@/utils/resource'
 
 export type MappingEntity = 'workspace' | 'channel'
 export type MappingRecord = RavenWorkspace | RavenChannel
@@ -96,7 +96,7 @@ function toRow(record: MappingRecord): MappingRow {
 		paused: 'enabled' in record ? !record.enabled : false,
 		stale: !!record.stale,
 		channelCount:
-			'channel_count' in record ? record.channel_count ?? null : null,
+			'channel_count' in record ? (record.channel_count ?? null) : null,
 		record,
 	}
 }
@@ -116,7 +116,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 				recreate: __('Recreate workspace'),
 				recreated: __('Raven workspace recreated'),
 				recreateFailed: __('Could not recreate the Raven workspace'),
-		  }
+			}
 		: {
 				update: __('Could not update channel'),
 				remove: __('Error deleting channel mapping'),
@@ -125,7 +125,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 				recreate: __('Recreate channel'),
 				recreated: __('Raven channel recreated'),
 				recreateFailed: __('Could not recreate the Raven channel'),
-		  }
+			}
 
 	const onError =
 		(fallback: string) =>
@@ -271,6 +271,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 	const deleteRecord = useFrappePostCall(
 		`raven_integration.api.delete_${entity}`
 	)
+	const deleteMutation = useFrappeMutation({ run: deleteRecord.call })
 	function askDelete(row: MappingRow): void {
 		toDelete.value = row
 		deleteOpen.value = true
@@ -281,14 +282,17 @@ export function useMappingList(options: MappingListOptions): MappingList {
 		if (deleteRecord.loading.value) return
 		const name = toDelete.value?.name
 		if (!name) return
-		return submitResource(() => deleteRecord.call({ name }), {
-			onSuccess() {
-				deleteOpen.value = false
-				toast.success(copy.removed)
-				reloadRecords()
-			},
-			onError: onError(copy.remove),
-		})
+		return deleteMutation.run(
+			{ name },
+			{
+				onSuccess() {
+					deleteOpen.value = false
+					toast.success(copy.removed)
+					reloadRecords()
+				},
+				onError: onError(copy.remove),
+			}
+		)
 	}
 
 	// Stale rows swap their inline controls for this menu: the only two ways out

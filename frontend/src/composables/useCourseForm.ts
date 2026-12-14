@@ -8,9 +8,9 @@ import {
 	useRequiredRings,
 	type RecordForm,
 } from '@/composables/useRecordForm'
-import { reportAutosaveError, submitResource } from '@/utils/resource'
+import { reportAutosaveError } from '@/utils/resource'
 import { editorsOf } from '@/utils/people'
-import { useFrappeGetDoc, useFrappePostCall } from '@/data'
+import { useFrappeGetDoc, useFrappePostCall, useFrappeMutation } from '@/data'
 import type { FrappeDoc } from '@/data'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 import type { CourseFormContext, CourseFormMeta, CourseRecord } from '@/types'
@@ -70,9 +70,8 @@ export function useCourseForm(
 		},
 		{ immediate: true }
 	)
-	const docCall = useFrappeGetDoc<LMSCourse>(
-		'LMS Course',
-		() => (wanted.value ? courseName : null)
+	const docCall = useFrappeGetDoc<LMSCourse>('LMS Course', () =>
+		wanted.value ? courseName : null
 	)
 	const { call: setValue, loading: saving } = useFrappePostCall<{
 		message: FrappeDoc<LMSCourse>
@@ -228,20 +227,21 @@ export function useCourseForm(
 
 	// Last write wins for the fields the form changed: a stale `modified` would trip Frappe's
 	// timestamp guard after a publish toggle or lesson autosave.
+	const setValueMutation = useFrappeMutation({ run: setValue })
+
 	async function updateCourse(): Promise<boolean> {
 		// `originalDoc` is not touched by edits or by a save that failed.
 		const fields = courseFieldsToSave(resource.doc, resource.originalDoc)
 		let saved = false
-		await submitResource(
-			() =>
-				setValue({
-					doctype: 'LMS Course',
-					name: courseName,
-					fieldname: {
-						...fields,
-						related_courses: relatedCourses.value.map((c) => ({ course: c })),
-					},
-				}),
+		await setValueMutation.run(
+			{
+				doctype: 'LMS Course',
+				name: courseName,
+				fieldname: {
+					...fields,
+					related_courses: relatedCourses.value.map((c) => ({ course: c })),
+				},
+			},
 			{
 				onSuccess({ message }) {
 					saved = true
