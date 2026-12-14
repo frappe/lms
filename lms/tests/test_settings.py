@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
-from frappe.utils.password import update_password
+from frappe.utils.password import has_password, update_password
 
 from lms.lms.doctype.lms_settings.lms_settings import (
 	GATE_FIELDS,
@@ -220,6 +220,20 @@ class TestFirstPassword(BaseTestUtils):
 		update_password(self.owner.name, "Eastern_43A1W")
 		frappe.set_user(self.owner.name)
 		self.assertRaises(frappe.PermissionError, set_first_password, "Another_43A1W")
+
+	def test_only_the_site_owner_sets_a_first_password(self):
+		for roles in (["LMS Student"], ["Moderator", "LMS Instructor"]):
+			user = self._create_user(f"no.password.{len(roles)}@example.com", "No", "Password", roles=roles)
+			frappe.db.delete("__Auth", {"doctype": "User", "name": user.name})
+			frappe.set_user(user.name)
+			self.assertRaises(frappe.PermissionError, set_first_password, "Another_43A1W")
+			frappe.set_user("Administrator")
+
+	def test_the_site_owner_sets_a_first_password(self):
+		frappe.set_user(self.owner.name)
+		set_first_password("Eastern_43A1W")
+		frappe.set_user("Administrator")
+		self.assertTrue(has_password(self.owner.name))
 
 
 class TestUnsplashPhotos(BaseTestUtils):

@@ -3,7 +3,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import today
 
-from lms.lms.roles import MODERATOR_ROLES
+from lms.lms.roles import MODERATOR_ROLES, Member
 
 # What the admin who answers setup is given, so they can create courses and batches.
 SETUP_ROLES = ("Moderator", "LMS Instructor")
@@ -53,6 +53,10 @@ def needs_password_setup(user: str | None = None) -> bool:
 
 	user = user or frappe.session.user
 	if user in ("Administrator", "Guest") or has_password(user):
+		return False
+	# Only the site owner answers setup. Anyone else without a password, such as a learner
+	# signed in by an email link, sets one through a reset link sent to their email.
+	if not Member(user).is_site_administrator:
 		return False
 	if frappe.get_system_settings("disable_user_pass_login"):
 		return False
