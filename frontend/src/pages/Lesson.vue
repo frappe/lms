@@ -1316,7 +1316,6 @@ watch(
 			plyrSources.value = []
 			await nextTick()
 			resetLessonState(newChapterNumber, newLessonNumber)
-			updateNotes()
 			checkIfDiscussionsAllowed()
 		}
 	}
