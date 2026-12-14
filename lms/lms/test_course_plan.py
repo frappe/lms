@@ -176,13 +176,12 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertFalse(course_plan.has_started(self.course))
 
 	def _enroll(self, member: str) -> str:
-		return (
-			frappe.get_doc({"doctype": "LMS Enrollment", "course": self.course, "member": member})
-			.insert(ignore_permissions=True)
-			.name
-		)
+		enrollment = frappe.get_doc({"doctype": "LMS Enrollment", "course": self.course, "member": member})
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
+		return enrollment.insert(ignore_permissions=True).name
 
 	def _progress(self, lesson, member: str) -> None:
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.get_doc(
 			{
 				"doctype": "LMS Course Progress",
@@ -209,6 +208,7 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(course_plan.started_learners(self.course), [learner.name])
 
 		# Removed from the course, their progress goes with them.
+		# nosemgrep: lms-unjustified-ignore-permissions - test setup acting as the system, not a user
 		frappe.delete_doc("LMS Enrollment", enrollment, force=True, ignore_permissions=True)
 		self.assertFalse(
 			frappe.db.exists("LMS Course Progress", {"course": self.course, "member": learner.name})
