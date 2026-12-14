@@ -896,7 +896,8 @@ def google_calendar_callback(code: str | None = None, state: str | None = None):
 		# permission, so it must never run for them.
 		if frappe.get_cached_value("User", user, "user_type") != "System User":
 			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
-		return frappe_google_calendar.google_callback(code)
+		# frappe.call drops `state` on Frappe versions whose callback doesn't take it.
+		return frappe.call(frappe_google_calendar.google_callback, code=code, state=state)
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	calendar = frappe.get_doc("Google Calendar", pending["calendar"])

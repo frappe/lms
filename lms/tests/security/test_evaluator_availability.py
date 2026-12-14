@@ -972,8 +972,8 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		with patch(
 			"frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
 		) as frappe_callback:
-			google_calendar_callback(code="desk-code")
-		frappe_callback.assert_called_once_with("desk-code")
+			google_calendar_callback(code="desk-code", state="desk-state")
+		frappe_callback.assert_called_once_with(code="desk-code", state="desk-state")
 
 	def test_a_portal_user_never_reaches_frappes_callback(self):
 		"""Frappe's callback saves the code onto whichever calendar a desk user last
