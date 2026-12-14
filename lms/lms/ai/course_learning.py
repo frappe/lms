@@ -42,6 +42,8 @@ if TYPE_CHECKING:
 EVIDENCE = learner.LESSON_EVIDENCE
 SCORED_KINDS = ("scenario", "roleplay")
 DEFAULT_PASS_MARK = 70
+# The LMS Course fields that decide whether a learner passed.
+PASSING_RULES = ["require_passing_score", "passing_score", "require_acknowledgement", "require_sign_off"]
 # The grader's session is named for the one role-play result it may grade.
 GRADER_TITLE = "Grade {0}"
 
@@ -474,7 +476,9 @@ def _report_finished(evidence: "LMSLessonEvidence") -> None:
 def refresh_enrollment(enrollment_name: str) -> dict:
 	"""Recompute the learner's score and whether they passed, from their lessons and quizzes."""
 	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
-	course = frappe.get_doc("LMS Course", enrollment.course)
+	course = frappe.get_cached_value(
+		"LMS Course", enrollment.course, [*PASSING_RULES, "acknowledgement_text"], as_dict=True
+	)
 	scores = _scores(enrollment)
 	score = round(sum(scores) / len(scores)) if scores else 0
 	requirements = {
@@ -715,7 +719,7 @@ def learner_activity(doc: Document, method: str | None = None) -> None:
 	"""doc_event on an enrollment's progress or a quiz submission: recount the learner's AI course.
 	The recount's own write calls it once more, when it finds nothing left to change."""
 	course = doc.get("course")
-	if not course or not frappe.db.get_value("LMS Course", course, "built_with_ai"):
+	if not course or not frappe.get_cached_value("LMS Course", course, "built_with_ai"):
 		return
 	if enrollment := frappe.db.get_value("LMS Enrollment", {"course": course, "member": doc.member}):
 		refresh_enrollment(enrollment)

@@ -12,6 +12,7 @@ from lms.lms.ai import ideas, learner
 from lms.lms.ai.course_learning import (
 	DEFAULT_PASS_MARK,
 	EVIDENCE,
+	PASSING_RULES,
 	SCORED_KINDS,
 	refresh_enrollment,
 	scored_members,
@@ -53,7 +54,9 @@ def learner_summary(enrollment_name: str) -> dict:
 	work on, and which of the course's rules are met."""
 	enrollment = frappe.get_doc("LMS Enrollment", enrollment_name)
 	state = refresh_enrollment(enrollment.name)
-	course = frappe.get_doc("LMS Course", enrollment.course)
+	course = frappe.get_cached_value(
+		"LMS Course", enrollment.course, ["name", "title", *PASSING_RULES], as_dict=True
+	)
 	outline = learner.Outline(enrollment.course)
 	results = {
 		row.lesson: row
