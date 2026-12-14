@@ -4,7 +4,6 @@ import { flushPromises } from '@vue/test-utils'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 import type { MockRequest, MockResponse } from './helpers/frappe'
 import { withSetup as mountSetup } from './helpers/withSetup'
-import { swrvCacheInjectionKey } from 'swrv'
 import { FrappeContextKey } from '@/data/sdk'
 import type { FrappeConfig } from '@/data/sdk'
 
@@ -73,11 +72,10 @@ beforeEach(() => {
 	;({ frappe, requests } = installFrappe((req) => answer(req)))
 })
 
-// Provides this test's SDK, so swrv keeps its cache instead of the global one.
+// Provides this test's SDK.
 const withSetup = <T>(setup: () => T): T =>
 	mountSetup(setup, {
 		[FrappeContextKey]: frappe,
-		[swrvCacheInjectionKey]: frappe.cache,
 	})
 
 describe('the batch form', () => {

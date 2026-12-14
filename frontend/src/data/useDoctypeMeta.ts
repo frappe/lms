@@ -33,8 +33,10 @@ export function getDoctypeMeta(doctype: string): SWRResponse<DoctypeMeta> {
 		// v2 meta is `only_for("All")`; `getdoctype` refuses Website Users.
 		held = scope.run(() => {
 			const frappe = useFrappe()
-			const meta = useSWR<DoctypeMeta>(metaURL(doctype), (url) =>
-				frappe.app.axios.get(url).then((response) => response.data.data)
+			const meta = useSWR<DoctypeMeta>(metaURL(doctype), () =>
+				frappe.app.axios
+					.get(metaURL(doctype))
+					.then((response) => response.data.data)
 			)
 			return { scope, frappe, meta }
 		})!
@@ -58,7 +60,7 @@ export function useDoctypeMeta(doctype: MaybeRefOrGetter<string>): {
 export function resetDoctypeMeta(): void {
 	for (const [doctype, { scope, frappe }] of metas) {
 		scope.stop()
-		void frappe.mutate(metaURL(doctype))
+		frappe.cache.remove([metaURL(doctype)])
 	}
 	metas.clear()
 }

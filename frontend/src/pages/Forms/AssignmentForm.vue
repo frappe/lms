@@ -247,7 +247,7 @@ const { call: insertAssignment, loading: inserting } = useFrappePostCall(
 const { call: setAssignment, loading: updating } = useFrappePostCall(
 	'frappe.client.set_value'
 )
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 const createAssignment = (): void => {
 	const doc = { doctype: 'LMS Assignment', ...assignment }
@@ -323,7 +323,8 @@ const updateAssignment = (): void => {
 			onSuccess() {
 				toast.success(__('Assignment updated successfully'))
 				// The list stays mounted under this form, so its rows and this doc refetch.
-				mutate((key) => key.startsWith('/api/resource/LMS Assignment'))
+				cache.invalidate(['list', 'LMS Assignment'])
+				cache.invalidate(['doc', 'LMS Assignment'])
 				saveAndReplace({ name: 'Assignments' })
 			},
 			onError: reportError,

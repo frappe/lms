@@ -63,15 +63,12 @@ const target = computed<EnrollTarget | null>(() => {
 	}
 })
 
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 // The batch details (seats left), the student list and the counts behind this form.
 const reloadDashboard = () => {
-	mutate(
-		(key) =>
-			key.startsWith('lms.lms.dashboard.batch.get_batch_students?') ||
-			key.startsWith('lms.lms.dashboard.batch.get_batch_dashboard_stats?')
-	)
+	cache.invalidate(['lms.lms.dashboard.batch.get_batch_students'])
+	cache.invalidate(['lms.lms.dashboard.batch.get_batch_dashboard_stats'])
 	batch.reload()
 }
 

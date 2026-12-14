@@ -76,11 +76,11 @@ const refusal = computed(() => {
 const { call: insertCourse, loading: inserting } = useFrappePostCall(
 	'frappe.client.insert'
 )
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 // The list this page inserted into lives on the tab behind it.
 const reloadBatchCourses = () =>
-	mutate((key) => key.startsWith('lms.lms.batches.details.get_batch_courses?'))
+	cache.invalidate(['lms.lms.batches.details.get_batch_courses'])
 
 // Link calls this with one argument unless it is in `inlineCreate` mode, which
 // this field is not — it closes its own dropdown first, so there is no second

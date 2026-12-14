@@ -26,7 +26,8 @@ export function useCount(
 					: ''
 			return `/api/v2/doctype/${encodeURIComponent(name)}/count${query}`
 		},
-		(url) => app.axios.get(url).then((response) => response.data.data),
+		([url]) =>
+			app.axios.get(url as string).then((response) => response.data.data),
 		{ onError: options.onError }
 	)
 }

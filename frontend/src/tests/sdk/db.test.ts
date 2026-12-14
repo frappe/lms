@@ -235,7 +235,7 @@ describe('global mutate', () => {
 		await waitFor(() => requests.length === 3 && !result.a.isLoading.value)
 		await waitFor(() => result.todo.data.value !== undefined)
 		version = 2
-		await result.config.mutate((key) => key.includes('/api/resource/User/'))
+		await result.config.mutate((key) => key[0] === 'doc' && key[1] === 'User')
 		expect(result.a.data.value?.version).toBe(2)
 		expect(result.b.data.value?.version).toBe(2)
 		expect(result.todo.data.value?.version).toBe(1)
@@ -250,7 +250,7 @@ describe('global mutate', () => {
 		)
 		await waitFor(() => result.data.value !== undefined)
 		await frappe.mutate(
-			`${URL}/api/resource/User/a`,
+			['doc', 'User', 'a'],
 			{ name: 'patched' },
 			{
 				revalidate: false,
@@ -395,7 +395,7 @@ describe('useFrappe outside a component', () => {
 		other.mount(document.createElement('div'))
 		await flush()
 		expect(read.data.value).toEqual({ message: 'served' })
-		await frappe.mutate('m.read?', { message: 'set' }, { revalidate: false })
+		await frappe.mutate(['m.read', {}], { message: 'set' }, { revalidate: false })
 		expect(read.data.value).toEqual({ message: 'set' })
 		other.unmount()
 	})

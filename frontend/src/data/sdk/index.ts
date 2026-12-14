@@ -7,9 +7,10 @@ export {
 	provideFrappe,
 	useFrappe,
 } from './context'
-export { useSWR } from './swr/useSWR'
-export { clearPersisted } from './swr/persist'
-export { useSWRConfig } from './swr'
+export { useSWR } from './cache/useSWR'
+export { clearPersisted } from './cache/persist'
+export { useSWRConfig } from './cache'
+export type { QueryKey } from './cache/keys'
 export { getAuthorizationHeader } from './token'
 export { getSocketURL } from './socket'
 export { useFrappeAuth } from './composables/auth'

@@ -4,18 +4,17 @@ import type {
 	AuthResponse,
 } from 'frappe-js-sdk/lib/auth/types'
 import { useFrappe } from '../context'
-import { clearPersisted } from '../swr/persist'
-import { useSWR } from '../swr/useSWR'
+import { clearPersisted } from '../cache/persist'
+import { useSWR } from '../cache/useSWR'
 import type { SWRConfiguration } from '../types'
 import { readUserCookie } from './utils'
-
 
 /**
  * The logged-in user plus login/logout. With token auth the user is always
  * fetched; with cookies only when the `user_id` cookie names a user.
  */
 export function useFrappeAuth(options?: SWRConfiguration<string | null>) {
-	const { url, auth, tokenParams } = useFrappe()
+	const { url, auth, tokenParams, cache } = useFrappe()
 	const useToken = Boolean(tokenParams?.useToken)
 	const userID = ref<string | null | undefined>(
 		useToken ? null : readUserCookie(),
@@ -58,6 +57,8 @@ export function useFrappeAuth(options?: SWRConfiguration<string | null>) {
 		await clearPersisted()
 		await updateCurrentUser(null, { revalidate: false })
 		userID.value = null
+		// The next user on this tab must not see this one's data.
+		cache.clear()
 	}
 
 	return {

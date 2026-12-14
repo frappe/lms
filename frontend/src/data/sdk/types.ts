@@ -4,7 +4,8 @@ import type { FrappeDB } from 'frappe-js-sdk/lib/db'
 import type { FrappeFileUpload } from 'frappe-js-sdk/lib/file'
 import type { Error as FrappeJsError } from 'frappe-js-sdk/lib/frappe_app/types'
 import type { Socket } from 'socket.io-client'
-import type { SWRCache } from './swr/cache'
+import type { KeyInput, QueryKey } from './cache/keys'
+import type { QueryCache } from './cache/store'
 
 /** `message` is the first of `messages`, the readable server messages. */
 export interface FrappeError extends FrappeJsError {
@@ -22,17 +23,16 @@ export interface TokenParams {
 	type: 'Bearer' | 'token'
 }
 
-export type Key = string | null | undefined
+/** An array (`['course', name]`) or, in the old style, a string. */
+export type Key = KeyInput
 
 export type MaybeKey = MaybeRefOrGetter<Key>
 
 export interface SWRConfiguration<Data = any> {
 	refreshInterval?: number
 	dedupingInterval?: number
-	ttl?: number
 	revalidateOnFocus?: boolean
 	revalidateOnReconnect?: boolean
-	revalidateDebounce?: number
 	shouldRetryOnError?: boolean | ((err: any) => boolean)
 	errorRetryInterval?: number
 	errorRetryCount?: number
@@ -44,10 +44,10 @@ export interface SWRConfiguration<Data = any> {
 	 * shared device.
 	 */
 	persist?: boolean
-	isOnline?: () => boolean
-	isDocumentVisible?: () => boolean
-	onSuccess?: (data: Data, key: string) => void
-	onError?: (err: any, key: string) => void
+	/** `false` skips the fetch, as a null key does. */
+	enabled?: MaybeRefOrGetter<boolean>
+	onSuccess?: (data: Data, key: QueryKey) => void
+	onError?: (err: any, key: QueryKey) => void
 }
 
 export interface MutatorOptions {
@@ -63,7 +63,7 @@ export type KeyedMutator<Data> = (
 	opts?: MutatorOptions,
 ) => Promise<Data | undefined>
 
-export type KeyMatcher = string | ((key: string) => boolean)
+export type KeyMatcher = Key | ((key: QueryKey) => boolean)
 
 export type GlobalMutator = <Data = any>(
 	key: KeyMatcher,
@@ -74,8 +74,13 @@ export type GlobalMutator = <Data = any>(
 export interface SWRResponse<Data, Err = FrappeError> {
 	data: ComputedRef<Data | undefined>
 	error: ComputedRef<Err | undefined>
+	/** No data yet and a fetch is running. */
 	isLoading: ComputedRef<boolean>
+	isFetching: ComputedRef<boolean>
+	/** Same as `isFetching`, for SWR callers. */
 	isValidating: ComputedRef<boolean>
+	/** Fetches again, past the deduping interval. */
+	refresh: () => Promise<void>
 	mutate: KeyedMutator<Data>
 }
 
@@ -94,6 +99,8 @@ export interface FrappeVueOptions {
 	/** Defaults for every SWR-backed composable. */
 	swrConfig?: SWRConfiguration
 	customHeaders?: Record<string, string>
+	/** Shows a failed save that has no `onError` of its own, e.g. as a toast. */
+	onError?: (error: FrappeError) => void
 }
 
 export interface FrappeConfig {
@@ -109,7 +116,8 @@ export interface FrappeConfig {
 	enableSocket: boolean
 	socketPort?: string
 	swrConfig: SWRConfiguration
-	cache: SWRCache
+	cache: QueryCache
 	mutate: GlobalMutator
-	preload: <Data>(key: string, fetcher: () => Promise<Data>) => void
+	preload: <Data>(key: QueryKey, fetcher: () => Promise<Data>) => void
+	onError?: (error: FrappeError) => void
 }

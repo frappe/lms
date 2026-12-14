@@ -350,10 +350,10 @@ const reloadAfterRemoval = (): void => {
 	reloadBatchDetails?.()
 }
 
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 const reloadAfterSheetRemoval = (): void => {
 	reloadAfterRemoval()
-	mutate((key) => key.startsWith('lms.lms.dashboard.batch.get_batch_students?'))
+	cache.invalidate(['lms.lms.dashboard.batch.get_batch_students'])
 }
 </script>

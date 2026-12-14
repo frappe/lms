@@ -67,7 +67,7 @@ describe('dashboard students', () => {
 		await flushPromises()
 		expect(list.total.value).toBe(2)
 		answer = () => page('E3')
-		await frappe.mutate((key) => key.startsWith(`${STUDENTS}?`))
+		await frappe.cache.invalidate([STUDENTS])
 		await flushPromises()
 		expect(list.rows.value).toEqual([{ enrollment: 'E3' }])
 		expect(requests).toHaveLength(3)

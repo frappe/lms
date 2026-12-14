@@ -101,7 +101,7 @@ import { formatTime } from '@/utils'
 const dayjs = inject('$dayjs')
 const show = defineModel()
 const { call } = useFrappe()
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 const props = defineProps({
 	courses: {
@@ -140,11 +140,9 @@ function submitEvaluation(close) {
 			{ course, date, start_time, end_time, batch }
 		)
 		.then(() => {
-			mutate((key) =>
-				key.startsWith(
-					'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations?'
-				)
-			)
+			cache.invalidate([
+				'lms.lms.doctype.lms_certificate_request.lms_certificate_request.get_upcoming_evaluations',
+			])
 			close()
 		})
 		.catch((err) => {

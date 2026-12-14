@@ -58,7 +58,7 @@ const props = defineProps({
 const user = inject('$user')
 const route = useRoute()
 const router = useRouter()
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 const readOnlyMode = window.read_only_mode
 
 const assessmentType = ref(null)
@@ -94,9 +94,7 @@ const { call: insert, loading: inserting } = useFrappePostCall(
 // The list this page inserted into lives on the tab behind it. Absent on a deep
 // link, where that tab was never mounted — correct, since it fetches on mount.
 const reloadAssessments = () => {
-	mutate((key) =>
-		key.startsWith('lms.lms.batches.assessments.get_assessments?')
-	)
+	cache.invalidate(['lms.lms.batches.assessments.get_assessments'])
 }
 
 // Creating the underlying quiz or assignment is a different page, so leave the

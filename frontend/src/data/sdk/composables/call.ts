@@ -1,8 +1,9 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
 import { useFrappe } from '../context'
-import { useSWR } from '../swr/useSWR'
+import { useSWR } from '../cache/useSWR'
+import { normalizeKey } from '../cache/keys'
 import type { MaybeKey, SWRConfiguration, SWRResponse } from '../types'
-import { encodeQueryData, useAsyncAction } from './utils'
+import { useAsyncAction } from './utils'
 
 type Params = Record<string, any> | undefined
 type MaybeMethod = MaybeRefOrGetter<string | null>
@@ -14,8 +15,7 @@ function callKey(
 ) {
 	if (swrKey !== undefined) return toValue(swrKey)
 	const m = toValue(method)
-	if (!m) return null
-	return `${m}?${encodeQueryData(toValue(params) ?? {})}`
+	return m ? [m, toValue(params) ?? {}] : null
 }
 
 /**
@@ -53,7 +53,7 @@ export function useFrappePrefetchCall<T = any>(
 ) {
 	const { call, preload } = useFrappe()
 	return () => {
-		const key = callKey(method, params, swrKey)
+		const key = normalizeKey(callKey(method, params, swrKey))
 		if (!key) return
 		const m = toValue(method) ?? ''
 		const p = toValue(params)

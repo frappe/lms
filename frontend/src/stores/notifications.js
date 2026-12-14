@@ -57,7 +57,7 @@ export async function loadUnreadCount() {
 
 async function afterMarking() {
 	await Promise.all([
-		useFrappe().mutate((key) => key.startsWith(`${NOTIFICATIONS}?`)),
+		useFrappe().cache.invalidate([NOTIFICATIONS]),
 		loadUnreadCount(),
 	])
 }

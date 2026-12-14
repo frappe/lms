@@ -278,7 +278,7 @@ function onLessonSaved({ name, title, include_in_preview, isNew }) {
 		}
 		return body
 	}
-	mutate(isCourseOutline, rename, { revalidate: false })
+	for (const { key } of cache.find(outlineKey())) cache.setData(key, rename)
 }
 
 // The outline reports a specific lesson/chapter delete. If the lesson open in the
@@ -329,11 +329,9 @@ const outline = reactive({
 })
 
 // Every cached outline of this course, so CourseOutline's sidebar follows too.
-const { mutate } = useSWRConfig()
-const isCourseOutline = (key) =>
-	key.startsWith(`${OUTLINE_METHOD}?`) &&
-	new URLSearchParams(key.split('?')[1]).get('course') === courseName.value
-const reloadOutline = () => mutate(isCourseOutline)
+const { cache } = useSWRConfig()
+const outlineKey = () => [OUTLINE_METHOD, { course: courseName.value }]
+const reloadOutline = () => cache.invalidate(outlineKey())
 
 useCourseFlowChanges(props.course)
 useFlowChanges({

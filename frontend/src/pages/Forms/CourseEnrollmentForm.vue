@@ -92,16 +92,15 @@ const target = computed<EnrollTarget | null>(() => {
 // The list and counts this page inserted into live on the tab behind it. None
 // are cached on a deep link, where that tab was never mounted — correct, since
 // it fetches on mount.
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 const DASHBOARD_READS = [
-	'lms.lms.dashboard.course.get_course_students?',
-	'lms.lms.dashboard.course.get_course_dashboard_stats?',
+	'lms.lms.dashboard.course.get_course_students',
+	'lms.lms.dashboard.course.get_course_dashboard_stats',
 ]
-const isThisCourseDashboard = (key: string): boolean =>
-	DASHBOARD_READS.some((read) => key.startsWith(read)) &&
-	new URLSearchParams(key.split('?')[1]).get('course') === props.courseName
 const reloadStudents = (): void => {
-	mutate(isThisCourseDashboard)
+	for (const read of DASHBOARD_READS) {
+		cache.invalidate([read, { course: props.courseName }])
+	}
 }
 
 // The dashboard's Enrolled stat reads CourseDetail's course resource, so

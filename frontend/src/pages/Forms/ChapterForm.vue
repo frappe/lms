@@ -249,7 +249,7 @@ watch(
 const { call: upsertChapter, loading: saving } = useFrappePostCall(
 	'lms.lms.lessons.editing.upsert_chapter'
 )
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 const validateChapter = (): string | undefined => {
 	if (!chapter.title) {
@@ -290,7 +290,7 @@ const saveChapter = () => {
 				// component has no parent listening, so refresh the outlines the
 				// page behind us holds. None on a deep link, where that page was
 				// never mounted; correct, since it fetches on mount.
-				mutate((key) => key.startsWith(`${OUTLINE_METHOD}?`))
+				cache.invalidate([OUTLINE_METHOD])
 				toast.success(
 					isEdit.value
 						? __('Chapter updated successfully')

@@ -241,15 +241,13 @@ const getRecordingOptions = () => {
 const { call: scheduleLiveClass, loading: scheduling } = useFrappePostCall(
 	'lms.lms.doctype.lms_batch.lms_batch.schedule_live_class'
 )
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 
 // The class lists on the tab behind this form.
 const reloadLiveClassList = () =>
-	mutate((key) =>
-		key.startsWith(
-			'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes?'
-		)
-	)
+	cache.invalidate([
+		'lms.lms.doctype.lms_live_class.lms_live_class.get_batch_live_classes',
+	])
 
 const submitLiveClass = () => {
 	if (refusal.value) return

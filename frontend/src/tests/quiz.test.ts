@@ -272,7 +272,7 @@ describe('an in-lesson block', () => {
 		await flushPromises()
 		expect(el.textContent).toBe('first')
 		await frappe.mutate(
-			'lms.probe?',
+			['lms.probe', {}],
 			{ message: 'second' },
 			{ revalidate: false }
 		)

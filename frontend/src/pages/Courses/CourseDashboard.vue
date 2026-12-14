@@ -286,11 +286,9 @@ const reloadAfterUnenroll = (): void => {
 	props.course.reload()
 }
 
-const { mutate } = useSWRConfig()
+const { cache } = useSWRConfig()
 const reloadAfterSheetChange = (): void => {
 	reloadAfterUnenroll()
-	mutate((key) =>
-		key.startsWith('lms.lms.dashboard.course.get_course_students?')
-	)
+	cache.invalidate(['lms.lms.dashboard.course.get_course_students'])
 }
 </script>

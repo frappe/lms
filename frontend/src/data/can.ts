@@ -125,7 +125,7 @@ export function resetPermissions(): void {
 	roles = null
 	for (const { scope, frappe } of docAnswers.values()) {
 		scope.stop()
-		void frappe.mutate((key) => key.startsWith(`${HAS_PERMISSION}?`))
+		frappe.cache.remove([HAS_PERMISSION])
 	}
 	docAnswers.clear()
 }
