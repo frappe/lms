@@ -1,6 +1,8 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
+from typing import Any
+
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
@@ -87,7 +89,7 @@ class LMSQuizSubmission(Document):
 		its progress itself, through save_progress_after_quiz."""
 		if not self.get_doc_before_save() or not self.has_value_changed("percentage"):
 			return
-		passing_percentage = frappe.get_cached_value("LMS Quiz", self.quiz, "passing_percentage")
+		passing_percentage = self.get_quiz_setting("passing_percentage")
 		if (self.percentage or 0) < (passing_percentage or 0):
 			return
 		from lms.lms.lessons.completion import complete_lessons_after_grading
@@ -108,14 +110,18 @@ class LMSQuizSubmission(Document):
 		# nosemgrep: lms-unjustified-ignore-permissions - grade_quiz_submission checked the reviewer; staff hold no write DocPerm here
 		self.save(ignore_permissions=True)
 
+	def get_quiz_setting(self, field: str) -> Any:
+		"""A field of the submission's quiz, from the document cache."""
+		return frappe.get_cached_value("LMS Quiz", self.quiz or "", field)
+
 	def lock_member_attempts(self) -> None:
 		"""One member's attempts queue on their User row, so the count after an insert
 		sees every attempt that got in before it."""
-		if frappe.get_cached_value("LMS Quiz", self.quiz, "max_attempts"):
+		if self.get_quiz_setting("max_attempts"):
 			frappe.db.get_value("User", self.member, "name", for_update=True)
 
 	def validate_if_max_attempts_exceeded(self) -> None:
-		max_attempts = frappe.get_cached_value("LMS Quiz", self.quiz, "max_attempts")
+		max_attempts = self.get_quiz_setting("max_attempts")
 		if not max_attempts:
 			return
 
@@ -159,7 +165,7 @@ class LMSQuizSubmission(Document):
 				)
 			answered.add(row.question_name)
 
-		limit = cint(frappe.get_cached_value("LMS Quiz", self.quiz, "limit_questions_to"))
+		limit = cint(self.get_quiz_setting("limit_questions_to"))
 		if limit and len(self.result) > limit:
 			frappe.throw(_("This quiz takes answers to at most {0} questions.").format(limit))
 

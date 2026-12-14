@@ -1,7 +1,7 @@
 import copy
 import functools
 from collections.abc import Callable
-from typing import ParamSpec, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 import frappe
 
@@ -34,7 +34,7 @@ def memoize_for_request(func: Callable[P, R]) -> Callable[P, R]:
 	return wrapper
 
 
-def get_memo() -> dict[object, object]:
+def get_memo() -> dict[object, Any]:
 	"""This transaction's memo, emptied when a write has run since it was filled."""
 	memo = frappe.db.value_cache[MEMO_KEY]
 	if memo.get("writes") != frappe.db.transaction_writes:
