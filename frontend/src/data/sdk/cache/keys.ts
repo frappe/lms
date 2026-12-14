@@ -16,9 +16,9 @@ export function hashKey(key: QueryKey): string {
 	return JSON.stringify(key, (_, value) =>
 		isObject(value)
 			? Object.fromEntries(
-					Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))
+					Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
 				)
-			: value
+			: value,
 	)
 }
 
@@ -27,7 +27,7 @@ const equal = (a: unknown, b: unknown) => hashKey([a]) === hashKey([b])
 function partMatches(part: unknown, prefixPart: unknown) {
 	if (!isObject(prefixPart) || !isObject(part)) return equal(part, prefixPart)
 	return Object.keys(prefixPart).every((name) =>
-		equal(part[name], prefixPart[name])
+		equal(part[name], prefixPart[name]),
 	)
 }
 

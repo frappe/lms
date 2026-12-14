@@ -9,7 +9,7 @@ test('a string key is a one-part key', () =>
 
 test('empty keys skip', () =>
 	[null, undefined, false, ''].forEach((k) =>
-		expect(normalizeKey(k as any)).toBeNull()
+		expect(normalizeKey(k as any)).toBeNull(),
 	))
 
 test('prefix matches by position', () => {
@@ -20,16 +20,19 @@ test('prefix matches by position', () => {
 
 test('an object in the prefix matches a key object holding those properties', () => {
 	expect(
-		matchesKey(['m', { course: 'py', progress: true }], ['m', { course: 'py' }])
+		matchesKey(
+			['m', { course: 'py', progress: true }],
+			['m', { course: 'py' }],
+		),
 	).toBe(true)
 	expect(matchesKey(['m', { course: 'js' }], ['m', { course: 'py' }])).toBe(
-		false
+		false,
 	)
 })
 
 test('exact needs equal length and values', () => {
 	expect(matchesKey(['course', 'py', 'outline'], ['course', 'py'], true)).toBe(
-		false
+		false,
 	)
 	expect(matchesKey(['course', 'py'], ['course', 'py'], true)).toBe(true)
 })
