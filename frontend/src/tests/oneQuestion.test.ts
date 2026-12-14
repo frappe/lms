@@ -160,6 +160,15 @@ describe('one question per turn', () => {
 		).toBe('Exactly, report it to your manager first')
 	})
 
+	it('keeps the line breaks after a dropped line', () => {
+		expect(
+			withoutNarration("I'll tick that off.\nTwo steps:\n1. Tell HR\n2. Keep the evidence")
+		).toBe('Two steps:\n1. Tell HR\n2. Keep the evidence')
+		expect(withoutNarration("Right. I'll confirm that now. Next, the deadline.")).toBe(
+			'Right. Next, the deadline.'
+		)
+	})
+
 	it('keeps a quoted message whole', () => {
 		const quoted =
 			'Brannoc messages you: "Great work today, and how about dinner tonight, just us." What do you do?'

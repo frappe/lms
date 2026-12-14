@@ -228,10 +228,12 @@ class TestExerciseVariety(IntegrationTestCase):
 	def setUp(self):
 		self.ctx = ToolContext(session_id="variety-test-session", agent="lms/Learning Tutor", user="Guest")
 		frappe.cache.set_value(tools._agreed_key(self.ctx.session_id), 1)
+		frappe.cache.delete_value(tools._reply_asked_key(self.ctx.session_id))
 		tools.free_turn_moment(self.ctx.session_id)
 
 	def tearDown(self):
 		frappe.cache.delete_value(tools._agreed_key(self.ctx.session_id))
+		frappe.cache.delete_value(tools._reply_asked_key(self.ctx.session_id))
 		tools.free_turn_moment(self.ctx.session_id)
 
 	# Guards a POSH lesson of five choose exercises in a row (14 Dec 2026).
@@ -272,6 +274,9 @@ class TestExerciseVariety(IntegrationTestCase):
 		reply = self._finish([{"kind": "choose", "idea": 0, "correct": True}])
 		self.assertIn("reply moment", reply)
 		self.assertFalse(self.finished)
+		# Asked once: a learner who said no to more exercises still finishes.
+		self._finish([{"kind": "choose", "idea": 0, "correct": True}])
+		self.assertTrue(self.finished)
 		self._finish([{"kind": "reply", "idea": 0, "correct": None}])
 		self.assertTrue(self.finished)
 		# A learner who never agreed to exercises is not held back by it.
@@ -280,5 +285,6 @@ class TestExerciseVariety(IntegrationTestCase):
 
 	def test_an_unchecked_idea_is_checked_with_no_new_teaching(self):
 		reply = self._finish([], missing=[{"idea": 6, "heading": "The timeline"}])
-		self.assertIn("Write no text before it", reply)
+		self.assertIn("never teach", reply)
+		self.assertIn("one question", reply)
 		self.assertFalse(self.finished)

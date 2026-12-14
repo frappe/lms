@@ -872,6 +872,10 @@ def confirm_idea(
 	)
 
 
+def _reply_asked_key(session: str) -> str:
+	return f"lms:reply-moment-asked:{session}"
+
+
 def _confirm_answered(evidence: str, missing: list[dict], answers: list[dict]) -> None:
 	"""Confirm the ideas whose latest exercise the learner got right: an idea left unconfirmed
 	only because the tutor forgot to call confirm_idea is not taught again."""
@@ -903,18 +907,26 @@ def finish_teaching(
 	_confirm_answered(evidence, unconfirmed(evidence), answers)
 	if missing := unconfirmed(evidence):
 		# Their last message is already on screen: a new one that teaches the idea and then tests
-		# it at once hands them the answer, so the idea is checked with no new text.
+		# it at once hands them the answer, so the check comes with nothing taught before it.
 		return _(
-			"Not yet. These key ideas are not checked: {0}. Show one exercise on the first of them, "
-			"from a situation like theirs. Write no text before it: your last message is already on "
-			"screen, so never teach, sum up or announce anything now."
+			"Not yet. These key ideas are not checked: {0}. Check the first of them now with one "
+			"question, or one exercise if they still want exercises, from a situation like theirs. "
+			"Your last message is already on screen, so never teach, sum up or announce anything "
+			"before it."
 		).format("; ".join(f"{idea['idea']}: {idea['heading']}" for idea in missing))
-	# Only a lesson with exercises: one whose learner never agreed to them has nowhere to show it.
-	if answers and not any(answer.get("kind") == "reply" for answer in answers):
+	# Asked once: a learner who said no to more exercises still finishes when it is called again.
+	if (
+		answers
+		and not any(answer.get("kind") == "reply" for answer in answers)
+		and not frappe.cache.get_value(_reply_asked_key(ctx.session_id))
+	):
+		frappe.cache.set_value(_reply_asked_key(ctx.session_id), 1, expires_in_sec=AGREED_TTL)
 		return _(
-			"Not yet. Every lesson has one reply moment, answered in their own words. Show one now on "
-			"what they told you they find hard about the topic, or on the idea they found hardest, "
-			"in a situation like theirs. Write no text before it: your last message is already on screen."
+			"Not yet. Every lesson with exercises has one reply moment, answered in their own words. "
+			"Show one now on what they told you they find hard about the topic, or on the idea they "
+			"found hardest, in a situation like theirs. Write no text before it: your last message "
+			"is already on screen. If they said they want no more exercises, call finish_teaching "
+			"again instead."
 		)
 	finish(evidence, summary)
 	# The page shows its own "You're ready to practise" card under the last reply.

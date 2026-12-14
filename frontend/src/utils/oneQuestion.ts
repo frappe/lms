@@ -60,11 +60,22 @@ const narrates = (sentence: string): boolean =>
 
 /** The reply without sentences that only announce a tool call, such as "I'll tick that off.". */
 export function withoutNarration(text: string): string {
-	const sentences = sentencesOf(text)
-	const kept = sentences
-		.map((sentence) => sentence.trim())
-		.filter((sentence) => !narrates(sentence))
-	return kept.length === sentences.length ? text : kept.join(' ').trim()
+	// Split keeping what stood between the sentences, so a dropped line leaves the line breaks
+	// of the rest, such as a list after it, as they were.
+	const parts = (text || '')
+		.trim()
+		.split(new RegExp(`(${SENTENCE_END.source})`))
+	if (!parts.some((part, i) => i % 2 === 0 && part && narrates(part))) return text
+	let shown = ''
+	let gap = ''
+	parts.forEach((part, i) => {
+		if (i % 2) gap = gap.includes('\n') ? gap : part
+		else if (part && !narrates(part)) {
+			shown += (shown ? gap : '') + part
+			gap = ''
+		}
+	})
+	return shown
 }
 
 /** The reply up to the end of its first question, with any second ask joined to it cut off. */

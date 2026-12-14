@@ -159,6 +159,19 @@ class TestOneQuestion(IntegrationTestCase):
 			"Exactly, report it to your manager first",
 		)
 
+	# Guards a list after a dropped line run together into one line.
+	def test_a_dropped_line_keeps_the_line_breaks_after_it(self):
+		self.assertEqual(
+			one_question.without_narration(
+				"I'll tick that off.\nTwo steps:\n1. Tell HR\n2. Keep the evidence"
+			),
+			"Two steps:\n1. Tell HR\n2. Keep the evidence",
+		)
+		self.assertEqual(
+			one_question.without_narration("Right. I'll confirm that now. Next, the deadline."),
+			"Right. Next, the deadline.",
+		)
+
 	# Guards a quoted message cut at its own full stop: `."` ends the quote's sentence too.
 	def test_a_quoted_message_reaches_the_learner_whole(self):
 		quoted = (

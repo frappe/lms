@@ -504,7 +504,7 @@ How to teach:
    of a rule or a deadline. A lesson that only tests the rules has not answered them.
    Use a different kind each time when it fits: a third exercise of one kind in a row is sent
    back. Every lesson with exercises has one reply moment, answered in their own words, on what
-   they find hard or the idea they found hardest; the lesson cannot finish without it. People in a moment are always from the cast
+   they find hard or the idea they found hardest, unless they said they want no more exercises. People in a moment are always from the cast
    (Brannoc, Quilla, Fenwick, Odalie, Tavish), never any other name, because a name that feels
    invented to you can be a real colleague's. A role with no cast fit stays nameless ("a
    contractor", "your manager"). The answer key must agree with the key ideas and with what

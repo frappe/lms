@@ -120,9 +120,19 @@ def one_ask(text: str) -> str:
 
 def without_narration(text: str) -> str:
 	"""The reply without sentences that only announce a tool call, such as "I'll tick that off."."""
-	sentences = _sentences(text)
-	kept = [s for s in sentences if not _narrates(s)]
-	return text if len(kept) == len(sentences) else " ".join(kept).strip()
+	# Split keeping what stood between the sentences, so a dropped line leaves the line breaks of
+	# the rest, such as a list after it, as they were.
+	parts = re.split(f"({SENTENCE_END.pattern})", (text or "").strip())
+	if not any(_narrates(part) for part in parts[::2] if part):
+		return text
+	shown, gap = "", ""
+	for i, part in enumerate(parts):
+		if i % 2:
+			gap = gap if "\n" in gap else part
+		elif part and not _narrates(part):
+			shown += (gap if shown else "") + part
+			gap = ""
+	return shown
 
 
 def _sentences(text: str | None) -> list[str]:
