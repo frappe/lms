@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
+from frappe.permissions import AUTOMATIC_ROLES
 
 from lms.lms.access.authored import is_site_administrator
 from lms.lms.html_sanitizer import sanitize_rich_text
@@ -121,9 +122,18 @@ def set_member_profile(user: User, profile: dict | str | None) -> None:
 	user.bio = sanitize_rich_text(user.bio)
 
 
-def check_can_manage_member(member: str) -> None:
-	"""Only a System Manager changes or deletes a System Manager's account."""
-	if is_site_administrator(member) and not is_site_administrator():
+def check_can_manage_member(member: str, *, deleting: bool = False) -> None:
+	"""A Moderator manages only LMS people: not anyone holding another app's Desk role, and
+	deletes only accounts with no role outside LMS. A System Manager manages anyone."""
+	if is_site_administrator():
+		return
+	person = Member(member)
+	other_roles = person.roles - {*AUTOMATIC_ROLES, *LMS_ROLES}
+	if deleting:
+		blocked = bool(other_roles)
+	else:
+		blocked = any(frappe.get_cached_value("Role", role, "desk_access") for role in other_roles)
+	if blocked:
 		frappe.throw(_("Only a System Manager can change this account."), frappe.PermissionError)
 
 
@@ -155,7 +165,7 @@ def delete_member(user: str) -> bool:
 		frappe.throw(_("This user cannot be deleted."), frappe.PermissionError)
 	if not frappe.db.exists("User", user):
 		frappe.throw(_("User {0} does not exist.").format(user))
-	check_can_manage_member(user)
+	check_can_manage_member(user, deleting=True)
 	# nosemgrep: lms-unjustified-ignore-permissions - only_for and check_can_manage_member are the gate; a Moderator holds no User delete DocPerm
 	frappe.delete_doc("User", user, ignore_permissions=True)
 	frappe.clear_cache(user=user)

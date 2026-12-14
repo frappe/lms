@@ -113,6 +113,27 @@ class TestRoles(BaseTestUtils):
 		self.assertEqual(frappe.db.get_value("User", self.site_manager, "enabled"), 1)
 		self.assertNotIn(Role.SYSTEM_MANAGER, frappe.get_roles(self.learner))
 
+	def test_a_moderator_leaves_other_apps_people_alone(self):
+		staff = self._user("Website Staff", "Website Manager")
+		customer = self._user("Portal Customer")
+		# nosemgrep: lms-exists-then-insert - test fixture; a duplicate fails on the primary key
+		if not frappe.db.exists("Role", "Test Portal Role"):
+			frappe.get_doc({"doctype": "Role", "role_name": "Test Portal Role", "desk_access": 0}).insert()
+		frappe.get_doc("User", customer).add_roles("Test Portal Role")
+		frappe.set_user(self.moderator)
+		for action in (
+			lambda: set_member_roles(staff, [Role.STUDENT, Role.INSTRUCTOR]),
+			lambda: update_member(staff, {"first_name": "Renamed"}),
+			lambda: delete_member(staff),
+			lambda: delete_member(customer),
+		):
+			with self.assertRaises(frappe.PermissionError):
+				action()
+		# A portal customer can still be given LMS roles.
+		self.assertIn(Role.INSTRUCTOR, set_member_roles(customer, [Role.STUDENT, Role.INSTRUCTOR]))
+		frappe.set_user("Administrator")
+		self.assertNotIn(Role.INSTRUCTOR, frappe.get_roles(staff))
+
 	def test_a_moderator_deletes_an_evaluator_and_their_schedule(self):
 		"""#3406: the evaluator's schedule blocked the delete with a LinkExistsError."""
 		evaluator = self._user("Evaluator")
