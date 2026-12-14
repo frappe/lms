@@ -1,23 +1,32 @@
 import json
 import os
+import time
 from collections.abc import Callable
 from typing import Any
 
 import frappe
 
+from lms.lms.batches.announcements import get_announcements
+from lms.lms.batches.assessments import get_assessments
 from lms.lms.batches.details import get_batch_courses
 from lms.lms.certificates.directory import get_certified_participants
 from lms.lms.course_details import build_course_details
+from lms.lms.dashboard.batch import get_batch_students
+from lms.lms.dashboard.course import get_course_students
 from lms.lms.doctype.course_chapter.course_chapter import get_course_outline
 from lms.lms.doctype.lms_course.lms_course import get_course_details, get_related_courses
 from lms.lms.doctype.lms_course_review.lms_course_review import get_reviews
+from lms.lms.doctype.lms_live_class.lms_live_class import get_batch_live_classes
 from lms.lms.doctype.lms_payment.lms_payment import get_order_summary
 from lms.lms.doctype.lms_quiz.lms_quiz import get_quiz_with_questions, submit_quiz
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.home.admin import admin_home
+from lms.lms.home.learner import discover_home, my_learning_home
+from lms.lms.home.lists import get_my_live_classes
 from lms.lms.lessons.page import get_lesson
 from lms.lms.roles import Role
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.users.members import get_members
 
 # Ceilings on the SQL each endpoint runs with warm caches, so a regression shows up here.
 QUERY_LIMITS = {
@@ -33,6 +42,15 @@ QUERY_LIMITS = {
 	"get_certified_participants": 1,
 	"get_order_summary": 5,
 	"get_certificate_order_summary": 2,
+	"my_learning_home": 9,
+	"discover_home": 28,
+	"get_my_live_classes": 2,
+	"get_announcements": 2,
+	"get_assessments": 2,
+	"get_batch_live_classes": 1,
+	"get_batch_students": 11,
+	"get_course_students": 6,
+	"get_members": 1,
 }
 
 
@@ -65,6 +83,7 @@ class TestQueryCounts(BaseTestUtils):
 	def count_queries(self, label: str, call: Callable[[], Any]) -> int:
 		"""Queries `call` runs once caches are warm, asserted under QUERY_LIMITS[label]."""
 		call()
+		started = time.perf_counter()
 		queries: list[str] = []
 		original = frappe.db.__class__.sql
 
@@ -79,7 +98,7 @@ class TestQueryCounts(BaseTestUtils):
 		finally:
 			frappe.db.__class__.sql = original
 		if os.environ.get("LMS_PRINT_QUERY_COUNTS"):
-			print(f"QUERYCOUNT {label} {len(queries)}")
+			print(f"QUERYCOUNT {label} {len(queries)} {(time.perf_counter() - started) * 1000:.1f}ms")
 		if os.environ.get("LMS_PRINT_QUERIES") == label:
 			print("\n".join(f"Q| {query[:300]}" for query in queries))
 		self.assertLessEqual(len(queries), QUERY_LIMITS[label], "\n\n".join(queries))
@@ -161,3 +180,30 @@ class TestQueryCounts(BaseTestUtils):
 			"get_certificate_order_summary",
 			lambda: get_order_summary("certificate", self.course, country="India"),
 		)
+
+	def test_learner_home(self):
+		self._create_batch_enrollment(self.student, self.batch.name)
+		frappe.set_user(self.student)
+		self.assertTrue(my_learning_home())
+		self.count_queries("my_learning_home", my_learning_home)
+		self.count_queries("discover_home", discover_home)
+		self.count_queries("get_my_live_classes", get_my_live_classes)
+
+	def test_batch_page(self):
+		self._create_batch_enrollment(self.student, self.batch.name)
+		frappe.set_user(self.student)
+		self.count_queries("get_announcements", lambda: get_announcements(self.batch.name))
+		self.count_queries("get_assessments", lambda: get_assessments(self.batch.name))
+		self.count_queries(
+			"get_batch_live_classes", lambda: get_batch_live_classes({"batch_name": self.batch.name})
+		)
+
+	def test_people_lists(self):
+		self._create_batch_enrollment(self.student, self.batch.name)
+		moderator = self._user("Moderator", Role.MODERATOR)
+		frappe.set_user(self.instructor)
+		self.count_queries("get_batch_students", lambda: get_batch_students(self.batch.name))
+		self.count_queries("get_course_students", lambda: get_course_students(self.course))
+		frappe.set_user(moderator)
+		self.assertTrue(get_members())
+		self.count_queries("get_members", get_members)
