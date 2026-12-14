@@ -150,6 +150,15 @@ class TestOneQuestion(IntegrationTestCase):
 		):
 			self.assertEqual(one_question.without_narration(rule), rule)
 
+	# Guards a whole reply dropped with a progress line on its own line after it.
+	def test_a_line_break_ends_a_sentence(self):
+		self.assertEqual(
+			one_question.without_narration(
+				"Exactly, report it to your manager first\nThat was the last idea."
+			),
+			"Exactly, report it to your manager first",
+		)
+
 	# Guards a quoted message cut at its own full stop: `."` ends the quote's sentence too.
 	def test_a_quoted_message_reaches_the_learner_whole(self):
 		quoted = (

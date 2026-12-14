@@ -29,16 +29,38 @@ const INVITATION =
 // Longer than this, a sentence is teaching something, whatever it starts with.
 const NARRATION_WORDS = 8
 
-/** A short statement, never a question, that only says what the tutor is about to tick or
- * only hands an exercise over. */
+// The tutor telling the learner what is left on its own checklist ("That was the last idea.",
+// "One more idea to go."): only its checklist words, since "Only two days are left" teaches.
+const PROGRESS =
+	/\b(?:the|one)\s+last\s+idea\s*[.!]?$|\bideas?\s+(?:is|are)\s+(?:still\s+)?left\b|\b(?:one|two|three|just one|only one)\s+(?:more\s+)?ideas?\s+(?:left|to go)\b/i
+const PROGRESS_WORDS = 14
+
+// A sentence ends at a full stop, question or exclamation mark, and any closing quote or bracket,
+// followed by a space, or at a line break. The dot inside frappe.io, 2.5 or e.g. ends nothing.
+const SENTENCE_END = /(?<=[.!?]["')\]”’]?)\s+|\s*\n\s*/
+// Where the sentence holding a question starts: after a full stop or exclamation mark, and any
+// closing quote or bracket, followed by a space, or after a line break.
+const SENTENCE_START = /[.!]["')\]”’]*(?=\s)|\n/g
+
+const sentencesOf = (text: string): string[] =>
+	(text || '')
+		.trim()
+		.split(SENTENCE_END)
+		.filter((sentence) => sentence)
+
+const wordCount = (sentence: string): number => sentence.split(/\s+/).length
+
+/** A short statement, never a question, that only says what the tutor is about to tick, what is
+ * left on its checklist, or only hands an exercise over. */
 const narrates = (sentence: string): boolean =>
-	(NARRATION.test(sentence) || HANDOVER.test(sentence)) &&
 	!sentence.endsWith('?') &&
-	sentence.split(/\s+/).length <= NARRATION_WORDS
+	(((NARRATION.test(sentence) || HANDOVER.test(sentence)) &&
+		wordCount(sentence) <= NARRATION_WORDS) ||
+		(PROGRESS.test(sentence) && wordCount(sentence) <= PROGRESS_WORDS))
 
 /** The reply without sentences that only announce a tool call, such as "I'll tick that off.". */
 export function withoutNarration(text: string): string {
-	const sentences = (text || '').match(/[^.!?]+[.!?]*/g) || []
+	const sentences = sentencesOf(text)
 	const kept = sentences
 		.map((sentence) => sentence.trim())
 		.filter((sentence) => !narrates(sentence))
@@ -50,12 +72,9 @@ export function oneAsk(text: string): string {
 	text = text || ''
 	const end = text.indexOf('?')
 	if (end < 0) return text
-	const start =
-		Math.max(
-			text.lastIndexOf('.', end),
-			text.lastIndexOf('!', end),
-			text.lastIndexOf('\n', end)
-		) + 1
+	let start = 0
+	for (const mark of text.slice(0, end).matchAll(SENTENCE_START))
+		start = mark.index + mark[0].length
 	let question = text.slice(start, end + 1)
 	const joined = JOINED_ASK.exec(question)
 	if (!joined && !text.slice(end + 1).includes('?')) return text
@@ -66,7 +85,7 @@ export function oneAsk(text: string): string {
 /** Whether a reply leaves the learner something to answer: a question, or an invitation in
  * its last sentence. */
 export function asks(text: string): boolean {
-	const sentences = (text || '').match(/[^.!?]+[.!?]*/g) || []
+	const sentences = sentencesOf(text)
 	return (
 		(text || '').includes('?') ||
 		(sentences.length > 0 && INVITATION.test(sentences[sentences.length - 1].trim()))

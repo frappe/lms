@@ -28,8 +28,10 @@ NARRATION = re.compile(
 )
 # A sentence ends at a full stop, question or exclamation mark followed by a space or the end of
 # the text. The dot inside frappe.io, 2.5 or e.g. ends nothing: split there, a reply that lost one
-# sentence was joined back as "frappe. io".
-SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"')\]”’])\s+")
+# sentence was joined back as "frappe. io". A closing quote or bracket may follow the mark, and a
+# line break ends a sentence too, as it starts one in SENTENCE_START. Kept in step with
+# oneQuestion.ts.
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][\"')\]”’])\s+|\s*\n\s*")
 # Where the sentence holding a question starts: after a full stop or exclamation mark, and any
 # closing quote or bracket, followed by a space, or after a line break.
 SENTENCE_START = re.compile(r"[.!][\"')\]”’]*(?=\s)|\n")
