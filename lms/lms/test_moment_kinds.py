@@ -282,3 +282,38 @@ def prompts_text() -> str:
 	from lms.lms.ai import prompts
 
 	return prompts.TUTOR
+
+
+class TestLearnerNotNamed(BaseTestUtils):
+	"""The learner is "you" in an exercise: their own name never stands for someone else."""
+
+	def test_an_exercise_with_the_learners_name_is_sent_back(self):
+		from unittest.mock import patch
+
+		from lms.lms.ai import tools
+
+		reply = {
+			"kind": "reply",
+			"idea": 5,
+			"prompt": "What do you say to Jannat in this moment?",
+			"message": "You complained about a colleague last month.",
+			"criteria": ["Says it is retaliation", "Says to report it to the IC"],
+		}
+		names = {"Flow Session": "learner@example.com", "User": "Jannat"}
+		with patch.object(frappe.db, "get_value", side_effect=lambda doctype, *a, **k: names[doctype]):
+			self.assertIn("Jannat is the learner", tools._learner_named("S1", reply))
+			reply["prompt"] = "What do you do?"
+			self.assertIsNone(tools._learner_named("S1", reply))
+			# At the start of a sentence a name like Mark is a plain word.
+			names["User"] = "Mark"
+			reply["prompt"] = "Mark the email as phishing. Will you report it?"
+			self.assertIsNone(tools._learner_named("S1", reply))
+			# A month or a place outside the question is not the learner.
+			names["User"] = "May"
+			reply["prompt"] = "What is due on 31 May?"
+			reply["message"] = "Hi, May the team know by Friday?"
+			self.assertIsNone(tools._learner_named("S1", reply))
+			# Sign-up can keep the whole name in first_name.
+			names["User"] = "Jannat Patel"
+			reply["prompt"] = "What do you say to Jannat in this moment?"
+			self.assertIn("Jannat is the learner", tools._learner_named("S1", reply))

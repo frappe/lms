@@ -906,7 +906,7 @@ def my_enrollment(course: str) -> str:
 
 def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
 	"""An instructor's change to a lesson's AI part, from the Plan tab: its title and block data."""
-	from lms.lms.ai.tools import MIN_KEY_IDEAS
+	from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 	kind = learner.lesson_kind(lesson)
 	if not kind:
@@ -917,6 +917,11 @@ def save_lesson_block(lesson: str, title: str | None, data: dict) -> None:
 			frappe.throw(
 				_("A lesson with Lumi needs at least {0} key ideas.").format(MIN_KEY_IDEAS),
 				title=_("Too Few Key Ideas"),
+			)
+		if len(data["points"]) > MAX_KEY_IDEAS:
+			frappe.throw(
+				_("A lesson with Lumi holds at most {0} key ideas.").format(MAX_KEY_IDEAS),
+				title=_("Too Many Key Ideas"),
 			)
 	doc = frappe.get_doc("Course Lesson", lesson)
 	content = json.loads(doc.content or "{}")

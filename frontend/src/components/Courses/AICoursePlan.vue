@@ -241,6 +241,7 @@
 							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
 							:rows="goalRows"
 							:aria-label="__('What should learners be able to do?')"
+							@blur="saveGoal"
 						/>
 						<!-- Goals drafted from the material, under the box: offered when new material is
 						     read, or on asking. The plan's button comes after them, on its own line; on a
@@ -462,6 +463,24 @@ const isMissing = form?.isMissing
 
 // The longer description learners read, saved once typing stops. Its text stays as typed while
 // the draft's polling brings new values.
+// Every course save from this tab waits for the one before it: saves sent side by side refused
+// each other as modified since. Each save reads its values when its turn comes, so what an earlier
+// save already sent, such as the goal a blur saved before Rebuild, is not sent again.
+let saving: Promise<unknown> = Promise.resolve()
+const saveCourse = (values: () => Record<string, unknown>) => {
+	const turn = saving.then(async () => {
+		const due = ai.value ? values() : {}
+		if (!Object.keys(due).length) return null
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: due,
+		})
+		return ai.value
+	})
+	saving = turn.catch(() => null)
+	return turn
+}
+
 const aboutId = useId()
 const about = ref('')
 let aboutTimer: ReturnType<typeof setTimeout> | null = null
@@ -472,12 +491,34 @@ const onAbout = (value: string) => {
 }
 const saveAbout = async () => {
 	aboutTimer = null
-	if (about.value === (ai.value?.description || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { description: about.value },
-		})
+		await saveCourse(() =>
+			about.value === (ai.value?.description || '')
+				? {}
+				: { description: about.value }
+		)
+		keepFormInStep()
+	} catch (err) {
+		toast.error((err as Error).message)
+	}
+}
+
+// The goal saves as the box is left, and as the tab is: a goal typed before visiting another tab
+// was lost, and the rebuild after it drafted from the old one.
+const goalChanged = () =>
+	Boolean(ai.value) && goal.value.trim() !== (ai.value!.ai_goal || '').trim()
+const goalValues = (): Record<string, unknown> =>
+	goalChanged() ? { ai_goal: goal.value } : {}
+const saveGoal = () =>
+	saveCourse(goalValues)
+		.then(keepFormInStep)
+		.catch((err: Error) => toast.error(err.message))
+
+/** Saves what was typed and not yet saved, with the goal, in one save. */
+const saveTyped = async (values: Record<string, string>) => {
+	try {
+		await saveCourse(() => ({ ...values, ...goalValues() }))
+		// A blur as the page moves then finds nothing left to save.
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -487,10 +528,7 @@ const saveAbout = async () => {
 const saveCategory = async (category: string) => {
 	if (!category || category === ai.value?.category) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { category },
-		})
+		await saveCourse(() => ({ category }))
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -510,10 +548,7 @@ const saveHeading = async (field: HeadingField) => {
 	const value = heading[field].trim()
 	if (value === (ai.value?.[field] || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { [field]: value },
-		})
+		await saveCourse(() => ({ [field]: value }))
 		fillHeading()
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
@@ -582,10 +617,7 @@ const askToRebuild = () => {
 const rebuild = async (resetProgress: boolean) => {
 	rebuilding.value = true
 	try {
-		await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { ai_goal: goal.value },
-		})
+		await saveCourse(goalValues)
 		await call('lms.lms.ai.api.draft_plan', {
 			course: ai.value!.name,
 			reset_progress: resetProgress ? 1 : 0,
@@ -705,21 +737,7 @@ const onBeforeMove = (event: Event) => {
 		if (value !== (ai.value?.[focused.value] || ''))
 			values[focused.value] = value
 	}
-	if (ai.value && goal.value.trim() !== (ai.value.ai_goal || '').trim())
-		values.ai_goal = goal.value
-	if (ai.value && Object.keys(values).length)
-		wait(
-			call('lms.lms.ai.api.save_ai_course', {
-				course: ai.value.name,
-				values,
-			})
-				.then((saved) => {
-					// A blur as the page moves then finds nothing left to save.
-					ai.value = saved as Record<string, any>
-					keepFormInStep()
-				})
-				.catch((err: Error) => toast.error(err.message))
-		)
+	wait(saveTyped(values))
 	// A lesson open in Change keeps the page until it is saved or closed.
 	if (editing.value)
 		wait(
@@ -750,11 +768,16 @@ onMounted(async () => {
 	if (reading.value) watchReading()
 })
 onBeforeUnmount(() => {
-	// Text typed just before leaving the tab is still saved.
+	// Text typed just before leaving the tab is still saved, in one save: saves sent side by side
+	// refused each other as modified since.
+	const values: Record<string, string> = {}
 	if (aboutTimer) {
 		clearTimeout(aboutTimer)
-		void saveAbout()
+		aboutTimer = null
+		if (about.value !== (ai.value?.description || ''))
+			values.description = about.value
 	}
+	void saveTyped(values)
 	unmounted = true
 	window.removeEventListener(CHECK_REWRITTEN, onCheckRewritten)
 	window.removeEventListener(BEFORE_COURSE_MOVE, onBeforeMove)

@@ -24,6 +24,7 @@ TUTOR = "lms/Learning Tutor"
 OUTCOME_WRITER = "lms/Learning Outcome Writer"
 MATERIAL_FINDER = "lms/Learning Material Finder"
 QUESTION_WRITER = "lms/Learning Question Writer"
+KEY_IDEA_WRITER = "lms/Learning Key Idea Writer"
 
 
 def _title(agent: str) -> str:
@@ -148,6 +149,18 @@ def ensure_agents() -> None:
 				description="Suggests what a course's learners should be able to do, from its material.",
 				instructions=prompts.OUTCOME_WRITER,
 				tools=[tools.save_suggested_outcome],
+				max_iterations=4,
+				auto_approve=True,
+			),
+			(BUILDER_ROLE, *ADMIN_ROLES),
+		),
+		(
+			Agent(
+				name=_title(KEY_IDEA_WRITER),
+				model=model,
+				description="Suggests key ideas a lesson with Lumi does not cover yet, from the course's material.",
+				instructions=prompts.KEY_IDEA_WRITER,
+				tools=[tools.offer_key_ideas],
 				max_iterations=4,
 				auto_approve=True,
 			),

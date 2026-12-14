@@ -12,6 +12,7 @@ from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
 from lms.lms.ai import characters, material, owner, setup
+from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -92,9 +93,10 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 				"Plan for: the people who will take this, practising the situations they will face.",
 				# Every lesson with Lumi is taught in conversation; a reading mode is not built yet.
 				"Starts with the Lumi tutor: Yes",
-				f"Key ideas in the Lesson: {key_idea_count(course)}",
+				f"Key ideas in the Lesson: {MIN_KEY_IDEAS} to {MAX_KEY_IDEAS}, as many as the request and material need",
 				"",
 				*material_lines(sources),
+				*goal_passages(course, sources),
 			]
 		)
 	)
@@ -143,14 +145,6 @@ def material_lines(sources: str) -> list[str]:
 	return ["Material:", sources] if sources else [f"Material: {NO_MATERIAL}"]
 
 
-DEFAULT_KEY_IDEAS = 7
-
-
-def key_idea_count(course) -> int:
-	"""How many key ideas the author wants the lesson to cover, kept to what one lesson can hold."""
-	return min(max(cint(course.key_ideas) or DEFAULT_KEY_IDEAS, 3), 12)
-
-
 def cites_sources(course) -> bool:
 	"""A compliance course asks people to follow a written policy, so Lumi names the source of
 	each rule. Anywhere else a citation is noise: the learner knows Lumi, not the documents."""
@@ -160,6 +154,46 @@ def cites_sources(course) -> bool:
 # Each search round resends the whole conversation, which free model tiers cap per minute, so
 # the drafter gets the material up front.
 MATERIAL_LIMIT = 9000
+
+
+# The sample above is thin on any one page, so each part of the admin's request also brings the
+# passages that best match it: a goal that asks for retention gets the retention section, not only
+# the first lines of its page. Bounded, so the request stays inside free model tiers' caps.
+GOAL_PARTS = 8
+PASSAGES_PER_PART = 2
+GOAL_PASSAGES_LIMIT = 8000
+
+
+def goal_passages(course, sample: str) -> list[str]:
+	"""The material's best passages for each sentence of the admin's request, as request lines."""
+	from lms.lms.ai.tools import _search
+
+	parts = [part.strip() for part in re.split(r"(?<=[.!?;])\s+|\n+", course.ai_goal or "")]
+	parts = [part for part in parts if len(part.split()) >= 3][:GOAL_PARTS]
+	if not parts or not course.knowledge_base:
+		return []
+	seen = " ".join(sample.split())
+	passages, used = [], 0
+	for part in parts:
+		try:
+			hits = _search(course.knowledge_base, part)[:PASSAGES_PER_PART]
+		except Exception:
+			# The passages only add detail: a search that fails never stops the plan.
+			frappe.log_error(title="Goal passages for a plan")
+			break
+		for hit in hits:
+			text = " ".join(hit["content"].split())
+			if not text or text[:120] in seen:
+				continue
+			passage = f"[{hit['source']}]\n{text}"
+			if used + len(passage) > GOAL_PASSAGES_LIMIT:
+				break
+			passages.append(passage)
+			seen += " " + text
+			used += len(passage)
+	if not passages:
+		return []
+	return ["", "What the material says on each part of the admin's request:", "\n\n".join(passages)]
 
 
 def material_for(course) -> str:

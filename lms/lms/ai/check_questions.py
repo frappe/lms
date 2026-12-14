@@ -7,10 +7,10 @@ from frappe import _
 from frappe.utils import cint
 
 from lms.lms.ai import course_plan, learner, material, owner, quiz_pick, setup
+from lms.lms.ai.tools import question_bank_size
 
 REWRITTEN = "lms_check_rewritten:{session}"
 MIN_OPTIONS = 3
-MIN_QUESTIONS = 3
 
 
 def rewrite(lesson: str) -> str:
@@ -38,7 +38,7 @@ def rewrite(lesson: str) -> str:
 				f"Goal: {course.name}",
 				f"Check: {lesson}",
 				f"Title: {course.title}",
-				f"Questions to write: {max(frappe.db.count('LMS Quiz Question', {'parent': quiz}), 2 * len(ideas))}",
+				f"Questions to write: {max(frappe.db.count('LMS Quiz Question', {'parent': quiz}), question_bank_size(len(ideas)))}",
 				"",
 				"Key ideas:",
 				*[f"{idea['idea']}. {idea['heading']}: {idea['body']}" for idea in ideas],
@@ -55,11 +55,11 @@ def replace(lesson: str, session: str, questions: list[dict]) -> int:
 	course, quiz = drafted_check(lesson)
 	ideas = len(learner.Outline(course.name).first_key_ideas())
 	complete = [question for question in questions if _complete(question, ideas)]
-	if len(complete) < max(ideas, MIN_QUESTIONS):
+	if len(complete) < question_bank_size(ideas):
 		frappe.throw(
 			_(
-				"Too few complete questions. Each needs its key idea, at least 3 options, the index of the right one and an explanation. Save again with all of them."
-			),
+				"{0} complete questions; write at least {1}. Each needs its key idea, at least 3 options, the index of the right one and an explanation. Save again with all of them."
+			).format(len(complete), question_bank_size(ideas)),
 			title=_("Incomplete Questions"),
 		)
 	if telling := [question["question"] for question in complete if _stands_out(question)]:
