@@ -3,6 +3,16 @@
 	"ignoreDependencies": [
 		"@codemirror/lang-html",
 		"@codemirror/lang-javascript",
+		"@codemirror/lang-python",
+		"@codemirror/language",
+		"echarts",
+		"unplugin-auto-import",
+		"unplugin-icons",
+		"unplugin-vue-components",
 		"~icons"
+	],
+	"ignoreExports": [
+		{ "file": "src/data/sdk/**", "exports": ["*"] },
+		{ "file": "src/data/index.ts", "exports": ["*"] }
 	]
 }

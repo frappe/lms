@@ -75,7 +75,7 @@ const setupPlyrForVideo = (video, players) => {
 }
 
 // Plyr's labels for the controls above; Plyr keeps its English for the rest.
-export const playerLabels = () => ({
+const playerLabels = () => ({
 	play: __('Play'),
 	pause: __('Pause'),
 	seek: __('Seek'),

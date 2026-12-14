@@ -23,7 +23,7 @@ import {
  * author as a plain student (lms/lms/student_view.py). Nothing is impersonated;
  * the flag only ever removes access.
  */
-export const IS_STUDENT_VIEW: InjectionKey<
+const IS_STUDENT_VIEW: InjectionKey<
 	Ref<boolean> | ComputedRef<boolean>
 > = Symbol('isStudentView')
 

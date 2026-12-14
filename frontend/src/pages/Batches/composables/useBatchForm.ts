@@ -78,7 +78,7 @@ function normalize(doc: LMSBatch): void {
  * The server's copy with its times written as the form writes them, so a time the form only
  * padded (9:30:00 to 09:30) does not count as changed and get saved over a newer one.
  */
-export function asTheFormHoldsIt(
+function asTheFormHoldsIt(
 	original: LMSBatch | null | undefined
 ): LMSBatch | null {
 	if (!original) return null

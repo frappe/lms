@@ -19,7 +19,7 @@ export function chunkRanges(
 }
 
 /** True when `file` is bigger than the site's `file_chunk_size`, so one request may hit nginx's body limit. */
-export const isChunkedUpload = (file: File | null): file is File =>
+const isChunkedUpload = (file: File | null): file is File =>
 	Boolean(file && window.file_chunk_size && file.size > window.file_chunk_size)
 
 /**

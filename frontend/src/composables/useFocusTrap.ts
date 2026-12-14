@@ -25,7 +25,7 @@ const isFocusable = (el: HTMLElement): boolean => {
 	return style.display !== 'none' && style.visibility !== 'hidden'
 }
 
-export const focusStops = (root: HTMLElement): HTMLElement[] =>
+const focusStops = (root: HTMLElement): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isFocusable)
 
 // reka-ui — which frappe-ui's Combobox, Select, Dropdown and Dialog all build

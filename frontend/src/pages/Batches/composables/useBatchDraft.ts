@@ -42,7 +42,7 @@ function blankBatch(currency?: string): Partial<LMSBatch> {
 }
 
 /** The insert payload: the batch with its instructors, courses and assessments. */
-export function batchInsertDoc(
+function batchInsertDoc(
 	doc: Partial<LMSBatch>,
 	instructors: string[],
 	courses: string[],
