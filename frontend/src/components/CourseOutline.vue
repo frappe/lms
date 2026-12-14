@@ -44,7 +44,8 @@
 
 <script setup lang="ts">
 import { dialog, toast } from 'frappe-ui'
-import { useFrappe, useFrappeGetCall, useFrappeMutation } from '@/data'
+import { useFrappe, useFrappeQuery, useFrappeMutation } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
 import type { FrappeError } from '@/data'
 import { resourceErrorMessage } from '@/utils/resource'
 import { computed, reactive, ref } from 'vue'
@@ -106,21 +107,15 @@ defineExpose({ openChapterForm })
 
 const studentView = computed(() => studentViewMode(route.query.studentView))
 
-// Without a student view the params match CourseEditor's, so both share one read.
-const outlineCall = useFrappeGetCall<{ message: OutlineChapter[] }>(
-	() =>
-		props.courseName
-			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
-			: null,
-	() => ({
-		course: props.courseName,
-		progress: props.getProgress,
-		...(studentView.value && { student_view: studentView.value }),
-	}),
-	undefined
-)
+const outlineQuery = courseOutlineQuery(() => props.courseName, {
+	progress: () => props.getProgress,
+	studentView,
+})
+const outlineCall = useFrappeQuery(outlineQuery)
 const outline = reactive({
-	data: computed(() => outlineCall.data.value?.message ?? null),
+	data: computed(
+		() => (outlineCall.data.value?.message as OutlineChapter[]) ?? null
+	),
 	loading: outlineCall.isValidating,
 })
 

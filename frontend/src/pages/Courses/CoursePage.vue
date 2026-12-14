@@ -257,7 +257,8 @@ import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
 import { Badge, Button, toast, Tooltip, usePageMeta } from 'frappe-ui'
-import { useFrappe, useFrappeGetCall } from '@/data'
+import { useFrappe, useFrappeQuery } from '@/data'
+import { courseDetailsQuery } from '@/data/queries/courses'
 import { sessionStore } from '@/stores/session'
 import {
 	COURSE_BUSY,
@@ -388,16 +389,17 @@ const props = defineProps<{
 	courseName: string
 }>()
 
-const courseCall = useFrappeGetCall<{ message: CourseDetails }>(
-	'lms.lms.doctype.lms_course.lms_course.get_course_details',
-	() => ({
-		course: props.courseName,
-		student_view: studentViewMode(route.query.studentView),
-	})
+const courseCall = useFrappeQuery(
+	courseDetailsQuery(
+		() => props.courseName,
+		() => studentViewMode(route.query.studentView)
+	)
 )
 // What the course's tabs and forms read; one owner, the call above.
 const course: CourseRecord = reactive({
-	data: computed(() => courseCall.data.value?.message ?? null),
+	data: computed(
+		() => (courseCall.data.value?.message as CourseDetails | undefined) ?? null
+	),
 	error: courseCall.error,
 	loading: courseCall.isValidating,
 	reload: () => courseCall.mutate(),

@@ -132,11 +132,12 @@ import { openFirstLesson } from '@/utils/firstLesson'
 import { Alert, Button, toast } from 'frappe-ui'
 import {
 	useFrappe,
-	useFrappeGetCall,
+	useFrappeQuery,
 	useFrappePostCall,
 	useFrappeMutation,
 } from '@/data'
 import type { FrappeError } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
 import { resourceErrorMessage } from '@/utils/resource'
 import { useRouter } from 'vue-router'
 import CertificationLinks from '@/components/CertificationLinks.vue'
@@ -235,18 +236,11 @@ const certificateKind = computed(() => certificateOffer(props.course.data))
 const progress = computed<number>(() => membership.value?.progress ?? 0)
 
 // The stored progress lags lesson edits, so count the outline's completed flags.
-const outline = useFrappeGetCall<{
-	message: { lessons?: { is_complete?: boolean }[] }[]
-}>(
-	() =>
-		props.course.data?.membership && props.course.data.name
-			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
-			: null,
-	() => ({
-		course: props.course.data?.name,
-		progress: true,
-		student_view: props.preview ?? null,
-	})
+const outline = useFrappeQuery(
+	courseOutlineQuery(
+		() => (props.course.data?.membership ? props.course.data.name : null),
+		{ progress: true, studentView: () => props.preview }
+	)
 )
 
 const lessonCounts = computed(() => {

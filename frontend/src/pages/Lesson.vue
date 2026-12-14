@@ -579,11 +579,14 @@ import { useFlowChanges } from '@/composables/useFlowChanges'
 import {
 	useFrappe,
 	useFrappeGetCall,
+	useFrappeQuery,
 	useFrappePostCall,
 	useRealtimeEvent,
 	useFrappeMutation,
 } from '@/data'
 import type { FrappeError } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
+import { lessonQuery } from '@/data/queries/lessons'
 
 import LockedLessonNotice from '@/components/LockedLessonNotice.vue'
 import LessonNavButtons from '@/components/LessonNavButtons.vue'
@@ -823,15 +826,18 @@ const lessonAt = ref({
 	chapter: props.chapterNumber as string | string[],
 	lesson: props.lessonNumber as string | string[],
 })
-const lessonCall = useFrappeGetCall<{
-	message: LessonPayload & Record<string, any>
-}>('lms.lms.lessons.page.get_lesson', () => ({
-	course: props.courseName,
-	chapter: lessonAt.value.chapter,
-	lesson: lessonAt.value.lesson,
-	student_view: studentViewMode(route.query.studentView),
-}))
-const lessonData = computed(() => lessonCall.data.value?.message)
+const studentView = computed(() => studentViewMode(route.query.studentView))
+const lessonCall = useFrappeQuery(
+	lessonQuery(
+		() => props.courseName,
+		() => lessonAt.value.chapter,
+		() => lessonAt.value.lesson,
+		studentView
+	)
+)
+const lessonData = computed(
+	() => lessonCall.data.value?.message as LessonPayload & Record<string, any>
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => !lessonData.value,
@@ -1052,17 +1058,12 @@ const breadcrumbs = computed(() => {
 })
 
 // Same params as StudentLessonSidebar's, so both read one cache entry.
-const outlineCall = useFrappeGetCall<{ message: OutlineChapter[] }>(
-	'lms.lms.doctype.course_chapter.course_chapter.get_course_outline',
-	() => ({
-		course: props.courseName,
-		progress: true,
-		student_view: studentViewMode(route.query.studentView),
-	}),
-	undefined,
-	{ persist: true }
+const outlineCall = useFrappeQuery(
+	courseOutlineQuery(() => props.courseName, { progress: true, studentView })
 )
-const outlineData = computed(() => outlineCall.data.value?.message)
+const outlineData = computed(
+	() => outlineCall.data.value?.message as OutlineChapter[] | undefined
+)
 const reloadOutline = () => outlineCall.mutate()
 
 // The server answers student view as a learner in that mode: enrolling or

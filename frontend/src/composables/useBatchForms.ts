@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue'
-import { useFrappeGetCall } from '@/data'
+import { useFrappeQuery } from '@/data'
+import { batchDetailsQuery } from '@/data/queries/batches'
 import type { FrappeError } from '@/data'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import { openFormRoute } from '@/composables/useFormRoute'
@@ -90,12 +91,9 @@ export type BatchDetailsResource<T = BatchDetails> = {
 export function useBatchDetails<T = BatchDetails>(
 	batchName: () => string
 ): BatchDetailsResource<T> {
-	const call = useFrappeGetCall<{ message: T | null }>(
-		'lms.lms.batches.details.get_batch_details',
-		() => ({ batch: batchName() })
-	)
+	const call = useFrappeQuery(batchDetailsQuery(batchName))
 	return reactive({
-		data: computed(() => call.data.value?.message ?? null),
+		data: computed(() => (call.data.value?.message as T | undefined) ?? null),
 		loading: call.isValidating,
 		fetched: computed(() => call.data.value !== undefined),
 		error: call.error,

@@ -192,7 +192,8 @@
 import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, Tooltip } from 'frappe-ui'
-import { useFrappeGetCall } from '@/data'
+import { useFrappeQuery } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
@@ -238,17 +239,11 @@ const studentView = computed(() => studentViewMode(route.query.studentView))
 const previewQuery = computed(() => studentViewQuery(studentView.value))
 
 // Same params as the lesson page's outline, so both read one cache entry.
-const outlineCall = useFrappeGetCall(
-	() =>
-		props.courseName
-			? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
-			: null,
-	() => ({
-		course: props.courseName,
-		progress: props.withProgress,
-		student_view: studentView.value,
-	}),
-	undefined
+const outlineCall = useFrappeQuery(
+	courseOutlineQuery(() => props.courseName, {
+		progress: () => props.withProgress,
+		studentView,
+	})
 )
 const outline = computed(() => outlineCall.data.value?.message)
 const outlineLoading = outlineCall.isValidating

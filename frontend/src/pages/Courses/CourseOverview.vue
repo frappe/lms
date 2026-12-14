@@ -105,7 +105,8 @@
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { chaptersToCreate } from '@/composables/useCourseDraft'
 import { computed, inject, reactive } from 'vue'
-import { useFrappeGetCall } from '@/data'
+import { useFrappeQuery } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
 import type { CourseRecord, OutlineChapter, SessionUser } from '@/types'
 import CourseCardOverlay from '@/components/CourseCardOverlay.vue'
 import CourseOutline from '@/components/CourseOutline.vue'
@@ -152,16 +153,18 @@ function setDescription(value: string): void {
 	form.markDirty()
 }
 
+// The outline the page's CourseOutline shows, so both read one entry.
 const outlineCall = reactive(
-	useFrappeGetCall<{ message: OutlineChapter[] }>(
-		() =>
-			props.course.data?.name
-				? 'lms.lms.doctype.course_chapter.course_chapter.get_course_outline'
-				: null,
-		() => ({ course: props.course.data?.name, progress: false })
+	useFrappeQuery(
+		courseOutlineQuery(() => props.course.data?.name, {
+			progress: () => Boolean(membership.value),
+			studentView: () => props.preview,
+		})
 	)
 )
-const outline = computed(() => outlineCall.data?.message)
+const outline = computed(
+	() => outlineCall.data?.message as OutlineChapter[] | undefined
+)
 
 // A new course counts the rows it will create, not blank placeholders; a saved
 // one, its own outline.
