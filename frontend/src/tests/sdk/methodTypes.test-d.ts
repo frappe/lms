@@ -16,8 +16,8 @@ const message: string | undefined = typed.data.value?.message.template
 useFrappeGetCall('lms.lms.certificates.issuing.create_certificate', {
 	cours: 'c-1',
 })
-// @ts-expect-error and checks the options form too
 useFrappeGetCall({
+	// @ts-expect-error and checks the options form too
 	method: 'lms.lms.certificates.issuing.create_certificate',
 	params: { cours: 'c-1' },
 })
