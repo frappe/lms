@@ -306,7 +306,14 @@ class TestLearnerNotNamed(BaseTestUtils):
 			self.assertIsNone(tools._learner_named("S1", reply))
 			# At the start of a sentence a name like Mark is a plain word.
 			names["User"] = "Mark"
-			reply["message"] = "Mark the email as phishing. Will you report it?"
+			reply["prompt"] = "Mark the email as phishing. Will you report it?"
 			self.assertIsNone(tools._learner_named("S1", reply))
-			reply["message"] = "Hi Mark, can you send me the file?"
-			self.assertIn("Mark is the learner", tools._learner_named("S1", reply))
+			# A month or a place outside the question is not the learner.
+			names["User"] = "May"
+			reply["prompt"] = "What is due on 31 May?"
+			reply["message"] = "Hi, May the team know by Friday?"
+			self.assertIsNone(tools._learner_named("S1", reply))
+			# Sign-up can keep the whole name in first_name.
+			names["User"] = "Jannat Patel"
+			reply["prompt"] = "What do you say to Jannat in this moment?"
+			self.assertIn("Jannat is the learner", tools._learner_named("S1", reply))

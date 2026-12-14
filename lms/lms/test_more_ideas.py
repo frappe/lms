@@ -55,3 +55,44 @@ class TestMoreKeyIdeas(IntegrationTestCase):
 		self.assertEqual(question_bank_size(10), 25)
 		self.assertEqual(question_bank_size(MAX_KEY_IDEAS), 25)
 		self.assertEqual(question_bank_size(13), 26)
+
+
+class TestGoalPassages(IntegrationTestCase):
+	"""Each part of the admin's goal brings the material's best passages on it to the plan."""
+
+	def test_each_part_of_the_goal_brings_its_passages(self):
+		from lms.lms.ai import course_plan, tools
+
+		course = frappe._dict(
+			knowledge_base="kb",
+			ai_goal="Keep access need-to-know. Keep data only as long as the ROPA says. Ask consent.",
+		)
+		found = {
+			"Keep access need-to-know.": [
+				{"source": "Policy · p.13", "content": "Access on a need-to-know basis."}
+			],
+			"Keep data only as long as the ROPA says.": [
+				{
+					"source": "Policy · p.11",
+					"content": "The ROPA sets the retention period for each activity.",
+				}
+			],
+		}
+		with patch.object(tools, "_search", side_effect=lambda kb, part: found.get(part, [])) as search:
+			lines = course_plan.goal_passages(course, "[Policy · p.13]\nAccess on a need-to-know basis.")
+		# "Ask consent." is too short to search on its own.
+		self.assertEqual(search.call_count, 2)
+		text = "\n".join(lines)
+		self.assertIn("The ROPA sets the retention period", text)
+		# A passage the sample already has is not sent twice.
+		self.assertNotIn("Policy · p.13", text)
+
+	def test_a_search_that_fails_never_stops_the_plan(self):
+		from lms.lms.ai import course_plan, tools
+
+		course = frappe._dict(knowledge_base="kb", ai_goal="Keep data only as long as the ROPA says.")
+		with (
+			patch.object(tools, "_search", side_effect=RuntimeError("embedder down")),
+			patch.object(frappe, "log_error"),
+		):
+			self.assertEqual(course_plan.goal_passages(course, ""), [])

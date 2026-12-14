@@ -59,9 +59,11 @@ The plan:
   Lesson for practice. Fill in every required part of each activity.
 - Lesson: as many key ideas as the admin's request and the material need, within the range the
   request gives. Every part of the admin's request is covered by a key idea, in their words where
-  they work. Spread them across the whole material, so every area people act on is covered, not only the first few. Each is a short
-  heading and two or three plain sentences with the concrete details a person needs to act (the
-  document, the deadline, who to tell), and the source title it came from.
+  they work, with its details from the passages the request lists for that part of it. Spread
+  them across the whole material, so every area people act on is covered, not only the first
+  few. Each is a short heading and two or three plain sentences with the concrete details a
+  person needs to act (the document, the deadline, who to tell), and the source title it came
+  from.
 - Scenario, only without Lumi or when asked for: a realistic moment the learner will actually face, with 3
   choices that are all genuinely tempting. Exactly one is best. Every choice gets an explanation
   that teaches, citing the source.

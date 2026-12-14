@@ -95,6 +95,29 @@ describe('The goal on the Plan tab', () => {
 		expect(goalSaves()).toHaveLength(1)
 	})
 
+	it('sends the goal once when the tab switches before the box is left', async () => {
+		const wrapper = await mountPlan()
+		const box = goalBox(wrapper)
+		await box.setValue('Keep access need-to-know. Report breaches at once.')
+		wrapper.unmount()
+		await box.trigger('blur')
+		await flushPromises()
+		expect(goalSaves()).toHaveLength(1)
+	})
+
+	it('drafts from the goal once its blur save is in, without saving it twice', async () => {
+		const wrapper = await mountPlan()
+		await goalBox(wrapper).setValue('Keep access need-to-know. Report breaches at once.')
+		await goalBox(wrapper).trigger('blur')
+		await wrapper.find('[data-testid="rebuild"]').trigger('click')
+		await flushPromises()
+		expect(goalSaves()).toHaveLength(1)
+		const methods = calls.map(([method]) => method)
+		expect(methods.indexOf('lms.lms.ai.api.draft_plan')).toBeGreaterThan(
+			methods.indexOf('lms.lms.ai.api.save_ai_course')
+		)
+	})
+
 	it('saves nothing when the goal did not change', async () => {
 		const wrapper = await mountPlan()
 		await goalBox(wrapper).trigger('blur')

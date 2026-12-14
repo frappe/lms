@@ -463,6 +463,24 @@ const isMissing = form?.isMissing
 
 // The longer description learners read, saved once typing stops. Its text stays as typed while
 // the draft's polling brings new values.
+// Every course save from this tab waits for the one before it: saves sent side by side refused
+// each other as modified since. Each save reads its values when its turn comes, so what an earlier
+// save already sent, such as the goal a blur saved before Rebuild, is not sent again.
+let saving: Promise<unknown> = Promise.resolve()
+const saveCourse = (values: () => Record<string, unknown>) => {
+	const turn = saving.then(async () => {
+		const due = ai.value ? values() : {}
+		if (!Object.keys(due).length) return null
+		ai.value = await call('lms.lms.ai.api.save_ai_course', {
+			course: ai.value!.name,
+			values: due,
+		})
+		return ai.value
+	})
+	saving = turn.catch(() => null)
+	return turn
+}
+
 const aboutId = useId()
 const about = ref('')
 let aboutTimer: ReturnType<typeof setTimeout> | null = null
@@ -473,12 +491,12 @@ const onAbout = (value: string) => {
 }
 const saveAbout = async () => {
 	aboutTimer = null
-	if (about.value === (ai.value?.description || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { description: about.value },
-		})
+		await saveCourse(() =>
+			about.value === (ai.value?.description || '')
+				? {}
+				: { description: about.value }
+		)
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -489,33 +507,17 @@ const saveAbout = async () => {
 // was lost, and the rebuild after it drafted from the old one.
 const goalChanged = () =>
 	Boolean(ai.value) && goal.value.trim() !== (ai.value!.ai_goal || '').trim()
-// A goal save still on its way: the saves that follow wait for it, since saves sent side by side
-// refused each other as modified since.
-let goalSaving: Promise<void> | null = null
-const saveGoal = () => {
-	if (goalSaving || !goalChanged()) return
-	goalSaving = call('lms.lms.ai.api.save_ai_course', {
-		course: ai.value!.name,
-		values: { ai_goal: goal.value },
-	})
-		.then((saved) => {
-			ai.value = saved as Record<string, any>
-			keepFormInStep()
-		})
+const goalValues = (): Record<string, unknown> =>
+	goalChanged() ? { ai_goal: goal.value } : {}
+const saveGoal = () =>
+	saveCourse(goalValues)
+		.then(keepFormInStep)
 		.catch((err: Error) => toast.error(err.message))
-		.finally(() => (goalSaving = null))
-}
 
-/** Saves what was typed and not yet saved, with the goal, in one save after any goal save. */
+/** Saves what was typed and not yet saved, with the goal, in one save. */
 const saveTyped = async (values: Record<string, string>) => {
-	await goalSaving
-	if (goalChanged()) values.ai_goal = goal.value
-	if (!ai.value || !Object.keys(values).length) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value.name,
-			values,
-		})
+		await saveCourse(() => ({ ...values, ...goalValues() }))
 		// A blur as the page moves then finds nothing left to save.
 		keepFormInStep()
 	} catch (err) {
@@ -526,10 +528,7 @@ const saveTyped = async (values: Record<string, string>) => {
 const saveCategory = async (category: string) => {
 	if (!category || category === ai.value?.category) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { category },
-		})
+		await saveCourse(() => ({ category }))
 		keepFormInStep()
 	} catch (err) {
 		toast.error((err as Error).message)
@@ -549,10 +548,7 @@ const saveHeading = async (field: HeadingField) => {
 	const value = heading[field].trim()
 	if (value === (ai.value?.[field] || '')) return
 	try {
-		ai.value = await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { [field]: value },
-		})
+		await saveCourse(() => ({ [field]: value }))
 		fillHeading()
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
@@ -621,10 +617,7 @@ const askToRebuild = () => {
 const rebuild = async (resetProgress: boolean) => {
 	rebuilding.value = true
 	try {
-		await call('lms.lms.ai.api.save_ai_course', {
-			course: ai.value!.name,
-			values: { ai_goal: goal.value },
-		})
+		await saveCourse(goalValues)
 		await call('lms.lms.ai.api.draft_plan', {
 			course: ai.value!.name,
 			reset_progress: resetProgress ? 1 : 0,

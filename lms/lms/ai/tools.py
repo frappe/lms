@@ -654,32 +654,20 @@ def _reply_out_of_place(moment) -> str | None:
 
 
 def _learner_named(session: str, moment) -> str | None:
-	"""The learner is "you" in an exercise. Their own name on someone else, such as a reply to the
-	learner by name, makes the exercise read as if someone else took the lesson."""
+	"""The learner is "you" in an exercise. A question that names them, such as "What do you say to
+	Jannat?", reads as if someone else took the lesson. Only the question is checked: the rest of an
+	exercise can mention a month or a place that shares a learner's name, such as May or Jordan."""
 	learner = frappe.db.get_value("Flow Session", session, "owner")
-	name = (frappe.db.get_value("User", learner, "first_name") or "").strip() if learner else ""
-	if len(name) < 2:
-		return None
+	# Sign-up can keep the whole name in first_name.
+	name = ((frappe.db.get_value("User", learner, "first_name") or "").split() or [""])[0] if learner else ""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
-	# Only a name inside a sentence: at its start "Mark the email" or "Will you" are plain words.
-	inside = re.compile(rf"(?<=[\w,:;] ){re.escape(name)}\b")
-	if not any(inside.search(text) for text in _texts(moment)):
+	# Inside a sentence and after a word: "Mark the email" and "31 May" are not the learner.
+	if len(name) < 2 or not re.search(rf"(?<=[A-Za-z,:;] ){re.escape(name)}\b", moment.get("prompt") or ""):
 		return None
 	return _(
-		"{0} is the learner taking the exercise, so their name is never in it: they are you, and "
+		"{0} is the learner taking the exercise, so the question never names them: they are you, and "
 		"anyone else is a cast member or a nameless role, such as a colleague."
 	).format(name)
-
-
-def _texts(value) -> list[str]:
-	"""Every piece of text in an exercise, however deep it sits."""
-	if isinstance(value, str):
-		return [value]
-	if isinstance(value, dict):
-		value = list(value.values())
-	if isinstance(value, list):
-		return [text for item in value for text in _texts(item)]
-	return []
 
 
 # Two exercises of one kind in a row are fine; a third turns the lesson into a drill.
