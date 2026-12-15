@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 from frappe.utils import add_days
@@ -867,11 +868,50 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		frappe.session.user = self.EVALUATOR
 		result = authorize_evaluator_calendar()
 
-		self.assertIn("accounts.google.com", result["url"])
-		self.assertIn("google_calendar.google_callback", result["url"])
+		parts = urlsplit(result["url"])
+		params = parse_qs(parts.query, keep_blank_values=True)
 		pending = frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.EVALUATOR}")
+		self.assertEqual(parts.netloc, "accounts.google.com")
 		self.assertEqual(pending["calendar"], self._calendar_of(self.EVALUATOR))
-		self.assertIn(f"&state={pending['state']}", result["url"])
+		self.assertEqual(params["prompt"], ["select_account consent"])
+		self.assertEqual(params["access_type"], ["offline"])
+		self.assertEqual(params["response_type"], ["code"])
+		self.assertEqual(params["client_id"], ["test-client-id"])
+		self.assertEqual(
+			params["redirect_uri"],
+			[
+				"https://lms.test/api/method/frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
+			],
+		)
+		self.assertEqual(params["state"], [pending["state"]])
+		self.assertNotIn("login_hint", params)
+
+	def test_sign_in_sets_select_account_consent_regardless_of_upstream_prompt(self):
+		frappe.session.user = self.EVALUATOR
+		cases = [
+			(
+				"no_prompt",
+				"https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&response_type=code&client_id=test-client-id&redirect_uri=https://lms.test/cb",
+			),
+			(
+				"different_prompt",
+				"https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=none&response_type=code&client_id=test-client-id&redirect_uri=https://lms.test/cb",
+			),
+		]
+		for case, base_url in cases:
+			with self.subTest(case=case):
+				with patch(
+					"frappe.integrations.doctype.google_calendar.google_calendar.get_authentication_url",
+					return_value={"url": base_url},
+				):
+					result = authorize_evaluator_calendar()
+
+				params = parse_qs(urlsplit(result["url"]).query, keep_blank_values=True)
+				self.assertEqual(params["prompt"], ["select_account consent"])
+				self.assertEqual(params["access_type"], ["offline"])
+				self.assertEqual(params["redirect_uri"], ["https://lms.test/cb"])
+				self.assertEqual(params["state"], [self._state()])
+				self.assertNotIn("login_hint", params)
 
 	def _state(self):
 		return frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.EVALUATOR}")["state"]
@@ -904,6 +944,21 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 			google_calendar_callback(code="stale-code", state=self._state())
 
 		self.assertTrue(frappe.local.response["location"].endswith("/slots?calendar=failed"))
+		self.assertFalse(get_evaluator_details(self.EVALUATOR)["calendar"].is_authorized)
+		self.assertFalse(frappe.local.flags.commit)
+
+	def test_callback_without_code_fails_cleanly(self):
+		"""Cancelling at Google's account chooser or consent screen returns with no code."""
+		frappe.session.user = self.EVALUATOR
+		authorize_evaluator_calendar()
+
+		with patch("requests.post") as token_request:
+			google_calendar_callback(code=None, state=self._state())
+
+		token_request.assert_not_called()
+		self.assertEqual(frappe.local.response["type"], "redirect")
+		self.assertTrue(frappe.local.response["location"].endswith("/slots?calendar=failed"))
+		self.assertIsNone(frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.EVALUATOR}"))
 		self.assertFalse(get_evaluator_details(self.EVALUATOR)["calendar"].is_authorized)
 		self.assertFalse(frappe.local.flags.commit)
 
