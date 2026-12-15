@@ -89,6 +89,7 @@ from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
+from lms.lms.uploads import get_upload_content
 from lms.lms.utils import (
 	LMS_ROLES,
 	_latest_exercise_submissions,
@@ -4809,17 +4810,25 @@ def export_course_as_file(course_name: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
+# About 5 GB an hour in 25 MB chunks, so several 1 GB packages fit in one go.
+@rate_limit(limit=200, seconds=60 * 60, user_based=True)
 def upload_zip():
 	"""Save a course archive or a SCORM package as a private File of the caller's.
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so the people who build courses could not upload either."""
+	role, so the people who build courses could not upload either. Once
+	frappe/lms#3557 gives LMS roles desk access, upload_file takes a ZIP and this can go.
+
+	Takes chunks like lms.lms.uploads.upload_file. Every chunk but the last returns None."""
 	frappe.only_for(["Moderator", "Course Creator"])
 	upload = frappe.request.files.get("file")
 	if not upload or not (upload.filename or "").lower().endswith(".zip"):
 		frappe.throw(_("Please upload a ZIP file."))
 
-	content = upload.stream.read()
+	content = get_upload_content(upload)
+	if content is None:
+		return None
+
 	if not zipfile.is_zipfile(io.BytesIO(content)):
 		frappe.throw(_("This file is not a valid ZIP archive."))
 

@@ -29,23 +29,21 @@
 						v-model="chapter.is_scorm_package"
 					/>
 					<div v-if="chapter.is_scorm_package">
-						<FileUploader
+						<ChunkedFileUploader
 							v-if="!chapter.scorm_package"
 							:fileTypes="['.zip']"
 							:private="true"
-							:uploadEndpoint="ZIP_UPLOAD_ENDPOINT"
+							:upload="uploadZip"
 							:validateFile="validateFile"
 							@success="(file) => (chapter.scorm_package = file)"
 							@failure="onUploadFailure"
 						>
-							<template
-								v-slot="{ file, progress, uploading, openFileSelector }"
-							>
+							<template v-slot="{ progress, uploading, openFileSelector }">
 								<Button @click="openFileSelector" :loading="uploading">
 									{{ uploadLabel(uploading, progress) }}
 								</Button>
 							</template>
-						</FileUploader>
+						</ChunkedFileUploader>
 						<div v-else class="flex items-center">
 							<div class="border rounded-5 p-2 me-2 shrink-0">
 								<span class="lucide-file-text h-5 w-5 text-ink-gray-7" />
@@ -96,18 +94,18 @@
 import {
 	Button,
 	createResource,
-	FileUploader,
 	FormControl,
 	getCachedResource,
 	toast,
 } from 'frappe-ui'
 import type { FrappeResourceError } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { computed, inject, onMounted, reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getFileSize } from '@/utils/'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
+import { uploadZip } from '@/utils/zipUpload'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { takeFormSource } from '@/composables/formTracking'
 import FormShell from '@/components/FormShell.vue'
@@ -320,8 +318,8 @@ const saveChapter = () => {
 	)
 }
 
-// The custom slot hides FileUploader's own error line, so a rejected zip has to
-// be reported here. Validation fails with a string, an upload with an Error.
+// The custom slot shows no error line, so a rejected zip has to be reported
+// here. Validation fails with a string, an upload with an Error.
 const onUploadFailure = (err: unknown) => {
 	toast.error(
 		err instanceof Error && err.message
