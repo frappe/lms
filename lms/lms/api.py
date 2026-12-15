@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
 from datetime import timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.dom.minidom import parseString
 
 import frappe
@@ -916,7 +917,14 @@ def authorize_evaluator_calendar():
 
 	client_id = frappe.get_cached_doc("Google Settings").client_id
 	auth = get_authentication_url(client_id=client_id, redirect_uri=google_callback_uri())
-	auth["url"] += f"&state={state}"
+	parts = urlsplit(auth["url"])
+	params = dict(parse_qsl(parts.query, keep_blank_values=True))
+	# Ask Google for the account chooser as well as consent: without select_account,
+	# multi-account browsers silently pick the default account (authuser=0), which
+	# fails on domain-restricted Workspace apps and prevents switching after Disconnect.
+	params["prompt"] = "select_account consent"
+	params["state"] = state
+	auth["url"] = urlunsplit(parts._replace(query=urlencode(params)))
 	return auth
 
 
