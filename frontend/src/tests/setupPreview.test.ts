@@ -1,10 +1,10 @@
 /**
  * SetupPreview.vue: the app as it is being set up, beside the setup questions.
- * The page and card components are stubbed so the test reads what the preview
- * hands them for each answer.
+ * Its pages stay grey; the answers show in the frame around them. frappe-ui is
+ * stubbed so the test reads what the preview hands each part.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 
 const passthrough = (name: string, props: string[] = []) =>
@@ -18,7 +18,6 @@ const passthrough = (name: string, props: string[] = []) =>
 	})
 
 vi.mock('frappe-ui', () => ({
-	Badge: passthrough('Badge', ['label']),
 	Button: defineComponent({
 		name: 'Button',
 		setup:
@@ -27,6 +26,7 @@ vi.mock('frappe-ui', () => ({
 				h('button', { class: attrs.class }, slots.default?.()),
 	}),
 	ItemListRow: passthrough('ItemListRow', ['active']),
+	Select: passthrough('Select'),
 	Popover: defineComponent({
 		name: 'Popover',
 		props: ['open'],
@@ -35,11 +35,9 @@ vi.mock('frappe-ui', () => ({
 			() =>
 				h('div', [slots.trigger?.(), props.open ? slots.default?.() : null]),
 	}),
-	FormControl: passthrough('FormControl', ['placeholder', 'type']),
 	Sidebar: passthrough('Sidebar', ['collapsed', 'ariaLabel']),
 	SidebarHeader: passthrough('SidebarHeader', ['title', 'subtitle']),
 	SidebarItem: passthrough('SidebarItem', ['label', 'icon', 'active']),
-	TabButtons: passthrough('TabButtons', ['options', 'modelValue']),
 }))
 vi.mock('@framework/ui/components/SetupFlow/index', () => ({
 	SetupPreviewLogin: passthrough('SetupPreviewLogin', [
@@ -50,36 +48,22 @@ vi.mock('@framework/ui/components/SetupFlow/index', () => ({
 	]),
 	SetupPreviewSwap: passthrough('SetupPreviewSwap'),
 }))
-vi.mock('@/components/Layouts/pages/ListPage.vue', () => ({
+vi.mock('@/components/Setup/SetupPreviewPage.vue', () => ({
 	default: defineComponent({
-		name: 'ListPage',
-		props: [
-			'title',
-			'rows',
-			'breadcrumbs',
-			'totalCount',
-			'loading',
-			'emptyName',
-			'emptyIcon',
-		],
+		name: 'SetupPreviewPage',
+		props: ['batches'],
 		setup:
-			(props, { slots }) =>
+			(_props, { slots }) =>
 			() =>
-				h('div', [
-					slots.actions?.(),
-					slots.filters?.(),
-					...props.rows.map((row: object) => slots.card?.({ row })),
-				]),
+				h('div', [slots.actions?.()]),
 	}),
 }))
-vi.mock('@/components/CourseCard.vue', () => ({
-	default: passthrough('CourseCard', ['course']),
+vi.mock('@/components/Layouts/settings/desktop/SettingsList.vue', () => ({
+	default: passthrough('SettingsList', ['title', 'rows', 'columns']),
 }))
-vi.mock('@/pages/Batches/components/BatchCard.vue', () => ({
-	default: passthrough('BatchCard', ['batch']),
-}))
-vi.mock('@/components/Controls/ToggleFilter.vue', () => ({
-	default: passthrough('ToggleFilter', ['modelValue', 'label', 'mobileLabel']),
+vi.mock('@/components/Settings/Members/members', () => ({
+	memberColumns: () => [{ key: 'member' }, { key: 'actions' }],
+	roleOptions: () => [],
 }))
 vi.mock('@/utils', () => ({
 	convertToTitleCase: (text: string) => text,
@@ -95,6 +79,8 @@ vi.mock('@/utils', () => ({
 	],
 }))
 
+type Preview = Awaited<ReturnType<typeof preview>>
+
 async function preview(props: Record<string, unknown>) {
 	const { default: SetupPreview } =
 		await import('@/components/Setup/SetupPreview.vue')
@@ -107,15 +93,15 @@ async function preview(props: Record<string, unknown>) {
 	})
 }
 
-const courses = (wrapper: Awaited<ReturnType<typeof preview>>) =>
-	wrapper
-		.findAllComponents({ name: 'CourseCard' })
-		.map((card) => card.props('course'))
-const activeLink = (wrapper: Awaited<ReturnType<typeof preview>>) =>
+const shownLinks = (wrapper: Preview) =>
 	wrapper
 		.findAllComponents({ name: 'SidebarItem' })
-		.filter((item) => item.props('active'))
 		.map((item) => item.props('label'))
+const brandHovered = (wrapper: Preview) =>
+	wrapper
+		.findComponent({ name: 'SidebarHeader' })
+		.element.parentElement!.classList.contains('bg-surface-gray-3')
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 describe('SetupPreview', () => {
 	it('shows the sign-in page, with only the typed length, on the password step', async () => {
@@ -132,136 +118,59 @@ describe('SetupPreview', () => {
 		expect(wrapper.findComponent({ name: 'Sidebar' }).exists()).toBe(false)
 	})
 
-	it('opens the sidebar the way the app does, with the owner under the app name', async () => {
-		const wrapper = await preview({ userName: 'Trial Owner' })
-
-		expect(wrapper.findComponent({ name: 'Sidebar' }).props('collapsed')).toBe(false)
-		expect(wrapper.findComponent({ name: 'SidebarHeader' }).props()).toMatchObject({
-			title: 'Learning',
-			subtitle: 'Trial Owner',
+	it('keeps the name and owner in the sidebar, lit only while the brand step is open', async () => {
+		const brand = await preview({
+			step: { name: 'brand', type: 'brand' },
+			userName: 'Trial Owner',
+			brandName: 'Acme Academy ',
 		})
-	})
 
-	it('lists the demo course alone before any answer, then courses for the use case', async () => {
-		const fresh = await preview({})
-		expect(courses(fresh).map((c) => c.title)).toEqual([
-			'A guide to Frappe Learning',
-		])
-		expect(courses(fresh)[0].image).toBe('/assets/lms/images/course_card.jpeg')
-		expect(activeLink(fresh)).toEqual(['Courses'])
+		expect(
+			brand.findComponent({ name: 'SidebarHeader' }).props()
+		).toMatchObject({ title: 'Acme Academy', subtitle: 'Trial Owner' })
+		expect(brandHovered(brand)).toBe(true)
 
-		const coaching = await preview({
-			answers: { usage_context: 'Coaching or Training Institute' },
+		const later = await preview({
+			step: { name: 'usage_context', type: 'tags' },
+			brandName: 'Acme Academy',
 		})
-		expect(courses(coaching).map((c) => c.title)).toEqual(['JEE Physics crash course'])
-		// Its own cover, so the change is plain to see; only the demo course has the image.
-		expect(courses(coaching)[0]).toMatchObject({ card_gradient: 'Orange' })
-		expect(courses(coaching)[0].image).toBeUndefined()
-	})
-
-	it('prices every course for a paid launch and keeps only certified ones for a certificate', async () => {
-		const usage_context = 'School'
-		const paid = await preview({
-			answers: { usage_context, first_milestone: 'Launch a paid course' },
-		})
-		expect(courses(paid).every((c) => c.paid_course === 1 && c.price)).toBe(
-			true,
+		expect(later.findComponent({ name: 'SidebarHeader' }).props('title')).toBe(
+			'Acme Academy'
 		)
+		expect(brandHovered(later)).toBe(false)
+	})
 
-		const certificate = await preview({
-			answers: { usage_context, first_milestone: 'Award my first certificate' },
-		})
-		expect(courses(certificate).map((c) => c.title)).toEqual([
-			'Grade 8 Science',
-		])
+	it('keeps every page grey, with no sidebar link until the goal names one', async () => {
+		const wrapper = await preview({ answers: { usage_context: 'School' } })
+
+		expect(shownLinks(wrapper)).toEqual([])
 		expect(
-			certificate.findComponent({ name: 'ToggleFilter' }).props('modelValue'),
+			wrapper.findComponent({ name: 'SetupPreviewPage' }).props('batches')
+		).toBe(false)
+	})
+
+	it('shows the page setup opens on once the goal is chosen', async () => {
+		const course = await preview({
+			answers: { first_milestone: 'Launch a paid course' },
+		})
+		expect(shownLinks(course)).toEqual(['Courses'])
+
+		const batch = await preview({
+			answers: { first_milestone: 'Onboard my existing learners' },
+		})
+		expect(shownLinks(batch)).toEqual(['Batches'])
+		expect(
+			batch.findComponent({ name: 'SetupPreviewPage' }).props('batches')
 		).toBe(true)
-	})
-
-	it('opens Batches for onboarding learners', async () => {
-		const wrapper = await preview({
-			answers: {
-				usage_context: 'School',
-				first_milestone: 'Onboard my existing learners',
-			},
-		})
-
-		expect(activeLink(wrapper)).toEqual(['Batches'])
-		expect(
-			wrapper.findComponent({ name: 'BatchCard' }).props('batch').title,
-		).toBe('Young Scientists Lab')
-	})
-
-	it('shows invited teachers, named from their email, as the first course’s instructors and counts invited students as enrolled', async () => {
-		const wrapper = await preview({
-			answers: { usage_context: 'School' },
-			invitees: [
-				{ email: 'asha.pillai@example.com', role: 'Course Creator' },
-				{ email: 'ravi@example.com', role: 'Moderator' },
-				{ email: 'meena@example.com', role: 'LMS Student' },
-				{ email: 'kiran@example.com', role: 'Batch Evaluator' },
-			],
-		})
-
-		// Two instructors show by first name ("Asha and Ravi"), so both names must be set.
-		expect(courses(wrapper)[0].instructors).toEqual([
-			{ name: 'asha.pillai@example.com', full_name: 'Asha Pillai', first_name: 'Asha' },
-			{ name: 'ravi@example.com', full_name: 'Ravi', first_name: 'Ravi' },
-		])
-		expect(courses(wrapper)[0].enrollments).toBe(49)
-	})
-
-	it('shows the invited staff, evaluators too, on the batch card and seats the invited students', async () => {
-		const wrapper = await preview({
-			answers: { usage_context: 'School', first_milestone: 'Onboard my existing learners' },
-			invitees: [
-				{ email: 'raiza@example.com', role: 'Batch Evaluator' },
-				{ email: 'meena@example.com', role: 'LMS Student' },
-			],
-		})
-		const batch = wrapper.findComponent({ name: 'BatchCard' }).props('batch')
-
-		expect(batch.instructors).toEqual([
-			{ name: 'raiza@example.com', full_name: 'Raiza', first_name: 'Raiza' },
-		])
-		expect(batch.seats_left).toBe(19)
-	})
-
-	it('swaps the samples for the site’s own rows the owner is about to land on', async () => {
-		const demoBatch = { name: 'demo', title: 'Course Builders Cohort' }
-		const wrapper = await preview({
-			answers: { usage_context: 'School', first_milestone: 'Launch a paid course' },
-			landing: { view: 'Batches', rows: [demoBatch] },
-		})
-
-		expect(activeLink(wrapper)).toEqual(['Batches'])
-		expect(wrapper.findComponent({ name: 'BatchCard' }).props('batch')).toEqual(demoBatch)
-		expect(courses(wrapper)).toEqual([])
-	})
-
-	it('marks the made-up cards as examples, not the demo course or the site’s own rows', async () => {
-		const badges = (wrapper: Awaited<ReturnType<typeof preview>>) =>
-			wrapper.findAllComponents({ name: 'Badge' }).map((b) => b.props('label'))
-
-		expect(badges(await preview({}))).toEqual([])
-		expect(badges(await preview({ answers: { usage_context: 'School' } }))).toEqual([
-			'Example',
-		])
-		const landed = await preview({
-			answers: { usage_context: 'School' },
-			landing: { view: 'Courses', rows: [{ name: 'demo', title: 'A guide to Frappe Learning' }] },
-		})
-		expect(badges(landed)).toEqual([])
 	})
 
 	it('opens the Import menu on the tool question and points at where the pick starts', async () => {
 		const step = { name: 'current_tool', type: 'tags' }
-		const menu = (wrapper: Awaited<ReturnType<typeof preview>>) =>
+		const menu = (wrapper: Preview) =>
 			wrapper
 				.findAllComponents({ name: 'ItemListRow' })
 				.map((row) => [row.text(), row.props('active')])
-		const ringed = (wrapper: Awaited<ReturnType<typeof preview>>) =>
+		const ringed = (wrapper: Preview) =>
 			wrapper
 				.findAll('button')
 				.filter((button) => button.classes('ring-2'))
@@ -270,7 +179,7 @@ describe('SetupPreview', () => {
 		const asked = await preview({ step })
 		// The menu opens after the lit button is pressed, so it reads as a click.
 		expect(menu(asked)).toEqual([])
-		await new Promise((resolve) => setTimeout(resolve, 700))
+		await wait(700)
 		expect(menu(asked)).toEqual([
 			['Import from a spreadsheet', false],
 			['Import via ZIP', false],
@@ -278,33 +187,65 @@ describe('SetupPreview', () => {
 		expect(ringed(asked)).toEqual(['Import'])
 
 		const sheets = await preview({ step, answers: { current_tool: 'Notion' } })
-		await new Promise((resolve) => setTimeout(resolve, 700))
+		await wait(700)
 		expect(menu(sheets)[0]).toEqual(['Import from a spreadsheet', true])
 
-		const scratch = await preview({ step, answers: { current_tool: 'No LMS yet' } })
-		await new Promise((resolve) => setTimeout(resolve, 700))
+		const scratch = await preview({
+			step,
+			answers: { current_tool: 'No LMS yet' },
+		})
+		await wait(700)
 		expect(menu(scratch)).toEqual([])
 		expect(ringed(scratch)).toEqual(['New Course'])
 
-		expect(menu(await preview({ answers: { current_tool: 'Moodle' } }))).toEqual([])
+		const after = await preview({ answers: { current_tool: 'Moodle' } })
+		await wait(700)
+		expect(menu(after)).toEqual([])
+
+		// Back from the Batches goal: Import belongs to the Courses header.
+		const batches = await preview({
+			step,
+			answers: { first_milestone: 'Onboard my existing learners' },
+		})
+		await wait(700)
+		expect(menu(batches)).toEqual([])
+		expect(ringed(batches)).toEqual([])
 	})
 
-	it('highlights the instructor row when an invited person joins the card, not for a student', async () => {
-		const wrapper = await preview({ answers: { usage_context: 'School' }, invitees: [] })
-		const highlighted = async () => {
-			// The preview waits a frame before adding the class; wait one more.
-			for (let frame = 0; frame < 2; frame++)
-				await new Promise((resolve) => requestAnimationFrame(resolve))
-			await nextTick()
-			return wrapper.find('.staff-updated').exists()
-		}
-
-		await wrapper.setProps({ invitees: [{ email: 'meena@example.com', role: 'LMS Student' }] })
-		expect(await highlighted()).toBe(false)
-
-		await wrapper.setProps({
-			invitees: [{ email: 'asha.pillai@example.com', role: 'Course Creator' }],
+	it('lists the owner and each person invited in Settings > Users once an email is typed', async () => {
+		const wrapper = await preview({
+			step: { name: 'invite_team', type: 'invite' },
+			userName: 'Trial Owner',
+			email: 'owner@example.com',
+			invitees: [
+				{ email: 'michelle.dsouza@example.com', role: 'Course Creator' },
+			],
 		})
-		expect(await highlighted()).toBe(true)
+		const list = wrapper.findComponent({ name: 'SettingsList' })
+
+		expect(list.props('rows')).toEqual([
+			{
+				name: 'owner@example.com',
+				full_name: 'Trial Owner',
+				email: 'owner@example.com',
+				roles: ['Moderator', 'Course Creator'],
+			},
+			{
+				name: 'michelle.dsouza@example.com',
+				full_name: 'Michelle Dsouza',
+				email: 'michelle.dsouza@example.com',
+				roles: ['Course Creator'],
+			},
+		])
+		// Rows in a preview have nothing to act on.
+		expect(list.props('columns')).toEqual([{ key: 'member' }, { key: 'actions' }])
+		const invite = { name: 'invite_team', type: 'invite' }
+		const users = async (props: Record<string, unknown>) =>
+			(await preview(props)).findComponent({ name: 'SettingsList' }).exists()
+		// Arriving on the step, or choosing the goal before it, opens nothing.
+		expect(await users({ step: invite })).toBe(false)
+		// The first key does, before the email is valid.
+		expect(await users({ step: invite, inviteTyped: true })).toBe(true)
+		expect(await users({ step: { name: 'brand', type: 'brand' } })).toBe(false)
 	})
 })
