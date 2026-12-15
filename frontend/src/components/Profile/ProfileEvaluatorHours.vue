@@ -40,7 +40,12 @@
 				<div v-if="canEdit" class="flex flex-wrap justify-center gap-2">
 					<Button variant="subtle" @click="useStandardWeek">
 						<span class="text-p-base">
-							{{ __('Use Mon–Fri, 09:00–17:00') }}
+							{{
+								__('Use Mon–Fri, {0}–{1}').format(
+									formatTime('09:00'),
+									formatTime('17:00')
+								)
+							}}
 						</span>
 					</Button>
 					<Button variant="outline" @click="emit('startWeek')">
@@ -106,6 +111,7 @@ import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import ProfileEvaluatorDay from '@/components/Profile/ProfileEvaluatorDay.vue'
 import { WEEKDAYS, standardWeek } from '@/utils/evaluatorAvailability'
 import type { Week, Weekday } from '@/utils/evaluatorAvailability'
+import { formatTime } from '@/utils/timeFormat'
 
 const props = defineProps<{
 	canEdit: boolean

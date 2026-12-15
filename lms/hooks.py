@@ -351,6 +351,7 @@ jinja = {
 		"lms.lms.utils.get_lesson_index",
 		"lms.lms.utils.get_lesson_url",
 		"lms.lms.utils.get_lms_route",
+		"lms.lms.utils.format_lms_time",
 		"lms.lms.utils.is_instructor",
 		"lms.lms.utils.get_palette",
 	],

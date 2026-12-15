@@ -3,9 +3,9 @@
 		<TimePicker
 			v-model="start"
 			variant="outline"
-			format="h:mm a"
+			:format="timeDisplayFormat"
 			:interval="15"
-			:max="end ? toMinutes(end) : undefined"
+			:max="end ? toHHMM(end) || undefined : undefined"
 			:placeholder="__('Start')"
 			:aria-label="startLabel || __('Start time')"
 		>
@@ -19,9 +19,9 @@
 		<TimePicker
 			v-model="end"
 			variant="outline"
-			format="h:mm a"
+			:format="timeDisplayFormat"
 			:interval="15"
-			:min="start ? toMinutes(start) : undefined"
+			:min="start ? toHHMM(start) || undefined : undefined"
 			:placeholder="__('End')"
 			:aria-label="endLabel || __('End time')"
 		>
@@ -33,13 +33,14 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { TimePicker } from 'frappe-ui'
+import { getTimeDisplayFormat, toHHMM } from '@/utils/timeFormat'
 
 /** A start and end time; each bounds the other, so the range cannot end before it starts. */
 defineProps<{ startLabel?: string; endLabel?: string }>()
 const start = defineModel<string | null | undefined>('start')
 const end = defineModel<string | null | undefined>('end')
 
-// Frappe stores HH:mm:ss; the picker bounds compare HH:mm.
-const toMinutes = (time: string): string => time.slice(0, 5)
+const timeDisplayFormat = computed(() => getTimeDisplayFormat())
 </script>

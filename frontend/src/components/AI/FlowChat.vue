@@ -76,7 +76,7 @@
 									v-if="message.ts"
 									class="text-p-xs text-ink-gray-6"
 									:datetime="dayjs.unix(message.ts).toISOString()"
-									>{{ dayjs.unix(message.ts).format('LT') }}</time
+									>{{ formatTime(dayjs.unix(message.ts)) }}</time
 								>
 							</div>
 							<!-- A long reply arrives as short messages, one per paragraph, like a chat. -->
@@ -387,6 +387,7 @@ import {
 import { splitSentences, useSpeech } from '@/composables/useSpeech'
 import { createSpeechFeed } from '@/composables/useSpeechFeed'
 import dayjs from '@/utils/dayjs'
+import { formatTime } from '@/utils/timeFormat'
 import MomentBlock from './moments/MomentBlock.vue'
 import { safeUrl } from '@/utils/safeUrl'
 import CharacterAvatar from './CharacterAvatar.vue'

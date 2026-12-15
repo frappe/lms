@@ -67,8 +67,10 @@
 											evaluation.start_time == slot.start_time,
 									}"
 								>
-									{{ formatTime(slot.display_start_time) }} -
-									{{ formatTime(slot.display_end_time) }}
+									<span dir="auto">
+										{{ formatTime(slot.display_start_time) }} –
+										{{ formatTime(slot.display_end_time) }}
+									</span>
 									<sup
 										v-if="endsOnAnotherDay(slot, row)"
 										class="text-ink-gray-6 ms-0.5"
@@ -202,7 +204,7 @@ const endsOnAnotherDay = (slot, row) =>
 const slotLabel = (slot, row) => {
 	const start = formatTime(slot.display_start_time)
 	const end = formatTime(slot.display_end_time)
-	if (!endsOnAnotherDay(slot, row)) return `${start} - ${end}`
+	if (!endsOnAnotherDay(slot, row)) return `${start} – ${end}`
 
 	return __('{0} until {1} on {2}').format(
 		start,

@@ -14,6 +14,7 @@ import {
 } from 'vue-router'
 import { defineComponent, h } from 'vue'
 import dayjs from '@/utils/dayjs'
+import { setTimeFormat } from '@/utils/timeFormat'
 
 vi.stubGlobal('__', (text: string) => text)
 enableAutoUnmount(afterEach)
@@ -100,6 +101,11 @@ vi.mock('frappe-ui', () => ({
 		props: ['modelValue', 'label', 'type', 'options'],
 		emits: ['update:modelValue'],
 		template: `<label>{{ label }}<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
+	},
+	TimePicker: {
+		props: ['modelValue', 'label', 'format', 'interval', 'required'],
+		emits: ['update:modelValue'],
+		template: `<label>{{ label }}<input data-type="time" :data-format="format" :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
 	},
 	// Renders its label, as the real Combobox does: a stub that drops it makes
 	// "every field is labelled" pass by omission.
@@ -334,6 +340,26 @@ describe('LiveClassForm as a route', () => {
 		await fillForm(meetWrapper)
 		await meetWrapper.find('[data-testid="live-class-save"]').trigger('click')
 		expect(meetSubmit).toHaveBeenCalledTimes(1)
+	})
+
+	it('passes the configured 12-hour or 24-hour display format to TimePicker', async () => {
+		try {
+			setTimeFormat('12-hour')
+			const router = makeRouter()
+			await router.push('/batches/B1/live-class/new')
+			const wrapper = await mountForm(router, moderator)
+			expect(
+				wrapper.find('input[data-type="time"]').attributes('data-format')
+			).toBe('h:mm A')
+
+			setTimeFormat('24-hour')
+			await flushPromises()
+			expect(
+				wrapper.find('input[data-type="time"]').attributes('data-format')
+			).toBe('HH:mm')
+		} finally {
+			setTimeFormat('12-hour')
+		}
 	})
 
 	// Guards a missing Google Calendar flashing past as a toast, whose action sat

@@ -16,6 +16,7 @@ from lms.lms.utils import (
 	get_lms_path,
 	get_lms_route,
 	resolve_text_direction,
+	resolve_time_format,
 	warn_if_lms_path_differs_from_routes,
 )
 
@@ -54,6 +55,7 @@ def get_boot():
 			"text_direction": resolve_text_direction(lang),
 			"translations_version": get_translation_version(),
 			"date_format": frappe.get_system_settings("date_format"),
+			"time_format": resolve_time_format(),
 			"timezone": {"system": get_system_timezone()},
 		}
 	)

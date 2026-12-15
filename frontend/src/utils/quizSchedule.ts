@@ -1,4 +1,5 @@
 import dayjs from '@/utils/dayjs'
+import { formatTime } from '@/utils/timeFormat'
 import type { Dayjs } from 'dayjs'
 import type { ScheduledAssessment } from '@/composables/useAssessmentSchedule'
 
@@ -105,7 +106,7 @@ function dateLabel(moment: Dayjs, at: Dayjs): string {
 }
 
 function timeLabel(moment: Dayjs): string {
-	return moment.format('LT')
+	return formatTime(moment)
 }
 
 function instant(value: string | null | undefined): Dayjs | null {

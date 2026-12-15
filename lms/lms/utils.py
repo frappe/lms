@@ -26,6 +26,7 @@ from frappe.utils import (
 	flt,
 	fmt_money,
 	format_datetime,
+	format_time,
 	get_datetime,
 	get_email_address,
 	get_frappe_version,
@@ -132,6 +133,24 @@ def resolve_text_direction(lang: str) -> str:
 		return "rtl" if is_rtl() else "ltr"
 	finally:
 		frappe.local.lang = previous
+
+
+TIME_FORMAT_DEFAULT = "12-hour"
+
+
+def resolve_time_format() -> str:
+	"""Site-level clock format (`12-hour` or `24-hour`) from LMS Settings."""
+	setting = frappe.get_cached_value("LMS Settings", None, "time_format")
+	return "24-hour" if setting == "24-hour" else TIME_FORMAT_DEFAULT
+
+
+def format_lms_time(value, time_format: str | None = None) -> str:
+	"""Format a time, timedelta, or datetime using LMS Settings.time_format."""
+	if value is None or value == "":
+		return ""
+	resolved = time_format or resolve_time_format()
+	pattern = "HH:mm" if resolved == "24-hour" else "h:mm a"
+	return format_time(value, pattern)
 
 
 def slugify(title: str, used_slugs: list = None):

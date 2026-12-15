@@ -15,7 +15,6 @@ from frappe.utils import (
 	add_to_date,
 	cint,
 	format_date,
-	format_time,
 	get_datetime,
 	get_email_address,
 	get_fullname,
@@ -32,6 +31,7 @@ from lms.lms.locking import locked_count, locked_get_all
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	convert_from_system_timezone,
+	format_lms_time,
 	format_timezone,
 	get_evaluation_display_timezone,
 	get_membership,
@@ -242,7 +242,7 @@ class LMSCertificateRequest(Document):
 				frappe.throw(
 					_("You already have an evaluation on {0} at {1} for the course {2}.").format(
 						format_date(req.date, "medium"),
-						format_time(req.start_time, "short"),
+						format_lms_time(req.start_time),
 						course_title,
 					)
 				)
@@ -291,7 +291,7 @@ class LMSCertificateRequest(Document):
 				"timezone": format_timezone(timezone, datetime.combine(date, start_time)),
 				"date": format_date(date, "medium"),
 				"member_name": self.member_name,
-				"start_time": format_time(start_time, "short"),
+				"start_time": format_lms_time(start_time),
 				"evaluator": self.evaluator_name,
 			}
 

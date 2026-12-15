@@ -26,7 +26,7 @@
         </div>
         <div style="color: #525252; margin-top: 4px; font-size: 13px;">
             <span>
-                {{ _("Time: ") }} {{ frappe.utils.format_time(start_time, "HH:mm a") }} {{ timezone }}
+                {{ _("Time: ") }} <bdi>{{ format_lms_time(start_time) }}</bdi> <bdi>{{ timezone }}</bdi>
             </span>
         </div>
         <div style="margin-top: 20px;">

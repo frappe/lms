@@ -84,8 +84,10 @@
 								"
 							>
 								{{ dayjs(event.date).format('DD MMM YYYY') }},
-								{{ formatTime(event.start_time) }} -
-								{{ formatTime(event.end_time) }}
+								<span dir="auto">
+									{{ formatTime(event.start_time) }} –
+									{{ formatTime(event.end_time) }}
+								</span>
 							</div>
 						</div>
 						<Button

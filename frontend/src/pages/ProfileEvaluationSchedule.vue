@@ -46,6 +46,7 @@
 			/>
 			<Calendar
 				v-else-if="evaluations.data?.length"
+				:key="calendarConfig.timeFormat"
 				:config="calendarConfig"
 				:events="evaluations.data"
 				@click="(event) => openEvent(event)"
@@ -87,9 +88,14 @@ import Event from '@/components/Modals/Event.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
+import { getCalendarTimeFormat } from '@/utils/timeFormat'
 
 // #header hides the view switcher, so m/w/d would leave Week with no way back.
-const calendarConfig = { defaultMode: 'Week', enableShortcuts: false }
+const calendarConfig = computed(() => ({
+	defaultMode: 'Week',
+	enableShortcuts: false,
+	timeFormat: getCalendarTimeFormat(),
+}))
 
 const user = inject('$user')
 const currentEvent = ref(null)

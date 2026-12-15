@@ -69,6 +69,10 @@ export interface LMSSettings {
 	payment_gateway?: string
 	/**	Allow Guest Access : Check	*/
 	allow_guest_access?: 0 | 1
+	/**	Text Direction : Select	*/
+	text_direction?: 'Auto' | 'Left to Right' | 'Right to Left'
+	/**	Time Format : Select	*/
+	time_format?: '12-hour' | '24-hour'
 	/**	Payment Reminder Template : Link - Email Template	*/
 	payment_reminder_template?: string
 	/**	Disable Signup : Check	*/

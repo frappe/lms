@@ -381,6 +381,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
 import { violationLabel } from '@/utils/proctoring'
+import { is24Hour } from '@/utils/timeFormat'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import PageBody from '@/components/Layouts/pages/PageBody.vue'
@@ -509,6 +510,7 @@ const formatTime = (value) =>
 				hour: '2-digit',
 				minute: '2-digit',
 				second: '2-digit',
+				hour12: !is24Hour(),
 				numberingSystem: 'latn',
 		  })
 		: ''

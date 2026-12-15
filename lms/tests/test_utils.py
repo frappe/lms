@@ -23,6 +23,7 @@ from lms.lms.utils import (
 	SANITISER_ARTEFACTS,
 	convert_from_system_timezone,
 	create_user,
+	format_lms_time,
 	format_timezone,
 	get_average_rating,
 	get_batch_count,
@@ -50,6 +51,7 @@ from lms.lms.utils import (
 	has_student_role,
 	is_instructor,
 	resolve_page_length,
+	resolve_time_format,
 	sanitize_editorjs,
 	slugify,
 )
@@ -1011,3 +1013,40 @@ class TestGetPaletteOnFips(UnitTestCase):
 
 		with patch("lms.lms.utils.hashlib.md5", side_effect=fips_md5):
 			self.assertEqual(len(get_palette("Ada Lovelace")), 2)
+
+
+class TestTimeFormat(UnitTestCase):
+	def test_resolve_time_format_defaults_to_12_hour(self):
+		for stored, expected in (
+			(None, "12-hour"),
+			("", "12-hour"),
+			("12-hour", "12-hour"),
+			("24-hour", "24-hour"),
+			("invalid", "12-hour"),
+		):
+			with self.subTest(stored=stored):
+				with patch("lms.lms.utils.frappe.get_cached_value", return_value=stored):
+					self.assertEqual(resolve_time_format(), expected)
+
+	def test_format_lms_time_in_english_and_arabic(self):
+		previous_lang = getattr(frappe.local, "lang", None)
+		try:
+			frappe.local.lang = "en"
+			with patch("lms.lms.utils.frappe.get_cached_value", return_value="12-hour"):
+				self.assertEqual(format_lms_time("09:05:00"), "9:05 AM")
+				self.assertEqual(format_lms_time("12:00:00"), "12:00 PM")
+				self.assertEqual(format_lms_time("14:30:00"), "2:30 PM")
+				self.assertEqual(format_lms_time(""), "")
+				self.assertEqual(format_lms_time(None), "")
+
+			with patch("lms.lms.utils.frappe.get_cached_value", return_value="24-hour"):
+				self.assertEqual(format_lms_time("09:05:00"), "09:05")
+				self.assertEqual(format_lms_time("14:30:00"), "14:30")
+
+			frappe.local.lang = "ar"
+			with patch("lms.lms.utils.frappe.get_cached_value", return_value="12-hour"):
+				self.assertEqual(format_lms_time("09:30:00"), "9:30 ص")
+				self.assertEqual(format_lms_time("12:00:00"), "12:00 م")
+				self.assertEqual(format_lms_time("14:30:00"), "2:30 م")
+		finally:
+			frappe.local.lang = previous_lang

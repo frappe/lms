@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { quizScheduleNotice } from '@/utils/quizSchedule'
+import { setTimeFormat } from '@/utils/timeFormat'
 
 vi.stubGlobal('__', (value: string) => value)
 
@@ -28,6 +29,10 @@ beforeAll(() => {
 
 afterAll(() => {
 	process.env.TZ = originalTZ
+})
+
+afterEach(() => {
+	setTimeFormat('12-hour')
 })
 
 describe('quizScheduleNotice', () => {
@@ -114,5 +119,14 @@ describe('quizScheduleNotice', () => {
 		expect(notice?.description).toBe(
 			'Reach out to your instructor if you still need to take it.'
 		)
+	})
+
+	it('respects the 24-hour site time format', () => {
+		setTimeFormat('24-hour')
+		const notice = quizScheduleNotice(
+			scheduled('2026-11-05T18:00:00Z', null),
+			NOW
+		)
+		expect(notice?.title).toBe('Opens today at 18:00')
 	})
 })

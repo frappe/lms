@@ -9,7 +9,9 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
-from frappe.utils import get_datetime, get_system_timezone, now_datetime
+from frappe.utils import format_date, get_datetime, get_system_timezone, now_datetime
+
+from lms.lms.utils import format_lms_time
 
 
 def validate_schedule_fields(doc) -> None:
@@ -66,8 +68,9 @@ def assert_within_schedule(
 
 	item = label or _("This item")
 	if reason == "not_started":
+		formatted_start = f"{format_date(schedule_start, 'medium')} {format_lms_time(schedule_start)}"
 		frappe.throw(
-			_("{0} opens on {1}.").format(item, frappe.format(schedule_start, {"fieldtype": "Datetime"})),
+			_("{0} opens on {1}.").format(item, formatted_start),
 			frappe.ValidationError,
 		)
 	frappe.throw(

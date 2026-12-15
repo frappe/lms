@@ -206,7 +206,9 @@
 								>
 									{{ selected.member_name }}
 								</h3>
-								<Tooltip :text="dayjs(selected.creation).format('LLL')">
+								<Tooltip
+									:text="formatDateTime(selected.creation, 'D MMMM YYYY')"
+								>
 									<span class="w-fit text-[13px] text-ink-gray-6">
 										{{ __('Submitted {0}').format(timeAgo(selected.creation)) }}
 									</span>
@@ -419,6 +421,7 @@ import {
 import { createReusableTemplate } from '@vueuse/core'
 import dayjs from '@/utils/dayjs'
 import { timeAgo } from '@/utils/format'
+import { formatDateTime } from '@/utils/timeFormat'
 import { useScreenSize } from '@/utils/composables'
 import FeedbackScore from '@/components/FeedbackScore.vue'
 import HeaderButton from '@/components/HeaderButton.vue'

@@ -39,3 +39,40 @@ class TestPublishedNotificationTemplates(BaseTestUtils):
 		for template in TEMPLATES:
 			with self.subTest(template=template):
 				self._render(template, frappe._dict(full_name=None, user_image=None))
+
+	def test_published_batch_time_follows_site_time_format_without_mixed_24h_ampm(self):
+		previous = frappe.db.get_single_value("LMS Settings", "time_format")
+		try:
+			frappe.db.set_single_value("LMS Settings", "time_format", "12-hour")
+			html_12 = frappe.render_template(
+				"templates/emails/published_batch_notification.html",
+				{
+					"brand_name": "LMS",
+					"title": "Afternoon Batch",
+					"instructors": [],
+					"batch_url": "/lms/batches/x",
+					"start_date": "2026-10-04",
+					"start_time": "14:00:00",
+					"timezone": "Asia/Kolkata",
+				},
+			)
+			self.assertIn("2:00 PM", html_12)
+			self.assertNotIn("14:00 PM", html_12)
+
+			frappe.db.set_single_value("LMS Settings", "time_format", "24-hour")
+			html_24 = frappe.render_template(
+				"templates/emails/published_batch_notification.html",
+				{
+					"brand_name": "LMS",
+					"title": "Afternoon Batch",
+					"instructors": [],
+					"batch_url": "/lms/batches/x",
+					"start_date": "2026-10-04",
+					"start_time": "14:00:00",
+					"timezone": "Asia/Kolkata",
+				},
+			)
+			self.assertIn("14:00", html_24)
+			self.assertNotIn("14:00 PM", html_24)
+		finally:
+			frappe.db.set_single_value("LMS Settings", "time_format", previous or "12-hour")

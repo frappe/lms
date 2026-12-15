@@ -79,6 +79,29 @@
 						/>
 					</div>
 				</div>
+
+				<div class="flex items-center justify-between gap-4 py-3">
+					<div class="flex flex-col">
+						<div class="text-p-base-medium text-ink-gray-7">
+							{{ __('Time Format') }}
+						</div>
+						<div class="text-p-sm text-ink-gray-6">
+							{{
+								__('How times are shown across the site, emails, and pickers.')
+							}}
+						</div>
+					</div>
+					<div class="shrink-0">
+						<Select
+							v-model="timeFormat"
+							:options="timeFormatOptions"
+							data-test="time-format"
+							:aria-label="__('Time Format')"
+							class="w-48"
+							@update:model-value="() => docSave.commit('now')"
+						/>
+					</div>
+				</div>
 			</div>
 
 			<div class="mt-6">
@@ -107,6 +130,7 @@ import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout
 import { useAutosave, type AutosaveStatus } from '@/composables/useAutosave'
 import { useSettings } from '@/stores/settings'
 import type { User } from '@/types/settings'
+import { setTimeFormat, TIME_FORMAT_DEFAULT } from '@/utils/timeFormat'
 
 interface SystemPreferences {
 	language: string
@@ -171,6 +195,13 @@ const textDirection = computed<string>({
 	get: () => settings.doc?.text_direction || TEXT_DIRECTION_DEFAULT,
 	set: (value) => {
 		if (settings.doc) settings.doc.text_direction = value
+	},
+})
+
+const timeFormat = computed<string>({
+	get: () => settings.doc?.time_format || TIME_FORMAT_DEFAULT,
+	set: (value) => {
+		if (settings.doc) settings.doc.time_format = value
 	},
 })
 
@@ -240,6 +271,11 @@ const directionOptions = computed(() => [
 	{ label: __('Auto'), value: 'Auto' },
 	{ label: __('Left to Right'), value: 'Left to Right' },
 	{ label: __('Right to Left'), value: 'Right to Left' },
+])
+
+const timeFormatOptions = computed(() => [
+	{ label: __('12-hour (2:30 PM)'), value: '12-hour' },
+	{ label: __('24-hour (14:30)'), value: '24-hour' },
 ])
 
 const accessSections = [
@@ -315,7 +351,10 @@ const accessSections = [
 const docSave = useAutosave({
 	isDirty: () => Boolean(settings.isDirty),
 	write: () =>
-		settings.save.submit().then(() => settingsStore.loadSidebarSettings(true)),
+		settings.save.submit().then(() => {
+			setTimeFormat(settings.doc?.time_format)
+			return settingsStore.loadSidebarSettings(true)
+		}),
 })
 
 // The system pair has no document behind it, so its clean value is what the
