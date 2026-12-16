@@ -110,7 +110,7 @@
 								v-else-if="canModifyAssignment"
 								:type="assignment.data.type"
 							>
-								<FileUploader
+								<ChunkedFileUploader
 									:fileTypes="getType()"
 									:private="true"
 									:validateFile="
@@ -142,7 +142,7 @@
 										</Button>
 										<ErrorMessage :message="error ?? undefined" class="mt-2" />
 									</template>
-								</FileUploader>
+								</ChunkedFileUploader>
 							</AssignmentUploadPrompt>
 						</template>
 						<div
@@ -297,11 +297,11 @@ import {
 	createResource,
 	createDocumentResource,
 	ErrorMessage,
-	FileUploader,
 	FormControl,
 	Skeleton,
 	toast,
 } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import type { FrappeResourceError } from 'frappe-ui'
 import { InputLabel } from 'frappe-ui/experimental'
 import { computed, inject, ref, shallowRef, useId, watch } from 'vue'
