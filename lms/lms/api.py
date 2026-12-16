@@ -391,7 +391,8 @@ def verify_billing_access(doctype, name, billing_type):
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests see only open job posts. Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=500, seconds=60 * 60)
 def get_job_details(job: str):
 	if not isinstance(job, str):
 		frappe.throw(_("Job must be a string."))

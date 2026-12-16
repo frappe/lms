@@ -2009,6 +2009,7 @@ def get_categorized_courses(courses: list) -> dict:
 	}
 
 
+# No rate limit: learners load this on every lesson, and a per-IP limit would block teams behind one IP.
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 @guest_access_required(list)
