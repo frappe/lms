@@ -46,8 +46,8 @@
 								? 'Batch Evaluator'
 								: 'Course Creator'
 						"
-						@invitees="(emails) => (invitees = emails)"
-						@typing="(typing) => (inviteTyped = typing)"
+						@invitees="(emails) => settingsClosed || (invitees = emails)"
+						@typing="(typing) => settingsClosed || (inviteTyped = typing)"
 						@done="done"
 						@skip="skip"
 						@back="back"
@@ -226,6 +226,8 @@ watch(
 )
 const invitees = ref([])
 const inviteTyped = ref(false)
+// Set once setup hands over: a late click in the invite rows must not bring the dialog back.
+const settingsClosed = ref(false)
 const handingOver = ref(false)
 const TOOL_PICK_MS = 800
 const dayjs = inject('$dayjs')
@@ -403,6 +405,7 @@ async function finish() {
 // The Users dialog fades out first, so the app grows without it.
 const SETTINGS_FADE_MS = 150
 function closeSettings() {
+	settingsClosed.value = true
 	if (!inviteTyped.value && !invitees.value.length) return
 	inviteTyped.value = false
 	invitees.value = []
