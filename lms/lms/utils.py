@@ -532,7 +532,7 @@ def answers_as_student(doctype: str):
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (guests get [] unless guest access is on and the course is published). Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_reviews(course: str):
@@ -1010,7 +1010,7 @@ MAX_CHART_PERIODS = 366
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch narrows it to the Statistics charts. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_chart_data(
@@ -1124,7 +1124,7 @@ def get_chart_details(
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_course_completion_data():
@@ -1568,7 +1568,8 @@ def resolve_page_length(limit_page_length=None, default: int = DEFAULT_PAGE_LENG
 	return min(max(page_length, 1), MAX_PAGE_LENGTH)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_courses(
@@ -1623,7 +1624,8 @@ def get_courses(
 	return courses
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(int)
 def get_course_count(filters: dict = None) -> int:
@@ -1674,7 +1676,7 @@ def as_filter_conditions(filters: dict) -> list:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_course_categories(filters: dict | None = None) -> list:
@@ -1713,7 +1715,7 @@ def category_options(categories: list[str]) -> list:
 
 
 # nosemgrep: security.guest-whitelisted-method - the batch list's own guest grant; guests are served only when guest access is on, and only category names of published batches.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_batch_categories(filters: dict | None = None) -> list:
@@ -1913,7 +1915,8 @@ def get_course_fields():
 	]
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
@@ -2006,7 +2009,9 @@ def get_categorized_courses(courses: list) -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# No rate limit: learners load this on every lesson, and a per-IP limit would block teams behind one IP.
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 @guest_access_required(list)
 @answers_as_student("LMS Course")
 def get_course_outline(course: str, progress: bool = False, student_view: str | None = None) -> list:
@@ -2273,7 +2278,8 @@ def _gate_redirect(course: str) -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
@@ -2464,7 +2470,8 @@ def can_view_batch(batch: str) -> bool:
 	return can_author_batch(batch)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(dict)
 @answers_as_student("LMS Batch")
@@ -2769,7 +2776,7 @@ def get_assignment(name: str) -> dict:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 @answers_as_student("LMS Batch")
@@ -4192,7 +4199,8 @@ BATCH_CARD_FIELDS = [
 ]
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_batches(
@@ -4246,7 +4254,8 @@ def update_batch_filters(filters: dict) -> None:
 		del filters["created"]
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(int)
 def get_batch_count(filters: dict = None) -> int:
@@ -4400,7 +4409,7 @@ def get_palette(full_name: str) -> list:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @rate_limit(limit=500, seconds=60 * 60)
 @guest_access_required(list)
 def get_related_courses(course: str) -> list:

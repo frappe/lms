@@ -452,7 +452,8 @@ def _references_vouched_by_owner(references: list[_LessonReference]) -> list[tup
 # image with no toast. Enumeration is not held off by this number anyway:
 # can_access_lesson gates every hit and _deny() logs each refusal. The limit is
 # only a backstop against a runaway scanner.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
 def serve_resource(file_url: str):
 	"""Access-gated streaming of private lesson media for all users.
