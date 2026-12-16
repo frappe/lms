@@ -909,7 +909,7 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		self.assertEqual(
 			params["redirect_uri"],
 			[
-				"https://lms.test/api/method/frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
+				"https://lms.test/?cmd=frappe.integrations.doctype.google_calendar.google_calendar.google_callback"
 			],
 		)
 		self.assertEqual(params["state"], [pending["state"]])
