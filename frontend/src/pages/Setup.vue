@@ -46,7 +46,8 @@
 								? 'Batch Evaluator'
 								: 'Course Creator'
 						"
-						@invitees="(emails) => (invitees = emails)"
+						@invitees="(emails) => settingsClosed || (invitees = emails)"
+						@typing="(typing) => settingsClosed || (inviteTyped = typing)"
 						@done="done"
 						@skip="skip"
 						@back="back"
@@ -111,63 +112,47 @@
 		</template>
 
 		<template #preview="{ step, side }">
-			<div class="relative h-full">
-				<SetupPreviewFrame
-					:side="side"
-					:expanded="handingOver"
-					:url="previewUrl(step)"
-					:tabs="[
-						{
-							key: 'app',
-							title: brand.name.trim() || __('Frappe Learning'),
-							active: true,
-						},
-					]"
-					:user="{
-						name: user.data?.full_name || '',
-						image: user.data?.user_image,
-					}"
-					:cursor="handingOver ? null : previewCursor(step)"
-					@expanded="openApp"
-				>
-					<template #tab-icon>
-						<img
-							v-if="brand.logo"
-							:src="safeUrl(brand.logo)"
-							alt=""
-							class="size-full object-cover"
-						/>
-						<LMSLogo v-else class="size-full" />
-					</template>
-					<SetupPreview
-						:step="step"
-						:answers="answers"
-						:email="user.data?.email || user.data?.name || ''"
-						:user-name="user.data?.full_name || ''"
-						:password-length="passwordLength"
-						:password-ready="passwordReady"
-						:brand-name="brand.name"
-						:brand-logo="brand.logo"
-						:invitees="invitees"
-						:handing-over="handingOver"
-						:landing="landing"
+			<SetupPreviewFrame
+				:side="side"
+				:expanded="handingOver"
+				:url="previewUrl(step)"
+				:tabs="[
+					{
+						key: 'app',
+						title: brand.name.trim() || __('Frappe Learning'),
+						active: true,
+					},
+				]"
+				:user="{
+					name: user.data?.full_name || '',
+					image: user.data?.user_image,
+				}"
+				:cursor="handingOver ? null : previewCursor(step)"
+				@expanded="openApp"
+			>
+				<template #tab-icon>
+					<img
+						v-if="brand.logo"
+						:src="safeUrl(brand.logo)"
+						alt=""
+						class="size-full object-cover"
 					/>
-				</SetupPreviewFrame>
-				<!-- Centred under the window, in the frame's bottom padding; the window starts 5rem in. -->
-				<Transition
-					enter-active-class="transition-opacity duration-300"
-					leave-active-class="transition-opacity duration-300"
-					enter-from-class="opacity-0"
-					leave-to-class="opacity-0"
-				>
-					<p
-						v-if="exampleCaption(step)"
-						class="pointer-events-none absolute inset-x-0 bottom-0 flex h-20 items-center justify-center ps-20 text-base text-ink-gray-6"
-					>
-						{{ exampleCaption(step) }}
-					</p>
-				</Transition>
-			</div>
+					<LMSLogo v-else class="size-full" />
+				</template>
+				<SetupPreview
+					:step="step"
+					:answers="answers"
+					:email="user.data?.email || user.data?.name || ''"
+					:user-name="user.data?.full_name || ''"
+					:password-length="passwordLength"
+					:password-ready="passwordReady"
+					:brand-name="brand.name"
+					:brand-logo="brand.logo"
+					:invitees="invitees"
+					:invite-typed="inviteTyped"
+					:handing-over="handingOver"
+				/>
+			</SetupPreviewFrame>
 		</template>
 	</SetupFlow>
 	<div
@@ -240,10 +225,10 @@ watch(
 	{ immediate: true }
 )
 const invitees = ref([])
+const inviteTyped = ref(false)
+// Set once setup hands over: a late click in the invite rows must not bring the dialog back.
+const settingsClosed = ref(false)
 const handingOver = ref(false)
-const landing = ref(null)
-// Long enough for the swap to the site's own list to finish before the window grows.
-const LANDING_SWAP_MS = 500
 const TOOL_PICK_MS = 800
 const dayjs = inject('$dayjs')
 let goalRoute = { name: 'Home' }
@@ -346,36 +331,19 @@ const brandLabels = computed(() => ({
 	failed: __('Your name and logo could not be saved. Try again.'),
 }))
 
-// Where the preview's pointer rests on each step: the part of the app that step changes.
+// Only the sign-in page has a pointer: the other steps' answers show without one.
 function previewCursor(step) {
 	if (step?.type === 'password')
 		return '[data-slot="setup-preview-login-submit"]'
-	if (step?.type === 'brand') return '[data-preview-cursor="brand"]'
-	return '[data-preview-cursor="card"]'
+	return null
 }
 
 // The address of the page the preview shows: sign-in first, then the list setup lands on.
 function previewUrl(step) {
 	const site = window.location.host
 	if (step?.type === 'password') return `${site}/login`
-	return `${site}/lms/${previewsBatches() ? 'batches' : 'courses'}`
-}
-
-function previewsBatches() {
-	return (
-		landing.value?.view === 'Batches' ||
-		(!landing.value &&
-			answers.first_milestone === 'Onboard my existing learners')
-	)
-}
-
-// Made-up cards follow the usage answer; until then the preview shows the real demo course.
-function exampleCaption(step) {
-	if (step?.type === 'password' || !answers.usage_context) return ''
-	if (landing.value || handingOver.value) return ''
-	return previewsBatches()
-		? __('An example of how your batches will look')
-		: __('An example of how your courses will look')
+	const batches = answers.first_milestone === 'Onboard my existing learners'
+	return `${site}/lms/${batches ? 'batches' : 'courses'}`
 }
 
 async function saveBrand({ name, logo }) {
@@ -430,23 +398,27 @@ async function finish() {
 	}
 	// Below lg the preview is hidden, so there is nothing to grow into the app.
 	if (!window.matchMedia?.('(min-width: 1024px)').matches) return openApp()
-	await showSite()
+	await Promise.all([fillLanding(), closeSettings()])
 	handingOver.value = true
 }
 
-// The preview's samples give way to the site's own courses or batches, the rows the page
-// it opens will list, so the owner lands on what they saw last.
-async function showSite() {
-	const toBatches = goalRoute.name === 'Batches'
+// The Users dialog fades out first, so the app grows without it.
+const SETTINGS_FADE_MS = 150
+function closeSettings() {
+	settingsClosed.value = true
+	if (!inviteTyped.value && !invitees.value.length) return
+	inviteTyped.value = false
+	invitees.value = []
+	return new Promise((resolve) => setTimeout(resolve, SETTINGS_FADE_MS))
+}
+
+// The page setup opens on gets its rows before the window grows into it, so it
+// opens on them instead of on loading cards.
+async function fillLanding() {
 	try {
-		const rows = await siteList(toBatches).reload()
-		landing.value = {
-			view: toBatches ? 'Batches' : 'Courses',
-			rows: rows || [],
-		}
-		await new Promise((resolve) => setTimeout(resolve, LANDING_SWAP_MS))
+		await siteList(goalRoute.name === 'Batches').reload()
 	} catch {
-		// The page itself shows the real list a moment later; hand over as things are.
+		// The page loads them itself a moment later.
 	}
 }
 

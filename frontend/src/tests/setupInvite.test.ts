@@ -40,6 +40,21 @@ beforeEach(() => {
 })
 
 describe('SetupInvite', () => {
+	it('opens the preview on the first key and closes it when the step closes', async () => {
+		const { wrapper } = await mountStep()
+		const input = document.createElement('input')
+		input.type = 'email'
+		wrapper.element.appendChild(input)
+		input.value = 'a'
+		await wrapper.trigger('input')
+		expect(wrapper.emitted('typing')?.at(-1)).toEqual([true])
+
+		// Back and in again starts with empty rows, so the preview must not keep the old ones.
+		wrapper.unmount()
+		expect(wrapper.emitted('typing')?.at(-1)).toEqual([false])
+		expect(wrapper.emitted('invitees')?.at(-1)).toEqual([[]])
+	})
+
 	it('offers Learning’s roles, with students by default and the goal’s role first', async () => {
 		const { step } = await mountStep({ firstRole: 'Batch Evaluator' })
 		expect(step.props('roles').map((role: { value: string }) => role.value)).toEqual([
