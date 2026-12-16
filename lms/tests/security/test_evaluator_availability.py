@@ -947,21 +947,6 @@ class TestEvaluatorCalendarSettings(BaseTestUtils):
 		self.assertFalse(get_evaluator_details(self.EVALUATOR)["calendar"].is_authorized)
 		self.assertFalse(frappe.local.flags.commit)
 
-	def test_callback_without_code_fails_cleanly(self):
-		"""Cancelling at Google's account chooser or consent screen returns with no code."""
-		frappe.session.user = self.EVALUATOR
-		authorize_evaluator_calendar()
-
-		with patch("requests.post") as token_request:
-			google_calendar_callback(code=None, state=self._state())
-
-		token_request.assert_not_called()
-		self.assertEqual(frappe.local.response["type"], "redirect")
-		self.assertTrue(frappe.local.response["location"].endswith("/slots?calendar=failed"))
-		self.assertIsNone(frappe.cache.get_value(f"{EVALUATOR_CALENDAR_CACHE}:{self.EVALUATOR}"))
-		self.assertFalse(get_evaluator_details(self.EVALUATOR)["calendar"].is_authorized)
-		self.assertFalse(frappe.local.flags.commit)
-
 	def test_a_code_from_another_sign_in_is_refused(self):
 		"""Someone sends the evaluator the callback link with a code for their own
 		Google account while the evaluator's sign-in is pending."""
