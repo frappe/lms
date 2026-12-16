@@ -14,6 +14,8 @@ const resourceState = vi.hoisted(() => ({
 	quizError: null as any,
 	// Per-option verdict check_answer returns: 1 correct, 2 partial, 0 wrong.
 	checkAnswer: [] as unknown[],
+	// What frappe.client.get_list answers for the learner's attempts.
+	attempts: null as unknown[] | null,
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -48,6 +50,12 @@ vi.mock('frappe-ui', async () => {
 				const transformed = options.transform?.(raw)
 				resource.data = transformed == null ? raw : transformed
 				options.onSuccess?.(raw)
+			}
+
+			if (options.url === 'frappe.client.get_list' && resourceState.attempts) {
+				const raw = structuredClone(resourceState.attempts)
+				const transformed = options.transform?.(raw)
+				resource.data = transformed == null ? raw : transformed
 			}
 
 			resource.loading = false
@@ -128,6 +136,10 @@ vi.mock('frappe-ui/experimental', () => ({
 	ListView: { template: '<div><slot /></div>' },
 }))
 
+vi.mock('@/components/QuizAttempts.vue', () => ({
+	default: { name: 'QuizAttempts', props: ['attempts', 'passMark'], template: '<div />' },
+}))
+
 vi.mock('@/components/ProgressBar.vue', () => ({
 	default: { template: '<div />' },
 }))
@@ -195,6 +207,7 @@ beforeEach(() => {
 	resourceState.response = quizResponse()
 	resourceState.checkAnswer = []
 	resourceState.quizError = null
+	resourceState.attempts = null
 	localStorage.clear()
 })
 
@@ -690,5 +703,44 @@ describe('Quiz closed while submitting', () => {
 
 		expect(submitButton().attributes('disabled')).toBeDefined()
 		wrapper.unmount()
+	})
+})
+
+describe('Quiz submission history', () => {
+	const attemptReads = () =>
+		resourceState.request.mock.calls.filter(
+			([url, params]) =>
+				url === 'frappe.client.get_list' &&
+				params?.doctype === 'LMS Quiz Submission'
+		)
+
+	it('loads past attempts for a quiz with unlimited attempts that shows its history', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()).toHaveLength(1)
+	})
+
+	it('reads no attempts when nothing needs them', async () => {
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()).toHaveLength(0)
+	})
+	it('asks for every attempt, not only the first page', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		mountQuiz()
+		await flushPromises()
+		expect(attemptReads()[0][1].limit_page_length).toBe(0)
+	})
+	it("drops a reply that belongs to another quiz", async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		resourceState.attempts = [
+			{ name: 'A1', quiz: 'QUIZ-1', percentage: 90 },
+			{ name: 'B1', quiz: 'QUIZ-OLD', percentage: 40 },
+		]
+		const wrapper = mountQuiz()
+		await flushPromises()
+		const shown = wrapper.findComponent({ name: 'QuizAttempts' }).props('attempts')
+		expect(shown.map((attempt: { name: string }) => attempt.name)).toEqual(['A1'])
 	})
 })

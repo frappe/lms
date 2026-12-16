@@ -914,12 +914,9 @@
 				"
 				class="mt-10"
 			>
-				<ResponsiveListView
-					:columns="getSubmissionColumns()"
-					:rows="attempts.data ?? []"
-					row-key="name"
-					title-key="creation"
-					:options="getSubmissionOptions()"
+				<QuizAttempts
+					:attempts="attempts.data"
+					:pass-mark="quiz.data.passing_percentage"
 				/>
 			</div>
 		</div>
@@ -1162,14 +1159,13 @@ import {
 	useId,
 	watch,
 } from 'vue'
-import { timeAgo } from '@/utils/format'
 import { isFullscreenSupported, violationLabel } from '@/utils/proctoring'
 import { useQuizFullscreen } from '@/composables/useQuizFullscreen'
 import { useAssessmentSchedule } from '@/composables/useAssessmentSchedule'
 import { quizScheduleNotice } from '@/utils/quizSchedule'
 import { markLessonProgress } from '@/utils/markLessonProgress'
 import { submitResource } from '@/utils/resource'
-import ResponsiveListView from '@/components/ResponsiveListView.vue'
+import QuizAttempts from '@/components/QuizAttempts.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import router from '@/router'
 import { studentViewMode } from '@/composables/useStudentView'
@@ -1809,6 +1805,11 @@ const shuffleArray = <T>(array: T[]): T[] => {
 	return array
 }
 
+// Past attempts count against a limit and fill the submission history, which
+// a quiz may show with unlimited attempts too.
+const keepsAttempts = () =>
+	!!(quiz.data?.max_attempts || quiz.data?.show_submission_history)
+
 const attempts = createResource<QuizAttempt[]>({
 	url: 'frappe.client.get_list',
 	makeParams() {
@@ -1825,15 +1826,16 @@ const attempts = createResource<QuizAttempt[]>({
 				'score_out_of',
 				'percentage',
 				'passing_percentage',
+				'quiz',
 			],
 			order_by: 'creation desc',
+			// Every attempt: numbering, the best score and attempts left count them all.
+			limit_page_length: 0,
 		}
 	},
+	// A reply for the quiz before a lesson switch can land after the new one's.
 	transform(data: QuizAttempt[]) {
-		data.forEach((submission, index) => {
-			submission.creation = timeAgo(submission.creation)
-			submission.idx = index + 1
-		})
+		return data.filter((attempt) => attempt.quiz === quiz.data?.name)
 	},
 })
 
@@ -1843,10 +1845,8 @@ watch(
 		if (quiz.data) {
 			populateQuestions()
 		}
-		if (quiz.data && quiz.data.max_attempts) {
-			attempts.reload()
-			resetQuiz()
-		}
+		if (quiz.data && keepsAttempts()) attempts.reload()
+		if (quiz.data && quiz.data.max_attempts) resetQuiz()
 	}
 )
 
@@ -2340,7 +2340,7 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 				void exitFullscreenSafe()
 				if (props.quizName !== submittedQuiz) return
 				markLessonProgress()
-				if (quiz.data && quiz.data.max_attempts) attempts.reload()
+				if (keepsAttempts()) attempts.reload()
 				stopTimer()
 			},
 			onError(err: FrappeResourceError) {
@@ -2437,47 +2437,6 @@ const markForReview = (checked: boolean, questionNumber: number): void => {
 		reviewQuestions.value = reviewQuestions.value.filter(
 			(num) => num !== questionNumber
 		)
-	}
-}
-
-const getSubmissionColumns = () => {
-	return [
-		{
-			label: __('No.'),
-			key: 'idx',
-			width: 1,
-		},
-		{
-			label: __('Date'),
-			key: 'creation',
-			width: 2,
-		},
-		{
-			label: __('Score'),
-			key: 'score',
-			align: 'left',
-			width: 1,
-		},
-		{
-			label: __('Score out of'),
-			key: 'score_out_of',
-			align: 'left',
-			width: 1,
-		},
-		{
-			label: __('Percentage'),
-			key: 'percentage',
-			align: 'left',
-			width: 1,
-		},
-	]
-}
-
-const getSubmissionOptions = () => {
-	return {
-		selectable: false,
-		showTooltip: false,
-		emptyState: { title: __('No Quiz submissions found') },
 	}
 }
 </script>

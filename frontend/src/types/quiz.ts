@@ -60,7 +60,7 @@ export type QuizAttempt = {
 	score_out_of: number
 	percentage: number
 	passing_percentage: number
-	idx?: number
+	quiz?: string
 }
 
 /** What `lms_quiz.submit_quiz` returns. */
