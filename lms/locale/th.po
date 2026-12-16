@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-04 22:56+0000\n"
-"PO-Revision-Date: 2026-12-07 14:48\n"
+"POT-Creation-Date: 2026-12-12 07:58+0000\n"
+"PO-Revision-Date: 2026-12-14 20:30\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Thai\n"
 "MIME-Version: 1.0\n"
@@ -224,8 +224,12 @@ msgstr "หลักสูตรไม่สามารถมีทั้งใ
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr ""
 
-#: lms/lms/api.py:1154
+#: lms/lms/api.py:1174
 msgid "A date is required."
+msgstr ""
+
+#: lms/lms/utils.py:4200
+msgid "A discussion cannot be moved to another lesson or batch."
 msgstr ""
 
 #: frontend/src/utils/setupPreviewData.js:203
@@ -264,6 +268,10 @@ msgstr "มีการเผยแพร่หลักสูตรใหม่
 msgid "A new course has been published on {0}"
 msgstr "มีการเผยแพร่หลักสูตรใหม่บน {0}"
 
+#: frontend/src/components/Sidebar/AppSidebar.vue:103
+msgid "A photo, a headline and a short bio help people know you."
+msgstr ""
+
 #: frontend/src/pages/Programs/Programs.vue:300
 msgid "A program puts courses in order, like a path for new hires or a full certification track."
 msgstr ""
@@ -290,7 +298,7 @@ msgstr ""
 msgid "A submission for {0} by {1} already exists."
 msgstr ""
 
-#: lms/lms/api.py:1137
+#: lms/lms/api.py:1157
 msgid "A time is required."
 msgstr ""
 
@@ -336,7 +344,7 @@ msgstr ""
 msgid "Access courses, join batches, and track learning progress"
 msgstr ""
 
-#: lms/auth.py:92
+#: lms/auth.py:98
 #, python-brace-format
 msgid "Access not allowed for this URL: {0}"
 msgstr ""
@@ -532,7 +540,7 @@ msgid "Add a billing address for {0}"
 msgstr ""
 
 #: frontend/src/components/ContinueCoursePanel.vue:124
-#: frontend/src/components/Sidebar/AppSidebar.vue:431
+#: frontend/src/components/Sidebar/AppSidebar.vue:509
 msgid "Add a chapter"
 msgstr "เพิ่มบท"
 
@@ -543,7 +551,7 @@ msgstr "เพิ่มเงื่อนไข"
 #: frontend/src/components/CourseEditorEmptyState.vue:116
 #: frontend/src/components/CourseEditorEmptyState.vue:157
 #: frontend/src/components/CourseEditorEmptyState.vue:175
-#: frontend/src/components/Sidebar/AppSidebar.vue:434 lms/lms/day1_email.py:93
+#: frontend/src/components/Sidebar/AppSidebar.vue:512 lms/lms/day1_email.py:93
 msgid "Add a lesson"
 msgstr "เพิ่มบทเรียน"
 
@@ -551,7 +559,7 @@ msgstr "เพิ่มบทเรียน"
 msgid "Add a lesson with content"
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:449
+#: frontend/src/components/Sidebar/AppSidebar.vue:527
 msgid "Add a program"
 msgstr "เพิ่มโปรแกรม"
 
@@ -702,7 +710,7 @@ msgid "Add web page to sidebar"
 msgstr "เพิ่มหน้าเว็บในแถบด้านข้าง"
 
 #: frontend/src/components/CourseEditorEmptyState.vue:153
-#: frontend/src/components/Sidebar/AppSidebar.vue:328
+#: frontend/src/components/Sidebar/AppSidebar.vue:406
 msgid "Add your first lesson"
 msgstr "เพิ่มบทเรียนแรกของคุณ"
 
@@ -969,7 +977,7 @@ msgstr ""
 msgid "Amount with GST"
 msgstr "จำนวนเงินรวมภาษีมูลค่าเพิ่ม"
 
-#: lms/lms/utils.py:1211
+#: lms/lms/utils.py:1237
 #, python-brace-format
 msgid "An email can carry at most {0} images. Please send the rest separately."
 msgstr ""
@@ -1026,7 +1034,7 @@ msgstr "ประกาศ"
 msgid "Announcements reach everyone enrolled in this batch. Enroll students first, then send them updates like a schedule change or a class reminder."
 msgstr ""
 
-#: lms/lms/api.py:796
+#: lms/lms/api.py:816
 msgid "Another calendar already has this name. Pick a different one."
 msgstr ""
 
@@ -1058,6 +1066,10 @@ msgstr ""
 msgid "Anyone matching these is kept in this channel, and in its workspace."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:62
+msgid "Anything else?"
+msgstr ""
+
 #: frontend/src/utils/index.js:268
 msgid "Aparat embed"
 msgstr ""
@@ -1084,7 +1096,7 @@ msgstr "รายการที่ใช้ได้"
 msgid "Application Form Link"
 msgstr "ลิงก์แบบฟอร์มการสมัคร"
 
-#: lms/lms/api.py:445
+#: lms/lms/api.py:465
 msgid "Application, subject and message must be strings."
 msgstr ""
 
@@ -1097,7 +1109,7 @@ msgstr "การประยุกต์ใช้"
 msgid "Applications - {0}"
 msgstr ""
 
-#: lms/lms/api.py:413
+#: lms/lms/api.py:433
 msgid "Applications must be a list of names."
 msgstr ""
 
@@ -1178,6 +1190,10 @@ msgstr ""
 msgid "As a part of this batch's curriculum you will have to complete the following courses and assessments."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:63
+msgid "Ask Frappe to contact us about plans"
+msgstr ""
+
 #: frontend/src/components/LoadError.vue:78
 msgid "Ask a moderator for access if you need it."
 msgstr ""
@@ -1242,7 +1258,7 @@ msgstr "การประเมิน {0} ได้ถูกเพิ่มเ�
 
 #. Label of the assessments (Table) field in DocType 'Course Lesson'
 #. Label of the show_assessments (Check) field in DocType 'LMS Settings'
-#: frontend/src/components/Sidebar/AppSidebar.vue:452
+#: frontend/src/components/Sidebar/AppSidebar.vue:530
 #: frontend/src/pages/Batches/components/Assessments.vue:5
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:111
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:120
@@ -1336,7 +1352,7 @@ msgstr "สร้างงานมอบหมายสำเร็จแล้
 msgid "Assignment deleted successfully"
 msgstr ""
 
-#: lms/lms/api.py:397 lms/lms/utils.py:2561
+#: lms/lms/api.py:417 lms/lms/utils.py:2587
 msgid "Assignment must be a string."
 msgstr ""
 
@@ -1360,7 +1376,7 @@ msgstr "งานจะปรากฏที่ด้านล่างของ
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:32
 #: frontend/src/components/Settings/settings.ts:154
 #: frontend/src/components/Settings/settings.ts:185
-#: frontend/src/components/Sidebar/AppSidebar.vue:456
+#: frontend/src/components/Sidebar/AppSidebar.vue:534
 #: frontend/src/pages/AssignmentSubmission.vue:69
 #: frontend/src/pages/AssignmentSubmissions.vue:103
 #: frontend/src/pages/Assignments.vue:13 frontend/src/pages/Assignments.vue:302
@@ -1390,7 +1406,7 @@ msgstr "ต้องมีอย่างน้อยหนึ่งตัวเ
 msgid "At least one test case is required for the programming exercise."
 msgstr "จำเป็นต้องมีอย่างน้อยหนึ่งกรณีทดสอบสำหรับการฝึกปฏิบัติเขียนโปรแกรม"
 
-#: lms/lms/api.py:178
+#: lms/lms/api.py:198
 #, python-brace-format
 msgid "At most {0} documents per request"
 msgstr ""
@@ -1564,6 +1580,7 @@ msgstr ""
 #: frontend/src/components/Layouts/PageHeader.vue:9
 #: frontend/src/components/Layouts/pages/mobile/MobilePageLayout.vue:11
 #: frontend/src/components/MobilePage.vue:24
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:111
 #: frontend/src/components/Setup/SetupInvite.vue:46
 #: frontend/src/pages/Setup.vue:91 frontend/src/pages/Setup.vue:315
 msgid "Back"
@@ -1668,7 +1685,7 @@ msgstr ""
 #: frontend/src/components/Settings/Badges/badges.ts:124
 #: frontend/src/components/Settings/Coupons/coupons.ts:46
 #: frontend/src/components/Settings/Transactions/transactions.ts:104
-#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2195
+#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2215
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:67
@@ -1796,15 +1813,15 @@ msgstr "ลบเป็นกลุ่มสำเร็จแล้ว"
 msgid "Batch end date cannot be before the batch start date"
 msgstr "วันที่สิ้นสุดรุ่นไม่สามารถก่อนวันที่เริ่มต้นรุ่น"
 
-#: lms/lms/api.py:331
+#: lms/lms/api.py:351
 msgid "Batch has already started."
 msgstr "การดำเนินการแบบกลุ่มได้เริ่มต้นแล้ว"
 
-#: lms/lms/api.py:326
+#: lms/lms/api.py:346
 msgid "Batch is sold out."
 msgstr "สินค้าหมดแล้ว"
 
-#: lms/lms/api.py:2144
+#: lms/lms/api.py:2164
 msgid "Batch must be a string."
 msgstr ""
 
@@ -1859,7 +1876,7 @@ msgstr ""
 msgid "Batch {0} does not exist."
 msgstr ""
 
-#: lms/lms/api.py:2100
+#: lms/lms/api.py:2120
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr ""
 
@@ -2028,6 +2045,10 @@ msgstr ""
 msgid "Build, test and ship automations that save your team hours."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:42
+msgid "Building courses takes too long"
+msgstr ""
+
 #. Option for the 'Type' (Select) field in DocType 'LMS Sidebar Item'
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:72
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:76
@@ -2091,13 +2112,17 @@ msgstr ""
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:34
 #: frontend/src/components/Quiz/QuizActivityLog.vue:41
-#: frontend/src/pages/QuizSubmission.vue:329
+#: frontend/src/pages/QuizSubmission.vue:327
 #, python-brace-format
 msgid "Camera at {0}"
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:442 frontend/src/utils/proctoring.ts:8
+#: frontend/src/utils/proctoring.ts:8
 msgid "Camera disconnected"
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:47
+msgid "Can't sell courses the way we need"
 msgstr ""
 
 #: frontend/src/components/Controls/Link.vue:33
@@ -2134,7 +2159,7 @@ msgstr "ยกเลิก"
 msgid "Cannot delete the built-in sidebar links {0}. Switch them off instead."
 msgstr ""
 
-#: lms/lms/api.py:4628
+#: lms/lms/api.py:4648
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr ""
@@ -2190,7 +2215,7 @@ msgstr ""
 msgid "Category deleted successfully"
 msgstr "หมวดหมู่ถูกลบสำเร็จ"
 
-#: lms/lms/api.py:4736
+#: lms/lms/api.py:4756
 msgid "Category is required."
 msgstr ""
 
@@ -2203,7 +2228,7 @@ msgstr ""
 msgid "Category updated successfully"
 msgstr "หมวดหมู่ได้รับการอัปเดตสำเร็จ"
 
-#: lms/lms/api.py:4739
+#: lms/lms/api.py:4759
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr ""
@@ -2228,7 +2253,7 @@ msgstr "เทมเพลตอีเมลใบรับรอง"
 msgid "Certificate Link"
 msgstr "ลิงก์ใบรับรอง"
 
-#: lms/lms/api.py:3763
+#: lms/lms/api.py:3783
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr ""
@@ -2295,7 +2320,7 @@ msgstr ""
 #. Label of a Link in the Learning Workspace
 #: frontend/src/components/Modals/Event.vue:428
 #: frontend/src/components/Setup/SetupPreview.vue:140
-#: frontend/src/components/Sidebar/AppSidebar.vue:460
+#: frontend/src/components/Sidebar/AppSidebar.vue:538
 #: frontend/src/pages/Batches/BatchForm.vue:93
 #: frontend/src/pages/Batches/Batches.vue:60
 #: frontend/src/pages/Courses/CourseCertification.vue:3
@@ -2431,7 +2456,7 @@ msgstr "ช่องทาง"
 #. Label of the chapter (Link) field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:231
-#: lms/lms/api.py:2487
+#: lms/lms/api.py:2507
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -2456,7 +2481,7 @@ msgstr "บทที่ถูกลบสำเร็จ"
 msgid "Chapter moved successfully"
 msgstr "บทที่ ย้ายสำเร็จ"
 
-#: lms/lms/api.py:1584
+#: lms/lms/api.py:1604
 msgid "Chapter must be a string."
 msgstr ""
 
@@ -2468,7 +2493,7 @@ msgstr ""
 msgid "Chapter updated successfully"
 msgstr "บทที่อัปเดตสำเร็จแล้ว"
 
-#: lms/lms/api.py:1633
+#: lms/lms/api.py:1653
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr ""
@@ -2593,7 +2618,7 @@ msgstr ""
 msgid "Choose a provider to configure its credentials."
 msgstr ""
 
-#: lms/lms/utils.py:973
+#: lms/lms/utils.py:999
 msgid "Choose a shorter date range, or show the chart by a longer period."
 msgstr ""
 
@@ -2601,7 +2626,7 @@ msgstr ""
 msgid "Choose all answers that apply"
 msgstr "เลือกคำตอบทั้งหมดที่เกี่ยวข้อง"
 
-#: lms/lms/utils.py:970
+#: lms/lms/utils.py:996
 msgid "Choose an end date on or after the start date."
 msgstr ""
 
@@ -2751,10 +2776,13 @@ msgstr ""
 #: frontend/src/components/Dashboard/StudentSheetLayout.vue:133
 #: frontend/src/components/InstallPrompt.vue:37
 #: frontend/src/components/Modals/FeedbackModal.vue:368
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:16
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:94
 #: frontend/src/components/Notifications/NotificationPanel.vue:41
 #: frontend/src/components/Quiz/QuestionCard.vue:84
 #: frontend/src/components/Settings/Categories.vue:10
 #: frontend/src/components/Settings/Settings.vue:56
+#: frontend/src/components/Sidebar/AppSidebar.vue:96
 msgid "Close"
 msgstr "ปิด"
 
@@ -2772,7 +2800,7 @@ msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:328 frontend/src/pages/Jobs.vue:314
+#: frontend/src/pages/Forms/JobForm.vue:328 frontend/src/pages/Jobs.vue:321
 #: lms/job/doctype/job_opportunity/job_opportunity.json:62
 #: lms/job/web_form/job_opportunity/job_opportunity.json:85
 msgid "Closed"
@@ -2974,7 +3002,7 @@ msgstr "ลงทะเบียนให้สมบูรณ์"
 msgid "Complete Your Enrollment - Don't miss out!"
 msgstr "ลงทะเบียนให้สมบูรณ์ - อย่าพลาดโอกาส!"
 
-#: lms/lms/doctype/course_lesson/course_lesson.py:608
+#: lms/lms/doctype/course_lesson/course_lesson.py:623
 msgid "Complete the previous lesson before marking this one as done."
 msgstr ""
 
@@ -2991,11 +3019,6 @@ msgstr ""
 #, python-brace-format
 msgid "Complete the upcoming quiz to continue watching the video. The quiz will open in {0} {1}."
 msgstr "กรุณาทำแบบทดสอบที่กำลังจะมาถึงให้เสร็จสมบูรณ์เพื่อดำเนินการชมวิดีโอต่อไป แบบทดสอบจะเปิดขึ้นที่ {0} {1}."
-
-#: frontend/src/components/Sidebar/AppSidebar.vue:64
-#: frontend/src/components/Sidebar/AppSidebar.vue:71
-msgid "Complete your profile"
-msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Certificate Request'
 #: frontend/src/components/ChapterRow.vue:71
@@ -3270,7 +3293,7 @@ msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:312 frontend/src/pages/Jobs.vue:327
+#: frontend/src/pages/Forms/JobForm.vue:312 frontend/src/pages/Jobs.vue:334
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Contract"
@@ -3331,6 +3354,10 @@ msgstr ""
 
 #: frontend/src/pages/Forms/QuizForm.vue:516
 msgid "Could not delete the quiz"
+msgstr ""
+
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:258
+msgid "Could not email Frappe support. Try again."
 msgstr ""
 
 #: frontend/src/components/Settings/Raven/RavenSettings.vue:135
@@ -3593,7 +3620,7 @@ msgstr ""
 #: frontend/src/pages/Forms/AssignmentForm.vue:30
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:42
-#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2175
+#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2195
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
@@ -3829,7 +3856,7 @@ msgstr ""
 msgid "Course imported successfully"
 msgstr ""
 
-#: lms/lms/utils.py:1859
+#: lms/lms/utils.py:1885
 msgid "Course must be a string."
 msgstr ""
 
@@ -4008,7 +4035,7 @@ msgstr "สร้างใหม่"
 msgid "Create a Course"
 msgstr "สร้างหลักสูตร"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:442
+#: frontend/src/components/Sidebar/AppSidebar.vue:520
 msgid "Create a batch"
 msgstr "สร้างชุดคำสั่ง"
 
@@ -4016,11 +4043,11 @@ msgstr "สร้างชุดคำสั่ง"
 msgid "Create a chapter"
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:430
+#: frontend/src/components/Sidebar/AppSidebar.vue:508
 msgid "Create a course"
 msgstr "สร้างหลักสูตร"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:443
+#: frontend/src/components/Sidebar/AppSidebar.vue:521
 msgid "Create a live class"
 msgstr "สร้างคลาสสด"
 
@@ -4036,11 +4063,11 @@ msgstr ""
 msgid "Create your first assignment"
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:374
+#: frontend/src/components/Sidebar/AppSidebar.vue:452
 msgid "Create your first batch"
 msgstr "สร้างชุดแรกของคุณ"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:316
+#: frontend/src/components/Sidebar/AppSidebar.vue:394
 msgid "Create your first course"
 msgstr "สร้างคอร์สแรกของคุณ"
 
@@ -4059,11 +4086,11 @@ msgstr "สร้างแบบทดสอบแรกของคุณ"
 msgid "Created"
 msgstr "สร้างขึ้น"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:439
+#: frontend/src/components/Sidebar/AppSidebar.vue:517
 msgid "Creating a batch"
 msgstr "การสร้างชุดคำสั่ง"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:427
+#: frontend/src/components/Sidebar/AppSidebar.vue:505
 msgid "Creating a course"
 msgstr "การสร้างหลักสูตร"
 
@@ -4136,7 +4163,7 @@ msgstr ""
 msgid "Custom"
 msgstr "กำหนดเอง"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:466
+#: frontend/src/components/Sidebar/AppSidebar.vue:544
 msgid "Custom Certificate Templates"
 msgstr "แม่แบบใบรับรองที่กำหนดเอง"
 
@@ -4481,7 +4508,7 @@ msgstr ""
 msgid "Deleting…"
 msgstr ""
 
-#: lms/lms/api.py:1955
+#: lms/lms/api.py:1975
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr ""
@@ -4498,6 +4525,14 @@ msgstr ""
 #. Description of the 'Assessments' (Table) field in DocType 'Course Lesson'
 #: lms/lms/doctype/course_lesson/course_lesson.json:166
 msgid "Derived from the lesson content on save. Not hand-edited."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:56
+msgid "Describe what happened. Paste screenshots if they help."
+msgstr ""
+
+#: lms/lms/trial_feedback.py:37
+msgid "Describe what went wrong."
 msgstr ""
 
 #. Label of the description (Text Editor) field in DocType 'Job Opportunity'
@@ -4552,7 +4587,7 @@ msgstr ""
 msgid "Details for {0} students"
 msgstr ""
 
-#: lms/lms/api.py:2148
+#: lms/lms/api.py:2168
 msgid "Details must be an object."
 msgstr ""
 
@@ -4706,6 +4741,10 @@ msgstr ""
 msgid "Domains"
 msgstr "โดเมน"
 
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:146
+msgid "Done"
+msgstr "เสร็จสิ้น"
+
 #: lms/templates/emails/payment_reminder.html:11
 msgid "Don’t miss this opportunity to enhance your skills. Click below to complete your enrollment"
 msgstr "อย่าพลาดโอกาสนี้ในการพัฒนาทักษะของคุณ คลิกด้านล่างเพื่อลงทะเบียนให้เสร็จสมบูรณ์"
@@ -4747,7 +4786,7 @@ msgstr ""
 msgid "Each booked evaluation is added to this calendar with a Google Meet link."
 msgstr ""
 
-#: lms/lms/api.py:1533
+#: lms/lms/api.py:1553
 msgid "Each sidebar row must be an object."
 msgstr ""
 
@@ -5319,7 +5358,7 @@ msgstr ""
 msgid "Enter a valid email address"
 msgstr ""
 
-#: lms/lms/api.py:2917
+#: lms/lms/api.py:2937
 msgid "Enter a valid email address."
 msgstr ""
 
@@ -5639,11 +5678,11 @@ msgstr "กำหนดการของผู้ประเมิน"
 msgid "Evaluator is required for paid certificates."
 msgstr "ผู้ประเมินจำเป็นต้องมีสำหรับใบรับรองที่มีค่าใช้จ่าย"
 
-#: lms/lms/api.py:1069
+#: lms/lms/api.py:1089
 msgid "Evaluator is required."
 msgstr ""
 
-#: lms/lms/api.py:1086
+#: lms/lms/api.py:1106
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr ""
@@ -5735,7 +5774,7 @@ msgstr "คาดหวัง"
 msgid "Expected Output"
 msgstr "ผลลัพธ์ที่คาดหวัง"
 
-#: lms/lms/api.py:3205
+#: lms/lms/api.py:3225
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr ""
@@ -5966,6 +6005,7 @@ msgid "Featured"
 msgstr "แนะนำ"
 
 #. Label of the feedback (Small Text) field in DocType 'LMS Batch Feedback'
+#: frontend/src/components/Sidebar/AppSidebar.vue:180
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:4
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:45
 #: frontend/src/pages/Batches/components/BatchFeedbackPanel.vue:4
@@ -6029,6 +6069,11 @@ msgstr ""
 
 #: frontend/src/pages/Forms/QuizForm.vue:114
 msgid "Fill in the title under Details. The quiz is created then, and questions can go in."
+msgstr ""
+
+#: frontend/src/components/Sidebar/AppSidebar.vue:64
+#: frontend/src/components/Sidebar/AppSidebar.vue:75
+msgid "Fill in your profile"
 msgstr ""
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:559
@@ -6112,12 +6157,16 @@ msgstr ""
 msgid "Filters"
 msgstr "ตัวกรอง"
 
-#: lms/lms/utils.py:1464
+#: lms/lms/utils.py:1490
 msgid "Filters must be given as field and value pairs."
 msgstr ""
 
 #: frontend/src/components/Settings/Raven/RuleConditions.vue:169
 msgid "Finish every condition before saving."
+msgstr ""
+
+#: frontend/src/components/Sidebar/AppSidebar.vue:135
+msgid "Finish my profile"
 msgstr ""
 
 #: frontend/src/components/LockedLessonNotice.vue:19
@@ -6193,6 +6242,10 @@ msgstr "รูปแบบ"
 msgid "Frappe Cloud"
 msgstr ""
 
+#: lms/lms/trial_feedback.py:57
+msgid "Frappe Cloud team"
+msgstr ""
+
 #. Label of a Desktop Icon
 #: frontend/src/pages/Setup.vue:15 frontend/src/pages/Setup.vue:122
 #: lms/desktop_icon/frappe_learning.json:9
@@ -6203,6 +6256,10 @@ msgstr ""
 msgid "Frappe Mail site"
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:71
+msgid "Frappe support will email you to follow up and help fix it."
+msgstr ""
+
 #: frontend/src/components/CourseCardOverlay.vue:229
 #: frontend/src/utils/dashboard/filters.ts:80 lms/lms/dashboard/common.py:311
 #: lms/lms/widgets/CourseCard.html:114
@@ -6211,7 +6268,7 @@ msgstr "ฟรี"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:313 frontend/src/pages/Jobs.vue:328
+#: frontend/src/pages/Forms/JobForm.vue:313 frontend/src/pages/Jobs.vue:335
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Freelance"
@@ -6274,7 +6331,7 @@ msgstr "ชื่อเต็ม"
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:310 frontend/src/pages/Jobs.vue:325
+#: frontend/src/pages/Forms/JobForm.vue:310 frontend/src/pages/Jobs.vue:332
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Full Time"
@@ -6400,7 +6457,7 @@ msgstr "GitHub ID"
 msgid "Give this channel a name before saving"
 msgstr ""
 
-#: lms/lms/api.py:790
+#: lms/lms/api.py:810
 msgid "Give your calendar a name."
 msgstr ""
 
@@ -6446,7 +6503,7 @@ msgstr ""
 msgid "Google Calendar created successfully"
 msgstr ""
 
-#: lms/lms/api.py:840
+#: lms/lms/api.py:860
 msgid "Google Calendar didn't take the new name. Try again in a few minutes."
 msgstr ""
 
@@ -6466,7 +6523,7 @@ msgstr ""
 msgid "Google Calendar enabled"
 msgstr ""
 
-#: lms/lms/api.py:759
+#: lms/lms/api.py:779
 msgid "Google Calendar is not set up on this site yet. Ask your site administrator to turn it on."
 msgstr ""
 
@@ -6634,7 +6691,7 @@ msgstr "สวัสดี"
 msgid "Hello Learner"
 msgstr "สวัสดีผู้เรียน"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:114
+#: frontend/src/components/Sidebar/AppSidebar.vue:173
 msgid "Help"
 msgstr "ช่วยเหลือ"
 
@@ -6702,16 +6759,16 @@ msgstr ""
 msgid "Hide"
 msgstr "ซ่อน"
 
+#: frontend/src/components/Sidebar/AppSidebar.vue:80
+msgid "Hide for now"
+msgstr ""
+
 #: frontend/src/components/Notes/InlineLessonMenu.vue:12
 msgid "Highlight"
 msgstr "ไฮไลต์"
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:16
 msgid "Highlight on the homepage."
-msgstr ""
-
-#: frontend/src/components/Sidebar/AppSidebar.vue:73
-msgid "Highlight what makes you unique and show your skills."
 msgstr ""
 
 #. Label of the highlighted_text (Small Text) field in DocType 'LMS Lesson
@@ -6773,7 +6830,7 @@ msgid "How to upload content from your system?"
 msgstr ""
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Forms/JobForm.vue:320 frontend/src/pages/Jobs.vue:336
+#: frontend/src/pages/Forms/JobForm.vue:320 frontend/src/pages/Jobs.vue:343
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "Hybrid"
 msgstr "ไฮบริด"
@@ -7015,7 +7072,7 @@ msgstr "กล่องจดหมาย"
 msgid "Include In Preview"
 msgstr "รวมไว้ในตัวอย่าง"
 
-#: lms/lms/api.py:3829
+#: lms/lms/api.py:3849
 msgid "Include enrolled must be true or false."
 msgstr ""
 
@@ -7165,8 +7222,8 @@ msgstr "การรวม"
 msgid "Interest"
 msgstr "ดอกเบี้ย"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:419
-#: frontend/src/components/Sidebar/AppSidebar.vue:422
+#: frontend/src/components/Sidebar/AppSidebar.vue:497
+#: frontend/src/components/Sidebar/AppSidebar.vue:500
 msgid "Introduction"
 msgstr "การแนะนำ"
 
@@ -7198,11 +7255,11 @@ msgstr ""
 msgid "Invalid batch"
 msgstr ""
 
-#: lms/lms/api.py:3667
+#: lms/lms/api.py:3687
 msgid "Invalid batch."
 msgstr ""
 
-#: lms/lms/api.py:1588
+#: lms/lms/api.py:1608
 msgid "Invalid chapter."
 msgstr ""
 
@@ -7214,19 +7271,19 @@ msgstr ""
 msgid "Invalid course ZIP: Missing course.json"
 msgstr ""
 
-#: lms/lms/api.py:3804 lms/lms/api.py:3824 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3824 lms/lms/api.py:3844 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr ""
 
-#: lms/lms/api.py:2346 lms/lms/api.py:2352 lms/lms/api.py:2358
+#: lms/lms/api.py:2366 lms/lms/api.py:2372 lms/lms/api.py:2378
 msgid "Invalid course or chapter name"
 msgstr ""
 
-#: lms/lms/api.py:3716
+#: lms/lms/api.py:3736
 msgid "Invalid course."
 msgstr ""
 
-#: lms/lms/api.py:1958
+#: lms/lms/api.py:1978
 msgid "Invalid document name"
 msgstr ""
 
@@ -7249,11 +7306,11 @@ msgid "Invalid file format"
 msgstr ""
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:442
-#: lms/lms/doctype/lms_question/lms_question.py:278
+#: lms/lms/doctype/lms_question/lms_question.py:278 lms/lms/utils.py:3116
 msgid "Invalid file path"
 msgstr "เส้นทางไฟล์ไม่ถูกต้อง"
 
-#: lms/lms/api.py:2379 lms/lms/api.py:2382
+#: lms/lms/api.py:2399 lms/lms/api.py:2402
 msgid "Invalid file path in package"
 msgstr ""
 
@@ -7269,7 +7326,7 @@ msgstr ""
 msgid "Invalid live class"
 msgstr ""
 
-#: lms/lms/api.py:1754 lms/lms/api.py:1758
+#: lms/lms/api.py:1774 lms/lms/api.py:1778
 msgid "Invalid member."
 msgstr ""
 
@@ -7289,7 +7346,7 @@ msgstr ""
 msgid "Invalid quiz."
 msgstr ""
 
-#: lms/lms/api.py:1774
+#: lms/lms/api.py:1794
 msgid "Invalid role filter."
 msgstr ""
 
@@ -7297,7 +7354,7 @@ msgstr ""
 msgid "Invalid search"
 msgstr ""
 
-#: lms/lms/api.py:1776
+#: lms/lms/api.py:1796
 msgid "Invalid search query."
 msgstr "คำค้นหาไม่ถูกต้อง."
 
@@ -7359,7 +7416,7 @@ msgstr ""
 msgid "Invite your team"
 msgstr "เชิญทีมของคุณ"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:364
+#: frontend/src/components/Sidebar/AppSidebar.vue:442
 msgid "Invite your team and students"
 msgstr "เชิญทีมและนักเรียนของคุณ"
 
@@ -7458,7 +7515,7 @@ msgstr "เป็นมาตรฐาน"
 msgid "Issue Date"
 msgstr "วันที่ออก"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:463
+#: frontend/src/components/Sidebar/AppSidebar.vue:541
 msgid "Issue a Certificate"
 msgstr "ออกใบรับรอง"
 
@@ -7580,7 +7637,7 @@ msgstr "โอกาสทางการงาน"
 msgid "Job Title"
 msgstr "ตำแหน่งงาน"
 
-#: lms/lms/api.py:353
+#: lms/lms/api.py:373
 msgid "Job must be a string."
 msgstr ""
 
@@ -7588,8 +7645,8 @@ msgstr ""
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:28
 #: frontend/src/pages/Forms/JobForm.vue:335
 #: frontend/src/pages/JobApplications.vue:276
-#: frontend/src/pages/JobDetail.vue:192 frontend/src/pages/Jobs.vue:342
-#: frontend/src/pages/Jobs.vue:347
+#: frontend/src/pages/JobDetail.vue:192 frontend/src/pages/Jobs.vue:349
+#: frontend/src/pages/Jobs.vue:354
 #: lms/lms/doctype/lms_settings/lms_settings.json:509
 msgid "Jobs"
 msgstr "งาน"
@@ -7599,7 +7656,7 @@ msgstr "งาน"
 msgid "Jobs (Deprecated)"
 msgstr ""
 
-#: frontend/src/pages/Jobs.vue:295
+#: frontend/src/pages/Jobs.vue:302
 msgid "Jobs you close move here, so you keep a record of past openings."
 msgstr ""
 
@@ -7693,16 +7750,16 @@ msgstr ""
 msgid "Keep going: {0}"
 msgstr ""
 
-#: lms/lms/api.py:792
+#: lms/lms/api.py:812
 msgid "Keep the calendar name under 140 characters."
 msgstr ""
 
-#: lms/lms/api.py:1265
+#: lms/lms/api.py:1285
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr ""
 
-#: lms/lms/api.py:622
+#: lms/lms/api.py:642
 msgid "Keyword must be a string."
 msgstr ""
 
@@ -8070,6 +8127,10 @@ msgstr ""
 msgid "LearnDash"
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:48
+msgid "Learners aren't using it yet"
+msgstr ""
+
 #: frontend/src/pages/ProfileEvaluator.vue:220
 msgid "Learners can't book this evaluator during time off."
 msgstr ""
@@ -8116,9 +8177,14 @@ msgstr ""
 msgid "Learning Consistency"
 msgstr "การเรียนรู้ความสม่ำเสมอ"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:447
+#: frontend/src/components/Sidebar/AppSidebar.vue:525
 msgid "Learning Paths"
 msgstr "เส้นทางการเรียนรู้"
+
+#: lms/lms/trial_feedback.py:46
+#, python-brace-format
+msgid "Learning trial issue on {0}"
+msgstr ""
 
 #: frontend/src/components/Settings/Raven/UnsavedChangesDialog.vue:36
 msgid "Leave"
@@ -8230,11 +8296,11 @@ msgstr ""
 msgid "Lesson moved successfully"
 msgstr "บทเรียนถูกย้ายสำเร็จ"
 
-#: lms/lms/api.py:3330
+#: lms/lms/api.py:3350
 msgid "Lesson must be a string."
 msgstr ""
 
-#: frontend/src/components/LockedLessonNotice.vue:13 lms/lms/utils.py:2116
+#: frontend/src/components/LockedLessonNotice.vue:13 lms/lms/utils.py:2142
 msgid "Lesson not found"
 msgstr ""
 
@@ -8247,16 +8313,16 @@ msgstr ""
 msgid "Lesson title"
 msgstr ""
 
-#: lms/lms/api.py:1608
+#: lms/lms/api.py:1628
 msgid "Lesson title cannot be empty."
 msgstr ""
 
-#: lms/lms/api.py:1611
+#: lms/lms/api.py:1631
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr ""
 
-#: lms/lms/api.py:1605
+#: lms/lms/api.py:1625
 msgid "Lesson title must be a string."
 msgstr ""
 
@@ -8362,7 +8428,7 @@ msgstr "ลิงค์อิน ไอดี"
 msgid "Live Class"
 msgstr "ชั้นเรียนสด"
 
-#: lms/lms/api.py:4323
+#: lms/lms/api.py:4343
 msgid "Live Classes"
 msgstr ""
 
@@ -8880,7 +8946,7 @@ msgstr "สมาชิกไม่ตรงตามเกณฑ์สำหร
 msgid "Member is required"
 msgstr ""
 
-#: lms/lms/api.py:4552 lms/lms/utils.py:2717
+#: lms/lms/api.py:4572 lms/lms/utils.py:2743
 msgid "Member must be a string."
 msgstr ""
 
@@ -8913,7 +8979,7 @@ msgstr ""
 msgid "Member updated"
 msgstr ""
 
-#: lms/lms/api.py:1762 lms/lms/api.py:2946 lms/lms/api.py:2973
+#: lms/lms/api.py:1782 lms/lms/api.py:2966 lms/lms/api.py:2993
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr ""
@@ -8937,7 +9003,7 @@ msgstr "สมาชิก"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr ""
 
-#: lms/lms/api.py:3669 lms/lms/api.py:3722 lms/lms/api.py:3807
+#: lms/lms/api.py:3689 lms/lms/api.py:3742 lms/lms/api.py:3827
 msgid "Members must be a list of users."
 msgstr ""
 
@@ -9029,11 +9095,11 @@ msgstr "คำอธิบายเมตา"
 msgid "Meta keywords"
 msgstr ""
 
-#: lms/lms/api.py:3110
+#: lms/lms/api.py:3130
 msgid "Meta tags should be a list."
 msgstr "เมตาแท็กควรเป็นรายการ"
 
-#: lms/lms/api.py:3072
+#: lms/lms/api.py:3092
 msgid "Meta type and route must be strings."
 msgstr ""
 
@@ -9059,6 +9125,10 @@ msgstr ""
 #: frontend/src/utils/dashboard/batchStudent.ts:236
 #, python-brace-format
 msgid "Missed {0}"
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:40
+msgid "Missing a feature or integration"
 msgstr ""
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:64
@@ -9123,11 +9193,11 @@ msgstr "แก้ไขแล้ว"
 msgid "Modified By"
 msgstr "แก้ไขโดย"
 
-#: lms/lms/api.py:307
+#: lms/lms/api.py:327
 msgid "Module Name is incorrect or does not exist."
 msgstr "ชื่อโมดูลไม่ถูกต้องหรือไม่มีอยู่"
 
-#: lms/lms/api.py:303
+#: lms/lms/api.py:323
 msgid "Module is incorrect."
 msgstr "โมดูลไม่ถูกต้อง"
 
@@ -9138,7 +9208,7 @@ msgstr "โมดูลไม่ถูกต้อง"
 msgid "Monday"
 msgstr "วันจันทร์"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:471
+#: frontend/src/components/Sidebar/AppSidebar.vue:549
 msgid "Monetization"
 msgstr "การสร้างรายได้"
 
@@ -9179,7 +9249,7 @@ msgstr "คำตอบที่ถูกต้องหลายข้อ"
 msgid "Multiple choice"
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:440 frontend/src/utils/proctoring.ts:6
+#: frontend/src/utils/proctoring.ts:6
 msgid "Multiple faces"
 msgstr ""
 
@@ -9208,7 +9278,6 @@ msgstr "คอร์สของฉัน"
 msgid "My Notes"
 msgstr "บันทึกของฉัน"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:77
 #: frontend/src/components/Sidebar/UserDropdown.vue:131
 msgid "My Profile"
 msgstr "โปรไฟล์ของฉัน"
@@ -9236,8 +9305,12 @@ msgstr "จำเป็นต้องระบุชื่อ"
 msgid "Name the quiz first"
 msgstr ""
 
-#: lms/lms/api.py:3833
+#: lms/lms/api.py:3853
 msgid "Names must be a list of users."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:45
+msgid "Need to move courses from another platform"
 msgstr ""
 
 #: frontend/src/pages/Batches/components/BatchStudentRowCell.vue:78
@@ -9396,7 +9469,7 @@ msgstr ""
 msgid "New batches wait here until you publish them, so learners never see a half-ready batch."
 msgstr ""
 
-#: lms/lms/utils.py:744
+#: lms/lms/utils.py:770
 #, python-brace-format
 msgid "New comment in batch {0}"
 msgstr "ความคิดเห็นใหม่ในชุด {0}"
@@ -9436,7 +9509,7 @@ msgstr ""
 msgid "New question"
 msgstr ""
 
-#: lms/lms/utils.py:735
+#: lms/lms/utils.py:761
 #, python-brace-format
 msgid "New reply on the topic {0} in course {1}"
 msgstr "ตอบกลับใหม่ในหัวข้อ {0} ในหลักสูตร {1}"
@@ -9458,6 +9531,7 @@ msgstr "{0} ใหม่"
 
 #: frontend/src/components/Dashboard/DashboardStudentList.vue:184
 #: frontend/src/components/LessonNavButtons.vue:12
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:73
 #: frontend/src/components/Quiz.vue:578
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:59
 msgid "Next"
@@ -9544,7 +9618,7 @@ msgstr "ไม่มีใบรับรอง"
 msgid "No changes to save"
 msgstr "ไม่มีการเปลี่ยนแปลงที่จะบันทึก"
 
-#: frontend/src/pages/Jobs.vue:294
+#: frontend/src/pages/Jobs.vue:301
 msgid "No closed jobs"
 msgstr ""
 
@@ -9591,12 +9665,8 @@ msgstr ""
 msgid "No evaluations yet"
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:345
+#: frontend/src/pages/QuizSubmission.vue:342
 msgid "No event details were recorded for this attempt."
-msgstr ""
-
-#: frontend/src/pages/QuizSubmission.vue:439
-msgid "No face detected"
 msgstr ""
 
 #: frontend/src/components/ProctoringMonitor.vue:199
@@ -9683,7 +9753,7 @@ msgstr ""
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr ""
 
-#: lms/lms/api.py:3693 lms/lms/api.py:3769
+#: lms/lms/api.py:3713 lms/lms/api.py:3789
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
 msgstr ""
@@ -9750,7 +9820,7 @@ msgstr ""
 msgid "No students enrolled in this time frame."
 msgstr ""
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2104
+#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2124
 msgid "No students in this batch"
 msgstr "ไม่มีนักเรียนในรุ่นนี้"
 
@@ -9924,7 +9994,7 @@ msgstr ""
 msgid "Not an Audio File"
 msgstr ""
 
-#: lms/lms/api.py:1097
+#: lms/lms/api.py:1117
 msgid "Not an evaluator"
 msgstr ""
 
@@ -10120,7 +10190,7 @@ msgid "On track"
 msgstr ""
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Jobs.vue:335
+#: frontend/src/pages/Jobs.vue:342
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "On-site"
 msgstr "ในสถานที่"
@@ -10160,7 +10230,7 @@ msgstr ""
 msgid "Only ZIP files are allowed."
 msgstr ""
 
-#: lms/lms/api.py:2966
+#: lms/lms/api.py:2986
 msgid "Only a System Manager can change this account."
 msgstr ""
 
@@ -10216,7 +10286,7 @@ msgstr ""
 msgid "Only the batch's instructors can schedule live classes."
 msgstr ""
 
-#: lms/lms/api.py:449
+#: lms/lms/api.py:469
 msgid "Only the job's poster can email an applicant."
 msgstr ""
 
@@ -10243,7 +10313,7 @@ msgstr "อนุญาตเฉพาะไฟล์ {0} เท่านั้�
 
 #. Option for the 'Status' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:327 frontend/src/pages/Jobs.vue:307
+#: frontend/src/pages/Forms/JobForm.vue:327 frontend/src/pages/Jobs.vue:314
 #: lms/job/doctype/job_opportunity/job_opportunity.json:62
 #: lms/job/web_form/job_opportunity/job_opportunity.json:85
 msgid "Open"
@@ -10555,11 +10625,11 @@ msgid "PDF"
 msgstr "PDF"
 
 #: frontend/src/components/LessonContent.vue:57
-#: frontend/src/utils/upload.ts:158
+#: frontend/src/utils/upload.ts:163
 msgid "PDF document"
 msgstr ""
 
-#: lms/lms/api.py:3831
+#: lms/lms/api.py:3851
 msgid "Page length must be a number."
 msgstr ""
 
@@ -10611,7 +10681,7 @@ msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
-#: frontend/src/pages/Forms/JobForm.vue:311 frontend/src/pages/Jobs.vue:326
+#: frontend/src/pages/Forms/JobForm.vue:311 frontend/src/pages/Jobs.vue:333
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Part Time"
@@ -10788,7 +10858,7 @@ msgstr "การตั้งค่าการชำระเงิน"
 msgid "Payment amount must be a number that is zero or more."
 msgstr ""
 
-#: lms/lms/api.py:3674 lms/lms/api.py:3727
+#: lms/lms/api.py:3694 lms/lms/api.py:3747
 msgid "Payment arguments must be JSON objects."
 msgstr ""
 
@@ -10885,11 +10955,11 @@ msgstr "แอปชำระเงินไม่ได้รับการต
 msgid "Payments app required"
 msgstr ""
 
-#: lms/lms/api.py:3681
+#: lms/lms/api.py:3701
 msgid "Payments can only be recorded for a paid batch."
 msgstr ""
 
-#: lms/lms/api.py:3742
+#: lms/lms/api.py:3762
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr ""
 
@@ -10982,6 +11052,10 @@ msgstr ""
 msgid "Pick a wider time frame to have something to export."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:31
+msgid "Pick all that apply."
+msgstr ""
+
 #: lms/lms/onboarding.py:142
 msgid "Pick one of the goals shown in setup."
 msgstr ""
@@ -11019,11 +11093,11 @@ msgstr ""
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr "กรุณาเพิ่ม <a href='{0}'>{1}</a>สำหรับ <a href='{2}'>{3}</a>ส่งคำเชิญปฏิทินสำหรับการประเมินผล"
 
-#: lms/lms/api.py:2793
+#: lms/lms/api.py:2813
 msgid "Please add a subject."
 msgstr ""
 
-#: lms/lms/api.py:2257
+#: lms/lms/api.py:2277
 msgid "Please attach a SCORM package before saving this chapter."
 msgstr ""
 
@@ -11118,7 +11192,7 @@ msgstr "กรุณาเข้าสู่ระบบเพื่อเข้
 msgid "Please login to access this page."
 msgstr ""
 
-#: lms/lms/api.py:299
+#: lms/lms/api.py:319
 msgid "Please login to continue with payment."
 msgstr "กรุณาเข้าสู่ระบบเพื่อดำเนินการชำระเงินต่อ"
 
@@ -11126,11 +11200,11 @@ msgstr "กรุณาเข้าสู่ระบบเพื่อดำเ
 msgid "Please login to continue."
 msgstr ""
 
-#: lms/lms/utils.py:3797
+#: lms/lms/utils.py:3890
 msgid "Please login to view program details."
 msgstr ""
 
-#: lms/lms/utils.py:3762
+#: lms/lms/utils.py:3855
 msgid "Please login to view programs."
 msgstr ""
 
@@ -11239,7 +11313,7 @@ msgstr "กรุณาดำเนินการที่เหมาะสม
 msgid "Please upload a SCORM package"
 msgstr "กรุณาอัปโหลดแพ็กเกจ SCORM"
 
-#: lms/lms/api.py:4704
+#: lms/lms/api.py:4724
 msgid "Please upload a ZIP file."
 msgstr ""
 
@@ -11247,7 +11321,7 @@ msgstr ""
 msgid "Please upload an MP4, WebM, or OGG video. Formats like .MOV can't be played in the browser."
 msgstr ""
 
-#: lms/lms/utils.py:699
+#: lms/lms/utils.py:725
 #, python-brace-format
 msgid "Please upload the file for {0} again. Only a file you uploaded can be attached."
 msgstr ""
@@ -11260,7 +11334,7 @@ msgstr ""
 msgid "Please upload your resume"
 msgstr ""
 
-#: lms/lms/api.py:2796
+#: lms/lms/api.py:2816
 msgid "Please write a message."
 msgstr ""
 
@@ -11337,7 +11411,7 @@ msgstr "คำตอบที่เป็นไปได้ 9"
 msgid "Post"
 msgstr "โพสต์"
 
-#: frontend/src/pages/Jobs.vue:287
+#: frontend/src/pages/Jobs.vue:294
 msgid "Post a job"
 msgstr ""
 
@@ -11460,6 +11534,10 @@ msgstr "การกำหนดราคาและการรับรอง
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:37
 msgid "Pricing and certification"
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:49
+msgid "Pricing isn't clear"
 msgstr ""
 
 #: frontend/src/components/Layouts/MobileLayout.vue:21
@@ -11671,7 +11749,7 @@ msgstr "เผยแพร่บนหน้าผู้เข้าร่วม
 msgid "Publish the course"
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:348 lms/lms/day1_email.py:103
+#: frontend/src/components/Sidebar/AppSidebar.vue:426 lms/lms/day1_email.py:103
 msgid "Publish your course"
 msgstr ""
 
@@ -11716,7 +11794,7 @@ msgstr ""
 msgid "Purchased Certificate"
 msgstr "ใบรับรองที่ซื้อแล้ว"
 
-#: lms/lms/api.py:3720 lms/lms/api.py:3809
+#: lms/lms/api.py:3740 lms/lms/api.py:3829
 msgid "Purchased certificate must be true or false."
 msgstr ""
 
@@ -11858,7 +11936,7 @@ msgstr "รหัสแบบทดสอบ"
 #. Label of a Link in the Learning Workspace
 #: frontend/src/components/Settings/Badges/badges.ts:46
 #: frontend/src/components/Settings/Badges/badges.ts:126
-#: frontend/src/pages/QuizSubmission.vue:573
+#: frontend/src/pages/QuizSubmission.vue:563
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:19
 #: lms/lms/workspace/learning/learning.json:79
 msgid "Quiz Submission"
@@ -11891,7 +11969,7 @@ msgstr ""
 msgid "Quiz deleted successfully"
 msgstr ""
 
-#: lms/lms/utils.py:2484
+#: lms/lms/utils.py:2510
 msgid "Quiz must be a string."
 msgstr ""
 
@@ -11920,10 +11998,10 @@ msgstr ""
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:31
 #: frontend/src/components/Settings/settings.ts:150
 #: frontend/src/components/Settings/settings.ts:172
-#: frontend/src/components/Sidebar/AppSidebar.vue:455
+#: frontend/src/components/Sidebar/AppSidebar.vue:533
 #: frontend/src/pages/Forms/QuizForm.vue:1100
 #: frontend/src/pages/Questions.vue:251 frontend/src/pages/QuizPage.vue:60
-#: frontend/src/pages/QuizSubmission.vue:524
+#: frontend/src/pages/QuizSubmission.vue:514
 #: frontend/src/pages/QuizSubmissions.vue:245 frontend/src/pages/Quizzes.vue:12
 #: frontend/src/pages/Quizzes.vue:252 frontend/src/pages/Quizzes.vue:262
 #: lms/www/_lms.py:321
@@ -12131,7 +12209,7 @@ msgid "Reminder sent to {0}"
 msgstr ""
 
 #. Option for the 'Work Mode' (Select) field in DocType 'Job Opportunity'
-#: frontend/src/pages/Forms/JobForm.vue:321 frontend/src/pages/Jobs.vue:337
+#: frontend/src/pages/Forms/JobForm.vue:321 frontend/src/pages/Jobs.vue:344
 #: lms/job/doctype/job_opportunity/job_opportunity.json:121
 msgid "Remote"
 msgstr "ระยะไกล"
@@ -12277,7 +12355,7 @@ msgstr ""
 msgid "Replaces the wording of the certification notification."
 msgstr ""
 
-#: lms/lms/utils.py:4099
+#: lms/lms/utils.py:4192
 msgid "Replies can only be posted under a lesson or a batch."
 msgstr ""
 
@@ -12305,6 +12383,14 @@ msgstr ""
 #: frontend/src/components/DiscussionReplies.vue:229
 #: frontend/src/components/DiscussionReplies.vue:257
 msgid "Reply cannot be empty."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:61
+msgid "Report it to Frappe support"
+msgstr ""
+
+#: lms/lms/trial_feedback.py:58
+msgid "Reported by"
 msgstr ""
 
 #: lms/lms/widgets/RequestInvite.html:7
@@ -12444,7 +12530,7 @@ msgstr ""
 #: frontend/src/components/Modals/NewMemberModal.vue:43
 #: frontend/src/components/Settings/Members/MemberForm.vue:89
 #: frontend/src/components/Settings/Members/members.ts:115
-#: frontend/src/components/Sidebar/AppSidebar.vue:483
+#: frontend/src/components/Sidebar/AppSidebar.vue:561
 #: frontend/src/pages/Forms/MemberForm.vue:37
 #: frontend/src/pages/Profile.vue:293
 msgid "Roles"
@@ -12486,7 +12572,7 @@ msgstr "แถว #{0} เวลาเริ่มต้นไม่สามา
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr "แถว #{0} เวลาเริ่มต้นไม่สามารถอยู่นอกระยะเวลาของชุดได้"
 
-#: lms/lms/api.py:1242
+#: lms/lms/api.py:1262
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr ""
@@ -12501,7 +12587,7 @@ msgstr ""
 msgid "Row {0}: this question is not part of the quiz."
 msgstr ""
 
-#: lms/lms/api.py:1246
+#: lms/lms/api.py:1266
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr ""
@@ -12661,7 +12747,7 @@ msgstr ""
 #: frontend/src/components/Layouts/settings/desktop/SettingsHeader.vue:119
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:6
 #: frontend/src/pages/Forms/QuizForm.vue:9
-#: frontend/src/pages/QuizSubmission.vue:546
+#: frontend/src/pages/QuizSubmission.vue:536
 msgid "Saved"
 msgstr "บันทึกแล้ว"
 
@@ -12727,7 +12813,7 @@ msgstr ""
 msgid "Schedule an evaluation to get certified."
 msgstr "กำหนดเวลาการประเมินเพื่อรับการรับรอง"
 
-#: lms/lms/api.py:1263
+#: lms/lms/api.py:1283
 msgid "Schedule must be a list of time ranges."
 msgstr ""
 
@@ -12889,7 +12975,7 @@ msgstr ""
 msgid "Search students"
 msgstr ""
 
-#: lms/lms/api.py:1436 lms/lms/api.py:3827
+#: lms/lms/api.py:1456 lms/lms/api.py:3847
 msgid "Search text must be text."
 msgstr ""
 
@@ -13132,6 +13218,10 @@ msgstr "ส่งคำเชิญปฏิทินสำหรับการ
 msgid "Send everyone in this batch a message, like a schedule change or a reminder before a live class."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:65
+msgid "Send feedback"
+msgstr ""
+
 #: frontend/src/components/Settings/Members/PendingInvites.vue:32
 #: frontend/src/components/Setup/SetupInvite.vue:42
 msgid "Send invites"
@@ -13158,6 +13248,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/EmailAccount/emailAccounts.ts:368
 msgid "Send through your SparkPost account"
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:60
+msgid "Send to support"
 msgstr ""
 
 #: frontend/src/components/Settings/EmailAccount/emailAccounts.ts:539
@@ -13203,7 +13297,7 @@ msgstr ""
 msgid "Set both a start and an end time."
 msgstr ""
 
-#: lms/lms/api.py:1271
+#: lms/lms/api.py:1291
 msgid "Set both dates of the time off, or clear it."
 msgstr ""
 
@@ -13259,7 +13353,7 @@ msgstr ""
 msgid "Set your password"
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:423
+#: frontend/src/components/Sidebar/AppSidebar.vue:501
 msgid "Setting up"
 msgstr "การตั้งค่า"
 
@@ -13267,7 +13361,7 @@ msgstr "การตั้งค่า"
 msgid "Setting up Frappe Mail requires you to have an API key and API Secret of your email account. Read more"
 msgstr "การตั้งค่า Frappe Mail จำเป็นต้องมี API key และ API Secret ของบัญชีอีเมลของคุณ อ่านเพิ่มเติม"
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:476
+#: frontend/src/components/Sidebar/AppSidebar.vue:554
 msgid "Setting up payment gateway"
 msgstr "การตั้งค่าเกตเวย์การชำระเงิน"
 
@@ -13283,7 +13377,7 @@ msgstr ""
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:501
 #: frontend/src/components/Settings/Settings.vue:3
-#: frontend/src/components/Sidebar/AppSidebar.vue:481
+#: frontend/src/components/Sidebar/AppSidebar.vue:559
 #: frontend/src/components/Sidebar/UserDropdown.vue:174
 #: frontend/src/pages/Batches/BatchDetail.vue:253
 #: frontend/src/pages/Courses/CourseDetail.vue:496
@@ -13314,7 +13408,7 @@ msgstr ""
 msgid "Share on"
 msgstr "แชร์"
 
-#: frontend/src/pages/Jobs.vue:288
+#: frontend/src/pages/Jobs.vue:295
 msgid "Share openings with the people who learn on your site, from internships to full-time roles."
 msgstr ""
 
@@ -13427,7 +13521,7 @@ msgstr ""
 msgid "Show students who finished"
 msgstr ""
 
-#: lms/lms/utils.py:930
+#: lms/lms/utils.py:956
 msgid "Show the chart by day, week, month, quarter or year."
 msgstr ""
 
@@ -13510,7 +13604,7 @@ msgstr ""
 msgid "Sidebar row {0}: {1} is not a built-in link. Choose another type for it."
 msgstr ""
 
-#: lms/lms/api.py:1527
+#: lms/lms/api.py:1547
 msgid "Sidebar rows must be a list."
 msgstr ""
 
@@ -13568,6 +13662,10 @@ msgstr ""
 msgid "Single choice"
 msgstr ""
 
+#: lms/lms/trial_feedback.py:55
+msgid "Site"
+msgstr "ไซต์"
+
 #. Label of the skill (Data) field in DocType 'User Skill'
 #: lms/lms/doctype/user_skill/user_skill.json:16
 msgid "Skill"
@@ -13613,7 +13711,7 @@ msgstr ""
 msgid "Slot Times are overlapping for some schedules."
 msgstr "เวลาของสล็อตทับซ้อนกันในบางตารางเวลา"
 
-#: lms/lms/api.py:1173
+#: lms/lms/api.py:1193
 msgid "Slot is required."
 msgstr ""
 
@@ -13621,7 +13719,7 @@ msgstr ""
 msgid "Slots"
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:319
+#: frontend/src/pages/QuizSubmission.vue:317
 msgid "Snapshot"
 msgstr ""
 
@@ -13629,6 +13727,14 @@ msgstr ""
 #: frontend/src/pages/Batches/components/BatchOverlay.vue:30
 msgid "Sold Out"
 msgstr "ขายหมดแล้ว"
+
+#: frontend/src/utils/trialFeedback.ts:68
+msgid "Someone from Frappe will reach out about plans."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:35
+msgid "Something didn't work"
+msgstr ""
 
 #: frontend/src/components/LoadError.vue:93
 msgid "Something went wrong on the server. Try again."
@@ -13755,7 +13861,7 @@ msgstr ""
 msgid "Start the conversation"
 msgstr ""
 
-#: lms/lms/api.py:914
+#: lms/lms/api.py:934
 msgid "Start the sign-in again from your Slots tab."
 msgstr ""
 
@@ -13866,6 +13972,10 @@ msgstr ""
 msgid "Steps to publish"
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:52
+msgid "Still comparing with other learning platforms"
+msgstr ""
+
 #: frontend/src/utils/inline/Strikethrough.ts:6
 msgid "Strikethrough"
 msgstr ""
@@ -13899,7 +14009,7 @@ msgstr ""
 msgid "Student is already enrolled in this course."
 msgstr ""
 
-#: lms/lms/utils.py:2723
+#: lms/lms/utils.py:2749
 msgid "Student not found."
 msgstr ""
 
@@ -13962,7 +14072,7 @@ msgstr ""
 msgid "Subject"
 msgstr "หัวข้อ"
 
-#: lms/lms/api.py:2790
+#: lms/lms/api.py:2810
 msgid "Subject and message must both be text."
 msgstr ""
 
@@ -14011,7 +14121,7 @@ msgstr "บันทึกการส่งเรียบร้อยแล้
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue:619
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue:127
 #: frontend/src/pages/ProgrammingExercises/ProgrammingExercises.vue:31
-#: frontend/src/pages/QuizSubmission.vue:525
+#: frontend/src/pages/QuizSubmission.vue:515
 #: frontend/src/pages/QuizSubmissions.vue:4
 #: frontend/src/pages/QuizSubmissions.vue:246 frontend/src/pages/Quizzes.vue:34
 msgid "Submissions"
@@ -14133,7 +14243,7 @@ msgstr ""
 msgid "Support / Sales"
 msgstr "ฝ่ายสนับสนุน / ฝ่ายขาย"
 
-#: lms/lms/api.py:2421
+#: lms/lms/api.py:2441
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr "พบรูปแบบที่น่าสงสัยใน {0}: {1}"
@@ -14219,10 +14329,6 @@ msgstr ""
 
 #: frontend/src/utils/proctoring.ts:4
 msgid "Tab switch"
-msgstr ""
-
-#: frontend/src/pages/QuizSubmission.vue:438
-msgid "Tab switched"
 msgstr ""
 
 #. Label of the tags (Data) field in DocType 'LMS Course'
@@ -14334,6 +14440,10 @@ msgstr "ขอบคุณที่ให้ข้อเสนอแนะขอ
 msgid "Thanks and Regards"
 msgstr "ขอบคุณและขอแสดงความนับถือ"
 
+#: frontend/src/utils/trialFeedback.ts:66
+msgid "Thanks, that helps"
+msgstr ""
+
 #: frontend/src/pages/Setup.vue:347
 msgid "That logo could not be uploaded. Try another."
 msgstr ""
@@ -14342,7 +14452,7 @@ msgstr ""
 msgid "That password could not be saved. Try another."
 msgstr ""
 
-#: lms/lms/api.py:1179
+#: lms/lms/api.py:1199
 msgid "That slot does not belong to this evaluator."
 msgstr ""
 
@@ -14354,6 +14464,10 @@ msgstr ""
 #: frontend/src/utils/quizSchedule.ts:69
 #, python-brace-format
 msgid "That's {0}. Start soon so you have time to finish."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:67
+msgid "The Learning team reads every note."
 msgstr ""
 
 #: lms/lms/payments.py:30
@@ -14383,7 +14497,7 @@ msgstr ""
 msgid "The badge being awarded."
 msgstr ""
 
-#: lms/lms/utils.py:4120
+#: lms/lms/utils.py:4221
 msgid "The batch does not exist."
 msgstr "ชุดข้อมูลไม่มีอยู่"
 
@@ -14399,7 +14513,7 @@ msgstr "กลุ่มที่คุณลงทะเบียนไว้จ
 msgid "The calendar this account books its meetings on"
 msgstr ""
 
-#: lms/lms/api.py:3734
+#: lms/lms/api.py:3754
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr ""
 
@@ -14433,7 +14547,7 @@ msgstr ""
 msgid "The configured payment gateway {0} does not exist. Please contact the administrator."
 msgstr ""
 
-#: lms/lms/utils.py:3158
+#: lms/lms/utils.py:3251
 #, python-brace-format
 msgid "The coupon code '{0}' is invalid."
 msgstr "รหัสคูปอง '{0}' ไม่ถูกต้อง"
@@ -14485,7 +14599,7 @@ msgstr ""
 msgid "The evaluator whose meetings this account books"
 msgstr ""
 
-#: lms/lms/utils.py:1487
+#: lms/lms/utils.py:1513
 #, python-brace-format
 msgid "The filter on {0} is not in a form this list accepts."
 msgstr ""
@@ -14527,7 +14641,7 @@ msgstr "วันสุดท้ายในการนัดหมายกา
 msgid "The lesson completes only after an instructor grades it."
 msgstr ""
 
-#: lms/lms/utils.py:4104
+#: lms/lms/utils.py:4205
 msgid "The lesson does not exist."
 msgstr "บทเรียนนี้ไม่มีอยู่"
 
@@ -14610,7 +14724,7 @@ msgstr ""
 msgid "The slot is already booked by another participant."
 msgstr "ช่องนี้ถูกจองโดยผู้เข้าร่วมอีกคนหนึ่งแล้ว"
 
-#: lms/lms/utils.py:2822 lms/lms/utils.py:3706
+#: lms/lms/utils.py:2848 lms/lms/utils.py:3799
 msgid "The specified batch does not exist."
 msgstr "ชุดข้อมูลที่ระบุไม่มีอยู่"
 
@@ -14695,7 +14809,7 @@ msgstr ""
 msgid "These customisations will work on the main batch page."
 msgstr "การปรับแต่งเหล่านี้จะทำงานบนหน้าชุดงานหลัก"
 
-#: lms/lms/utils.py:1221 lms/lms/utils.py:1230
+#: lms/lms/utils.py:1247 lms/lms/utils.py:1256
 #, python-brace-format
 msgid "These images come to more than {0} MB. Please send smaller ones."
 msgstr ""
@@ -14723,6 +14837,10 @@ msgstr ""
 msgid "This ZIP can't be imported. Ask your System Manager to check the file."
 msgstr ""
 
+#: lms/lms/connector.py:14
+msgid "This app cannot connect to your site."
+msgstr ""
+
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:78
 msgid "This assignment"
 msgstr ""
@@ -14732,7 +14850,7 @@ msgstr ""
 msgid "This assignment opens on {0}."
 msgstr ""
 
-#: lms/lms/utils.py:3129
+#: lms/lms/utils.py:3222
 msgid "This batch does not exist."
 msgstr ""
 
@@ -14761,7 +14879,7 @@ msgstr ""
 msgid "This browser cannot draw images."
 msgstr ""
 
-#: lms/lms/api.py:920
+#: lms/lms/api.py:940
 msgid "This calendar is not yours."
 msgstr ""
 
@@ -14778,7 +14896,7 @@ msgstr ""
 msgid "This chapter has no lesson to play yet."
 msgstr ""
 
-#: lms/lms/utils.py:927 lms/lms/utils.py:936 lms/lms/utils.py:939
+#: lms/lms/utils.py:953 lms/lms/utils.py:962 lms/lms/utils.py:965
 msgid "This chart is not available."
 msgstr ""
 
@@ -14791,20 +14909,20 @@ msgstr "คลาสนี้สิ้นสุดแล้ว"
 msgid "This content is not available"
 msgstr ""
 
-#: lms/lms/utils.py:3187
+#: lms/lms/utils.py:3280
 msgid "This coupon has expired."
 msgstr "คูปองนี้หมดอายุแล้ว"
 
-#: lms/lms/utils.py:3190 lms/lms/utils.py:3663
+#: lms/lms/utils.py:3283 lms/lms/utils.py:3756
 msgid "This coupon has reached its maximum usage limit."
 msgstr "คูปองนี้ได้ถึงขีดจำกัดการใช้สูงสุดแล้ว"
 
-#: lms/lms/utils.py:3199
+#: lms/lms/utils.py:3292
 #, python-brace-format
 msgid "This coupon is not applicable to this {0}."
 msgstr "คูปองนี้ไม่สามารถใช้ได้กับ {0}นี้"
 
-#: lms/lms/utils.py:3112
+#: lms/lms/utils.py:3205
 msgid "This course does not exist."
 msgstr ""
 
@@ -14816,7 +14934,7 @@ msgstr ""
 msgid "This course includes:"
 msgstr ""
 
-#: lms/lms/utils.py:3115
+#: lms/lms/utils.py:3208
 msgid "This course is free."
 msgstr "หลักสูตรนี้ไม่มีค่าใช้จ่าย"
 
@@ -14855,7 +14973,7 @@ msgstr ""
 msgid "This exam has to stay in full-screen. Return to full screen to continue."
 msgstr ""
 
-#: lms/lms/api.py:4708
+#: lms/lms/api.py:4728
 msgid "This file is not a valid ZIP archive."
 msgstr ""
 
@@ -14893,6 +15011,10 @@ msgstr ""
 msgid "This lesson does not belong to the course."
 msgstr ""
 
+#: lms/lms/doctype/course_lesson/course_lesson.py:587
+msgid "This lesson does not play a SCORM package."
+msgstr ""
+
 #: frontend/src/pages/SCORMChapter.vue:53
 msgid "This lesson has no content to play yet."
 msgstr ""
@@ -14915,7 +15037,7 @@ msgstr "บทเรียนนี้ไม่สามารถดูตัว
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr "บทเรียนนี้ไม่สามารถดูตัวอย่างได้ กรุณาเข้าร่วมคอร์สเพื่อเข้าถึงบทเรียน"
 
-#: lms/lms/api.py:1569
+#: lms/lms/api.py:1589
 msgid "This lesson is not in that chapter."
 msgstr ""
 
@@ -14929,6 +15051,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/Members/MemberForm.vue:205
 msgid "This member has not loaded yet"
+msgstr ""
+
+#: lms/lms/trial_feedback.py:39
+msgid "This message is too long. Please shorten it."
 msgstr ""
 
 #: frontend/src/components/LoadError.vue:82
@@ -14991,11 +15117,15 @@ msgstr ""
 msgid "This replaces what is in the editor with the starting code. Your run results are cleared too."
 msgstr ""
 
-#: lms/lms/api.py:2800
+#: lms/lms/trial_feedback.py:35
+msgid "This site cannot email Frappe support."
+msgstr ""
+
+#: lms/lms/api.py:2820
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr ""
 
-#: frontend/src/components/Sidebar/AppSidebar.vue:226
+#: frontend/src/components/Sidebar/AppSidebar.vue:304
 msgid "This site is being updated. You will not be able to make any changes. Full access will be restored shortly."
 msgstr "เว็บไซต์นี้กำลังอยู่ในระหว่างการปรับปรุง. คุณไม่สามารถทำการเปลี่ยนแปลงใด ๆ ได้. การเข้าถึงอย่างเต็มรูปแบบจะกลับมาให้บริการในเร็ว ๆ นี้."
 
@@ -15028,7 +15158,7 @@ msgid "This student has not completed every lesson of the course yet."
 msgstr ""
 
 #: lms/lms/dashboard/batch.py:279 lms/lms/dashboard/batch.py:501
-#: lms/lms/utils.py:2726
+#: lms/lms/utils.py:2752
 msgid "This student is not enrolled in this batch."
 msgstr ""
 
@@ -15037,7 +15167,7 @@ msgstr ""
 msgid "This student is not enrolled in this course."
 msgstr ""
 
-#: lms/lms/api.py:3029
+#: lms/lms/api.py:3049
 msgid "This user cannot be deleted."
 msgstr ""
 
@@ -15124,7 +15254,7 @@ msgstr "เวลาต้องอยู่ในรูปแบบ 24 ชั�
 msgid "Time off"
 msgstr ""
 
-#: lms/lms/api.py:1271
+#: lms/lms/api.py:1291
 msgid "Time off incomplete"
 msgstr ""
 
@@ -15268,7 +15398,7 @@ msgstr "ณ วันที่"
 msgid "To date"
 msgstr "ณ ปัจจุบัน"
 
-#: lms/lms/utils.py:3132
+#: lms/lms/utils.py:3225
 msgid "To join this batch, please contact the Administrator."
 msgstr "หากต้องการเข้าร่วมกลุ่มนี้ กรุณาติดต่อผู้ดูแลระบบ"
 
@@ -15473,6 +15603,7 @@ msgstr "เกรดของสหราชอาณาจักร  (เช่
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:90
+#: lms/lms/trial_feedback.py:56
 msgid "URL"
 msgstr "URL"
 
@@ -15507,7 +15638,7 @@ msgstr ""
 msgid "Unable to delete user"
 msgstr ""
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2168
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2188
 msgid "Unable to generate certificate"
 msgstr ""
 
@@ -15543,7 +15674,7 @@ msgstr "อยู่ระหว่างการตรวจสอบ"
 msgid "Underline"
 msgstr ""
 
-#: lms/lms/api.py:181
+#: lms/lms/api.py:201
 msgid "Unknown doctype"
 msgstr ""
 
@@ -15631,7 +15762,7 @@ msgstr ""
 msgid "Untitled"
 msgstr "ไม่มีชื่อเรื่อง"
 
-#: lms/lms/api.py:1593
+#: lms/lms/api.py:1613
 msgid "Untitled lesson"
 msgstr ""
 
@@ -15872,7 +16003,7 @@ msgstr "ทักษะของผู้ใช้"
 msgid "User deleted"
 msgstr ""
 
-#: lms/lms/api.py:3542
+#: lms/lms/api.py:3562
 msgid "User does not have permission to access this user's profile details."
 msgstr ""
 
@@ -15882,7 +16013,7 @@ msgstr ""
 msgid "User input"
 msgstr ""
 
-#: lms/lms/api.py:3031
+#: lms/lms/api.py:3051
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr ""
@@ -15897,7 +16028,7 @@ msgstr "ผู้ใช้ {0} ได้รายงานการโพสต�
 msgid "User {0} is disabled."
 msgstr "ผู้ใช้ {0} ถูกปิดใช้งาน."
 
-#: lms/lms/api.py:3546
+#: lms/lms/api.py:3566
 #, python-brace-format
 msgid "User {0} not found"
 msgstr ""
@@ -15909,11 +16040,11 @@ msgstr ""
 msgid "Username"
 msgstr "ชื่อผู้ใช้"
 
-#: lms/lms/api.py:3509
+#: lms/lms/api.py:3529
 msgid "Username is required."
 msgstr ""
 
-#: lms/lms/api.py:4571
+#: lms/lms/api.py:4591
 msgid "Username must be a string."
 msgstr ""
 
@@ -16031,7 +16162,7 @@ msgid "View progress"
 msgstr ""
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:48
-#: frontend/src/pages/QuizSubmission.vue:512
+#: frontend/src/pages/QuizSubmission.vue:502
 msgid "Violation"
 msgstr ""
 
@@ -16085,7 +16216,7 @@ msgid "Wait a moment and try again."
 msgstr ""
 
 #: frontend/src/components/Quiz/QuizActivityLog.vue:48
-#: frontend/src/pages/QuizSubmission.vue:512
+#: frontend/src/pages/QuizSubmission.vue:502
 msgid "Warning"
 msgstr "คำเตือน"
 
@@ -16106,7 +16237,7 @@ msgstr ""
 msgid "We are pleased to inform you that you have been enrolled in our upcoming batch. Congratulations!"
 msgstr "เรามีความยินดีที่จะแจ้งให้ท่านทราบว่าท่านได้ลงทะเบียนในรุ่นที่กำลังจะมาถึงแล้ว ขอแสดงความยินดี!"
 
-#: lms/lms/utils.py:3559
+#: lms/lms/utils.py:3652
 msgid "We could not find your payment record. Please contact the administrator."
 msgstr ""
 
@@ -16117,6 +16248,14 @@ msgstr "เรามีจำนวนที่นั่งจำกัด แ�
 #: lms/templates/emails/payment_reminder.html:4
 msgid "We noticed that you started enrolling in the"
 msgstr "เราสังเกตเห็นว่าคุณเริ่มลงทะเบียนใน"
+
+#: frontend/src/utils/trialFeedback.ts:59
+msgid "We'll email this to Frappe support with your site details."
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:64
+msgid "We'll email your Frappe Cloud account address."
+msgstr ""
 
 #. Label of the web_page (Link) field in DocType 'LMS Sidebar Item'
 #. Option for the 'Type' (Select) field in DocType 'LMS Sidebar Item'
@@ -16169,6 +16308,14 @@ msgstr ""
 msgid "What this payment paid for."
 msgstr ""
 
+#: frontend/src/utils/trialFeedback.ts:55
+msgid "What went wrong?"
+msgstr ""
+
+#: frontend/src/utils/trialFeedback.ts:30
+msgid "What would help you decide?"
+msgstr ""
+
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:391
 #, python-brace-format
 msgid "What you enter applies to these {0}. Empty fields use the details for all."
@@ -16218,7 +16365,7 @@ msgstr ""
 msgid "Who we are, how we work and what to expect in the field."
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:441 frontend/src/utils/proctoring.ts:7
+#: frontend/src/utils/proctoring.ts:7
 msgid "Window focus lost"
 msgstr ""
 
@@ -16324,11 +16471,11 @@ msgstr "คุณได้ทำการประเมินแล้วที
 msgid "You are already certified for this course. Click on the card below to open your certificate."
 msgstr "คุณได้รับการรับรองสำหรับหลักสูตรนี้แล้ว คลิกที่บัตรด้านล่างเพื่อเปิดใบรับรองของคุณ"
 
-#: lms/lms/api.py:319
+#: lms/lms/api.py:339
 msgid "You are already enrolled for this batch."
 msgstr "คุณได้ลงทะเบียนสำหรับรอบนี้แล้ว"
 
-#: lms/lms/api.py:313
+#: lms/lms/api.py:333
 msgid "You are already enrolled for this course."
 msgstr "คุณได้ลงทะเบียนเรียนในหลักสูตรนี้แล้ว"
 
@@ -16351,31 +16498,31 @@ msgstr ""
 msgid "You are not authorized to submit this quiz."
 msgstr ""
 
-#: lms/lms/utils.py:2596
+#: lms/lms/utils.py:2622
 msgid "You are not authorized to view the assessments of this batch."
 msgstr ""
 
-#: lms/lms/utils.py:2820
+#: lms/lms/utils.py:2846
 msgid "You are not authorized to view the chart data of this batch."
 msgstr ""
 
-#: lms/lms/utils.py:3807
+#: lms/lms/utils.py:3900
 msgid "You are not authorized to view the details of this program."
 msgstr ""
 
-#: lms/lms/utils.py:3056
+#: lms/lms/utils.py:3082
 msgid "You are not authorized to view the discussion replies for this topic."
 msgstr ""
 
-#: lms/lms/utils.py:2990
+#: lms/lms/utils.py:3016
 msgid "You are not authorized to view the discussion topics for this item."
 msgstr ""
 
-#: lms/lms/utils.py:2715
+#: lms/lms/utils.py:2741
 msgid "You are not authorized to view the students of this batch."
 msgstr ""
 
-#: lms/lms/doctype/lms_quiz/lms_quiz.py:808 lms/lms/utils.py:2490
+#: lms/lms/doctype/lms_quiz/lms_quiz.py:808 lms/lms/utils.py:2516
 msgid "You are not authorized to view this quiz."
 msgstr ""
 
@@ -16438,7 +16585,7 @@ msgstr ""
 msgid "You are not permitted to read question details."
 msgstr ""
 
-#: lms/lms/api.py:1840 lms/lms/api.py:1909
+#: lms/lms/api.py:1860 lms/lms/api.py:1929
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr ""
 
@@ -16481,7 +16628,7 @@ msgstr "คุณสามารถพบประวัติย่อของ
 msgid "You can invite people later. The getting started checklist will guide you from here."
 msgstr ""
 
-#: lms/lms/api.py:1109
+#: lms/lms/api.py:1129
 msgid "You can only change your own availability."
 msgstr ""
 
@@ -16493,7 +16640,7 @@ msgstr ""
 msgid "You can only record progress for your own account."
 msgstr ""
 
-#: lms/lms/api.py:1083
+#: lms/lms/api.py:1103
 msgid "You can only see or change your own availability."
 msgstr ""
 
@@ -16543,7 +16690,7 @@ msgstr ""
 msgid "You cannot enroll in an unpublished course."
 msgstr "คุณไม่สามารถลงทะเบียนในหลักสูตรที่ไม่ได้เผยแพร่ได้"
 
-#: lms/lms/utils.py:3874
+#: lms/lms/utils.py:3967
 msgid "You cannot enroll in an unpublished program."
 msgstr "คุณไม่สามารถลงทะเบียนในโปรแกรมที่ไม่ได้เผยแพร่ได้"
 
@@ -16551,7 +16698,7 @@ msgstr "คุณไม่สามารถลงทะเบียนในโ
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr "คุณไม่สามารถลงทะเบียนในหลักสูตรนี้ได้เนื่องจากการเรียนรู้ด้วยตนเองถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ"
 
-#: lms/lms/api.py:3718
+#: lms/lms/api.py:3738
 msgid "You cannot enroll students in this course."
 msgstr ""
 
@@ -16560,15 +16707,15 @@ msgstr ""
 msgid "You cannot enroll students in this {0}."
 msgstr ""
 
-#: frontend/src/pages/QuizSubmission.vue:435
+#: frontend/src/pages/QuizSubmission.vue:433
 msgid "You cannot grade your own submission."
 msgstr ""
 
-#: lms/lms/api.py:3679
+#: lms/lms/api.py:3699
 msgid "You cannot record payments for this batch."
 msgstr ""
 
-#: lms/lms/api.py:3740
+#: lms/lms/api.py:3760
 msgid "You cannot record payments for this course."
 msgstr ""
 
@@ -16581,7 +16728,7 @@ msgstr "คุณไม่สามารถกำหนดเวลาการ
 msgid "You cannot schedule evaluations for past slots."
 msgstr "คุณไม่สามารถกำหนดเวลาประเมินสำหรับช่วงเวลาที่ผ่านมาได้"
 
-#: lms/lms/api.py:3638 lms/lms/api.py:3651
+#: lms/lms/api.py:3658 lms/lms/api.py:3671
 msgid "You cannot start this live class."
 msgstr ""
 
@@ -16593,43 +16740,43 @@ msgstr ""
 msgid "You do not have access to this assignment."
 msgstr ""
 
-#: lms/lms/utils.py:4132
+#: lms/lms/utils.py:4233
 msgid "You do not have access to this batch."
 msgstr "คุณไม่มีสิทธิ์เข้าถึงชุดนี้"
 
-#: lms/lms/utils.py:4115
+#: lms/lms/utils.py:4216
 msgid "You do not have access to this course."
 msgstr "คุณไม่มีสิทธิ์เข้าถึงหลักสูตรนี้"
 
-#: lms/lms/api.py:1392
+#: lms/lms/api.py:1412
 msgid "You do not have access to this discussion."
 msgstr ""
 
-#: lms/lms/api.py:3333
+#: lms/lms/api.py:3353
 msgid "You do not have access to this lesson."
 msgstr ""
 
-#: lms/lms/api.py:2052
+#: lms/lms/api.py:2072
 msgid "You do not have permission to access announcements for this batch."
 msgstr ""
 
-#: lms/lms/api.py:4550
+#: lms/lms/api.py:4570
 msgid "You do not have permission to access badges."
 msgstr ""
 
-#: lms/lms/api.py:2569
+#: lms/lms/api.py:2589
 msgid "You do not have permission to access heatmap data."
 msgstr ""
 
-#: lms/lms/api.py:4366
+#: lms/lms/api.py:4386
 msgid "You do not have permission to access lesson completion stats."
 msgstr ""
 
-#: lms/lms/api.py:4438
+#: lms/lms/api.py:4458
 msgid "You do not have permission to access this course's assessment data."
 msgstr ""
 
-#: lms/lms/api.py:3371
+#: lms/lms/api.py:3391
 msgid "You do not have permission to access this course's progress data."
 msgstr ""
 
@@ -16637,7 +16784,7 @@ msgstr ""
 msgid "You do not have permission to access this page."
 msgstr "คุณไม่มีสิทธิ์เข้าถึงหน้านี้"
 
-#: lms/lms/api.py:1590
+#: lms/lms/api.py:1610
 msgid "You do not have permission to add a lesson."
 msgstr ""
 
@@ -16649,7 +16796,7 @@ msgstr ""
 msgid "You do not have permission to add courses to this batch."
 msgstr ""
 
-#: lms/lms/api.py:2743 lms/lms/api.py:2752
+#: lms/lms/api.py:2763 lms/lms/api.py:2772
 msgid "You do not have permission to cancel this evaluation."
 msgstr ""
 
@@ -16661,23 +16808,23 @@ msgstr ""
 msgid "You do not have permission to create email templates."
 msgstr ""
 
-#: lms/lms/api.py:2197
+#: lms/lms/api.py:2217
 msgid "You do not have permission to delete this batch."
 msgstr ""
 
-#: lms/lms/api.py:2490
+#: lms/lms/api.py:2510
 msgid "You do not have permission to delete this chapter."
 msgstr ""
 
-#: lms/lms/api.py:2177
+#: lms/lms/api.py:2197
 msgid "You do not have permission to delete this course."
 msgstr ""
 
-#: lms/lms/api.py:1560
+#: lms/lms/api.py:1580
 msgid "You do not have permission to delete this lesson."
 msgstr ""
 
-#: lms/lms/utils.py:3219
+#: lms/lms/utils.py:3312
 msgid "You do not have permission to edit this course."
 msgstr ""
 
@@ -16689,19 +16836,19 @@ msgstr ""
 msgid "You do not have permission to enroll students in this course."
 msgstr ""
 
-#: lms/lms/api.py:4679 lms/lms/api.py:4690
+#: lms/lms/api.py:4699 lms/lms/api.py:4710
 msgid "You do not have permission to export this course."
 msgstr ""
 
-#: lms/lms/api.py:1707 lms/lms/api.py:2238
+#: lms/lms/api.py:1727 lms/lms/api.py:2258
 msgid "You do not have permission to modify this chapter."
 msgstr ""
 
-#: lms/lms/api.py:1628 lms/lms/api.py:1635 lms/lms/api.py:1642
+#: lms/lms/api.py:1648 lms/lms/api.py:1655 lms/lms/api.py:1662
 msgid "You do not have permission to modify this lesson."
 msgstr ""
 
-#: lms/lms/api.py:2976
+#: lms/lms/api.py:2996
 msgid "You do not have permission to modify this role."
 msgstr ""
 
@@ -16722,15 +16869,15 @@ msgstr ""
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr ""
 
-#: lms/lms/api.py:3144
+#: lms/lms/api.py:3164
 msgid "You do not have permission to update meta tags."
 msgstr "คุณไม่มีสิทธิ์ในการอัปเดตเมตาแท็ก"
 
-#: lms/lms/api.py:3281
+#: lms/lms/api.py:3301
 msgid "You do not have permission to update this submission."
 msgstr ""
 
-#: lms/lms/api.py:2872
+#: lms/lms/api.py:2892
 msgid "You do not have permission to view this course."
 msgstr ""
 
@@ -16750,7 +16897,7 @@ msgstr "คุณมีคลาสสดที่กำหนดไว้พร
 msgid "You have already applied for this job."
 msgstr "คุณได้สมัครงานนี้แล้ว"
 
-#: lms/lms/api.py:344
+#: lms/lms/api.py:364
 msgid "You have already purchased the certificate for this course."
 msgstr "คุณได้ซื้อใบรับรองสำหรับหลักสูตรนี้แล้ว"
 
@@ -16780,7 +16927,7 @@ msgstr "คุณได้ทำข้อสอบเกินจำนวนค
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr "คุณได้รับคะแนน {0} สำหรับแบบทดสอบ {1}"
 
-#: lms/lms/api.py:982
+#: lms/lms/api.py:1002
 msgid "You have no Google Calendar to disconnect."
 msgstr ""
 
@@ -17131,7 +17278,7 @@ msgstr "ยกเลิกใบสมัครของคุณ"
 msgid "chapter must be a non-empty string"
 msgstr ""
 
-#: lms/lms/api.py:2233 lms/lms/api.py:2853
+#: lms/lms/api.py:2253 lms/lms/api.py:2873
 msgid "course must be a string"
 msgstr ""
 
@@ -17181,12 +17328,12 @@ msgstr "การประเมิน"
 msgid "evaluations"
 msgstr "การประเมิน"
 
-#: lms/lms/api.py:3163 lms/lms/api.py:3194
+#: lms/lms/api.py:3183 lms/lms/api.py:3214
 msgid "exercise must be a string"
 msgstr ""
 
 #: lms/lms/doctype/course_lesson/course_lesson.py:434
-#: lms/lms/doctype/lms_question/lms_question.py:273
+#: lms/lms/doctype/lms_question/lms_question.py:273 lms/lms/utils.py:3112
 msgid "file_url must be a string"
 msgstr ""
 
@@ -17194,6 +17341,12 @@ msgstr ""
 #. Log'
 #: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:28
 msgid "focus_loss"
+msgstr ""
+
+#. Option for the 'Event Type' (Select) field in DocType 'LMS Quiz Violation
+#. Log'
+#: lms/lms/doctype/lms_quiz_violation_log/lms_quiz_violation_log.json:28
+msgid "fullscreen_exit"
 msgstr ""
 
 #: lms/templates/emails/mentor_request_status_update_email.html:4
@@ -17244,11 +17397,11 @@ msgstr "เครื่องหมาย"
 msgid "multiple_faces"
 msgstr ""
 
-#: lms/lms/api.py:2235
+#: lms/lms/api.py:2255
 msgid "name must be a string"
 msgstr ""
 
-#: lms/lms/api.py:175
+#: lms/lms/api.py:195
 msgid "names must be a list"
 msgstr ""
 
@@ -17266,7 +17419,7 @@ msgstr "ยังไม่เริ่มต้น"
 msgid "of"
 msgstr "ของ"
 
-#: lms/lms/api.py:3196
+#: lms/lms/api.py:3216
 msgid "outputs must be a list"
 msgstr ""
 
@@ -17319,7 +17472,7 @@ msgstr ""
 msgid "saving..."
 msgstr "กำลังบันทึก..."
 
-#: lms/lms/api.py:2259
+#: lms/lms/api.py:2279
 msgid "scorm_package name must be a string"
 msgstr ""
 
@@ -17359,7 +17512,7 @@ msgstr ""
 msgid "there"
 msgstr ""
 
-#: lms/lms/api.py:2231
+#: lms/lms/api.py:2251
 msgid "title must be a string"
 msgstr ""
 
@@ -17371,6 +17524,10 @@ msgstr "ถึง"
 msgid "to close"
 msgstr "ปิด"
 
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:69
+msgid "to continue"
+msgstr ""
+
 #: frontend/src/components/CommandPalette/CommandPalette.vue:64
 msgid "to navigate"
 msgstr "เพื่อนำทาง"
@@ -17378,6 +17535,10 @@ msgstr "เพื่อนำทาง"
 #: frontend/src/components/CommandPalette/CommandPalette.vue:72
 msgid "to select"
 msgstr "เพื่อเลือก"
+
+#: frontend/src/components/Modals/TrialFeedbackModal.vue:69
+msgid "to send"
+msgstr ""
 
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:26
 msgid "to view your feedback."
@@ -17387,7 +17548,7 @@ msgstr "เพื่อดูความคิดเห็นของคุณ
 msgid "today"
 msgstr "วันนี้"
 
-#: lms/lms/api.py:3027
+#: lms/lms/api.py:3047
 msgid "user must be a string"
 msgstr ""
 
@@ -17467,7 +17628,7 @@ msgstr ""
 msgid "{0} Quizzes"
 msgstr "{0} แบบทดสอบ"
 
-#: lms/lms/api.py:1974 lms/lms/api.py:1982
+#: lms/lms/api.py:1994 lms/lms/api.py:2002
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr "{0} ไม่พบการตั้งค่า"
@@ -17518,7 +17679,7 @@ msgstr ""
 msgid "{0} behind schedule"
 msgstr ""
 
-#: lms/lms/api.py:773 lms/lms/api.py:1205 lms/lms/api.py:1231
+#: lms/lms/api.py:793 lms/lms/api.py:1225 lms/lms/api.py:1251
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr ""
@@ -17566,7 +17727,7 @@ msgstr ""
 msgid "{0} days ago"
 msgstr "{0} วันที่ผ่านมา"
 
-#: lms/lms/api.py:1093
+#: lms/lms/api.py:1113
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr ""
@@ -17612,7 +17773,7 @@ msgstr ""
 msgid "{0} has applied for the job position {1}"
 msgstr "{0} ได้สมัครตำแหน่งงาน {1}"
 
-#: lms/lms/api.py:1117
+#: lms/lms/api.py:1137
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr ""
@@ -17669,7 +17830,7 @@ msgstr ""
 msgid "{0} invites could not be sent"
 msgstr ""
 
-#: lms/lms/api.py:2919
+#: lms/lms/api.py:2939
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr ""
@@ -17699,37 +17860,37 @@ msgstr ""
 msgid "{0} is not a field on LMS Enrollment"
 msgstr ""
 
-#: lms/lms/utils.py:1468
+#: lms/lms/utils.py:1494
 #, python-brace-format
 msgid "{0} is not a filter this list accepts."
 msgstr ""
 
-#: lms/lms/api.py:1498
+#: lms/lms/api.py:1518
 #, python-brace-format
 msgid "{0} is not a published web page."
 msgstr ""
 
-#: lms/lms/api.py:1159
+#: lms/lms/api.py:1179
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr ""
 
-#: lms/lms/api.py:1185 lms/lms/api.py:1209
+#: lms/lms/api.py:1205 lms/lms/api.py:1229
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr ""
 
-#: lms/lms/api.py:4771
+#: lms/lms/api.py:4791
 #, python-brace-format
 msgid "{0} is not a valid language"
 msgstr ""
 
-#: lms/lms/api.py:1142
+#: lms/lms/api.py:1162
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr ""
 
-#: lms/lms/api.py:4776
+#: lms/lms/api.py:4796
 #, python-brace-format
 msgid "{0} is not a valid timezone"
 msgstr ""
@@ -17783,7 +17944,7 @@ msgstr ""
 msgid "{0} members"
 msgstr ""
 
-#: lms/lms/utils.py:848
+#: lms/lms/utils.py:874
 #, python-brace-format
 msgid "{0} mentioned you in a comment"
 msgstr "{0} กล่าวถึงคุณในความคิดเห็น"
@@ -17793,7 +17954,7 @@ msgstr "{0} กล่าวถึงคุณในความคิดเห�
 msgid "{0} mentioned you in a comment in your batch."
 msgstr "{0} กล่าวถึงคุณในความคิดเห็นในกลุ่มของคุณ"
 
-#: lms/lms/utils.py:801 lms/lms/utils.py:807
+#: lms/lms/utils.py:827 lms/lms/utils.py:833
 #, python-brace-format
 msgid "{0} mentioned you in a comment in {1}"
 msgstr "{0} กล่าวถึงคุณในความคิดเห็นใน {1}"
@@ -17839,7 +18000,7 @@ msgstr ""
 msgid "{0} must be a string"
 msgstr ""
 
-#: lms/lms/api.py:2184
+#: lms/lms/api.py:2204
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr ""
@@ -17859,7 +18020,7 @@ msgstr ""
 msgid "{0} not answered"
 msgstr ""
 
-#: lms/lms/api.py:2036
+#: lms/lms/api.py:2056
 #, python-brace-format
 msgid "{0} not found"
 msgstr "ไม่พบ {0}"
@@ -17870,6 +18031,7 @@ msgid "{0} of 5"
 msgstr ""
 
 #: frontend/src/components/Modals/FeedbackModal.vue:317
+#: frontend/src/components/Sidebar/AppSidebar.vue:124
 #, python-brace-format
 msgid "{0} of {1}"
 msgstr "{0} ของ {1}"
@@ -18123,7 +18285,7 @@ msgstr ""
 msgid "{0} {1} could not be loaded."
 msgstr ""
 
-#: lms/lms/api.py:2190
+#: lms/lms/api.py:2210
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr ""

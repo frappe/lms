@@ -97,8 +97,8 @@
 // `size="lg"` is stated because it is frappe-ui's Dialog default
 // (Dialog.vue:260), which is what this rendered at before it had a URL, while
 // FormShell defaults to 3xl. Without it the desktop dialog changes width.
-import { createResource, FileUploadHandler, toast } from 'frappe-ui'
-import { ZIP_UPLOAD_ENDPOINT } from '@/utils/zipUpload'
+import { createResource, toast } from 'frappe-ui'
+import { uploadZip } from '@/utils/zipUpload'
 import { computed, ref } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
@@ -161,41 +161,23 @@ const uploadFile = (e: Event) => {
 	if (fileType !== 'zip') return
 
 	uploadingFile.value = file
-	const uploader = new FileUploadHandler()
-
-	uploader.on('start', () => {
-		uploading.value = true
+	uploading.value = true
+	uploadZip(file, (done: number, size: number) => {
+		uploaded.value = done
+		total.value = size
 	})
-
-	uploader.on('progress', (data: { uploaded: number; total: number }) => {
-		uploaded.value = data.uploaded
-		total.value = data.total
-	})
-
-	uploader.on('error', (error: any) => {
-		uploading.value = false
-		toast.error(__('File upload failed. Please try again.'))
-		console.error('File upload error:', error)
-	})
-
-	uploader.on('finish', () => {
-		uploading.value = false
-	})
-	uploader
-		.upload(file, {
-			private: true,
-			upload_endpoint: ZIP_UPLOAD_ENDPOINT,
-		})
 		.then((data: any) => {
 			zip.value = data
 		})
-		.catch((error: any) => {
+		.catch((error: Error) => {
 			console.error('File upload error:', error)
-			toast.error(__('File upload failed. Please try again.'))
-			uploading.value = false
+			toast.error(error.message || __('File upload failed. Please try again.'))
 			uploadingFile.value = null
 			uploaded.value = 0
 			total.value = 0
+		})
+		.finally(() => {
+			uploading.value = false
 		})
 }
 

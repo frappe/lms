@@ -13,6 +13,7 @@ import { embedFrame } from '@/utils/blockDom'
 import { safeUrl } from '@/utils/safeUrl'
 import translationPlugin from '../translation'
 import { AUDIO_LINK, fileExtension, isAudioType } from '@/utils/audio'
+import { usersStore } from '@/stores/user'
 
 // What the block saves: an uploaded file and, for a video, its in-video quizzes.
 interface UploadData {
@@ -127,6 +128,10 @@ export class Upload {
 			})
 			registerDirectives(app)
 			app.use(translationPlugin)
+			// The quizzes an in-video quiz renders read the session user the way
+			// mountBlock() provides it; without this they get undefined and Check
+			// and Submit throw before they ever reach the server.
+			app.provide('$user', usersStore().userResource)
 			app.config.globalProperties.$dialog = createDialog
 			app.mount(this.wrapper)
 			this.app = app

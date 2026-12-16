@@ -16,6 +16,8 @@ declare global {
 		read_only_mode?: boolean
 		// Session CSRF token from the boot (guests too); for beacons, which cannot set headers.
 		csrf_token?: string
+		// Frappe 17's upload_file takes chunks; before it, lms.lms.uploads.upload_file does.
+		frappe_takes_upload_chunks?: boolean
 	}
 }
 

@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
 from datetime import timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from xml.dom.minidom import parseString
 
 import frappe
@@ -70,6 +71,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.permissions import is_site_administrator
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
 from lms.lms.telemetry import demo_batch
+from lms.lms.uploads import get_upload_content
 from lms.lms.utils import (
 	LMS_ROLES,
 	_latest_exercise_submissions,
@@ -99,6 +101,14 @@ from lms.lms.utils import (
 )
 
 
+@frappe.whitelist(methods=["POST"])
+def hide_profile_nudge():
+	"""Stop showing the "Complete your profile" card to the caller."""
+	if frappe.session.user == "Guest":
+		return
+	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
+
+
 @frappe.whitelist()
 def get_user_info():
 	if frappe.session.user == "Guest":
@@ -107,10 +117,22 @@ def get_user_info():
 	user = frappe.db.get_value(
 		"User",
 		frappe.session.user,
-		["name", "email", "enabled", "user_image", "full_name", "user_type", "username", "bio", "headline"],
+		[
+			"name",
+			"email",
+			"enabled",
+			"user_image",
+			"full_name",
+			"user_type",
+			"username",
+			"bio",
+			"headline",
+			"last_login",
+		],
 		as_dict=1,
 	)
 	user["roles"] = frappe.get_roles(user.name)
+	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_instructor = "Course Creator" in user.roles
 	user.is_moderator = "Moderator" in user.roles
 	user.is_evaluator = "Batch Evaluator" in user.roles
@@ -878,7 +900,14 @@ def authorize_evaluator_calendar():
 
 	client_id = frappe.get_cached_doc("Google Settings").client_id
 	auth = get_authentication_url(client_id=client_id, redirect_uri=google_callback_uri())
-	auth["url"] += f"&state={state}"
+	parts = urlsplit(auth["url"])
+	params = dict(parse_qsl(parts.query, keep_blank_values=True))
+	# Ask Google for the account chooser as well as consent: without select_account,
+	# multi-account browsers silently pick the default account (authuser=0), which
+	# fails on domain-restricted Workspace apps and prevents switching after Disconnect.
+	params["prompt"] = "select_account consent"
+	params["state"] = state
+	auth["url"] = urlunsplit(parts._replace(query=urlencode(params)))
 	return auth
 
 
@@ -912,7 +941,9 @@ def google_calendar_callback(code: str | None = None, state: str | None = None):
 		# permission, so it must never run for them.
 		if frappe.get_cached_value("User", user, "user_type") != "System User":
 			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
-		return frappe_google_calendar.google_callback(code)
+		# frappe.call drops `state` on Frappe versions whose callback doesn't take it.
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - frappe.call gets Frappe's own callback function, never a name from the request
+		return frappe.call(frappe_google_calendar.google_callback, code=code, state=state)
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
 	calendar = frappe.get_doc("Google Calendar", pending["calendar"])
@@ -4693,17 +4724,25 @@ def export_course_as_file(course_name: str) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
+# About 5 GB an hour in 25 MB chunks, so several 1 GB packages fit in one go.
+@rate_limit(limit=200, seconds=60 * 60, user_based=True)
 def upload_zip():
 	"""Save a course archive or a SCORM package as a private File of the caller's.
 
 	upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so the people who build courses could not upload either."""
+	role, so the people who build courses could not upload either. Once
+	frappe/lms#3557 gives LMS roles desk access, upload_file takes a ZIP and this can go.
+
+	Takes chunks like lms.lms.uploads.upload_file. Every chunk but the last returns None."""
 	frappe.only_for(["Moderator", "Course Creator"])
 	upload = frappe.request.files.get("file")
 	if not upload or not (upload.filename or "").lower().endswith(".zip"):
 		frappe.throw(_("Please upload a ZIP file."))
 
-	content = upload.stream.read()
+	content = get_upload_content(upload)
+	if content is None:
+		return None
+
 	if not zipfile.is_zipfile(io.BytesIO(content)):
 		frappe.throw(_("This file is not a valid ZIP archive."))
 

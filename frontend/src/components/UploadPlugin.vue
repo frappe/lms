@@ -1,5 +1,5 @@
 <template>
-	<FileUploader
+	<ChunkedFileUploader
 		:fileTypes="['image/*', 'video/*', 'audio/*', '.pdf']"
 		:private="true"
 		v-bind="attachArgs"
@@ -21,10 +21,11 @@
 				class="mt-1"
 			/>
 		</div>
-	</FileUploader>
+	</ChunkedFileUploader>
 </template>
 <script setup>
-import { Button, ErrorMessage, FileUploader } from 'frappe-ui'
+import { Button, ErrorMessage } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { nextTick, computed } from 'vue'
 import { AUDIO_EXTENSIONS, isAudioType } from '@/utils/audio'
 

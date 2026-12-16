@@ -4,7 +4,7 @@ const { openFileSelector } = vi.hoisted(() => ({
 	openFileSelector: vi.fn(),
 }))
 
-// Stub FileUploader so we can read the flat props it receives.
+// Stub the uploaders so we can read the flat props they receive.
 vi.mock('frappe-ui', async () => {
 	const { h } = await import('vue')
 	type Slots = import('vue').SetupContext['slots']
@@ -24,8 +24,15 @@ vi.mock('frappe-ui', async () => {
 				return () => h('p', { class: 'error-message' }, props.message ?? '')
 			},
 		},
-		FileUploader: {
-			name: 'FileUploader',
+	}
+})
+
+vi.mock('@/components/Controls/ChunkedFileUploader.vue', async () => {
+	const { h } = await import('vue')
+	type Slots = import('vue').SetupContext['slots']
+	return {
+		default: {
+			name: 'ChunkedFileUploader',
 			props: [
 				'private',
 				'doctype',
@@ -65,7 +72,7 @@ const mountPlugin = (uploadContext: any) => {
 }
 
 const uploader = (wrapper: any) =>
-	wrapper.findComponent({ name: 'FileUploader' })
+	wrapper.findComponent({ name: 'ChunkedFileUploader' })
 
 describe('UploadPlugin: attach args', () => {
 	it('is always private and omits doctype/docname when the lesson has no docname yet', () => {

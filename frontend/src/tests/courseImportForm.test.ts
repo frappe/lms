@@ -40,6 +40,7 @@ vi.mock('@/components/HeaderButton.vue', () => ({
 	},
 }))
 
+vi.mock('@/utils/zipUpload', () => ({ uploadZip: uploadMock }))
 vi.mock('@/stores/settings', () => ({ useSettings: () => ({}) }))
 vi.mock('@/stores/user', () => ({ usersStore: () => ({ userResource }) }))
 
@@ -55,12 +56,6 @@ vi.mock('frappe-ui', async () => {
 					callMock(options.url, params),
 			}),
 		toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
-		FileUploadHandler: class {
-			on() {}
-			upload(...args: unknown[]) {
-				return uploadMock(...args)
-			}
-		},
 		Dialog: {
 			name: 'Dialog',
 			props: ['open', 'title', 'size'],
