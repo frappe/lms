@@ -942,6 +942,7 @@ def google_calendar_callback(code: str | None = None, state: str | None = None):
 		if frappe.get_cached_value("User", user, "user_type") != "System User":
 			frappe.throw(_("Start the sign-in again from your Slots tab."), frappe.PermissionError)
 		# frappe.call drops `state` on Frappe versions whose callback doesn't take it.
+		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - frappe.call gets Frappe's own callback function, never a name from the request
 		return frappe.call(frappe_google_calendar.google_callback, code=code, state=state)
 
 	frappe.cache.delete_value(f"{EVALUATOR_CALENDAR_CACHE}:{user}")
