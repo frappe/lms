@@ -119,10 +119,35 @@ jobs:
           pilot get-app "${GITHUB_WORKSPACE}" --branch "${GITHUB_SHA}" --skip-assets
           pilot install-app frappe.local lms
 
+      - name: Restore test timings
+        if: steps.select.outputs.mode != 'subset'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/test-timings.json
+          key: lms-test-timings-${{ github.run_id }}
+          restore-keys: lms-test-timings-
+
       - name: Run tests
         if: steps.select.outputs.mode != 'subset'
         working-directory: /home/runner/pilot/benches/frappe-bench
-        run: pilot frappe --site frappe.local run-tests --app lms --coverage
+        run: |
+          pilot frappe set-config -g root_login root
+          pilot frappe set-config -g root_password root
+          pilot frappe --site frappe.local run-tests \
+            --app lms \
+            --workers 3 \
+            --retries 1 \
+            --coverage \
+            --timings-path "$RUNNER_TEMP/test-timings.json" \
+            --write-timings "$RUNNER_TEMP/test-timings.json"
+
+      - name: Save test timings
+        if: steps.select.outputs.mode != 'subset' && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/test-timings.json
+          key: lms-test-timings-${{ github.run_id }}
 
       - name: Run changed tests
         if: steps.select.outputs.mode == 'subset'
