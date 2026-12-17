@@ -2686,6 +2686,12 @@ def get_quiz_with_questions(quiz: str, student_view: str | None = None) -> dict:
 	privileged = not student_view and bool(PRIVILEGED_ROLES & set(frappe.get_roles()))
 	withhold_questions = bool(reason) and not privileged
 
+	# Kept when the questions are withheld: the attempt history needs it to show
+	# instructor-graded scores as pending.
+	quiz_doc["is_open_ended"] = any(
+		row.get("type") == "Open Ended" for row in quiz_doc.get("questions") or []
+	)
+
 	questions_by_name = {}
 	if withhold_questions:
 		# Child rows only hold question names / marks; clearing them plus the
