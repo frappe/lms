@@ -1842,7 +1842,7 @@ watch(
 			populateQuestions()
 		}
 		if (quiz.data && keepsAttempts()) attempts.reload()
-		if (quiz.data && quiz.data.max_attempts) resetQuiz()
+		if (quiz.data && quiz.data.max_attempts) resetQuiz({ refetch: false })
 	}
 )
 
@@ -1944,7 +1944,7 @@ watch(
 			// instead of remounting it. Reloading alone leaves the previous
 			// quiz's answers, flagged questions and submission on screen.
 			stopTimer()
-			resetQuiz()
+			resetQuiz({ refetch: false })
 			// Only on a genuine quiz switch, never from resetQuiz() itself — that is
 			// also the "Try Again" handler, and nulling attempts there leaves the
 			// start card with neither a Start button nor the exceeded-attempts
@@ -2370,7 +2370,10 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 	)
 }
 
-const resetQuiz = () => {
+// A retake (refetch) asks for a personal pick's next questions. Callers that
+// already have the quiz's fresh data pass refetch false: reloading from the
+// quiz.data watcher would fire it again, forever.
+const resetQuiz = ({ refetch = true }: { refetch?: boolean } = {}) => {
 	activeQuestion.value = 0
 	selectedOptions.value.splice(
 		0,
@@ -2394,7 +2397,7 @@ const resetQuiz = () => {
 	void exitFullscreenSafe()
 	// An AI course's check picks this learner's questions per attempt: the pick shown last time
 	// has its answers revealed, so a retake asks the server for the next one.
-	if (quiz.data?.personal_pick) {
+	if (refetch && quiz.data?.personal_pick) {
 		quiz.reload()
 		return
 	}
