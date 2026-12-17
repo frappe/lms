@@ -16,6 +16,7 @@ const resourceState = vi.hoisted(() => ({
 	checkAnswer: [] as unknown[],
 	// What frappe.client.get_list answers for the learner's attempts.
 	attempts: null as unknown[] | null,
+	resources: new Set<any>(),
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -78,7 +79,10 @@ vi.mock('frappe-ui', async () => {
 			reset: vi.fn(() => {
 				resource.data = null
 			}),
+			abort: vi.fn(),
+			url: options.url,
 		})
+		resourceState.resources.add(resource)
 
 		if (key) resourceState.cache.set(key, resource)
 		if (options.auto) void reload()
@@ -137,7 +141,11 @@ vi.mock('frappe-ui/experimental', () => ({
 }))
 
 vi.mock('@/components/QuizAttempts.vue', () => ({
-	default: { name: 'QuizAttempts', props: ['attempts', 'passMark'], template: '<div />' },
+	default: {
+		name: 'QuizAttempts',
+		props: ['attempts', 'passMark', 'gradedLater'],
+		template: '<div />',
+	},
 }))
 
 vi.mock('@/components/ProgressBar.vue', () => ({
@@ -157,7 +165,7 @@ vi.stubGlobal('__', (value: string) => value)
 // `String.format` is supplied by Frappe in the browser runtime.
 String.prototype.format = function (...args: unknown[]) {
 	return this.replace(/\{(\d+)\}/g, (_match: string, index: number) =>
-		String(args[index])
+		String(args[index]),
 	)
 }
 
@@ -208,6 +216,7 @@ beforeEach(() => {
 	resourceState.checkAnswer = []
 	resourceState.quizError = null
 	resourceState.attempts = null
+	resourceState.resources.clear()
 	localStorage.clear()
 })
 
@@ -223,10 +232,10 @@ describe('Quiz with no questions', () => {
 		await flushPromises()
 
 		expect(wrapper.text()).toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 		expect(
-			wrapper.findAll('button').some((b) => b.text() === 'Start Quiz')
+			wrapper.findAll('button').some((b) => b.text() === 'Start Quiz'),
 		).toBe(false)
 		;(wrapper.vm as any).startQuiz()
 		expect((wrapper.vm as any).activeQuestion).toBe(0)
@@ -245,7 +254,7 @@ describe('Quiz that fails to load', () => {
 		expect(wrapper.text()).toContain("You don't have access to this quiz")
 		expect(wrapper.text()).toContain('Ask your instructor to add you.')
 		expect(
-			wrapper.findAll('button').some((b) => b.text() === 'Try again')
+			wrapper.findAll('button').some((b) => b.text() === 'Try again'),
 		).toBe(false)
 	})
 
@@ -275,7 +284,7 @@ describe('Quiz remount', () => {
 		expect(first.text()).toContain('1 question')
 		expect(first.text()).toContain('Start')
 		expect(first.text()).not.toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 		expect(resourceState.request).toHaveBeenCalledTimes(1)
 		first.unmount()
@@ -297,7 +306,7 @@ describe('Quiz remount', () => {
 		expect(second.text()).toContain('1 question')
 		expect(second.text()).toContain('Start')
 		expect(second.text()).not.toContain(
-			'This quiz has no questions available yet.'
+			'This quiz has no questions available yet.',
 		)
 
 		const start = second
@@ -339,7 +348,7 @@ const choicesQuizResponse = (count: number) => ({
 				is_correct_1: 1,
 				option_2: `Second option ${index + 1}`,
 			},
-		])
+		]),
 	),
 })
 
@@ -384,7 +393,7 @@ describe('Quiz in an author preview', () => {
 			await flushPromises()
 
 			expect(resourceState.submits).not.toContain(
-				'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz'
+				'lms.lms.doctype.lms_quiz.lms_quiz.submit_quiz',
 			)
 			wrapper.unmount()
 		} finally {
@@ -555,9 +564,9 @@ describe('Quiz for screen readers', () => {
 				.find((div) => div.element.innerHTML.trim() === 'Question body 1')!
 			expect(text.attributes('id')).toBeTruthy()
 			expect(wrapper.get(selector).attributes('aria-labelledby')).toBe(
-				text.attributes('id')
+				text.attributes('id'),
 			)
-		}
+		},
 	)
 
 	it.each([
@@ -585,9 +594,11 @@ describe('Quiz for screen readers', () => {
 					[i].findAll('.sr-only')
 					.map((s) => s.text())
 			expect([srText(0), srText(1)]).toEqual([first, second])
-			const tag = wrapper.findAll('label')[0].find('[aria-hidden="true"].text-sm.font-medium')
+			const tag = wrapper
+				.findAll('label')[0]
+				.find('[aria-hidden="true"].text-sm.font-medium')
 			expect(tag.text()).toBe('Your answer')
-		}
+		},
 	)
 
 	it('names each step with its answered state and exposes named progress', async () => {
@@ -636,7 +647,7 @@ describe('Quiz closed while submitting', () => {
 	const beaconReason = () => {
 		const [, body] = sendBeacon.mock.calls[0] as unknown as [
 			string,
-			URLSearchParams
+			URLSearchParams,
 		]
 		return body.get('submission_reason')
 	}
@@ -711,7 +722,7 @@ describe('Quiz submission history', () => {
 		resourceState.request.mock.calls.filter(
 			([url, params]) =>
 				url === 'frappe.client.get_list' &&
-				params?.doctype === 'LMS Quiz Submission'
+				params?.doctype === 'LMS Quiz Submission',
 		)
 
 	it('loads past attempts for a quiz with unlimited attempts that shows its history', async () => {
@@ -732,15 +743,24 @@ describe('Quiz submission history', () => {
 		await flushPromises()
 		expect(attemptReads()[0][1].limit_page_length).toBe(0)
 	})
-	it("drops a reply that belongs to another quiz", async () => {
+	it("aborts the old quiz's attempts request when the lesson switches quizzes", async () => {
 		resourceState.response.quiz.show_submission_history = 1
-		resourceState.attempts = [
-			{ name: 'A1', quiz: 'QUIZ-1', percentage: 90 },
-			{ name: 'B1', quiz: 'QUIZ-OLD', percentage: 40 },
-		]
 		const wrapper = mountQuiz()
 		await flushPromises()
-		const shown = wrapper.findComponent({ name: 'QuizAttempts' }).props('attempts')
-		expect(shown.map((attempt: { name: string }) => attempt.name)).toEqual(['A1'])
+		const attemptsResource = [...resourceState.resources].find(
+			(resource) => resource.url === 'frappe.client.get_list',
+		)
+		await wrapper.setProps({ quizName: 'QUIZ-2' })
+		expect(attemptsResource.abort).toHaveBeenCalled()
+	})
+	it('passes an open-ended quiz to the history as graded later', async () => {
+		resourceState.response.quiz.show_submission_history = 1
+		resourceState.response.quiz.is_open_ended = true
+		resourceState.attempts = [{ name: 'A1', percentage: 0 }]
+		const wrapper = mountQuiz()
+		await flushPromises()
+		expect(
+			wrapper.findComponent({ name: 'QuizAttempts' }).props('gradedLater'),
+		).toBe(true)
 	})
 })

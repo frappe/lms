@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import QuizAttempts from '@/components/QuizAttempts.vue'
 
 vi.mock('frappe-ui', () => ({
-	Badge: { props: ['theme', 'variant'], template: '<b :data-theme="theme"><slot /></b>' },
+	Badge: {
+		props: ['theme', 'variant'],
+		template: '<b :data-theme="theme"><slot /></b>',
+	},
 }))
 
 // Renders every cell through the slot, one row per attempt, like the real list.
@@ -32,7 +35,7 @@ const attempt = (
 	name: string,
 	score: number,
 	creation: string,
-	passing_percentage = 80
+	passing_percentage = 80,
 ) => ({
 	name,
 	creation,
@@ -42,9 +45,13 @@ const attempt = (
 	passing_percentage,
 })
 
-const mountAttempts = (attempts: ReturnType<typeof attempt>[], passMark = 0) =>
+const mountAttempts = (
+	attempts: ReturnType<typeof attempt>[],
+	passMark = 0,
+	gradedLater = false,
+) =>
 	mount(QuizAttempts, {
-		props: { attempts, passMark },
+		props: { attempts, passMark, gradedLater },
 		global: { mocks: { __: (value: string) => value } },
 	})
 
@@ -88,8 +95,23 @@ describe('QuizAttempts', () => {
 		expect(wrapper.find('.result').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('Passed')
 	})
-	it("judges an attempt saved without a pass mark by the quiz's", () => {
-		const wrapper = mountAttempts([attempt('S1', 1, '2026-12-16 15:41:00', 0)], 80)
-		expect(wrapper.find('.result').text()).toBe('Not passed')
+	it("keeps an attempt's own pass mark of 0 after the quiz's changes", () => {
+		const wrapper = mountAttempts(
+			[attempt('S1', 4, '2026-12-16 15:41:00', 0)],
+			80,
+		)
+		expect(wrapper.find('.result').text()).toBe('Passed')
+	})
+	it('shows no result or best attempt while an instructor grades them', () => {
+		const wrapper = mountAttempts(
+			[
+				attempt('S2', 0, '2026-12-16 15:41:00'),
+				attempt('S1', 0, '2026-12-12 10:05:00'),
+			],
+			80,
+			true,
+		)
+		expect(wrapper.find('.result').exists()).toBe(false)
+		expect(wrapper.text()).not.toContain('Best')
 	})
 })

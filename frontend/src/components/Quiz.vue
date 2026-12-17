@@ -917,6 +917,7 @@
 				<QuizAttempts
 					:attempts="attempts.data"
 					:pass-mark="quiz.data.passing_percentage"
+					:graded-later="!!quiz.data.is_open_ended"
 				/>
 			</div>
 		</div>
@@ -1826,16 +1827,11 @@ const attempts = createResource<QuizAttempt[]>({
 				'score_out_of',
 				'percentage',
 				'passing_percentage',
-				'quiz',
 			],
 			order_by: 'creation desc',
 			// Every attempt: numbering, the best score and attempts left count them all.
 			limit_page_length: 0,
 		}
-	},
-	// A reply for the quiz before a lesson switch can land after the new one's.
-	transform(data: QuizAttempt[]) {
-		return data.filter((attempt) => attempt.quiz === quiz.data?.name)
 	},
 })
 
@@ -1953,6 +1949,8 @@ watch(
 			// also the "Try Again" handler, and nulling attempts there leaves the
 			// start card with neither a Start button nor the exceeded-attempts
 			// message, both of which read attempts.data?.length.
+			// A reply for the old quiz must not land after the new quiz's attempts.
+			attempts.abort()
 			attempts.reset()
 			// A submission already in flight is NOT aborted: the POST has reached the
 			// server and the attempt is spent either way, so cancelling the client

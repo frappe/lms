@@ -25,6 +25,8 @@ export interface QuizDetails {
 	name: string
 	/** An AI course's check: the server picks this learner's questions afresh each attempt. */
 	personal_pick?: 0 | 1
+	/** Graded by an instructor; sent even when a schedule withholds the questions. */
+	is_open_ended?: boolean
 	title: string
 	duration: number
 	questions?: QuizQuestionRow[]
@@ -60,7 +62,6 @@ export type QuizAttempt = {
 	score_out_of: number
 	percentage: number
 	passing_percentage: number
-	quiz?: string
 }
 
 /** What `lms_quiz.submit_quiz` returns. */
