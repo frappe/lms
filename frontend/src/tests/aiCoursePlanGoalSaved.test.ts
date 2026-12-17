@@ -26,6 +26,11 @@ vi.mock('frappe-ui', () => ({
 	Tooltip: { template: '<span><slot /></span>' },
 }))
 
+// Rebuild always asks first; here the author says yes.
+vi.mock('@/utils/dialogs', () => ({
+	createDialog: (options: any) => options.actions[0].onClick({ close: () => {} }),
+}))
+
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
 
@@ -50,8 +55,11 @@ const mountPlan = async () => {
 			stubs: {
 				CharacterAvatar: true,
 				AddMaterialMenu: true,
+				CourseOutline: {
+					props: ['courseName', 'editorLinks'],
+					template: '<div data-testid="outline" :data-course="courseName" :data-editor-links="editorLinks" />',
+				},
 				MaterialList: true,
-				AILessonDialog: true,
 				CategoryField: true,
 				RichTextField: true,
 			},

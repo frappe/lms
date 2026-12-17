@@ -352,7 +352,8 @@ export function useFlowChat(
 		loading.value = true
 		try {
 			// The active view is a snapshot; catching up from a cursor needs every row since it.
-			const data = await call(`${API}.entries`, {
+			// Through Learning: Flow refuses website users, and learners often are.
+			const data = await call('lms.lms.ai.api.session_entries', {
 				session: session.value,
 				since: cursor,
 				path: cursor ? 'all' : 'active',

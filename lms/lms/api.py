@@ -1622,6 +1622,20 @@ def delete_lesson(lesson: str, chapter: str):
 	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this lesson."), frappe.PermissionError)
 
+	if not frappe.db.exists("Lesson Reference", {"parent": chapter, "lesson": lesson}):
+		frappe.throw(_("This lesson is not in that chapter."))
+	if frappe.db.get_value("LMS Course", course, "ai_status"):
+		# A course built with AI keeps more than the lesson: its Finish, the quiz drafted for a
+		# check and the course's minutes, all looked after where its plan removes a lesson.
+		from lms.lms.ai.course_learning import remove_lesson
+
+		remove_lesson(lesson)
+		return
+	_delete_lesson(lesson, chapter)
+
+
+def _delete_lesson(lesson: str, chapter: str) -> None:
+	"""Take the lesson out of its chapter and delete it."""
 	lessons = frappe.get_all(
 		"Lesson Reference",
 		{"parent": chapter},
@@ -2579,8 +2593,19 @@ def add_lesson(title: str, chapter: str, course: str, idx: int):
 def delete_chapter(chapter: str):
 	_validate_name_type(chapter, _("Chapter"))
 	_require_existing("Course Chapter", chapter)
-	if not can_author_course(frappe.db.get_value("Course Chapter", chapter, "course")):
+	course = frappe.db.get_value("Course Chapter", chapter, "course")
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
+	if frappe.db.get_value("LMS Course", course, "ai_status"):
+		# The plan's lessons leave one at a time, so Finish stays and their quizzes go with them.
+		from lms.lms.ai import course_plan, learner
+
+		outline = learner.Outline(course)
+		if any(course_plan.plan_kind(outline, row.name) for row in outline.lessons if row.chapter == chapter):
+			frappe.throw(
+				_("This chapter holds the lessons the plan made. Remove them one at a time instead."),
+				title=_("Cannot Delete Chapter"),
+			)
 	frappe.delete_doc("Course Chapter", chapter)
 
 

@@ -70,3 +70,34 @@ class TestAITelemetry(BaseTestUtils):
 			telemetry.ai_course_passed(frappe._dict(course="example-course", member_type="Student"), 90)
 			telemetry.ai_course_passed(frappe._dict(course="real-course", member_type="Student"), 90)
 		self.assertEqual(self._sent("ai_course_passed"), [{"score": 90}])
+
+	def test_a_lesson_start_says_whether_the_learner_speaks_or_types(self):
+		learner = frappe._dict(course="some-course", member_type="Student")
+		telemetry.ai_lesson_started(learner, "lumi", mode="speak")
+		telemetry.ai_lesson_started(learner, "roleplay", mode="unavailable", again=True)
+		telemetry.ai_lesson_started(learner, "lumi", mode="shout")
+		self.assertEqual(
+			self._sent("ai_lesson_started"),
+			[
+				{"kind": "lumi", "mode": "speak", "again": False},
+				{"kind": "roleplay", "mode": "unavailable", "again": True},
+				{"kind": "lumi", "mode": "unknown", "again": False},
+			],
+		)
+
+	def test_a_failed_reply_names_only_the_kind_of_error(self):
+		telemetry.ai_reply_failed("lumi", frappe.PermissionError("not one of your lessons"))
+		self.assertEqual(self._sent("ai_reply_failed"), [{"kind": "lumi", "error": "PermissionError"}])
+
+	def test_a_helper_that_ended_is_reported_once_however_often_it_is_polled(self):
+		session = f"telemetry-{frappe.generate_hash(length=8)}"
+		telemetry.ai_helper_ended("goal", session, {"running": True})
+		telemetry.ai_helper_ended("goal", session, {"running": False, "error": None}, options=3)
+		telemetry.ai_helper_ended("goal", session, {"running": False, "error": None}, options=3)
+		self.assertEqual(self._sent("ai_goal_suggested"), [{"came": True, "options": 3}])
+
+	def test_plan_lesson_edits_saved_as_typed_count_once_an_hour(self):
+		frappe.cache.delete_value(f"lms_telemetry_once:ai_plan_lesson_edited_lumi:{frappe.session.user}")
+		for _edit in range(3):
+			telemetry.ai_plan_lesson_edited("lumi")
+		self.assertEqual(self._sent("ai_plan_lesson_edited"), [{"kind": "lumi"}])

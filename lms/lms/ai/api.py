@@ -121,6 +121,8 @@ def add_source(
 	for url in urls:
 		_require_own_material(url)
 	material.add_sources(course, urls)
+	for url in urls:
+		telemetry.ai_material_added("pdf" if url.lower().endswith(".pdf") else "file")
 	return material.course_sources(course)
 
 
@@ -130,6 +132,7 @@ def add_url(course: str, url: str) -> list[dict]:
 	course = _require_builder(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	material.add_url(course, url)
+	telemetry.ai_material_added("web_page")
 	return material.course_sources(course)
 
 
@@ -139,6 +142,7 @@ def add_course(course: str, source_course: str) -> list[dict]:
 	course = _require_builder(course)
 	course_plan.require_built_with_ai(frappe.get_doc("LMS Course", course))
 	course_material.add_course(course, source_course)
+	telemetry.ai_material_added("course")
 	return material.course_sources(course)
 
 
@@ -161,7 +165,9 @@ def find_material_for(course: str, query: str | None = None) -> dict:
 @frappe.whitelist()
 def found_material(session: str) -> dict:
 	_require_session_owner(session)
-	return find_material.state(session)
+	state = find_material.state(session)
+	telemetry.ai_helper_ended("material_search", session, state, pages=len(state.get("pages") or []))
+	return state
 
 
 @frappe.whitelist(methods=["POST"])
@@ -174,7 +180,9 @@ def suggest_outcome(course: str) -> str:
 @frappe.whitelist()
 def outcome_state(session: str) -> dict:
 	_require_session_owner(session)
-	return outcome.state(session)
+	state = outcome.state(session)
+	telemetry.ai_helper_ended("goal", session, state, options=len(state.get("options") or []))
+	return state
 
 
 @frappe.whitelist(methods=["POST"])
@@ -195,7 +203,20 @@ def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 
 @frappe.whitelist(methods=["POST"])
 def lesson_reply(session: str, message: str) -> dict:
-	return conversation.lesson_reply(session, message)
+	try:
+		return conversation.lesson_reply(session, message)
+	except Exception as e:
+		telemetry.ai_reply_failed("lumi", e)
+		raise
+
+
+@frappe.whitelist()
+def session_entries(session: str, since: int | str = 0, path: str = "active") -> dict:
+	"""A lesson's transcript, from Flow. Learners are often website users, whom Flow's own
+	methods refuse; Flow still checks that the session is theirs to read."""
+	from frappe.flow.api.api import entries
+
+	return entries(session, since=since, path=path)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -302,6 +323,8 @@ def transcribe(session: str | None = None) -> dict:
 	except Exception as e:
 		frappe.log_error("Speech recognition failed", str(e)[:1000])
 		frappe.throw(_("We could not transcribe that. Try again."))
+	if hint:
+		conversation.record_spoken(session)
 	return {"text": text}
 
 
@@ -325,7 +348,11 @@ def speech(text: str, character: str = "lumi", provider: str | None = None) -> N
 
 @frappe.whitelist(methods=["POST"])
 def roleplay_reply(session: str, message: str) -> dict:
-	return conversation.roleplay_reply(session, message)
+	try:
+		return conversation.roleplay_reply(session, message)
+	except Exception as e:
+		telemetry.ai_reply_failed("roleplay", e)
+		raise
 
 
 # AI courses: building
@@ -431,6 +458,8 @@ def get_ai_course(course: str) -> dict:
 			"status": state.status,
 			# Also on a started course: its rebuild can fail too, and the author must know.
 			"draft_error": state.draft_error,
+			# Parts of the goal the last plan found nothing on in the material.
+			"uncovered": json.loads(doc.uncovered_goal or "[]"),
 			"started": started,
 			# How many: an author who sees no one in the learner list can tell what locks the plan.
 			"started_learners": len(learners),
@@ -453,6 +482,16 @@ def save_ai_course(course: str, values: dict | str) -> dict:
 	doc = frappe.get_doc("LMS Course", course)
 	if "title" in values:
 		values["title"] = (values["title"] or "").strip() or course_plan.UNTITLED
+	if (
+		"ai_goal" in values
+		and values["ai_goal"] != doc.ai_goal
+		and course_plan.drafting_state(course).status == "Drafting"
+	):
+		# The draft checks its plan against the goal it was sent, part by part.
+		frappe.throw(
+			_("The plan is being drafted from this goal. Change it once the draft is done."),
+			title=_("Draft in Progress"),
+		)
 	for field in AI_COURSE_FIELDS:
 		if field in values:
 			doc.set(field, values[field])
@@ -477,25 +516,30 @@ def publish_ai_course(course: str) -> None:
 @frappe.whitelist()
 def ai_course_summary(course: str) -> dict:
 	course = _require_builder(course)
+	telemetry.ai_course_report_viewed()
 	return course_learning.course_summary(course)
 
 
 @frappe.whitelist(methods=["POST"])
 def sign_off_enrollment(enrollment: str) -> dict:
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
-	return course_learning.sign_off(enrollment)
+	summary = course_learning.sign_off(enrollment)
+	telemetry.ai_learner_signed_off()
+	return summary
 
 
 @frappe.whitelist(methods=["POST"])
 def reset_enrollment(enrollment: str) -> None:
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	course_learning.reset(enrollment)
+	telemetry.ai_learner_reset("course")
 
 
 @frappe.whitelist(methods=["POST"])
 def reset_enrollment_lesson(enrollment: str, lesson: str) -> None:
 	_require_builder(frappe.db.get_value("LMS Enrollment", enrollment, "course") or "")
 	course_learning.reset_lesson(enrollment, lesson)
+	telemetry.ai_learner_reset("lesson")
 
 
 # AI courses: learning
@@ -518,13 +562,14 @@ def prepare_lesson_conversation(lesson: str, poll: int = 0) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def start_lesson_teaching(lesson: str) -> str:
-	return course_learning.start_teaching(lesson)
+def start_lesson_teaching(lesson: str, mode: str | None = None) -> str:
+	"""`mode` is how the learner chose to answer: speak, type, or unavailable without a microphone."""
+	return course_learning.start_teaching(lesson, mode=mode)
 
 
 @frappe.whitelist(methods=["POST"])
-def start_lesson_roleplay(lesson: str) -> str:
-	return course_learning.start_roleplay(lesson)
+def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
+	return course_learning.start_roleplay(lesson, mode=mode)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -585,7 +630,9 @@ def suggest_key_ideas(lesson: str, points: list | str) -> str:
 @frappe.whitelist(methods=["POST"])
 def key_ideas_state(session: str) -> dict:
 	_require_session_owner(session)
-	return more_ideas.state(session)
+	state = more_ideas.state(session)
+	telemetry.ai_helper_ended("key_ideas", session, state, ideas=len(state.get("ideas") or []))
+	return state
 
 
 @frappe.whitelist(methods=["POST"])
@@ -611,7 +658,9 @@ def rewrite_check_questions(lesson: str) -> str:
 @frappe.whitelist(methods=["POST"])
 def check_questions_state(session: str) -> dict:
 	_require_session_owner(session)
-	return check_questions.state(session)
+	state = check_questions.state(session)
+	telemetry.ai_helper_ended("check_questions", session, state)
+	return state
 
 
 @frappe.whitelist(methods=["POST"])

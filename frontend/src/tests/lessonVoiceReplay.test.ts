@@ -65,7 +65,7 @@ vi.mock('frappe-ui', () => {
 				}),
 		}),
 		call: vi.fn(async (method: string, args: Record<string, any>) => {
-			if (method === 'frappe.flow.api.api.entries')
+			if (method === 'lms.lms.ai.api.session_entries')
 				return {
 					entries: flow.rows.filter((row) => (row.seq as number) > (args.since || 0)),
 					running: flow.running,

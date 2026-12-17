@@ -67,6 +67,7 @@
   "knowledge_base",
   "drafting_session",
   "draft_error",
+  "uncovered_goal",
   "ai_material_section",
   "source_files",
   "source_urls",
@@ -428,6 +429,14 @@
    "read_only": 1
   },
   {
+   "description": "Parts of the goal the material says nothing about, from the last plan",
+   "fieldname": "uncovered_goal",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Goal Not in Material",
+   "read_only": 1
+  },
+  {
    "fieldname": "ai_material_section",
    "fieldtype": "Section Break",
    "label": "Material"
@@ -542,7 +551,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-15 11:27:49.380461",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Course",

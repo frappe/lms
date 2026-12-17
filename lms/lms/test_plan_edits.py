@@ -69,6 +69,53 @@ class TestPlanEdits(BaseTestUtils):
 		course_learning.remove_lesson(self.check["name"])
 		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
 
+	def test_a_check_deleted_from_the_content_tab_is_removed_as_the_plan_removes_it(self):
+		from lms.lms.api import delete_lesson
+
+		quiz = self.check["quiz"]["name"]
+		chapter = frappe.db.get_value("Course Lesson", self.check["name"], "chapter")
+		delete_lesson(self.check["name"], chapter)
+		self.assertFalse(frappe.db.exists("Course Lesson", self.check["name"]))
+		self.assertFalse(frappe.db.exists("LMS Quiz", quiz))
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), 11)
+
+	def test_a_lesson_is_not_deleted_through_a_chapter_it_is_not_in(self):
+		from lms.lms.api import delete_lesson
+
+		other = course_plan.apply_plan(course_plan.create(goal="Lock the door"), _plan())
+		self.addCleanup(
+			lambda: (course_plan.clear_outline(other), frappe.delete_doc("LMS Course", other, force=True))
+		)
+		chapter = frappe.get_all("Chapter Reference", {"parent": other}, pluck="chapter")[0]
+		self.assertRaises(frappe.ValidationError, delete_lesson, self.lumi["name"], chapter)
+		self.assertTrue(frappe.db.exists("Course Lesson", self.lumi["name"]))
+
+	def test_an_own_quiz_lesson_takes_nothing_off_the_estimate(self):
+		quiz = learner.Outline(self.course).quiz(self.check["name"])
+		frappe.db.set_value("LMS Quiz", quiz, "drafted_for_course", None)
+		before = frappe.db.get_value("LMS Course", self.course, "estimated_minutes")
+		course_learning.remove_lesson(self.check["name"])
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), before)
+
+	def test_the_plans_chapter_is_not_deleted_whole(self):
+		from lms.lms.api import delete_chapter
+
+		chapter = frappe.db.get_value("Course Lesson", self.lumi["name"], "chapter")
+		self.assertRaises(frappe.ValidationError, delete_chapter, chapter)
+		self.assertTrue(frappe.db.exists("Course Lesson", self.lumi["name"]))
+
+	def test_the_goal_stays_while_the_plan_drafts_from_it(self):
+		from unittest.mock import patch
+
+		goal = frappe.db.get_value("LMS Course", self.course, "ai_goal")
+		drafting = frappe._dict(status="Drafting")
+		with patch.object(course_plan, "drafting_state", return_value=drafting):
+			self.assertRaises(
+				frappe.ValidationError, api.save_ai_course, self.course, {"ai_goal": "Something else"}
+			)
+			api.save_ai_course(self.course, {"ai_goal": goal, "ai_notes": "Kept"})
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "ai_notes"), "Kept")
+
 	def test_a_new_number_of_questions_forgets_the_picks_made_under_the_old_one(self):
 		from lms.lms.ai import quiz_pick
 

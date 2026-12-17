@@ -293,10 +293,21 @@ def _learner_events(enrollment) -> bool:
 	return enrollment.member_type != STAFF_MEMBER_TYPE and enrollment.course != demo_course()
 
 
+VOICE_MODES = ("speak", "type", "unavailable")
+
+
 @tracked
-def ai_lesson_started(enrollment, kind: str) -> None:
+def ai_lesson_started(enrollment, kind: str, mode: str | None = None, again: bool = False) -> None:
+	"""A learner began a lesson with Lumi or a role-play, and how they chose to answer: speaking,
+	typing, or typing because their browser cannot record."""
 	if _learner_events(enrollment):
-		send("ai_lesson_started", kind=kind)
+		send("ai_lesson_started", kind=kind, mode=mode if mode in VOICE_MODES else "unknown", again=again)
+
+
+@tracked
+def ai_reply_failed(kind: str, error: Exception) -> None:
+	"""A learner's reply did not reach Lumi or the role-play character: the kind of error only."""
+	send("ai_reply_failed", kind=kind, error=type(error).__name__)
 
 
 @tracked
@@ -310,3 +321,111 @@ def ai_lesson_finished(enrollment, evidence, **properties) -> None:
 def ai_course_passed(enrollment, score: int) -> None:
 	if _learner_events(enrollment):
 		send("ai_course_passed", score=score)
+
+
+# Building a course with AI, step by step, to find where authors get stuck.
+
+MATERIAL_KINDS = ("file", "pdf", "web_page", "course")
+
+
+@tracked
+def ai_material_added(kind: str) -> None:
+	send("ai_material_added", kind=kind if kind in MATERIAL_KINDS else "other")
+
+
+@tracked
+def ai_material_read(kind: str, read: bool, pages: int = 0) -> None:
+	"""Reading one piece of material ended, read in full or stopped on an error."""
+	send("ai_material_read", kind=kind if kind in MATERIAL_KINDS else "other", read=read, pages=pages)
+
+
+@tracked
+def ai_course_draft_started(
+	rebuild: bool, reset_progress: bool, with_material: bool, with_goal: bool
+) -> None:
+	send(
+		"ai_course_draft_started",
+		rebuild=rebuild,
+		reset_progress=reset_progress,
+		with_material=with_material,
+		with_goal=with_goal,
+	)
+
+
+# What a background helper is asked for, by the event its end sends.
+AI_HELPER_EVENTS = {
+	"material_search": "ai_material_found",
+	"goal": "ai_goal_suggested",
+	"key_ideas": "ai_key_ideas_suggested",
+	"check_questions": "ai_check_questions_rewritten",
+}
+
+
+def ai_helper_ended(helper: str, session: str, state: dict, **properties) -> None:
+	"""A goal, key ideas or check questions Lumi was asked for came, or did not. Polls see the end
+	more than once; only the first sends."""
+	if state.get("running") or not tracking():
+		return
+	if not _first(f"lms_ai_helper_ended:{session}", 24 * 60 * 60):
+		return
+	send(AI_HELPER_EVENTS[helper], came=not state.get("error"), **properties)
+
+
+PLAN_LESSON_KINDS = ("lumi", "roleplay", "scenario", "quiz", "lesson")
+
+
+@tracked
+def ai_plan_lesson_edited(kind: str) -> None:
+	"""An author changed a lesson the plan made. Edits save as they are typed, so an author's
+	edits to one kind count once an hour."""
+	kind = kind if kind in PLAN_LESSON_KINDS else "other"
+	capture_once_in(f"ai_plan_lesson_edited_{kind}", "1h", event="ai_plan_lesson_edited", kind=kind)
+
+
+@tracked
+def ai_plan_lesson_removed(kind: str) -> None:
+	send("ai_plan_lesson_removed", kind=kind if kind in PLAN_LESSON_KINDS else "other")
+
+
+def capture_once_in(key: str, interval: str, event: str, **properties) -> None:
+	"""Sent at most once per `interval` for the user: Pulse keeps the last time per event name, so
+	`key` names the count apart from others of the same event."""
+	if not tracking():
+		return
+	from frappe.utils.telemetry.pulse.utils import parse_interval
+
+	if _first(f"lms_telemetry_once:{key}:{frappe.session.user}", parse_interval(interval)):
+		send(event, **properties)
+
+
+def _first(key: str, seconds: int) -> bool:
+	"""True for the first caller in `seconds`, across workers."""
+	# nosemgrep: frappe-cache-breaks-multitenancy - the key is made with make_key, which adds the site
+	return bool(frappe.cache.set(frappe.cache.make_key(key), 1, ex=seconds, nx=True))
+
+
+# Running a course built with AI.
+
+
+@tracked
+def ai_learner_signed_off() -> None:
+	send("ai_learner_signed_off")
+
+
+@tracked
+def ai_learner_reset(scope: str) -> None:
+	"""An admin started a learner over: the whole course, or one lesson."""
+	send("ai_learner_reset", scope=scope)
+
+
+@tracked
+def ai_course_report_viewed() -> None:
+	"""An admin opened how a course built with AI is going: once a day each."""
+	capture_once_in("ai_course_report_viewed", "1d", event="ai_course_report_viewed")
+
+
+@tracked
+def ai_course_acknowledged(enrollment) -> None:
+	"""A learner confirmed they read and understood a course they passed."""
+	if _learner_events(enrollment):
+		send("ai_course_acknowledged")

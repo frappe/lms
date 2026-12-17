@@ -23,18 +23,18 @@
 				v-model="text"
 				type="textarea"
 				class="mt-3 [&_textarea]:resize-none"
-				:rows="3"
+				:rows="2"
 				:placeholder="__('Say it the way you would say it')"
 				:aria-label="moment.prompt"
 			/>
 			<div class="mt-3 flex items-center justify-between gap-3">
 				<span class="text-p-xs text-ink-gray-6">{{
-					__('A few sentences, in your own words')
+					__('A line is enough')
 				}}</span>
 				<Button
 					variant="solid"
 					size="sm"
-					:disabled="words < 3"
+					:disabled="!words"
 					:label="__('Send')"
 					@click="send"
 				/>
@@ -90,7 +90,7 @@ const words = computed(
 // There is no answer key: the tutor reads their words against the criteria and
 // reacts in the next turn, so the result carries no verdict of its own.
 const send = () => {
-	if (props.result || words.value < 3) return
+	if (props.result || !words.value) return
 	const their_words = text.value.trim()
 	emit('answer', {
 		correct: null,

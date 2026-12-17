@@ -3,7 +3,7 @@
 		<div
 			v-if="card"
 			role="tooltip"
-			class="pointer-events-none fixed z-50 w-80 max-w-[calc(100vw-2rem)] rounded-7 border border-outline-gray-2 bg-surface-base p-3 shadow-lg"
+			class="pointer-events-none fixed z-[110] w-80 max-w-[calc(100vw-2rem)] rounded-7 border border-outline-gray-2 bg-surface-base p-3 shadow-lg"
 			:style="{ top: `${card.top}px`, left: `${card.left}px` }"
 		>
 			<div class="mb-1 flex items-center gap-1.5 text-p-xs text-ink-gray-6">

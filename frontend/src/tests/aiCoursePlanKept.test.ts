@@ -53,8 +53,11 @@ const mountPlan = async (values: Record<string, unknown>) => {
 			stubs: {
 				CharacterAvatar: true,
 				AddMaterialMenu: true,
+				CourseOutline: {
+					props: ['courseName', 'editorLinks'],
+					template: '<div data-testid="outline" :data-course="courseName" :data-editor-links="editorLinks" />',
+				},
 				MaterialList: true,
-				AILessonDialog: true,
 				CategoryField: true,
 				RichTextField: true,
 			},
@@ -86,6 +89,6 @@ describe('AI course Plan tab, once the plan is in place', () => {
 			draft_error: 'The plan did not come through. Press Build again.',
 		})
 		expect(wrapper.text()).toContain('The plan did not come through.')
-		expect(wrapper.text()).toContain('Your Part in ISMS')
+		expect(wrapper.find('[data-testid="outline"]').exists()).toBe(true)
 	})
 })

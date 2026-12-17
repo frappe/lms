@@ -35,7 +35,7 @@
 		</div>
 		<div v-if="!result" class="mt-3 flex items-center justify-between gap-3">
 			<span class="text-p-xs text-ink-gray-6">{{
-				__('Tap a bucket for each one, then check')
+				__('Pick a group for each one, then check')
 			}}</span>
 			<Button
 				variant="solid"

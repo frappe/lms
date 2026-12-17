@@ -151,6 +151,78 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "title"), "Fire exits")
 
+	def _outline(self) -> list[tuple[str, list[str]]]:
+		"""Each chapter's title with its lessons' titles, in order."""
+		chapters = frappe.get_all(
+			"Chapter Reference", {"parent": self.course}, ["chapter"], order_by="idx asc"
+		)
+		return [
+			(
+				frappe.db.get_value("Course Chapter", row.chapter, "title"),
+				[
+					frappe.db.get_value("Course Lesson", ref.lesson, "title")
+					for ref in frappe.get_all(
+						"Lesson Reference", {"parent": row.chapter}, ["lesson"], order_by="idx asc"
+					)
+				],
+			)
+			for row in chapters
+		]
+
+	def _add_own_lesson(self, chapter: str, title: str, after: int | None = None) -> str:
+		"""A lesson the author adds on the Content tab, moved to just after lesson `after`."""
+		from lms.lms.api import create_lesson
+
+		lesson = create_lesson(chapter, title)
+		if after is not None:
+			order = frappe.get_all(
+				"Lesson Reference", {"parent": chapter}, pluck="lesson", order_by="idx asc"
+			)
+			order.remove(lesson)
+			order.insert(after, lesson)
+			for idx, name in enumerate(order, 1):
+				frappe.db.set_value("Lesson Reference", {"parent": chapter, "lesson": name}, "idx", idx)
+		return lesson
+
+	def test_a_rebuild_keeps_the_authors_own_lessons_and_chapters(self):
+		from lms.lms.ai.course_learning import plan_lessons
+		from lms.lms.api import create_lesson, upsert_chapter
+
+		self.course = course_plan.apply_plan(self.course, _plan())
+		chapter = frappe.get_all("Course Chapter", {"course": self.course}, pluck="name")[0]
+		self._add_own_lesson(chapter, "Exit video", after=1)
+		extras = upsert_chapter("Extras", self.course).name
+		create_lesson(extras, "Floor map")
+
+		self.assertEqual([row["own"] for row in plan_lessons(self.course) if row.get("own")], [True, True])
+		plan = _plan()
+		plan["activities"][0]["title"] = "Why exits matter, again"
+		self.course = course_plan.apply_plan(self.course, plan)
+
+		self.assertEqual(
+			self._outline(),
+			[
+				("Fire exits", ["Why exits matter, again", "Exit video", "Calm a visitor", "Exit check"]),
+				("Extras", ["Floor map"]),
+			],
+		)
+		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
+
+	def test_an_own_lesson_whose_plan_lesson_is_gone_goes_to_the_end_of_the_chapter(self):
+		self.course = course_plan.apply_plan(self.course, _plan())
+		chapter = frappe.get_all("Course Chapter", {"course": self.course}, pluck="name")[0]
+		self._add_own_lesson(chapter, "Before anything", after=0)
+		self._add_own_lesson(chapter, "After the role-play", after=3)
+
+		plan = _plan()
+		del plan["activities"][1]
+		self.course = course_plan.apply_plan(self.course, plan)
+
+		self.assertEqual(
+			self._outline(),
+			[("Fire exits", ["Before anything", "Why exits matter", "Exit check", "After the role-play"])],
+		)
+
 	def test_a_rebuild_undoes_every_learners_progress(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		lesson = self._lessons()[0]
@@ -344,6 +416,52 @@ class TestCoursePlan(BaseTestUtils):
 		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
 		self.assertIn("every option draws on\nall of them", prompts.OUTCOME_WRITER)
 
+	# Guards goals written from the first 9,000 characters of the material, which left out most
+	# of a long policy and gave goals too basic to build a course from.
+	def test_the_goal_writer_reads_the_whole_material(self):
+		from lms.lms.ai import outcome
+
+		said = []
+		session = frappe._dict(name="S1", chat=said.append)
+		with (
+			patch("frappe.flow.lib.session.new_session", return_value=session),
+			patch("lms.lms.ai.setup.ensure_agents"),
+			patch("lms.lms.ai.material.course_sources", return_value=[{"title": "x"}]),
+			patch("lms.lms.ai.material.is_reading", return_value=False),
+			patch.object(course_plan, "material_for", return_value="") as material_for,
+		):
+			outcome.suggest(self.course)
+		self.assertEqual(material_for.call_args.args[1], outcome.GOAL_MATERIAL_LIMIT)
+		self.assertGreater(outcome.GOAL_MATERIAL_LIMIT, course_plan.MATERIAL_LIMIT)
+		self.assertIn("Key ideas a lesson can hold: at most 12", said[0])
+
+	# Each sentence of a goal becomes a key idea, so a goal that does not split cleanly is sent back.
+	def test_a_suggested_goal_must_split_into_key_ideas(self):
+		from lms.lms.ai.tools import _as_goal, _unfit_goal
+
+		def goals(every_key_point):
+			return {
+				"every_key_point": every_key_point,
+				"essentials": [f"Report point {n} at once." for n in range(5)],
+				"refresher": [f"Tell the team about point {n}." for n in range(3)],
+			}
+
+		ten = [f"Report point {n} to the security team" for n in range(10)]
+		self.assertIsNone(_unfit_goal(goals(ten)))
+		self.assertEqual(_as_goal(ten[:2]), f"{ten[0]}. {ten[1]}.")
+		self.assertIn("13", _unfit_goal(goals(ten + ten[:3])))
+		self.assertIn("no semicolon", _unfit_goal(goals(["Report it at once; then wait."] + ten[:3])))
+		self.assertIn("no semicolon", _unfit_goal(goals(["Report it. Then wait for a reply."] + ten[:3])))
+
 	def test_a_draft_without_a_session_stays_drafting(self):
 		frappe.db.set_value("LMS Course", self.course, "ai_status", "Drafting")
 		self.assertEqual(course_plan.drafting_state(self.course).status, "Drafting")
+
+	def test_an_activity_titled_only_by_its_kind_or_the_course_is_generic(self):
+		from lms.lms.ai.tools import _generic_title
+
+		course = ("POSH", "Untitled course")
+		for title in ("POSH check", "Quiz", "Knowledge check", "Lesson 1", "Final POSH quiz"):
+			self.assertTrue(_generic_title(title, course), title)
+		for title in ("Raise a complaint the right way", "Exit check", "POSH: what it covers"):
+			self.assertFalse(_generic_title(title, course), title)

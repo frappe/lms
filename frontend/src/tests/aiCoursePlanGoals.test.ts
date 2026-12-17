@@ -66,8 +66,11 @@ const mountPlan = async () => {
 			stubs: {
 				CharacterAvatar: true,
 				AddMaterialMenu: true,
+				CourseOutline: {
+					props: ['courseName', 'editorLinks'],
+					template: '<div data-testid="outline" :data-course="courseName" :data-editor-links="editorLinks" />',
+				},
 				MaterialList: true,
-				AILessonDialog: true,
 				CategoryField: true,
 				RichTextField: true,
 			},
@@ -123,7 +126,7 @@ describe('goals from the material on the Plan tab', () => {
 		await wrapper.get('[data-testid="rebuild"]').trigger('click')
 		expect(server.calls).not.toContain('lms.lms.ai.api.draft_plan')
 		const dialog = dialogs.create.mock.calls[0][0]
-		expect(dialog.message).toContain("2 learners' progress is undone")
+		expect(dialog.message).toContain("2 learners' progress is reset")
 
 		const { call } = await import('frappe-ui')
 		dialog.actions[0].onClick({ close: vi.fn() })

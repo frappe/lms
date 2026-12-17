@@ -165,6 +165,12 @@ class TestCourseLearning(BaseTestUtils):
 
 	# Guards Reset progress in Student view: the lesson with Lumi kept its record, so a lesson
 	# just reset still had its key ideas and would open its old conversation again.
+	def test_a_learner_can_read_each_key_ideas_notes_and_source(self):
+		self._as_learner()
+		state = course_learning.lesson_state(self.lessons["lumi"])
+		self.assertEqual(state["ideas"][0]["body"], "Every floor has two.")
+		self.assertEqual(state["ideas"][0]["source"], "")
+
 	def test_student_views_reset_clears_the_lesson_with_lumi(self):
 		from lms.lms import student_view
 

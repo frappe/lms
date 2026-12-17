@@ -69,7 +69,7 @@ describe('a lesson with Lumi, opened again', () => {
 		const confirm = api.dialog.mock.calls[0][0].actions[0]
 		await confirm.onClick({ close: vi.fn() })
 		await flushPromises()
-		expect(api.startTeaching).toHaveBeenCalledWith('lesson-1')
+		expect(api.startTeaching).toHaveBeenCalledWith('lesson-1', 'unavailable')
 		expect(wrapper.find('.chat').text()).toBe('new-session')
 		// A conversation just begun has nothing to start over from.
 		expect(wrapper.find('[data-testid="start-over"]').exists()).toBe(false)
@@ -101,7 +101,7 @@ describe('a lesson with Lumi, opened again', () => {
 		await again.trigger('click')
 		await flushPromises()
 		expect(api.dialog).not.toHaveBeenCalled()
-		expect(api.startTeaching).toHaveBeenCalledWith('lesson-1')
+		expect(api.startTeaching).toHaveBeenCalledWith('lesson-1', 'unavailable')
 		expect(wrapper.find('.chat').text()).toBe('new-session')
 	})
 

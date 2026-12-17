@@ -33,6 +33,15 @@
 					@create-chapter="openChapterForm"
 					@add-lesson="onAddLesson"
 				/>
+				<!-- A lesson the plan made shows read only; its plan changes it. -->
+				<AIPlanLessonView
+					v-else-if="selected && madeByPlan"
+					:key="`plan-${selected.name}`"
+					:courseName="props.course.data.name"
+					:lessonName="selected.name"
+					@saved="outline.reload()"
+					@notPlanned="notPlanned.add(selected.name)"
+				/>
 				<!-- Nothing while the outline is missing after a failed fetch: a
 				     lesson can't be resolved, and the empty state would lie. -->
 				<LessonForm
@@ -127,7 +136,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+	computed,
+	defineAsyncComponent,
+	onBeforeUnmount,
+	onMounted,
+	reactive,
+	ref,
+	watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, createResource } from 'frappe-ui'
 import { useSidebar } from '@/stores/sidebar'
@@ -148,6 +165,7 @@ import BottomSheet from '@/components/BottomSheet.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import LessonForm from '@/pages/LessonForm.vue'
+import { PLAN_LESSON_ICONS } from '@/utils/planLesson'
 import VideoStatistics from '@/components/Modals/VideoStatistics.vue'
 import {
 	SELECTION_PARAMS,
@@ -156,6 +174,11 @@ import {
 	selectionQuery,
 	targetFromQuery,
 } from '@/utils/courseOutline'
+
+// Only an AI course needs it, and it brings the quiz player with it.
+const AIPlanLessonView = defineAsyncComponent(() =>
+	import('@/components/Courses/AIPlanLessonView.vue')
+)
 
 const props = defineProps({
 	course: { type: Object, required: true },
@@ -227,6 +250,19 @@ const selected = computed(() =>
 			: null
 	)
 )
+
+// In a course built with AI, a lesson with Lumi, a role-play, a scenario or a drafted check.
+// Lessons the plan view found it did not make, despite their icon.
+const notPlanned = reactive(new Set())
+const madeByPlan = computed(() => {
+	const name = selected.value?.name
+	if (!name || !props.course?.data?.built_with_ai || notPlanned.has(name))
+		return false
+	const lesson = (outline.data ?? [])
+		.flatMap((chapter) => chapter.lessons ?? [])
+		.find((l) => l.name === name)
+	return PLAN_LESSON_ICONS.includes(lesson?.icon)
+})
 
 // "Add Lesson" opens an empty form; LessonForm creates the lesson once it has a
 // title.

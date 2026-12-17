@@ -1,122 +1,90 @@
 <template>
 	<div>
-		<div class="flex flex-wrap items-start justify-between gap-3">
-			<div>
-				<h3 class="text-base font-semibold text-ink-gray-9">
-					{{ __('Key ideas') }}
-				</h3>
-				<p class="mt-0.5 text-p-sm text-ink-gray-6">
-					{{
-						full
-							? __('A lesson holds at most 12')
-							: __('What Lumi checks before practice')
-					}}
-				</p>
-			</div>
-			<div class="flex gap-2">
-				<Button
-					variant="subtle"
-					:label="suggesting ? __('Suggesting') : __('Suggest more')"
-					:loading="suggesting"
-					:disabled="full"
-					@click="suggestMore"
-				>
-					<template #prefix
-						><span class="lucide-sparkles size-4 text-ink-gray-7"
-					/></template>
-				</Button>
-				<Button
-					variant="subtle"
-					:label="__('Add')"
-					:disabled="full || suggesting"
-					@click="add([{ heading: '', body: '', source: '' }])"
-				>
-					<template #prefix
-						><span class="lucide-plus size-4 text-ink-gray-7"
-					/></template>
-				</Button>
-			</div>
-		</div>
-
-		<div class="mt-3 flex gap-5">
-			<!-- On a phone only one side fits: the list, then the open key idea. -->
-			<ol
-				class="w-full shrink-0 sm:block sm:w-72"
-				:class="{ hidden: editingOnPhone }"
-				:aria-label="__('Key ideas')"
+		<ol :aria-label="__('Key ideas')">
+			<li
+				v-for="(point, i) in points"
+				:key="i"
+				class="border-b border-outline-gray-1 last:border-b-0"
 			>
-				<li v-for="(point, i) in points" :key="i">
-					<button
-						type="button"
-						class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start"
-						:class="
-							i === open ? 'bg-surface-gray-3' : 'hover:bg-surface-gray-2'
-						"
-						:aria-current="i === open"
-						@click="show(i)"
-					>
-						<span class="w-4 shrink-0 text-end text-p-sm text-ink-gray-6">
-							{{ i + 1 }}
-						</span>
-						<span
-							class="min-w-0 flex-1 truncate text-base"
-							:class="[
-								{ 'font-medium': i === open },
-								!point.heading.trim()
-									? 'text-ink-gray-6'
-									: i === open
-									? 'text-ink-gray-9'
-									: 'text-ink-gray-8',
-							]"
-						>
-							{{ point.heading.trim() || __('New key idea') }}
-						</span>
-					</button>
-				</li>
-			</ol>
-
-			<div
-				v-if="points[open]"
-				class="min-w-0 flex-1 sm:block sm:border-s sm:border-outline-gray-1 sm:ps-5"
-				:class="{ hidden: !editingOnPhone }"
-			>
-				<button
-					type="button"
-					class="mb-3 flex items-center gap-1 text-p-sm text-ink-gray-7 sm:hidden"
-					@click="editingOnPhone = false"
-				>
-					<span class="lucide-chevron-left size-4" />
-					{{ __('All key ideas') }}
-				</button>
-				<div class="flex items-end gap-2">
-					<FormControl
-						v-model="points[open].heading"
-						variant="outline"
-						class="flex-1"
-						:label="__('Key idea {0}').format(open + 1)"
+				<div class="flex items-center gap-3 py-1.5">
+					<span class="w-4 shrink-0 text-p-base tabular-nums text-ink-gray-6">
+						{{ i + 1 }}
+					</span>
+					<input
+						v-model="point.heading"
+						class="-ms-2 min-w-0 flex-1 rounded-5 border-0 bg-transparent px-2 py-1 text-p-base font-medium text-ink-gray-9 placeholder:font-normal placeholder:text-ink-gray-5 hover:bg-surface-gray-1 focus:bg-surface-gray-1 focus:ring-0"
+						:placeholder="__('New key idea')"
+						:aria-label="__('Key idea {0}').format(i + 1)"
 					/>
 					<Tooltip :text="__('Remove key idea')">
 						<Button
 							variant="ghost"
-							:aria-label="__('Remove key idea {0}').format(open + 1)"
+							:aria-label="__('Remove key idea {0}').format(i + 1)"
 							:disabled="points.length <= MIN_KEY_IDEAS"
-							@click="remove(open)"
+							@click="remove(i)"
 						>
-							<template #icon
-								><span class="lucide-trash-2 size-4 text-ink-red-5"
-							/></template>
+							<template #icon>
+								<span class="lucide-trash-2 size-4 text-ink-red-5" />
+							</template>
 						</Button>
 					</Tooltip>
+					<Button
+						variant="ghost"
+						:aria-label="
+							open.has(i)
+								? __('Hide notes for key idea {0}').format(i + 1)
+								: __('Show notes for key idea {0}').format(i + 1)
+						"
+						:aria-expanded="open.has(i)"
+						@click="toggle(i)"
+					>
+						<template #icon>
+							<span
+								class="lucide-chevron-down size-4 text-ink-gray-6 transition-transform"
+								:class="{ 'rotate-180': open.has(i) }"
+							/>
+						</template>
+					</Button>
 				</div>
-				<FormControl
-					v-model="points[open].body"
-					type="textarea"
-					variant="outline"
-					class="mt-3 [&_textarea]:resize-none"
-					:rows="12"
-					:label="__('What Lumi teaches')"
-				/>
-			</div>
+				<div v-if="open.has(i)" class="pb-3 ps-7">
+					<FormControl
+						v-model="point.body"
+						type="textarea"
+						variant="outline"
+						class="!resize-none"
+						:rows="6"
+						:aria-label="__('Notes for key idea {0}').format(i + 1)"
+						:placeholder="__('What Lumi teaches about this idea')"
+					/>
+				</div>
+			</li>
+		</ol>
+
+		<div class="mt-3 flex flex-wrap items-center gap-2">
+			<Button
+				variant="subtle"
+				:label="__('Add key idea')"
+				:disabled="full || suggesting"
+				@click="add([{ heading: '', body: '', source: '' }])"
+			>
+				<template #prefix>
+					<span class="lucide-plus size-4 text-ink-gray-7" />
+				</template>
+			</Button>
+			<Button
+				variant="subtle"
+				:label="suggesting ? __('Suggesting') : __('Suggest more')"
+				:loading="suggesting"
+				:disabled="full"
+				@click="suggestMore"
+			>
+				<template #prefix>
+					<span class="lucide-sparkles size-4 text-ink-gray-7" />
+				</template>
+			</Button>
+			<span v-if="full" class="text-p-sm text-ink-gray-6">
+				{{ __('A lesson holds at most 12') }}
+			</span>
 		</div>
 		<p v-if="tooFew" class="mt-2 text-p-sm text-ink-gray-6">
 			{{ __('A lesson needs at least 3 key ideas.') }}
@@ -134,7 +102,11 @@ export interface KeyIdea {
 	source?: string
 }
 
-/** A lesson with Lumi's key ideas: all of them listed, and the open one beside the list. */
+/**
+ * A lesson with Lumi's key ideas, changed where they are listed: each idea's title in its row,
+ * and its notes, what Lumi teaches from, under it when opened. Closed, the list fits without
+ * scrolling.
+ */
 const props = defineProps<{ lesson: string }>()
 const points = defineModel<KeyIdea[]>('points', { required: true })
 
@@ -142,17 +114,17 @@ const points = defineModel<KeyIdea[]>('points', { required: true })
 const MIN_KEY_IDEAS = 3
 const MAX_KEY_IDEAS = 12
 
-const open = ref(0)
-const editingOnPhone = ref(false)
 const full = computed(() => points.value.length >= MAX_KEY_IDEAS)
 const tooFew = computed(
 	() =>
 		points.value.filter((point) => point.heading.trim()).length < MIN_KEY_IDEAS
 )
 
-const show = (i: number) => {
-	open.value = i
-	editingOnPhone.value = true
+const open = ref(new Set<number>())
+const toggle = (i: number) => {
+	const next = new Set(open.value)
+	if (!next.delete(i)) next.add(i)
+	open.value = next
 }
 
 /** New key ideas go at the end, and the first of them opens. */
@@ -161,13 +133,15 @@ const add = (ideas: KeyIdea[]) => {
 	if (!ideas.length || room <= 0) return
 	const first = points.value.length
 	points.value.push(...ideas.slice(0, room))
-	show(first)
+	open.value = new Set([...open.value, first])
 }
 
-/** The key idea below opens, or the one above when the last one goes. */
+/** The open notes below a removed idea move up with their ideas. */
 const remove = (i: number) => {
 	points.value.splice(i, 1)
-	open.value = Math.min(i, points.value.length - 1)
+	open.value = new Set(
+		[...open.value].filter((n) => n !== i).map((n) => (n > i ? n - 1 : n))
+	)
 }
 
 // Lumi drafts key ideas the lesson does not have yet, from the course's material; they arrive as

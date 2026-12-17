@@ -64,8 +64,11 @@ const mountPlan = async (missing = false) => {
 			stubs: {
 				CharacterAvatar: true,
 				AddMaterialMenu: true,
+				CourseOutline: {
+					props: ['courseName', 'editorLinks'],
+					template: '<div data-testid="outline" :data-course="courseName" :data-editor-links="editorLinks" />',
+				},
 				MaterialList: true,
-				AILessonDialog: true,
 				CategoryField,
 				RichTextField,
 			},

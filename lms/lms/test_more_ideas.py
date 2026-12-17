@@ -96,3 +96,97 @@ class TestGoalPassages(IntegrationTestCase):
 			patch.object(frappe, "log_error"),
 		):
 			self.assertEqual(course_plan.goal_passages(course, ""), [])
+
+	def test_every_part_gets_its_best_passage_before_any_gets_a_second(self):
+		from lms.lms.ai import course_plan, tools
+
+		course = frappe._dict(
+			knowledge_base="kb",
+			ai_goal="Limit access to people who need it. Report a breach at once. Know the consequences of breaking the law.",
+		)
+
+		def search(kb, part):
+			# Passages of one length, each naming its part's first word.
+			return [
+				{
+					"source": f"{part.split()[0][:6]:<6} · p.{rank}",
+					"content": f"{part[:6]} {rank} " + "x" * 80,
+				}
+				for rank in (1, 2)
+			]
+
+		with (
+			patch.object(tools, "_search", side_effect=search),
+			patch.object(course_plan, "GOAL_PASSAGES_LIMIT", 360),
+		):
+			text = "\n".join(course_plan.goal_passages(course, ""))
+		# The limit fits three passages: the first of each part, the last part's too.
+		self.assertIn("[Part 3, Know   · p.1]", text)
+		self.assertNotIn("p.2]", text)
+
+	def test_the_request_is_numbered_for_the_drafter(self):
+		from lms.lms.ai import course_plan
+
+		lines = course_plan.request_part_lines(
+			"Report a breach at once. Know the consequences of breaking the law."
+		)
+		self.assertIn("2. Know the consequences of breaking the law.", lines)
+
+
+class TestRequestCovered(IntegrationTestCase):
+	"""A plan covers every part of the admin's request with a key idea, or says the material has
+	nothing on it, and only after searching for it in other words."""
+
+	GOAL = "Report a breach at once. Know the consequences of breaking the law."
+
+	def _check(self, parts):
+		from types import SimpleNamespace
+
+		from lms.lms.ai import tools
+
+		lesson = SimpleNamespace(
+			activity_type="Lesson", points=[SimpleNamespace(heading="Report a suspected breach at once")]
+		)
+		plan = SimpleNamespace(parts=[tools.RequestPart(**part) for part in parts])
+		with patch.object(frappe.db, "get_value", return_value=self.GOAL):
+			return tools._request_not_covered("course", "S1", plan, [lesson])
+
+	def test_a_part_left_out_is_sent_back(self):
+		refusal = self._check([{"part": 1, "key_idea": "Report a suspected breach at once"}])
+		self.assertIn("leave out part 2", refusal)
+
+	def test_a_key_idea_the_plan_does_not_have_is_sent_back(self):
+		refusal = self._check(
+			[
+				{"part": 1, "key_idea": "Report a suspected breach at once"},
+				{"part": 2, "key_idea": "What breaking the rules costs"},
+			]
+		)
+		self.assertIn("which the plan does not have", refusal)
+
+	def test_a_part_not_in_the_material_must_be_searched_for_in_other_words(self):
+		from lms.lms.ai import tools
+
+		parts = [
+			{"part": 1, "key_idea": " report a suspected  breach at once "},
+			{"part": 2, "searched": ["fines", "penalties"]},
+		]
+		frappe.cache.delete_value(tools._searches_key("S1"))
+		# Words it says it searched for but never did count for nothing.
+		self.assertIn("such as fines and penalties for consequences", self._check(parts))
+
+		tools._note_search("S1", "GDPR fines")
+		tools._note_search("S1", "penalties for a breach")
+		self.assertIsNone(self._check(parts))
+		frappe.cache.delete_value(tools._searches_key("S1"))
+
+	def test_the_admin_learns_what_the_material_is_missing(self):
+		from lms.lms.ai import course_plan
+
+		self.assertEqual(
+			course_plan.uncovered_parts(
+				self.GOAL,
+				[{"part": 1, "key_idea": "Report"}, {"part": 2, "key_idea": "", "searched": ["fines"]}],
+			),
+			["Know the consequences of breaking the law."],
+		)

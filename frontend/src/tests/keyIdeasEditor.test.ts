@@ -1,6 +1,6 @@
 /**
- * A lesson with Lumi's key ideas in its Change dialog: all listed, the open one beside them, and
- * more drafted by Lumi on request, as ordinary key ideas saved with the lesson.
+ * A lesson with Lumi's key ideas, changed where they are listed: titles in the rows, each one's
+ * notes under it when opened, and more drafted by Lumi on request.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -22,10 +22,10 @@ vi.mock('frappe-ui', () => ({
 			'<button :disabled="disabled" :aria-label="ariaLabel" @click="$emit(\'click\')">{{ label }}</button>',
 	},
 	FormControl: {
-		props: ['modelValue', 'label'],
+		props: ['modelValue', 'ariaLabel'],
 		emits: ['update:modelValue'],
 		template:
-			'<label>{{ label }}<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /></label>',
+			'<textarea :aria-label="ariaLabel" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 	},
 }))
 
@@ -40,38 +40,49 @@ const mountEditor = (points = ideas(4)) =>
 		global: { mocks: { __: (globalThis as any).__ } },
 	})
 
-const openLabel = (wrapper: any) =>
-	wrapper.findAll('label').find((l: any) => l.text().startsWith('Key idea'))
-
 const named = (wrapper: any, name: string) =>
 	wrapper.findAll('button').find((b: any) => b.text() === name)
 
-describe('Key ideas in the Change dialog', () => {
-	it('lists every key idea and opens the first', () => {
-		const wrapper = mountEditor()
-		expect(wrapper.findAll('li')).toHaveLength(4)
-		expect(openLabel(wrapper).text()).toBe('Key idea 1')
-		expect(openLabel(wrapper).find('input').element.value).toBe('Idea 1')
-	})
+const openNotes = (wrapper: any) =>
+	wrapper.findAll('textarea').map((t: any) => t.attributes('aria-label'))
 
-	it('opens a key idea from the list, and a new one as soon as it is added', async () => {
-		const wrapper = mountEditor()
-		await wrapper.findAll('li button')[2].trigger('click')
-		expect(openLabel(wrapper).text()).toBe('Key idea 3')
-		await named(wrapper, 'Add').trigger('click')
-		expect(wrapper.findAll('li')).toHaveLength(5)
-		expect(openLabel(wrapper).text()).toBe('Key idea 5')
-	})
-
-	it('opens the one below a removed key idea, or the one above the last', async () => {
+describe('Key ideas, changed in place', () => {
+	it('lists every title to change, with the notes closed', async () => {
 		const points = ideas(4)
 		const wrapper = mountEditor(points)
-		await wrapper.findAll('li button')[1].trigger('click')
-		await wrapper.find('[aria-label="Remove key idea 2"]').trigger('click')
-		expect(points.map((p) => p.heading)).toEqual(['Idea 1', 'Idea 3', 'Idea 4'])
-		expect(openLabel(wrapper).find('input').element.value).toBe('Idea 3')
+		const titles = wrapper.findAll('input')
+		expect(titles.map((t: any) => t.element.value)).toEqual(['Idea 1', 'Idea 2', 'Idea 3', 'Idea 4'])
+		expect(openNotes(wrapper)).toEqual([])
+
+		await titles[1].setValue('Unwelcome is enough')
+		expect(points[1].heading).toBe('Unwelcome is enough')
+	})
+
+	it('opens the notes of each key idea on its own, and changes them', async () => {
+		const points = ideas(4)
+		const wrapper = mountEditor(points)
+		await wrapper.find('[aria-label="Show notes for key idea 3"]').trigger('click')
+		expect(openNotes(wrapper)).toEqual(['Notes for key idea 3'])
+		await wrapper.find('textarea').setValue('Intent does not matter.')
+		expect(points[2].body).toBe('Intent does not matter.')
+
+		await wrapper.find('[aria-label="Hide notes for key idea 3"]').trigger('click')
+		expect(openNotes(wrapper)).toEqual([])
+	})
+
+	it('opens a new key idea, and keeps open notes with their idea when one above goes', async () => {
+		const points = ideas(4)
+		const wrapper = mountEditor(points)
+		await wrapper.find('[aria-label="Show notes for key idea 3"]').trigger('click')
+		await wrapper.find('[aria-label="Remove key idea 1"]').trigger('click')
+		expect(points.map((p) => p.heading)).toEqual(['Idea 2', 'Idea 3', 'Idea 4'])
+		expect(openNotes(wrapper)).toEqual(['Notes for key idea 2'])
 		// Three is the least a lesson has.
-		expect(wrapper.find('[aria-label="Remove key idea 2"]').attributes('disabled')).toBeDefined()
+		expect(wrapper.find('[aria-label="Remove key idea 1"]').attributes('disabled')).toBeDefined()
+
+		await named(wrapper, 'Add key idea').trigger('click')
+		expect(wrapper.findAll('li')).toHaveLength(4)
+		expect(openNotes(wrapper)).toContain('Notes for key idea 4')
 	})
 
 	it('adds what Lumi suggests at the end and opens the first of them', async () => {
@@ -95,13 +106,14 @@ describe('Key ideas in the Change dialog', () => {
 			{ lesson: 'L1', points: ideas(4) },
 		])
 		expect(points.map((p) => p.heading).slice(4)).toEqual(['Appeal a decision', 'Conciliation'])
-		expect(openLabel(wrapper).text()).toBe('Key idea 5')
+		expect(openNotes(wrapper)).toEqual(['Notes for key idea 5'])
 		vi.useRealTimers()
 	})
 
 	it('offers no more once the lesson holds twelve', () => {
 		const wrapper = mountEditor(ideas(12))
 		expect(named(wrapper, 'Suggest more').attributes('disabled')).toBeDefined()
-		expect(named(wrapper, 'Add').attributes('disabled')).toBeDefined()
+		expect(named(wrapper, 'Add key idea').attributes('disabled')).toBeDefined()
+		expect(wrapper.text()).toContain('A lesson holds at most 12')
 	})
 })

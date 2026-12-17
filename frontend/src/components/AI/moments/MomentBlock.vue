@@ -88,7 +88,7 @@ const KINDS = {
 	sort: {
 		component: SortMoment,
 		icon: 'lucide-group',
-		label: __('Sort them'),
+		label: __('Group them'),
 	},
 	match: {
 		component: MatchMoment,
