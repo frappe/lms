@@ -47,7 +47,7 @@ const attempt = (
 
 const mountAttempts = (
 	attempts: ReturnType<typeof attempt>[],
-	passMark = 0,
+	passMark?: number,
 	gradedLater = false,
 ) =>
 	mount(QuizAttempts, {
@@ -95,12 +95,9 @@ describe('QuizAttempts', () => {
 		expect(wrapper.find('.result').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('Passed')
 	})
-	it("keeps an attempt's own pass mark of 0 after the quiz's changes", () => {
-		const wrapper = mountAttempts(
-			[attempt('S1', 4, '2026-12-16 15:41:00', 0)],
-			80,
-		)
-		expect(wrapper.find('.result').text()).toBe('Passed')
+	it("judges each attempt by the quiz's current pass mark, as lesson completion does", () => {
+		const wrapper = mountAttempts([attempt('S1', 6, '2026-12-16 15:41:00', 50)], 80)
+		expect(wrapper.find('.result').text()).toBe('Not passed')
 	})
 	it('shows no result or best attempt while an instructor grades them', () => {
 		const wrapper = mountAttempts(

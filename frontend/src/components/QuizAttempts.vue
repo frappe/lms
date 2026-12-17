@@ -50,9 +50,10 @@ import { serverTime } from '@/utils/dayjs'
 import { getDateFormat, timeAgo } from '@/utils/format'
 import type { QuizAttempt } from '@/types/quiz'
 
-// Newest first, as the quiz loads them. passMark is the quiz's, for attempts
-// saved without their own. gradedLater: an instructor sets the scores, so
-// there is no result or best attempt to show.
+// Newest first, as the quiz loads them. passMark is the quiz's current one,
+// which lesson completion checks too, so the badge never disagrees with it.
+// gradedLater: an instructor sets the scores, so there is no result or best
+// attempt to show.
 const props = defineProps<{
 	attempts: QuizAttempt[]
 	passMark?: number
@@ -60,7 +61,7 @@ const props = defineProps<{
 }>()
 
 const passMarkOf = (attempt: QuizAttempt) =>
-	attempt.passing_percentage ?? props.passMark ?? 0
+	props.passMark ?? attempt.passing_percentage
 
 const rows = computed(() => {
 	const total = props.attempts.length
@@ -101,10 +102,8 @@ const columns = computed(() =>
 	].filter((column) => column !== null)
 )
 
-const hasPassMark = computed(
-	() =>
-		(props.passMark ?? 0) > 0 ||
-		props.attempts.some((attempt) => passMarkOf(attempt) > 0)
+const hasPassMark = computed(() =>
+	props.attempts.some((attempt) => passMarkOf(attempt) > 0)
 )
 
 // Highest percentage; a tie goes to the latest attempt.
