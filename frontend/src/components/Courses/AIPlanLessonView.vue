@@ -306,8 +306,16 @@ const valid = computed(() => {
 const saving = ref(false)
 const status = computed(() => {
 	if (saving.value) return __('Saving')
+	// Said, not dropped: a change that can't be saved stays on screen with the reason.
 	if (lesson.value && !isQuiz.value && !title.value.trim())
 		return __('A lesson needs a title')
+	if (isQuiz.value && !valid.value)
+		return __('Choose between 1 and {0} questions').format(bank.value)
+	if (lesson.value?.kind === 'lumi' && !valid.value)
+		return __('A lesson with {0} needs at least {1} key ideas').format(
+			TUTOR_NAME,
+			MIN_KEY_IDEAS
+		)
 	return ''
 })
 

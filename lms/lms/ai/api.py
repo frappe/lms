@@ -666,12 +666,3 @@ def check_questions_state(session: str) -> dict:
 	state = check_questions.state(session)
 	telemetry.ai_helper_ended("check_questions", session, state)
 	return state
-
-
-@frappe.whitelist(methods=["POST"])
-def remove_ai_lesson(lesson: str) -> dict:
-	"""Take a lesson out of the plan, from the Plan tab."""
-	course = frappe.db.get_value("Course Lesson", lesson, "course") or ""
-	course = _require_builder(course)
-	course_learning.remove_lesson(lesson)
-	return get_ai_course(course)

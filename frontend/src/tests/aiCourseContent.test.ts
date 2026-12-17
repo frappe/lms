@@ -322,6 +322,10 @@ describe('a plan lesson on the Content tab', () => {
 		await wrapper.find('input[value="10"]').setValue('17')
 		await saveSettles()
 		expect(state.calls).toEqual([])
+		// and the page says why, instead of dropping it without a word.
+		expect(wrapper.find('[data-testid="save-state"]').text()).toBe(
+			'Choose between 1 and 16 questions'
+		)
 		vi.useRealTimers()
 	})
 

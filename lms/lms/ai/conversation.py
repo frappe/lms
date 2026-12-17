@@ -361,6 +361,10 @@ SPOKEN_FOR_DAYS = 7
 
 def record_spoken(session: str) -> None:
 	"""A reply the learner said aloud, counted against the conversation for its product event."""
+	from lms.lms import telemetry
+
+	if not telemetry.tracking():
+		return
 	key = frappe.cache.make_key(f"lms_spoken_replies:{session}")
 	frappe.cache.incr(key)
 	frappe.cache.expire(key, SPOKEN_FOR_DAYS * 24 * 60 * 60)

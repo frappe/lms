@@ -456,6 +456,8 @@ def _lesson_finished(evidence) -> None:
 
 def _report_finished(evidence) -> None:
 	"""How the lesson went, as numbers, for product events: never what the learner said."""
+	if not telemetry.tracking():
+		return
 	enrollment = frappe.db.get_value(
 		"LMS Enrollment", evidence.enrollment, ["course", "member_type"], as_dict=True
 	)
@@ -963,7 +965,8 @@ def remove_lesson(lesson: str) -> None:
 	drafted = quiz if quiz in course_plan.drafted_quizzes(course) else None
 	estimate = cint(frappe.db.get_value("LMS Course", course, "estimated_minutes"))
 	minutes = cint(outline.block(lesson)[1].get("minutes"))
-	if drafted and not minutes:
+	# The plan's check, taken or not: a taken quiz stays, but its minutes leave the estimate.
+	if course_plan.plan_kind(outline, lesson) == "quiz" and not minutes:
 		# A check's block keeps no minutes: it has what the plan's other lessons leave of the estimate.
 		others = sum(
 			cint(outline.block(row.name)[1].get("minutes")) for row in outline.lessons if row.name != lesson

@@ -90,6 +90,14 @@ class TestPlanEdits(BaseTestUtils):
 		self.assertRaises(frappe.ValidationError, delete_lesson, self.lumi["name"], chapter)
 		self.assertTrue(frappe.db.exists("Course Lesson", self.lumi["name"]))
 
+	def test_a_taken_check_still_takes_its_minutes_off_the_estimate(self):
+		from unittest.mock import patch
+
+		# Taken, so its quiz stays when the lesson goes; it is still the plan's check.
+		with patch.object(course_plan, "drafted_quizzes", return_value=[]):
+			course_learning.remove_lesson(self.check["name"])
+		self.assertEqual(frappe.db.get_value("LMS Course", self.course, "estimated_minutes"), 11)
+
 	def test_an_own_quiz_lesson_takes_nothing_off_the_estimate(self):
 		quiz = learner.Outline(self.course).quiz(self.check["name"])
 		frappe.db.set_value("LMS Quiz", quiz, "drafted_for_course", None)
@@ -173,7 +181,10 @@ class TestPlanEdits(BaseTestUtils):
 	def test_only_the_courses_authors_can_change_its_plan(self):
 		learner_user = self._create_user("plan.edits@example.com", "Plan", "Edits", ["LMS Student"])
 		frappe.set_user(learner_user.name)
-		self.assertRaises(frappe.PermissionError, api.remove_ai_lesson, self.lumi["name"])
+		from lms.lms.api import delete_lesson
+
+		chapter = frappe.db.get_value("Course Lesson", self.lumi["name"], "chapter")
+		self.assertRaises(frappe.PermissionError, delete_lesson, self.lumi["name"], chapter)
 		self.assertRaises(frappe.PermissionError, api.save_ai_check, self.check["name"], "x", 1)
 
 	def test_the_plan_sets_the_courses_category(self):
