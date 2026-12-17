@@ -22,7 +22,19 @@ if [ -n "${GITHUB_PATH:-}" ]; then
 fi
 
 if [ "$INSTALL_STAGE" = "all" ] || [ "$INSTALL_STAGE" = "bench" ]; then
-  if [ "${BENCH_HIT:-false}" != "true" ] || [ ! -x "$HOME/pilot/bin/pilot" ]; then
+  if [ "${BENCH_HIT:-false}" = "true" ] && [ -d "$BENCH_PATH/env" ] && [ -d "$BENCH_PATH/apps/lms" ]; then
+    cd "$BENCH_PATH"
+    git -C apps/lms fetch --no-tags --depth 1 "${GITHUB_WORKSPACE}" HEAD
+    git -C apps/lms checkout -f FETCH_HEAD
+    git -C apps/lms clean -fdx
+    missing_pkgs=()
+    command -v redis-server >/dev/null 2>&1 || missing_pkgs+=(redis-server)
+    command -v mariadb >/dev/null 2>&1 || missing_pkgs+=(mariadb-client)
+    ldconfig -p | grep -q libmariadb.so.3 || missing_pkgs+=(libmariadb3)
+    if [ "${#missing_pkgs[@]}" -gt 0 ]; then
+      sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "${missing_pkgs[@]}"
+    fi
+  else
     curl -fsSL "https://raw.githubusercontent.com/frappe/pilot/develop/install.sh" | sh -s -- --ci
 
     pilot new "$BENCH_NAME" --frappe-branch "$FRAPPE_BRANCH"
@@ -37,22 +49,16 @@ if [ "$INSTALL_STAGE" = "all" ] || [ "$INSTALL_STAGE" = "bench" ]; then
     cd "$BENCH_PATH"
     uv pip install --python env/bin/python -e "apps/frappe[test]"
     pilot get-app https://github.com/frappe/payments --skip-assets
-  else
-    if ! command -v mariadb >/dev/null 2>&1 || ! command -v redis-server >/dev/null 2>&1; then
-      sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-client redis-server
-    fi
+    pilot get-app "${GITHUB_WORKSPACE}" --branch "${GITHUB_SHA}" --skip-assets
   fi
 
   printf '[client]\nskip-ssl\n' > ~/.my.cnf
-  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server = 'utf8mb4'"
-  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci'; SET GLOBAL innodb_flush_log_at_trx_commit = 0; SET GLOBAL sync_binlog = 0"
 
   [ "$INSTALL_STAGE" = "bench" ] && exit 0
 fi
 
 cd "$BENCH_PATH"
-rm -rf apps/lms
-pilot get-app "${GITHUB_WORKSPACE}" --branch "${GITHUB_SHA}" --skip-assets
 mkdir -p sites/assets
 [ -f sites/assets/assets.json ] || echo '{}' > sites/assets/assets.json
 

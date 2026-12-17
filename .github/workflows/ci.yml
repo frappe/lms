@@ -96,7 +96,7 @@ jobs:
               p_sha=$(git ls-remote https://github.com/frappe/payments HEAD 2>/dev/null | awk '{print substr($1,1,12)}')
               deps_hash=$(sha256sum pyproject.toml | awk '{print substr($1,1,16)}')
               schema_hash=$(git ls-files -s -- 'lms/**/doctype/**/*.json' 'lms/patches.txt' 'lms/hooks.py' | sha256sum | awk '{print substr($1,1,16)}')
-              echo "bench_key=lms-bench-v1-${{ runner.os }}-${f_sha}-${p_sha}-${deps_hash}" >> "$GITHUB_OUTPUT"
+              echo "bench_key=lms-bench-v2-${{ runner.os }}-${f_sha}-${p_sha}-${deps_hash}" >> "$GITHUB_OUTPUT"
               echo "site_key=lms-site-v1-${{ runner.os }}-${f_sha}-${p_sha}-${schema_hash}" >> "$GITHUB_OUTPUT"
 
       - parallel:
