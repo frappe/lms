@@ -22,10 +22,6 @@ if [ -n "${GITHUB_PATH:-}" ]; then
 fi
 
 if [ "$INSTALL_STAGE" = "all" ] || [ "$INSTALL_STAGE" = "bench" ]; then
-  printf '[client]\nskip-ssl\n' > ~/.my.cnf
-  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server = 'utf8mb4'"
-  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
-
   if [ "${BENCH_HIT:-false}" != "true" ] || [ ! -x "$HOME/pilot/bin/pilot" ]; then
     curl -fsSL "https://raw.githubusercontent.com/frappe/pilot/develop/install.sh" | sh -s -- --ci
 
@@ -41,7 +37,15 @@ if [ "$INSTALL_STAGE" = "all" ] || [ "$INSTALL_STAGE" = "bench" ]; then
     cd "$BENCH_PATH"
     uv pip install --python env/bin/python -e "apps/frappe[test]"
     pilot get-app https://github.com/frappe/payments --skip-assets
+  else
+    if ! command -v mariadb >/dev/null 2>&1 || ! command -v redis-server >/dev/null 2>&1; then
+      sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-client redis-server
+    fi
   fi
+
+  printf '[client]\nskip-ssl\n' > ~/.my.cnf
+  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server = 'utf8mb4'"
+  mariadb --host "$DB_HOST" --port "$DB_PORT" -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
 
   [ "$INSTALL_STAGE" = "bench" ] && exit 0
 fi
