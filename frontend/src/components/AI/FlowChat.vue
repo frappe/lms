@@ -723,7 +723,7 @@ const toggleListening = () => {
 	if (held.value) {
 		held.value = false
 		feed.resume(assistantReplies())
-		if (!speech.speaking.value) voiceTools.listen((text) => send(text))
+		if (!speech.speaking.value) voiceTools.listen(sendSpoken)
 	} else {
 		held.value = true
 		feed.pause()
@@ -777,7 +777,7 @@ watch(
 			held.value = true
 			return
 		}
-		if (messages.value.length) voiceTools.listen((text) => send(text))
+		if (messages.value.length) voiceTools.listen(sendSpoken)
 	}
 )
 
@@ -860,12 +860,14 @@ watch(mode, (value) => {
 
 // Every message from the learner starts a turn; what was said before it is never said again.
 // A keep-going nudge continues the same turn, so it goes straight out.
-const send = (text: string) => {
+const send = (text: string, options: { spoken?: boolean } = {}) => {
 	cancelNudge()
 	feed.newTurn(messages.value.map((message) => message.key))
 	timing.start()
-	return sendRaw(text)
+	return sendRaw(text, options)
 }
+// What the learner said aloud, sent as their reply.
+const sendSpoken = (text: string) => send(text, { spoken: true })
 
 // How long each turn takes to reach the learner, in the console, when a developer turns it on
 // with localStorage['lms.goals.timing'] = '1'. Off, it records nothing.

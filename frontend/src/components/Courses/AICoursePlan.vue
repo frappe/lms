@@ -101,87 +101,15 @@
 							}}
 						</p>
 
-						<ul v-else class="divide-y divide-outline-gray-1">
-							<li
-								v-for="lesson in planLessons"
-								:key="lesson.name"
-								class="flex gap-4 py-4"
-							>
-								<CharacterAvatar
-									v-if="avatarOf(lesson)"
-									:who="avatarOf(lesson)!"
-									class="size-8 shrink-0"
-								/>
-								<span
-									v-else
-									class="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-gray-2"
-								>
-									<span
-										:class="iconOf(lesson)"
-										class="size-4 text-ink-gray-7"
-									/>
-								</span>
-								<div class="min-w-0 flex-1">
-									<div class="flex items-start gap-3">
-										<div class="min-w-0 flex-1">
-											<div class="text-base-semibold text-ink-gray-9">
-												{{ lesson.title }}
-											</div>
-											<div class="mt-1 text-p-base text-ink-gray-6">
-												{{ subtitleOf(lesson) }}
-											</div>
-										</div>
-										<div
-											v-if="lesson.kind !== 'finish'"
-											class="flex shrink-0 items-center gap-1"
-										>
-											<Tooltip :text="__('Change')">
-												<Button
-													variant="ghost"
-													:aria-label="__('Change {0}').format(lesson.title)"
-													@click="change(lesson)"
-												>
-													<template #icon>
-														<span
-															class="lucide-pencil size-4 text-ink-gray-7"
-														/>
-													</template>
-												</Button>
-											</Tooltip>
-											<Tooltip :text="__('Remove')">
-												<Button
-													variant="ghost"
-													:aria-label="__('Remove {0}').format(lesson.title)"
-													:loading="removing === lesson.name"
-													@click="confirmRemove(lesson)"
-												>
-													<template #icon>
-														<span
-															class="lucide-trash-2 size-4 text-ink-red-5"
-														/>
-													</template>
-												</Button>
-											</Tooltip>
-										</div>
-									</div>
-									<ol
-										v-if="lesson.kind === 'lumi' && lesson.data?.points?.length"
-										class="mt-3 space-y-1.5 text-p-base text-ink-gray-8"
-									>
-										<li
-											v-for="(point, i) in lesson.data.points"
-											:key="i"
-											class="flex gap-3"
-										>
-											<span class="w-4 shrink-0 tabular-nums text-ink-gray-6">{{
-												i + 1
-											}}</span>
-											<span>{{ point.heading }}</span>
-										</li>
-									</ol>
-								</div>
-							</li>
-						</ul>
+						<!-- The outline a course's own page shows; a lesson opens on the Content tab. -->
+						<div v-else class="mt-4 rounded-5 border p-2">
+							<CourseOutline
+								:key="outlineKey"
+								:courseName="ai.name"
+								editorLinks
+								:skeletonRows="planLessons.length"
+							/>
+						</div>
 					</section>
 
 					<!-- What learners read under the course content, as a course's own page shows it. -->
@@ -240,6 +168,7 @@
 							variant="subtle"
 							class="mt-3 [&_textarea]:!resize-none [&_textarea]:!px-3 [&_textarea]:!py-2.5 [&_textarea]:!text-p-base"
 							:rows="goalRows"
+							:disabled="drafting"
 							:aria-label="__('What should learners be able to do?')"
 							@blur="saveGoal"
 						/>
@@ -297,17 +226,25 @@
 									: __('Draft the plan')
 							}}
 						</Button>
+						<!-- What the goal asks for that the material has nothing on: the plan leaves
+						     it out rather than invent it, and the author can add material for it. -->
+						<div
+							v-if="!drafting && ai?.uncovered?.length"
+							class="mt-4 text-p-sm text-ink-gray-7"
+							data-testid="uncovered"
+						>
+							<p class="flex items-center gap-1.5 font-medium text-ink-gray-8">
+								<span class="lucide-circle-alert size-4 text-ink-amber-6" />
+								{{ __('Not in your material') }}
+							</p>
+							<ul class="mt-1.5 list-disc space-y-1 ps-5">
+								<li v-for="part in ai.uncovered" :key="part">{{ part }}</li>
+							</ul>
+						</div>
 					</section>
 				</aside>
 			</div>
 		</template>
-
-		<AILessonDialog
-			v-if="editing"
-			:lesson="editing"
-			@close="editing = null"
-			@saved="onSaved"
-		/>
 	</div>
 </template>
 
@@ -322,20 +259,12 @@ import {
 	useTemplateRef,
 	watch,
 } from 'vue'
-import {
-	Button,
-	call,
-	FormControl,
-	LoadingIndicator,
-	toast,
-	Tooltip,
-} from 'frappe-ui'
-import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
+import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
+import CourseOutline from '@/components/CourseOutline.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
 import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
-import AILessonDialog from '@/components/Courses/AILessonDialog.vue'
 import CategoryField from '@/components/InlineEdit/CategoryField.vue'
 import InlineText from '@/components/InlineEdit/InlineText.vue'
 import RichTextField from '@/components/InlineEdit/RichTextField.vue'
@@ -349,8 +278,6 @@ import {
 	type BeforeCourseMove,
 } from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
-import { CAST_NAMES, TUTOR_NAME, isCastKey } from '@/utils/characters'
-import type { CharacterKey } from '@/utils/characters'
 import type { CourseDetails, Resource } from '@/types'
 
 const props = defineProps<{ course: Resource<CourseDetails | null> }>()
@@ -358,7 +285,6 @@ const props = defineProps<{ course: Resource<CourseDetails | null> }>()
 const ai = ref<Record<string, any> | null>(null)
 const goal = ref('')
 const rebuilding = ref(false)
-const editing = ref<Record<string, any> | null>(null)
 
 const drafting = computed(() => ai.value?.status === 'Drafting')
 const planLessons = computed<Record<string, any>[]>(
@@ -379,55 +305,6 @@ const lessonCount = computed(() => {
 		? __('{0} · about {1} minutes').format(lessons, minutes)
 		: lessons
 })
-
-const avatarOf = (lesson: Record<string, any>): CharacterKey | null => {
-	if (lesson.kind === 'lumi') return 'lumi'
-	if (lesson.kind === 'roleplay' && isCastKey(lesson.data?.cast))
-		return lesson.data.cast
-	return null
-}
-
-const iconOf = (lesson: Record<string, any>): string =>
-	({
-		quiz: 'lucide-circle-check',
-		scenario: 'lucide-signpost',
-		finish: 'lucide-flag',
-		roleplay: 'lucide-messages-square',
-	}[lesson.kind as string] || 'lucide-file-text')
-
-const subtitleOf = (lesson: Record<string, any>): string => {
-	const data = lesson.data || {}
-	const minutes = data.minutes ? __('{0} min').format(data.minutes) : ''
-	if (lesson.kind === 'lumi')
-		return [
-			__('Lesson with {0}').format(TUTOR_NAME),
-			(data.points || []).length === 1
-				? __('1 key idea')
-				: __('{0} key ideas').format((data.points || []).length),
-			minutes,
-		]
-			.filter(Boolean)
-			.join(' · ')
-	if (lesson.kind === 'roleplay') {
-		const name = isCastKey(data.cast) ? CAST_NAMES[data.cast] : data.character
-		return [
-			name ? __('Role-play with {0}').format(name) : __('Role-play'),
-			data.exchanges ? __('{0} replies').format(data.exchanges) : '',
-			__('pass at {0}%').format(data.pass_mark || 70),
-		]
-			.filter(Boolean)
-			.join(' · ')
-	}
-	if (lesson.kind === 'scenario')
-		return [__('Scenario'), minutes].filter(Boolean).join(' · ')
-	if (lesson.kind === 'quiz')
-		return __('Quiz · {0} questions · pass at {1}%').format(
-			lesson.quiz?.questions,
-			lesson.quiz?.passing_percentage
-		)
-	if (lesson.kind === 'lesson') return __('Text lesson')
-	return __('How it went, and what is left')
-}
 
 // The course exists already; the material components take a getter because the new course
 // page makes its course on the first thing added. Defined here: templates have no Promise.
@@ -586,28 +463,48 @@ const watchDrafting = () => {
 	}, 3000)
 }
 
-// Rebuilding a course learners have started undoes their progress, so it asks first.
+// A rebuild writes every lesson the plan made again, so it always asks first: changes made to
+// them on the Content tab go, and so does the progress of learners who started.
 const askToRebuild = () => {
+	// A first draft replaces nothing, so it asks nothing.
+	if (!planLessons.value.length) return void rebuild(false)
 	const count = ai.value?.started_learners || 0
-	if (!ai.value?.started) return rebuild(false)
+	const started = Boolean(ai.value?.started)
+	const own = planLessons.value.filter((l) => l.own).length
 	createDialog({
-		title: __('Rebuild and reset progress?'),
-		message:
-			count === 1
-				? __(
-						"The course gets a new plan, and 1 learner's progress is undone: lesson results, quiz attempts and sign-offs. This can't be undone."
-				  )
-				: __(
-						"The course gets a new plan, and {0} learners' progress is undone: lesson results, quiz attempts and sign-offs. This can't be undone."
-				  ).format(count || __('all')),
+		title: started
+			? __('Rebuild and reset progress?')
+			: __('Rebuild the plan?'),
+		message: [
+			__(
+				'Every AI lesson is written again, and changes made to them are lost.'
+			),
+			started
+				? count === 1
+					? __(
+							"One learner's progress is reset: lesson results, quiz attempts and sign-offs."
+					  )
+					: __(
+							"{0} learners' progress is reset: lesson results, quiz attempts and sign-offs."
+					  ).format(count || __('All'))
+				: '',
+			own === 1
+				? __('The lesson you added stays.')
+				: own
+				? __('The {0} lessons you added stay.').format(own)
+				: '',
+			__("This can't be undone."),
+		]
+			.filter(Boolean)
+			.join(' '),
 		actions: [
 			{
-				label: __('Rebuild and reset progress'),
+				label: started ? __('Rebuild and reset progress') : __('Rebuild'),
 				theme: 'red',
 				variant: 'solid',
 				onClick: ({ close }: { close: () => void }) => {
 					close()
-					void rebuild(true)
+					void rebuild(started)
 				},
 			},
 		],
@@ -632,49 +529,10 @@ const rebuild = async (resetProgress: boolean) => {
 	}
 }
 
-const change = (lesson: Record<string, any>) => {
-	editing.value = lesson
-}
-
-// Removing takes the lesson, and what learners did in it, out of the course, so it asks first.
-const removing = ref<string | null>(null)
-const confirmRemove = (lesson: Record<string, any>) =>
-	createDialog({
-		title: __('Remove {0}?').format(lesson.title),
-		message: __(
-			'It leaves the plan, with any progress learners made in it. This cannot be undone.'
-		),
-		actions: [
-			{
-				label: __('Remove'),
-				theme: 'red',
-				variant: 'solid',
-				onClick: async ({ close }: { close: () => void }) => {
-					close()
-					await remove(lesson.name)
-				},
-			},
-		],
-	})
-
-const remove = async (lesson: string) => {
-	removing.value = lesson
-	try {
-		ai.value = await call('lms.lms.ai.api.remove_ai_lesson', { lesson })
-		props.course.reload()
-	} catch (err) {
-		toast.error((err as Error).message)
-	} finally {
-		removing.value = null
-	}
-}
-
-const onSaved = (next: Record<string, any>) => {
-	ai.value = next
-	fillHeading()
-	editing.value = null
-	props.course.reload()
-}
+// The outline loads its own copy of the lessons: a new plan, or a lesson removed, loads it again.
+const outlineKey = computed(() =>
+	planLessons.value.map((l) => `${l.name}:${l.title}`).join('|')
+)
 
 // While material is read, look again every two seconds: the list says Reading until it is done,
 // and a file's link and Try again need the course's files as they are now.
@@ -738,25 +596,12 @@ const onBeforeMove = (event: Event) => {
 			values[focused.value] = value
 	}
 	wait(saveTyped(values))
-	// A lesson open in Change keeps the page until it is saved or closed.
-	if (editing.value)
-		wait(
-			new Promise<void>((resolve) => {
-				const stop = watch(editing, (open) => {
-					if (open) return
-					stop()
-					resolve()
-				})
-			})
-		)
 }
 
-// A check's new questions arrive after its dialog may have closed: the plan loads them then.
-// A dialog still open on that check closes, as a save does: it held the old bank's count.
+// A check's new questions arrive in the background: the plan loads them then.
 const onCheckRewritten = (event: Event) => {
-	const { course, lesson } = (event as CustomEvent).detail || {}
+	const { course } = (event as CustomEvent).detail || {}
 	if (course !== props.course.data?.name) return
-	if (editing.value?.name === lesson) editing.value = null
 	void load()
 }
 

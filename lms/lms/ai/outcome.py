@@ -6,6 +6,9 @@ from frappe import _
 from lms.lms.ai import material, owner, setup
 
 SUGGESTED = "lms_course_outcome:{session}"
+# A goal that covers every important point is written from the whole material, not the share a
+# plan works from: about 15,000 tokens, which holds most policies and procedures whole.
+GOAL_MATERIAL_LIMIT = 60000
 
 
 def suggest(goal_name: str) -> str:
@@ -13,6 +16,7 @@ def suggest(goal_name: str) -> str:
 	from frappe.flow.lib.session import new_session
 
 	from lms.lms.ai.course_plan import UNTITLED, material_for
+	from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 	goal = frappe.get_doc("LMS Course", goal_name)
 	if material.is_reading(goal.name):
@@ -33,9 +37,10 @@ def suggest(goal_name: str) -> str:
 				f"Title: {goal.title if goal.title != UNTITLED else 'Not set'}",
 				f"What the admin wrote so far: {(goal.ai_goal or '').strip() or 'Nothing yet'}",
 				f"Documents: {'; '.join(material.documents(goal))}",
+				f"Key ideas a lesson can hold: at most {MAX_KEY_IDEAS}",
 				"",
 				"Material:",
-				material_for(goal),
+				material_for(goal, GOAL_MATERIAL_LIMIT),
 			]
 		)
 	)

@@ -590,7 +590,10 @@ const start = async () => {
 	starting.value = true
 	try {
 		await opening.ready()
-		session.value = await lessonApi.startRoleplay(props.lesson)
+		session.value = await lessonApi.startRoleplay(
+			props.lesson,
+			canListen ? preferredMode() || 'type' : 'unavailable'
+		)
 		turns.value = 0
 		stage.value = 'chat'
 	} catch (err) {

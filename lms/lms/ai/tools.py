@@ -29,11 +29,6 @@ def question_bank_size(ideas: int) -> int:
 	return max(MIN_QUESTION_BANK, QUESTIONS_PER_IDEA * ideas)
 
 
-class OutcomeOption(BaseModel):
-	label: str = Field(description="Two to four words naming its angle, such as Focus on what to do first")
-	outcome: str = Field(description="What people should be able to do, two to four short sentences")
-
-
 class FoundPage(BaseModel):
 	title: str
 	url: str = Field(description="The address exactly as web_search returned it")
@@ -293,7 +288,9 @@ class SortItem(BaseModel):
 class SortMoment(_MomentBase):
 	kind: Literal["sort"]
 	prompt: str
-	buckets: list[str] = Field(description="2 or 3 short bucket names")
+	buckets: list[str] = Field(
+		description="2 or 3 groups that split the items on one clear rule, each named plainly for what is in it"
+	)
 	items: list[SortItem] = Field(description="4 to 8 short items, each in exactly one bucket")
 
 	@model_validator(mode="after")
@@ -355,6 +352,25 @@ Moment = Annotated[
 ]
 
 
+class RequestPart(BaseModel):
+	part: int = Field(description="The part's number in the request's Parts list")
+	key_idea: str = Field(
+		"",
+		description="The heading of the key idea that covers it, exactly as in the plan. Empty only "
+		"when the material says nothing about it, after searching for it in other words",
+	)
+	searched: list[str] = Field(
+		default_factory=list,
+		description="When key_idea is empty: the other words you searched the material for, at least "
+		"two, such as fines and penalties for consequences",
+	)
+
+
+# Before a part of the request is reported as missing from the material, it is searched for in at
+# least this many other words: material rarely uses the request's own.
+MIN_OTHER_SEARCHES = 2
+
+
 class GoalPlan(BaseModel):
 	title: str = Field(description="A short title for the goal, 2 to 5 words")
 	outcome: str = Field(description="What people will be able to do, in one sentence")
@@ -365,6 +381,10 @@ class GoalPlan(BaseModel):
 		description="A sentence the learner can agree to, based on the material"
 	)
 	activities: list[Activity]
+	parts: list[RequestPart] = Field(
+		default_factory=list,
+		description="Every part in the request's Parts list, each with the key idea that covers it",
+	)
 
 
 class CriterionScore(BaseModel):
@@ -384,7 +404,22 @@ def search_goal_sources(
 ) -> list[dict]:
 	"""Search the material uploaded for a course. Returns matching passages with their source."""
 	goal = _require_builder(goal, ctx.user)
+	_note_search(ctx.session_id, query)
 	return _search(_goal_knowledge_base(goal), query)
+
+
+def _searches_key(session: str) -> str:
+	return f"lms:plan-searches:{session}"
+
+
+def _note_search(session: str, query: str) -> None:
+	"""Keep what the drafter searched for, so a part it reports as not in the material was looked for."""
+	queries = frappe.cache.get_value(_searches_key(session)) or []
+	frappe.cache.set_value(_searches_key(session), [*queries, query.lower()][-100:], expires_in_sec=60 * 60)
+
+
+def _searched_for(session: str, word: str) -> bool:
+	return any(word.lower() in query for query in frappe.cache.get_value(_searches_key(session)) or [])
 
 
 @tool
@@ -420,25 +455,122 @@ def save_goal_plan(
 				).format(len(activity.questions), question_bank_size(ideas), QUESTIONS_PER_IDEA),
 				title=_("Too Few Questions"),
 			)
+	course_title = frappe.db.get_value("LMS Course", goal, "title")
+	if generic := [a.title for a in complete if _generic_title(a.title, (course_title, plan.title))]:
+		frappe.throw(
+			_(
+				'These titles name only the kind of activity or the course: {0}. Give each a title that says what it is about, such as "Raise a complaint the right way", and save the whole plan again.'
+			).format("; ".join(generic)),
+			title=_("Generic Titles"),
+		)
 	from lms.lms.ai import course_plan
 
+	if refusal := _request_not_covered(goal, ctx.session_id, plan, complete):
+		frappe.throw(refusal, title=_("Request Not Covered"))
 	course_plan.apply_plan(goal, plan.model_dump())
 	return _("Saved {0} activities.").format(len(complete))
+
+
+def _request_not_covered(course: str, session: str, plan: GoalPlan, activities: list) -> str | None:
+	"""What the plan leaves out of the admin's request, if anything. Every part is covered by a key
+	idea, or reported as not in the material once searched for in other words: a request that
+	says consequences finds the material's fines only by searching for fines."""
+	from lms.lms.ai import course_plan
+
+	parts = course_plan.request_parts(frappe.db.get_value("LMS Course", course, "ai_goal"))
+	headings = {
+		" ".join(point.heading.lower().split())
+		for activity in activities
+		if activity.activity_type == "Lesson"
+		for point in activity.points
+	}
+	given = {row.part: row for row in plan.parts}
+	missing = [number for number in range(1, len(parts) + 1) if number not in given]
+	if missing:
+		return _(
+			"The plan's parts leave out part {0} of the request. List every part with the key idea "
+			"that covers it, and save the whole plan again."
+		).format(", ".join(str(number) for number in missing))
+	for number in range(1, len(parts) + 1):
+		row = given[number]
+		heading = " ".join(row.key_idea.lower().split())
+		if heading and heading not in headings:
+			return _(
+				'Part {0} names the key idea "{1}", which the plan does not have. Name a key idea '
+				"heading exactly as in the plan, and save the whole plan again."
+			).format(number, row.key_idea)
+		searched = {word.strip().lower() for word in row.searched if word.strip()}
+		if (
+			not heading
+			and len({word for word in searched if _searched_for(session, word)}) < MIN_OTHER_SEARCHES
+		):
+			return _(
+				'No key idea covers part {0}, "{1}". Material rarely uses the words of the request: call search_goal_sources for what the part means there, in at least {2} other words, such as fines and penalties for consequences. Cover it with a key idea when the material has it, and save the whole plan again.'
+			).format(number, parts[number - 1], MIN_OTHER_SEARCHES)
+	return None
+
+
+# The goals the outcome writer offers: how much each covers, and how many sentences it holds.
+GOAL_SCOPES = {"every_key_point": (3, MAX_KEY_IDEAS), "essentials": (4, 6), "refresher": (3, 3)}
 
 
 @tool
 def save_suggested_outcome(
 	goal: Annotated[str, "The course name, from the Goal line of the request"],
-	options: Annotated[list[OutcomeOption], "Three options, each from a different angle"],
+	every_key_point: Annotated[
+		list[str], "One sentence for each point you kept, at most the request's limit"
+	],
+	essentials: Annotated[list[str], "One sentence for each of the five or six points that matter most"],
+	refresher: Annotated[list[str], "Three sentences, the points people most often get wrong"],
 	*,
 	ctx: ToolContext,
 ) -> str:
-	"""Offer the admin outcome options to pick from; nothing is saved until they choose one."""
+	"""Offer the admin three goals to pick from, each a list of sentences that each become a key
+	idea; nothing is saved until they choose one."""
 	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.outcome import offer
 
-	offer(goal, ctx.session_id, [option.model_dump() for option in options])
+	goals = {"every_key_point": every_key_point, "essentials": essentials, "refresher": refresher}
+	if unfit := _unfit_goal(goals):
+		frappe.throw(unfit, title=_("Goal Does Not Split"))
+	labels = {
+		"every_key_point": _("Every key point"),
+		"essentials": _("The essentials"),
+		"refresher": _("Quick refresher"),
+	}
+	offer(
+		goal,
+		ctx.session_id,
+		[{"label": labels[scope], "outcome": _as_goal(sentences)} for scope, sentences in goals.items()],
+	)
 	return _("Suggested.")
+
+
+def _unfit_goal(goals: dict[str, list[str]]) -> str | None:
+	"""Each sentence of a goal becomes a key idea at its full stops and semicolons, so a sentence
+	that splits would turn one point into two, and a goal needs as many sentences as its scope."""
+	for scope, sentences in goals.items():
+		least, most = GOAL_SCOPES[scope]
+		sentences = [sentence.strip() for sentence in sentences if sentence.strip()]
+		if not least <= len(sentences) <= most:
+			return _("{0} needs {1} to {2} sentences, not {3}. Save all three again.").format(
+				scope, least, most, len(sentences)
+			)
+		for sentence in sentences:
+			if re.search(r";|[.!?]\s+\S", sentence):
+				return _(
+					"In {0}, this is more than one sentence: {1} Write it as one sentence with no semicolon, "
+					"then save all three again."
+				).format(scope, sentence)
+	return None
+
+
+def _as_goal(sentences: list[str]) -> str:
+	return " ".join(
+		sentence if sentence[-1] in ".!?" else f"{sentence}."
+		for sentence in (sentence.strip() for sentence in sentences)
+		if sentence
+	)
 
 
 @tool
@@ -517,7 +649,7 @@ NO_MATERIAL_HIT = (
 @tool
 def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 	"""Put an interactive exercise in front of the learner instead of asking in plain text: spot the
-	issue, put steps in order, rate a situation, choose between options, build something from pieces, sort items into buckets, match pairs, fill the blanks,
+	issue, put steps in order, rate a situation, choose between options, build something from pieces, group items, match pairs, fill the blanks,
 	or reply in their own words. Their answer arrives as their next message.
 
 	Call it once per turn, on its own: never several calls in one reply. The next exercise comes
@@ -672,19 +804,32 @@ def _learner_named(session: str, moment) -> str | None:
 
 # Two exercises of one kind in a row are fine; a third turns the lesson into a drill.
 SAME_KIND_RUN = 2
+# Nor may one kind come back again and again with others between: a lesson that is mostly
+# "Your call" feels like a quiz. Kinds the learner sees under one name count as one. A long
+# lesson allows each a little more, so there is always a kind left to use.
+KIND_PER_LESSON = 2
+EXERCISES_PER_EXTRA_USE = 4
+SAME_LOOK = {"bet": "choose"}
+MOMENT_KINDS = ("sort", "spot", "build", "match", "order", "fill", "rate", "reply", "choose")
 
 
 def _kind_repeated(session: str, moment) -> str | None:
-	"""Why a moment is sent back for being the same kind as the ones just before it, if it is."""
+	"""Why a moment is sent back for repeating a kind, just before or too often in the lesson."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
-	kind = moment.get("kind")
-	recent = [answer.get("kind") for answer in _answered_moments(session)][-SAME_KIND_RUN:]
-	if len(recent) < SAME_KIND_RUN or any(seen != kind for seen in recent):
+	kind = SAME_LOOK.get(moment.get("kind"), moment.get("kind"))
+	shown = [SAME_LOOK.get(answer.get("kind"), answer.get("kind")) for answer in _answered_moments(session)]
+	recent = shown[-SAME_KIND_RUN:]
+	in_a_row = len(recent) == SAME_KIND_RUN and all(seen == kind for seen in recent)
+	allowed = max(KIND_PER_LESSON, -(-len(shown) // EXERCISES_PER_EXTRA_USE))
+	if not in_a_row and shown.count(kind) < allowed:
 		return None
+	unused = [other for other in MOMENT_KINDS if other not in shown] or [
+		other for other in MOMENT_KINDS if other != kind
+	]
 	return _(
-		"The last {0} exercises were all {1}. Check this idea with another kind that fits it, such as "
-		"a reply, spot, order, sort, match, fill or build."
-	).format(SAME_KIND_RUN, kind)
+		"This lesson has had {0} {1} exercises already. Check this idea with a kind it has not used "
+		"yet that fits it: {2}. A sort fits any idea about telling cases apart."
+	).format(shown.count(kind), kind, ", ".join(unused))
 
 
 def _answer_in_other_words(moment) -> str | None:
@@ -817,7 +962,7 @@ def remember_situation(
 @tool
 def judge_reply(
 	idea: Annotated[int, "The key idea the reply moment checked"],
-	met: Annotated[bool, "True when their words met the criteria in substance"],
+	met: Annotated[bool, "True when their words got the heart of it right, however short"],
 	*,
 	ctx: ToolContext,
 ) -> str:
@@ -1015,6 +1160,22 @@ def submit_grade(
 
 
 MIN_ACTIVITIES = 3
+
+
+# Words that name an activity's kind or position, not what it is about.
+ACTIVITY_WORDS = frozenset(
+	"check quiz test exam assessment knowledge final quick short lesson lessons role play roleplay "
+	"scenario scenarios practice review recap wrap up module part course training session the a an "
+	"of on and your my this".split()
+)
+
+
+def _generic_title(title: str, course_titles: tuple) -> bool:
+	"""A title that says nothing beyond the activity's kind and the course's name: "POSH check",
+	"Quiz", "Lesson 1". A learner can't tell from it what the activity is about."""
+	course_words = {w for t in course_titles if t for w in re.findall(r"\w+", t.lower())}
+	words = [w for w in re.findall(r"\w+", title.lower()) if not w.isdigit()]
+	return not [w for w in words if w not in ACTIVITY_WORDS and w not in course_words]
 
 
 def _missing_parts(activity) -> list[str]:

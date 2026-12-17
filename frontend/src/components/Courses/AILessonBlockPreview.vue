@@ -11,7 +11,7 @@
 			<div class="min-w-0">
 				<div class="text-p-base font-medium text-ink-gray-9">{{ label }}</div>
 				<div class="text-p-sm text-ink-gray-6">
-					{{ __('Change it from the Plan tab') }}
+					{{ __('Change it from the Content tab') }}
 				</div>
 			</div>
 		</div>

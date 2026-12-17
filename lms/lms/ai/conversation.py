@@ -8,7 +8,7 @@ import time
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime, time_diff_in_seconds
+from frappe.utils import cint, now_datetime, time_diff_in_seconds
 
 from lms.lms.ai import characters, course_plan, learner, material, one_question, owner, setup
 
@@ -352,6 +352,33 @@ REPEAT_REQUEST = re.compile(r"\b(repeat|say (that|it) again|pardon|didn'?t (catc
 # A short turn that opens with one of these is small talk, not an answer: "thanks for making time".
 SMALL_TALK = re.compile(r"^\W*(hi|hello|hey|thanks|thank you|ok|okay|hmm+|um+|uh+)\b", re.I)
 SMALL_TALK_WORDS = 4
+
+
+# Turns the page sends for the learner, which are not replies they wrote or said.
+NOT_A_REPLY = ("BRIEF", "MOMENT_RESULT", KEEP_GOING)
+SPOKEN_FOR_DAYS = 7
+
+
+def record_spoken(session: str) -> None:
+	"""A reply the learner said aloud, counted against the conversation for its product event."""
+	from lms.lms import telemetry
+
+	if not telemetry.tracking():
+		return
+	key = frappe.cache.make_key(f"lms_spoken_replies:{session}")
+	frappe.cache.incr(key)
+	frappe.cache.expire(key, SPOKEN_FOR_DAYS * 24 * 60 * 60)
+
+
+def reply_counts(session: str) -> dict[str, int]:
+	"""How many replies the learner sent in the conversation, and how many of them they said aloud."""
+	sent = frappe.get_all(
+		"Flow Session Message", filters={"parent": session, "role": "user"}, pluck="content"
+	)
+	replies = sum(1 for text in sent if not (text or "").lstrip().startswith(NOT_A_REPLY))
+	# nosemgrep: frappe-cache-breaks-multitenancy - the key is made with make_key, which adds the site
+	spoken = cint(frappe.cache.get(frappe.cache.make_key(f"lms_spoken_replies:{session}")))
+	return {"replies": replies, "spoken_replies": min(spoken, replies)}
 
 
 def counts_as_reply(text: str) -> bool:

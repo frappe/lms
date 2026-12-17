@@ -245,6 +245,16 @@ class TestExerciseVariety(IntegrationTestCase):
 		with patch.object(tools, "_answered_moments", return_value=answered[:2]):
 			self.assertIsNone(tools._kind_repeated(self.ctx.session_id, {"kind": "choose"}))
 
+	# Guards a POSH lesson of four "Your call" exercises among nine, and no sort (17 Dec 2026).
+	def test_a_kind_comes_at_most_twice_a_lesson(self):
+		answered = [{"kind": "choose"}, {"kind": "match"}, {"kind": "bet"}, {"kind": "fill"}]
+		with patch.object(tools, "_answered_moments", return_value=answered):
+			refusal = tools._kind_repeated(self.ctx.session_id, {"kind": "choose"})
+			self.assertIn("sort", refusal)
+			self.assertNotIn("match", refusal.split(":")[-1])
+			self.assertIsNone(tools._kind_repeated(self.ctx.session_id, {"kind": "sort"}))
+			self.assertIsNone(tools._kind_repeated(self.ctx.session_id, {"kind": "match"}))
+
 	# Guards Lumi teaching the last idea again, and testing it at once, when it only forgot to
 	# confirm an exercise the learner got right.
 	def test_finishing_confirms_an_idea_whose_last_exercise_was_right(self):
