@@ -38,6 +38,14 @@ vi.mock('frappe-ui', async () => {
 			resourceState.request(options.url, params)
 
 			if (options.url === 'lms.lms.utils.get_quiz_with_questions') {
+				// A reload loop would never settle; stop answering so its test fails instead of hanging.
+				const quizReads = resourceState.request.mock.calls.filter(
+					([url]) => url === options.url
+				).length
+				if (quizReads > 10) {
+					resource.loading = false
+					return null
+				}
 				// Match a real network response: let the remounted component finish setup before the cached resource's original callbacks run.
 				await Promise.resolve()
 
@@ -762,5 +770,21 @@ describe('Quiz submission history', () => {
 		expect(
 			wrapper.findComponent({ name: 'QuizAttempts' }).props('gradedLater'),
 		).toBe(true)
+	})
+})
+
+describe('Quiz with a personal pick and an attempt limit', () => {
+	const quizReads = () =>
+		resourceState.request.mock.calls.filter(
+			([url]) => url === 'lms.lms.utils.get_quiz_with_questions'
+		)
+
+	it('loads the quiz once instead of reloading it forever', async () => {
+		resourceState.response.quiz.personal_pick = 1
+		resourceState.response.quiz.max_attempts = 2
+		mountQuiz()
+		await flushPromises()
+		await flushPromises()
+		expect(quizReads()).toHaveLength(1)
 	})
 })
