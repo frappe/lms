@@ -101,3 +101,20 @@ class TestAITelemetry(BaseTestUtils):
 		for _edit in range(3):
 			telemetry.ai_plan_lesson_edited("lumi")
 		self.assertEqual(self._sent("ai_plan_lesson_edited"), [{"kind": "lumi"}])
+
+	def test_a_reply_said_aloud_counts_as_spoken_once_it_is_accepted(self):
+		from lms.lms.ai import api, conversation
+
+		with (
+			patch.object(conversation, "lesson_reply", return_value={}),
+			patch.object(conversation, "record_spoken") as record,
+		):
+			api.lesson_reply("session-x", "I would tell the IC", spoken=1)
+			api.lesson_reply("session-x", "I would tell the IC")
+		record.assert_called_once_with("session-x")
+		with (
+			patch.object(conversation, "lesson_reply", side_effect=frappe.ValidationError),
+			patch.object(conversation, "record_spoken") as record,
+		):
+			self.assertRaises(frappe.ValidationError, api.lesson_reply, "session-x", "Hi", spoken=1)
+		record.assert_not_called()

@@ -202,12 +202,16 @@ def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-def lesson_reply(session: str, message: str) -> dict:
+def lesson_reply(session: str, message: str, spoken: bool | int = False) -> dict:
+	"""`spoken`: the learner said it aloud, whichever engine wrote the words down."""
 	try:
-		return conversation.lesson_reply(session, message)
+		reply = conversation.lesson_reply(session, message)
 	except Exception as e:
 		telemetry.ai_reply_failed("lumi", e)
 		raise
+	if cint(spoken):
+		conversation.record_spoken(session)
+	return reply
 
 
 @frappe.whitelist()
@@ -323,8 +327,6 @@ def transcribe(session: str | None = None) -> dict:
 	except Exception as e:
 		frappe.log_error("Speech recognition failed", str(e)[:1000])
 		frappe.throw(_("We could not transcribe that. Try again."))
-	if hint:
-		conversation.record_spoken(session)
 	return {"text": text}
 
 
@@ -347,12 +349,15 @@ def speech(text: str, character: str = "lumi", provider: str | None = None) -> N
 
 
 @frappe.whitelist(methods=["POST"])
-def roleplay_reply(session: str, message: str) -> dict:
+def roleplay_reply(session: str, message: str, spoken: bool | int = False) -> dict:
 	try:
-		return conversation.roleplay_reply(session, message)
+		reply = conversation.roleplay_reply(session, message)
 	except Exception as e:
 		telemetry.ai_reply_failed("roleplay", e)
 		raise
+	if cint(spoken):
+		conversation.record_spoken(session)
+	return reply
 
 
 # AI courses: building

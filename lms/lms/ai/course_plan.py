@@ -504,10 +504,24 @@ def clear_drafted(course: str) -> frappe._dict:
 		)
 	for quiz in quizzes:
 		delete_quiz(quiz)
+	# A lesson's address is its place in its chapter: another chapter that lost a plan lesson closes
+	# the gap, or a lesson added there later would share a number with one that stayed. The plan's
+	# own chapter is ordered again once the new plan is in.
+	for other in {lesson.chapter for lesson in drafted} - {chapter}:
+		_renumber(other)
 	if drafted:
 		# Once for the course, not once per lesson.
 		enqueue_progress_recalculation(course)
 	return frappe._dict(chapter=chapter, own=own)
+
+
+def _renumber(chapter: str) -> None:
+	"""Number a chapter's lessons 1, 2, 3 in their order."""
+	rows = frappe.get_all(
+		"Lesson Reference", filters={"parent": chapter}, fields=["name"], order_by="idx asc"
+	)
+	for idx, row in enumerate(rows, 1):
+		frappe.db.set_value("Lesson Reference", row.name, "idx", idx, update_modified=False)
 
 
 def _put_back(chapter: str, drafted: list[tuple[str, str]], own: list[frappe._dict]) -> None:

@@ -208,6 +208,28 @@ class TestCoursePlan(BaseTestUtils):
 		)
 		self.assertEqual(frappe.db.count("LMS Quiz", {"drafted_for_course": self.course}), 1)
 
+	def test_a_chapter_that_loses_a_plan_lesson_to_a_rebuild_numbers_its_lessons_again(self):
+		from lms.lms.ai.course_learning import plan_lessons
+		from lms.lms.api import create_lesson, upsert_chapter
+
+		self.course = course_plan.apply_plan(self.course, _plan())
+		extras = upsert_chapter("Extras", self.course).name
+		floor_map = create_lesson(extras, "Floor map")
+		# The author moves the check to the top of their own chapter: it is lesson 1 there, and the
+		# floor map lesson 2.
+		check = next(row["name"] for row in plan_lessons(self.course) if row["kind"] == "quiz")
+		frappe.db.set_value("Lesson Reference", {"parent": extras, "lesson": floor_map}, "idx", 2)
+		frappe.db.set_value(
+			"Lesson Reference", {"lesson": check}, {"parent": extras, "idx": 1}, update_modified=False
+		)
+		frappe.db.set_value("Course Lesson", check, "chapter", extras)
+
+		self.course = course_plan.apply_plan(self.course, _plan())
+
+		self.assertEqual(
+			frappe.get_all("Lesson Reference", {"parent": extras}, pluck="idx", order_by="idx asc"), [1]
+		)
+
 	def test_an_own_lesson_whose_plan_lesson_is_gone_goes_to_the_end_of_the_chapter(self):
 		self.course = course_plan.apply_plan(self.course, _plan())
 		chapter = frappe.get_all("Course Chapter", {"course": self.course}, pluck="name")[0]

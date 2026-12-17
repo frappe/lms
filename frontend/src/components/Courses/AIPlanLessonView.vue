@@ -135,7 +135,7 @@
 					<!-- The quiz itself, as a normal lesson's quiz block shows it. -->
 					<!-- A preview: an author trying the check writes no attempt of their own. -->
 					<Quiz
-						:key="`quiz-${savedQuestions}`"
+						:key="`quiz-${savedQuestions}-${quizRevision}`"
 						:quizName="lesson.quiz.name"
 						preview
 						isEmbeddedInLesson
@@ -212,7 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import KeyIdeasEditor, {
@@ -220,7 +220,11 @@ import KeyIdeasEditor, {
 } from '@/components/Courses/KeyIdeasEditor.vue'
 import Quiz from '@/components/Quiz.vue'
 import { TUTOR_NAME } from '@/utils/characters'
-import { isRewriting, rewriteCheck } from '@/utils/checkRewrite'
+import {
+	CHECK_REWRITTEN,
+	isRewriting,
+	rewriteCheck,
+} from '@/utils/checkRewrite'
 import { avatarOf, iconOf, subtitleOf } from '@/utils/planLesson'
 import type { PlanLesson } from '@/utils/planLesson'
 
@@ -365,6 +369,27 @@ onBeforeUnmount(() => {
 // The writing goes on in the background, and toasts say when it starts and ends.
 const confirmingRewrite = ref(false)
 const rewriting = computed(() => isRewriting(props.lessonName))
+// Once the new questions are written, the quiz shows them, and the bank its new size. What is
+// being typed is left alone: only the lesson's server copy and the quiz are fetched again.
+const quizRevision = ref(0)
+const onRewritten = async (event: Event) => {
+	if ((event as CustomEvent).detail?.lesson !== props.lessonName) return
+	try {
+		const course: Record<string, any> = await call(
+			'lms.lms.ai.api.get_ai_course',
+			{
+				course: props.courseName,
+			}
+		)
+		lessons.value = course?.lessons || lessons.value
+	} catch {
+		// The questions are written all the same; the quiz below still remounts on them.
+	}
+	quizRevision.value++
+}
+onMounted(() => window.addEventListener(CHECK_REWRITTEN, onRewritten))
+onBeforeUnmount(() => window.removeEventListener(CHECK_REWRITTEN, onRewritten))
+
 const rewrite = () => {
 	confirmingRewrite.value = false
 	if (!lesson.value) return

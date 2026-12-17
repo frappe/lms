@@ -325,6 +325,21 @@ describe('a plan lesson on the Content tab', () => {
 		vi.useRealTimers()
 	})
 
+	it('shows the new questions once they are written again', async () => {
+		const wrapper = await mountLesson('L4')
+		const before = wrapper.find('[data-testid="quiz"]').element
+		window.dispatchEvent(
+			new CustomEvent('lms:check-rewritten', {
+				detail: { course: 'posh', lesson: 'L4' },
+			})
+		)
+		await flushPromises()
+		expect(state.calls.map(([method]) => method)).toContain(
+			'lms.lms.ai.api.get_ai_course'
+		)
+		expect(wrapper.find('[data-testid="quiz"]').element).not.toBe(before)
+	})
+
 	it('writes the questions again only after the author confirms', async () => {
 		vi.useFakeTimers()
 		const wrapper = await mountLesson('L4')
