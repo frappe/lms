@@ -9,10 +9,13 @@ class TestSystemPreferences(BaseTestUtils):
 		super().setUp()
 		self.language = frappe.db.get_single_value("System Settings", "language")
 		self.time_zone = frappe.db.get_single_value("System Settings", "time_zone")
+		self.time_format = frappe.db.get_single_value("System Settings", "time_format")
 
 	def tearDown(self):
 		frappe.db.set_single_value("System Settings", "language", self.language)
 		frappe.db.set_single_value("System Settings", "time_zone", self.time_zone)
+		frappe.db.set_single_value("System Settings", "time_format", self.time_format)
+		frappe.db.set_default("time_format", self.time_format)
 		super().tearDown()
 
 	def test_get_system_preferences_reports_current_values(self):
@@ -38,6 +41,7 @@ class TestSystemPreferences(BaseTestUtils):
 		cases = [
 			("language", {"language": "not-a-real-language"}),
 			("time_zone", {"time_zone": "Not/A_Real_Zone"}),
+			("time_format", {"time_format": "h:mm a"}),
 		]
 		for case, kwargs in cases:
 			with self.subTest(case=case):
@@ -58,3 +62,9 @@ class TestSystemPreferences(BaseTestUtils):
 
 		self.assertEqual(frappe.db.get_single_value("System Settings", "language"), "de")
 		self.assertEqual(frappe.db.get_single_value("System Settings", "time_zone"), "Asia/Kolkata")
+
+	def test_set_system_preferences_writes_the_time_format_default(self):
+		set_system_preferences(time_format="HH:mm")
+
+		self.assertEqual(frappe.db.get_single_value("System Settings", "time_format"), "HH:mm")
+		self.assertEqual(frappe.db.get_default("time_format"), "HH:mm")

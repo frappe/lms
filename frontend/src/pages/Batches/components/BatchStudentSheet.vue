@@ -378,6 +378,7 @@ import {
 	revealSection,
 } from '@/utils/dashboard/studentSheet'
 import { certificateUrl } from '@/utils/certificate'
+import { formatDateTime } from '@/utils/timeFormat'
 import type { LessonMark, SheetAction } from '@/utils/dashboard/studentSheet'
 import { useStudentReminder } from '@/composables/dashboard/useDashboard'
 import type { BatchState, BatchStudentDetail, StudentTrack } from '@/types'
@@ -530,7 +531,7 @@ const fullDate = (at: string): string => dayjs(at).format('D MMM YYYY')
 
 const classStart = (date: string, time: string | null): string =>
 	time
-		? dayjs(`${date.slice(0, 10)} ${time}`).format('ddd D MMM, h:mm a')
+		? formatDateTime(`${date.slice(0, 10)} ${time}`, 'ddd D MMM')
 		: dayjs(date).format('ddd D MMM')
 
 interface Focus {

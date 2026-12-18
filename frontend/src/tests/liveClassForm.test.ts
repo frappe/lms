@@ -101,6 +101,11 @@ vi.mock('frappe-ui', () => ({
 		emits: ['update:modelValue'],
 		template: `<label>{{ label }}<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
 	},
+	TimePicker: {
+		props: ['modelValue', 'label', 'format', 'interval', 'required'],
+		emits: ['update:modelValue'],
+		template: `<label>{{ label }}<input :value="modelValue" @input="$emit('update:modelValue', $event.target.value)" /></label>`,
+	},
 	// Renders its label, as the real Combobox does: a stub that drops it makes
 	// "every field is labelled" pass by omission.
 	Combobox: {

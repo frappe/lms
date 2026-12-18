@@ -72,9 +72,8 @@
 					</div>
 					<div class="flex items-center gap-x-2">
 						<span class="lucide-clock w-4 h-4" />
-						<span>
-							{{ dayjs(getClassStart(cls)).format('hh:mm A') }} -
-							{{ dayjs(getClassEnd(cls)).format('hh:mm A') }}
+						<span dir="auto">
+							{{ formatTimeRange(getClassStart(cls), getClassEnd(cls)) }}
 						</span>
 					</div>
 					<div
@@ -185,7 +184,7 @@ import {
 import { inlineEndSide } from '@/utils/textDirection'
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatTime } from '@/utils/'
+import { formatTimeRange } from '@/utils/timeFormat'
 import { openBatchForm } from '@/composables/useBatchForms'
 import LiveClassAttendance from '@/components/Modals/LiveClassAttendance.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'

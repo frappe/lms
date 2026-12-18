@@ -1,4 +1,7 @@
 import type { EvaluatorSchedule } from '@/types/lms/EvaluatorSchedule'
+import { formatTimeRange, toHHMM } from '@/utils/timeFormat'
+
+export { toHHMM }
 
 export type Weekday = EvaluatorSchedule['day']
 
@@ -33,13 +36,6 @@ export const newRange = (start: string, end: string): TimeRange => ({
 	start,
 	end,
 })
-
-// The server sends Time as "9:00:00"; the picker and comparisons want "09:00".
-export const toHHMM = (time: string | null | undefined): string => {
-	if (!time) return ''
-	const [hour = '', minute = ''] = time.split(':')
-	return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
-}
 
 export const emptyWeek = (): Week =>
 	Object.fromEntries(WEEKDAYS.map((day) => [day, []])) as unknown as Week
@@ -102,7 +98,7 @@ export const standardWeek = (): Week => {
 }
 
 export const formatRange = (range: TimeRange): string =>
-	`${range.start} – ${range.end}`
+	formatTimeRange(range.start, range.end)
 
 const minutesOf = (time: string): number => {
 	const [hours, minutes] = time.split(':').map(Number)

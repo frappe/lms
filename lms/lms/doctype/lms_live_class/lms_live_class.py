@@ -97,7 +97,7 @@ class LMSLiveClass(Document):
 		return list(hosts)
 
 	def build_event_description(self):
-		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_time(self.time, 'hh:mm a')}."
+		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_time(self.time)}."
 		if self.join_url:
 			description += f" Click on this link to join. {self.join_url}. \n\n"
 		if self.description:

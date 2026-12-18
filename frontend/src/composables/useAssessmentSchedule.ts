@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { getScheduleBlockReason } from '@/utils/schedule'
+import { formatDateTime } from '@/utils/timeFormat'
 
 export interface ScheduledAssessment {
 	enable_scheduling?: 0 | 1
@@ -19,7 +20,7 @@ export const formatScheduleDate = (
 	if (!value) return ''
 	const date = new Date(value)
 	if (Number.isNaN(date.getTime())) return String(value)
-	return date.toLocaleString()
+	return formatDateTime(date, 'D MMM YYYY')
 }
 
 // The clock ticks only while scheduling is on, so an unscheduled card leaves

@@ -43,20 +43,13 @@
 						/>
 					</div>
 					<div class="space-y-4">
-						<Tooltip
-							:text="
-								__(
-									'Time must be in 24 hour format (HH:mm). Example 11:30 or 22:00'
-								)
-							"
-						>
-							<FormControl
-								v-model="liveClass.time"
-								type="time"
-								:label="__('Time')"
-								:required="true"
-							/>
-						</Tooltip>
+						<TimePicker
+							v-model="liveClass.time"
+							:format="getTimeFormat()"
+							:interval="15"
+							:label="__('Time')"
+							:required="true"
+						/>
 
 						<Combobox
 							:modelValue="liveClass.timezone"
@@ -114,8 +107,8 @@ import {
 	Combobox,
 	createResource,
 	getCachedListResource,
-	Tooltip,
 	FormControl,
+	TimePicker,
 	toast,
 } from 'frappe-ui'
 import { computed, reactive, inject, onMounted, ref } from 'vue'
@@ -133,6 +126,7 @@ import {
 import { useFormRoute } from '@/composables/useFormRoute'
 import { submitResource } from '@/utils/resource'
 import { getDateFormat } from '@/utils/format'
+import { getTimeFormat } from '@/utils/timeFormat'
 
 const props = defineProps({
 	batchName: {
@@ -364,7 +358,7 @@ const validateFormFields = () => {
 		return __('Please select a timezone.')
 	}
 	if (!valideTime()) {
-		return __('Please enter a valid time in the format HH:mm.')
+		return __('Please enter a valid time.')
 	}
 	const liveClassDateTime = dayjs(`${liveClass.date}T${liveClass.time}`).tz(
 		liveClass.timezone,

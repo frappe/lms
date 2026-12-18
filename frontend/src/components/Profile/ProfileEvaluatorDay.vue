@@ -20,6 +20,7 @@
 		>
 			<p
 				v-if="!canEdit"
+				dir="auto"
 				class="flex min-h-7 items-center text-base text-ink-gray-8"
 			>
 				{{ ranges.map(formatRange).join(', ') }}
@@ -30,12 +31,14 @@
 						<label class="sr-only" :for="fieldId(range, 'start')">
 							{{ __('{0} start time').format(__(day)) }}
 						</label>
-						<FormControl
+						<TimePicker
 							:id="fieldId(range, 'start')"
 							v-model="range.start"
-							type="time"
+							:format="getTimeFormat()"
+							:interval="15"
 							variant="outline"
-							class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+							:placeholder="__('Start')"
+							class="min-w-0 flex-1 sm:w-32 sm:flex-none"
 						/>
 						<span class="text-p-sm text-ink-gray-6">
 							{{ __('to') }}
@@ -43,12 +46,14 @@
 						<label class="sr-only" :for="fieldId(range, 'end')">
 							{{ __('{0} end time').format(__(day)) }}
 						</label>
-						<FormControl
+						<TimePicker
 							:id="fieldId(range, 'end')"
 							v-model="range.end"
-							type="time"
+							:format="getTimeFormat()"
+							:interval="15"
 							variant="outline"
-							class="min-w-0 flex-1 sm:w-28 sm:flex-none"
+							:placeholder="__('End')"
+							class="min-w-0 flex-1 sm:w-32 sm:flex-none"
 						/>
 						<Button
 							class="shrink-0"
@@ -83,9 +88,10 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { Button, ErrorMessage, FormControl } from 'frappe-ui'
+import { Button, ErrorMessage, TimePicker } from 'frappe-ui'
 import { dayTotal, formatRange, nextRange } from '@/utils/evaluatorAvailability'
 import type { TimeRange, Weekday } from '@/utils/evaluatorAvailability'
+import { getTimeFormat } from '@/utils/timeFormat'
 
 defineProps<{
 	day: Weekday

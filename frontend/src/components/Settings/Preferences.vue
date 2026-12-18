@@ -79,6 +79,32 @@
 						/>
 					</div>
 				</div>
+
+				<div class="flex items-center justify-between gap-4 py-3">
+					<div class="flex flex-col">
+						<div class="text-p-base-medium text-ink-gray-7">
+							{{ __('Time Format') }}
+						</div>
+						<div class="text-p-sm text-ink-gray-6">
+							{{
+								__('How times are shown across the site, emails, and pickers.')
+							}}
+						</div>
+					</div>
+					<div class="shrink-0">
+						<Select
+							:model-value="systemTimeFormat"
+							:options="timeFormatOptions"
+							data-test="time-format"
+							:disabled="!systemEditable"
+							:aria-label="__('Time Format')"
+							class="w-48"
+							@update:model-value="
+								(value) => onSystemSelect('time_format', value)
+							"
+						/>
+					</div>
+				</div>
 			</div>
 
 			<div class="mt-6">
@@ -107,11 +133,14 @@ import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout
 import { useAutosave, type AutosaveStatus } from '@/composables/useAutosave'
 import { useSettings } from '@/stores/settings'
 import type { User } from '@/types/settings'
+import { setTimeFormat } from '@/utils/timeFormat'
 
 interface SystemPreferences {
 	language: string
 	time_zone: string
 	timezones: string[]
+	time_format: string
+	time_formats: string[]
 }
 
 // The shape this page uses of a frappe-ui document resource. `isDirty`
@@ -174,14 +203,16 @@ const textDirection = computed<string>({
 	},
 })
 
-type SystemField = 'language' | 'time_zone'
+type SystemField = 'language' | 'time_zone' | 'time_format'
 
 const systemLanguage = ref<string>('')
 const systemTimezone = ref<string>('')
+const systemTimeFormat = ref<string>('')
 
 const systemValues: Record<SystemField, Ref<string>> = {
 	language: systemLanguage,
 	time_zone: systemTimezone,
+	time_format: systemTimeFormat,
 }
 
 // Bumped to remount the control whose clear was refused. A frappe-ui
@@ -192,6 +223,7 @@ const systemValues: Record<SystemField, Ref<string>> = {
 const controlKey = reactive<Record<SystemField, number>>({
 	language: 0,
 	time_zone: 0,
+	time_format: 0,
 })
 
 const preferences = createResource({
@@ -223,6 +255,7 @@ watch(
 		if (systemSeeded && systemDirty.value) return
 		systemLanguage.value = data.language
 		systemTimezone.value = data.time_zone
+		systemTimeFormat.value = data.time_format
 		systemSeeded = true
 	},
 	{ immediate: true }
@@ -241,6 +274,14 @@ const directionOptions = computed(() => [
 	{ label: __('Left to Right'), value: 'Left to Right' },
 	{ label: __('Right to Left'), value: 'Right to Left' },
 ])
+
+const timeFormatOptions = computed(() => {
+	const data = preferences.data as SystemPreferences | undefined
+	return (data?.time_formats || []).map((format) => ({
+		label: format,
+		value: format,
+	}))
+})
 
 const accessSections = [
 	{
@@ -309,7 +350,7 @@ const accessSections = [
 ]
 
 // Two writers: access toggles and text direction are LMS Settings fields,
-// while language and timezone are System Settings behind a System
+// while language, timezone and time format are System Settings behind a System
 // Manager-gated endpoint. Committing one must not write the other, since a
 // moderator changing a toggle has no business issuing a privileged call.
 const docSave = useAutosave({
@@ -326,7 +367,8 @@ const systemDirty = computed<boolean>(() => {
 	if (!data) return false
 	return (
 		systemLanguage.value !== data.language ||
-		systemTimezone.value !== data.time_zone
+		systemTimezone.value !== data.time_zone ||
+		systemTimeFormat.value !== data.time_format
 	)
 })
 
@@ -337,8 +379,12 @@ const systemSave = useAutosave({
 			.submit({
 				language: systemLanguage.value,
 				time_zone: systemTimezone.value,
+				time_format: systemTimeFormat.value,
 			})
-			.then(() => preferences.reload()),
+			.then(() => {
+				setTimeFormat(systemTimeFormat.value)
+				return preferences.reload()
+			}),
 })
 
 // A control the user cannot edit cannot have changed, and an unchanged value
