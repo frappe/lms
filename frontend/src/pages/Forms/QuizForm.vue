@@ -361,22 +361,20 @@
 					/>
 					<FormControl
 						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_start)"
-						@update:model-value="
-							(val) => (doc.schedule_start = fromDatetimeLocal(val))
-						"
+						type="datetime"
+						:model-value="doc.schedule_start"
+						:format="scheduleFormat"
+						@update:model-value="(val) => (doc.schedule_start = val || null)"
 						:label="__('Schedule Start')"
 						variant="outline"
 						:required="true"
 					/>
 					<FormControl
 						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_end)"
-						@update:model-value="
-							(val) => (doc.schedule_end = fromDatetimeLocal(val))
-						"
+						type="datetime"
+						:model-value="doc.schedule_end"
+						:format="scheduleFormat"
+						@update:model-value="(val) => (doc.schedule_end = val || null)"
 						:label="__('Schedule End')"
 						:description="
 							__('Optional. Leave empty to keep the quiz open after it starts.')
@@ -403,7 +401,8 @@ import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
+import { getDateFormat } from '@/utils/format'
+import { getTimeFormat } from '@/utils/timeFormat'
 import Draggable from 'vuedraggable'
 import QuestionCard from '@/components/Quiz/QuestionCard.vue'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
@@ -444,6 +443,7 @@ import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { useCanWrite } from '@/composables/useCanWrite'
 
 const { brand } = sessionStore()
+const scheduleFormat = computed(() => `${getDateFormat()} ${getTimeFormat()}`)
 const rightPanel = ref('settings') // 'settings' | 'bank'
 const bankOpen = computed(() => rightPanel.value === 'bank')
 

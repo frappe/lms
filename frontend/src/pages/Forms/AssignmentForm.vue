@@ -44,21 +44,21 @@
 				/>
 				<FormControl
 					v-if="assignment.enable_scheduling"
-					type="datetime-local"
-					:model-value="toDatetimeLocal(assignment.schedule_start)"
+					type="datetime"
+					:model-value="assignment.schedule_start"
+					:format="scheduleFormat"
 					@update:model-value="
-						(val) => (assignment.schedule_start = fromDatetimeLocal(val))
+						(val) => (assignment.schedule_start = val || null)
 					"
 					:label="__('Schedule Start')"
 					:required="true"
 				/>
 				<FormControl
 					v-if="assignment.enable_scheduling"
-					type="datetime-local"
-					:model-value="toDatetimeLocal(assignment.schedule_end)"
-					@update:model-value="
-						(val) => (assignment.schedule_end = fromDatetimeLocal(val))
-					"
+					type="datetime"
+					:model-value="assignment.schedule_end"
+					:format="scheduleFormat"
+					@update:model-value="(val) => (assignment.schedule_end = val || null)"
 					:label="__('Schedule End')"
 					:description="
 						__(
@@ -131,7 +131,8 @@ import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { InputLabel } from 'frappe-ui/experimental'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
+import { getDateFormat } from '@/utils/format'
+import { getTimeFormat } from '@/utils/timeFormat'
 import { useCanWrite } from '@/composables/useCanWrite'
 
 const questionLabelId = useId()
@@ -149,6 +150,7 @@ const user = inject<any>('$user')
 const { close, saveAndReplace } = useFormRoute({ name: 'Assignments' })
 
 const isNew = computed(() => props.assignmentID === 'new')
+const scheduleFormat = computed(() => `${getDateFormat()} ${getTimeFormat()}`)
 
 // Placing an assignment grants use only, so a non-author opens it read-only.
 const canWrite = useCanWrite('LMS Assignment', () =>
