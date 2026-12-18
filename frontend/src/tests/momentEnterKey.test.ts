@@ -22,8 +22,11 @@ const mountChoose = () =>
 		global: { mocks: { __: (globalThis as any).__ } },
 	})
 
-const pressEnter = (target: Element) =>
-	target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+const pressEnter = (target: Element) => {
+	const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+	target.dispatchEvent(event)
+	return event
+}
 
 describe('Enter on an exercise', () => {
 	it('checks the answer when focus is on the clicked option', async () => {
@@ -31,8 +34,8 @@ describe('Enter on an exercise', () => {
 		const option = wrapper.findAll('[data-moment-option]')[0]
 		await option.trigger('click')
 		;(option.element as HTMLElement).focus()
-		pressEnter(option.element)
 
+		expect(pressEnter(option.element).defaultPrevented).toBe(true)
 		expect(wrapper.emitted('answer')).toHaveLength(1)
 		wrapper.unmount()
 	})
@@ -43,8 +46,9 @@ describe('Enter on an exercise', () => {
 		const options = wrapper.findAll('[data-moment-option]')
 		await options[0].trigger('click')
 		;(options[2].element as HTMLElement).focus()
-		pressEnter(options[2].element)
 
+		// Not prevented, so the browser still turns Enter into a click that picks it.
+		expect(pressEnter(options[2].element).defaultPrevented).toBe(false)
 		expect(wrapper.emitted('answer')).toBeUndefined()
 		wrapper.unmount()
 	})
