@@ -173,19 +173,6 @@ class LMSCertificate(Document):
 		)
 
 
-def update_member_name(user, method=None):
-	"""A certificate keeps the learner's name for templates and lists, so a name
-	changed on the profile must reach the certificates already issued."""
-	if not user.has_value_changed("full_name"):
-		return
-	Certificate = frappe.qb.DocType("LMS Certificate")
-	(
-		frappe.qb.update(Certificate)
-		.set(Certificate.member_name, user.full_name)
-		.where(Certificate.member == user.name)
-	).run()
-
-
 def has_website_permission(doc, ptype, user, verbose=False):
 	return ptype in ["read", "print"] and bool(doc.published)
 
