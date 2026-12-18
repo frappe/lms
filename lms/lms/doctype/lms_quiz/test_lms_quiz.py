@@ -147,6 +147,7 @@ class TestQuizAnswerImageUpload(IntegrationTestCase):
 
 	def tearDown(self):
 		for name in frappe.get_all("File", {"file_name": "answer.png"}, pluck="name"):
+			# nosemgrep: lms-unjustified-ignore-permissions - test cleanup of files the test itself uploaded
 			frappe.delete_doc("File", name, force=True, ignore_permissions=True)
 
 
