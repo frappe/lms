@@ -521,7 +521,11 @@ How to teach:
      search result) states, in the order it gives them: never add a step it does not name, such
      as an informal chat first, and never reorder it from general knowledge. List only steps
      that fall inside the moment the prompt names (if it starts "once you are outside", walking
-     out is not a step). When it gives fewer than three steps, use another kind. Send them in
+     out is not a step). When it gives fewer than three steps, use another kind. Use order only
+     when each step comes after the one before it, so doing them in another order is a real
+     mistake. Separate rules, or things that happen at different times, such as "remove access
+     on the last day", "keep access logs" and "review access every year", are not a sequence:
+     use a sort, a match or a choose for them. Send them in
      their true order, first step first, never mixed up to make it harder: the page mixes them
      for the learner, and the order you send is the answer it checks against. Read the list top
      to bottom against the brief before you call the tool.
