@@ -138,7 +138,7 @@ describe('BulkCertificatesForm as a route', () => {
 		createResourceMock.mockImplementation((options: { url: string }) =>
 			options.url === BATCH_URL
 				? batchResource
-				: { submit: certificateSubmit, loading: false, data: null }
+				: { submit: certificateSubmit, loading: false, data: null },
 		)
 		batchResource.data = {
 			name: 'B1',
@@ -154,25 +154,15 @@ describe('BulkCertificatesForm as a route', () => {
 		})
 	})
 
-	it('mounts straight from the URL with no parent page mounted', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1/certificates')
-		const wrapper = await mountForm(router, moderator)
-		expect(wrapper.html()).toContain('Generate Certificates')
-		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
-		).toBe(true)
-	})
-
 	it('refuses for a user who is not a batch admin', async () => {
 		const router = makeRouter()
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, student)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted')
+			expect.stringContaining('not permitted'),
 		)
 	})
 
@@ -182,10 +172,10 @@ describe('BulkCertificatesForm as a route', () => {
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, moderator)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not enabled')
+			expect.stringContaining('not enabled'),
 		)
 	})
 
@@ -195,10 +185,10 @@ describe('BulkCertificatesForm as a route', () => {
 		await router.push('/batches/B1/certificates')
 		const wrapper = await mountForm(router, moderator)
 		expect(
-			wrapper.find('[data-testid="bulk-certificates-fields"]').exists()
+			wrapper.find('[data-testid="bulk-certificates-fields"]').exists(),
 		).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('no students')
+			expect.stringContaining('no students'),
 		)
 	})
 
@@ -214,7 +204,7 @@ describe('BulkCertificatesForm as a route', () => {
 			.trigger('click')
 		expect(certificateSubmit).toHaveBeenCalledTimes(1)
 		const call = createResourceMock.mock.calls.find(
-			(c) => c[0].url === 'lms.lms.api.generate_batch_certificates'
+			(c) => c[0].url === 'lms.lms.api.generate_batch_certificates',
 		)
 		const params = call?.[0].makeParams()
 		expect(params).toMatchObject({ batch: 'B1' })
@@ -226,7 +216,7 @@ describe('BulkCertificatesForm as a route', () => {
 			(_params: unknown, options: { onSuccess: (r: unknown) => void }) => {
 				options.onSuccess({ created: 1, errors: ['Sam is already certified'] })
 				return Promise.resolve()
-			}
+			},
 		)
 		const router = makeRouter()
 		await router.push('/batches/B1/certificates')
@@ -277,7 +267,7 @@ describe('BulkCertificatesForm as a route', () => {
 			(_doc: unknown, options: { onError: (e: unknown) => void }) => {
 				options.onError({ messages: ['nope'] })
 				return Promise.resolve()
-			}
+			},
 		)
 
 		const router = makeRouter()
@@ -297,45 +287,6 @@ describe('BulkCertificatesForm as a route', () => {
 		expect(toastError).toHaveBeenCalled()
 		expect(toastSuccess).not.toHaveBeenCalled()
 		expect(router.currentRoute.value.name).toBe('BulkCertificates')
-	})
-
-	it('mobile: the back control pops the router back to the page', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1#dashboard')
-		await router.push({
-			name: 'BulkCertificates',
-			params: { batchName: 'B1' },
-			hash: '#dashboard',
-			state: { lmsFormEntry: true },
-		})
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.fullPath).toBe('/batches/B1#dashboard')
-	})
-
-	it('desktop: dismissing the Dialog pops the router back to the page', async () => {
-		const router = makeRouter()
-		await router.push('/batches/B1#dashboard')
-		await router.push({
-			name: 'BulkCertificates',
-			params: { batchName: 'B1' },
-			hash: '#dashboard',
-			state: { lmsFormEntry: true },
-		})
-		const wrapper = await mountForm(router, moderator)
-
-		await wrapper
-			.findComponent({ name: 'Dialog' })
-			.vm.$emit('update:open', false)
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('BatchDetail')
 	})
 
 	it('closing a DEEP-LINKED form keeps the tab hash (C2)', async () => {

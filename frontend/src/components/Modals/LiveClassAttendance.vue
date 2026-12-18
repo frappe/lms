@@ -38,13 +38,8 @@
 							:label="participant.member_name"
 							size="xl"
 						/>
-						<div class="space-y-1">
-							<div class="font-medium">
-								{{ participant.member_name }}
-							</div>
-							<div>
-								{{ participant.member }}
-							</div>
+						<div class="font-medium">
+							{{ participant.member_name }}
 						</div>
 					</div>
 
@@ -95,6 +90,8 @@ const participants = createListResource({
 		'left_at',
 		'duration',
 	],
+	// Everyone who attended, not the default page of 20.
+	pageLength: 10000,
 	auto: true,
 })
 </script>

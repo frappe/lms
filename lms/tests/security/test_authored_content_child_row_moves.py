@@ -1,24 +1,21 @@
 # Copyright (c) 2026, FOSS United and Contributors
 # See license.txt
 
-"""Moving a child row out of authored content answers to the parent it leaves.
+"""A child row of authored content, saved on its own, answers to the parent that holds it.
 
-frappe.permissions.has_child_permission reads `parenttype` and `parent` off the
-row it is handed, and on a save that row is the caller's own submission. The
-destination parent is therefore the only one the gate ever sees: a Course Creator
-who authors any quiz passes `write` while rewriting `parent` on a question row
-that belongs to somebody else, and the row leaves with its marks. The parent is
-never saved, so the doc-layer suites never reach this call.
+frappe.client.save updates a child row through its stored parent: it loads that
+parent, asks `write` on the row there, leaves out the fields that place a row
+(`parent`, `parenttype`, `parentfield`) and saves the parent. A request that
+restates somebody else's row under the caller's own parent is therefore refused when
+the caller cannot write the parent that holds the row, and moves nothing when they can.
 
-This is the door where the row is saved on its own. The other door — the same row
-carried along by a save of the thief's own parent, where no child save happens at
-all — is test_authored_content_parent_save_moves.py. One rule answers both; the
-fixture they share is lms/tests/authored_content_actors.py.
+This is the door where the row is saved on its own. The other door, where the same
+row is carried along by a save of another parent and no child save happens at all, is
+test_authored_content_parent_save_moves.py. The fixture they share is
+lms/tests/authored_content_actors.py.
 
 The sibling suite test_authored_content_child_rows.py covers the insert half, closed
-by `create` in NARROWED_PTYPES. That cannot reach this one: an existing row is saved
-with `write`, and `write` was already narrowed — it was simply asked about the wrong
-parent.
+by `create` in NARROWED_PTYPES.
 """
 
 import frappe
@@ -35,13 +32,8 @@ from lms.tests.authored_content_actors import (
 
 class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 	def _move(self, child_doctype, row, destination, parenttype, parentfield, fields, user):
-		"""The move, in the shape frappe.client.save posts it — the whole row, restated.
-
-		`creation` and `owner` are part of that shape: without them the save is stopped
-		by validate_set_only_once, which runs after the permission check and would make a
-		refusal look like a gate that had held. That is true of this door only — a parent
-		save fills a child's missing `creation` and `owner` from the parent instead.
-		"""
+		"""The request for a move, in the shape frappe.client.save posts it: the whole
+		row, restated under another parent."""
 		stored = frappe.db.get_value(child_doctype, row, ["modified", "creation", "owner"], as_dict=True)
 		with self._acting_as(user):
 			frappe.client.save(
@@ -86,8 +78,9 @@ class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 					f"{child_doctype}: the row left its parent anyway",
 				)
 
-	def test_an_author_still_moves_a_child_row_between_content_they_author(self):
-		"""The control. Every case above is a legitimate operation for its owner."""
+	def test_an_authors_own_row_is_saved_and_stays_with_its_parent(self):
+		"""The control. The same request from the row's own author is not refused, and
+		the row stays where it is: a save does not move a row for anybody."""
 		for child_doctype, parenttype, parentfield, fields, source, _ in self._movable_cases():
 			with self.subTest(child=child_doctype):
 				destination = self._content(parenttype, self.author.name, "Own")
@@ -95,25 +88,30 @@ class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 
 				self._move(child_doctype, row, destination, parenttype, parentfield, fields, self.author.name)
 
-				self.assertEqual(frappe.db.get_value(child_doctype, row, "parent"), destination)
+				self.assertEqual(frappe.db.get_value(child_doctype, row, "parent"), source)
 
-	def test_a_moderator_still_moves_a_child_row_out_of_content_they_did_not_author(self):
-		"""The readmission control — a gate that refuses everyone is not this gate."""
+	def test_a_moderator_still_changes_a_child_row_of_content_they_did_not_author(self):
+		"""The readmission control: a gate that refuses everyone is not this gate.
+
+		The new marks show the save went through. The row stays where it is.
+		"""
 		child_doctype, parenttype, parentfield, fields, source, destination = self._movable_cases()[0]
 		row = self._seed_row(child_doctype, source, parenttype, parentfield, fields)
+		changed = {**fields, "marks": 2}
 
-		self._move(child_doctype, row, destination, parenttype, parentfield, fields, self.moderator.name)
+		self._move(child_doctype, row, destination, parenttype, parentfield, changed, self.moderator.name)
 
-		self.assertEqual(frappe.db.get_value(child_doctype, row, "parent"), destination)
+		self.assertEqual(frappe.db.get_value(child_doctype, row, ["parent", "marks"]), (source, 2))
 
 	def test_a_bystander_cannot_strip_the_authors_row_that_locks_them_out(self):
 		"""The one case where the move is a privilege change and not only an integrity one.
 
 		is_content_author falls back to `owner` when `authors` is empty, so on content
 		that was handed over — inserted by one person and authored by another — taking
-		the last `authors` row out hands write back to the inserter. The second half of
-		this test moves the same row as Administrator to show that is what the refusal
-		is holding back, rather than asserting it.
+		the last `authors` row out hands write back to the inserter. The same request
+		from Administrator is accepted and still leaves the row in place. The last part
+		removes the row to show that it is what holds the inserter out, rather than
+		asserting it.
 		"""
 		quiz = self._quiz(self.bystander.name, "Handed Over Quiz")
 		destination = self._quiz(self.bystander.name, "Bystander Own Quiz")
@@ -144,27 +142,24 @@ class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 			{"author": self.author.name},
 			"Administrator",
 		)
+		self.assertEqual(stored_authors("LMS Quiz", quiz), [self.author.name])
+		self.assertFalse(frappe.has_permission("LMS Quiz", "write", doc=quiz, user=self.bystander.name))
+
+		frappe.db.delete("LMS Content Author", {"name": row})
 		self.assertEqual(stored_authors("LMS Quiz", quiz), [])
 		self.assertTrue(
 			frappe.has_permission("LMS Quiz", "write", doc=quiz, user=self.bystander.name),
 			"the stripped row was not what was holding the bystander out",
 		)
 
-	def test_a_row_whose_stored_parent_is_gone_is_refused_not_reported_missing(self):
-		"""An orphan row's move is a refusal, not a 404.
+	def test_a_row_whose_stored_parent_is_gone_is_not_saved(self):
+		"""An orphan row is saved by nobody, Administrator included.
 
-		frappe.permissions.has_permission resolves a docname with get_lazy_doc, which
-		raises DoesNotExistError for a parent that has been deleted, so the gate answered
-		a move out of a deleted parent with a 404 instead of the refusal it intended.
-		Orphan rows in that state exist wherever an exercise was destroyed by the bulk
-		`frappe.db.delete` this branch replaced, which left its `LMS Test Case` rows
-		standing.
-
-		Nobody is readmitted, Administrator included: a parent that no longer exists is
-		not one anybody can be shown to have write on. The second half asserts that
-		rather than leaving it to be discovered — it is the price of failing closed, and
-		it costs nothing this app can reach, since an orphan row is loaded by no parent
-		and can only arrive in a hand-written payload.
+		A child row is saved through its stored parent, so a row whose parent has been
+		deleted is reported missing before any permission is asked. Orphan rows in that
+		state exist wherever an exercise was destroyed by a bulk `frappe.db.delete`,
+		which left its `LMS Test Case` rows standing. One costs nothing this app can
+		reach: it is loaded by no parent and can only arrive in a hand-written payload.
 		"""
 		fields = {"input": "3 4", "expected_output": "7"}
 		source = self._exercise(self.author.name, "Deleted Source Exercise")
@@ -175,7 +170,7 @@ class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 
 		for user in (self.bystander.name, "Administrator"):
 			with self.subTest(user=user):
-				with self.assertRaises(frappe.PermissionError) as refusal:
+				with self.assertRaises(frappe.DoesNotExistError):
 					self._move(
 						"LMS Test Case",
 						row,
@@ -185,7 +180,6 @@ class TestAuthoredContentChildRowMoves(AuthoredContentChildRowActors):
 						fields,
 						user,
 					)
-				self.assertIn(source, str(refusal.exception))
 				self.assertEqual(frappe.db.get_value("LMS Test Case", row, "parent"), source)
 
 	def test_every_child_table_the_authored_doctypes_carry_is_registered(self):

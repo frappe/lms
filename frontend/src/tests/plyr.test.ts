@@ -41,6 +41,16 @@ vi.mock('@/stores/settings', () => ({ useSettings: () => ({ settings }) }))
 
 import { enablePlyr } from '@/utils/plyr'
 
+// enablePlyr waits 500ms for the content to settle before it scans.
+const runPlyr = async () => {
+	const players = enablePlyr()
+	await vi.advanceTimersByTimeAsync(500)
+	return players
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
 describe('enablePlyr double-init guard', () => {
 	beforeEach(() => {
 		plyrCtor.mockClear()
@@ -53,8 +63,8 @@ describe('enablePlyr double-init guard', () => {
 		el.setAttribute('src', 'dQw4w9WgXcQ')
 		document.body.appendChild(el)
 
-		const first = await enablePlyr()
-		const second = await enablePlyr()
+		const first = await runPlyr()
+		const second = await runPlyr()
 
 		// The second pass must reuse the instance, not stack a second player
 		// (which is what produced the duplicate controls).
@@ -72,36 +82,10 @@ describe('enablePlyr double-init guard', () => {
 			document.body.appendChild(el)
 		}
 
-		await enablePlyr()
-		await enablePlyr()
+		await runPlyr()
+		await runPlyr()
 
 		expect(plyrCtor).toHaveBeenCalledTimes(2)
-	})
-})
-
-describe('enablePlyr prevent_skipping_videos', () => {
-	beforeEach(() => {
-		document.body.innerHTML = ''
-		settings.data = { prevent_skipping_videos: 1 }
-	})
-	afterEach(() => (settings.data = {}))
-
-	const setup = async (): Promise<FakePlayer> => {
-		const el = document.createElement('div')
-		el.className = 'video-player'
-		el.setAttribute('src', 'dQw4w9WgXcQ')
-		document.body.appendChild(el)
-		const [player] = (await enablePlyr()) as unknown as FakePlayer[]
-		player.emit('play')
-		return player
-	}
-
-	// Regression from #1609: the seek listener saw only the progress input, so a
-	// keyboard skip got past prevent_skipping_videos. Added on fix/course-progress-enforcement (no PR yet).
-	it('snaps a keyboard skip (currentTime assignment) back', async () => {
-		const player = await setup()
-		player.currentTime = 60
-		expect(player.currentTime).toBe(0)
 	})
 })
 
@@ -119,7 +103,7 @@ describe('enablePlyr keyboard and captions', () => {
 		el.className = 'video-player'
 		el.setAttribute('src', 'dQw4w9WgXcQ')
 		document.body.appendChild(el)
-		const [player] = await enablePlyr()
+		const [player] = await runPlyr()
 		return player.elements.container as HTMLElement
 	}
 
@@ -145,5 +129,31 @@ describe('enablePlyr keyboard and captions', () => {
 			controls: expect.arrayContaining(['captions']),
 		})
 		expect(plyrCtor).toHaveBeenCalledWith(expect.anything(), options)
+	})
+})
+
+describe('enablePlyr prevent_skipping_videos', () => {
+	beforeEach(() => {
+		document.body.innerHTML = ''
+		settings.data = { prevent_skipping_videos: 1 }
+	})
+	afterEach(() => (settings.data = {}))
+
+	const setup = async (): Promise<FakePlayer> => {
+		const el = document.createElement('div')
+		el.className = 'video-player'
+		el.setAttribute('src', 'dQw4w9WgXcQ')
+		document.body.appendChild(el)
+		const [player] = (await runPlyr()) as unknown as FakePlayer[]
+		player.emit('play')
+		return player
+	}
+
+	// Regression from #1609: the seek listener saw only the progress input, so a
+	// keyboard skip got past prevent_skipping_videos. Added on fix/course-progress-enforcement (no PR yet).
+	it('snaps a keyboard skip (currentTime assignment) back', async () => {
+		const player = await setup()
+		player.currentTime = 60
+		expect(player.currentTime).toBe(0)
 	})
 })

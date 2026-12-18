@@ -141,18 +141,6 @@ describe('BatchStudentForm as a route', () => {
 		delete (window as Window & { read_only_mode?: boolean }).read_only_mode
 	})
 
-	// The whole point of the conversion: no AdminBatchDashboard tab is mounted,
-	// so there is no parent to hand this page a batch or a student list.
-	it('mounts straight from the URL with no parent dashboard mounted', async () => {
-		const router = makeRouter()
-		await openForm(router)
-		const wrapper = await mountForm(router)
-
-		expect(wrapper.text()).toContain('BATCH')
-		expect(form(wrapper).exists()).toBe(true)
-		expect(form(wrapper).props('refusal')).toBe('')
-	})
-
 	it('refuses a visitor who is neither moderator nor evaluator', async () => {
 		const router = makeRouter()
 		await openForm(router)

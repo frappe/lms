@@ -107,12 +107,13 @@ class TestSignupReplies(BaseTestUtils):
 			self._sign_up(f"su-off-{self.hash}@example.com")
 
 	def test_sign_up_is_rate_limited_per_minute(self):
-		"""The limiter counts only inside a request; a sign-up page call is one.
-		The limit is patched: version-16's Website Settings has no field for it."""
+		"""The limiter counts only inside a request; a sign-up page call is one."""
+		frappe.db.set_single_value("Website Settings", "max_signups_per_minute", 2)
+		frappe.clear_document_cache("Website Settings", "Website Settings")
 		set_request(method="POST", path="/api/method/lms.lms.user.sign_up")
 		frappe.local.request_ip = f"10.0.0.{frappe.generate_hash(length=2)}"
 		try:
-			with patch(OUTGOING, return_value=None), patch("lms.lms.user.get_signup_limit", return_value=2):
+			with patch(OUTGOING, return_value=None):
 				self._sign_up(self.enabled)
 				self._sign_up(self.enabled)
 				# The decorator's own error, or the global limiter's, whichever trips.
