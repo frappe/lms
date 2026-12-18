@@ -937,9 +937,11 @@ def google_callback_uri() -> str:
 	from frappe.integrations.doctype.google_calendar.google_calendar import google_callback
 	from frappe.utils import get_request_site_address
 
+	# Frappe version-16 registers its own Google Calendar callback in the `?cmd=` form,
+	# so the Slots tab sign-in must send the same redirect URI or Google refuses it.
 	return (
 		f"{get_request_site_address(full_address=True)}"
-		f"/api/method/{google_callback.__module__}.{google_callback.__qualname__}"
+		f"?cmd={google_callback.__module__}.{google_callback.__qualname__}"
 	)
 
 
