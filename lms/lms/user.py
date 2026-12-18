@@ -121,27 +121,43 @@ def on_login(login_manager):
 		frappe.local.response["home_page"] = get_lms_route()
 
 
-def update_member_names(user, method=None):
-	"""LMS records keep a copy of the learner's name for certificates, lists and
-	reports, so a name changed on the profile must reach the records already made."""
+def update_copied_names(user, method=None):
+	"""LMS records keep a copy of a person's name (learner, evaluator, mentor) for
+	certificates, lists and reports, so a name changed on the profile must reach
+	the records already made."""
 	if not user.has_value_changed("full_name"):
 		return
-	for doctype, fieldname in _doctypes_copying_member_name():
+	for doctype, fieldname, link_field in _fields_copying_full_name():
 		table = frappe.qb.DocType(doctype)
-		(frappe.qb.update(table).set(table[fieldname], user.full_name).where(table.member == user.name)).run()
+		(
+			frappe.qb.update(table)
+			.set(table[fieldname], user.full_name)
+			.where(table[link_field] == user.name)
+		).run()
 
 
-def _doctypes_copying_member_name() -> list[tuple[str, str]]:
-	"""Every LMS doctype with a field that fetches member.full_name."""
+# A Course Evaluator is named after its user, so a link to one holds the user's name too.
+PERSON_DOCTYPES = ("User", "Course Evaluator")
+
+
+def _fields_copying_full_name() -> list[tuple[str, str, str]]:
+	"""(doctype, field, link field) for every LMS field that fetches a person's full name."""
 	DocField = frappe.qb.DocType("DocField")
 	DocType = frappe.qb.DocType("DocType")
-	return (
+	rows = (
 		frappe.qb.from_(DocField)
 		.join(DocType)
 		.on(DocType.name == DocField.parent)
-		.select(DocField.parent, DocField.fieldname)
-		.where(DocField.fetch_from == "member.full_name")
+		.select(DocField.parent, DocField.fieldname, DocField.fetch_from)
+		.where(DocField.fetch_from.like("%.full_name"))
 		.where(DocType.module == "LMS")
 		.where(DocType.issingle == 0)
 		.where(DocType.is_virtual == 0)
 	).run()
+	fields = []
+	for doctype, fieldname, fetch_from in rows:
+		link_field = fetch_from.split(".")[0]
+		link = frappe.get_meta(doctype).get_field(link_field)
+		if link and link.fieldtype == "Link" and link.options in PERSON_DOCTYPES:
+			fields.append((doctype, fieldname, link_field))
+	return fields

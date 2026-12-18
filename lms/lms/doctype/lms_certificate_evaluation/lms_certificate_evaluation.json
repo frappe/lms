@@ -122,7 +122,8 @@
    "fieldtype": "Link",
    "in_standard_filter": 1,
    "label": "Evaluator",
-   "options": "User"
+   "options": "User",
+   "search_index": 1
   },
   {
    "fetch_from": "evaluator.full_name",
@@ -135,7 +136,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-13 21:00:00.000000",
+ "modified": "2026-12-18 10:46:16.099285",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Certificate Evaluation",
