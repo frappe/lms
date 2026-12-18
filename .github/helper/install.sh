@@ -27,7 +27,11 @@ if [ "$INSTALL_STAGE" = "all" ] || [ "$INSTALL_STAGE" = "bench" ]; then
     git -C apps/lms fetch --no-tags --depth 1 "${GITHUB_WORKSPACE}" HEAD
     git -C apps/lms checkout -f FETCH_HEAD
     git -C apps/lms clean -fdx
+    # The system packages Pilot's installer adds on a fresh bench; the cached bench skips it.
     missing_pkgs=()
+    command -v crontab >/dev/null 2>&1 || missing_pkgs+=(cron)
+    command -v file >/dev/null 2>&1 || missing_pkgs+=(file)
+    command -v rg >/dev/null 2>&1 || missing_pkgs+=(ripgrep)
     command -v redis-server >/dev/null 2>&1 || missing_pkgs+=(redis-server)
     command -v mariadb >/dev/null 2>&1 || missing_pkgs+=(mariadb-client)
     ldconfig -p | grep -q libmariadb.so.3 || missing_pkgs+=(libmariadb3)
