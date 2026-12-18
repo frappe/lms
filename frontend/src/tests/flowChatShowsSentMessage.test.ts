@@ -88,7 +88,12 @@ describe('a sent message', () => {
 		await flushPromises()
 		expect(texts(chat)).toEqual(['user: Hello'])
 
-		server.refuse?.(new Error('This conversation is closed.'))
+		// The shape frappe-ui's call() rejects with: the reason is in messages, not message.
+		server.refuse?.(
+			Object.assign(new Error('/api/method/lms.lms.ai.api.run ValidationError'), {
+				messages: ['This conversation is closed.'],
+			}),
+		)
 		await flushPromises()
 		expect(texts(chat)).toEqual([])
 		expect(chat.error.value).toBe('This conversation is closed.')
