@@ -29,34 +29,7 @@
 			</Badge>
 		</template>
 		<template #actions="{ tab }">
-			<template v-if="builtWithAI">
-				<HeaderButton
-					:label="__('Student view')"
-					icon="lucide-eye"
-					@click="openStudentView"
-				/>
-				<Button
-					v-if="!course.data?.published"
-					variant="solid"
-					:loading="publishing"
-					@click="publishAI"
-				>
-					{{ __('Publish') }}
-				</Button>
-				<FormSaveButton
-					v-if="isMobile && tab?.key === 'settings'"
-					:form="form"
-				/>
-			</template>
-			<template v-else-if="isFormTab(tab?.key)">
-				<CourseHeaderActions
-					:course="course"
-					:actions="actions"
-					:canPublish="Boolean(user.data?.is_moderator)"
-					@studentView="openStudentView"
-				/>
-				<FormSaveButton v-if="isMobile" :form="form" />
-			</template>
+			<!-- First, so an AI course's Publish stays at the end. -->
 			<template v-if="tab?.key === 'editor' && editorSelected">
 				<Tooltip
 					v-if="isMobile && courseEditorRef?.lessonHasVideo"
@@ -95,6 +68,36 @@
 					</template>
 					{{ __('Student View') }}
 				</Button>
+			</template>
+			<template v-if="builtWithAI">
+				<!-- On the Content tab the open lesson's own Student View stands in for it. -->
+				<HeaderButton
+					v-if="!(tab?.key === 'editor' && editorSelected)"
+					:label="__('Student view')"
+					icon="lucide-eye"
+					@click="openStudentView"
+				/>
+				<Button
+					v-if="!course.data?.published"
+					variant="solid"
+					:loading="publishing"
+					@click="publishAI"
+				>
+					{{ __('Publish') }}
+				</Button>
+				<FormSaveButton
+					v-if="isMobile && tab?.key === 'settings'"
+					:form="form"
+				/>
+			</template>
+			<template v-else-if="isFormTab(tab?.key)">
+				<CourseHeaderActions
+					:course="course"
+					:actions="actions"
+					:canPublish="Boolean(user.data?.is_moderator)"
+					@studentView="openStudentView"
+				/>
+				<FormSaveButton v-if="isMobile" :form="form" />
 			</template>
 			<DashboardTabActions
 				v-if="isMobile && hasDashboardActions(tab?.key)"
@@ -420,10 +423,16 @@ const builtWithAI = computed<boolean>(
 const aiTabs = (): DetailTab[] => [
 	{
 		key: 'plan',
-		label: __('Plan'),
+		label: __('Overview'),
 		component: markRaw(AICoursePlan),
 		icon: 'lucide-sparkles',
 		flow: true,
+	},
+	{
+		key: 'editor',
+		label: __('Content'),
+		component: markRaw(CourseEditor),
+		icon: 'lucide-book-open',
 	},
 	{
 		key: 'dashboard',

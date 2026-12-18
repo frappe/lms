@@ -101,7 +101,7 @@ def _find_block(content: str | None, kind: str | None = None) -> tuple[str | Non
 
 def _key_ideas(points: list | None) -> list[dict]:
 	return [
-		{"idea": i, "heading": point.get("heading"), "body": point.get("body")}
+		{"idea": i, "heading": point.get("heading"), "body": point.get("body"), "source": point.get("source")}
 		for i, point in enumerate(points or [])
 	]
 
@@ -149,6 +149,7 @@ class Outline:
 				name=ref.lesson,
 				title=lessons[ref.lesson].title,
 				number=f"{chapter_number[ref.parent]}-{ref.idx}",
+				chapter=ref.parent,
 				content=lessons[ref.lesson].content,
 			)
 			for ref in references

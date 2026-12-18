@@ -52,8 +52,11 @@ describe('AI course Plan tab headings', () => {
 				stubs: {
 					CharacterAvatar: true,
 					AddMaterialMenu: true,
+					CourseOutline: {
+						props: ['courseName', 'editorLinks'],
+						template: '<div data-testid="outline" :data-course="courseName" :data-editor-links="editorLinks" />',
+					},
 					MaterialList: true,
-					AILessonDialog: true,
 					CategoryField: true,
 					RichTextField: true,
 				},

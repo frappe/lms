@@ -11,7 +11,7 @@ from frappe import _
 from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
-from lms.lms.ai import characters, material, owner, setup
+from lms.lms.ai import characters, learner, material, owner, setup
 from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 UNTITLED = "Untitled course"
@@ -79,6 +79,12 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 			_("Say what people should be able to do, or add your material, then build the plan."),
 			title=_("Nothing to Build From"),
 		)
+	telemetry.ai_course_draft_started(
+		rebuild=bool(frappe.db.exists("Course Lesson", {"course": course.name})),
+		reset_progress=reset_progress,
+		with_material=bool(sources),
+		with_goal=bool((course.ai_goal or "").strip()),
+	)
 	with owner.as_system():
 		setup.ensure_agents()
 	session = new_session(setup.PLAN_DRAFTER, title=course.title, approval_mode="Auto-approve")
@@ -95,6 +101,7 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 				"Starts with the Lumi tutor: Yes",
 				f"Key ideas in the Lesson: {MIN_KEY_IDEAS} to {MAX_KEY_IDEAS}, as many as the request and material need",
 				"",
+				*request_part_lines(course.ai_goal),
 				*material_lines(sources),
 				*goal_passages(course, sources),
 			]
@@ -104,7 +111,7 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 
 
 def require_built_with_ai(course) -> None:
-	"""A plan replaces the whole outline, so only a course built with AI is drafted. A course
+	"""A plan replaces the lessons it made, so only a course built with AI is drafted. A course
 	written by hand keeps its chapters, whoever asks."""
 	if not course.built_with_ai:
 		frappe.throw(_("Only a course built with AI can be drafted."), title=_("Not an AI Course"))
@@ -159,35 +166,57 @@ MATERIAL_LIMIT = 9000
 # The sample above is thin on any one page, so each part of the admin's request also brings the
 # passages that best match it: a goal that asks for retention gets the retention section, not only
 # the first lines of its page. Bounded, so the request stays inside free model tiers' caps.
-GOAL_PARTS = 8
 PASSAGES_PER_PART = 2
 GOAL_PASSAGES_LIMIT = 8000
 
 
+def request_parts(goal: str | None) -> list[str]:
+	"""The admin's request, sentence by sentence. The plan covers each part with a key idea, or says
+	the material has nothing on it, so no part of what the admin asked for is dropped unseen."""
+	parts = [part.strip() for part in re.split(r"(?<=[.!?;])\s+|\n+", goal or "")]
+	return [part for part in parts if len(part.split()) >= 3][:MAX_KEY_IDEAS]
+
+
+def request_part_lines(goal: str | None) -> list[str]:
+	parts = request_parts(goal)
+	if not parts:
+		return []
+	return [
+		"",
+		"Parts of the request: cover each with a key idea, and list every one in the plan's parts:",
+		*(f"{number}. {part}" for number, part in enumerate(parts, 1)),
+	]
+
+
 def goal_passages(course, sample: str) -> list[str]:
-	"""The material's best passages for each sentence of the admin's request, as request lines."""
+	"""The material's best passages for each part of the admin's request, as request lines. Taken a
+	round at a time, the best passage of every part before the second of any, so the last part
+	still gets one when the limit is reached."""
 	from lms.lms.ai.tools import _search
 
-	parts = [part.strip() for part in re.split(r"(?<=[.!?;])\s+|\n+", course.ai_goal or "")]
-	parts = [part for part in parts if len(part.split()) >= 3][:GOAL_PARTS]
+	parts = request_parts(course.ai_goal)
 	if not parts or not course.knowledge_base:
 		return []
-	seen = " ".join(sample.split())
-	passages, used = [], 0
+	hits_by_part = []
 	for part in parts:
 		try:
-			hits = _search(course.knowledge_base, part)[:PASSAGES_PER_PART]
+			hits_by_part.append(_search(course.knowledge_base, part)[:PASSAGES_PER_PART])
 		except Exception:
 			# The passages only add detail: a search that fails never stops the plan.
 			frappe.log_error(title="Goal passages for a plan")
 			break
-		for hit in hits:
-			text = " ".join(hit["content"].split())
+	seen = " ".join(sample.split())
+	passages, used = [], 0
+	for rank in range(PASSAGES_PER_PART):
+		for number, hits in enumerate(hits_by_part, 1):
+			if rank >= len(hits):
+				continue
+			text = " ".join(hits[rank]["content"].split())
 			if not text or text[:120] in seen:
 				continue
-			passage = f"[{hit['source']}]\n{text}"
+			passage = f"[Part {number}, {hits[rank]['source']}]\n{text}"
 			if used + len(passage) > GOAL_PASSAGES_LIMIT:
-				break
+				continue
 			passages.append(passage)
 			seen += " " + text
 			used += len(passage)
@@ -196,7 +225,7 @@ def goal_passages(course, sample: str) -> list[str]:
 	return ["", "What the material says on each part of the admin's request:", "\n\n".join(passages)]
 
 
-def material_for(course) -> str:
+def material_for(course, limit: int = MATERIAL_LIMIT) -> str:
 	"""A fair share of every source, in reading order, so long material is covered end to end."""
 	sources = frappe.get_all(
 		"Flow Knowledge Source",
@@ -206,7 +235,7 @@ def material_for(course) -> str:
 	)
 	if not sources:
 		return ""
-	share = MATERIAL_LIMIT // len(sources)
+	share = limit // len(sources)
 	parts = []
 	for source in sources:
 		text = " ".join(
@@ -331,7 +360,7 @@ def apply_plan(course_name: str, plan: dict) -> str:
 		# Someone who started while a draft nobody agreed to reset ran keeps what they did, and a
 		# sign-off given before anyone started stays.
 		refuse_if_started(course.name)
-	clear_outline(course.name)
+	kept = clear_drafted(course.name)
 	course.reload()
 
 	if course.title == UNTITLED and plan.get("title"):
@@ -343,15 +372,18 @@ def apply_plan(course_name: str, plan: dict) -> str:
 	course.description = f"<p>{frappe.utils.escape_html(about)}</p>"
 	course.acknowledgement_text = course.acknowledgement_text or plan.get("acknowledgement_text")
 	course.estimated_minutes = sum(cint(a.get("minutes")) for a in plan["activities"])
+	course.uncovered_goal = json.dumps(uncovered_parts(course.ai_goal, plan.get("parts") or []))
 	course.ai_status = "Ready"
 	course.draft_error = None
 	# nosemgrep: lms-unjustified-ignore-permissions - the plan comes back from the Flow worker, which has no admin session; the admin asked for it
 	course.save(ignore_permissions=True)
 	telemetry.ai_course_drafted(course, plan["activities"])
 
-	chapter = _add_chapter(course)
-	for index, activity in enumerate(plan["activities"], 1):
-		_add_lesson(course, chapter, index, activity)
+	chapter = kept.chapter or _add_chapter(course)
+	drafted = [
+		_add_lesson(course, chapter, index, activity) for index, activity in enumerate(plan["activities"], 1)
+	]
+	_put_back(chapter, drafted, kept.own)
 
 	# The yes is used up only once the lessons are in: a save that fails and rolls back leaves it
 	# for the drafter's retry.
@@ -426,6 +458,107 @@ def clear_outline(course: str) -> None:
 		delete_quiz(quiz)
 
 
+def plan_kind(outline, lesson: str) -> str | None:
+	"""The kind of a lesson the plan made: its AI block's, or quiz for a check drafted for the
+	course. None for a lesson the author added, which a rebuild keeps."""
+	if kind := outline.kind(lesson) or outline.block(lesson, "finish")[0]:
+		return kind
+	quiz = outline.quiz(lesson)
+	if quiz and frappe.db.get_value("LMS Quiz", quiz, "drafted_for_course") == outline.course:
+		return "quiz"
+	return None
+
+
+def clear_drafted(course: str) -> frappe._dict:
+	"""Remove the lessons the plan made and the quizzes it made for them, for a new plan. The
+	author's own lessons and chapters stay. Returns the plan's chapter, and each of the author's
+	lessons in it with the plan lesson it followed, as its kind and which one of that kind, so the
+	new plan's lessons can go around it the same way."""
+	from lms.lms.doctype.course_lesson.course_lesson import enqueue_progress_recalculation
+
+	quizzes = drafted_quizzes(course)
+	outline = learner.Outline(course)
+	kinds = {lesson.name: plan_kind(outline, lesson.name) for lesson in outline.lessons}
+	chapter = next((lesson.chapter for lesson in outline.lessons if kinds[lesson.name]), None)
+
+	own, seen, after = [], {}, None
+	for lesson in outline.lessons:
+		if lesson.chapter != chapter:
+			continue
+		if kind := kinds[lesson.name]:
+			seen[kind] = seen.get(kind, 0) + 1
+			after = (kind, seen[kind])
+		else:
+			own.append(frappe._dict(lesson=lesson.name, after=after))
+
+	drafted = [lesson for lesson in outline.lessons if kinds[lesson.name]]
+	for lesson in drafted:
+		frappe.db.delete("Lesson Reference", {"parent": lesson.chapter, "lesson": lesson.name})
+		# nosemgrep: lms-unjustified-ignore-permissions - replacing the AI's own draft for the admin who asked
+		frappe.delete_doc(
+			"Course Lesson",
+			lesson.name,
+			ignore_permissions=True,
+			force=True,
+			flags={"in_chapter_delete": True},
+		)
+	for quiz in quizzes:
+		delete_quiz(quiz)
+	# A lesson's address is its place in its chapter: another chapter that lost a plan lesson closes
+	# the gap, or a lesson added there later would share a number with one that stayed. The plan's
+	# own chapter is ordered again once the new plan is in.
+	for other in {lesson.chapter for lesson in drafted} - {chapter}:
+		_renumber(other)
+	if drafted:
+		# Once for the course, not once per lesson.
+		enqueue_progress_recalculation(course)
+	return frappe._dict(chapter=chapter, own=own)
+
+
+def _renumber(chapter: str) -> None:
+	"""Number a chapter's lessons 1, 2, 3 in their order."""
+	rows = frappe.get_all(
+		"Lesson Reference", filters={"parent": chapter}, fields=["name"], order_by="idx asc"
+	)
+	for idx, row in enumerate(rows, 1):
+		frappe.db.set_value("Lesson Reference", row.name, "idx", idx, update_modified=False)
+
+
+def _put_back(chapter: str, drafted: list[tuple[str, str]], own: list[frappe._dict]) -> None:
+	"""Order the plan's chapter: the new plan's lessons, with each of the author's lessons after the
+	plan lesson of the kind it followed before, such as the second role-play. When the new plan has
+	fewer of that kind it follows the last one, and when it has none, it goes to the end."""
+	if not own:
+		return
+	start, after = [], {}
+	for row in own:
+		if not row.after:
+			start.append(row.lesson)
+			continue
+		kind, nth = row.after
+		of_kind = [i for i, (_name, k) in enumerate(drafted) if k == kind]
+		slot = of_kind[min(nth, len(of_kind)) - 1] if of_kind else len(drafted) - 1
+		after.setdefault(slot, []).append(row.lesson)
+	order = list(start)
+	if -1 in after:
+		order += after.pop(-1)
+	for i, (name, _kind) in enumerate(drafted):
+		order.append(name)
+		order += after.get(i, [])
+	for idx, lesson in enumerate(order, 1):
+		frappe.db.set_value("Lesson Reference", {"parent": chapter, "lesson": lesson}, "idx", idx)
+
+
+def uncovered_parts(goal: str | None, covered: list[dict]) -> list[str]:
+	"""The parts of the request the plan found nothing on in the material, in the admin's words."""
+	parts = request_parts(goal)
+	return [
+		parts[row["part"] - 1]
+		for row in covered
+		if not (row.get("key_idea") or "").strip() and 0 < cint(row.get("part")) <= len(parts)
+	]
+
+
 def drafted_quizzes(course: str) -> list[str]:
 	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken and
 	that nothing else uses: a batch's assessments or another course's lesson keep theirs."""
@@ -480,7 +613,8 @@ def _add_chapter(course) -> str:
 	return chapter.name
 
 
-def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
+def _add_lesson(course, chapter: str, index: int, activity: dict) -> tuple[str, str]:
+	"""Add the plan activity as a lesson at the end of the chapter: its name and its kind."""
 	block = _block_for(course, activity)
 	lesson = frappe.get_doc(
 		{
@@ -507,6 +641,7 @@ def _add_lesson(course, chapter: str, index: int, activity: dict) -> None:
 			"parentfield": "lessons",
 		}
 	).insert(ignore_permissions=True)
+	return lesson.name, block["type"]
 
 
 def _block_for(course, activity: dict) -> dict:

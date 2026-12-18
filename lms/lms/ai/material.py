@@ -115,6 +115,7 @@ def read_url(goal: str, url: str, title: str) -> None:
 		frappe.log_error(title="Web page could not be read as material")
 	finally:
 		clear_reading(goal, [title])
+		_report_read(goal, {title: "web_page"})
 		name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
@@ -212,6 +213,7 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 	finally:
 		# Clear every file the job was given, even one that failed to load before reading.
 		clear_reading(goal, [_document_for(goal, file) for file in files] or list(reading_progress(goal)))
+		_report_read(goal, {_document_for(goal, file): _file_kind(file) for file in files})
 		name_once_read(goal)
 		frappe.publish_realtime(
 			"lms_course_material",
@@ -219,6 +221,27 @@ def read_sources(goal: str, file_urls: list[str]) -> None:
 			user=frappe.db.get_value("LMS Course", goal, "owner"),
 			after_commit=True,
 		)
+
+
+def _file_kind(file) -> str:
+	return "pdf" if (file.file_name or "").lower().endswith(".pdf") else "file"
+
+
+def _report_read(goal: str, documents: dict[str, str]) -> None:
+	"""For product events: each document read in full, or stopped on an error, and its pages."""
+	from lms.lms import telemetry
+
+	if not telemetry.tracking():
+		return
+	# Runs where reading ends: a failure here must not stop the page from hearing it ended.
+	try:
+		for entry in course_sources(goal):
+			if entry["title"] in documents:
+				telemetry.ai_material_read(
+					documents[entry["title"]], read=entry["status"] == "Completed", pages=entry["pages"]
+				)
+	except Exception:
+		frappe.log_error(title="Material read event could not be sent")
 
 
 def name_once_read(goal: str) -> None:

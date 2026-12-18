@@ -29,6 +29,7 @@ const flow = vi.hoisted(() => ({
 	running: false,
 	handlers: {} as Record<string, (event: unknown) => void>,
 	sent: [] as string[],
+	spoken: [] as boolean[],
 	shown: {} as Record<string, string>,
 	stalled: false,
 }))
@@ -65,7 +66,7 @@ vi.mock('frappe-ui', () => {
 				}),
 		}),
 		call: vi.fn(async (method: string, args: Record<string, any>) => {
-			if (method === 'frappe.flow.api.api.entries')
+			if (method === 'lms.lms.ai.api.session_entries')
 				return {
 					entries: flow.rows.filter((row) => (row.seq as number) > (args.since || 0)),
 					running: flow.running,
@@ -74,6 +75,7 @@ vi.mock('frappe-ui', () => {
 				return { shown: flow.shown, stalled: flow.stalled }
 			if (method === 'lms.lms.ai.api.lesson_reply') {
 				flow.sent.push(args.message)
+				flow.spoken.push(Boolean(args.spoken))
 				flow.running = true
 				row({ type: 'user_message', content: args.message })
 				return {}
@@ -616,6 +618,16 @@ describe('a spoken lesson, replayed', () => {
 		await learnerTurn(wrapper, 'answer:m5')
 		await serverTurn({ learner: null, replies: [{ text: 'Spot on. What do you do next?' }] })
 		expect(sentences(voice.said)).toEqual(['Spot on.', 'What do you do next?'])
+	})
+
+	// Counted for the product event of whether learners would rather speak or type.
+	it('marks what the learner said aloud as spoken, and an exercise answer as not', async () => {
+		const wrapper = await openLesson('Ready for an exercise?')
+		flow.spoken = []
+		await learnerTurn(wrapper, 'yes I am ready to try one now')
+		await serverTurn({ learner: null, replies: [{ text: '', moments: [exercise('m6', 'Tap the hazards.')] }] })
+		await learnerTurn(wrapper, 'answer:m6')
+		expect(flow.spoken).toEqual([true, false])
 	})
 
 	it('stays silent while paused and says what arrived meanwhile once resumed', async () => {

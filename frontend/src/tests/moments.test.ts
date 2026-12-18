@@ -173,7 +173,7 @@ describe('reply moment', () => {
 		criteria: ['Keeps the names private', 'Points her to the IC'],
 	}
 
-	it('sends their words without a verdict once there are a few of them', async () => {
+	it('sends their words without a verdict once there are any', async () => {
 		const wrapper = mountWith(ReplyMoment, moment)
 		expect(wrapper.text()).toContain('Quilla')
 		const send = buttons(wrapper, 'Send')[0]
@@ -191,6 +191,14 @@ describe('reply moment', () => {
 		expect(result.correct).toBeNull()
 		expect(result.summary.criteria).toEqual(moment.criteria)
 		expect(result.their_words).toContain('the IC is the place')
+	})
+
+	// People type little, and the page shows what a good answer covers once they send.
+	it('sends a short answer of a word or two', async () => {
+		const wrapper = mountWith(ReplyMoment, moment)
+		await wrapper.find('textarea').setValue('Ask the IC')
+		await buttons(wrapper, 'Send')[0].trigger('click')
+		expect(answer(wrapper).their_words).toBe('Ask the IC')
 	})
 
 	it('shows a neutral badge in the block while the tutor reads it', () => {

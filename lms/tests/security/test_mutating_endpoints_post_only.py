@@ -157,6 +157,8 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.ai.api.my_course_summary",
 	"lms.lms.ai.api.outcome_state",
 	"lms.lms.ai.api.roleplay_points",
+	# A lesson transcript from Flow, read with the session's read permission.
+	"lms.lms.ai.api.session_entries",
 	"lms.lms.ai.api.source_excerpt",
 	"lms.lms.ai.api.source_file",
 	"lms.lms.ai.api.speech_providers",

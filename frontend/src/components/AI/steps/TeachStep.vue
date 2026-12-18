@@ -22,25 +22,53 @@
 					<template v-if="stepLabel">· {{ stepLabel }}</template>
 				</div>
 			</div>
-			<!-- Key ideas stay one glance away: a small progress strip that opens
-			     into the list, instead of a column that takes the exercise's room. -->
+			<!-- Key ideas stay one glance away: a small progress strip that opens the
+			     lesson's notes over the chat, so reading them never moves the conversation. -->
+			<Popover
+				v-if="ideas.length && !isMobile"
+				v-model:open="showIdeas"
+				side="bottom"
+				align="end"
+				:autoFocus="false"
+				@open="focusIdeas"
+			>
+				<template #trigger>
+					<button type="button" :class="stripClass" :aria-expanded="showIdeas">
+						<ProgressTiles v-bind="tiles" />
+						<span :class="chevronClass" aria-hidden="true" />
+					</button>
+				</template>
+				<template #default>
+					<!-- Focus lands on the panel, not its first idea, so a click shows no ring there
+					     and Tab still goes straight into the list. -->
+					<div
+						ref="ideasPanel"
+						tabindex="-1"
+						:aria-label="__('Key ideas')"
+						class="flex max-h-[min(560px,calc(100dvh-10rem))] w-[420px] outline-none max-w-[calc(100vw-2rem)] flex-col"
+						data-testid="key-ideas-popover"
+					>
+						<div
+							class="flex items-center justify-between gap-3 px-4 pb-2 pt-3.5"
+						>
+							<div class="text-base font-semibold text-ink-gray-9">
+								{{ __('Key ideas') }}
+							</div>
+							<div class="text-p-xs text-ink-gray-6">{{ coveredLabel }}</div>
+						</div>
+						<KeyIdeas :ideas="ideas" class="overflow-y-auto px-4 pb-2" />
+					</div>
+				</template>
+			</Popover>
 			<button
-				v-if="ideas.length"
+				v-else-if="ideas.length"
 				type="button"
-				class="flex items-center gap-2 rounded-4 border border-outline-gray-2 px-2.5 py-1.5 text-p-xs text-ink-gray-8 hover:bg-surface-gray-1"
+				:class="stripClass"
 				:aria-expanded="showIdeas"
 				@click="showIdeas = !showIdeas"
 			>
-				<ProgressTiles
-					:done="confirmed"
-					:total="ideas.length"
-					:label="__('{0} of {1} key ideas').format(confirmed, ideas.length)"
-				/>
-				<span
-					class="size-3.5"
-					:class="showIdeas ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-					aria-hidden="true"
-				/>
+				<ProgressTiles v-bind="tiles" />
+				<span :class="chevronClass" aria-hidden="true" />
 			</button>
 			<!-- What Lumi keeps, one tap away beside the key ideas, so a learner can know it before
 			     they share anything. -->
@@ -70,11 +98,23 @@
 			</Button>
 			<slot name="actions" />
 		</div>
-		<KeyIdeas
-			v-if="showIdeas"
-			:ideas="ideas"
-			class="border-b border-outline-gray-1 px-4 py-3 sm:px-6"
-		/>
+		<!-- On a phone the notes come up from the bottom, with the room to read them. -->
+		<BottomSheet
+			v-if="isMobile"
+			v-model="showIdeas"
+			:ariaLabel="__('Key ideas')"
+			data-testid="key-ideas-sheet"
+		>
+			<template #header>
+				<div>
+					<div class="text-p-lg-semibold text-ink-gray-9">
+						{{ __('Key ideas') }}
+					</div>
+					<div class="mt-0.5 text-p-xs text-ink-gray-6">{{ coveredLabel }}</div>
+				</div>
+			</template>
+			<KeyIdeas :ideas="ideas" class="px-3" />
+		</BottomSheet>
 		<div v-if="!session" class="flex-1 overflow-y-auto">
 			<div
 				class="mx-auto flex w-full max-w-[820px] flex-col items-center px-4 py-10 text-center sm:px-6 sm:py-16"
@@ -223,14 +263,16 @@
 
 <script setup lang="ts">
 import { lessonApi } from '@/utils/lessonApi'
-import { computed, inject, onBeforeUnmount, ref } from 'vue'
-import { Button, toast } from 'frappe-ui'
+import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
+import { Button, Popover, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/AI/FlowChat.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import KeyIdeas, { type KeyIdea } from '@/components/AI/KeyIdeas.vue'
 import ProgressTiles from '@/components/AI/ProgressTiles.vue'
+import BottomSheet from '@/components/BottomSheet.vue'
+import { useScreenSize } from '@/utils/composables'
 import { useOpening } from '@/composables/useOpening'
 import {
 	preferredMode,
@@ -266,6 +308,23 @@ const modes = [
 
 const starting = ref(false)
 const showIdeas = ref(false)
+const { isMobile } = useScreenSize()
+const ideasPanel = ref<HTMLElement | null>(null)
+const focusIdeas = () => nextTick(() => ideasPanel.value?.focus())
+const stripClass =
+	'flex items-center gap-2 rounded-4 border border-outline-gray-2 px-2.5 py-1.5 text-p-xs text-ink-gray-8 hover:bg-surface-gray-1'
+const chevronClass = computed(() => [
+	'size-3.5',
+	showIdeas.value ? 'lucide-chevron-up' : 'lucide-chevron-down',
+])
+const tiles = computed(() => ({
+	done: confirmed.value,
+	total: props.ideas.length,
+	label: __('{0} of {1} key ideas').format(confirmed.value, props.ideas.length),
+}))
+const coveredLabel = computed(() =>
+	__('{0} of {1} covered').format(confirmed.value, props.ideas.length)
+)
 // A lesson left unfinished a short while ago opens where it was: the server keeps the
 // conversation and each confirmed key idea, so a page loaded again by mistake loses nothing.
 // That holds for a finished lesson being gone through again, too. Any other lesson opens on
@@ -316,7 +375,10 @@ const start = async () => {
 	starting.value = true
 	try {
 		await opening.ready()
-		session.value = await lessonApi.startTeaching(props.lesson)
+		session.value = await lessonApi.startTeaching(
+			props.lesson,
+			canListen ? mode.value : 'unavailable'
+		)
 		resumed.value = false
 		emit('refresh')
 	} catch (err) {
