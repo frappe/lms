@@ -279,6 +279,7 @@ import {
 } from '@/utils/courseRename'
 import { createDialog } from '@/utils/dialogs'
 import type { CourseDetails, Resource } from '@/types'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps<{ course: Resource<CourseDetails | null> }>()
 
@@ -376,7 +377,7 @@ const saveAbout = async () => {
 		)
 		keepFormInStep()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	}
 }
 
@@ -389,7 +390,7 @@ const goalValues = (): Record<string, unknown> =>
 const saveGoal = () =>
 	saveCourse(goalValues)
 		.then(keepFormInStep)
-		.catch((err: Error) => toast.error(err.message))
+		.catch((err) => toast.error(resourceErrorMessage(err)))
 
 /** Saves what was typed and not yet saved, with the goal, in one save. */
 const saveTyped = async (values: Record<string, string>) => {
@@ -398,7 +399,7 @@ const saveTyped = async (values: Record<string, string>) => {
 		// A blur as the page moves then finds nothing left to save.
 		keepFormInStep()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	}
 }
 
@@ -408,7 +409,7 @@ const saveCategory = async (category: string) => {
 		await saveCourse(() => ({ category }))
 		keepFormInStep()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	}
 }
 
@@ -430,7 +431,7 @@ const saveHeading = async (field: HeadingField) => {
 		// The page header and breadcrumb show the title too.
 		if (field === 'title') props.course.reload()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 		heading[field] = ai.value?.[field] || ''
 	}
 }
@@ -521,7 +522,7 @@ const rebuild = async (resetProgress: boolean) => {
 		})
 		await load()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 		// A refusal means the course changed under this page, such as a learner starting it.
 		await load().catch(() => null)
 	} finally {
