@@ -71,58 +71,125 @@ jobs:
           - 3306:3306
         env:
           MYSQL_ROOT_PASSWORD: root
-        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+        options: --tmpfs /var/lib/mysql:rw,size=2g --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=2s --health-retries=3
     steps:
       # Depth 2 keeps the PR base, the merge commit's first parent.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      - parallel:
+          - name: Select tests
+            id: select
+            if: >-
+              github.event_name == 'pull_request' &&
+              needs.plan.outputs.full != 'true'
+            run: |
+              set -euo pipefail
+              git diff --name-status --no-renames HEAD^1 HEAD \
+                | .github/helper/changed-tests.sh server >> "$GITHUB_OUTPUT"
 
-      - name: Cache pip
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/pip
-            ~/.cache/uv
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/*requirements.txt', '**/pyproject.toml', '**/setup.py', '**/setup.cfg') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
-            ${{ runner.os }}-
+          - name: Compute cache keys
+            id: cache-keys
+            run: |
+              f_sha=$(git ls-remote https://github.com/frappe/frappe refs/heads/develop 2>/dev/null | awk '{print substr($1,1,12)}')
+              p_sha=$(git ls-remote https://github.com/frappe/payments HEAD 2>/dev/null | awk '{print substr($1,1,12)}')
+              deps_hash=$(sha256sum pyproject.toml | awk '{print substr($1,1,16)}')
+              schema_hash=$(git ls-files -s -- 'lms/**/doctype/**/*.json' 'lms/patches.txt' 'lms/hooks.py' 'lms/install.py' 'lms/lms/enrollment_constraints.py' 'lms/lms/connector.py' 'lms/lms/sidebar.py' 'lms/install_data' | sha256sum | awk '{print substr($1,1,16)}')
+              echo "bench_key=lms-bench-v3-${{ runner.os }}-${f_sha}-${p_sha}-${deps_hash}" >> "$GITHUB_OUTPUT"
+              echo "site_key=lms-site-v2-${{ runner.os }}-${f_sha}-${p_sha}-${schema_hash}" >> "$GITHUB_OUTPUT"
 
-      - name: Select tests
-        id: select
-        if: >-
-          github.event_name == 'pull_request' &&
-          needs.plan.outputs.full != 'true'
-        run: |
-          set -euo pipefail
-          git diff --name-status --no-renames HEAD^1 HEAD \
-            | .github/helper/changed-tests.sh server >> "$GITHUB_OUTPUT"
+      - parallel:
+          - name: Restore Pilot bench cache
+            id: bench-cache
+            uses: actions/cache/restore@v4
+            with:
+              path: |
+                /home/runner/pilot
+                ~/.local/share/uv/python
+                ~/.local/bin/uv
+              key: ${{ steps.cache-keys.outputs.bench_key }}
 
-      - name: Setup Pilot bench
+          - name: Cache pip and uv
+            uses: actions/cache@v4
+            with:
+              path: |
+                ~/.cache/pip
+                ~/.cache/uv
+              key: ${{ runner.os }}-pip-${{ hashFiles('**/*requirements.txt', '**/pyproject.toml', '**/setup.py', '**/setup.cfg') }}
+              restore-keys: |
+                ${{ runner.os }}-pip-
+                ${{ runner.os }}-
+
+          - name: Restore site snapshot cache
+            id: site-cache
+            uses: actions/cache/restore@v4
+            with:
+              path: /home/runner/.cache/lms-mariadb-site
+              key: ${{ steps.cache-keys.outputs.site_key }}
+
+          - name: Restore test timings
+            if: steps.select.outputs.mode != 'subset'
+            uses: actions/cache/restore@v4
+            with:
+              path: ${{ runner.temp }}/test-timings.json
+              key: lms-test-timings-${{ github.run_id }}
+              restore-keys: lms-test-timings-
+
+      - name: Prepare Pilot bench
         shell: bash
         env:
+          INSTALL_STAGE: bench
           FRAPPE_BRANCH: develop
           SITE: frappe.local
+          BENCH_HIT: ${{ steps.bench-cache.outputs.cache-hit }}
         run: bash ${GITHUB_WORKSPACE}/.github/helper/install.sh
 
-      - name: Install app under test
+      - name: Save Pilot bench cache
+        if: steps.bench-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /home/runner/pilot
+            ~/.local/share/uv/python
+            ~/.local/bin/uv
+          key: ${{ steps.cache-keys.outputs.bench_key }}
+
+      - name: Install app and create site
         shell: bash
-        working-directory: /home/runner/pilot/benches/frappe-bench
-        run: |
-          export PATH="$HOME/pilot/bin:$HOME/.local/bin:$PATH"
-          pilot get-app "${GITHUB_WORKSPACE}" --branch "${GITHUB_SHA}" --skip-assets
-          pilot install-app frappe.local lms
+        env:
+          INSTALL_STAGE: site
+          FRAPPE_BRANCH: develop
+          SITE: frappe.local
+          SITE_HIT: ${{ steps.site-cache.outputs.cache-hit }}
+        run: bash ${GITHUB_WORKSPACE}/.github/helper/install.sh
+
+      - name: Save site snapshot cache
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.cache/lms-mariadb-site
+          key: ${{ steps.cache-keys.outputs.site_key }}
 
       - name: Run tests
         if: steps.select.outputs.mode != 'subset'
         working-directory: /home/runner/pilot/benches/frappe-bench
-        run: pilot frappe --site frappe.local run-tests --app lms --coverage
+        run: |
+          pilot frappe --site frappe.local run-tests \
+            --app lms \
+            --workers 3 \
+            --retries 1 \
+            --coverage \
+            --timings-path "$RUNNER_TEMP/test-timings.json" \
+            --write-timings "$RUNNER_TEMP/test-timings.json"
+
+      - name: Save test timings
+        if: steps.select.outputs.mode != 'subset'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/test-timings.json
+          key: lms-test-timings-${{ github.run_id }}
 
       - name: Run changed tests
         if: steps.select.outputs.mode == 'subset'
