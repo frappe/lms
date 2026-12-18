@@ -507,3 +507,47 @@ class TestLMSCertificate(BaseTestUtils):
 			),
 			"New Name",
 		)
+
+	def test_certificate_takes_the_evaluators_new_name_after_a_profile_name_change(self):
+		evaluator = self._create_user(
+			f"cert-rename-eval-{frappe.generate_hash(length=6).lower()}@example.com",
+			"Old",
+			"Evaluator",
+			["Batch Evaluator"],
+		)
+		self._create_evaluator(evaluator.name)
+		member = self._create_user(
+			f"cert-rename-learner-{frappe.generate_hash(length=6).lower()}@example.com",
+			"Some",
+			"Learner",
+			["LMS Student"],
+		)
+		course = self._create_course(
+			title=f"Cert Evaluator Rename {frappe.generate_hash(length=6)}", instructor=self.instructor
+		)
+		self._create_enrollment(member.name, course.name)
+		certificate = self._create_certificate(course.name, member.name)
+		certificate.evaluator = evaluator.name
+		certificate.save()
+		self.assertEqual(certificate.evaluator_name, "Old Evaluator")
+
+		evaluator.reload()
+		evaluator.first_name = "New"
+		evaluator.save()
+
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "evaluator_name"), "New Evaluator"
+		)
+		# A save copies the name again from the Course Evaluator, so that record must change too.
+		self.assertEqual(
+			frappe.db.get_value("Course Evaluator", evaluator.name, "full_name"), "New Evaluator"
+		)
+		certificate.reload()
+		certificate.save()
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "evaluator_name"), "New Evaluator"
+		)
+		# The learner's own name is untouched by someone else's rename.
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "Some Learner"
+		)
