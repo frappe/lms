@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 import ChooseMoment from '@/components/AI/moments/ChooseMoment.vue'
+import SpotMoment from '@/components/AI/moments/SpotMoment.vue'
 
 const moment = {
 	kind: 'choose',
@@ -62,6 +63,34 @@ describe('Enter on an exercise', () => {
 
 		expect(wrapper.emitted('answer')).toBeUndefined()
 		other.remove()
+		wrapper.unmount()
+	})
+})
+
+// Guards Enter taking a mark off in Spot it, when the hint says Enter checks.
+describe('Enter on Spot it', () => {
+	const spot = {
+		kind: 'spot',
+		idea: 0,
+		prompt: 'Tap what crosses the line.',
+		segments: [
+			{ text: 'Can you send the report by Friday?', is_issue: false },
+			{ text: 'Wear that dress again tomorrow, it suits you.', is_issue: true },
+		],
+	}
+
+	it('checks the answer when focus is on a line they marked', async () => {
+		const wrapper = mount(SpotMoment, {
+			props: { moment: spot, active: true },
+			attachTo: document.body,
+			global: { mocks: { __: (globalThis as any).__ } },
+		})
+		const line = wrapper.findAll('[data-moment-option]')[1]
+		await line.trigger('click')
+		;(line.element as HTMLElement).focus()
+
+		expect(pressEnter(line.element).defaultPrevented).toBe(true)
+		expect(wrapper.emitted('answer')).toHaveLength(1)
 		wrapper.unmount()
 	})
 })
