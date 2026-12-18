@@ -34,7 +34,8 @@
    "in_list_view": 1,
    "label": "Member",
    "options": "User",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -99,7 +100,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-13 21:00:00.000000",
+ "modified": "2026-12-18 10:28:24.141834",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Programming Exercise Submission",

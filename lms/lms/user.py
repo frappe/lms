@@ -124,8 +124,6 @@ def on_login(login_manager):
 	default_app = frappe.db.get_single_value("System Settings", "default_app")
 	if default_app == "lms":
 		frappe.local.response["home_page"] = get_lms_route()
-<<<<<<< HEAD
-=======
 
 
 def update_copied_names(user, method=None):
@@ -170,4 +168,3 @@ def _fields_copying_full_name() -> list[tuple[str, str, str]]:
 		if link and link.fieldtype == "Link" and link.options in PERSON_DOCTYPES:
 			fields.append((doctype, fieldname, link_field))
 	return fields
->>>>>>> a14b0c1 (fix(user): carry a name change to evaluator and mentor names too)

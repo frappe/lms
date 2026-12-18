@@ -480,8 +480,6 @@ class TestLMSCertificate(BaseTestUtils):
 				self.assertEqual(args.get("batch_title"), expected_title)
 		finally:
 			cert.batch_title = original_batch_title
-<<<<<<< HEAD
-=======
 
 	def test_certificate_takes_the_new_name_after_a_profile_name_change(self):
 		member = self._create_user(
@@ -553,4 +551,3 @@ class TestLMSCertificate(BaseTestUtils):
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "Some Learner"
 		)
->>>>>>> a14b0c1 (fix(user): carry a name change to evaluator and mentor names too)
