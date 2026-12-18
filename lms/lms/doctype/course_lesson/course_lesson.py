@@ -10,6 +10,7 @@ from urllib.parse import unquote
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Locate
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, cint, now_datetime
@@ -20,11 +21,11 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	batched_enrollment_updates,
 	update_enrollment,
 )
+from lms.lms.embeds import get_embed_config, get_rejected_embeds, is_tracked_video_block
 from lms.lms.lesson_assessments import lesson_assessment_rows
 from lms.lms.permissions import (
 	INSTRUCTOR_FIELDS,
 	can_access_lesson,
-	can_author_assessment,
 	can_author_course,
 	courses_authored_by_each,
 	get_locked_lessons,
@@ -56,7 +57,9 @@ class CourseLesson(Document):
 		# lesson go first.
 		delete_discussions("Course Lesson", self.name)
 		frappe.db.delete("LMS Course Progress", {"lesson": self.name})
+		frappe.db.delete("LMS Lesson Evidence", {"lesson": self.name})
 		frappe.db.delete("LMS Video Watch Duration", {"lesson": self.name})
+		self.restamp_removed_quizzes(set())
 		cleanup_lesson_backreferences(self.name)
 
 	def after_delete(self):
@@ -66,7 +69,15 @@ class CourseLesson(Document):
 	def validate(self):
 		self.content = sanitize_editorjs(self.content)
 		self.instructor_content = sanitize_editorjs(self.instructor_content)
+		self.validate_embeds()
 		self.sync_lesson_assessments()
+
+	def validate_embeds(self):
+		rejected = get_rejected_embeds(self)
+		if rejected:
+			frappe.throw(
+				_("These embeds are turned off or not from a trusted site: {0}").format(", ".join(rejected))
+			)
 
 	def sync_lesson_assessments(self):
 		"""Rebuild this lesson's placement rows from its own content, never hand-edited.
@@ -109,6 +120,8 @@ class CourseLesson(Document):
 
 	def on_update(self):
 		self.validate_quiz_id()
+		placed = {row.assessment_name for row in self.assessments if row.assessment_type == "LMS Quiz"}
+		self.restamp_removed_quizzes(placed | {self.quiz_id})
 
 	def validate_progress_recalculation(self):
 		if not self.course or not self.chapter:
@@ -142,6 +155,33 @@ class CourseLesson(Document):
 					},
 				)
 
+	def restamp_removed_quizzes(self, placed):
+		stamped = frappe.get_all("LMS Quiz", filters={"lesson": self.name}, pluck="name")
+		lesson = frappe.qb.DocType("Course Lesson")
+		placement = frappe.qb.DocType("LMS Lesson Assessment")
+		for quiz in sorted(set(stamped) - placed):
+			legacy = lesson.quiz_id == quiz
+			replacement = (
+				frappe.qb.from_(lesson)
+				.left_join(placement)
+				.on(
+					(placement.parent == lesson.name)
+					& (placement.parenttype == "Course Lesson")
+					& (placement.assessment_type == "LMS Quiz")
+					& (placement.assessment_name == quiz)
+				)
+				.select(lesson.name)
+				.where((lesson.name != self.name) & (legacy | placement.name.isnotnull()))
+				.orderby(Case().when(legacy | (placement.instructor_only == 0), 0).else_(1))
+				.orderby(lesson.creation, lesson.name)
+				.limit(1)
+				.run(pluck=True)
+			)
+			values = {"lesson": None}
+			if replacement:
+				values = {"course": get_lesson_course(replacement[0]), "lesson": replacement[0]}
+			frappe.db.set_value("LMS Quiz", quiz, values)
+
 
 def enqueue_progress_recalculation(course: str):
 	members = frappe.get_all("LMS Enrollment", filters={"course": course}, pluck="member")
@@ -166,10 +206,7 @@ def recalculate_progress(course: str, members: list[str]):
 
 
 def may_restamp_quiz(quiz: str, lesson: str) -> bool:
-	"""Placing a quiz grants use only, so a lesson moves another author's quiz stamp
-	only when that stamp no longer names a lesson placing it."""
-	if can_author_assessment("LMS Quiz", quiz):
-		return True
+	"""Keep the existing quiz stamp while its lesson still places the quiz."""
 	stamped = frappe.db.get_value("LMS Quiz", quiz, "lesson")
 	if not stamped or stamped == lesson:
 		return True
@@ -188,14 +225,10 @@ def may_restamp_quiz(quiz: str, lesson: str) -> bool:
 
 def cleanup_lesson_backreferences(lesson: str):
 	"""Clear other docs' references to `lesson` so its deletion isn't blocked by
-	LinkExistsError (delete_doc paths: delete_lesson, delete_course, desk) or silently
-	orphaned (delete_chapter's raw db.delete). Notes are meaningless without the lesson
-	and are deleted; data-bearing docs (quiz + its submissions, enrollment progress,
-	graded work) are only unlinked."""
+	LinkExistsError. Notes are deleted; enrollment and assignment submissions are unlinked."""
 	for note in frappe.get_all("LMS Lesson Note", {"lesson": lesson}, pluck="name"):
 		frappe.delete_doc("LMS Lesson Note", note, ignore_permissions=True)
 
-	frappe.db.set_value("LMS Quiz", {"lesson": lesson}, "lesson", None)
 	frappe.db.set_value("LMS Enrollment", {"current_lesson": lesson}, "current_lesson", None)
 	frappe.db.set_value("LMS Assignment Submission", {"lesson": lesson}, "lesson", None)
 	# Timetable rows, in batches and templates alike, schedule the lesson itself.
@@ -419,7 +452,8 @@ def _references_vouched_by_owner(references: list[_LessonReference]) -> list[tup
 # image with no toast. Enumeration is not held off by this number anyway:
 # can_access_lesson gates every hit and _deny() logs each refusal. The limit is
 # only a backstop against a runaway scanner.
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+# nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
 def serve_resource(file_url: str):
 	"""Access-gated streaming of private lesson media for all users.
@@ -553,8 +587,11 @@ def _stored_or(stored: dict, field: str, default: int) -> int:
 
 
 def lesson_requirements_met(lesson: str, member: str, rules: dict) -> bool:
+	from lms.lms.ai.course_learning import ai_lesson_done
+
 	return (
-		get_quiz_progress(lesson, member, rules["quiz"], rules["open_ended_quiz"])
+		ai_lesson_done(lesson, member)
+		and get_quiz_progress(lesson, member, rules["quiz"], rules["open_ended_quiz"])
 		and get_assignment_progress(lesson, member, rules["assignment"])
 		and get_programming_exercise_progress(lesson, member, rules["programming_exercise"])
 	)
@@ -788,7 +825,6 @@ def video_holds_completion(lesson: str) -> bool:
 
 
 VIDEO_FILE_TYPES = {"mp4", "webm", "ogg", "mov"}
-VIDEO_EMBED_SERVICES = {"youtube", "vimeo", "cloudflareStream", "bunnyStream"}
 
 
 def lesson_has_video(lesson: str) -> bool:
@@ -797,15 +833,16 @@ def lesson_has_video(lesson: str) -> bool:
 	if details.youtube:
 		return True
 	if details.content:
-		return any(_is_video_block(block) for block in get_editorjs_blocks(details.content))
+		config = get_embed_config()
+		return any(_is_video_block(block, config) for block in get_editorjs_blocks(details.content))
 	return any(name in ("YouTubeVideo", "Video") for name, _value in find_macros(details.body or ""))
 
 
-def _is_video_block(block: dict) -> bool:
+def _is_video_block(block: dict, config: dict) -> bool:
 	data = block.get("data") or {}
 	if block.get("type") == "upload":
 		return (data.get("file_type") or "").lower() in VIDEO_FILE_TYPES
-	return block.get("type") == "embed" and data.get("service") in VIDEO_EMBED_SERVICES
+	return is_tracked_video_block(block, config)
 
 
 def is_lesson_locked_for(course: str, lesson: str, member: str) -> bool:

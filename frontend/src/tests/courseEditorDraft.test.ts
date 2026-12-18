@@ -32,7 +32,7 @@ vi.mock('vue-router', () => ({
 // The outline's reload stays pending until a test settles it. Settling with
 // null is a failed request: frappe-ui resolves it and keeps the old data.
 vi.mock('frappe-ui', async () => {
-	const { reactive } = await import('vue')
+	const { h, reactive } = await import('vue')
 	return {
 		createResource: () => {
 			const r: any = reactive({ data: null, loading: false })
@@ -50,7 +50,13 @@ vi.mock('frappe-ui', async () => {
 			state.outline = r
 			return r
 		},
-		Button: { name: 'Button', render: () => null },
+		Button: {
+			name: 'Button',
+			setup:
+				(_: unknown, { attrs, slots }: any) =>
+				() =>
+					h('button', attrs, slots.default?.()),
+		},
 	}
 })
 
@@ -93,12 +99,23 @@ vi.mock('@/components/SkeletonLoader.vue', () => ({
 vi.mock('@/components/Modals/VideoStatistics.vue', () => ({
 	default: { render: () => null },
 }))
+vi.mock('@/components/Courses/CourseChaptersHeader.vue', () => ({
+	default: { render: () => null },
+}))
+vi.mock('@/components/Modals/ScormUploadDialog.vue', () => ({
+	default: { render: () => null },
+}))
 vi.mock('@/stores/sidebar', () => ({
 	useSidebar: () => ({ isSidebarCollapsed: false }),
 }))
 vi.mock('@/utils/composables', async () => {
-	const { ref } = await import('vue')
-	return { useScreenSize: () => ({ isMobile: ref(false) }) }
+	const { computed, ref } = await import('vue')
+	return {
+		useScreenSize: () => ({
+			isMobile: ref(false),
+			isCompact: computed(() => false),
+		}),
+	}
 })
 
 import { defineComponent, h, reactive, ref } from 'vue'

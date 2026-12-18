@@ -1,5 +1,14 @@
 <template>
-	<div class="w-[90%] lg:w-[75%] mx-auto mt-5">
+	<div class="mx-auto mt-5 flex w-[90%] flex-1 flex-col lg:w-[75%]">
+		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
+		<CardGridSkeleton
+			v-if="!communications.data && communications.loading"
+			heading
+			:count="2"
+			:lines="3"
+			columns=""
+			:empty="canAnnounce && !hasStudents"
+		/>
 		<h2
 			v-if="communications.data?.length"
 			class="text-ink-gray-9 text-lg-semibold mb-5"
@@ -29,7 +38,6 @@
 		</ul>
 		<EmptyStateLayout
 			v-else-if="communications.data && canAnnounce && !hasStudents"
-			class="min-h-[60vh]"
 			name="Announcements"
 			icon="lucide-users"
 			width="lg"
@@ -52,7 +60,6 @@
 		</EmptyStateLayout>
 		<EmptyStateLayout
 			v-else-if="communications.data"
-			class="min-h-[60vh]"
 			name="Announcements"
 			icon="lucide-mail"
 			width="lg"
@@ -86,6 +93,8 @@ import { computed, inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { timeAgo } from '@/utils'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
+import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
 import { openBatchForm } from '@/composables/useBatchForms'
 
 const props = defineProps({
@@ -127,6 +136,11 @@ const communications = createResource({
 	auto: true,
 	cache: ['announcement', props.batch],
 })
+
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => !communications.data && communications.loading,
+	() => __('Announcements loaded')
+)
 </script>
 <style>
 .prose-sm p {

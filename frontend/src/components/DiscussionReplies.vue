@@ -26,7 +26,7 @@
 
 		<div
 			v-if="singleThread && replies.data && !replies.data.length"
-			class="mb-5 flex items-center gap-3 rounded-5 bg-surface-gray-1 p-4"
+			class="mb-5 flex items-start gap-3 rounded-5 bg-surface-gray-1 p-4"
 		>
 			<span
 				class="lucide-message-circle size-5 shrink-0 text-ink-gray-5"

@@ -15,7 +15,8 @@ const { callMock, toastSuccess, toastError } = vi.hoisted(() => ({
 
 vi.mock('frappe-ui', () => ({
 	call: callMock,
-	createResource: () => ({ reload: vi.fn() }),
+	// Loaded with no roles, so the page shows its switches rather than the skeleton.
+	createResource: () => ({ reload: vi.fn(), data: {}, error: null }),
 	toast: { success: toastSuccess, error: toastError },
 }))
 vi.mock('@/utils', () => ({
@@ -41,10 +42,14 @@ const mountRoles = () =>
 		global: { mocks: { __: (text: string) => text } },
 	})
 
-const moderatorSwitch = (wrapper: ReturnType<typeof mountRoles>) =>
-	wrapper
-		.findAllComponents({ name: 'BooleanSwitch' })
-		.find((row) => row.props('label') === 'Moderator')!
+// The page's role switches emit `toggle(key, value)`; the Moderator row is keyed `moderator`.
+const moderatorSwitch = (wrapper: ReturnType<typeof mountRoles>) => {
+	const switches = () => wrapper.findComponent({ name: 'RoleSwitches' })
+	return {
+		toggle: (value: boolean) => switches().vm.$emit('toggle', 'moderator', value),
+		value: () => switches().props('modelValue').moderator,
+	}
+}
 
 beforeEach(() => {
 	callMock.mockReset()
@@ -58,7 +63,7 @@ describe('profile role switches', () => {
 		const wrapper = mountRoles()
 		const row = moderatorSwitch(wrapper)
 
-		row.vm.$emit('update:modelValue', true)
+		row.toggle(true)
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledWith('lms.lms.api.save_role', {
@@ -66,7 +71,7 @@ describe('profile role switches', () => {
 			role: 'Moderator',
 			value: true,
 		})
-		expect(row.props('modelValue')).toBe(true)
+		expect(row.value()).toBe(true)
 		expect(toastSuccess).toHaveBeenCalledOnce()
 	})
 
@@ -75,10 +80,10 @@ describe('profile role switches', () => {
 		const wrapper = mountRoles()
 		const row = moderatorSwitch(wrapper)
 
-		row.vm.$emit('update:modelValue', true)
+		row.toggle(true)
 		await flushPromises()
 
-		expect(row.props('modelValue')).toBe(false)
+		expect(row.value()).toBe(false)
 		expect(toastError).toHaveBeenCalledWith(REFUSED)
 		expect(toastSuccess).not.toHaveBeenCalled()
 	})
@@ -91,17 +96,17 @@ describe('profile role switches', () => {
 		const wrapper = mountRoles()
 		const row = moderatorSwitch(wrapper)
 
-		row.vm.$emit('update:modelValue', true)
+		row.toggle(true)
 		await flushPromises()
-		row.vm.$emit('update:modelValue', false)
+		row.toggle(false)
 		await flushPromises()
 
 		expect(callMock).toHaveBeenCalledOnce()
-		expect(row.props('modelValue')).toBe(true)
+		expect(row.value()).toBe(true)
 
 		refuse({ messages: [REFUSED] })
 		await flushPromises()
 
-		expect(row.props('modelValue')).toBe(false)
+		expect(row.value()).toBe(false)
 	})
 })

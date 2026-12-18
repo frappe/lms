@@ -6,6 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from lms import raven_provider
+from lms.lms.people import GRADER, add_missing_rows
 from lms.raven_provider import (
 	ProviderDataError,
 	default_evaluator,
@@ -566,18 +567,14 @@ class TestStaffRule(IntegrationTestCase):
 		cls.users["disabled"].add_roles("Moderator")
 		frappe.db.set_value("User", cls.users["disabled"].name, "enabled", 0)
 
-		cls.course_doc = frappe.get_doc("LMS Course", cls.course)
-		cls.course_doc.append("instructors", {"instructor": cls.users["instructor"].name})
-		# The other per-record tagging: LMS Course.evaluator links Course Evaluator.
-		# A different user from the platform-role evaluator, so a test naming one
-		# cannot pass by accident on the other.
-		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
-		frappe.get_doc(
-			{"doctype": "Course Evaluator", "evaluator": cls.users["assigned_evaluator"].name}
-		).insert(ignore_permissions=True)
-		cls.course_doc.evaluator = cls.users["assigned_evaluator"].name
-		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
-		cls.course_doc.save(ignore_permissions=True)
+		# Tagged the way older data is: People now refuses a role-less instructor, but
+		# such rows survive the migration, and these cases are about exactly them.
+		_tag_legacy_instructor("LMS Course", cls.course, cls.users["instructor"].name)
+		# The other per-record tagging: a Grader in the course's People. A different
+		# user from the platform-role evaluator, so a test naming one cannot pass by
+		# accident on the other.
+		cls.users["assigned_evaluator"].add_roles("Batch Evaluator")
+		add_missing_rows("LMS Course", cls.course, [(cls.users["assigned_evaluator"].name, GRADER)])
 
 	def _rule(self, **kwargs) -> dict:
 		base = {
@@ -628,7 +625,7 @@ class TestStaffRule(IntegrationTestCase):
 	def test_assigned_evaluator_is_not_the_platform_evaluator_role(self):
 		"""The two "Evaluator"s name different people, which is the whole reason
 		they are separate branches. `evaluator` holds the Batch Evaluator role and
-		is named on no record; `assigned_evaluator` is named on the course."""
+		is a Grader nowhere; `assigned_evaluator` also is a Grader on the course."""
 		assigned = default_evaluator(self._assigned(assigned_as="Evaluator"))
 		self.assertNotIn(self.users["evaluator"].name, assigned)
 
@@ -780,7 +777,7 @@ class TestStaffRule(IntegrationTestCase):
 
 class TestStaffScopedToABatch(IntegrationTestCase):
 	"""The batch half of "Assigned on", which reads Course Instructor rows whose
-	parent is a batch, and the evaluator named on the batch's Batch Course rows.
+	parent is a batch, and the Graders in the batch's People.
 	"""
 
 	@classmethod
@@ -805,6 +802,24 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 				"send_welcome_email": 0,
 			}
 		).insert()
+		cls.second_grader = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "raven-batch-second-grader@example.com",
+				"first_name": "Second Grader",
+				"send_welcome_email": 0,
+			}
+		).insert()
+		cls.revoked_grader = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "raven-batch-revoked-grader@example.com",
+				"first_name": "Revoked Grader",
+				"send_welcome_email": 0,
+			}
+		).insert()
+		cls.evaluator.add_roles("Batch Evaluator")
+		cls.second_grader.add_roles("Batch Evaluator")
 		# nosemgrep: lms-unjustified-ignore-permissions - test fixture, seeding the rows the cases read back
 		frappe.get_doc({"doctype": "Course Evaluator", "evaluator": cls.evaluator.name}).insert(
 			ignore_permissions=True
@@ -821,10 +836,25 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 				"start_time": "09:00:00",
 				"end_time": "10:00:00",
 				"timezone": "Asia/Kolkata",
-				"instructors": [{"instructor": cls.instructor.name}],
-				"courses": [{"course": cls.course, "evaluator": cls.evaluator.name}],
+				"instructors": [{"instructor": "Administrator"}],
+				"courses": [{"course": cls.course}],
 			}
 		).insert()
+		# Tagged the way older data is, as in TestStaffRule: both users hold no LMS role.
+		frappe.db.delete("Course Instructor", {"parent": cls.batch.name, "parenttype": "LMS Batch"})
+		_tag_legacy_instructor("LMS Batch", cls.batch.name, cls.instructor.name)
+		# Two Graders; the Batch Course row names only the first, as the default. The
+		# third row's user no longer holds Batch Evaluator, so no longer grades.
+		add_missing_rows(
+			"LMS Batch",
+			cls.batch.name,
+			[
+				(cls.evaluator.name, GRADER),
+				(cls.second_grader.name, GRADER),
+				(cls.revoked_grader.name, GRADER),
+			],
+		)
+		frappe.db.set_value("Batch Course", cls.batch.courses[0].name, "evaluator", cls.evaluator.name)
 		cls.elsewhere = frappe.get_doc(
 			{
 				"doctype": "LMS Batch",
@@ -863,7 +893,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 		)
 		self.assertNotIn(self.instructor.name, members)
 
-	def test_evaluator_scoped_to_its_batch_reads_the_batch_course_row(self):
+	def test_evaluator_scoped_to_its_batch_names_every_grader(self):
 		members = default_evaluator(
 			self._assigned(
 				assigned_as="Evaluator",
@@ -871,7 +901,7 @@ class TestStaffScopedToABatch(IntegrationTestCase):
 				staff_scope_batches=[self.batch.name],
 			)
 		)
-		self.assertIn(self.evaluator.name, members)
+		self.assertEqual(members, {self.evaluator.name, self.second_grader.name})
 
 	def test_both_unions_the_course_and_batch_scopes(self):
 		members = default_evaluator(
@@ -1001,3 +1031,15 @@ class TestGetRavenSetup(UnitTestCase):
 			frappe.get_hooks = real_get_hooks
 
 		self.assertEqual(seen, [["System Manager", "Moderator"]])
+
+
+def _tag_legacy_instructor(doctype: str, name: str, user: str) -> None:
+	frappe.get_doc(
+		{
+			"doctype": "Course Instructor",
+			"parent": name,
+			"parenttype": doctype,
+			"parentfield": "instructors",
+			"instructor": user,
+		}
+	).db_insert()

@@ -2,9 +2,14 @@
 	<FormShell
 		:title="isNew ? __('New Program') : __('Edit Program')"
 		size="2xl"
+		:loading="!refusal && isPending"
 		:message="refusal"
 		@close="close"
 	>
+		<template #loading>
+			<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
+			<FormSkeleton :fields="1" :switches="2" box="h-48" />
+		</template>
 		<template #header-action>
 			<Badge theme="amber" v-if="dirty">
 				{{ __('Not Saved') }}
@@ -12,7 +17,14 @@
 		</template>
 		<template #default>
 			<div data-testid="program-fields" class="text-base">
-				<div class="space-y-5 pb-5">
+				<p
+					v-if="canWrite === false"
+					data-testid="program-read-only-note"
+					class="mb-4 text-ink-gray-6"
+				>
+					{{ __('Only the authors of this program can edit it.') }}
+				</p>
+				<fieldset :disabled="!canEdit" class="space-y-5 pb-5">
 					<FormControl
 						v-model="program.name"
 						:label="__('Title')"
@@ -20,7 +32,7 @@
 						:required="true"
 						@change="dirty = true"
 					/>
-					<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+					<div class="grid grid-cols-1 @2xl:grid-cols-2 gap-5">
 						<FormControl
 							v-model="program.published"
 							:label="__('Published')"
@@ -34,14 +46,14 @@
 							@change="dirty = true"
 						/>
 					</div>
-				</div>
+				</fieldset>
 
 				<div class="pb-5">
 					<div class="flex items-center justify-between mt-5 mb-4">
 						<div class="text-lg-semibold text-ink-gray-9">
 							{{ __('Courses') }}
 						</div>
-						<Button @click="openChildForm('course')">
+						<Button v-if="canEdit" @click="openChildForm('course')">
 							<template #prefix>
 								<span class="lucide-plus size-4" />
 							</template>
@@ -55,7 +67,7 @@
 						:columns="courseColumns"
 						:rows="program.program_courses"
 						:options="{
-							selectable: true,
+							selectable: canEdit,
 							resizeColumn: true,
 							showTooltip: false,
 						}"
@@ -75,8 +87,9 @@
 								:list="program.program_courses"
 								:item-key="'course'"
 								group="items"
+								:disabled="!canEdit"
 								@end="updateOrder"
-								class="cursor-move"
+								:class="{ 'cursor-move': canEdit }"
 							>
 								<template #item="{ element: row }">
 									<ListRow :row="row" />
@@ -103,9 +116,11 @@
 						v-else
 						icon="lucide-book-open"
 						:message="
-							__(
-								'Add the courses learners take in this program, in the order they should take them.'
-							)
+							canEdit
+								? __(
+										'Add the courses learners take in this program, in the order they should take them.'
+								  )
+								: __('No courses in this program yet.')
 						"
 					/>
 				</div>
@@ -130,7 +145,7 @@
 								</template>
 								{{ __('Progress Summary') }}
 							</Button>
-							<Button @click="openChildForm('member')">
+							<Button v-if="canEdit" @click="openChildForm('member')">
 								<template #prefix>
 									<span class="lucide-plus size-4" />
 								</template>
@@ -142,9 +157,9 @@
 						docked-banner
 						v-if="program.program_members?.length > 0"
 						:columns="memberColumns"
-						:rows="program.program_members"
+						:rows="memberRows"
 						row-key="member"
-						:options="{ selectable: true }"
+						:options="{ selectable: canEdit }"
 					>
 						<template #selection-actions="{ unselectAll, selections }">
 							<Button
@@ -162,9 +177,11 @@
 						v-else
 						icon="lucide-users"
 						:message="
-							__(
-								'Add the people who should take this program. They get every course in it.'
-							)
+							canEdit
+								? __(
+										'Add the people who should take this program. They get every course in it.'
+								  )
+								: __('No members in this program yet.')
 						"
 					/>
 				</div>
@@ -219,7 +236,7 @@
 		</template>
 		<template #actions>
 			<HeaderButton
-				v-if="!isNew"
+				v-if="!isNew && canEdit"
 				data-testid="program-delete"
 				:label="__('Delete program')"
 				icon="lucide-trash-2"
@@ -228,6 +245,7 @@
 				@click="deleteProgram()"
 			/>
 			<HeaderButton
+				v-if="canEdit"
 				data-testid="program-save"
 				:label="isNew ? __('Create') : __('Save')"
 				variant="solid"
@@ -269,8 +287,12 @@ import Link from '@/components/Controls/Link.vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import Draggable from 'vuedraggable'
 import ProgramProgressSummary from '@/components/Programs/ProgramProgressSummary.vue'
+import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage, submitResource } from '@/utils/resource'
 import { withoutSelectedRows } from '@/utils/programSelection'
+import { useCanWrite } from '@/composables/useCanWrite'
+import { getUserDetails } from '@/utils/userNames'
 
 const showFormDialog = ref(false)
 const currentForm = ref<'course' | 'member'>('course')
@@ -313,12 +335,17 @@ const isNew = computed(() => programId.value === 'new')
 // gate, not an authorization boundary — the server's DocPerms on LMS Program
 // are; this only spares an unentitled user a form that could never save.
 const canManageProgram = computed(() => {
-	// Cast because Window has no read_only_mode declaration; same shape as
-	// NewBatchForm.vue:190.
+	// Cast because Window has no read_only_mode declaration.
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
 		return false
 	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
 })
+
+// Non-authors can read a program but the server refuses their writes.
+const canWrite = useCanWrite('LMS Program', () =>
+	isNew.value ? undefined : programId.value
+)
+const canEdit = computed(() => canWrite.value === true)
 
 const refusal = computed(() =>
 	canManageProgram.value
@@ -374,6 +401,20 @@ const programCourses = createListResource({
 	},
 })
 
+// Both halves of an existing program land before its fields show, so a Save
+// can never post a half-loaded program back.
+const isPending = computed(() => {
+	if (isNew.value) return false
+	const docPending = !programDoc?.doc && !programDoc?.get.error
+	const coursesPending = programCourses.list.loading && !programCourses.data
+	return docPending || coursesPending
+})
+
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => isPending.value,
+	() => ''
+)
+
 const fetchCourses = () => {
 	programCourses.update({
 		filters: {
@@ -384,6 +425,27 @@ const fetchCourses = () => {
 	})
 	programCourses.reload()
 }
+
+const memberEmails = ref<Record<string, string | null>>({})
+watch(
+	() => program.value.program_members.map((m: ProgramMember) => m.member),
+	async (members: string[]) => {
+		const missing = members.filter((m) => !(m in memberEmails.value))
+		if (!missing.length) return
+		const details = await getUserDetails(missing)
+		memberEmails.value = {
+			...memberEmails.value,
+			...Object.fromEntries(missing.map((m) => [m, details[m].email])),
+		}
+	},
+	{ immediate: true }
+)
+const memberRows = computed(() =>
+	program.value.program_members.map((m: ProgramMember) => ({
+		...m,
+		email: memberEmails.value[m.member],
+	}))
+)
 
 // Members come from the doc: the child list API drops permlevel-1 fields.
 const savedMembers = computed<ProgramMember[]>(() =>
@@ -432,7 +494,7 @@ const saving = computed(
 )
 
 const saveProgram = () => {
-	if (!canManageProgram.value || saving.value) return
+	if (!canManageProgram.value || !canEdit.value || saving.value) return
 	validateTitle()
 	if (isNew.value) createNewProgram()
 	else updateProgram()
@@ -524,18 +586,22 @@ const addCourse = (close: () => void) => {
 	}
 }
 
-const addMember = (close: () => void) => {
-	if (!member.value) {
+const addMember = async (close: () => void) => {
+	const picked = member.value
+	if (!picked) {
 		toast.warning(__('Please select a member'))
 		return
 	}
 
 	const existingMember = program.value.program_members.find(
-		(m: ProgramMember) => m.member === member.value
+		(m: ProgramMember) => m.member === picked
 	)
 	if (!existingMember) {
+		const { [picked]: details } = await getUserDetails([picked])
+		memberEmails.value = { ...memberEmails.value, [picked]: details.email }
 		program.value.program_members.push({
-			member: member.value,
+			member: picked,
+			full_name: details.full_name,
 		} as ProgramMember)
 		if (!isNew.value) {
 			dirty.value = true
@@ -580,7 +646,7 @@ const remove = (
 }
 
 const deleteProgram = () => {
-	if (isNew.value) return
+	if (isNew.value || !canEdit.value) return
 	$dialog({
 		title: __('Delete Program'),
 		message: __(
@@ -623,8 +689,8 @@ const courseColumns = computed(() => {
 const memberColumns = computed(() => {
 	return [
 		{
-			label: __('Member'),
-			key: 'member',
+			label: __('Email'),
+			key: 'email',
 			width: 3,
 			align: 'left',
 		},

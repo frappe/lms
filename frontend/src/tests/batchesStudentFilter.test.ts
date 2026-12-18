@@ -58,9 +58,9 @@ vi.mock('@/components/Controls/ToggleFilter.vue', () => ({
 vi.mock('@/pages/Batches/components/BatchCard.vue', () => ({
 	default: { template: '<div />' },
 }))
-vi.mock('@/components/Layouts/ListPage.vue', () => ({
+vi.mock('@/components/Layouts/pages/ListPage.vue', () => ({
 	default: {
-		template: '<div><slot name="filters" /></div>',
+		template: '<div><slot name="toolbar" /></div>',
 	},
 }))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
@@ -115,9 +115,9 @@ describe('batch list filters for students and guests', () => {
 		expect(sent.filters).toEqual(UPCOMING)
 	})
 
-	it('a learner without the student flag also gets the upcoming filter', async () => {
+	it('a learner without the student flag also starts on Enrolled', async () => {
 		await mountAs({ name: 'member@test.com' })
-		expect(sent.filters).toEqual(UPCOMING)
+		expect(sent.filters).toEqual({ enrolled: 1 })
 	})
 
 	it('a student moving to Upcoming gets the upcoming filter, with no end_date', async () => {

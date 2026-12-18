@@ -99,5 +99,5 @@ class TestLMSBatch(BaseTestUtils):
 		with patch("frappe.sendmail") as sendmail:
 			send_email_notification_for_published_batch(batch)
 
-		self.assertEqual(sendmail.call_args.kwargs["recipients"], [self.instructor.name])
+		self.assertEqual(set(sendmail.call_args.kwargs["recipients"]), {self.instructor.name})
 		self.assertEqual(frappe.db.get_value("LMS Batch", batch.name, "notification_sent"), 1)

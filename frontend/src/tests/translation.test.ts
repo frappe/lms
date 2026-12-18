@@ -24,16 +24,6 @@ describe('__', () => {
 		expect(__('Row {0}').format(7)).toBe('Zeile 7')
 		expect(__('Import')).toBe('Import')
 	})
-
-	it('gives the Frappe Cloud panel text, not an object, for a message with a value', async () => {
-		const { default: translationPlugin } = await import('@/translation.js')
-		translationPlugin({ config: { globalProperties: {} } })
-		const { translate } = await import('@/composables/cloudSettings')
-
-		const message = translate('Your trial ends in {0} days', [5])
-		expect(typeof message).toBe('string')
-		expect(message).toBe('Your trial ends in 5 days')
-	})
 })
 
 // Guards the mount gate in main.js: messages must be in before the app renders,

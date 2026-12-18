@@ -20,7 +20,7 @@ from frappe.utils import (
 )
 from pypika import functions as fn
 
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
+from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DELTA_WINDOW_DAYS,
@@ -55,6 +55,7 @@ from lms.lms.dashboard.common import (
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import feedback_rows, feedback_summary
 from lms.lms.feedback import validate_feedback_page
 from lms.lms.permissions import can_author_batch, evaluator_role_reads_batch
+from lms.lms.student_view import batch_learners, learner_condition
 
 BATCH_FILTERS = (
 	"on_track",
@@ -97,7 +98,7 @@ def get_batch_dashboard_stats(batch: str) -> dict:
 	Certificate = frappe.qb.DocType("LMS Certificate")
 	certificates = frappe.qb.from_(Certificate).where(Certificate.batch_name == context.name)
 	joined = _weekly_counts(
-		frappe.qb.from_(Enrollment).where(Enrollment.batch == context.name), Enrollment.creation, weeks
+		frappe.qb.from_(Enrollment).where(batch_learners(context.name)), Enrollment.creation, weeks
 	)
 
 	return {
@@ -152,11 +153,7 @@ def _batch_weekly_learning(context: frappe._dict, weeks: list, enrolled: int, jo
 		frappe.qb.from_(Progress)
 		.join(Enrollment)
 		.on(Enrollment.member == Progress.member)
-		.where(
-			(Enrollment.batch == context.name)
-			& Progress.course.isin(courses)
-			& (Progress.status == "Complete")
-		)
+		.where(batch_learners(context.name) & Progress.course.isin(courses) & (Progress.status == "Complete"))
 	)
 	lessons = _weekly_counts(completions, Progress.creation, weeks)
 	learners = _weekly_counts(completions, Progress.creation, weeks, fn.Count(Progress.member).distinct())
@@ -244,23 +241,9 @@ def get_batch_students(
 	total = query.select(fn.Count(Enrollment.name)).run()[0][0]
 	rows = _newest_first(query.select(*fields), Enrollment).limit(page_length).offset(start).run(as_dict=True)
 	progress = _course_progress_by_member(context, [row.member for row in rows])
-	certificate_courses = dict(
-		frappe.get_all(
-			"LMS Certificate",
-			{"name": ["in", [row.certificate for row in rows if row.certificate] or [""]]},
-			["name", "course"],
-			as_list=True,
-		)
-	)
 	return {
 		"total": cint(total),
-		"rows": [
-			{
-				**_batch_student_row(row, context, progress),
-				"certificate_course": certificate_courses.get(row.certificate),
-			}
-			for row in rows
-		],
+		"rows": [_batch_student_row(row, context, progress) for row in rows],
 	}
 
 
@@ -329,7 +312,7 @@ def get_batch_class_attendance(batch: str, live_class: str) -> dict:
 			fn.Sum(fn.Coalesce(Participant.duration, 0)).as_("duration"),
 			fn.Min(Participant.joined_at).as_("joined_at"),
 		)
-		.where(Enrollment.batch == batch)
+		.where(batch_learners(batch))
 		.groupby(Enrollment.member)
 		.orderby(Enrollment.member)
 		.run(as_dict=True)
@@ -341,7 +324,7 @@ def get_batch_class_attendance(batch: str, live_class: str) -> dict:
 		.left_join(User)
 		.on(User.name == Enrollment.member)
 		.select(*member_fields)
-		.where((Enrollment.batch == batch) & Participant.name.isnull())
+		.where(batch_learners(batch) & Participant.name.isnull())
 		.groupby(Enrollment.member)
 		.orderby(Enrollment.member)
 		.run(as_dict=True)
@@ -369,7 +352,7 @@ def get_batch_analytics_report(batch: str, from_date: str | None = None, to_date
 	"""The batch's analytics report as HTML, for the browser to draw as an image."""
 	context = _batch_dashboard_context(batch)
 	window = _validate_time_frame(from_date, to_date)
-	return report_html(_batch_analytics(context, window), IMAGE_STUDENTS)
+	return report_image_html(_batch_analytics(context, window))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -470,7 +453,7 @@ def _cohort_class_attendance(context: frappe._dict, window: tuple, enrolled: int
 	query = (
 		frappe.qb.from_(Participant)
 		.join(Enrollment)
-		.on((Enrollment.member == Participant.member) & (Enrollment.batch == context.name))
+		.on((Enrollment.member == Participant.member) & batch_learners(context.name))
 		.select(Participant.live_class, fn.Count(Participant.member).distinct())
 		.where(_isin(Participant.live_class, context.held))
 		.groupby(Participant.live_class)
@@ -807,7 +790,7 @@ def _student_evaluation(batch: str, member: str) -> dict:
 		{"batch_name": batch, "member": member, "status": ["in", ["Pass", "Fail"]]},
 		["status", "date", "evaluator_name"],
 		as_dict=True,
-		order_by="date desc",
+		order_by="date desc, start_time desc",
 	)
 	certificate = frappe.db.get_value(
 		"LMS Certificate",
@@ -1005,12 +988,16 @@ def _isin(field, values: list):
 
 def _batch_roster(batch: str):
 	Roster = frappe.qb.DocType("LMS Batch Enrollment").as_("roster")
-	return frappe.qb.from_(Roster).select(Roster.member).where(Roster.batch == batch)
+	return (
+		frappe.qb.from_(Roster)
+		.select(Roster.member)
+		.where((Roster.batch == batch) & learner_condition(Roster))
+	)
 
 
 def _batch_members_only(query, Submission, batch: str):
 	Enrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	return query.join(Enrollment).on((Enrollment.member == Submission.member) & (Enrollment.batch == batch))
+	return query.join(Enrollment).on((Enrollment.member == Submission.member) & batch_learners(batch))
 
 
 def _batch_member_facts(context: frappe._dict):
@@ -1029,7 +1016,7 @@ def _batch_member_facts(context: frappe._dict):
 	query = frappe.qb.from_(Enrollment)
 	for subquery in (progress, attendance, certificates, evaluations, requests, activity, passes):
 		query = query.left_join(subquery).on(subquery.member == Enrollment.member)
-	query = query.where(Enrollment.batch == context.name)
+	query = query.where(batch_learners(context.name))
 
 	courses = len(context.courses)
 	never, always = Enrollment.name.isnull(), Enrollment.name.isnotnull()

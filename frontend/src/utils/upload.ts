@@ -160,7 +160,7 @@ export class Upload {
 						class: 'block',
 						type: 'application/pdf',
 					},
-					__('PDF document')
+					__('PDF document'),
 				)
 				this.wrapper.replaceChildren(...(frame ? [embedCard(frame)] : []))
 				return

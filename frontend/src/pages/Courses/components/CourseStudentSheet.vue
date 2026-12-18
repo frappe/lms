@@ -236,6 +236,7 @@
 </template>
 <script setup lang="ts">
 import { Badge, createResource, toast } from 'frappe-ui'
+import { certificateUrl } from '@/utils/certificate'
 import type { BadgeProps } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import StudentSheetLayout from '@/components/Dashboard/StudentSheetLayout.vue'
@@ -484,20 +485,18 @@ const issueCertificate = (): void => {
 		)
 }
 
-const certificateUrl = computed<string>(() => {
+const certificateLink = computed<string>(() => {
 	const certificate = student.value?.certificate_detail
 	if (!certificate) return ''
-	return `/courses/${encodeURIComponent(props.courseName)}/${encodeURIComponent(
-		certificate.name
-	)}`
+	return certificateUrl(certificate.name)
 })
 
 const primaryAction = computed(() => {
-	if (certificateUrl.value)
+	if (certificateLink.value)
 		return {
 			label: __('View certificate'),
 			loading: false,
-			run: () => openExternal(certificateUrl.value),
+			run: () => openExternal(certificateLink.value),
 		}
 	if (student.value?.stage === 'completed') {
 		if (!student.value.certification_enabled) return null
