@@ -82,6 +82,7 @@ import { computed, onBeforeUnmount, onMounted, ref, inject } from 'vue'
 import type { Socket } from 'socket.io-client'
 import { Button, toast } from 'frappe-ui'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps<{ course: string }>()
 const socket = inject<Socket | null>('$socket', null)
@@ -142,7 +143,7 @@ const acknowledge = async () => {
 	try {
 		await confirmCourse()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		acknowledging.value = false
 	}
