@@ -26,13 +26,23 @@ vi.mock('frappe-ui', () => ({
 		isDirty: false,
 		save: { submit: vi.fn(() => Promise.resolve()), loading: false },
 	}),
-	createResource: () =>
-		reactive({
-			data: null,
-			loading: false,
-			submit: vi.fn(() => Promise.resolve()),
-			reload: vi.fn(() => Promise.resolve()),
-		}),
+	createResource: ({ url }: { url: string }) =>
+		url === 'lms.lms.api.set_system_preferences'
+			? savePreferences
+			: reactive({
+					data: {
+						language: 'en',
+						time_zone: 'Asia/Kolkata',
+						timezones: ['Asia/Kolkata'],
+						time_format: 'HH:mm:ss',
+						time_formats: ['HH:mm:ss', 'HH:mm'],
+					},
+					reload: vi.fn(() => Promise.resolve()),
+				}),
+}))
+
+const savePreferences = vi.hoisted(() => ({
+	submit: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock('@/components/Controls/Link.vue', () => ({
@@ -49,25 +59,21 @@ import Preferences from '@/components/Settings/Preferences.vue'
 import TimeRangeField from '@/components/InlineEdit/TimeRangeField.vue'
 
 afterEach(() => {
-	setTimeFormat('12-hour')
+	setTimeFormat('HH:mm')
 })
 
 describe('Preferences Time Format control', () => {
-	it('defaults unset time_format to 12-hour without dirtying and updates live on save', async () => {
+	it("saves System Settings' time format and applies it", async () => {
 		setActivePinia(createPinia())
-		const doc = reactive<Record<string, unknown>>({
-			text_direction: null,
-			time_format: null,
-		})
-		const saveSubmit = vi.fn(() => Promise.resolve())
-		const settings = reactive({
-			doc,
-			isDirty: false,
-			save: { submit: saveSubmit, loading: false },
-		})
-
 		const wrapper = mount(Preferences, {
-			props: { label: 'General', data: settings },
+			props: {
+				label: 'General',
+				data: reactive({
+					doc: {},
+					isDirty: false,
+					save: { submit: vi.fn(), loading: false },
+				}),
+			},
 			global: {
 				provide: { $user: { data: { is_system_manager: true } } },
 				mocks: { __: (text: string) => text },
@@ -75,22 +81,22 @@ describe('Preferences Time Format control', () => {
 		})
 
 		const select = wrapper.find<HTMLSelectElement>('[data-test="time-format"]')
-		expect(select.element.value).toBe('12-hour')
-		// Reading the default for display must not mutate the unloaded field.
-		expect(doc.time_format).toBeNull()
+		expect(select.element.value).toBe('HH:mm:ss')
 
-		settings.isDirty = true
-		await select.setValue('24-hour')
+		await select.setValue('HH:mm')
 		await flushPromises()
 
-		expect(doc.time_format).toBe('24-hour')
-		expect(saveSubmit).toHaveBeenCalledTimes(1)
-		expect(getTimeFormat()).toBe('24-hour')
+		expect(savePreferences.submit).toHaveBeenCalledWith({
+			language: 'en',
+			time_zone: 'Asia/Kolkata',
+			time_format: 'HH:mm',
+		})
+		expect(getTimeFormat()).toBe('HH:mm')
 	})
 })
 
 describe('TimeRangeField', () => {
-	it('binds dynamic time format and zero-pads single-digit Frappe Time bounds', async () => {
+	it('follows the time format and zero-pads Frappe Time bounds', async () => {
 		const wrapper = mount(TimeRangeField, {
 			props: { start: '9:00:00', end: '14:30:00' },
 			global: { mocks: { __: (text: string) => text } },
@@ -99,13 +105,12 @@ describe('TimeRangeField', () => {
 		const [startPicker, endPicker] = wrapper.findAll(
 			'[data-testid="time-picker"]'
 		)
-		expect(startPicker.attributes('data-format')).toBe('h:mm A')
+		expect(startPicker.attributes('data-format')).toBe('HH:mm')
 		expect(startPicker.attributes('data-max')).toBe('14:30')
 		expect(endPicker.attributes('data-min')).toBe('09:00')
 
-		setTimeFormat('24-hour')
+		setTimeFormat('HH:mm:ss')
 		await flushPromises()
-		expect(startPicker.attributes('data-format')).toBe('HH:mm')
-		expect(endPicker.attributes('data-format')).toBe('HH:mm')
+		expect(endPicker.attributes('data-format')).toBe('HH:mm:ss')
 	})
 })

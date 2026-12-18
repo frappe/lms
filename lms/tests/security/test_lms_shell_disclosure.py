@@ -107,4 +107,3 @@ class TestShellBoot(BaseTestUtils):
 			with self.subTest(user=user):
 				self.assertNotIn("frappe_version", boot)
 				self.assertNotIn(frappe.__version__, boot.values())
-				self.assertIn(boot.get("time_format"), ("12-hour", "24-hour"))

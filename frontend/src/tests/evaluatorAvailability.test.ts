@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('__', (text: string) => text)
 String.prototype.format = function (...args: unknown[]) {
@@ -7,7 +7,6 @@ String.prototype.format = function (...args: unknown[]) {
 
 import {
 	dayTotal,
-	formatRange,
 	newRange,
 	nextRange,
 	rangeErrors,
@@ -17,11 +16,6 @@ import {
 	toRows,
 	toWeek,
 } from '@/utils/evaluatorAvailability'
-import { setTimeFormat } from '@/utils/timeFormat'
-
-afterEach(() => {
-	setTimeFormat('12-hour')
-})
 
 describe('toWeek / toRows', () => {
 	it('groups rows by weekday, sorted, and flattens back in week order', () => {
@@ -98,10 +92,7 @@ describe('rangeErrors', () => {
 				['09:00', '12:00'],
 				['11:00', '13:00'],
 			],
-			errors: [
-				'Overlaps with 11:00 AM – 1:00 PM.',
-				'Overlaps with 9:00 AM – 12:00 PM.',
-			],
+			errors: ['Overlaps with 11:00 – 13:00.', 'Overlaps with 09:00 – 12:00.'],
 		},
 		{
 			name: 'back-to-back ranges',
@@ -117,16 +108,6 @@ describe('rangeErrors', () => {
 		const built = ranges.map(([start, end]) => newRange(start, end))
 		const found = rangeErrors(built)
 		expect(built.map((range) => found[range.key])).toEqual(errors)
-	})
-
-	it('formats range labels and overlap errors in 24-hour mode when configured', () => {
-		setTimeFormat('24-hour')
-		const first = newRange('09:00', '12:00')
-		const second = newRange('11:00', '13:00')
-		expect(formatRange(second)).toBe('11:00 – 13:00')
-		expect(rangeErrors([first, second])[first.key]).toBe(
-			'Overlaps with 11:00 – 13:00.'
-		)
 	})
 })
 

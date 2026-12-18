@@ -15,6 +15,10 @@ vi.stubGlobal('__', (message: string) => {
 	}
 })
 
+// get_boot puts System Settings' time format on window; HH:mm reads plainest.
+if (typeof window !== 'undefined')
+	(window as { time_format?: string }).time_format = 'HH:mm'
+
 // jsdom has no matchMedia, and plyr, which @/utils imports, calls it on import.
 if (typeof window !== 'undefined')
 	window.matchMedia ??= (() => ({

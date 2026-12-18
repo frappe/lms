@@ -316,7 +316,7 @@ describe('ProfileEvaluator week', () => {
 		expect(named).toEqual(['Monday start time', 'Monday end time'])
 		const remove = range.find('button[data-icon="lucide-x"]')
 		expect(remove.attributes('aria-label')).toBe(
-			'Remove 9:00 AM – 10:00 AM on Monday'
+			'Remove 09:00 – 10:00 on Monday'
 		)
 		expect(remove.element.parentElement).toBe(
 			range.findAll('input')[1].element.parentElement
@@ -476,7 +476,7 @@ describe('ProfileEvaluator week', () => {
 			name: 'an overlap',
 			start: '09:30',
 			end: '15:00',
-			message: 'Overlaps with 9:00 AM – 10:00 AM.',
+			message: 'Overlaps with 09:00 – 10:00.',
 		},
 	])(
 		'blocks Save on $name and says so under the range',
@@ -545,7 +545,7 @@ describe('ProfileEvaluator with no saved hours', () => {
 		expect(wrapper.findAll('[data-testid^="day-"]')).toHaveLength(0)
 
 		expect(
-			button(wrapper, 'Use Mon–Fri, 9:00 AM–5:00 PM')!.attributes('data-variant')
+			button(wrapper, 'Use Mon–Fri, 09:00–17:00')!.attributes('data-variant')
 		).toBe('subtle')
 		expect(button(wrapper, 'Set day by day')!.attributes('data-variant')).toBe(
 			'outline'
@@ -583,7 +583,7 @@ describe('ProfileEvaluator with no saved hours', () => {
 	it('stages 9:00–17:00 on weekdays from the empty state, unsaved', async () => {
 		const wrapper = await mountPanel({ schedule: [] })
 
-		await button(wrapper, 'Use Mon–Fri, 9:00 AM–5:00 PM')!.trigger('click')
+		await button(wrapper, 'Use Mon–Fri, 09:00–17:00')!.trigger('click')
 
 		for (const name of [
 			'Monday',
@@ -605,7 +605,7 @@ describe('ProfileEvaluator with no saved hours', () => {
 
 	it('saves the weekday preset as hour-long wall-clock rows', async () => {
 		const wrapper = await mountPanel({ schedule: [] })
-		await button(wrapper, 'Use Mon–Fri, 9:00 AM–5:00 PM')!.trigger('click')
+		await button(wrapper, 'Use Mon–Fri, 09:00–17:00')!.trigger('click')
 
 		await button(wrapper, 'Save')!.trigger('click')
 		await flushPromises()
@@ -713,7 +713,7 @@ describe('ProfileEvaluator time off', () => {
 		const wrapper = await mountPanel({ schedule: [] })
 
 		expect(part(wrapper).exists()).toBe(false)
-		await button(wrapper, 'Use Mon–Fri, 9:00 AM–5:00 PM')!.trigger('click')
+		await button(wrapper, 'Use Mon–Fri, 09:00–17:00')!.trigger('click')
 		expect(part(wrapper).exists()).toBe(true)
 	})
 
@@ -826,7 +826,7 @@ describe('ProfileEvaluator read-only', () => {
 		})
 
 		expect(day(wrapper, 'Monday').text()).toContain(
-			'9:00 AM – 10:00 AM, 2:00 PM – 3:00 PM'
+			'09:00 – 10:00, 14:00 – 15:00'
 		)
 		expect(isOff(wrapper, 'Tuesday')).toBe(true)
 		expect(day(wrapper, 'Tuesday').text()).toBe('Tuesday')
