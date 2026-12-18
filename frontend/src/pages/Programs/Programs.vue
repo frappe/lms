@@ -63,6 +63,10 @@
 			</FormControl>
 		</template>
 
+		<template #card-skeleton>
+			<CardSkeleton />
+		</template>
+
 		<template #card="{ row }">
 			<button
 				type="button"
@@ -115,9 +119,10 @@ import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 
 import { sessionStore } from '@/stores/session'
-import PageHeader from '@/components/Layouts/PageHeader.vue'
-import ListPage from '@/components/Layouts/ListPage.vue'
+import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
+import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
+import CardSkeleton from '@/components/Skeletons/CardSkeleton.vue'
 import StudentPrograms from '@/pages/Programs/StudentPrograms.vue'
 import { openFormRoute } from '@/composables/useFormRoute'
 
@@ -130,9 +135,6 @@ const currentTab = ref('published')
 const filters = ref({})
 
 onMounted(() => {
-	if (!user.data) {
-		window.location.href = '/login'
-	}
 	if (user.data?.is_moderator || user.data?.is_instructor) {
 		setFiltersFromQuery()
 		updatePrograms()

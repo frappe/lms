@@ -1,5 +1,14 @@
 <template>
-	<div class="p-5">
+	<div class="flex flex-1 flex-col p-5">
+		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
+		<CardGridSkeleton
+			v-if="isPending"
+			heading
+			:count="4"
+			:lines="3"
+			columns="@lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4"
+			:empty="needsProvider"
+		/>
 		<template v-if="liveClasses.data?.length">
 			<Alert
 				v-if="canManageClasses() && !hasProviderAccount()"
@@ -33,7 +42,7 @@
 		</template>
 		<div
 			v-if="liveClasses.data?.length"
-			class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-5"
+			class="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4 gap-5 mt-5"
 		>
 			<div
 				v-for="cls in liveClasses.data"
@@ -72,7 +81,7 @@
 						v-if="canManageClasses() && cls.invite_status === 'Failed'"
 						class="flex items-center justify-between gap-2"
 					>
-						<div class="flex items-center gap-x-2 text-ink-amber-4">
+						<div class="flex items-center gap-x-2 text-ink-amber-5">
 							<span class="lucide-circle-alert w-4 h-4" />
 							<span>{{ __('Invites not sent') }}</span>
 						</div>
@@ -128,7 +137,6 @@
 		</div>
 		<EmptyStateLayout
 			v-else-if="liveClasses.data"
-			class="min-h-[60vh]"
 			name="Live Classes"
 			icon="lucide-laptop"
 			width="lg"
@@ -181,6 +189,8 @@ import { formatTime } from '@/utils/'
 import { openBatchForm } from '@/composables/useBatchForms'
 import LiveClassAttendance from '@/components/Modals/LiveClassAttendance.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
+import CardGridSkeleton from '@/components/Skeletons/CardGridSkeleton.vue'
+import { useLoadingAnnouncement } from '@/utils/a11y'
 import { safeUrl } from '@/utils/safeUrl'
 
 const user = inject('$user')
@@ -223,9 +233,18 @@ const liveClasses = createListResource({
 		'batch_name',
 		'invite_status',
 	],
-	orderBy: 'date',
+	// Every class, in time order: nothing pages this list.
+	orderBy: 'date asc, time asc',
+	pageLength: 500,
 	auto: true,
 })
+
+const isPending = computed(() => liveClasses.list.loading && !liveClasses.data)
+
+const loadingAnnouncement = useLoadingAnnouncement(
+	() => isPending.value,
+	() => __('Classes loaded')
+)
 
 // A class is Failed once Google Calendar has refused its learners' invites on
 // every automatic retry; the hosts get a notification pointing here.

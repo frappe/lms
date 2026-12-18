@@ -16,12 +16,6 @@
 					variant="outline"
 					:onCreate="openNewCourse"
 				/>
-				<Link
-					doctype="Course Evaluator"
-					variant="outline"
-					v-model="evaluator"
-					:label="__('Evaluator')"
-				/>
 			</div>
 		</template>
 		<template #actions>
@@ -59,7 +53,6 @@ const router = useRouter()
 const readOnlyMode = window.read_only_mode
 
 const course = ref(null)
-const evaluator = ref(null)
 
 // The tab hash is carried through close(), same as the other batch forms: a
 // close that dropped it lands on the bare path and resets the page to tab 0.
@@ -112,7 +105,6 @@ const submit = () => {
 		batchCourses.insert,
 		{
 			course: course.value,
-			evaluator: evaluator.value,
 			parent: props.batchName,
 			parenttype: 'LMS Batch',
 			parentfield: 'courses',

@@ -13,23 +13,27 @@ from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import (
 	add_to_date,
+	cint,
 	format_date,
 	format_time,
 	get_datetime,
+	get_email_address,
 	get_fullname,
 	get_system_timezone,
 	get_time,
 	getdate,
+	now_datetime,
 	nowtime,
 )
 
-from lms.lms.locking import locked_count
+from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
+from lms.lms.doctype.lms_certificate.lms_certificate import batch_offers_course
+from lms.lms.locking import locked_count, locked_get_all
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	convert_from_system_timezone,
 	format_timezone,
 	get_evaluation_display_timezone,
-	get_evaluator,
 	get_membership,
 )
 
@@ -38,7 +42,9 @@ class LMSCertificateRequest(Document):
 	def validate(self):
 		self.enforce_member_ownership()
 		self.enforce_course_membership()
+		self.lock_member_bookings()
 		self.guard_server_fields()
+		self.guard_cancellation()
 		self.set_evaluator()
 		self.validate_unavailability()
 		self.validate_slot()
@@ -60,10 +66,79 @@ class LMSCertificateRequest(Document):
 		"""A learner books an evaluation only for a course they are enrolled in."""
 		if PRIVILEGED_ROLES & set(frappe.get_roles()):
 			return
-		if not get_membership(self.course, self.member):
+		membership = get_membership(self.course, self.member)
+		if not membership:
 			frappe.throw(_("You are not enrolled in this course."), frappe.PermissionError)
+		if self.batch_name:
+			self.enforce_batch_membership()
+			return
+		course = frappe.db.get_value(
+			"LMS Course", self.course, ["evaluation", "paid_certificate"], as_dict=True
+		)
+		if not course.evaluation:
+			frappe.throw(_("This course has no evaluation."), frappe.PermissionError)
+		if course.paid_certificate and not membership.purchased_certificate:
+			frappe.throw(_("Buy the certificate before you book its evaluation."), frappe.PermissionError)
+
+	def enforce_batch_membership(self):
+		"""The batch's own rules apply to the booking, so it must be the learner's batch."""
+		enrolled = frappe.db.exists("LMS Batch Enrollment", {"batch": self.batch_name, "member": self.member})
+		if not enrolled or not batch_offers_course(self.batch_name, self.course):
+			frappe.throw(_("You are not enrolled in this course through this batch."), frappe.PermissionError)
+		if not frappe.db.get_value("LMS Batch", self.batch_name, "evaluation"):
+			frappe.throw(_("This batch has no evaluation."), frappe.PermissionError)
+
+	def get_evaluation_limit(self) -> int:
+		"""Evaluations a learner may book for this course, set where they book it; 0 is no
+		limit. Staff book past it to give a learner another try."""
+		if PRIVILEGED_ROLES & set(frappe.get_roles()):
+			return 0
+		doctype, name = ("LMS Batch", self.batch_name) if self.batch_name else ("LMS Course", self.course)
+		return cint(frappe.db.get_value(doctype, name, "max_evaluations"))
+
+	def lock_member_bookings(self):
+		"""One member's bookings for a course queue on their enrollment, so the count after
+		an insert sees every booking that got in before it."""
+		if self.is_new() and self.get_evaluation_limit():
+			filters = {"course": self.course, "member": self.member}
+			frappe.db.get_value("LMS Enrollment", filters, "name", for_update=True)
+
+	def validate_evaluation_limit(self):
+		limit = self.get_evaluation_limit()
+		if not limit:
+			return
+		# Filtered on member alone, so the locking read keeps to that learner's rows.
+		bookings = locked_get_all(
+			"LMS Certificate Request", {"member": self.member}, ["course", "batch_name", "status"]
+		)
+		booked = [
+			row
+			for row in bookings
+			if row.course == self.course
+			and (row.batch_name or None) == (self.batch_name or None)
+			and row.status != "Cancelled"
+		]
+		if len(booked) > limit:
+			frappe.throw(
+				_("You cannot book another evaluation for this course. Evaluations allowed: {0}.").format(
+					limit
+				)
+			)
+
+	def guard_cancellation(self):
+		"""Staff can set the status directly, so judge the booking as it was stored."""
+		stored = self.get_doc_before_save()
+		if stored and self.status == "Cancelled" and stored.status != "Cancelled":
+			stored.validate_cancellation()
+
+	def validate_cancellation(self):
+		"""A cancelled evaluation leaves the learner's limit, so one already held stays."""
+		starts_on = get_datetime(f"{self.date} {self.start_time}")
+		if self.status == "Completed" or starts_on <= now_datetime():
+			frappe.throw(_("You cannot cancel an evaluation that has already started."))
 
 	def after_insert(self):
+		self.validate_evaluation_limit()
 		self.validate_slot_against_committed_rows()
 		self.send_notification()
 
@@ -76,7 +151,7 @@ class LMSCertificateRequest(Document):
 		stored = self.get_doc_before_save()
 		# A saved request keeps the evaluator it was given, by staff or by the
 		# course at the time; the course's current default is for new requests.
-		assigned = stored.evaluator if stored else get_evaluator(self.course, self.batch_name)
+		assigned = stored.evaluator if stored else self.get_free_grader()
 		if self.evaluator and self.evaluator != assigned:
 			frappe.throw(_("The evaluator is assigned by the course or batch."), frappe.PermissionError)
 		self.evaluator = assigned
@@ -84,9 +159,12 @@ class LMSCertificateRequest(Document):
 		self.event = stored.event if stored else None
 		self.status = stored.status if stored else "Upcoming"
 
+	def get_free_grader(self):
+		return get_free_grader(self.course, self.batch_name, self.date, self.start_time, self.end_time)
+
 	def set_evaluator(self):
 		if not self.evaluator:
-			self.evaluator = get_evaluator(self.course, self.batch_name)
+			self.evaluator = self.get_free_grader()
 		# get_fullname(None) would name the caller, not nobody.
 		self.evaluator_name = get_fullname(self.evaluator) if self.evaluator else None
 
@@ -218,8 +296,8 @@ class LMSCertificateRequest(Document):
 			}
 
 			frappe.sendmail(
-				recipients=[self.member],
-				cc=[self.evaluator],
+				recipients=[get_email_address(self.member)],
+				cc=[get_email_address(self.evaluator)],
 				subject=subject,
 				template=template,
 				args=args,
@@ -362,13 +440,14 @@ def create_event(evaluation: dict):
 def add_participants(evaluation: dict, event: Document):
 	participants = [evaluation.member, evaluation.evaluator]
 	for participant in participants:
-		contact_name = frappe.db.get_value("Contact", {"email_id": participant}, "name")
+		email = get_email_address(participant)
+		contact_name = frappe.db.get_value("Contact", {"email_id": email}, "name")
 		frappe.get_doc(
 			{
 				"doctype": "Event Participants",
 				"reference_doctype": "Contact",
 				"reference_docname": contact_name,
-				"email": participant,
+				"email": email,
 				"parent": event.name,
 				"parenttype": "Event",
 				"parentfield": "event_participants",

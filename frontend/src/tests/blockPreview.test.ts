@@ -207,7 +207,10 @@ describe('mountBlock in preview', () => {
 		document.body.append(host)
 		app = mountBlock(host, recorder('probe'), {}, { preview: true })
 
-		expect(host.querySelector(':scope > [data-testid="probe"]')).not.toBeNull()
+		// The block app's root is one `contents` element, which takes no part in the layout.
+		expect(
+			host.querySelector(':scope > .contents > [data-testid="probe"]')
+		).not.toBeNull()
 		expect(host.hasAttribute('inert')).toBe(true)
 	})
 })

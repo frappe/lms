@@ -69,11 +69,8 @@
 		"payment_section",
 		"payment_gateway",
 		"default_currency",
-		"exception_country",
 		"column_break_cfcv",
 		"apply_gst",
-		"show_usd_equivalent",
-		"apply_rounding",
 		"send_payment_reminders_for_batch",
 		"send_payment_reminders_for_course",
 		"no_payments_app",
@@ -93,7 +90,10 @@
 		"column_break_gcgv",
 		"contact_us_url",
 		"jobs_tab",
-		"allow_job_posting"
+		"allow_job_posting",
+		"embeds_tab",
+		"disabled_embed_services",
+		"trusted_embeds"
 	],
 	"fields": [
 		{
@@ -171,9 +171,10 @@
 			"fieldtype": "Section Break"
 		},
 		{
+			"description": "New courses and batches are priced in it. USD when empty.",
 			"fieldname": "default_currency",
 			"fieldtype": "Link",
-			"label": "Default Currency",
+			"label": "Primary Currency",
 			"options": "Currency"
 		},
 		{
@@ -185,25 +186,6 @@
 			"fieldname": "apply_gst",
 			"fieldtype": "Check",
 			"label": "Apply GST for India"
-		},
-		{
-			"default": "0",
-			"fieldname": "show_usd_equivalent",
-			"fieldtype": "Check",
-			"label": "Show USD Equivalent"
-		},
-		{
-			"depends_on": "show_usd_equivalent",
-			"fieldname": "exception_country",
-			"fieldtype": "Table MultiSelect",
-			"label": "Primary Countries",
-			"options": "Payment Country"
-		},
-		{
-			"default": "0",
-			"fieldname": "apply_rounding",
-			"fieldtype": "Check",
-			"label": "Apply Rounding on Equivalent"
 		},
 		{
 			"fieldname": "batch_confirmation_template",
@@ -571,7 +553,6 @@
 			"default": "0",
 			"fieldname": "enforce_programming_exercise_completion",
 			"fieldtype": "Check",
-			"hidden": 1,
 			"label": "Enforce Programming Exercise Completion"
 		},
 		{
@@ -596,15 +577,33 @@
 			"default": "0",
 			"fieldname": "enforce_programming_exercise_passing",
 			"fieldtype": "Check",
-			"hidden": 1,
 			"label": "Enforce Programming Exercise Passing"
+		},
+		{
+			"fieldname": "embeds_tab",
+			"fieldtype": "Tab Break",
+			"label": "Lesson Embeds"
+		},
+		{
+			"description": "Built-in embed services listed here cannot be added to lessons.",
+			"fieldname": "disabled_embed_services",
+			"fieldtype": "Table",
+			"label": "Disabled Embed Services",
+			"options": "LMS Disabled Embed Service"
+		},
+		{
+			"description": "Extra https sources lessons may embed, for example https://view.genial.ly/*",
+			"fieldname": "trusted_embeds",
+			"fieldtype": "Table",
+			"label": "Trusted Embeds",
+			"options": "LMS Trusted Embed"
 		}
 	],
 	"grid_page_length": 50,
 	"index_web_pages_for_search": 1,
 	"issingle": 1,
 	"links": [],
-	"modified": "2026-10-26 16:30:00.000000",
+	"modified": "2026-12-08 00:00:00.000000",
 	"modified_by": "Administrator",
 	"module": "LMS",
 	"name": "LMS Settings",
