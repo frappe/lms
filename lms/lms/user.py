@@ -141,6 +141,8 @@ def update_copied_names(user, method=None):
 			.set(table[fieldname], user.full_name)
 			.where(table[link_field] == user.name)
 		).run()
+		# A later save fetches the name again from cached copies of these records.
+		frappe.clear_document_cache(doctype)
 
 
 # A Course Evaluator is named after its user, so a link to one holds the user's name too.

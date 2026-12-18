@@ -540,6 +540,15 @@ class TestLMSCertificate(BaseTestUtils):
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", certificate.name, "evaluator_name"), "New Evaluator"
 		)
+		# A save copies the name again from the Course Evaluator, so that record must change too.
+		self.assertEqual(
+			frappe.db.get_value("Course Evaluator", evaluator.name, "full_name"), "New Evaluator"
+		)
+		certificate.reload()
+		certificate.save()
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "evaluator_name"), "New Evaluator"
+		)
 		# The learner's own name is untouched by someone else's rename.
 		self.assertEqual(
 			frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "Some Learner"
