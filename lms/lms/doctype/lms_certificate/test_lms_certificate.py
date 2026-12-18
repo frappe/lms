@@ -500,6 +500,13 @@ class TestLMSCertificate(BaseTestUtils):
 
 		member.reload()
 		member.first_name = "New"
-		member.save(ignore_permissions=True)
+		member.save()
 
 		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "New Name")
+		# Other records keep the name too, such as the enrolment shown to instructors.
+		self.assertEqual(
+			frappe.db.get_value(
+				"LMS Enrollment", {"member": member.name, "course": course.name}, "member_name"
+			),
+			"New Name",
+		)
