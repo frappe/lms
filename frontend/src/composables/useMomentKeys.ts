@@ -19,7 +19,7 @@ export function useMomentKeys(
 		if (Number.isInteger(index) && index >= 0 && index < Math.min(count(), 9)) {
 			event.preventDefault()
 			onPick(index)
-		} else if (event.key === 'Enter' && target?.tagName !== 'BUTTON') {
+		} else if (event.key === 'Enter' && entersCheck(target)) {
 			event.preventDefault()
 			onCheck()
 		}
@@ -27,3 +27,10 @@ export function useMomentKeys(
 	onMounted(() => window.addEventListener('keydown', onKey))
 	onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
+
+// A clicked option keeps focus, and Enter on it would only pick it again, so Enter on the
+// picked option checks. Enter on any other button, such as another option, keeps its own job.
+const entersCheck = (target: HTMLElement | null) =>
+	target?.tagName !== 'BUTTON' ||
+	(target.hasAttribute('data-moment-option') &&
+		target.getAttribute('aria-pressed') === 'true')

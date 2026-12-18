@@ -225,7 +225,9 @@ class OrderMoment(_MomentBase):
 	steps: list[str] = Field(
 		description=(
 			"3 to 6 steps in the order a person really does them, first step first, and only steps "
-			"inside the moment the prompt names. This order is the answer key: never shuffle it "
+			"inside the moment the prompt names. Each step must come after the one before it; separate "
+			"rules or things that happen at different times are not a sequence, so use another kind "
+			"for them. This order is the answer key: never shuffle it "
 			"yourself, the page shuffles them for the learner"
 		)
 	)

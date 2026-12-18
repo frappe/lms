@@ -38,6 +38,7 @@
 				v-for="(piece, p) in pieces"
 				:key="p"
 				size="sm"
+				class="h-auto min-h-7 max-w-full py-1 [&>span]:whitespace-normal [&>span]:text-start"
 				:disabled="used.includes(p)"
 				@click="place(p)"
 			>
