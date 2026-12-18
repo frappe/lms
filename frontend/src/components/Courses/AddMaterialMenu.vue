@@ -80,6 +80,7 @@ import AddLinkDialog from '@/components/Courses/AddLinkDialog.vue'
 import FindMaterialDialog from '@/components/Courses/FindMaterialDialog.vue'
 import { MATERIAL_TYPES, type MaterialSource } from '@/utils/aiCourse'
 import { BEFORE_COURSE_MOVE, type BeforeCourseMove } from '@/utils/courseRename'
+import { resourceErrorMessage } from '@/utils/resource'
 
 /** The ways to add material to a course built with AI: a file, a web page, another course, or
  * pages the AI finds on the web. */
@@ -109,7 +110,7 @@ const addFiles = async (fileUrls: string[]) => {
 			await call('lms.lms.ai.api.add_source', { course, file_urls: fileUrls })
 		)
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		adding.value = false
 	}

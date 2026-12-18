@@ -90,6 +90,7 @@ import { createDialog } from '@/utils/dialogs'
 import { getLmsRoute } from '@/utils/basePath'
 import { safeUrl } from '@/utils/safeUrl'
 import { sourceDetail, sourceKind, type MaterialSource } from '@/utils/aiCourse'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = withDefaults(
 	defineProps<{
@@ -128,7 +129,7 @@ const tryAgain = async (source: MaterialSource) => {
 			: ['add_source', { file_url: props.files[source.title] }]
 		emit('changed', await call(`lms.lms.ai.api.${method}`, { course, ...args }))
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		retrying.value = null
 	}
@@ -167,7 +168,7 @@ const remove = async (document: string) => {
 			await call('lms.lms.ai.api.remove_source', { course, document })
 		)
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		removing.value = null
 	}

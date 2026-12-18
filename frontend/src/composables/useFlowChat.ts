@@ -2,6 +2,7 @@ import { computed, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { call } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import { withLearnerKey } from '@/utils/momentKey'
+import { resourceErrorMessage } from '@/utils/resource'
 
 export interface Moment {
 	id: string
@@ -492,7 +493,7 @@ export function useFlowChat(
 			// that, and the message stays until the server's copy comes.
 			if (sending) justSent.value = null
 			running.value = false
-			error.value = (err as Error)?.message ?? String(err)
+			error.value = resourceErrorMessage(err)
 		} finally {
 			sending = false
 		}

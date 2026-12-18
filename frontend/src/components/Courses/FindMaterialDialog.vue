@@ -128,6 +128,7 @@ import { Button, call, Checkbox, ErrorMessage, FormControl } from 'frappe-ui'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { safeUrl } from '@/utils/safeUrl'
+import { resourceErrorMessage } from '@/utils/resource'
 
 type Page = {
 	title: string
@@ -199,7 +200,7 @@ const search = async () => {
 		}, 1000)
 	} catch (err) {
 		searching.value = false
-		error.value = (err as Error).message
+		error.value = resourceErrorMessage(err)
 	}
 }
 onMounted(search)
@@ -230,7 +231,7 @@ const add = async () => {
 	} catch (err) {
 		// The pages added before the failure stay added and show in the panel; the rest stay ticked.
 		if (sources) emit('added', sources)
-		error.value = (err as Error).message
+		error.value = resourceErrorMessage(err)
 	} finally {
 		adding.value = false
 	}
