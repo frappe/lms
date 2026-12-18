@@ -85,8 +85,7 @@
 							>
 								{{ dayjs(event.date).format('DD MMM YYYY') }},
 								<span dir="auto">
-									{{ formatTime(event.start_time) }} –
-									{{ formatTime(event.end_time) }}
+									{{ formatTimeRange(event.start_time, event.end_time) }}
 								</span>
 							</div>
 						</div>
@@ -236,7 +235,7 @@ import {
 } from 'frappe-ui'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { inject, reactive, watch, ref, computed, nextTick } from 'vue'
-import { formatTime } from '@/utils'
+import { formatTimeRange } from '@/utils/timeFormat'
 import { formatTimezone } from '@/utils/timezone'
 import { getDateFormat } from '@/utils/format'
 import Link from '@/components/Controls/Link.vue'

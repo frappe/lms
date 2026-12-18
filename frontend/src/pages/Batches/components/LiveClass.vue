@@ -73,8 +73,7 @@
 					<div class="flex items-center gap-x-2">
 						<span class="lucide-clock w-4 h-4" />
 						<span dir="auto">
-							{{ formatTime(getClassStart(cls)) }} –
-							{{ formatTime(getClassEnd(cls)) }}
+							{{ formatTimeRange(getClassStart(cls), getClassEnd(cls)) }}
 						</span>
 					</div>
 					<div
@@ -185,7 +184,7 @@ import {
 import { inlineEndSide } from '@/utils/textDirection'
 import { computed, inject, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatTime } from '@/utils/'
+import { formatTimeRange } from '@/utils/timeFormat'
 import { openBatchForm } from '@/composables/useBatchForms'
 import LiveClassAttendance from '@/components/Modals/LiveClassAttendance.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'

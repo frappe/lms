@@ -45,7 +45,7 @@
 					<div class="space-y-4">
 						<TimePicker
 							v-model="liveClass.time"
-							:format="timeDisplayFormat"
+							:format="getTimeFormat()"
 							:interval="15"
 							:label="__('Time')"
 							:required="true"
@@ -126,7 +126,7 @@ import {
 import { useFormRoute } from '@/composables/useFormRoute'
 import { submitResource } from '@/utils/resource'
 import { getDateFormat } from '@/utils/format'
-import { getTimeDisplayFormat } from '@/utils/timeFormat'
+import { getTimeFormat } from '@/utils/timeFormat'
 
 const props = defineProps({
 	batchName: {
@@ -141,7 +141,6 @@ const route = useRoute()
 const router = useRouter()
 const readOnlyMode = window.read_only_mode
 const dateFormat = getDateFormat()
-const timeDisplayFormat = computed(() => getTimeDisplayFormat())
 
 // C2: close()'s pop branch restores the hash by itself; its deep-link branch
 // replaces to this literal location, so the tab hash has to be carried here or

@@ -2,40 +2,21 @@ import { ref } from 'vue'
 import type { Dayjs } from 'dayjs'
 import dayjs from '@/utils/dayjs'
 
-export type TimeFormatSetting = '12-hour' | '24-hour'
-export type CalendarTimeFormat = '12h' | '24h'
 export type TimeInput = string | number | Date | Dayjs | null | undefined
 
-export const TIME_FORMAT_DEFAULT: TimeFormatSetting = '12-hour'
+// System Settings' Time Format, with Frappe's own fallback (datetime.js).
+const currentTimeFormat = ref<string>(
+	(typeof window !== 'undefined' &&
+		(window as { time_format?: string }).time_format) ||
+		'HH:mm:ss'
+)
 
-const normalizeSetting = (value: unknown): TimeFormatSetting =>
-	value === '24-hour' ? '24-hour' : TIME_FORMAT_DEFAULT
+export const getTimeFormat = (): string => currentTimeFormat.value
 
-const readBootTimeFormat = (): TimeFormatSetting =>
-	typeof window !== 'undefined'
-		? normalizeSetting((window as { time_format?: unknown }).time_format)
-		: TIME_FORMAT_DEFAULT
-
-const currentTimeFormat = ref<TimeFormatSetting>(readBootTimeFormat())
-
-export const getTimeFormat = (): TimeFormatSetting => currentTimeFormat.value
-
-export const setTimeFormat = (value: unknown): TimeFormatSetting => {
-	const resolved = normalizeSetting(value)
-	currentTimeFormat.value = resolved
-	if (typeof window !== 'undefined') {
-		;(window as { time_format?: TimeFormatSetting }).time_format = resolved
-	}
-	return resolved
+export const setTimeFormat = (value: string): void => {
+	currentTimeFormat.value = value
+	;(window as { time_format?: string }).time_format = value
 }
-
-export const is24Hour = (): boolean => currentTimeFormat.value === '24-hour'
-
-export const getTimeDisplayFormat = (): 'HH:mm' | 'h:mm A' =>
-	is24Hour() ? 'HH:mm' : 'h:mm A'
-
-export const getCalendarTimeFormat = (): CalendarTimeFormat =>
-	is24Hour() ? '24h' : '12h'
 
 const TIME_ONLY_RE = /^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/
 
@@ -73,7 +54,7 @@ const toDayjs = (value: TimeInput): Dayjs | null => {
 export const formatTime = (value: TimeInput): string => {
 	const parsed = toDayjs(value)
 	if (!parsed) return ''
-	return parsed.format(getTimeDisplayFormat())
+	return parsed.format(getTimeFormat())
 }
 
 export const formatDateTime = (
@@ -82,7 +63,7 @@ export const formatDateTime = (
 ): string => {
 	const parsed = toDayjs(value)
 	if (!parsed) return ''
-	return parsed.format(`${datePattern}, ${getTimeDisplayFormat()}`)
+	return parsed.format(`${datePattern}, ${getTimeFormat()}`)
 }
 
 export const formatTimeRange = (start: TimeInput, end: TimeInput): string =>

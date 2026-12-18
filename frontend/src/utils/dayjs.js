@@ -21,15 +21,8 @@ dayjs.extend(isSameOrAfter)
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
-// Fix upstream dayjs `ar` bug (`hour > 12` marks 12:00 PM as ص/AM instead of م/PM).
-dayjs.updateLocale('ar', {
-	meridiem: (hour) => (hour >= 12 ? 'م' : 'ص'),
-})
-
 // The Vite dev server renders <html lang> but not the window boot keys.
-const lang = (window.lang || document.documentElement.lang || '')
-	.toLowerCase()
-	.split('-')[0]
+const lang = window.lang || document.documentElement.lang
 
 if (
 	document.documentElement.dir === 'rtl' &&

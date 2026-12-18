@@ -11,6 +11,7 @@ from frappe.query_builder import Bracket
 from frappe.utils import (
 	cint,
 	format_date,
+	format_time,
 	get_datetime,
 	get_email_address,
 	get_user_by_email,
@@ -29,7 +30,6 @@ from lms.lms.permissions import (
 	is_site_administrator,
 )
 from lms.lms.student_view import batch_learners
-from lms.lms.utils import format_lms_time
 
 
 class GoogleCalendarMissingError(frappe.ValidationError):
@@ -97,7 +97,7 @@ class LMSLiveClass(Document):
 		return list(hosts)
 
 	def build_event_description(self):
-		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_lms_time(self.time)}."
+		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_time(self.time)}."
 		if self.join_url:
 			description += f" Click on this link to join. {self.join_url}. \n\n"
 		if self.description:

@@ -34,7 +34,7 @@
 						<TimePicker
 							:id="fieldId(range, 'start')"
 							v-model="range.start"
-							:format="timeDisplayFormat"
+							:format="getTimeFormat()"
 							:interval="15"
 							variant="outline"
 							:placeholder="__('Start')"
@@ -49,7 +49,7 @@
 						<TimePicker
 							:id="fieldId(range, 'end')"
 							v-model="range.end"
-							:format="timeDisplayFormat"
+							:format="getTimeFormat()"
 							:interval="15"
 							variant="outline"
 							:placeholder="__('End')"
@@ -88,11 +88,10 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue'
 import { Button, ErrorMessage, TimePicker } from 'frappe-ui'
 import { dayTotal, formatRange, nextRange } from '@/utils/evaluatorAvailability'
 import type { TimeRange, Weekday } from '@/utils/evaluatorAvailability'
-import { getTimeDisplayFormat } from '@/utils/timeFormat'
+import { getTimeFormat } from '@/utils/timeFormat'
 
 defineProps<{
 	day: Weekday
@@ -101,7 +100,6 @@ defineProps<{
 }>()
 
 const ranges = defineModel<TimeRange[]>('ranges', { required: true })
-const timeDisplayFormat = computed(() => getTimeDisplayFormat())
 
 const fieldId = (range: TimeRange, edge: 'start' | 'end'): string =>
 	`availability-${range.key}-${edge}`

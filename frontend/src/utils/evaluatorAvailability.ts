@@ -1,5 +1,5 @@
 import type { EvaluatorSchedule } from '@/types/lms/EvaluatorSchedule'
-import { formatTime, toHHMM } from '@/utils/timeFormat'
+import { formatTimeRange, toHHMM } from '@/utils/timeFormat'
 
 export { toHHMM }
 
@@ -98,7 +98,7 @@ export const standardWeek = (): Week => {
 }
 
 export const formatRange = (range: TimeRange): string =>
-	`${formatTime(range.start)} – ${formatTime(range.end)}`
+	formatTimeRange(range.start, range.end)
 
 const minutesOf = (time: string): number => {
 	const [hours, minutes] = time.split(':').map(Number)

@@ -13,7 +13,7 @@
     <b>{{ _("Start Date:") }}</b> {{ frappe.utils.format_date(start_date, "long") }}
 </p>
 <p>
-    <b>{{ _("Timings:") }}</b> {{ format_lms_time(start_time) }}
+    <b>{{ _("Timings:") }}</b> {{ frappe.utils.format_time(start_time) }}
 </p>
 <p>
     <b>{{ _("Medium:") }}</b> {{ medium }}

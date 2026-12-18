@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.translate import get_translation_version, get_user_lang
-from frappe.utils import get_system_timezone
+from frappe.utils import get_system_timezone, get_user_time_format
 from frappe.utils.data import escape_html
 from frappe.utils.telemetry import capture
 
@@ -16,7 +16,6 @@ from lms.lms.utils import (
 	get_lms_path,
 	get_lms_route,
 	resolve_text_direction,
-	resolve_time_format,
 	warn_if_lms_path_differs_from_routes,
 )
 
@@ -55,7 +54,7 @@ def get_boot():
 			"text_direction": resolve_text_direction(lang),
 			"translations_version": get_translation_version(),
 			"date_format": frappe.get_system_settings("date_format"),
-			"time_format": resolve_time_format(),
+			"time_format": get_user_time_format(),
 			"timezone": {"system": get_system_timezone()},
 		}
 	)
