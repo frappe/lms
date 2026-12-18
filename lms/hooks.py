@@ -220,6 +220,10 @@ doc_events = {
 	"User": {
 		"validate": "lms.lms.user.validate_username_duplicates",
 		"before_insert": "lms.lms.user.add_lms_student_role",
+<<<<<<< HEAD
+=======
+		"on_update": "lms.lms.user.update_copied_names",
+>>>>>>> a14b0c1 (fix(user): carry a name change to evaluator and mentor names too)
 	},
 	# Product events for Pulse: one per step a site takes (see lms.lms.telemetry).
 	"LMS Course": {"on_update": "lms.lms.telemetry.course_saved"},

@@ -480,3 +480,68 @@ class TestLMSCertificate(BaseTestUtils):
 				self.assertEqual(args.get("batch_title"), expected_title)
 		finally:
 			cert.batch_title = original_batch_title
+<<<<<<< HEAD
+=======
+
+	def test_certificate_takes_the_new_name_after_a_profile_name_change(self):
+		member = self._create_user(
+			f"cert-rename-{frappe.generate_hash(length=6).lower()}@example.com",
+			"Old",
+			"Name",
+			["LMS Student"],
+		)
+		course = self._create_course(
+			title=f"Cert Rename Course {frappe.generate_hash(length=6)}", instructor=self.instructor
+		)
+		self._create_enrollment(member.name, course.name)
+		certificate = self._create_certificate(course.name, member.name)
+		self.assertEqual(certificate.member_name, "Old Name")
+
+		member.reload()
+		member.first_name = "New"
+		member.save()
+
+		self.assertEqual(frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "New Name")
+		# Other records keep the name too, such as the enrolment shown to instructors.
+		self.assertEqual(
+			frappe.db.get_value(
+				"LMS Enrollment", {"member": member.name, "course": course.name}, "member_name"
+			),
+			"New Name",
+		)
+
+	def test_certificate_takes_the_evaluators_new_name_after_a_profile_name_change(self):
+		evaluator = self._create_user(
+			f"cert-rename-eval-{frappe.generate_hash(length=6).lower()}@example.com",
+			"Old",
+			"Evaluator",
+			["Batch Evaluator"],
+		)
+		self._create_evaluator(evaluator.name)
+		member = self._create_user(
+			f"cert-rename-learner-{frappe.generate_hash(length=6).lower()}@example.com",
+			"Some",
+			"Learner",
+			["LMS Student"],
+		)
+		course = self._create_course(
+			title=f"Cert Evaluator Rename {frappe.generate_hash(length=6)}", instructor=self.instructor
+		)
+		self._create_enrollment(member.name, course.name)
+		certificate = self._create_certificate(course.name, member.name)
+		certificate.evaluator = evaluator.name
+		certificate.save()
+		self.assertEqual(certificate.evaluator_name, "Old Evaluator")
+
+		evaluator.reload()
+		evaluator.first_name = "New"
+		evaluator.save()
+
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "evaluator_name"), "New Evaluator"
+		)
+		# The learner's own name is untouched by someone else's rename.
+		self.assertEqual(
+			frappe.db.get_value("LMS Certificate", certificate.name, "member_name"), "Some Learner"
+		)
+>>>>>>> a14b0c1 (fix(user): carry a name change to evaluator and mentor names too)
