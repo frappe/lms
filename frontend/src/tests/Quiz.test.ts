@@ -460,6 +460,55 @@ describe('Quiz choices', () => {
 	})
 })
 
+// Guards the last question's answer showing on the question the learner moves
+// to: leaving the last question skipped clearing it.
+describe('Quiz navigation from the last question', () => {
+	const goTo = async (wrapper: VueWrapper<any>, label: string) => {
+		await wrapper
+			.findAll('button')
+			.find((button) => button.text() === label)!
+			.trigger('click')
+		await flushPromises()
+	}
+	const checked = (wrapper: VueWrapper<any>) =>
+		wrapper
+			.findAll('input[type="radio"]')
+			.map((input) => (input.element as HTMLInputElement).checked)
+
+	it('leaves the target question blank and restores the last answer on return', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await goTo(wrapper, '2')
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, 'Previous')
+
+		expect(wrapper.text()).toContain('Question body 1')
+		expect(checked(wrapper)).toEqual([false, false])
+
+		await goTo(wrapper, '2')
+		expect(checked(wrapper)).toEqual([false, true])
+		wrapper.unmount()
+	})
+
+	it('keeps the answer and marks it answered when its own step is clicked', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, '1')
+
+		expect(checked(wrapper)).toEqual([false, true])
+		const step = wrapper.find('nav').findAll('button')[0]
+		expect(step.attributes('aria-label')).toBe('Question 1, answered')
+		wrapper.unmount()
+	})
+})
+
 // Guards the quiz card's skeleton, header summary, option rows and verdict.
 // Came with this branch's restyle of the quiz block as an assessment card.
 // Added on feat/assessment-visual-redesign to pin the new card's states.
