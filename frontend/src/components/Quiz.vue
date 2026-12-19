@@ -1893,16 +1893,11 @@ watch(activeQuestion, (value) => {
 })
 
 const switchQuestion = (questionNumber: number): void => {
-	const answers = getAnswers()
-	if (answers.length) {
-		if (!attemptedQuestions.value.includes(activeQuestion.value)) {
-			attemptedQuestions.value.push(activeQuestion.value)
-		}
-		addToLocalStorage()
-		resetQuestion()
-	}
-
 	if (questionNumber < 1 || questionNumber > questions.value.length) return
+	recordCurrentAttempt()
+	// Same question: the watcher would not reload what clearing removes.
+	if (questionNumber == activeQuestion.value) return
+	clearQuestionState()
 	activeQuestion.value = questionNumber
 }
 
@@ -2267,6 +2262,10 @@ const resetQuestion = () => {
 	// limit_questions_to.
 	if (activeQuestion.value == questions.value.length) return
 	activeQuestion.value = activeQuestion.value + 1
+	clearQuestionState()
+}
+
+const clearQuestionState = (): void => {
 	selectedOptions.value.splice(
 		0,
 		selectedOptions.value.length,
