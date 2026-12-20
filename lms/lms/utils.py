@@ -723,8 +723,20 @@ def validate_image(path: str) -> str:
 	if not own_files:
 		return path
 
-	frappe.db.set_value("File", {"name": ["in", own_files]}, "is_private", 0)
-	return path.replace("/private", "")
+	public_url = None
+	for name in own_files:
+		try:
+			file_doc = frappe.get_doc("File", name)
+			if file_doc.is_private:
+				file_doc.is_private = 0
+				# nosemgrep: lms-unjustified-ignore-permissions - exact URL and session-user ownership checked above; portal users may not hold File write permission
+				file_doc.save(ignore_permissions=True)
+		except frappe.DoesNotExistError:
+			frappe.log_error(title="validate_image", message=f"File {name} no longer exists")
+			continue
+		public_url = public_url or file_doc.file_url
+
+	return public_url or path
 
 
 def get_attachable_files(file_urls: list[str], doc: Document, user: str) -> dict[str, "frappe._dict"]:

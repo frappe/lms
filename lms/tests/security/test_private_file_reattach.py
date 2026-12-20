@@ -52,7 +52,7 @@ class TestPrivateFileReattach(BaseTestUtils):
 
 	def _stored(self, file):
 		return frappe.db.get_value(
-			"File", file.name, ["attached_to_doctype", "attached_to_name", "is_private"], as_dict=True
+			"File", file.name, ["attached_to_doctype", "attached_to_name", "is_private", "file_url"], as_dict=True
 		)
 
 	def _student_can_read(self, file):
@@ -287,6 +287,23 @@ class TestPrivateFileReattach(BaseTestUtils):
 		frappe.set_user("Administrator")
 
 		self.assertEqual(self._stored(secret).is_private, 1)
+
+	def test_validate_image_moves_own_file_to_public_storage(self):
+		own = self._upload(self.student, f"course-{self.hash}.png")
+		private_path = own.get_full_path()
+		public_path = private_path.replace(f"{os.sep}private{os.sep}", os.sep)
+		self.addCleanup(self._remove_from_disk, public_path)
+
+		frappe.set_user(self.student)
+		path = validate_image(own.file_url)
+		frappe.set_user("Administrator")
+
+		stored = self._stored(own)
+		self.assertEqual(path, own.file_url.replace("/private", ""))
+		self.assertEqual(stored.file_url, path)
+		self.assertEqual(stored.is_private, 0)
+		self.assertTrue(os.path.exists(public_path))
+		self.assertFalse(os.path.exists(private_path))
 
 	def test_validate_image_leaves_another_users_file_private(self):
 		secret = self._upload(self.victim, f"cover-{self.hash}.png")
