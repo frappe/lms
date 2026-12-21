@@ -122,6 +122,33 @@ describe('fill moment', () => {
 		expect(result.filled).toEqual(['three months', 'writing'])
 	})
 
+	// Guards learners stuck on a wrong piece: tapping another one changes the answer.
+	it('replaces the last piece placed once every blank is full', async () => {
+		const wrapper = mountWith(FillMoment, {
+			...moment,
+			text: 'A complaint should be made within ___ of the incident.',
+			answers: ['three months'],
+			extra_pieces: ['six months', 'one month'],
+		})
+		await buttons(wrapper, 'six months').at(-1).trigger('click')
+		await buttons(wrapper, 'three months').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+
+		expect(answer(wrapper).filled).toEqual(['three months'])
+		expect(answer(wrapper).correct).toBe(true)
+	})
+
+	// Guards a new piece landing in a blank the learner did not mean to change.
+	it('leaves full blanks alone when there are several', async () => {
+		const wrapper = mountWith(FillMoment, moment)
+		await buttons(wrapper, 'one month').at(-1).trigger('click')
+		await buttons(wrapper, 'writing').at(-1).trigger('click')
+		await buttons(wrapper, 'three months').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+
+		expect(answer(wrapper).filled).toEqual(['one month', 'writing'])
+	})
+
 	it('offers an answer twice when two blanks share it', async () => {
 		const wrapper = mountWith(FillMoment, {
 			...moment,
