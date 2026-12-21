@@ -227,6 +227,7 @@ import {
 } from '@/utils/checkRewrite'
 import { avatarOf, iconOf, subtitleOf } from '@/utils/planLesson'
 import type { PlanLesson } from '@/utils/planLesson'
+import { resourceErrorMessage } from '@/utils/resource'
 
 /**
  * A lesson the plan made, opened on the Content tab and changed there, in the plan's own fields:
@@ -351,7 +352,7 @@ const save = async () => {
 		lessons.value = course?.lessons || lessons.value
 		emit('saved')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		saving.value = false
 	}
@@ -422,7 +423,7 @@ const load = async () => {
 		if (!lesson.value || lesson.value.own) emit('notPlanned')
 		else fill(lesson.value)
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	}
 }
 

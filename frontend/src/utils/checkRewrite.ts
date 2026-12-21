@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { call, toast } from 'frappe-ui'
+import { resourceErrorMessage } from '@/utils/resource'
 
 /**
  * Writing a check's questions again takes about a minute, and the author need not wait in the
@@ -32,7 +33,7 @@ export async function rewriteCheck(lesson: {
 		})
 	} catch (err) {
 		running.delete(lesson.name)
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 		return
 	}
 	toast.info(__('Writing new questions'), {
@@ -69,7 +70,7 @@ function follow(
 			)
 		} catch (err) {
 			running.delete(lesson.name)
-			toast.error((err as Error).message)
+			toast.error(resourceErrorMessage(err))
 		}
 	}, POLL_MS)
 }

@@ -63,6 +63,7 @@
 import { ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { lessonApi } from '@/utils/lessonApi'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps<{
 	activity: Record<string, any>
@@ -105,7 +106,7 @@ const check = async () => {
 		result.value = response
 		emit('answered')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		checking.value = false
 	}
