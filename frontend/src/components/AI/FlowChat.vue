@@ -632,9 +632,24 @@ const turnAsked = computed(() =>
 			asks(message.text)
 	)
 )
+// What the turn being written has said so far, in its finished messages.
+const turnTold = computed(() =>
+	messages.value
+		.filter(
+			(message) =>
+				message.role === 'assistant' && message.turn === currentTurn.value
+		)
+		.map((message) => message.text)
+		.join('\n')
+)
 const streaming = computed(() =>
 	props.oneQuestion
-		? streamingShown(streamedText.value, turnAsked.value)
+		? streamingShown(
+				streamedText.value,
+				turnAsked.value,
+				turnTold.value,
+				props.character === 'lumi'
+		  )
 		: { text: streamedText.value, complete: false }
 )
 const partial = computed(() => streaming.value.text)

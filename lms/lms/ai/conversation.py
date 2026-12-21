@@ -255,19 +255,39 @@ def checked_turn(session: str) -> dict:
 	lesson turn stopped with nothing for the learner to answer."""
 	if frappe.db.get_value("Flow Session", session, "owner") != frappe.session.user:
 		frappe.throw(_("This conversation is not yours."), frappe.PermissionError)
-	shown = one_question.check_turn(session)
+	shown = one_question.check_turn(session, teaching=_may_be_nudged(session))
 	return {"shown": shown, "stalled": _stalled(session, shown)}
 
 
-def _stalled(session: str, shown: dict[str, str]) -> bool:
-	"""Whether the latest turn of a lesson still being taught left the learner nothing to answer."""
+def _may_be_nudged(session: str) -> bool:
+	"""A lesson turn that, left with nothing to answer, the page asks the tutor to carry on from.
+	A turn answering that nudge is not nudged again, so it keeps its question."""
+	if not _still_teaching(session):
+		return False
+	last = frappe.get_all(
+		"Flow Session Message",
+		filters={"parent": session, "role": "user"},
+		pluck="content",
+		order_by="idx desc",
+		limit=1,
+	)
+	return not (last and (last[0] or "").startswith(KEEP_GOING))
+
+
+def _still_teaching(session: str) -> bool:
+	"""A lesson with ideas still to teach. A finished lesson is over, unless it is being gone
+	through again with ideas still to teach."""
 	from lms.lms.ai import ideas
 
 	conversation = learner.for_session(session, kind="lumi")
 	if not conversation:
 		return False
-	# A finished lesson is over, unless it is being gone through again with ideas still to teach.
-	if conversation.status == "Graded" and not ideas.unconfirmed(conversation.evidence):
+	return not (conversation.status == "Graded" and not ideas.unconfirmed(conversation.evidence))
+
+
+def _stalled(session: str, shown: dict[str, str]) -> bool:
+	"""Whether the latest turn of a lesson still being taught left the learner nothing to answer."""
+	if not _still_teaching(session):
 		return False
 	rows = frappe.get_all(
 		"Flow Session Message",
