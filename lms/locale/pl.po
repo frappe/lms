@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-12 07:58+0000\n"
-"PO-Revision-Date: 2026-12-14 20:30\n"
+"POT-Creation-Date: 2026-12-18 20:15+0000\n"
+"PO-Revision-Date: 2026-12-21 11:35\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Polish\n"
 "MIME-Version: 1.0\n"
@@ -71,7 +71,7 @@ msgstr ""
 msgid "1 day ago"
 msgstr "1 dzień temu"
 
-#: frontend/src/components/Setup/SetupInvite.vue:52
+#: frontend/src/components/Setup/SetupInvite.vue:72
 msgid "1 invite could not be sent"
 msgstr ""
 
@@ -221,16 +221,12 @@ msgstr ""
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr ""
 
-#: lms/lms/api.py:1174
+#: lms/lms/api.py:1185
 msgid "A date is required."
 msgstr ""
 
 #: lms/lms/utils.py:4200
 msgid "A discussion cannot be moved to another lesson or batch."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:203
-msgid "A guide to Frappe Learning"
 msgstr ""
 
 #: frontend/src/components/Settings/settings.ts:138
@@ -295,7 +291,7 @@ msgstr ""
 msgid "A submission for {0} by {1} already exists."
 msgstr ""
 
-#: lms/lms/api.py:1157
+#: lms/lms/api.py:1168
 msgid "A time is required."
 msgstr ""
 
@@ -387,7 +383,7 @@ msgstr ""
 msgid "Achievements"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:344
+#: frontend/src/pages/Setup.vue:329
 msgid "Acme Academy"
 msgstr ""
 
@@ -417,17 +413,12 @@ msgid "Actions for {0}"
 msgstr ""
 
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:107
-#: frontend/src/components/Setup/SetupPreview.vue:373
 msgid "Active"
 msgstr "Aktywny"
 
 #: frontend/src/pages/Courses/CourseDashboard.vue:174
 #: lms/lms/dashboard/course.py:399
 msgid "Active (7 days)"
-msgstr ""
-
-#: frontend/src/components/Setup/SetupPreview.vue:154
-msgid "Active Batches"
 msgstr ""
 
 #: frontend/src/pages/Statistics.vue:19
@@ -583,7 +574,7 @@ msgstr ""
 msgid "Add an assignment to your lesson"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:41
+#: frontend/src/components/Setup/SetupInvite.vue:61
 msgid "Add another"
 msgstr ""
 
@@ -694,7 +685,7 @@ msgstr ""
 msgid "Add the people who should take this program. They get every course in it."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:307
+#: frontend/src/pages/Setup.vue:292
 msgid "Add the people who will build courses with you, or your first learners."
 msgstr ""
 
@@ -798,10 +789,6 @@ msgstr "Zaawansowane"
 msgid "After {0} {1}, the quiz will be automatically submitted."
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:87
-msgid "Algorithms Bootcamp"
-msgstr ""
-
 #: frontend/src/utils/inline/TextAlign.ts:161
 msgid "Align center"
 msgstr ""
@@ -821,7 +808,6 @@ msgstr ""
 msgid "All"
 msgstr "Wszystko"
 
-#: frontend/src/components/Setup/SetupPreview.vue:67
 #: frontend/src/pages/Courses/Courses.vue:4 lms/lms/widgets/BreadCrumb.html:3
 msgid "All Courses"
 msgstr ""
@@ -979,14 +965,6 @@ msgstr ""
 msgid "An email can carry at most {0} images. Please send the rest separately."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:379
-msgid "An example of how your batches will look"
-msgstr ""
-
-#: frontend/src/pages/Setup.vue:380
-msgid "An example of how your courses will look"
-msgstr ""
-
 #: frontend/src/pages/Forms/QuizForm.vue:136
 msgid "An open-ended question can't be mixed with other types, and live answer-reveal is turned off for this quiz."
 msgstr ""
@@ -1031,7 +1009,7 @@ msgstr "Ogłoszenia"
 msgid "Announcements reach everyone enrolled in this batch. Enroll students first, then send them updates like a schedule change or a class reminder."
 msgstr ""
 
-#: lms/lms/api.py:816
+#: lms/lms/api.py:818
 msgid "Another calendar already has this name. Pick a different one."
 msgstr ""
 
@@ -1039,7 +1017,7 @@ msgstr ""
 #. Label of the answer (Text Editor) field in DocType 'LMS Assignment
 #. Submission'
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:66
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:136
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:137
 msgid "Answer"
 msgstr ""
 
@@ -1093,7 +1071,7 @@ msgstr ""
 msgid "Application Form Link"
 msgstr ""
 
-#: lms/lms/api.py:465
+#: lms/lms/api.py:467
 msgid "Application, subject and message must be strings."
 msgstr ""
 
@@ -1106,7 +1084,7 @@ msgstr ""
 msgid "Applications - {0}"
 msgstr ""
 
-#: lms/lms/api.py:433
+#: lms/lms/api.py:435
 msgid "Applications must be a list of names."
 msgstr ""
 
@@ -1150,7 +1128,6 @@ msgstr ""
 msgid "Apps"
 msgstr "Aplikacje"
 
-#: frontend/src/components/Setup/SetupPreview.vue:375
 #: frontend/src/pages/Batches/Batches.vue:339
 msgid "Archived"
 msgstr "Zarchiwizowane"
@@ -1177,10 +1154,6 @@ msgstr "Czy na pewno chcesz zalogować się do panelu Frappe Cloud?"
 
 #: frontend/src/components/Quiz.vue:883
 msgid "Are you sure you want to submit the quiz?"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:81
-msgid "Arrays to graphs, with weekly problem sets and a project."
 msgstr ""
 
 #: frontend/src/pages/Batches/components/BatchDashboard.vue:11
@@ -1321,7 +1294,7 @@ msgstr "Zadanie"
 
 #. Label of the assignment_attachment (Attach) field in DocType 'LMS Assignment
 #. Submission'
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:100
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:101
 msgid "Assignment Attachment"
 msgstr ""
 
@@ -1337,7 +1310,7 @@ msgstr "Zgłoszenia Przypisania"
 
 #. Label of the assignment_title (Data) field in DocType 'LMS Assignment
 #. Submission'
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:122
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:123
 msgid "Assignment Title"
 msgstr ""
 
@@ -1349,7 +1322,7 @@ msgstr ""
 msgid "Assignment deleted successfully"
 msgstr ""
 
-#: lms/lms/api.py:417 lms/lms/utils.py:2587
+#: lms/lms/api.py:419 lms/lms/utils.py:2587
 msgid "Assignment must be a string."
 msgstr ""
 
@@ -1379,15 +1352,15 @@ msgstr ""
 #: frontend/src/pages/Assignments.vue:13 frontend/src/pages/Assignments.vue:302
 #: frontend/src/pages/Assignments.vue:309
 #: frontend/src/pages/Courses/components/CourseStudentSheet.vue:421
-#: lms/www/_lms.py:346
+#: lms/www/_lms.py:348
 msgid "Assignments"
 msgstr "Przypisania"
 
-#: frontend/src/pages/Setup.vue:327
+#: frontend/src/pages/Setup.vue:312
 msgid "At least 8 characters"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:328
+#: frontend/src/pages/Setup.vue:313
 msgid "At least 8 characters. Mixing in numbers and symbols makes it stronger."
 msgstr ""
 
@@ -1403,7 +1376,7 @@ msgstr ""
 msgid "At least one test case is required for the programming exercise."
 msgstr ""
 
-#: lms/lms/api.py:198
+#: lms/lms/api.py:200
 #, python-brace-format
 msgid "At most {0} documents per request"
 msgstr ""
@@ -1467,7 +1440,7 @@ msgstr ""
 #. Option for the 'Type' (Select) field in DocType 'LMS Assignment Submission'
 #: frontend/src/pages/Forms/AssignmentForm.vue:348
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 msgid "Audio"
 msgstr ""
 
@@ -1578,8 +1551,8 @@ msgstr ""
 #: frontend/src/components/Layouts/pages/mobile/MobilePageLayout.vue:11
 #: frontend/src/components/MobilePage.vue:24
 #: frontend/src/components/Modals/TrialFeedbackModal.vue:111
-#: frontend/src/components/Setup/SetupInvite.vue:46
-#: frontend/src/pages/Setup.vue:91 frontend/src/pages/Setup.vue:315
+#: frontend/src/components/Setup/SetupInvite.vue:66
+#: frontend/src/pages/Setup.vue:92 frontend/src/pages/Setup.vue:300
 msgid "Back"
 msgstr "Wstecz"
 
@@ -1604,7 +1577,7 @@ msgstr ""
 #: frontend/src/components/Settings/Badges/badgeAssignments.ts:85
 #: frontend/src/components/Settings/Badges/badges.ts:80
 #: frontend/src/components/Settings/Badges/badges.ts:177
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:32
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:33
 msgid "Badge"
 msgstr ""
 
@@ -1618,13 +1591,13 @@ msgstr ""
 
 #. Label of the badge_description (Small Text) field in DocType 'LMS Badge
 #. Assignment'
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:60
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:61
 msgid "Badge Description"
 msgstr ""
 
 #. Label of the badge_image (Attach) field in DocType 'LMS Badge Assignment'
 #: frontend/src/components/Settings/Badges/badges.ts:202
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:48
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:49
 msgid "Badge Image"
 msgstr ""
 
@@ -1682,11 +1655,11 @@ msgstr ""
 #: frontend/src/components/Settings/Badges/badges.ts:124
 #: frontend/src/components/Settings/Coupons/coupons.ts:46
 #: frontend/src/components/Settings/Transactions/transactions.ts:104
-#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2215
+#: frontend/src/utils/dashboard/batchStudent.ts:161 lms/lms/api.py:2226
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:32
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:67
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:121
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:122
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:129
 msgid "Batch"
 msgstr "Partia"
@@ -1737,25 +1710,25 @@ msgid "Batch Enrollments"
 msgstr ""
 
 #. Name of a role
-#: frontend/src/components/Setup/SetupInvite.vue:33
+#: frontend/src/components/Setup/SetupInvite.vue:53
 #: lms/lms/doctype/course_evaluator/course_evaluator.json:123
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:191
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:210
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:130
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:211
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:131
 #: lms/lms/doctype/lms_batch/lms_batch.json:478
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:133
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:130
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:131
 #: lms/lms/doctype/lms_category/lms_category.json:72
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:166
-#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:164
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:222
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:167
+#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:165
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:223
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:157
 #: lms/lms/doctype/lms_course_review/lms_course_review.json:107
 #: lms/lms/doctype/lms_google_meet_settings/lms_google_meet_settings.json:113
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:272
 #: lms/lms/doctype/lms_live_class_participant/lms_live_class_participant.json:132
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:135
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:152
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:153
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:273
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:188
 #: lms/lms/doctype/lms_zoom_settings/lms_zoom_settings.json:129
@@ -1789,8 +1762,8 @@ msgstr ""
 
 #. Label of the batch_title (Data) field in DocType 'LMS Certificate'
 #. Label of the batch_title (Data) field in DocType 'LMS Certificate Request'
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:121
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:158
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:122
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:159
 msgid "Batch Title"
 msgstr ""
 
@@ -1810,15 +1783,15 @@ msgstr ""
 msgid "Batch end date cannot be before the batch start date"
 msgstr ""
 
-#: lms/lms/api.py:351
+#: lms/lms/api.py:353
 msgid "Batch has already started."
 msgstr ""
 
-#: lms/lms/api.py:346
+#: lms/lms/api.py:348
 msgid "Batch is sold out."
 msgstr ""
 
-#: lms/lms/api.py:2164
+#: lms/lms/api.py:2175
 msgid "Batch must be a string."
 msgstr ""
 
@@ -1873,7 +1846,7 @@ msgstr ""
 msgid "Batch {0} does not exist."
 msgstr ""
 
-#: lms/lms/api.py:2120
+#: lms/lms/api.py:2131
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr ""
 
@@ -1884,14 +1857,12 @@ msgstr "Grupa:"
 
 #. Label of a Workspace Sidebar Item
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:26
-#: frontend/src/components/Setup/SetupPreview.vue:153
-#: frontend/src/components/Setup/SetupPreview.vue:158
 #: frontend/src/pages/Batches/BatchDetail.vue:335
 #: frontend/src/pages/Batches/Batches.vue:10
 #: frontend/src/pages/Batches/Batches.vue:421
 #: frontend/src/pages/Batches/Batches.vue:428
 #: frontend/src/utils/dataImport.ts:25 lms/workspace_sidebar/learning.json:50
-#: lms/www/_lms.py:173
+#: lms/www/_lms.py:175
 msgid "Batches"
 msgstr ""
 
@@ -1991,14 +1962,6 @@ msgstr ""
 msgid "Booked evaluations aren't added to this calendar. Contact a Moderator to turn them on."
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:169
-msgid "Botanical Art Circle"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:159
-msgid "Botanical Watercolour Masterclass"
-msgstr ""
-
 #: frontend/src/components/Settings/BrandSettings.vue:34
 msgid "Brand Logo"
 msgstr "Logo marki"
@@ -2038,10 +2001,6 @@ msgstr ""
 msgid "Build your question bank"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:142
-msgid "Build, test and ship automations that save your team hours."
-msgstr ""
-
 #: frontend/src/utils/trialFeedback.ts:42
 msgid "Building courses takes too long"
 msgstr ""
@@ -2078,7 +2037,7 @@ msgid "Calendar"
 msgstr "Kalendarz"
 
 #. Label of the event (Link) field in DocType 'LMS Certificate Request'
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:112
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:113
 msgid "Calendar Event"
 msgstr "Wydarzenie z kalendarza"
 
@@ -2133,7 +2092,7 @@ msgstr ""
 #: frontend/src/components/UpcomingEvaluations.vue:54
 #: frontend/src/components/UpcomingEvaluations.vue:224
 #: frontend/src/composables/dashboard/useDashboardStudents.ts:196
-#: frontend/src/pages/Setup.vue:321
+#: frontend/src/pages/Setup.vue:306
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -2147,7 +2106,7 @@ msgid "Cancel the invite to {0}"
 msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Certificate Request'
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:165
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:166
 msgid "Cancelled"
 msgstr "Anulowano"
 
@@ -2156,7 +2115,7 @@ msgstr "Anulowano"
 msgid "Cannot delete the built-in sidebar links {0}. Switch them off instead."
 msgstr ""
 
-#: lms/lms/api.py:4648
+#: lms/lms/api.py:4659
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr ""
@@ -2212,7 +2171,7 @@ msgstr "Kategoria utworzona pomyślnie"
 msgid "Category deleted successfully"
 msgstr "Kategoria utworzona pomyślnie"
 
-#: lms/lms/api.py:4756
+#: lms/lms/api.py:4775
 msgid "Category is required."
 msgstr ""
 
@@ -2225,7 +2184,7 @@ msgstr ""
 msgid "Category updated successfully"
 msgstr "Kategoria zaktualizowana pomyślnie"
 
-#: lms/lms/api.py:4759
+#: lms/lms/api.py:4778
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr ""
@@ -2250,7 +2209,7 @@ msgstr ""
 msgid "Certificate Link"
 msgstr ""
 
-#: lms/lms/api.py:3783
+#: lms/lms/api.py:3794
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr ""
@@ -2316,7 +2275,6 @@ msgstr ""
 #. Label of a Card Break in the Learning Workspace
 #. Label of a Link in the Learning Workspace
 #: frontend/src/components/Modals/Event.vue:428
-#: frontend/src/components/Setup/SetupPreview.vue:140
 #: frontend/src/components/Sidebar/AppSidebar.vue:538
 #: frontend/src/pages/Batches/BatchForm.vue:93
 #: frontend/src/pages/Batches/Batches.vue:60
@@ -2336,7 +2294,6 @@ msgstr ""
 msgid "Certification Name"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:141
 #: frontend/src/pages/Batches/Batches.vue:61
 #: frontend/src/pages/Courses/Courses.vue:77
 msgid "Certification available"
@@ -2387,10 +2344,6 @@ msgstr ""
 msgid "Certified"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:148
-msgid "Certified Admin Program"
-msgstr ""
-
 #. Label of the certified_members (Check) field in DocType 'LMS Settings'
 #: frontend/src/pages/CertifiedParticipants.vue:10
 #: frontend/src/pages/CertifiedParticipants.vue:304
@@ -2400,7 +2353,7 @@ msgstr ""
 msgid "Certified Members"
 msgstr ""
 
-#: lms/www/_lms.py:378
+#: lms/www/_lms.py:380
 msgid "Certified Participants"
 msgstr ""
 
@@ -2453,7 +2406,7 @@ msgstr ""
 #. Label of the chapter (Link) field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
 #: frontend/src/pages/Courses/components/CourseFunnelPanel.vue:231
-#: lms/lms/api.py:2507
+#: lms/lms/api.py:2518
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -2478,7 +2431,7 @@ msgstr ""
 msgid "Chapter moved successfully"
 msgstr ""
 
-#: lms/lms/api.py:1604
+#: lms/lms/api.py:1615
 msgid "Chapter must be a string."
 msgstr ""
 
@@ -2490,7 +2443,7 @@ msgstr ""
 msgid "Chapter updated successfully"
 msgstr ""
 
-#: lms/lms/api.py:1653
+#: lms/lms/api.py:1664
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr ""
@@ -2635,7 +2588,7 @@ msgstr "Wybierz ikonę"
 msgid "Choose an icon for this link."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:346
+#: frontend/src/pages/Setup.vue:331
 msgid "Choose an image file."
 msgstr ""
 
@@ -2779,6 +2732,7 @@ msgstr ""
 #: frontend/src/components/Quiz/QuestionCard.vue:84
 #: frontend/src/components/Settings/Categories.vue:10
 #: frontend/src/components/Settings/Settings.vue:56
+#: frontend/src/components/Setup/SetupPreviewMembers.vue:11
 #: frontend/src/components/Sidebar/AppSidebar.vue:96
 msgid "Close"
 msgstr "Zamknij"
@@ -2849,7 +2803,7 @@ msgstr ""
 #. Submission'
 #: frontend/src/components/Settings/Coupons/coupons.ts:119
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:30
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:73
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:74
 msgid "Code"
 msgstr "Kod"
 
@@ -2907,7 +2861,7 @@ msgstr "Komentarz"
 #. Label of the comments (Text Editor) field in DocType 'LMS Assignment
 #. Submission'
 #: frontend/src/components/Assignment.vue:234
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:88
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:89
 msgid "Comments"
 msgstr "Komentarze"
 
@@ -2927,10 +2881,6 @@ msgstr "Komunikacja"
 
 #: frontend/src/pages/Lesson.vue:1409
 msgid "Community"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:190
-msgid "Community Champions"
 msgstr ""
 
 #. Label of the company (Data) field in DocType 'LMS Job Application'
@@ -3027,7 +2977,7 @@ msgstr ""
 #: frontend/src/utils/dashboard/filters.ts:57 lms/lms/dashboard/batch.py:404
 #: lms/lms/dashboard/batch.py:425 lms/lms/dashboard/batch.py:1578
 #: lms/lms/dashboard/course.py:531
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:165
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:166
 #: lms/lms/widgets/CourseCard.html:78
 msgid "Completed"
 msgstr "Zakończono"
@@ -3257,7 +3207,7 @@ msgstr ""
 #: frontend/src/pages/LessonForm.vue:228
 #: frontend/src/utils/dashboard/feedback.ts:12
 #: lms/lms/doctype/course_lesson/course_lesson.json:139
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:50
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:51
 msgid "Content"
 msgstr "Treść"
 
@@ -3265,9 +3215,9 @@ msgstr "Treść"
 msgid "Content is required"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:43
-#: frontend/src/components/Setup/SetupPreview.vue:385
-#: frontend/src/pages/Setup.vue:345
+#: frontend/src/components/Setup/SetupInvite.vue:63
+#: frontend/src/components/Setup/SetupPreview.vue:177
+#: frontend/src/pages/Setup.vue:330
 msgid "Continue"
 msgstr "Kontynuuj"
 
@@ -3377,7 +3327,7 @@ msgstr ""
 msgid "Could not export analytics"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:55
+#: frontend/src/components/Setup/SetupInvite.vue:75
 #, python-brace-format
 msgid "Could not invite {0}: their account is disabled."
 msgstr ""
@@ -3445,7 +3395,7 @@ msgstr ""
 msgid "Could not load this workspace"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:179
+#: frontend/src/pages/Setup.vue:164
 msgid "Could not load your setup. Check your connection and try again."
 msgstr ""
 
@@ -3478,11 +3428,11 @@ msgstr ""
 msgid "Could not save the channel"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:109
+#: frontend/src/pages/Setup.vue:110
 msgid "Could not save your choice. Please try again."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:423
+#: frontend/src/pages/Setup.vue:391
 msgid "Could not save your setup. Please try again."
 msgstr ""
 
@@ -3491,7 +3441,7 @@ msgid "Could not search just now. Try again."
 msgstr ""
 
 #: frontend/src/components/Settings/Members/PendingInvites.vue:125
-#: frontend/src/components/Setup/SetupInvite.vue:49
+#: frontend/src/components/Setup/SetupInvite.vue:69
 msgid "Could not send the invites. Please try again."
 msgstr ""
 
@@ -3617,12 +3567,12 @@ msgstr ""
 #: frontend/src/pages/Forms/AssignmentForm.vue:30
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:42
-#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2195
+#: frontend/src/pages/Forms/ProgramForm.vue:194 lms/lms/api.py:2206
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:83
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:73
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:74
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:37
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:33
 #: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:37
@@ -3641,10 +3591,6 @@ msgstr ""
 #: lms/lms/report/course_progress_summary/course_progress_summary.py:51
 #: lms/lms/workspace/learning/learning.json:39
 msgid "Course"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:211
-msgid "Course Builders Cohort"
 msgstr ""
 
 #. Name of a DocType
@@ -3679,20 +3625,20 @@ msgstr ""
 #. Name of a role
 #: frontend/src/components/Modals/NewMemberModal.vue:53
 #: frontend/src/components/Settings/Members/members.ts:60
-#: frontend/src/components/Setup/SetupInvite.vue:32
+#: frontend/src/components/Setup/SetupInvite.vue:52
 #: frontend/src/pages/Forms/MemberForm.vue:47
 #: frontend/src/pages/ProfileRoles.vue:27
 #: lms/lms/doctype/course_chapter/course_chapter.json:156
 #: lms/lms/doctype/course_evaluator/course_evaluator.json:131
 #: lms/lms/doctype/course_lesson/course_lesson.json:205
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:178
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:221
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:142
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:222
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:143
 #: lms/lms/doctype/lms_batch/lms_batch.json:488
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:146
 #: lms/lms/doctype/lms_category/lms_category.json:62
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:178
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:234
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:179
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:235
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:170
 #: lms/lms/doctype/lms_course/lms_course.json:352
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:152
@@ -3702,7 +3648,7 @@ msgstr ""
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:285
 #: lms/lms/doctype/lms_program/lms_program.json:144
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:122
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:140
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:141
 #: lms/lms/doctype/lms_question/lms_question.json:481
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:252
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:179
@@ -3745,7 +3691,7 @@ msgstr ""
 msgid "Course Lesson"
 msgstr ""
 
-#: lms/www/_lms.py:133
+#: lms/www/_lms.py:135
 msgid "Course List"
 msgstr ""
 
@@ -3787,7 +3733,7 @@ msgstr ""
 #: lms/lms/doctype/batch_course/batch_course.json:27
 #: lms/lms/doctype/course_chapter/course_chapter.json:106
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:88
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:137
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:138
 #: lms/lms/doctype/lms_program_course/lms_program_course.json:26
 msgid "Course Title"
 msgstr ""
@@ -3849,7 +3795,7 @@ msgstr ""
 msgid "Course export failed"
 msgstr ""
 
-#: frontend/src/pages/Forms/CourseImportForm.vue:214
+#: frontend/src/pages/Forms/CourseImportForm.vue:196
 msgid "Course imported successfully"
 msgstr ""
 
@@ -3918,8 +3864,6 @@ msgstr ""
 #. Label of the show_courses (Check) field in DocType 'LMS Settings'
 #. Label of a Workspace Sidebar Item
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:24
-#: frontend/src/components/Setup/SetupPreview.vue:66
-#: frontend/src/components/Setup/SetupPreview.vue:71
 #: frontend/src/pages/Batches/BatchOverview.vue:39
 #: frontend/src/pages/Batches/components/BatchCourses.vue:5
 #: frontend/src/pages/Batches/components/BatchDashboard.vue:20
@@ -4077,7 +4021,6 @@ msgid "Create your first quiz"
 msgstr ""
 
 #: frontend/src/components/Settings/Categories.vue:226
-#: frontend/src/components/Setup/SetupPreview.vue:368
 #: frontend/src/pages/Courses/Courses.vue:360
 #: frontend/src/pages/DataImport/List.vue:222
 msgid "Created"
@@ -4218,10 +4161,6 @@ msgstr "Wytnij"
 msgid "Cyan"
 msgstr "Cyjan"
 
-#: frontend/src/utils/setupPreviewData.js:109
-msgid "Daily problem drills and a full mock test every Sunday."
-msgstr ""
-
 #: frontend/src/components/Sidebar/UserDropdown.vue:152
 msgid "Dark"
 msgstr "Ciemny"
@@ -4243,10 +4182,6 @@ msgstr "Panel kontrolny"
 msgid "Data Import"
 msgstr "Import danych"
 
-#: frontend/src/utils/setupPreviewData.js:77
-msgid "Data Structures"
-msgstr ""
-
 #. Label of the date (Date) field in DocType 'LMS Batch Timetable'
 #. Label of the date (Date) field in DocType 'LMS Certificate Evaluation'
 #. Label of the date (Date) field in DocType 'LMS Certificate Request'
@@ -4257,7 +4192,7 @@ msgstr ""
 #: frontend/src/pages/Forms/LiveClassForm.vue:35
 #: lms/lms/doctype/lms_batch_timetable/lms_batch_timetable.json:45
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:67
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:62
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:63
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:57
 #: lms/lms/doctype/scheduled_flow/scheduled_flow.json:46
 #: lms/templates/analytics_report.html:50
@@ -4274,7 +4209,7 @@ msgstr "Data:"
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:61
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:18
 #: lms/lms/doctype/lms_batch_timetable/lms_batch_timetable.json:72
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:68
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
 msgid "Day"
 msgstr "Dzień"
 
@@ -4502,7 +4437,7 @@ msgstr ""
 msgid "Deleting…"
 msgstr ""
 
-#: lms/lms/api.py:1975
+#: lms/lms/api.py:1986
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr ""
@@ -4581,7 +4516,7 @@ msgstr ""
 msgid "Details for {0} students"
 msgstr ""
 
-#: lms/lms/api.py:2168
+#: lms/lms/api.py:2179
 msgid "Details must be an object."
 msgstr ""
 
@@ -4714,7 +4649,7 @@ msgstr ""
 #: frontend/src/pages/Forms/AssignmentForm.vue:347
 #: lms/lms/doctype/course_lesson/course_lesson.json:124
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 msgid "Document"
 msgstr "Dokument"
 
@@ -4780,7 +4715,7 @@ msgstr ""
 msgid "Each booked evaluation is added to this calendar with a Google Meet link."
 msgstr ""
 
-#: lms/lms/api.py:1553
+#: lms/lms/api.py:1564
 msgid "Each sidebar row must be an object."
 msgstr ""
 
@@ -4870,7 +4805,7 @@ msgstr ""
 #: frontend/src/components/Modals/NewMemberModal.vue:18
 #: frontend/src/components/Settings/Members/MemberForm.vue:41
 #: frontend/src/components/Settings/settings.ts:256
-#: frontend/src/components/Setup/SetupPreview.vue:382
+#: frontend/src/components/Setup/SetupPreview.vue:174
 #: frontend/src/pages/Forms/MemberForm.vue:12 lms/lms/dashboard/batch.py:442
 #: lms/lms/dashboard/batch.py:1547 lms/lms/dashboard/course.py:415
 #: lms/lms/dashboard/course.py:513
@@ -4958,7 +4893,7 @@ msgstr ""
 msgid "Email service {0} is not supported"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:38
+#: frontend/src/components/Setup/SetupInvite.vue:58
 #, python-brace-format
 msgid "Email {0}"
 msgstr ""
@@ -5108,7 +5043,7 @@ msgstr ""
 #: lms/lms/doctype/lms_batch/lms_batch.json:145
 #: lms/lms/doctype/lms_batch_timetable/lms_batch_timetable.json:66
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:79
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:81
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:82
 #: lms/lms/doctype/scheduled_flow/scheduled_flow.json:36
 msgid "End Time"
 msgstr "Czas zakończenia"
@@ -5348,11 +5283,11 @@ msgstr ""
 msgid "Enter a password."
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:47
+#: frontend/src/components/Setup/SetupInvite.vue:67
 msgid "Enter a valid email address"
 msgstr ""
 
-#: lms/lms/api.py:2937
+#: lms/lms/api.py:2948
 msgid "Enter a valid email address."
 msgstr ""
 
@@ -5397,6 +5332,7 @@ msgid "Error"
 msgstr "Błąd"
 
 #: frontend/src/pages/Forms/ChapterForm.vue:320
+#: frontend/src/utils/chunkedUpload.ts:49
 #: frontend/src/utils/uploadErrorMessage.ts:10
 msgid "Error Uploading File"
 msgstr ""
@@ -5468,7 +5404,7 @@ msgstr ""
 msgid "Error downloading file"
 msgstr ""
 
-#: frontend/src/pages/Forms/CourseImportForm.vue:229
+#: frontend/src/pages/Forms/CourseImportForm.vue:211
 #, python-brace-format
 msgid "Error importing course: {0}"
 msgstr ""
@@ -5643,10 +5579,10 @@ msgstr ""
 #: frontend/src/pages/ProfileRoles.vue:34
 #: lms/lms/doctype/batch_course/batch_course.json:34
 #: lms/lms/doctype/course_evaluator/course_evaluator.json:27
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:93
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:94
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:98
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:124
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:53
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:54
 #: lms/lms/doctype/lms_course/lms_course.json:278
 #: lms/templates/upcoming_evals.html:33
 msgid "Evaluator"
@@ -5657,9 +5593,9 @@ msgstr ""
 #. Evaluation'
 #. Label of the evaluator_name (Data) field in DocType 'LMS Certificate
 #. Request'
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:106
-#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:131
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:144
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:107
+#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:132
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:145
 msgid "Evaluator Name"
 msgstr ""
 
@@ -5672,11 +5608,11 @@ msgstr ""
 msgid "Evaluator is required for paid certificates."
 msgstr ""
 
-#: lms/lms/api.py:1089
+#: lms/lms/api.py:1100
 msgid "Evaluator is required."
 msgstr ""
 
-#: lms/lms/api.py:1106
+#: lms/lms/api.py:1117
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr ""
@@ -5719,10 +5655,6 @@ msgstr ""
 msgid "Everything"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:315
-msgid "Example"
-msgstr "Przykład"
-
 #: frontend/src/components/Dashboard/ExportAnalyticsDialog.vue:175
 msgid "Excel"
 msgstr ""
@@ -5736,7 +5668,7 @@ msgstr ""
 
 #. Label of the exercise_title (Data) field in DocType 'LMS Programming
 #. Exercise Submission'
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:89
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:90
 msgid "Exercise Title"
 msgstr ""
 
@@ -5768,7 +5700,7 @@ msgstr "Oczekiwane"
 msgid "Expected Output"
 msgstr ""
 
-#: lms/lms/api.py:3225
+#: lms/lms/api.py:3236
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr ""
@@ -5909,7 +5841,7 @@ msgstr ""
 #: frontend/src/components/Assignment.vue:613
 #: frontend/src/components/Modals/Event.vue:411
 #: frontend/src/pages/AssignmentSubmissions.vue:91
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:83
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:84
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:92
 msgid "Fail"
 msgstr "Niepowodzenie"
@@ -5927,7 +5859,7 @@ msgstr "Niepowodzenie"
 #: frontend/src/utils/dashboard/courseStudent.ts:129
 #: lms/lms/dashboard/batch.py:1572
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:202
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:50
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:51
 #: lms/lms/doctype/lms_test_case_submission/lms_test_case_submission.json:43
 msgid "Failed"
 msgstr "Niepowodzenie"
@@ -6005,7 +5937,7 @@ msgstr "Opisany"
 #: frontend/src/pages/Batches/components/BatchFeedbackPanel.vue:4
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:334
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:338
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:40
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:41
 msgid "Feedback"
 msgstr "Opinia"
 
@@ -6042,13 +5974,17 @@ msgstr ""
 msgid "File not found"
 msgstr "Plik nie został znaleziony"
 
+#: lms/lms/uploads.py:111
+#, python-brace-format
+msgid "File size exceeded the maximum allowed size of {0} MB"
+msgstr "Rozmiar pliku przekroczył maksymalny dozwolony rozmiar {0} MB"
+
 #: lms/lms/doctype/lms_quiz/lms_quiz.py:706
 #, python-brace-format
 msgid "File type of {0} is not allowed in quiz answers."
 msgstr ""
 
-#: frontend/src/pages/Forms/CourseImportForm.vue:177
-#: frontend/src/pages/Forms/CourseImportForm.vue:194
+#: frontend/src/pages/Forms/CourseImportForm.vue:174
 msgid "File upload failed. Please try again."
 msgstr ""
 
@@ -6177,10 +6113,6 @@ msgstr "Zakończono"
 msgid "Finished all lessons"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:127
-msgid "First 90 Days Program"
-msgstr ""
-
 #: frontend/src/components/Modals/NewMemberModal.vue:28
 #: frontend/src/components/Settings/Members/MemberForm.vue:26
 #: frontend/src/pages/Forms/MemberForm.vue:22
@@ -6224,7 +6156,7 @@ msgstr ""
 msgid "Forgot it? Email me a reset link"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:384
+#: frontend/src/components/Setup/SetupPreview.vue:176
 msgid "Forgot password?"
 msgstr ""
 
@@ -6280,7 +6212,7 @@ msgstr ""
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Friday"
 msgstr "Piątek"
 
@@ -6309,7 +6241,7 @@ msgstr ""
 
 #. Label of the full_code (Check) field in DocType 'LMS Programming Exercise
 #. Submission'
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:82
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:83
 msgid "Full Code"
 msgstr ""
 
@@ -6318,7 +6250,7 @@ msgstr ""
 #: frontend/src/pages/Forms/ProgramForm.vue:632
 #: frontend/src/pages/JobApplications.vue:294
 #: lms/lms/doctype/course_evaluator/course_evaluator.json:61
-#: lms/lms/doctype/lms_program_member/lms_program_member.json:28
+#: lms/lms/doctype/lms_program_member/lms_program_member.json:29
 #: lms/templates/signup-form.html:19 lms/www/new-sign-up.html:9
 msgid "Full Name"
 msgstr "Pełna nazwa"
@@ -6451,7 +6383,7 @@ msgstr ""
 msgid "Give this channel a name before saving"
 msgstr ""
 
-#: lms/lms/api.py:810
+#: lms/lms/api.py:812
 msgid "Give your calendar a name."
 msgstr ""
 
@@ -6497,7 +6429,7 @@ msgstr ""
 msgid "Google Calendar created successfully"
 msgstr ""
 
-#: lms/lms/api.py:860
+#: lms/lms/api.py:862
 msgid "Google Calendar didn't take the new name. Try again in a few minutes."
 msgstr ""
 
@@ -6517,7 +6449,7 @@ msgstr ""
 msgid "Google Calendar enabled"
 msgstr ""
 
-#: lms/lms/api.py:779
+#: lms/lms/api.py:781
 msgid "Google Calendar is not set up on this site yet. Ask your site administrator to turn it on."
 msgstr ""
 
@@ -6570,7 +6502,7 @@ msgstr ""
 
 #. Label of the google_meet_link (Data) field in DocType 'LMS Certificate
 #. Request'
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:106
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:107
 msgid "Google Meet Link"
 msgstr "Link do Google Meet"
 
@@ -6602,10 +6534,6 @@ msgstr ""
 #: frontend/src/components/Assignment.vue:227
 #: lms/lms/doctype/education_detail/education_detail.json:51
 msgid "Grade"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:56
-msgid "Grade 8 Science"
 msgstr ""
 
 #. Label of the grade_assignment (Check) field in DocType 'LMS Assignment'
@@ -6660,10 +6588,6 @@ msgstr ""
 msgid "Halfway or further"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:67
-msgid "Hands-on experiments every Friday, ending with a science fair."
-msgstr ""
-
 #: lms/templates/signup-form.html:64
 msgid "Have an account? Login"
 msgstr "Masz konto? Zaloguj się"
@@ -6689,7 +6613,7 @@ msgstr ""
 msgid "Help"
 msgstr "Pomoc"
 
-#: frontend/src/pages/Setup.vue:107
+#: frontend/src/pages/Setup.vue:108
 msgid "Help improve Frappe Learning by sharing anonymous usage data"
 msgstr ""
 
@@ -6749,7 +6673,7 @@ msgstr "Ukryte"
 msgid "Hidden cases count toward the score but are not shown to the learner."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:332
+#: frontend/src/pages/Setup.vue:317
 msgid "Hide"
 msgstr "Ukryj"
 
@@ -6966,7 +6890,7 @@ msgstr ""
 #: frontend/src/pages/Forms/AssignmentForm.vue:346
 #: lms/lms/doctype/course_lesson/course_lesson.json:124
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 #: lms/lms/doctype/lms_badge/lms_badge.json:34
 msgid "Image"
 msgstr "Obraz"
@@ -6992,8 +6916,7 @@ msgstr ""
 msgid "Implicit SSL, which is what port 993 expects."
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:92
-#: frontend/src/components/Setup/SetupPreview.vue:162
+#: frontend/src/components/Setup/SetupPreviewImport.vue:20
 #: frontend/src/components/Sidebar/UserDropdown.vue:186
 #: frontend/src/pages/Batches/Batches.vue:22
 #: frontend/src/pages/Courses/Courses.vue:38
@@ -7006,12 +6929,12 @@ msgstr ""
 msgid "Import Course from ZIP"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:295
+#: frontend/src/components/Setup/SetupPreviewImport.vue:78
 #: frontend/src/pages/Courses/Courses.vue:422
 msgid "Import from a spreadsheet"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:299
+#: frontend/src/components/Setup/SetupPreviewImport.vue:82
 #: frontend/src/pages/Courses/Courses.vue:430
 msgid "Import via ZIP"
 msgstr ""
@@ -7066,7 +6989,7 @@ msgstr "W pudełku"
 msgid "Include In Preview"
 msgstr ""
 
-#: lms/lms/api.py:3849
+#: lms/lms/api.py:3860
 msgid "Include enrolled must be true or false."
 msgstr ""
 
@@ -7197,7 +7120,7 @@ msgstr ""
 #: frontend/src/pages/Forms/NewCourseForm.vue:34
 #: frontend/src/utils/dashboard/feedback.ts:13
 #: lms/lms/doctype/lms_batch/lms_batch.json:331
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:55
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:56
 #: lms/lms/doctype/lms_course/lms_course.json:132
 msgid "Instructors"
 msgstr ""
@@ -7249,11 +7172,11 @@ msgstr ""
 msgid "Invalid batch"
 msgstr ""
 
-#: lms/lms/api.py:3687
+#: lms/lms/api.py:3698
 msgid "Invalid batch."
 msgstr ""
 
-#: lms/lms/api.py:1608
+#: lms/lms/api.py:1619
 msgid "Invalid chapter."
 msgstr ""
 
@@ -7265,19 +7188,19 @@ msgstr ""
 msgid "Invalid course ZIP: Missing course.json"
 msgstr ""
 
-#: lms/lms/api.py:3824 lms/lms/api.py:3844 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3835 lms/lms/api.py:3855 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr ""
 
-#: lms/lms/api.py:2366 lms/lms/api.py:2372 lms/lms/api.py:2378
+#: lms/lms/api.py:2377 lms/lms/api.py:2383 lms/lms/api.py:2389
 msgid "Invalid course or chapter name"
 msgstr ""
 
-#: lms/lms/api.py:3736
+#: lms/lms/api.py:3747
 msgid "Invalid course."
 msgstr ""
 
-#: lms/lms/api.py:1978
+#: lms/lms/api.py:1989
 msgid "Invalid document name"
 msgstr ""
 
@@ -7304,7 +7227,7 @@ msgstr ""
 msgid "Invalid file path"
 msgstr "Nieprawidłowa ścieżka pliku"
 
-#: lms/lms/api.py:2399 lms/lms/api.py:2402
+#: lms/lms/api.py:2410 lms/lms/api.py:2413
 msgid "Invalid file path in package"
 msgstr ""
 
@@ -7320,7 +7243,7 @@ msgstr ""
 msgid "Invalid live class"
 msgstr ""
 
-#: lms/lms/api.py:1774 lms/lms/api.py:1778
+#: lms/lms/api.py:1785 lms/lms/api.py:1789
 msgid "Invalid member."
 msgstr ""
 
@@ -7340,7 +7263,7 @@ msgstr ""
 msgid "Invalid quiz."
 msgstr ""
 
-#: lms/lms/api.py:1794
+#: lms/lms/api.py:1805
 msgid "Invalid role filter."
 msgstr ""
 
@@ -7348,7 +7271,7 @@ msgstr ""
 msgid "Invalid search"
 msgstr ""
 
-#: lms/lms/api.py:1796
+#: lms/lms/api.py:1807
 msgid "Invalid search query."
 msgstr "Nieprawidłowe zapytanie wyszukiwania."
 
@@ -7406,7 +7329,7 @@ msgstr ""
 msgid "Invite your first learners to {0}"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:306
+#: frontend/src/pages/Setup.vue:291
 msgid "Invite your team"
 msgstr ""
 
@@ -7534,7 +7457,7 @@ msgstr "Wydany"
 #: frontend/src/components/Settings/Badges/badgeAssignments.ts:46
 #: frontend/src/components/Settings/Badges/badgeAssignments.ts:93
 #: frontend/src/pages/Courses/CourseCertification.vue:22
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:40
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:41
 msgid "Issued On"
 msgstr ""
 
@@ -7570,14 +7493,6 @@ msgstr ""
 msgid "Its content is stored in a form we cannot read. Reload the page, and tell your instructor if it keeps happening."
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:108
-msgid "JEE 2027 Achievers"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:98
-msgid "JEE Physics crash course"
-msgstr ""
-
 #: frontend/src/components/Modals/NewMemberModal.vue:29
 #: frontend/src/pages/Forms/MemberForm.vue:23
 msgid "Jane"
@@ -7611,7 +7526,7 @@ msgstr ""
 msgid "Job Details"
 msgstr ""
 
-#: frontend/src/pages/Jobs.vue:14 lms/www/_lms.py:237
+#: frontend/src/pages/Jobs.vue:14 lms/www/_lms.py:239
 msgid "Job Openings"
 msgstr ""
 
@@ -7631,7 +7546,7 @@ msgstr ""
 msgid "Job Title"
 msgstr "Nazwa stanowiska pracy"
 
-#: lms/lms/api.py:373
+#: lms/lms/api.py:375
 msgid "Job must be a string."
 msgstr ""
 
@@ -7744,16 +7659,16 @@ msgstr ""
 msgid "Keep going: {0}"
 msgstr ""
 
-#: lms/lms/api.py:812
+#: lms/lms/api.py:814
 msgid "Keep the calendar name under 140 characters."
 msgstr ""
 
-#: lms/lms/api.py:1285
+#: lms/lms/api.py:1296
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr ""
 
-#: lms/lms/api.py:642
+#: lms/lms/api.py:644
 msgid "Keyword must be a string."
 msgstr ""
 
@@ -7768,7 +7683,7 @@ msgid "LMS Assignment"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:163
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:164
 msgid "LMS Assignment Submission"
 msgstr ""
 
@@ -7778,7 +7693,7 @@ msgid "LMS Badge"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:90
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:91
 msgid "LMS Badge Assignment"
 msgstr ""
 
@@ -7799,7 +7714,7 @@ msgid "LMS Batch Enrollment"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:83
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:84
 msgid "LMS Batch Feedback"
 msgstr ""
 
@@ -7814,17 +7729,17 @@ msgid "LMS Category"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:131
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:132
 msgid "LMS Certificate"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:141
+#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:142
 msgid "LMS Certificate Evaluation"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:175
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:176
 msgid "LMS Certificate Request"
 msgstr ""
 
@@ -7930,7 +7845,7 @@ msgid "LMS Program Course"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_program_member/lms_program_member.json:47
+#: lms/lms/doctype/lms_program_member/lms_program_member.json:48
 msgid "LMS Program Member"
 msgstr ""
 
@@ -7940,7 +7855,7 @@ msgid "LMS Programming Exercise"
 msgstr ""
 
 #. Name of a DocType
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:105
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:106
 msgid "LMS Programming Exercise Submission"
 msgstr ""
 
@@ -7996,13 +7911,13 @@ msgstr ""
 #: lms/lms/doctype/function/function.json:47
 #: lms/lms/doctype/industry/industry.json:47
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:166
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:187
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:120
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:188
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:121
 #: lms/lms/doctype/lms_batch/lms_batch.json:494
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:122
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:106
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:188
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:211
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:107
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:189
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:212
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:129
 #: lms/lms/doctype/lms_course_review/lms_course_review.json:71
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:173
@@ -8010,7 +7925,7 @@ msgstr ""
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:260
 #: lms/lms/doctype/lms_program/lms_program.json:150
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:145
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:164
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:165
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:262
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:161
 #: lms/lms/doctype/lms_source/lms_source.json:63
@@ -8105,16 +8020,8 @@ msgstr ""
 msgid "Launch a paid course"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:163
-msgid "Layered washes, fine detail and a finished botanical study."
-msgstr ""
-
 #: frontend/src/components/Settings/Members/members.ts:55
 msgid "Learn courses and track progress"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:207
-msgid "Learn how to build and run courses on Frappe Learning."
 msgstr ""
 
 #: frontend/src/utils/setupQuestions.js:60
@@ -8142,12 +8049,8 @@ msgstr ""
 msgid "Learners haven't been invited to {0}"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:290
+#: frontend/src/pages/Setup.vue:275
 msgid "Learners see this name and logo everywhere."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:212
-msgid "Learners take the demo course together, with a live class every week."
 msgstr ""
 
 #: frontend/src/pages/CertifiedParticipants.vue:154
@@ -8160,7 +8063,7 @@ msgstr ""
 
 #. Name of a Workspace
 #. Title of a Workspace Sidebar
-#: frontend/src/components/Setup/SetupPreview.vue:23
+#: frontend/src/components/Setup/SetupPreview.vue:29
 #: frontend/src/components/Sidebar/UserDropdown.vue:55
 #: lms/lms/workspace/learning/learning.json:26
 #: lms/workspace_sidebar/learning.json:123
@@ -8290,7 +8193,7 @@ msgstr ""
 msgid "Lesson moved successfully"
 msgstr ""
 
-#: lms/lms/api.py:3350
+#: lms/lms/api.py:3361
 msgid "Lesson must be a string."
 msgstr ""
 
@@ -8307,16 +8210,16 @@ msgstr ""
 msgid "Lesson title"
 msgstr ""
 
-#: lms/lms/api.py:1628
+#: lms/lms/api.py:1639
 msgid "Lesson title cannot be empty."
 msgstr ""
 
-#: lms/lms/api.py:1631
+#: lms/lms/api.py:1642
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr ""
 
-#: lms/lms/api.py:1625
+#: lms/lms/api.py:1636
 msgid "Lesson title must be a string."
 msgstr ""
 
@@ -8422,16 +8325,12 @@ msgstr ""
 msgid "Live Class"
 msgstr ""
 
-#: lms/lms/api.py:4343
+#: lms/lms/api.py:4354
 msgid "Live Classes"
 msgstr ""
 
 #: lms/lms/doctype/lms_quiz/lms_quiz.py:818
 msgid "Live answer checking is not enabled for this quiz."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:149
-msgid "Live sessions that prepare admins for the certification exam."
 msgstr ""
 
 #. Label of the livecode_url (Data) field in DocType 'LMS Settings'
@@ -8538,7 +8437,7 @@ msgstr ""
 msgid "Login to apply"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:338
+#: frontend/src/pages/Setup.vue:323
 #: lms/templates/emails/published_batch_notification.html:2
 #: lms/templates/emails/published_course_notification.html:2
 msgid "Logo"
@@ -8716,10 +8615,6 @@ msgstr ""
 msgid "Marks:"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:60
-msgid "Matter, energy and the living world, one experiment at a time."
-msgstr ""
-
 #. Label of the max_attempts (Int) field in DocType 'LMS Quiz'
 #: frontend/src/pages/Quizzes.vue:224 lms/lms/doctype/lms_quiz/lms_quiz.json:63
 msgid "Max Attempts"
@@ -8733,10 +8628,6 @@ msgstr ""
 
 #: frontend/src/pages/Forms/QuizForm.vue:256
 msgid "Maximum Attempts"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:102
-msgid "Mechanics to modern physics in 8 weeks, with 10 mock tests."
 msgstr ""
 
 #. Label of the medium (Select) field in DocType 'LMS Batch'
@@ -8844,13 +8735,13 @@ msgstr ""
 #. Duration'
 #. Label of the member_image (Attach Image) field in DocType 'LMS Zoom
 #. Settings'
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:81
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:82
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:82
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:73
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:74
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:134
 #: lms/lms/doctype/lms_google_meet_settings/lms_google_meet_settings.json:55
 #: lms/lms/doctype/lms_live_class_participant/lms_live_class_participant.json:82
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:96
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:97
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:72
 #: lms/lms/doctype/lms_zoom_settings/lms_zoom_settings.json:81
 msgid "Member Image"
@@ -8874,18 +8765,18 @@ msgstr ""
 #. Label of the member_name (Data) field in DocType 'LMS Quiz Submission'
 #. Label of the member_name (Data) field in DocType 'LMS Video Watch Duration'
 #. Label of the member_name (Data) field in DocType 'LMS Zoom Settings'
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:64
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:68
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:65
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:69
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:36
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:66
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:67
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:60
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:85
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:92
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:93
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:73
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:60
 #: lms/lms/doctype/lms_google_meet_settings/lms_google_meet_settings.json:49
 #: lms/lms/doctype/lms_live_class_participant/lms_live_class_participant.json:45
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:43
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:44
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:61
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:66
 #: lms/lms/doctype/lms_zoom_settings/lms_zoom_settings.json:60
@@ -8905,7 +8796,7 @@ msgstr ""
 #. Participant'
 #. Label of the member_username (Data) field in DocType 'LMS Video Watch
 #. Duration'
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:75
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:76
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:42
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:89
 #: lms/lms/doctype/lms_live_class_participant/lms_live_class_participant.json:88
@@ -8940,7 +8831,7 @@ msgstr ""
 msgid "Member is required"
 msgstr ""
 
-#: lms/lms/api.py:4572 lms/lms/utils.py:2743
+#: lms/lms/api.py:4583 lms/lms/utils.py:2743
 msgid "Member must be a string."
 msgstr ""
 
@@ -8973,7 +8864,7 @@ msgstr ""
 msgid "Member updated"
 msgstr ""
 
-#: lms/lms/api.py:1782 lms/lms/api.py:2966 lms/lms/api.py:2993
+#: lms/lms/api.py:1793 lms/lms/api.py:2977 lms/lms/api.py:3004
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr ""
@@ -8997,7 +8888,7 @@ msgstr "Członkowie"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr ""
 
-#: lms/lms/api.py:3689 lms/lms/api.py:3742 lms/lms/api.py:3827
+#: lms/lms/api.py:3700 lms/lms/api.py:3753 lms/lms/api.py:3838
 msgid "Members must be a list of users."
 msgstr ""
 
@@ -9089,11 +8980,11 @@ msgstr "Opis meta"
 msgid "Meta keywords"
 msgstr ""
 
-#: lms/lms/api.py:3130
+#: lms/lms/api.py:3141
 msgid "Meta tags should be a list."
 msgstr ""
 
-#: lms/lms/api.py:3092
+#: lms/lms/api.py:3103
 msgid "Meta type and route must be strings."
 msgstr ""
 
@@ -9138,23 +9029,23 @@ msgstr ""
 #: frontend/src/components/Modals/NewMemberModal.vue:63
 #: frontend/src/components/Settings/Members/members.ts:33
 #: frontend/src/components/Settings/Members/members.ts:72
-#: frontend/src/components/Setup/SetupInvite.vue:34
+#: frontend/src/components/Setup/SetupInvite.vue:54
 #: frontend/src/pages/Forms/MemberForm.vue:57
 #: frontend/src/pages/ProfileRoles.vue:41
 #: lms/lms/doctype/course_chapter/course_chapter.json:168
 #: lms/lms/doctype/course_evaluator/course_evaluator.json:113
 #: lms/lms/doctype/course_lesson/course_lesson.json:218
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:156
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:199
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:200
 #: lms/lms/doctype/lms_badge/lms_badge.json:131
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:113
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:114
 #: lms/lms/doctype/lms_batch/lms_batch.json:466
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:114
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:118
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:119
 #: lms/lms/doctype/lms_category/lms_category.json:52
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:154
-#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:176
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:199
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:155
+#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:177
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:200
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:183
 #: lms/lms/doctype/lms_course/lms_course.json:365
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:140
@@ -9167,7 +9058,7 @@ msgstr ""
 #: lms/lms/doctype/lms_payment/lms_payment.json:231
 #: lms/lms/doctype/lms_program/lms_program.json:131
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:109
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:128
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:129
 #: lms/lms/doctype/lms_question/lms_question.json:469
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:240
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:170
@@ -9187,18 +9078,18 @@ msgstr ""
 msgid "Modified By"
 msgstr "Modyfikowane przez"
 
-#: lms/lms/api.py:327
+#: lms/lms/api.py:329
 msgid "Module Name is incorrect or does not exist."
 msgstr ""
 
-#: lms/lms/api.py:323
+#: lms/lms/api.py:325
 msgid "Module is incorrect."
 msgstr ""
 
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Monday"
 msgstr "Poniedziałek"
 
@@ -9299,7 +9190,7 @@ msgstr ""
 msgid "Name the quiz first"
 msgstr ""
 
-#: lms/lms/api.py:3853
+#: lms/lms/api.py:3864
 msgid "Names must be a list of users."
 msgstr ""
 
@@ -9340,10 +9231,9 @@ msgstr ""
 msgid "New Badge"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:167
 #: frontend/src/pages/Batches/Batches.vue:28
 #: frontend/src/pages/Batches/Batches.vue:71
-#: frontend/src/pages/Forms/NewBatchForm.vue:3 lms/www/_lms.py:207
+#: frontend/src/pages/Forms/NewBatchForm.vue:3 lms/www/_lms.py:209
 msgid "New Batch"
 msgstr ""
 
@@ -9359,12 +9249,12 @@ msgstr ""
 msgid "New Coupon"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:120
+#: frontend/src/components/Setup/SetupPreviewImport.vue:48
 #: frontend/src/pages/CertifiedParticipants.vue:19
 #: frontend/src/pages/Courses/Courses.vue:23
 #: frontend/src/pages/Courses/Courses.vue:45
 #: frontend/src/pages/Forms/NewCourseForm.vue:3
-#: frontend/src/pages/Home/AdminHome.vue:160 lms/www/_lms.py:141
+#: frontend/src/pages/Home/AdminHome.vue:160 lms/www/_lms.py:143
 msgid "New Course"
 msgstr ""
 
@@ -9476,10 +9366,6 @@ msgstr ""
 msgid "New evaluations will be booked without a calendar event or Google Meet link. Events already on your calendar stay there."
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:128
-msgid "New joiners learn the tools, the team and how work gets done."
-msgstr ""
-
 #: frontend/src/components/ChapterRow.vue:208
 msgid "New lesson"
 msgstr ""
@@ -9510,10 +9396,6 @@ msgstr ""
 
 #: frontend/src/components/Settings/settings.ts:89
 msgid "New users will have to be manually registered by Admins."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:191
-msgid "New volunteers learning to lead drives in their neighbourhood."
 msgstr ""
 
 #: frontend/src/components/Discussions.vue:11
@@ -9747,7 +9629,7 @@ msgstr ""
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr ""
 
-#: lms/lms/api.py:3713 lms/lms/api.py:3789
+#: lms/lms/api.py:3724 lms/lms/api.py:3800
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
 msgstr ""
@@ -9814,7 +9696,7 @@ msgstr ""
 msgid "No students enrolled in this time frame."
 msgstr ""
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2124
+#: frontend/src/pages/Forms/AnnouncementForm.vue:172 lms/lms/api.py:2135
 msgid "No students in this batch"
 msgstr ""
 
@@ -9943,7 +9825,7 @@ msgstr "Niedozwolone"
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Assignment
 #. Submission'
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:83
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:84
 msgid "Not Applicable"
 msgstr "Nie dotyczy"
 
@@ -9959,7 +9841,7 @@ msgstr ""
 #. Submission'
 #: frontend/src/components/Assignment.vue:611
 #: frontend/src/pages/AssignmentSubmissions.vue:92
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:83
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:84
 msgid "Not Graded"
 msgstr ""
 
@@ -9988,7 +9870,7 @@ msgstr ""
 msgid "Not an Audio File"
 msgstr ""
 
-#: lms/lms/api.py:1117
+#: lms/lms/api.py:1128
 msgid "Not an evaluator"
 msgstr ""
 
@@ -10193,10 +10075,6 @@ msgstr ""
 msgid "Onboard my existing learners"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:119
-msgid "Onboarding for new hires"
-msgstr ""
-
 #: lms/templates/emails/certification.html:16
 msgid "Once again, congratulations on this significant accomplishment."
 msgstr ""
@@ -10224,7 +10102,7 @@ msgstr ""
 msgid "Only ZIP files are allowed."
 msgstr ""
 
-#: lms/lms/api.py:2986
+#: lms/lms/api.py:2997
 msgid "Only a System Manager can change this account."
 msgstr ""
 
@@ -10280,7 +10158,7 @@ msgstr ""
 msgid "Only the batch's instructors can schedule live classes."
 msgstr ""
 
-#: lms/lms/api.py:469
+#: lms/lms/api.py:471
 msgid "Only the job's poster can email an applicant."
 msgstr ""
 
@@ -10520,7 +10398,7 @@ msgstr ""
 msgid "Organization"
 msgstr "Organizacja"
 
-#: frontend/src/pages/Setup.vue:343
+#: frontend/src/pages/Setup.vue:328
 msgid "Organization or team name"
 msgstr ""
 
@@ -10614,7 +10492,7 @@ msgstr ""
 #: frontend/src/pages/Forms/AssignmentForm.vue:344
 #: lms/lms/doctype/course_lesson/course_lesson.json:124
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 msgid "PDF"
 msgstr ""
 
@@ -10623,7 +10501,7 @@ msgstr ""
 msgid "PDF document"
 msgstr ""
 
-#: lms/lms/api.py:3851
+#: lms/lms/api.py:3862
 msgid "Page length must be a number."
 msgstr ""
 
@@ -10669,16 +10547,16 @@ msgstr ""
 msgid "Paid course"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:170
-msgid "Paint flowers and leaves together, live every Saturday."
-msgstr ""
-
 #. Option for the 'Type' (Select) field in DocType 'Job Opportunity'
 #. Option in a Select field in the job-opportunity Web Form
 #: frontend/src/pages/Forms/JobForm.vue:311 frontend/src/pages/Jobs.vue:333
 #: lms/job/doctype/job_opportunity/job_opportunity.json:52
 #: lms/job/web_form/job_opportunity/job_opportunity.json:71
 msgid "Part Time"
+msgstr ""
+
+#: lms/lms/uploads.py:87
+msgid "Part of the upload is missing. Please upload the file again."
 msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Course Progress'
@@ -10693,7 +10571,7 @@ msgstr ""
 #: frontend/src/components/Assignment.vue:612
 #: frontend/src/components/Modals/Event.vue:407
 #: frontend/src/pages/AssignmentSubmissions.vue:90
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:83
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:84
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:92
 msgid "Pass"
 msgstr "Zaliczony"
@@ -10738,7 +10616,7 @@ msgstr ""
 #: frontend/src/utils/dashboard/courseStudent.ts:104
 #: frontend/src/utils/dashboard/courseStudent.ts:128
 #: lms/lms/dashboard/batch.py:1571
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:50
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:51
 #: lms/lms/doctype/lms_test_case_submission/lms_test_case_submission.json:43
 msgid "Passed"
 msgstr "Zdał"
@@ -10757,8 +10635,8 @@ msgstr ""
 
 #. Label of the password (Password) field in DocType 'LMS Live Class'
 #: frontend/src/components/Settings/EmailAccount/emailAccounts.ts:192
-#: frontend/src/components/Setup/SetupPreview.vue:383
-#: frontend/src/pages/Setup.vue:326
+#: frontend/src/components/Setup/SetupPreview.vue:175
+#: frontend/src/pages/Setup.vue:311
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:118
 #: lms/www/new-sign-up.html:21
 msgid "Password"
@@ -10776,7 +10654,7 @@ msgstr "Wklej"
 msgid "Paste a YouTube link"
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:251
+#: frontend/src/components/Controls/VideoPreviewField.vue:245
 msgid "Paste a YouTube link, or upload a video file (MP4, WebM, or OGG) to show a preview on the course page."
 msgstr ""
 
@@ -10852,7 +10730,7 @@ msgstr ""
 msgid "Payment amount must be a number that is zero or more."
 msgstr ""
 
-#: lms/lms/api.py:3694 lms/lms/api.py:3747
+#: lms/lms/api.py:3705 lms/lms/api.py:3758
 msgid "Payment arguments must be JSON objects."
 msgstr ""
 
@@ -10949,11 +10827,11 @@ msgstr ""
 msgid "Payments app required"
 msgstr ""
 
-#: lms/lms/api.py:3701
+#: lms/lms/api.py:3712
 msgid "Payments can only be recorded for a paid batch."
 msgstr ""
 
-#: lms/lms/api.py:3762
+#: lms/lms/api.py:3773
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr ""
 
@@ -11087,12 +10965,16 @@ msgstr ""
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr ""
 
-#: lms/lms/api.py:2813
+#: lms/lms/api.py:2824
 msgid "Please add a subject."
 msgstr ""
 
-#: lms/lms/api.py:2277
+#: lms/lms/api.py:2288
 msgid "Please attach a SCORM package before saving this chapter."
+msgstr ""
+
+#: lms/lms/uploads.py:37
+msgid "Please choose a file to upload."
 msgstr ""
 
 #: lms/templates/emails/community_course_membership.html:7
@@ -11186,7 +11068,7 @@ msgstr ""
 msgid "Please login to access this page."
 msgstr ""
 
-#: lms/lms/api.py:319
+#: lms/lms/api.py:321
 msgid "Please login to continue with payment."
 msgstr ""
 
@@ -11307,11 +11189,11 @@ msgstr ""
 msgid "Please upload a SCORM package"
 msgstr ""
 
-#: lms/lms/api.py:4724
+#: lms/lms/api.py:4740
 msgid "Please upload a ZIP file."
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:185
+#: frontend/src/components/Controls/VideoPreviewField.vue:179
 msgid "Please upload an MP4, WebM, or OGG video. Formats like .MOV can't be played in the browser."
 msgstr ""
 
@@ -11328,7 +11210,7 @@ msgstr ""
 msgid "Please upload your resume"
 msgstr ""
 
-#: lms/lms/api.py:2816
+#: lms/lms/api.py:2827
 msgid "Please write a message."
 msgstr ""
 
@@ -11450,7 +11332,7 @@ msgstr ""
 
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:4
 #: frontend/src/components/Dashboard/AnalyticsPreviewPane.vue:8
-#: frontend/src/components/Setup/SetupPreview.vue:18
+#: frontend/src/components/Setup/SetupPreview.vue:23
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:13
 #: frontend/src/pages/Forms/QuizForm.vue:669
 msgid "Preview"
@@ -11554,10 +11436,6 @@ msgstr "Problem"
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:74
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:31
 msgid "Problem Statement"
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:88
-msgid "Problem sets, pair programming and a final project you can show."
 msgstr ""
 
 #: frontend/src/pages/Billing.vue:219
@@ -11671,7 +11549,7 @@ msgstr ""
 #: frontend/src/pages/Programs/ProgramDetail.vue:115
 #: frontend/src/pages/Programs/Programs.vue:16
 #: frontend/src/pages/Programs/Programs.vue:338
-#: frontend/src/pages/Programs/Programs.vue:344 lms/www/_lms.py:371
+#: frontend/src/pages/Programs/Programs.vue:344 lms/www/_lms.py:373
 msgid "Programs"
 msgstr ""
 
@@ -11685,7 +11563,7 @@ msgstr ""
 #: frontend/src/pages/Courses/components/CourseStudentsPanel.vue:151
 #: lms/lms/dashboard/batch.py:443 lms/lms/dashboard/course.py:415
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:95
-#: lms/lms/doctype/lms_program_member/lms_program_member.json:37
+#: lms/lms/doctype/lms_program_member/lms_program_member.json:38
 msgid "Progress"
 msgstr "Postępu"
 
@@ -11756,7 +11634,6 @@ msgstr ""
 #. Label of the published (Check) field in DocType 'LMS Program'
 #: frontend/src/components/Layouts/PageHeader.vue:20
 #: frontend/src/components/Modals/Event.vue:136
-#: frontend/src/components/Setup/SetupPreview.vue:366
 #: frontend/src/pages/Courses/Courses.vue:347
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:55
 #: frontend/src/pages/Forms/ProgramForm.vue:26
@@ -11788,7 +11665,7 @@ msgstr ""
 msgid "Purchased Certificate"
 msgstr ""
 
-#: lms/lms/api.py:3740 lms/lms/api.py:3829
+#: lms/lms/api.py:3751 lms/lms/api.py:3840
 msgid "Purchased certificate must be true or false."
 msgstr ""
 
@@ -11823,7 +11700,7 @@ msgstr ""
 #: frontend/src/pages/Questions.vue:232
 #: lms/lms/doctype/course_lesson/course_lesson.json:117
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:31
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:115
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:116
 #: lms/lms/doctype/lms_question/lms_question.json:85
 #: lms/lms/doctype/lms_quiz_question/lms_quiz_question.json:20
 #: lms/lms/doctype/lms_quiz_result/lms_quiz_result.json:23
@@ -11998,7 +11875,7 @@ msgstr ""
 #: frontend/src/pages/QuizSubmission.vue:514
 #: frontend/src/pages/QuizSubmissions.vue:245 frontend/src/pages/Quizzes.vue:12
 #: frontend/src/pages/Quizzes.vue:252 frontend/src/pages/Quizzes.vue:262
-#: lms/www/_lms.py:321
+#: lms/www/_lms.py:323
 msgid "Quizzes"
 msgstr ""
 
@@ -12215,7 +12092,7 @@ msgstr ""
 #: frontend/src/components/Dashboard/StudentSheetLayout.vue:304
 #: frontend/src/components/Settings/Raven/RuleConditions.vue:203
 #: frontend/src/composables/dashboard/useDashboardStudents.ts:198
-#: frontend/src/pages/Setup.vue:342
+#: frontend/src/pages/Setup.vue:327
 msgid "Remove"
 msgstr "Usuń"
 
@@ -12288,7 +12165,7 @@ msgstr ""
 msgid "Remove video"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:40
+#: frontend/src/components/Setup/SetupInvite.vue:60
 #, python-brace-format
 msgid "Remove {0}"
 msgstr ""
@@ -12337,7 +12214,7 @@ msgstr ""
 #: frontend/src/components/Controls/Uploader.vue:63
 #: frontend/src/components/Controls/VideoPreviewField.vue:84
 #: frontend/src/components/Courses/CourseThumbnailField.vue:63
-#: frontend/src/pages/Setup.vue:340 frontend/src/pages/Setup.vue:341
+#: frontend/src/pages/Setup.vue:325 frontend/src/pages/Setup.vue:326
 msgid "Replace"
 msgstr "Zastąp"
 
@@ -12516,7 +12393,7 @@ msgstr "Rola"
 msgid "Role updated successfully"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:39
+#: frontend/src/components/Setup/SetupInvite.vue:59
 #, python-brace-format
 msgid "Role {0}"
 msgstr ""
@@ -12566,7 +12443,7 @@ msgstr ""
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr ""
 
-#: lms/lms/api.py:1262
+#: lms/lms/api.py:1273
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr ""
@@ -12581,7 +12458,7 @@ msgstr ""
 msgid "Row {0}: this question is not part of the quiz."
 msgstr ""
 
-#: lms/lms/api.py:1266
+#: lms/lms/api.py:1277
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr ""
@@ -12652,7 +12529,7 @@ msgstr ""
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Saturday"
 msgstr "Sobota"
 
@@ -12697,7 +12574,7 @@ msgstr "Sobota"
 msgid "Save"
 msgstr "Zapisz"
 
-#: frontend/src/pages/Setup.vue:333
+#: frontend/src/pages/Setup.vue:318
 msgid "Save and continue"
 msgstr ""
 
@@ -12807,7 +12684,7 @@ msgstr ""
 msgid "Schedule an evaluation to get certified."
 msgstr ""
 
-#: lms/lms/api.py:1283
+#: lms/lms/api.py:1294
 msgid "Schedule must be a list of time ranges."
 msgstr ""
 
@@ -12894,10 +12771,6 @@ msgstr ""
 #: frontend/src/components/Programs/ProgramProgressSummary.vue:38
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:8
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:22
-#: frontend/src/components/Setup/SetupPreview.vue:130
-#: frontend/src/components/Setup/SetupPreview.vue:131
-#: frontend/src/components/Setup/SetupPreview.vue:177
-#: frontend/src/components/Setup/SetupPreview.vue:178
 #: frontend/src/pages/Assignments.vue:50 frontend/src/pages/Assignments.vue:51
 #: frontend/src/pages/Batches/Batches.vue:42
 #: frontend/src/pages/Batches/Batches.vue:43
@@ -12969,7 +12842,7 @@ msgstr ""
 msgid "Search students"
 msgstr ""
 
-#: lms/lms/api.py:1456 lms/lms/api.py:3847
+#: lms/lms/api.py:1467 lms/lms/api.py:3858
 msgid "Search text must be text."
 msgstr ""
 
@@ -13217,7 +13090,7 @@ msgid "Send feedback"
 msgstr ""
 
 #: frontend/src/components/Settings/Members/PendingInvites.vue:32
-#: frontend/src/components/Setup/SetupInvite.vue:42
+#: frontend/src/components/Setup/SetupInvite.vue:62
 msgid "Send invites"
 msgstr ""
 
@@ -13256,7 +13129,7 @@ msgstr "Wysyłanie"
 msgid "Sending & Inbox"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:44
+#: frontend/src/components/Setup/SetupInvite.vue:64
 msgid "Sent"
 msgstr "Wysłano"
 
@@ -13291,7 +13164,7 @@ msgstr ""
 msgid "Set both a start and an end time."
 msgstr ""
 
-#: lms/lms/api.py:1291
+#: lms/lms/api.py:1302
 msgid "Set both dates of the time off, or clear it."
 msgstr ""
 
@@ -13307,7 +13180,7 @@ msgstr ""
 msgid "Set up"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:496
+#: frontend/src/pages/Setup.vue:468
 msgid "Set up Frappe Learning"
 msgstr ""
 
@@ -13331,7 +13204,7 @@ msgstr ""
 
 #. Description of the 'Full Code' (Check) field in DocType 'LMS Programming
 #. Exercise Submission'
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:78
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:79
 msgid "Set when the code was stored with its stdin boilerplate, so the exercise page does not add it again."
 msgstr ""
 
@@ -13343,7 +13216,7 @@ msgstr ""
 msgid "Set your first password from a signed-in browser."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:276
+#: frontend/src/pages/Setup.vue:261
 msgid "Set your password"
 msgstr ""
 
@@ -13371,6 +13244,7 @@ msgstr ""
 
 #: frontend/src/components/CommandPalette/CommandPalette.vue:501
 #: frontend/src/components/Settings/Settings.vue:3
+#: frontend/src/components/Setup/SetupPreviewMembers.vue:29
 #: frontend/src/components/Sidebar/AppSidebar.vue:559
 #: frontend/src/components/Sidebar/UserDropdown.vue:174
 #: frontend/src/pages/Batches/BatchDetail.vue:253
@@ -13429,7 +13303,7 @@ msgstr ""
 msgid "Short introduction"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:331
+#: frontend/src/pages/Setup.vue:316
 msgid "Show"
 msgstr "Pokaż"
 
@@ -13598,11 +13472,11 @@ msgstr ""
 msgid "Sidebar row {0}: {1} is not a built-in link. Choose another type for it."
 msgstr ""
 
-#: lms/lms/api.py:1547
+#: lms/lms/api.py:1558
 msgid "Sidebar rows must be a list."
 msgstr ""
 
-#: frontend/src/components/Setup/SetupPreview.vue:380
+#: frontend/src/components/Setup/SetupPreview.vue:172
 msgid "Sign In"
 msgstr ""
 
@@ -13679,19 +13553,19 @@ msgstr ""
 msgid "Skip"
 msgstr "Pomiń"
 
-#: frontend/src/pages/Setup.vue:316
+#: frontend/src/pages/Setup.vue:301
 msgid "Skip setup"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:317
+#: frontend/src/pages/Setup.vue:302
 msgid "Skip setup?"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:84
+#: frontend/src/pages/Setup.vue:85
 msgid "Skip this question"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:45
+#: frontend/src/components/Setup/SetupInvite.vue:65
 msgid "Skip this step"
 msgstr ""
 
@@ -13705,7 +13579,7 @@ msgstr ""
 msgid "Slot Times are overlapping for some schedules."
 msgstr ""
 
-#: lms/lms/api.py:1193
+#: lms/lms/api.py:1204
 msgid "Slot is required."
 msgstr ""
 
@@ -13825,7 +13699,7 @@ msgstr ""
 #: lms/lms/doctype/lms_batch/lms_batch.json:139
 #: lms/lms/doctype/lms_batch_timetable/lms_batch_timetable.json:51
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:73
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:75
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:76
 #: lms/lms/doctype/scheduled_flow/scheduled_flow.json:30
 msgid "Start Time"
 msgstr "Czas rozpoczęcia"
@@ -13855,7 +13729,7 @@ msgstr ""
 msgid "Start the conversation"
 msgstr ""
 
-#: lms/lms/api.py:934
+#: lms/lms/api.py:943
 msgid "Start the sign-in again from your Slots tab."
 msgstr ""
 
@@ -13898,7 +13772,7 @@ msgstr "Stan/Prowincja"
 #. Label of the tab_4_tab (Tab Break) field in DocType 'LMS Course'
 #: frontend/src/components/Settings/Sidebar/sidebar.ts:29
 #: frontend/src/pages/Statistics.vue:158 frontend/src/pages/Statistics.vue:222
-#: lms/lms/doctype/lms_course/lms_course.json:241 lms/www/_lms.py:268
+#: lms/lms/doctype/lms_course/lms_course.json:241 lms/www/_lms.py:270
 msgid "Statistics"
 msgstr "Statystyki"
 
@@ -13930,12 +13804,12 @@ msgstr ""
 #: lms/job/doctype/job_opportunity/job_opportunity.json:61
 #: lms/job/web_form/job_opportunity/job_opportunity.json:82
 #: lms/lms/dashboard/batch.py:447
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:82
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:83
 #: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:91
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:164
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:165
 #: lms/lms/doctype/lms_course/lms_course.json:159
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:54
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:49
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:50
 #: lms/lms/doctype/lms_test_case_submission/lms_test_case_submission.json:42
 msgid "Status"
 msgstr "Status"
@@ -13956,7 +13830,7 @@ msgstr ""
 msgid "Stay on this tab"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:322
+#: frontend/src/pages/Setup.vue:307
 #, python-brace-format
 msgid "Step {0} of {1}"
 msgstr ""
@@ -13980,7 +13854,7 @@ msgstr ""
 #: frontend/src/components/Modals/NewMemberModal.vue:48
 #: frontend/src/components/Settings/Members/members.ts:31
 #: frontend/src/components/Settings/Members/members.ts:54
-#: frontend/src/components/Setup/SetupInvite.vue:31
+#: frontend/src/components/Setup/SetupInvite.vue:51
 #: frontend/src/pages/Batches/components/BatchStudentsPanel.vue:141
 #: frontend/src/pages/Forms/MemberForm.vue:42
 #: frontend/src/pages/ProfileRoles.vue:18
@@ -14066,7 +13940,7 @@ msgstr ""
 msgid "Subject"
 msgstr "Temat"
 
-#: lms/lms/api.py:2810
+#: lms/lms/api.py:2821
 msgid "Subject and message must both be text."
 msgstr ""
 
@@ -14211,7 +14085,7 @@ msgstr "Podsumowanie"
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Sunday"
 msgstr "Niedziela"
 
@@ -14237,7 +14111,7 @@ msgstr ""
 msgid "Support / Sales"
 msgstr ""
 
-#: lms/lms/api.py:2441
+#: lms/lms/api.py:2452
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr ""
@@ -14277,16 +14151,16 @@ msgstr ""
 #: lms/lms/doctype/function/function.json:37
 #: lms/lms/doctype/industry/industry.json:37
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:143
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:175
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:176
 #: lms/lms/doctype/lms_badge/lms_badge.json:118
-#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:101
+#: lms/lms/doctype/lms_badge_assignment/lms_badge_assignment.json:102
 #: lms/lms/doctype/lms_batch/lms_batch.json:454
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:101
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:94
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:95
 #: lms/lms/doctype/lms_category/lms_category.json:40
-#: lms/lms/doctype/lms_certificate/lms_certificate.json:142
-#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:152
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:186
+#: lms/lms/doctype/lms_certificate/lms_certificate.json:143
+#: lms/lms/doctype/lms_certificate_evaluation/lms_certificate_evaluation.json:153
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:187
 #: lms/lms/doctype/lms_coupon/lms_coupon.json:132
 #: lms/lms/doctype/lms_course/lms_course.json:339
 #: lms/lms/doctype/lms_course_interest/lms_course_interest.json:53
@@ -14301,7 +14175,7 @@ msgstr ""
 #: lms/lms/doctype/lms_payment/lms_payment.json:218
 #: lms/lms/doctype/lms_program/lms_program.json:118
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:96
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:116
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:117
 #: lms/lms/doctype/lms_question/lms_question.json:457
 #: lms/lms/doctype/lms_quiz/lms_quiz.json:228
 #: lms/lms/doctype/lms_quiz_submission/lms_quiz_submission.json:150
@@ -14396,7 +14270,7 @@ msgstr "Tymczasowo wyłączono"
 #. Submission'
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:115
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:63
-#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:63
+#: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.json:64
 msgid "Test Cases"
 msgstr ""
 
@@ -14412,7 +14286,7 @@ msgstr ""
 #. Option for the 'Type' (Select) field in DocType 'LMS Assignment Submission'
 #: frontend/src/pages/Forms/AssignmentForm.vue:349
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 msgid "Text"
 msgstr "Tekst"
 
@@ -14438,15 +14312,15 @@ msgstr ""
 msgid "Thanks, that helps"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:347
+#: frontend/src/pages/Setup.vue:332
 msgid "That logo could not be uploaded. Try another."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:334
+#: frontend/src/pages/Setup.vue:319
 msgid "That password could not be saved. Try another."
 msgstr ""
 
-#: lms/lms/api.py:1199
+#: lms/lms/api.py:1210
 msgid "That slot does not belong to this evaluator."
 msgstr ""
 
@@ -14507,7 +14381,7 @@ msgstr ""
 msgid "The calendar this account books its meetings on"
 msgstr ""
 
-#: lms/lms/api.py:3754
+#: lms/lms/api.py:3765
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr ""
 
@@ -14873,7 +14747,7 @@ msgstr ""
 msgid "This browser cannot draw images."
 msgstr ""
 
-#: lms/lms/api.py:940
+#: lms/lms/api.py:951
 msgid "This calendar is not yours."
 msgstr ""
 
@@ -14959,7 +14833,7 @@ msgstr ""
 msgid "This discussion did not load"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:48
+#: frontend/src/components/Setup/SetupInvite.vue:68
 msgid "This email is already in the list"
 msgstr ""
 
@@ -14967,7 +14841,7 @@ msgstr ""
 msgid "This exam has to stay in full-screen. Return to full screen to continue."
 msgstr ""
 
-#: lms/lms/api.py:4728
+#: lms/lms/api.py:4747
 msgid "This file is not a valid ZIP archive."
 msgstr ""
 
@@ -15031,7 +14905,7 @@ msgstr ""
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr ""
 
-#: lms/lms/api.py:1589
+#: lms/lms/api.py:1600
 msgid "This lesson is not in that chapter."
 msgstr ""
 
@@ -15115,7 +14989,7 @@ msgstr ""
 msgid "This site cannot email Frappe support."
 msgstr ""
 
-#: lms/lms/api.py:2820
+#: lms/lms/api.py:2831
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr ""
 
@@ -15161,7 +15035,7 @@ msgstr ""
 msgid "This student is not enrolled in this course."
 msgstr ""
 
-#: lms/lms/api.py:3049
+#: lms/lms/api.py:3060
 msgid "This user cannot be deleted."
 msgstr ""
 
@@ -15170,7 +15044,7 @@ msgstr ""
 msgid "This video contains {0} {1}:"
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:190
+#: frontend/src/components/Controls/VideoPreviewField.vue:184
 msgid "This video's codec can't be played in browsers (e.g. HEVC/H.265). Please upload an H.264 MP4 or a WebM."
 msgstr ""
 
@@ -15204,7 +15078,7 @@ msgstr ""
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Thursday"
 msgstr "Czwartek"
 
@@ -15248,7 +15122,7 @@ msgstr ""
 msgid "Time off"
 msgstr ""
 
-#: lms/lms/api.py:1291
+#: lms/lms/api.py:1302
 msgid "Time off incomplete"
 msgstr ""
 
@@ -15298,7 +15172,7 @@ msgstr ""
 #: frontend/src/pages/Forms/NewBatchForm.vue:52
 #: frontend/src/utils/batchForm.ts:47
 #: lms/lms/doctype/lms_batch/lms_batch.json:325
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:150
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:151
 #: lms/lms/doctype/lms_course/lms_course.json:299
 #: lms/lms/doctype/lms_live_class/lms_live_class.json:70
 msgid "Timezone"
@@ -15491,14 +15365,14 @@ msgid "Try a different name, email or stage"
 msgstr ""
 
 #: frontend/src/components/Quiz.vue:176 frontend/src/components/Quiz.vue:667
-#: frontend/src/components/Quiz.vue:853 frontend/src/pages/Setup.vue:184
+#: frontend/src/components/Quiz.vue:853 frontend/src/pages/Setup.vue:169
 msgid "Try again"
 msgstr ""
 
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Tuesday"
 msgstr "Wtorek"
 
@@ -15556,7 +15430,7 @@ msgstr ""
 #: frontend/src/pages/Questions.vue:237
 #: lms/job/doctype/job_opportunity/job_opportunity.json:51
 #: lms/job/web_form/job_opportunity/job_opportunity.json:68
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:108
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
 #: lms/lms/doctype/lms_question/lms_question.json:91
 #: lms/lms/doctype/lms_quiz_question/lms_quiz_question.json:54
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:75
@@ -15595,7 +15469,7 @@ msgstr ""
 #: frontend/src/components/Settings/settings.ts:262
 #: frontend/src/pages/Forms/AssignmentForm.vue:350
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 #: lms/lms/doctype/lms_sidebar_item/lms_sidebar_item.json:90
 #: lms/lms/trial_feedback.py:56
 msgid "URL"
@@ -15632,7 +15506,7 @@ msgstr ""
 msgid "Unable to delete user"
 msgstr ""
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2188
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:190 lms/lms/api.py:2199
 msgid "Unable to generate certificate"
 msgstr ""
 
@@ -15668,7 +15542,7 @@ msgstr ""
 msgid "Underline"
 msgstr ""
 
-#: lms/lms/api.py:201
+#: lms/lms/api.py:203
 msgid "Unknown doctype"
 msgstr ""
 
@@ -15714,8 +15588,6 @@ msgid "Unpublish course"
 msgstr ""
 
 #: frontend/src/components/ContinueCoursePanel.vue:39
-#: frontend/src/components/Setup/SetupPreview.vue:369
-#: frontend/src/components/Setup/SetupPreview.vue:376
 #: frontend/src/pages/Batches/Batches.vue:340
 #: frontend/src/pages/Courses/Courses.vue:361
 #: frontend/src/pages/Programs/Programs.vue:283
@@ -15756,7 +15628,7 @@ msgstr ""
 msgid "Untitled"
 msgstr ""
 
-#: lms/lms/api.py:1613
+#: lms/lms/api.py:1624
 msgid "Untitled lesson"
 msgstr ""
 
@@ -15770,14 +15642,12 @@ msgstr ""
 
 #. Option for the 'Status' (Select) field in DocType 'LMS Certificate Request'
 #. Label of the upcoming (Check) field in DocType 'LMS Course'
-#: frontend/src/components/Setup/SetupPreview.vue:367
-#: frontend/src/components/Setup/SetupPreview.vue:374
 #: frontend/src/pages/Batches/Batches.vue:338
 #: frontend/src/pages/Batches/Batches.vue:344
 #: frontend/src/pages/Batches/components/BatchStudentSheet.vue:241
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:8
 #: frontend/src/pages/Courses/Courses.vue:351
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:165
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:166
 #: lms/lms/doctype/lms_course/lms_course.json:120
 msgid "Upcoming"
 msgstr ""
@@ -15858,12 +15728,12 @@ msgstr ""
 msgid "Upload an image to replace the color."
 msgstr ""
 
-#: frontend/src/components/UploadPlugin.vue:79
+#: frontend/src/components/UploadPlugin.vue:80
 msgid "Upload an image, video, audio or PDF file."
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:199
-#: frontend/src/components/Controls/VideoPreviewField.vue:200
+#: frontend/src/components/Controls/VideoPreviewField.vue:193
+#: frontend/src/components/Controls/VideoPreviewField.vue:194
 msgid "Upload failed"
 msgstr ""
 
@@ -15891,7 +15761,7 @@ msgstr ""
 msgid "Uploaded image preview"
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:242
+#: frontend/src/components/Controls/VideoPreviewField.vue:236
 msgid "Uploaded video. Students see it on the course page. Remove it to use a YouTube link instead."
 msgstr ""
 
@@ -15997,7 +15867,7 @@ msgstr ""
 msgid "User deleted"
 msgstr ""
 
-#: lms/lms/api.py:3562
+#: lms/lms/api.py:3573
 msgid "User does not have permission to access this user's profile details."
 msgstr ""
 
@@ -16007,7 +15877,7 @@ msgstr ""
 msgid "User input"
 msgstr ""
 
-#: lms/lms/api.py:3051
+#: lms/lms/api.py:3062
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr "Użytkownik {0} nie istnieje."
@@ -16022,7 +15892,7 @@ msgstr ""
 msgid "User {0} is disabled."
 msgstr "Użytkownik {0} jest wyłączony."
 
-#: lms/lms/api.py:3566
+#: lms/lms/api.py:3577
 #, python-brace-format
 msgid "User {0} not found"
 msgstr ""
@@ -16034,17 +15904,20 @@ msgstr ""
 msgid "Username"
 msgstr "Nazwa użytkownika"
 
-#: lms/lms/api.py:3529
+#: lms/lms/api.py:3540
 msgid "Username is required."
 msgstr ""
 
-#: lms/lms/api.py:4591
+#: lms/lms/api.py:4602
 msgid "Username must be a string."
 msgstr ""
 
 #. Label of a shortcut in the Learning Workspace
 #: frontend/src/components/Settings/Members/Members.vue:11
 #: frontend/src/components/Settings/settings.ts:323
+#: frontend/src/components/Setup/SetupPreviewMembers.vue:50
+#: frontend/src/components/Setup/SetupPreviewMembers.vue:57
+#: frontend/src/components/Setup/SetupPreviewMembers.vue:60
 #: lms/lms/workspace/learning/learning.json:206
 msgid "Users"
 msgstr "Użytkownicy"
@@ -16056,7 +15929,7 @@ msgstr ""
 
 #. Label of the value (Rating) field in DocType 'LMS Batch Feedback'
 #: frontend/src/utils/dashboard/feedback.ts:14
-#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:60
+#: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:61
 msgid "Value"
 msgstr "Wartość"
 
@@ -16073,7 +15946,7 @@ msgstr ""
 #. Option for the 'Type' (Select) field in DocType 'LMS Assignment Submission'
 #: frontend/src/pages/Forms/AssignmentForm.vue:345
 #: lms/lms/doctype/lms_assignment/lms_assignment.json:40
-#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:109
+#: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.json:110
 msgid "Video"
 msgstr ""
 
@@ -16201,10 +16074,6 @@ msgstr ""
 msgid "Visit your batch"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:180
-msgid "Volunteer orientation"
-msgstr ""
-
 #: frontend/src/components/LoadError.vue:88
 msgid "Wait a moment and try again."
 msgstr ""
@@ -16269,7 +16138,7 @@ msgstr ""
 #. Option for the 'Day' (Select) field in DocType 'Evaluator Schedule'
 #. Option for the 'Day' (Select) field in DocType 'LMS Certificate Request'
 #: lms/lms/doctype/evaluator_schedule/evaluator_schedule.json:19
-#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:69
+#: lms/lms/doctype/lms_certificate_request/lms_certificate_request.json:70
 msgid "Wednesday"
 msgstr "Środa"
 
@@ -16278,7 +16147,7 @@ msgstr "Środa"
 msgid "Welcome to {0}!"
 msgstr "Zapraszamy do {0}!"
 
-#: frontend/src/components/Setup/SetupPreview.vue:381
+#: frontend/src/components/Setup/SetupPreview.vue:173
 msgid "Welcome! Please sign in to continue."
 msgstr ""
 
@@ -16315,7 +16184,7 @@ msgstr ""
 msgid "What you enter applies to these {0}. Empty fields use the details for all."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:289
+#: frontend/src/pages/Setup.vue:274
 msgid "What's your organization called?"
 msgstr ""
 
@@ -16355,10 +16224,6 @@ msgstr ""
 msgid "Which user on that record receives it."
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:184
-msgid "Who we are, how we work and what to expect in the field."
-msgstr ""
-
 #: frontend/src/utils/proctoring.ts:7
 msgid "Window focus lost"
 msgstr ""
@@ -16385,10 +16250,6 @@ msgstr ""
 
 #: frontend/src/pages/AssignmentSubmissions.vue:118
 msgid "Work that learners hand in for your assignments shows up here, ready for you to grade."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:138
-msgid "Workflow Automation Essentials"
 msgstr ""
 
 #: frontend/src/components/Settings/Raven/WorkspaceList.vue:144
@@ -16465,11 +16326,11 @@ msgstr ""
 msgid "You are already certified for this course. Click on the card below to open your certificate."
 msgstr ""
 
-#: lms/lms/api.py:339
+#: lms/lms/api.py:341
 msgid "You are already enrolled for this batch."
 msgstr ""
 
-#: lms/lms/api.py:333
+#: lms/lms/api.py:335
 msgid "You are already enrolled for this course."
 msgstr ""
 
@@ -16579,7 +16440,7 @@ msgstr ""
 msgid "You are not permitted to read question details."
 msgstr ""
 
-#: lms/lms/api.py:1860 lms/lms/api.py:1929
+#: lms/lms/api.py:1871 lms/lms/api.py:1940
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr ""
 
@@ -16591,7 +16452,7 @@ msgstr ""
 msgid "You are offline"
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:277
+#: frontend/src/pages/Setup.vue:262
 msgid "You are signed in, but have no password yet. Set one so you can sign in again from any device."
 msgstr ""
 
@@ -16618,11 +16479,11 @@ msgstr ""
 msgid "You can find their resume attached to this email."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:318
+#: frontend/src/pages/Setup.vue:303
 msgid "You can invite people later. The getting started checklist will guide you from here."
 msgstr ""
 
-#: lms/lms/api.py:1129
+#: lms/lms/api.py:1140
 msgid "You can only change your own availability."
 msgstr ""
 
@@ -16634,7 +16495,7 @@ msgstr ""
 msgid "You can only record progress for your own account."
 msgstr ""
 
-#: lms/lms/api.py:1103
+#: lms/lms/api.py:1114
 msgid "You can only see or change your own availability."
 msgstr ""
 
@@ -16646,6 +16507,10 @@ msgstr ""
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:111
 msgid "You can only submit assignments for your own account."
 msgstr ""
+
+#: lms/lms/uploads.py:42
+msgid "You can only upload JPG, PNG, GIF, PDF, TXT, CSV or Microsoft documents."
+msgstr "Możesz przesłać tylko pliki JPG, PNG, GIF, PDF, TXT, CSV lub dokumenty Microsoft."
 
 #: frontend/src/components/Assessment/AssignmentUploadPrompt.vue:12
 #, python-brace-format
@@ -16692,7 +16557,7 @@ msgstr ""
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr ""
 
-#: lms/lms/api.py:3738
+#: lms/lms/api.py:3749
 msgid "You cannot enroll students in this course."
 msgstr ""
 
@@ -16705,11 +16570,11 @@ msgstr ""
 msgid "You cannot grade your own submission."
 msgstr ""
 
-#: lms/lms/api.py:3699
+#: lms/lms/api.py:3710
 msgid "You cannot record payments for this batch."
 msgstr ""
 
-#: lms/lms/api.py:3760
+#: lms/lms/api.py:3771
 msgid "You cannot record payments for this course."
 msgstr ""
 
@@ -16722,7 +16587,7 @@ msgstr ""
 msgid "You cannot schedule evaluations for past slots."
 msgstr ""
 
-#: lms/lms/api.py:3658 lms/lms/api.py:3671
+#: lms/lms/api.py:3669 lms/lms/api.py:3682
 msgid "You cannot start this live class."
 msgstr ""
 
@@ -16742,35 +16607,35 @@ msgstr ""
 msgid "You do not have access to this course."
 msgstr ""
 
-#: lms/lms/api.py:1412
+#: lms/lms/api.py:1423
 msgid "You do not have access to this discussion."
 msgstr ""
 
-#: lms/lms/api.py:3353
+#: lms/lms/api.py:3364
 msgid "You do not have access to this lesson."
 msgstr ""
 
-#: lms/lms/api.py:2072
+#: lms/lms/api.py:2083
 msgid "You do not have permission to access announcements for this batch."
 msgstr ""
 
-#: lms/lms/api.py:4570
+#: lms/lms/api.py:4581
 msgid "You do not have permission to access badges."
 msgstr ""
 
-#: lms/lms/api.py:2589
+#: lms/lms/api.py:2600
 msgid "You do not have permission to access heatmap data."
 msgstr ""
 
-#: lms/lms/api.py:4386
+#: lms/lms/api.py:4397
 msgid "You do not have permission to access lesson completion stats."
 msgstr ""
 
-#: lms/lms/api.py:4458
+#: lms/lms/api.py:4469
 msgid "You do not have permission to access this course's assessment data."
 msgstr ""
 
-#: lms/lms/api.py:3391
+#: lms/lms/api.py:3402
 msgid "You do not have permission to access this course's progress data."
 msgstr ""
 
@@ -16778,7 +16643,7 @@ msgstr ""
 msgid "You do not have permission to access this page."
 msgstr ""
 
-#: lms/lms/api.py:1610
+#: lms/lms/api.py:1621
 msgid "You do not have permission to add a lesson."
 msgstr ""
 
@@ -16790,7 +16655,7 @@ msgstr ""
 msgid "You do not have permission to add courses to this batch."
 msgstr ""
 
-#: lms/lms/api.py:2763 lms/lms/api.py:2772
+#: lms/lms/api.py:2774 lms/lms/api.py:2783
 msgid "You do not have permission to cancel this evaluation."
 msgstr ""
 
@@ -16802,19 +16667,19 @@ msgstr ""
 msgid "You do not have permission to create email templates."
 msgstr ""
 
-#: lms/lms/api.py:2217
+#: lms/lms/api.py:2228
 msgid "You do not have permission to delete this batch."
 msgstr ""
 
-#: lms/lms/api.py:2510
+#: lms/lms/api.py:2521
 msgid "You do not have permission to delete this chapter."
 msgstr ""
 
-#: lms/lms/api.py:2197
+#: lms/lms/api.py:2208
 msgid "You do not have permission to delete this course."
 msgstr ""
 
-#: lms/lms/api.py:1580
+#: lms/lms/api.py:1591
 msgid "You do not have permission to delete this lesson."
 msgstr ""
 
@@ -16830,19 +16695,19 @@ msgstr ""
 msgid "You do not have permission to enroll students in this course."
 msgstr ""
 
-#: lms/lms/api.py:4699 lms/lms/api.py:4710
+#: lms/lms/api.py:4710 lms/lms/api.py:4721
 msgid "You do not have permission to export this course."
 msgstr ""
 
-#: lms/lms/api.py:1727 lms/lms/api.py:2258
+#: lms/lms/api.py:1738 lms/lms/api.py:2269
 msgid "You do not have permission to modify this chapter."
 msgstr ""
 
-#: lms/lms/api.py:1648 lms/lms/api.py:1655 lms/lms/api.py:1662
+#: lms/lms/api.py:1659 lms/lms/api.py:1666 lms/lms/api.py:1673
 msgid "You do not have permission to modify this lesson."
 msgstr ""
 
-#: lms/lms/api.py:2996
+#: lms/lms/api.py:3007
 msgid "You do not have permission to modify this role."
 msgstr ""
 
@@ -16863,15 +16728,15 @@ msgstr ""
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr ""
 
-#: lms/lms/api.py:3164
+#: lms/lms/api.py:3175
 msgid "You do not have permission to update meta tags."
 msgstr ""
 
-#: lms/lms/api.py:3301
+#: lms/lms/api.py:3312
 msgid "You do not have permission to update this submission."
 msgstr ""
 
-#: lms/lms/api.py:2892
+#: lms/lms/api.py:2903
 msgid "You do not have permission to view this course."
 msgstr ""
 
@@ -16891,7 +16756,7 @@ msgstr ""
 msgid "You have already applied for this job."
 msgstr ""
 
-#: lms/lms/api.py:364
+#: lms/lms/api.py:366
 msgid "You have already purchased the certificate for this course."
 msgstr ""
 
@@ -16921,7 +16786,7 @@ msgstr ""
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr ""
 
-#: lms/lms/api.py:1002
+#: lms/lms/api.py:1013
 msgid "You have no Google Calendar to disconnect."
 msgstr ""
 
@@ -17035,12 +16900,8 @@ msgstr ""
 msgid "YouTube link"
 msgstr ""
 
-#: frontend/src/components/Controls/VideoPreviewField.vue:247
+#: frontend/src/components/Controls/VideoPreviewField.vue:241
 msgid "YouTube link added. Students see it embedded on the course page. Clear the field to upload a file instead."
-msgstr ""
-
-#: frontend/src/utils/setupPreviewData.js:66
-msgid "Young Scientists Lab"
 msgstr ""
 
 #: lms/www/new-sign-up.html:56
@@ -17104,15 +16965,11 @@ msgstr ""
 msgid "Your first course is one step away"
 msgstr ""
 
-#: frontend/src/utils/setupPreviewData.js:123
-msgid "Your first week: tools, people and how we work."
-msgstr ""
-
 #: frontend/src/pages/Home/Streak.vue:52
 msgid "Your learning streak counts the number of days in a row you’ve kept up your learning, whether it’s a lesson, quiz, or assignment. Don’t worry, weekends don’t break your streak."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:348
+#: frontend/src/pages/Setup.vue:333
 msgid "Your name and logo could not be saved. Try again."
 msgstr ""
 
@@ -17272,7 +17129,7 @@ msgstr ""
 msgid "chapter must be a non-empty string"
 msgstr ""
 
-#: lms/lms/api.py:2253 lms/lms/api.py:2873
+#: lms/lms/api.py:2264 lms/lms/api.py:2884
 msgid "course must be a string"
 msgstr ""
 
@@ -17322,7 +17179,7 @@ msgstr ""
 msgid "evaluations"
 msgstr ""
 
-#: lms/lms/api.py:3183 lms/lms/api.py:3214
+#: lms/lms/api.py:3194 lms/lms/api.py:3225
 msgid "exercise must be a string"
 msgstr ""
 
@@ -17391,11 +17248,11 @@ msgstr ""
 msgid "multiple_faces"
 msgstr ""
 
-#: lms/lms/api.py:2255
+#: lms/lms/api.py:2266
 msgid "name must be a string"
 msgstr ""
 
-#: lms/lms/api.py:195
+#: lms/lms/api.py:197
 msgid "names must be a list"
 msgstr ""
 
@@ -17413,7 +17270,7 @@ msgstr "nie rozpoczęto"
 msgid "of"
 msgstr "z"
 
-#: lms/lms/api.py:3216
+#: lms/lms/api.py:3227
 msgid "outputs must be a list"
 msgstr ""
 
@@ -17466,7 +17323,7 @@ msgstr ""
 msgid "saving..."
 msgstr "oszczędność..."
 
-#: lms/lms/api.py:2279
+#: lms/lms/api.py:2290
 msgid "scorm_package name must be a string"
 msgstr ""
 
@@ -17506,7 +17363,7 @@ msgstr ""
 msgid "there"
 msgstr ""
 
-#: lms/lms/api.py:2251
+#: lms/lms/api.py:2262
 msgid "title must be a string"
 msgstr ""
 
@@ -17542,7 +17399,7 @@ msgstr ""
 msgid "today"
 msgstr "dzisiaj"
 
-#: lms/lms/api.py:3047
+#: lms/lms/api.py:3058
 msgid "user must be a string"
 msgstr ""
 
@@ -17622,7 +17479,7 @@ msgstr ""
 msgid "{0} Quizzes"
 msgstr ""
 
-#: lms/lms/api.py:1994 lms/lms/api.py:2002
+#: lms/lms/api.py:2005 lms/lms/api.py:2013
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr ""
@@ -17673,7 +17530,7 @@ msgstr ""
 msgid "{0} behind schedule"
 msgstr ""
 
-#: lms/lms/api.py:793 lms/lms/api.py:1225 lms/lms/api.py:1251
+#: lms/lms/api.py:795 lms/lms/api.py:1236 lms/lms/api.py:1262
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr ""
@@ -17721,7 +17578,7 @@ msgstr ""
 msgid "{0} days ago"
 msgstr "przed {0} dni"
 
-#: lms/lms/api.py:1113
+#: lms/lms/api.py:1124
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr ""
@@ -17767,7 +17624,7 @@ msgstr ""
 msgid "{0} has applied for the job position {1}"
 msgstr ""
 
-#: lms/lms/api.py:1137
+#: lms/lms/api.py:1148
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr ""
@@ -17814,17 +17671,17 @@ msgid "{0} in the archive is too large to import"
 msgstr ""
 
 #: frontend/src/components/Settings/Members/PendingInvites.vue:137
-#: frontend/src/components/Setup/SetupInvite.vue:75
+#: frontend/src/components/Setup/SetupInvite.vue:95
 #, python-brace-format
 msgid "{0} invited"
 msgstr ""
 
-#: frontend/src/components/Setup/SetupInvite.vue:53
+#: frontend/src/components/Setup/SetupInvite.vue:73
 #, python-brace-format
 msgid "{0} invites could not be sent"
 msgstr ""
 
-#: lms/lms/api.py:2939
+#: lms/lms/api.py:2950
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr ""
@@ -17859,32 +17716,32 @@ msgstr ""
 msgid "{0} is not a filter this list accepts."
 msgstr ""
 
-#: lms/lms/api.py:1518
+#: lms/lms/api.py:1529
 #, python-brace-format
 msgid "{0} is not a published web page."
 msgstr ""
 
-#: lms/lms/api.py:1179
+#: lms/lms/api.py:1190
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr ""
 
-#: lms/lms/api.py:1205 lms/lms/api.py:1229
+#: lms/lms/api.py:1216 lms/lms/api.py:1240
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr ""
 
-#: lms/lms/api.py:4791
+#: lms/lms/api.py:4810
 #, python-brace-format
 msgid "{0} is not a valid language"
 msgstr ""
 
-#: lms/lms/api.py:1162
+#: lms/lms/api.py:1173
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr ""
 
-#: lms/lms/api.py:4796
+#: lms/lms/api.py:4815
 #, python-brace-format
 msgid "{0} is not a valid timezone"
 msgstr ""
@@ -17994,7 +17851,7 @@ msgstr ""
 msgid "{0} must be a string"
 msgstr ""
 
-#: lms/lms/api.py:2204
+#: lms/lms/api.py:2215
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr ""
@@ -18014,7 +17871,7 @@ msgstr ""
 msgid "{0} not answered"
 msgstr ""
 
-#: lms/lms/api.py:2056
+#: lms/lms/api.py:2067
 #, python-brace-format
 msgid "{0} not found"
 msgstr "{0} nie znaleziono"
@@ -18279,7 +18136,7 @@ msgstr ""
 msgid "{0} {1} could not be loaded."
 msgstr ""
 
-#: lms/lms/api.py:2210
+#: lms/lms/api.py:2221
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr "{0} {1} nie istnieje."
