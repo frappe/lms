@@ -435,16 +435,14 @@ const loadError = computed(
 	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)
 )
 
-watch(
-	submissionDoc,
-	(doc) => {
-		if (!doc) return
-		if (doc.answer) answer.value = doc.answer
-		if (doc.assignment_attachment) attachment.value = doc.assignment_attachment
-		if (doc.comments) comments.value = doc.comments
-	},
-	{ deep: true }
-)
+// Not deep: the grade select edits the doc in place, and a deep watch would
+// copy the saved comments over unsaved ones. Each load or save swaps the doc.
+watch(submissionDoc, (doc) => {
+	if (!doc) return
+	if (doc.answer) answer.value = doc.answer
+	if (doc.assignment_attachment) attachment.value = doc.assignment_attachment
+	if (doc.comments) comments.value = doc.comments
+})
 
 const isSubmitting = ref(false)
 
