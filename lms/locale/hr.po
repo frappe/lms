@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-12 07:58+0000\n"
-"PO-Revision-Date: 2026-12-14 20:30\n"
+"POT-Creation-Date: 2026-12-18 20:15+0000\n"
+"PO-Revision-Date: 2026-12-21 11:35\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Croatian\n"
 "MIME-Version: 1.0\n"
@@ -64,23 +64,23 @@ msgstr "1 red odabran"
 
 #: frontend/src/components/Enrollment/enrollment.ts:369
 msgid "1 student"
-msgstr "1 student"
+msgstr "1 učesnik"
 
 #: frontend/src/components/Enrollment/enrollment.ts:135
 msgid "1 student could not be enrolled"
-msgstr "1 student nije mogao biti upisan"
+msgstr "1 učesnik nije mogao biti upisan"
 
 #: frontend/src/components/Enrollment/enrollment.ts:126
 msgid "1 student enrolled"
-msgstr "1 upisan student"
+msgstr "1 upisan učesnik"
 
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:104
 msgid "1 student selected"
-msgstr "1 student odabran"
+msgstr "1 učesnik odabran"
 
 #: frontend/src/components/Enrollment/enrollment.ts:130
 msgid "1 student upgraded to certificate"
-msgstr "1 student je unapređen na certifikat."
+msgstr "1 učesnik je unapređen na certifikat."
 
 #. Paragraph text in the Learning Workspace
 #: lms/lms/workspace/learning/learning.json:17
@@ -148,7 +148,7 @@ msgstr "Tečaj ne može imati i plaćenu potvrdu i potvrdu o završetku."
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr "Tečaj se sastoji od poglavlja s lekcijama unutra. Izradi prvo poglavlje, a zatim mu dodajte lekcije."
 
-#: lms/lms/api.py:1138
+#: lms/lms/api.py:1139
 msgid "A date is required."
 msgstr "Datum je obavezan."
 
@@ -201,7 +201,7 @@ msgstr "Kratak sažetak tečaja za rezultate pretraživanja."
 msgid "A submission for {0} by {1} already exists."
 msgstr "Prijava za {0} od {1} već postoji."
 
-#: lms/lms/api.py:1121
+#: lms/lms/api.py:1122
 msgid "A time is required."
 msgstr "Vrijeme je obavezno."
 
@@ -417,7 +417,7 @@ msgstr "Dodajte vježbu programiranja u lekciju"
 
 #: frontend/src/components/AssessmentPlugin.vue:6
 msgid "Add a quiz to your lesson"
-msgstr "Dodaj kviz svojoj lekciji"
+msgstr "Dodaj kviz lekciji"
 
 #: frontend/src/pages/Forms/AssignmentForm.vue:304
 #: frontend/src/utils/batchForm.ts:53 frontend/src/utils/courseForm.ts:35
@@ -432,7 +432,7 @@ msgstr "Dodaj prihvaćeni odgovor"
 
 #: frontend/src/components/AssessmentPlugin.vue:7
 msgid "Add an assignment to your lesson"
-msgstr "Dodaj zadatak svojoj lekciji"
+msgstr "Dodaj zadatak lekciji"
 
 #: lms/lms/doctype/lms_question/lms_question.py:71
 #, python-brace-format
@@ -504,11 +504,11 @@ msgstr "Dodaj termin za {0}"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:558
 msgid "Add students to enroll"
-msgstr "Dodaj učenike za upis"
+msgstr "Dodaj učesnike za upis"
 
 #: frontend/src/pages/Forms/AnnouncementForm.vue:91
 msgid "Add students to the batch to make an announcement"
-msgstr "Dodajte studente u grupu kako biste objavili obavijest."
+msgstr "Dodajte učesnike u grupu kako biste objavili obavijest."
 
 #: frontend/src/components/Sidebar/AppSidebar.vue:545
 msgid "Add students to your batch"
@@ -792,7 +792,7 @@ msgstr "Objava"
 
 #: frontend/src/pages/Forms/AnnouncementForm.vue:178
 msgid "Announcement is being sent to the students of this batch"
-msgstr "Obavijest se šalje studentima ove grupe"
+msgstr "Obavijest se šalje učesnicima ove grupe"
 
 #: frontend/src/pages/Forms/AnnouncementForm.vue:169
 msgid "Announcement is required"
@@ -805,7 +805,7 @@ msgstr "Obavijesti"
 
 #: frontend/src/pages/Batches/components/Announcements.vue:38
 msgid "Announcements reach everyone enrolled in this batch. Enroll students first, then send them updates like a schedule change or a class reminder."
-msgstr "Obavijesti stižu svima upisanima u ovu grupu. Prvo upišite studente, a zatim im šaljite ažuriranja poput promjene rasporeda ili podsjetnika za lekcije."
+msgstr "Obavijesti stižu svima upisanima u ovu grupu. Prvo upišite učesnike, a zatim im šaljite ažuriranja poput promjene rasporeda ili podsjetnika za lekcije."
 
 #: lms/lms/api.py:780
 msgid "Another calendar already has this name. Pick a different one."
@@ -1302,7 +1302,7 @@ msgstr "Trake se ovdje prikazuju kako studenti završavaju tečajeve i procjene 
 #: frontend/src/components/Settings/Badges/Badges.vue:73
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:20
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:293
-#: lms/lms/api.py:2138
+#: lms/lms/api.py:2139
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:66
@@ -1427,7 +1427,7 @@ msgstr "Grupa je već počela."
 msgid "Batch is sold out."
 msgstr "Grupa je rasprodana."
 
-#: lms/lms/api.py:2087
+#: lms/lms/api.py:2088
 msgid "Batch must be a string."
 msgstr "Grupa mora biti niz."
 
@@ -1460,7 +1460,7 @@ msgstr "Objava Grupe poništena"
 msgid "Batch updated successfully"
 msgstr "Grupa je uspješno ažurirana"
 
-#: lms/lms/api.py:2043
+#: lms/lms/api.py:2044
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr "Grupa, predmet, sadržaj i adresa za odgovor moraju biti nizovi."
 
@@ -1575,7 +1575,7 @@ msgstr "Preuzmi tečajeve, grupe ili kategorije iz proračunske tablice umjesto 
 
 #: frontend/src/pages/Forms/PersonaForm.vue:154
 msgid "Bring your learners into a batch."
-msgstr "Okupite svoje učenike u grupu."
+msgstr "Okupite svoje učesnike u grupu."
 
 #: frontend/src/pages/ProfileRoles.vue:28
 msgid "Build and manage courses, chapters, and lessons"
@@ -1663,7 +1663,7 @@ msgstr "Otkaži"
 msgid "Cancelled"
 msgstr "Otkazano"
 
-#: lms/lms/api.py:4414
+#: lms/lms/api.py:4415
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr "Nije moguće pretraživati uloge: {0}"
@@ -1712,7 +1712,7 @@ msgstr "Kategorija je uspješno izrađena"
 msgid "Category deleted successfully"
 msgstr "Kategorija je uspješno izbrisana"
 
-#: lms/lms/api.py:4522
+#: lms/lms/api.py:4523
 msgid "Category is required."
 msgstr "Kategorija je obavezna."
 
@@ -1720,7 +1720,7 @@ msgstr "Kategorija je obavezna."
 msgid "Category updated successfully"
 msgstr "Kategorija je uspješno ažurirana"
 
-#: lms/lms/api.py:4525
+#: lms/lms/api.py:4526
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr "Kategorija {0} ne postoji."
@@ -1742,7 +1742,7 @@ msgstr "Prodložak e-pošte Certifikata"
 msgid "Certificate Link"
 msgstr "Veza Certifikata"
 
-#: lms/lms/api.py:3677
+#: lms/lms/api.py:3678
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr "Certifikat je već kupio/la {0}."
@@ -1904,7 +1904,7 @@ msgstr "Kanali"
 #. Label of a Link field in DocType 'LMS Course Progress'
 #. Label of a Link field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
-#: lms/lms/api.py:2430
+#: lms/lms/api.py:2431
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -1929,7 +1929,7 @@ msgstr "Poglavlje uspješno izbrisano"
 msgid "Chapter moved successfully"
 msgstr "Poglavlje je uspješno premješteno"
 
-#: lms/lms/api.py:1527
+#: lms/lms/api.py:1528
 msgid "Chapter must be a string."
 msgstr "Poglavlje mora biti niz."
 
@@ -1941,7 +1941,7 @@ msgstr "Poglavlje je uspješno preimenovano"
 msgid "Chapter updated successfully"
 msgstr "Poglavlje je uspješno ažurirano"
 
-#: lms/lms/api.py:1576
+#: lms/lms/api.py:1577
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr "Poglavlje {0} ne postoji."
@@ -1997,7 +1997,7 @@ msgstr "Provjerite vezu i pokušajte ponovno."
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:557
 msgid "Checking the selected students"
-msgstr "Provjera odabranih učenika"
+msgstr "Provjera odabranih učesnika"
 
 #: frontend/src/components/NoPermission.vue:16
 msgid "Checkout Courses"
@@ -2463,7 +2463,7 @@ msgstr "Poveži"
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:259
 msgid "Connect your Google Calendar"
-msgstr "Povežite svoj Google Kalendar"
+msgstr "Povežite Google Kalendar"
 
 #: frontend/src/components/Profile/ProfileEvaluatorCalendar.vue:200
 msgid "Connected"
@@ -2598,7 +2598,7 @@ msgstr "Nije moguće omogućiti integraciju"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:701
 msgid "Could not enroll students"
-msgstr "Nije moguće upisati studente"
+msgstr "Nije moguće upisati učesnike"
 
 #: frontend/src/composables/raven/useMappingList.ts:119
 msgid "Could not link channel"
@@ -2618,7 +2618,7 @@ msgstr "Nije moguće učitati sate"
 
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:627
 msgid "Could not load students"
-msgstr "Nije moguće učitati učenike"
+msgstr "Nije moguće učitati učesnike"
 
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:53
 #: frontend/src/components/Settings/Raven/WorkspaceMembers.vue:137
@@ -2767,7 +2767,7 @@ msgstr "Kupon uspješno ažuriran"
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:31
 #: frontend/src/pages/Forms/ProgramForm.vue:194
-#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2118
+#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2119
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
@@ -3504,7 +3504,7 @@ msgstr "Brisanjem ovih vježbi trajno ćete ih ukloniti iz sustava, zajedno sa s
 
 #: frontend/src/pages/Batches/BatchForm.vue:573
 msgid "Deleting this batch will also delete all its data including enrolled students, linked courses, assessments, feedback and discussions. Are you sure you want to continue?"
-msgstr "Brisanjem ove grupe izbrisat će se i svi njezini podaci, uključujući upisane studente, povezane tečajeve, procjene, povratne informacije i rasprave. Jeste li sigurni da želite nastaviti?"
+msgstr "Brisanjem ove grupe izbrisat će se i svi njezini podaci, uključujući upisane učesnike, povezane tečajeve, procjene, povratne informacije i rasprave. Jeste li sigurni da želite nastaviti?"
 
 #: frontend/src/components/CourseOutline.vue:285
 msgid "Deleting this chapter will also delete all its lessons and permanently remove it from the course. This action cannot be undone. Are you sure you want to continue?"
@@ -3523,7 +3523,7 @@ msgstr "Brisanje ovog kviza trajno uklanja kviz i sve prijave. Ova se radnja ne 
 msgid "Deleting…"
 msgstr "Brisanje…"
 
-#: lms/lms/api.py:1898
+#: lms/lms/api.py:1899
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr "Brisanje nije dopušteno za {0}"
@@ -3583,14 +3583,14 @@ msgstr "Detalji ne mogu biti prazni."
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:382
 #, python-brace-format
 msgid "Details for all {0} students"
-msgstr "Detalji za sve studente {0}"
+msgstr "Detalji za sve učesnike {0}"
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:381
 #, python-brace-format
 msgid "Details for {0} students"
 msgstr "Detalji za {0} studenata"
 
-#: lms/lms/api.py:2091
+#: lms/lms/api.py:2092
 msgid "Details must be an object."
 msgstr "Detalji moraju biti objekt."
 
@@ -3749,7 +3749,7 @@ msgstr "Svaka zakazana evaluacija dodaje se u ovaj kalendar s Google Meet linkom
 
 #: frontend/src/components/Enrollment/EnrollPaymentPanel.vue:496
 msgid "Each student's name"
-msgstr "Ime svakog učenika"
+msgstr "Ime svakog učesnika"
 
 #: frontend/src/pages/Statistics.vue:86
 msgid "Each time a learner joins one of your courses, it shows up here."
@@ -4114,7 +4114,7 @@ msgstr "Upiši se"
 
 #: frontend/src/components/Enrollment/enrollment.ts:159
 msgid "Enroll 1 student"
-msgstr "Upiši 1 studenta"
+msgstr "Upiši 1 učesnika"
 
 #: frontend/src/pages/Forms/ProgramForm.vue:177
 msgid "Enroll Member to Program"
@@ -4170,7 +4170,7 @@ msgstr "Upisan/a"
 #: frontend/src/components/CourseCard.vue:63
 #: frontend/src/pages/Programs/ProgramEnrollment.vue:66
 msgid "Enrolled Students"
-msgstr "Upisani Studenti"
+msgstr "Upisani Učesnici"
 
 #: frontend/src/pages/Batches/BatchForm.vue:79
 msgid "Enrollment & Certification"
@@ -4239,7 +4239,7 @@ msgstr "Unesi Kod Kupona"
 msgid "Enter a URL"
 msgstr "Unesi URL"
 
-#: lms/lms/api.py:2860
+#: lms/lms/api.py:2861
 msgid "Enter a valid email address."
 msgstr "Unesi važeću adresu e-pošte."
 
@@ -4255,7 +4255,7 @@ msgstr "Unesite detalje za {0}"
 #: frontend/src/components/Enrollment/EnrollStudentsForm.vue:466
 #, python-brace-format
 msgid "Enter details for {0} students"
-msgstr "Unesite detalje za {0} učenika"
+msgstr "Unesite detalje za {0} učesnika"
 
 #: frontend/src/pages/JobApplications.vue:79
 msgid "Enter email subject"
@@ -4465,11 +4465,11 @@ msgstr "Ocjene"
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:146
 msgid "Evaluations students book with this evaluator will show up here."
-msgstr "Ocjenjivanja koje studenti zakažu kod ovog ocjenjivača pojavit će se ovdje."
+msgstr "Ocjenjivanja koje učesnici zakažu kod ovog ocjenjivača pojavit će se ovdje."
 
 #: frontend/src/pages/ProfileEvaluationSchedule.vue:145
 msgid "Evaluations students book with you will show up here."
-msgstr "Ocjenjivanje koje studenti zakažu kod vas pojavit će se ovdje."
+msgstr "Ocjenjivanje koje učesnici zakažu kod vas pojavit će se ovdje."
 
 #. Label of a Link field in DocType 'Batch Course'
 #. Label of a Link field in DocType 'Course Evaluator'
@@ -4516,11 +4516,11 @@ msgstr "Raspored Ocjenjivača"
 msgid "Evaluator is required for paid certificates."
 msgstr "Ocjenjivač je obavezan za plaćene certifikate."
 
-#: lms/lms/api.py:1053
+#: lms/lms/api.py:1054
 msgid "Evaluator is required."
 msgstr "Evaluator je obavezan."
 
-#: lms/lms/api.py:1070
+#: lms/lms/api.py:1071
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr "Evaluator {0} nije pronađen"
@@ -4593,7 +4593,7 @@ msgstr "Očekivan"
 msgid "Expected Output"
 msgstr "Očekivani Izlaz"
 
-#: lms/lms/api.py:3145
+#: lms/lms/api.py:3146
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr "Očekivano {0} izlaznih rezultata, dobiveno {1}"
@@ -5355,7 +5355,7 @@ msgstr "Sakriveno"
 #. Description of the 'Hidden' (Check) field in DocType 'LMS Test Case'
 #: lms/lms/doctype/lms_test_case/lms_test_case.json:35
 msgid "Hidden cases count toward the score but are not shown to the learner."
-msgstr "Skriveni slučajevi se računaju u rezultat, ali se ne prikazuju učeniku."
+msgstr "Skriveni slučajevi se računaju u rezultat, ali se ne prikazuju učesniku."
 
 #: frontend/src/components/Notes/InlineLessonMenu.vue:12
 msgid "Highlight"
@@ -5594,7 +5594,7 @@ msgstr "Pristigla Pošta"
 msgid "Include In Preview"
 msgstr "Uključi u Pregled"
 
-#: lms/lms/api.py:3743
+#: lms/lms/api.py:3744
 msgid "Include enrolled must be true or false."
 msgstr "Uključi upisane mora biti tačno ili netačno."
 
@@ -5736,11 +5736,11 @@ msgstr "Nevažeća ZIP datoteka"
 msgid "Invalid answers submitted."
 msgstr "Nevažeći odgovori poslani."
 
-#: lms/lms/api.py:3581
+#: lms/lms/api.py:3582
 msgid "Invalid batch."
 msgstr "Nevažeća grupa."
 
-#: lms/lms/api.py:1531
+#: lms/lms/api.py:1532
 msgid "Invalid chapter."
 msgstr "Nevažeće poglavlje."
 
@@ -5748,19 +5748,19 @@ msgstr "Nevažeće poglavlje."
 msgid "Invalid course ZIP: Missing course.json"
 msgstr "Nevažeći ZIP tečaja: nedostaje datoteka course.json"
 
-#: lms/lms/api.py:3718 lms/lms/api.py:3738 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3719 lms/lms/api.py:3739 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr "Nevažeći tečaj ili grupa."
 
-#: lms/lms/api.py:2289 lms/lms/api.py:2295 lms/lms/api.py:2301
+#: lms/lms/api.py:2290 lms/lms/api.py:2296 lms/lms/api.py:2302
 msgid "Invalid course or chapter name"
 msgstr "Nevažeći naziv tečaja ili poglavlja"
 
-#: lms/lms/api.py:3630
+#: lms/lms/api.py:3631
 msgid "Invalid course."
 msgstr "Nevažeći tečaj."
 
-#: lms/lms/api.py:1901
+#: lms/lms/api.py:1902
 msgid "Invalid document name"
 msgstr "Nevažeći naziv dokumenta"
 
@@ -5773,7 +5773,7 @@ msgstr "Nevažeća e-pošta"
 msgid "Invalid file path"
 msgstr "Nevažeća putanja datoteke"
 
-#: lms/lms/api.py:2322 lms/lms/api.py:2325
+#: lms/lms/api.py:2323 lms/lms/api.py:2326
 msgid "Invalid file path in package"
 msgstr "Nevažeća putanja datoteke u paketu"
 
@@ -5781,7 +5781,7 @@ msgstr "Nevažeća putanja datoteke u paketu"
 msgid "Invalid lesson."
 msgstr "Nevažeća lekcija."
 
-#: lms/lms/api.py:1697 lms/lms/api.py:1701
+#: lms/lms/api.py:1698 lms/lms/api.py:1702
 msgid "Invalid member."
 msgstr "Nevažeći član."
 
@@ -5797,11 +5797,11 @@ msgstr "Nevažeći rezultati kviza su poslani."
 msgid "Invalid quiz."
 msgstr "Nevažeći kviz."
 
-#: lms/lms/api.py:1717
+#: lms/lms/api.py:1718
 msgid "Invalid role filter."
 msgstr "Nevažeći filtar uloga."
 
-#: lms/lms/api.py:1719
+#: lms/lms/api.py:1720
 msgid "Invalid search query."
 msgstr "Nevažeći upit pretraživanja."
 
@@ -6081,7 +6081,7 @@ msgstr "Nastavi dalje,"
 msgid "Keep the calendar name under 140 characters."
 msgstr "Držite naziv kalendara ispod 140 znakova."
 
-#: lms/lms/api.py:1249
+#: lms/lms/api.py:1250
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr "Održavaj {0} raspored unutar vremenskih okvira."
@@ -6376,7 +6376,7 @@ msgstr "Izvor"
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:156
 #: lms/lms/doctype/user_skill/user_skill.json:47
 msgid "LMS Student"
-msgstr "Student"
+msgstr "Učesnik"
 
 #. Name of a DocType
 #: lms/lms/doctype/lms_test_case/lms_test_case.json:49
@@ -6580,7 +6580,7 @@ msgstr "Detalji lekcije"
 msgid "Lesson moved successfully"
 msgstr "Lekcija je uspješno premještena"
 
-#: lms/lms/api.py:3244
+#: lms/lms/api.py:3245
 msgid "Lesson must be a string."
 msgstr "Lekcija mora biti niz."
 
@@ -6597,16 +6597,16 @@ msgstr "Lekcija nije pronađena. Prebacujem vas na vašu trenutnu lekciju za {0}
 msgid "Lesson title"
 msgstr "Naslov lekcije"
 
-#: lms/lms/api.py:1551
+#: lms/lms/api.py:1552
 msgid "Lesson title cannot be empty."
 msgstr "Naslov lekcije ne može biti prazan."
 
-#: lms/lms/api.py:1554
+#: lms/lms/api.py:1555
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr "Naslov lekcije ne može biti duži od {0} znakova."
 
-#: lms/lms/api.py:1548
+#: lms/lms/api.py:1549
 msgid "Lesson title must be a string."
 msgstr "Naslov lekcije mora biti niz."
 
@@ -6759,7 +6759,7 @@ msgstr "Prijava"
 
 #: frontend/src/pages/MobileYou.vue:233
 msgid "Log in to see your account."
-msgstr "Prijavite se da biste vidjeli svoj račun."
+msgstr "Prijavite se da biste vidjeli račun."
 
 #: frontend/src/components/Assessment/AssessmentBlock.vue:11
 #: frontend/src/components/NoPermission.vue:24
@@ -7118,7 +7118,7 @@ msgstr "Član je već upisan u ovu grupu"
 msgid "Member does not meet the criteria for the badge {0}."
 msgstr "Član ne ispunjava kriterije za značku {0}."
 
-#: lms/lms/api.py:4342 lms/lms/utils.py:2718
+#: lms/lms/api.py:4343 lms/lms/utils.py:2718
 msgid "Member must be a string."
 msgstr "Član mora biti niz."
 
@@ -7151,7 +7151,7 @@ msgstr "Detalji plaćanja člana ime {0}, koji nije na listi članova."
 msgid "Member updated"
 msgstr "Član ažuriran"
 
-#: lms/lms/api.py:1705 lms/lms/api.py:2889 lms/lms/api.py:2916
+#: lms/lms/api.py:1706 lms/lms/api.py:2890 lms/lms/api.py:2917
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr "Član {0} ne postoji."
@@ -7175,7 +7175,7 @@ msgstr "Članovi"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr "Članovi moraju biti popis korisničkih adresa e-pošte. Ukloni prazne unose i pokušajte ponovo."
 
-#: lms/lms/api.py:3583 lms/lms/api.py:3636 lms/lms/api.py:3721
+#: lms/lms/api.py:3584 lms/lms/api.py:3637 lms/lms/api.py:3722
 msgid "Members must be a list of users."
 msgstr "Članovi moraju biti popis korisnika."
 
@@ -7262,11 +7262,11 @@ msgstr "Meta Opis"
 msgid "Meta keywords"
 msgstr "Meta ključne riječi"
 
-#: lms/lms/api.py:3053
+#: lms/lms/api.py:3054
 msgid "Meta tags should be a list."
 msgstr "Meta oznake trebaju biti popis."
 
-#: lms/lms/api.py:3015
+#: lms/lms/api.py:3016
 msgid "Meta type and route must be strings."
 msgstr "Meta tip i ruta moraju biti nizovi."
 
@@ -7458,7 +7458,7 @@ msgstr "Ime je obavezno"
 msgid "Name the quiz first"
 msgstr "Prvo nazovi kviz"
 
-#: lms/lms/api.py:3747
+#: lms/lms/api.py:3748
 msgid "Names must be a list of users."
 msgstr "Imena moraju biti popis korisnika."
 
@@ -7802,10 +7802,10 @@ msgstr "Nema drugih objavljenih tečajeva"
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr "Nije konfiguriran nijedan pristupnik plaćanja. Obratite se administratoru."
 
-#: lms/lms/api.py:3607 lms/lms/api.py:3683
+#: lms/lms/api.py:3608 lms/lms/api.py:3684
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
-msgstr "Nije izvršena uplata za {0}. Dodajte uplatu za ovog studenta."
+msgstr "Nije izvršena uplata za {0}. Dodajte uplatu za ovog učesnika."
 
 #: frontend/src/components/Quiz/QuestionBankPanel.vue:82
 msgid "No questions found."
@@ -7850,15 +7850,15 @@ msgstr "Nema dostupne statistike za ovaj video."
 
 #: frontend/src/components/Enrollment/StudentPicker.vue:69
 msgid "No students added"
-msgstr "Nije dodan nijedan učenik"
+msgstr "Nije dodan nijedan učesnik"
 
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:108
 msgid "No students enrolled yet"
 msgstr "Još nema upisanih studenata"
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2047
+#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2048
 msgid "No students in this batch"
-msgstr "Nema učenika u ovoj grupi"
+msgstr "Nema učesnika u ovoj grupi"
 
 #: frontend/src/pages/Batches/components/AdminBatchDashboard.vue:35
 msgid "No students in this batch yet"
@@ -8012,7 +8012,7 @@ msgstr "Nespremljeno"
 msgid "Not added by rules"
 msgstr "Nije dodano pravilima"
 
-#: lms/lms/api.py:1081
+#: lms/lms/api.py:1082
 msgid "Not an evaluator"
 msgstr "Nije evaluator"
 
@@ -8072,7 +8072,7 @@ msgstr "Ništa ne odgovara primijenjenim filterima. Pokušajte ih promijeniti il
 
 #: frontend/src/components/ProgrammingExercises/ExerciseConsole.vue:59
 msgid "Nothing to show yet — run your code"
-msgstr "Još nema ništa za pokazati — pokreni svoj kod"
+msgstr "Još nema ništa za pokazati — pokreni kod"
 
 #. Label of a Check field in DocType 'LMS Batch'
 #. Label of a Check field in DocType 'LMS Course'
@@ -8136,7 +8136,7 @@ msgstr "Na licu mjesta"
 
 #: frontend/src/pages/Forms/PersonaForm.vue:152
 msgid "Onboard my existing learners"
-msgstr "Introdukcija postojećih učenika"
+msgstr "Introdukcija postojećih učesnika"
 
 #: frontend/src/components/Settings/Badges/Badges.vue:132
 msgid "Once"
@@ -8169,7 +8169,7 @@ msgstr "Dopuštene su samo PDF datoteke."
 msgid "Only ZIP files are allowed."
 msgstr "Dopuštene su samo ZIP datoteke."
 
-#: lms/lms/api.py:2909
+#: lms/lms/api.py:2910
 msgid "Only a System Manager can change this account."
 msgstr "Samo Upravitelj Sustava može promijeniti ovaj račun."
 
@@ -8203,7 +8203,7 @@ msgstr "Prikaži samo tečajeve koji nude certifikat"
 
 #: frontend/src/components/Quiz.vue:710
 msgid "Only students in a course or batch that uses this quiz can take it. Ask your instructor to add you."
-msgstr "Samo studenti u tečaju ili grupi koji koriste ovaj kviz mogu ga riješiti. Zamolite svog instruktora da vas doda."
+msgstr "Samo učesnici u tečaju ili grupi koji koriste ovaj kviz mogu ga riješiti. Zamolite svog instruktora da vas doda."
 
 #: frontend/src/pages/Forms/AssignmentForm.vue:14
 msgid "Only the authors of this assignment can edit it."
@@ -8493,7 +8493,7 @@ msgstr "PDF dokument"
 msgid "Page deleted successfully"
 msgstr "Stranica je uspješno izbrisana"
 
-#: lms/lms/api.py:3745
+#: lms/lms/api.py:3746
 msgid "Page length must be a number."
 msgstr "Duljina stranice mora biti broj."
 
@@ -8672,7 +8672,7 @@ msgstr "Postavke Plaćanja"
 msgid "Payment amount must be a number that is zero or more."
 msgstr "Iznos plaćanja mora biti broj jednak nuli ili veći."
 
-#: lms/lms/api.py:3588 lms/lms/api.py:3641
+#: lms/lms/api.py:3589 lms/lms/api.py:3642
 msgid "Payment arguments must be JSON objects."
 msgstr "Argumenti plaćanja moraju biti JSON objekti."
 
@@ -8745,11 +8745,11 @@ msgstr "Aplikacija plaćanja nije instalirana"
 msgid "Payments app required"
 msgstr "Aplikacija Plaćanja je obavezna"
 
-#: lms/lms/api.py:3595
+#: lms/lms/api.py:3596
 msgid "Payments can only be recorded for a paid batch."
 msgstr "Plaćanja se mogu zabilježiti samo za plaćenu grupu."
 
-#: lms/lms/api.py:3656
+#: lms/lms/api.py:3657
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr "Uplate se mogu evidentirati samo za plaćeni tečaj ili kupljeni certifikat."
 
@@ -8772,7 +8772,7 @@ msgstr "Osobe koje se prijave na ovaj posao pojavljuju se ovdje. Podijelite pove
 
 #: lms/lms/bulk_enrollment.py:209
 msgid "Per-student payment details need the common payment details too."
-msgstr "Za detalje plaćanja po studentu također su potrebni uobičajeni detalji plaćanja."
+msgstr "Za detalje plaćanja po učesniku također su potrebni uobičajeni detalji plaćanja."
 
 #. Option for the 'Discount Type' (Select) field in DocType 'LMS Coupon'
 #. Label of a Int field in DocType 'LMS Quiz Submission'
@@ -8849,11 +8849,11 @@ msgstr "Prihvati uvjete za nastavak."
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr "Dodaj <a href='{0}'>{1}</a> za <a href='{2}'>{3}</a> za slanje kalendarskih pozivnica za ocjenjivanje."
 
-#: lms/lms/api.py:2736
+#: lms/lms/api.py:2737
 msgid "Please add a subject."
 msgstr "Dodaj predmet."
 
-#: lms/lms/api.py:2200
+#: lms/lms/api.py:2201
 msgid "Please attach a SCORM package before saving this chapter."
 msgstr "Priložite SCORM paket prije spremanja ovog poglavlja."
 
@@ -8975,11 +8975,11 @@ msgstr "Unesi odgovor ili otpremi datoteku prije podnošenja."
 
 #: frontend/src/pages/Billing.vue:204
 msgid "Please provide your consent to proceed with the payment"
-msgstr "Dajte svoj pristanak za nastavak plaćanja"
+msgstr "Dajte pristanak za nastavak plaćanja"
 
 #: frontend/src/pages/Billing.vue:381
 msgid "Please provide your consent to proceed with the payment."
-msgstr "Dajte svoj pristanak za nastavak plaćanja."
+msgstr "Dajte pristanak za nastavak plaćanja."
 
 #: lms/lms/doctype/lms_batch/lms_batch.py:271
 #: lms/lms/doctype/lms_batch/lms_batch.py:512
@@ -9065,7 +9065,7 @@ msgstr "Poduzmi odgovarajuće mjere na {0}"
 msgid "Please upload a SCORM package"
 msgstr "Učitaj SCORM Paket"
 
-#: lms/lms/api.py:4490
+#: lms/lms/api.py:4491
 msgid "Please upload a ZIP file."
 msgstr "Otpremi ZIP datoteku."
 
@@ -9084,9 +9084,9 @@ msgstr "Ponovo prenesii životopis. Prenesena datoteka nije pronađena."
 
 #: frontend/src/components/Modals/JobApplicationModal.vue:117
 msgid "Please upload your resume"
-msgstr "Prenesite svoj životopis"
+msgstr "Prenesite životopis"
 
-#: lms/lms/api.py:2739
+#: lms/lms/api.py:2740
 msgid "Please write a message."
 msgstr "Napiši poruku."
 
@@ -9194,11 +9194,11 @@ msgstr "Preferirana Industrija"
 #. Exercise'
 #: lms/lms/doctype/lms_programming_exercise/lms_programming_exercise.json:35
 msgid "Prefills the learner's editor. Falls back to the language boilerplate when empty."
-msgstr "Unaprijed ispunjava uređivač učenika. Kada je prazan, vraća se na jezični okvir."
+msgstr "Unaprijed ispunjava uređivač učesnika. Kada je prazan, vraća se na jezični okvir."
 
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:106
 msgid "Prefills the learner’s editor. Leave empty for the language default."
-msgstr "Unaprijed ispunjava uređivač učenika. Ostavite prazno za standard jezik."
+msgstr "Unaprijed ispunjava uređivač učesnika. Ostavite prazno za standard jezik."
 
 #. Label of a Check field in DocType 'LMS Settings'
 #: lms/lms/doctype/lms_settings/lms_settings.json:427
@@ -9490,7 +9490,7 @@ msgstr "Objavljene grupe koje počinju kasnije prikazuju se ovdje, tako da može
 msgid "Purchased Certificate"
 msgstr "Kupljeni Certifikat"
 
-#: lms/lms/api.py:3634 lms/lms/api.py:3723
+#: lms/lms/api.py:3635 lms/lms/api.py:3724
 msgid "Purchased certificate must be true or false."
 msgstr "Kupljeni certifikat mora biti istinit ili lažan."
 
@@ -9757,7 +9757,7 @@ msgstr "Pročitaj dokumentaciju"
 #. Description of the 'Expected Output' (Data) field in DocType 'LMS Test Case'
 #: lms/lms/doctype/lms_test_case/lms_test_case.json:25
 msgid "Readable only at permlevel 1, so a learner is scored against it server-side and never receives it."
-msgstr "Čitljivo samo na razini 1, pa se učenik ocjenjuje na poslužitelju i nikada je ne dobiva."
+msgstr "Čitljivo samo na razini 1, pa se učesnik ocjenjuje na poslužitelju i nikada je ne dobiva."
 
 #: frontend/src/components/ProctoringMonitor.vue:58
 #: frontend/src/components/ProctoringMonitor.vue:173
@@ -9923,7 +9923,7 @@ msgstr "Ukloni red {0}"
 
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:98
 msgid "Remove selected students"
-msgstr "Ukloni odabrane učenike"
+msgstr "Ukloni odabrane učesnike"
 
 #: frontend/src/components/Assignment.vue:93
 msgid "Remove submission"
@@ -10010,7 +10010,7 @@ msgstr "Poništi"
 
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:99
 msgid "Reset details for selected students"
-msgstr "Poništi detalje za odabrane studente"
+msgstr "Poništi detalje za odabrane učesnike"
 
 #: frontend/src/pages/Forms/QuizForm.vue:354
 msgid "Restrict when learners can start and submit this quiz."
@@ -10110,7 +10110,7 @@ msgstr "Red #{0} Vrijeme početka ne može biti kasnije ili isto vremenu završe
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr "Red #{0} Vrijeme početka ne može biti izvan trajanja grupe."
 
-#: lms/lms/api.py:1226
+#: lms/lms/api.py:1227
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr "Red {0} rasporeda nije vremenski raspon."
@@ -10125,7 +10125,7 @@ msgstr "Red {0}: na ovo pitanje je već odgovoreno u ovoj prijavi."
 msgid "Row {0}: this question is not part of the quiz."
 msgstr "Red {0}: ovo pitanje nije dio kviza."
 
-#: lms/lms/api.py:1230
+#: lms/lms/api.py:1231
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr "Red {0}: {1} nije valjan dan."
@@ -10263,7 +10263,7 @@ msgstr "Prvo spremi izmjene."
 
 #: lms/lms/doctype/lms_programming_exercise_submission/lms_programming_exercise_submission.py:28
 msgid "Save your code from the exercise page, which runs it and records the result."
-msgstr "Spremi svoj kod sa stranice za vježbu, koja ga pokreće i bilježi rezultat."
+msgstr "Spremi kod sa stranice za vježbu, koja ga pokreće i bilježi rezultat."
 
 #: frontend/src/pages/Forms/ProgrammingExerciseForm.vue:6
 #: frontend/src/pages/Forms/QuizForm.vue:9
@@ -10320,7 +10320,7 @@ msgstr "Zakaži predavanje na Zoomu ili Google Meetu. Učenici će dobiti podsje
 msgid "Schedule an evaluation to get certified."
 msgstr "Zakažite evaluaciju kako biste dobili certifikat."
 
-#: lms/lms/api.py:1247
+#: lms/lms/api.py:1248
 msgid "Schedule must be a list of time ranges."
 msgstr "Raspored mora biti popis vremenskih raspona."
 
@@ -10459,9 +10459,9 @@ msgstr "Pitanja Pretrage"
 
 #: frontend/src/pages/Courses/CourseDashboard.vue:63
 msgid "Search students"
-msgstr "Pretraži Studente"
+msgstr "Pretraži Učesnike"
 
-#: lms/lms/api.py:1420 lms/lms/api.py:3741
+#: lms/lms/api.py:1421 lms/lms/api.py:3742
 msgid "Search text must be text."
 msgstr "Tekst Pretrage mora biti tekst."
 
@@ -10603,7 +10603,7 @@ msgstr "Odabrani redovi"
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:17
 #: frontend/src/components/Enrollment/EnrollStudentTable.vue:13
 msgid "Selected students"
-msgstr "Odabrani studenti"
+msgstr "Odabrani učesnici"
 
 #: frontend/src/pages/Courses/CoursePublishSettings.vue:22
 msgid "Self enrollment"
@@ -10691,7 +10691,7 @@ msgstr "Sesija je uspješno osvježena"
 msgid "Set both a start and an end time."
 msgstr "Postavi i vrijeme početka i vrijeme završetka."
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Set both dates of the time off, or clear it."
 msgstr "Postavi oba datuma slobodnog vremena ili ga otkaži."
 
@@ -10962,7 +10962,7 @@ msgstr "Preskoči na glavni sadržaj"
 msgid "Slot Times are overlapping for some schedules."
 msgstr "Vremena termina se preklapaju za neke rasporede."
 
-#: lms/lms/api.py:1157
+#: lms/lms/api.py:1158
 msgid "Slot is required."
 msgstr "Termin je obavezan."
 
@@ -11187,21 +11187,21 @@ msgstr "Precrtano"
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.json:46
 #: lms/templates/signup-form.html:40
 msgid "Student"
-msgstr "Student"
+msgstr "Učesnik"
 
 #: frontend/src/pages/Courses/CourseDetail.vue:80
 #: frontend/src/pages/Courses/CourseDetail.vue:84
 #: frontend/src/pages/Courses/CourseDetail.vue:96
 msgid "Student View"
-msgstr "Student Prikaz"
+msgstr "Učesnik Prikaz"
 
 #: lms/lms/doctype/lms_enrollment/lms_enrollment.py:94
 msgid "Student is already enrolled in this course."
-msgstr "Student je već upisan na ovaj tečaj."
+msgstr "Učesnik je već upisan na ovaj tečaj."
 
 #: lms/lms/utils.py:2724
 msgid "Student not found."
-msgstr "Student nije pronađen."
+msgstr "Učesnik nije pronađen."
 
 #. Label of a Check field in DocType 'LMS Settings'
 #: frontend/src/components/Enrollment/StudentPicker.vue:13
@@ -11211,11 +11211,11 @@ msgstr "Student nije pronađen."
 #: frontend/src/pages/Courses/CourseOverview.vue:53
 #: lms/lms/doctype/lms_settings/lms_settings.json:223
 msgid "Students"
-msgstr "Studenti"
+msgstr "Učesnici"
 
 #: frontend/src/pages/Forms/QuizForm.vue:131
 msgid "Students answer in a rich-text editor (image embeds allowed)."
-msgstr "Studenti odgovaraju u uređivaču bogatog teksta (omogućeno je ugrađivanje slika)."
+msgstr "Učesnici odgovaraju u uređivaču bogatog teksta (omogućeno je ugrađivanje slika)."
 
 #: frontend/src/pages/Batches/components/BatchFeedback.vue:84
 msgid "Students can rate this batch and leave a note. Their average ratings show up here."
@@ -11223,15 +11223,15 @@ msgstr "Studenti mogu ocijeniti ovu grupu i ostaviti bilješku. Njihove prosječ
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:128
 msgid "Students can't book an evaluation with this evaluator yet."
-msgstr "Studenti još ne mogu zakazati evaluaciju kod ovog evaluatora."
+msgstr "Učesnici još ne mogu zakazati evaluaciju kod ovog evaluatora."
 
 #: frontend/src/components/Profile/ProfileEvaluatorHours.vue:127
 msgid "Students can't book an evaluation with you until you add hours."
-msgstr "Studenti ne mogu zakazati evaluaciju kod vas dok ne dodate sate."
+msgstr "Učesnici ne mogu zakazati evaluaciju kod vas dok ne dodate sate."
 
 #: frontend/src/components/Enrollment/enrollment.ts:80
 msgid "Students get the certificate and a payment is recorded for each."
-msgstr "Studenti dobivaju certifikat i za svakog se zabilježi uplata."
+msgstr "Učesnici dobivaju certifikat i za svakog se zabilježi uplata."
 
 #. Description of the 'Enforce Lesson Completion' (Check) field in DocType 'LMS
 #. Course'
@@ -11246,11 +11246,11 @@ msgstr "Učenici moraju završiti svaku lekciju prije nego što se otvori sljede
 #. Description of the 'Paid Batch' (Check) field in DocType 'LMS Batch'
 #: lms/lms/doctype/lms_batch/lms_batch.json:125
 msgid "Students will be enrolled in a paid batch once they complete the payment"
-msgstr "Studenti će biti upisani u plaćenu grupu kada završe uplatu"
+msgstr "Učesnici će biti upisani u plaćenu grupu kada završe uplatu"
 
 #: frontend/src/components/Enrollment/StudentPicker.vue:70
 msgid "Students you add will be listed here."
-msgstr "Studenti koje dodate bit će navedeni ovdje."
+msgstr "Učesnici koje dodate bit će navedeni ovdje."
 
 #: frontend/src/components/ContactUsEmail.vue:7
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplateAdd.vue:26
@@ -11261,7 +11261,7 @@ msgstr "Studenti koje dodate bit će navedeni ovdje."
 msgid "Subject"
 msgstr "Predmet"
 
-#: lms/lms/api.py:2733
+#: lms/lms/api.py:2734
 msgid "Subject and message must both be text."
 msgstr "Predmet i poruka moraju biti tekst."
 
@@ -11332,7 +11332,7 @@ msgstr "Podnesi Povratne Informacije"
 
 #: frontend/src/components/Modals/JobApplicationModal.vue:18
 msgid "Submit your resume to proceed with your application for this position. Upon submission, it will be shared with the job poster."
-msgstr "Pošalji svoj životopis kako biste nastavili sa prijavom za ovu poziciju. Nakon prijave, bit će podijeljen s objavom za posao."
+msgstr "Pošalji životopis kako biste nastavili sa prijavom za ovu poziciju. Nakon prijave, bit će podijeljen s objavom za posao."
 
 #: frontend/src/pages/AssignmentSubmissions.vue:64
 msgid "Submitted"
@@ -11376,7 +11376,7 @@ msgstr "Nedjelja"
 msgid "Support / Sales"
 msgstr "Podrška / Prodaja"
 
-#: lms/lms/api.py:2364
+#: lms/lms/api.py:2365
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr "Sumnjiva mustra pronađena u {0}: {1}"
@@ -11557,7 +11557,7 @@ msgstr "Hvala vam na povratnim informacijama."
 msgid "Thanks and Regards"
 msgstr "Hvala i Pozdrav"
 
-#: lms/lms/api.py:1163
+#: lms/lms/api.py:1164
 msgid "That slot does not belong to this evaluator."
 msgstr "Taj termin ne pripada ovom evaluatoru."
 
@@ -11588,7 +11588,7 @@ msgstr "Grupa ne postoji."
 msgid "The batch you have enrolled for is starting tomorrow. Please be prepared and be on time for the session."
 msgstr "Grupa za koju ste se prijavili počinje sutra. Pripremite se i dođete na vrijeme."
 
-#: lms/lms/api.py:3648
+#: lms/lms/api.py:3649
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr "Certifikat se ne može kupiti zasebno na plaćenom tečaju. Isključite prekidač za certifikat i pokušajte ponovno."
 
@@ -11827,7 +11827,7 @@ msgstr "Ova grupa ima {0} uplata, pa se ne može izbrisati."
 msgid "This batch is not associated with this course."
 msgstr "Ova grupa nije povezana s ovim tečajem."
 
-#: lms/lms/api.py:904
+#: lms/lms/api.py:905
 msgid "This calendar is not yours."
 msgstr "Ovaj kalendar nije vaš."
 
@@ -11905,7 +11905,7 @@ msgstr "Ovaj opis će biti prikazan na listama i stranicama bez meta opisa"
 msgid "This discussion did not load"
 msgstr "Ova rasprava se nije učitala"
 
-#: lms/lms/api.py:4494
+#: lms/lms/api.py:4495
 msgid "This file is not a valid ZIP archive."
 msgstr "Ova datoteka nije valjana ZIP arhiva."
 
@@ -11961,7 +11961,7 @@ msgstr "Ova lekcija nije dostupna za pregled. Prijavi se na tečaj da biste mu p
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr "Ova lekcija nije dostupna za pregled. Pridruži se tečaju da biste mu pristupili."
 
-#: lms/lms/api.py:1512
+#: lms/lms/api.py:1513
 msgid "This lesson is not in that chapter."
 msgstr "Ova lekcija nije u tom poglavlju."
 
@@ -12008,7 +12008,7 @@ msgstr "Ovaj kviz prihvaća odgovore na najviše {0} pitanja."
 msgid "This replaces what is in the editor with the starting code. Your run results are cleared too."
 msgstr "Ovo zamjenjuje ono što je u uređivaču početnim kodom. Rezultati vaših pokretanja se također brišu."
 
-#: lms/lms/api.py:2743
+#: lms/lms/api.py:2744
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr "Ova stranica nema kontaktnu adresu. Zamolite moderatora da je postavi u postavkama."
 
@@ -12035,7 +12035,7 @@ msgstr "Ova stranica je u načinu rada samo za čitanje."
 msgid "This student is not enrolled in this batch."
 msgstr "Ovaj student nije upisan u ovu grupu."
 
-#: lms/lms/api.py:2972
+#: lms/lms/api.py:2973
 msgid "This user cannot be deleted."
 msgstr "Ovaj korisnik se ne može izbrisati."
 
@@ -12113,7 +12113,7 @@ msgstr "Vrijeme mora biti u 24-satnom formatu (HH:mm). Primjer 11:30 ili 22:00"
 msgid "Time off"
 msgstr "Slobodno vrijeme"
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Time off incomplete"
 msgstr "Slobodno vrijeme nepotpuno"
 
@@ -12381,7 +12381,7 @@ msgstr "Upišite nešto"
 
 #: frontend/src/components/Quiz.vue:1844
 msgid "Type your answer"
-msgstr "Unesi svoj odgovor"
+msgstr "Unesi odgovor"
 
 #: frontend/src/components/Quiz/QuestionEditor.vue:94
 msgid "Type your question here"
@@ -12418,7 +12418,7 @@ msgstr "Nije moguće dodati člana"
 msgid "Unable to create category"
 msgstr "Nije moguće stvoriti kategoriju"
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2111
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2112
 msgid "Unable to generate certificate"
 msgstr "Nije moguće generirati certifikat"
 
@@ -12518,7 +12518,7 @@ msgstr "Unsplash Pristupni Ključ"
 msgid "Unsplash photo"
 msgstr "Unsplash fotografija"
 
-#: lms/lms/api.py:1536
+#: lms/lms/api.py:1537
 msgid "Untitled lesson"
 msgstr "Lekcija bez naslova"
 
@@ -12640,7 +12640,7 @@ msgstr "Pregled prenesene slike"
 
 #: frontend/src/components/Controls/VideoPreviewField.vue:241
 msgid "Uploaded video. Students see it on the course page. Remove it to use a YouTube link instead."
-msgstr "Preneseni videozapis. Studenti ga vide na stranici tečaja. Uklonite ga da biste umjesto toga koristili YouTube poveznicu."
+msgstr "Preneseni videozapis. Učesnici ga vide na stranici tečaja. Uklonite ga da biste umjesto toga koristili YouTube poveznicu."
 
 #: frontend/src/components/Controls/Uploader.vue:61
 #: frontend/src/components/Courses/CourseThumbnailField.vue:62
@@ -12737,7 +12737,7 @@ msgstr "Vještina Korisnika"
 msgid "User deleted"
 msgstr "Korisnik izbrisan"
 
-#: lms/lms/api.py:3456
+#: lms/lms/api.py:3457
 msgid "User does not have permission to access this user's profile details."
 msgstr "Korisnik nema dopuštenje za pristup detaljima profila ovog korisnika."
 
@@ -12747,7 +12747,7 @@ msgstr "Korisnik nema dopuštenje za pristup detaljima profila ovog korisnika."
 msgid "User input"
 msgstr "Korisnički unos"
 
-#: lms/lms/api.py:2974
+#: lms/lms/api.py:2975
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr "Korisnik {0} ne postoji."
@@ -12762,7 +12762,7 @@ msgstr "Korisnik {0} je prijavio posao {1}"
 msgid "User {0} is disabled."
 msgstr "Korisnik {0} je onemogućen."
 
-#: lms/lms/api.py:3460
+#: lms/lms/api.py:3461
 #, python-brace-format
 msgid "User {0} not found"
 msgstr "Korisnik {0} nije pronađen"
@@ -12774,11 +12774,11 @@ msgstr "Korisnik {0} nije pronađen"
 msgid "Username"
 msgstr "Korisničko Ime"
 
-#: lms/lms/api.py:3423
+#: lms/lms/api.py:3424
 msgid "Username is required."
 msgstr "Korisničko ime je obavezno."
 
-#: lms/lms/api.py:4361
+#: lms/lms/api.py:4362
 msgid "Username must be a string."
 msgstr "Korisničko ime mora biti niz."
 
@@ -12979,7 +12979,7 @@ msgstr "Kada polaznici završe tečaj, vidjet ćete koliko ih je završilo od sv
 
 #: frontend/src/pages/LessonForm.vue:25 frontend/src/pages/LessonForm.vue:45
 msgid "When on, anyone can preview this lesson without enrolling. Otherwise it is visible only to enrolled students."
-msgstr "Kad je aktivno, svatko može pregledati ovu lekciju bez upisa. Inače je vidljiva samo upisanim studentima."
+msgstr "Kad je aktivno, svatko može pregledati ovu lekciju bez upisa. Inače je vidljiva samo upisanim učesnicima."
 
 #: lms/templates/emails/batch_start_reminder_recorded.html:11
 msgid "When you feel ready, you can schedule an evaluation to get certified."
@@ -13050,7 +13050,7 @@ msgstr "Napiši pitanje jednom i ponovo ga upotrijebi u bilo kojem kvizu koji iz
 #: frontend/src/components/Assessment/AssessmentBlockPreview.vue:103
 #: frontend/src/components/Assignment.vue:153
 msgid "Write your answer here"
-msgstr "Napišite svoj odgovor ovdje"
+msgstr "Napišite odgovor ovdje"
 
 #: frontend/src/components/Quiz.vue:329
 msgid "Written response"
@@ -13084,7 +13084,7 @@ msgstr "Već imate ocjenjivanje na {0} na {1} za tečaj {2}."
 
 #: frontend/src/pages/Courses/CourseCertification.vue:8
 msgid "You are already certified for this course. Click on the card below to open your certificate."
-msgstr "Već ste certificirani za ovaj tečaj. Klikni na karticu ispod da otvorite svoj certifikat."
+msgstr "Već ste certificirani za ovaj tečaj. Klikni na karticu ispod da otvorite certifikat."
 
 #: lms/lms/api.py:303
 msgid "You are already enrolled for this batch."
@@ -13200,7 +13200,7 @@ msgstr "Nije vam dopušteno upravljanje programima."
 msgid "You are not permitted to read question details."
 msgstr "Nije vam dopušteno čitati detalje pitanja."
 
-#: lms/lms/api.py:1783 lms/lms/api.py:1852
+#: lms/lms/api.py:1784 lms/lms/api.py:1853
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr "Niste dodijeljeni ocjenjivač za ovaj tečaj i grupu."
 
@@ -13226,7 +13226,7 @@ msgstr "Istovremeno možete upisati najviše {0} studenata. Uklonite {1} i poku�
 msgid "You can find their resume attached to this email."
 msgstr "Njihov životopis možete pronaći u prilogu ove e-pošte."
 
-#: lms/lms/api.py:1093
+#: lms/lms/api.py:1094
 msgid "You can only change your own availability."
 msgstr "Možete promijeniti samo vlastitu dostupnost."
 
@@ -13236,9 +13236,9 @@ msgstr "Možete uređivati samo vlastiti profil."
 
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.py:42
 msgid "You can only record progress for your own account."
-msgstr "Napredak možete bilježiti samo za svoj račun."
+msgstr "Napredak možete bilježiti samo za račun."
 
-#: lms/lms/api.py:1067
+#: lms/lms/api.py:1068
 msgid "You can only see or change your own availability."
 msgstr "Možete vidjeti ili promijeniti samo vlastitu dostupnost."
 
@@ -13249,7 +13249,7 @@ msgstr "Možete poslati samo {0} za sebe, ne za {1}."
 
 #: lms/lms/doctype/lms_assignment_submission/lms_assignment_submission.py:92
 msgid "You can only submit assignments for your own account."
-msgstr "Zadatke možete slati samo za svoj račun."
+msgstr "Zadatke možete slati samo za račun."
 
 #: frontend/src/components/Assessment/AssignmentUploadPrompt.vue:12
 #, python-brace-format
@@ -13296,24 +13296,24 @@ msgstr "Ne možete se upisati u neobjavljeni program."
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr "Ne možete se upisati na ovaj tečaj jer je samostalno učenje onemogućeno. Molimo kontaktirajte administratora."
 
-#: lms/lms/api.py:3632
+#: lms/lms/api.py:3633
 msgid "You cannot enroll students in this course."
-msgstr "Ne možete upisati studente na ovaj tečaj."
+msgstr "Ne možete upisati učesnike na ovaj tečaj."
 
 #: lms/lms/bulk_enrollment.py:403
 #, python-brace-format
 msgid "You cannot enroll students in this {0}."
-msgstr "Ne možete upisati studente u ovaj {0}."
+msgstr "Ne možete upisati učesnike u ovaj {0}."
 
 #: frontend/src/pages/QuizSubmission.vue:435
 msgid "You cannot grade your own submission."
 msgstr "Ne možete ocjenjivati vlastiti rad."
 
-#: lms/lms/api.py:3593
+#: lms/lms/api.py:3594
 msgid "You cannot record payments for this batch."
 msgstr "Ne možete bilježiti plaćanja za ovu grupu."
 
-#: lms/lms/api.py:3654
+#: lms/lms/api.py:3655
 msgid "You cannot record payments for this course."
 msgstr "Ne možete zabilježiti plaćanja za ovaj tečaj."
 
@@ -13326,7 +13326,7 @@ msgstr "Ne možete zakazati ocjenjivanje nakon {0}."
 msgid "You cannot schedule evaluations for past slots."
 msgstr "Ne možete zakazati ocjenjivanje za prošle termine."
 
-#: lms/lms/api.py:3552 lms/lms/api.py:3565
+#: lms/lms/api.py:3553 lms/lms/api.py:3566
 msgid "You cannot start this live class."
 msgstr "Ne možete započeti ovu nastavu uživo."
 
@@ -13342,35 +13342,35 @@ msgstr "Nemate pristup ovoj grupi."
 msgid "You do not have access to this course."
 msgstr "Nemate pristup ovom tečaju."
 
-#: lms/lms/api.py:1376
+#: lms/lms/api.py:1377
 msgid "You do not have access to this discussion."
 msgstr "Nemate pristup ovoj raspravi."
 
-#: lms/lms/api.py:3247
+#: lms/lms/api.py:3248
 msgid "You do not have access to this lesson."
 msgstr "Nemate pristup ovoj lekciji."
 
-#: lms/lms/api.py:1995
+#: lms/lms/api.py:1996
 msgid "You do not have permission to access announcements for this batch."
 msgstr "Nemate dopuštenje za pristup objavama za ovu grupu."
 
-#: lms/lms/api.py:4340
+#: lms/lms/api.py:4341
 msgid "You do not have permission to access badges."
 msgstr "Nemate dopuštenje za pristup značkama."
 
-#: lms/lms/api.py:2512
+#: lms/lms/api.py:2513
 msgid "You do not have permission to access heatmap data."
 msgstr "Nemate dopuštenje za pristup podacima toplinske karte."
 
-#: lms/lms/api.py:4174
+#: lms/lms/api.py:4175
 msgid "You do not have permission to access lesson completion stats."
 msgstr "Nemate dopuštenje za pristup statistikama o završetku lekcije."
 
-#: lms/lms/api.py:4219
+#: lms/lms/api.py:4220
 msgid "You do not have permission to access this course's assessment data."
 msgstr "Nemate dopuštenje za pristup podacima o ocjenjivanju ovog tečaja."
 
-#: lms/lms/api.py:3285
+#: lms/lms/api.py:3286
 msgid "You do not have permission to access this course's progress data."
 msgstr "Nemate dopuštenje za pristup podacima o napretku ovog tečaja."
 
@@ -13378,7 +13378,7 @@ msgstr "Nemate dopuštenje za pristup podacima o napretku ovog tečaja."
 msgid "You do not have permission to access this page."
 msgstr "Nemate dozvolu za pristup ovoj stranici."
 
-#: lms/lms/api.py:1533
+#: lms/lms/api.py:1534
 msgid "You do not have permission to add a lesson."
 msgstr "Nemate dopuštenje za dodavanje lekcije."
 
@@ -13390,7 +13390,7 @@ msgstr "Nemate dopuštenje za dodavanje procjena u ovu grupu."
 msgid "You do not have permission to add courses to this batch."
 msgstr "Nemate dopuštenje za dodavanje tečajeva u ovu grupu."
 
-#: lms/lms/api.py:2686 lms/lms/api.py:2695
+#: lms/lms/api.py:2687 lms/lms/api.py:2696
 msgid "You do not have permission to cancel this evaluation."
 msgstr "Nemate dopuštenje za otkazivanje ove evaluacije."
 
@@ -13402,19 +13402,19 @@ msgstr "Nemate dopuštenje za stvaranje aktivnog razreda za ovu grupu."
 msgid "You do not have permission to create email templates."
 msgstr "Nemate dopuštenje za izradu predložaka e-pošte."
 
-#: lms/lms/api.py:2140
+#: lms/lms/api.py:2141
 msgid "You do not have permission to delete this batch."
 msgstr "Nemate dopuštenje za brisanje ove grupe."
 
-#: lms/lms/api.py:2433
+#: lms/lms/api.py:2434
 msgid "You do not have permission to delete this chapter."
 msgstr "Nemate dopuštenje za brisanje ovog poglavlja."
 
-#: lms/lms/api.py:2120
+#: lms/lms/api.py:2121
 msgid "You do not have permission to delete this course."
 msgstr "Nemate dopuštenje za brisanje ovog tečaja."
 
-#: lms/lms/api.py:1503
+#: lms/lms/api.py:1504
 msgid "You do not have permission to delete this lesson."
 msgstr "Nemate dopuštenje za brisanje ove lekcije."
 
@@ -13430,19 +13430,19 @@ msgstr "Nemate dopuštenje za upis studenata u ovu grupu."
 msgid "You do not have permission to enroll students in this course."
 msgstr "Nemate dopuštenje za upis studenata u ovaj tečaj."
 
-#: lms/lms/api.py:4465 lms/lms/api.py:4476
+#: lms/lms/api.py:4466 lms/lms/api.py:4477
 msgid "You do not have permission to export this course."
 msgstr "Nemate dopuštenje za izvoz ovog tečaja."
 
-#: lms/lms/api.py:1650 lms/lms/api.py:2181
+#: lms/lms/api.py:1651 lms/lms/api.py:2182
 msgid "You do not have permission to modify this chapter."
 msgstr "Nemate dopuštenje za izmjenu ovog poglavlja."
 
-#: lms/lms/api.py:1571 lms/lms/api.py:1578 lms/lms/api.py:1585
+#: lms/lms/api.py:1572 lms/lms/api.py:1579 lms/lms/api.py:1586
 msgid "You do not have permission to modify this lesson."
 msgstr "Nemate dopuštenje za izmjenu ove lekcije."
 
-#: lms/lms/api.py:2919
+#: lms/lms/api.py:2920
 msgid "You do not have permission to modify this role."
 msgstr "Nemate dopuštenje za izmjenu ove uloge."
 
@@ -13463,15 +13463,15 @@ msgstr "Nemate dopuštenje za slanje e-poruka s potvrdom za ovu prijavu."
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr "Nemate dopuštenje za postavljanje događaja u kalendaru za ovu evaluaciju."
 
-#: lms/lms/api.py:3087
+#: lms/lms/api.py:3088
 msgid "You do not have permission to update meta tags."
 msgstr "Nemate dopuštenje za ažuriranje meta oznaka."
 
-#: lms/lms/api.py:3201
+#: lms/lms/api.py:3202
 msgid "You do not have permission to update this submission."
 msgstr "Nemate dopuštenje za ažuriranje ovog podnošenja."
 
-#: lms/lms/api.py:2815
+#: lms/lms/api.py:2816
 msgid "You do not have permission to view this course."
 msgstr "Nemate dopuštenje za pregled ovog tečaja."
 
@@ -13517,7 +13517,7 @@ msgstr "Premašili ste maksimalan broj pokušaja ({0}) za ovaj kviz"
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr "Imate ocjenu {0} za kviz {1}"
 
-#: lms/lms/api.py:966
+#: lms/lms/api.py:967
 msgid "You have no Google Calendar to disconnect."
 msgstr "Nemate Google Kalendar za isključivanje."
 
@@ -13628,7 +13628,7 @@ msgstr "YouTube poveznica"
 
 #: frontend/src/components/Controls/VideoPreviewField.vue:246
 msgid "YouTube link added. Students see it embedded on the course page. Clear the field to upload a file instead."
-msgstr "Dodana je poveznica na YouTube. Studenti je vide ugrađenu na stranici tečaja. Obrišite polje da biste umjesto toga prenijeli datoteku."
+msgstr "Dodana je poveznica na YouTube. Učesnici je vide ugrađenu na stranici tečaja. Obrišite polje da biste umjesto toga prenijeli datoteku."
 
 #: lms/www/new-sign-up.html:56
 msgid "Your Account has been successfully created!"
@@ -13833,7 +13833,7 @@ msgstr "završeno"
 msgid "course"
 msgstr "tečaj"
 
-#: lms/lms/api.py:2176 lms/lms/api.py:2796
+#: lms/lms/api.py:2177 lms/lms/api.py:2797
 msgid "course must be a string"
 msgstr "tečaj mora biti niz"
 
@@ -13894,7 +13894,7 @@ msgstr "evaluacija"
 msgid "evaluations"
 msgstr "evaluacije"
 
-#: lms/lms/api.py:3106 lms/lms/api.py:3137
+#: lms/lms/api.py:3107 lms/lms/api.py:3138
 msgid "exercise must be a string"
 msgstr "vježba mora biti niz"
 
@@ -13984,7 +13984,7 @@ msgstr "prije nekoliko mjeseci"
 msgid "multiple_faces"
 msgstr "multiple_faces"
 
-#: lms/lms/api.py:2178
+#: lms/lms/api.py:2179
 msgid "name must be a string"
 msgstr "ime mora biti niz"
 
@@ -14006,7 +14006,7 @@ msgstr "od"
 msgid "others"
 msgstr "ostalo"
 
-#: lms/lms/api.py:3139
+#: lms/lms/api.py:3140
 msgid "outputs must be a list"
 msgstr "rezultati moraju biti popis"
 
@@ -14055,7 +14055,7 @@ msgstr "rezultati kviza"
 msgid "saving..."
 msgstr "spremanje..."
 
-#: lms/lms/api.py:2202
+#: lms/lms/api.py:2203
 msgid "scorm_package name must be a string"
 msgstr "naziv scorm_package mora biti niz"
 
@@ -14094,7 +14094,7 @@ msgstr "to bi vas moglo zanimati!"
 msgid "there"
 msgstr "tamo"
 
-#: lms/lms/api.py:2174
+#: lms/lms/api.py:2175
 msgid "title must be a string"
 msgstr "naslov mora biti niz"
 
@@ -14122,7 +14122,7 @@ msgstr "kako biste vidjeli svoje povratne informacije."
 msgid "unattempted"
 msgstr "nepokušano"
 
-#: lms/lms/api.py:2970
+#: lms/lms/api.py:2971
 msgid "user must be a string"
 msgstr "korisnik mora biti niz"
 
@@ -14189,7 +14189,7 @@ msgstr "{0} Uvoza"
 msgid "{0} Quizzes"
 msgstr "{0} Kvizova"
 
-#: lms/lms/api.py:1917 lms/lms/api.py:1925
+#: lms/lms/api.py:1918 lms/lms/api.py:1926
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr "{0} Postavke nisu pronađene"
@@ -14210,7 +14210,7 @@ msgstr "{0} i {1}"
 msgid "{0} assignments deleted successfully"
 msgstr "{0} zadataka uspješno izbrisano"
 
-#: lms/lms/api.py:757 lms/lms/api.py:1189 lms/lms/api.py:1215
+#: lms/lms/api.py:757 lms/lms/api.py:1190 lms/lms/api.py:1216
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr "{0} se ne može promijeniti."
@@ -14225,7 +14225,7 @@ msgstr "{0} certifikata nije moglo biti izrađeno. Prva greška: {1}"
 msgid "{0} correct"
 msgstr "{0} točno"
 
-#: lms/lms/api.py:1077
+#: lms/lms/api.py:1078
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr "{0} nema ulogu Ocjenjivača Grupe, tako da nema dostupnost za postavljanje."
@@ -14260,7 +14260,7 @@ msgstr "{0} ima povezano plaćanje, tako da se podaci o plaćanju ne mogu mijenj
 msgid "{0} has applied for the job position {1}"
 msgstr "{0} se prijavio za posao {1}"
 
-#: lms/lms/api.py:1101
+#: lms/lms/api.py:1102
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr "{0} još nema postavljenu dostupnost."
@@ -14300,7 +14300,7 @@ msgstr "Datoteka {0} u arhivi je previše komprimirana za sigurno raspakiranje"
 msgid "{0} in the archive is too large to import"
 msgstr "Datoteka {0} u arhivi je prevelika za uvoz"
 
-#: lms/lms/api.py:2862
+#: lms/lms/api.py:2863
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr "{0} je već član."
@@ -14335,17 +14335,17 @@ msgstr "{0} nije polje pri upisu"
 msgid "{0} is not a filter this list accepts."
 msgstr "{0} nije filter koji ovaj popis prihvaća."
 
-#: lms/lms/api.py:1143
+#: lms/lms/api.py:1144
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr "{0} nije valjan datum."
 
-#: lms/lms/api.py:1169 lms/lms/api.py:1193
+#: lms/lms/api.py:1170 lms/lms/api.py:1194
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr "{0} nije valjan dan."
 
-#: lms/lms/api.py:1126
+#: lms/lms/api.py:1127
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr "{0} nije valjano vrijeme."
@@ -14405,7 +14405,7 @@ msgstr "{0} vas je spomenuo u komentaru u {1}"
 msgid "{0} must be a string"
 msgstr "{0} mora biti niz znakova"
 
-#: lms/lms/api.py:2127
+#: lms/lms/api.py:2128
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr "{0} mora biti niz znakova."
@@ -14420,7 +14420,7 @@ msgstr "{0} imenuje adresu koja ne postoji. Odaberite postojeću adresu."
 msgid "{0} not answered"
 msgstr "{0} nije odgovoreno"
 
-#: lms/lms/api.py:1979
+#: lms/lms/api.py:1980
 #, python-brace-format
 msgid "{0} not found"
 msgstr "{0} nije pronađen"
@@ -14512,7 +14512,7 @@ msgstr "{0} vrijeme početka"
 #: frontend/src/components/Enrollment/enrollment.ts:369
 #, python-brace-format
 msgid "{0} students"
-msgstr "{0} učenika"
+msgstr "{0} učesnika"
 
 #: frontend/src/components/Enrollment/enrollment.ts:136
 #, python-brace-format
@@ -14527,7 +14527,7 @@ msgstr "{0} upisanih studenata"
 #: frontend/src/components/Enrollment/EnrollSelectionBanner.vue:105
 #, python-brace-format
 msgid "{0} students selected"
-msgstr "{0} učenika odabrano"
+msgstr "{0} učesnika odabrano"
 
 #: frontend/src/components/Enrollment/enrollment.ts:131
 #, python-brace-format
@@ -14559,7 +14559,7 @@ msgstr "{0} {1} dopušteno"
 msgid "{0} {1} could not be loaded."
 msgstr "{0} {1} nije moglo biti učitano."
 
-#: lms/lms/api.py:2133
+#: lms/lms/api.py:2134
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr "{0} {1} ne postoji."

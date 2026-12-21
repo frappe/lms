@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-12 07:58+0000\n"
-"PO-Revision-Date: 2026-12-14 20:30\n"
+"POT-Creation-Date: 2026-12-18 20:15+0000\n"
+"PO-Revision-Date: 2026-12-21 11:35\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Spanish\n"
 "MIME-Version: 1.0\n"
@@ -151,7 +151,7 @@ msgstr "Un curso no puede tener a la vez certificado de pago y certificado de fi
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr ""
 
-#: lms/lms/api.py:1138
+#: lms/lms/api.py:1139
 msgid "A date is required."
 msgstr "La fecha es obligatoria."
 
@@ -204,7 +204,7 @@ msgstr "Un resumen breve del curso para los resultados de búsqueda."
 msgid "A submission for {0} by {1} already exists."
 msgstr "Ya existe una entrega de {0} realizada por {1}."
 
-#: lms/lms/api.py:1121
+#: lms/lms/api.py:1122
 msgid "A time is required."
 msgstr "La hora es obligatoria."
 
@@ -1305,7 +1305,7 @@ msgstr ""
 #: frontend/src/components/Settings/Badges/Badges.vue:73
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:20
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:293
-#: lms/lms/api.py:2138
+#: lms/lms/api.py:2139
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:66
@@ -1430,7 +1430,7 @@ msgstr "El lote ya ha comenzado."
 msgid "Batch is sold out."
 msgstr "No quedan plazas en este lote."
 
-#: lms/lms/api.py:2087
+#: lms/lms/api.py:2088
 msgid "Batch must be a string."
 msgstr ""
 
@@ -1463,7 +1463,7 @@ msgstr "Lote despublicado"
 msgid "Batch updated successfully"
 msgstr "Lote actualizado correctamente"
 
-#: lms/lms/api.py:2043
+#: lms/lms/api.py:2044
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr ""
 
@@ -1666,7 +1666,7 @@ msgstr "Cancelar"
 msgid "Cancelled"
 msgstr "Cancelado"
 
-#: lms/lms/api.py:4414
+#: lms/lms/api.py:4415
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr "No se pueden buscar roles: {0}"
@@ -1715,7 +1715,7 @@ msgstr "Categoría creada correctamente"
 msgid "Category deleted successfully"
 msgstr "Categoría eliminada correctamente"
 
-#: lms/lms/api.py:4522
+#: lms/lms/api.py:4523
 msgid "Category is required."
 msgstr "La categoría es obligatoria."
 
@@ -1723,7 +1723,7 @@ msgstr "La categoría es obligatoria."
 msgid "Category updated successfully"
 msgstr "Categoría actualizada correctamente"
 
-#: lms/lms/api.py:4525
+#: lms/lms/api.py:4526
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr "La categoría {0} no existe."
@@ -1745,7 +1745,7 @@ msgstr "Plantilla de correo electrónico del certificado"
 msgid "Certificate Link"
 msgstr "Enlace de certificado"
 
-#: lms/lms/api.py:3677
+#: lms/lms/api.py:3678
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr ""
@@ -1907,7 +1907,7 @@ msgstr "Canales"
 #. Label of a Link field in DocType 'LMS Course Progress'
 #. Label of a Link field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
-#: lms/lms/api.py:2430
+#: lms/lms/api.py:2431
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -1932,7 +1932,7 @@ msgstr "Capítulo eliminado correctamente"
 msgid "Chapter moved successfully"
 msgstr "Capítulo movido correctamente"
 
-#: lms/lms/api.py:1527
+#: lms/lms/api.py:1528
 msgid "Chapter must be a string."
 msgstr ""
 
@@ -1944,7 +1944,7 @@ msgstr "Capítulo renombrado correctamente"
 msgid "Chapter updated successfully"
 msgstr "Capítulo actualizado correctamente"
 
-#: lms/lms/api.py:1576
+#: lms/lms/api.py:1577
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr "El capítulo {0} no existe."
@@ -2770,7 +2770,7 @@ msgstr "Cupón actualizado correctamente"
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:31
 #: frontend/src/pages/Forms/ProgramForm.vue:194
-#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2118
+#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2119
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
@@ -3526,7 +3526,7 @@ msgstr "Al eliminar este cuestionario se borrarán de forma permanente tanto el 
 msgid "Deleting…"
 msgstr "Eliminando…"
 
-#: lms/lms/api.py:1898
+#: lms/lms/api.py:1899
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr "No se permite la eliminación de {0}"
@@ -3593,7 +3593,7 @@ msgstr ""
 msgid "Details for {0} students"
 msgstr ""
 
-#: lms/lms/api.py:2091
+#: lms/lms/api.py:2092
 msgid "Details must be an object."
 msgstr ""
 
@@ -4242,7 +4242,7 @@ msgstr "Introduce un código de cupón"
 msgid "Enter a URL"
 msgstr "Introduce una URL"
 
-#: lms/lms/api.py:2860
+#: lms/lms/api.py:2861
 msgid "Enter a valid email address."
 msgstr ""
 
@@ -4519,11 +4519,11 @@ msgstr "Horario del evaluador"
 msgid "Evaluator is required for paid certificates."
 msgstr "Se requiere un evaluador para los certificados de pago."
 
-#: lms/lms/api.py:1053
+#: lms/lms/api.py:1054
 msgid "Evaluator is required."
 msgstr "El evaluador es obligatorio."
 
-#: lms/lms/api.py:1070
+#: lms/lms/api.py:1071
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr "No se ha encontrado el evaluador {0}"
@@ -4596,7 +4596,7 @@ msgstr "Esperado"
 msgid "Expected Output"
 msgstr "Salida esperada"
 
-#: lms/lms/api.py:3145
+#: lms/lms/api.py:3146
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr "Se esperaban {0} salidas, se obtuvieron {1}"
@@ -5597,7 +5597,7 @@ msgstr "Bandeja de entrada"
 msgid "Include In Preview"
 msgstr "Incluir en la vista previa"
 
-#: lms/lms/api.py:3743
+#: lms/lms/api.py:3744
 msgid "Include enrolled must be true or false."
 msgstr ""
 
@@ -5739,11 +5739,11 @@ msgstr "Archivo ZIP no válido"
 msgid "Invalid answers submitted."
 msgstr "Se han enviado respuestas no válidas."
 
-#: lms/lms/api.py:3581
+#: lms/lms/api.py:3582
 msgid "Invalid batch."
 msgstr ""
 
-#: lms/lms/api.py:1531
+#: lms/lms/api.py:1532
 msgid "Invalid chapter."
 msgstr "Capítulo no válido."
 
@@ -5751,19 +5751,19 @@ msgstr "Capítulo no válido."
 msgid "Invalid course ZIP: Missing course.json"
 msgstr "ZIP del curso no válido: falta course.json"
 
-#: lms/lms/api.py:3718 lms/lms/api.py:3738 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3719 lms/lms/api.py:3739 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr ""
 
-#: lms/lms/api.py:2289 lms/lms/api.py:2295 lms/lms/api.py:2301
+#: lms/lms/api.py:2290 lms/lms/api.py:2296 lms/lms/api.py:2302
 msgid "Invalid course or chapter name"
 msgstr "Nombre de curso o capítulo no válido"
 
-#: lms/lms/api.py:3630
+#: lms/lms/api.py:3631
 msgid "Invalid course."
 msgstr ""
 
-#: lms/lms/api.py:1901
+#: lms/lms/api.py:1902
 msgid "Invalid document name"
 msgstr "Nombre de documento no válido"
 
@@ -5776,7 +5776,7 @@ msgstr "Identificador de correo electrónico no válido"
 msgid "Invalid file path"
 msgstr "Ruta de archivo no válida"
 
-#: lms/lms/api.py:2322 lms/lms/api.py:2325
+#: lms/lms/api.py:2323 lms/lms/api.py:2326
 msgid "Invalid file path in package"
 msgstr "Ruta de archivo no válida en el paquete"
 
@@ -5784,7 +5784,7 @@ msgstr "Ruta de archivo no válida en el paquete"
 msgid "Invalid lesson."
 msgstr "Lección no válida."
 
-#: lms/lms/api.py:1697 lms/lms/api.py:1701
+#: lms/lms/api.py:1698 lms/lms/api.py:1702
 msgid "Invalid member."
 msgstr "Miembro no válido."
 
@@ -5800,11 +5800,11 @@ msgstr "Se han enviado resultados del cuestionario no válidos."
 msgid "Invalid quiz."
 msgstr "Cuestionario no válido."
 
-#: lms/lms/api.py:1717
+#: lms/lms/api.py:1718
 msgid "Invalid role filter."
 msgstr "Filtro de rol no válido."
 
-#: lms/lms/api.py:1719
+#: lms/lms/api.py:1720
 msgid "Invalid search query."
 msgstr "Consulta de búsqueda no válida."
 
@@ -6084,7 +6084,7 @@ msgstr "Sigue así,"
 msgid "Keep the calendar name under 140 characters."
 msgstr ""
 
-#: lms/lms/api.py:1249
+#: lms/lms/api.py:1250
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr ""
@@ -6583,7 +6583,7 @@ msgstr "Detalles de la lección"
 msgid "Lesson moved successfully"
 msgstr "Lección movida correctamente"
 
-#: lms/lms/api.py:3244
+#: lms/lms/api.py:3245
 msgid "Lesson must be a string."
 msgstr "La lección debe ser una cadena de texto."
 
@@ -6600,16 +6600,16 @@ msgstr "No se ha encontrado la lección. Te llevaremos a tu lección actual en {
 msgid "Lesson title"
 msgstr "Título de la lección"
 
-#: lms/lms/api.py:1551
+#: lms/lms/api.py:1552
 msgid "Lesson title cannot be empty."
 msgstr ""
 
-#: lms/lms/api.py:1554
+#: lms/lms/api.py:1555
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr ""
 
-#: lms/lms/api.py:1548
+#: lms/lms/api.py:1549
 msgid "Lesson title must be a string."
 msgstr ""
 
@@ -7121,7 +7121,7 @@ msgstr "El miembro ya está inscrito en este lote"
 msgid "Member does not meet the criteria for the badge {0}."
 msgstr "El miembro no cumple los criterios de la insignia {0}."
 
-#: lms/lms/api.py:4342 lms/lms/utils.py:2718
+#: lms/lms/api.py:4343 lms/lms/utils.py:2718
 msgid "Member must be a string."
 msgstr ""
 
@@ -7154,7 +7154,7 @@ msgstr ""
 msgid "Member updated"
 msgstr "Miembro actualizado"
 
-#: lms/lms/api.py:1705 lms/lms/api.py:2889 lms/lms/api.py:2916
+#: lms/lms/api.py:1706 lms/lms/api.py:2890 lms/lms/api.py:2917
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr "El miembro {0} no existe."
@@ -7178,7 +7178,7 @@ msgstr "Miembros"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr ""
 
-#: lms/lms/api.py:3583 lms/lms/api.py:3636 lms/lms/api.py:3721
+#: lms/lms/api.py:3584 lms/lms/api.py:3637 lms/lms/api.py:3722
 msgid "Members must be a list of users."
 msgstr ""
 
@@ -7265,11 +7265,11 @@ msgstr "Meta descripción"
 msgid "Meta keywords"
 msgstr "Palabras clave meta"
 
-#: lms/lms/api.py:3053
+#: lms/lms/api.py:3054
 msgid "Meta tags should be a list."
 msgstr "Las metaetiquetas deben ser una lista."
 
-#: lms/lms/api.py:3015
+#: lms/lms/api.py:3016
 msgid "Meta type and route must be strings."
 msgstr "El tipo meta y la ruta deben ser cadenas."
 
@@ -7461,7 +7461,7 @@ msgstr "El nombre es obligatorio"
 msgid "Name the quiz first"
 msgstr "Ponle primero un nombre al cuestionario"
 
-#: lms/lms/api.py:3747
+#: lms/lms/api.py:3748
 msgid "Names must be a list of users."
 msgstr ""
 
@@ -7805,7 +7805,7 @@ msgstr "No hay otros cursos publicados disponibles"
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr "No hay ninguna pasarela de pago configurada. Contacta con el administrador."
 
-#: lms/lms/api.py:3607 lms/lms/api.py:3683
+#: lms/lms/api.py:3608 lms/lms/api.py:3684
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
 msgstr ""
@@ -7859,7 +7859,7 @@ msgstr ""
 msgid "No students enrolled yet"
 msgstr "Aún no hay estudiantes inscritos"
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2047
+#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2048
 msgid "No students in this batch"
 msgstr "No hay estudiantes en este lote"
 
@@ -8015,7 +8015,7 @@ msgstr "No guardado"
 msgid "Not added by rules"
 msgstr "No añadidos por reglas"
 
-#: lms/lms/api.py:1081
+#: lms/lms/api.py:1082
 msgid "Not an evaluator"
 msgstr ""
 
@@ -8172,7 +8172,7 @@ msgstr "Solo se permiten archivos PDF."
 msgid "Only ZIP files are allowed."
 msgstr "Solo se permiten archivos ZIP."
 
-#: lms/lms/api.py:2909
+#: lms/lms/api.py:2910
 msgid "Only a System Manager can change this account."
 msgstr ""
 
@@ -8496,7 +8496,7 @@ msgstr "Documento PDF"
 msgid "Page deleted successfully"
 msgstr ""
 
-#: lms/lms/api.py:3745
+#: lms/lms/api.py:3746
 msgid "Page length must be a number."
 msgstr ""
 
@@ -8675,7 +8675,7 @@ msgstr "Configuración de pagos"
 msgid "Payment amount must be a number that is zero or more."
 msgstr ""
 
-#: lms/lms/api.py:3588 lms/lms/api.py:3641
+#: lms/lms/api.py:3589 lms/lms/api.py:3642
 msgid "Payment arguments must be JSON objects."
 msgstr ""
 
@@ -8748,11 +8748,11 @@ msgstr "La aplicación Payments no está instalada"
 msgid "Payments app required"
 msgstr "Se requiere la app Payments"
 
-#: lms/lms/api.py:3595
+#: lms/lms/api.py:3596
 msgid "Payments can only be recorded for a paid batch."
 msgstr ""
 
-#: lms/lms/api.py:3656
+#: lms/lms/api.py:3657
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr ""
 
@@ -8852,11 +8852,11 @@ msgstr "Acepta las condiciones para continuar."
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr "Añade <a href='{0}'>{1}</a> para <a href='{2}'>{3}</a> para enviar invitaciones de calendario para las evaluaciones."
 
-#: lms/lms/api.py:2736
+#: lms/lms/api.py:2737
 msgid "Please add a subject."
 msgstr "Añade un asunto."
 
-#: lms/lms/api.py:2200
+#: lms/lms/api.py:2201
 msgid "Please attach a SCORM package before saving this chapter."
 msgstr "Adjunta un paquete SCORM antes de guardar este capítulo."
 
@@ -9068,7 +9068,7 @@ msgstr "Toma las medidas oportunas en {0}"
 msgid "Please upload a SCORM package"
 msgstr "Sube un paquete SCORM"
 
-#: lms/lms/api.py:4490
+#: lms/lms/api.py:4491
 msgid "Please upload a ZIP file."
 msgstr ""
 
@@ -9089,7 +9089,7 @@ msgstr "Vuelve a subir el currículum. No se encontró el archivo subido."
 msgid "Please upload your resume"
 msgstr "Sube tu currículum"
 
-#: lms/lms/api.py:2739
+#: lms/lms/api.py:2740
 msgid "Please write a message."
 msgstr "Escribe un mensaje."
 
@@ -9493,7 +9493,7 @@ msgstr ""
 msgid "Purchased Certificate"
 msgstr "Certificado comprado"
 
-#: lms/lms/api.py:3634 lms/lms/api.py:3723
+#: lms/lms/api.py:3635 lms/lms/api.py:3724
 msgid "Purchased certificate must be true or false."
 msgstr ""
 
@@ -10113,7 +10113,7 @@ msgstr "Fila #{0}: la hora de inicio no puede ser posterior o igual a la hora de
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr "Fila #{0}: la hora de inicio no puede quedar fuera de la duración del lote."
 
-#: lms/lms/api.py:1226
+#: lms/lms/api.py:1227
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr ""
@@ -10128,7 +10128,7 @@ msgstr ""
 msgid "Row {0}: this question is not part of the quiz."
 msgstr ""
 
-#: lms/lms/api.py:1230
+#: lms/lms/api.py:1231
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr ""
@@ -10323,7 +10323,7 @@ msgstr ""
 msgid "Schedule an evaluation to get certified."
 msgstr "Programa una evaluación para obtener la certificación."
 
-#: lms/lms/api.py:1247
+#: lms/lms/api.py:1248
 msgid "Schedule must be a list of time ranges."
 msgstr ""
 
@@ -10464,7 +10464,7 @@ msgstr "Buscar preguntas"
 msgid "Search students"
 msgstr "Buscar estudiantes"
 
-#: lms/lms/api.py:1420 lms/lms/api.py:3741
+#: lms/lms/api.py:1421 lms/lms/api.py:3742
 msgid "Search text must be text."
 msgstr ""
 
@@ -10694,7 +10694,7 @@ msgstr "Sesión renovada correctamente"
 msgid "Set both a start and an end time."
 msgstr ""
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Set both dates of the time off, or clear it."
 msgstr ""
 
@@ -10965,7 +10965,7 @@ msgstr "Saltar al contenido principal"
 msgid "Slot Times are overlapping for some schedules."
 msgstr "Las franjas horarias de algunos horarios se solapan."
 
-#: lms/lms/api.py:1157
+#: lms/lms/api.py:1158
 msgid "Slot is required."
 msgstr "La franja horaria es obligatoria."
 
@@ -11264,7 +11264,7 @@ msgstr ""
 msgid "Subject"
 msgstr "Asunto"
 
-#: lms/lms/api.py:2733
+#: lms/lms/api.py:2734
 msgid "Subject and message must both be text."
 msgstr "Tanto el asunto como el mensaje deben ser texto."
 
@@ -11379,7 +11379,7 @@ msgstr "Domingo"
 msgid "Support / Sales"
 msgstr "Soporte / Ventas"
 
-#: lms/lms/api.py:2364
+#: lms/lms/api.py:2365
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr "Patrón sospechoso encontrado en {0}: {1}"
@@ -11560,7 +11560,7 @@ msgstr "Gracias por tu valoración."
 msgid "Thanks and Regards"
 msgstr "Gracias y un saludo"
 
-#: lms/lms/api.py:1163
+#: lms/lms/api.py:1164
 msgid "That slot does not belong to this evaluator."
 msgstr "Esa franja horaria no pertenece a este evaluador."
 
@@ -11591,7 +11591,7 @@ msgstr "El lote no existe."
 msgid "The batch you have enrolled for is starting tomorrow. Please be prepared and be on time for the session."
 msgstr "El lote en el que te has inscrito empieza mañana. Prepárate y sé puntual en la sesión."
 
-#: lms/lms/api.py:3648
+#: lms/lms/api.py:3649
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr ""
 
@@ -11830,7 +11830,7 @@ msgstr ""
 msgid "This batch is not associated with this course."
 msgstr "Este lote no está asociado a este curso."
 
-#: lms/lms/api.py:904
+#: lms/lms/api.py:905
 msgid "This calendar is not yours."
 msgstr ""
 
@@ -11908,7 +11908,7 @@ msgstr "Esta descripción se mostrará en listas y páginas sin meta descripció
 msgid "This discussion did not load"
 msgstr ""
 
-#: lms/lms/api.py:4494
+#: lms/lms/api.py:4495
 msgid "This file is not a valid ZIP archive."
 msgstr ""
 
@@ -11964,7 +11964,7 @@ msgstr "Esta lección no está disponible en la vista previa. Inscríbete en el 
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr "Esta lección no está disponible en la vista previa. Únete al curso para acceder a ella."
 
-#: lms/lms/api.py:1512
+#: lms/lms/api.py:1513
 msgid "This lesson is not in that chapter."
 msgstr ""
 
@@ -12011,7 +12011,7 @@ msgstr ""
 msgid "This replaces what is in the editor with the starting code. Your run results are cleared too."
 msgstr "Esto sustituye lo que hay en el editor por el código inicial. También se borran los resultados de ejecución."
 
-#: lms/lms/api.py:2743
+#: lms/lms/api.py:2744
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr "Este sitio no tiene dirección de contacto. Pide a un moderador que la configure en la configuración del LMS."
 
@@ -12038,7 +12038,7 @@ msgstr "Este sitio está en modo de solo lectura."
 msgid "This student is not enrolled in this batch."
 msgstr ""
 
-#: lms/lms/api.py:2972
+#: lms/lms/api.py:2973
 msgid "This user cannot be deleted."
 msgstr "Este usuario no se puede eliminar."
 
@@ -12116,7 +12116,7 @@ msgstr "La hora debe estar en formato de 24 horas (HH:mm). Ejemplo: 11:30 o 22:0
 msgid "Time off"
 msgstr ""
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Time off incomplete"
 msgstr ""
 
@@ -12421,7 +12421,7 @@ msgstr "No se pudo añadir el miembro"
 msgid "Unable to create category"
 msgstr "No se pudo crear la categoría"
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2111
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2112
 msgid "Unable to generate certificate"
 msgstr "No se ha podido generar el certificado"
 
@@ -12521,7 +12521,7 @@ msgstr "Clave de acceso de Unsplash"
 msgid "Unsplash photo"
 msgstr "Foto de Unsplash"
 
-#: lms/lms/api.py:1536
+#: lms/lms/api.py:1537
 msgid "Untitled lesson"
 msgstr "Lección sin título"
 
@@ -12740,7 +12740,7 @@ msgstr "Habilidad del usuario"
 msgid "User deleted"
 msgstr ""
 
-#: lms/lms/api.py:3456
+#: lms/lms/api.py:3457
 msgid "User does not have permission to access this user's profile details."
 msgstr "El usuario no tiene permiso para acceder a los datos del perfil de este usuario."
 
@@ -12750,7 +12750,7 @@ msgstr "El usuario no tiene permiso para acceder a los datos del perfil de este 
 msgid "User input"
 msgstr "Entrada del usuario"
 
-#: lms/lms/api.py:2974
+#: lms/lms/api.py:2975
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr "El usuario {0} no existe."
@@ -12765,7 +12765,7 @@ msgstr "El usuario {0} ha denunciado la oferta de empleo {1}"
 msgid "User {0} is disabled."
 msgstr "El usuario {0} está deshabilitado."
 
-#: lms/lms/api.py:3460
+#: lms/lms/api.py:3461
 #, python-brace-format
 msgid "User {0} not found"
 msgstr "No se ha encontrado el usuario {0}"
@@ -12777,11 +12777,11 @@ msgstr "No se ha encontrado el usuario {0}"
 msgid "Username"
 msgstr "Nombre de usuario"
 
-#: lms/lms/api.py:3423
+#: lms/lms/api.py:3424
 msgid "Username is required."
 msgstr "El nombre de usuario es obligatorio."
 
-#: lms/lms/api.py:4361
+#: lms/lms/api.py:4362
 msgid "Username must be a string."
 msgstr ""
 
@@ -13203,7 +13203,7 @@ msgstr "No tienes permiso para gestionar programas."
 msgid "You are not permitted to read question details."
 msgstr "No tienes permiso para leer los detalles de las preguntas."
 
-#: lms/lms/api.py:1783 lms/lms/api.py:1852
+#: lms/lms/api.py:1784 lms/lms/api.py:1853
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr "No eres el evaluador asignado para este curso y lote."
 
@@ -13229,7 +13229,7 @@ msgstr ""
 msgid "You can find their resume attached to this email."
 msgstr "Encontrarás su currículum adjunto a este correo electrónico."
 
-#: lms/lms/api.py:1093
+#: lms/lms/api.py:1094
 msgid "You can only change your own availability."
 msgstr ""
 
@@ -13241,7 +13241,7 @@ msgstr "Solo puedes editar tu propio perfil."
 msgid "You can only record progress for your own account."
 msgstr "Solo puedes registrar el progreso de tu propia cuenta."
 
-#: lms/lms/api.py:1067
+#: lms/lms/api.py:1068
 msgid "You can only see or change your own availability."
 msgstr "Solo puedes ver o cambiar tu propia disponibilidad."
 
@@ -13299,7 +13299,7 @@ msgstr "No puedes inscribirte en un programa no publicado."
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr "No puedes inscribirte en este curso porque el autoaprendizaje está desactivado. Contacta con el administrador."
 
-#: lms/lms/api.py:3632
+#: lms/lms/api.py:3633
 msgid "You cannot enroll students in this course."
 msgstr ""
 
@@ -13312,11 +13312,11 @@ msgstr ""
 msgid "You cannot grade your own submission."
 msgstr "No puedes calificar tu propia entrega."
 
-#: lms/lms/api.py:3593
+#: lms/lms/api.py:3594
 msgid "You cannot record payments for this batch."
 msgstr ""
 
-#: lms/lms/api.py:3654
+#: lms/lms/api.py:3655
 msgid "You cannot record payments for this course."
 msgstr ""
 
@@ -13329,7 +13329,7 @@ msgstr "No puedes programar evaluaciones después del {0}."
 msgid "You cannot schedule evaluations for past slots."
 msgstr "No puedes programar evaluaciones en franjas horarias pasadas."
 
-#: lms/lms/api.py:3552 lms/lms/api.py:3565
+#: lms/lms/api.py:3553 lms/lms/api.py:3566
 msgid "You cannot start this live class."
 msgstr ""
 
@@ -13345,35 +13345,35 @@ msgstr "No tienes acceso a este lote."
 msgid "You do not have access to this course."
 msgstr "No tienes acceso a este curso."
 
-#: lms/lms/api.py:1376
+#: lms/lms/api.py:1377
 msgid "You do not have access to this discussion."
 msgstr ""
 
-#: lms/lms/api.py:3247
+#: lms/lms/api.py:3248
 msgid "You do not have access to this lesson."
 msgstr "No tienes acceso a esta lección."
 
-#: lms/lms/api.py:1995
+#: lms/lms/api.py:1996
 msgid "You do not have permission to access announcements for this batch."
 msgstr "No tienes permiso para acceder a los anuncios de este lote."
 
-#: lms/lms/api.py:4340
+#: lms/lms/api.py:4341
 msgid "You do not have permission to access badges."
 msgstr "No tienes permiso para acceder a las insignias."
 
-#: lms/lms/api.py:2512
+#: lms/lms/api.py:2513
 msgid "You do not have permission to access heatmap data."
 msgstr "No tienes permiso para acceder a los datos del mapa de calor."
 
-#: lms/lms/api.py:4174
+#: lms/lms/api.py:4175
 msgid "You do not have permission to access lesson completion stats."
 msgstr "No tienes permiso para acceder a las estadísticas de finalización de lecciones."
 
-#: lms/lms/api.py:4219
+#: lms/lms/api.py:4220
 msgid "You do not have permission to access this course's assessment data."
 msgstr "No tienes permiso para acceder a los datos de evaluación de este curso."
 
-#: lms/lms/api.py:3285
+#: lms/lms/api.py:3286
 msgid "You do not have permission to access this course's progress data."
 msgstr "No tienes permiso para acceder a los datos de progreso de este curso."
 
@@ -13381,7 +13381,7 @@ msgstr "No tienes permiso para acceder a los datos de progreso de este curso."
 msgid "You do not have permission to access this page."
 msgstr "No tienes permiso para acceder a esta página."
 
-#: lms/lms/api.py:1533
+#: lms/lms/api.py:1534
 msgid "You do not have permission to add a lesson."
 msgstr "No tienes permiso para añadir una lección."
 
@@ -13393,7 +13393,7 @@ msgstr "No tienes permiso para añadir evaluaciones a este lote."
 msgid "You do not have permission to add courses to this batch."
 msgstr "No tienes permiso para añadir cursos a este lote."
 
-#: lms/lms/api.py:2686 lms/lms/api.py:2695
+#: lms/lms/api.py:2687 lms/lms/api.py:2696
 msgid "You do not have permission to cancel this evaluation."
 msgstr "No tienes permiso para cancelar esta evaluación."
 
@@ -13405,19 +13405,19 @@ msgstr "No tienes permiso para crear una clase en vivo de este lote."
 msgid "You do not have permission to create email templates."
 msgstr "No tienes permiso para crear plantillas de correo electrónico."
 
-#: lms/lms/api.py:2140
+#: lms/lms/api.py:2141
 msgid "You do not have permission to delete this batch."
 msgstr "No tienes permiso para eliminar este lote."
 
-#: lms/lms/api.py:2433
+#: lms/lms/api.py:2434
 msgid "You do not have permission to delete this chapter."
 msgstr "No tienes permiso para eliminar este capítulo."
 
-#: lms/lms/api.py:2120
+#: lms/lms/api.py:2121
 msgid "You do not have permission to delete this course."
 msgstr "No tienes permiso para eliminar este curso."
 
-#: lms/lms/api.py:1503
+#: lms/lms/api.py:1504
 msgid "You do not have permission to delete this lesson."
 msgstr "No tienes permiso para eliminar esta lección."
 
@@ -13433,19 +13433,19 @@ msgstr "No tienes permiso para inscribir estudiantes en este lote."
 msgid "You do not have permission to enroll students in this course."
 msgstr "No tienes permiso para inscribir estudiantes en este curso."
 
-#: lms/lms/api.py:4465 lms/lms/api.py:4476
+#: lms/lms/api.py:4466 lms/lms/api.py:4477
 msgid "You do not have permission to export this course."
 msgstr "No tienes permiso para exportar este curso."
 
-#: lms/lms/api.py:1650 lms/lms/api.py:2181
+#: lms/lms/api.py:1651 lms/lms/api.py:2182
 msgid "You do not have permission to modify this chapter."
 msgstr "No tienes permiso para modificar este capítulo."
 
-#: lms/lms/api.py:1571 lms/lms/api.py:1578 lms/lms/api.py:1585
+#: lms/lms/api.py:1572 lms/lms/api.py:1579 lms/lms/api.py:1586
 msgid "You do not have permission to modify this lesson."
 msgstr "No tienes permiso para modificar esta lección."
 
-#: lms/lms/api.py:2919
+#: lms/lms/api.py:2920
 msgid "You do not have permission to modify this role."
 msgstr "No tienes permiso para modificar este rol."
 
@@ -13466,15 +13466,15 @@ msgstr "No tienes permiso para enviar correos de confirmación de esta inscripci
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr "No tienes permiso para configurar eventos de calendario de esta evaluación."
 
-#: lms/lms/api.py:3087
+#: lms/lms/api.py:3088
 msgid "You do not have permission to update meta tags."
 msgstr "No tienes permiso para actualizar las metaetiquetas."
 
-#: lms/lms/api.py:3201
+#: lms/lms/api.py:3202
 msgid "You do not have permission to update this submission."
 msgstr "No tienes permiso para actualizar esta entrega."
 
-#: lms/lms/api.py:2815
+#: lms/lms/api.py:2816
 msgid "You do not have permission to view this course."
 msgstr "No tienes permiso para ver este curso."
 
@@ -13520,7 +13520,7 @@ msgstr "Has superado el número máximo de intentos ({0}) de este cuestionario"
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr "Has obtenido una puntuación de {0} en el cuestionario {1}"
 
-#: lms/lms/api.py:966
+#: lms/lms/api.py:967
 msgid "You have no Google Calendar to disconnect."
 msgstr ""
 
@@ -13836,7 +13836,7 @@ msgstr "completado"
 msgid "course"
 msgstr "curso"
 
-#: lms/lms/api.py:2176 lms/lms/api.py:2796
+#: lms/lms/api.py:2177 lms/lms/api.py:2797
 msgid "course must be a string"
 msgstr "course debe ser una cadena"
 
@@ -13897,7 +13897,7 @@ msgstr "evaluación"
 msgid "evaluations"
 msgstr "evaluaciones"
 
-#: lms/lms/api.py:3106 lms/lms/api.py:3137
+#: lms/lms/api.py:3107 lms/lms/api.py:3138
 msgid "exercise must be a string"
 msgstr "exercise debe ser una cadena"
 
@@ -13987,7 +13987,7 @@ msgstr "meses atrás"
 msgid "multiple_faces"
 msgstr "Varias caras"
 
-#: lms/lms/api.py:2178
+#: lms/lms/api.py:2179
 msgid "name must be a string"
 msgstr "name debe ser una cadena"
 
@@ -14009,7 +14009,7 @@ msgstr "de"
 msgid "others"
 msgstr "otros"
 
-#: lms/lms/api.py:3139
+#: lms/lms/api.py:3140
 msgid "outputs must be a list"
 msgstr "outputs debe ser una lista"
 
@@ -14058,7 +14058,7 @@ msgstr "resultados del cuestionario"
 msgid "saving..."
 msgstr "guardando..."
 
-#: lms/lms/api.py:2202
+#: lms/lms/api.py:2203
 msgid "scorm_package name must be a string"
 msgstr "El nombre de scorm_package debe ser una cadena"
 
@@ -14097,7 +14097,7 @@ msgstr "que puede interesarte."
 msgid "there"
 msgstr ""
 
-#: lms/lms/api.py:2174
+#: lms/lms/api.py:2175
 msgid "title must be a string"
 msgstr "title debe ser una cadena"
 
@@ -14125,7 +14125,7 @@ msgstr "para ver tu valoración."
 msgid "unattempted"
 msgstr "sin responder"
 
-#: lms/lms/api.py:2970
+#: lms/lms/api.py:2971
 msgid "user must be a string"
 msgstr "user debe ser una cadena"
 
@@ -14192,7 +14192,7 @@ msgstr ""
 msgid "{0} Quizzes"
 msgstr "{0} cuestionarios"
 
-#: lms/lms/api.py:1917 lms/lms/api.py:1925
+#: lms/lms/api.py:1918 lms/lms/api.py:1926
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr "No se ha encontrado la configuración de {0}"
@@ -14213,7 +14213,7 @@ msgstr "{0} y {1}"
 msgid "{0} assignments deleted successfully"
 msgstr ""
 
-#: lms/lms/api.py:757 lms/lms/api.py:1189 lms/lms/api.py:1215
+#: lms/lms/api.py:757 lms/lms/api.py:1190 lms/lms/api.py:1216
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr "{0} no se puede cambiar."
@@ -14228,7 +14228,7 @@ msgstr ""
 msgid "{0} correct"
 msgstr ""
 
-#: lms/lms/api.py:1077
+#: lms/lms/api.py:1078
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr ""
@@ -14263,7 +14263,7 @@ msgstr ""
 msgid "{0} has applied for the job position {1}"
 msgstr "{0} ha solicitado el puesto {1}"
 
-#: lms/lms/api.py:1101
+#: lms/lms/api.py:1102
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr "{0} aún no ha configurado su disponibilidad."
@@ -14303,7 +14303,7 @@ msgstr "{0} del archivo está demasiado comprimido para extraerlo con seguridad"
 msgid "{0} in the archive is too large to import"
 msgstr "{0} del archivo es demasiado grande para importarlo"
 
-#: lms/lms/api.py:2862
+#: lms/lms/api.py:2863
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr ""
@@ -14338,17 +14338,17 @@ msgstr "{0} no es un campo de Inscripción LMS"
 msgid "{0} is not a filter this list accepts."
 msgstr ""
 
-#: lms/lms/api.py:1143
+#: lms/lms/api.py:1144
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr "{0} no es una fecha válida."
 
-#: lms/lms/api.py:1169 lms/lms/api.py:1193
+#: lms/lms/api.py:1170 lms/lms/api.py:1194
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr "{0} no es un día válido."
 
-#: lms/lms/api.py:1126
+#: lms/lms/api.py:1127
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr "{0} no es una hora válida."
@@ -14408,7 +14408,7 @@ msgstr "{0} te ha mencionado en un comentario en {1}"
 msgid "{0} must be a string"
 msgstr "{0} debe ser una cadena de texto"
 
-#: lms/lms/api.py:2127
+#: lms/lms/api.py:2128
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr "{0} debe ser una cadena de texto."
@@ -14423,7 +14423,7 @@ msgstr ""
 msgid "{0} not answered"
 msgstr ""
 
-#: lms/lms/api.py:1979
+#: lms/lms/api.py:1980
 #, python-brace-format
 msgid "{0} not found"
 msgstr "{0} no encontrado"
@@ -14562,7 +14562,7 @@ msgstr ""
 msgid "{0} {1} could not be loaded."
 msgstr "No se pudo cargar {0} {1}."
 
-#: lms/lms/api.py:2133
+#: lms/lms/api.py:2134
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr "{0} {1} no existe."
