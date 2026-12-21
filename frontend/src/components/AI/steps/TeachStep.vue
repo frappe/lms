@@ -283,6 +283,7 @@ import {
 import { TUTOR_NAME } from '@/utils/characters'
 import { toolLabels } from '@/utils/lessonChat'
 import { createDialog } from '@/utils/dialogs'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = withDefaults(
 	defineProps<{
@@ -385,7 +386,7 @@ const start = async () => {
 		resumed.value = false
 		emit('refresh')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		starting.value = false
 	}

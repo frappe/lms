@@ -55,6 +55,41 @@ class TestAIMaterialGuards(BaseTestUtils):
 		saved = frappe.db.get_value("LMS Course", self.course, "source_files")
 		self.assertNotIn("Salaries", json.loads(saved or "{}"))
 
+	def _course_of_someone_else(self):
+		return self._create_course(
+			title=f"Other Course {frappe.generate_hash(length=6)}", instructor=self.admin.email
+		)
+
+	def _link(self, source: str):
+		course = frappe.get_doc("LMS Course", self.course)
+		course.append("source_courses", {"course": source.name, "document": source.title, "lessons": "{}"})
+		# nosemgrep: lms-unjustified-ignore-permissions - the check under test is the author's, run in validate
+		course.save(ignore_permissions=True)
+
+	def test_a_save_cannot_link_a_course_the_author_does_not_build(self):
+		other = self._course_of_someone_else()
+		frappe.set_user(self.author.name)
+		with self.assertRaises(frappe.PermissionError):
+			self._link(other)
+
+	def test_a_save_links_a_course_the_author_builds(self):
+		own = self._course_of_someone_else()
+		frappe.db.set_value("LMS Course", own.name, "owner", self.author.name)
+		frappe.set_user(self.author.name)
+		self._link(own)
+		linked = frappe.get_all("LMS Course Source", {"parent": self.course}, pluck="course")
+		self.assertIn(own.name, linked)
+
+	def test_a_course_the_author_does_not_build_is_not_read_again(self):
+		other = self._course_of_someone_else()
+		frappe.set_user(self.author.name)
+		with (
+			patch.object(course_material, "enqueue_sync") as enqueue,
+			self.assertRaises(frappe.PermissionError),
+		):
+			api.reread_course(self.course, other.name)
+		enqueue.assert_not_called()
+
 	def test_a_cited_file_must_be_one_an_author_uploaded(self):
 		frappe.db.set_value(
 			"LMS Course", self.course, "source_files", json.dumps({"Salaries": self.private.file_url})

@@ -187,6 +187,7 @@ import { Badge, Button, call, Dialog, Dropdown, toast } from 'frappe-ui'
 import { createDialog } from '@/utils/dialogs'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps<{ enrollment: string }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -255,7 +256,7 @@ const load = async () => {
 			enrollment: props.enrollment,
 		})
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	}
 }
 
@@ -268,7 +269,7 @@ const signOff = async () => {
 		await load()
 		emit('changed')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		signingOff.value = false
 	}
@@ -292,7 +293,7 @@ const resetAll = () =>
 							enrollment: props.enrollment,
 						})
 					} catch (err) {
-						toast.error((err as Error).message)
+						toast.error(resourceErrorMessage(err))
 						return
 					}
 					close()
@@ -322,7 +323,7 @@ const resetLesson = (row: Record<string, any>) =>
 							lesson: row.name,
 						})
 					} catch (err) {
-						toast.error((err as Error).message)
+						toast.error(resourceErrorMessage(err))
 						return
 					}
 					close()

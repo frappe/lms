@@ -95,6 +95,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Button, call, FormControl, toast, Tooltip } from 'frappe-ui'
+import { resourceErrorMessage } from '@/utils/resource'
 
 export interface KeyIdea {
 	heading: string
@@ -167,7 +168,7 @@ const suggestMore = async () => {
 		if (state.error) toast.error(state.error)
 		add(state.ideas || [])
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		suggesting.value = false
 	}

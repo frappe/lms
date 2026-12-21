@@ -106,7 +106,10 @@ describe('Find material', () => {
 		call.mockImplementation(async (method: string, args: Record<string, string>) => {
 			if (method === 'lms.lms.ai.api.find_material_for') return { session: 'S1', query: 'fire' }
 			if (method === 'lms.lms.ai.api.found_material') return { running: false, pages: PAGES, error: null }
-			if (args.url === 'https://b.org/exits') throw new Error('We couldn’t read this page.')
+			if (args.url === 'https://b.org/exits')
+				throw Object.assign(new Error('/api/method/lms.lms.ai.api.add_url ValidationError'), {
+					messages: ['We couldn’t read this page.'],
+				})
 			return [{ title: args.url }]
 		})
 		const wrapper = await openDialog()

@@ -316,6 +316,7 @@ import {
 import type { CourseDetails, Resource, SessionUser } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
 import { useLoadingAnnouncement } from '@/utils/a11y'
+import { resourceErrorMessage } from '@/utils/resource'
 
 type Brand = { name?: string; logo?: string; favicon?: string }
 
@@ -461,7 +462,7 @@ async function publishAI(): Promise<void> {
 		takeFromServer(form.resource, { published: 1 })
 		course.reload()
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		publishing.value = false
 	}
