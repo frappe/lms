@@ -11,10 +11,69 @@ class TestOneQuestion(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.cache.delete_value(one_question._seen_key("one-q-session"))
+		frappe.cache.delete_value(one_question._given_away_key("one-q-session"))
 
-	def _check(self, replies: list[str]) -> dict:
+	def _check(self, replies: list[str], teaching: bool = False) -> dict:
 		with patch.object(one_question, "_latest_turn", return_value=replies):
-			return one_question.check_turn("one-q-session")
+			return one_question.check_turn("one-q-session", teaching=teaching)
+
+	# Guards Lumi telling a deadline and asking it back at once, seen in a POSH lesson.
+	def test_a_lesson_question_the_turn_just_answered_is_cut(self):
+		told = (
+			"Fair enough, I'll walk you through it. The IC member who receives the complaint must pass "
+			"it to the Internal Committee within 24 hours.\n\nSay a colleague files a complaint with "
+			"an IC member on Monday morning. By when must that member pass it to the IC?"
+		)
+		shown = self._check([told], teaching=True)[told]
+		self.assertTrue(shown.endswith("within 24 hours."))
+		self.assertNotIn("Monday", shown)
+		self.assertFalse(one_question.asks(shown))
+		sent = one_question.with_what_they_saw("one-q-session", "ok")
+		self.assertIn("By when must that member pass it to the IC?", sent)
+		self.assertIn("later", sent)
+
+		# Told in one message, asked in the next of the same turn.
+		first = "Once the inquiry is complete, the IC has 5 days to send the report to everyone."
+		second = "If the inquiry finishes on 1 June, by what date must the report reach all parties?"
+		self.assertEqual(self._check([first, second], teaching=True), {second: ""})
+
+		# A role-play character may ask what it likes.
+		self.assertEqual(self._check([told]), {})
+
+	def test_a_lesson_question_on_something_not_told_stays(self):
+		confirmed = (
+			"Nailed it, 3 months is right to file the complaint. How long does the respondent have to reply?"
+		)
+		self.assertEqual(self._check([confirmed], teaching=True), {})
+		other = "The report goes out within 5 days. How long does the respondent have to reply?"
+		self.assertEqual(self._check([other], teaching=True), {})
+		self.assertEqual(self._check(["How long does the IC have to finish an inquiry?"], teaching=True), {})
+		# One shared word is not the same deadline, and a duration in a scenario tells nothing.
+		for reply in (
+			"The complaint must be filed within 3 months. How long does the IC have to finish the inquiry into the complaint?",
+			"If she filed it a week ago, how many days does she have left?",
+			"One day a colleague reports harassment to you. By when must the report reach the IC?",
+			"Passwords expire every 90 days. What day-to-day habits keep your password safe?",
+		):
+			self.assertEqual(self._check([reply], teaching=True), {}, reply)
+
+	def test_teaching_before_a_cut_question_stays(self):
+		first = "Once the inquiry is complete, the IC has 5 days to send the report."
+		second = "Both parties get a copy, and they can appeal. If the inquiry ends on 1 June, by what date must the report reach them?"
+		self.assertEqual(
+			self._check([first, second], teaching=True),
+			{second: "Both parties get a copy, and they can appeal."},
+		)
+
+	def test_the_tutor_hears_of_a_cut_question_and_a_shortened_reply_together(self):
+		first = (
+			"The IC has 5 days to send the report once the inquiry ends. "
+			"By what date must the report go out if the inquiry ends on 1 June?"
+		)
+		self._check([first, "And who receives it?"], teaching=True)
+		sent = one_question.with_what_they_saw("one-q-session", "ok")
+		self.assertIn("was not shown", sent)
+		self.assertIn("shortened", sent)
 
 	def test_only_the_first_ask_is_kept(self):
 		self.assertEqual(

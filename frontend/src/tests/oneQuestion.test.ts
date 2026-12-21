@@ -98,6 +98,27 @@ describe('one question per turn', () => {
 		})
 	})
 
+	it('holds back a question about a length of time the turn has just said', () => {
+		const told =
+			'The IC member must pass it to the IC within 24 hours.\n\nSay it is filed on Monday. By when must they pass it on?'
+		expect(streamingShown(told, false, '', true)).toEqual({
+			text: 'The IC member must pass it to the IC within 24 hours.',
+			complete: false,
+		})
+		const asked =
+			'Both parties get a copy. If the inquiry finishes on 1 June, by what date must the report arrive?'
+		expect(streamingShown(asked, false, 'The IC has 5 days to send the report.', true)).toEqual({
+			text: 'Both parties get a copy.',
+			complete: false,
+		})
+		// Nothing said yet, a confirmed answer, a judgement question or a role-play: shown at once.
+		expect(streamingShown(asked, false, '', true).complete).toBe(true)
+		expect(streamingShown(asked, false, 'Nailed it, 3 months is right.', true).complete).toBe(true)
+		const habits = 'Passwords expire every 90 days. What day-to-day habits keep yours safe?'
+		expect(streamingShown(habits, false, '', true).complete).toBe(true)
+		expect(streamingShown(told, false).complete).toBe(true)
+	})
+
 	it('drops a line that only hands an exercise over', () => {
 		// Lines from a real session (29 Nov 2026): the exercise already says what to do.
 		for (const line of [
