@@ -65,20 +65,39 @@ from lms.lms.course_import_export import (
 	validate_archive,
 )
 from lms.lms.doctype.course_lesson.course_lesson import save_progress
+from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate, get_latest_certificate
 from lms.lms.doctype.lms_certificate_evaluation.lms_certificate_evaluation import can_evaluate
+from lms.lms.embeds import get_embed_config
 from lms.lms.html_sanitizer import sanitize_rich_text
-from lms.lms.permissions import is_site_administrator
+from lms.lms.people import forget_evaluator, is_grader
+from lms.lms.permissions import (
+	ASSESSMENT_DOCTYPES,
+	can_administer_assessment,
+	can_author_assessment,
+	can_author_batch,
+	can_author_course,
+	can_instruct_batch,
+	is_site_administrator,
+	stored_authors,
+)
+from lms.lms.pricing import get_primary_currency
 from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_rows
+from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
 from lms.lms.uploads import get_upload_content
+from lms.lms.user_emails import (
+	get_email_address,
+	get_email_addresses,
+	get_mail_sender,
+	get_user_by_email,
+	get_user_display_id,
+)
 from lms.lms.utils import (
 	LMS_ROLES,
 	_latest_exercise_submissions,
 	attach_file_to_doc,
 	can_access_topic,
-	can_modify_batch,
-	can_modify_course,
 	check_filter_value,
 	format_timezone,
 	get_batch_details,
@@ -89,6 +108,7 @@ from lms.lms.utils import (
 	get_instructors,
 	get_lms_route,
 	guest_access_allowed,
+	guest_access_required,
 	has_course_instructor_role,
 	has_evaluator_role,
 	has_lms_role,
@@ -147,6 +167,7 @@ def get_user_info():
 		user.site_info = current_site_info()
 	user.cloud_settings = get_cloud_settings_context()
 	user.permissions = _doctype_permissions()
+	user.can_use_flow = can_use_flow()
 	return user
 
 
@@ -157,6 +178,11 @@ def get_cloud_settings_context() -> dict:
 		# Frappe without Cloud Settings is older than any Frappe Cloud v2 site.
 		return {"enabled": False}
 	return get_boot_context()
+
+
+def can_use_flow() -> bool:
+	"""Matches the check Frappe's Flow launcher makes before adding its panel to the page."""
+	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
 
 
 PERMISSION_DOCTYPES = (
@@ -234,7 +260,7 @@ def _doctype_permissions():
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_translations():
 	# The user's language, else the system's, as Desk resolves it.
 	return get_all_translations(get_user_lang())
@@ -247,7 +273,7 @@ def validate_billing_access(billing_type: str, name: str):
 
 	address = frappe.db.get_value(
 		"Address",
-		{"email_id": frappe.session.user},
+		{"email_id": get_email_address()},
 		[
 			"name",
 			"address_title as billing_name",
@@ -341,16 +367,15 @@ def verify_billing_access(doctype, name, billing_type):
 			message = _("You are already enrolled for this batch.")
 
 		seat_count = cint(frappe.get_cached_value("LMS Batch", name, "seat_count"))
-		number_of_students = frappe.db.count("LMS Batch Enrollment", {"batch": name})
+		number_of_students = frappe.db.count("LMS Batch Enrollment", batch_learners(name))
 		# No seat count means no limit.
 		if seat_count and seat_count <= number_of_students:
 			access = False
 			message = _("Batch is sold out.")
 
-		start_date = frappe.get_cached_value("LMS Batch", name, "start_date")
-		if start_date and date_diff(start_date, now()) < 0:
+		if not is_enrollment_open(name):
 			access = False
-			message = _("Batch has already started.")
+			message = _("Enrollment for this batch is closed.")
 
 	elif access and billing_type == "certificate":
 		purchased_certificate = frappe.db.exists(
@@ -369,7 +394,8 @@ def verify_billing_access(doctype, name, billing_type):
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests see only open job posts. Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=500, seconds=60 * 60)
 def get_job_details(job: str):
 	if not isinstance(job, str):
 		frappe.throw(_("Job must be a string."))
@@ -403,7 +429,8 @@ def get_job_details(job: str):
 	return job_details
 
 
-@frappe.whitelist(allow_guest=True)
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_own_assignment_submission(assignment: str):
 	"""Name of the current user's submission for an assignment, if any.
 
@@ -473,7 +500,7 @@ def send_job_application_email(application: str, subject: str, message: str):
 	return _make(
 		doctype="LMS Job Application",
 		name=application,
-		recipients=row.user,
+		recipients=get_email_address(row.user),
 		subject=subject,
 		content=message,
 		send_email=1,
@@ -533,7 +560,9 @@ def asks_only_open(status) -> bool:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(list)
 def get_job_opportunities(
 	filters: dict = None,
 	or_filters: dict = None,
@@ -542,9 +571,6 @@ def get_job_opportunities(
 	limit_start: int = None,
 	limit_page_length: int = None,
 ):
-	if not guest_access_allowed():
-		return []
-
 	if limit_page_length is not None:
 		page_length = cint(limit_page_length)
 	if limit_start is not None:
@@ -579,22 +605,20 @@ def get_job_opportunities(
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(int)
 def get_job_opportunities_count(filters: dict = None, or_filters: dict = None):
-	if not guest_access_allowed():
-		return 0
-
 	filters, or_filters = sanitize_job_filters(filters, or_filters)
 	return frappe.db.count("Job Opportunity", filters, or_filters)
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; guests are served only when guest access is on. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@rate_limit(limit=500, seconds=60 * 60)
+@guest_access_required(frappe._dict)
 def get_chart_details():
 	details = frappe._dict()
-	if not guest_access_allowed():
-		return details
-
 	details.enrollments = frappe.db.count("LMS Enrollment")
 	details.courses = frappe.db.count(
 		"LMS Course",
@@ -618,7 +642,7 @@ def get_file_info(file_url):
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns the site name and logos every public page already shows
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_branding():
 	"""Get branding details."""
 	fields = ["app_name"]
@@ -915,6 +939,8 @@ def google_callback_uri() -> str:
 	from frappe.integrations.doctype.google_calendar.google_calendar import google_callback
 	from frappe.utils import get_request_site_address
 
+	# Frappe version-16 registers its own Google Calendar callback in the `?cmd=` form,
+	# so the Slots tab sign-in must send the same redirect URI or Google refuses it.
 	return (
 		f"{get_request_site_address(full_address=True)}"
 		f"?cmd={google_callback.__module__}.{google_callback.__qualname__}"
@@ -1070,7 +1096,7 @@ def ensure_evaluator_calendar():
 		return existing
 
 	calendar = frappe.new_doc("Google Calendar")
-	calendar.update({"user": user, "calendar_name": user})
+	calendar.update({"user": user, "calendar_name": get_email_address(user)})
 	frappe.db.savepoint("create_calendar")
 	try:
 		calendar.insert(ignore_permissions=True)
@@ -1122,7 +1148,7 @@ def check_evaluator_access(evaluator: str) -> str:
 	if "Batch Evaluator" not in frappe.get_roles(evaluator):
 		frappe.throw(
 			_("{0} doesn't have the Batch Evaluator role, so they have no availability to set.").format(
-				evaluator
+				get_fullname(evaluator)
 			),
 			frappe.PermissionError,
 			title=_("Not an evaluator"),
@@ -1145,7 +1171,9 @@ def get_owned_evaluator_doc(evaluator: str, create: bool = False):
 		return frappe.get_doc("Course Evaluator", evaluator)
 
 	if not create:
-		frappe.throw(_("{0} has no availability set up yet.").format(evaluator), frappe.DoesNotExistError)
+		frappe.throw(
+			_("{0} has no availability set up yet.").format(get_fullname(evaluator)), frappe.DoesNotExistError
+		)
 
 	doc = frappe.new_doc("Course Evaluator")
 	doc.evaluator = evaluator
@@ -1325,7 +1353,11 @@ def get_certified_participants(
 	if limit_start is not None:
 		start = cint(limit_start)
 	query = get_certification_query(filters)
-	query = query.orderby("issue_date", order=frappe.qb.desc).offset(start).limit(page_length)
+	# Many members share an issue date; ordering by member too keeps the order, and
+	# so each page, the same on every load.
+	query = (
+		query.orderby("issue_date", order=frappe.qb.desc).orderby("member").offset(start).limit(page_length)
+	)
 	participants = query.run(as_dict=True)
 	for participant in participants:
 		details = get_certified_participant_details(participant.member)
@@ -1336,7 +1368,8 @@ def get_certified_participants(
 
 
 def get_certified_participant_details(member: str):
-	count = frappe.db.count("LMS Certificate", {"member": member})
+	# Only what the list itself shows: an unpublished certificate is not public.
+	count = frappe.db.count("LMS Certificate", {"member": member, "published": 1})
 	details = frappe.db.get_value(
 		"User",
 		member,
@@ -1440,10 +1473,16 @@ def discussion_people(doctype: str, docname: str) -> set:
 		return set(members) | tagged_staff("LMS Course", course)
 
 	members = frappe.get_all("LMS Batch Enrollment", {"batch": docname}, pluck="member")
-	evaluators = frappe.get_all(
-		"Batch Course", {"parent": docname, "parenttype": "LMS Batch"}, pluck="evaluator"
+	# Every Grader and live class conductor, not just the default evaluator on the
+	# Batch Course rows. A Grader row kept after its site role was revoked opens nothing.
+	people = frappe.get_all(
+		"LMS Role Assignment",
+		{"parent": docname, "parenttype": "LMS Batch", "parentfield": "people"},
+		pluck="member",
+		distinct=True,
 	)
-	return set(members) | tagged_staff("LMS Batch", docname) | {user for user in evaluators if user}
+	staff = {user for user in people if can_author_batch(docname, user=user)}
+	return set(members) | tagged_staff("LMS Batch", docname) | staff
 
 
 def tagged_staff(doctype: str, docname: str) -> set:
@@ -1478,12 +1517,10 @@ def search_currencies(
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (a guest on a site with allow_guest_access off gets a bare []). Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+@guest_access_required(list)
 def get_sidebar_settings():
 	lms_settings = frappe.get_single("LMS Settings")
-	if frappe.session.user == "Guest" and not lms_settings.allow_guest_access:
-		return []
-
 	rows = get_sidebar_rows(lms_settings)
 	sidebar_items = frappe._dict()
 
@@ -1587,9 +1624,23 @@ def delete_sidebar_item(webpage: str):
 @frappe.whitelist(methods=["POST"])
 def delete_lesson(lesson: str, chapter: str):
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this lesson."), frappe.PermissionError)
 
+	if not frappe.db.exists("Lesson Reference", {"parent": chapter, "lesson": lesson}):
+		frappe.throw(_("This lesson is not in that chapter."))
+	if frappe.db.get_value("LMS Course", course, "ai_status"):
+		# A course built with AI keeps more than the lesson: its Finish, the quiz drafted for a
+		# check and the course's minutes, all looked after where its plan removes a lesson.
+		from lms.lms.ai.course_learning import remove_lesson
+
+		remove_lesson(lesson)
+		return
+	_delete_lesson(lesson, chapter)
+
+
+def _delete_lesson(lesson: str, chapter: str) -> None:
+	"""Take the lesson out of its chapter and delete it."""
 	lessons = frappe.get_all(
 		"Lesson Reference",
 		{"parent": chapter},
@@ -1617,7 +1668,7 @@ def create_lesson(chapter: str, title: str | None = None, content: str | dict | 
 	course = frappe.db.get_value("Course Chapter", chapter, "course")
 	if not course:
 		frappe.throw(_("Invalid chapter."))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to add a lesson."), frappe.PermissionError)
 
 	idx = frappe.db.count("Lesson Reference", {"parent": chapter}) + 1
@@ -1655,21 +1706,21 @@ def _new_lesson_title_max_length() -> int:
 @frappe.whitelist(methods=["POST"])
 def update_lesson_index(lesson: str, sourceChapter: str, targetChapter: str, idx: int):
 	source_course = frappe.db.get_value("Course Chapter", sourceChapter, "course")
-	if not can_modify_course(source_course):
+	if not can_author_course(source_course):
 		frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	if sourceChapter != targetChapter:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
 		if not target_course:
 			frappe.throw(_("Chapter {0} does not exist.").format(targetChapter), frappe.DoesNotExistError)
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	hasMoved = sourceChapter == targetChapter
 	target_course = source_course
 	if not hasMoved:
 		target_course = frappe.db.get_value("Course Chapter", targetChapter, "course")
-		if not can_modify_course(target_course):
+		if not can_author_course(target_course):
 			frappe.throw(_("You do not have permission to modify this lesson."), frappe.PermissionError)
 
 	update_source_chapter(lesson, sourceChapter, idx, hasMoved)
@@ -1734,7 +1785,7 @@ def update_index(lessons: list, chapter: str):
 def update_chapter_index(chapter: str, course: str, idx: int):
 	"""Update the index of a chapter within a course"""
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	chapters = frappe.get_all(
@@ -1756,7 +1807,7 @@ def update_chapter_index(chapter: str, course: str, idx: int):
 # Matches SETTINGS_PAGE_LENGTH in the frontend, which pages `start` by this.
 MEMBERS_PAGE_LENGTH = 13
 
-MEMBER_FIELDS = ["name", "full_name", "user_image", "username", "last_active"]
+MEMBER_FIELDS = ["name", "email", "full_name", "user_image", "username", "last_active"]
 
 
 def member_roles(member: str) -> list[str]:
@@ -1858,7 +1909,7 @@ def save_evaluation_details(
 	summary: str = None,
 ):
 	"""
-	Save evaluation details for a member against a course.
+	Save the grading of one evaluation; a member's other attempts keep their own.
 	"""
 	frappe.only_for(["Batch Evaluator", "Moderator"])
 	user = frappe.session.user
@@ -1877,7 +1928,13 @@ def save_evaluation_details(
 	frappe.db.get_value("User", member, "name", for_update=True)
 	evaluation = frappe.db.get_value(
 		"LMS Certificate Evaluation",
-		{"member": member, "course": course, "batch_name": batch_name or ("is", "not set")},
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"date": date_value,
+			"start_time": start_time,
+		},
 		"name",
 		for_update=True,
 	)
@@ -1919,6 +1976,29 @@ def save_evaluation_details(
 		return doc.name
 
 
+@frappe.whitelist()
+def get_evaluation_attempts(member: str, course: str, batch_name: str | None = None) -> list[dict]:
+	"""A member's graded evaluations, latest first, whoever graded them, so the one grading
+	the next can compare."""
+	frappe.only_for(["Batch Evaluator", "Moderator"])
+	if not has_moderator_role() and not can_evaluate(frappe.session.user, member, course, batch_name):
+		frappe.throw(
+			_("You are not the assigned evaluator for this course and batch."),
+			frappe.PermissionError,
+		)
+	return frappe.get_all(
+		"LMS Certificate Evaluation",
+		{
+			"member": member,
+			"course": course,
+			"batch_name": batch_name or ("is", "not set"),
+			"status": ["in", ["Pass", "Fail"]],
+		},
+		["name", "date", "start_time", "status", "rating", "summary", "evaluator_name"],
+		order_by="date desc, start_time desc",
+	)
+
+
 @frappe.whitelist(methods=["POST"])
 def save_certificate_details(
 	member: str,
@@ -1940,7 +2020,9 @@ def save_certificate_details(
 			_("You are not the assigned evaluator for this course and batch."),
 			frappe.PermissionError,
 		)
-	evaluator = get_evaluator(course, batch_name) or frappe.session.user
+	# A Grader issues under their own name; a Moderator under the course's evaluator.
+	user = frappe.session.user
+	evaluator = user if is_grader(user, course, batch_name) else get_evaluator(course, batch_name) or user
 
 	frappe.db.get_value("User", member, "name", for_update=True)
 	certificate = frappe.db.get_value(
@@ -2112,14 +2194,13 @@ def get_announcements(batch: str):
 	communications = [row for row in communications if row.user in staff]
 
 	for communication in communications:
-		del communication["user"]
-		communication.image = frappe.get_cached_value("User", communication.sender, "user_image")
+		communication.image = frappe.get_cached_value("User", communication.pop("user"), "user_image")
 
 	return hide_user_emails(communications, "sender", "recipients", "cc")
 
 
 def get_batch_members(batch: str) -> list[str]:
-	return frappe.get_all("LMS Batch Enrollment", {"batch": batch}, pluck="member")
+	return frappe.get_all("LMS Batch Enrollment", filters=batch_learners(batch), pluck="member")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -2156,7 +2237,7 @@ def _send_batch_announcement(batch: str, subject: str, content: str, reply_to: s
 		doctype="LMS Batch",
 		name=batch,
 		recipients=reply_to,
-		bcc=", ".join(get_batch_members(batch)),
+		bcc=", ".join(get_email_addresses(get_batch_members(batch))),
 		subject=subject,
 		content=content,
 		send_email=1,
@@ -2204,7 +2285,7 @@ def _insert_batch_certificate(batch: str, member: str, values: dict) -> str | No
 @frappe.whitelist(methods=["POST"])
 def delete_course(course: str):
 	_validate_name_type(course, _("Course"))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this course."), frappe.PermissionError)
 	_require_existing("LMS Course", course)
 	frappe.delete_doc("LMS Course", course)
@@ -2224,10 +2305,10 @@ def _require_existing(doctype: str, name: str):
 @frappe.whitelist(methods=["POST"])
 def delete_batch(batch: str):
 	_validate_name_type(batch, _("Batch"))
-	if not can_modify_batch(batch):
+	if not can_instruct_batch(batch):
 		frappe.throw(_("You do not have permission to delete this batch."), frappe.PermissionError)
 	_require_existing("LMS Batch", batch)
-	# nosemgrep: lms-unjustified-ignore-permissions - can_modify_batch is the gate; a tagged Course Creator holds no delete DocPerm
+	# nosemgrep: lms-unjustified-ignore-permissions - can_instruct_batch is the gate; a tagged Course Creator holds no delete DocPerm
 	frappe.delete_doc("LMS Batch", batch, ignore_permissions=True)
 
 
@@ -2265,7 +2346,7 @@ def upsert_chapter(
 	if name is not None and not isinstance(name, str):
 		frappe.throw(_("name must be a string"))
 
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to modify this chapter."), frappe.PermissionError)
 
 	values = frappe._dict({"title": title, "course": course, "is_scorm_package": is_scorm_package})
@@ -2517,8 +2598,19 @@ def add_lesson(title: str, chapter: str, course: str, idx: int):
 def delete_chapter(chapter: str):
 	_validate_name_type(chapter, _("Chapter"))
 	_require_existing("Course Chapter", chapter)
-	if not can_modify_course(frappe.db.get_value("Course Chapter", chapter, "course")):
+	course = frappe.db.get_value("Course Chapter", chapter, "course")
+	if not can_author_course(course):
 		frappe.throw(_("You do not have permission to delete this chapter."), frappe.PermissionError)
+	if frappe.db.get_value("LMS Course", course, "ai_status"):
+		# The plan's lessons leave one at a time, so Finish stays and their quizzes go with them.
+		from lms.lms.ai import course_plan, learner
+
+		outline = learner.Outline(course)
+		if any(course_plan.plan_kind(outline, row.name) for row in outline.lessons if row.chapter == chapter):
+			frappe.throw(
+				_("This chapter holds the lessons the plan made. Remove them one at a time instead."),
+				title=_("Cannot Delete Chapter"),
+			)
 	frappe.delete_doc("Course Chapter", chapter)
 
 
@@ -2741,7 +2833,8 @@ def get_notifications(filters: dict = None):
 	return hide_user_emails(notifications, "from_user")
 
 
-@frappe.whitelist(allow_guest=True)
+# nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_lms_settings():
 	allowed_fields = [
 		"allow_guest_access",
@@ -2763,6 +2856,8 @@ def get_lms_settings():
 		settings[field] = frappe.get_cached_value("LMS Settings", None, field)
 
 	settings["is_payments_app_installed"] = "payments" in frappe.get_installed_apps()
+	settings["primary_currency"] = get_primary_currency()
+	settings["embeds"] = get_embed_config()
 
 	return settings
 
@@ -2782,11 +2877,13 @@ def cancel_evaluation(evaluation: dict):
 	):
 		frappe.throw(_("You do not have permission to cancel this evaluation."), frappe.PermissionError)
 
+	frappe.get_doc("LMS Certificate Request", evaluation.name).validate_cancellation()
+
 	frappe.db.set_value("LMS Certificate Request", evaluation.name, "status", "Cancelled")
 	events = frappe.get_all(
 		"Event Participants",
 		{
-			"email": evaluation.member,
+			"email": get_email_address(evaluation.member),
 		},
 		["parent", "name"],
 	)
@@ -2841,7 +2938,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 			"communication_medium": "Email",
 			"subject": subject,
 			"content": content,
-			"sender": frappe.session.user,
+			"sender": get_user_display_id(),
 			"sender_full_name": get_fullname(frappe.session.user),
 			"recipients": recipient,
 			"sent_or_received": "Sent",
@@ -2860,7 +2957,7 @@ def send_contact_us_email(subject: str, content: str) -> str:
 
 	frappe.sendmail(
 		recipients=[recipient],
-		sender=frappe.session.user,
+		sender=get_mail_sender(),
 		subject=subject,
 		content=body,
 		inline_images=inline_images,
@@ -2899,27 +2996,32 @@ def get_certification_details(course: str) -> dict:
 	# meant to be visible. A course that doesn't exist isn't gated here.
 	is_course_published = frappe.db.get_value("LMS Course", course, "published")
 	course_exists = is_course_published is not None
-	if course_exists and not is_course_published and not can_modify_course(course) and not membership:
+	if course_exists and not is_course_published and not can_author_course(course) and not membership:
 		frappe.throw(_("You do not have permission to view this course."), frappe.PermissionError)
 
 	details = (
 		frappe.db.get_value(
 			"LMS Course",
 			course,
-			["title", "paid_certificate", "evaluator"],
+			["title", "paid_certificate", "evaluation", "evaluator"],
 			as_dict=1,
 		)
 		or frappe._dict()
 	)
 	certificate = get_latest_certificate(frappe.session.user, course)
-	# The page only needs to know an evaluator exists once the certificate has
-	# been paid for, so that is the gate rather than bare enrollment.
-	evaluator = details.evaluator if membership and membership.purchased_certificate else None
+	# A learner books once enrolled in an evaluated course, after buying the certificate if it is sold.
+	can_book_evaluation = bool(
+		membership
+		and details.evaluation
+		and (not details.paid_certificate or membership.purchased_certificate)
+	)
+	evaluator = details.evaluator if can_book_evaluation else None
 
 	return {
 		"title": details.title,
 		"membership": membership,
 		"paid_certificate": details.paid_certificate,
+		"can_book_evaluation": can_book_evaluation,
 		"has_evaluator": bool(evaluator),
 		"evaluator": evaluator if evaluator == frappe.session.user else None,
 		"certificate": certificate,
@@ -2940,13 +3042,13 @@ def add_member(
 	User, so this is the one way in, and it only ever makes a website user. The
 	profile is saved in the same request, so a failed save adds nobody."""
 	frappe.only_for("Moderator")
-	# Lowercased as User names are, so the duplicate check below matches them.
+	# Lowercased as User emails are, so the duplicate check below matches them.
 	email = (email or "").strip().lower()
 	# validate_email_address returns every valid address it finds, joined by
 	# commas, so a list of addresses would pass a plain truth check.
 	if "," in email or frappe.utils.validate_email_address(email) != email:
 		frappe.throw(_("Enter a valid email address."))
-	if frappe.db.exists("User", email):
+	if get_user_by_email(email):
 		frappe.throw(_("{0} is already a member.").format(frappe.bold(email)), frappe.DuplicateEntryError)
 
 	user = frappe.get_doc(
@@ -3047,6 +3149,7 @@ def save_evaluator_role(user: str, value: int):
 		frappe.db.delete("Has Role", {"parent": user, "role": "Batch Evaluator"})
 		if frappe.db.exists("Course Evaluator", {"evaluator": user}):
 			frappe.db.delete("Course Evaluator", {"evaluator": user})
+			forget_evaluator(user)
 	frappe.clear_cache(user=user)
 	return True
 
@@ -3165,9 +3268,9 @@ def create_meta_tag(tag_properties: dict):
 
 def validate_meta_data_permissions(meta_type: str, route: str):
 	if meta_type == "courses":
-		allowed = can_modify_course(route)
+		allowed = can_author_course(route)
 	elif meta_type == "batches":
-		allowed = can_modify_batch(route)
+		allowed = can_instruct_batch(route)
 	else:
 		allowed = False
 
@@ -3397,7 +3500,7 @@ def track_new_watch_time(lesson: str, video: dict):
 
 @frappe.whitelist()
 def get_course_progress_distribution(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access this course's progress data."), frappe.PermissionError
 		)
@@ -3489,7 +3592,7 @@ def get_app_logo_icons() -> list[dict]:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; the manifest is public by design and reads only Website Settings branding. Flagged because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 def get_pwa_manifest():
 	"""Web app manifest for installing the LMS as a PWA."""
 	title = frappe.db.get_single_value("Website Settings", "app_name") or "Frappe Learning"
@@ -3607,8 +3710,22 @@ def fetch_activity_dates(user: str):
 	all_dates = []
 	for dt in doctypes:
 		all_dates.extend(frappe.get_all(dt, {"member": user}, pluck="creation"))
+	all_dates.extend(_ai_lesson_activity_dates(user))
 
 	return sorted({d.date() if hasattr(d, "date") else d for d in all_dates})
+
+
+def _ai_lesson_activity_dates(user: str) -> list:
+	"""A lesson with Lumi or a role-play is a day of learning before the lesson is complete. One row
+	stands for a lesson and is reused on a retry, so its last touch is the day that counts; the
+	course authors' own student view is not learning."""
+	from lms.lms.student_view import STAFF_MEMBER_TYPE
+
+	staff = frappe.get_all("LMS Enrollment", {"member": user, "member_type": STAFF_MEMBER_TYPE}, pluck="name")
+	filters = {"member": user}
+	if staff:
+		filters["enrollment"] = ["not in", staff]
+	return frappe.get_all("LMS Lesson Evidence", filters, pluck="modified")
 
 
 def calculate_streaks(all_dates: list):
@@ -3721,7 +3838,9 @@ def add_students_to_batch(
 		member = user.name
 		payment = resolve_payment(user, "LMS Batch", batch, False, details, linked, member_details)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 		frappe.get_doc(
 			{"doctype": "LMS Batch Enrollment", "batch": batch, "member": member, "payment": payment}
 		).insert()
@@ -3791,13 +3910,15 @@ def enroll_students_in_course(
 			for_update=purchased_certificate,
 		)
 		if existing and purchased_certificate and existing.purchased_certificate:
-			frappe.throw(_("Certificate already purchased by {0}.").format(member))
+			frappe.throw(_("Certificate already purchased by {0}.").format(user.full_name))
 
 		payment = resolve_payment(
 			user, "LMS Course", course, for_certificate, details, linked, member_details
 		)
 		if has_payments and not payment:
-			frappe.throw(_("No payment was given for {0}. Add a payment for this student.").format(member))
+			frappe.throw(
+				_("No payment was given for {0}. Add a payment for this student.").format(user.full_name)
+			)
 
 		if existing and purchased_certificate:
 			enrollment = frappe.get_doc("LMS Enrollment", existing.name)
@@ -3982,9 +4103,9 @@ def get_course_to_continue():
 
 
 def site_has_published_course() -> bool:
-	from lms.lms.telemetry import DEMO_COURSE_TITLE
+	from lms.lms.telemetry import own_courses
 
-	return bool(frappe.db.exists("LMS Course", {"published": 1, "title": ["!=", DEMO_COURSE_TITLE]}))
+	return bool(frappe.db.exists("LMS Course", {"published": 1, **own_courses()}))
 
 
 def last_edited_draft(user: str):
@@ -3993,13 +4114,13 @@ def last_edited_draft(user: str):
 
 	Editing a lesson does not touch the course document, so the course's own
 	`modified` alone would point at the wrong draft."""
-	from lms.lms.telemetry import DEMO_COURSE_TITLE
+	from lms.lms.telemetry import demo_course
 
 	drafts = frappe.get_all(
 		"LMS Course",
 		filters=[
 			["published", "=", 0],
-			["title", "!=", DEMO_COURSE_TITLE],
+			["name", "!=", demo_course() or ""],
 			["Course Instructor", "instructor", "=", user],
 		],
 		fields=["name", "title", "modified"],
@@ -4172,7 +4293,7 @@ def get_admin_evals(start: int = 0, limit_page_length: int | str = None):
 		],
 		start=cint(start),
 		limit=resolve_page_length(limit_page_length, default=4),
-		order_by="date asc, name asc",
+		order_by="date asc, start_time asc, name asc",
 	)
 
 	for evaluation in evals:
@@ -4392,7 +4513,7 @@ def delete_programming_exercise(exercise: str):
 
 @frappe.whitelist()
 def get_lesson_completion_stats(course: str):
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("You do not have permission to access lesson completion stats."), frappe.PermissionError
 		)
@@ -4462,7 +4583,7 @@ def _average_watch_seconds(course: str) -> dict:
 def get_course_assessment_progress(course: str, member: str):
 	# The member must be this course's student: the course's assessments may be
 	# placed in other courses too, and their students' work is not this course's.
-	if not can_modify_course(course) or not frappe.db.exists(
+	if not can_author_course(course) or not frappe.db.exists(
 		"LMS Enrollment", {"course": course, "member": member}
 	):
 		frappe.throw(
@@ -4615,25 +4736,9 @@ def get_user_certificates(username: str) -> list:
 @frappe.whitelist(methods=["POST"])
 def clear_demo_data():
 	frappe.only_for("Moderator")
-	quiz_title = "Do you know Frappe Learning?"
-	if frappe.db.exists("LMS Quiz", {"title": quiz_title}):
-		frappe.db.delete("LMS Quiz", {"title": quiz_title})
+	from lms.demo.demo_data import clear_demo_data as clear
 
-	batch = demo_batch()
-	if batch and frappe.db.exists("LMS Batch", batch):
-		delete_batch(batch)
-
-	demo_course = frappe.get_all("LMS Course", {"title": "A guide to Frappe Learning"}, pluck="name")
-
-	if len(demo_course):
-		delete_course(demo_course[0])
-
-	users = ["ash@ipp.com", "john.doe@example.com", "jane.smith@example.com", "jannat@example.com"]
-	for user in users:
-		if frappe.db.exists("User", user):
-			frappe.delete_doc("User", user, ignore_permissions=True)
-
-	frappe.db.set_single_value("LMS Settings", "demo_data_present", False)
+	clear()
 
 
 @frappe.whitelist()
@@ -4681,7 +4786,7 @@ def search_users_by_role(
 	else:
 		or_filters = [
 			["full_name", "like", f"%{txt}%"],
-			["name", "like", f"%{txt}%"],
+			["email", "like", f"%{txt}%"],
 		]
 
 	results = frappe.get_all(
@@ -4704,9 +4809,33 @@ def search_users_by_role(
 	]
 
 
+@frappe.whitelist()
+def get_assessment_authors(doctype: str, name: str) -> dict:
+	"""The authors of one assessment with their names and avatars, and whether the
+	caller may change them. Staff reach only: an enrolled learner gets nothing."""
+	if not isinstance(doctype, str) or doctype not in ASSESSMENT_DOCTYPES:
+		frappe.throw(_("Invalid assessment type"))
+	if not isinstance(name, str) or not name:
+		frappe.throw(_("Invalid assessment"))
+	if not can_administer_assessment(doctype, name):
+		frappe.throw(_("You do not have permission to view this assessment"), frappe.PermissionError)
+
+	authors = stored_authors(doctype, name) or [frappe.db.get_value(doctype, name, "owner")]
+	return {"authors": _author_rows(authors), "can_edit": can_author_assessment(doctype, name)}
+
+
+def _author_rows(authors: list[str]) -> list[dict]:
+	"""Read through get_all so a reviewer needs no User read."""
+	fields = ["name", "full_name", "user_image"]
+	users = {user.name: user for user in frappe.get_all("User", {"name": ("in", authors)}, fields)}
+	return [
+		users.get(author) or {"name": author, "full_name": author, "user_image": None} for author in authors
+	]
+
+
 @frappe.whitelist(methods=["POST"])
 def export_course_as_zip(course_name: str):
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	export_course_zip(course_name)
@@ -4717,7 +4846,7 @@ def export_course_as_zip(course_name: str):
 def export_course_as_file(course_name: str) -> str:
 	"""Export the course as a ZIP kept as a private File, and return its file_url, for a caller that
 	cannot take a download. The File is attached to nothing, so only the exporter can open it."""
-	if not can_modify_course(course_name):
+	if not can_author_course(course_name):
 		frappe.throw(_("You do not have permission to export this course."), frappe.PermissionError)
 
 	return export_course_zip(course_name, as_file=True)

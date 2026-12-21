@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('__', (text: string) => text)
 
-const { openSettings } = vi.hoisted(() => ({ openSettings: vi.fn() }))
-vi.mock('@/utils', () => ({ openSettings }))
+const { pushSettingsHash } = vi.hoisted(() => ({ pushSettingsHash: vi.fn() }))
+vi.mock('@/composables/useSettingsHash', () => ({ pushSettingsHash }))
 
 import { importTarget, importTitle } from '@/utils/dataImport'
 
@@ -28,7 +28,7 @@ describe('data import targets', () => {
 
 	it('opens categories in Settings, where they are managed', () => {
 		importTarget('LMS Category')!.openList(router)
-		expect(openSettings).toHaveBeenCalledWith('categories')
+		expect(pushSettingsHash).toHaveBeenCalledWith(router, 'categories')
 		expect(importTarget('LMS Category')!.openRecord).toBeUndefined()
 		// Phones have no Settings, so the wizard hides this link there.
 		expect(importTarget('LMS Category')!.listInSettings).toBe(true)

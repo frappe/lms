@@ -1,5 +1,6 @@
 import type { Router } from 'vue-router'
-import { openSettings } from '@/utils'
+import type { SessionUser } from '@/types'
+import { pushSettingsHash } from '@/composables/useSettingsHash'
 
 /**
  * Where an imported record of each LMS doctype lives in the app. The Data
@@ -30,7 +31,7 @@ const TARGETS: Record<string, ImportTarget> = {
 	// Categories have no page of their own; they are managed in Settings.
 	'LMS Category': {
 		title: __('Categories'),
-		openList: () => openSettings('categories'),
+		openList: (router) => pushSettingsHash(router, 'categories'),
 		listInSettings: true,
 	},
 }
@@ -45,3 +46,7 @@ export const importTitle = (doctype?: string | null) => {
 	const target = importTarget(doctype)
 	return target ? __(target.title) : doctype ?? ''
 }
+
+/** Frappe's Data Import allows System Managers only. */
+export const canImportData = (user: SessionUser | undefined): boolean =>
+	Boolean(user?.data?.is_system_manager)

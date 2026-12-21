@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.cache_manager import user_cache_keys
-from frappe.client import get as frappe_client_get
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 from frappe.utils.html_utils import sanitize_html
@@ -37,12 +36,6 @@ def released_sanitize_html(html, *args, always_sanitize=False, **kwargs):
 	return sanitize_html(html, *args, always_sanitize=always_sanitize, **kwargs)
 
 
-def client_get(doctype, name):
-	"""frappe.client.get as develop serves it, nulls dropped (frappe 9e687317a7). v16 pads
-	a field apply_fieldlevel_read_permissions stripped back in as None."""
-	return {key: value for key, value in frappe_client_get(doctype, name).items() if value is not None}
-
-
 @contextmanager
 def released_frappe_sanitizer():
 	with (
@@ -50,6 +43,29 @@ def released_frappe_sanitizer():
 		patch("lms.lms.html_sanitizer.sanitize_html", released_sanitize_html),
 	):
 		yield
+
+
+def delete_error_logs_on_cleanup(test):
+	"""Error Log sits outside the test transaction, so no rollback removes the rows a test logs."""
+	created = []
+	log_error = frappe.log_error
+
+	def record(*args, **kwargs):
+		error_log = log_error(*args, **kwargs)
+		if error_log and error_log.name:
+			created.append(error_log.name)
+		return error_log
+
+	def delete_created():
+		# frappe.db cannot reach Error Log once it is virtual; delete_doc goes through its controller.
+		for name in created:
+			# nosemgrep: lms-unjustified-ignore-permissions - removing a row this test just made
+			frappe.delete_doc("Error Log", name, force=True, ignore_permissions=True)
+
+	stub = patch.object(frappe, "log_error", record)
+	stub.start()
+	test.addCleanup(delete_created)
+	test.addCleanup(stub.stop)
 
 
 class BaseTestUtils(IntegrationTestCase):
@@ -66,6 +82,7 @@ class BaseTestUtils(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.db.savepoint("lms_test")
+		delete_error_logs_on_cleanup(self)
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="lms_test")
@@ -256,6 +273,15 @@ class BaseTestUtils(IntegrationTestCase):
 		)
 		evaluator.save()
 		return evaluator
+
+	@classmethod
+	def _set_evaluator(cls, course: str, evaluator: str):
+		"""Makes `evaluator` the course's Grader and legacy evaluator without saving
+		the course, so a fixture skips the paid-certificate validation."""
+		from lms.lms.people import GRADER, add_missing_rows
+
+		add_missing_rows("LMS Course", course, [(evaluator, GRADER)])
+		frappe.db.set_value("LMS Course", course, "evaluator", evaluator)
 
 	@classmethod
 	def _create_batch(

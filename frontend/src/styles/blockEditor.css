@@ -39,6 +39,13 @@
 	border-radius: 6px;
 }
 
+/* Drawings: EditorJS injects `.codex-editor path { stroke: currentColor }`, which outlined
+   Lumi and the role-play cast in the text colour, grey on dark. Inside our own blocks a path
+   takes its line from its group instead, as an SVG would anywhere else. */
+.codex-editor [data-assessment-block] path {
+	stroke: inherit;
+}
+
 /* Text selection: EditorJS injects `.codex-editor ::selection` with a fixed
    #d4ecff and no text colour, so dark-mode ink became unreadable while dragging.
    `body` outranks the injected rule, which lands later in <head>. The two
@@ -314,7 +321,44 @@ iframe {
 .cdx-block.embed-tool {
 	position: relative;
 	display: inline-block;
+	vertical-align: top;
 	width: 100%;
+}
+
+/* Until Plyr is ready only the preloader shows, in the player's 16:9 space;
+   the player loads unseen on top of it. */
+.embed-tool.embed-tool--player-loading .embed-tool__preloader {
+	display: block;
+	height: auto;
+	aspect-ratio: 16 / 9;
+}
+.embed-tool--player-loading .plyr,
+.embed-tool--player-loading .video-player {
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
+}
+
+.embed-tool--off {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	padding: 1rem;
+	border: 1px dashed var(--outline-gray-3);
+	border-radius: var(--radius-7);
+	background: var(--surface-gray-1);
+	color: var(--ink-gray-6);
+	font-size: 14px;
+}
+
+.embed-tool--off p {
+	margin: 0;
+}
+
+.embed-tool--off a {
+	color: var(--ink-gray-8);
+	text-decoration: underline;
+	overflow-wrap: anywhere;
 }
 
 :root {
@@ -357,9 +401,48 @@ iframe {
 	transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.ce-inline-tool svg {
-	width: 17px;
-	height: 17px;
+/* Keep native editor actions and replace their glyphs with Lucide icons. */
+.ce-inline-tool svg,
+.ce-inline-tool::before,
+.ce-inline-toolbar__dropdown-content::before,
+.ce-inline-toolbar__dropdown-arrow::before {
+	width: 18px;
+	height: 18px;
+}
+
+.ce-inline-tool:is([data-tool='italic'], [data-tool='link']) svg,
+.ce-inline-toolbar__dropdown svg {
+	display: none;
+}
+
+.ce-inline-tool:is([data-tool='italic'], [data-tool='link'])::before,
+.ce-inline-toolbar__dropdown-content::before,
+.ce-inline-toolbar__dropdown-arrow::before {
+	content: '';
+	display: block;
+	background: currentColor;
+	mask: var(--inline-tool-icon) center / contain no-repeat;
+}
+
+.ce-inline-tool[data-tool='italic'] {
+	--inline-tool-icon: url('lucide-static/icons/italic.svg');
+}
+
+.ce-inline-tool[data-tool='link'] {
+	--inline-tool-icon: url('lucide-static/icons/link.svg');
+}
+
+.ce-inline-tool[data-tool='link'].ce-inline-tool--unlink {
+	--inline-tool-icon: url('lucide-static/icons/unlink.svg');
+}
+
+.ce-inline-toolbar__dropdown-content {
+	--inline-tool-icon: url('lucide-static/icons/type.svg');
+	font-size: 0;
+}
+
+.ce-inline-toolbar__dropdown-arrow {
+	--inline-tool-icon: url('lucide-static/icons/chevron-down.svg');
 }
 
 .ce-inline-tool:hover,
@@ -373,18 +456,6 @@ iframe {
 	color: var(--ink-gray-9);
 }
 
-/* Divider between the text-align group and the formatting tools (bold is the
-   first formatting tool after the three align buttons). */
-.ce-inline-tool--bold {
-	margin-inline-start: 6px;
-	border-inline-start: 1px solid var(--outline-gray-2);
-	border-start-start-radius: 0;
-	border-end-start-radius: 0;
-	padding-inline-start: 6px;
-	width: 36px;
-}
-
-/* Convert-to dropdown toggle + conversion popover. */
 .ce-inline-toolbar__dropdown {
 	border-inline-end: 1px solid var(--outline-gray-2);
 	color: var(--ink-gray-7);

@@ -19,7 +19,7 @@ from frappe.utils import (
 from pypika import functions as fn
 from pypika.terms import ValueWrapper
 
-from lms.lms.analytics_report import IMAGE_STUDENTS, report_html, report_preview, send_analytics
+from lms.lms.analytics_report import report_image_html, report_preview, send_analytics
 from lms.lms.dashboard.common import (
 	ANALYTICS_PREVIEW_FORMATS,
 	DASHBOARD_STAGES,
@@ -61,11 +61,31 @@ from lms.lms.doctype.lms_certificate.lms_certificate import (
 )
 from lms.lms.doctype.lms_course_review.lms_course_review import course_review_rows, course_review_summary
 from lms.lms.feedback import validate_feedback_page
-from lms.lms.utils import (
-	can_modify_course,
-)
+from lms.lms.permissions import can_author_course
+from lms.lms.student_view import learner_condition
 
 ACTIVE_WINDOW_DAYS = 7
+
+
+def _ai_course_scores(course: str) -> dict:
+	"""A course built with AI: its learners' average score and how many passed."""
+	if not frappe.db.get_value("LMS Course", course, "built_with_ai"):
+		return {}
+	Enrollment = frappe.qb.DocType("LMS Enrollment")
+	rows = (
+		frappe.qb.from_(Enrollment)
+		.select(Enrollment.member, Enrollment.score, Enrollment.passed_on)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
+		.run(as_dict=True)
+	)
+	from lms.lms.ai.course_learning import scored_members
+
+	members = scored_members(course)
+	scored = [flt(row.score) for row in rows if row.member in members]
+	return {
+		"average_score": round(sum(scored) / len(scored)) if scored else None,
+		"passed": sum(1 for row in rows if row.passed_on),
+	}
 
 
 @frappe.whitelist()
@@ -95,6 +115,7 @@ def get_course_dashboard_stats(course: str) -> dict:
 	certificate_windows = weekly.pop("certificate_windows")
 
 	return {
+		**_ai_course_scores(course),
 		"enrolled": enrolled,
 		"started": cint(summary.started),
 		"completed": cint(summary.finished),
@@ -176,9 +197,10 @@ def get_course_students(
 	query, fields, Enrollment = _course_students_query(course, lessons, stage, search)
 	total = query.select(fn.Count(Enrollment.name)).run()[0][0]
 	rows = _newest_first(query.select(*fields), Enrollment).limit(page_length).offset(start).run(as_dict=True)
+	scored = _scored(course)
 	return {
 		"total": cint(total),
-		"rows": [_student_row(row, len(lessons)) for row in rows],
+		"rows": [_student_row(row, len(lessons), scored) for row in rows],
 	}
 
 
@@ -195,7 +217,7 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	rows = query.select(*fields).where(Enrollment.name == enrollment).run(as_dict=True)
 	if not rows:
 		frappe.throw(_("This student is not enrolled in this course."), frappe.DoesNotExistError)
-	student = _student_row(rows[0], len(lessons))
+	student = _student_row(rows[0], len(lessons), _scored(course))
 	member = student["member"]
 
 	chapters = _course_outline(course, member)
@@ -243,15 +265,13 @@ def get_course_student_detail(course: str, enrollment: str) -> dict:
 	}
 
 
-def _course_outline(course: str, member: str) -> list[dict]:
-	"""The course's chapters and lessons in order, each lesson with whether the member completed
-	it and their result on the quizzes and assignments it holds."""
+def _ordered_lessons(course: str) -> list[dict]:
+	"""The course's lessons, in order, with their chapters."""
 	ChapterReference = frappe.qb.DocType("Chapter Reference")
 	Chapter = frappe.qb.DocType("Course Chapter")
 	LessonReference = frappe.qb.DocType("Lesson Reference")
 	Lesson = frappe.qb.DocType("Course Lesson")
-	Progress = frappe.qb.DocType("LMS Course Progress")
-	rows = (
+	return (
 		frappe.qb.from_(ChapterReference)
 		.join(Chapter)
 		.on(Chapter.name == ChapterReference.chapter)
@@ -272,6 +292,13 @@ def _course_outline(course: str, member: str) -> list[dict]:
 		.orderby(LessonReference.idx)
 		.run(as_dict=True)
 	)
+
+
+def _course_outline(course: str, member: str) -> list[dict]:
+	"""The course's chapters and lessons in order, each lesson with whether the member completed
+	it and their result on the quizzes and assignments it holds."""
+	Progress = frappe.qb.DocType("LMS Course Progress")
+	rows = _ordered_lessons(course)
 	completed = dict(
 		frappe.qb.from_(Progress)
 		.select(Progress.lesson, fn.Max(Progress.modified))
@@ -358,7 +385,7 @@ def get_course_analytics_report(course: str, from_date: str | None = None, to_da
 	"""The course's analytics report as HTML, for the browser to draw as an image."""
 	_check_dashboard_access(course)
 	window = _validate_time_frame(from_date, to_date)
-	return report_html(_course_analytics(course, window), IMAGE_STUDENTS)
+	return report_image_html(_course_analytics(course, window))
 
 
 @frappe.whitelist(methods=["GET"])
@@ -377,8 +404,9 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 	lessons = _course_lesson_names(course)
 	query, fields, Enrollment = _course_students_query(course, lessons, None, None)
 	query = _enrolled_within(query, Enrollment, window)
+	scored = _scored(course)
 	rows = [
-		_student_row(row, len(lessons))
+		_student_row(row, len(lessons), scored)
 		for row in _newest_first(query.select(*fields), Enrollment).run(as_dict=True)
 	]
 	enrolled = len(rows)
@@ -410,6 +438,7 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 			(_("Finished"), finished),
 			(_("Certified"), certified),
 		),
+		lessons=_lesson_completions(course, window),
 		sheet_header=_course_sheet_header(),
 		sheet_rows=[_course_sheet_row(row, len(lessons)) for row in rows],
 		table_header=[_("Name"), _("Email"), _("Stage"), _("Progress"), _("Last active"), _("Enrolled on")],
@@ -427,6 +456,25 @@ def _course_analytics(course: str, window: tuple) -> frappe._dict:
 	)
 
 
+def _lesson_completions(course: str, window: tuple) -> list[dict]:
+	"""How many of the window's students completed each lesson, in course order."""
+	Progress = frappe.qb.DocType("LMS Course Progress")
+	Enrollment = frappe.qb.DocType("LMS Enrollment")
+	query = (
+		frappe.qb.from_(Progress)
+		.join(Enrollment)
+		.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
+		.select(Progress.lesson, fn.Count(Progress.member).distinct())
+		.where((Progress.course == course) & (Progress.status == "Complete") & learner_condition(Enrollment))
+		.groupby(Progress.lesson)
+	)
+	completed = dict(_enrolled_within(query, Enrollment, window).run())
+	return [
+		{"title": row.lesson_title or row.lesson, "completed": cint(completed.get(row.lesson))}
+		for row in _ordered_lessons(course)
+	]
+
+
 def _enrollment_facts(course: str, lessons: list[str]):
 	"""The course's enrollments joined to each member's certificate, lessons completed and last activity."""
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
@@ -441,7 +489,7 @@ def _enrollment_facts(course: str, lessons: list[str]):
 		.on(activity.member == Enrollment.member)
 		.left_join(requests)
 		.on(requests.member == Enrollment.member)
-		.where(Enrollment.course == course)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
 	)
 	lessons_completed = ValueWrapper(0)
 	# When the student finished: the certificate's issue date, else when the last lesson was completed.
@@ -503,6 +551,9 @@ def _course_students_query(course: str, lessons: list[str], stage: str | None, s
 		Payment.amount,
 		Payment.currency,
 		Enrollment.creation.as_("enrolled_on"),
+		# A course built with AI scores each learner and records when they passed.
+		Enrollment.score,
+		Enrollment.passed_on,
 	)
 	return query, fields, Enrollment
 
@@ -553,7 +604,7 @@ def _course_sheet_row(row: dict, total_lessons: int) -> list:
 def _check_dashboard_access(course) -> None:
 	if not isinstance(course, str) or not course:
 		frappe.throw(_("Pass the course name as text."), title=_("Invalid course"))
-	if not can_modify_course(course):
+	if not can_author_course(course):
 		frappe.throw(
 			_("Only this course's instructors and Moderators can see its dashboard."),
 			frappe.PermissionError,
@@ -576,10 +627,7 @@ def _course_lesson_names(course: str) -> list[str]:
 
 
 def _course_has_evaluation(course: str) -> bool:
-	paid_certificate, evaluator = frappe.db.get_value(
-		"LMS Course", course, ["paid_certificate", "evaluator"]
-	) or (0, None)
-	return bool(paid_certificate or evaluator)
+	return bool(frappe.db.get_value("LMS Course", course, "evaluation"))
 
 
 def _certificate_requests_by_member(course: str):
@@ -708,7 +756,9 @@ def _review_backlog(course: str, checkpoints: list) -> list[int]:
 def _enrolled_only(query, Submission):
 	Enrollment = frappe.qb.DocType("LMS Enrollment")
 	return query.join(Enrollment).on(
-		(Enrollment.member == Submission.member) & (Enrollment.course == Submission.course)
+		(Enrollment.member == Submission.member)
+		& (Enrollment.course == Submission.course)
+		& learner_condition(Enrollment)
 	)
 
 
@@ -725,7 +775,11 @@ def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 		completions = (
 			frappe.qb.from_(Progress)
 			.join(Enrollment)
-			.on((Enrollment.member == Progress.member) & (Enrollment.course == Progress.course))
+			.on(
+				(Enrollment.member == Progress.member)
+				& (Enrollment.course == Progress.course)
+				& learner_condition(Enrollment)
+			)
 			.where(
 				(Progress.course == course) & (Progress.status == "Complete") & Progress.lesson.isin(lessons)
 			)
@@ -736,13 +790,15 @@ def _weekly_trends(course: str, lessons: list[str], weeks: list) -> dict:
 		frappe.qb.from_(events)
 		.join(Enrollment)
 		.on(Enrollment.member == events.member)
-		.where(Enrollment.course == course)
+		.where((Enrollment.course == course) & learner_condition(Enrollment))
 	)
 	certificates = frappe.qb.from_(Certificate).where(Certificate.course == course)
 	return {
 		"weeks": [str(week) for week in weeks],
 		"enrollments": _weekly_counts(
-			frappe.qb.from_(Enrollment).where(Enrollment.course == course), Enrollment.creation, weeks
+			frappe.qb.from_(Enrollment).where((Enrollment.course == course) & learner_condition(Enrollment)),
+			Enrollment.creation,
+			weeks,
 		),
 		"lessons_completed": lessons_completed,
 		"certificates": _weekly_counts(certificates, Certificate.issue_date, weeks),
@@ -832,7 +888,16 @@ def _lessons_completed_query(course: str, lessons: list[str]):
 	)
 
 
-def _student_row(row: frappe._dict, total_lessons: int) -> dict:
+def _scored(course: str) -> set[str] | None:
+	"""Who has a score in a course built with AI; None for any other course."""
+	if not frappe.db.get_value("LMS Course", course, "built_with_ai"):
+		return None
+	from lms.lms.ai.course_learning import scored_members
+
+	return scored_members(course)
+
+
+def _student_row(row: frappe._dict, total_lessons: int, scored: set[str] | None = None) -> dict:
 	payment_status = _payment_status(row)
 	has_payment = bool(row.payment)
 	lessons_completed = cint(row.lessons_completed)
@@ -852,6 +917,11 @@ def _student_row(row: frappe._dict, total_lessons: int) -> dict:
 		"currency": row.currency if has_payment else None,
 		"last_active": row.last_active,
 		"enrolled_on": row.enrolled_on,
+		# A 0 from a learner with nothing graded yet is no score; a 0 they earned is.
+		"score": None
+		if row.score is None or (scored is not None and row.member not in scored)
+		else cint(row.score),
+		"passed_on": row.passed_on,
 	}
 
 

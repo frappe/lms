@@ -3,7 +3,7 @@
 
 import base64
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 
 import frappe
 import requests
@@ -14,18 +14,24 @@ from frappe.query_builder import Bracket
 from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
+from lms.lms.people import PeopleTable
 from lms.lms.permissions import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	administrable_assessment_names,
 	authored_batch_condition,
 	can_author_batch,
 	can_instruct_batch,
+	can_run_live_classes,
 	can_use_conferencing_account,
 	courses_authored_by,
 	evaluator_role_reads_batch,
 	is_site_administrator,
+	owns,
 )
+from lms.lms.pricing import get_primary_currency, validate_prices
+from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
+from lms.lms.user_emails import get_email_address, get_email_addresses
 from lms.lms.utils import (
 	delete_discussions,
 	format_timezone,
@@ -47,6 +53,11 @@ ZOOM_REQUEST_TIMEOUT_SECONDS = 30
 
 
 class LMSBatch(Document):
+	def before_insert(self):
+		# Frappe fills an unset currency with the system default; a free one starts in the primary.
+		if not self.paid_batch:
+			self.currency = get_primary_currency()
+
 	def validate(self):
 		self._validate_mandatory()
 		self.validate_added_assessments_and_courses()
@@ -54,13 +65,14 @@ class LMSBatch(Document):
 		self.validate_batch_end_date()
 		self.validate_batch_time()
 		self.validate_duplicate_courses()
-		self.validate_duplicate_instructors()
-		self.validate_instructor_changes()
+		PeopleTable(self).sync()
 		self.validate_payments_app()
 		self.validate_amount_and_currency()
+		validate_prices(self, self.amount, self.currency)
 		self.validate_duplicate_assessments()
 		self.validate_timetable()
 		self.validate_evaluation_end_date()
+		self.validate_late_enrollment()
 		self.validate_conferencing_provider()
 
 	def on_update(self):
@@ -187,15 +199,6 @@ class LMSBatch(Document):
 			title = frappe.db.get_value("LMS Course", next(iter(duplicates)), "title")
 			frappe.throw(_("Course {0} has already been added to this batch.").format(frappe.bold(title)))
 
-	def validate_duplicate_instructors(self):
-		instructors = [row.instructor for row in self.instructors]
-		duplicates = {instructor for instructor in instructors if instructors.count(instructor) > 1}
-		if len(duplicates):
-			full_name = frappe.db.get_value("User", next(iter(duplicates)), "full_name")
-			frappe.throw(
-				_("Instructor {0} has already been added to this batch.").format(frappe.bold(full_name))
-			)
-
 	def validate_payments_app(self):
 		if self.paid_batch:
 			installed_apps = frappe.get_installed_apps()
@@ -224,11 +227,21 @@ class LMSBatch(Document):
 		if self.evaluation_end_date and getdate(self.evaluation_end_date) < getdate(self.end_date):
 			frappe.throw(_("Evaluation end date cannot be less than the batch end date."))
 
+	def validate_late_enrollment(self):
+		if not self.allow_late_enrollment:
+			self.last_enrollment_date = None
+			return
+		if not self.last_enrollment_date:
+			frappe.throw(_("Set the last enrolment date to allow enrolment after the batch starts."))
+		last = getdate(self.last_enrollment_date)
+		if last < getdate(self.start_date) or last > getdate(self.end_date):
+			frappe.throw(_("The last enrolment date must fall between the batch's start and end dates."))
+
 	def validate_seats_left(self):
 		if cint(self.seat_count) < 0:
 			frappe.throw(_("Seat count cannot be negative."))
 
-		students = frappe.db.count("LMS Batch Enrollment", {"batch": self.name})
+		students = frappe.db.count("LMS Batch Enrollment", batch_learners(self.name))
 		if cint(self.seat_count) and cint(self.seat_count) < students:
 			frappe.throw(_("There are no seats available in this batch."))
 
@@ -308,19 +321,6 @@ class LMSBatch(Document):
 					frappe.PermissionError,
 				)
 
-	def validate_instructor_changes(self):
-		"""An evaluator may edit the batch, but listing themselves as its instructor
-		would let them schedule its live classes."""
-		if self.is_new():
-			return
-		stored = frappe.get_all(
-			"Course Instructor", {"parent": self.name, "parenttype": "LMS Batch"}, pluck="instructor"
-		)
-		if set(stored) == {row.instructor for row in self.instructors}:
-			return
-		if not can_instruct_batch(self.name):
-			frappe.throw(_("Only the batch's instructors can change who teaches it."), frappe.PermissionError)
-
 	def on_payment_authorized(self, payment_status):
 		if payment_status in ["Authorized", "Completed"]:
 			update_payment_record("LMS Batch", self.name)
@@ -347,7 +347,9 @@ def send_email_notification_for_published_batch(batch):
 	brand_logo = frappe.db.get_single_value("Website Settings", "banner_image")
 	subject = _("A new course has been published on {0}").format(brand_name)
 	template = "published_batch_notification"
-	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
+	students = frappe.get_all(
+		"User", {"enabled": 1, "name": ("not in", frappe.STANDARD_USERS)}, pluck="email"
+	)
 	instructors = get_instructors("LMS Batch", batch.name)
 
 	args = {
@@ -365,7 +367,7 @@ def send_email_notification_for_published_batch(batch):
 	}
 
 	frappe.sendmail(
-		recipients=[instructor.name for instructor in instructors],
+		recipients=get_email_addresses(instructor.name for instructor in instructors),
 		bcc=students,
 		subject=subject,
 		template=template,
@@ -550,8 +552,11 @@ def create_google_meet_live_class(
 
 
 def check_can_schedule_live_class(batch_name):
-	if not can_instruct_batch(batch_name):
-		frappe.throw(_("Only the batch's instructors can schedule live classes."), frappe.PermissionError)
+	if not can_run_live_classes(batch_name):
+		frappe.throw(
+			_("Only the batch's editors and live class conductors can schedule live classes."),
+			frappe.PermissionError,
+		)
 	if not frappe.has_permission("LMS Live Class", "create"):
 		frappe.throw(
 			_("You do not have permission to create a live class for this batch."), frappe.PermissionError
@@ -580,6 +585,28 @@ def authenticate(zoom_account):
 		"POST", authenticate_url, headers=headers, timeout=ZOOM_REQUEST_TIMEOUT_SECONDS
 	)
 	return response.json()["access_token"]
+
+
+def get_enrollment_close_date(batch: str | dict) -> date | None:
+	"""The last day, in the site's timezone, a learner can enroll: the start date, or
+	the last enrolment date when late enrolment is on. `batch` is a name or a row
+	carrying start_date, allow_late_enrollment and last_enrollment_date."""
+	if isinstance(batch, str):
+		batch = frappe.db.get_value(
+			"LMS Batch", batch, ["start_date", "allow_late_enrollment", "last_enrollment_date"], as_dict=True
+		)
+	if not batch or not batch.get("start_date"):
+		return None
+	if batch.get("allow_late_enrollment") and batch.get("last_enrollment_date"):
+		return getdate(batch.get("last_enrollment_date"))
+	return getdate(batch.get("start_date"))
+
+
+def is_enrollment_open(batch: str | dict) -> bool:
+	"""Enrolment stays open through the close date, compared as site dates, the way the
+	start date always has been. Seats are checked separately."""
+	close_date = get_enrollment_close_date(batch)
+	return bool(close_date) and getdate() <= close_date
 
 
 @frappe.whitelist()
@@ -686,7 +713,9 @@ def send_batch_start_reminder():
 	)
 
 	for batch in batches:
-		students = frappe.get_all("LMS Batch Enrollment", {"batch": batch.name}, ["member", "member_name"])
+		students = frappe.get_all(
+			"LMS Batch Enrollment", filters=batch_learners(batch.name), fields=["member", "member_name"]
+		)
 		for student in students:
 			send_mail(batch, student)
 
@@ -711,7 +740,7 @@ def send_mail(batch, student):
 	}
 
 	frappe.sendmail(
-		recipients=student.member,
+		recipients=get_email_address(student.member),
 		subject=subject,
 		template=template,
 		args=args,
@@ -729,8 +758,13 @@ def has_permission(doc, ptype="read", user=None):
 		return True
 
 	if ptype not in ("read", "select", "print"):
-		# A new batch has no tags yet; creation stays governed by the DocPerm grant.
-		return doc.is_new() or can_author_batch(doc.name, user=user)
+		# A new batch has no People yet; creation stays governed by the DocPerm grant.
+		# Graders and conductors read the batch; only editors change it.
+		if doc.is_new():
+			return True
+		if ptype == "delete":
+			return owns("LMS Batch", doc.name, user=user)
+		return can_instruct_batch(doc.name, user=user)
 
 	if can_author_batch(doc.name, user=user):
 		return True

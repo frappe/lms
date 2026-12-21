@@ -179,6 +179,35 @@ class TestLMSQuizScheduling(unittest.TestCase):
 		self.assertEqual(payload["quiz"]["questions"], [])
 		self.assertEqual(payload["questions_by_name"], {})
 
+	def test_get_quiz_keeps_open_ended_flag_when_withholding_questions(self):
+		from lms.lms.utils import get_quiz_with_questions
+
+		question = frappe.get_doc(
+			{"doctype": "LMS Question", "question": "Explain phishing", "type": "Open Ended"}
+		)
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
+		question.insert(ignore_permissions=True)
+		quiz = frappe.get_doc(
+			{
+				"doctype": "LMS Quiz",
+				"title": "Schedule Quiz Open Ended Flag",
+				"passing_percentage": 50,
+				"enable_scheduling": 1,
+				"schedule_start": FIXED_NOW + timedelta(days=2),
+				"questions": [{"question": question.name, "marks": 1}],
+			}
+		)
+		# nosemgrep: lms-unjustified-ignore-permissions - test fixture
+		quiz.insert(ignore_permissions=True)
+
+		with patch("lms.lms.permissions.can_access_quiz", return_value=True):
+			with patch("lms.lms.utils.PRIVILEGED_ROLES", frozenset()):
+				with patch("lms.lms.schedule_utils.now_datetime", return_value=FIXED_NOW):
+					payload = get_quiz_with_questions(quiz.name)
+
+		self.assertEqual(payload["quiz"]["questions"], [])
+		self.assertTrue(payload["quiz"]["is_open_ended"])
+
 
 class TestLMSAssignmentScheduling(unittest.TestCase):
 	def tearDown(self):

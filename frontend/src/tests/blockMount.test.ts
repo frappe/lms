@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, inject, useId } from 'vue'
+import {
+	Fragment,
+	defineComponent,
+	h,
+	inject,
+	nextTick,
+	ref,
+	resolveDirective,
+	useId,
+	withDirectives,
+} from 'vue'
 import type { App } from 'vue'
 
 vi.mock('@/stores/user', () => ({
@@ -22,8 +32,18 @@ const Probe = defineComponent({
 	},
 })
 
+// A render function, as an SFC compiles to: a runtime-compiled template
+// reads `__` through a proxy that warns about the leading underscore.
 const Translated = defineComponent({
-	template: `<p data-testid="translated">{{ __('Submit') }}</p><div data-testid="html" v-safe-html="'<b>bold</b>'"></div>`,
+	render() {
+		const safeHtml = resolveDirective('safe-html')!
+		return [
+			h('p', { 'data-testid': 'translated' }, this.__('Submit')),
+			withDirectives(h('div', { 'data-testid': 'html' }), [
+				[safeHtml, '<b>bold</b>', 'rich'],
+			]),
+		]
+	},
 })
 
 const Broken = defineComponent({
@@ -73,6 +93,38 @@ describe('mountBlock', () => {
 		expect(host.querySelector('[data-testid="html"]')?.innerHTML).toBe(
 			'<b>bold</b>'
 		)
+	})
+
+	// EditorJS asks whether a block is empty by calling normalize() on it. That drops the empty
+	// text nodes Vue ends its lists with, and the block's next update threw "reading
+	// 'insertBefore'": a lesson with Lumi that failed to render, now and then.
+	it('keeps updating after EditorJS has checked whether the block is empty', async () => {
+		const rows = ref(['one'])
+		const List = defineComponent({
+			setup: () => () =>
+				h('ul', [
+					h(Fragment, rows.value.map((row) => h('li', { key: row }, row))),
+				]),
+		})
+		const failed = vi.spyOn(console, 'error').mockImplementation(() => {})
+		app = mountBlock(host, List, {})
+
+		host.normalize()
+		rows.value = ['one', 'two']
+		await nextTick()
+
+		expect([...host.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['one', 'two'])
+		expect(failed).not.toHaveBeenCalled()
+		failed.mockRestore()
+	})
+
+	// EditorJS clears a block's wrapper before the tool's destroy() unmounts it. A fragment
+	// root then threw "reading 'nextSibling'" on Student view switches and lesson changes.
+	it('unmounts cleanly after EditorJS has cleared the block', () => {
+		const mounted = mountBlock(host, Translated, {})
+		host.innerHTML = ''
+
+		expect(() => mounted.unmount()).not.toThrow()
 	})
 
 	it('contains a render error instead of throwing into the lesson', () => {

@@ -30,8 +30,6 @@ const {
 }))
 
 vi.mock('frappe-ui', () => ({
-	// version-16's PageHeader renders these.
-	Breadcrumbs: defineComponent({ setup: () => () => h('nav') }),
 	Badge: defineComponent({
 		setup:
 			(_p, { slots }) =>

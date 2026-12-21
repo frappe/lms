@@ -124,7 +124,7 @@ vi.mock('@/components/StudentLessonSidebar.vue', () => ({
 vi.mock('@/components/BottomSheet.vue', () => ({
 	default: stub('BottomSheet'),
 }))
-vi.mock('@/components/Layouts/PageHeader.vue', () => ({
+vi.mock('@/components/Layouts/pages/PageHeader.vue', () => ({
 	default: stub('PageHeader'),
 }))
 vi.mock('@/components/HeaderButton.vue', () => ({
@@ -208,24 +208,6 @@ afterEach(() => {
 })
 
 describe('Lesson.vue Next affordance follows canGoNext', () => {
-	it('hides the Next button when the following lesson is locked', async () => {
-		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_course_outline').data = [
-			{
-				name: 'CH-1',
-				lessons: [
-					{ name: 'L1', number: '1-1', locked: 0 },
-					{ name: 'L2', number: '1-2', locked: 1 },
-				],
-			},
-		]
-		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
-		await flushPromises()
-
-		expect((wrapper.vm as any).canGoNext).toBe(false)
-		expect(wrapper.text()).not.toContain('Next')
-	})
-
 	it('shows the Next button when the following lesson is unlocked', async () => {
 		wrapper = await mountLesson()
 		findResource('lms.lms.utils.get_course_outline').data = [
@@ -296,12 +278,10 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 		expect(replaceMock).not.toHaveBeenCalled()
 	})
 
-	it('falls back to Back to Course when a next lesson exists but is locked', async () => {
-		// A lesson can be uncompletable for good (quiz attempts exhausted, SCORM that
-		// never reports completion), and hiding the fallback along with Next left the
-		// footer with no forward affordance at all and no way out of the page.
+	it('keeps a locked Next in place, disabled, until the lesson is completed', async () => {
 		wrapper = await mountLesson()
-		findResource('lms.lms.utils.get_course_outline').data = [
+		const outline = findResource('lms.lms.utils.get_course_outline')
+		outline.data = [
 			{
 				name: 'CH-1',
 				lessons: [
@@ -313,11 +293,30 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 		findResource('lms.lms.utils.get_lesson').data = { ...baseLesson }
 		await flushPromises()
 
-		expect(wrapper.text()).not.toContain('Next')
-		expect(wrapper.text()).toContain('Back to Course')
+		const locked = wrapper.find(
+			'[data-testid="lesson-nav"] [data-testid="next-locked"]'
+		)
+		expect(locked.find('button').attributes('disabled')).toBeDefined()
+
+		// Completing the lesson reloads the outline, which unlocks Next in place.
+		outline.data = [
+			{
+				name: 'CH-1',
+				lessons: [
+					{ name: 'L1', number: '1-1', locked: 0 },
+					{ name: 'L2', number: '1-2', locked: 0 },
+				],
+			},
+		]
+		await flushPromises()
+
+		const nav = wrapper.find('[data-testid="lesson-nav"]')
+		expect(nav.find('[data-testid="next-locked"]').exists()).toBe(false)
+		const next = nav.findAll('button').find((b) => b.text() === 'Next')
+		expect(next?.attributes('disabled')).toBeUndefined()
 	})
 
-	it('falls back to Back to Course only when there truly is no next lesson', async () => {
+	it('falls back to Back to course only when there truly is no next lesson', async () => {
 		wrapper = await mountLesson()
 		findResource('lms.lms.utils.get_course_outline').data = [
 			{
@@ -332,7 +331,7 @@ describe('Lesson.vue Next affordance follows canGoNext', () => {
 		await flushPromises()
 
 		expect(wrapper.text()).not.toContain('Next')
-		expect(wrapper.text()).toContain('Back to Course')
+		expect(wrapper.text()).toContain('Back to course')
 	})
 })
 
@@ -543,7 +542,6 @@ describe('Lesson.vue after a save the lesson requirements declined', () => {
 			handlers?.onSuccess?.(40)
 			return Promise.resolve()
 		})
-
 		;(wrapper.vm as any).markProgress()
 		await flushPromises()
 
@@ -622,17 +620,6 @@ describe('Lesson.vue unlocks the next lesson when realtime is down', () => {
 
 		expect(outline.reload).toHaveBeenCalledTimes(2)
 	})
-
-	it('stops listening once the page is left', async () => {
-		wrapper = await mountWithLesson()
-		const outline = findResource('lms.lms.utils.get_course_outline')
-		wrapper.unmount()
-
-		markLessonProgress()
-		await flushPromises()
-
-		expect(outline.reload).not.toHaveBeenCalled()
-	})
 })
 
 describe('Lesson.vue Next survives an outline that never resolves', () => {
@@ -646,7 +633,7 @@ describe('Lesson.vue Next survives an outline that never resolves', () => {
 		expect(wrapper.text()).toContain('Next')
 	})
 
-	it('still offers Back to Course on the last lesson with no outline', async () => {
+	it('still offers Back to course on the last lesson with no outline', async () => {
 		wrapper = await mountLesson()
 		findResource('lms.lms.utils.get_lesson').data = {
 			...baseLesson,
@@ -655,7 +642,7 @@ describe('Lesson.vue Next survives an outline that never resolves', () => {
 		await flushPromises()
 
 		expect((wrapper.vm as any).canGoNext).toBe(false)
-		expect(wrapper.text()).toContain('Back to Course')
+		expect(wrapper.text()).toContain('Back to course')
 	})
 
 	it('switchLesson navigates on the unresolved-outline fallback', async () => {

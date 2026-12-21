@@ -10,10 +10,19 @@ import Billing from '@/pages/Billing.vue'
 type BillingAddress = Record<string, unknown>
 type SubmittedCall = { url: string; params: { address: BillingAddress } }
 
-const { toastMock, submitted, unhandled } = vi.hoisted(() => ({
-	toastMock: { success: vi.fn(), error: vi.fn() },
-	submitted: [] as SubmittedCall[],
-	unhandled: [] as unknown[],
+const { toastMock, submitted, unhandled, routeQuery, pushMock } = vi.hoisted(
+	() => ({
+		toastMock: { success: vi.fn(), error: vi.fn() },
+		submitted: [] as SubmittedCall[],
+		unhandled: [] as unknown[],
+		routeQuery: { value: {} as Record<string, unknown> },
+		pushMock: vi.fn(),
+	})
+)
+
+vi.mock('vue-router', () => ({
+	useRoute: () => ({ query: routeQuery.value }),
+	useRouter: () => ({ push: pushMock }),
 }))
 
 const ACCESS_URL = 'lms.lms.api.validate_billing_access'
@@ -104,6 +113,10 @@ const createResourceMock = (opts: ResourceOptions) => {
 }
 
 vi.mock('frappe-ui', () => ({
+	Alert: {
+		props: ['title', 'description'],
+		template: `<div data-testid="preview-note">{{ description }}</div>`,
+	},
 	toast: toastMock,
 	usePageMeta: vi.fn(),
 	createResource: (opts: ResourceOptions) => createResourceMock(opts),
@@ -124,7 +137,8 @@ vi.mock('frappe-ui', () => ({
 			// observable here; the real control renders it as InputError.
 			'error',
 		],
-		// As in rc.1, attrs land on the input; input and change emit the value.
+		// As in rc.1, attrs land on the input; input and change emit the value,
+		// and a required control marks its input aria-required.
 		inheritAttrs: false,
 		emits: ['update:modelValue'],
 		template: `<span><input
@@ -187,10 +201,13 @@ const address = (over: Record<string, unknown> = {}) => ({
 	...over,
 })
 
-const mountBilling = async (over: Record<string, unknown> = {}) => {
+const mountBilling = async (
+	over: Record<string, unknown> = {},
+	props: { type: string; name: string } = { type: 'batch', name: 'BATCH-01' }
+) => {
 	addressFixture = address(over)
 	const wrapper = mount(Billing, {
-		props: { type: 'batch', name: 'BATCH-01' },
+		props,
 		global: {
 			provide: { $user: { data: { name: 'a@b.c' } } },
 			mocks: { __: (s: string) => s },
@@ -257,32 +274,21 @@ describe('Billing: India state field', () => {
 		)
 	})
 
-	it('canonicalises an all-caps saved state so checkout proceeds', async () => {
-		const wrapper = await mountBilling({ state: 'GUJARAT' })
+	it.each([
+		// All-caps saved state.
+		{ stored: 'GUJARAT', sent: 'Gujarat' },
+		// Stray case and whitespace typed elsewhere.
+		{ stored: '  tamil nadu ', sent: 'Tamil Nadu' },
+		// A union territory.
+		{ stored: 'Chandigarh', sent: 'Chandigarh' },
+	])('checks out with $stored saved as $sent', async ({ stored, sent }) => {
+		const wrapper = await mountBilling({ state: stored })
 		await consent(wrapper)
 		await proceed(wrapper)
 
 		expect(toastMock.error).not.toHaveBeenCalled()
 		expect(checkout()).toBeTruthy()
-		expect(checkoutAddress().state).toBe('Gujarat')
-	})
-
-	it('canonicalises stray case and whitespace typed elsewhere', async () => {
-		const wrapper = await mountBilling({ state: '  tamil nadu ' })
-		await consent(wrapper)
-		await proceed(wrapper)
-
-		expect(checkout()).toBeTruthy()
-		expect(checkoutAddress().state).toBe('Tamil Nadu')
-	})
-
-	it('accepts a union territory', async () => {
-		const wrapper = await mountBilling({ state: 'Chandigarh' })
-		await consent(wrapper)
-		await proceed(wrapper)
-
-		expect(checkout()).toBeTruthy()
-		expect(checkoutAddress().state).toBe('Chandigarh')
+		expect(checkoutAddress().state).toBe(sent)
 	})
 
 	it('still blocks a state that is not a real one', async () => {
@@ -327,15 +333,6 @@ describe('Billing: checkout validation errors reach the user', () => {
 		)
 	})
 
-	it('marks the consent box required before any click', async () => {
-		const wrapper = await mountBilling()
-		const box = wrapper
-			.findAll('input[type="checkbox"]')
-			.find((i) => i.attributes('data-testid')?.includes('consent'))
-
-		expect(box?.attributes('aria-required')).toBe('true')
-	})
-
 	it('hands the consent error to the checkbox, not just the toast', async () => {
 		// The warning used to be a hand-rolled red div beside the control, so it
 		// was never tied to the checkbox for assistive tech. FormControl's own
@@ -349,6 +346,15 @@ describe('Billing: checkout validation errors reach the user', () => {
 		expect(error?.text()).toBe(
 			'Please provide your consent to proceed with the payment'
 		)
+	})
+
+	it('marks the consent box required before any click', async () => {
+		const wrapper = await mountBilling()
+		const box = wrapper
+			.findAll('input[type="checkbox"]')
+			.find((i) => i.attributes('data-testid')?.includes('consent'))
+
+		expect(box?.attributes('aria-required')).toBe('true')
 	})
 
 	it('clears the consent error once the box is ticked', async () => {
@@ -404,5 +410,25 @@ describe('Billing: coupon field', () => {
 			.trigger('click')
 
 		expect(toastMock.error).toHaveBeenCalledWith('Please enter a coupon code')
+	})
+})
+
+describe('Billing in student view', () => {
+	it('shows the checkout as a preview and enrolls in student view instead of paying', async () => {
+		routeQuery.value = { studentView: 'not-enrolled' }
+		const wrapper = await mountBilling({}, { type: 'course', name: 'COURSE-1' })
+		expect(wrapper.find('[data-testid="preview-note"]').exists()).toBe(true)
+
+		const pay = wrapper
+			.findAll('button')
+			.find((button) => button.text() === 'Proceed to Payment')!
+		await pay.trigger('click')
+		expect(pushMock).toHaveBeenCalledWith({
+			name: 'CourseDetail',
+			params: { courseName: 'COURSE-1' },
+			query: { studentView: 1 },
+		})
+		expect(submitted.some((call) => call.url === PAYMENT_URL)).toBe(false)
+		routeQuery.value = {}
 	})
 })

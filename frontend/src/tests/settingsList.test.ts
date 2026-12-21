@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { markRaw } from 'vue'
 import type { SettingsListColumn } from '@/types'
 
 vi.mock('frappe-ui', () => ({
@@ -55,7 +56,7 @@ vi.mock('frappe-ui/list', () => ({
 	ListCell: { template: `<div data-testid="cell"><slot /></div>` },
 }))
 
-vi.mock('@/components/Layouts/SettingsLayout.vue', () => ({
+vi.mock('@/components/Layouts/settings/desktop/SettingsLayout.vue', () => ({
 	default: {
 		props: ['title', 'description', 'showBack'],
 		template: `<div><div data-testid="title">{{ title }}</div><slot name="header-actions" /><slot name="header-bottom" /><slot /></div>`,
@@ -79,7 +80,7 @@ vi.stubGlobal('__', translate)
 	return args.reduce((out, arg, i) => out.replace(`{${i}}`, arg), String(this))
 }
 
-import SettingsList from '@/components/Layouts/SettingsList.vue'
+import SettingsList from '@/components/Layouts/settings/desktop/SettingsList.vue'
 
 const toggled: any[] = []
 
@@ -186,5 +187,35 @@ describe('SettingsList', () => {
 
 		const noMatch = build({ rows: [], emptyName: 'Coupons', search: 'zzz' })
 		expect(noMatch.get('[data-testid="empty"]').text()).toContain('zzz')
+	})
+
+	describe('emptyContent', () => {
+		const EmptyContent = markRaw({
+			emits: ['pick'],
+			template: `<button data-testid="empty-content" @click="$emit('pick', 'GMail')" />`,
+		})
+
+		it('still shows the generic "no results" state for a search or filter', () => {
+			const searched = build({
+				rows: [],
+				emptyName: 'Coupons',
+				search: 'zzz',
+				emptyContent: { component: EmptyContent },
+			})
+			expect(searched.find('[data-testid="empty-content"]').exists()).toBe(
+				false
+			)
+			expect(searched.get('[data-testid="empty"]').text()).toContain('zzz')
+
+			const filtered = build({
+				rows: [],
+				emptyName: 'Coupons',
+				filtered: true,
+				emptyContent: { component: EmptyContent },
+			})
+			expect(filtered.find('[data-testid="empty-content"]').exists()).toBe(
+				false
+			)
+		})
 	})
 })

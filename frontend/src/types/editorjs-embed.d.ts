@@ -6,14 +6,43 @@ declare module '@editorjs/embed' {
 		source?: string
 		embed?: string
 		caption?: string
+		width?: number
+		height?: number
+	}
+
+	export interface EmbedService {
+		regex: RegExp
+		embedUrl: string
+		html: string
+		width?: number
+		height?: number
+		id?: (groups: string[]) => string
+	}
+
+	export interface EmbedOptions {
+		data: EmbedData
+		api: import('@editorjs/editorjs').API
+		readOnly: boolean
+		block?: import('@editorjs/editorjs').BlockAPI
+	}
+
+	export interface EmbedPasteEvent {
+		detail: { key: string; data: string }
 	}
 
 	export default class Embed {
-		constructor(options: { data: EmbedData; api: unknown; readOnly: boolean })
+		constructor(options: EmbedOptions)
+		api: import('@editorjs/editorjs').API
 		element: HTMLElement | null
 		get data(): EmbedData
 		set data(data: EmbedData)
 		render(): HTMLElement
-		static prepare(options: { config?: unknown }): void
+		save(): EmbedData
+		onPaste(event: EmbedPasteEvent): void
+		static services: Record<string, EmbedService>
+		static prepare(options: {
+			config?: { services?: Record<string, unknown> }
+		}): void
+		static get pasteConfig(): { patterns: Record<string, RegExp> }
 	}
 }

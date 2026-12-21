@@ -4,7 +4,8 @@
 import html
 import json
 import re
-from datetime import datetime
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -26,6 +27,7 @@ from lms.lms.utils import (
 	get_average_rating,
 	get_batch_count,
 	get_batch_details,
+	get_batch_type,
 	get_batches,
 	get_chapters,
 	get_course_categories,
@@ -453,9 +455,15 @@ class TestGetLessonIcon(unittest.TestCase):
 		self.assertEqual(get_lesson_icon("", "https://youtu.be/x"), "icon-list")
 
 	def test_video_embed_icon(self):
-		for service in ("youtube", "vimeo", "cloudflareStream", "bunnyStream"):
+		embeds = {
+			"youtube": "QhA4h6qD4wY",
+			"vimeo": "https://player.vimeo.com/video/1",
+			"cloudflareStream": "https://iframe.videodelivery.net/abc",
+			"bunnyStream": "https://player.mediadelivery.net/embed/1/abc",
+		}
+		for service, embed in embeds.items():
 			with self.subTest(service=service):
-				content = _content({"type": "embed", "data": {"service": service}})
+				content = _content({"type": "embed", "data": {"service": service, "embed": embed}})
 				self.assertEqual(get_lesson_icon("", content), "icon-youtube")
 
 	def test_video_upload_icon(self):
@@ -534,6 +542,8 @@ class TestListEndpointPaging(BaseTestUtils):
 
 	CATEGORY = "Paging Test Category"
 	STARTED_TODAY = "Paging Batch Already Started"
+	FROZEN_TODAY = date(2026, 6, 15)
+	FROZEN_NOON = "12:00:00"
 	featured_titles = ["Paging Featured A", "Paging Featured B"]
 	plain_titles = ["Paging Plain A", "Paging Plain B"]
 
@@ -636,6 +646,35 @@ class TestListEndpointPaging(BaseTestUtils):
 		self.assertIn(self.STARTED_TODAY, [batch.title for batch in listed])
 		self.assertEqual(get_batch_count(filters=filters.copy()), len(listed))
 
+	def test_the_active_tab_is_current_plus_upcoming(self):
+		"""Active (#2711, PR #2727) is every batch not yet ended. The date-only query
+		keeps a batch that ended earlier today, so the list and count must drop it."""
+		with self._freeze_batch_clock():
+			today = self.FROZEN_TODAY
+			self._create_today_batch("Paging Batch Ended Today", "00:00:00", "00:00:01", on_date=today)
+			self._create_today_batch("Paging Batch Still Running", "00:00:00", "23:59:59", on_date=today)
+			self._create_today_batch("Paging Batch Not Started", "23:00:00", "23:59:59", on_date=today)
+			self._create_today_batch(
+				"Paging Batch Next Week", "10:00:00", "11:00:00", on_date=today + timedelta(days=7)
+			)
+			filters = {"published": 1, "end_date": [">=", today]}
+
+			listed = get_batches(filters=filters.copy(), start=0, limit_page_length=MAX_PAGE_LENGTH)
+			titles = [batch.title for batch in listed]
+
+			self.assertIn("Paging Batch Still Running", titles)
+			self.assertIn("Paging Batch Not Started", titles)
+			self.assertIn("Paging Batch Next Week", titles)
+			self.assertNotIn("Paging Batch Ended Today", titles)
+			self.assertEqual(get_batch_count(filters=filters.copy()), len(listed))
+
+	def test_active_filters_are_not_read_as_archived(self):
+		"""PR #2727 first shipped a `get_batch_type` that only read `end_date` when a
+		`start_date` filter was also set, so the Active tab kept ended batches."""
+		self.assertEqual(get_batch_type({"published": 1, "end_date": [">=", getdate()]}), "active")
+		self.assertEqual(get_batch_type({"start_date": ["<=", getdate()]}), "archived")
+		self.assertEqual(get_batch_type({"start_date": [">=", getdate()]}), "upcoming")
+
 	def test_the_batch_count_never_walks_the_rows(self):
 		"""The count is open to guests, so it must stay a COUNT.
 
@@ -647,23 +686,44 @@ class TestListEndpointPaging(BaseTestUtils):
 		filters = {"published": 1, "start_date": [">=", getdate()]}
 		expected = get_batch_count(filters=filters.copy())
 
-		with patch("lms.lms.utils.filter_batches_based_on_start_time") as walked:
+		with patch("lms.lms.utils.exclude_batches_the_clock_decides") as walked:
 			walked.side_effect = AssertionError("the count fetched and filtered the rows")
 			self.assertEqual(get_batch_count(filters=filters.copy()), expected)
 
+	@contextmanager
+	def _freeze_batch_clock(self):
+		"""Make FROZEN_TODAY at noon "now" for the list and count. Only no-arg
+		`getdate()` is frozen; `getdate(value)` still parses."""
+
+		def frozen_getdate(*args, **kwargs):
+			if not args and not kwargs:
+				return self.FROZEN_TODAY
+			return getdate(*args, **kwargs)
+
+		with (
+			patch("lms.lms.utils.getdate", side_effect=frozen_getdate),
+			patch("lms.lms.utils.nowtime", return_value=self.FROZEN_NOON),
+			patch("frappe.utils.nowtime", return_value=self.FROZEN_NOON),
+		):
+			yield
+
 	def _create_started_today_batch(self):
-		if frappe.db.exists("LMS Batch", {"title": self.STARTED_TODAY}):
+		# Before any wall clock this test can run at, so the list always
+		# treats it as already under way.
+		self._create_today_batch(self.STARTED_TODAY, "00:00:00", "00:00:01")
+
+	def _create_today_batch(self, title, start_time, end_time, on_date=None):
+		if frappe.db.exists("LMS Batch", {"title": title}):
 			return
+		on_date = on_date or getdate()
 		batch = frappe.new_doc("LMS Batch")
 		batch.update(
 			{
-				"title": self.STARTED_TODAY,
-				"start_date": getdate(),
-				"end_date": getdate(),
-				# Before any wall clock this test can run at, so the list always
-				# treats it as already under way.
-				"start_time": "00:00:00",
-				"end_time": "00:00:01",
+				"title": title,
+				"start_date": on_date,
+				"end_date": on_date,
+				"start_time": start_time,
+				"end_time": end_time,
 				"timezone": "Asia/Kolkata",
 				"published": 1,
 				"description": "Paging fixture",
@@ -753,21 +813,21 @@ class TestEvaluationDisplayTimezone(BaseTestUtils):
 		frappe.db.set_value("LMS Batch", batch.name, "timezone", "Europe/Berlin")
 		self.assertEqual(get_evaluation_display_timezone(self.course.name, batch.name), "Europe/Berlin")
 
-	def test_paid_certificate_course_timezone_when_there_is_no_batch(self):
+	def test_evaluated_course_timezone_when_there_is_no_batch(self):
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"paid_certificate": 1, "timezone": "Europe/Berlin"},
+			{"evaluation": 1, "timezone": "Europe/Berlin"},
 		)
 		self.assertEqual(get_evaluation_display_timezone(self.course.name), "Europe/Berlin")
 
-	def test_course_timezone_ignored_without_a_paid_certificate(self):
-		# The field `depends_on` paid_certificate, so an unset course can be holding
+	def test_course_timezone_ignored_without_an_evaluation(self):
+		# The field `depends_on` evaluation, so an unset course can be holding
 		# a stale value from a toggle.
 		frappe.db.set_value(
 			"LMS Course",
 			self.course.name,
-			{"paid_certificate": 0, "timezone": "Europe/Berlin"},
+			{"evaluation": 0, "timezone": "Europe/Berlin"},
 		)
 		self.assertEqual(get_evaluation_display_timezone(self.course.name), get_system_timezone())
 

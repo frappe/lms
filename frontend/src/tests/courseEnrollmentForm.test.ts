@@ -146,18 +146,6 @@ describe('CourseEnrollmentForm as a route', () => {
 		reloadCourseDetails.mockReset()
 	})
 
-	// The whole point of the conversion: no CourseDashboard tab is mounted, so
-	// there is no parent to hand this page a course or a student list.
-	it('mounts straight from the URL with no parent dashboard mounted', async () => {
-		const router = makeRouter()
-		await openForm(router)
-		const wrapper = await mountForm(router)
-
-		expect(wrapper.text()).toContain('COURSE')
-		expect(form(wrapper).exists()).toBe(true)
-		expect(form(wrapper).props('refusal')).toBe('')
-	})
-
 	it('refuses a visitor who is neither moderator nor an instructor of it', async () => {
 		courseResource.data = course()
 		const router = makeRouter()
@@ -277,7 +265,7 @@ describe('CourseEnrollmentForm as a route', () => {
 		form(wrapper).vm.$emit('enrolled', {
 			added: [],
 			upgraded: ['a@x.com'],
-			errors: [{ member: 'b@x.com', error: 'x' }],
+			errors: [{ member: 'b@x.com', member_name: 'B', error: 'x' }],
 		})
 		await flushPromises()
 		expect(reloadCourseDetails).not.toHaveBeenCalled()

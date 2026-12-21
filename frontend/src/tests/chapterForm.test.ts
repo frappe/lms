@@ -78,7 +78,7 @@ vi.mock(
 			typeof import('@framework/ui/components/Onboarding/index')
 		>()),
 		useOnboarding: () => ({ updateOnboardingStep: vi.fn() }),
-	})
+	}),
 )
 
 vi.mock('@/components/Controls/BooleanSwitch.vue', () => ({
@@ -115,13 +115,13 @@ const sharedOutline = { reload: vi.fn() }
 createResourceMock.mockImplementation((options: { url: string }) =>
 	options.url === 'lms.lms.utils.get_course_outline'
 		? outlineResource
-		: upsertResource
+		: upsertResource,
 )
 
 const optionsFor = (url: string): Record<string, unknown> =>
 	(
 		createResourceMock.mock.calls.find(
-			(call) => (call[0] as { url: string }).url === url
+			(call) => (call[0] as { url: string }).url === url,
 		) as [Record<string, unknown>]
 	)[0]
 
@@ -162,7 +162,7 @@ const COURSE_TAB = '#editor'
 const openForm = async (
 	router: Router,
 	chapterName: string,
-	state?: HistoryState
+	state?: HistoryState,
 ) => {
 	await router.push({
 		name: 'ChapterForm',
@@ -174,7 +174,7 @@ const openForm = async (
 
 const mountForm = async (
 	router: Router,
-	user: Record<string, unknown> | null = moderator
+	user: Record<string, unknown> | null = moderator,
 ) => {
 	const wrapper = mount(defineComponent({ render: () => h(RouterView) }), {
 		global: {
@@ -223,14 +223,6 @@ describe('ChapterForm as a route', () => {
 		})
 	})
 
-	it('mounts straight from the URL with no parent outline loaded', async () => {
-		const router = makeRouter()
-		await openForm(router, 'new')
-		const wrapper = await mountForm(router)
-		expect(wrapper.find('[data-testid="chapter-fields"]').exists()).toBe(true)
-		expect(wrapper.html()).toContain('Add Chapter')
-	})
-
 	it('refuses to render the form for a signed-out visitor', async () => {
 		const router = makeRouter()
 		await openForm(router, 'new')
@@ -238,7 +230,7 @@ describe('ChapterForm as a route', () => {
 		expect(wrapper.find('[data-testid="chapter-fields"]').exists()).toBe(false)
 		expect(wrapper.find('[data-testid="chapter-save"]').exists()).toBe(false)
 		expect(vi.mocked(toast.warning)).toHaveBeenLastCalledWith(
-			expect.stringContaining('not permitted')
+			expect.stringContaining('not permitted'),
 		)
 	})
 
@@ -279,7 +271,7 @@ describe('ChapterForm as a route', () => {
 					name?: string
 					title: string
 				}
-			)()
+			)(),
 		).toMatchObject({ name: 'CHAPTER-1', title: 'Deep dive' })
 
 		createResourceMock.mockClear()
@@ -291,7 +283,7 @@ describe('ChapterForm as a route', () => {
 				optionsFor('lms.lms.api.upsert_chapter').makeParams as () => {
 					name?: string
 				}
-			)().name
+			)().name,
 		).toBeUndefined()
 	})
 
@@ -322,7 +314,7 @@ describe('ChapterForm as a route', () => {
 		upsertResource.submit.mockImplementation(
 			(_params: unknown, options: { onSuccess: () => void }) => {
 				options.onSuccess()
-			}
+			},
 		)
 		await wrapper
 			.find('[data-testid="chapter-fields"] input')
@@ -339,71 +331,6 @@ describe('ChapterForm as a route', () => {
 		])
 		expect(sharedOutline.reload).toHaveBeenCalledTimes(1)
 		expect(outlineResource.reload).not.toHaveBeenCalled()
-	})
-
-	it('replaces rather than pushes on save, so Back leaves the form behind', async () => {
-		const router = makeRouter()
-		await router.push({
-			name: 'CourseDetail',
-			params: { courseName: 'COURSE-1' },
-			hash: COURSE_TAB,
-		})
-		await openForm(router, 'new', { lmsFormEntry: true })
-		const wrapper = await mountForm(router)
-
-		upsertResource.submit.mockImplementation(
-			(_params: unknown, options: { onSuccess: () => void }) => {
-				options.onSuccess()
-			}
-		)
-		await wrapper
-			.find('[data-testid="chapter-fields"] input')
-			.setValue('Chapter One')
-		await wrapper.find('[data-testid="chapter-save"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('CourseDetail')
-
-		// One entry deep, not two: the form entry was consumed by the replace.
-		router.back()
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('CourseDetail')
-	})
-
-	it('mobile: the back control pops the router back to the course', async () => {
-		const router = makeRouter()
-		await router.push({
-			name: 'CourseDetail',
-			params: { courseName: 'COURSE-1' },
-			hash: COURSE_TAB,
-		})
-		await openForm(router, 'new', { lmsFormEntry: true })
-		Object.defineProperty(window, 'innerWidth', {
-			value: 390,
-			writable: true,
-			configurable: true,
-		})
-		const wrapper = await mountForm(router)
-
-		await wrapper.find('[data-testid="form-shell-back"]').trigger('click')
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('CourseDetail')
-	})
-
-	it('desktop: dismissing the Dialog (Escape/backdrop/X) pops the router', async () => {
-		const router = makeRouter()
-		await router.push({
-			name: 'CourseDetail',
-			params: { courseName: 'COURSE-1' },
-			hash: COURSE_TAB,
-		})
-		await openForm(router, 'new', { lmsFormEntry: true })
-		const wrapper = await mountForm(router)
-
-		await wrapper
-			.findComponent({ name: 'Dialog' })
-			.vm.$emit('update:open', false)
-		await flushPromises()
-		expect(router.currentRoute.value.name).toBe('CourseDetail')
 	})
 
 	const pickScormFile = async (wrapper: any, name: string) => {

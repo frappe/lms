@@ -1,5 +1,11 @@
 <template>
-	<div v-if="assignment.data" ref="root" :class="rootClass">
+	<LoadError
+		v-if="loadError"
+		:error="loadError"
+		:compact="embedded"
+		@retry="assignment.reload()"
+	/>
+	<div v-else-if="assignment.data" ref="root" :class="rootClass">
 		<div v-if="showTitle" class="mb-4 text-lg-semibold text-ink-gray-9">
 			<div v-if="currentSubmission === 'new'">
 				{{ __('Submission by {0}').format(user.data?.full_name ?? '') }}
@@ -35,7 +41,7 @@
 			</AssessmentCardHeader>
 
 			<div
-				class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+				class="grid grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
 			>
 				<div
 					class="min-w-0 space-y-2 border-b border-outline-gray-1 p-3.5 md:border-b-0 md:border-e"
@@ -265,7 +271,9 @@
 		<AssessmentCardHeader icon="lucide-notebook-pen" :title="__('Assignment')">
 			<Skeleton class="h-7 w-16 rounded-4" />
 		</AssessmentCardHeader>
-		<div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+		<div
+			class="grid grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+		>
 			<div
 				class="space-y-2.5 border-b border-outline-gray-1 p-3.5 md:border-b-0 md:border-e"
 			>
@@ -309,6 +317,8 @@ import AssessmentCard from '@/components/Assessment/AssessmentCard.vue'
 import AssessmentCardHeader from '@/components/Assessment/AssessmentCardHeader.vue'
 import AssignmentUploadPrompt from '@/components/Assessment/AssignmentUploadPrompt.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import {
 	sameBlock,
 	saveShortcut,
@@ -412,9 +422,6 @@ const submissionFor = (name: string) =>
 		doctype: 'LMS Assignment Submission',
 		name,
 		auto: false,
-		onError(err: FrappeResourceError) {
-			toast.error(err.messages?.[0] || err.message)
-		},
 	})
 
 // frappe-ui caches document resources per name, so every card holding 'new'
@@ -423,6 +430,10 @@ const submissionResource = shallowRef(
 	props.submissionName === 'new' ? null : submissionFor(props.submissionName)
 )
 const submissionDoc = computed(() => submissionResource.value?.doc ?? null)
+
+const loadError = computed(
+	() => firstLoadError(assignment) ?? firstLoadError(submissionResource.value)
+)
 
 watch(
 	submissionDoc,
@@ -567,13 +578,14 @@ const removeSubmission = (): void => {
 
 // Grading lives on the standalone submission page only. Inside a lesson an
 // instructor viewing their own submission would otherwise grade themselves.
+// Matches enforce_grading_permission: a Course Creator alone may not grade.
 const canGradeSubmission = computed(() => {
 	return (
 		!props.embedded &&
 		Boolean(
 			user.data?.is_moderator ||
 				user.data?.is_evaluator ||
-				user.data?.is_instructor
+				user.data?.is_system_manager
 		) &&
 		currentSubmission.value != 'new'
 	)

@@ -8,6 +8,7 @@ from unittest.mock import patch
 import frappe
 
 from lms.lms import api, utils
+from lms.lms.people import GRADER, LIVE_CLASS_CONDUCTOR, add_missing_rows
 from lms.lms.test_helpers import BaseTestUtils
 
 
@@ -142,3 +143,28 @@ class TestDiscussionMentionScope(BaseTestUtils):
 				self.assertTrue(utils.can_access_topic("Course Lesson", self.lesson.name), user)
 			finally:
 				frappe.set_user("Administrator")
+
+	def test_every_batch_grader_is_mentionable_not_just_the_default(self):
+		"""The Batch Course row names one default evaluator; the other Graders and the
+		live class conductors open the batch's discussion too. A Grader whose site role
+		was revoked does not."""
+		batch = self._create_batch(
+			self.course.name,
+			instructor=self.author.name,
+			title=f"Mention Scope {self.hash} batch",
+			evaluator=self.evaluator.name,
+		)
+		conductor = self._create_user(
+			f"dms-conductor-{self.hash}@example.com", "Dms", "Conductor", ["Course Creator"]
+		)
+		batch.append("people", {"member": self.other_evaluator.name, "role": GRADER})
+		batch.append("people", {"member": conductor.name, "role": LIVE_CLASS_CONDUCTOR})
+		batch.save()
+		revoked = self._create_user(f"dms-revoked-{self.hash}@example.com", "Dms", "Revoked", ["LMS Student"])
+		add_missing_rows("LMS Batch", batch.name, [(revoked.name, GRADER)])
+		self.assertEqual(batch.courses[0].evaluator, self.evaluator.name)
+
+		people = api.discussion_people("LMS Batch", batch.name)
+
+		self.assertLessEqual({self.evaluator.name, self.other_evaluator.name, conductor.name}, people)
+		self.assertNotIn(revoked.name, people)

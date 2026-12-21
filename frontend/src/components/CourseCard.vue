@@ -1,176 +1,129 @@
 <template>
-	<div
+	<article
 		v-if="course.title"
-		class="relative isolate flex flex-col h-full rounded-5 overflow-auto text-ink-gray-9 bg-surface-elevation-1"
-		style="min-height: 350px"
+		class="relative isolate flex h-full flex-col rounded-6 border border-outline-gray-2 bg-surface-base p-2 transition hover:border-outline-gray-3 hover:shadow-sm"
 	>
-		<div
-			class="w-[100%] h-[168px] bg-cover bg-center bg-no-repeat border-t border-x rounded-t-5"
-			:style="
-				course.image
-					? { backgroundImage: `url('${encodeURI(course.image)}')` }
-					: {
-							backgroundImage: gradientColor,
-							backgroundBlendMode: 'screen',
-					  }
-			"
+		<CourseThumbnail
+			class="relative flex h-40 shrink-0 items-center justify-center rounded-4"
+			:image="course.image ? encodeURI(course.image) : null"
+			:color="course.card_gradient"
+			:icon="course.icon"
 		>
-			<!-- <div class="flex items-center flex-wrap relative top-4 px-2 w-fit">
-				<div
-					v-if="course.featured"
-					class="flex items-center gap-x-1 text-xs text-ink-amber-5 bg-surface-base border border-outline-amber-1 px-2 py-0.5 rounded-5 me-1 mb-1"
-				>
-					<LucideStar class="size-3 stroke-2" />
-					<span>
-						{{ __('Featured') }}
-					</span>
-				</div>
-				<div
-					v-if="course.tags"
-					v-for="tag in course.tags?.split(', ')"
-					class="text-xs border bg-surface-base text-ink-gray-9 px-2 py-0.5 rounded-5 mb-1 me-1"
-				>
-					{{ tag }}
-				</div>
-			</div> -->
-			<div
-				v-if="!course.image"
-				class="flex items-center justify-center text-white flex-1 font-extrabold my-auto px-5 text-center leading-6 h-full"
-				:class="
-					course.title.length > 32
-						? 'text-lg'
-						: course.title.length > 20
-						? 'text-2xl'
-						: 'text-3xl'
-				"
+			<!-- Learners meet Lumi in it: say so on the card, as for a featured course. -->
+			<span
+				v-if="course.built_with_ai"
+				class="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
 			>
-				<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
-			</div>
-		</div>
-		<div class="flex flex-col flex-auto p-4 border-x-2 border-b-2 rounded-b-5">
-			<div class="flex items-center justify-between mb-2">
-				<div v-if="course.lessons">
-					<Tooltip :text="__('Lessons')">
-						<span class="relative z-10 flex items-center">
-							<span class="lucide-book-open size-4 me-1" aria-hidden="true" />
-							<span aria-hidden="true">{{ course.lessons }}</span>
-							<span class="sr-only">{{ lessonCount }}</span>
-						</span>
-					</Tooltip>
-				</div>
-
-				<div v-if="course.enrollments">
-					<Tooltip :text="__('Enrolled Students')">
-						<span class="relative z-10 flex items-center">
-							<span class="lucide-users size-4 me-1" aria-hidden="true" />
-							<span aria-hidden="true">
-								{{ formatAmount(course.enrollments) }}
-							</span>
-							<span class="sr-only">
-								{{
-									__('{0} enrolled').format(formatAmount(course.enrollments))
-								}}
-							</span>
-						</span>
-					</Tooltip>
-				</div>
-
-				<div v-if="course.rating">
-					<Tooltip :text="__('Average Rating')">
-						<span class="relative z-10 flex items-center">
-							<LucideStar
-								class="size-4 me-1 text-transparent fill-ink-amber-7"
-								aria-hidden="true"
-							/>
-							<span aria-hidden="true">{{ formatRating(course.rating) }}</span>
-							<span class="sr-only">
-								{{
-									__('Rated {0} out of 5').format(formatRating(course.rating))
-								}}
-							</span>
-						</span>
-					</Tooltip>
-				</div>
-
-				<Tooltip v-if="course.featured" :text="__('Featured')">
-					<span class="relative z-10 flex">
-						<span
-							class="lucide-award size-4 text-ink-amber-5"
-							aria-hidden="true"
-						/>
-						<span class="sr-only">{{ __('Featured') }}</span>
-					</span>
-				</Tooltip>
-			</div>
-
-			<div
-				v-if="course.image"
-				class="font-semibold leading-6"
-				:class="course.title.length > 32 ? 'text-lg' : 'text-2xl'"
+				<span
+					class="lucide-sparkles size-3 text-ink-gray-6"
+					aria-hidden="true"
+				/>
+				{{ __('With Lumi') }}
+			</span>
+			<span
+				v-if="course.featured"
+				class="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-surface-base px-2 py-0.5 text-p-xs text-ink-gray-8 shadow-sm"
 			>
-				<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
-			</div>
+				<span class="lucide-award size-3 text-ink-gray-6" aria-hidden="true" />
+				{{ __('Featured') }}
+			</span>
+		</CourseThumbnail>
 
-			<div class="short-introduction text-sm">
+		<div class="flex flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-3">
+			<!-- With no category or status to show, the title moves up and the instructors sit beside it. -->
+			<div class="flex items-start justify-between gap-2">
+				<h3
+					class="line-clamp-2 text-base-semibold leading-snug text-ink-gray-9"
+				>
+					<CardLink :to="to" :external="external">{{ course.title }}</CardLink>
+				</h3>
+				<CardInstructors
+					v-if="!hasTopLine"
+					class="shrink-0"
+					:instructors="course.instructors"
+				/>
+			</div>
+			<p
+				v-if="course.short_introduction"
+				class="line-clamp-2 text-p-sm text-ink-gray-6"
+			>
 				{{ course.short_introduction }}
+			</p>
+
+			<!-- First visually, after the title in reading and tab order. -->
+			<div
+				v-if="hasTopLine"
+				class="order-first flex min-h-6 items-center justify-between gap-2"
+			>
+				<span
+					class="flex min-w-0 items-center gap-1.5 text-2xs-medium uppercase tracking-wide text-ink-gray-6"
+				>
+					<Badge
+						v-if="isDraft"
+						theme="amber"
+						size="sm"
+						:label="__('Draft')"
+						class="normal-case tracking-normal"
+					/>
+					<Badge
+						v-if="course.example"
+						theme="gray"
+						size="sm"
+						:label="__('Example')"
+						class="normal-case tracking-normal"
+					/>
+					<span v-if="course.category" class="truncate">
+						{{ course.category }}
+					</span>
+				</span>
+				<CardInstructors :instructors="course.instructors" />
 			</div>
 
-			<ProgressBar
-				v-if="user && course.membership"
-				:progress="course.membership.progress"
-				:label="__('Course progress')"
-			/>
-
-			<div v-if="user && course.membership" class="text-sm mt-2 mb-4">
-				{{ __('{0}% completed').format(Math.ceil(course.membership.progress)) }}
-			</div>
-
-			<div class="flex items-center justify-between mt-auto">
-				<div class="flex avatar-group overlap">
-					<div
-						class="relative z-10 h-6 me-1"
-						:class="{ 'avatar-group overlap': course.instructors.length > 1 }"
-					>
-						<UserAvatar
-							v-for="instructor in course.instructors"
-							:key="instructor.username || instructor.name"
-							:user="instructor"
-						/>
-					</div>
-					<CourseInstructors :instructors="course.instructors" />
-				</div>
-
-				<div class="flex items-center gap-x-2">
-					<div v-if="course.paid_course" class="font-semibold">
-						{{ course.price }}
-					</div>
-
-					<Tooltip
-						v-if="course.paid_certificate || course.enable_certification"
-						:text="__('Get Certified')"
-					>
-						<span class="relative z-10 flex">
-							<span
-								class="lucide-graduation-cap size-5 text-ink-gray-7"
-								aria-hidden="true"
-							/>
-							<span class="sr-only">{{ __('Get Certified') }}</span>
+			<div
+				v-if="hasFooter"
+				class="mt-auto flex items-center gap-4 pt-3 text-p-sm text-ink-gray-6"
+			>
+				<template v-if="progress !== null">
+					<ProgressBar
+						class="flex-1"
+						:progress="progress"
+						:label="__('Course progress')"
+					/>
+					<span class="tabular-nums">{{ Math.ceil(progress) }}%</span>
+				</template>
+				<template v-else>
+					<span v-if="hasRating" class="flex items-center gap-1">
+						<span class="lucide-star size-4" aria-hidden="true" />
+						<span aria-hidden="true">{{ formatRating(course.rating) }}</span>
+						<span class="sr-only">
+							{{ __('Rated {0} out of 5').format(formatRating(course.rating)) }}
 						</span>
-					</Tooltip>
-				</div>
+					</span>
+					<span v-if="hasCertificate" class="flex min-w-0 items-center gap-1">
+						<span class="lucide-circle-check size-4" aria-hidden="true" />
+						<span class="truncate">{{ __('Certificate') }}</span>
+					</span>
+					<!-- Only a price is worth showing; a course with none is free. -->
+					<span
+						v-if="course.paid_course"
+						class="ms-auto shrink-0 text-sm-semibold text-ink-gray-9"
+					>
+						{{ course.price }}
+					</span>
+				</template>
 			</div>
 		</div>
-	</div>
+	</article>
 </template>
 <script setup>
+import { Badge } from 'frappe-ui'
+import { computed } from 'vue'
 import { sessionStore } from '@/stores/session'
-import { Tooltip } from 'frappe-ui'
-import { formatAmount, formatRating } from '@/utils'
-import { computed, watch } from 'vue'
+import { formatRating } from '@/utils'
 import CardLink from '@/components/CardLink.vue'
-import CourseInstructors from '@/components/CourseInstructors.vue'
-import UserAvatar from '@/components/UserAvatar.vue'
+import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
+import CardInstructors from '@/components/CardInstructors.vue'
 
 const { user } = sessionStore()
 
@@ -189,40 +142,30 @@ const props = defineProps({
 	},
 })
 
-const lessonCount = computed(() =>
-	props.course.lessons == 1
-		? __('1 lesson')
-		: __('{0} lessons').format(props.course.lessons)
+const progress = computed(() =>
+	user && props.course.membership ? props.course.membership.progress || 0 : null
 )
 
-const gradientColor = computed(() => {
-	let color = props.course.card_gradient?.toLowerCase() || 'blue'
-	// token-exempt: card art stays dark in both themes.
-	return `linear-gradient(to top right, black, var(--${color}-400))`
-})
+const hasRating = computed(() => Number(props.course.rating) > 0)
+
+const hasCertificate = computed(() =>
+	Boolean(props.course.enable_certification || props.course.paid_certificate)
+)
+// Nothing to show at the foot of a free course with no rating or certificate: no empty row.
+const hasFooter = computed(
+	() =>
+		progress.value !== null ||
+		hasRating.value ||
+		hasCertificate.value ||
+		Boolean(props.course.paid_course)
+)
+
+// Draft, Example and the category share the card's top line.
+const hasTopLine = computed(() =>
+	Boolean(props.course.category || isDraft.value || props.course.example)
+)
+
+const isDraft = computed(
+	() => 'published' in props.course && !props.course.published
+)
 </script>
-<style>
-.avatar-group {
-	display: inline-flex;
-	align-items: center;
-}
-
-.avatar-group .avatar {
-	transition: margin 0.1s ease-in-out;
-}
-
-.avatar-group.overlap .avatar + .avatar {
-	margin-inline-start: calc(-8px);
-}
-
-.short-introduction {
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	-webkit-box-orient: vertical;
-	text-overflow: ellipsis;
-	width: 100%;
-	overflow: hidden;
-	margin: 0.25rem 0 1.25rem;
-	line-height: 1.5;
-}
-</style>

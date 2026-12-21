@@ -11,7 +11,7 @@ const { resource } = vi.hoisted(() => ({
 		data: null,
 		loading: false,
 		promise: Promise.resolve(),
-		reload: vi.fn(() => Promise.resolve()),
+		reload: vi.fn(),
 		submit: vi.fn(),
 	}),
 }))
@@ -71,9 +71,6 @@ vi.mock('@/components/Icons/LMSLogo.vue', () => ({
 	default: { template: `<div />` },
 }))
 vi.mock('@/components/Sidebar/UserDropdown.vue', () => ({
-	default: { template: `<div />` },
-}))
-vi.mock('@/components/Modals/PageModal.vue', () => ({
 	default: { template: `<div />` },
 }))
 vi.mock('@/components/Sidebar/SidebarLink.vue', () => ({
