@@ -113,7 +113,7 @@
 						v-if="
 							message.role === 'assistant' &&
 							message.text &&
-							(messageActions.includes('simpler') ||
+							(canSimplify(message) ||
 								(voice && messageActions.includes('replay')) ||
 								(messageActions.includes('source') && sourceOf(message)))
 						"
@@ -122,12 +122,12 @@
 						class="absolute -top-3.5 end-3 flex gap-0.5 rounded-4 border border-outline-gray-2 bg-surface-base p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100"
 					>
 						<Button
-							v-if="messageActions.includes('simpler')"
+							v-if="canSimplify(message)"
 							variant="ghost"
 							size="sm"
 							:label="__('Say it simpler')"
 							:disabled="running || disabled"
-							@click="saySimpler(message)"
+							@click="saySimpler"
 						/>
 						<Button
 							v-if="voice && messageActions.includes('replay')"
@@ -1057,15 +1057,20 @@ const onComposerKey = (event: KeyboardEvent) => {
 	}
 }
 
-const saySimpler = (message: ChatMessage) => {
-	if (running.value || props.disabled) return
+// Only Lumi's latest message can be said simpler: an older one, or the line above an exercise,
+// took the talk back to a point the learner had already passed.
+const canSimplify = (message: ChatMessage) => {
+	if (!props.messageActions.includes('simpler') || message.moments?.length)
+		return false
 	const latest = messages.value
 		.filter((item) => item.role === 'assistant' && item.text)
 		.at(-1)
-	if (latest?.key === message.key)
-		return send(__('Can you say that more simply?'))
-	const gist = message.text.replace(/\s+/g, ' ').trim().slice(0, 120)
-	send(__('Can you say this more simply? "{0}"', [gist]))
+	return latest?.key === message.key
+}
+
+const saySimpler = () => {
+	if (running.value || props.disabled) return
+	send(__('Can you say that more simply?'))
 }
 
 const replay = (message: ChatMessage) => {
