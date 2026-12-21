@@ -13,9 +13,11 @@ import re
 
 import frappe
 
-# A second ask joined to the first inside one question: "..., and what is the reference?"
+# A second ask joined to the first inside one question: "..., and what is the reference?", or
+# "..., and after that how many days?"
 JOINED_ASK = re.compile(
-	r",\s*and\s+(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|"
+	r",\s*and\s+(?:(?:then|also|next|finally|after that)\s*,?\s+)?"
+	r"(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|"
 	r"are|was|were|have|has|should)\b",
 	re.I,
 )

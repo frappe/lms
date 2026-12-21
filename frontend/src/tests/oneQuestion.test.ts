@@ -22,6 +22,9 @@ describe('one question per turn', () => {
 		)
 		const eitherOr = 'Do you fix it yourself, or does someone else decide?'
 		expect(oneAsk(eitherOr)).toBe(eitherOr)
+		expect(
+			oneAsk('How long does the IC have to finish, and after that how many days for the report?')
+		).toBe('How long does the IC have to finish?')
 	})
 
 	it('leaves a turn with one question alone', () => {

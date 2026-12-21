@@ -27,6 +27,12 @@ class TestOneQuestion(IntegrationTestCase):
 		)
 		either_or = "Do you fix it yourself, or does someone else decide?"
 		self.assertEqual(one_question.one_ask(either_or), either_or)
+		self.assertEqual(
+			one_question.one_ask(
+				"How long does the IC have to finish, and after that how many days for the report?"
+			),
+			"How long does the IC have to finish?",
+		)
 
 	def test_a_turn_with_one_question_is_left_alone(self):
 		self.assertEqual(self._check(["Good catch. Where would you look first?"]), {})

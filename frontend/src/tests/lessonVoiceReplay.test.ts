@@ -239,7 +239,11 @@ async function learnerTurn(wrapper: ReturnType<typeof mount>, learner: string) {
 	await flushPromises()
 }
 
-async function openLesson(opening = OPENING, shown: Record<string, string> = {}) {
+async function openLesson(
+	opening = OPENING,
+	shown: Record<string, string> = {},
+	extra: Record<string, unknown> = {}
+) {
 	row({ type: 'user_message', content: 'BRIEF {}' })
 	row({ type: 'assistant_message', content: [{ type: 'text', text: opening }] })
 	flow.shown = shown
@@ -253,6 +257,7 @@ async function openLesson(opening = OPENING, shown: Record<string, string> = {})
 			hideFirstMessage: true,
 			assistantName: 'Lumi',
 			runMethod: 'lms.lms.ai.api.lesson_reply',
+			...extra,
 		},
 		global: {
 			stubs: { VoiceStage, MomentBlock },
@@ -292,6 +297,30 @@ afterEach(() => {
 })
 
 describe('a typed lesson', () => {
+	// "Say it simpler" on an older message, or on the line above an exercise, took the talk back to
+	// a point the learner had already passed.
+	it('offers Say it simpler on the latest message only, and not above an exercise', async () => {
+		voice.mode = 'type'
+		Element.prototype.scrollTo = () => {}
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+		const simpler = (wrapper: ReturnType<typeof mount>) =>
+			wrapper.findAll('button[label="Say it simpler"]')
+		row({ type: 'assistant_message', content: [{ type: 'text', text: 'Fill in the form first.' }] })
+		row({ type: 'user_message', content: 'Okay' })
+		row({ type: 'assistant_message', content: [{ type: 'text', text: 'Ask your functional owner.' }] })
+		const wrapper = await openLesson('Where do you work?', {}, { messageActions: ['simpler'] })
+		expect(simpler(wrapper)).toHaveLength(1)
+		expect(wrapper.text()).toContain('Ask your functional owner.')
+
+		await serverTurn({
+			learner: 'Got it',
+			replies: [{ text: 'Now try this one.', moments: [exercise('m1', 'Tap the hazards.')] }],
+		})
+		await vi.advanceTimersByTimeAsync(7000)
+		expect(wrapper.find('[data-block="m1"]').exists()).toBe(true)
+		expect(simpler(wrapper)).toHaveLength(0)
+	})
+
 	it('shows the feedback on an answer first and the next exercise 7 seconds later', async () => {
 		voice.mode = 'type'
 		// The typed transcript scrolls to the newest message; jsdom has no scrolling.

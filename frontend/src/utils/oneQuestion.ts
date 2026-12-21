@@ -5,9 +5,10 @@
  * saw; tests in both places use the same examples so the two never disagree.
  */
 
-// A second ask joined to the first inside one question: "..., and what is the reference?"
+// A second ask joined to the first inside one question: "..., and what is the reference?", or
+// "..., and after that how many days?"
 const JOINED_ASK =
-	/,\s*and\s+(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|are|was|were|have|has|should)\b/i
+	/,\s*and\s+(?:(?:then|also|next|finally|after that)\s*,?\s+)?(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|are|was|were|have|has|should)\b/i
 
 // The tutor saying what it is about to do with its own tools ("I'll confirm that one.") is noise
 // to the learner: the page shows their progress.

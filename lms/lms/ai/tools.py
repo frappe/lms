@@ -678,6 +678,7 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 		_reply_out_of_place(moment)
 		or _answer_in_other_words(moment)
 		or _blank_given_away(moment)
+		or _item_names_a_group(moment)
 		or _kind_repeated(ctx.session_id, moment)
 		or _learner_named(ctx.session_id, moment)
 	):
@@ -888,6 +889,27 @@ def _blank_given_away(moment) -> str | None:
 				'The sentence or prompt says "{0}" too, which points to the answer "{1}". Write the '
 				"sentence so that nothing around a blank repeats or means its answer."
 			).format(repeated[0], answer)
+	return None
+
+
+def _item_names_a_group(moment) -> str | None:
+	"""A Group them item that says a group's own name, if it has one. "Reporting on the ISMS to top
+	management" beside a "Top management" group points the learner to that group, whatever the
+	right answer is."""
+	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
+	if moment.get("kind") != "sort":
+		return None
+	for bucket in moment.get("buckets") or []:
+		name = " ".join(re.findall(r"[a-z]+", bucket.lower()))
+		# A one word name, such as "Yes" or "IC", is too common to tell anything.
+		if len(name.split()) < 2:
+			continue
+		for item in moment.get("items") or []:
+			if re.search(rf"\b{name}\b", " ".join(re.findall(r"[a-z]+", item.get("text", "").lower()))):
+				return _(
+					'The item "{0}" says "{1}", the name of a group, which points the learner to it. '
+					"Write each item as a case of the rule in its own words, or leave it out."
+				).format(item.get("text"), bucket)
 	return None
 
 

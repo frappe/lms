@@ -242,6 +242,30 @@ class TestMomentKinds(BaseTestUtils):
 		)
 		self.assertIn("no word of the answer appears around it", " ".join(prompts_text().split()))
 
+	# Guards a Group them item that points to a group by its name: "Reporting on how the ISMS is
+	# performing to top management" beside a "Top management" group.
+	def test_a_group_item_that_says_a_group_name_is_sent_back(self):
+		from lms.lms.ai.tools import _item_names_a_group
+
+		def sort(buckets, *items):
+			return {
+				"kind": "sort",
+				"prompt": "Who handles each of these?",
+				"buckets": buckets,
+				"items": [{"text": text, "bucket": 0} for text in items],
+			}
+
+		owners = ["Top management", "Your functional owner"]
+		self.assertTrue(
+			_item_names_a_group(sort(owners, "Reporting on how the ISMS is performing to top management"))
+		)
+		self.assertIsNone(
+			_item_names_a_group(sort(owners, "Making sure ISMS roles are assigned and understood"))
+		)
+		# A one word name is too common to point anywhere.
+		self.assertIsNone(_item_names_a_group(sort(["Yes", "No"], "No one else saw the message")))
+		self.assertIn("never says a group's name", " ".join(prompts_text().split()))
+
 	# Guards a chat that reads as a list of lines: every Spot it chat has the learner's own side of
 	# the conversation, and a time on its first message.
 	def test_a_chat_goes_both_ways_and_starts_with_a_time(self):
