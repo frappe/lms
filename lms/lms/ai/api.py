@@ -150,6 +150,9 @@ def add_course(course: str, source_course: str) -> list[dict]:
 def reread_course(course: str, source_course: str) -> list[dict]:
 	"""Read a linked course again, for lessons that failed the first time."""
 	course = _require_builder(course)
+	# The worker reads the linked course as Administrator, so its builder must be the caller too.
+	if not can_author_course(source_course):
+		frappe.throw(_("Add a course you build."), frappe.PermissionError)
 	course_material.enqueue_sync(course, source_course)
 	return material.course_sources(course)
 

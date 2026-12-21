@@ -56,6 +56,7 @@ class LMSCourse(Document):
 
 	def validate(self):
 		self.keep_ai_material()
+		self.validate_source_courses()
 		self.validate_published()
 		self.warn_quizzes_without_questions()
 		self.validate_instructors()
@@ -176,6 +177,17 @@ class LMSCourse(Document):
 			kept = before.get(field) if before else None
 			if self.get(field) != kept:
 				self.set(field, kept)
+
+	def validate_source_courses(self):
+		"""A linked course's lessons are read into this course's material as Administrator, so a
+		save may add only a course the author builds, as add_course checks."""
+		from lms.lms.permissions import can_author_course
+
+		before = self.get_doc_before_save()
+		linked = {row.course for row in before.source_courses} if before else set()
+		for row in self.source_courses:
+			if row.course not in linked and not can_author_course(row.course):
+				frappe.throw(_("Add a course you build."), frappe.PermissionError)
 
 	def on_trash(self):
 		self._delete_drafted_quizzes()
