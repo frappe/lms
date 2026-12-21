@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: frappe\n"
 "Report-Msgid-Bugs-To: jannat@frappe.io\n"
-"POT-Creation-Date: 2026-12-12 07:58+0000\n"
-"PO-Revision-Date: 2026-12-14 20:30\n"
+"POT-Creation-Date: 2026-12-18 20:15+0000\n"
+"PO-Revision-Date: 2026-12-21 11:35\n"
 "Last-Translator: jannat@frappe.io\n"
 "Language-Team: Swedish\n"
 "MIME-Version: 1.0\n"
@@ -148,7 +148,7 @@ msgstr "Kurs kan inte ha både betalt intyg och intyg för genomförande."
 msgid "A course is chapters with lessons inside. Create the first chapter, then add lessons to it."
 msgstr "En kurs är kapitel med lektioner inuti. Skapa första kapitel och lägg sedan till lektioner i det."
 
-#: lms/lms/api.py:1138
+#: lms/lms/api.py:1139
 msgid "A date is required."
 msgstr "Datum erfordras."
 
@@ -201,7 +201,7 @@ msgstr "Kort översikt av kurs för sökresultat."
 msgid "A submission for {0} by {1} already exists."
 msgstr "En inlämning för {0} av {1} finns redan."
 
-#: lms/lms/api.py:1121
+#: lms/lms/api.py:1122
 msgid "A time is required."
 msgstr "Tid erfordras."
 
@@ -1302,7 +1302,7 @@ msgstr "Staplar visas här när deltagare avslutar kurser och bedömningar i den
 #: frontend/src/components/Settings/Badges/Badges.vue:73
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:20
 #: frontend/src/components/Settings/Transactions/TransactionDetails.vue:293
-#: lms/lms/api.py:2138
+#: lms/lms/api.py:2139
 #: lms/lms/doctype/lms_batch_enrollment/lms_batch_enrollment.json:73
 #: lms/lms/doctype/lms_batch_feedback/lms_batch_feedback.json:31
 #: lms/lms/doctype/lms_certificate/lms_certificate.json:66
@@ -1427,7 +1427,7 @@ msgstr "Grupp redan startad."
 msgid "Batch is sold out."
 msgstr "Gruppen är slutsåld."
 
-#: lms/lms/api.py:2087
+#: lms/lms/api.py:2088
 msgid "Batch must be a string."
 msgstr "Grupp måste vara sträng."
 
@@ -1460,7 +1460,7 @@ msgstr "Grupp publicering ångrad"
 msgid "Batch updated successfully"
 msgstr "Grupp uppdaterad"
 
-#: lms/lms/api.py:2043
+#: lms/lms/api.py:2044
 msgid "Batch, subject, content and reply-to must be strings."
 msgstr "Grupp, ämne, innehåll och svar till måste vara strängar."
 
@@ -1663,7 +1663,7 @@ msgstr "Annullera"
 msgid "Cancelled"
 msgstr "Annullerad"
 
-#: lms/lms/api.py:4414
+#: lms/lms/api.py:4415
 #, python-brace-format
 msgid "Cannot search for roles: {0}"
 msgstr "Kan inte söka efter roller: {0}"
@@ -1712,7 +1712,7 @@ msgstr "Kategori skapad"
 msgid "Category deleted successfully"
 msgstr "Kategori borttagen"
 
-#: lms/lms/api.py:4522
+#: lms/lms/api.py:4523
 msgid "Category is required."
 msgstr "Kategori erfordras."
 
@@ -1720,7 +1720,7 @@ msgstr "Kategori erfordras."
 msgid "Category updated successfully"
 msgstr "Kategori uppdaterad"
 
-#: lms/lms/api.py:4525
+#: lms/lms/api.py:4526
 #, python-brace-format
 msgid "Category {0} does not exist."
 msgstr "Kategori {0} finns inte."
@@ -1742,7 +1742,7 @@ msgstr "E-post Mall för Intyg"
 msgid "Certificate Link"
 msgstr "Cerifikat Länk"
 
-#: lms/lms/api.py:3677
+#: lms/lms/api.py:3678
 #, python-brace-format
 msgid "Certificate already purchased by {0}."
 msgstr "Intyg redan köpt av {0}."
@@ -1904,7 +1904,7 @@ msgstr "Kanaler"
 #. Label of a Link field in DocType 'LMS Course Progress'
 #. Label of a Link field in DocType 'LMS Video Watch Duration'
 #. Label of a Link in the Learning Workspace
-#: lms/lms/api.py:2430
+#: lms/lms/api.py:2431
 #: lms/lms/doctype/chapter_reference/chapter_reference.json:16
 #: lms/lms/doctype/lms_course_progress/lms_course_progress.json:36
 #: lms/lms/doctype/lms_video_watch_duration/lms_video_watch_duration.json:35
@@ -1929,7 +1929,7 @@ msgstr "Kapitel raderad"
 msgid "Chapter moved successfully"
 msgstr "Kapitel flyttad"
 
-#: lms/lms/api.py:1527
+#: lms/lms/api.py:1528
 msgid "Chapter must be a string."
 msgstr "Kapitel måste vara sträng."
 
@@ -1941,7 +1941,7 @@ msgstr "Kapitel döptes om"
 msgid "Chapter updated successfully"
 msgstr "Kapitel uppdaterad"
 
-#: lms/lms/api.py:1576
+#: lms/lms/api.py:1577
 #, python-brace-format
 msgid "Chapter {0} does not exist."
 msgstr "Kapitel {0} finns inte."
@@ -2767,7 +2767,7 @@ msgstr "Kupong uppdaterad"
 #: frontend/src/pages/Forms/BatchCourseForm.vue:13
 #: frontend/src/pages/Forms/BulkCertificatesForm.vue:31
 #: frontend/src/pages/Forms/ProgramForm.vue:194
-#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2118
+#: frontend/src/pages/Programs/Programs.vue:79 lms/lms/api.py:2119
 #: lms/lms/doctype/batch_course/batch_course.json:18
 #: lms/lms/doctype/course_chapter/course_chapter.json:30
 #: lms/lms/doctype/course_lesson/course_lesson.json:83
@@ -3523,7 +3523,7 @@ msgstr "Borttagning av denna frågesport permanent tar bort den och dess inlämn
 msgid "Deleting…"
 msgstr "Tar bort…"
 
-#: lms/lms/api.py:1898
+#: lms/lms/api.py:1899
 #, python-brace-format
 msgid "Deletion not allowed for {0}"
 msgstr "Borttagning är inte tillåtet för {0}"
@@ -3590,7 +3590,7 @@ msgstr "Detaljer för alla {0} deltagare"
 msgid "Details for {0} students"
 msgstr "Detaljer för {0} deltagare"
 
-#: lms/lms/api.py:2091
+#: lms/lms/api.py:2092
 msgid "Details must be an object."
 msgstr "Detaljer måste vara objekt."
 
@@ -4239,7 +4239,7 @@ msgstr "Ange Kupongkod"
 msgid "Enter a URL"
 msgstr "Ange URL"
 
-#: lms/lms/api.py:2860
+#: lms/lms/api.py:2861
 msgid "Enter a valid email address."
 msgstr "Ange giltig e-postadress."
 
@@ -4516,11 +4516,11 @@ msgstr "Utvärderare Schema"
 msgid "Evaluator is required for paid certificates."
 msgstr "Utvärderare erfordras för betalda intyg."
 
-#: lms/lms/api.py:1053
+#: lms/lms/api.py:1054
 msgid "Evaluator is required."
 msgstr "Utvärderare erfordras."
 
-#: lms/lms/api.py:1070
+#: lms/lms/api.py:1071
 #, python-brace-format
 msgid "Evaluator {0} not found"
 msgstr "Utvärderare {0} hittades inte"
@@ -4593,7 +4593,7 @@ msgstr "Förväntad"
 msgid "Expected Output"
 msgstr "Förväntad Utdata"
 
-#: lms/lms/api.py:3145
+#: lms/lms/api.py:3146
 #, python-brace-format
 msgid "Expected {0} outputs, got {1}"
 msgstr "Förväntade {0} resultat, fick {1}"
@@ -5594,7 +5594,7 @@ msgstr "Inkorg"
 msgid "Include In Preview"
 msgstr "Inkludera i Förhandsvisning"
 
-#: lms/lms/api.py:3743
+#: lms/lms/api.py:3744
 msgid "Include enrolled must be true or false."
 msgstr "Inkludera registrerade måste vara sant eller falskt."
 
@@ -5736,11 +5736,11 @@ msgstr "Ogiltig ZIP fil"
 msgid "Invalid answers submitted."
 msgstr "Ogiltiga svar har lämnats in."
 
-#: lms/lms/api.py:3581
+#: lms/lms/api.py:3582
 msgid "Invalid batch."
 msgstr "Ogiltig grupp."
 
-#: lms/lms/api.py:1531
+#: lms/lms/api.py:1532
 msgid "Invalid chapter."
 msgstr "Ogiltig kapitel."
 
@@ -5748,19 +5748,19 @@ msgstr "Ogiltig kapitel."
 msgid "Invalid course ZIP: Missing course.json"
 msgstr "Ogiltig kurs ZIP fil: course.json saknas"
 
-#: lms/lms/api.py:3718 lms/lms/api.py:3738 lms/lms/bulk_enrollment.py:401
+#: lms/lms/api.py:3719 lms/lms/api.py:3739 lms/lms/bulk_enrollment.py:401
 msgid "Invalid course or batch."
 msgstr "Ogiltig kurs eller grupp."
 
-#: lms/lms/api.py:2289 lms/lms/api.py:2295 lms/lms/api.py:2301
+#: lms/lms/api.py:2290 lms/lms/api.py:2296 lms/lms/api.py:2302
 msgid "Invalid course or chapter name"
 msgstr "Ogiltigt kurs eller kapitel namn"
 
-#: lms/lms/api.py:3630
+#: lms/lms/api.py:3631
 msgid "Invalid course."
 msgstr "Ogiltig kurs."
 
-#: lms/lms/api.py:1901
+#: lms/lms/api.py:1902
 msgid "Invalid document name"
 msgstr "Ogiltigt dokument namn"
 
@@ -5773,7 +5773,7 @@ msgstr "Ogiltig e-postadress"
 msgid "Invalid file path"
 msgstr "Ogiltig Sökväg"
 
-#: lms/lms/api.py:2322 lms/lms/api.py:2325
+#: lms/lms/api.py:2323 lms/lms/api.py:2326
 msgid "Invalid file path in package"
 msgstr "Ogiltig sökväg i app"
 
@@ -5781,7 +5781,7 @@ msgstr "Ogiltig sökväg i app"
 msgid "Invalid lesson."
 msgstr "Ogiltig lektion."
 
-#: lms/lms/api.py:1697 lms/lms/api.py:1701
+#: lms/lms/api.py:1698 lms/lms/api.py:1702
 msgid "Invalid member."
 msgstr "Ogiltig medlem."
 
@@ -5797,11 +5797,11 @@ msgstr "Ogiltiga frågesport resultat inlämnade."
 msgid "Invalid quiz."
 msgstr "Ogiltig frågesport."
 
-#: lms/lms/api.py:1717
+#: lms/lms/api.py:1718
 msgid "Invalid role filter."
 msgstr "Ogiltigt rollfilter."
 
-#: lms/lms/api.py:1719
+#: lms/lms/api.py:1720
 msgid "Invalid search query."
 msgstr "Ogiltig sökfråga."
 
@@ -6081,7 +6081,7 @@ msgstr "Fortsätt,"
 msgid "Keep the calendar name under 140 characters."
 msgstr "Se till att kalender namn inte överstiger 140 tecken."
 
-#: lms/lms/api.py:1249
+#: lms/lms/api.py:1250
 #, python-brace-format
 msgid "Keep the schedule under {0} time ranges."
 msgstr "Håll schema inom {0} tidsintervall."
@@ -6580,7 +6580,7 @@ msgstr "Lektion detaljer"
 msgid "Lesson moved successfully"
 msgstr "Lektion flyttad"
 
-#: lms/lms/api.py:3244
+#: lms/lms/api.py:3245
 msgid "Lesson must be a string."
 msgstr "Lektion måste vara sträng."
 
@@ -6597,16 +6597,16 @@ msgstr "Lektion hittades inte. Tar dig till din nuvarande lektion om {0} sekunde
 msgid "Lesson title"
 msgstr "Lektion Benämning"
 
-#: lms/lms/api.py:1551
+#: lms/lms/api.py:1552
 msgid "Lesson title cannot be empty."
 msgstr "Lektion titel får inte vara tom."
 
-#: lms/lms/api.py:1554
+#: lms/lms/api.py:1555
 #, python-brace-format
 msgid "Lesson title cannot be longer than {0} characters."
 msgstr "Lektion titel får inte vara längre än {0} tecken."
 
-#: lms/lms/api.py:1548
+#: lms/lms/api.py:1549
 msgid "Lesson title must be a string."
 msgstr "Lektion titel måste vara sträng."
 
@@ -7118,7 +7118,7 @@ msgstr "Medlem som redan är registrerad i denna grupp"
 msgid "Member does not meet the criteria for the badge {0}."
 msgstr "Medlem uppfyller inte kriterierna för märket {0}."
 
-#: lms/lms/api.py:4342 lms/lms/utils.py:2718
+#: lms/lms/api.py:4343 lms/lms/utils.py:2718
 msgid "Member must be a string."
 msgstr "Medlem måste vara sträng."
 
@@ -7151,7 +7151,7 @@ msgstr "Medlem betalning detaljer namn {0}, som inte finns med i medlem lista."
 msgid "Member updated"
 msgstr "Medlem uppdaterad"
 
-#: lms/lms/api.py:1705 lms/lms/api.py:2889 lms/lms/api.py:2916
+#: lms/lms/api.py:1706 lms/lms/api.py:2890 lms/lms/api.py:2917
 #, python-brace-format
 msgid "Member {0} does not exist."
 msgstr "Medlem {0} finns inte."
@@ -7175,7 +7175,7 @@ msgstr "Medlemmar"
 msgid "Members must be a list of user emails. Remove empty entries and try again."
 msgstr "Medlemmar måste vara lista över användarnas e-postadresser. Ta bort tomma poster och försök igen."
 
-#: lms/lms/api.py:3583 lms/lms/api.py:3636 lms/lms/api.py:3721
+#: lms/lms/api.py:3584 lms/lms/api.py:3637 lms/lms/api.py:3722
 msgid "Members must be a list of users."
 msgstr "Medlemmar måste vara lista över användare."
 
@@ -7262,11 +7262,11 @@ msgstr "Meta Beskrivning"
 msgid "Meta keywords"
 msgstr "Meta nyckelord"
 
-#: lms/lms/api.py:3053
+#: lms/lms/api.py:3054
 msgid "Meta tags should be a list."
 msgstr "Metataggar bör vara en lista."
 
-#: lms/lms/api.py:3015
+#: lms/lms/api.py:3016
 msgid "Meta type and route must be strings."
 msgstr "Metatyp och rutt måste vara strängar."
 
@@ -7458,7 +7458,7 @@ msgstr "Namn erfordras"
 msgid "Name the quiz first"
 msgstr "Namnge frågesport först"
 
-#: lms/lms/api.py:3747
+#: lms/lms/api.py:3748
 msgid "Names must be a list of users."
 msgstr "Namnen måste vara lista över användare."
 
@@ -7802,7 +7802,7 @@ msgstr "Inga andra publicerade kurser tillgängliga"
 msgid "No payment gateway is configured. Please contact the administrator."
 msgstr "Ingen betalning portal är konfigurerad. Kontakta administratören."
 
-#: lms/lms/api.py:3607 lms/lms/api.py:3683
+#: lms/lms/api.py:3608 lms/lms/api.py:3684
 #, python-brace-format
 msgid "No payment was given for {0}. Add a payment for this student."
 msgstr "Ingen betalning gjordes för {0}. Lägg till betalning för denna deltagare."
@@ -7856,7 +7856,7 @@ msgstr "Inga deltagare tillagda"
 msgid "No students enrolled yet"
 msgstr "Inga deltagare registrerade ännu"
 
-#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2047
+#: frontend/src/pages/Forms/AnnouncementForm.vue:163 lms/lms/api.py:2048
 msgid "No students in this batch"
 msgstr "Inga deltagare i denna grupp"
 
@@ -8012,7 +8012,7 @@ msgstr "Ej Sparad"
 msgid "Not added by rules"
 msgstr "Ej tillagd av regler"
 
-#: lms/lms/api.py:1081
+#: lms/lms/api.py:1082
 msgid "Not an evaluator"
 msgstr "Inte en utvärderare"
 
@@ -8169,7 +8169,7 @@ msgstr "Endast PDF filer är tillåtna."
 msgid "Only ZIP files are allowed."
 msgstr "Endast ZIP filer är tillåtna."
 
-#: lms/lms/api.py:2909
+#: lms/lms/api.py:2910
 msgid "Only a System Manager can change this account."
 msgstr "Endast System Ansvarig kan ändra detta konto."
 
@@ -8493,7 +8493,7 @@ msgstr "PDF dokument"
 msgid "Page deleted successfully"
 msgstr "Sida borttagen"
 
-#: lms/lms/api.py:3745
+#: lms/lms/api.py:3746
 msgid "Page length must be a number."
 msgstr "Sidlängd måste vara tal."
 
@@ -8672,7 +8672,7 @@ msgstr "Betalning Inställningar"
 msgid "Payment amount must be a number that is zero or more."
 msgstr "Betalning belopp måste vara ett tal som är noll eller större."
 
-#: lms/lms/api.py:3588 lms/lms/api.py:3641
+#: lms/lms/api.py:3589 lms/lms/api.py:3642
 msgid "Payment arguments must be JSON objects."
 msgstr "Betalning argument måste vara JSON objekt."
 
@@ -8745,11 +8745,11 @@ msgstr "Betalning App är inte installerad"
 msgid "Payments app required"
 msgstr "Betalning app erfordras"
 
-#: lms/lms/api.py:3595
+#: lms/lms/api.py:3596
 msgid "Payments can only be recorded for a paid batch."
 msgstr "Betalningar kan endast registreras för betald grupp."
 
-#: lms/lms/api.py:3656
+#: lms/lms/api.py:3657
 msgid "Payments can only be recorded for a paid course or a purchased certificate."
 msgstr "Betalningar kan endast registreras för betald kurs eller köpt intyg."
 
@@ -8849,11 +8849,11 @@ msgstr "Acceptera villkoren för att fortsätta."
 msgid "Please add <a href='{0}'>{1}</a> for <a href='{2}'>{3}</a> to send calendar invites for evaluations."
 msgstr "Lägg till <a href='{0}'>{1}</a> för <a href='{2}'>{3}</a> för att skicka kalender inbjudningar för utvärderingar."
 
-#: lms/lms/api.py:2736
+#: lms/lms/api.py:2737
 msgid "Please add a subject."
 msgstr "Lägg till ämne."
 
-#: lms/lms/api.py:2200
+#: lms/lms/api.py:2201
 msgid "Please attach a SCORM package before saving this chapter."
 msgstr "Bifoga ett SCORM paket innan detta kapitel sparas."
 
@@ -9065,7 +9065,7 @@ msgstr "Vidta lämpliga åtgärder {0}"
 msgid "Please upload a SCORM package"
 msgstr "Ladda upp SCORM App"
 
-#: lms/lms/api.py:4490
+#: lms/lms/api.py:4491
 msgid "Please upload a ZIP file."
 msgstr "Ladda upp ZIP fil."
 
@@ -9086,7 +9086,7 @@ msgstr "Ladda upp CV igen. Uppladdad fil kunde inte hittas."
 msgid "Please upload your resume"
 msgstr "Ladda upp ditt CV"
 
-#: lms/lms/api.py:2739
+#: lms/lms/api.py:2740
 msgid "Please write a message."
 msgstr "Skriv meddelande."
 
@@ -9490,7 +9490,7 @@ msgstr "Publicerade grupper som börjar senare visas här, så att du kan öppna
 msgid "Purchased Certificate"
 msgstr "Förvärvad Intyg"
 
-#: lms/lms/api.py:3634 lms/lms/api.py:3723
+#: lms/lms/api.py:3635 lms/lms/api.py:3724
 msgid "Purchased certificate must be true or false."
 msgstr "Köpt intyg måste vara sant eller falskt."
 
@@ -10110,7 +10110,7 @@ msgstr "Rad #{0} Starttid kan inte vara senare än eller lika med sluttid."
 msgid "Row #{0} Start time cannot be outside the batch duration."
 msgstr "Rad #{0} Starttid kan inte vara utanför grupp varaktighet."
 
-#: lms/lms/api.py:1226
+#: lms/lms/api.py:1227
 #, python-brace-format
 msgid "Row {0} of the schedule is not a time range."
 msgstr "Rad {0} för schema är inte tidsintervall."
@@ -10125,7 +10125,7 @@ msgstr "Rad {0}: denna fråga är redan besvarad i denna inlämning."
 msgid "Row {0}: this question is not part of the quiz."
 msgstr "Rad {0}: denna fråga är inte del av frågesport."
 
-#: lms/lms/api.py:1230
+#: lms/lms/api.py:1231
 #, python-brace-format
 msgid "Row {0}: {1} is not a valid day."
 msgstr "Rad {0}: {1} är inte giltig dag."
@@ -10320,7 +10320,7 @@ msgstr "Schemalägg lektion på Zoom eller Google Meet. Eleverna får påminnels
 msgid "Schedule an evaluation to get certified."
 msgstr "Boka utvärdering för att bli certifierad."
 
-#: lms/lms/api.py:1247
+#: lms/lms/api.py:1248
 msgid "Schedule must be a list of time ranges."
 msgstr "Schema måste vara lista med tidsintervall."
 
@@ -10461,7 +10461,7 @@ msgstr "Sök frågor"
 msgid "Search students"
 msgstr "Sök deltagare"
 
-#: lms/lms/api.py:1420 lms/lms/api.py:3741
+#: lms/lms/api.py:1421 lms/lms/api.py:3742
 msgid "Search text must be text."
 msgstr "Söktext måste vara text."
 
@@ -10691,7 +10691,7 @@ msgstr "Sessionen uppdaterad"
 msgid "Set both a start and an end time."
 msgstr "Ange både start och slut tid."
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Set both dates of the time off, or clear it."
 msgstr "Ange båda datum för ledig tid, eller rensa den."
 
@@ -10962,7 +10962,7 @@ msgstr "Hoppa till huvudinnehåll"
 msgid "Slot Times are overlapping for some schedules."
 msgstr "Tider överlappar för vissa schema."
 
-#: lms/lms/api.py:1157
+#: lms/lms/api.py:1158
 msgid "Slot is required."
 msgstr "Tid erfordras."
 
@@ -11261,7 +11261,7 @@ msgstr "Deltagare som läggs till kommer att listas här."
 msgid "Subject"
 msgstr "Ämne"
 
-#: lms/lms/api.py:2733
+#: lms/lms/api.py:2734
 msgid "Subject and message must both be text."
 msgstr "Ämne och meddelande måste båda vara text."
 
@@ -11376,7 +11376,7 @@ msgstr "Söndag"
 msgid "Support / Sales"
 msgstr "Support / Försäljning"
 
-#: lms/lms/api.py:2364
+#: lms/lms/api.py:2365
 #, python-brace-format
 msgid "Suspicious pattern found in {0}: {1}"
 msgstr "Misstänkt mönster hittat i {0}: {1}"
@@ -11557,7 +11557,7 @@ msgstr "Tack för återkoppling."
 msgid "Thanks and Regards"
 msgstr "Tack och Hälsningar"
 
-#: lms/lms/api.py:1163
+#: lms/lms/api.py:1164
 msgid "That slot does not belong to this evaluator."
 msgstr "Denna tid tillhör inte denna utvärderare."
 
@@ -11588,7 +11588,7 @@ msgstr "Grupp existerar inte."
 msgid "The batch you have enrolled for is starting tomorrow. Please be prepared and be on time for the session."
 msgstr "Grupp du har registrerat dig till börjar i morgon. Var förberedd och kom i tid till session."
 
-#: lms/lms/api.py:3648
+#: lms/lms/api.py:3649
 msgid "The certificate cannot be bought separately on a paid course. Turn off the certificate switch and try again."
 msgstr "Intyg kan inte köpas separat på en betald kurs. Inaktivera intyg brytare och försök igen."
 
@@ -11827,7 +11827,7 @@ msgstr "Denna grupp har {0} betalningar, så den kan inte tas bort."
 msgid "This batch is not associated with this course."
 msgstr "Denna grupp är inte associerad med denna kurs."
 
-#: lms/lms/api.py:904
+#: lms/lms/api.py:905
 msgid "This calendar is not yours."
 msgstr "Denna kalender är inte din."
 
@@ -11905,7 +11905,7 @@ msgstr "Denna beskrivning kommer att visas på listor och sidor utan metabeskriv
 msgid "This discussion did not load"
 msgstr "Denna diskussion laddades inte"
 
-#: lms/lms/api.py:4494
+#: lms/lms/api.py:4495
 msgid "This file is not a valid ZIP archive."
 msgstr "Denna fil är inte giltig ZIP arkiv."
 
@@ -11961,7 +11961,7 @@ msgstr "Denna lektion är inte tillgänglig för förhandsvisning. Registrera di
 msgid "This lesson is not available for preview. Please join the course to access it."
 msgstr "Denna lektion är inte tillgänglig för förhandsvisning. Gå med i kurs för att få tillgång till den."
 
-#: lms/lms/api.py:1512
+#: lms/lms/api.py:1513
 msgid "This lesson is not in that chapter."
 msgstr "Denna lektion finns inte i detta kapitel."
 
@@ -12008,7 +12008,7 @@ msgstr "Denna frågesport tar svar på högst {0} frågor."
 msgid "This replaces what is in the editor with the starting code. Your run results are cleared too."
 msgstr "Detta ersätter vad som finns i redigerare med start kod. Exekvering resultat rensas också."
 
-#: lms/lms/api.py:2743
+#: lms/lms/api.py:2744
 msgid "This site has no contact address. Ask a moderator to set one in LMS Settings."
 msgstr "Denna webbplats har ingen kontakt adress. Be moderator att ange i Inställningar."
 
@@ -12035,7 +12035,7 @@ msgstr "Denna webbplats är i skrivskyddat läge."
 msgid "This student is not enrolled in this batch."
 msgstr "Denna deltagare är inte registrerad i denna grupp."
 
-#: lms/lms/api.py:2972
+#: lms/lms/api.py:2973
 msgid "This user cannot be deleted."
 msgstr "Denna användare kan inte tas bort."
 
@@ -12113,7 +12113,7 @@ msgstr "Tid måste vara i 24 timmars format (HH:mm). Exempel 11:30 eller 22:00"
 msgid "Time off"
 msgstr "Ledig tid"
 
-#: lms/lms/api.py:1255
+#: lms/lms/api.py:1256
 msgid "Time off incomplete"
 msgstr "Ledig tid ofullständig"
 
@@ -12418,7 +12418,7 @@ msgstr "Kan inte lägga till medlem"
 msgid "Unable to create category"
 msgstr "Kunde inte skapa kategori"
 
-#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2111
+#: frontend/src/pages/Forms/BulkCertificatesForm.vue:177 lms/lms/api.py:2112
 msgid "Unable to generate certificate"
 msgstr "Kunde inte skapa intyg"
 
@@ -12518,7 +12518,7 @@ msgstr "Unsplash Access Nyckel"
 msgid "Unsplash photo"
 msgstr "Unsplash bild"
 
-#: lms/lms/api.py:1536
+#: lms/lms/api.py:1537
 msgid "Untitled lesson"
 msgstr "Namnlös lektion"
 
@@ -12737,7 +12737,7 @@ msgstr "Kompetens"
 msgid "User deleted"
 msgstr "Användare borttagen"
 
-#: lms/lms/api.py:3456
+#: lms/lms/api.py:3457
 msgid "User does not have permission to access this user's profile details."
 msgstr "Användare har inte behörighet att komma åt den här användarens profil uppgifter."
 
@@ -12747,7 +12747,7 @@ msgstr "Användare har inte behörighet att komma åt den här användarens prof
 msgid "User input"
 msgstr "Användarinmatning"
 
-#: lms/lms/api.py:2974
+#: lms/lms/api.py:2975
 #, python-brace-format
 msgid "User {0} does not exist."
 msgstr "Användare {0} finns inte."
@@ -12762,7 +12762,7 @@ msgstr "Användare {0} har rapporterat jobb post {1}"
 msgid "User {0} is disabled."
 msgstr "Användare {0} är inaktiverad."
 
-#: lms/lms/api.py:3460
+#: lms/lms/api.py:3461
 #, python-brace-format
 msgid "User {0} not found"
 msgstr "Användare {0} hittades inte"
@@ -12774,11 +12774,11 @@ msgstr "Användare {0} hittades inte"
 msgid "Username"
 msgstr "Användarnamn"
 
-#: lms/lms/api.py:3423
+#: lms/lms/api.py:3424
 msgid "Username is required."
 msgstr "Användarnamn erfordras."
 
-#: lms/lms/api.py:4361
+#: lms/lms/api.py:4362
 msgid "Username must be a string."
 msgstr "Användarnamn måste vara sträng."
 
@@ -13200,7 +13200,7 @@ msgstr "Du har inte behörighet att hantera program."
 msgid "You are not permitted to read question details."
 msgstr "Du har inte behörighet att läsa frågedetaljer."
 
-#: lms/lms/api.py:1783 lms/lms/api.py:1852
+#: lms/lms/api.py:1784 lms/lms/api.py:1853
 msgid "You are not the assigned evaluator for this course and batch."
 msgstr "Du är inte tilldelad utvärderare för denna kurs och grupp."
 
@@ -13226,7 +13226,7 @@ msgstr "Du kan registrera högst {0} deltagare åt gången. Ta bort {1} och för
 msgid "You can find their resume attached to this email."
 msgstr "Du kan hitta deras CV bifogat till detta e-post meddelande."
 
-#: lms/lms/api.py:1093
+#: lms/lms/api.py:1094
 msgid "You can only change your own availability."
 msgstr "Du kan bara ändra din egen tillgänglighet."
 
@@ -13238,7 +13238,7 @@ msgstr "Du kan endast redigera din egen profil."
 msgid "You can only record progress for your own account."
 msgstr "Du kan endast registrera framsteg för ditt eget konto."
 
-#: lms/lms/api.py:1067
+#: lms/lms/api.py:1068
 msgid "You can only see or change your own availability."
 msgstr "Du kan endast visa eller ändra din egen tillgänglighet."
 
@@ -13296,7 +13296,7 @@ msgstr "Du kan inte registrera dig till opublicerad program."
 msgid "You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
 msgstr "Du kan inte registrera dig till denna kurs eftersom självundervisning är inaktiverad. Vänligen kontakta Administratör."
 
-#: lms/lms/api.py:3632
+#: lms/lms/api.py:3633
 msgid "You cannot enroll students in this course."
 msgstr "Du kan inte registrera deltagare i denna kurs."
 
@@ -13309,11 +13309,11 @@ msgstr "Du kan inte registrera deltagare i detta {0}."
 msgid "You cannot grade your own submission."
 msgstr "Du kan inte betygsätta din egen inlämning."
 
-#: lms/lms/api.py:3593
+#: lms/lms/api.py:3594
 msgid "You cannot record payments for this batch."
 msgstr "Du kan inte registrera betalningar för denna grupp."
 
-#: lms/lms/api.py:3654
+#: lms/lms/api.py:3655
 msgid "You cannot record payments for this course."
 msgstr "Du kan inte registrera betalningar för denna kurs."
 
@@ -13326,7 +13326,7 @@ msgstr "Du kan inte schemalägga utvärderingar efter {0}."
 msgid "You cannot schedule evaluations for past slots."
 msgstr "Du kan inte schemalägga utvärderingar för förflutna tider."
 
-#: lms/lms/api.py:3552 lms/lms/api.py:3565
+#: lms/lms/api.py:3553 lms/lms/api.py:3566
 msgid "You cannot start this live class."
 msgstr "Du kan inte starta denna lektion."
 
@@ -13342,35 +13342,35 @@ msgstr "Du har inte åtkomst till denna grupp."
 msgid "You do not have access to this course."
 msgstr "Du har inte åtkomst till denna kurs."
 
-#: lms/lms/api.py:1376
+#: lms/lms/api.py:1377
 msgid "You do not have access to this discussion."
 msgstr "Du har inte tillgång till denna diskussion."
 
-#: lms/lms/api.py:3247
+#: lms/lms/api.py:3248
 msgid "You do not have access to this lesson."
 msgstr "Du har inte tillgång till denna lektion."
 
-#: lms/lms/api.py:1995
+#: lms/lms/api.py:1996
 msgid "You do not have permission to access announcements for this batch."
 msgstr "Du har inte behörighet att komma åt notiser för denna grupp."
 
-#: lms/lms/api.py:4340
+#: lms/lms/api.py:4341
 msgid "You do not have permission to access badges."
 msgstr "Du har inte behörighet att komma åt utmärkelse."
 
-#: lms/lms/api.py:2512
+#: lms/lms/api.py:2513
 msgid "You do not have permission to access heatmap data."
 msgstr "Du har inte behörighet att komma åt värmekarta data."
 
-#: lms/lms/api.py:4174
+#: lms/lms/api.py:4175
 msgid "You do not have permission to access lesson completion stats."
 msgstr "Du har inte behörighet att komma åt statistik över lektion slutförande."
 
-#: lms/lms/api.py:4219
+#: lms/lms/api.py:4220
 msgid "You do not have permission to access this course's assessment data."
 msgstr "Du har inte behörighet att komma åt kurs bedömning data."
 
-#: lms/lms/api.py:3285
+#: lms/lms/api.py:3286
 msgid "You do not have permission to access this course's progress data."
 msgstr "Du har inte behörighet att komma åt status data."
 
@@ -13378,7 +13378,7 @@ msgstr "Du har inte behörighet att komma åt status data."
 msgid "You do not have permission to access this page."
 msgstr "Du har inte behörighet att komma åt denna sida."
 
-#: lms/lms/api.py:1533
+#: lms/lms/api.py:1534
 msgid "You do not have permission to add a lesson."
 msgstr "Du har inte behörighet att lägga till lektion."
 
@@ -13390,7 +13390,7 @@ msgstr "Du har inte behörighet att lägga till bedömningar till denna grupp."
 msgid "You do not have permission to add courses to this batch."
 msgstr "Du har inte behörighet att lägga till kurser i denna grupp."
 
-#: lms/lms/api.py:2686 lms/lms/api.py:2695
+#: lms/lms/api.py:2687 lms/lms/api.py:2696
 msgid "You do not have permission to cancel this evaluation."
 msgstr "Du har inte behörighet att avbryta denna utvärdering."
 
@@ -13402,19 +13402,19 @@ msgstr "Du har inte behörighet att skapa realtid lektion för denna grupp."
 msgid "You do not have permission to create email templates."
 msgstr "Du har inte behörighet att skapa e-post mallar."
 
-#: lms/lms/api.py:2140
+#: lms/lms/api.py:2141
 msgid "You do not have permission to delete this batch."
 msgstr "Du har inte behörighet att ta bort denna grupp."
 
-#: lms/lms/api.py:2433
+#: lms/lms/api.py:2434
 msgid "You do not have permission to delete this chapter."
 msgstr "Du har inte behörighet att ta bort detta kapitel."
 
-#: lms/lms/api.py:2120
+#: lms/lms/api.py:2121
 msgid "You do not have permission to delete this course."
 msgstr "Du har inte behörighet att ta bort denna kurs."
 
-#: lms/lms/api.py:1503
+#: lms/lms/api.py:1504
 msgid "You do not have permission to delete this lesson."
 msgstr "Du har inte behörighet att ta bort denna lektion."
 
@@ -13430,19 +13430,19 @@ msgstr "Du har inte behörighet att registrera deltagare i denna grupp."
 msgid "You do not have permission to enroll students in this course."
 msgstr "Du har inte behörighet att registrera deltagare i denna kurs."
 
-#: lms/lms/api.py:4465 lms/lms/api.py:4476
+#: lms/lms/api.py:4466 lms/lms/api.py:4477
 msgid "You do not have permission to export this course."
 msgstr "Du har inte behörighet att exportera denna kurs."
 
-#: lms/lms/api.py:1650 lms/lms/api.py:2181
+#: lms/lms/api.py:1651 lms/lms/api.py:2182
 msgid "You do not have permission to modify this chapter."
 msgstr "Du har inte behörighet att ändra detta kapitel."
 
-#: lms/lms/api.py:1571 lms/lms/api.py:1578 lms/lms/api.py:1585
+#: lms/lms/api.py:1572 lms/lms/api.py:1579 lms/lms/api.py:1586
 msgid "You do not have permission to modify this lesson."
 msgstr "Du har inte behörighet att ändra denna lektion."
 
-#: lms/lms/api.py:2919
+#: lms/lms/api.py:2920
 msgid "You do not have permission to modify this role."
 msgstr "Du har inte behörighet att ändra denna roll."
 
@@ -13463,15 +13463,15 @@ msgstr "Du har inte behörighet att skicka bekräftelse e-post för denna regist
 msgid "You do not have permission to set up calendar events for this evaluation."
 msgstr "Du har inte behörighet att konfigurera kalender händelser för denna utvärdering."
 
-#: lms/lms/api.py:3087
+#: lms/lms/api.py:3088
 msgid "You do not have permission to update meta tags."
 msgstr "Du har inte behörighet att uppdatera metataggar."
 
-#: lms/lms/api.py:3201
+#: lms/lms/api.py:3202
 msgid "You do not have permission to update this submission."
 msgstr "Du har inte behörighet att uppdatera denna inlämning."
 
-#: lms/lms/api.py:2815
+#: lms/lms/api.py:2816
 msgid "You do not have permission to view this course."
 msgstr "Du har inte behörighet att visa denna kurs."
 
@@ -13517,7 +13517,7 @@ msgstr "Du har överskridit högst antalet försök ({0}) för denna frågesport
 msgid "You have got a score of {0} for the quiz {1}"
 msgstr "Du har fått resultat av {0} för frågesport {1}"
 
-#: lms/lms/api.py:966
+#: lms/lms/api.py:967
 msgid "You have no Google Calendar to disconnect."
 msgstr "Du har ingen Google Kalender att koppla från."
 
@@ -13833,7 +13833,7 @@ msgstr "klar"
 msgid "course"
 msgstr "utbildning"
 
-#: lms/lms/api.py:2176 lms/lms/api.py:2796
+#: lms/lms/api.py:2177 lms/lms/api.py:2797
 msgid "course must be a string"
 msgstr "kurs måste vara sträng"
 
@@ -13894,7 +13894,7 @@ msgstr "utvärdering"
 msgid "evaluations"
 msgstr "utvärderingar"
 
-#: lms/lms/api.py:3106 lms/lms/api.py:3137
+#: lms/lms/api.py:3107 lms/lms/api.py:3138
 msgid "exercise must be a string"
 msgstr "övning måste vara sträng"
 
@@ -13984,7 +13984,7 @@ msgstr "månader sedan"
 msgid "multiple_faces"
 msgstr "multiple_faces"
 
-#: lms/lms/api.py:2178
+#: lms/lms/api.py:2179
 msgid "name must be a string"
 msgstr "namn måste vara sträng"
 
@@ -14006,7 +14006,7 @@ msgstr "av "
 msgid "others"
 msgstr "övrigt"
 
-#: lms/lms/api.py:3139
+#: lms/lms/api.py:3140
 msgid "outputs must be a list"
 msgstr "utdata måste vara lista"
 
@@ -14055,7 +14055,7 @@ msgstr "frågesport resultat"
 msgid "saving..."
 msgstr "sparar..."
 
-#: lms/lms/api.py:2202
+#: lms/lms/api.py:2203
 msgid "scorm_package name must be a string"
 msgstr "scorm_package måste vara sträng"
 
@@ -14094,7 +14094,7 @@ msgstr "som kan intressera dig!"
 msgid "there"
 msgstr "där"
 
-#: lms/lms/api.py:2174
+#: lms/lms/api.py:2175
 msgid "title must be a string"
 msgstr "titeln måste vara sträng"
 
@@ -14122,7 +14122,7 @@ msgstr "för att se din återkoppling."
 msgid "unattempted"
 msgstr "ej försökt"
 
-#: lms/lms/api.py:2970
+#: lms/lms/api.py:2971
 msgid "user must be a string"
 msgstr "användare måste vara sträng"
 
@@ -14189,7 +14189,7 @@ msgstr "{0} Importer"
 msgid "{0} Quizzes"
 msgstr "{0} Frågesporter"
 
-#: lms/lms/api.py:1917 lms/lms/api.py:1925
+#: lms/lms/api.py:1918 lms/lms/api.py:1926
 #, python-brace-format
 msgid "{0} Settings not found"
 msgstr "{0} Inställningar hittades inte"
@@ -14210,7 +14210,7 @@ msgstr "{0} och {1}"
 msgid "{0} assignments deleted successfully"
 msgstr "{0} uppgifter har raderats"
 
-#: lms/lms/api.py:757 lms/lms/api.py:1189 lms/lms/api.py:1215
+#: lms/lms/api.py:757 lms/lms/api.py:1190 lms/lms/api.py:1216
 #, python-brace-format
 msgid "{0} cannot be changed."
 msgstr "{0} kan inte ändras."
@@ -14225,7 +14225,7 @@ msgstr "{0} intyg kunde inte skapas. Första fel: {1}"
 msgid "{0} correct"
 msgstr "{0} rätt"
 
-#: lms/lms/api.py:1077
+#: lms/lms/api.py:1078
 #, python-brace-format
 msgid "{0} doesn't have the Batch Evaluator role, so they have no availability to set."
 msgstr "{0} har inte Grupp Utvärderare roll, så de har ingen tillgänglighet att ange."
@@ -14260,7 +14260,7 @@ msgstr "{0} har länkad betalning, så deras betalning detaljer kan inte ändras
 msgid "{0} has applied for the job position {1}"
 msgstr "{0} har sökt tjänst {1}"
 
-#: lms/lms/api.py:1101
+#: lms/lms/api.py:1102
 #, python-brace-format
 msgid "{0} has no availability set up yet."
 msgstr "{0} har ingen tillgänglighet konfigurerad ännu."
@@ -14300,7 +14300,7 @@ msgstr "{0} i arkivet är för hårt komprimerat för att extraheras säkert"
 msgid "{0} in the archive is too large to import"
 msgstr "{0} i arkivet är för stort för att importeras"
 
-#: lms/lms/api.py:2862
+#: lms/lms/api.py:2863
 #, python-brace-format
 msgid "{0} is already a member."
 msgstr "{0} är redan medlem."
@@ -14335,17 +14335,17 @@ msgstr "{0} är inte fält i Registrering"
 msgid "{0} is not a filter this list accepts."
 msgstr "{0} är inte filter som denna lista accepterar."
 
-#: lms/lms/api.py:1143
+#: lms/lms/api.py:1144
 #, python-brace-format
 msgid "{0} is not a valid date."
 msgstr "{0} är inte giltig datum."
 
-#: lms/lms/api.py:1169 lms/lms/api.py:1193
+#: lms/lms/api.py:1170 lms/lms/api.py:1194
 #, python-brace-format
 msgid "{0} is not a valid day."
 msgstr "{0} är inte giltig dag."
 
-#: lms/lms/api.py:1126
+#: lms/lms/api.py:1127
 #, python-brace-format
 msgid "{0} is not a valid time."
 msgstr "{0} är inte giltig tid."
@@ -14405,7 +14405,7 @@ msgstr "{0} hänvisade dig i kommentar i {1}"
 msgid "{0} must be a string"
 msgstr "{0} måste vara sträng"
 
-#: lms/lms/api.py:2127
+#: lms/lms/api.py:2128
 #, python-brace-format
 msgid "{0} must be a string."
 msgstr "{0} måste vara sträng."
@@ -14420,7 +14420,7 @@ msgstr "{0} anger adress som inte finns. Välj befintlig adress."
 msgid "{0} not answered"
 msgstr "{0} ej besvarad"
 
-#: lms/lms/api.py:1979
+#: lms/lms/api.py:1980
 #, python-brace-format
 msgid "{0} not found"
 msgstr "{0} hittades inte"
@@ -14559,7 +14559,7 @@ msgstr "{0} {1} tillåts"
 msgid "{0} {1} could not be loaded."
 msgstr "{0} {1} kunde inte laddas."
 
-#: lms/lms/api.py:2133
+#: lms/lms/api.py:2134
 #, python-brace-format
 msgid "{0} {1} does not exist."
 msgstr "{0} {1} finns inte."
