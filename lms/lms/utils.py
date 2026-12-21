@@ -27,13 +27,11 @@ from frappe.utils import (
 	fmt_money,
 	format_datetime,
 	get_datetime,
-	get_email_address,
 	get_frappe_version,
 	get_fullname,
 	get_system_timezone,
 	get_time,
 	get_url,
-	get_user_by_email,
 	getdate,
 	nowtime,
 	rounded,
@@ -57,6 +55,7 @@ from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.locking import locked_get_all
 from lms.lms.md import find_macros
 from lms.lms.pricing import get_price
+from lms.lms.user_emails import get_email_address, get_user_by_email
 
 RE_SLUG_NOTALLOWED = re.compile("[^a-z0-9]+")
 LMS_ROLES = ["Moderator", "Course Creator", "Batch Evaluator", "LMS Student"]
@@ -463,7 +462,7 @@ def get_public_instructors(doctype: str, docname: str) -> list:
 def hide_user_emails(rows: list, *fields: str) -> list:
 	"""Drop each of `fields` that names another user by ID or email, whatever the
 	caller's roles; the caller keeps their own."""
-	own = {frappe.session.user, frappe.utils.get_email_address()}
+	own = {frappe.session.user, get_email_address()}
 	for row in rows:
 		for field in fields:
 			if row.get(field) not in own:
@@ -2011,7 +2010,7 @@ def get_categorized_courses(courses: list) -> dict:
 
 # No rate limit: learners load this on every lesson, and a per-IP limit would block teams behind one IP.
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @guest_access_required(list)
 @answers_as_student("LMS Course")
 def get_course_outline(course: str, progress: bool = False, student_view: str | None = None) -> list:

@@ -5,7 +5,6 @@ import threading
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import get_email_address
 
 from lms.lms.doctype.lms_payment.lms_payment import (
 	UNIQUE_PAYMENT_ID,
@@ -13,6 +12,7 @@ from lms.lms.doctype.lms_payment.lms_payment import (
 )
 from lms.lms.payments import get_payment_link
 from lms.lms.test_helpers import BaseTestUtils
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import complete_enrollment, update_coupon_redemption, update_payment_record
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay

@@ -1,8 +1,8 @@
 import frappe
 from frappe import _
-from frappe.utils import get_email_address
 
 from lms.lms import telemetry
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import (
 	complete_enrollment,
 	get_lms_route,

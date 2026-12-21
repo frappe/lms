@@ -11,16 +11,7 @@ from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import (
-	add_days,
-	cint,
-	format_datetime,
-	get_email_address,
-	get_email_addresses,
-	get_time,
-	getdate,
-	nowdate,
-)
+from frappe.utils import add_days, cint, format_datetime, get_time, getdate, nowdate
 from pypika.terms import LiteralValue
 
 from lms.lms.people import PeopleTable
@@ -40,6 +31,7 @@ from lms.lms.permissions import (
 from lms.lms.pricing import get_primary_currency, validate_prices
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
+from lms.lms.user_emails import get_email_address, get_email_addresses
 from lms.lms.utils import (
 	delete_discussions,
 	format_timezone,

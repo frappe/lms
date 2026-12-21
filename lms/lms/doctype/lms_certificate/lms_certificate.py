@@ -6,11 +6,12 @@ from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
-from frappe.utils import get_email_address, nowdate
+from frappe.utils import nowdate
 from pypika import Case
 
 from lms.lms.people import is_grader
 from lms.lms.permissions import certifies, is_site_administrator
+from lms.lms.user_emails import get_email_address
 
 
 class LMSCertificate(Document):

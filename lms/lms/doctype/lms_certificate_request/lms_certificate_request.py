@@ -17,7 +17,6 @@ from frappe.utils import (
 	format_date,
 	format_time,
 	get_datetime,
-	get_email_address,
 	get_fullname,
 	get_system_timezone,
 	get_time,
@@ -29,6 +28,7 @@ from frappe.utils import (
 from lms.lms.doctype.course_evaluator.course_evaluator import get_free_grader
 from lms.lms.doctype.lms_certificate.lms_certificate import batch_offers_course
 from lms.lms.locking import locked_count, locked_get_all
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import (
 	PRIVILEGED_ROLES,
 	convert_from_system_timezone,

@@ -8,16 +8,7 @@ import requests
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import (
-	cint,
-	format_date,
-	format_time,
-	get_datetime,
-	get_email_address,
-	get_user_by_email,
-	now_datetime,
-	nowdate,
-)
+from frappe.utils import cint, format_date, format_time, get_datetime, now_datetime, nowdate
 from pypika.terms import LiteralValue
 
 from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
@@ -30,6 +21,7 @@ from lms.lms.permissions import (
 	is_site_administrator,
 )
 from lms.lms.student_view import batch_learners
+from lms.lms.user_emails import get_email_address, get_user_by_email
 
 
 class GoogleCalendarMissingError(frappe.ValidationError):

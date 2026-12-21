@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
 from frappe.model.document import Document
-from frappe.utils import cint, comma_and, escape_html, flt, get_email_addresses, today
+from frappe.utils import cint, comma_and, escape_html, flt, today
 
 from lms.lms.doctype.course_lesson.course_lesson import get_valid_question_count
 from lms.lms.people import PeopleTable
@@ -40,6 +40,7 @@ COURSE_OWNED_DOCTYPES = (
 	"LMS Course Review",
 	"Related Courses",
 )
+from lms.lms.user_emails import get_email_addresses
 
 # Written by Learning's own code alone: see keep_ai_material.
 AI_MATERIAL_FIELDS = ("source_files", "source_urls", "knowledge_base", "drafting_session")

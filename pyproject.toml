@@ -73,7 +73,7 @@ indent-style = "tab"
 docstring-code-format = true
 
 [tool.bench.frappe-dependencies]
-frappe = ">=16.66.0,<17.0.0"
+frappe = ">=16.0.0,<17.0.0"
 payments = ">=0.0.1,<17.0.0"
 
 [tool.bench.assets]

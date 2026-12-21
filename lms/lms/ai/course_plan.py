@@ -12,7 +12,6 @@ from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
 from lms.lms.ai import characters, learner, material, owner, setup
-from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -59,7 +58,10 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 
 	A course learners have started is rebuilt only when the author agrees to `reset_progress`:
 	the new plan replaces the lessons they took, so their progress is undone when it lands."""
+	# tools loads Flow, which Frappe 16 has only from 16.60.0.
 	from frappe.flow.lib.session import new_session
+
+	from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
@@ -173,6 +175,9 @@ GOAL_PASSAGES_LIMIT = 8000
 def request_parts(goal: str | None) -> list[str]:
 	"""The admin's request, sentence by sentence. The plan covers each part with a key idea, or says
 	the material has nothing on it, so no part of what the admin asked for is dropped unseen."""
+	# tools loads Flow, which Frappe 16 has only from 16.60.0.
+	from lms.lms.ai.tools import MAX_KEY_IDEAS
+
 	parts = [part.strip() for part in re.split(r"(?<=[.!?;])\s+|\n+", goal or "")]
 	return [part for part in parts if len(part.split()) >= 3][:MAX_KEY_IDEAS]
 

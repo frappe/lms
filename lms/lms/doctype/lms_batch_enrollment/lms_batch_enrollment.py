@@ -8,7 +8,6 @@ from frappe import _
 from frappe.email.doctype.email_template.email_template import get_email_template
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
-from frappe.utils import get_email_address
 from pypika.terms import LiteralValue
 
 from lms.lms.doctype.lms_batch.lms_batch import is_enrollment_open
@@ -20,6 +19,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 from lms.lms.locking import locked_count
 from lms.lms.permissions import authored_batch_condition, can_author_batch, is_site_administrator
 from lms.lms.student_view import STAFF_MEMBER_TYPE, batch_learners
+from lms.lms.user_emails import get_email_address
 from lms.lms.utils import has_moderator_role
 
 # Roles that keep today's blanket access: every row, every ptype.

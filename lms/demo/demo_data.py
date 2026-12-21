@@ -1,7 +1,7 @@
 import json
 
 import frappe
-from frappe.utils import add_days, get_user_by_email, getdate, now, now_datetime
+from frappe.utils import add_days, getdate, now, now_datetime
 
 from lms.demo import phishing
 from lms.lms.telemetry import (
@@ -11,6 +11,7 @@ from lms.lms.telemetry import (
 	LEGACY_DEMO_QUIZ_TITLE,
 	demo_batch,
 )
+from lms.lms.user_emails import get_user_by_email
 from lms.lms.utils import create_user
 
 

@@ -10,16 +10,11 @@ from datetime import date, datetime, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import (
-	escape_html,
-	get_email_address,
-	get_files_path,
-	get_user_by_email,
-	validate_email_address,
-)
+from frappe.utils import escape_html, get_files_path, validate_email_address
 from frappe.utils.file_manager import is_safe_path
 
 from lms.lms.pricing import PRICE_FIELDS
+from lms.lms.user_emails import get_email_address, get_user_by_email
 from lms.lms.utils import create_user as create_lms_user
 from lms.lms.utils import get_editorjs_blocks, has_moderator_role
 

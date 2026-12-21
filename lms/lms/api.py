@@ -32,15 +32,10 @@ from frappe.utils import (
 	flt,
 	format_date,
 	get_datetime,
-	get_email_address,
-	get_email_addresses,
 	get_fullname,
-	get_mail_sender,
 	get_string_between,
 	get_system_timezone,
 	get_time,
-	get_user_by_email,
-	get_user_display_id,
 	getdate,
 	now,
 	strip_html,
@@ -91,6 +86,13 @@ from lms.lms.sidebar import LEGACY_VISIBILITY_FIELDS, ROW_FIELDS, get_sidebar_ro
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import demo_batch
 from lms.lms.uploads import get_upload_content
+from lms.lms.user_emails import (
+	get_email_address,
+	get_email_addresses,
+	get_mail_sender,
+	get_user_by_email,
+	get_user_display_id,
+)
 from lms.lms.utils import (
 	LMS_ROLES,
 	_latest_exercise_submissions,
@@ -258,7 +260,7 @@ def _doctype_permissions():
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns only the UI's translation catalogue, which guests have always been served
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_translations():
 	# The user's language, else the system's, as Desk resolves it.
 	return get_all_translations(get_user_lang())
@@ -428,7 +430,7 @@ def get_job_details(job: str):
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_own_assignment_submission(assignment: str):
 	"""Name of the current user's submission for an assignment, if any.
 
@@ -640,7 +642,7 @@ def get_file_info(file_url):
 
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - returns the site name and logos every public page already shows
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_branding():
 	"""Get branding details."""
 	fields = ["app_name"]
@@ -1515,7 +1517,7 @@ def search_currencies(
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant, unchanged by this branch; the endpoint gates itself (a guest on a site with allow_guest_access off gets a bare []). Flagged only because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @guest_access_required(list)
 def get_sidebar_settings():
 	lms_settings = frappe.get_single("LMS Settings")
@@ -2832,7 +2834,7 @@ def get_notifications(filters: dict = None):
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; this branch only adds the primary currency, which every public price already shows. Flagged only because the body changed.
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def get_lms_settings():
 	allowed_fields = [
 		"allow_guest_access",
@@ -3590,7 +3592,7 @@ def get_app_logo_icons() -> list[dict]:
 
 
 # nosemgrep: security.guest-whitelisted-method - pre-existing grant; the manifest is public by design and reads only Website Settings branding. Flagged because semgrep ci re-scans the whole function when its body changes.
-@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 def get_pwa_manifest():
 	"""Web app manifest for installing the LMS as a PWA."""
 	title = frappe.db.get_single_value("Website Settings", "app_name") or "Frappe Learning"

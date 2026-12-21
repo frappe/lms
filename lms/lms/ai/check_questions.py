@@ -7,7 +7,6 @@ from frappe import _
 from frappe.utils import cint
 
 from lms.lms.ai import course_plan, learner, material, owner, quiz_pick, setup
-from lms.lms.ai.tools import question_bank_size
 
 REWRITTEN = "lms_check_rewritten:{session}"
 MIN_OPTIONS = 3
@@ -15,7 +14,10 @@ MIN_OPTIONS = 3
 
 def rewrite(lesson: str) -> str:
 	"""Ask the question writer for a new bank. Returns the Flow Session it works in."""
+	# tools loads Flow, which Frappe 16 has only from 16.60.0.
 	from frappe.flow.lib.session import new_session
+
+	from lms.lms.ai.tools import question_bank_size
 
 	course, quiz = drafted_check(lesson)
 	if material.is_reading(course.name):
@@ -52,6 +54,9 @@ def rewrite(lesson: str) -> str:
 
 def replace(lesson: str, session: str, questions: list[dict]) -> int:
 	"""Swap the check's bank for the new questions. Returns how many it now holds."""
+	# tools loads Flow, which Frappe 16 has only from 16.60.0.
+	from lms.lms.ai.tools import question_bank_size
+
 	course, quiz = drafted_check(lesson)
 	ideas = len(learner.Outline(course.name).first_key_ideas())
 	complete = [question for question in questions if _complete(question, ideas)]

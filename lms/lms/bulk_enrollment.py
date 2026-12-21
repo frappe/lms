@@ -8,11 +8,12 @@ from typing import Literal
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, get_email_address
+from frappe.utils import cint, flt
 from pypika.terms import ExistsCriterion
 
 from lms.lms.permissions import can_author_batch, can_author_course
 from lms.lms.student_view import batch_learners
+from lms.lms.user_emails import get_email_address
 
 MAX_BULK_ENROLL_MEMBERS: int = 50
 

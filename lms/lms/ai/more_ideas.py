@@ -6,7 +6,6 @@ from frappe import _
 from frappe.utils import cstr
 
 from lms.lms.ai import learner, material, outcome, owner, setup
-from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 SUGGESTED = "lms_more_key_ideas:{session}"
 
@@ -17,6 +16,7 @@ def suggest(lesson: str, points: list[dict]) -> str:
 	from frappe.flow.lib.session import new_session
 
 	from lms.lms.ai.course_plan import material_for
+	from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 	if learner.lesson_kind(lesson) != "lumi":
 		frappe.throw(_("Only a lesson with Lumi has key ideas."), title=_("Not a Lesson with Lumi"))
@@ -63,6 +63,9 @@ def suggest(lesson: str, points: list[dict]) -> str:
 
 def offer(course: str, session: str, ideas: list[dict]) -> None:
 	"""Keep the ideas for the author's dialog to pick up; the lesson itself is not changed."""
+	# tools loads Flow, which Frappe 16 has only from 16.60.0.
+	from lms.lms.ai.tools import MAX_KEY_IDEAS
+
 	ideas = [
 		{
 			"heading": idea["heading"].strip(),
