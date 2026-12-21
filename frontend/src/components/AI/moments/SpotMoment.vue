@@ -66,6 +66,7 @@
 					<button
 						v-else
 						type="button"
+						data-moment-option
 						:disabled="!!result"
 						:aria-pressed="picked.has(i)"
 						class="flex max-w-[min(88%,28rem)] items-start gap-2 rounded-[4px_16px_16px_4px] border px-3 py-2 text-start text-p-sm transition-colors"
@@ -90,6 +91,7 @@
 				v-for="(segment, i) in moment.segments"
 				:key="i"
 				type="button"
+				data-moment-option
 				:disabled="!!result"
 				:aria-pressed="picked.has(i)"
 				class="flex items-start gap-2 rounded-5 border px-3 py-2 text-start text-p-sm text-ink-gray-9 transition-colors"

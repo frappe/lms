@@ -7,6 +7,7 @@
 				v-for="(i, position) in order"
 				:key="i"
 				type="button"
+				data-moment-option
 				:disabled="!!result"
 				class="flex items-start gap-3 rounded-5 border px-3 py-2.5 text-start transition-colors"
 				:class="cardClass(i)"

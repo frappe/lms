@@ -29,6 +29,7 @@
 				v-for="(piece, i) in pieces"
 				:key="i"
 				size="sm"
+				class="h-auto min-h-7 max-w-full py-1 [&>span]:whitespace-normal [&>span]:text-start"
 				:disabled="used(i)"
 				@click="place(piece)"
 			>
@@ -53,7 +54,9 @@
 		</ul>
 		<div v-if="!result" class="mt-3 flex items-center justify-between gap-3">
 			<span class="text-p-xs text-ink-gray-6">{{
-				__('Tap a piece to fill the next blank')
+				blanks === 1
+					? __('Tap a piece, tap another to change')
+					: __('Tap a piece, tap a blank to change')
 			}}</span>
 			<Button
 				variant="solid"
@@ -101,9 +104,13 @@ const filled = ref<(string | null)[]>(
 	props.result?.filled || answers.map(() => null)
 )
 
+// With one blank, a new piece replaces the one in it: people expect tapping another option
+// to change their answer. With more, a new piece only fills an empty blank, and tapping a
+// filled blank clears it, so the piece they meant to change is the one that goes.
 const place = (piece: string) => {
 	const empty = filled.value.indexOf(null)
 	if (empty !== -1) filled.value[empty] = piece
+	else if (blanks === 1) filled.value[0] = piece
 }
 
 const rows = () =>

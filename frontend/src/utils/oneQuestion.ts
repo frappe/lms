@@ -5,9 +5,10 @@
  * saw; tests in both places use the same examples so the two never disagree.
  */
 
-// A second ask joined to the first inside one question: "..., and what is the reference?"
+// A second ask joined to the first inside one question: "..., and what is the reference?", or
+// "..., and after that how many days?"
 const JOINED_ASK =
-	/,\s*and\s+(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|are|was|were|have|has|should)\b/i
+	/,\s*and\s+(?:(?:then|also|next|finally|after that)\s*,?\s+)?(what|which|who|whom|whose|where|when|why|how|do|does|did|can|could|would|will|is|are|was|were|have|has|should)\b/i
 
 // The tutor saying what it is about to do with its own tools ("I'll confirm that one.") is noise
 // to the learner: the page shows their progress.
@@ -25,6 +26,19 @@ const HANDOVER =
 // if anything is unclear." asks for nothing, and counting it hid the turn's real question.
 const INVITATION =
 	/^(?:\w+,\s*)?(?:I['’]?d (?:like|love) to (?:know|hear)|I would (?:like|love) to (?:know|hear)|tell me (?:what|how|about|why|when|where|who|which)\b|walk me through|I['’]?m curious|I am curious|(?:share|describe) (?:what|how|one|a time)\b)/i
+
+// A question about a deadline or a length of time, and a length of time said. In a lesson the
+// server cuts such a question when the turn has just told its answer, so the page holds it back
+// while it streams instead of showing and saying it first. The page does not compare the words
+// as the server does, so it holds a few questions the server then lets through, a moment late.
+const ASKS_WHEN =
+	/\b(?:how long|how soon|by when|by what (?:date|day|time)|what (?:date|day)|within how|how many (?:working |business |calendar )?(?:minutes|hours|days|weeks|months|years))\b(?![-\w])/i
+const DURATION =
+	/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\s+(?:working\s+|business\s+|calendar\s+)?(?:minute|hour|day|week|month|year)s?\b/i
+const CONFIRMS =
+	/\b(?:is right|is correct|that['’]s right|you got|nailed|exactly|spot on)\b/i
+// A sentence that only sets up the question's scenario: "Say a colleague files it on Monday."
+const SETUP = /^(?:say|if|imagine|suppose|picture|let['’]s say)\b/i
 
 // Longer than this, a sentence is teaching something, whatever it starts with.
 const NARRATION_WORDS = 8
@@ -131,11 +145,36 @@ export function shownTurn(replies: string[]): string[] {
  */
 export function streamingShown(
 	streamed: string,
-	turnAsked: boolean
+	turnAsked: boolean,
+	turnTold = '',
+	teaching = false
 ): { text: string; complete: boolean } {
 	const text = withoutNarration(streamed)
 	if (turnAsked) return { text: '', complete: false }
 	const end = (text || '').indexOf('?')
 	if (end < 0) return { text: text || '', complete: false }
-	return { text: oneAsk(text.slice(0, end + 1)), complete: true }
+	const shown = oneAsk(text.slice(0, end + 1))
+	if (teaching && mayGiveAway(shown, turnTold)) {
+		return { text: withoutQuestion(shown), complete: false }
+	}
+	return { text: shown, complete: true }
+}
+
+// The reply's question asks a length of time that the turn has said.
+function mayGiveAway(shown: string, turnTold: string): boolean {
+	const sentences = sentencesOf(shown)
+	if (!ASKS_WHEN.test(sentences.at(-1) || '')) return false
+	return [...sentencesOf(turnTold), ...sentences.slice(0, -1)].some(
+		(sentence) => DURATION.test(sentence) && !CONFIRMS.test(sentence)
+	)
+}
+
+// The reply up to its question, without the sentences just before it that only set it up.
+function withoutQuestion(shown: string): string {
+	const question = sentencesOf(shown).at(-1) || ''
+	const head = shown.slice(0, shown.lastIndexOf(question))
+	const paragraph = head.lastIndexOf('\n') + 1
+	const sentences = sentencesOf(head.slice(paragraph))
+	while (sentences.length && SETUP.test(sentences.at(-1) || '')) sentences.pop()
+	return (head.slice(0, paragraph) + sentences.join(' ')).trim()
 }
