@@ -129,6 +129,7 @@ import MaterialList from '@/components/Courses/MaterialList.vue'
 import { isReading, type MaterialSource } from '@/utils/aiCourse'
 import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
 import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = defineProps<{
 	course: string | null
@@ -225,7 +226,7 @@ const maybeSuggest = async () => {
 	try {
 		await suggest(await ensureCourse())
 	} catch (err) {
-		suggestError.value = (err as Error).message
+		suggestError.value = resourceErrorMessage(err)
 	}
 }
 
@@ -255,7 +256,7 @@ const draftPlan = async () => {
 			hash: '#plan',
 		})
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 		drafting.value = false
 	}
 }

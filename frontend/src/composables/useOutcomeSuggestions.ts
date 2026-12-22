@@ -1,5 +1,6 @@
 import { call } from 'frappe-ui'
 import { onBeforeUnmount, ref } from 'vue'
+import { resourceErrorMessage } from '@/utils/resource'
 
 export interface OutcomeOption {
 	label: string
@@ -31,7 +32,7 @@ export function useOutcomeSuggestions() {
 			options.value = state.options || []
 			error.value = state.error || ''
 		} catch (err) {
-			error.value = (err as Error).message
+			error.value = resourceErrorMessage(err)
 		} finally {
 			suggesting.value = false
 		}

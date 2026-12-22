@@ -164,7 +164,7 @@
 						@click="start"
 					/>
 				</div>
-				<template v-if="canListen && !ready">
+				<template v-if="showModePicker && !ready">
 					<p class="mt-6 text-p-sm text-ink-gray-7">
 						{{ __('How would you like to talk?') }}
 					</p>
@@ -283,6 +283,7 @@ import {
 import { TUTOR_NAME } from '@/utils/characters'
 import { toolLabels } from '@/utils/lessonChat'
 import { createDialog } from '@/utils/dialogs'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = withDefaults(
 	defineProps<{
@@ -300,7 +301,10 @@ const socket = inject<Socket>('$socket')
 
 const { canListen } = useVoice()
 // Typing is the first choice and the one a learner starts on; Speak stays a tap away.
-const mode = ref<VoiceMode>(preferredMode() || 'type')
+const savedMode = preferredMode()
+const mode = ref<VoiceMode>(savedMode || 'type')
+// A learner who chose before starts in that mode and switches from the chat.
+const showModePicker = canListen && !savedMode
 const modes = [
 	{ value: 'type' as const, label: __('Type'), icon: 'lucide-keyboard' },
 	{ value: 'speak' as const, label: __('Speak'), icon: 'lucide-mic' },
@@ -382,7 +386,7 @@ const start = async () => {
 		resumed.value = false
 		emit('refresh')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		starting.value = false
 	}

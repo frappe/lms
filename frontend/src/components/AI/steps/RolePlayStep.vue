@@ -441,6 +441,7 @@ import { useOpening } from '@/composables/useOpening'
 import { preferredMode, useVoice } from '@/composables/useVoice'
 import { CAST_NAMES, castTrait, isCastKey } from '@/utils/characters'
 import { countsAsReply } from '@/utils/lessonChat'
+import { resourceErrorMessage } from '@/utils/resource'
 
 const props = withDefaults(
 	defineProps<{
@@ -597,7 +598,7 @@ const start = async () => {
 		turns.value = 0
 		stage.value = 'chat'
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		starting.value = false
 	}
@@ -615,7 +616,7 @@ const finish = async () => {
 		stage.value = 'result'
 		emit('refresh')
 	} catch (err) {
-		toast.error((err as Error).message)
+		toast.error(resourceErrorMessage(err))
 	} finally {
 		finishing.value = false
 	}

@@ -137,7 +137,13 @@ vi.mock('frappe-ui', async () => {
 			props: ['open'],
 			template: '<div v-if="open"><slot /></div>',
 		},
-		FormControl: empty,
+		// A real textarea, so a text answer can be typed and read back.
+		FormControl: {
+			inheritAttrs: false,
+			props: ['modelValue'],
+			emits: ['update:modelValue'],
+			template: `<div><textarea v-bind="$attrs" :value="modelValue ?? ''" @input="$emit('update:modelValue', $event.target.value)" /><slot /></div>`,
+		},
 		LoadingIndicator: empty,
 		Progress: empty,
 		Skeleton: empty,
@@ -457,6 +463,81 @@ describe('Quiz choices', () => {
 		expect(nameOf(first)).not.toBe(nameOf(second))
 		first.unmount()
 		second.unmount()
+	})
+})
+
+// Guards the last question's answer showing on the question the learner moves
+// to: leaving the last question skipped clearing it.
+describe('Quiz navigation from the last question', () => {
+	const goTo = async (wrapper: VueWrapper<any>, label: string) => {
+		await wrapper
+			.findAll('button')
+			.find((button) => button.text() === label)!
+			.trigger('click')
+		await flushPromises()
+	}
+	const checked = (wrapper: VueWrapper<any>) =>
+		wrapper
+			.findAll('input[type="radio"]')
+			.map((input) => (input.element as HTMLInputElement).checked)
+
+	it('leaves the target question blank and restores the last answer on return', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await goTo(wrapper, '2')
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, 'Previous')
+
+		expect(wrapper.text()).toContain('Question body 1')
+		expect(checked(wrapper)).toEqual([false, false])
+
+		await goTo(wrapper, '2')
+		expect(checked(wrapper)).toEqual([false, true])
+		wrapper.unmount()
+	})
+
+	// Question 2 is never opened: a blank text answer is saved on leaving a
+	// question, and reloading that would hide the leak.
+	it('does the same for a text answer on a question not opened yet', async () => {
+		const response = choicesQuizResponse(3)
+		Object.values(response.questions_by_name).forEach(
+			(question) => (question.type = 'User Input'),
+		)
+		resourceState.response = response
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+		const answer = () =>
+			(wrapper.get('textarea').element as HTMLTextAreaElement).value
+
+		await goTo(wrapper, '3')
+		await wrapper.get('textarea').setValue('Last answer')
+		await goTo(wrapper, 'Previous')
+
+		expect(wrapper.text()).toContain('Question body 2')
+		expect(answer()).toBe('')
+
+		await goTo(wrapper, '3')
+		expect(answer()).toBe('Last answer')
+		wrapper.unmount()
+	})
+
+	it('keeps the answer and marks it answered when its own step is clicked', async () => {
+		resourceState.response = choicesQuizResponse(2)
+		const wrapper = mountQuiz()
+		await flushPromises()
+		await startQuiz(wrapper)
+
+		await wrapper.findAll('input[type="radio"]')[1].trigger('change')
+		await goTo(wrapper, '1')
+
+		expect(checked(wrapper)).toEqual([false, true])
+		const step = wrapper.find('nav').findAll('button')[0]
+		expect(step.attributes('aria-label')).toBe('Question 1, answered')
+		wrapper.unmount()
 	})
 })
 
