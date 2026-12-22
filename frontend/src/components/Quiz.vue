@@ -1230,6 +1230,9 @@ const proctoringRunning = computed(
 const cameraReady = ref(false)
 const violationLog = ref<ViolationEvent[]>([])
 const submissionReason = ref<SubmissionReason | ''>('')
+// A failed submit may still have been saved, its reply lost, so the violation
+// cap must not submit again on its own: only the learner's Submit may.
+let failedSubmitMayBeSaved = false
 let submitTimeout: ReturnType<typeof setTimeout> | undefined
 
 const props = withDefaults(
@@ -2075,16 +2078,26 @@ const answerTone = (answer: QuizAnswerResult): string => {
 }
 
 // Ending on the violation cap is the instructor's call to undo, not a retry.
-const endedOnViolations = computed(
-	() =>
-		!!quiz.data?.enable_proctoring &&
-		submissionReason.value === 'max_violations'
-)
+// Like the server, count an attempt the learner submitted past the cap (after
+// a failed save stopped the automatic submit) as ended on violations too.
+const endedOnViolations = computed(() => {
+	if (!quiz.data?.enable_proctoring) return false
+	const max = quiz.data.max_violations ?? 0
+	return (
+		submissionReason.value === 'max_violations' ||
+		(max > 0 && violationCount.value >= max)
+	)
+})
 
 const endedNote = computed(() => {
-	if (endedOnViolations.value) {
+	if (endedOnViolations.value && submissionReason.value === 'max_violations') {
 		return __(
 			'Submitted automatically after {0} of {0} violations. If you wish to try again, reach out to the instructor.'
+		).format(quiz.data?.max_violations)
+	}
+	if (endedOnViolations.value) {
+		return __(
+			'Submitted after reaching {0} violations. If you wish to try again, reach out to the instructor.'
 		).format(quiz.data?.max_violations)
 	}
 	if (submissionReason.value === 'timer_expired') {
@@ -2127,11 +2140,15 @@ const handleViolation = (
 		elapsed: secondsIntoAttempt(),
 	})
 	const remaining = (quiz.data?.max_violations ?? 0) - violationCount.value
-	if (remaining <= 0) {
+	if (remaining <= 0 && !failedSubmitMayBeSaved) {
 		submitQuiz('max_violations')
-	} else {
-		const label = violationLabel(eventType) || __('Proctoring violation')
+		return
+	}
+	const label = violationLabel(eventType) || __('Proctoring violation')
+	if (remaining > 0) {
 		toast.warning(__('{0}. Remaining: {1}').format(label, remaining))
+	} else {
+		toast.warning(__('{0}. Please submit the quiz.').format(label))
 	}
 }
 
@@ -2333,6 +2350,7 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 		{
 			onSuccess() {
 				endSubmitting(true)
+				failedSubmitMayBeSaved = false
 				proctoringActive.value = false
 				void exitFullscreenSafe()
 				if (props.quizName !== submittedQuiz) return
@@ -2351,6 +2369,10 @@ const createSubmission = (reason: SubmissionReason = 'manual'): void => {
 						window.location.reload()
 					}, 3000)
 				} else {
+					// The attempt stays live: handleViolation ignores every event while
+					// a reason is set, so proctoring would stop counting.
+					submissionReason.value = ''
+					failedSubmitMayBeSaved = true
 					// Never re-submit automatically here. A failure can land after the
 					// server already created the submission — or its response can simply
 					// be lost — and a second POST would spend another attempt and record
@@ -2391,6 +2413,7 @@ const resetQuiz = ({ refetch = true }: { refetch?: boolean } = {}) => {
 	attemptStartedAt = null
 	endSubmitting(false)
 	submissionReason.value = ''
+	failedSubmitMayBeSaved = false
 	showFullscreenLeaveConfirmation.value = false
 	resetFullscreenState()
 	void exitFullscreenSafe()
