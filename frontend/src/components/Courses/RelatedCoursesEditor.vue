@@ -74,7 +74,8 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { Button, call } from 'frappe-ui'
+import { Button } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import CourseCard from '@/components/CourseCard.vue'
 import PickerDialog from '@/components/InlineEdit/PickerDialog.vue'
 import { useCoursePickerItems } from '@/composables/useCoursePickerItems'
@@ -96,14 +97,18 @@ const openPicker = (): void => {
 	picking.value = true
 }
 
+const { call } = useFrappe()
 const loadDetails = (names: string[]): void => {
 	for (const name of names) {
 		if (details[name]) continue
-		call('lms.lms.utils.get_course_details', { course: name }).then(
-			(course: Record<string, unknown>) => {
-				details[name] = course
-			}
-		)
+		call
+			.get<{ message: Record<string, unknown> }>(
+				'lms.lms.catalog.course.get_course_details',
+				{ course: name }
+			)
+			.then(({ message }) => {
+				details[name] = message
+			})
 	}
 }
 

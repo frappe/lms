@@ -33,6 +33,7 @@
 		</div>
 		<div class="space-y-4 p-5">
 			<PriceField
+				v-if="user?.data?.can_publish"
 				:paid="Boolean(doc.paid_course)"
 				:currency="doc.currency"
 				:amount="doc.course_price"
@@ -85,7 +86,7 @@
 
 <script setup lang="ts">
 import { Button, Dialog } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import CourseThumbnailPicker from '@/components/InlineEdit/CourseThumbnailPicker.vue'
 import CourseCertificateBox from '@/components/Courses/CourseCertificateBox.vue'
 import CourseIncludes from '@/components/Courses/CourseIncludes.vue'
@@ -93,15 +94,16 @@ import CourseVideoField from '@/components/Courses/CourseVideoField.vue'
 import PriceField from '@/components/InlineEdit/PriceField.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
 import { useCourseOffer } from '@/composables/useCourseOffer'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 import { certificateOffer } from '@/utils/courseForm'
 
 /** The enrol card as instructors edit it: learners see the same card. */
-defineProps<{ course: Resource<CourseDetails | null> }>()
+defineProps<{ course: CourseRecord }>()
 
 const { resource, isMissing, needsPaymentsApp, setField, setPaidCourse } =
 	useCourseOffer()
 
+const user = inject<SessionUser>('$user')
 const doc = computed(() => resource.doc!)
 const thumbnailOpen = ref<boolean>(false)
 

@@ -183,11 +183,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Badge, Button, call, Dialog, Dropdown, toast } from 'frappe-ui'
-import { createDialog } from '@/utils/dialogs'
+import { Badge, Button, Dialog, dialog, Dropdown, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { timeAgo } from '@/utils/format'
 import { TUTOR_NAME } from '@/utils/characters'
 import { resourceErrorMessage } from '@/utils/resource'
+
+const { call } = useFrappe()
 
 const props = defineProps<{ enrollment: string }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -252,9 +254,11 @@ const badgeOf = (row: Record<string, any>) => {
 
 const load = async () => {
 	try {
-		summary.value = await call('lms.lms.ai.api.course_learner_summary', {
-			enrollment: props.enrollment,
-		})
+		summary.value = (
+			await call.post('lms.lms.ai.api.course_learner_summary', {
+				enrollment: props.enrollment,
+			})
+		).message
 	} catch (err) {
 		toast.error(resourceErrorMessage(err))
 	}
@@ -263,7 +267,7 @@ const load = async () => {
 const signOff = async () => {
 	signingOff.value = true
 	try {
-		await call('lms.lms.ai.api.sign_off_enrollment', {
+		await call.post('lms.lms.ai.api.sign_off_enrollment', {
 			enrollment: props.enrollment,
 		})
 		await load()
@@ -277,7 +281,7 @@ const signOff = async () => {
 
 // Starting over clears every result they have in the course, so it asks first.
 const resetAll = () =>
-	createDialog({
+	dialog.confirm({
 		title: __("Reset {0}'s progress?").format(summary.value?.member_name),
 		message: __(
 			'Their lessons, role-plays and score in this course are cleared. They can start again from the first lesson.'
@@ -289,7 +293,7 @@ const resetAll = () =>
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
 					try {
-						await call('lms.lms.ai.api.reset_enrollment', {
+						await call.post('lms.lms.ai.api.reset_enrollment', {
 							enrollment: props.enrollment,
 						})
 					} catch (err) {
@@ -306,7 +310,7 @@ const resetAll = () =>
 
 // One lesson over: its result and progress go, the rest of the course stays.
 const resetLesson = (row: Record<string, any>) =>
-	createDialog({
+	dialog.confirm({
 		title: __('Reset {0}?').format(row.title),
 		message: __(
 			'Their result in this lesson is cleared, and they take it again. Their other lessons stay as they are.'
@@ -318,7 +322,7 @@ const resetLesson = (row: Record<string, any>) =>
 				variant: 'solid',
 				onClick: async ({ close }: { close: () => void }) => {
 					try {
-						await call('lms.lms.ai.api.reset_enrollment_lesson', {
+						await call.post('lms.lms.ai.api.reset_enrollment_lesson', {
 							enrollment: props.enrollment,
 							lesson: row.name,
 						})

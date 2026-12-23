@@ -75,14 +75,14 @@
 		</div>
 
 		<ListSkeleton
-			v-if="outline.loading && !outline.data"
+			v-if="outlineLoading && !outline"
 			icon
 			:rows="8"
 			class="flex-1 px-2 py-3"
 		/>
 		<div v-else class="flex-1 overflow-y-auto px-2 py-3">
 			<ul class="list-none">
-				<li v-for="chapter in outline.data || []" :key="chapter.name">
+				<li v-for="chapter in outline || []" :key="chapter.name">
 					<Disclosure
 						v-slot="{ open }"
 						:defaultOpen="chapterDefaultOpen(chapter)"
@@ -132,6 +132,15 @@
 														},
 														query: previewQuery,
 												  }
+										"
+										v-prefetch="
+											lesson.locked || inlineSelect
+												? null
+												: lessonQuery(
+														courseName,
+														...splitLessonNumber(lesson.number),
+														studentView
+												  )
 										"
 										class="flex w-full items-center gap-3 rounded-4 ps-9 pe-3 py-2 text-start text-sm leading-5 text-ink-gray-8 hover:bg-surface-gray-2"
 										:class="[
@@ -189,9 +198,13 @@
 </template>
 
 <script setup>
-import { computed, watch, watchEffect } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
-import { Button, createResource, Tooltip } from 'frappe-ui'
+import { Button, Tooltip } from 'frappe-ui'
+import { useFrappeQuery } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
+import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
+import { vPrefetch } from '@/directives/prefetch'
 import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import CourseEndSteps from '@/components/Courses/CourseEndSteps.vue'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
@@ -236,35 +249,23 @@ const route = useRoute()
 const studentView = computed(() => studentViewMode(route.query.studentView))
 const previewQuery = computed(() => studentViewQuery(studentView.value))
 
-const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
-	cache: [
-		'course_outline_student',
-		props.courseName,
-		props.withProgress ? 'progress' : 'no-progress',
-		studentView.value,
-	],
-	makeParams() {
-		return {
-			course: props.courseName,
-			progress: props.withProgress,
-			student_view: studentView.value,
-		}
-	},
-	auto: Boolean(props.courseName),
-})
-
-watch([() => props.courseName, studentView], () => {
-	if (props.courseName) outline.reload()
-})
+// Same params as the lesson page's outline, so both read one cache entry.
+const outlineCall = useFrappeQuery(
+	courseOutlineQuery(() => props.courseName, {
+		progress: () => props.withProgress,
+		studentView,
+	})
+)
+const outline = computed(() => outlineCall.data.value?.message)
+const outlineLoading = outlineCall.isValidating
 
 // Re-runs whenever either source updates so a completion event that
 // lands before outline.data finishes loading still gets applied (and a
 // late-arriving outline reload doesn't wipe an already-marked lesson).
 watchEffect(() => {
 	const lessonName = props.completedLesson
-	if (!lessonName || !outline.data) return
-	for (const chapter of outline.data) {
+	if (!lessonName || !outline.value) return
+	for (const chapter of outline.value) {
 		const found = chapter.lessons?.find((l) => l.name === lessonName)
 		if (found) {
 			found.is_complete = true
@@ -281,7 +282,7 @@ const displayedProgress = computed(() => Math.ceil(props.progress || 0))
 
 // An AI course ends with steps under its lessons instead of a Finish lesson.
 const aiCourse = computed(() =>
-	(outline.data || []).some((chapter) =>
+	(outline.value || []).some((chapter) =>
 		chapter.lessons?.some((lesson) => completesByItsWork(lesson.icon))
 	)
 )

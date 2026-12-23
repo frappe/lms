@@ -1,6 +1,7 @@
 <template>
 	<article
 		v-if="course.title"
+		v-prefetch="coursePageQueries"
 		class="relative isolate flex h-full flex-col rounded-6 border border-outline-gray-2 bg-surface-base p-2 transition hover:border-outline-gray-3 hover:shadow-sm"
 	>
 		<CourseThumbnail
@@ -121,6 +122,8 @@ import { computed } from 'vue'
 import { sessionStore } from '@/stores/session'
 import { formatRating } from '@/utils'
 import CardLink from '@/components/CardLink.vue'
+import { courseDetailsQuery, courseOutlineQuery } from '@/data/queries/courses'
+import { vPrefetch } from '@/directives/prefetch'
 import CourseThumbnail from '@/components/Courses/CourseThumbnail.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import CardInstructors from '@/components/CardInstructors.vue'
@@ -144,6 +147,18 @@ const props = defineProps({
 
 const progress = computed(() =>
 	user && props.course.membership ? props.course.membership.progress || 0 : null
+)
+
+// What the course page reads first, the outline with progress as it will ask.
+const coursePageQueries = computed(() =>
+	props.to?.name === 'CourseDetail'
+		? [
+				courseDetailsQuery(props.course.name),
+				courseOutlineQuery(props.course.name, {
+					progress: Boolean(props.course.membership),
+				}),
+		  ]
+		: null
 )
 
 const hasRating = computed(() => Number(props.course.rating) > 0)

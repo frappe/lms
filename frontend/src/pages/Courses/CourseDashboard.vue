@@ -14,7 +14,7 @@
 			:class="gridClass"
 		>
 			<div class="flex min-w-0 flex-col gap-5 lg:min-h-0">
-				<DashboardKpiCards :kpis="kpis" :loading="!stats.data" />
+				<DashboardKpiCards :kpis="kpis" :loading="!stats" />
 				<div class="flex min-w-0 flex-1 flex-col lg:min-h-0">
 					<CourseStudentsPanel
 						v-model:stage="stage"
@@ -31,19 +31,19 @@
 				<CourseFeedbackPanel
 					class="lg:min-h-0"
 					:course-name="courseName"
-					:feedback="stats.data?.feedback ?? null"
+					:feedback="stats?.feedback ?? null"
 				/>
 				<CourseFunnelPanel
 					class="h-60 lg:h-auto lg:min-h-[12rem] lg:flex-1"
-					:stats="stats.data"
-					:show-lessons="Boolean(lessonProgress.data?.length)"
-					:lessons="lessonProgress.data ?? []"
+					:stats="stats"
+					:show-lessons="Boolean(lessonProgress?.length)"
+					:lessons="lessonProgress ?? []"
 					:active-filter="stage"
 					@select-stage="selectStage"
 				/>
 				<CourseActivityPanel
 					class="h-80 lg:h-auto lg:min-h-[13rem] lg:flex-[1.4]"
-					:weekly="stats.data?.weekly ?? null"
+					:weekly="stats?.weekly ?? null"
 				/>
 			</div>
 		</div>
@@ -52,7 +52,7 @@
 		v-if="builtWithAI && showProgressModal && currentStudent"
 		v-model:open="showProgressModal"
 		:enrollment="currentStudent.enrollment"
-		@changed="stats.reload()"
+		@changed="statsCall.mutate()"
 	/>
 	<CourseStudentSheet
 		v-else-if="showProgressModal && currentStudent"
@@ -64,7 +64,7 @@
 	/>
 </template>
 <script setup lang="ts">
-import { createResource, getCachedResource } from 'frappe-ui'
+import { useFrappeGetCall, useFrappeCache } from '@/data'
 import type { NumberCardSparkline } from 'frappe-ui/charts'
 import { computed, ref } from 'vue'
 import DashboardKpiCards from '@/components/Dashboard/DashboardKpiCards.vue'
@@ -91,19 +91,17 @@ import { FILTER_GROUPS, groupOf } from '@/utils/dashboard/filters'
 import { firstLoadError } from '@/utils/loadError'
 import type {
 	CourseDashboardStats,
-	CourseDetails,
-	DashboardKpi as Kpi,
+	CourseRecord,
 	CourseStudentRow,
 	CourseWeeklyTrends,
 	LessonCompletionRow,
-	Resource,
 	StudentFilter,
 } from '@/types'
 
 type WeeklySeries = Exclude<keyof CourseWeeklyTrends, 'weeks'>
 
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 }>()
 
 const courseName = props.course.data?.name ?? ''
@@ -115,32 +113,35 @@ const stage = ref<StudentFilter | null>(null)
 const showProgressModal = ref<boolean>(false)
 const currentStudent = ref<CourseStudentRow | null>(null)
 
-// `courseDashboardStats` lets CourseEnrollmentForm refresh the counts too.
-const stats = createResource<CourseDashboardStats>({
-	url: 'lms.lms.dashboard.course.get_course_dashboard_stats',
-	params: { course: courseName },
-	cache: ['courseDashboardStats', courseName],
-	auto: true,
-})
+// CourseEnrollmentForm refreshes the counts too, through this method's key.
+const statsCall = useFrappeGetCall<{ message: CourseDashboardStats }>(
+	'lms.lms.dashboard.course.get_course_dashboard_stats',
+	{ course: courseName },
+	undefined,
+	{ persist: true }
+)
+const stats = computed(() => statsCall.data.value?.message)
 
-const lessonProgress = createResource<LessonCompletionRow[]>({
-	url: 'lms.lms.api.get_lesson_completion_stats',
-	params: { course: courseName },
-	auto: true,
-})
+const lessonProgressCall = useFrappeGetCall<{ message: LessonCompletionRow[] }>(
+	'lms.lms.dashboard.course.get_lesson_completion_stats',
+	{ course: courseName }
+)
+const lessonProgress = computed(() => lessonProgressCall.data.value?.message)
 
-const totalLessons = computed<number>(() => stats.data?.total_lessons ?? 0)
+const totalLessons = computed<number>(() => stats.value?.total_lessons ?? 0)
 
 // A failed reload keeps the stats on screen; only a first load fails the body.
-const statsError = computed(() => firstLoadError(stats))
+const statsError = computed(() =>
+	firstLoadError({ data: stats.value, error: statsCall.error.value })
+)
 
 const showStudentsEmptyState = computed<boolean>(
-	() => stats.data?.enrolled === 0
+	() => stats.value?.enrolled === 0
 )
 
 syncDashboardState(() => {
 	if (statsError.value) return 'failed'
-	if (!stats.data) return 'loading'
+	if (!stats.value) return 'loading'
 	return showStudentsEmptyState.value ? 'empty' : 'ready'
 })
 
@@ -166,7 +167,7 @@ const sparkline = (
 	series: WeeklySeries,
 	type: NumberCardSparkline['type']
 ): NumberCardSparkline | undefined =>
-	sparklineOf(stats.data?.weekly[series], type)
+	sparklineOf(stats.value?.weekly[series], type)
 
 // A card filters the student list to the students it counts and stays pressed
 // while the list shows any filter of its group; pressing it again clears the
@@ -253,7 +254,7 @@ const countKpis = (data: CourseDashboardStats): Kpi[] => [
 ]
 
 const kpis = computed<Kpi[]>(() => {
-	const data = stats.data
+	const data = stats.value
 	if (!data)
 		return Object.values(KPI_TITLES()).map((title) => ({
 			key: title,
@@ -276,18 +277,18 @@ const openProgress = (student: CourseStudentRow): void => {
 
 // The student list remounts with the body, which loads it again.
 const retryStats = (): void => {
-	stats.reload()
-	lessonProgress.reload()
+	statsCall.mutate()
+	lessonProgressCall.mutate()
 }
 
 const reloadAfterUnenroll = (): void => {
-	stats.reload()
-	lessonProgress.reload()
+	retryStats()
 	props.course.reload()
 }
 
+const cache = useFrappeCache()
 const reloadAfterSheetChange = (): void => {
 	reloadAfterUnenroll()
-	getCachedResource(['courseProgress', courseName])?.reload()
+	cache.invalidate(['lms.lms.dashboard.course.get_course_students'])
 }
 </script>

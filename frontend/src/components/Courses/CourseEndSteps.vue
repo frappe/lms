@@ -153,15 +153,16 @@
 
 <script setup lang="ts">
 import { computed, inject, reactive, ref, watch } from 'vue'
-import { Button, FormControl, Rating, call, toast } from 'frappe-ui'
+import { Button, FormControl, Rating, toast } from 'frappe-ui'
 import { useCourseEndSteps } from '@/composables/useCourseEndSteps'
-import { hasDoctypePermission } from '@/utils/doctypePermissions'
+import { useFrappe } from '@/data'
 import type { SessionUser } from '@/types'
 
 /** A course's end steps, shown under its lessons once every lesson is done. */
 const props = defineProps<{ courseName: string; progress: number }>()
 
 const user = inject<SessionUser>('$user')!
+const { call } = useFrappe()
 const {
 	summary,
 	load,
@@ -239,9 +240,8 @@ const confirm = async () => {
 }
 
 // The course page lists the rating with the others.
-const canReview = computed(() =>
-	hasDoctypePermission(user, 'LMS Course Review', 'create')
-)
+// Learners hold no DocPerm on it: save_review checks the enrollment.
+const canReview = computed(() => Boolean(user.data?.name))
 interface OwnReview {
 	name: string
 	rating: number
@@ -256,15 +256,13 @@ const saving = ref(false)
 
 const loadReview = async () => {
 	if (!canReview.value || !user.data?.name) return
-	const rows = await (
-		call('frappe.client.get_list', {
-			doctype: 'LMS Course Review',
-			filters: { course: props.courseName, owner: user.data.name },
-			fields: ['name', 'rating', 'review'],
-			limit_page_length: 1,
-		}) as Promise<OwnReview[]>
-	).catch(() => [] as OwnReview[])
-	ownReview.value = rows[0] || null
+	ownReview.value = await call
+		.get<{ message: OwnReview | null }>(
+			'lms.lms.doctype.lms_course_review.lms_course_review.get_own_review',
+			{ course: props.courseName }
+		)
+		.then(({ message }) => message)
+		.catch(() => null)
 	reviewChecked.value = true
 	draft.rating = ownStars.value
 	draft.review = ownReview.value?.review || ''
@@ -288,20 +286,13 @@ const sendReview = async () => {
 	saving.value = true
 	const fields = { rating: draft.rating / 5, review: draft.review }
 	try {
-		if (ownReview.value)
-			await call('frappe.client.set_value', {
-				doctype: 'LMS Course Review',
-				name: ownReview.value.name,
-				fieldname: fields,
-			})
-		else
-			await call('frappe.client.insert', {
-				doc: {
-					doctype: 'LMS Course Review',
-					course: props.courseName,
-					...fields,
-				},
-			})
+		await call.post(
+			'lms.lms.doctype.lms_course_review.lms_course_review.save_review',
+			{
+				course: props.courseName,
+				...fields,
+			}
+		)
 		await loadReview()
 		rateOpen.value = false
 		toast.success(__('Thanks for rating this course'))

@@ -41,6 +41,14 @@
 						{{ chapter.title }}
 					</div>
 				</div>
+				<Badge
+					v-if="scormStatusLabel"
+					class="ms-3 shrink-0"
+					size="sm"
+					:theme="chapter.scorm_status === 'Failed' ? 'red' : 'gray'"
+					:label="scormStatusLabel"
+					:title="chapter.scorm_error || undefined"
+				/>
 				<span
 					v-if="!chapter.is_scorm_package && chapter.lessons?.length"
 					class="ms-3 shrink-0 text-sm text-ink-gray-6"
@@ -130,6 +138,7 @@
 							:to="
 								inlineSelect || lesson.locked ? undefined : lessonRoute(lesson)
 							"
+							v-prefetch="lessonPageQuery(lesson)"
 							class="flex-1 min-w-0"
 							:class="
 								lesson.locked
@@ -228,7 +237,7 @@
 
 <script setup lang="ts">
 import { lessonKindIcon } from '@/utils/lessonKind'
-import { Button, TextInput, Tooltip, toast } from 'frappe-ui'
+import { Badge, Button, TextInput, Tooltip, toast } from 'frappe-ui'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import Draggable from 'vuedraggable'
 import { Disclosure, DisclosureButton, DisclosurePanel } from '@headlessui/vue'
@@ -238,6 +247,8 @@ import type { InputExposed } from 'frappe-ui'
 import type { OutlineChapter, OutlineLesson, SessionUser } from '@/types'
 import { draftLessonNumber, outlineDragOptions } from '@/utils/courseOutline'
 import { studentViewMode, studentViewQuery } from '@/composables/useStudentView'
+import { lessonQuery, splitLessonNumber } from '@/data/queries/lessons'
+import { vPrefetch } from '@/directives/prefetch'
 
 interface DraggableEvent {
 	item: { __draggable_context: { element: OutlineChapter | OutlineLesson } }
@@ -326,6 +337,13 @@ const defaultOpen = computed<boolean>(() => {
 	return active ? props.chapter.idx == Number(active) : props.chapter.idx == 1
 })
 
+// Only authors get scorm_status: a package being extracted, or one that failed.
+const scormStatusLabel = computed<string | null>(() => {
+	if (props.chapter.scorm_status === 'Processing') return __('Processing…')
+	if (props.chapter.scorm_status === 'Failed') return __('Failed')
+	return null
+})
+
 const isScormChapterComplete = computed<boolean>(() =>
 	Boolean(
 		props.chapter.lessons?.length &&
@@ -381,6 +399,16 @@ function lessonRoute(lesson: OutlineLesson): RouteLocationRaw {
 		params: { courseName: props.courseName, chapterNumber, lessonNumber },
 		query: studentViewQuery(studentViewMode(route.query.studentView)),
 	}
+}
+
+// Only a row that opens the lesson page loads that page's lesson ahead.
+function lessonPageQuery(lesson: OutlineLesson) {
+	if (lesson.locked || props.inlineSelect || props.editorLinks) return null
+	return lessonQuery(
+		props.courseName,
+		...splitLessonNumber(lesson.number),
+		studentViewMode(route.query.studentView)
+	)
 }
 
 function onLessonClick(lesson: OutlineLesson) {

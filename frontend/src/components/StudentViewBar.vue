@@ -19,7 +19,7 @@
 			<Button
 				v-if="mode === 'enrolled'"
 				variant="ghost"
-				:loading="reset.loading"
+				:loading="resetting"
 				:aria-label="__('Reset progress')"
 				:icon="isMobile ? 'lucide-rotate-ccw' : undefined"
 				:icon-left="isMobile ? undefined : 'lucide-rotate-ccw'"
@@ -56,11 +56,11 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Button, createResource, Dialog, TabButtons, toast } from 'frappe-ui'
-import type { Resource } from '@/types'
+import { Button, Dialog, TabButtons, toast } from 'frappe-ui'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { useScreenSize } from '@/utils/composables'
 import { useStickyStackHeight } from '@/composables/useStickyStackHeight'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import type { StudentViewMode } from '@/composables/useStudentView'
 
 /**
@@ -112,20 +112,32 @@ const resetMessage = computed(() =>
 )
 
 const params = () => ({ doctype: props.doctype, name: props.name })
-
-const enroll = createResource({
-	url: 'lms.lms.student_view.enroll_self',
-	makeParams: params,
-}) as Resource<boolean>
-
-const reset = createResource({
-	url: 'lms.lms.student_view.reset_own_progress',
-	makeParams: params,
-}) as Resource<null>
+const { call: enroll } = useFrappePostCall<{ message: boolean }>(
+	'lms.lms.student_view.enroll_self'
+)
+const { call: reset, loading: resetting } = useFrappePostCall(
+	'lms.lms.student_view.reset_own_progress'
+)
 
 function failed(error: unknown): void {
 	toast.error(resourceErrorMessage(error))
 }
+
+const enrollSelf = useFrappeMutation({
+	run: () => enroll(params()),
+	onError(error) {
+		mode.value = 'not-enrolled'
+		failed(error)
+	},
+})
+const progressReset = useFrappeMutation({
+	run: () => reset(params()),
+	onSuccess() {
+		toast.success(__('Your progress was reset'))
+		emit('change')
+	},
+	onError: failed,
+})
 
 // Waits for the name: a page arriving in enrolled mode may not have loaded
 // its course yet, and enrolling into nothing fails back to not enrolled.
@@ -136,38 +148,20 @@ watch(
 		// Arriving on Enrolled is not a switch to it, also when the name comes after the page.
 		const was = before?.[0]
 		const switched = was !== undefined && was !== value
-		submitResource(
-			enroll,
-			{},
-			{
-				// Someone already enrolled who arrives on Enrolled got the page as a learner on
-				// its first load. Loading it again made a lesson with Lumi open twice, and Start
-				// then waited for both. A switch to Enrolled always tells the page.
-				onSuccess: (enrolled: boolean) => {
-					if (enrolled || switched) emit('change')
-				},
-				onError(error) {
-					mode.value = 'not-enrolled'
-					failed(error)
-				},
-			}
-		)
+		enrollSelf.run(undefined, {
+			// Someone already enrolled who arrives on Enrolled got the page as a learner on
+			// its first load. Loading it again made a lesson with Lumi open twice, and Start
+			// then waited for both. A switch to Enrolled always tells the page.
+			onSuccess: ({ message: enrolled }) => {
+				if (enrolled || switched) emit('change')
+			},
+		})
 	},
 	{ immediate: true }
 )
 
 function resetProgress(): void {
 	showReset.value = false
-	submitResource(
-		reset,
-		{},
-		{
-			onSuccess() {
-				toast.success(__('Your progress was reset'))
-				emit('change')
-			},
-			onError: failed,
-		}
-	)
+	progressReset.run()
 }
 </script>

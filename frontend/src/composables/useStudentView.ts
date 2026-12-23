@@ -9,10 +9,10 @@ import {
 
 /**
  * Student View shows a lesson as a learner sees it, but every component below
- * it still injected the real `$user`, whose `is_moderator` / `is_instructor` /
- * `is_evaluator` flags stay true. So the preview kept rendering instructor
- * affordances, most visibly Assignment.vue's Grading panel, which let a
- * moderator submit the assignment in preview and then grade themselves.
+ * it still injected the real `$user`, whose `can_*` grants stay true. So the
+ * preview kept rendering instructor affordances, most visibly Assignment.vue's
+ * Grading panel, which let a moderator submit the assignment in preview and
+ * then grade themselves.
  *
  * `$user` is provided app-wide in main.js and read via `inject('$user')`
  * everywhere, so providing a mocked one at the preview boundary shadows it for
@@ -23,23 +23,9 @@ import {
  * author as a plain student (lms/lms/student_view.py). Nothing is impersonated;
  * the flag only ever removes access.
  */
-export const IS_STUDENT_VIEW: InjectionKey<
+const IS_STUDENT_VIEW: InjectionKey<
 	Ref<boolean> | ComputedRef<boolean>
 > = Symbol('isStudentView')
-
-const INSTRUCTOR_FLAGS = [
-	'is_moderator',
-	'is_instructor',
-	'is_evaluator',
-	'is_system_manager',
-] as const
-
-const INSTRUCTOR_ROLES = [
-	'Moderator',
-	'Course Creator',
-	'Batch Evaluator',
-	'System Manager',
-]
 
 export type UserResource = {
 	data?: Record<string, unknown> | null
@@ -47,28 +33,19 @@ export type UserResource = {
 	[key: string]: unknown
 }
 
-/** The real user with every instructor signal stripped out. */
+/** The real user with every `can_*` grant switched off. */
 export function asStudent(data: Record<string, unknown> | null | undefined) {
 	if (!data) return data
 
-	const roles = Array.isArray(data.roles) ? data.roles : undefined
-
-	return {
-		...data,
-		...Object.fromEntries(INSTRUCTOR_FLAGS.map((flag) => [flag, false])),
-		is_student: true,
-		...(roles
-			? {
-					roles: roles.filter(
-						(role) => !INSTRUCTOR_ROLES.includes(role as string)
-					),
-			  }
-			: {}),
-	}
+	return Object.fromEntries(
+		Object.entries(data).map(([key, value]) =>
+			key.startsWith('can_') ? [key, false] : [key, value]
+		)
+	)
 }
 
 /**
- * Shadow `$user` for this subtree with a student-shaped view of the real user.
+ * Shadow `$user` for this subtree with a view of the real user with its grants off.
  *
  * `active` is a getter rather than a boolean so leaving Student View restores
  * the real flags reactively, without remounting the preview.

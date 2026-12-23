@@ -54,10 +54,15 @@
 												aria-hidden="true"
 												class="shrink-0"
 											/>
-											<div
-												class="min-w-0 font-medium truncate underline underline-offset-2"
-											>
-												{{ row.member_name }}
+											<div class="space-y-1 min-w-0">
+												<div
+													class="font-medium truncate underline underline-offset-2"
+												>
+													{{ row.member_name }}
+												</div>
+												<div class="text-sm text-ink-gray-6 truncate">
+													{{ row.member_username }}
+												</div>
 											</div>
 										</div>
 										<div class="text-center text-sm">
@@ -83,7 +88,7 @@
 						</div>
 					</div>
 				</div>
-				<ModalLoading v-else-if="statistics.loading" />
+				<ModalLoading v-else-if="statistics.isValidating" />
 				<div v-else class="text-sm text-ink-gray-6">
 					{{ __('No statistics available for this video.') }}
 				</div>
@@ -93,8 +98,10 @@
 </template>
 <script setup lang="ts">
 import ModalLoading from '@/components/ModalLoading.vue'
-import { Avatar, createListResource, Dialog, TabButtons } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { Avatar, Dialog, TabButtons } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { useFrappeGetDocList } from '@/data'
+import type { Filter } from '@/data'
 import { enablePlyr, formatTimestamp } from '@/utils'
 import VideoBlock from '@/components/VideoBlock.vue'
 import NumberChartGraph from '@/components/NumberChartGraph.vue'
@@ -119,64 +126,44 @@ import { safeUrl } from '@/utils/safeUrl'
 const show = defineModel<boolean | undefined>()
 const currentTab = ref<string>('')
 const searchText = ref<string>('')
-type Filters = {
-	lesson: string | undefined
-	member_name?: string[]
-}
-
 const props = defineProps<{
 	lessonName?: string
 	lessonTitle?: string
 }>()
 
-const statistics = createListResource({
-	doctype: 'LMS Video Watch Duration',
-	filters: {
-		lesson: props.lessonName,
-	},
-	fields: [
-		'name',
-		'member',
-		'member_name',
-		'member_image',
-		'member_username',
-		'source',
-		'watch_time',
-	],
-	// Every watcher: the average below needs all of them.
-	pageLength: 10000,
-	onSuccess() {
-		currentTab.value = Object.keys(statisticsData.value)[0]
-	},
-})
+type WatchDuration = {
+	name: string
+	member_name: string
+	member_image: string
+	member_username: string
+	source: string
+	watch_time: string
+}
 
-watch(
-	() => props.lessonName,
-	() => {
-		if (props.lessonName) {
-			statistics.filters.lesson = props.lessonName
-			statistics.reload()
+// Loads once a lesson is picked.
+const statistics = reactive(
+	useFrappeGetDocList<WatchDuration>(
+		() => (props.lessonName ? 'LMS Video Watch Duration' : null),
+		() => {
+			const filters: Filter[] = [['lesson', '=', props.lessonName]]
+			if (searchText.value)
+				filters.push(['member_name', 'like', `%${searchText.value}%`])
+			return {
+				fields: [
+					'name',
+					'member_name',
+					'member_image',
+					'member_username',
+					'source',
+					'watch_time',
+				],
+				filters,
+				// Every watcher: the average below needs all of them.
+				limit: 10000,
+			}
 		}
-	}
+	)
 )
-
-watch(searchText, () => {
-	let filterApplied = false
-	let filters: Filters = {
-		lesson: props.lessonName,
-	}
-
-	if (searchText.value) {
-		filters.member_name = ['like', `%${searchText.value}%`]
-		filterApplied = true
-	}
-
-	statistics.update({
-		filters: filters,
-	})
-
-	statistics.reload({})
-})
 
 watch(show, () => {
 	if (show.value) {
@@ -185,14 +172,18 @@ watch(show, () => {
 })
 
 const statisticsData = computed(() => {
-	const grouped = <Record<string, any[]>>{}
-	statistics.data?.forEach((item: { source: string }) => {
+	const grouped = <Record<string, WatchDuration[]>>{}
+	statistics.data?.forEach((item) => {
 		if (!grouped[item.source]) {
 			grouped[item.source] = []
 		}
 		grouped[item.source].push(item)
 	})
 	return grouped
+})
+
+watch(statisticsData, (grouped) => {
+	currentTab.value = Object.keys(grouped)[0]
 })
 
 const averageWatchTime = computed(() => {
