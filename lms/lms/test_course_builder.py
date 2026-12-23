@@ -97,7 +97,24 @@ class TestCourseBuilder(BaseTestUtils):
 			course_builder.check_step("S-ideas", "add-key-ideas")
 
 	def test_a_session_from_before_the_course_builder_keeps_its_tools(self):
-		course_builder.check_step("an-old-session", "draft-plan")
+		with patch.object(frappe.db, "get_value", return_value="lms/Learning Plan Drafter"):
+			course_builder.check_step("an-old-session", "draft-plan")
+
+	def test_a_course_builder_session_with_no_step_is_refused(self):
+		with (
+			patch.object(frappe.db, "get_value", return_value=setup.COURSE_BUILDER),
+			self.assertRaises(frappe.PermissionError),
+		):
+			course_builder.check_step("S-no-step", "draft-plan")
+
+	def test_the_plan_can_still_save_after_its_searches(self):
+		course_builder.send(frappe._dict(name="S-plan", chat=lambda text: None), "draft-plan", "x")
+		self.addCleanup(frappe.cache.delete_value, course_builder.STEP_KEY.format(session="S-plan"))
+		for _ in range(course_builder.TOOL_CALLS["draft-plan"]):
+			course_builder.check_step("S-plan", "draft-plan")
+		course_builder.check_step("S-plan", "draft-plan", counts=False)
+		with self.assertRaises(frappe.ValidationError):
+			course_builder.check_step("S-plan", "draft-plan")
 
 	def test_material_cannot_open_a_skill_of_its_own(self):
 		said = []
