@@ -61,6 +61,8 @@ import multiprocessing
 import os
 import pathlib
 import re
+import signal
+import sys
 import threading
 import time
 import urllib.error
@@ -206,8 +208,16 @@ PASS_SECONDS = 24 * 60 * 60
 # Each pass request makes this server call a site, so they are few. A site needs one a day, but
 # its workers may all ask at once when the pass runs out or this server restarts with a new key.
 PASSES_PER_SITE = 60
+# A pass request is a site name and a code.
+PASS_BYTES = 1024
+# The longest a request may take to send its body, and to finish sending one we refused.
+BODY_SECONDS = 120
+DRAIN_SECONDS = 10
 # Pass requests that no site confirmed, from one address: a caller trying names or codes.
 FAILED_PASSES_PER_ADDRESS = 30
+# Requests for a site that holds no valid pass yet, each one a call to that site. Fewer than the
+# site's own limit on confirm_code, so others cannot make the site turn the voice machine away.
+FIRST_PASS_CHECKS_PER_SITE = 50
 
 
 def make_pass(site: str, now: float) -> str:
@@ -271,6 +281,7 @@ class Usage:
 		self.calls: collections.Counter = collections.Counter()
 		self.passes: collections.Counter = collections.Counter()
 		self.failed: collections.Counter = collections.Counter()
+		self.checks: collections.Counter = collections.Counter()
 
 	def allow_call(self, site: str, now: float) -> bool:
 		with self.lock:
@@ -281,40 +292,65 @@ class Usage:
 			self.calls[site] += 1
 			return True
 
-	def allow_pass(self, site: str, address: str, now: float) -> bool:
+	def allow_pass(self, site: str, address: str, renewal: bool, now: float) -> bool:
+		"""Take a place before asking the site. A request counts as failed for its address until the
+		site confirms it, so requests sent together cannot pass the limit. A renewal, sent with the
+		site's own valid pass, skips the address and first pass limits: others cannot block it."""
 		with self.lock:
 			self._roll(now)
-			if self.passes[site] >= PASSES_PER_SITE or self.failed[address] >= FAILED_PASSES_PER_ADDRESS:
+			if self.passes[site] >= PASSES_PER_SITE:
 				return False
-			self.passes[site] += 1
+			if not renewal:
+				if self.failed[address] >= FAILED_PASSES_PER_ADDRESS:
+					return False
+				if self.checks[site] >= FIRST_PASS_CHECKS_PER_SITE:
+					return False
+				self.failed[address] += 1
+				self.checks[site] += 1
 			return True
 
-	def pass_failed(self, address: str, now: float) -> None:
+	def pass_given(self, site: str, address: str, renewal: bool, now: float) -> None:
 		with self.lock:
 			self._roll(now)
-			self.failed[address] += 1
+			self.passes[site] += 1
+			if not renewal:
+				self.failed[address] = max(self.failed[address] - 1, 0)
 
 	def _roll(self, now: float) -> None:
 		hour = time.strftime("%Y-%m-%dT%H:00Z", time.gmtime(now))
 		if hour == self.hour:
 			return
-		if self.calls:
-			try:
-				with self.log.open("a") as log:
-					for site, calls in sorted(self.calls.items()):
-						log.write(json.dumps({"hour": self.hour, "site": site, "calls": calls}) + "\n")
-			except OSError as error:
-				print(f"Usage not written: {error}", flush=True)
+		self._write()
 		self.hour = hour
 		self.calls.clear()
 		self.passes.clear()
 		self.failed.clear()
+		self.checks.clear()
+
+	def flush(self) -> None:
+		"""Write this hour's counts so far, on shutdown. A restart in the same hour adds a second line."""
+		with self.lock:
+			self._write()
+			self.calls.clear()
+
+	def _write(self) -> None:
+		if not self.calls:
+			return
+		try:
+			with self.log.open("a") as log:
+				for site, calls in sorted(self.calls.items()):
+					log.write(json.dumps({"hour": self.hour, "site": site, "calls": calls}) + "\n")
+		except OSError as error:
+			print(f"Usage not written: {error}", flush=True)
 
 
 usage = Usage(USAGE_LOG)
 
 
 class Handler(BaseHTTPRequestHandler):
+	# Seconds one read or write may wait. read_body also limits the whole body.
+	timeout = 30
+
 	def do_GET(self):
 		if self.path != "/health":
 			self.send_error(404)
@@ -325,19 +361,24 @@ class Handler(BaseHTTPRequestHandler):
 
 	def do_POST(self):
 		try:
-			body = self.read_body()
-			if body is None:
-				return
 			if self.path == "/pass":
-				self.give_pass(body)
+				body = self.read_body(PASS_BYTES)
+				if body is not None:
+					self.give_pass(body)
 				return
+			if self.path not in ("/tts", "/stt"):
+				self.send_error(404)
+				return
+			# Before the body, so a caller without a pass cannot hold a thread with a slow upload.
 			site = self.caller()
 			if site is None:
-				self.send_error(401, "Missing, wrong or expired pass")
+				self.refuse(401, "Missing, wrong or expired pass")
 			elif site in BLOCKED:
-				self.send_error(403, "This site may not use voice")
+				self.refuse(403, "This site may not use voice")
 			elif not usage.allow_call(site, time.time()):
-				self.send_error(429, "Over this site's voice calls for the hour")
+				self.refuse(429, "Over this site's voice calls for the hour")
+			elif (body := self.read_body(MAX_BYTES)) is None:
+				return
 			elif self.path == "/tts":
 				payload = json.loads(body)
 				self.answer(
@@ -352,20 +393,44 @@ class Handler(BaseHTTPRequestHandler):
 				hint = urllib.parse.unquote(self.headers.get("X-Hint") or "")[:600]
 				text = transcribe(body, hint)
 				self.answer(json.dumps({"text": text}).encode(), "application/json")
-			else:
-				self.send_error(404)
 		except Exception as error:  # noqa: BLE001 - one bad request must not kill the server
 			self.send_error(500, str(error)[:200])
 
-	def read_body(self) -> bytes | None:
+	def read_body(self, limit: int) -> bytes | None:
 		length = int(self.headers.get("Content-Length") or 0)
 		if length <= 0:
 			self.send_error(400, "Empty request")
 			return None
-		if length > MAX_BYTES:
-			self.send_error(413, f"Larger than {MAX_BYTES // (1024 * 1024)} MB")
+		if length > limit:
+			self.send_error(413, f"Larger than {limit} bytes")
 			return None
-		return self.rfile.read(length)
+		body = self._read(length, BODY_SECONDS)
+		if body is None:
+			self.send_error(408, "The request took too long to send")
+		return body
+
+	def refuse(self, code: int, message: str) -> None:
+		"""Answer, then read what the caller is still sending, for a moment. Closing on unread data
+		resets the connection, and the caller would see that, not this answer."""
+		self.send_error(code, message)
+		self._read(min(int(self.headers.get("Content-Length") or 0), MAX_BYTES), DRAIN_SECONDS, keep=False)
+
+	def _read(self, length: int, seconds: float, keep: bool = True) -> bytes | None:
+		"""`length` bytes, or None once `seconds` have passed in all."""
+		deadline, parts = time.monotonic() + seconds, []
+		while length > 0:
+			if time.monotonic() > deadline:
+				return None
+			try:
+				part = self.rfile.read1(min(length, 64 * 1024))
+			except OSError:
+				return None
+			if not part:
+				return None
+			length -= len(part)
+			if keep:
+				parts.append(part)
+		return b"".join(parts)
 
 	def give_pass(self, body: bytes) -> None:
 		if not SIGNING_KEY:
@@ -374,14 +439,15 @@ class Handler(BaseHTTPRequestHandler):
 		payload = json.loads(body)
 		site, code = str(payload.get("site") or "").lower(), str(payload.get("code") or "")
 		address = self.client_address_behind_proxy()
+		renewal = self.caller() == site
 		if not is_cloud_site(site) or site in BLOCKED or not code.isalnum():
 			self.send_error(403, "Only Frappe Cloud sites get a pass")
-		elif not usage.allow_pass(site, address, time.time()):
+		elif not usage.allow_pass(site, address, renewal, time.time()):
 			self.send_error(429, "Too many pass requests this hour")
 		elif not site_confirms(site, code):
-			usage.pass_failed(address, time.time())
 			self.send_error(403, "The site did not confirm the code")
 		else:
+			usage.pass_given(site, address, renewal, time.time())
 			answer = {"pass": make_pass(site, time.time()), "expires_in": PASS_SECONDS}
 			self.answer(json.dumps(answer).encode(), "application/json")
 
@@ -425,4 +491,9 @@ if __name__ == "__main__":
 	threading.Thread(target=load_whisper, daemon=True).start()
 	threading.Thread(target=warm_voices, daemon=True).start()
 	print(f"Kokoro speaking on http://{HOST}:{PORT}/tts", flush=True)
-	ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+	# systemd stops the service with SIGTERM: leave through `finally`, so this hour's counts are kept.
+	signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
+	try:
+		ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+	finally:
+		usage.flush()

@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import socket
 import tempfile
 import threading
 import time
@@ -109,16 +110,41 @@ class TestUsage(unittest.TestCase):
 		rows = [json.loads(line) for line in self.usage.log.read_text().splitlines()]
 		self.assertEqual(rows, [{"hour": "1970-01-01T00:00Z", "site": SITE, "calls": 2}])
 
-	def test_pass_requests_are_few(self):
-		allowed = [self.usage.allow_pass(SITE, "1.2.3.4", 0) for _ in range(self.server.PASSES_PER_SITE + 1)]
-		self.assertFalse(allowed[-1])
-		self.assertTrue(self.usage.allow_pass("other.m.frappe.cloud", "1.2.3.4", 0))
+	def test_passes_given_are_few(self):
+		for _ in range(self.server.PASSES_PER_SITE):
+			self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", True, 0))
+			self.usage.pass_given(SITE, "1.2.3.4", True, 0)
+		self.assertFalse(self.usage.allow_pass(SITE, "9.9.9.9", True, 0))
+		self.assertTrue(self.usage.allow_pass("other.m.frappe.cloud", "1.2.3.4", False, 0))
+
+	def test_requests_sent_together_cannot_pass_the_address_limit(self):
+		allowed = [self.usage.allow_pass(f"s{n}.m.frappe.cloud", "6.6.6.6", False, 0) for n in range(40)]
+		self.assertEqual(sum(allowed), self.server.FAILED_PASSES_PER_ADDRESS)
+
+	def test_a_confirmed_request_does_not_count_as_failed(self):
+		for _ in range(self.server.FAILED_PASSES_PER_ADDRESS + 5):
+			self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", False, 0))
+			self.usage.pass_given(SITE, "1.2.3.4", False, 0)
+
+	def test_others_can_use_up_a_new_sites_checks_but_never_its_renewal(self):
+		for n in range(self.server.FIRST_PASS_CHECKS_PER_SITE):
+			self.assertTrue(self.usage.allow_pass(SITE, f"6.6.{n}.6", False, 0))
+		self.assertFalse(self.usage.allow_pass(SITE, "1.2.3.4", False, 0))
+		self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", True, 0))
+
+	def test_shutdown_keeps_this_hours_counts(self):
+		self.usage.allow_call(SITE, 0)
+		self.usage.flush()
+		rows = [json.loads(line) for line in self.usage.log.read_text().splitlines()]
+		self.assertEqual(rows, [{"hour": "1970-01-01T00:00Z", "site": SITE, "calls": 1}])
+		self.usage.allow_call(SITE, 3600)
+		self.assertEqual(len(self.usage.log.read_text().splitlines()), 1)
 
 	def test_an_address_that_keeps_failing_is_stopped_but_not_others(self):
-		for _ in range(self.server.FAILED_PASSES_PER_ADDRESS):
-			self.usage.pass_failed("6.6.6.6", 0)
-		self.assertFalse(self.usage.allow_pass(SITE, "6.6.6.6", 0))
-		self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", 0))
+		for n in range(self.server.FAILED_PASSES_PER_ADDRESS):
+			self.usage.allow_pass(f"s{n}.m.frappe.cloud", "6.6.6.6", False, 0)
+		self.assertFalse(self.usage.allow_pass(SITE, "6.6.6.6", False, 0))
+		self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", False, 0))
 
 	def test_a_named_site_can_have_a_higher_limit(self):
 		server = load_server(LMS_VOICE_SITE_LIMITS=f"{SITE}=5, broken, x=y")
@@ -177,6 +203,36 @@ class TestRequests(unittest.TestCase):
 			}
 		self.assertEqual(statuses, {403, 429})
 		self.assertEqual(confirms.call_count, self.server.FAILED_PASSES_PER_ADDRESS)
+
+	def test_a_caller_without_a_pass_is_refused_before_it_sends_a_body(self):
+		self.start()
+		host, port = self.base.removeprefix("http://").split(":")
+		with socket.create_connection((host, int(port)), timeout=5) as connection:
+			connection.sendall(b"POST /stt HTTP/1.1\r\nHost: x\r\nContent-Length: 1000000\r\n\r\n")
+			self.assertIn(b" 401 ", connection.recv(100))
+
+	def test_a_refused_upload_still_gets_its_answer(self):
+		self.start()
+		request = urllib.request.Request(
+			self.base + "/stt", data=b"x" * 3_000_000, headers={"Authorization": "Bearer forged"}
+		)
+		with self.assertRaises(urllib.error.HTTPError) as refused:
+			urllib.request.urlopen(request, timeout=10)
+		self.assertEqual(refused.exception.code, 401)
+		refused.exception.close()
+
+	def test_a_site_renews_with_its_own_pass_after_others_used_its_checks(self):
+		self.start()
+		for n in range(self.server.FIRST_PASS_CHECKS_PER_SITE):
+			self.server.usage.allow_pass(SITE, f"6.6.{n}.6", False, time.time())
+		with patch.object(self.server, "site_confirms", return_value=True):
+			self.assertEqual(self.post("/pass", {"site": SITE, "code": "abc"})[0], 429)
+			current = self.server.make_pass(SITE, time.time())
+			self.assertEqual(self.post("/pass", {"site": SITE, "code": "abc"}, current)[0], 200)
+
+	def test_a_large_pass_request_is_refused(self):
+		self.start()
+		self.assertEqual(self.post("/pass", {"site": SITE, "code": "a" * 2000})[0], 413)
 
 	def test_speech_needs_a_valid_pass(self):
 		self.start()
