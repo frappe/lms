@@ -5,10 +5,8 @@ on:
     paths:
       - "frontend/**"
       - "package.json"
-      # Read from disk by frontend/src/tests/ravenRuleModel.test.ts.
+      # Read from disk by frontend/src/tests/raven.test.ts.
       - "lms/raven_provider.py"
-      # Read from disk by frontend/src/tests/a11y-forms.test.ts.
-      - "lms/www/new-sign-up.html"
       - ".github/workflows/frontend-tests.yml"
   workflow_dispatch:
 

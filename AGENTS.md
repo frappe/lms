@@ -18,9 +18,8 @@ earn certificates.
 | Path | What lives there |
 |---|---|
 | `lms/lms/doctype/` | The DocTypes and their controllers |
-| `lms/lms/api.py` | Whitelisted methods the frontend calls |
-| `lms/lms/utils.py` | Reads for lists and pages: courses, batches, quizzes, progress |
-| `lms/lms/permissions.py` | Who may read, change or enroll in courses, batches, lessons and assessments |
+| `lms/lms/<topic>/` | Whitelisted methods and logic by topic, e.g. `lessons/`, `payments/`, `users/`; what is about one DocType lives in its controller |
+| `lms/lms/access/` | Shared access rules: who may read, change or enroll in courses, batches, lessons and assessments. Each DocType's `has_permission` / `get_permission_query_conditions` hooks live in its controller |
 | `lms/hooks.py` | App hooks: permissions, scheduler jobs, website routes |
 | `lms/patches.txt`, `lms/patches/` | Data patches for existing sites |
 | `lms/www/` | Web entry points; `_lms.html` is the built SPA shell |
@@ -40,7 +39,7 @@ earn certificates.
 
 ## Conventions
 
-- Access checks go through the helpers in `lms/lms/permissions.py`, not role checks
+- Access checks go through the helpers in `lms/lms/access/`, not role checks
   written inline. A method with `allow_guest=True` needs a rate limit and must not
   return content a guest cannot open.
 - Business logic and validation belong in the DocType controller, not only in a
@@ -51,6 +50,45 @@ earn certificates.
   translated. Translations are managed on Crowdin; do not edit `lms/locale/` by hand.
 - When fixing a bug, check its siblings: course and batch; quiz, assignment and
   programming exercise; lesson page and course editor; desktop and mobile layout.
+
+---
+
+## Hooks for other apps
+
+### `lms_scorm_data_handlers`: keep your own SCORM data
+
+A SCORM package runs in a sandbox with no session, so its scripts cannot call the API.
+The LMS stores only the CMI values it needs for completion, resuming and time spent.
+Every other `cmi.*` value the package sets goes to these hooks, so a site can store it.
+
+```python
+# your_app/hooks.py
+lms_scorm_data_handlers = ["your_app.scorm.save_learner_data"]
+
+# your_app/scorm.py
+def save_learner_data(*, enrollment, lesson, member, values):
+	...
+```
+
+- **When it runs:** on each progress report from the player, after the server has
+  checked that the session user is enrolled and the lesson is open to them, and after
+  the progress row is written. The player sends a report about once a second while the
+  package changes values, and at once when its status changes.
+- **What it receives (keyword arguments):**
+  - `enrollment`: the learner's `LMS Enrollment` document.
+  - `lesson`: the `Course Lesson` name.
+  - `member`: the learner's user ID.
+  - `values`: a dict of the `cmi.*` keys in this report that the LMS does not track,
+    mapped to strings. Tracked keys, session times and `cmi.suspend_data` are not in it.
+- **Limits:** keys must start with `cmi.` and be at most 255 characters. Each value is
+  cut to 1024 characters. At most 100 keys per report; the rest are dropped and logged
+  to the `lms.scorm` logger.
+- **Errors:** the hook runs in the report's transaction. If it raises, the whole report
+  fails and the learner's progress from that report is not saved.
+- **Doc events:** only the report that completes the lesson saves `LMS Course Progress`
+  through the document lifecycle, so its doc events and webhooks fire. The other
+  reports write the row directly, because the doctype tracks changes and a save each
+  second would write a Version every time. Use this hook for data from every report.
 
 ---
 
@@ -70,7 +108,7 @@ yarn test-local       # Playwright with its UI
 
 - New features need a test that fails without the change.
 - Python tests must create the users they act as. The helpers in
-  `lms/lms/test_helpers.py` default to `frappe@example.com`, which does not exist in CI.
+  `lms/tests/test_helpers.py` default to `frappe@example.com`, which does not exist in CI.
 - Pull requests into `develop` and the hotfix branches skip the server, UI and frontend suites.
   They run every hour on `develop`, `version-16-hotfix` and `version-16`, started by Branch Tests
   (`branch-status.yml`), which lives on `develop` alone because GitHub runs scheduled

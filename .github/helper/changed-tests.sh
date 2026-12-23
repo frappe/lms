@@ -42,7 +42,7 @@ is_ignored() {
 	esac
 	if [ "$suite" = "server" ]; then
 		case "$1" in
-			# Read by test_utils.py and test_form_control_tag_parity.py, which
+			# Read by lms/tests/test_content.py, which
 			# compare these lists with their Python twins.
 			frontend/src/utils/lessonForm.ts | frontend/src/directives/safeHtmlLevels.ts) return 1 ;;
 			frontend/* | *.vue | *.ts | *.js | *.css) return 0 ;;

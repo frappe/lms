@@ -86,7 +86,7 @@ if [ "${SITE_HIT:-false}" = "true" ] && [ -f "$snapshot_dir/dump.sql" ] && [ -d 
   pilot frappe --site "$SITE" migrate
 else
   pilot new-site "$SITE" --admin-password admin --apps frappe payments lms --skip-assets
-  jq '. + {allow_tests: true, block_endpoints: 1}' \
+  jq '. + {allow_tests: true}' \
     "sites/$SITE/site_config.json" > "${RUNNER_TEMP:-/tmp}/site_config.json"
   mv "${RUNNER_TEMP:-/tmp}/site_config.json" "sites/$SITE/site_config.json"
   db_name=$(jq -r '.db_name' "sites/$SITE/site_config.json")

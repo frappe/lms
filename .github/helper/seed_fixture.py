@@ -167,7 +167,7 @@ def batch(title, course_name, instructor, students):
 def seed():
 	# frappe.connect() defaults to set_admin_as_user=True, so these run as
 	# Administrator and need no ignore_permissions.
-	instructor = user("fixture-instructor@example.com", "Fixture Instructor", ["Course Creator"])
+	instructor = user("fixture-instructor@example.com", "Fixture Instructor", ["LMS Instructor"])
 	students = [
 		user(f"fixture-student-{index}@example.com", f"Fixture Student {index}", ["LMS Student"])
 		for index in range(STUDENT_COUNT)

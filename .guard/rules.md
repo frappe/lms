@@ -31,14 +31,14 @@ unrelated actions.
 - Blocking, not a nit: a new crash or uncaught exception, leftover no-op code,
   the same bug in a sibling file, a missing permission check on a whitelisted
   method, a breaking change without `!` and a migration path.
-- Access checks go through the helpers in `lms/lms/permissions.py`, not role
+- Access checks go through the helpers in `lms/lms/access/`, not role
   checks written inline. A method with `allow_guest=True` needs a rate limit and
   must not return content a guest cannot open, such as unpublished courses,
   lesson bodies or quiz answers.
 - New features need a test that fails without the change: a vitest test in
   `frontend/src/tests/` for frontend logic, a test in `lms/tests/` for Python.
   Python tests must create the users they act as; the helpers in
-  `lms/lms/test_helpers.py` default to a user that does not exist in CI. Ask for
+  `lms/tests/test_helpers.py` default to a user that does not exist in CI. Ask for
   a test on a bug fix only when the fix is non-trivial or the bug has come back
   before; do not ask on a small, obvious fix or a CI or tooling change. Do not
   ask for one on a presentation-only change; ask for a before and after
