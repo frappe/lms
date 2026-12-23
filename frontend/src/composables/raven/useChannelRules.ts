@@ -3,9 +3,9 @@
 // a membership change. The tree is the component's to mutate; what lives here is
 // what it cannot know, which rule types exist, which conditions are unfinished,
 // and what saving one costs in members.
-import { createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { useFrappePostCall, type FrappeError } from '@/data'
 import {
 	autoRuleLabel,
 	defaultsOf,
@@ -39,6 +39,9 @@ import type {
 } from '@/types'
 
 const TARGET_DOCTYPE = 'Raven Channel Mapping'
+
+const messageOf = (err: unknown, fallback: string): string =>
+	(err as FrappeError)?.messages?.[0] ?? fallback
 
 /** Which of the three checks a condition failed. */
 export type RuleProblemKind = 'undeclared' | 'incomplete'
@@ -111,33 +114,36 @@ export function useChannelRules(
 	/** Which mapping the drafts currently hold. Null until the first load lands. */
 	let draftsFor: string | null = null
 
-	const detailResource = createResource<ChannelDetail>({
-		url: 'raven_integration.api.get_channel',
-		onSuccess(d: ChannelDetail) {
-			// A record already on screen keeps its unsaved draft: a reload can come
-			// from something that is not a save (the Enabled toggle reloads on both
-			// success and failure), and reseeding would drop edits silently. Keyed on
-			// the docname, not on `dirty` alone: before the first load there is no
-			// saved signature, so `dirty` reads true and would skip the load that
-			// fills the page. A load for a different record is a navigation and wins.
-			if (draftsFor === d.name && dirty.value) return
-			tree.value = fromApiTree(d.rules as ApiRuleGroup)
-			labelDraft.value = d.channel_label ?? ''
-			typeDraft.value = d.channel_type ?? 'Private'
-			draftsFor = d.name
-			// What came back is by definition what is saved, so the page opens clean.
-			markSaved()
-		},
-		onError(err: FrappeResourceError) {
-			// Without this the page keeps `data === null` while `loading` goes false,
-			// and the form renders an empty Name and a defaulted Visibility as though
-			// they were the channel's saved settings.
-			toast.error(err?.messages?.[0] ?? __('Could not load this channel'))
-		},
-	})
+	const detailCall = useFrappePostCall<{ message: ChannelDetail }>(
+		'raven_integration.api.get_channel'
+	)
+	const detailData = ref<ChannelDetail | null>(null)
+
+	function seed(d: ChannelDetail): void {
+		detailData.value = d
+		// A record already on screen keeps its unsaved draft: a reload can come
+		// from something that is not a save (the Enabled toggle reloads on both
+		// success and failure), and reseeding would drop edits silently. Keyed on
+		// the docname, not on `dirty` alone: before the first load there is no
+		// saved signature, so `dirty` reads true and would skip the load that
+		// fills the page. A load for a different record is a navigation and wins.
+		if (draftsFor === d.name && dirty.value) return
+		tree.value = fromApiTree(d.rules as ApiRuleGroup)
+		labelDraft.value = d.channel_label ?? ''
+		typeDraft.value = d.channel_type ?? 'Private'
+		draftsFor = d.name
+		// What came back is by definition what is saved, so the page opens clean.
+		markSaved()
+	}
 
 	function load(target: string): void {
-		detailResource.submit({ name: target })
+		detailCall.call({ name: target }).then(
+			({ message }) => seed(message),
+			// Without this the page keeps no detail while `loading` goes false,
+			// and the form renders an empty Name and a defaulted Visibility as
+			// though they were the channel's saved settings.
+			(err) => toast.error(messageOf(err, __('Could not load this channel')))
+		)
 	}
 
 	function reload(): void {
@@ -153,14 +159,12 @@ export function useChannelRules(
 		labelDraft.value = ''
 		typeDraft.value = 'Private'
 		draftsFor = null
-		detailResource.reset()
+		detailData.value = null
 		markSaved()
 	}
 
-	const detail = computed<ChannelDetail | null>(
-		() => detailResource.data ?? null
-	)
-	const loading = computed<boolean>(() => detailResource.loading)
+	const detail = computed<ChannelDetail | null>(() => detailData.value)
+	const loading = computed<boolean>(() => detailCall.loading.value)
 
 	const declarationsUnavailable = computed<boolean>(
 		() => choices.value.length === 0 && !declarations.loading
@@ -244,10 +248,12 @@ export function useChannelRules(
 	/** What the in-flight write will make saved, captured before it leaves. */
 	const inFlightSignature = ref<string | null>(null)
 
-	const update = createResource({
-		url: 'raven_integration.api.update_channel',
-		// The endpoint returns the docname, which changes whenever the label does
-		// (`autoname: format:RCM-{channel_label}`).
+	const update = useFrappePostCall<{ message: string }>(
+		'raven_integration.api.update_channel'
+	)
+	// The endpoint returns the docname, which changes whenever the label does
+	// (`autoname: format:RCM-{channel_label}`).
+	const updated = {
 		onSuccess(newName: string) {
 			// Clean only as far as what was SENT. An edit made while this was in
 			// flight stays dirty and survives the reload below.
@@ -263,16 +269,18 @@ export function useChannelRules(
 			// which still reads the old prop until the owner's update propagates.
 			load(next)
 		},
-		onError(err: FrappeResourceError) {
+		onError(err: unknown) {
 			inFlightSignature.value = null
-			toast.error(err?.messages?.[0] ?? __('Could not save the channel'))
+			toast.error(messageOf(err, __('Could not save the channel')))
 		},
-	})
+	}
 
 	// create_channel takes the whole rule tree, so conditions authored before
 	// Create are saved with it, which is why the New page keeps the builder.
-	const create = createResource({
-		url: 'raven_integration.api.create_channel',
+	const create = useFrappePostCall<{ message: string }>(
+		'raven_integration.api.create_channel'
+	)
+	const created = {
 		onSuccess(newName: string) {
 			markSaved(inFlightSignature.value ?? undefined)
 			inFlightSignature.value = null
@@ -283,11 +291,11 @@ export function useChannelRules(
 			// until the owner's adoption propagates.
 			load(newName)
 		},
-		onError(err: FrappeResourceError) {
+		onError(err: unknown) {
 			inFlightSignature.value = null
-			toast.error(err?.messages?.[0] ?? __('Could not create the channel'))
+			toast.error(messageOf(err, __('Could not create the channel')))
 		},
-	})
+	}
 
 	// One of ours, not whichever the declaration listed first: list_providers
 	// guarantees no ordering, and a foreign rule type freezes the row while
@@ -321,19 +329,23 @@ export function useChannelRules(
 		// Captured here, not read back in onSuccess: this is what the write makes
 		// saved, and the drafts may have moved on by the time the reply lands.
 		inFlightSignature.value = signature(labelDraft.value, typeDraft.value, held)
-		update.submit({
-			name: target,
-			// The drafts, not the stored values: this one call is what commits a
-			// rename and a visibility change now that neither writes on its own.
-			// Empty is rejected in save(), so there is nothing to fall back to here.
-			label: labelDraft.value.trim(),
-			type: typeDraft.value,
-			rules: toApiTree(held),
-		})
+		update
+			.call({
+				name: target,
+				// The drafts, not the stored values: this one call is what commits a
+				// rename and a visibility change now that neither writes on its own.
+				// Empty is rejected in save(), so there is nothing to fall back to here.
+				label: labelDraft.value.trim(),
+				type: typeDraft.value,
+				rules: toApiTree(held),
+			})
+			.then(({ message }) => updated.onSuccess(message), updated.onError)
 	}
 
-	const diffResource = createResource<RuleDiff>({
-		url: 'raven_integration.api.compute_rule_diff',
+	const diffCall = useFrappePostCall<{ message: RuleDiff }>(
+		'raven_integration.api.compute_rule_diff'
+	)
+	const diffed = {
 		onSuccess(result: RuleDiff) {
 			if (!pending.value) return
 			// Any removal at all is worth a confirmation: saving is one explicit act,
@@ -348,17 +360,15 @@ export function useChannelRules(
 			}
 			apply()
 		},
-		onError(err: FrappeResourceError) {
+		onError(err: unknown) {
 			// Never apply a membership change we could not preview.
 			pending.value = null
-			toast.error(
-				err?.messages?.[0] ?? __('Could not check who this change affects')
-			)
+			toast.error(messageOf(err, __('Could not check who this change affects')))
 		},
-	})
+	}
 
 	const saving = computed<boolean>(
-		() => update.loading || diffResource.loading || create.loading
+		() => update.loading.value || diffCall.loading.value || create.loading.value
 	)
 
 	// Create needs a name and finished conditions; Save needs something to send as
@@ -413,22 +423,26 @@ export function useChannelRules(
 				typeDraft.value,
 				proposed
 			)
-			create.submit({
-				workspace: parent,
-				label: labelDraft.value.trim(),
-				type: typeDraft.value,
-				rules: toApiTree(proposed),
-			})
+			create
+				.call({
+					workspace: parent,
+					label: labelDraft.value.trim(),
+					type: typeDraft.value,
+					rules: toApiTree(proposed),
+				})
+				.then(({ message }) => created.onSuccess(message), created.onError)
 			return
 		}
 		const target = name()
 		if (!target) return
 		pending.value = proposed
-		diffResource.submit({
-			target_doctype: TARGET_DOCTYPE,
-			name: target,
-			new_rules: toApiTree(proposed),
-		})
+		diffCall
+			.call({
+				target_doctype: TARGET_DOCTYPE,
+				name: target,
+				new_rules: toApiTree(proposed),
+			})
+			.then(({ message }) => diffed.onSuccess(message), diffed.onError)
 	}
 
 	function cancel(): void {

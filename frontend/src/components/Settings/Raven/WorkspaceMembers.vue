@@ -100,9 +100,9 @@
 // pair and pushed the other control along the row. Fixed and `shrink-0`, the
 // heading row stays put whatever is picked; frappe-ui truncates inside both
 // triggers already, so an overlong name ellipses rather than overflowing.
-import { Button, Combobox, Select, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { Button, Combobox, Select, toast } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { useFrappePostCall, type FrappeError } from '@/data'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import SettingsTable from '@/components/Layouts/settings/desktop/SettingsTable.vue'
 import { usePagedRows } from '@/composables/usePagedRows'
@@ -130,17 +130,23 @@ const ALL_CHANNELS = ''
 // clear the moment another workspace is asked for.
 const failed = ref(false)
 
-const resource = createResource<WorkspaceMember[]>({
-	url: 'raven_integration.api.list_workspace_members',
-	onError(err: FrappeResourceError) {
-		failed.value = true
-		toast.error(err?.messages?.[0] ?? __('Could not load the members'))
-	},
+const membersCall = useFrappePostCall<{ message: WorkspaceMember[] }>(
+	'raven_integration.api.list_workspace_members'
+)
+const resource = reactive({
+	data: null as WorkspaceMember[] | null,
+	loading: membersCall.loading,
 })
 
 function load(name: string): void {
 	failed.value = false
-	resource.submit({ name })
+	membersCall.call({ name }).then(
+		({ message }) => (resource.data = message),
+		(err: FrappeError) => {
+			failed.value = true
+			toast.error(err?.messages?.[0] ?? __('Could not load the members'))
+		}
+	)
 }
 
 const addedByRule = ref<AddedByRuleFilter>('all')

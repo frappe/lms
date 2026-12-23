@@ -134,11 +134,11 @@ import {
 	FormControl,
 	LoadingIndicator,
 	Tabs,
-	createResource,
 	toast,
 } from 'frappe-ui'
-import type { FrappeResourceError, TabValue } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import type { TabValue } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { useFrappePostCall, type FrappeError } from '@/data'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { useWorkspaceGeneral } from '@/composables/raven/useWorkspaceGeneral'
@@ -186,23 +186,28 @@ const tabs = [
 	{ value: 'members', label: __('Members'), iconLeft: 'lucide-users' },
 ]
 
-// Three states, not two: in flight, loaded, and failed. onError only toasts, so
+// Three states, not two: in flight, loaded, and failed. A failure only toasts, so
 // a failed fetch leaves `data` null with `loading` false, the same shape as "not
 // loaded yet". A spinner gated on the data alone therefore spins for as long as
 // the tab is open, with nothing on the page to retry from. ChannelView gates its
 // own on `loading` for this reason.
-const resource = createResource<WorkspaceDetail>({
-	url: 'raven_integration.api.get_workspace',
-	onError(err: FrappeResourceError) {
-		toast.error(err?.messages?.[0] ?? __('Could not load the workspace'))
-	},
+const workspaceCall = useFrappePostCall<{ message: WorkspaceDetail }>(
+	'raven_integration.api.get_workspace'
+)
+const resource = reactive({
+	data: null as WorkspaceDetail | null,
+	loading: workspaceCall.loading,
 })
 
-const detail = computed<WorkspaceDetail | null>(() => resource.data ?? null)
+const detail = computed<WorkspaceDetail | null>(() => resource.data)
 
 function reload(): void {
 	if (isNew.value) return
-	resource.submit({ name: props.name })
+	workspaceCall.call({ name: props.name }).then(
+		({ message }) => (resource.data = message),
+		(err: FrappeError) =>
+			toast.error(err?.messages?.[0] ?? __('Could not load the workspace'))
+	)
 }
 
 watch(() => props.name, reload, { immediate: true })

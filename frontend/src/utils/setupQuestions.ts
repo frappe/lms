@@ -1,8 +1,24 @@
+export interface SetupOption {
+	label: string
+	value: string
+	icon?: string
+	description?: string
+	route?: { name: string }
+}
+
+export interface SetupQuestion {
+	key: string
+	type: 'tags' | 'outcome'
+	title: string
+	subtitle: string
+	options: SetupOption[]
+}
+
 const HINT = () => __('This helps us personalise your learning experience.')
 
 // The setup questions. The keys are the ones capture_user_persona has always sent
 // for these three; the old discovery question was dropped on purpose.
-export function setupQuestions() {
+export function setupQuestions(): SetupQuestion[] {
 	return [
 		{
 			key: 'usage_context',

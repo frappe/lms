@@ -78,7 +78,7 @@ export const COLOUR_MODE_ACTION = 'colour-mode'
 // Exported because the You page lists this row. It reports being picked
 // rather than routing somewhere: the picker is a sheet, not a page that
 // exists only to hold three options.
-export const colourModeRow = (themePreference: ThemePreference): MobileRow => ({
+const colourModeRow = (themePreference: ThemePreference): MobileRow => ({
 	key: 'colour-mode',
 	label: 'Colour mode',
 	icon: 'lucide-sun-moon',
@@ -137,7 +137,7 @@ const ICON_CLASSES: Record<string, string> = {
 	Code: 'lucide-code',
 }
 
-export const iconClass = (icon?: string): string | undefined =>
+const iconClass = (icon?: string): string | undefined =>
 	icon ? ICON_CLASSES[icon] ?? 'lucide-link' : undefined
 
 // Links whose icon is a component of our own rather than a lucide name.

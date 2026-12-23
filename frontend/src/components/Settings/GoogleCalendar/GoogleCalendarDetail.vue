@@ -37,7 +37,8 @@
 // field the shared schema can express, so this hand-rolls the same shape
 // (manual save, dirty guard, rename) and adds the one thing it can't.
 import { computed, ref, watch } from 'vue'
-import { Button, call, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import SettingsFields from '@/components/Layouts/settings/desktop/SettingsFields.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import { useDirtyGuard } from '@/composables/useDirtyGuard'
@@ -52,6 +53,7 @@ const props = defineProps<{ name: string }>()
 const emit = defineEmits<{ back: []; renamed: [string] }>()
 
 const record = computed(() => props.name ?? null)
+const { call } = useFrappe()
 
 const source = useSettingsSource(
 	{ doctype: 'Google Calendar', record: 'route' },
@@ -93,6 +95,8 @@ const sections: FieldsSection[] = [
 				label: __('User'),
 				type: 'link',
 				doctype: 'User',
+				query: 'lms.lms.users.search.search_user_ids',
+				titleOnly: true,
 				reqd: true,
 			},
 			{
@@ -145,15 +149,16 @@ const authorizing = ref(false)
 const authorize = () => {
 	if (authorizing.value || source.isNew || !source.name) return
 	authorizing.value = true
-	call(
-		'frappe.integrations.doctype.google_calendar.google_calendar.authorize_access',
-		{
-			g_calendar: source.name,
-			reauthorize: 1,
-		}
-	)
-		.then((result: unknown) => {
-			const url = (result as { url?: string } | undefined)?.url
+	call
+		.post<{ message?: { url?: string } }>(
+			'frappe.integrations.doctype.google_calendar.google_calendar.authorize_access',
+			{
+				g_calendar: source.name,
+				reauthorize: 1,
+			}
+		)
+		.then(({ message }) => {
+			const url = message?.url
 			if (url) openExternal(url)
 			else toast.success(__('Google Calendar authorized'))
 		})

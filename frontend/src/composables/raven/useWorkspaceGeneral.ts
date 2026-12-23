@@ -2,8 +2,8 @@
 // the tab owns the fields. CRM's SettingsPage puts both the "Not Saved" badge and
 // the Save button in the header, next to the title, and reads them off one
 // resource; ours reads them off this.
-import { createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappePostCall, type FrappeError } from '@/data'
 import { computed, reactive, watch, type ComputedRef } from 'vue'
 import type { WorkspaceDetail, WorkspaceVisibility } from '@/types'
 
@@ -121,36 +121,36 @@ export function useWorkspaceGeneral(
 
 	const locked = computed<boolean>(() => !!detail.value?.stale)
 
-	function onError(fallback: string) {
-		return (err: FrappeResourceError): void => {
-			toast.error(err?.messages?.[0] ?? fallback)
-			onChanged()
-		}
-	}
-
-	const setLabel = createResource({
-		url: 'raven_integration.api.set_workspace_label',
-		onError: onError(__('Could not rename the workspace')),
-	})
-
-	const setWorkspaceType = createResource({
-		url: 'raven_integration.api.set_workspace_type',
-		onError: onError(__('Could not change the visibility')),
-	})
-
-	// Its own error handler rather than the shared one: there is no record to
-	// reload when the create is the thing that failed.
-	const createWorkspace = createResource({
-		url: 'raven_integration.api.create_workspace',
-		onError(err: FrappeResourceError) {
-			toast.error(err?.messages?.[0] ?? __('Could not create the workspace'))
-		},
-	})
+	const setLabel = useFrappePostCall<{ message?: { name?: string } }>(
+		'raven_integration.api.set_workspace_label'
+	)
+	const setWorkspaceType = useFrappePostCall(
+		'raven_integration.api.set_workspace_type'
+	)
+	const createWorkspace = useFrappePostCall<{ message?: string | null }>(
+		'raven_integration.api.create_workspace'
+	)
 
 	const saving = computed<boolean>(
 		() =>
-			setLabel.loading || setWorkspaceType.loading || createWorkspace.loading
+			setLabel.loading.value ||
+			setWorkspaceType.loading.value ||
+			createWorkspace.loading.value
 	)
+
+	/** Sends one field write; a refusal is reported and the page reloaded. */
+	async function write<T>(
+		send: () => Promise<T>,
+		fallback: string
+	): Promise<T | null> {
+		try {
+			return await send()
+		} catch (err) {
+			toast.error((err as FrappeError)?.messages?.[0] ?? fallback)
+			onChanged()
+			return null
+		}
+	}
 
 	// One call, because there is no record yet for the two field endpoints below to
 	// address. Afterwards the owner adopts the docname and the page becomes the
@@ -159,10 +159,20 @@ export function useWorkspaceGeneral(
 	// a channel under it.
 	async function create(): Promise<void> {
 		if (!trimmedLabel.value) return
-		const created = (await createWorkspace.submit({
-			label: trimmedLabel.value,
-			type: draft.type,
-		})) as string | null | undefined
+		let created: string | null | undefined
+		try {
+			;({ message: created } = await createWorkspace.call({
+				label: trimmedLabel.value,
+				type: draft.type,
+			}))
+		} catch (err) {
+			// No record to reload when the create is the thing that failed.
+			toast.error(
+				(err as FrappeError)?.messages?.[0] ??
+					__('Could not create the workspace')
+			)
+			return
+		}
 		if (!created) return
 		toast.success(__('Workspace created'))
 		options.onCreated?.(created)
@@ -178,22 +188,22 @@ export function useWorkspaceGeneral(
 		const current = detail.value
 		if (!current || !dirty.value) return
 		if (draft.type !== current.workspace_type) {
-			await setWorkspaceType.submit({ name: current.name, type: draft.type })
-			// submit() does not reject, so without this the rename runs anyway and
-			// the page comes back showing the new name with the old visibility. The
-			// drafts stay dirty, so Save can be pressed again.
-			if (setWorkspaceType.error) return
+			const typed = await write(
+				() => setWorkspaceType.call({ name: current.name, type: draft.type }),
+				__('Could not change the visibility')
+			)
+			// Without this the rename runs anyway and the page comes back showing
+			// the new name with the old visibility. The drafts stay dirty, so Save
+			// can be pressed again.
+			if (!typed) return
 		}
 		if (trimmedLabel.value && trimmedLabel.value !== current.workspace_label) {
-			const renamed = (await setLabel.submit({
-				name: current.name,
-				label: trimmedLabel.value,
-			})) as { name?: string } | undefined
-			// Gated like the visibility write above: setLabel's own onError has
-			// already reloaded, and falling through would issue a second identical
-			// request off a resolved value that, on failure, is the last SUCCESSFUL
-			// call's data rather than this one's.
-			if (setLabel.error) return
+			const response = await write(
+				() => setLabel.call({ name: current.name, label: trimmedLabel.value }),
+				__('Could not rename the workspace')
+			)
+			if (!response) return
+			const renamed = response.message
 			// Hand the new docname up instead of reloading. The reload reads the name
 			// off the owner's prop, and reloading under the old one asked the server
 			// for a workspace that no longer answers to it. Adopting the new name

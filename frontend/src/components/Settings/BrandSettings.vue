@@ -59,32 +59,29 @@
 	</SettingsLayout>
 </template>
 <script setup>
-import { createResource, FormControl } from 'frappe-ui'
+import { FormControl } from 'frappe-ui'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import ImageUploadField from '@/components/Controls/ImageUploadField.vue'
-import { ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useAutosave } from '@/composables/useAutosave'
 
 defineProps({
 	label: { type: String },
 })
 
-const branding = createResource({
-	url: 'lms.lms.api.get_branding',
-	auto: true,
-	cache: 'brand',
+// The session store's copy, edited in place, as the shared `brand` cache was.
+const brandingCall = useFrappeGetCall(
+	'lms.lms.branding.get_branding',
+	undefined,
+	undefined,
+	{ persist: true }
+)
+const branding = reactive({
+	data: computed(() => brandingCall.data.value?.message),
 })
 
-const saveSettings = createResource({
-	url: 'frappe.client.set_value',
-	makeParams(values) {
-		return {
-			doctype: 'Website Settings',
-			name: 'Website Settings',
-			fieldname: values.fields,
-		}
-	},
-})
+const { call: saveSettings } = useFrappePostCall('frappe.client.set_value')
 
 const setImage = (field, url) => {
 	branding.data[field] = url ? { file_url: url } : null
@@ -125,9 +122,11 @@ const autosave = useAutosave({
 		// again on the response absorbs anything typed while the write was in
 		// flight, and useAutosave's queued replay then drops it as not dirty.
 		const sent = getFieldsToSave()
-		return saveSettings
-			.submit({ fields: sent })
-			.then(() => (savedFields.value = JSON.stringify(sent)))
+		return saveSettings({
+			doctype: 'Website Settings',
+			name: 'Website Settings',
+			fieldname: sent,
+		}).then(() => (savedFields.value = JSON.stringify(sent)))
 	},
 })
 </script>
