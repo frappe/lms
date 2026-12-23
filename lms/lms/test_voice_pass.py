@@ -30,7 +30,34 @@ class TestVoiceServer(BaseTestUtils):
 	def setUp(self):
 		super().setUp()
 		frappe.cache.delete_value(voice.PASS_KEY)
+		frappe.cache.delete_value(voice.USED_KEY)
 		self.addCleanup(frappe.cache.delete_value, voice.PASS_KEY)
+		self.addCleanup(frappe.cache.delete_value, voice.USED_KEY)
+
+	def test_the_hourly_job_renews_a_pass_before_it_ends_on_a_site_that_uses_voice(self):
+		frappe.cache.set_value(voice.USED_KEY, 1)
+		frappe.cache.set_value(voice.PASS_KEY, {"pass": "old", "expires_at": time.time() + 60})
+		with site(), patch.object(voice, "renew_pass") as renew:
+			voice.keep_pass_fresh()
+		renew.assert_called_once()
+
+	def test_a_renewal_sends_the_pass_the_site_still_holds(self):
+		frappe.cache.set_value(voice.PASS_KEY, {"pass": "held-pass", "expires_at": time.time() + 600})
+		with (
+			site(),
+			patch.object(voice.requests, "post", return_value=reply(status=429)) as post,
+			patch.object(frappe, "log_error"),
+		):
+			voice.renew_pass()
+		self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer held-pass"})
+
+	def test_the_hourly_job_leaves_a_fresh_pass_and_sites_without_voice_alone(self):
+		frappe.cache.set_value(voice.PASS_KEY, {"pass": "p", "expires_at": time.time() + 10**5})
+		with site(), patch.object(voice, "renew_pass") as renew:
+			voice.keep_pass_fresh()
+			frappe.cache.set_value(voice.USED_KEY, 1)
+			voice.keep_pass_fresh()
+		renew.assert_not_called()
 
 	def test_frappe_cloud_sites_use_frappes_voice_server(self):
 		for name in (CLOUD_SITE, "school.bom.frappe.cloud", "old.erpnext.com", "hr.frappehr.com"):

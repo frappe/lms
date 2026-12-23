@@ -24,6 +24,9 @@ DEFAULT_SERVER = "https://learningvoice.frappe.io"
 SITE_ENDINGS = (".frappe.cloud", ".erpnext.com", ".frappehr.com")
 
 PASS_KEY = "lms_voice_pass"
+# Set on each voice call: the hourly renewal runs only on sites that used voice lately.
+USED_KEY = "lms_voice_used"
+USED_SECONDS = 7 * 24 * 60 * 60
 CODE_SECONDS = 60
 # A pass is renewed in the background once it has less than this left, and dropped
 # PASS_MARGIN_SECONDS before it expires, so a request never carries a stale one.
@@ -64,9 +67,15 @@ def renew_pass() -> None:
 	code = frappe.generate_hash(length=32)
 	# nosemgrep: frappe-cache-breaks-multitenancy - _code_key adds the site prefix; delete_value cannot say if the key was there
 	frappe.cache.set(_code_key(code), 1, ex=CODE_SECONDS)
+	# The pass still held marks this as the site's own renewal, which others cannot block.
+	kept = frappe.cache.get_value(PASS_KEY)
+	headers = {"Authorization": f"Bearer {kept['pass']}"} if kept else {}
 	try:
 		response = requests.post(
-			f"{DEFAULT_SERVER}/pass", json={"site": frappe.local.site, "code": code}, timeout=20
+			f"{DEFAULT_SERVER}/pass",
+			json={"site": frappe.local.site, "code": code},
+			headers=headers,
+			timeout=20,
 		)
 	finally:
 		frappe.cache.delete(_code_key(code))
@@ -92,6 +101,16 @@ def confirm_code(code: str) -> bool:
 	return frappe.cache.delete(_code_key(code)) == 1
 
 
+def keep_pass_fresh() -> None:
+	"""Hourly. Renew the pass in its last 12 hours, so a quiet spell or a refused hour doesn't
+	leave the next learner without voice while a new one is fetched."""
+	if not _uses_pass() or not frappe.cache.get_value(USED_KEY):
+		return
+	kept = frappe.cache.get_value(PASS_KEY)
+	if not kept or kept["expires_at"] - time.time() <= 12 * RENEW_SECONDS:
+		renew_pass()
+
+
 def _auth() -> dict[str, str]:
 	token = frappe.conf.get("lms_voice_token")
 	if token:
@@ -107,6 +126,7 @@ def _uses_pass() -> bool:
 
 def _site_pass() -> str:
 	"""This site's pass, from Redis so every worker shares it. Renewed ahead of its expiry."""
+	frappe.cache.set_value(USED_KEY, 1, expires_in_sec=USED_SECONDS)
 	kept = frappe.cache.get_value(PASS_KEY)
 	if kept and kept["expires_at"] - time.time() > RENEW_SECONDS:
 		return kept["pass"]

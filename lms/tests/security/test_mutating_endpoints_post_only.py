@@ -173,6 +173,8 @@ READ_ONLY_ENDPOINTS = (
 GET_WRITERS = (
 	# Google's OAuth redirect lands here as a GET; the pending sign-in state guards it.
 	"lms.lms.api.google_calendar_callback",
+	# The voice server checks a pass request here; the one-time code is used up on the first answer.
+	"lms.lms.ai.voice.confirm_code",
 )
 
 # Spot checks that the derived set really holds the mutating endpoints.
