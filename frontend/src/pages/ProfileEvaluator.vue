@@ -40,7 +40,7 @@
 				:timezone="details?.timezone"
 				:loading="loadingWeek"
 				:load-error="loadError"
-				:retrying="evaluator.loading"
+				:retrying="retrying"
 				:empty="showEmptyWeek"
 				:errors="errors"
 				@retry="retryLoad"
@@ -99,16 +99,11 @@
 <script setup lang="ts">
 // Slots are bare wall-clock times read as system time everywhere downstream,
 // so the editor names the clock. Edits stay local until Save.
-import {
-	Button,
-	createResource,
-	DateRangePicker,
-	ErrorMessage,
-	toast,
-} from 'frappe-ui'
+import { Button, DateRangePicker, ErrorMessage, toast } from 'frappe-ui'
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { EvaluatorDetails, Resource, SessionUser } from '@/types/api'
+import type { EvaluatorDetails, SessionUser } from '@/types/api'
+import { useFrappeGetCall, useFrappePostCall } from '@/data'
 import ProfileEvaluatorCalendar from '@/components/Profile/ProfileEvaluatorCalendar.vue'
 import ProfileEvaluatorHours from '@/components/Profile/ProfileEvaluatorHours.vue'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -142,16 +137,17 @@ const isSessionUser = computed(
 const canEdit = computed(() => isSessionUser.value && !readOnlyMode)
 const showCalendar = computed(() => isSessionUser.value && !readOnlyMode)
 
-const evaluator = createResource({
-	url: 'lms.lms.api.get_evaluator_details',
-	params: { evaluator: props.profile.data?.name },
-	auto: true,
-	onError(err: unknown) {
-		toast.error(resourceErrorMessage(err))
-	},
-}) as Resource<EvaluatorDetails | null>
+const evaluator = useFrappeGetCall<{ message: EvaluatorDetails | null }>(
+	'lms.lms.evaluations.availability.get_evaluator_details',
+	{ evaluator: props.profile.data?.name },
+	undefined,
+	{ onError: (err) => toast.error(resourceErrorMessage(err)) }
+)
+const retrying = evaluator.isValidating
 
-const details = computed(() => evaluator.data)
+const details = computed(() => evaluator.data.value?.message ?? null)
+const setDetails = (data: EvaluatorDetails) =>
+	evaluator.mutate({ message: data }, { revalidate: false })
 
 const week = ref<Week>(emptyWeek())
 const timeOff = ref<TimeOff>([])
@@ -177,8 +173,8 @@ const load = (data: EvaluatorDetails | null) => {
 // Watches slots alone: a calendar change patches the details and must keep
 // unsaved hours.
 watch(
-	() => evaluator.data?.slots,
-	() => load(evaluator.data),
+	() => details.value?.slots,
+	() => load(details.value),
 	{
 		immediate: true,
 	}
@@ -190,12 +186,14 @@ const hasHours = computed(() =>
 	WEEKDAYS.some((day) => week.value[day].length > 0)
 )
 
-const loadingWeek = computed(() => !details.value && !evaluator.error)
+const loadingWeek = computed(() => !details.value && !evaluator.error.value)
 // Without the saved week, editing would start from seven empty days and
 // Save would replace the real one with it.
-const loadError = computed(() => !details.value && Boolean(evaluator.error))
+const loadError = computed(
+	() => !details.value && Boolean(evaluator.error.value)
+)
 // onError has already shown the failure.
-const retryLoad = () => evaluator.reload().catch(() => {})
+const retryLoad = () => evaluator.mutate().catch(() => {})
 
 // Seven empty rows read as a broken list, so a week with nothing saved
 // starts as an empty state until the evaluator chooses to add hours.
@@ -220,11 +218,11 @@ const timeOffDescription = computed(() =>
 		: __("Learners can't book this evaluator during time off.")
 )
 
-const discard = () => load(evaluator.data)
+const discard = () => load(details.value)
 
-const saveAvailability = createResource({
-	url: 'lms.lms.api.save_evaluator_availability',
-}) as Resource<EvaluatorDetails>
+const { call: saveAvailability } = useFrappePostCall<{
+	message: EvaluatorDetails
+}>('lms.lms.evaluations.availability.save_evaluator_availability')
 
 const save = async () => {
 	if (saving.value || hasErrors.value || !details.value) return
@@ -234,7 +232,7 @@ const save = async () => {
 	const [from, to] = hasHours.value ? timeOff.value : []
 	const sent = snapshot()
 	try {
-		const saved = await saveAvailability.submit({
+		const { message: saved } = await saveAvailability({
 			schedule: toRows(week.value),
 			unavailable_from: from ?? null,
 			unavailable_to: to ?? null,
@@ -243,7 +241,7 @@ const save = async () => {
 		// save, so edits made in the meantime go back on top, still unsaved.
 		const edits =
 			snapshot() === sent ? null : { week: week.value, timeOff: timeOff.value }
-		evaluator.setData(saved)
+		await setDetails(saved)
 		if (edits) {
 			await nextTick()
 			week.value = edits.week
@@ -258,7 +256,7 @@ const save = async () => {
 }
 
 const setCalendar = (calendar: EvaluatorDetails['calendar']) => {
-	if (evaluator.data) evaluator.setData({ ...evaluator.data, calendar })
+	if (details.value) setDetails({ ...details.value, calendar })
 }
 
 onMounted(() => {
