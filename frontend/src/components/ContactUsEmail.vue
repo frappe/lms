@@ -25,11 +25,7 @@
 		</template>
 		<template #actions="{ close }">
 			<div class="pb-5 float-end">
-				<Button
-					variant="solid"
-					:loading="contactUsEmail.loading"
-					@click="sendMail(close)"
-				>
+				<Button variant="solid" :loading="sending" @click="sendMail(close)">
 					{{ __('Send') }}
 				</Button>
 			</div>
@@ -37,10 +33,11 @@
 	</Dialog>
 </template>
 <script setup lang="ts">
-import { Button, createResource, Dialog, FormControl, toast } from 'frappe-ui'
+import { Button, Dialog, FormControl, toast } from 'frappe-ui'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { ref, useId } from 'vue'
 import { InputLabel } from 'frappe-ui/experimental'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 
 const messageLabelId = useId()
@@ -53,28 +50,27 @@ const message = ref('')
    request, and so an image pasted into the message is embedded into the mail
    itself. Its upload is private, and a /private/files/ URL in an email is
    served to nobody. */
-const contactUsEmail = createResource({
-	url: 'lms.lms.api.send_contact_us_email',
+const { call: sendContactUsEmail, loading: sending } = useFrappePostCall(
+	'lms.lms.doctype.lms_settings.lms_settings.send_contact_us_email'
+)
+
+const sendMailCall = useFrappeMutation({
+	run: () =>
+		sendContactUsEmail({ subject: subject.value, content: message.value }),
+	onSuccess() {
+		toast.success(__('Email sent successfully'))
+		subject.value = ''
+		message.value = ''
+	},
+	onError(error) {
+		// The dialog stays open: the message is worth keeping when the
+		// failure is something the sender can fix.
+		toast.error(resourceErrorMessage(error, __('Failed to send email')))
+	},
 })
 
 const sendMail = (close: Function) => {
-	if (contactUsEmail.loading) return
-	submitResource(
-		contactUsEmail,
-		{ subject: subject.value, content: message.value },
-		{
-			onSuccess() {
-				toast.success(__('Email sent successfully'))
-				close()
-				subject.value = ''
-				message.value = ''
-			},
-			onError(error) {
-				// The dialog stays open: the message is worth keeping when the
-				// failure is something the sender can fix.
-				toast.error(resourceErrorMessage(error, __('Failed to send email')))
-			},
-		}
-	)
+	if (sending.value) return
+	sendMailCall.run(undefined, { onSuccess: () => close() })
 }
 </script>

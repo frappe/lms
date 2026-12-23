@@ -19,7 +19,7 @@ export interface Category {
  * rules would. Hiding a row is a convenience either way — `get_grouped_results`
  * is what actually withholds records.
  */
-export const CATEGORIES: Category[] = [
+const CATEGORIES: Category[] = [
 	{
 		id: 'courses',
 		label: 'Courses',
@@ -112,7 +112,7 @@ export interface NavTarget {
  * is not always a route name: Contact Us carries a URL or a mailto address,
  * and pushing either as a route name lands nowhere.
  */
-export const NAV_TARGETS: NavTarget[] = [
+const NAV_TARGETS: NavTarget[] = [
 	{ id: 'home', label: 'Home', icon: 'lucide-home', route: 'Home' },
 	{
 		id: 'certifications',

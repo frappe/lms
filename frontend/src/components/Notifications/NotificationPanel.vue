@@ -27,7 +27,7 @@
 							<Button
 								variant="ghost"
 								:label="__('Mark all as read')"
-								:loading="markAllAsRead.loading"
+								:loading="markingAll"
 								@click="markAllRead"
 							>
 								<template #icon>
@@ -102,10 +102,11 @@
 	</Teleport>
 </template>
 <script setup>
-import { Avatar, Button, TabButtons, Tooltip } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { Avatar, Button, TabButtons, Tooltip, toast } from 'frappe-ui'
+import { computed, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { decodeEntities } from '@/utils'
+import { resourceErrorMessage } from '@/utils/resource'
 import { assignmentSubmissionFromLink } from '@/utils/notificationLinks'
 import { useSidebar } from '@/stores/sidebar'
 import { useScreenSize } from '@/utils/composables'
@@ -115,12 +116,14 @@ import { serverTime } from '@/utils/dayjs'
 import {
 	panelVisible,
 	closeNotifications,
-	notifications,
+	useNotifications,
 	markAsRead,
 	markAllAsRead,
 } from '@/stores/notifications'
 
 const sidebarStore = useSidebar()
+const { data: notifications } = useNotifications()
+const markingAll = ref(false)
 const { isMobile } = useScreenSize()
 
 const panelRef = ref(null)
@@ -135,7 +138,7 @@ onClickOutside(panelRef, () => closeNotifications(), {
 })
 
 const filtered = computed(() => {
-	const data = notifications.data || []
+	const data = notifications.value?.message || []
 	return activeTab.value === 'Unread'
 		? data.filter((n) => !n.read)
 		: data.filter((n) => n.read)
@@ -161,20 +164,27 @@ const sidebarWidth = computed(() =>
 	sidebarStore.isSidebarCollapsed ? '3rem' : '14rem'
 )
 
-const hasUnread = computed(() => notifications.data?.some((n) => !n.read))
+const hasUnread = computed(() =>
+	notifications.value?.message?.some((n) => !n.read)
+)
 
-// Fetch on open (and refresh whenever the panel is reopened).
-watch(panelVisible, (open) => {
-	if (open) notifications.reload()
-})
-
-const markAllRead = () => {
-	if (markAllAsRead.loading) return
-	markAllAsRead.submit()
+const markAllRead = async () => {
+	if (markingAll.value) return
+	markingAll.value = true
+	try {
+		await markAllAsRead()
+	} catch (error) {
+		toast.error(resourceErrorMessage(error))
+	} finally {
+		markingAll.value = false
+	}
 }
 
 const onSelect = (n) => {
-	if (!n.read) markAsRead.submit({ name: n.name })
+	if (!n.read)
+		markAsRead(n.name).catch((error) =>
+			toast.error(resourceErrorMessage(error))
+		)
 	closeNotifications()
 }
 
@@ -185,6 +195,8 @@ const notificationRoute = (log) => {
 	let link = log.link.split('/')
 	if (link[2] == 'courses') {
 		return { name: 'CourseDetail', params: { courseName: link[3] } }
+	} else if (link[2] == 'quiz') {
+		return { name: 'QuizPage', params: { quizID: link[3] } }
 	} else if (link.includes('batches')) {
 		const batchTarget = link.pop()
 		const [batchName, hashValue] = batchTarget.split('#')
