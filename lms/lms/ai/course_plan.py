@@ -11,7 +11,12 @@ from frappe import _
 from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
+<<<<<<< HEAD
 from lms.lms.ai import characters, learner, material, owner, setup
+=======
+from lms.lms.ai import characters, course_builder, learner, material, owner, setup
+from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
+>>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -58,11 +63,14 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 
 	A course learners have started is rebuilt only when the author agrees to `reset_progress`:
 	the new plan replaces the lessons they took, so their progress is undone when it lands."""
+<<<<<<< HEAD
 	# tools loads Flow, which Frappe 16 has only from 16.60.0.
 	from frappe.flow.lib.session import new_session
 
 	from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
 
+=======
+>>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 	course = frappe.get_doc("LMS Course", course_name)
 	require_built_with_ai(course)
 	# Asked before the drafter works, so the plan in place stays on the page and nothing is spent.
@@ -89,9 +97,11 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 	)
 	with owner.as_system():
 		setup.ensure_agents()
-	session = new_session(setup.PLAN_DRAFTER, title=course.title, approval_mode="Auto-approve")
+	session = course_builder.open_session(course.title)
 	course.db_set({"ai_status": "Drafting", "drafting_session": session.name, "draft_error": None})
-	session.chat(
+	course_builder.send(
+		session,
+		course_builder.DRAFT_PLAN,
 		"\n".join(
 			[
 				f"Goal: {course.name}",
@@ -107,7 +117,7 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 				*material_lines(sources),
 				*goal_passages(course, sources),
 			]
-		)
+		),
 	)
 	return session.name
 
@@ -146,7 +156,7 @@ def drafting_state(course_name: str) -> frappe._dict:
 	return frappe._dict(status=course.ai_status, draft_error=course.draft_error)
 
 
-# PLAN_DRAFTER looks for "Material: None" and builds from the goal alone.
+# The draft-plan skill looks for "Material: None" and builds from the goal alone.
 NO_MATERIAL = "None. Build from the admin's request alone."
 
 

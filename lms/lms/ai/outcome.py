@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 
-from lms.lms.ai import material, owner, setup
+from lms.lms.ai import course_builder, material, owner, setup
 
 SUGGESTED = "lms_course_outcome:{session}"
 # A goal that covers every important point is written from the whole material, not the share a
@@ -13,8 +13,6 @@ GOAL_MATERIAL_LIMIT = 60000
 
 def suggest(goal_name: str) -> str:
 	"""Ask the outcome writer for a draft. Returns the Flow Session it works in."""
-	from frappe.flow.lib.session import new_session
-
 	from lms.lms.ai.course_plan import UNTITLED, material_for
 	from lms.lms.ai.tools import MAX_KEY_IDEAS
 
@@ -27,10 +25,10 @@ def suggest(goal_name: str) -> str:
 		)
 	with owner.as_system():
 		setup.ensure_agents()
-	session = new_session(
-		setup.OUTCOME_WRITER, title=_("Outcome for {0}").format(goal.title), approval_mode="Auto-approve"
-	)
-	session.chat(
+	session = course_builder.open_session(_("Outcome for {0}").format(goal.title))
+	course_builder.send(
+		session,
+		course_builder.SUGGEST_OUTCOMES,
 		"\n".join(
 			[
 				f"Goal: {goal.name}",
@@ -42,7 +40,7 @@ def suggest(goal_name: str) -> str:
 				"Material:",
 				material_for(goal, GOAL_MATERIAL_LIMIT),
 			]
-		)
+		),
 	)
 	return session.name
 

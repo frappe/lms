@@ -6,7 +6,12 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+<<<<<<< HEAD
 from lms.lms.ai import course_plan, learner, material, owner, quiz_pick, setup
+=======
+from lms.lms.ai import course_builder, course_plan, learner, material, owner, quiz_pick, setup
+from lms.lms.ai.tools import question_bank_size
+>>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 
 REWRITTEN = "lms_check_rewritten:{session}"
 MIN_OPTIONS = 3
@@ -14,11 +19,14 @@ MIN_OPTIONS = 3
 
 def rewrite(lesson: str) -> str:
 	"""Ask the question writer for a new bank. Returns the Flow Session it works in."""
+<<<<<<< HEAD
 	# tools loads Flow, which Frappe 16 has only from 16.60.0.
 	from frappe.flow.lib.session import new_session
 
 	from lms.lms.ai.tools import question_bank_size
 
+=======
+>>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 	course, quiz = drafted_check(lesson)
 	if material.is_reading(course.name):
 		frappe.throw(_("Still reading your material. Try again once it's done."), title=_("Still Reading"))
@@ -29,12 +37,10 @@ def rewrite(lesson: str) -> str:
 		)
 	with owner.as_system():
 		setup.ensure_agents()
-	session = new_session(
-		setup.QUESTION_WRITER,
-		title=_("Questions for {0}").format(course.title),
-		approval_mode="Auto-approve",
-	)
-	session.chat(
+	session = course_builder.open_session(_("Questions for {0}").format(course.title))
+	course_builder.send(
+		session,
+		course_builder.WRITE_QUESTIONS,
 		"\n".join(
 			[
 				f"Goal: {course.name}",
@@ -47,7 +53,7 @@ def rewrite(lesson: str) -> str:
 				"",
 				*course_plan.material_lines(course_plan.material_for(course)),
 			]
-		)
+		),
 	)
 	return session.name
 
