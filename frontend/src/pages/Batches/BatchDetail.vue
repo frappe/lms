@@ -51,6 +51,7 @@
 				/>
 				<DashboardTabActions
 					v-if="isMobile && hasDashboardActions(tab?.key)"
+					:can-enroll="canEdit"
 					@export="exportAnalytics"
 					@enroll="openForm('NewBatchStudent')"
 				/>
@@ -69,11 +70,12 @@
 
 			<template #tab-row-end="{ tab }">
 				<FormSaveButton
-					v-if="isAdmin && isFormTab(tab?.key) && !isMobile"
+					v-if="canEdit && isFormTab(tab?.key) && !isMobile"
 					:form="form"
 				/>
 				<DashboardTabActions
 					v-if="!isMobile && hasDashboardActions(tab?.key)"
+					:can-enroll="canEdit"
 					@export="exportAnalytics"
 					@enroll="openForm('NewBatchStudent')"
 				/>
@@ -111,9 +113,9 @@
 </template>
 <script setup>
 import { useExamples } from '@/composables/useExamples'
-import { computed, inject, markRaw, provide, ref, watch } from 'vue'
+import { computed, inject, markRaw, provide, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, createResource, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import AdminBatchDashboard from '@/pages/Batches/components/AdminBatchDashboard.vue'
 import StudentBatchDashboard from '@/pages/Batches/components/BatchDashboard.vue'
@@ -131,9 +133,8 @@ import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import TabbedDetailPage from '@/components/Layouts/pages/TabbedDetailPage.vue'
 import NotFound from '@/pages/NotFound.vue'
-import { canReadDiscussions } from '@/utils/doctypePermissions'
 import { useScreenSize } from '@/utils/composables'
-import { openBatchForm } from '@/composables/useBatchForms'
+import { openBatchForm, useBatchDetails } from '@/composables/useBatchForms'
 import { provideStudentView } from '@/composables/useStudentView'
 import { provideDashboardState } from '@/composables/dashboard/useDashboard'
 import {
@@ -168,24 +169,11 @@ const props = defineProps({
 	},
 })
 
-const batch = createResource({
-	url: 'lms.lms.utils.get_batch_details',
-	makeParams: () => ({
-		batch: props.batchName,
-	}),
-	auto: true,
-})
+const batch = useBatchDetails(() => props.batchName)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => !batch.data && !batch.error,
 	() => (batch.data?.title ? __('{0} loaded').format(batch.data.title) : '')
-)
-
-// The router reuses this component when you go straight from one batch to
-// another, so setup does not run a second time.
-watch(
-	() => props.batchName,
-	() => batch.reload()
 )
 
 // The forms in the <router-view> below change what this endpoint reports.
@@ -209,14 +197,16 @@ const refreshStudentView = () => {
 }
 
 const canManage = computed(() => {
-	// is_moderator/is_evaluator are session-wide roles; can_manage is this
-	// batch's own tag, since a Course Creator only manages batches they author.
-	return Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
+	// can_manage is a moderator, or this batch's own instructor or evaluator
+	// tag; the Batch Evaluator role alone manages no batch.
+	return Boolean(batch.data?.can_manage)
 })
 
 const isAdmin = computed(() => canManage.value && !studentMode.value)
+// Anyone in People sees the staff views; only an editor changes the batch.
+const canEdit = computed(
+	() => isAdmin.value && Boolean(batch.data?.can_change_instructors)
+)
 const { isExampleBatch } = useExamples(() => isAdmin.value)
 
 const isStudent = computed(() => {
@@ -231,14 +221,14 @@ const viewBatch = computed(() =>
 const form = useBatchForm(
 	() => props.batchName,
 	batch,
-	() => isAdmin.value
+	() => canEdit.value
 )
 useUnsavedChangesGuard({ ...unsavedChangesOf(form), param: 'batchName' })
 useBatchManage(batch)
 
 useKeyboardShortcuts({
 	active: () =>
-		isAdmin.value && ['', '#overview', '#settings'].includes(route.hash),
+		canEdit.value && ['', '#overview', '#settings'].includes(route.hash),
 	shortcuts: [saveShortcut(() => form.submit())],
 })
 
@@ -260,7 +250,7 @@ const hasDashboardActions = (tab) =>
 	isAdmin.value && tab === 'dashboard' && dashboardState.value === 'ready'
 
 const hasAnnouncementAction = (tab) =>
-	isAdmin.value &&
+	canEdit.value &&
 	tab === 'announcements' &&
 	!window.read_only_mode &&
 	Boolean(batch.data?.student_count)
@@ -317,14 +307,14 @@ const tabs = computed(() => {
 			label: __('Discussions'),
 			component: markRaw(Discussions),
 			icon: 'lucide-message-circle',
-			when: enrolled && canReadDiscussions(user),
+			when: enrolled,
 		},
 		{
 			key: 'settings',
 			label: __('Settings'),
 			component: markRaw(BatchForm),
 			icon: 'lucide-settings-2',
-			when: isAdmin.value,
+			when: canEdit.value,
 			flow: true,
 		},
 	]

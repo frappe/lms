@@ -3,14 +3,13 @@
 		:target="target"
 		:refusal="refusal"
 		:loading="loadingCourse"
-		:failed="!course.data && Boolean(course.error)"
-		@retry="course.reload().catch(() => {})"
+		:failed="!course && Boolean(courseError)"
+		@retry="reloadCourse()"
 		@close="close"
 		@enrolled="onEnrolled"
 	/>
 </template>
 <script setup lang="ts">
-import { createResource, getCachedResource } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
 import EnrollStudentsForm from '@/components/Enrollment/EnrollStudentsForm.vue'
@@ -20,10 +19,10 @@ import type {
 	BulkEnrollResult,
 	CourseDetails,
 	EnrollTarget,
-	Resource,
 	SessionUser,
 } from '@/types'
 import { isInstructorOf } from '@/utils/instructors'
+import { useCan, useFrappeGetCall, useFrappeCache } from '@/data'
 
 const props = defineProps<{
 	courseName: string
@@ -48,41 +47,43 @@ const { close } = useFormRoute(parent)
 
 // Parent context a URL cannot carry: the Enroll button only existed on the
 // Dashboard tab, which CourseDetail shows to moderators and to the course's own
-// instructors — and instructor-ness is a walk over course.data.instructors.
-//
-// Its own fetch, NOT CourseDetail's instance: that resource deliberately carries
-// no cache key (CourseDetail.vue), because the router reuses the page when you
-// jump straight from one course to another, so getCachedResource has nothing to
-// hand back and adding a key to get one would reintroduce that bug.
-const course = createResource({
-	url: 'lms.lms.utils.get_course_details',
-	makeParams() {
-		return { course: props.courseName }
-	},
-	auto: true,
-}) as unknown as Resource<CourseDetails | null>
+// instructors — and instructor-ness is a walk over the course's instructors.
+const {
+	data: courseData,
+	error: courseError,
+	isValidating,
+	mutate: reloadCourse,
+} = useFrappeGetCall<{ message: CourseDetails | null }>(
+	'lms.lms.catalog.course.get_course_details',
+	() => ({ course: props.courseName })
+)
+const course = computed(() => courseData.value?.message)
 
-const loadingCourse = computed(() => !course.data && course.loading)
+const loadingCourse = computed(() => !course.value && isValidating.value)
 
 const isInstructor = computed(() =>
-	isInstructorOf(course.data?.instructors, user.data?.username)
+	isInstructorOf(course.value?.instructors, user.data?.username)
 )
 
 // Copied from CourseDetail.vue's isAdmin(), which gated the Dashboard tab the
 // Enroll button lived on. A URL does not go through a button.
 //
 // UX gate, not an authorization boundary — LMS Enrollment's before_insert hooks
-// are, and enforce_server_managed_fields reverts purchased_certificate for
-// anyone not entitled to set it.
+// are, and purchased_certificate is a permlevel-1 field only Moderators write
+// directly.
+const mayEnroll = useCan('LMS Enrollment', 'create')
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (!user.data?.is_moderator && !isInstructor.value)
+	if (mayEnroll.data.value === false) {
+		return __('You do not have permission to enroll students.')
+	}
+	if (!user.data?.can_manage_all_records && !isInstructor.value)
 		return __('You do not have permission to enroll students in this course.')
 	return ''
 })
 
 const target = computed<EnrollTarget | null>(() => {
-	const details = course.data
+	const details = course.value
 	if (!details?.name) return null
 	return {
 		doctype: 'LMS Course',
@@ -92,16 +93,22 @@ const target = computed<EnrollTarget | null>(() => {
 	}
 })
 
-// The list and counts this page inserted into live on the tab behind it. Null
-// on a deep link, where that tab was never mounted — correct, since it fetches
-// on mount.
+// The list and counts this page inserted into live on the tab behind it. None
+// are cached on a deep link, where that tab was never mounted — correct, since
+// it fetches on mount.
+const cache = useFrappeCache()
+const DASHBOARD_READS = [
+	'lms.lms.dashboard.course.get_course_students',
+	'lms.lms.dashboard.course.get_course_dashboard_stats',
+]
 const reloadStudents = (): void => {
-	getCachedResource(['courseProgress', props.courseName])?.reload()
-	getCachedResource(['courseDashboardStats', props.courseName])?.reload()
+	for (const read of DASHBOARD_READS) {
+		cache.invalidate([read, { course: props.courseName }])
+	}
 }
 
-// The dashboard's Enrolled stat reads CourseDetail's course resource, which has
-// no cache key (see above), so CourseDetail hands its reload down instead.
+// The dashboard's Enrolled stat reads CourseDetail's course resource, so
+// CourseDetail hands its reload down instead.
 // Null on a deep link outside CourseDetail.
 const reloadCourseDetails = inject<(() => void) | null>(
 	'reloadCourseDetails',

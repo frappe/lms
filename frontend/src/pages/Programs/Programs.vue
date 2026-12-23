@@ -1,5 +1,5 @@
 <template>
-	<template v-if="isStudent">
+	<template v-if="!canListPrograms">
 		<PageHeader :breadcrumbs="breadcrumbs" />
 		<StudentPrograms />
 	</template>
@@ -8,17 +8,19 @@
 		v-else
 		:breadcrumbs="breadcrumbs"
 		:title="__('All Programs')"
-		:rows="programs.data || []"
-		:total-count="programCount"
-		:loading="programs.list.loading || reloading"
-		:has-next-page="programs.hasNextPage"
+		:rows="rows"
+		:total-count="count.data ?? 0"
+		:loading="loading"
+		:error="programs.error.value"
+		@retry="programs.mutate()"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Programs')"
 		empty-icon="lucide-graduation-cap"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
 		:search-query="title"
-		@load-more="programs.next()"
+		@load-more="page++"
 		@clear-filters="clearFilters"
 	>
 		<template v-if="emptyState" #empty-actions>
@@ -102,21 +104,15 @@
 
 	<router-view
 		:key="String($route.params.programName || '')"
-		@saved="updatePrograms"
+		@saved="onSaved"
 	/>
 </template>
 <script setup>
-import {
-	Button,
-	createResource,
-	FormControl,
-	TabButtons,
-	usePageMeta,
-	createListResource,
-} from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { Button, FormControl, TabButtons, usePageMeta } from 'frappe-ui'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
+import { useCount, useFrappeGetDocList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
@@ -133,54 +129,45 @@ const readOnlyMode = window.read_only_mode
 const title = ref('')
 const currentTab = ref('published')
 const filters = ref({})
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
 
 onMounted(() => {
-	if (user.data?.is_moderator || user.data?.is_instructor) {
+	if (canListPrograms.value) {
 		setFiltersFromQuery()
+		canList.value = true
 		updatePrograms()
 	}
 })
 
-const programs = createListResource({
-	doctype: 'LMS Program',
-	cache: ['program'],
-	fields: [
-		'name',
-		'title',
-		'member_count',
-		'course_count',
-		'published',
-		'enforce_course_order',
-	],
-	auto: false,
-	orderBy: 'creation desc',
-	pageLength: 24,
-})
+// Load More grows the limit; a new page length or new filters start over.
+const pageLength = ref(24)
+const page = ref(1)
+watch(pageLength, () => (page.value = 1))
 
-// `list.loading` goes false mid-request: the aborted fetch's tail resolves
-// after the new reload() has started and clears the flag for it, so the empty
-// state flashes until the reload lands.
-const reloading = ref(false)
-
-const reloadPrograms = async () => {
-	reloading.value = true
-	try {
-		await programs.reload()
-	} finally {
-		reloading.value = false
-	}
-}
-
-const pageLength = computed({
-	get: () => programs.pageLength,
-	set: (value) => {
-		// reload() ignores the new size while start > 0: it refetches rows 0..N
-		// of the pages already loaded and then restores start. Resetting start
-		// makes the chosen size the size that is actually requested.
-		programs.update({ pageLength: value, start: 0 })
-		reloadPrograms()
-	},
-})
+const programs = useFrappeGetDocList(
+	() => (canList.value ? 'LMS Program' : null),
+	() => ({
+		fields: [
+			'name',
+			'title',
+			'member_count',
+			'course_count',
+			'published',
+			'enforce_course_order',
+		],
+		filters: { ...filters.value },
+		orderBy: { field: 'creation', order: 'desc' },
+		limit: pageLength.value * page.value,
+	}),
+	undefined,
+	{ persist: true }
+)
+const { isValidating: loading } = programs
+const rows = computed(() => programs.data.value ?? [])
+const hasNextPage = computed(
+	() => rows.value.length === pageLength.value * page.value
+)
 
 const setFiltersFromQuery = () => {
 	let queries = new URLSearchParams(location.search)
@@ -192,46 +179,30 @@ const clearFilters = () => {
 	updatePrograms()
 }
 
+// The list follows the filters by key, so a response for filters already left
+// never reaches it.
 const updatePrograms = () => {
+	page.value = 1
 	updateFilters()
-	// createResource keeps no request sequence: every response assigns `data`,
-	// so a slow fetch for filters the user has already left repaints the list
-	// with the wrong programs seconds later. Cancel it first: an aborted fetch
-	// is swallowed and never reaches the list.
-	programs.list.abort()
-	programs.update({
-		filters: filters.value,
-	})
-	reloadPrograms()
-	getProgramCount()
+}
+
+// A save leaves the filters as they were, so neither refetches by itself.
+const onSaved = () => {
+	updatePrograms()
+	programs.mutate()
+	count.mutate()
 }
 
 // @input fires on every keystroke, so an undebounced search costs one list
 // fetch and one count fetch per character typed.
 const debouncedUpdatePrograms = useDebounceFn(updatePrograms, 300)
 
-// LMS Program is a plain doctype filtered by plain fields, so the footer can
-// say how many programs the filters actually match.
-const programCountResource = createResource({
-	url: 'frappe.client.get_count',
-	makeParams: () => ({
-		doctype: 'LMS Program',
-		filters: filters.value,
-	}),
-	onError: (error) => {
-		console.error(error)
-	},
-})
-
-const programCount = computed(() => programCountResource.data || 0)
-
-const getProgramCount = () => {
-	// Same sequencing hazard as the list: nothing orders the responses, so a
-	// slow count for filters the user has left would overwrite the current
-	// total. An aborted fetch is swallowed and never assigns data.
-	programCountResource.abort()
-	programCountResource.submit()
-}
+// Refetches whenever updatePrograms changes the filters; a newer fetch aborts the older.
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Program' : null), filters, {
+		onError: (error) => console.error(error),
+	})
+)
 
 const updateFilters = () => {
 	updateTitleFilter()
@@ -273,7 +244,11 @@ const setQueryParams = () => {
 	// form's close from a pop into a replace after a reload. Passing `{}` also
 	// left vue-router unable to re-seed its own `position` (a truthy state is
 	// taken as its own), which makes every later pop delta NaN.
-	history.replaceState(history.state, '', `${location.pathname}${queryString}`)
+	history.replaceState(
+		history.state,
+		'',
+		`${location.pathname}${queryString}${location.hash}`
+	)
 }
 
 const programTabs = computed(() => [
@@ -317,8 +292,7 @@ const emptyState = computed(() => {
 
 const canCreateProgram = () => {
 	if (readOnlyMode) return false
-	if (user.data?.is_moderator || user.data?.is_instructor) return true
-	return false
+	return Boolean(user.data?.can_create_program)
 }
 
 // openFormRoute, not a bare router.push: it stamps the history entry so the
@@ -331,9 +305,7 @@ const openForm = (programName) => {
 	})
 }
 
-const isStudent = computed(() => {
-	return user.data?.is_student || false
-})
+const canListPrograms = computed(() => Boolean(user.data?.can_create_program))
 
 const breadcrumbs = computed(() => [
 	{

@@ -3,7 +3,7 @@
 		v-model="show"
 		data-batch-student-sheet
 		:name="student?.member_name ?? null"
-		:subtitle="student ? student.email || student.member : ''"
+		:subtitle="student ? student.email || student.username : ''"
 		:image="student?.member_image ?? null"
 		:badge="
 			student
@@ -352,8 +352,9 @@
 	</StudentSheetLayout>
 </template>
 <script setup lang="ts">
-import { Badge, createResource, toast } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { Badge, toast } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import StudentSheetLayout from '@/components/Dashboard/StudentSheetLayout.vue'
 import { TRACK_LABELS, TRACK_THEMES } from '@/utils/dashboard/filters'
 import {
@@ -410,20 +411,22 @@ const CHAPTER_INK: Record<LessonMark, string> = {
 }
 
 // A failed first load shows in the sheet, which offers to retry.
-const detail = createResource<BatchStudentDetail>({
-	url: 'lms.lms.dashboard.batch.get_batch_student_detail',
-})
+const detail = reactive(
+	useFrappeGetCall<{ message: BatchStudentDetail }>(
+		'lms.lms.dashboard.batch_student.get_batch_student_detail',
+		() => ({ batch: props.batchName, enrollment: props.enrollment }),
+		undefined,
+		{
+			// A failed re-load keeps the student on screen, so only a toast can say so.
+			onError: (error: unknown) => {
+				if (detail.data)
+					toast.error(resourceErrorMessage(error, __('Could not load student')))
+			},
+		}
+	)
+)
 const loadError = computed(() => firstLoadError(detail))
-
-// A failed re-load keeps the student on screen, so only a toast can say so.
-const load = (): void => {
-	detail
-		.submit({ batch: props.batchName, enrollment: props.enrollment })
-		.catch((error: unknown) => {
-			if (detail.data)
-				toast.error(resourceErrorMessage(error, __('Could not load student')))
-		})
-}
+const load = () => detail.mutate()
 
 watch(
 	() => props.enrollment,
@@ -431,12 +434,12 @@ watch(
 		attendanceOpen.value = true
 		assessmentsOpen.value = true
 		coursesOpen.value = false
-		load()
-	},
-	{ immediate: true }
+	}
 )
 
-const student = computed<BatchStudentDetail | null>(() => detail.data ?? null)
+const student = computed<BatchStudentDetail | null>(
+	() => detail.data?.message ?? null
+)
 const upcoming = computed<boolean>(() => props.state === 'upcoming')
 
 const startText = computed<string>(() => dayjs(props.startDate).format('D MMM'))

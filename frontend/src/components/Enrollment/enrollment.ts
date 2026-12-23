@@ -64,8 +64,9 @@ export const paidKindForCourse = (course: {
 
 export const paidKindForBatch = (batch: {
 	paid_batch?: Flag
-	can_manage?: boolean
-}): PaidKind | null => (batch.paid_batch && batch.can_manage ? 'batch' : null)
+	can_change_instructors?: boolean
+}): PaidKind | null =>
+	batch.paid_batch && batch.can_change_instructors ? 'batch' : null
 
 export const paidSwitchLabel = (kind: PaidKind): string =>
 	kind === 'certificate'
@@ -109,10 +110,12 @@ export const exceedsSeats = (
 export const normalizeResult = (raw: {
 	added: string[]
 	upgraded?: string[]
+	emails?: string[]
 	errors: BulkEnrollError[]
 }): BulkEnrollResult => ({
 	added: raw.added,
 	upgraded: raw.upgraded ?? [],
+	emails: raw.emails ?? [],
 	errors: raw.errors,
 })
 
@@ -130,6 +133,15 @@ const upgradedLabel = (n: number): string =>
 		? __('1 student upgraded to certificate')
 		: __('{0} students upgraded to certificate', [n])
 
+const emailsLabel = (n: number): string =>
+	n === 1
+		? __('1 email address processed')
+		: __('{0} email addresses processed', [n])
+
+const EMAILS_NOTE = __(
+	'Students with an account at these addresses are enrolled, unless the batch or course refused them. Check the student list.'
+)
+
 const failedLabel = (n: number): string =>
 	n === 1
 		? __('1 student could not be enrolled')
@@ -139,14 +151,20 @@ export const enrollOutcome = (result: BulkEnrollResult): EnrollOutcome => {
 	const done = [
 		result.added.length ? enrolledLabel(result.added.length) : '',
 		result.upgraded.length ? upgradedLabel(result.upgraded.length) : '',
+		result.emails.length ? emailsLabel(result.emails.length) : '',
 	].filter(Boolean)
 	const [first, ...rest] = result.errors
 	if (!first) {
-		return { type: 'success', message: done.join(', '), description: '' }
+		const description = result.emails.length ? EMAILS_NOTE : ''
+		return { type: 'success', message: done.join(', '), description }
 	}
 	const failed = failedLabel(result.errors.length)
 	const reason = rest.length
-		? __('{0}: {1}, and {2} more', [first.member_name, first.error, rest.length])
+		? __('{0}: {1}, and {2} more', [
+				first.member_name,
+				first.error,
+				rest.length,
+		  ])
 		: __('{0}: {1}', [first.member_name, first.error])
 	return {
 		type: done.length ? 'warning' : 'error',

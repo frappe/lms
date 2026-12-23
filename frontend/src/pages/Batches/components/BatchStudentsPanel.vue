@@ -14,7 +14,7 @@
 		:filter-label="filterLabel"
 		:filter-choices="filterChoices"
 		:filter-value="stage"
-		:empty-description="__('Try a different name, email or filter')"
+		:empty-description="__('Try a different name, username or filter')"
 		@page="showPage"
 		@retry="reload"
 		@clear-filter="clearFilter"
@@ -50,6 +50,7 @@ import { Button, Dialog, toast } from 'frappe-ui'
 import { certificateUrl } from '@/utils/certificate'
 import type { DropdownOption } from 'frappe-ui'
 import { computed } from 'vue'
+import { can } from '@/data'
 import DashboardStudentList from '@/components/Dashboard/DashboardStudentList.vue'
 import BatchStudentRowCell from '@/pages/Batches/components/BatchStudentRowCell.vue'
 import {
@@ -102,7 +103,6 @@ const {
 	removeActions,
 } = useDashboardStudents<BatchStudentRow, BatchFilter, BatchStudentsParams>({
 	url: 'lms.lms.dashboard.batch.get_batch_students',
-	cache: ['batchDashboardStudents', props.batchName],
 	doctype: 'LMS Batch Enrollment',
 	stage,
 	filterGroups: BATCH_FILTER_GROUPS,
@@ -152,7 +152,7 @@ const columns = computed<ListColumn[]>(() => [
 ])
 
 const listOptions = computed<ListViewOptions>(() => ({
-	selectable: true,
+	selectable: can('LMS Batch Enrollment', 'delete'),
 	showTooltip: false,
 	selectionText: (count: number) =>
 		count === 1
@@ -188,6 +188,7 @@ const rowActions = (student: BatchStudentRow): DropdownOption[] => [
 		label: __('Remove from batch'),
 		icon: 'lucide-user-minus',
 		theme: 'red',
+		condition: () => can('LMS Batch Enrollment', 'delete'),
 		onClick: () => confirmRemove([student]),
 	},
 ]

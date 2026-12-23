@@ -2,6 +2,7 @@
 	<div class="space-y-4 rounded-6 border border-outline-gray-2 px-5 py-4">
 		<div class="-mx-2 -my-0.5 flex flex-wrap items-center gap-2">
 			<Select
+				v-if="canPublish"
 				:modelValue="doc.paid_batch ? 'paid' : 'free'"
 				:options="priceOptions"
 				variant="ghost"
@@ -10,7 +11,7 @@
 				@update:modelValue="(value) => setPaid(value === 'paid')"
 			/>
 			<PriceInput
-				v-if="doc.paid_batch"
+				v-if="canPublish && doc.paid_batch"
 				:currency="doc.currency"
 				:amount="doc.amount"
 				:missing="form.isMissing('currency') || form.isMissing('amount')"
@@ -82,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { Button, Select } from 'frappe-ui'
 import PriceInput from '@/components/InlineEdit/PriceInput.vue'
 import PaymentsAppDialog from '@/components/PaymentsAppDialog.vue'
@@ -92,6 +93,7 @@ import VideoPreview from '@/components/VideoPreview.vue'
 import BatchFactsEditor from '@/pages/Batches/components/overview/BatchFactsEditor.vue'
 import type { BatchForm } from '@/pages/Batches/composables/useBatchForm'
 import type { LMSBatch } from '@/types/lms/LMSBatch'
+import type { SessionUser } from '@/types'
 import { enrollmentClosesLabel } from '@/utils/batchEnrollment'
 
 /** The enrol card as instructors edit it: the card learners see, row for row. */
@@ -104,6 +106,10 @@ const props = defineProps<{
 	/** From the saved batch: the last day of a late enrolment. */
 	enrollmentClosesOn?: string
 }>()
+
+// Only a Moderator prices a batch; the server refuses anyone else.
+const user = inject<SessionUser>('$user')
+const canPublish = computed(() => Boolean(user?.data?.can_publish))
 
 const showVideoDialog = ref(false)
 const { needsPaymentsApp, canSell } = usePaymentsApp()

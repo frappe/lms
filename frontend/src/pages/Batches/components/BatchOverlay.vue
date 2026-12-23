@@ -56,7 +56,7 @@
 				"
 				variant="solid"
 				class="w-full"
-				:loading="enroll.loading"
+				:loading="enrolling"
 				@click="enrollInBatch()"
 			>
 				<template #prefix>
@@ -97,7 +97,9 @@
 </template>
 <script setup>
 import { inject, computed } from 'vue'
-import { Badge, Button, createResource, toast } from 'frappe-ui'
+import { Badge, Button, toast } from 'frappe-ui'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
+
 import { formatNumberIntoCurrency } from '@/utils'
 import { redirectToLogin } from '@/utils/login'
 import VideoPreview from '@/components/VideoPreview.vue'
@@ -130,17 +132,14 @@ const billingRoute = computed(() => ({
 	params: { type: 'batch', name: props.batch.data.name },
 }))
 
-const enroll = createResource({
-	url: 'lms.lms.utils.enroll_in_batch',
-	makeParams() {
-		return {
-			batch: props.batch.data.name,
-		}
-	},
-})
+const { call: enrollSelf, loading: enrolling } = useFrappePostCall(
+	'lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment.enroll_in_batch'
+)
+
+const enrollSelfMutation = useFrappeMutation({ run: enrollSelf })
 
 const enrollInBatch = () => {
-	if (enroll.loading) return
+	if (enrolling.value) return
 	if (preview.value) {
 		preview.value.enroll()
 		return
@@ -149,8 +148,8 @@ const enrollInBatch = () => {
 		redirectToLogin()
 		return
 	}
-	enroll.submit(
-		{},
+	enrollSelfMutation.run(
+		{ batch: props.batch.data.name },
 		{
 			onSuccess() {
 				toast.success(__('You have been enrolled in this batch'))
@@ -178,13 +177,7 @@ const canAccessBatch = computed(() => {
 	if (!user.data) {
 		return false
 	}
-	// can_manage is per-batch: a Course Creator only manages a batch they are
-	// tagged an instructor/evaluator on, unlike the global moderator/evaluator.
-	return (
-		user.data?.is_moderator ||
-		isStudent.value ||
-		user.data?.is_evaluator ||
-		Boolean(props.batch.data?.can_manage)
-	)
+	// can_manage is per-batch: an instructor only manages a batch they own or edit.
+	return isStudent.value || Boolean(props.batch.data?.can_manage)
 })
 </script>

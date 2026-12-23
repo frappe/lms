@@ -47,11 +47,18 @@
 				:summary="__('Sent to each learner when they are enrolled.')"
 				doctype="Email Template"
 				:placeholder="__('Default email')"
-				:onCreate="openEmailTemplateForm"
+				:onCreate="
+					can('Email Template', 'create') ? openEmailTemplateForm : undefined
+				"
 			/>
 		</SettingsGroup>
 
-		<SettingsGroup :title="__('Pricing')" icon="lucide-credit-card">
+		<!-- Only a Moderator sets prices; the server refuses anyone else. -->
+		<SettingsGroup
+			v-if="canPublish"
+			:title="__('Pricing')"
+			icon="lucide-credit-card"
+		>
 			<SettingSwitch
 				:modelValue="doc.paid_batch"
 				:label="__('Paid batch')"
@@ -207,7 +214,8 @@
 
 <script setup lang="ts">
 import { DatePicker } from 'frappe-ui'
-import { computed, watch } from 'vue'
+import { can } from '@/data'
+import { computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PeopleGroup from '@/components/InlineEdit/PeopleGroup.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
@@ -227,10 +235,11 @@ import { openBatchForm } from '@/composables/useBatchForms'
 import { injectBatchForm } from '@/pages/Batches/composables/useBatchForm'
 import { openSettings } from '@/utils'
 import { membersWith } from '@/utils/people'
-import type { BatchDetails, Resource } from '@/types'
+import type { BatchDetails, SessionUser } from '@/types'
+import type { BatchDetailsResource } from '@/composables/useBatchForms'
 
 /** Batch settings: what is not edited in place on the overview. */
-const props = defineProps<{ batch: Resource<BatchDetails | null> }>()
+const props = defineProps<{ batch: BatchDetailsResource<BatchDetails> }>()
 
 const router = useRouter()
 const route = useRoute()
@@ -240,6 +249,8 @@ const hasGrader = computed(
 	() => membersWith(doc.value?.people ?? [], 'Grader').length > 0
 )
 const { needsPaymentsApp, canSell } = usePaymentsApp()
+const user = inject<SessionUser>('$user')
+const canPublish = computed(() => Boolean(user?.data?.can_publish))
 
 const setPaidBatch = (paid: boolean | number | null | undefined): void => {
 	if (!doc.value || (paid && !canSell()))

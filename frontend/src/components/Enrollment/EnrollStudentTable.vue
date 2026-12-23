@@ -16,7 +16,7 @@
 					<ListHeaderCell data-testid="student-header">
 						{{ __('Student') }}
 					</ListHeaderCell>
-					<ListHeaderCell v-if="!paid">{{ __('Email') }}</ListHeaderCell>
+					<ListHeaderCell v-if="!paid">{{ __('Username') }}</ListHeaderCell>
 					<template v-else-if="!compact">
 						<ListHeaderCell>{{ __('Payment') }}</ListHeaderCell>
 						<ListHeaderCell>{{ __('Billing') }}</ListHeaderCell>
@@ -60,12 +60,12 @@
 										data-testid="student-sub"
 										class="truncate text-sm text-ink-gray-6"
 									>
-										{{ compact ? row.payment : row.email || row.member }}
+										{{ compact ? row.payment : row.username }}
 									</span>
 								</div>
 							</ListCell>
 							<ListCell v-if="!paid" class="text-base text-ink-gray-6">
-								<span class="truncate">{{ row.email || row.member }}</span>
+								<span class="truncate">{{ row.username }}</span>
 							</ListCell>
 							<template v-else-if="!compact">
 								<ListCell data-col="payment" class="text-base text-ink-gray-7">
