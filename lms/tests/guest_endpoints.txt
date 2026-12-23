@@ -7,6 +7,7 @@
 # get_job_details, get_sidebar_settings -- already carries a finding in the
 # 2026-08-06 audit (apps/lms-security-audit.md). This file freezes the surface so a
 # NEW one cannot arrive unreviewed; it does not close the open ones.
+lms.lms.ai.voice.confirm_code
 lms.lms.api.get_branding
 lms.lms.api.get_chart_details
 lms.lms.api.get_job_details
