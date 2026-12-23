@@ -111,11 +111,17 @@ class TestUsage(unittest.TestCase):
 		self.assertEqual(rows, [{"hour": "1970-01-01T00:00Z", "site": SITE, "calls": 2}])
 
 	def test_passes_given_are_few(self):
-		for _ in range(self.server.PASSES_PER_SITE):
-			self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", True, 0))
-			self.usage.pass_given(SITE, "1.2.3.4", True, 0)
-		self.assertFalse(self.usage.allow_pass(SITE, "9.9.9.9", True, 0))
+		for n in range(self.server.PASSES_PER_SITE):
+			renewal = n < self.server.RENEWALS_PER_SITE
+			self.assertTrue(self.usage.allow_pass(SITE, f"1.2.{n}.4", renewal, 0))
+			self.usage.pass_given(SITE, f"1.2.{n}.4", renewal, 0)
+		self.assertFalse(self.usage.allow_pass(SITE, "9.9.9.9", False, 0))
 		self.assertTrue(self.usage.allow_pass("other.m.frappe.cloud", "1.2.3.4", False, 0))
+
+	def test_renewals_that_fail_are_limited_too(self):
+		allowed = [self.usage.allow_pass(SITE, "1.2.3.4", True, 0) for _ in range(40)]
+		self.assertEqual(sum(allowed), self.server.RENEWALS_PER_SITE)
+		self.assertTrue(self.usage.allow_pass(SITE, "1.2.3.4", True, 3600))
 
 	def test_requests_sent_together_cannot_pass_the_address_limit(self):
 		allowed = [self.usage.allow_pass(f"s{n}.m.frappe.cloud", "6.6.6.6", False, 0) for n in range(40)]

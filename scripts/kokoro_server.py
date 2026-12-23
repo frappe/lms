@@ -218,6 +218,8 @@ FAILED_PASSES_PER_ADDRESS = 30
 # Requests for a site that holds no valid pass yet, each one a call to that site. Fewer than the
 # site's own limit on confirm_code, so others cannot make the site turn the voice machine away.
 FIRST_PASS_CHECKS_PER_SITE = 50
+# Renewals a site may ask for in an hour, confirmed or not. Only a holder of its pass uses these.
+RENEWALS_PER_SITE = 30
 
 
 def make_pass(site: str, now: float) -> str:
@@ -282,6 +284,7 @@ class Usage:
 		self.passes: collections.Counter = collections.Counter()
 		self.failed: collections.Counter = collections.Counter()
 		self.checks: collections.Counter = collections.Counter()
+		self.renewals: collections.Counter = collections.Counter()
 
 	def allow_call(self, site: str, now: float) -> bool:
 		with self.lock:
@@ -300,7 +303,11 @@ class Usage:
 			self._roll(now)
 			if self.passes[site] >= PASSES_PER_SITE:
 				return False
-			if not renewal:
+			if renewal:
+				if self.renewals[site] >= RENEWALS_PER_SITE:
+					return False
+				self.renewals[site] += 1
+			else:
 				if self.failed[address] >= FAILED_PASSES_PER_ADDRESS:
 					return False
 				if self.checks[site] >= FIRST_PASS_CHECKS_PER_SITE:
@@ -326,6 +333,7 @@ class Usage:
 		self.passes.clear()
 		self.failed.clear()
 		self.checks.clear()
+		self.renewals.clear()
 
 	def flush(self) -> None:
 		"""Write this hour's counts so far, on shutdown. A restart in the same hour adds a second line."""
