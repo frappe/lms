@@ -3,21 +3,24 @@
 		:breadcrumbs="breadcrumbs"
 		layout="list"
 		:columns="quizColumns"
-		:rows="quizzes.data || []"
+		:rows="rows"
 		:list-options="listOptions"
-		:list-resource="quizzes"
-		:loading="quizzes.list.loading"
-		:has-next-page="quizzes.hasNextPage"
+		:loading="quizzes.isValidating"
+		:error="quizzes.error"
+		@retry="quizzes.mutate()"
+		:total-count="count.data ?? 0"
+		:has-next-page="hasNextPage"
+		v-model:page-length="limit"
 		v-model:search="search"
 		:empty-name="__('Quizzes')"
 		empty-icon="lucide-circle-help"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="quizzes.next()"
+		@load-more="page++"
 	>
 		<template #name="{ totalCount }">
 			<SkeletonText
-				v-if="quizzes.list.loading && !quizzes.data"
+				v-if="quizzes.isLoading"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
@@ -45,11 +48,12 @@
 				icon="lucide-file-check"
 			/>
 			<HeaderButton
+				v-if="canEdit"
 				:route="{ name: 'Questions' }"
 				:label="__('Questions')"
 				icon="lucide-circle-help"
 			/>
-			<Button v-if="!readOnlyMode" variant="solid" @click="createQuiz">
+			<Button v-if="canEdit" variant="solid" @click="createQuiz">
 				<template #prefix>
 					<span class="lucide-plus size-4" />
 				</template>
@@ -90,13 +94,15 @@
 	</ListPage>
 </template>
 <script setup>
-import { Button, Checkbox, createListResource, usePageMeta } from 'frappe-ui'
+import { Button, Checkbox, toast, usePageMeta } from 'frappe-ui'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { useRouter } from 'vue-router'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { refDebounced } from '@vueuse/core'
+import { can, useCount, useFrappeGetDocList } from '@/data'
 
 import { sessionStore } from '@/stores/session'
 import { useBulkDeleteAction } from '@/utils/bulkDelete'
@@ -109,7 +115,7 @@ const search = ref('')
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first quiz'),
 		description: __(
@@ -119,58 +125,83 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
-const quizFilters = ref({})
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(() => !readOnlyMode && can('LMS Quiz', 'create'))
 
 onMounted(() => {
-	if (
-		!user.data?.is_moderator &&
-		!user.data?.is_instructor &&
-		!user.data?.is_evaluator
-	) {
+	if (!user.data?.can_review_assessments) {
 		router.push({ name: 'Courses' })
+		return
 	}
+	canList.value = true
 })
 
-watch(search, () => {
-	quizFilters.value['title'] = ['like', `%${search.value}%`]
-	quizzes.update({
-		filters: quizFilters.value,
-	})
-	quizzes.reload()
-})
+const filters = refDebounced(
+	computed(() =>
+		search.value ? { title: ['like', `%${search.value}%`] } : {}
+	),
+	300
+)
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
+const page = ref(1)
+const limit = ref(24)
 
-const quizzes = createListResource({
-	doctype: 'LMS Quiz',
-	filters: quizFilters,
-	fields: [
-		'name',
-		'title',
-		'passing_percentage',
-		'total_marks',
-		'show_answers',
-		'max_attempts',
-		'modified',
-	],
-	auto: true,
-	cache: ['quizzes', user.data?.name],
-	orderBy: 'modified desc',
-	pageLength: 24,
-	transform(data) {
-		return data.map((quiz) => {
-			return {
-				...quiz,
-				modified: dayjs(quiz.modified).format('DD MMM YYYY'),
-			}
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, limit], () => (page.value = 1), { flush: 'sync' })
+
+// Load more grows the limit, so a reload refetches every row on screen.
+const quizzes = reactive(
+	useFrappeGetDocList(
+		() => (canList.value ? 'LMS Quiz' : null),
+		() => ({
+			fields: [
+				'name',
+				'title',
+				'passing_percentage',
+				'total_marks',
+				'show_answers',
+				'max_attempts',
+				'modified',
+			],
+			filters: filters.value,
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: limit.value * page.value,
 		})
-	},
-})
+	)
+)
+const rows = computed(() =>
+	(quizzes.data ?? []).map((row) => ({
+		...row,
+		modified: dayjs(row.modified).format('DD MMM YYYY'),
+	}))
+)
+const hasNextPage = computed(
+	() => (quizzes.data?.length ?? 0) === limit.value * page.value
+)
+
+const count = reactive(
+	useCount(() => (canList.value ? 'LMS Quiz' : null), filters, {
+		onError: (error) =>
+			toast.error(error.message || __('Could not count the list')),
+	})
+)
+
+// Past the first page, going back to it refetches by itself.
+function reloadQuizzes() {
+	if (page.value > 1) page.value = 1
+	else quizzes.mutate()
+	count.mutate()
+}
 
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
-	getRowRoute: (row) => ({
-		name: 'QuizForm',
-		params: { quizID: row.name },
+	selectable: canEdit.value,
+	...(canEdit.value && {
+		getRowRoute: (row) => ({
+			name: 'QuizForm',
+			params: { quizID: row.name },
+		}),
 	}),
 }))
 
@@ -184,12 +215,7 @@ const {
 	run: deleteQuiz,
 } = useBulkDeleteAction('LMS Quiz', {
 	announcement: () => __('Deleting quizzes…'),
-	onDeleted: () => {
-		// Nothing refetches on its own now that `quizzes.delete` is not what
-		// deletes. `reload()` rather than `list.fetch()`: past the first page the
-		// latter appends the refetch onto the rows it just refetched.
-		quizzes.reload()
-	},
+	onDeleted: reloadQuizzes,
 	success: (deleted) =>
 		deleted === 1
 			? __('Quiz deleted successfully')

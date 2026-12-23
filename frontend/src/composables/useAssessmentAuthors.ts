@@ -1,32 +1,21 @@
-import { createResource } from 'frappe-ui'
-import { toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import type { AssessmentAuthorsInfo, AssessmentDoctype } from '@/types'
-
-export type AssessmentAuthorsResource = ReturnType<
-	typeof createResource<AssessmentAuthorsInfo>
->
 
 /**
  * An assessment's authors via an endpoint, since a reviewer may not read User.
- * No name, no fetch.
+ * No name, no fetch and no authors.
  */
 export function useAssessmentAuthors(
 	doctype: AssessmentDoctype,
 	name: MaybeRefOrGetter<string | null>
-): AssessmentAuthorsResource {
-	const resource = createResource<AssessmentAuthorsInfo>({
-		url: 'lms.lms.api.get_assessment_authors',
-		makeParams: () => ({ doctype, name: toValue(name) }),
-	})
-
-	watch(
-		() => toValue(name),
-		(value) => {
-			resource.data = null
-			if (value) resource.reload()
-		},
-		{ immediate: true }
+): ComputedRef<AssessmentAuthorsInfo | undefined> {
+	const { data } = useFrappeGetCall<{ message: AssessmentAuthorsInfo }>(
+		() =>
+			toValue(name) ? 'lms.lms.access.assessment.get_assessment_authors' : null,
+		() => ({ doctype, name: toValue(name) }),
+		undefined,
+		{ keepPreviousData: false }
 	)
-
-	return resource
+	return computed(() => data.value?.message)
 }

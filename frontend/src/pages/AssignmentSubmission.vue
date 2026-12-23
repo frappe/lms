@@ -2,7 +2,7 @@
 	<PageHeader
 		v-if="!fromLesson"
 		:breadcrumbs="breadcrumbs"
-		:loading="title.loading && !title.data"
+		:loading="titleLoading"
 	>
 		<template #actions>
 			<AssessmentAuthors doctype="LMS Assignment" :name="assignmentID" />
@@ -18,7 +18,8 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { createResource, usePageMeta } from 'frappe-ui'
+import { usePageMeta } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { sessionStore } from '../stores/session'
@@ -46,16 +47,10 @@ const props = withDefaults(
 	{ submissionName: 'new' }
 )
 
-const title = createResource<{ title: string }>({
-	url: 'frappe.client.get_value',
-	params: {
-		doctype: 'LMS Assignment',
-		fieldname: 'title',
-		filters: {
-			name: props.assignmentID,
-		},
-	},
-	auto: true,
+const { data: title, isLoading: titleLoading } = useFrappeGetCall<{
+	message: { title: string }
+}>('lms.lms.doctype.lms_assignment.lms_assignment.get_assignment', {
+	name: props.assignmentID,
 })
 
 onMounted(() => {
@@ -65,7 +60,7 @@ onMounted(() => {
 })
 
 const assignmentTitle = computed<string>(
-	() => title.data?.title || __('Assignment')
+	() => title.value?.message?.title || __('Assignment')
 )
 
 const breadcrumbs = computed(() => {

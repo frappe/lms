@@ -49,7 +49,9 @@
 							:model-value="isSelected(row)"
 							@update:model-value="setSelected(row, $event)"
 						/>
-						<span class="truncate">{{ htmlToText(row.question).trim() }}</span>
+						<span class="truncate">{{
+							htmlToText(String(row.question)).trim()
+						}}</span>
 					</label>
 					<Badge
 						v-else-if="column.key === 'type'"
@@ -76,7 +78,7 @@
 				</template>
 			</ResponsiveListView>
 			<div
-				v-if="!bank.loading && !displayRows.length"
+				v-if="!bank.isValidating && !displayRows.length"
 				class="py-10 text-center text-ink-gray-6"
 			>
 				{{ __('No questions found.') }}
@@ -85,40 +87,53 @@
 	</div>
 </template>
 
-<script setup>
-import {
-	FormControl,
-	Button,
-	Checkbox,
-	Dropdown,
-	Badge,
-	createResource,
-} from 'frappe-ui'
+<script setup lang="ts">
+import { FormControl, Button, Checkbox, Dropdown, Badge } from 'frappe-ui'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
 import { questionTypeMeta, marksLabel } from '@/utils/quizQuestion'
 import { htmlToText } from '@/utils/inertHtml'
 import { useDebounceFn } from '@vueuse/core'
+import { useFrappeGetCall } from '@/data'
+import type { ListColumn, ListRow, QuizFormRow } from '@/types'
+import type { QuestionFields } from '@/utils/quizQuestion'
 
-const props = defineProps({
-	quizName: { type: String, required: true },
-	// '' | 'Choices' | 'User Input' | 'Open Ended'
-	initialType: { type: String, default: '' },
-	// Every question in the quiz's local list, staged rows included.
-	inQuizQuestionNames: { type: Array, default: () => [] },
-	// Backend `type` values that may still be added. Empty means no restriction.
-	allowedTypes: { type: Array, default: () => [] },
-})
-const emit = defineEmits(['added', 'close', 'selection-change'])
+/** One row of `get_question_bank`. */
+type BankQuestion = {
+	name: string
+	question: string
+	type: NonNullable<QuestionFields['type']>
+	multiple?: number | boolean | null
+	default_marks: number
+}
+
+const props = withDefaults(
+	defineProps<{
+		quizName: string
+		// '' | 'Choices' | 'User Input' | 'Open Ended'
+		initialType?: string
+		// Every question in the quiz's local list, staged rows included.
+		inQuizQuestionNames?: (string | null)[]
+		// Backend `type` values that may still be added. Empty means no restriction.
+		allowedTypes?: string[]
+	}>(),
+	{ initialType: '', inQuizQuestionNames: () => [], allowedTypes: () => [] }
+)
+const emit = defineEmits<{
+	added: [rows: Omit<QuizFormRow, 'name'>[]]
+	close: []
+	'selection-change': [count: number]
+}>()
 
 const search = ref('')
 // Seeded here, not in onMounted, so the one onMounted fetch already carries it.
 const typeFilter = ref(props.initialType || '')
-const selected = reactive(new Set())
+const selected = reactive(new Set<string>())
 
-const bank = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_question_bank',
-	makeParams: () => ({
+// Taken when a fetch is asked for, so a prop change alone does not refetch.
+const bankParams = ref<Record<string, unknown> | null>(null)
+const fetchBank = () =>
+	(bankParams.value = {
 		quiz: props.quizName,
 		search: search.value,
 		question_type: typeFilter.value || undefined,
@@ -127,11 +142,19 @@ const bank = createResource({
 		// whenever the quiz already held the most recently modified questions.
 		exclude: props.inQuizQuestionNames,
 		allowed_types: props.allowedTypes,
-	}),
-	auto: false,
-})
+	})
+const bank = reactive(
+	useFrappeGetCall<{ message: BankQuestion[] }>(
+		() =>
+			bankParams.value ? 'lms.lms.quizzes.questions.get_question_bank' : null,
+		bankParams,
+		undefined,
+		undefined,
+		'POST'
+	)
+)
 
-const reload = useDebounceFn(() => bank.fetch(), 300)
+const reload = useDebounceFn(fetchBank, 300)
 // The picks are cleared with the rows they were made on. addSelected can only stage
 // what the current fetch returned, and no tally survives to say otherwise, so a pick
 // carried across a search is one the Add button counts and then silently drops.
@@ -150,7 +173,7 @@ watch(
 
 onMounted(() => {
 	selected.clear()
-	bank.fetch()
+	fetchBank()
 })
 
 // Aligned with `align`, which is RTL-correct. Deprecated `placement="end"` moves nothing.
@@ -172,7 +195,7 @@ const activeTypeLabel = computed(() => {
 
 // Two whole strings, because a translator has to be able to reach every plural form.
 // No status column: a question the quiz already holds is not listed at all.
-const columns = computed(() => [
+const columns = computed<ListColumn[]>(() => [
 	{ label: __('Question'), key: 'question', width: 3 },
 	{ label: __('Type'), key: 'type', width: 1 },
 	{ label: __('Marks'), key: 'default_marks', width: 1 },
@@ -186,30 +209,30 @@ const firstDetailKey = computed(
 	() => columns.value.slice(1).find((column) => column.kind !== 'actions')?.key
 )
 
-const indentClass = (column) =>
+const indentClass = (column: ListColumn) =>
 	column.key === firstDetailKey.value ? DETAIL_INDENT : ''
 
 // Own selection set, own checkbox. No onRowClick, or the card becomes a button.
 const inQuizNames = computed(() => new Set(props.inQuizQuestionNames))
 
 // The prop, never the row's server-side already_in_quiz, which is blind to local edits.
-const isInQuiz = (row) => inQuizNames.value.has(row.name)
+const isInQuiz = (row: ListRow) => inQuizNames.value.has(String(row.name))
 
-const isSelected = (row) => selected.has(row.name)
+const isSelected = (row: ListRow) => selected.has(String(row.name))
 
 // The bank offers what can still be added, so a question the quiz already holds is
 // not listed. Removing one is the card's own Delete, in the list where it sits.
 const displayRows = computed(() =>
-	(bank.data || []).filter(
+	(bank.data?.message || []).filter(
 		(row) =>
 			!isInQuiz(row) &&
 			(!props.allowedTypes.length || props.allowedTypes.includes(row.type))
 	)
 )
 
-const setSelected = (row, value) => {
-	if (value) selected.add(row.name)
-	else selected.delete(row.name)
+const setSelected = (row: ListRow, value: unknown) => {
+	if (value) selected.add(String(row.name))
+	else selected.delete(String(row.name))
 }
 
 // Writes nothing. The picked rows go up in the order they were shown and the parent stages them.

@@ -1,9 +1,5 @@
-// One LMS Question's local working copy. The card and the dialog each carried a
-// full copy, so a rule fixed on one stayed wrong on the other. Plain JS: a .ts
-// module here would add a TS7016.
-
 import { computed, reactive, ref } from 'vue'
-import { createResource } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import {
 	MAX_OPTIONS,
 	blankOptionFields,
@@ -11,23 +7,33 @@ import {
 	toBackendType,
 	toUiType,
 } from '@/utils/quizQuestion'
+import type { QuestionFields, UiType } from '@/utils/quizQuestion'
+
+/** One saved LMS Question, as the server sends it. */
+export type QuestionDoc = QuestionFields & { name: string }
 
 const DOCTYPE = 'LMS Question'
 
-// No onError, so the promise rejects and the caller owns the failure. Nothing
-// catches it behind them: main.js sets `resourceFetcher` only, and frappe-ui
-// rethrows when neither an onError nor a `fallbackErrorHandler` exists.
-const submit = (url, params) =>
-	createResource({ url, auto: false }).submit(params)
+// Rejects with the FrappeError, so the caller owns the failure.
+const submit = <T>(url: string, params: object): Promise<T> =>
+	useFrappe()
+		.call.post<{ message: T }>(url, params)
+		.then((body) => body.message)
 
-export const getQuestion = (name) =>
-	submit('frappe.client.get', { doctype: DOCTYPE, name })
+export const getQuestion = (name: string) =>
+	submit<QuestionDoc>('frappe.client.get', { doctype: DOCTYPE, name })
 
-export const updateQuestion = (name, fieldname) =>
-	submit('frappe.client.set_value', { doctype: DOCTYPE, name, fieldname })
+export const updateQuestion = (name: string, fieldname: QuestionFields) =>
+	submit<QuestionDoc>('frappe.client.set_value', {
+		doctype: DOCTYPE,
+		name,
+		fieldname,
+	})
 
-export const createQuestion = (fields) =>
-	submit('frappe.client.insert', { doc: { doctype: DOCTYPE, ...fields } })
+export const createQuestion = (fields: QuestionFields) =>
+	submit<QuestionDoc>('frappe.client.insert', {
+		doc: { doctype: DOCTYPE, ...fields },
+	})
 
 /**
  * A working copy seeded from `uiType` and `marks`. Marks are the question's own
@@ -37,7 +43,7 @@ export const createQuestion = (fields) =>
 export function useQuestionDoc({
 	uiType: seedUiType = 'single',
 	marks = 1,
-} = {}) {
+}: { uiType?: UiType; marks?: number } = {}) {
 	const seedFields = () => ({
 		question: '',
 		...toBackendType(seedUiType),
@@ -45,8 +51,8 @@ export function useQuestionDoc({
 		...blankOptionFields(),
 	})
 
-	const uiType = ref(seedUiType)
-	const working = reactive(seedFields())
+	const uiType = ref<UiType>(seedUiType)
+	const working = reactive<QuestionFields>(seedFields())
 	const loaded = ref(false)
 
 	const isValid = computed(() => isQuestionValid(working, uiType.value))
@@ -63,13 +69,12 @@ export function useQuestionDoc({
 	})
 
 	/** `overrides` win over the doc, for a field the caller owns rather than the bank record. */
-	const applyDoc = (doc, overrides) => {
+	const applyDoc = (doc: QuestionFields, overrides?: QuestionFields) => {
 		// The blank skeleton first, so a previous question's options go away
 		// instead of surviving wherever this one leaves a gap.
 		Object.assign(working, blankOptionFields())
-		Object.keys(doc).forEach((key) => {
-			if (key in working) working[key] = doc[key]
-		})
+		for (const [key, value] of Object.entries(doc))
+			if (key in working) Object.assign(working, { [key]: value })
 		// The server sends these as 1/0/null and the checkboxes want a number, so
 		// a null against a 0 would read as an edit to anything diffing the two.
 		for (let i = 1; i <= MAX_OPTIONS; i++)
@@ -79,7 +84,7 @@ export function useQuestionDoc({
 		loaded.value = true
 	}
 
-	const load = async (name, overrides) =>
+	const load = async (name: string, overrides?: QuestionFields) =>
 		applyDoc(await getQuestion(name), overrides)
 
 	const reset = () => {

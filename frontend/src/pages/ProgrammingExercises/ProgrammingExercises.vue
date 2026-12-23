@@ -1,24 +1,26 @@
 <template>
 	<ListPage
 		:breadcrumbs="breadcrumbs"
-		:title="__('{0} Exercises').format(totalExercises.data || 0)"
+		:title="__('{0} Exercises').format(totalExercises.data?.message || 0)"
 		layout="list"
 		:columns="columns"
-		:rows="exercises.data || []"
+		:rows="exercises.data ?? []"
 		:list-options="listOptions"
-		:total-count="totalExercises.data ?? 0"
-		:loading="exercises.list.loading"
-		:has-next-page="exercises.hasNextPage"
+		:total-count="totalExercises.data?.message ?? 0"
+		:loading="exercises.isValidating"
+		:error="exercises.error"
+		@retry="exercises.mutate()"
+		:has-next-page="hasNextPage"
 		v-model:page-length="pageLength"
 		:empty-name="__('Programming Exercises')"
 		empty-icon="lucide-code"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="exercises.next()"
+		@load-more="page++"
 	>
 		<template #name>
 			<SkeletonText
-				v-if="totalExercises.data == null"
+				v-if="totalExercises.data?.message == null"
 				text=""
 				width="w-32"
 				class="w-32 motion-safe:animate-pulse"
@@ -26,7 +28,7 @@
 				data-testid="count-skeleton"
 			/>
 			<template v-else>{{
-				__('{0} Exercises').format(totalExercises.data)
+				__('{0} Exercises').format(totalExercises.data?.message)
 			}}</template>
 		</template>
 
@@ -45,11 +47,7 @@
 				:label="__('Submissions')"
 				icon="lucide-clipboard-list"
 			/>
-			<Button
-				v-if="!readOnlyMode"
-				variant="solid"
-				@click="openExerciseForm('new')"
-			>
+			<Button v-if="canEdit" variant="solid" @click="openExerciseForm('new')">
 				<template #prefix>
 					<span class="lucide-plus size-4" />
 				</template>
@@ -72,7 +70,6 @@
 				:options="languages"
 				:placeholder="__('Type')"
 				:aria-label="__('Type')"
-				@update:modelValue="updateList"
 			/>
 		</template>
 
@@ -85,6 +82,7 @@
 
 		<template #selection-actions="{ unselectAll, selections }">
 			<Button
+				v-if="mayDeleteAll(selections)"
 				variant="ghost"
 				:label="__('Delete')"
 				@click="showDeleteConfirmation(selections, unselectAll)"
@@ -97,31 +95,23 @@
 	</ListPage>
 </template>
 <script setup lang="ts">
-import {
-	computed,
-	getCurrentInstance,
-	inject,
-	onMounted,
-	ref,
-	watch,
-} from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import type dayjsType from 'dayjs'
+import { Button, dialog, FormControl, usePageMeta } from 'frappe-ui'
 import {
-	Button,
-	call,
-	createResource,
-	createListResource,
-	FormControl,
-	toast,
-	usePageMeta,
-	type FrappeResourceError,
-} from 'frappe-ui'
+	can,
+	useCan,
+	useFrappeGetCall,
+	useFrappeGetDocList,
+	type Filter,
+} from '@/data'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import Select from '@/components/Controls/Select.vue'
 import type { ListRow } from '@/types'
+import { useBulkDeleteAction } from '@/utils/bulkDelete'
 
 import { sessionStore } from '@/stores/session'
 import { useRouter } from 'vue-router'
@@ -129,7 +119,7 @@ import { useRouter } from 'vue-router'
 // What lands in this list and how to start it, for the person who would fill it;
 // learners keep the default wording.
 const emptyState = computed(() => {
-	if (readOnlyMode) return null
+	if (!canEdit.value) return null
 	return {
 		title: __('Create your first programming exercise'),
 		description: __(
@@ -139,39 +129,65 @@ const emptyState = computed(() => {
 })
 
 const readOnlyMode = window.read_only_mode
+// An evaluator lists them to reach the submissions, and edits none.
+const canEdit = computed(
+	() => !readOnlyMode && can('LMS Programming Exercise', 'create')
+)
 const { brand } = sessionStore()
-const user = inject<any>('$user')
 const dayjs = inject<typeof dayjsType>('$dayjs')!
 const titleFilter = ref<string>('')
 const languageFilter = ref<string | null>('')
 const router = useRouter()
-const app = getCurrentInstance()
-const { $dialog } = app?.appContext.config.globalProperties
 
-onMounted(() => {
-	validatePermissions()
-})
+// Lists and counts once the page has checked the user may list.
+const canList = ref(false)
 
-const validatePermissions = () => {
-	if (
-		!user.data?.is_instructor &&
-		!user.data?.is_moderator &&
-		!user.data?.is_evaluator
-	) {
-		router.push({
-			name: 'ProgrammingExerciseSubmissions',
-		})
+const mayRead = useCan('LMS Programming Exercise', 'read')
+watch(
+	mayRead.data,
+	(allowed) => {
+		if (allowed === false)
+			router.push({ name: 'ProgrammingExerciseSubmissions' })
+		else if (allowed) canList.value = true
+	},
+	{ immediate: true }
+)
+
+const page = ref(1)
+const pageLength = ref(24)
+
+const filters = computed(() => {
+	const active: Record<string, unknown> = {}
+	if (titleFilter.value) {
+		active['title'] = ['like', `%${titleFilter.value}%`]
 	}
-}
-
-const exercises = createListResource({
-	doctype: 'LMS Programming Exercise',
-	cache: ['programmingExercises'],
-	fields: ['name', 'title', 'language', 'problem_statement', 'modified'],
-	auto: true,
-	orderBy: 'modified desc',
-	pageLength: 24,
+	if (languageFilter.value && languageFilter.value.trim() !== '') {
+		active['language'] = languageFilter.value
+	}
+	return active
 })
+
+// A new filter or page size starts from the first page, in the same fetch.
+watch([filters, pageLength], () => (page.value = 1), { flush: 'sync' })
+
+// Load more grows the limit. Kept across page loads, as the old cached list was.
+const exercises = reactive(
+	useFrappeGetDocList<ListRow>(
+		() => (canList.value ? 'LMS Programming Exercise' : null),
+		() => ({
+			fields: ['name', 'title', 'language', 'problem_statement', 'modified'],
+			// The server takes a filters dict too; the SDK types only the list form.
+			filters: filters.value as unknown as Filter[],
+			orderBy: { field: 'modified', order: 'desc' },
+			limit: pageLength.value * page.value,
+		}),
+		undefined,
+		{ persist: true }
+	)
+)
+const hasNextPage = computed(
+	() => (exercises.data?.length ?? 0) === pageLength.value * page.value
+)
 
 // A plain push, not openFormRoute: the marker it stamps exists so a dialog's
 // own close can pop the entry it opened, and the form is a page now — it goes
@@ -184,43 +200,58 @@ const openExerciseForm = (exerciseID: string) => {
 	)
 }
 
+// Only the author of an exercise deletes it; selecting others would end in a refusal.
+const deletable = reactive(
+	useFrappeGetCall<{ message: string[] }>(
+		() =>
+			exercises.data?.length
+				? 'lms.lms.access.assessment.get_deletable_assessments'
+				: null,
+		() => ({
+			doctype: 'LMS Programming Exercise',
+			names: (exercises.data ?? []).map((row) => row.name),
+		})
+	)
+)
+const mayDeleteAll = (selections: Set<string>) =>
+	[...selections].every((name) => deletable.data?.message?.includes(name))
+
 const listOptions = computed(() => ({
 	showTooltip: false,
-	selectable: true,
+	selectable: canEdit.value && can('LMS Programming Exercise', 'delete'),
 	onRowClick: (row: ListRow) => {
-		if (readOnlyMode) return
+		if (!canEdit.value) return
 		openExerciseForm(row.name as string)
 	},
 }))
 
 const updateList = () => {
-	let filters = getFilters()
-	exercises.update({
-		filters: filters,
-	})
-	exercises.reload()
-	totalExercises.update({
-		filters: filters,
-	})
-	totalExercises.reload()
+	exercises.mutate()
+	totalExercises.mutate()
 }
 
-const getFilters = () => {
-	let filters: any = {}
-	if (titleFilter.value) {
-		filters['title'] = ['like', `%${titleFilter.value}%`]
+const { run: deleteExercises } = useBulkDeleteAction(
+	'LMS Programming Exercise',
+	{
+		onDeleted: updateList,
+		success: (deleted) =>
+			deleted === 1
+				? __('Exercise deleted successfully')
+				: __('{0} exercises deleted successfully').format(deleted),
+		partial: ({ deleted, total, error }) =>
+			__('{0} of {1} exercises deleted; the rest remain selected: {2}').format(
+				deleted,
+				total,
+				error
+			),
 	}
-	if (languageFilter.value && languageFilter.value.trim() !== '') {
-		filters['language'] = languageFilter.value
-	}
-	return filters
-}
+)
 
 const showDeleteConfirmation = (
 	selections: Set<string>,
 	unselectAll: () => void
 ) => {
-	$dialog({
+	dialog.confirm({
 		title: __('Confirm Your Action'),
 		message: __(
 			'Deleting these exercises will permanently remove them from the system, along with all associated submissions. This action is irreversible. Are you sure you want to proceed?'
@@ -238,50 +269,17 @@ const showDeleteConfirmation = (
 	})
 }
 
-const deleteExercises = (selections: Set<string>, unselectAll: () => void) => {
-	const deletions = Array.from(selections).map((exerciseName) =>
-		call('lms.lms.api.delete_programming_exercise', {
-			exercise: exerciseName,
-		})
-			.then(() => {
-				toast.success(__('Exercise deleted successfully'))
-				updateList()
-			})
-			.catch((error: any) => {
-				toast.error(__(error.message || error))
-				console.error('Error deleting exercise:', error)
-			})
+const totalExercises = reactive(
+	useFrappeGetCall<{ message: number }>(
+		() => (canList.value ? 'frappe.client.get_count' : null),
+		() => ({ doctype: 'LMS Programming Exercise', filters: filters.value }),
+		undefined,
+		{
+			persist: true,
+		},
+		'POST'
 	)
-	unselectAll()
-	return Promise.all(deletions)
-}
-
-// Watch, not a listener. TextInput emits on both input and change.
-watch(titleFilter, () => updateList())
-
-const pageLength = computed({
-	get: () => exercises.pageLength,
-	set: (value) => {
-		// reload() ignores a new pageLength while start > 0: it refetches the
-		// already loaded rows instead, so paging must be reset for it to apply.
-		exercises.update({ pageLength: value, start: 0 })
-		exercises.reload()
-	},
-})
-
-const totalExercises = createResource({
-	url: 'frappe.client.get_count',
-	params: {
-		doctype: 'LMS Programming Exercise',
-		filters: getFilters(),
-	},
-	auto: true,
-	cache: ['programming_exercises_count', user.data?.name],
-	onError(err: FrappeResourceError) {
-		toast.error(err.messages?.[0] || err.message)
-		console.error(err)
-	},
-})
+)
 
 const languages = [
 	{ label: ' ', value: ' ' },

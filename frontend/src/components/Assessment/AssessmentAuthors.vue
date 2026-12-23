@@ -12,7 +12,7 @@
 		>
 			<Avatar
 				v-for="author in authors"
-				:key="author.name"
+				:key="author.username"
 				:image="author.user_image || ''"
 				:label="author.full_name"
 				size="sm"
@@ -38,18 +38,14 @@ const groupLabel = __('Authors')
 
 // Context for whoever reviews the work; a learner is not shown it.
 const isReviewer = computed<boolean>(() =>
-	Boolean(
-		user.data?.is_moderator ||
-			user.data?.is_instructor ||
-			user.data?.is_evaluator
-	)
+	Boolean(user.data?.can_review_assessments)
 )
 
 const info = useAssessmentAuthors(props.doctype, () =>
 	isReviewer.value ? props.name : null
 )
 
-const authors = computed<AssessmentAuthor[]>(() => info.data?.authors || [])
+const authors = computed<AssessmentAuthor[]>(() => info.value?.authors || [])
 
 const names = computed<string>(() =>
 	authors.value.map((author) => author.full_name).join(', ')

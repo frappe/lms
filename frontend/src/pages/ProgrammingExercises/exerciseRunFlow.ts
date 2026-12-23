@@ -62,8 +62,11 @@ export type CollectOptions = {
 
 export type RunOutcome = { outputs: string[]; elapsed: number[] }
 
+// An SDK request failure is a plain object carrying `message`.
 export function messageOf(failure: unknown): string {
-	return failure instanceof Error ? failure.message : String(failure)
+	if (failure instanceof Error) return failure.message
+	const { message } = (failure ?? {}) as { message?: unknown }
+	return typeof message === 'string' ? message : String(failure)
 }
 
 export function orderCasesForRun<T extends { idx: number }>(
