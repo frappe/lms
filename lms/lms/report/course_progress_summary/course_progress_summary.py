@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import cint
 
 
-def execute(filters=None):
+def execute(filters: dict | None = None) -> tuple[list[dict], list[dict], list, dict | None]:
 	columns, data = [], []
 	columns = get_columns()
 	data = get_data(filters)
@@ -14,36 +14,29 @@ def execute(filters=None):
 	return columns, data, [], charts
 
 
-def get_data(filters=None):
-	summary = []
-	query_filter = {}
-	if filters:
-		query_filter = {"course": filters.course}
-
-	memberships = frappe.get_all(
-		"LMS Enrollment",
-		query_filter,
-		["name", "course", "member", "member_name", "progress"],
-		order_by="course",
-	)
-
-	for membership in memberships:
-		summary.append(
-			frappe._dict(
-				{
-					"course": membership.name,
-					"course_name": frappe.db.get_value("LMS Course", membership.course, "title"),
-					"member": membership.member,
-					"member_name": membership.member_name,
-					"progress": cint(membership.progress),
-				}
-			)
+def get_data(filters: dict | None = None) -> list[dict]:
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	course = frappe.qb.DocType("LMS Course")
+	query = (
+		frappe.qb.from_(enrollment)
+		.left_join(course)
+		.on(course.name == enrollment.course)
+		.select(
+			enrollment.course,
+			course.title.as_("course_name"),
+			enrollment.member,
+			enrollment.member_name,
+			enrollment.progress,
 		)
+		.orderby(enrollment.course)
+	)
+	if filters and filters.get("course"):
+		query = query.where(enrollment.course == filters.get("course"))
 
-	return summary
+	return [frappe._dict(row, progress=cint(row.progress)) for row in query.run(as_dict=True)]
 
 
-def get_columns():
+def get_columns() -> list[dict]:
 	return [
 		{
 			"fieldname": "course",
@@ -80,7 +73,7 @@ def get_columns():
 	]
 
 
-def get_charts(data):
+def get_charts(data: object) -> dict | None:
 	if not data:
 		return None
 

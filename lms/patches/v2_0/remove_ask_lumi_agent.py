@@ -3,7 +3,7 @@ import frappe
 AGENT = "lms/Learning Queries"
 
 
-def execute():
+def execute() -> None:
 	"""Ask Lumi, the course question chat, is gone, and Learning no longer keeps its Flow agent
 	up to date. A site where nobody used it loses the agent; one with chats keeps it, so the
 	chats still open."""

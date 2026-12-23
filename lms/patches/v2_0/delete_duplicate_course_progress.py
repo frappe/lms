@@ -1,10 +1,10 @@
 import frappe
 from frappe.query_builder.functions import Count
 
-from lms.lms.utils import recalculate_course_progress
+from lms.lms.lessons.progress import recalculate_course_progress
 
 
-def execute():
+def execute() -> None:
 	"""
 	Remove duplicates from course progress caused by race condition
 	"""

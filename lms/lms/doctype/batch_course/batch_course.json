@@ -7,8 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "course",
-  "title",
-  "evaluator"
+  "title"
  ],
  "fields": [
   {
@@ -17,7 +16,8 @@
    "in_list_view": 1,
    "label": "Course",
    "options": "LMS Course",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fetch_from": "course.title",
@@ -26,14 +26,6 @@
    "in_list_view": 1,
    "label": "Course Title",
    "read_only": 1
-  },
-  {
-   "fieldname": "evaluator",
-   "fieldtype": "Link",
-   "label": "Evaluator",
-   "options": "Course Evaluator",
-   "search_index": 1,
-   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 1,

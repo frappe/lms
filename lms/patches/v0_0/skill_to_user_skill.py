@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "user_skill")
 	skills = frappe.get_all("Skill", pluck="name")
 

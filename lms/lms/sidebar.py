@@ -1,10 +1,17 @@
+from typing import TYPE_CHECKING, TypedDict
+
 import frappe
 from frappe import _
-from frappe.utils import cint, validate_url
+from frappe.model.document import Document
+from frappe.rate_limiter import rate_limit
+from frappe.utils import cint
 
-# Home is the SPA's landing route; switching it off leaves a signed-in user with
-# no way back. The form disables that switch and validate() is the boundary.
-LOCKED_VISIBLE = frozenset({"home"})
+from lms.lms.roles import MODERATOR_ROLES
+from lms.lms.utils import guest_access_required
+
+if TYPE_CHECKING:
+	pass
+
 
 # The seven Check fields on LMS Settings that gated a link before rows existed,
 # in the order get_sidebar_settings has always emitted them. Each fieldname is
@@ -35,6 +42,42 @@ ROW_FIELDS = (
 	"open_in_new_window",
 	"icon",
 )
+
+
+class SidebarRow(TypedDict):
+	name: str
+	name1: str | None
+	item_type: str
+	web_page: str | None
+	hidden: int
+	is_standard: int
+	icon: str | None
+	label: str | None
+	to: str | None
+	open_in_new_window: int
+
+
+class SidebarWebPage(TypedDict):
+	web_page: str | None
+	route: str | None
+	label: str | None
+	icon: str | None
+	name: str
+	to: str | None
+
+
+class SidebarSettings(TypedDict):
+	"""The seven legacy visibility flags, then the rows they come from."""
+
+	courses: int
+	batches: int
+	certifications: int
+	jobs: int
+	statistics: int
+	notifications: int
+	programming_exercises: int
+	sidebar_rows: list[SidebarRow]
+	web_pages: list[SidebarWebPage]
 
 
 def standard_items() -> list[dict]:
@@ -125,123 +168,7 @@ def seed_sidebar_items() -> None:
 	settings.save()
 
 
-def validate_sidebar_items(settings) -> None:
-	if settings.has_value_changed("sidebar_items"):
-		renumber_sidebar_items(settings)
-	fill_in_missing_ids(settings)
-	do_not_allow_to_delete_standard_sidebar_items(settings)
-	validate_sidebar_item_targets(settings)
-
-
-def renumber_sidebar_items(settings) -> None:
-	"""Reordering assigns a new position in the python list, not a new idx on
-	the row; without this, db_update() below writes each row back at the idx
-	it already had and the reorder is silently lost on reload."""
-	for position, row in enumerate(settings.sidebar_items, 1):
-		row.idx = position
-
-
-def fill_in_missing_ids(settings) -> None:
-	"""A row added from the desk carries no id. Give it one from what it points
-	at, so every row is addressable and the uniqueness check below has something
-	to compare."""
-	taken = {row.name1 for row in settings.sidebar_items if row.name1}
-	for row in settings.sidebar_items:
-		if row.name1:
-			continue
-		row.name1 = unique_name(row.web_page or row.title or row.item_type, taken)
-		taken.add(row.name1)
-
-
-def do_not_allow_to_delete_standard_sidebar_items(settings) -> None:
-	"""CRM's algorithm, from fcrm_settings.do_not_allow_to_delete_if_standard:
-	diff the name1s of standard rows across the save and refuse if any went.
-	Reorder, hide and edit do not trip it; deletion does."""
-	if settings.is_new() or not settings.has_value_changed("sidebar_items"):
-		return
-
-	before = settings.get_doc_before_save()
-	if not before:
-		return
-
-	old = {row.name1 for row in before.get("sidebar_items") if row.is_standard}
-	new = {row.name1 for row in settings.sidebar_items if row.is_standard}
-	deleted = (old - new) & standard_names()
-	if deleted:
-		frappe.throw(
-			_("Cannot delete the built-in sidebar links {0}. Switch them off instead.").format(
-				frappe.bold(", ".join(sorted(deleted)))
-			)
-		)
-
-
-def validate_sidebar_item_targets(settings) -> None:
-	known = standard_names()
-	seen = set()
-
-	for row in settings.sidebar_items:
-		if row.name1 in seen:
-			frappe.throw(
-				_(
-					"Sidebar row {0}: the id {1} is already used by another row. Give this one another name."
-				).format(row.idx, frappe.bold(row.name1))
-			)
-		seen.add(row.name1)
-
-		if row.name1 in LOCKED_VISIBLE and cint(row.hidden):
-			frappe.throw(
-				_("Sidebar row {0}: Home cannot be switched off. It is the page the app opens on.").format(
-					row.idx
-				)
-			)
-
-		# `icon.mandatory_depends_on` is enforced by frappe's form layout
-		# (public/js/frappe/form/layout.js) and by nothing in Python, so any
-		# write that does not go through the desk form -- `update_sidebar_item`
-		# among them -- stored a row with no icon at all. Develop's `reqd` flag
-		# rejected that at insert.
-		if row.item_type and row.item_type != "Built-in" and not row.icon:
-			frappe.throw(_("Sidebar row {0}: choose an icon for this link.").format(row.idx))
-
-		if row.item_type == "Built-in":
-			if row.name1 not in known:
-				frappe.throw(
-					_("Sidebar row {0}: {1} is not a built-in link. Choose another type for it.").format(
-						row.idx, frappe.bold(row.name1)
-					)
-				)
-		elif row.item_type == "Web Page":
-			if not row.web_page:
-				frappe.throw(_("Sidebar row {0}: choose the web page this link opens.").format(row.idx))
-		elif row.item_type == "Route":
-			validate_sidebar_route(row)
-		elif row.item_type == "External":
-			validate_sidebar_url(row)
-
-
-def validate_sidebar_route(row) -> None:
-	if not row.route:
-		frappe.throw(
-			_("Sidebar row {0}: enter the path this link opens, for example /handbook.").format(row.idx)
-		)
-	# A path, not a URL. "//host" and "/\\host" are scheme-relative URLs the
-	# browser sends off-site, which is exactly what a Route row must not do.
-	if not row.route.startswith("/") or row.route[1:2] in ("/", "\\"):
-		frappe.throw(
-			_(
-				"Sidebar row {0}: the path must begin with a single / and stay on this site. Use an External link to leave it."
-			).format(row.idx)
-		)
-
-
-def validate_sidebar_url(row) -> None:
-	if not row.url:
-		frappe.throw(_("Sidebar row {0}: enter the address this link opens.").format(row.idx))
-	if not validate_url(row.url, valid_schemes=["http", "https"]):
-		frappe.throw(_("Sidebar row {0}: the address must begin with http:// or https://.").format(row.idx))
-
-
-def get_sidebar_rows(settings) -> list[dict]:
+def get_sidebar_rows(settings: Document) -> list[SidebarRow]:
 	"""Every row, in idx order, with its target already resolved.
 
 	A Built-in row carries no label or icon: getSidebarItems() owns those, and
@@ -272,9 +199,87 @@ def get_sidebar_rows(settings) -> list[dict]:
 	return rows
 
 
-def sidebar_row_target(row) -> str | None:
+def sidebar_row_target(row: frappe._dict) -> str | None:
 	if row.item_type in ("Web Page", "Route"):
 		return row.route
 	if row.item_type == "External":
 		return row.url
 	return None
+
+
+# nosemgrep: security.guest-whitelisted-method - the sidebar every visitor sees; guests get a bare [] when guest access is off
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=20000, seconds=60 * 60)
+@guest_access_required(list)
+def get_sidebar_settings() -> SidebarSettings | list:
+	"""The sidebar rows, resolved, for anyone; a hidden row carries no target."""
+	lms_settings = frappe.get_cached_doc("LMS Settings")
+	rows = get_sidebar_rows(lms_settings)
+	sidebar_items = frappe._dict()
+
+	# The seven legacy keys, derived from the rows that replaced them; the rows are the contract.
+	for field in LEGACY_VISIBILITY_FIELDS:
+		sidebar_items[field] = cint(lms_settings.get(field))
+	for row in rows:
+		if row["name1"] in LEGACY_VISIBILITY_FIELDS:
+			sidebar_items[row["name1"]] = 0 if row["hidden"] else 1
+
+	sidebar_items.sidebar_rows = rows
+	sidebar_items.web_pages = [
+		frappe._dict(
+			web_page=row["web_page"],
+			route=row["to"],
+			label=row["label"],
+			icon=row["icon"],
+			name=row["name"],
+			to=row["to"],
+		)
+		for row in rows
+		if row["item_type"] == "Web Page" and not row["hidden"]
+	]
+	return sidebar_items
+
+
+@frappe.whitelist(methods=["POST"])
+def update_sidebar_item(webpage: str, icon: str | None = None) -> dict:
+	"""Add a published Web Page to the sidebar, or re-icon one already there. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+
+	if not frappe.db.exists("Web Page", {"name": webpage, "published": 1}):
+		frappe.throw(_("{0} is not a published web page.").format(frappe.bold(webpage)))
+
+	settings = frappe.get_single("LMS Settings")
+	existing = next(
+		(row for row in settings.sidebar_items if row.item_type == "Web Page" and row.web_page == webpage),
+		None,
+	)
+	if existing:
+		existing.icon = icon
+	else:
+		settings.append("sidebar_items", {"item_type": "Web Page", "web_page": webpage, "icon": icon})
+
+	settings.save()
+	return get_sidebar_settings()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_sidebar_items(rows: list) -> dict:
+	"""Replace the sidebar table, and nothing else on LMS Settings. Moderators only."""
+	frappe.only_for(MODERATOR_ROLES)
+
+	if isinstance(rows, str):
+		rows = frappe.parse_json(rows)
+	if not isinstance(rows, list):
+		frappe.throw(_("Sidebar rows must be a list."))
+
+	settings = frappe.get_single("LMS Settings")
+	settings.set("sidebar_items", [])
+	for index, row in enumerate(rows):
+		if not isinstance(row, dict):
+			frappe.throw(_("Each sidebar row must be an object."))
+		item = {field: row.get(field) for field in ROW_FIELDS}
+		item["idx"] = index + 1
+		settings.append("sidebar_items", item)
+
+	settings.save()
+	return get_sidebar_settings()

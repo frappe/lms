@@ -1,18 +1,22 @@
-import json
-import re
-
 """Tools Learning's Flow agents call. Each runs as the session's owner, so each checks who that is:
 a learner could start a session with any agent open to them and ask it anything."""
 
-from typing import Annotated, Literal
+import json
+import re
+from typing import Annotated, Any, Literal
 
 import frappe
 from frappe import _
 from frappe.flow.lib.tool import ToolContext, tool
 from frappe.utils import cint
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
+from lms.lms.ai import about_learner, learner, situations
 from lms.lms.ai.characters import CastKey
+from lms.lms.ai.ideas import confirm, forgive_miss, record_moment, unconfirmed
+from lms.lms.ai.moments import Moment, exercise_shown, shown_result
+from lms.lms.ai.prompts import ALL_COVERED_NOTE
+from lms.lms.ai.time_spans import says_the_same
 
 SEARCH_LIMIT = 6
 # A lesson with Lumi teaches at least this many key ideas; fewer is not a lesson.
@@ -109,248 +113,6 @@ class CheckActivity(_ActivityBase):
 Activity = Annotated[
 	LessonActivity | ScenarioActivity | RolePlayActivity | CheckActivity,
 	Field(discriminator="activity_type"),
-]
-
-
-_UNITS = (
-	"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
-	"sixteen seventeen eighteen nineteen"
-).split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-_NUMBER_WORDS = {word: n for n, word in enumerate(_UNITS, 1)} | {
-	f"{ten}{joint}{unit}".strip("- "): 10 * t + u
-	for t, ten in enumerate(_TENS, 2)
-	for u, unit in enumerate(["", *_UNITS[:9]])
-	for joint in ("-", " ")
-}
-# A month as thirty days, the way a policy's "three months" and "ninety days" are read as one.
-_DAYS_IN = {"day": 1, "week": 7, "month": 30, "year": 360}
-_TIME_SPAN = re.compile(r"(\d+|[a-z]+(?:[- ][a-z]+)?)\s+(day|week|month|year)s?\b")
-
-
-def days_in(text: str) -> int | None:
-	"""The length of time a short piece names, in days: "ninety days" and "3 months" are both 90.
-	None when it names none, or one this cannot read, such as a range or a number past 99."""
-	span = _time_span(text)
-	return span[0] if span else None
-
-
-def says_the_same(one: str, other: str) -> bool:
-	"""Whether two pieces give the same length of time in other words or units, with the same
-	words around it: "ninety days" and "three months", but not "within" and "after" three months."""
-	first, second = _time_span(one), _time_span(other)
-	return bool(first and second) and first == second and one.strip().lower() != other.strip().lower()
-
-
-def _time_span(text: str) -> tuple[int, str] | None:
-	"""The days a piece's length of time comes to, and the piece's other words."""
-	text = text.lower()
-	found = _TIME_SPAN.search(text)
-	if not found:
-		return None
-	amount, unit = found.groups()
-	start = found.start()
-	if amount.isdigit():
-		number = int(amount)
-	elif amount in _NUMBER_WORDS:
-		number = _NUMBER_WORDS[amount]
-	else:
-		# "within three months": the word before the number is not part of it. A number or a
-		# joining word there is ("one hundred twenty", "two to three"), and that is left unread.
-		before, _, last = amount.rpartition(" ")
-		unread = before in _NUMBER_WORDS or before in ("to", "or", "and", "hundred", "thousand")
-		number = None if unread or not before else _NUMBER_WORDS.get(last)
-		start += len(before) + 1
-	if not number:
-		return None
-	around = " ".join((text[:start] + " " + text[found.end() :]).split()).strip(" .")
-	return number * _DAYS_IN[unit], around
-
-
-class _MomentBase(BaseModel):
-	idea: int = Field(description="The key idea this moment checks, numbered from 0 as in the brief")
-
-
-class Segment(BaseModel):
-	text: str
-	is_issue: bool = Field(description="True when this part is what the learner should spot")
-	reply_from: CastKey | None = Field(
-		None,
-		description="Only in a chat thread: the other cast member, when this message is their reply. "
-		"It shows on the other side, cannot be tapped and is never an issue.",
-	)
-	from_you: bool = Field(
-		False,
-		description="Only in a chat thread: true when the learner sent this message. It shows on "
-		"their side, cannot be tapped and is never an issue.",
-	)
-	time: str | None = Field(
-		None,
-		description="Only in a chat thread: when this message was sent, shown above it, e.g. Mon 10:12 "
-		"AM or Yesterday, 6:40 PM. Set it on the first message and wherever the chat picks up later.",
-	)
-
-
-class SpotMoment(_MomentBase):
-	kind: Literal["spot"]
-	prompt: str = Field(
-		description="What to look for, e.g. Tap every part of this message that crosses the line"
-	)
-	segments: list[Segment] = Field(
-		description="The message, a scene or a document, split into 4 to 10 tappable parts, 1 to 3 of them issues. "
-		"In a chat thread the learner's own messages (from_you) and any other person's replies come "
-		"on top of those and are not counted"
-	)
-	cast: CastKey | None = Field(
-		None,
-		description="Only when the parts are chat or text messages one cast member sent: that member. "
-		"They then show as a chat thread, one message each, with any reply from the other person "
-		"(reply_from) on the other side. Leave out for a scene, an email or a document.",
-	)
-	sender: str | None = Field(
-		None,
-		max_length=40,
-		description="Only when the parts are chat or text messages from someone outside the cast: "
-		"who sent them, in two or three words, e.g. A colleague or Your manager. They show as a chat "
-		"thread, as with cast. Leave out when cast is set, and for a scene, an email or a document.",
-	)
-	channel: str | None = Field(
-		None, description="With cast or sender: where it was sent, in two or three words, e.g. Team chat"
-	)
-
-
-class OrderMoment(_MomentBase):
-	kind: Literal["order"]
-	prompt: str
-	steps: list[str] = Field(
-		description=(
-			"3 to 6 steps in the order a person really does them, first step first, and only steps "
-			"inside the moment the prompt names. Each step must come after the one before it; separate "
-			"rules or things that happen at different times are not a sequence, so use another kind "
-			"for them. This order is the answer key: never shuffle it "
-			"yourself, the page shuffles them for the learner"
-		)
-	)
-
-
-class RateMoment(_MomentBase):
-	kind: Literal["rate"]
-	prompt: str = Field(description="The question, e.g. How serious is this?")
-	situation: str
-	low_label: str = Field(description="Label for the low end, e.g. Fine")
-	high_label: str = Field(description="Label for the high end, e.g. Report it now")
-	answer: int = Field(description="Where the material puts it, from 0 to 100")
-
-
-class BetOption(BaseModel):
-	text: str
-	correct: bool
-
-
-class BetMoment(_MomentBase):
-	"""No longer set: the prompt does not name it. A lesson begun before that still holds the
-	tool as it was, so a call of this kind is taken and shown as a plain choice."""
-
-	kind: Literal["bet"]
-	question: str
-	options: list[BetOption] = Field(description="Retired. Use choose instead.")
-
-
-class ChooseOption(BaseModel):
-	text: str
-	correct: bool
-	why: str = Field(description="One sentence on why this is or is not the better choice")
-
-
-class ChooseMoment(_MomentBase):
-	kind: Literal["choose"]
-	prompt: str
-	options: list[ChooseOption] = Field(
-		description="3 short options, exactly one better, the others as tempting as it"
-	)
-
-
-class BuildSlot(BaseModel):
-	label: str = Field(description="What goes here, e.g. Debit, Credit, First step")
-	answer: str = Field(description="The piece that belongs in this slot")
-
-
-class BuildMoment(_MomentBase):
-	kind: Literal["build"]
-	prompt: str
-	slots: list[BuildSlot] = Field(description="2 to 5 slots to fill")
-	extra_pieces: list[str] = Field(default_factory=list, description="0 to 3 plausible wrong pieces")
-
-
-class SortItem(BaseModel):
-	text: str
-	bucket: int = Field(description="The bucket this item belongs in, numbered from 0")
-
-
-class SortMoment(_MomentBase):
-	kind: Literal["sort"]
-	prompt: str
-	buckets: list[str] = Field(
-		description="2 or 3 groups that split the items on one clear rule, each named plainly for what is in it"
-	)
-	items: list[SortItem] = Field(description="4 to 8 short items, each in exactly one bucket")
-
-	@model_validator(mode="after")
-	def _buckets_exist(self):
-		for item in self.items:
-			if not 0 <= item.bucket < len(self.buckets):
-				raise ValueError(f"bucket {item.bucket} does not exist; buckets are numbered from 0")
-		return self
-
-
-class MatchPair(BaseModel):
-	left: str
-	right: str
-
-
-class MatchMoment(_MomentBase):
-	kind: Literal["match"]
-	prompt: str
-	pairs: list[MatchPair] = Field(description="3 to 5 pairs; the right sides are shuffled for the learner")
-
-
-class FillMoment(_MomentBase):
-	kind: Literal["fill"]
-	prompt: str = Field(description="One line of context, e.g. Complete the rule")
-	text: str = Field(description="The sentence with each blank written as ___, 1 to 3 blanks")
-	answers: list[str] = Field(description="The piece for each blank, in order")
-	extra_pieces: list[str] = Field(default_factory=list, description="1 to 3 plausible wrong pieces")
-
-	@model_validator(mode="after")
-	def _one_answer_per_blank(self):
-		blanks = len(re.findall(r"_{3,}", self.text))
-		if not blanks or blanks != len(self.answers):
-			raise ValueError(f"text has {blanks} blanks written as ___ but {len(self.answers)} answers")
-		return self
-
-
-class ReplyMoment(_MomentBase):
-	kind: Literal["reply"]
-	prompt: str = Field(
-		description="What they must do, e.g. Quilla asks you this in the corridor. What do you say?"
-	)
-	message: str = Field(description="The cast member's words, or the situation, as the learner hears it")
-	cast: CastKey | None = Field(None, description="The cast member speaking, when one is")
-	criteria: list[str] = Field(description="2 or 3 things a good answer does, each a short phrase")
-
-
-Moment = Annotated[
-	SpotMoment
-	| OrderMoment
-	| RateMoment
-	| BetMoment
-	| ChooseMoment
-	| BuildMoment
-	| SortMoment
-	| MatchMoment
-	| FillMoment
-	| ReplyMoment,
-	Field(discriminator="kind"),
 ]
 
 
@@ -705,18 +467,7 @@ def show_moment(moment: Moment, *, ctx: ToolContext) -> str:
 			"Not shown: an exercise is already on screen this turn, and only one fits in a turn. "
 			"Write nothing more and wait for their answer. Next time, call show_moment once."
 		)
-	return _shown()
-
-
-def _shown() -> str:
-	return _("Shown to the learner. Your turn is over: write nothing more.")
-
-
-def exercise_shown(result: str | None) -> bool:
-	"""Whether a show_moment result put the exercise on screen. A refusal starts with NOT_SHOWN, and
-	a call whose arguments did not fit fails with the tool's error: neither reached the learner."""
-	text = (result or "").strip()
-	return text.startswith("Shown to the learner.") or text == _shown()
+	return shown_result()
 
 
 def _turn_moment_key(session: str) -> str:
@@ -739,7 +490,7 @@ def free_turn_moment(session: str) -> None:
 LENGTH_TELL = 1.25
 
 
-def _answer_stands_out(moment) -> bool:
+def _answer_stands_out(moment: dict) -> bool:
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
 	if moment.get("kind") not in ("choose", "bet"):
 		return False
@@ -755,7 +506,7 @@ CHAT_MESSAGES_FROM_YOU = 2
 CHAT_TIME_LENGTH = 30
 
 
-def _reply_out_of_place(moment) -> str | None:
+def _reply_out_of_place(moment: dict) -> str | None:
 	"""What is wrong with the replies of a Spot it, if anything: they belong to a chat thread, are
 	never what the learner taps, and a chat has the learner's own side of it, with a time to start."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -794,7 +545,7 @@ def _reply_out_of_place(moment) -> str | None:
 	return None
 
 
-def _learner_named(session: str, moment) -> str | None:
+def _learner_named(session: str, moment: dict) -> str | None:
 	"""The learner is "you" in an exercise. A question that names them, such as "What do you say to
 	Jannat?", reads as if someone else took the lesson. Only the question is checked: the rest of an
 	exercise can mention a month or a place that shares a learner's name, such as May or Jordan."""
@@ -822,7 +573,7 @@ SAME_LOOK = {"bet": "choose"}
 MOMENT_KINDS = ("sort", "spot", "build", "match", "order", "fill", "rate", "reply", "choose")
 
 
-def _kind_repeated(session: str, moment) -> str | None:
+def _kind_repeated(session: str, moment: dict) -> str | None:
 	"""Why a moment is sent back for repeating a kind, just before or too often in the lesson."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
 	kind = SAME_LOOK.get(moment.get("kind"), moment.get("kind"))
@@ -841,7 +592,7 @@ def _kind_repeated(session: str, moment) -> str | None:
 	).format(shown.count(kind), kind, ", ".join(unused))
 
 
-def _answer_in_other_words(moment) -> str | None:
+def _answer_in_other_words(moment: dict) -> str | None:
 	"""The wrong piece or option that is the right answer said another way, if a moment has one:
 	the learner who picks it is right, and would be marked wrong."""
 	moment = moment.model_dump() if isinstance(moment, BaseModel) else moment
@@ -875,7 +626,7 @@ COMMON_WORDS = frozenset(
 )
 
 
-def _blank_given_away(moment) -> str | None:
+def _blank_given_away(moment: dict) -> str | None:
 	"""The answer of a fill that its own sentence or prompt points to, if it has one: a word of the
 	answer said again around the blank, such as "the Quality team checks this at ___" for
 	"quality audits", leaves nothing to recall."""
@@ -898,7 +649,7 @@ def _blank_given_away(moment) -> str | None:
 	return None
 
 
-def _item_names_a_group(moment) -> str | None:
+def _item_names_a_group(moment: dict) -> str | None:
 	"""A Group them item that says a group's own name, if it has one. "Reporting on the ISMS to top
 	management" beside a "Top management" group points the learner to that group, whatever the
 	right answer is."""
@@ -952,8 +703,6 @@ def begin_exercises(
 	"""Record that the learner said yes to trying exercises, after you asked them. Call it once,
 	right after their yes and before the first show_moment; never before you have asked. Pass
 	what you learned about their role and work, so their next course does not ask again."""
-	from lms.lms.ai import about_learner, learner
-
 	frappe.cache.set_value(_agreed_key(ctx.session_id), 1, expires_in_sec=AGREED_TTL)
 	# The yes counts whatever happens here: what they said about their work is only a help later,
 	# and a failure to keep it must not stand between them and the first exercise.
@@ -976,8 +725,6 @@ def remember_situation(
 	"""Quietly keep a situation from the learner's own work, so this lesson can build one or two
 	exercises on it. The learner never hears about it: no "I'll note that", no "I've saved". Call
 	it alongside your reply and carry on talking."""
-	from lms.lms.ai import situations
-
 	kept = situations.remember(_teaching_evidence(ctx), situation)
 	# The reply may or may not have asked yet; telling the model it had made it start the
 	# reply again in a second message, saying the same thing twice.
@@ -998,8 +745,6 @@ def judge_reply(
 ) -> str:
 	"""Record your judgement of a reply moment, so a weak reply counts against its idea the way a
 	missed tap does and the final check comes back to it."""
-	from lms.lms.ai.ideas import record_moment
-
 	record_moment(_teaching_evidence(ctx), idea, met)
 	return _("Recorded.")
 
@@ -1012,7 +757,6 @@ def cover_point(
 ) -> str:
 	"""In a role-play: record that the learner's last reply covered one point of what_counts,
 	specifically and soundly, so their page shows it. Call it silently, alongside your reply."""
-	from lms.lms.ai.conversation import ALL_COVERED_NOTE
 	from lms.lms.ai.conversation import cover_point as record
 
 	content = _roleplay_content(ctx)
@@ -1031,8 +775,6 @@ def cover_point(
 
 def _roleplay_content(ctx: ToolContext) -> dict:
 	"""The role-play this session belongs to, for its learner only."""
-	from lms.lms.ai import learner
-
 	conversation = learner.for_session(ctx.session_id, ctx.user, kind="roleplay")
 	if not conversation:
 		frappe.throw(_("This conversation is not a role-play."), frappe.PermissionError)
@@ -1048,8 +790,6 @@ def my_key_was_wrong(
 	"""Call this when the learner answered an exercise rightly and your own answer key was wrong.
 	Their exercise then shows as right and the miss stops counting against its idea. Never call it
 	to soften a real mistake of theirs."""
-	from lms.lms.ai.ideas import forgive_miss
-
 	evidence = _teaching_evidence(ctx)
 	result = _moment_result(ctx.session_id, moment)
 	# The page marks the exercise right unless the result starts with NOT_FIXED.
@@ -1076,8 +816,6 @@ def confirm_idea(
 	ctx: ToolContext,
 ) -> str:
 	"""Tick off a key idea once the learner has shown they understand it, so their checklist updates."""
-	from lms.lms.ai.ideas import confirm
-
 	evidence = _teaching_evidence(ctx)
 	# One idea per reply of the learner's: a reply that asks for everything to be ticked off
 	# shows nothing, so it cannot confirm the whole lesson at once.
@@ -1109,8 +847,6 @@ def _reply_asked_key(session: str) -> str:
 def _confirm_answered(evidence: str, missing: list[dict], answers: list[dict]) -> None:
 	"""Confirm the ideas whose latest exercise the learner got right: an idea left unconfirmed
 	only because the tutor forgot to call confirm_idea is not taught again."""
-	from lms.lms.ai.ideas import confirm
-
 	latest = {answer.get("idea"): answer for answer in answers}
 	for idea in missing:
 		if (latest.get(idea["idea"]) or {}).get("correct") is True:
@@ -1125,7 +861,6 @@ def finish_teaching(
 ) -> str:
 	"""Mark the teaching done once the learner understands every key idea, so they can practise."""
 	from lms.lms.ai.course_learning import finish_teaching as finish
-	from lms.lms.ai.ideas import unconfirmed
 
 	answered = _learner_turns(ctx.session_id)
 	if answered < MIN_TEACHING_TURNS:
@@ -1208,7 +943,7 @@ def _generic_title(title: str, course_titles: tuple) -> bool:
 	return not [w for w in words if w not in ACTIVITY_WORDS and w not in course_words]
 
 
-def _missing_parts(activity) -> list[str]:
+def _missing_parts(activity: Any) -> list[str]:
 	"""What a schema cannot enforce: a scenario with exactly one right choice."""
 	if activity.activity_type == "Scenario" and sum(c.correct for c in activity.choices) != 1:
 		return ["exactly one correct choice"]
@@ -1317,8 +1052,6 @@ def _moment_result(session: str, moment: str) -> dict | None:
 
 def _teaching_evidence(ctx: ToolContext) -> str:
 	"""The lesson evidence where this teaching session keeps the learner's key ideas."""
-	from lms.lms.ai import learner
-
 	conversation = learner.for_session(ctx.session_id, ctx.user, kind="lumi")
 	if not conversation:
 		frappe.throw(_("This conversation is not a lesson."), frappe.PermissionError)

@@ -1,10 +1,15 @@
+from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Coalesce
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion
 
-from lms.lms.permissions import can_author_batch, can_author_course
+from lms.lms.access.batch import is_batch_staff
+from lms.lms.access.course import can_edit_course
+from lms.lms.doctype.lms_enrollment.lms_enrollment import update_enrollment
 
 # Marks the author's own enrollment, so course counts and dashboards that count
 # Students leave it out.
@@ -21,13 +26,23 @@ SUBMISSIONS = {
 }
 
 
-def learner_condition(enrollment):
+def learner_condition(enrollment: Table) -> Criterion:
 	"""Leaves out staff preview rows of an enrollment table. Batch rows from before
 	member_type existed have it blank and are learners."""
 	return Coalesce(enrollment.member_type, "") != STAFF_MEMBER_TYPE
 
 
-def batch_learners(batch: str):
+def course_previewers(course: str) -> QueryBuilder:
+	"""A query for the staff enrolled in a course to preview it, to leave their progress out."""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	return (
+		frappe.qb.from_(enrollment)
+		.select(enrollment.member)
+		.where((enrollment.course == course) & (enrollment.member_type == STAFF_MEMBER_TYPE))
+	)
+
+
+def batch_learners(batch: str) -> Criterion:
 	"""Filters for a batch's learner enrollments."""
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	return (enrollment.batch == batch) & learner_condition(enrollment)
@@ -65,7 +80,7 @@ def reset_own_progress(doctype: str, name: str) -> None:
 
 
 @contextmanager
-def answer_as_student(doctype: str, name: str, mode: str | None):
+def answer_as_student(doctype: str, name: str, mode: str | None) -> Iterator[None]:
 	"""Inside, reads of this course or batch (and a batch's courses) are answered as for
 	a plain LMS Student: no author bypass, and in "not-enrolled" mode no enrollment or
 	progress. It only ever removes access. Ignored unless the caller authors `name`."""
@@ -85,21 +100,21 @@ def answer_as_student(doctype: str, name: str, mode: str | None):
 		frappe.flags.student_view = None
 
 
-def is_viewing_as_student(doctype: str, name: str) -> bool:
+def is_viewing_as_student(doctype: str, name: str, user: str | None = None) -> bool:
 	view = frappe.flags.student_view
-	return bool(view) and view.user == frappe.session.user and (doctype, name) in view.targets
+	return bool(view) and view.user == (user or frappe.session.user) and (doctype, name) in view.targets
 
 
-def hides_enrollment(doctype: str, name: str) -> bool:
-	"""A not-enrolled student view: the caller's own enrollment and progress do not exist."""
-	return is_viewing_as_student(doctype, name) and not frappe.flags.student_view.enrolled
+def hides_enrollment(doctype: str, name: str, user: str | None = None) -> bool:
+	"""A not-enrolled student view: the viewer's own enrollment and progress do not exist."""
+	return is_viewing_as_student(doctype, name, user) and not frappe.flags.student_view.enrolled
 
 
 def can_preview(doctype: str, name: str) -> bool:
 	if doctype == "LMS Course":
-		return can_author_course(name)
+		return can_edit_course(name)
 	if doctype == "LMS Batch":
-		return can_author_batch(name)
+		return is_batch_staff(name)
 	return False
 
 
@@ -142,12 +157,15 @@ def reset_course_progress(course: str) -> None:
 		"LMS Assignment Submission",
 	):
 		delete_rows(doctype, {"course": course, "member": member})
-	delete_submissions(get_course_assessments(course))
+	assessments = get_course_assessments(course)
+	delete_submissions(assessments)
+	for assessment in assessments:
+		if assessment.assessment_type == "LMS Quiz":
+			# An attempt left open would come back with the answers already checked in it.
+			delete_rows("LMS Quiz Attempt", {"quiz": assessment.assessment_name, "member": member})
 
 	enrollment = frappe.db.exists("LMS Enrollment", {"course": course, "member": member})
 	if enrollment:
-		from lms.lms.doctype.lms_enrollment.lms_enrollment import update_enrollment
-
 		update_enrollment(enrollment, {"progress": 0, "current_lesson": None})
 		# A lesson with Lumi, a scenario or a role-play keeps its own record. Left behind, a lesson
 		# just reset still showed its key ideas, and opened its old conversation again.

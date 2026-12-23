@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	courses = frappe.get_all("LMS Course", {"video_link": ["is", "set"]}, ["name", "video_link"])
 	for course in courses:
 		if course.video_link:

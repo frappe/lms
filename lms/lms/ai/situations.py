@@ -9,14 +9,15 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import add_days, now_datetime
 
+from lms.lms.ai.about_learner import REMEMBERED_FOR_DAYS, still_remembered
+from lms.lms.ai.learner import situations_record
+
 MAX_SITUATIONS = 5
 MAX_LENGTH = 300
 
 
 def recall(assignment: Document) -> list[str]:
 	"""The situations kept so far, oldest first, unless their last lesson was over a week ago."""
-	from lms.lms.ai.about_learner import still_remembered
-
 	if not still_remembered(assignment.get("learner_situations_on")):
 		return []
 	try:
@@ -56,7 +57,6 @@ def _words(text: str) -> set[str]:
 def remember(assignment_name: str, situation: str) -> list[str]:
 	"""Add one situation, once, and keep only the newest few."""
 	text = " ".join((situation or "").split())[:MAX_LENGTH]
-	from lms.lms.ai.learner import situations_record
 
 	assignment = situations_record(assignment_name)
 	kept = recall(assignment)
@@ -71,8 +71,6 @@ def remember(assignment_name: str, situation: str) -> list[str]:
 
 def touch(assignment_name: str) -> None:
 	"""A new lesson: what was kept stays for seven more days, unless it has lapsed already."""
-	from lms.lms.ai.about_learner import REMEMBERED_FOR_DAYS
-
 	frappe.db.set_value(
 		"LMS Enrollment",
 		{

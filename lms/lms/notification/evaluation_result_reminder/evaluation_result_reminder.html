@@ -1,0 +1,5 @@
+<p> {{ _("Hey {0}").format(doc.evaluator_name) }} </p>
+<br>
+<p> {{ _("The evaluation of {0} for the course {1} on {2} at {3} {4} has no result yet.").format(doc.member_name, doc.course_title, frappe.utils.format_date(doc.date, "medium"), frappe.utils.format_time(doc.start_time, "short"), doc.timezone) }} </p>
+<br>
+<p> {{ _("Please record whether they passed or failed, so they know the outcome.") }} </p>

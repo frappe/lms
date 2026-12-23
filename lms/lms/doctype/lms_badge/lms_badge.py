@@ -7,9 +7,31 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from lms.lms.locking import locked_count
+
 
 class LMSBadge(Document):
-	def on_update(self):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		condition: DF.Code
+		description: DF.SmallText
+		enabled: DF.Check
+		event: DF.Literal["New", "Value Change", "Manual Assignment"]
+		field_to_check: DF.Literal[None]
+		grant_only_once: DF.Check
+		image: DF.AttachImage
+		reference_doctype: DF.Link
+		title: DF.Data
+		user_field: DF.Literal[None]
+	# end: auto-generated types
+
+	def on_update(self) -> None:
 		if self.event == "Manual Assignment" and self.condition:
 			try:
 				json.loads(self.condition)
@@ -19,28 +41,30 @@ class LMSBadge(Document):
 			# Syntax check only: the code object is discarded, and the condition runs
 			# through frappe.safe_eval. ast.parse would be looser than the compiler.
 			try:
-				compile(self.condition, "<string>", "eval")  # nosemgrep
+				compile(
+					self.condition, "<string>", "eval"
+				)  # nosemgrep: frappe-semgrep-rules.rules.security.frappe-codeinjection-eval - never run, safe_eval runs it
 			except Exception:
 				frappe.throw(_("Condition must be valid python code."))
 
 		self.clear_badge_map()
 
-	def on_trash(self):
+	def on_trash(self) -> None:
 		self.clear_badge_map()
 
-	def clear_badge_map(self):
+	def clear_badge_map(self) -> None:
 		doctypes = {self.reference_doctype}
 		if before := self.get_doc_before_save():
 			doctypes.add(before.reference_doctype)
 		for doctype in doctypes:
 			frappe.cache_manager.clear_doctype_map("LMS Badge", doctype)
 
-	def apply(self, doc):
+	def apply(self, doc: Document) -> None:
 		member = doc.get(self.user_field)
 		if member and self.rule_condition_satisfied(doc):
 			award(self, member)
 
-	def rule_condition_satisfied(self, doc):
+	def rule_condition_satisfied(self, doc: Document) -> bool:
 		if self.event == "Manual Assignment" or not self.condition:
 			return False
 
@@ -57,8 +81,9 @@ class LMSBadge(Document):
 		return True
 
 
-def award(doc, member):
-	if doc.grant_only_once or doc.event == "Value Change":
+def award(doc: LMSBadge, member: str) -> str | None:
+	once = doc.grant_only_once or doc.event == "Value Change"
+	if once:
 		frappe.db.get_value("LMS Badge", doc.name, "name", for_update=True)
 		if frappe.db.exists(
 			"LMS Badge Assignment",
@@ -66,6 +91,7 @@ def award(doc, member):
 		):
 			return
 
+	frappe.db.savepoint("badge_award")
 	assignment = frappe.new_doc("LMS Badge Assignment")
 	assignment.update(
 		{
@@ -74,44 +100,35 @@ def award(doc, member):
 			"issued_on": frappe.utils.now(),
 		}
 	)
-	# nosemgrep: lms-unjustified-ignore-permissions - award() is not reachable directly by a user
+	# nosemgrep: lms-unjustified-ignore-permissions - awarded by a badge rule on a saved document, or by assign_badge to a badge editor's own rule; learners hold no DocPerm here
 	assignment.save(ignore_permissions=True)
+	# The check above reads a snapshot that misses an award committed while this one waited on the lock.
+	if once and locked_count("LMS Badge Assignment", {"badge": doc.name, "member": member}) > 1:
+		frappe.db.rollback(save_point="badge_award")
+		return None
 	return assignment.name
 
 
-def eval_condition(doc, condition):
+def eval_condition(doc: Document, condition: str) -> bool:
 	return condition and frappe.safe_eval(condition, None, {"doc": doc.as_dict()})
 
 
 @frappe.whitelist(methods=["POST"])
-def assign_badge(badge_name: str):
-	frappe.only_for(["Moderator", "Course Creator", "Batch Evaluator"])
-	assignments = []
-	badge = frappe.db.get_value(
-		"LMS Badge",
-		badge_name,
-		["name", "event", "reference_doctype", "condition", "user_field"],
-		as_dict=True,
+def assign_badge(badge_name: str) -> str | None:
+	"""Award a Manual Assignment badge to every match of its condition. Needs write on the badge."""
+	badge = frappe.get_doc("LMS Badge", badge_name)
+	badge.check_permission("write")
+	if badge.event != "Manual Assignment":
+		return None
+
+	docs = frappe.get_all(
+		badge.reference_doctype, filters=json.loads(badge.condition), fields=["name", badge.user_field]
 	)
-	if not badge:
-		frappe.throw(_("Badge {0} not found").format(badge_name), frappe.DoesNotExistError)
-
-	if not badge.event == "Manual Assignment":
-		return
-
-	fields = ["name"]
-	fields.append(badge.user_field)
-	docs = frappe.get_all(badge.reference_doctype, filters=json.loads(badge.condition), fields=fields)
-
-	for doc in docs:
-		assignment_name = award(badge, doc.get(badge.user_field))
-		if assignment_name:
-			assignments.append(assignment_name)
-
-	return "success" if assignments else "failed"
+	assignments = [award(badge, doc.get(badge.user_field)) for doc in docs]
+	return "success" if any(assignments) else "failed"
 
 
-def process_badges(doc, state):
+def process_badges(doc: Document, state: str) -> None:
 	if (
 		frappe.flags.in_patch
 		or frappe.flags.in_install
@@ -127,7 +144,7 @@ def process_badges(doc, state):
 		apply_badge(d.get("name"), doc)
 
 
-def apply_badge(badge_name, doc):
+def apply_badge(badge_name: str, doc: Document) -> None:
 	"""Award one badge for `doc` without letting a badge error fail the save of `doc`."""
 	savepoint = f"lms_badge_{frappe.generate_hash(length=10)}"
 	messages = len(frappe.local.message_log)

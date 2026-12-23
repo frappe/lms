@@ -1,8 +1,9 @@
 import frappe
 from frappe.query_builder.functions import Count
+from pypika.terms import Criterion
 
 
-def locked_count(doctype: str, filters: dict) -> int:
+def locked_count(doctype: str, filters: dict | Criterion) -> int:
 	"""COUNT(*) as a locking read, so it sees rows committed after this transaction's
 	snapshot. It locks the scanned index range: filter on indexed columns, and call it
 	after this transaction's own insert, or its gap lock can deadlock with a writer."""

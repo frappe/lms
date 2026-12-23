@@ -10,7 +10,10 @@ import re
 import frappe
 from frappe import _
 
-from lms.lms.permissions import require_learning_admin
+from lms.lms import telemetry
+from lms.lms.ai import setup
+from lms.lms.ai.owner import as_system
+from lms.lms.roles import require_learning_admin
 
 # The services the first run offers, in the order shown. "embeds" says whether one key of
 # theirs also covers embeddings; without that, search needs a second key.
@@ -75,8 +78,6 @@ def providers() -> list[dict]:
 
 def status() -> dict:
 	"""What the site has and what is still missing before Lumi can work."""
-	from lms.lms.ai import setup
-
 	embedding = frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model")
 	chat = None
 	try:
@@ -108,7 +109,6 @@ def ensure_search(first: str | None = None) -> str | None:
 	embedding = frappe.db.get_single_value("Flow Knowledge Settings", "embedding_model")
 	if embedding or frappe.cache.get_value(SEARCH_TRIED_KEY):
 		return embedding or None
-	from lms.lms.ai.owner import as_system
 
 	with as_system():
 		for provider in _search_providers(first):
@@ -145,8 +145,6 @@ def _search_providers(first: str | None) -> list[str]:
 
 
 def setup_chat_model() -> str | None:
-	from lms.lms.ai import setup
-
 	try:
 		return setup.chat_model()
 	except frappe.ValidationError:
@@ -178,7 +176,6 @@ def connect(provider: str, api_key: str, source: str | None = None) -> dict:
 		)
 	frappe.cache.delete_value(SEARCH_TRIED_KEY)  # a new key may bring search: try it now
 	tried.append(ensure_search(first=provider))
-	from lms.lms import telemetry
 
 	telemetry.ai_connected(provider, source)
 	return {"ok": True, **status()}

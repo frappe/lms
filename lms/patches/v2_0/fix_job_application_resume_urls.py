@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	applications = frappe.get_all(
 		"LMS Job Application",
 		fields=["name", "resume", "job.owner as job_owner"],

@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import getdate
 
 
-def execute():
+def execute() -> None:
 	evaluations = frappe.get_all("LMS Certificate Request", fields=["name", "date"])
 
 	for evaluation in evaluations:

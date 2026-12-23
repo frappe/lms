@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.db.set_value(
 		"LMS Batch",
 		{"zoom_account": ["is", "set"]},

@@ -12,11 +12,24 @@ Nothing identifying goes out: no names, titles or content, only the event and
 a few flags about it.
 """
 
+from collections.abc import Callable
 from functools import wraps
+from typing import TYPE_CHECKING, Any
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils.telemetry import capture
 from frappe.utils.telemetry.pulse.client import is_enabled as pulse_enabled
+
+from lms.lms.access.request_memo import memoize_for_request
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.course_chapter.course_chapter import CourseChapter
+	from lms.lms.doctype.course_lesson.course_lesson import CourseLesson
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+	from lms.lms.doctype.lms_enrollment.lms_enrollment import LMSEnrollment
+	from lms.lms.doctype.lms_lesson_evidence.lms_lesson_evidence import LMSLessonEvidence
+
 
 # Sites set up before the example became an AI course have this one, found by its title.
 LEGACY_DEMO_COURSE_TITLE = "A guide to Frappe Learning"
@@ -48,18 +61,24 @@ def tracking() -> bool:
 	return pulse_enabled()
 
 
-def tracked(handler):
+def tracked(handler: Callable) -> Callable:
 	"""Skip the handler, and every lookup it makes, when nothing will be sent."""
 
 	@wraps(handler)
-	def run(*args, **kwargs):
+	def run(*args: Any, **kwargs: Any) -> Any:
 		if tracking():
 			return handler(*args, **kwargs)
 
 	return run
 
 
-def send(event: str, doc=None, earlier: dict | None = None, milestone: bool = False, **properties):
+def send(
+	event: str,
+	doc: Document | None = None,
+	earlier: dict | None = None,
+	milestone: bool = False,
+	**properties: Any,
+) -> None:
 	"""A milestone says whether it is the site's first (`is_first`), once ever:
 	a saved mark stops publishing again or switching a flag back on from
 	counting twice. `earlier` selects documents that, if any exist besides `doc`,
@@ -71,7 +90,7 @@ def send(event: str, doc=None, earlier: dict | None = None, milestone: bool = Fa
 	capture(event, "lms", properties=properties)
 
 
-def first_time(event: str, doc, earlier: dict | None, is_first: bool) -> bool:
+def first_time(event: str, doc: Document, earlier: dict | None, is_first: bool) -> bool:
 	key = f"lms_telemetry_sent:{event}"
 	if frappe.db.get_value("DefaultValue", {"parent": "__default", "defkey": key}, "defvalue"):
 		return False
@@ -79,7 +98,7 @@ def first_time(event: str, doc, earlier: dict | None, is_first: bool) -> bool:
 	return is_first and not (earlier is not None and has_earlier(doc, earlier))
 
 
-def has_earlier(doc, earlier: dict) -> bool:
+def has_earlier(doc: "LMSCourse", earlier: dict) -> bool:
 	conditions = [
 		[field, *(value if isinstance(value, list) else ["=", value])] for field, value in earlier.items()
 	]
@@ -87,17 +106,18 @@ def has_earlier(doc, earlier: dict) -> bool:
 	return bool(frappe.get_all(doc.doctype, filters=conditions, pluck="name", limit=1))
 
 
-def turned_on(doc, fieldname: str) -> bool:
+def turned_on(doc: Document, fieldname: str) -> bool:
 	"""Set by this save, where it was unset before (or the document is new)."""
 	previous = doc.get_doc_before_save()
 	return bool(doc.get(fieldname)) and not (previous and previous.get(fieldname))
 
 
-def turned_off(doc, fieldname: str) -> bool:
+def turned_off(doc: Document, fieldname: str) -> bool:
 	previous = doc.get_doc_before_save()
 	return bool(previous and previous.get(fieldname)) and not doc.get(fieldname)
 
 
+@memoize_for_request
 def demo_course() -> str | None:
 	"""The example course setup made, kept by name: a real course may have the same title."""
 	return _existing("LMS Course", frappe.db.get_default(DEMO_COURSE_KEY)) or frappe.db.get_value(
@@ -120,7 +140,7 @@ def own_courses() -> dict:
 
 
 @tracked
-def course_saved(doc, method=None):
+def course_saved(doc: "LMSCourse", method: str | None = None) -> None:
 	if doc.name == demo_course():
 		return
 	own = own_courses()
@@ -147,7 +167,7 @@ def course_saved(doc, method=None):
 
 
 @tracked
-def chapter_created(doc, method=None):
+def chapter_created(doc: "CourseChapter", method: str | None = None) -> None:
 	demo = demo_course()
 	if doc.course and doc.course == demo:
 		return
@@ -155,7 +175,7 @@ def chapter_created(doc, method=None):
 
 
 @tracked
-def lesson_created(doc, method=None):
+def lesson_created(doc: "CourseLesson", method: str | None = None) -> None:
 	demo = demo_course()
 	if doc.course and doc.course == demo:
 		return
@@ -163,7 +183,7 @@ def lesson_created(doc, method=None):
 
 
 @tracked
-def quiz_created(doc, method=None):
+def quiz_created(doc: Document, method: str | None = None) -> None:
 	demo = demo_course()
 	if doc.title == LEGACY_DEMO_QUIZ_TITLE or (demo and doc.course == demo):
 		return
@@ -171,7 +191,7 @@ def quiz_created(doc, method=None):
 
 
 @tracked
-def assignment_created(doc, method=None):
+def assignment_created(doc: Document, method: str | None = None) -> None:
 	send("assignment_created", doc, {})
 
 
@@ -179,7 +199,7 @@ def assignment_created(doc, method=None):
 
 
 @tracked
-def batch_saved(doc, method=None):
+def batch_saved(doc: Document, method: str | None = None) -> None:
 	demo = demo_batch()
 	if doc.name == demo:
 		return
@@ -193,12 +213,12 @@ def batch_saved(doc, method=None):
 
 
 @tracked
-def live_class_created(doc, method=None):
+def live_class_created(doc: Document, method: str | None = None) -> None:
 	send("live_class_created", doc, {})
 
 
 @tracked
-def enrolled_in_course(doc, method=None):
+def enrolled_in_course(doc: "LMSEnrollment", method: str | None = None) -> None:
 	demo = demo_course()
 	if doc.course == demo:
 		return
@@ -206,7 +226,7 @@ def enrolled_in_course(doc, method=None):
 
 
 @tracked
-def enrolled_in_batch(doc, method=None):
+def enrolled_in_batch(doc: Document, method: str | None = None) -> None:
 	demo = demo_batch()
 	if doc.batch == demo:
 		return
@@ -214,7 +234,7 @@ def enrolled_in_batch(doc, method=None):
 
 
 @tracked
-def certificate_issued(doc, method=None):
+def certificate_issued(doc: Document, method: str | None = None) -> None:
 	if doc.course and doc.course == demo_course():
 		return
 	# Not outside_demo(): a batch certificate has no course, and `course != demo`
@@ -226,13 +246,13 @@ def certificate_issued(doc, method=None):
 
 
 @tracked
-def payment_gateway_saved(doc, method=None):
+def payment_gateway_saved(doc: Document, method: str | None = None) -> None:
 	if turned_on(doc, "payment_gateway"):
 		send("payment_gateway_configured", milestone=True)
 
 
 @tracked
-def payment_received(payment: str):
+def payment_received(payment: str) -> None:
 	"""Called where a payment is marked received. Those writes are direct
 	db.set_value calls, which run no doc_events."""
 	doc = frappe.db.get_value("LMS Payment", payment, ["name", "payment_for_document_type"], as_dict=True)
@@ -260,7 +280,7 @@ AI_CONNECT_SOURCES = ("home", "make_it_mine", "settings")
 
 
 @tracked
-def ai_course_drafted(course, activities: list[dict]) -> None:
+def ai_course_drafted(course: str, activities: list[dict]) -> None:
 	"""Lumi saved a plan into a course: what kinds of lessons, and whether material fed it."""
 	kinds = [activity.get("activity_type") for activity in activities]
 	send(
@@ -285,7 +305,7 @@ def example_made_mine(kind: str, with_document: bool) -> None:
 	send("example_made_mine", kind=kind, with_document=with_document)
 
 
-def _learner_events(enrollment) -> bool:
+def _learner_events(enrollment: str) -> bool:
 	"""A real learner in a real course: not the example's pretend learners, not an author's
 	own Student view."""
 	from lms.lms.student_view import STAFF_MEMBER_TYPE
@@ -297,7 +317,9 @@ VOICE_MODES = ("speak", "type", "unavailable")
 
 
 @tracked
-def ai_lesson_started(enrollment, kind: str, mode: str | None = None, again: bool = False) -> None:
+def ai_lesson_started(
+	enrollment: "LMSEnrollment", kind: str, mode: str | None = None, again: bool = False
+) -> None:
 	"""A learner began a lesson with Lumi or a role-play, and how they chose to answer: speaking,
 	typing, or typing because their browser cannot record."""
 	if _learner_events(enrollment):
@@ -311,14 +333,14 @@ def ai_reply_failed(kind: str, error: Exception) -> None:
 
 
 @tracked
-def ai_lesson_finished(enrollment, evidence, **properties) -> None:
+def ai_lesson_finished(enrollment: str, evidence: "LMSLessonEvidence", **properties: Any) -> None:
 	"""A lesson with Lumi, a role-play or a scenario done: how it went, as numbers."""
 	if _learner_events(enrollment):
 		send("ai_lesson_finished", kind=evidence.kind, passed=bool(evidence.passed), **properties)
 
 
 @tracked
-def ai_course_passed(enrollment, score: int) -> None:
+def ai_course_passed(enrollment: str, score: int) -> None:
 	if _learner_events(enrollment):
 		send("ai_course_passed", score=score)
 
@@ -361,7 +383,7 @@ AI_HELPER_EVENTS = {
 }
 
 
-def ai_helper_ended(helper: str, session: str, state: dict, **properties) -> None:
+def ai_helper_ended(helper: str, session: str, state: dict, **properties: Any) -> None:
 	"""A goal, key ideas or check questions Lumi was asked for came, or did not. Polls see the end
 	more than once; only the first sends."""
 	if state.get("running") or not tracking():
@@ -387,7 +409,7 @@ def ai_plan_lesson_removed(kind: str) -> None:
 	send("ai_plan_lesson_removed", kind=kind if kind in PLAN_LESSON_KINDS else "other")
 
 
-def capture_once_in(key: str, interval: str, event: str, **properties) -> None:
+def capture_once_in(key: str, interval: str, event: str, **properties: Any) -> None:
 	"""Sent at most once per `interval` for the user: Pulse keeps the last time per event name, so
 	`key` names the count apart from others of the same event."""
 	if not tracking():
@@ -425,7 +447,7 @@ def ai_course_report_viewed() -> None:
 
 
 @tracked
-def ai_course_acknowledged(enrollment) -> None:
+def ai_course_acknowledged(enrollment: "LMSEnrollment") -> None:
 	"""A learner confirmed they read and understood a course they passed."""
 	if _learner_events(enrollment):
 		send("ai_course_acknowledged")

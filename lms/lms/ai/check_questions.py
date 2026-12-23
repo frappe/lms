@@ -2,12 +2,18 @@
 rebuilt, so this is how its check gets better questions: the quiz stays, with its attempts and
 scores, and only its question bank changes."""
 
+from typing import TYPE_CHECKING
+
 import frappe
 from frappe import _
 from frappe.utils import cint
 
 from lms.lms.ai import course_builder, course_plan, learner, material, owner, quiz_pick, setup
-from lms.lms.ai.tools import question_bank_size
+from lms.lms.ai.tools import length_gives_away, question_bank_size, says_the_same
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 REWRITTEN = "lms_check_rewritten:{session}"
 MIN_OPTIONS = 3
@@ -108,7 +114,7 @@ def state(session: str) -> dict:
 	}
 
 
-def drafted_check(lesson: str):
+def drafted_check(lesson: str) -> "tuple[LMSCourse, str]":
 	"""The lesson's course and its quiz, when the plan drafted that quiz for this course."""
 	course = frappe.get_doc("LMS Course", frappe.db.get_value("Course Lesson", lesson, "course"))
 	course_plan.require_built_with_ai(course)
@@ -133,16 +139,12 @@ def _complete(question: dict, ideas: int) -> bool:
 
 
 def _stands_out(question: dict) -> bool:
-	from lms.lms.ai.tools import length_gives_away
-
 	options = list(question["options"])
 	return length_gives_away(options.pop(cint(question["answer_index"])), options)
 
 
 def _answer_twice(question: dict) -> bool:
 	"""Whether a wrong option is the right one in other units, such as 90 days for three months."""
-	from lms.lms.ai.tools import says_the_same
-
 	options = list(question["options"])
 	right = options.pop(cint(question["answer_index"]))
 	return any(says_the_same(wrong, right) for wrong in options)

@@ -40,7 +40,9 @@
    "in_standard_filter": 1,
    "label": "Course Chapter",
    "options": "Course Chapter",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "default": "0",
@@ -82,7 +84,8 @@
    "in_standard_filter": 1,
    "label": "Course",
    "options": "LMS Course",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "Quiz will appear at the bottom of the lesson.",
@@ -130,7 +133,8 @@
   {
    "fieldname": "instructor_notes",
    "fieldtype": "Markdown Editor",
-   "label": "Instructor Notes"
+   "label": "Instructor Notes",
+   "permlevel": 1
   },
   {
    "fieldname": "content",
@@ -148,6 +152,7 @@
    "fieldtype": "Text",
    "ignore_xss_filter": 1,
    "label": "Instructor Content",
+   "permlevel": 1,
    "print_hide": 1
   },
   {
@@ -174,7 +179,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-14 00:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "Course Lesson",
@@ -196,13 +201,12 @@
   },
   {
    "create": 1,
-   "email": 1,
+   "delete": 1,
    "export": 1,
-   "if_owner": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "select": 1,
    "share": 1,
    "write": 1
@@ -210,7 +214,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -219,6 +222,28 @@
    "select": 1,
    "share": 1,
    "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Instructor",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "LMS Evaluator"
   }
  ],
  "row_format": "Dynamic",

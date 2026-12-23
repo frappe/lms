@@ -4,6 +4,9 @@ import frappe
 from frappe import _
 
 from lms.lms.ai import course_builder, material, owner, setup
+from lms.lms.ai.course_plan import UNTITLED, material_for
+from lms.lms.ai.setup import friendly_error
+from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 SUGGESTED = "lms_course_outcome:{session}"
 # A goal that covers every important point is written from the whole material, not the share a
@@ -13,8 +16,6 @@ GOAL_MATERIAL_LIMIT = 60000
 
 def suggest(goal_name: str) -> str:
 	"""Ask the outcome writer for a draft. Returns the Flow Session it works in."""
-	from lms.lms.ai.course_plan import UNTITLED, material_for
-	from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 	goal = frappe.get_doc("LMS Course", goal_name)
 	if material.is_reading(goal.name):
@@ -71,8 +72,6 @@ def unfinished(session: str, nothing_came: str) -> dict:
 	"""A suggestion not yet offered: whether its writer still runs, or the error to show once it
 	ended without one."""
 	from frappe.flow.lib.session import sync_with_retry
-
-	from lms.lms.ai.setup import friendly_error
 
 	sync_with_retry(frappe.get_doc("Flow Session", session))
 	run = frappe.db.get_value(

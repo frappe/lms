@@ -1,18 +1,4 @@
-"""
-The plugins module provides various plugins to change the default
-behaviour some parts of the lms app.
-
-A site specify what plugins to use using appropriate entries in the frappe
-hooks, written in the `hooks.py`.
-
-This module exposes two plugins: ProfileTab and PageExtension.
-
-The ProfileTab is used to specify any additional tabs to be displayed
-on the profile page of the user.
-
-The PageExtension is used to load additinal stylesheets and scripts to
-be loaded in a webpage.
-"""
+"""Renderers for markdown macros in old lessons, and the sign-up page's template."""
 
 from urllib.parse import quote
 
@@ -20,67 +6,7 @@ import frappe
 from frappe import _
 
 
-class PageExtension:
-	"""PageExtension is a plugin to inject custom styles and scripts
-	into a web page.
-
-	The subclasses should overwrite the `render_header()` and
-	`render_footer()` methods to inject whatever styles/scripts into
-	the webpage.
-	"""
-
-	def __init__(self):
-		self.context = frappe._dict()
-
-	def set_context(self, context):
-		self.context = context
-
-	def render_header(self):
-		"""Returns the HTML snippet to be included in the head section
-		of the web page.
-
-		Typically used to include the stylesheets and javascripts to be
-		included in the <head> of the webpage.
-		"""
-		return ""
-
-	def render_footer(self):
-		"""Returns the HTML snippet to be included in the body tag at
-		the end of web page.
-
-		Typically used to include javascripts that need to be executed
-		after the page is loaded.
-		"""
-		return ""
-
-
-class ProfileTab:
-	"""Base class for profile tabs.
-
-	Every subclass of ProfileTab must implement two methods:
-	    - get_title()
-	    - render()
-	"""
-
-	def __init__(self, user):
-		self.user = user
-
-	def get_title(self):
-		"""Returns the title of the tab.
-
-		Every subclass must implement this.
-		"""
-		raise NotImplementedError()
-
-	def render(self):
-		"""Renders the contents of the tab as HTML.
-
-		Every subclass must implement this.
-		"""
-		raise NotImplementedError()
-
-
-def youtube_video_renderer(video_id):
+def youtube_video_renderer(video_id: str) -> str:
 	return f"""
     <iframe width="100%" height="400"
         src="https://www.youtube.com/embed/{video_id}"
@@ -93,7 +19,7 @@ def youtube_video_renderer(video_id):
     """
 
 
-def _pdf_embed(src, width="100%", height="700px"):
+def _pdf_embed(src: str, width: str = "100%", height: str = "700px") -> str:
 	"""Server-rendered PDF embed that stays usable on iOS.
 
 	iOS Safari (every iOS browser is WebKit) won't scroll a PDF inside an
@@ -116,7 +42,7 @@ def _pdf_embed(src, width="100%", height="700px"):
 	"""
 
 
-def embed_renderer(details):
+def embed_renderer(details: str) -> str:
 	type = details.split("|||")[0]
 	src = details.split("|||")[1]
 
@@ -135,19 +61,19 @@ def embed_renderer(details):
 	"""
 
 
-def video_renderer(src):
+def video_renderer(src: str) -> str:
 	return f"<video controls width='100%' controls controlsList='nodownload'><source src={quote(src)} type='video/mp4'></video>"
 
 
-def audio_renderer(src):
+def audio_renderer(src: str) -> str:
 	return f"<audio width='100%' controls controlsList='nodownload'><source src={quote(src)} type='audio/mp3'></audio>"
 
 
-def pdf_renderer(src):
+def pdf_renderer(src: str) -> str:
 	return _pdf_embed(src)
 
 
-def show_custom_signup():
+def show_custom_signup() -> str:
 	settings = frappe.get_single("LMS Settings")
 	if settings.custom_signup_content or settings.user_category:
 		return "lms/templates/signup-form.html"

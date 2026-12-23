@@ -9,20 +9,29 @@ from lms.lms.doctype.lms_badge.lms_badge import eval_condition
 
 
 class LMSBadgeAssignment(Document):
-	def validate(self):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		badge: DF.Link
+		badge_description: DF.SmallText
+		badge_image: DF.Attach
+		issued_on: DF.Date
+		member: DF.Link
+		member_image: DF.AttachImage | None
+		member_name: DF.Data | None
+		member_username: DF.Data | None
+	# end: auto-generated types
+
+	def validate(self) -> None:
 		self.validate_duplicate_badge_assignment()
 		self.validate_badge_criteria()
-		self.validate_owner()
 
-	def validate_owner(self):
-		event = frappe.db.get_value("LMS Badge", self.badge, "event")
-		if event == "Manual Assignment":
-			roles = frappe.get_roles(frappe.session.user)
-			admins = ["Moderator", "Course Creator", "Batch Evaluator"]
-			if not any(role in roles for role in admins):
-				frappe.throw(_("You must be an Admin to assign badges to users."))
-
-	def validate_duplicate_badge_assignment(self):
+	def validate_duplicate_badge_assignment(self) -> None:
 		grant_only_once = frappe.db.get_value("LMS Badge", self.badge, "grant_only_once")
 		if not grant_only_once:
 			return
@@ -35,7 +44,7 @@ class LMSBadgeAssignment(Document):
 				_("Badge {0} has already been assigned to this {1}.").format(self.badge, self.member_name)
 			)
 
-	def validate_badge_criteria(self):
+	def validate_badge_criteria(self) -> None:
 		badge_details = frappe.db.get_value(
 			"LMS Badge", self.badge, ["reference_doctype", "user_field", "condition", "enabled"], as_dict=True
 		)
@@ -67,3 +76,8 @@ class LMSBadgeAssignment(Document):
 					return
 
 			frappe.throw(_("Member does not meet the criteria for the badge {0}.").format(self.badge))
+
+
+def on_doctype_update() -> None:
+	# Backs the locking read in lms_badge.award.
+	frappe.db.add_index("LMS Badge Assignment", ["badge", "member"])

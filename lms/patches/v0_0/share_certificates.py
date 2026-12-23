@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	certificates = frappe.get_all("LMS Certificate", fields=["member", "name"])
 
 	for certificate in certificates:
@@ -22,4 +22,5 @@ def execute():
 					"read": 1,
 				}
 			)
+			# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 			share.save(ignore_permissions=True)

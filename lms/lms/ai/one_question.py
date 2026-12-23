@@ -13,6 +13,8 @@ import re
 
 import frappe
 
+from lms.lms.ai.prompts import SYSTEM_NOTE
+
 # A second ask joined to the first inside one question: "..., and what is the reference?", or
 # "..., and after that how many days?"
 JOINED_ASK = re.compile(
@@ -119,8 +121,6 @@ def check_turn(session_name: str, teaching: bool = False) -> dict[str, str]:
 
 def with_what_they_saw(session_name: str, message: str) -> str:
 	"""The learner's next message, with a note on what they saw of a reply that was shortened."""
-	from lms.lms.ai.conversation import SYSTEM_NOTE
-
 	notes = []
 	if given_away := frappe.cache.get_value(_given_away_key(session_name)):
 		frappe.cache.delete_value(_given_away_key(session_name))

@@ -86,7 +86,7 @@
   {
    "depends_on": "eval:doc.discount_type=='Percentage'",
    "fieldname": "percentage_discount",
-   "fieldtype": "Int",
+   "fieldtype": "Percent",
    "in_list_view": 1,
    "label": "Percentage Discount",
    "mandatory_depends_on": "eval:doc.discount_type=='Percentage'"
@@ -94,10 +94,11 @@
   {
    "depends_on": "eval:doc.discount_type=='Fixed Amount'",
    "fieldname": "fixed_amount_discount",
-   "fieldtype": "Int",
+   "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Fixed Amount Discount",
-   "mandatory_depends_on": "eval:doc.discount_type=='Fixed Amount'"
+   "mandatory_depends_on": "eval:doc.discount_type=='Fixed Amount'",
+   "options": "currency"
   },
   {
    "depends_on": "eval:doc.discount_type=='Fixed Amount'",
@@ -123,7 +124,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-11 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "LMS",
  "name": "LMS Coupon",
@@ -157,33 +158,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
-   "export": 1,
-   "import": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Batch Evaluator",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "import": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Course Creator",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,

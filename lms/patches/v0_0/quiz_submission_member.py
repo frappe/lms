@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_quiz_submission")
 	submissions = frappe.db.get_all("LMS Quiz Submission", fields=["name", "owner"])
 

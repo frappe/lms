@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_quiz_question")
 	questions = frappe.get_all("LMS Quiz Question", pluck="name")
 

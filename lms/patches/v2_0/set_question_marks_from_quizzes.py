@@ -13,7 +13,7 @@ def already_run() -> bool:
 	return bool(frappe.db.get_value("Patch Log", {"patch": ("like", f"{PATCH}%"), "skipped": 0}))
 
 
-def execute():
+def execute() -> None:
 	"""Seed LMS Question.marks from the quizzes already using each question.
 
 	Marks used to live only on LMS Quiz Question, and the question bank showed the

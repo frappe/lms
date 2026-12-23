@@ -4,7 +4,6 @@
 from datetime import timedelta
 
 import frappe
-import requests
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
@@ -13,48 +12,81 @@ from frappe.utils import (
 	format_date,
 	format_time,
 	get_datetime,
-	get_email_address,
-	get_user_by_email,
-	now_datetime,
-	nowdate,
+	getdate,
 )
 from pypika.terms import LiteralValue
 
-from lms.lms.doctype.lms_batch.lms_batch import ZOOM_REQUEST_TIMEOUT_SECONDS, authenticate
-from lms.lms.permissions import (
+from lms.lms.access.batch import (
 	CONFERENCING_ACCOUNT_FIELDS,
 	authored_batch_condition,
-	can_author_batch,
 	can_run_live_classes,
 	can_use_conferencing_account,
-	is_site_administrator,
+	is_batch_staff,
 )
-from lms.lms.student_view import batch_learners
-
-
-class GoogleCalendarMissingError(frappe.ValidationError):
-	"""No usable Google Calendar for a live class. Its own type, so the live class
-	form can offer to open the calendar settings instead of only showing text."""
+from lms.lms.evaluations.meetings import delete_event
+from lms.lms.live_classes.invites import add_event_participants, get_batch_instructors, send_learner_invites
+from lms.lms.live_classes.reminders import try_reminding_class
+from lms.lms.roles import Member
+from lms.lms.schedule_utils import now_in
+from lms.lms.services.conferencing import ConferencingService
 
 
 class LMSLiveClass(Document):
-	def validate(self):
-		self.validate_conferencing_accounts()
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
 
-	def validate_conferencing_accounts(self):
-		"""Checked here too, so a class saved directly cannot name someone else's account.
-		The create endpoints check before calling Zoom or Google and flag the class."""
-		if self.flags.conferencing_account_checked:
-			return
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		attendees: DF.Int
+		auto_recording: DF.Literal["No Recording", "Local", "Cloud"]
+		batch_name: DF.Link | None
+		conferencing_provider: DF.Literal["Zoom", "Google Meet"]
+		date: DF.Date
+		description: DF.Text | None
+		duration: DF.Int
+		event: DF.Link | None
+		google_meet_account: DF.Link | None
+		host: DF.Link
+		invite_attempts: DF.Int
+		invite_status: DF.Literal["", "Retrying", "Failed"]
+		join_url: DF.SmallText | None
+		meeting_id: DF.Data | None
+		password: DF.Password | None
+		reminder_sent: DF.Check
+		start_url: DF.SmallText | None
+		time: DF.Time
+		timezone: DF.Data
+		title: DF.Data
+		uuid: DF.Data | None
+		zoom_account: DF.Link | None
+	# end: auto-generated types
+
+	def validate(self) -> None:
+		self.validate_event_unchanged()
+		self.validate_conferencing_accounts()
+		if self.has_value_changed("date"):
+			self.reminder_sent = 0
+
+	def validate_event_unchanged(self) -> None:
+		"""Only create_calendar_event links the class's own Event, so no save can point it at another."""
+		stored = self.get_doc_before_save()
+		if (stored.event if stored else None) != (self.event or None):
+			frappe.throw(_("The class's calendar event is set by LMS and cannot be changed."))
+
+	def validate_conferencing_accounts(self) -> None:
+		"""A class may name only an account its scheduler may use, however it is saved."""
 		batch_changed = self.has_value_changed("batch_name")
 		for doctype, field in CONFERENCING_ACCOUNT_FIELDS.items():
 			if self.get(field) and (batch_changed or self.has_value_changed(field)):
 				check_class_can_use_account(doctype, self.get(field), self.batch_name)
 
-	def after_insert(self):
+	def after_insert(self) -> None:
 		self.create_calendar_event()
 
-	def on_update(self):
+	def on_update(self) -> None:
 		if self.has_value_changed("date"):
 			self.send_same_day_reminders()
 
@@ -71,32 +103,39 @@ class LMSLiveClass(Document):
 
 		self._update_linked_event()
 
-	def after_delete(self):
+	def on_trash(self) -> None:
+		frappe.db.delete("LMS Live Class Participant", {"live_class": self.name})
+
+	def after_delete(self) -> None:
 		# The event is private, so only its creator may delete it directly. Whoever may
 		# delete the live class may remove its event with it, as _update_linked_event
 		# already saves it on their behalf.
 		if self.event:
-			# nosemgrep: lms-unjustified-ignore-permissions - the private event's owner alone may delete it; deleting the class was already authorised
-			frappe.delete_doc("Event", self.event, force=True, ignore_permissions=True)
+			delete_event(self.event)
 
-	def send_same_day_reminders(self):
-		"""The daily reminder runs once, just after midnight. A class scheduled or moved to
-		today after that run would never be announced, so remind its learners now. Before
-		the run, the daily job covers it, so nobody is reminded twice."""
-		if str(self.date) != nowdate() or not self.time or not daily_reminder_ran_today():
+	def send_same_day_reminders(self) -> None:
+		"""A class scheduled or moved to later today is announced now, not by the daily run."""
+		now = now_in(self.timezone)
+		if getdate(self.date) != now.date() or not self.time or self.reminder_sent:
 			return
-		if get_datetime(f"{self.date} {self.time}") <= now_datetime():
+		if get_datetime(f"{self.date} {self.time}") <= now:
 			return
-		send_reminders_for_class(self)
+		try_reminding_class(self)
+		if not self.reminder_sent:
+			frappe.msgprint(
+				_("The class is saved, but its learners could not be sent a reminder."),
+				indicator="orange",
+				alert=True,
+			)
 
-	def get_hosts(self):
+	def get_hosts(self) -> list[str]:
 		"""Whoever scheduled the class, its host, and the batch's instructors."""
 		hosts = {frappe.session.user, *get_batch_instructors(self.batch_name)}
 		if self.host:
 			hosts.add(self.host)
 		return list(hosts)
 
-	def build_event_description(self):
+	def build_event_description(self) -> str:
 		description = f"A Live Class has been scheduled on {format_date(self.date, 'medium')} at {format_time(self.time, 'hh:mm a')}."
 		if self.join_url:
 			description += f" Click on this link to join. {self.join_url}. \n\n"
@@ -104,8 +143,11 @@ class LMSLiveClass(Document):
 			description += f"{self.description}"
 		return description
 
-	def _update_linked_event(self):
+	def _update_linked_event(self) -> None:
 		event = frappe.get_doc("Event", self.event)
+		# The Event was made in the request that made the class, so by the class's owner.
+		if event.owner != self.owner:
+			frappe.throw(_("This class's calendar event belongs to someone else."), frappe.PermissionError)
 		start = f"{self.date} {self.time}"
 
 		event.subject = f"Live Class on {self.title}"
@@ -113,24 +155,25 @@ class LMSLiveClass(Document):
 		event.ends_on = get_datetime(start) + timedelta(minutes=cint(self.duration))
 		event.description = self.build_event_description()
 
+		# nosemgrep: lms-unjustified-ignore-permissions - the private event belongs to whoever scheduled the class; changing the class was already authorised
 		event.save(ignore_permissions=True)
 
-	def create_calendar_event(self):
-		calendar = get_live_class_calendar(self.conferencing_provider, self.google_meet_account)
+	def create_calendar_event(self) -> None:
+		service = ConferencingService.for_document(self)
+		calendar = service.get_calendar()
 
 		# Learners are invited so the class reaches their calendar, but one shared
 		# invite shows every guest to every other guest. So the event goes to Google
 		# with the hosts alone, the guest list is hidden there, and only then are the
 		# learners added: their invites go out with no one else's address on them.
 		event = self.create_event()
-		frappe.db.set_value(self.doctype, self.name, "event", event.name)
+		self.db_set("event", event.name)
 		add_event_participants(event, self.get_hosts())
 		self.sync_with_google_calendar(event, calendar)
-		if self.conferencing_provider == "Google Meet":
-			self.add_video_conferencing_to_event(event)
+		service.add_to_event(self, event)
 		send_learner_invites(self.name)
 
-	def create_event(self):
+	def create_event(self) -> Document:
 		start = f"{self.date} {self.time}"
 
 		event = frappe.new_doc("Event")
@@ -150,7 +193,7 @@ class LMSLiveClass(Document):
 		event.save()
 		return event
 
-	def sync_with_google_calendar(self, event, calendar):
+	def sync_with_google_calendar(self, event: Document, calendar: str) -> None:
 		event.reload()
 		update_data = {
 			"sync_with_google_calendar": 1,
@@ -160,28 +203,8 @@ class LMSLiveClass(Document):
 		event.update(update_data)
 		event.save()
 
-	def add_video_conferencing_to_event(self, event):
-		event.reload()
-		event.update(
-			{
-				"add_video_conferencing": 1,
-			}
-		)
-		event.save()
-		event.reload()
-		google_meet_link = event.google_meet_link
-		if google_meet_link:
-			frappe.db.set_value(
-				self.doctype,
-				self.name,
-				{
-					"start_url": google_meet_link,
-					"join_url": google_meet_link,
-				},
-			)
 
-
-def check_class_can_use_account(doctype, account, batch):
+def check_class_can_use_account(doctype: str, account: str, batch: str) -> None:
 	"""A live class may use the batch's own account or one the user may use anyway. A
 	missing account gets the same message, so it does not reveal which accounts exist."""
 	if not can_use_conferencing_account(doctype, account, batch):
@@ -193,406 +216,9 @@ def check_class_can_use_account(doctype, account, batch):
 		)
 
 
-def get_live_class_calendar(conferencing_provider, google_meet_account=None):
-	"""The Google Calendar a live class goes on, or an error if there is none. Every
-	class goes on one, since Google Calendar sends the invites; a Google Meet class
-	also gets its Meet link from the event."""
-	if conferencing_provider == "Google Meet":
-		calendar = frappe.db.get_value("LMS Google Meet Settings", google_meet_account, "google_calendar")
-		if not calendar:
-			frappe.throw(
-				_("Add a Google Calendar to this Google Meet account to schedule classes."),
-				GoogleCalendarMissingError,
-			)
-	else:
-		calendar = frappe.db.get_value("Google Calendar", {"user": frappe.session.user, "enable": 1}, "name")
-		if not calendar:
-			frappe.throw(
-				_("A Google Calendar connection is needed to send invites for live classes."),
-				GoogleCalendarMissingError,
-			)
-
-	ensure_calendar_can_send_invites(calendar)
-	return calendar
-
-
-def ensure_calendar_can_send_invites(calendar):
-	"""A calendar that exists can still be unusable. Never authorised, its sync fails
-	after the class is half made; with push off, nothing reaches Google and no
-	learner is invited, silently."""
-	doc = frappe.get_doc("Google Calendar", calendar)
-	if not doc.get_password("refresh_token", raise_exception=False):
-		frappe.throw(
-			_("Authorise your Google Calendar to schedule classes."),
-			GoogleCalendarMissingError,
-		)
-	if not doc.push_to_google_calendar:
-		frappe.throw(
-			_("Turn on Push to Google Calendar to schedule classes."),
-			GoogleCalendarMissingError,
-		)
-
-
-def add_event_participants(event, users):
-	for user in users:
-		# nosemgrep: lms-unjustified-ignore-permissions - a self-enrolling learner has no create permission on Event Participants; the boundary is the enrollment
-		frappe.get_doc(
-			{
-				"doctype": "Event Participants",
-				"reference_doctype": "User",
-				"reference_docname": user,
-				"email": get_email_address(user),
-				"parent": event.name,
-				"parenttype": "Event",
-				"parentfield": "event_participants",
-			}
-		).insert(ignore_permissions=True)
-
-
-def invite_to_event(event, users):
-	"""Add guests and save the event, so Frappe pushes them to Google, which sends
-	their invites. Adding the rows alone never reaches Google."""
-	users = list(users)
-	if not users:
-		return
-	add_event_participants(event, users)
-	event.reload()
-	# nosemgrep: lms-unjustified-ignore-permissions - the private event belongs to its creator; a self-enrolling learner's save only pushes the guest list
-	event.save(ignore_permissions=True)
-
-
-def hide_guest_list(event, calendar) -> bool:
-	"""Stop guests seeing, or inviting, the other guests. Frappe's own sync has no
-	setting for this, but it edits Google's copy of the event in place on every
-	update, so a setting made here stays. Returns whether it was hidden."""
-	from frappe.integrations.doctype.google_calendar.google_calendar import get_google_calendar_object
-
-	event.reload()
-	if not event.google_calendar_event_id:
-		return False
-	try:
-		google_calendar, _account = get_google_calendar_object(calendar)
-		google_calendar.events().patch(
-			calendarId=event.google_calendar_id,
-			eventId=event.google_calendar_event_id,
-			body={"guestsCanSeeOtherGuests": False, "guestsCanInviteOthers": False},
-		).execute()
-	except Exception:
-		frappe.log_error(title=f"Could not hide the guest list of live class event {event.name}")
-		return False
-	return True
-
-
-def invite_learners(event, users) -> bool:
-	"""Returns whether Google took the invites."""
-	frappe.db.savepoint("invite_learners")
-	try:
-		invite_to_event(event, users)
-	except Exception:
-		# Drop the guest rows too, or the learners would look invited and never be
-		# retried.
-		frappe.db.rollback(save_point="invite_learners")
-		frappe.log_error(title=f"Could not invite learners to live class event {event.name}")
-		return False
-	return True
-
-
-# Tries before the hosts are told: the one made with the class, then one per
-# scheduler tick from retry_pending_invites.
-MAX_INVITE_ATTEMPTS = 5
-
-
-def send_learner_invites(live_class: str, count_attempt: bool = True) -> bool:
-	"""Invite the batch's learners who are not on the class's invite yet. If Google
-	fails, the class is marked Retrying and tried again on every scheduler tick;
-	after MAX_INVITE_ATTEMPTS it is marked Failed, the hosts are told, and the
-	class's Retry button takes over. Returns whether every learner is invited.
-
-	An enrollment passes count_attempt=False, so a burst of them during a short
-	outage leaves the class to the scheduler instead of using up its tries.
-
-	Never raises, and muted: a failure must not undo the class or the enrollment
-	that led here, and Frappe's own Google messages would otherwise reach
-	whoever triggered it, which may be an enrolling learner."""
-	# Locks the class, so two jobs for it cannot both see the same learners missing
-	# and invite them twice; the second waits and finds them invited.
-	frappe.db.get_value("LMS Live Class", live_class, "name", for_update=True)
-
-	muted = frappe.flags.mute_messages
-	frappe.flags.mute_messages = True
-	try:
-		invited = invite_missing_learners(live_class)
-	except Exception:
-		frappe.log_error(title=f"Could not invite learners to live class {live_class}")
-		invited = False
-	finally:
-		frappe.flags.mute_messages = muted
-
-	status, attempts = frappe.db.get_value("LMS Live Class", live_class, ["invite_status", "invite_attempts"])
-	if invited:
-		if status:
-			set_invite_status(live_class, "", 0)
-		return True
-
-	attempts = cint(attempts) + (1 if count_attempt else 0)
-	if status == "Failed":
-		# Already reported. A later enrollment or a retry that fails again leaves it
-		# for the Retry button rather than telling the hosts twice.
-		set_invite_status(live_class, "Failed", attempts)
-	elif attempts >= MAX_INVITE_ATTEMPTS and notified_hosts(live_class):
-		set_invite_status(live_class, "Failed", attempts)
-	else:
-		# Also when the hosts could not be told: still Retrying, the next tick
-		# tries the invites again and, failing, the notice.
-		set_invite_status(live_class, "Retrying", attempts)
-	return False
-
-
-def notified_hosts(live_class: str) -> bool:
-	"""Failed is set only once this succeeds: the scheduler never picks a Failed
-	class up again, so a notice lost after it would never be sent."""
-	frappe.db.savepoint("notify_hosts")
-	try:
-		notify_hosts_of_missing_invites(live_class)
-	except Exception:
-		# No half-sent notices left to be sent again with the next try.
-		frappe.db.rollback(save_point="notify_hosts")
-		frappe.log_error(title=f"Could not tell the hosts of live class {live_class} about its invites")
-		return False
-	return True
-
-
-def invite_missing_learners(live_class: str) -> bool:
-	event_name, batch = frappe.db.get_value("LMS Live Class", live_class, ["event", "batch_name"])
-	# No event, or one deleted since: nothing to invite anyone to.
-	if not event_name or not frappe.db.exists("Event", event_name):
-		return True
-
-	event = frappe.get_doc("Event", event_name)
-	# An event from before this was Public, readable by any staff member and in
-	# their event digests, so adding learners there would expose them.
-	if event.event_type != "Private":
-		return True
-
-	invited = {guest.reference_docname for guest in event.event_participants}
-	learners = frappe.get_all("LMS Batch Enrollment", filters=batch_learners(batch), pluck="member")
-	missing = [learner for learner in learners if learner not in invited]
-	if not missing:
-		return True
-
-	# With push off, Frappe saves the guest rows but never sends them to Google, so
-	# the learners would look invited and never be retried.
-	if not frappe.db.get_value("Google Calendar", event.google_calendar, "push_to_google_calendar"):
-		return False
-
-	# Hidden again before every invite: the guest list shows every learner to every
-	# other one until it is.
-	if not hide_guest_list(event, event.google_calendar):
-		return False
-	return invite_learners(event, missing)
-
-
-def set_invite_status(live_class: str, status: str, attempts: int):
-	frappe.db.set_value(
-		"LMS Live Class",
-		live_class,
-		{"invite_status": status, "invite_attempts": attempts},
-		update_modified=False,
-	)
-
-
-def notify_hosts_of_missing_invites(live_class: str):
-	from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
-
-	from lms.lms.utils import get_lms_route
-
-	cls = frappe.db.get_value(
-		"LMS Live Class", live_class, ["title", "batch_name", "host", "owner"], as_dict=True
-	)
-	hosts = {cls.host, cls.owner, *get_batch_instructors(cls.batch_name)} - {None}
-	notification = frappe._dict(
-		{
-			"subject": _("Learners haven't been invited to {0}").format(frappe.bold(cls.title)),
-			"email_content": _(
-				"Google Calendar didn't take their invites. Open the class and select Retry to send them."
-			),
-			"document_type": "LMS Live Class",
-			"document_name": live_class,
-			"type": "Alert",
-			"link": get_lms_route(f"batches/{cls.batch_name}#classes"),
-		}
-	)
-	make_notification_logs(notification, list(hosts))
-
-
-def retry_pending_invites():
-	"""Scheduled. Tries again for upcoming classes whose invites Google failed."""
-	classes = frappe.get_all(
-		"LMS Live Class",
-		{"invite_status": "Retrying", "date": [">=", nowdate()]},
-		pluck="name",
-	)
-	for live_class in classes:
-		# One class failing outside Google must not stop the others being retried.
-		try:
-			send_learner_invites(live_class)
-		except Exception:
-			frappe.log_error(title=f"Could not retry the invites of live class {live_class}")
-
-
-@frappe.whitelist(methods=["POST"])
-def retry_invites(live_class: str) -> bool:
-	"""The Retry button on a class whose learners could not be invited."""
-	frappe.get_doc("LMS Live Class", live_class).check_permission("write")
-	return send_learner_invites(live_class)
-
-
-def add_learner_to_live_classes(batch):
-	"""Invite a learner who joins the batch to its upcoming live classes. In the
-	background, after the enrollment commits: each class costs several Google
-	calls, too slow to make inside the enrollment request. A job finding no one
-	missing returns before calling Google, so a bulk import's later jobs are cheap."""
-	classes = frappe.get_all(
-		"LMS Live Class",
-		{"batch_name": batch, "event": ["is", "set"], "date": [">=", nowdate()]},
-		pluck="name",
-	)
-	for live_class in classes:
-		frappe.enqueue(
-			send_learner_invites,
-			queue="short",
-			enqueue_after_commit=True,
-			now=frappe.flags.in_test,
-			live_class=live_class,
-			count_attempt=False,
-		)
-
-
-def get_batch_instructors(batch: str) -> list[str]:
-	return frappe.get_all(
-		"Course Instructor", {"parenttype": "LMS Batch", "parent": batch}, pluck="instructor"
-	)
-
-
-def send_live_class_reminder():
-	classes = frappe.get_all(
-		"LMS Live Class",
-		{
-			"date": nowdate(),
-		},
-		["name", "batch_name", "title", "date", "time"],
-	)
-
-	for live_class in classes:
-		send_reminders_for_class(live_class)
-
-
-def send_reminders_for_class(live_class):
-	students = frappe.get_all(
-		"LMS Batch Enrollment",
-		filters=batch_learners(live_class.batch_name),
-		fields=["member", "member_name"],
-	)
-	for student in students:
-		send_mail(live_class, student)
-
-
-def daily_reminder_ran_today() -> bool:
-	last_run = frappe.db.get_value(
-		"Scheduled Job Type",
-		{"method": "lms.lms.doctype.lms_live_class.lms_live_class.send_live_class_reminder"},
-		"last_execution",
-	)
-	return bool(last_run) and str(get_datetime(last_run).date()) == nowdate()
-
-
-def send_mail(live_class, student):
-	subject = _("Your class on {0} is today").format(live_class.title)
-	template = "live_class_reminder"
-
-	args = {
-		"student_name": student.member_name,
-		"title": live_class.title,
-		"date": live_class.date,
-		"time": live_class.time,
-		"batch_name": live_class.batch_name,
-	}
-
-	frappe.sendmail(
-		recipients=get_email_address(student.member),
-		subject=subject,
-		template=template,
-		args=args,
-		header=[_(f"Class Reminder: {live_class.title}"), "orange"],
-	)
-
-
-def update_attendance():
-	past_live_classes = frappe.get_all(
-		"LMS Live Class",
-		{
-			"uuid": ["is", "set"],
-			"attendees": ["is", "not set"],
-			"conferencing_provider": ["!=", "Google Meet"],
-		},
-		["name", "uuid", "zoom_account"],
-	)
-
-	for live_class in past_live_classes:
-		attendance_data = get_attendance(live_class)
-		create_attendance(live_class, attendance_data)
-		update_attendees_count(live_class, attendance_data)
-
-
-def get_attendance(live_class):
-	headers = {
-		"Authorization": "Bearer " + authenticate(live_class.zoom_account),
-		"content-type": "application/json",
-	}
-
-	encoded_uuid = requests.utils.quote(live_class.uuid, safe="")
-	response = requests.get(
-		f"https://api.zoom.us/v2/past_meetings/{encoded_uuid}/participants",
-		headers=headers,
-		timeout=ZOOM_REQUEST_TIMEOUT_SECONDS,
-	)
-
-	if response.status_code != 200:
-		frappe.throw(
-			_("Failed to fetch attendance data from Zoom for class {0}: {1}").format(
-				live_class, response.text
-			)
-		)
-
-	data = response.json()
-	return data.get("participants", [])
-
-
-def create_attendance(live_class, data):
-	for participant in data:
-		doc = frappe.new_doc("LMS Live Class Participant")
-		doc.live_class = live_class.name
-		doc.member = get_user_by_email(participant.get("user_email", ""))
-		doc.joined_at = get_datetime(participant.get("join_time"))
-		doc.left_at = get_datetime(participant.get("leave_time"))
-		doc.duration = get_minutes(participant.get("duration"))
-		doc.insert()
-
-
-def update_attendees_count(live_class, data):
-	frappe.db.set_value("LMS Live Class", live_class.name, "attendees", len(data))
-
-
-def get_minutes(duration_in_seconds):
-	if duration_in_seconds:
-		return int(duration_in_seconds) // 60
-	return 0
-
-
-def has_permission(doc, ptype="read", user=None):
+def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
 	user = user or frappe.session.user
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles:
+	if Member(user).is_moderator:
 		return True
 
 	if ptype not in ("read", "select", "print"):
@@ -604,31 +230,16 @@ def has_permission(doc, ptype="read", user=None):
 		stored = None if doc.is_new() else frappe.db.get_value("LMS Live Class", doc.name, "batch_name")
 		return not stored or can_run_live_classes(stored, user=user)
 
-	# "Batch Evaluator" keeps its existing blanket read; any other tagged
-	# instructor/evaluator (e.g. Course Creator) is scoped to their own batch.
-	if "Batch Evaluator" in roles or can_author_batch(doc.batch_name, user=user):
+	# Batch staff read the class; the host link stays at permlevel 1 for Moderators.
+	if is_batch_staff(doc.batch_name, user=user):
 		return True
-
-	return frappe.db.exists(
-		"LMS Batch Enrollment",
-		{"batch": doc.batch_name, "member": user},
-	)
+	return bool(frappe.db.exists("LMS Batch Enrollment", {"batch": doc.batch_name, "member": user}))
 
 
-def get_permission_query_conditions(user=None):
-	"""List-read counterpart of has_permission above.
-
-	has_permission is never consulted on a list or report query, so without this
-	the enrolment check is enforced on the single-doc read and dropped on the
-	list read — which is how every batch's Zoom `start_url` was readable by any
-	authenticated user.
-	"""
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of has_permission above: enrolled, or staff of the class's batch."""
 	user = user or frappe.session.user
-	if is_site_administrator(user):
-		return ""
-
-	roles = frappe.get_roles(user)
-	if "Moderator" in roles or "Batch Evaluator" in roles:
+	if Member(user).is_moderator:
 		return ""
 
 	live_class = frappe.qb.DocType("LMS Live Class")
