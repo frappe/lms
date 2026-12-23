@@ -84,9 +84,8 @@ const settingsStore = useSettings()
 const { sidebarSettings } = settingsStore
 const router = useRouter()
 let { userResource } = usersStore()
-const isModerator = ref(false)
-const isInstructor = ref(false)
-const isEvaluator = ref(false)
+const canCreateProgram = ref(false)
+const canReviewAssessments = ref(false)
 
 const isSignedIn = computed(
 	() => isLoggedIn.value || Boolean(userResource.data)
@@ -115,20 +114,18 @@ const primaryTabs = computed(() =>
 const updateSidebarLinks = () =>
 	ensureMobileNavLinks({
 		isSignedIn: isSignedIn.value,
-		isModerator: isModerator.value,
-		isInstructor: isInstructor.value,
-		isEvaluator: isEvaluator.value,
+		canCreateProgram: canCreateProgram.value,
+		canReviewAssessments: canReviewAssessments.value,
 		hasUserInfo: Boolean(userResource.data),
 	})
 
 watch(
 	userResource,
 	async () => {
-		await userResource.promise
+		await userResource.whenLoaded()
 		if (userResource.data) {
-			isModerator.value = userResource.data.is_moderator
-			isInstructor.value = userResource.data.is_instructor
-			isEvaluator.value = userResource.data.is_evaluator
+			canCreateProgram.value = userResource.data.can_create_program
+			canReviewAssessments.value = userResource.data.can_review_assessments
 		}
 		updateSidebarLinks()
 	},

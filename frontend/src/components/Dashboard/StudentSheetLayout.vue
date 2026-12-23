@@ -232,7 +232,8 @@
 	/>
 </template>
 <script setup lang="ts">
-import { Avatar, Badge, Button, call, Dialog, Skeleton, toast } from 'frappe-ui'
+import { Avatar, Badge, Button, Dialog, Skeleton, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import type { BadgeProps, DialogAction } from 'frappe-ui'
 import { computed, ref } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
@@ -282,9 +283,10 @@ const { isMobile } = useScreenSize()
 const [DefineBody, ReuseBody] = createReusableTemplate()
 const showRemoveDialog = ref<boolean>(false)
 
+const { call } = useFrappe()
 const remove = async (close: () => void): Promise<void> => {
 	try {
-		await call('frappe.client.delete', {
+		await call.post('frappe.client.delete', {
 			doctype: props.removal.doctype,
 			name: props.removal.enrollment,
 		})

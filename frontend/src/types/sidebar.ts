@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 
-export type SidebarLinkAction = 'commandPalette' | 'flow'
+export type SidebarLinkAction = 'commandPalette' | 'flow' | 'contactForm'
 
 export interface SidebarLink {
 	label: string

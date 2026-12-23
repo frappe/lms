@@ -7,7 +7,7 @@ import { toast } from 'frappe-ui'
 export async function exportCourseAsZip(courseName: string): Promise<void> {
 	try {
 		const response = await fetch(
-			'/api/method/lms.lms.api.export_course_as_zip',
+			'/api/method/lms.lms.course_transfer.exporter.export_course_as_zip',
 			{
 				method: 'POST',
 				credentials: 'include',

@@ -21,7 +21,7 @@ const TRUSTED_SANDBOX =
 
 // `data.embed` becomes the iframe's src, so only an external http(s) URL is
 // framed. YouTube stores a bare video id, which Plyr turns into its own URL.
-export const isSafeEmbedSource = (
+const isSafeEmbedSource = (
 	service: unknown,
 	embed: unknown
 ): boolean => {
@@ -125,7 +125,7 @@ export class SafeEmbed extends Embed {
 		const url = [data.source, data.embed].find(
 			(value) => typeof value === 'string' && EXTERNAL_URL.test(value)
 		)
-		if (usersStore().userResource.data?.is_moderator && url)
+		if (usersStore().userResource.data?.can_manage_learning && url)
 			placeholder.append(
 				sourceLink(url),
 				paragraph(__('Turn it on in Settings > Lesson embeds'))

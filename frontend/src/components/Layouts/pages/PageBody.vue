@@ -46,12 +46,12 @@
 
 		<BottomSheet
 			v-if="$slots.filters && isMobile"
-			v-model="showFilters"
+			v-model:open="showFilters"
 			:title="__('Filters')"
 		>
 			<div
 				data-testid="mobile-filters-sheet"
-				class="flex flex-col gap-5 px-3 pb-2 [&>*]:w-full"
+				class="flex flex-col gap-5 px-5 pb-6 [&>*]:w-full"
 			>
 				<slot name="filters" />
 			</div>
@@ -69,8 +69,7 @@
 
 <script setup lang="ts">
 import { computed, ref, useSlots } from 'vue'
-import { Button } from 'frappe-ui'
-import BottomSheet from '@/components/BottomSheet.vue'
+import { BottomSheet, Button } from 'frappe-ui'
 import { useScreenSize } from '@/utils/composables'
 
 // Below `sm`, filters collapse from a row of chips into one Filters button

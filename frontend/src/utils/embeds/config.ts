@@ -13,13 +13,11 @@ export function getEmbedConfig(): EmbedConfig {
 /** Waits for settings so an editor never renders with the defaults first. */
 export async function loadEmbedConfig(): Promise<EmbedConfig> {
 	const { settings } = useSettings()
-	// A cached copy can fill settings.data while the fresh fetch is in flight.
-	if (settings.loading || !settings.data) {
-		try {
-			await (settings.promise ?? settings.reload())
-		} catch {
-			// The resource reports its own error; lessons still render with defaults.
-		}
+	// A stored copy can fill settings.data while the fresh fetch is in flight.
+	try {
+		await settings.whenLoaded()
+	} catch {
+		// Lessons still render with the defaults.
 	}
 	return getEmbedConfig()
 }

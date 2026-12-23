@@ -86,7 +86,10 @@ export function useOpenSettings() {
 
 // Keeps the settings dialog in sync with the URL hash. The URL is the source of
 // truth; the store (isSettingsOpen, activeTab) is only a read-only mirror of it.
-export function useSettingsHash(tabs: ComputedRef<SettingsRoutableGroup[]>) {
+export function useSettingsHash(
+	tabs: ComputedRef<SettingsRoutableGroup[]>,
+	isPending: () => boolean = () => false
+) {
 	const route = useRoute()
 	const router = useRouter()
 	const settingsStore = useSettings()
@@ -232,9 +235,9 @@ export function useSettingsHash(tabs: ComputedRef<SettingsRoutableGroup[]>) {
 	// An unknown or permission-hidden slug lands on the default tab (no dead entry).
 	// Watches `items` too: tabs load async, so a deep link's slug can't be judged yet.
 	watch(
-		[() => route.hash, items],
+		[() => route.hash, items, isPending],
 		([hash]) => {
-			if (!isSettingsHash(hash) || closing) return
+			if (!isSettingsHash(hash) || closing || isPending()) return
 			if (!defaultItem.value) return
 			// An empty slug ('#settings/') is normalised too, or the URL would
 			// disagree with the default-tab view and nothing else would repair it.

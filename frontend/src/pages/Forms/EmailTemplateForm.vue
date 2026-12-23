@@ -3,6 +3,7 @@
 		:title="__('New Email Template')"
 		size="lg"
 		:message="refusal"
+		:loading="canCreate.isLoading.value"
 		@close="close"
 	>
 		<template #default>
@@ -64,19 +65,15 @@
 				data-testid="email-template-save"
 				:label="__('Create')"
 				variant="solid"
-				:loading="createTemplate.loading"
+				:loading="creating"
 				@click="submit"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import {
-	FormControl,
-	createResource,
-	getCachedListResource,
-	toast,
-} from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
+import { useCan, useFrappePostCall, useFrappeMutation } from '@/data'
 import { computed, inject, reactive, useId } from 'vue'
 import { useRoute } from 'vue-router'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
@@ -87,7 +84,6 @@ import RichTextEditor from '@/components/RichTextEditor.vue'
 import { cleanError } from '@/utils'
 import { batchRouteLocation } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const props = defineProps({
 	batchName: {
@@ -105,16 +101,14 @@ const { close, saveAndReplace } = useFormRoute(
 	batchRouteLocation('BatchDetail', props.batchName, route.hash)
 )
 
-// The modal had no gate of its own — it was unreachable except through
-// BatchDetail's settings tab, which is `is_moderator || is_evaluator`
-// (BatchDetail.vue:178-180). A URL does not go through that tab, so the tab's
-// check has to be restated here.
+// A URL skips BatchDetail's settings tab, so its gate is restated here.
 //
 // UX gate, not an authorization boundary — Email Template's server-side
 // permission check is.
+const canCreate = useCan('Email Template', 'create')
 const refusal = computed(() => {
 	if (readOnlyMode) return __('This site is in read-only mode.')
-	if (!user.data?.is_moderator && !user.data?.is_evaluator) {
+	if (!canCreate.data.value) {
 		return __('You do not have permission to create email templates.')
 	}
 	return ''
@@ -135,71 +129,59 @@ const richPlaceholder = __(
 	'Dear {{ member_name }},\n\nYou have been enrolled in our upcoming batch {{ batch_name }}.\n\nThanks,\nFrappe Learning'
 )
 
-// Its own insert, not the parent list resource the modal borrowed through
-// v-model — on a deep link no BatchForm is mounted to lend one. Deliberately a
-// plain resource: a list resource's insert fires an unfiltered list fetch on
-// every success, and this page never renders a list.
+// Its own insert: on a deep link no BatchForm is mounted to lend one.
 // `__newname` because Email Template autonames by Prompt.
-const createTemplate = createResource({
-	url: 'frappe.client.insert',
-	makeParams() {
-		return {
-			doc: {
-				doctype: 'Email Template',
-				__newname: template.name,
-				name: template.name,
-				subject: template.subject,
-				use_html: template.use_html ? 1 : 0,
-				response: template.response,
-				response_html: template.response_html,
-			},
-		}
-	},
+const { call: insert, loading: creating } = useFrappePostCall(
+	'frappe.client.insert'
+)
+const createTemplate = () =>
+	insert({
+		doc: {
+			doctype: 'Email Template',
+			__newname: template.name,
+			name: template.name,
+			subject: template.subject,
+			use_html: template.use_html ? 1 : 0,
+			response: template.response,
+			response_html: template.response_html,
+		},
+	})
+
+const createTemplateMutation = useFrappeMutation({
+	run: createTemplate,
+	refreshes: [['list', 'Email Template']],
 })
 
-// Settings' template list shares this cache key. A lookup, NOT
-// createListResource — a constructor here would win the cache and hand
-// EmailTemplateList.vue an instance carrying this file's options. Null when
-// nothing is mounted on that key, which is the common case.
-const reloadTemplateList = () => {
-	getCachedListResource('email-templates')?.reload()
-}
-
 const submit = () => {
-	if (refusal.value || createTemplate.loading) return
-	submitResource(
-		createTemplate,
-		{},
-		{
-			onSuccess() {
-				reloadTemplateList()
-				toast.success(__('Email Template created successfully'))
-				// The modal emitted `created` and BatchForm wrote the name into
-				// confirmation_email_template. A route cannot emit, and on a deep
-				// link there is no BatchForm to emit at, so the name is handed back
-				// through the URL instead; BatchForm.vue adopts and strips it.
-				//
-				// The hash has to name the Settings tab when there isn't one to
-				// carry over. BatchForm only exists on that tab, and a cold deep
-				// link arrives with an empty hash, which TabbedDetailPage resolves
-				// to tab 0 — so the adopter would never mount, the template would
-				// be created with confirmation_email_template silently unset, and
-				// the `?emailTemplate=` would sit in the URL until the user
-				// happened to open Settings, at which point it would apply itself
-				// and trip the dirty-autosave out of nowhere.
-				saveAndReplace({
-					name: 'BatchDetail',
-					params: { batchName: props.batchName },
-					hash: route.hash || '#settings',
-					query: { emailTemplate: template.name },
-				})
-			},
-			onError(err) {
-				toast.error(
-					cleanError(err.messages?.[0]) || __('Error creating email template')
-				)
-			},
-		}
-	)
+	if (refusal.value || creating.value) return
+	createTemplateMutation.run(undefined, {
+		onSuccess() {
+			toast.success(__('Email Template created successfully'))
+			// The modal emitted `created` and BatchForm wrote the name into
+			// confirmation_email_template. A route cannot emit, and on a deep
+			// link there is no BatchForm to emit at, so the name is handed back
+			// through the URL instead; BatchForm.vue adopts and strips it.
+			//
+			// The hash has to name the Settings tab when there isn't one to
+			// carry over. BatchForm only exists on that tab, and a cold deep
+			// link arrives with an empty hash, which TabbedDetailPage resolves
+			// to tab 0 — so the adopter would never mount, the template would
+			// be created with confirmation_email_template silently unset, and
+			// the `?emailTemplate=` would sit in the URL until the user
+			// happened to open Settings, at which point it would apply itself
+			// and trip the dirty-autosave out of nowhere.
+			saveAndReplace({
+				name: 'BatchDetail',
+				params: { batchName: props.batchName },
+				hash: route.hash || '#settings',
+				query: { emailTemplate: template.name },
+			})
+		},
+		onError(err) {
+			toast.error(
+				cleanError(err.messages?.[0]) || __('Error creating email template')
+			)
+		},
+	})
 }
 </script>

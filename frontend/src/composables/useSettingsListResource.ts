@@ -1,21 +1,29 @@
 import {
 	computed,
 	getCurrentScope,
+	nextTick,
 	onScopeDispose,
 	reactive,
 	ref,
+	shallowRef,
 	watch,
 	type Ref,
 } from 'vue'
-import { createListResource, createResource } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { until } from '@vueuse/core'
+import {
+	useFrappe,
+	useFrappeGetDocList,
+	type Filter,
+	type FrappeError,
+} from '@/data'
+import type { SettingsListRow } from '@/types/settingsList'
 
 export const SETTINGS_PAGE_LENGTH = 13
 
 /**
  * The settings lists on screen, by doctype. A row action lives in a config
  * module handed the row and nothing else, so a delete has no way to tell
- * the list to refetch. frappe-ui keeps this registry internally only.
+ * the list to refetch.
  */
 const liveLists = new Map<string, Set<{ reload: () => Promise<unknown> }>>()
 
@@ -26,41 +34,16 @@ export function reloadSettingsLists(doctype: string): Promise<unknown> {
 	return Promise.all([...lists].map((list) => list.reload()))
 }
 
-export interface ResourceCallbacks<T = unknown> {
-	onSuccess?: (data: T) => void
-	onError?: (error: FrappeResourceError) => void
-}
-
-/**
- * The slice of frappe-ui's list resource the settings panels touch. Declared
- * here because the package ships `ListResource` only as an internal .d.ts and
- * re-exports neither it nor the path, so there is nothing to import.
- */
-export interface SettingsListResource<TRow = Record<string, any>> {
-	data: TRow[] | null
-	start: number
-	pageLength: number
-	hasNextPage: boolean
-	list: { loading: boolean; fetch: () => Promise<unknown> }
-	delete: { submit: (name: string, callbacks?: ResourceCallbacks) => void }
-	insert: {
-		submit: (values: Partial<TRow>, callbacks?: ResourceCallbacks) => void
-	}
-	setValue: {
-		submit: (values: Partial<TRow>, callbacks?: ResourceCallbacks) => void
-	}
-	update: (options: Record<string, unknown>) => void
-	reload: () => Promise<TRow[] | null>
-}
-
 export type SettingsListFilters = Record<string, any> | any[][]
 
 export interface SettingsListResourceOptions {
 	doctype: string
 	fields: string[]
 	searchFields?: string[]
+	/** SQL order, e.g. `issued_on desc, creation desc`. */
 	orderBy?: string
 	filters?: SettingsListFilters
+	/** Keeps the rows across page loads, as frappe-ui's `cache` did. */
 	cache?: string | string[]
 	auto?: boolean
 	transform?: (data: any[]) => any[]
@@ -75,6 +58,8 @@ export interface SettingsListView<TRow = Record<string, any>> {
 	search: string
 	rows: TRow[]
 	loading: boolean
+	/** The failure of the last fetch, unset once one succeeds. */
+	error?: unknown
 	hasNextPage: boolean
 	loadMore: () => Promise<unknown>
 	reload: () => Promise<unknown>
@@ -82,129 +67,131 @@ export interface SettingsListView<TRow = Record<string, any>> {
 
 export interface SettingsListSource<TRow = Record<string, any>>
 	extends SettingsListView<TRow> {
-	resource: SettingsListResource<TRow>
 	applyFilters: (filters: SettingsListFilters) => Promise<unknown>
 	remove: (
 		name: string,
 		callbacks?: {
 			onSuccess?: () => void
-			onError?: (error: FrappeResourceError) => void
+			onError?: (error: FrappeError) => void
 		}
 	) => Promise<unknown>
 }
 
+export type SettingsListResource<TRow = Record<string, any>> =
+	SettingsListSource<TRow>
+
+// `a desc, b desc` as the SDK's `{ field, order }`, which it joins back with a space.
+const parseOrderBy = (orderBy?: string) => {
+	const match = orderBy?.match(/^(.*?)\s+(asc|desc)$/i)
+	if (!orderBy || !match) return orderBy ? { field: orderBy } : undefined
+	return { field: match[1], order: match[2].toLowerCase() as 'asc' | 'desc' }
+}
+
+const searchFilters = (
+	fields: string[] | undefined,
+	term: string
+): Filter[] | undefined =>
+	term && fields?.length
+		? fields.map((field): Filter => [field, 'like', `%${term}%`])
+		: undefined
+
+const register = (key: string, source: { reload: () => Promise<unknown> }) => {
+	const registered = liveLists.get(key) ?? new Set()
+	registered.add(source)
+	liveLists.set(key, registered)
+	// A panel that has gone leaves nothing to refetch. Guarded because this is
+	// also called outside a component, where there is no scope to dispose.
+	if (getCurrentScope()) onScopeDispose(() => registered.delete(source))
+}
+
+/**
+ * A doctype's rows, searched and filtered on the server. Load More widens the
+ * limit by a page, so a search or filter goes back to the first page.
+ */
 export function useSettingsListResource<TRow = Record<string, any>>(
 	options: SettingsListResourceOptions
 ): SettingsListSource<TRow> {
 	const search = ref('')
-	const baseFilters = options.filters ?? {}
+	const filters = shallowRef(options.filters ?? {})
+	const pages = ref(1)
+	const wanted = ref(options.auto ?? true)
+	// Before the list's own watcher, so a search fetches one first page.
+	watch(search, () => (pages.value = 1))
 
-	const resource = createListResource({
-		doctype: options.doctype,
-		fields: options.fields,
-		orderBy: options.orderBy,
-		filters: baseFilters,
-		cache: options.cache,
-		transform: options.transform,
-		pageLength: SETTINGS_PAGE_LENGTH,
-		auto: false,
-	}) as unknown as SettingsListResource<TRow>
+	const list = useFrappeGetDocList<TRow, SettingsListRow>(
+		() => (wanted.value ? options.doctype : null),
+		() => ({
+			fields: options.fields,
+			// A dict reads as get_list's own filters too.
+			filters: filters.value as Filter[],
+			orFilters: searchFilters(options.searchFields, search.value),
+			orderBy: parseOrderBy(options.orderBy),
+			limit: SETTINGS_PAGE_LENGTH * pages.value,
+		}),
+		undefined,
+		{ persist: Boolean(options.cache) }
+	)
 
-	// Requests are serialised because frappe-ui's resources carry no sequence
-	// number: whichever response lands last wins. A Load More issued before a
-	// search would otherwise overwrite the search results with unfiltered rows.
-	let inFlight: Promise<unknown> = Promise.resolve()
-	const enqueue = (run: () => unknown) => {
-		const next = inFlight.catch(() => {}).then(() => run())
-		inFlight = next
-		return next
-	}
-
-	const searchFilters = (term: string) => {
-		if (!term || !options.searchFields?.length) return []
-		return options.searchFields.map((field) => [field, 'like', `%${term}%`])
-	}
-
-	// `reload()` rewrites pageLength to the number of rows already loaded
-	// whenever start > 0, so narrowing the list after Load More would ask for 26
-	// rows in one page and leave paging skewed. Going back to start 0 prevents it.
-	const fetchFirstPage = () =>
-		enqueue(() => {
-			resource.start = 0
-			return resource.reload()
-		})
-
-	// A cached resource comes back carrying the previous mount's orFilters and
-	// start, and createListResource returns it before applying any new option,
-	// so the panel would reopen filtered by a search its box no longer shows.
-	resource.update({ orFilters: [], filters: baseFilters })
-	if (options.auto ?? true) fetchFirstPage()
-
-	watch(search, (term) => {
-		resource.update({ orFilters: searchFilters(term) })
-		fetchFirstPage()
+	const rows = computed(() => {
+		const data = list.data.value ?? []
+		return options.transform ? options.transform(data) : data
 	})
 
-	const applyFilters = (filters: SettingsListFilters) => {
-		resource.update({ filters })
-		return fetchFirstPage()
+	const settle = () => until(list.isValidating).toBe(false)
+
+	// Back to the first page, refetched even when it is cached.
+	const reload = async () => {
+		wanted.value = true
+		pages.value = 1
+		await nextTick()
+		await list.mutate()
 	}
 
-	// The offset moves before the request goes out, so a failed fetch must put
-	// it back, or the NEXT Load More silently skips the page that failed.
-	// The rejection is swallowed too, since nothing binds a handler to it.
-	const loadMore = () =>
-		enqueue(async () => {
-			const loaded = resource.start
-			resource.start = loaded + resource.pageLength
-			try {
-				return await resource.list.fetch()
-			} catch (error) {
-				resource.start = loaded
-				return undefined
-			}
-		})
+	const applyFilters = async (next: SettingsListFilters) => {
+		filters.value = next
+		pages.value = 1
+		await nextTick()
+		await settle()
+	}
 
-	// frappe-ui's own delete handler refetches with `fetch()` before this
-	// callback runs, keeping the current start, so past page one it
-	// concatenates and the deleted row stays. Rewind first, so the refetch it starts is a page-one request.
-	const remove: SettingsListSource<TRow>['remove'] = (name, callbacks = {}) =>
-		enqueue(
-			() =>
-				new Promise((resolve) => {
-					resource.start = 0
-					resource.delete.submit(name, {
-						onSuccess: () => {
-							resolve(resource.reload())
-							callbacks.onSuccess?.()
-						},
-						onError: (error: FrappeResourceError) => {
-							callbacks.onError?.(error)
-							resolve(undefined)
-						},
-					})
-				})
-		)
+	const loadMore = async () => {
+		pages.value += 1
+		await nextTick()
+		await settle()
+	}
+
+	const remove: SettingsListSource<TRow>['remove'] = async (
+		name,
+		callbacks = {}
+	) => {
+		try {
+			await useFrappe().call.post('frappe.client.delete', {
+				doctype: options.doctype,
+				name,
+			})
+		} catch (error) {
+			callbacks.onError?.(error as FrappeError)
+			return
+		}
+		await reload()
+		callbacks.onSuccess?.()
+	}
 
 	const source = reactive({
-		resource,
 		search,
-		rows: computed(() => resource.data || []),
-		loading: computed(() => Boolean(resource.list?.loading)),
-		hasNextPage: computed(() => Boolean(resource.hasNextPage)),
+		rows,
+		loading: list.isValidating,
+		error: list.error,
+		hasNextPage: computed(
+			() => (list.data.value?.length ?? 0) >= SETTINGS_PAGE_LENGTH * pages.value
+		),
 		loadMore,
-		reload: fetchFirstPage,
+		reload,
 		applyFilters,
 		remove,
 	}) as SettingsListSource<TRow>
 
-	const registered = liveLists.get(options.doctype) ?? new Set()
-	registered.add(source)
-	liveLists.set(options.doctype, registered)
-	// A panel that has gone leaves nothing to refetch. Guarded because this is
-	// also called outside a component, where there is no scope to dispose.
-	if (getCurrentScope()) onScopeDispose(() => registered.delete(source))
-
+	register(options.doctype, source)
 	return source
 }
 
@@ -228,9 +215,8 @@ export interface SettingsMethodResourceOptions {
 }
 
 /**
- * A settings list backed by a whitelisted method rather than a doctype;
- * paging is hand-rolled since createListResource only builds get_list calls.
- * No frappe-ui `cache` key: a remounted panel would otherwise inherit a resource still writing into the unmounted one's state.
+ * A settings list backed by a whitelisted method rather than a doctype,
+ * paged by `start` offsets the method answers.
  */
 export function useSettingsMethodResource<TRow = Record<string, any>>(
 	options: SettingsMethodResourceOptions
@@ -243,20 +229,21 @@ export function useSettingsMethodResource<TRow = Record<string, any>>(
 	const requestStart = ref(0)
 	const hasNextPage = ref(false)
 	const loading = ref(false)
+	const error = ref<unknown>(null)
 	const pageLength = options.pageLength ?? SETTINGS_PAGE_LENGTH
 
-	const resource = createResource({
-		url: options.method,
-		makeParams: () => ({
+	// Settings list methods are reads, which the server serves on GET only.
+	const fetchRows = async (): Promise<TRow[] | null> => {
+		const { message } = await useFrappe().call.get(options.method, {
 			search: search.value,
 			start: requestStart.value,
 			...options.params?.(),
-		}),
-		auto: false,
-	}) as unknown as { reload: () => Promise<TRow[] | null> }
+		})
+		return message
+	}
 
-	// createResource carries no request sequence and aborts nothing, so two
-	// calls in flight both resolve and both append. Each call takes a token,
+	// A request carries no sequence and aborts nothing, so two calls in
+	// flight both resolve and both append. Each call takes a token,
 	// and a superseded response is dropped, so the newer one owns the offset.
 	let requestToken = 0
 
@@ -278,13 +265,16 @@ export function useSettingsMethodResource<TRow = Record<string, any>>(
 			if (query !== rowsQuery) rows.value = []
 		}
 		let data: TRow[] | null = null
+		let failure: unknown = null
 		try {
-			data = await resource.reload()
-		} catch (error) {
-			console.error(error)
+			data = await fetchRows()
+		} catch (caught) {
+			failure = caught
+			console.error(caught)
 		}
 		if (token !== requestToken) return
 		loading.value = false
+		error.value = failure
 		if (!data) return
 		rows.value = offset === 0 ? data : rows.value.concat(data)
 		rowsQuery = query
@@ -307,17 +297,13 @@ export function useSettingsMethodResource<TRow = Record<string, any>>(
 		search,
 		rows,
 		loading,
+		error,
 		hasNextPage,
 		// A second click while a page loads would ask for the same offset again.
 		loadMore: () => (loading.value ? Promise.resolve() : fetchPage()),
 		reload,
 	}) as SettingsListView<TRow>
 
-	const key = options.doctype ?? options.method
-	const registered = liveLists.get(key) ?? new Set()
-	registered.add(source)
-	liveLists.set(key, registered)
-	if (getCurrentScope()) onScopeDispose(() => registered.delete(source))
-
+	register(options.doctype ?? options.method, source)
 	return source
 }

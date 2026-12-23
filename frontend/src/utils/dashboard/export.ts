@@ -61,13 +61,18 @@ export function approximateSize(bytes: number): string {
 	}).format(bytes / (inMegabytes ? 1e6 : 1e3))
 }
 
+const ANALYTICS_DOCTYPES: Record<AnalyticsKind, string> = {
+	course: 'LMS Course',
+	batch: 'LMS Batch',
+}
+
 function query(
 	kind: AnalyticsKind,
 	name: string,
 	window: AnalyticsWindow,
 	extra: Record<string, string> = {}
 ): string {
-	const params = new URLSearchParams({ [kind]: name, ...extra })
+	const params = new URLSearchParams({ doctype: ANALYTICS_DOCTYPES[kind], name, ...extra })
 	if (window.from_date) params.set('from_date', window.from_date)
 	if (window.to_date) params.set('to_date', window.to_date)
 	return params.toString()
@@ -187,7 +192,7 @@ export async function fetchAnalyticsPreview(
 	window: AnalyticsWindow
 ): Promise<AnalyticsPreview> {
 	const response = await request(
-		`/api/method/lms.lms.dashboard.${kind}.get_${kind}_analytics_preview?${query(
+		`/api/method/lms.lms.dashboard.analytics.get_analytics_preview?${query(
 			kind,
 			name,
 			window,
@@ -207,7 +212,7 @@ export async function downloadAnalytics(
 	const filename = analyticsFilename(name, format)
 	if (format === 'png') {
 		const response = await request(
-			`/api/method/lms.lms.dashboard.${kind}.get_${kind}_analytics_report?${query(
+			`/api/method/lms.lms.dashboard.analytics.get_analytics_report?${query(
 				kind,
 				name,
 				window
@@ -218,7 +223,7 @@ export async function downloadAnalytics(
 		return
 	}
 	const response = await request(
-		`/api/method/lms.lms.dashboard.${kind}.export_${kind}_analytics?${query(
+		`/api/method/lms.lms.dashboard.analytics.export_analytics?${query(
 			kind,
 			name,
 			window,

@@ -2,17 +2,16 @@ import { format } from 'node:util'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 
-// main.js puts `__` on window; without it a script-block translation dies on a
-// bare ReferenceError. Mirrors translate(), including the contract that a
-// message with {0} returns a { format } object rather than a string.
-vi.stubGlobal('__', (message: string) => {
+// main.js puts `__` on window. Mirrors translate(): `__(message, [args])` fills
+// the message, and a message with {0} and no args returns a { format } object.
+const fill = (message: string, args: unknown[]) =>
+	message.replace(/{(\d+)}/g, (match, index) =>
+		args[Number(index)] === undefined ? match : String(args[Number(index)])
+	)
+vi.stubGlobal('__', (message: string, args?: unknown[]) => {
+	if (Array.isArray(args)) return fill(message, args)
 	if (!/{\d+}/.test(message)) return message
-	return {
-		format: (...args: unknown[]) =>
-			message.replace(/{(\d+)}/g, (match, index) =>
-				args[Number(index)] === undefined ? match : String(args[Number(index)])
-			),
-	}
+	return { format: (...values: unknown[]) => fill(message, values) }
 })
 
 // jsdom has no matchMedia, and plyr, which @/utils imports, calls it on import.
@@ -25,7 +24,7 @@ if (typeof window !== 'undefined')
 
 // face-api.js bundles TensorFlow, which under jsdom sees both a window and a
 // process, registers a browser and then a node platform, and warns about the
-// second. Nothing here runs a model; proctoringMonitor.test.ts mocks its own.
+// second. Nothing here runs a model.
 vi.mock('face-api.js', () => ({
 	nets: { tinyFaceDetector: { loadFromUri: async () => {} } },
 	detectAllFaces: async () => [],
@@ -38,23 +37,11 @@ vi.mock('face-api.js', () => ({
 // that expects output spies on the method itself, which replaces this recorder
 // for that test only.
 //
-// The allow-list is for output a test cannot fix. Each entry names its source;
-// the app ones are bugs to fix, after which the entry goes.
+// The allow-list is for output a test cannot fix. Each entry names its source.
 const ALLOWED = [
 	// reka-ui's dev check on frappe-ui's Dialog, which sets aria-describedby
 	// even when it renders no DialogDescription.
 	/^Warning: Missing `Description` or `aria-describedby="undefined"` for DialogContent\.$/,
-	// App: EditorJS's built-in paragraph tool and the markdown tool both claim
-	// pasted <p>, so markdown never receives one.
-	/^Paste handler for «markdown» Tool on «P» tag is skipped because it is already used by «paragraph» Tool\.$/,
-	// App: ProgrammingExerciseForm declares exerciseID required, and the
-	// /programming-exercises/new route passes none.
-	/^\[Vue warn\]: Missing required prop: "exerciseID"/,
-	// App: ExerciseConsole's hint combo "Mod+`" should name the key, "Mod+Backtick".
-	/^\[frappe-ui\] "`" in the combo "Mod\+`" is not a key name/,
-	// App: the /quiz-submissions/:quizID redirect names a route with no quizID
-	// param, and the router drops the one it carries over.
-	/^\[Vue Router warn\]: Discarded invalid param\(s\) "quizID" when navigating/,
 ]
 
 const printed: string[] = []
@@ -93,6 +80,7 @@ if (typeof window !== 'undefined') {
 	// than a missing directive. Registering them here keeps component tests
 	// rendering what the app renders. Skipped under `@vitest-environment node`,
 	// where nothing mounts and DOMPurify has no window to bind to.
+	config.global.mocks = { ...config.global.mocks, __: globalThis.__ }
 	config.global.directives = {
 		...config.global.directives,
 		'safe-html': safeHtml,

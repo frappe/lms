@@ -1,11 +1,11 @@
-import { onScopeDispose, reactive, watch, type Ref } from 'vue'
+import { onScopeDispose, watch, type Ref } from 'vue'
 import {
 	onBeforeRouteLeave,
 	onBeforeRouteUpdate,
 	type RouteLocationNormalized,
 	type Router,
 } from 'vue-router'
-import { createDialog } from '@/utils/dialogs'
+import { dialog } from 'frappe-ui'
 import { MODAL_FORM_ROUTES } from '@/components/CommandPalette/paletteTypes'
 
 // Confirm before a navigation discards an unsaved settings form.
@@ -149,10 +149,6 @@ export interface DiscardableChanges extends UnsavedChangesSource {
 	discard: () => void
 }
 
-interface DialogContext {
-	close: () => void
-}
-
 /**
  * Asks whether to save (when the form can), discard or keep unsaved edits.
  * Resolves true to leave, false to stay; dismissing the dialog stays.
@@ -164,45 +160,28 @@ export function confirmLeave(
 	return new Promise((resolve) => {
 		const saveAction = save && {
 			label: __('Save and leave'),
-			variant: 'solid',
-			onClick: async ({ close }: DialogContext) => {
-				resolve(await save())
-				close()
-			},
+			variant: 'solid' as const,
+			onClick: async () => resolve(await save()),
 		}
-		const dialog = reactive({
+		dialog.confirm({
 			title: __('Discard unsaved changes?'),
 			message: __('You have unsaved changes. Leaving now discards them.'),
 			size: 'sm',
-			show: false,
 			actions: [
 				...(saveAction ? [saveAction] : []),
 				{
 					label: __('Discard'),
 					theme: 'red',
 					variant: 'subtle',
-					onClick: ({ close }: DialogContext) => {
+					onClick: () => {
 						onDiscard?.()
 						resolve(true)
-						close()
 					},
 				},
-				{
-					label: __('Stay'),
-					onClick: ({ close }: DialogContext) => close(),
-				},
+				{ label: __('Stay'), onClick: () => resolve(false) },
 			],
+			onCancel: () => resolve(false),
 		})
-		// createDialog keeps this same proxy, so Escape and the backdrop are seen here.
-		const stop = watch(
-			() => dialog.show,
-			(open) => {
-				if (open) return
-				stop()
-				resolve(false)
-			}
-		)
-		createDialog(dialog)
 	})
 }
 
