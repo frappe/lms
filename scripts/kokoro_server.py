@@ -32,35 +32,60 @@ it in site_config.json: "lms_local_tts_url": "http://127.0.0.1:8765".
 
 On a server of its own (see scripts/voice-server/README.md) set these in the environment:
 
-    LMS_VOICE_TOKEN      shared secret; requests must carry "Authorization: Bearer <token>"
-    LMS_VOICE_HOST       address to listen on, 127.0.0.1 by default (put Caddy in front)
-    LMS_VOICE_PORT       8765 by default
-    LMS_VOICE_MAX_MB     largest upload accepted, 25 by default (a 10 minute video piece is ~2.5)
-    LMS_VOICE_WHISPER    Whisper model, small.en by default; medium.en hears better, slower
-    LMS_VOICE_KEEP_LAST  1 keeps the last recording at /tmp/lms_last_turn.webm, for debugging
+    LMS_VOICE_SIGNING_KEY  secret that signs each site's pass (lms/lms/ai/voice.py explains passes)
+    LMS_VOICE_TOKEN        optional shared secret, for sites that still send one instead of a pass
+    LMS_VOICE_LIMIT        voice calls a site may make in an hour, 3000 by default
+    LMS_VOICE_SITE_LIMITS  higher limits for named sites, e.g. "launchpad.bom.frappe.cloud=10000"
+    LMS_VOICE_BLOCKED      site names refused, comma separated
+    LMS_VOICE_USAGE_LOG    file that gets each site's calls per hour, ~/voice-usage.jsonl by default
+    LMS_VOICE_HOST         address to listen on, 127.0.0.1 by default (put Caddy in front)
+    LMS_VOICE_PORT         8765 by default
+    LMS_VOICE_MAX_MB       largest upload accepted, 25 by default (a 10 minute video piece is ~2.5)
+    LMS_VOICE_WHISPER      Whisper model, small.en by default; medium.en hears better, slower
+    LMS_VOICE_KEEP_LAST    1 keeps the last recording at /tmp/lms_last_turn.webm, for debugging
 
+POST /pass with {"site": ..., "code": ...} answers {"pass": ..., "expires_in": seconds}, once
+     the site confirms the code at https://<site>/api/method/lms.lms.ai.voice.confirm_code.
 POST /tts with {"text": ..., "voice": "af_heart"} answers with a WAV.
 POST /stt with recorded audio (any format ffmpeg reads, e.g. webm or mp3) answers {"text": ...}.
 GET  /health answers {"ok": true, "whisper": true} once both models are loaded.
 """
 
+import base64
+import collections
+import hashlib
 import hmac
 import io
 import json
 import multiprocessing
 import os
 import pathlib
+import re
 import threading
+import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-import soundfile
-from kokoro import KPipeline
 
 HOST = os.environ.get("LMS_VOICE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("LMS_VOICE_PORT", "8765"))
 TOKEN = os.environ.get("LMS_VOICE_TOKEN", "")
+SIGNING_KEY = os.environ.get("LMS_VOICE_SIGNING_KEY", "").encode()
+LIMIT = int(os.environ.get("LMS_VOICE_LIMIT", "3000"))
+# A higher hourly limit for named sites, as "site=calls" pairs, comma separated.
+SITE_LIMITS = {
+	site.strip().lower(): int(calls)
+	for site, _, calls in (
+		pair.partition("=") for pair in os.environ.get("LMS_VOICE_SITE_LIMITS", "").split(",")
+	)
+	if site.strip() and calls.strip().isdigit()
+}
+BLOCKED = {
+	name.strip().lower() for name in os.environ.get("LMS_VOICE_BLOCKED", "").split(",") if name.strip()
+}
+USAGE_LOG = pathlib.Path(os.environ.get("LMS_VOICE_USAGE_LOG", "~/voice-usage.jsonl")).expanduser()
 MAX_BYTES = int(float(os.environ.get("LMS_VOICE_MAX_MB", "25")) * 1024 * 1024)
 WHISPER_MODEL = os.environ.get("LMS_VOICE_WHISPER", "small.en")
 KEEP_LAST = os.environ.get("LMS_VOICE_KEEP_LAST") == "1"
@@ -130,6 +155,7 @@ def _whisper_ready() -> bool:
 
 def synthesize(text: str, voice: str, speed: float = 1.0) -> bytes:
 	import numpy
+	import soundfile
 
 	segments = speech_thread.submit(
 		lambda: [audio for _, _, audio in pipeline(text, voice=voice, speed=speed)]
@@ -171,6 +197,123 @@ def _whisper_transcribe(data: bytes, hint: str) -> str:
 	return " ".join(segment.text.strip() for segment in segments).strip()
 
 
+# Passes: which site is calling. Learning's side is lms/lms/ai/voice.py.
+
+# The names only Frappe Cloud serves, kept in step with SITE_ENDINGS in lms/lms/ai/voice.py.
+SITE_ENDINGS = (".frappe.cloud", ".erpnext.com", ".frappehr.com")
+SITE_NAME = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+PASS_SECONDS = 24 * 60 * 60
+# Each pass request makes this server call a site, so they are few. A site needs one a day, but
+# its workers may all ask at once when the pass runs out or this server restarts with a new key.
+PASSES_PER_SITE = 60
+# Pass requests that no site confirmed, from one address: a caller trying names or codes.
+FAILED_PASSES_PER_ADDRESS = 30
+
+
+def make_pass(site: str, now: float) -> str:
+	claims = base64.urlsafe_b64encode(json.dumps({"site": site, "exp": int(now) + PASS_SECONDS}).encode())
+	return f"{claims.decode()}.{_signature(claims)}"
+
+
+def read_pass(token: str, now: float) -> str | None:
+	"""The site a pass was made for, or None when it is forged or expired."""
+	claims, _, signature = token.partition(".")
+	if not SIGNING_KEY or not hmac.compare_digest(signature.encode(), _signature(claims.encode()).encode()):
+		return None
+	try:
+		data = json.loads(base64.urlsafe_b64decode(claims))
+	except ValueError:
+		return None
+	return data["site"] if data.get("exp", 0) > now else None
+
+
+def _signature(claims: bytes) -> str:
+	return hmac.new(SIGNING_KEY, claims, hashlib.sha256).hexdigest()
+
+
+def is_cloud_site(site: str) -> bool:
+	return bool(SITE_NAME.match(site)) and site.endswith(SITE_ENDINGS)
+
+
+class _HttpsOnly(urllib.request.HTTPRedirectHandler):
+	"""A Frappe Cloud name may redirect to the site's own domain: follow that, over HTTPS only."""
+
+	max_redirections = 3
+
+	def redirect_request(self, req, fp, code, msg, headers, newurl):
+		if not newurl.startswith("https://"):
+			raise urllib.error.HTTPError(newurl, code, "Redirect off HTTPS", headers, fp)
+		return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_HttpsOnly)
+
+
+def site_confirms(site: str, code: str) -> bool:
+	"""Ask the site, at the name only Frappe Cloud serves, whether it sent this code."""
+	query = urllib.parse.urlencode({"code": code})
+	url = f"https://{site}/api/method/lms.lms.ai.voice.confirm_code?{query}"
+	try:
+		with _opener.open(url, timeout=5) as response:
+			answer = json.loads(response.read(1000))
+	except (OSError, ValueError):
+		return False
+	return isinstance(answer, dict) and answer.get("message") is True
+
+
+class Usage:
+	"""Calls per site in the current hour. Each finished hour goes to USAGE_LOG as counts only."""
+
+	def __init__(self, log: pathlib.Path):
+		self.log = log
+		self.lock = threading.Lock()
+		self.hour = ""
+		self.calls: collections.Counter = collections.Counter()
+		self.passes: collections.Counter = collections.Counter()
+		self.failed: collections.Counter = collections.Counter()
+
+	def allow_call(self, site: str, now: float) -> bool:
+		with self.lock:
+			self._roll(now)
+			# The shared secret and the local interface are the operator's own: counted, not limited.
+			if site not in ("token", "local") and self.calls[site] >= SITE_LIMITS.get(site, LIMIT):
+				return False
+			self.calls[site] += 1
+			return True
+
+	def allow_pass(self, site: str, address: str, now: float) -> bool:
+		with self.lock:
+			self._roll(now)
+			if self.passes[site] >= PASSES_PER_SITE or self.failed[address] >= FAILED_PASSES_PER_ADDRESS:
+				return False
+			self.passes[site] += 1
+			return True
+
+	def pass_failed(self, address: str, now: float) -> None:
+		with self.lock:
+			self._roll(now)
+			self.failed[address] += 1
+
+	def _roll(self, now: float) -> None:
+		hour = time.strftime("%Y-%m-%dT%H:00Z", time.gmtime(now))
+		if hour == self.hour:
+			return
+		if self.calls:
+			try:
+				with self.log.open("a") as log:
+					for site, calls in sorted(self.calls.items()):
+						log.write(json.dumps({"hour": self.hour, "site": site, "calls": calls}) + "\n")
+			except OSError as error:
+				print(f"Usage not written: {error}", flush=True)
+		self.hour = hour
+		self.calls.clear()
+		self.passes.clear()
+		self.failed.clear()
+
+
+usage = Usage(USAGE_LOG)
+
+
 class Handler(BaseHTTPRequestHandler):
 	def do_GET(self):
 		if self.path != "/health":
@@ -182,18 +325,20 @@ class Handler(BaseHTTPRequestHandler):
 
 	def do_POST(self):
 		try:
-			if not self.authorised():
-				self.send_error(401, "Missing or wrong token")
+			body = self.read_body()
+			if body is None:
 				return
-			length = int(self.headers.get("Content-Length") or 0)
-			if length <= 0:
-				self.send_error(400, "Empty request")
+			if self.path == "/pass":
+				self.give_pass(body)
 				return
-			if length > MAX_BYTES:
-				self.send_error(413, f"Larger than {MAX_BYTES // (1024 * 1024)} MB")
-				return
-			body = self.rfile.read(length)
-			if self.path == "/tts":
+			site = self.caller()
+			if site is None:
+				self.send_error(401, "Missing, wrong or expired pass")
+			elif site in BLOCKED:
+				self.send_error(403, "This site may not use voice")
+			elif not usage.allow_call(site, time.time()):
+				self.send_error(429, "Over this site's voice calls for the hour")
+			elif self.path == "/tts":
 				payload = json.loads(body)
 				self.answer(
 					synthesize(
@@ -212,13 +357,52 @@ class Handler(BaseHTTPRequestHandler):
 		except Exception as error:  # noqa: BLE001 - one bad request must not kill the server
 			self.send_error(500, str(error)[:200])
 
-	def authorised(self) -> bool:
-		"""Without a configured token anyone on the (local) interface may call; with one, the
-		bearer must match. Compared in constant time."""
-		if not TOKEN:
-			return True
+	def read_body(self) -> bytes | None:
+		length = int(self.headers.get("Content-Length") or 0)
+		if length <= 0:
+			self.send_error(400, "Empty request")
+			return None
+		if length > MAX_BYTES:
+			self.send_error(413, f"Larger than {MAX_BYTES // (1024 * 1024)} MB")
+			return None
+		return self.rfile.read(length)
+
+	def give_pass(self, body: bytes) -> None:
+		if not SIGNING_KEY:
+			self.send_error(404)
+			return
+		payload = json.loads(body)
+		site, code = str(payload.get("site") or "").lower(), str(payload.get("code") or "")
+		address = self.client_address_behind_proxy()
+		if not is_cloud_site(site) or site in BLOCKED or not code.isalnum():
+			self.send_error(403, "Only Frappe Cloud sites get a pass")
+		elif not usage.allow_pass(site, address, time.time()):
+			self.send_error(429, "Too many pass requests this hour")
+		elif not site_confirms(site, code):
+			usage.pass_failed(address, time.time())
+			self.send_error(403, "The site did not confirm the code")
+		else:
+			answer = {"pass": make_pass(site, time.time()), "expires_in": PASS_SECONDS}
+			self.answer(json.dumps(answer).encode(), "application/json")
+
+	def client_address_behind_proxy(self) -> str:
+		"""The caller's address. Behind Caddy or nginx on this machine, the one the proxy added last."""
+		peer = self.client_address[0]
+		forwarded = self.headers.get("X-Forwarded-For")
+		if peer == "127.0.0.1" and forwarded:
+			return forwarded.split(",")[-1].strip()
+		return peer
+
+	def caller(self) -> str | None:
+		"""Who is calling: a site's name from its pass, "token" for the shared secret, or None.
+		With neither a signing key nor a token, anyone on the local interface may call."""
+		if not (SIGNING_KEY or TOKEN):
+			return "local"
 		sent = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
-		return hmac.compare_digest(sent, TOKEN)
+		# Bytes: a header with characters outside ASCII would make compare_digest raise.
+		if TOKEN and hmac.compare_digest(sent.encode(), TOKEN.encode()):
+			return "token"
+		return read_pass(sent, time.time())
 
 	def answer(self, payload: bytes, content_type: str) -> None:
 		self.send_response(200)
@@ -232,8 +416,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-	if HOST != "127.0.0.1" and not TOKEN:
-		raise SystemExit("Set LMS_VOICE_TOKEN before listening on anything but 127.0.0.1.")
+	if HOST != "127.0.0.1" and not (SIGNING_KEY or TOKEN):
+		raise SystemExit("Set LMS_VOICE_SIGNING_KEY before listening on anything but 127.0.0.1.")
+	from kokoro import KPipeline
+
 	# American English; British voices still work
 	pipeline = speech_thread.submit(KPipeline, lang_code="a", repo_id="hexgrad/Kokoro-82M").result()
 	threading.Thread(target=load_whisper, daemon=True).start()

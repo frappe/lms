@@ -74,6 +74,24 @@ In the site's `site_config.json` (Frappe Cloud: Site, Config):
 Lumi then speaks with Kokoro, learners' voice input and video lessons are transcribed by
 Whisper, and nothing is billed per use.
 
+## Frappe's own voice server
+
+Frappe Cloud sites use `https://learningvoice.frappe.io` with nothing in their config. They prove
+who they are with a pass instead of a token (`lms/lms/ai/voice.py` explains how). That server's
+`voice.env` has these lines on top of the ones in step 2:
+
+```sh
+LMS_VOICE_SIGNING_KEY=<openssl rand -hex 32>   # changing it ends every pass; sites get new ones
+LMS_VOICE_LIMIT=3000                            # voice calls a site may make in an hour
+LMS_VOICE_SITE_LIMITS=                          # higher limits, e.g. big.m.frappe.cloud=10000
+LMS_VOICE_BLOCKED=                              # site names refused, comma separated
+```
+
+A site with `deepinfra_api_key` or `sarvam_api_key` keeps that hosted voice and never asks.
+
+`LMS_VOICE_TOKEN` stays only while a site still sends the old token. Each finished hour adds
+one line per site to `~/voice-usage.jsonl`: the site's name and its number of calls, nothing else.
+
 ## Sizing
 
 - Kokoro returns a sentence in well under a second on CPU.

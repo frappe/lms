@@ -4,7 +4,7 @@ The browser's own speechSynthesis stays as the frontend's fallback; this module 
 answers when a provider key is in site_config. Two providers, so voices can be compared
 on real session text:
 
-- local: Kokoro-82M served by scripts/kokoro_server.py, `lms_local_tts_url`, with no API cost
+- local: Kokoro-82M on our voice server (scripts/kokoro_server.py, see voice.py), with no API cost
 - kokoro: Kokoro-82M on DeepInfra (OpenAI-compatible audio endpoint), `deepinfra_api_key`
 - sarvam: Sarvam Bulbul, Indian-accent voices, `sarvam_api_key`
 
@@ -17,6 +17,8 @@ import hashlib
 import frappe
 import requests
 from frappe import _
+
+from lms.lms.ai import voice as voice_server
 
 # One voice per character and provider, chosen to keep the cast apart by ear.
 KOKORO_VOICES = {
@@ -105,19 +107,8 @@ def _fetch(provider: str, text: str, voice: str, speed: float) -> tuple[bytes, s
 	return _sarvam(text, voice)
 
 
-def voice_server_headers() -> dict[str, str]:
-	"""The shared secret our voice server expects, when it runs on a machine of its own."""
-	token = frappe.conf.get("lms_voice_token")
-	return {"Authorization": f"Bearer {token}"} if token else {}
-
-
 def _local(text: str, voice: str, speed: float) -> tuple[bytes, str]:
-	response = requests.post(
-		f"{_api_key('local').rstrip('/')}/tts",
-		json={"text": text, "voice": voice, "speed": speed},
-		headers=voice_server_headers(),
-		timeout=60,
-	)
+	response = voice_server.post("/tts", json={"text": text, "voice": voice, "speed": speed}, timeout=60)
 	_raise_for_provider(response, "Local Kokoro")
 	return response.content, "audio/wav"
 
@@ -159,14 +150,10 @@ def _sarvam(text: str, voice: str) -> tuple[bytes, str]:
 
 
 def _api_key(provider: str) -> str | None:
-	"""The config that turns a provider on: a key, or the local server's URL."""
-	setting = {
-		"local": "lms_local_tts_url",
-		"kokoro": "deepinfra_api_key",
-		"sarvam": "sarvam_api_key",
-	}[provider]
-	value = frappe.conf.get(setting)
-	return value.rstrip("/") if provider == "local" and value else value
+	"""The config that turns a provider on: a key, or the voice server's URL."""
+	if provider == "local":
+		return voice_server.server_url()
+	return frappe.conf.get({"kokoro": "deepinfra_api_key", "sarvam": "sarvam_api_key"}[provider])
 
 
 def _raise_for_provider(response: requests.Response, name: str) -> None:
