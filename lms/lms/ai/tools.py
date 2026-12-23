@@ -405,6 +405,7 @@ def search_goal_sources(
 	ctx: ToolContext,
 ) -> list[dict]:
 	"""Search the material uploaded for a course. Returns matching passages with their source."""
+	_builder_step(ctx, "draft-plan")
 	goal = _require_builder(goal, ctx.user)
 	_note_search(ctx.session_id, query)
 	return _search(_goal_knowledge_base(goal), query)
@@ -432,6 +433,7 @@ def save_goal_plan(
 	ctx: ToolContext,
 ) -> str:
 	"""Save the drafted activities as the course's lessons, replacing any earlier draft."""
+	_builder_step(ctx, "draft-plan", counts=False)
 	goal = _require_builder(goal, ctx.user)
 
 	# A retry resends the whole conversation, which free model tiers cap per minute, so drop
@@ -529,6 +531,7 @@ def save_suggested_outcome(
 ) -> str:
 	"""Offer the admin three goals to pick from, each a list of sentences that each become a key
 	idea; nothing is saved until they choose one."""
+	_builder_step(ctx, "suggest-outcomes")
 	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.outcome import offer
 
@@ -583,6 +586,7 @@ def offer_key_ideas(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the admin new key ideas for the lesson; nothing is saved until they save the lesson."""
+	_builder_step(ctx, "add-key-ideas")
 	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.more_ideas import offer
 
@@ -599,6 +603,7 @@ def save_check_questions(
 	ctx: ToolContext,
 ) -> str:
 	"""Replace the check's question bank with these questions."""
+	_builder_step(ctx, "write-questions")
 	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai import check_questions
 
@@ -616,6 +621,7 @@ def offer_material(
 	ctx: ToolContext,
 ) -> str:
 	"""Offer the author web pages to pick from; nothing is added until they choose."""
+	_builder_step(ctx, "find-material")
 	goal = _require_builder(goal, ctx.user)
 	from lms.lms.ai.find_material import offer
 
@@ -1222,6 +1228,13 @@ def _search(knowledge_base: str | None, query: str) -> list[dict]:
 
 def _goal_knowledge_base(course: str) -> str | None:
 	return frappe.db.get_value("LMS Course", course, "knowledge_base")
+
+
+def _builder_step(ctx: ToolContext, skill: str, counts: bool = True) -> None:
+	"""The Course Builder holds every step's tools: each tool answers only its own step's session."""
+	from lms.lms.ai import course_builder
+
+	course_builder.check_step(ctx.session_id, skill, counts)
 
 
 def _require_builder(course: str, user: str) -> str:

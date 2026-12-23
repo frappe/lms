@@ -412,7 +412,7 @@ class TestCoursePlan(BaseTestUtils):
 
 	# Guards goals drawn from the first file alone when the author added two.
 	def test_the_goal_writer_hears_of_every_document(self):
-		from lms.lms.ai import outcome, prompts
+		from lms.lms.ai import outcome
 
 		frappe.db.set_value(
 			"LMS Course",
@@ -436,7 +436,7 @@ class TestCoursePlan(BaseTestUtils):
 		):
 			outcome.suggest(self.course)
 		self.assertIn("Documents: Data Breach Procedure; Data Protection Policy", said[0])
-		self.assertIn("every option draws on\nall of them", prompts.OUTCOME_WRITER)
+		self.assertIn("every option draws on\nall of them", said[0])
 
 	# Guards goals written from the first 9,000 characters of the material, which left out most
 	# of a long policy and gave goals too basic to build a course from.

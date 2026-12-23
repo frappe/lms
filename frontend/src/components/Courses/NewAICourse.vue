@@ -44,7 +44,8 @@
 					"
 				/>
 				<div class="mt-3 flex items-center justify-between gap-4">
-					<span v-if="sources.length" class="text-p-sm text-ink-gray-6">
+					<span v-if="options.length" />
+					<span v-else-if="sources.length" class="text-p-sm text-ink-gray-6">
 						{{ __('Need a starting point?') }}
 						<button
 							type="button"
@@ -58,15 +59,30 @@
 					<span v-else class="text-p-sm text-ink-gray-6">
 						{{ __('Say who it is for, and what good looks like') }}
 					</span>
-					<Button
-						variant="solid"
-						:disabled="!goal.trim() || reading"
-						:loading="drafting"
-						@click="draftPlan"
-					>
-						<template #prefix><span class="lucide-sparkles size-4" /></template>
-						{{ __('Draft the plan') }}
-					</Button>
+					<div class="flex items-center gap-2">
+						<Button
+							v-if="options.length"
+							variant="subtle"
+							data-testid="back-to-suggestions"
+							@click="writing = false"
+						>
+							<template #prefix>
+								<span class="lucide-arrow-left size-4 rtl:rotate-180" />
+							</template>
+							{{ __('Back') }}
+						</Button>
+						<Button
+							variant="solid"
+							:disabled="!goal.trim() || reading"
+							:loading="drafting"
+							@click="draftPlan"
+						>
+							<template #prefix
+								><span class="lucide-sparkles size-4"
+							/></template>
+							{{ __('Draft the plan') }}
+						</Button>
+					</div>
 				</div>
 				<p v-if="reading" class="mt-2 text-p-sm text-ink-gray-6">
 					{{ __('Drafting starts once your material is read.') }}
@@ -100,6 +116,16 @@
 							: suggestError || __('Write it in your own words.')
 					}}
 				</p>
+				<Button
+					v-if="!options.length && suggestError"
+					class="mt-3"
+					variant="subtle"
+					data-testid="retry-suggestions"
+					@click="maybeSuggest"
+				>
+					<template #prefix><span class="lucide-rotate-ccw size-4" /></template>
+					{{ __('Try again') }}
+				</Button>
 				<OutcomeOptions class="mt-3" :options="options" @pick="pick">
 					<button
 						type="button"
