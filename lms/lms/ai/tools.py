@@ -433,7 +433,7 @@ def save_goal_plan(
 	ctx: ToolContext,
 ) -> str:
 	"""Save the drafted activities as the course's lessons, replacing any earlier draft."""
-	_builder_step(ctx, "draft-plan")
+	_builder_step(ctx, "draft-plan", counts=False)
 	goal = _require_builder(goal, ctx.user)
 
 	# A retry resends the whole conversation, which free model tiers cap per minute, so drop
@@ -1230,11 +1230,11 @@ def _goal_knowledge_base(course: str) -> str | None:
 	return frappe.db.get_value("LMS Course", course, "knowledge_base")
 
 
-def _builder_step(ctx: ToolContext, skill: str) -> None:
+def _builder_step(ctx: ToolContext, skill: str, counts: bool = True) -> None:
 	"""The Course Builder holds every step's tools: each tool answers only its own step's session."""
 	from lms.lms.ai import course_builder
 
-	course_builder.check_step(ctx.session_id, skill)
+	course_builder.check_step(ctx.session_id, skill, counts)
 
 
 def _require_builder(course: str, user: str) -> str:

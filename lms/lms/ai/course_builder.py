@@ -48,18 +48,27 @@ def send(session, skill_name: str, request: str) -> None:
 	session.chat(f'<skill name="{skill_name}">\n{skill(skill_name)}\n</skill>\n\n{request}')
 
 
-def check_step(session: str, skill_name: str) -> None:
+def check_step(session: str, skill_name: str, counts: bool = True) -> None:
 	"""Refuse a tool that belongs to another step, or one called more often than its step allows.
-	A session with no step on record predates the Course Builder and keeps its own agent's tools."""
+	`counts=False` for a step's final save, so searching cannot use up the tries a save needs."""
 	key = STEP_KEY.format(session=session)
 	step = frappe.cache.get_value(key)
 	if not step:
+		# A session of an old agent predates the Course Builder and keeps that agent's tools.
+		# A Course Builder session with no step was not opened by send, or its record expired.
+		if frappe.db.get_value("Flow Session", session, "agent") == setup.COURSE_BUILDER:
+			frappe.throw(
+				frappe._("This session has no step. Start the step again from the course."),
+				frappe.PermissionError,
+			)
 		return
 	if step["skill"] != skill_name:
 		frappe.throw(
 			frappe._("This step is {0}. Use only the tool its skill names.").format(step["skill"]),
 			frappe.PermissionError,
 		)
+	if not counts:
+		return
 	step["calls"] += 1
 	frappe.cache.set_value(key, step, expires_in_sec=STEP_SECONDS)
 	if step["calls"] > TOOL_CALLS[skill_name]:
