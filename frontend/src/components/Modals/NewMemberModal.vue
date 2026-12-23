@@ -53,17 +53,21 @@
 </template>
 
 <script setup lang="ts">
-import { call, Dialog, FormControl, toast } from 'frappe-ui'
+import { Dialog, FormControl, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import RoleSwitches from '@/components/Controls/RoleSwitches.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { cleanError } from '@/utils'
 import {
 	ROLE_ROWS,
 	noRoles,
-	type MemberRoleKey,
+	rolesFrom,
+	setMemberRoles,
+	setNewMemberRoles,
 } from '@/components/Settings/Members/members'
 
 const show = defineModel<boolean>({ default: false })
+const { call } = useFrappe()
 const submitting = ref(false)
 
 const props = defineProps<{
@@ -77,13 +81,6 @@ const emit = defineEmits<{
 }>()
 
 const isEdit = computed(() => !!props.editMember)
-
-// The server's name for each role, keyed the same way `roles` is. Derived
-// from ROLE_ROWS rather than hand-duplicated, so this can't silently drift
-// from MemberForm.vue's own mapping.
-const ROLE_MAP = Object.fromEntries(
-	ROLE_ROWS.map((row) => [row.key, row.role])
-) as Record<MemberRoleKey, string>
 
 const member = reactive({
 	email: '',
@@ -112,11 +109,8 @@ const loadMember = () => {
 	member.email = props.editMember?.name ?? ''
 	member.first_name = ''
 	member.last_name = ''
-	const current = props.editMember?.roles ?? []
-	for (const key of Object.keys(ROLE_MAP) as MemberRoleKey[]) {
-		roles[key] = current.includes(ROLE_MAP[key])
-		initialRoles[key] = roles[key]
-	}
+	Object.assign(roles, rolesFrom(props.editMember?.roles))
+	Object.assign(initialRoles, roles)
 }
 
 watch(show, (isOpen) => {
@@ -130,20 +124,6 @@ const submit = (close?: () => void) => {
 	return isEdit.value ? saveRoles(close) : addMember(close)
 }
 
-const assignRoles = async (userEmail: string) => {
-	const selectedRoles = (
-		Object.entries(roles) as [MemberRoleKey, boolean][]
-	).filter(([_, checked]) => checked)
-
-	for (const [key, _] of selectedRoles) {
-		await call('lms.lms.api.save_role', {
-			user: userEmail,
-			role: ROLE_MAP[key],
-			value: 1,
-		})
-	}
-}
-
 const addMember = async (close?: () => void) => {
 	if (!member.email?.trim()) {
 		toast.error(__('Email is required'))
@@ -152,13 +132,17 @@ const addMember = async (close?: () => void) => {
 
 	submitting.value = true
 	try {
-		const user = await call('lms.lms.api.add_member', {
-			email: member.email.trim(),
-			first_name: member.first_name.trim() || undefined,
-			last_name: member.last_name.trim() || undefined,
-		})
+		const { message: user } = await call.post(
+			'lms.lms.users.members.add_member',
+			{
+				email: member.email.trim(),
+				first_name: member.first_name.trim() || undefined,
+				last_name: member.last_name.trim() || undefined,
+			}
+		)
 
-		await assignRoles(user.name)
+		if (ROLE_ROWS.some((row) => roles[row.key]))
+			await setNewMemberRoles(user.name, roles)
 
 		toast.success(__('Member added successfully'))
 		emit('created', user)
@@ -176,15 +160,8 @@ const saveRoles = async (close?: () => void) => {
 
 	submitting.value = true
 	try {
-		for (const key of Object.keys(ROLE_MAP) as (keyof typeof roles)[]) {
-			if (roles[key] !== initialRoles[key]) {
-				await call('lms.lms.api.save_role', {
-					user: props.editMember.name,
-					role: ROLE_MAP[key],
-					value: roles[key] ? 1 : 0,
-				})
-			}
-		}
+		if (ROLE_ROWS.some((row) => roles[row.key] !== initialRoles[row.key]))
+			await setMemberRoles(props.editMember.name, roles)
 
 		toast.success(__('Member updated'))
 		emit('updated')

@@ -11,6 +11,8 @@ const dateNow = Date.now();
 const randomEvaluator = `evaluator${dateNow}@example.com`;
 // Set by the batch test, for afterAll to clean up.
 let randomStudent: string | undefined;
+// The Enroll Students picker searches by name or username, not by email.
+let randomStudentName: string | undefined;
 let batchName: string | undefined;
 
 // Settings > Users renders its own member form, whose placeholders are not
@@ -52,7 +54,7 @@ test.describe("Batch Creation", () => {
 		await deleteLeftovers([
 			{ doctype: "LMS Batch Enrollment", filters: { batch: batchName } },
 			{ doctype: "LMS Batch", name: batchName },
-			{ doctype: "Course Evaluator", name: randomEvaluator },
+			{ doctype: "Evaluator Schedule", name: randomEvaluator },
 			{ doctype: "User", name: randomEvaluator },
 			{ doctype: "User", name: randomStudent },
 		]);
@@ -72,15 +74,20 @@ test.describe("Batch Creation", () => {
 
 		await fillMemberField(page, "Email", randomEvaluator);
 		await fillMemberField(page, "First Name", "Evaluator");
+		// The instructor picker matches names, not emails: this makes the name unique.
+		await fillMemberField(page, "Last Name", String(dateNow));
 
-		// Toggle Evaluator role. frappe-ui's Switch renders a <label for=id>
-		// linked to the switch button's id, so toggle via that association
-		// (the role name is not wrapped in a <label> ancestor).
-		const roleForId = await page
-			.locator("[data-dismissable-layer]")
-			.locator("label", { hasText: "Evaluator" })
-			.getAttribute("for");
-		await page.locator(`[id="${roleForId}"]`).click();
+		// Toggle the Evaluator and Instructor roles: only an Instructor can be a
+		// batch's instructor. frappe-ui's Switch renders a <label for=id> linked
+		// to the switch button's id, so toggle via that association (the role
+		// name is not wrapped in a <label> ancestor).
+		for (const role of ["Evaluator", "Instructor"]) {
+			const roleForId = await page
+				.locator("[data-dismissable-layer]")
+				.locator("label", { hasText: role })
+				.getAttribute("for");
+			await page.locator(`[id="${roleForId}"]`).click();
+		}
 
 		// The member form is its own route now (MemberForm.vue), rendered as a
 		// second dialog on top of the settings one, and its submit says "Create".
@@ -88,9 +95,12 @@ test.describe("Batch Creation", () => {
 		// by the form's own test id.
 		const memberAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_member"
+			"/api/method/lms.lms.users.members.add_member"
 		);
-		const saveRole = waitForApiCall(page, "/api/method/lms.lms.api.save_role");
+		const saveRole = waitForApiCall(
+			page,
+			"/api/method/lms.lms.users.members.set_member_roles"
+		);
 		await page.getByTestId("member-save").click();
 		await memberAdd;
 		await saveRole;
@@ -115,7 +125,9 @@ test.describe("Batch Creation", () => {
 	test("creates and verifies a new batch", async ({ page }) => {
 		// Unique per attempt: on a retry the previous attempt's user already
 		// exists, and re-adding it leaves the member modal open (insert errors).
-		randomStudent = `testuser_${Date.now()}@example.com`;
+		const stamp = Date.now();
+		randomStudent = `testuser_${stamp}@example.com`;
+		randomStudentName = `Student${stamp}`;
 
 		await page.goto("/lms/batches");
 
@@ -130,10 +142,10 @@ test.describe("Batch Creation", () => {
 			.filter({ hasText: "New" })
 			.click();
 		await fillMemberField(page, "Email", randomStudent);
-		await fillMemberField(page, "First Name", "Student");
+		await fillMemberField(page, "First Name", randomStudentName);
 		const studentAdd = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_member"
+			"/api/method/lms.lms.users.members.add_member"
 		);
 		await page.getByTestId("member-save").click();
 		await studentAdd;
@@ -158,13 +170,12 @@ test.describe("Batch Creation", () => {
 			.getByRole("textbox", { name: /^Short description/ })
 			.fill("Test Batch Short Description to test the UI");
 
-		// Pick the evaluator as instructor. Typing the full unique email filters
-		// the list to the single matching evaluator; the option shows the user's
-		// name, not the email.
+		// Pick the evaluator as instructor. Typing their unique last name filters
+		// the list to them; the picker never matches or shows emails.
 		await main.getByRole("button", { name: "Add instructors" }).click();
 		await page
 			.locator('[data-slot="content-body"] [data-slot="input"]')
-			.fill(randomEvaluator);
+			.fill(String(dateNow));
 		const instructorOption = page.locator(
 			'[data-slot="content-body"] [role="option"]'
 		);
@@ -286,7 +297,7 @@ test.describe("Batch Creation", () => {
 			.click();
 		await page
 			.locator('[data-slot="content-body"] [data-slot="input"]')
-			.fill(randomStudent);
+			.fill(randomStudentName!);
 		const studentOption = page.locator(
 			'[data-slot="content-body"] [role="option"]'
 		);
@@ -296,7 +307,7 @@ test.describe("Batch Creation", () => {
 		// A free batch has no payment step, so Enroll submits straight away.
 		const enrolled = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.add_students_to_batch"
+			"/api/method/lms.lms.bulk_enrollment.batch.add_students_to_batch"
 		);
 		await enrollDialog.getByTestId("enroll-submit").click();
 		await enrolled;

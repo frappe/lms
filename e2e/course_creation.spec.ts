@@ -42,7 +42,7 @@ test.describe("Course Creation", () => {
 	// chain that failed before it, and the thumbnail no UI flow deletes.
 	test.afterAll(async () => {
 		await deleteLeftovers([
-			{ method: "lms.lms.api.delete_course", args: { course: courseSlug } },
+			{ method: "lms.lms.catalog.course.delete_course", args: { course: courseSlug } },
 			{ doctype: "File", name: thumbnailFile },
 		]);
 	});
@@ -212,7 +212,7 @@ test.describe("Course Creation", () => {
 		await expect(titleField).toHaveValue("");
 		const createResponse = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.create_lesson",
+			"/api/method/lms.lms.lessons.editing.create_lesson",
 			15000
 		);
 		await titleField.fill("Test Lesson");
@@ -229,7 +229,7 @@ test.describe("Course Creation", () => {
 		await expect(titleField).toHaveValue("");
 		const throwawayResponse = waitForApiCall(
 			page,
-			"/api/method/lms.lms.api.create_lesson",
+			"/api/method/lms.lms.lessons.editing.create_lesson",
 			15000
 		);
 		await titleField.fill("Throwaway lesson");

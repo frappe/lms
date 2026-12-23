@@ -56,19 +56,14 @@
 </template>
 
 <script setup>
-import {
-	Button,
-	Dialog,
-	ErrorMessage,
-	FormControl,
-	call,
-	toast,
-} from 'frappe-ui'
+import { Button, Dialog, ErrorMessage, FormControl, toast } from 'frappe-ui'
 import { computed, inject, ref } from 'vue'
+import { useFrappe } from '@/data'
 
 const open = defineModel('open', { type: Boolean, default: false })
 
 const user = inject('$user')
+const { call } = useFrappe()
 
 const current = ref('')
 const next = ref('')
@@ -99,7 +94,7 @@ async function save() {
 	}
 	saving.value = true
 	try {
-		await call('frappe.core.doctype.user.user.update_password', {
+		await call.post('frappe.core.doctype.user.user.update_password', {
 			old_password: current.value,
 			new_password: next.value,
 		})
@@ -118,7 +113,7 @@ async function sendReset() {
 	error.value = ''
 	sendingReset.value = true
 	try {
-		await call('frappe.core.doctype.user.user.reset_password', {
+		await call.post('frappe.core.doctype.user.user.reset_password', {
 			user: user.data?.email,
 		})
 		resetSent.value = true
