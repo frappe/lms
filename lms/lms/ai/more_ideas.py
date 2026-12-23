@@ -5,7 +5,12 @@ import frappe
 from frappe import _
 from frappe.utils import cstr
 
+<<<<<<< HEAD
 from lms.lms.ai import learner, material, outcome, owner, setup
+=======
+from lms.lms.ai import course_builder, learner, material, outcome, owner, setup
+from lms.lms.ai.tools import MAX_KEY_IDEAS
+>>>>>>> 141695b (refactor(ai): one Course Builder agent with a skill per step)
 
 SUGGESTED = "lms_more_key_ideas:{session}"
 
@@ -13,8 +18,6 @@ SUGGESTED = "lms_more_key_ideas:{session}"
 def suggest(lesson: str, points: list[dict]) -> str:
 	"""Ask the key idea writer for ideas the lesson does not have yet. `points` are the key ideas as
 	the dialog holds them, saved or not. Returns the Flow Session it works in."""
-	from frappe.flow.lib.session import new_session
-
 	from lms.lms.ai.course_plan import material_for
 	from lms.lms.ai.tools import MAX_KEY_IDEAS
 
@@ -37,12 +40,10 @@ def suggest(lesson: str, points: list[dict]) -> str:
 		frappe.throw(_("Add your material first, so the ideas come from it."), title=_("No Material Yet"))
 	with owner.as_system():
 		setup.ensure_agents()
-	session = new_session(
-		setup.KEY_IDEA_WRITER,
-		title=_("Key ideas for {0}").format(course.title),
-		approval_mode="Auto-approve",
-	)
-	session.chat(
+	session = course_builder.open_session(_("Key ideas for {0}").format(course.title))
+	course_builder.send(
+		session,
+		course_builder.ADD_KEY_IDEAS,
 		"\n".join(
 			[
 				f"Goal: {course.name}",
@@ -56,7 +57,7 @@ def suggest(lesson: str, points: list[dict]) -> str:
 				"Material:",
 				material_for(course),
 			]
-		)
+		),
 	)
 	return session.name
 

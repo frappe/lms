@@ -42,7 +42,7 @@ class TestFlowChanges(BaseTestUtils):
 		self.assertEqual(self._broadcasts(), [])
 
 	def test_what_flow_builds_for_an_author_is_still_followed(self):
-		self._acting_in(setup.PLAN_DRAFTER)
+		self._acting_in(setup.COURSE_BUILDER)
 		sent = self._broadcasts()
 		self.assertEqual(len(sent), 1)
 		self.assertEqual(sent[0].args[1]["doctype"], "LMS Enrollment")
