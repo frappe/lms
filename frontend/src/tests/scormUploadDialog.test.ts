@@ -1,20 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { toast } from 'frappe-ui'
-import { translate } from './helpers/translate'
 import ScormUploadDialog from '@/components/Modals/ScormUploadDialog.vue'
-
-vi.stubGlobal('__', translate)
 
 const { callMock, uploadZipMock } = vi.hoisted(() => ({
 	callMock: vi.fn(),
 	uploadZipMock: vi.fn(),
 }))
 
+vi.mock('@/data', () => ({ useFrappe: () => ({ call: { post: callMock } }) }))
 vi.mock('@/utils/zipUpload', () => ({ uploadZip: uploadZipMock }))
 vi.mock('@/utils/', () => ({ getFileSize: () => '1 MB' }))
 vi.mock('frappe-ui', () => ({
-	call: callMock,
 	toast: { success: vi.fn(), error: vi.fn() },
 	Dialog: {
 		props: ['open', 'title'],
@@ -29,7 +26,6 @@ vi.mock('frappe-ui', () => ({
 const addPackage = async () => {
 	const wrapper = mount(ScormUploadDialog, {
 		props: { courseName: 'COURSE-1', open: true },
-		global: { mocks: { __: translate } },
 	})
 	const input = wrapper.find('input[type="file"]')
 	Object.defineProperty(input.element, 'files', {
@@ -54,7 +50,7 @@ describe('ScormUploadDialog', () => {
 
 		expect(uploadZipMock).toHaveBeenCalledWith(expect.any(File))
 		expect(callMock).toHaveBeenCalledWith(
-			'lms.lms.api.upsert_chapter',
+			'lms.lms.lessons.editing.upsert_chapter',
 			expect.objectContaining({ scorm_package: saved, is_scorm_package: 1 }),
 		)
 	})
@@ -68,7 +64,7 @@ describe('ScormUploadDialog', () => {
 			'big-package.zip: File size exceeded',
 		)
 		expect(callMock).not.toHaveBeenCalledWith(
-			'lms.lms.api.upsert_chapter',
+			'lms.lms.lessons.editing.upsert_chapter',
 			expect.anything(),
 		)
 	})
