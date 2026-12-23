@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import add_to_date, now_datetime
 
 # One agent per step of building a course, before the Course Builder took every step over.
 AGENTS = (
@@ -33,7 +34,14 @@ def _still_running(agent: str) -> bool:
 		.join(session)
 		.on(run.session == session.name)
 		.select(run.name)
-		.where((session.agent == agent) & run.status.isin(("Running", "Paused")))
+		.where(
+			(session.agent == agent)
+			& (
+				(run.status == "Paused")
+				# Running for longer than a step can last: left behind by a worker that died.
+				| ((run.status == "Running") & (run.modified > add_to_date(now_datetime(), hours=-6)))
+			)
+		)
 		.limit(1)
 		.run()
 	)
