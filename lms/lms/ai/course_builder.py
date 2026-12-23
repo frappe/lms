@@ -27,6 +27,7 @@ _SKILL_TAG = re.compile(r"<(/?skill)", re.IGNORECASE)
 # every step's tools, so the step's session says which of them it may call, and how often.
 TOOL_CALLS = {DRAFT_PLAN: 30, SUGGEST_OUTCOMES: 4, ADD_KEY_IDEAS: 4, WRITE_QUESTIONS: 6, FIND_MATERIAL: 6}
 STEP_KEY = "lms:builder-step:{session}"
+CALLS_KEY = "lms:builder-calls:{session}"
 STEP_SECONDS = 6 * 60 * 60
 
 
@@ -42,8 +43,9 @@ def send(session, skill_name: str, request: str) -> None:
 	it makes. A skill tag inside the request, such as one written into uploaded material, is
 	escaped, so only the skill at the top is one."""
 	frappe.cache.set_value(
-		STEP_KEY.format(session=session.name), {"skill": skill_name, "calls": 0}, expires_in_sec=STEP_SECONDS
+		STEP_KEY.format(session=session.name), {"skill": skill_name}, expires_in_sec=STEP_SECONDS
 	)
+	frappe.cache.delete_value(CALLS_KEY.format(session=session.name))
 	request = _SKILL_TAG.sub(r"&lt;\1", request)
 	session.chat(f'<skill name="{skill_name}">\n{skill(skill_name)}\n</skill>\n\n{request}')
 
@@ -69,10 +71,17 @@ def check_step(session: str, skill_name: str, counts: bool = True) -> None:
 		)
 	if not counts:
 		return
-	step["calls"] += 1
-	frappe.cache.set_value(key, step, expires_in_sec=STEP_SECONDS)
-	if step["calls"] > TOOL_CALLS[skill_name]:
+	if _count_call(session) > TOOL_CALLS[skill_name]:
 		frappe.throw(frappe._("This step has used all its tries. Stop and reply with one short sentence."))
+
+
+def _count_call(session: str) -> int:
+	"""Atomic, so tool calls that overlap are each counted."""
+	key = frappe.cache.make_key(CALLS_KEY.format(session=session))
+	# nosemgrep: frappe-cache-breaks-multitenancy - make_key adds the site prefix; get_value/set_value cannot count atomically
+	calls = frappe.cache.incr(key)
+	frappe.cache.expire(key, STEP_SECONDS)
+	return calls
 
 
 def skill(name: str) -> str:

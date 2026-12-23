@@ -153,8 +153,26 @@ class TestCourseBuilder(BaseTestUtils):
 		self.assertEqual(doc.enabled, 1)
 		doc.save.assert_not_called()
 
-	def test_the_patch_finds_running_steps(self):
+	def test_the_patch_finds_running_steps_but_not_ones_left_behind(self):
+		agent = setup.TUTOR
+		session = frappe.get_doc({"doctype": "Flow Session", "agent": agent, "title": "Test"})
+		session.db_insert()
+		run = frappe.get_doc(
+			{"doctype": "Flow Run", "session": session.name, "source": "Manual", "status": "Running"}
+		)
+		run.db_insert()
+		self.assertTrue(old_agents._still_running(agent))
+		frappe.db.set_value("Flow Run", run.name, "modified", "2026-01-01 00:00:00", update_modified=False)
+		self.assertFalse(old_agents._still_running(agent))
+		frappe.db.set_value("Flow Run", run.name, "status", "Paused", update_modified=False)
+		self.assertTrue(old_agents._still_running(agent))
 		self.assertFalse(old_agents._still_running("lms/No Such Agent"))
+
+	def test_each_call_is_counted_once(self):
+		course_builder.send(frappe._dict(name="S-count", chat=lambda text: None), "find-material", "x")
+		self.assertEqual([course_builder._count_call("S-count") for _ in range(3)], [1, 2, 3])
+		course_builder.send(frappe._dict(name="S-count", chat=lambda text: None), "find-material", "x")
+		self.assertEqual(course_builder._count_call("S-count"), 1)
 
 	def test_the_course_builder_starts_on_the_plan_drafters_model(self):
 		models = {setup.OLD_PLAN_DRAFTER: "big-model", setup.TUTOR: "small-model"}
