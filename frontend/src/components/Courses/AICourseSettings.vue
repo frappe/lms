@@ -6,7 +6,7 @@
 					:label="__('Passing percentage')"
 					:summary="__('Average of the role-plays and quiz')"
 					:modelValue="Boolean(doc.require_passing_score)"
-					@update:modelValue="(on: boolean) => set('require_passing_score', on ? 1 : 0)"
+					@update:modelValue="(on) => set('require_passing_score', on ? 1 : 0)"
 				/>
 				<SettingRow
 					v-if="doc.require_passing_score"
@@ -30,7 +30,9 @@
 					:label="__('Confirm they understood')"
 					:summary="__('They agree to a short statement')"
 					:modelValue="Boolean(doc.require_acknowledgement)"
-					@update:modelValue="(on: boolean) => set('require_acknowledgement', on ? 1 : 0)"
+					@update:modelValue="
+						(on) => set('require_acknowledgement', on ? 1 : 0)
+					"
 				/>
 				<SettingField
 					v-if="doc.require_acknowledgement"
@@ -43,7 +45,7 @@
 					:label="__('Sign-off in person')"
 					:summary="__('Someone checks it with them')"
 					:modelValue="Boolean(doc.require_sign_off)"
-					@update:modelValue="(on: boolean) => set('require_sign_off', on ? 1 : 0)"
+					@update:modelValue="(on) => set('require_sign_off', on ? 1 : 0)"
 				/>
 			</SettingsGroup>
 		</template>
@@ -59,11 +61,11 @@ import SettingSwitch from '@/components/InlineEdit/SettingSwitch.vue'
 import SettingField from '@/components/InlineEdit/SettingField.vue'
 import { FormControl } from 'frappe-ui'
 import { injectCourseForm } from '@/composables/useRecordForm'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord } from '@/types'
 
 /** Settings of a course built with AI: develop's course settings, then the AI's own. They change
  * the course form's copy, so they save with its Save button like the settings above them. */
-defineProps<{ course: Resource<CourseDetails | null> }>()
+defineProps<{ course: CourseRecord }>()
 
 const form = injectCourseForm()
 const doc = computed(

@@ -101,18 +101,11 @@
 		<!-- On a phone the notes come up from the bottom, with the room to read them. -->
 		<BottomSheet
 			v-if="isMobile"
-			v-model="showIdeas"
-			:ariaLabel="__('Key ideas')"
+			v-model:open="showIdeas"
+			:title="__('Key ideas')"
 			data-testid="key-ideas-sheet"
 		>
-			<template #header>
-				<div>
-					<div class="text-p-lg-semibold text-ink-gray-9">
-						{{ __('Key ideas') }}
-					</div>
-					<div class="mt-0.5 text-p-xs text-ink-gray-6">{{ coveredLabel }}</div>
-				</div>
-			</template>
+			<div class="px-4 pb-1 text-p-xs text-ink-gray-6">{{ coveredLabel }}</div>
 			<KeyIdeas :ideas="ideas" class="px-3" />
 		</BottomSheet>
 		<div v-if="!session" class="flex-1 overflow-y-auto">
@@ -264,14 +257,13 @@
 <script setup lang="ts">
 import { lessonApi } from '@/utils/lessonApi'
 import { computed, inject, nextTick, onBeforeUnmount, ref } from 'vue'
-import { Button, Popover, toast } from 'frappe-ui'
+import { BottomSheet, Button, Popover, dialog, toast } from 'frappe-ui'
 import type { Socket } from 'socket.io-client'
 import FlowChat from '@/components/AI/FlowChat.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import KeyIdeas, { type KeyIdea } from '@/components/AI/KeyIdeas.vue'
 import ProgressTiles from '@/components/AI/ProgressTiles.vue'
-import BottomSheet from '@/components/BottomSheet.vue'
 import { useScreenSize } from '@/utils/composables'
 import { useOpening } from '@/composables/useOpening'
 import {
@@ -282,7 +274,6 @@ import {
 } from '@/composables/useVoice'
 import { TUTOR_NAME } from '@/utils/characters'
 import { toolLabels } from '@/utils/lessonChat'
-import { createDialog } from '@/utils/dialogs'
 import { resourceErrorMessage } from '@/utils/resource'
 
 const props = withDefaults(
@@ -394,7 +385,7 @@ const start = async () => {
 
 // Starting over opens a new conversation and unticks the key ideas, so it is asked for twice.
 const startOver = () =>
-	createDialog({
+	dialog.confirm({
 		title: __('Start this lesson over?'),
 		message: __(
 			'{0} starts again from the beginning, and the key ideas you have covered are cleared.'

@@ -1,10 +1,11 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from lms.lms.ai import course_learning, more_ideas
-from lms.lms.ai.tools import MAX_KEY_IDEAS, LessonActivity
+from lms.lms.ai import course_plan, lesson_authoring, more_ideas, tools
+from lms.lms.ai.tools import MAX_KEY_IDEAS, LessonActivity, question_bank_size
 
 
 def _ideas(count: int) -> list[dict]:
@@ -39,9 +40,9 @@ class TestMoreKeyIdeas(IntegrationTestCase):
 		self.assertEqual(len(state["ideas"]), MAX_KEY_IDEAS)
 
 	def test_a_lesson_holds_at_most_twelve_key_ideas(self):
-		with patch.object(course_learning.learner, "lesson_kind", return_value="lumi"):
+		with patch.object(lesson_authoring.learner, "lesson_kind", return_value="lumi"):
 			with self.assertRaises(frappe.ValidationError):
-				course_learning.save_lesson_block("L1", None, {"points": _ideas(MAX_KEY_IDEAS + 1)})
+				lesson_authoring.save_lesson_block("L1", None, {"points": _ideas(MAX_KEY_IDEAS + 1)})
 
 	def test_the_drafter_writes_three_to_twelve_key_ideas(self):
 		lesson = {"activity_type": "Lesson", "title": "T", "summary": "S", "minutes": 5}
@@ -50,8 +51,6 @@ class TestMoreKeyIdeas(IntegrationTestCase):
 			LessonActivity(**lesson, points=_ideas(MAX_KEY_IDEAS + 1))
 
 	def test_a_question_bank_holds_twenty_five_or_two_for_every_key_idea(self):
-		from lms.lms.ai.tools import question_bank_size
-
 		self.assertEqual(question_bank_size(10), 25)
 		self.assertEqual(question_bank_size(MAX_KEY_IDEAS), 25)
 		self.assertEqual(question_bank_size(13), 26)
@@ -61,8 +60,6 @@ class TestGoalPassages(IntegrationTestCase):
 	"""Each part of the admin's goal brings the material's best passages on it to the plan."""
 
 	def test_each_part_of_the_goal_brings_its_passages(self):
-		from lms.lms.ai import course_plan, tools
-
 		course = frappe._dict(
 			knowledge_base="kb",
 			ai_goal="Keep access need-to-know. Keep data only as long as the ROPA says. Ask consent.",
@@ -78,7 +75,7 @@ class TestGoalPassages(IntegrationTestCase):
 				}
 			],
 		}
-		with patch.object(tools, "_search", side_effect=lambda kb, part: found.get(part, [])) as search:
+		with patch.object(course_plan, "_search", side_effect=lambda kb, part: found.get(part, [])) as search:
 			lines = course_plan.goal_passages(course, "[Policy · p.13]\nAccess on a need-to-know basis.")
 		# "Ask consent." is too short to search on its own.
 		self.assertEqual(search.call_count, 2)
@@ -88,18 +85,14 @@ class TestGoalPassages(IntegrationTestCase):
 		self.assertNotIn("Policy · p.13", text)
 
 	def test_a_search_that_fails_never_stops_the_plan(self):
-		from lms.lms.ai import course_plan, tools
-
 		course = frappe._dict(knowledge_base="kb", ai_goal="Keep data only as long as the ROPA says.")
 		with (
-			patch.object(tools, "_search", side_effect=RuntimeError("embedder down")),
+			patch.object(course_plan, "_search", side_effect=RuntimeError("embedder down")),
 			patch.object(frappe, "log_error"),
 		):
 			self.assertEqual(course_plan.goal_passages(course, ""), [])
 
 	def test_every_part_gets_its_best_passage_before_any_gets_a_second(self):
-		from lms.lms.ai import course_plan, tools
-
 		course = frappe._dict(
 			knowledge_base="kb",
 			ai_goal="Limit access to people who need it. Report a breach at once. Know the consequences of breaking the law.",
@@ -116,7 +109,7 @@ class TestGoalPassages(IntegrationTestCase):
 			]
 
 		with (
-			patch.object(tools, "_search", side_effect=search),
+			patch.object(course_plan, "_search", side_effect=search),
 			patch.object(course_plan, "GOAL_PASSAGES_LIMIT", 360),
 		):
 			text = "\n".join(course_plan.goal_passages(course, ""))
@@ -125,8 +118,6 @@ class TestGoalPassages(IntegrationTestCase):
 		self.assertNotIn("p.2]", text)
 
 	def test_the_request_is_numbered_for_the_drafter(self):
-		from lms.lms.ai import course_plan
-
 		lines = course_plan.request_part_lines(
 			"Report a breach at once. Know the consequences of breaking the law."
 		)
@@ -140,10 +131,6 @@ class TestRequestCovered(IntegrationTestCase):
 	GOAL = "Report a breach at once. Know the consequences of breaking the law."
 
 	def _check(self, parts):
-		from types import SimpleNamespace
-
-		from lms.lms.ai import tools
-
 		lesson = SimpleNamespace(
 			activity_type="Lesson", points=[SimpleNamespace(heading="Report a suspected breach at once")]
 		)
@@ -165,8 +152,6 @@ class TestRequestCovered(IntegrationTestCase):
 		self.assertIn("which the plan does not have", refusal)
 
 	def test_a_part_not_in_the_material_must_be_searched_for_in_other_words(self):
-		from lms.lms.ai import tools
-
 		parts = [
 			{"part": 1, "key_idea": " report a suspected  breach at once "},
 			{"part": 2, "searched": ["fines", "penalties"]},
@@ -181,8 +166,6 @@ class TestRequestCovered(IntegrationTestCase):
 		frappe.cache.delete_value(tools._searches_key("S1"))
 
 	def test_the_admin_learns_what_the_material_is_missing(self):
-		from lms.lms.ai import course_plan
-
 		self.assertEqual(
 			course_plan.uncovered_parts(
 				self.GOAL,

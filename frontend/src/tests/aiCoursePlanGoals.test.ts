@@ -10,23 +10,12 @@ import { reactive } from 'vue'
 const server = vi.hoisted(() => ({
 	course: {} as Record<string, any>,
 	calls: [] as string[],
+	bodies: {} as Record<string, string>,
 }))
+const dialogs = vi.hoisted(() => ({ create: vi.fn() }))
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string) => {
-		server.calls.push(method)
-		if (method.endsWith('suggest_outcome')) return 'S1'
-		if (method.endsWith('outcome_state'))
-			return {
-				running: false,
-				options: [
-					{ label: 'Report a breach', outcome: 'Report a data breach to the security team within an hour.' },
-					{ label: 'Handle a request', outcome: 'Answer a request for personal data within the deadline.' },
-				],
-				error: '',
-			}
-		return { ...server.course }
-	}),
+	dialog: { confirm: dialogs.create },
 	toast: { error: vi.fn() },
 	Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
 	FormControl: {
@@ -37,11 +26,23 @@ vi.mock('frappe-ui', () => ({
 	Tooltip: { template: '<span><slot /></span>' },
 }))
 
-const dialogs = vi.hoisted(() => ({ create: vi.fn() }))
-vi.mock('@/utils/dialogs', () => ({ createDialog: dialogs.create }))
-
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+
+const respond = (method: string) => {
+	if (method.endsWith('suggest_outcome')) return 'S1'
+	if (method.endsWith('outcome_state'))
+		return {
+			running: false,
+			options: [
+				{ label: 'Report a breach', outcome: 'Report a data breach to the security team within an hour.' },
+				{ label: 'Handle a request', outcome: 'Answer a request for personal data within the deadline.' },
+			],
+			error: '',
+		}
+	return { ...server.course }
+}
 
 const course = (fields: Record<string, any> = {}) => ({
 	name: 'data-handling',
@@ -58,6 +59,11 @@ const course = (fields: Record<string, any> = {}) => ({
 })
 
 const mountPlan = async () => {
+	installFrappe((req) => {
+		server.calls.push(methodOf(req))
+		server.bodies[methodOf(req)] = req.data
+		return message(respond(methodOf(req)))
+	})
 	const wrapper = mount(AICoursePlan, {
 		props: { course: reactive({ data: { name: 'data-handling' }, reload: vi.fn() }) as any },
 		global: {
@@ -128,10 +134,9 @@ describe('goals from the material on the Plan tab', () => {
 		const dialog = dialogs.create.mock.calls[0][0]
 		expect(dialog.message).toContain("2 learners' progress is reset")
 
-		const { call } = await import('frappe-ui')
 		dialog.actions[0].onClick({ close: vi.fn() })
 		await flushPromises()
-		expect(vi.mocked(call)).toHaveBeenCalledWith('lms.lms.ai.api.draft_plan', {
+		expect(JSON.parse(server.bodies['lms.lms.ai.api.draft_plan'])).toEqual({
 			course: 'data-handling',
 			reset_progress: 1,
 		})

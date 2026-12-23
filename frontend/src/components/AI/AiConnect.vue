@@ -77,13 +77,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
-import {
-	Button,
-	call,
-	createResource,
-	ErrorMessage,
-	FormControl,
-} from 'frappe-ui'
+import { Button, ErrorMessage, FormControl } from 'frappe-ui'
+import { useFrappe, useFrappeGetCall } from '@/data'
 
 type Provider = { name: string; label: string }
 
@@ -114,13 +109,13 @@ const open = () => {
 	capture('ai_connect_opened', { source: props.source })
 }
 const folded = computed(() => Boolean(props.foldable) && !opened.value)
-const providers = createResource({
-	url: 'lms.lms.ai.api.ai_providers',
-	auto: true,
-}) as { data: Provider[] | null }
+const { call } = useFrappe()
+const providers = useFrappeGetCall<{ message: Provider[] | null }>(
+	'lms.lms.ai.api.ai_providers'
+)
 
 const providerOptions = computed(() =>
-	((providers.data || []) as Provider[]).map((p) => ({
+	(providers.data.value?.message || []).map((p) => ({
 		label: p.label,
 		value: p.name,
 	}))
@@ -146,13 +141,15 @@ const submit = async () => {
 	connecting.value = true
 	error.value = ''
 	try {
-		const result = await call('lms.lms.ai.api.connect_ai', {
+		const { message: result } = await call.post<{
+			message: { ok: boolean; message?: string }
+		}>('lms.lms.ai.api.connect_ai', {
 			provider: provider.value,
 			api_key: apiKey.value.trim(),
 			source: props.source,
 		})
 		if (!result.ok) {
-			error.value = result.message
+			error.value = result.message || ''
 			return
 		}
 		apiKey.value = ''

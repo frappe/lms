@@ -10,17 +10,6 @@ const REASON = 'AI is not connected yet. Open Home and connect an AI provider.'
 const toastError = vi.hoisted(() => vi.fn())
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string) => {
-		if (method.endsWith('get_ai_course'))
-			return { title: 'POSH', sources: [], files: {}, ai_goal: 'Everyone knows the policy' }
-		if (method.endsWith('draft_plan')) {
-			// The shape frappe-ui's call() rejects with on a server exception.
-			throw Object.assign(
-				new Error('/api/method/lms.lms.ai.api.draft_plan ValidationError'),
-				{ exc_type: 'ValidationError', messages: [REASON] }
-			)
-		}
-	}),
 	toast: { error: toastError },
 	Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
 	FormControl: {
@@ -38,9 +27,27 @@ vi.mock('@/components/Courses/MaterialList.vue', () => ({
 }))
 
 import NewAICourse from '@/components/Courses/NewAICourse.vue'
+import { installFrappe, message, methodOf } from './helpers/frappe'
 
 describe('Draft the plan', () => {
 	it("shows the server's reason when drafting is refused", async () => {
+		installFrappe((req) =>
+			methodOf(req).endsWith('draft_plan')
+				? {
+						status: 417,
+						data: {
+							_server_messages: JSON.stringify([
+								JSON.stringify({ message: REASON }),
+							]),
+						},
+				  }
+				: message({
+						title: 'POSH',
+						sources: [],
+						files: {},
+						ai_goal: 'Everyone knows the policy',
+				  })
+		)
 		const wrapper = mount(NewAICourse, {
 			props: { course: 'posh', pendingFile: null },
 			global: { mocks: { __: (text: string) => text } },

@@ -5,15 +5,16 @@
  * A show_moment call whose arguments do not fit the tool fails, and the model sends it again: the
  * failed one must not show as a second, often empty, exercise.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { installFrappe, message } from './helpers/frappe'
 
-const log = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }))
+const log = { rows: [] as Record<string, unknown>[] }
 
-vi.mock('frappe-ui', () => ({
-	call: vi.fn(async () => ({ entries: log.rows, running: false })),
-}))
+beforeEach(() => {
+	installFrappe(() => message({ entries: log.rows, running: false }))
+})
 
 import { useFlowChat } from '@/composables/useFlowChat'
 

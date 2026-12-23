@@ -149,13 +149,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { Button, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import AddMaterialMenu from '@/components/Courses/AddMaterialMenu.vue'
 import MaterialList from '@/components/Courses/MaterialList.vue'
 import { isReading, type MaterialSource } from '@/utils/aiCourse'
 import OutcomeOptions from '@/components/Courses/OutcomeOptions.vue'
 import { useOutcomeSuggestions } from '@/composables/useOutcomeSuggestions'
 import { resourceErrorMessage } from '@/utils/resource'
+
+const { call } = useFrappe()
 
 const props = defineProps<{
 	course: string | null
@@ -189,28 +192,32 @@ const rows = computed(() =>
 let creating: Promise<string> | null = null
 const ensureCourse = (): Promise<string> => {
 	if (name.value) return Promise.resolve(name.value)
-	creating ||= call('lms.lms.ai.api.create_ai_course', {
-		title: title.value.trim() || null,
-	}).then(
-		(created: string) => {
-			name.value = created
-			emit('created', created)
-			return created
-		},
-		(err: unknown) => {
-			// The next file or Draft tries again instead of repeating this failure.
-			creating = null
-			throw err
-		}
-	)
+	creating ||= call
+		.post<{ message: string }>('lms.lms.ai.api.create_ai_course', {
+			title: title.value.trim() || null,
+		})
+		.then(
+			({ message: created }) => {
+				name.value = created
+				emit('created', created)
+				return created
+			},
+			(err: unknown) => {
+				// The next file or Draft tries again instead of repeating this failure.
+				creating = null
+				throw err
+			}
+		)
 	return creating
 }
 
 const load = async () => {
 	if (!name.value) return
-	const course = await call('lms.lms.ai.api.get_ai_course', {
-		course: name.value,
-	})
+	const course = (
+		await call.post('lms.lms.ai.api.get_ai_course', {
+			course: name.value,
+		})
+	).message
 	sources.value = course.sources
 	files.value = course.files || {}
 	if (!title.value && course.title !== 'Untitled course')
@@ -271,11 +278,11 @@ const draftPlan = async () => {
 	drafting.value = true
 	try {
 		const course = await ensureCourse()
-		await call('lms.lms.ai.api.save_ai_course', {
+		await call.post('lms.lms.ai.api.save_ai_course', {
 			course,
 			values: { title: title.value, ai_goal: goal.value },
 		})
-		await call('lms.lms.ai.api.draft_plan', { course })
+		await call.post('lms.lms.ai.api.draft_plan', { course })
 		router.push({
 			name: 'CourseDetail',
 			params: { courseName: course },
@@ -294,10 +301,12 @@ watch(title, (value) => {
 	if (titleTimer) clearTimeout(titleTimer)
 	titleTimer = setTimeout(
 		() =>
-			call('lms.lms.ai.api.save_ai_course', {
-				course: name.value,
-				values: { title: value },
-			}).catch(() => null),
+			call
+				.post('lms.lms.ai.api.save_ai_course', {
+					course: name.value,
+					values: { title: value },
+				})
+				.catch(() => null),
 		800
 	)
 })

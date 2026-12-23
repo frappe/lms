@@ -356,14 +356,8 @@ import {
 	watch,
 	type Ref,
 } from 'vue'
-import {
-	Avatar,
-	Button,
-	call,
-	ErrorMessage,
-	TabButtons,
-	Textarea,
-} from 'frappe-ui'
+import { Avatar, Button, ErrorMessage, TabButtons, Textarea } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { useMediaQuery } from '@vueuse/core'
 // @ts-expect-error markdown-it ships no type declarations
 import MarkdownIt from 'markdown-it'
@@ -653,6 +647,7 @@ const streaming = computed(() =>
 		: { text: streamedText.value, complete: false }
 )
 const partial = computed(() => streaming.value.text)
+const { call } = useFrappe()
 watch(partial, (text, before) => {
 	if (!text.trim()) return
 	lastStreamed = text
@@ -662,9 +657,9 @@ const checkTurn = async () => {
 	if (!props.oneQuestion || !props.session) return
 	checking.value = true
 	try {
-		const turn = (await call('lms.lms.ai.api.checked_turn', {
-			session: props.session,
-		})) as { shown?: Record<string, string>; stalled?: boolean } | null
+		const { message: turn } = await call.post<{
+			message: { shown?: Record<string, string>; stalled?: boolean } | null
+		}>('lms.lms.ai.api.checked_turn', { session: props.session })
 		checked.value = { ...checked.value, ...(turn?.shown || {}) }
 		// A lesson turn that left nothing to answer would leave the learner waiting: the tutor
 		// is nudged once to carry on. The server never flags the turn after a nudge.

@@ -3,7 +3,7 @@
  * there, from the Overview tab too, and a rebuild keeps it. A lesson the plan made is changed on
  * the Content tab as well, in the plan's own fields, and saves on its own.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { routerKey } from 'vue-router'
@@ -67,12 +67,7 @@ const course = () => ({
 })
 
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string, args: any) => {
-		state.calls.push([method, args])
-		return state.noLessons
-			? { ...course(), lessons: [], started: false, started_learners: 0 }
-			: course()
-	}),
+	dialog: { confirm: (options: any) => state.dialogs.push(options) },
 	toast: state.toasts,
 	Button: {
 		props: ['label'],
@@ -89,14 +84,22 @@ vi.mock('frappe-ui', () => ({
 	},
 	LoadingIndicator: { template: '<span />' },
 }))
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: (options: any) => state.dialogs.push(options),
-}))
-
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import AIPlanLessonView from '@/components/Courses/AIPlanLessonView.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
 import { iconOf, subtitleOf } from '@/utils/planLesson'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+
+beforeEach(() => {
+	installFrappe((req) => {
+		state.calls.push([methodOf(req), JSON.parse(req.data || '{}')])
+		return message(
+			state.noLessons
+				? { ...course(), lessons: [], started: false, started_learners: 0 }
+				: course()
+		)
+	})
+})
 
 const global = {
 	provide: {
