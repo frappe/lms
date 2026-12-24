@@ -298,3 +298,114 @@ class TestRecordPaymentAddress(BaseTestUtils):
 		self.assertFalse(
 			frappe.db.exists("LMS Payment", {"member": self.student, "payment_for_document": self.course})
 		)
+
+
+class TestRecordPaymentReusesPending(BaseTestUtils):
+	"""A member who drops off on the billing page, or whose gateway attempt fails, keeps an
+	unpaid LMS Payment. Retrying the payment used to create a second row for the same
+	document, so the list filled with duplicates (issue #2517)."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.hash = frappe.generate_hash(length=6).lower()
+		cls.student = cls._create_user(
+			f"pay-reuse-{cls.hash}@example.com", "Pay", "Student", ["LMS Student"]
+		).name
+		instructor = cls._create_user(
+			f"pay-reuse-ins-{cls.hash}@example.com", "Pay", "Instructor", ["Course Creator"]
+		).name
+		cls.course = cls._create_course(f"Pay Reuse Course {cls.hash}", instructor=instructor).name
+		frappe.db.set_value(
+			"LMS Course",
+			cls.course,
+			{"paid_course": 1, "course_price": 100, "currency": "INR"},
+		)
+		cls.source = (
+			frappe.get_doc({"doctype": "LMS Source", "source": f"Reuse Source {cls.hash}"}).insert().name
+		)
+
+	def setUp(self):
+		frappe.set_user(self.student)
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.addCleanup(
+			frappe.db.delete, "LMS Payment", {"member": self.student, "payment_for_document": self.course}
+		)
+
+	def _address(self):
+		return {
+			"billing_name": "Reuse Student",
+			"address_line1": "1 Main St",
+			"city": "Pune",
+			"country": "India",
+			"phone": "9999999999",
+			"source": self.source,
+		}
+
+	def _pending_rows(self):
+		return frappe.get_all(
+			"LMS Payment",
+			filters={"member": self.student, "payment_for_document": self.course},
+			fields=["name", "amount", "order_id", "payment_id", "payment_received"],
+			order_by="creation asc",
+		)
+
+	def test_a_retry_reuses_the_pending_payment(self):
+		first = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+		second = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+
+		self.assertEqual(first.name, second.name)
+		self.assertEqual(len(self._pending_rows()), 1)
+
+	def test_a_retry_clears_the_previous_gateway_ids(self):
+		first = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+		frappe.db.set_value(
+			"LMS Payment",
+			first.name,
+			{"order_id": "order_OLD", "payment_id": "pay_OLD"},
+			update_modified=False,
+		)
+
+		second = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+
+		self.assertEqual(second.name, first.name)
+		self.assertFalse(second.order_id)
+		self.assertFalse(second.payment_id)
+
+	def test_a_retry_updates_the_amount_on_the_pending_row(self):
+		record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+		second = record_payment(self._address(), "LMS Course", self.course, 250, 250, "INR")
+
+		self.assertEqual(second.amount, 250)
+		self.assertEqual(len(self._pending_rows()), 1)
+
+	def test_a_completed_payment_is_never_reused(self):
+		first = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+		frappe.db.set_value(
+			"LMS Payment", first.name, "payment_received", 1, update_modified=False
+		)
+
+		second = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+
+		self.assertNotEqual(second.name, first.name)
+		self.assertEqual(len(self._pending_rows()), 2)
+
+	def test_a_pending_payment_for_another_document_is_left_alone(self):
+		other_course = self._create_course(f"Pay Reuse Other {self.hash}").name
+		other = frappe.get_doc(
+			{
+				"doctype": "LMS Payment",
+				"member": self.student,
+				"billing_name": "Reuse Student",
+				"amount": 100,
+				"currency": "INR",
+				"source": self.source,
+				"payment_for_document_type": "LMS Course",
+				"payment_for_document": other_course,
+			}
+		).insert(ignore_permissions=True)
+
+		payment = record_payment(self._address(), "LMS Course", self.course, 100, 100, "INR")
+
+		self.assertNotEqual(payment.name, other.name)
+		self.assertTrue(frappe.db.exists("LMS Payment", other.name))
