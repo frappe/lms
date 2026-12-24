@@ -171,7 +171,7 @@ def record_payment(
 	address = frappe._dict(address)
 	address_name = save_address(address)
 
-	payment_doc = frappe.new_doc("LMS Payment")
+	payment_doc = get_or_create_pending_payment(doctype, docname, payment_for_certificate)
 	payment_doc.update(
 		{
 			"member": frappe.session.user,
@@ -199,8 +199,48 @@ def record_payment(
 				"original_amount": original_amount,
 			}
 		)
+	else:
+		payment_doc.update(
+			{
+				"coupon": None,
+				"coupon_code": None,
+				"original_amount": None,
+			}
+		)
 
 	payment_doc.save(ignore_permissions=True)
+	return payment_doc
+
+
+def get_or_create_pending_payment(
+	doctype: str, docname: str, payment_for_certificate: int = 0
+) -> "frappe.Document":
+	"""Return the member's unpaid LMS Payment for this document, or a new one.
+
+	A member who drops off on the billing page, or whose gateway attempt fails, keeps a
+	pending record; retrying the payment used to create another row for the same document,
+	so the list filled up with duplicates. Reusing the pending row keeps one record per
+	document, and the gateway ids of the previous attempt are cleared so the new attempt
+	starts clean.
+	"""
+	pending = frappe.db.get_value(
+		"LMS Payment",
+		{
+			"member": frappe.session.user,
+			"payment_for_document_type": doctype,
+			"payment_for_document": docname,
+			"payment_for_certificate": payment_for_certificate,
+			"payment_received": 0,
+			"docstatus": 0,
+		},
+		"name",
+		order_by="creation desc",
+	)
+	if not pending:
+		return frappe.new_doc("LMS Payment")
+
+	payment_doc = frappe.get_doc("LMS Payment", pending)
+	payment_doc.update({"order_id": None, "payment_id": None})
 	return payment_doc
 
 
