@@ -233,6 +233,60 @@ describe('Quiz.vue failed submission', () => {
 		expect(submissionCalls()).toHaveLength(1)
 		wrapper.unmount()
 	})
+
+	// Guards proctoring going quiet after a failed Submit: the attempt stays
+	// live, so violations still count. The failed submit may have been saved,
+	// so the cap asks the learner to submit instead of saving a second one.
+	it('keeps counting violations after a failed submit, without saving again', async () => {
+		const wrapper = mountQuiz()
+		await flushPromises()
+		const vm = wrapper.vm as any
+		vm.startQuiz()
+		await flushPromises()
+		vm.submitQuiz()
+		await runDeferredSubmit()
+
+		vm.handleViolation('tab_switch')
+		vm.handleViolation('no_face')
+		vm.handleViolation('focus_loss')
+		await runDeferredSubmit()
+
+		expect(vm.violationCount).toBe(3)
+		expect(submissionCalls()).toHaveLength(1)
+		expect(toastMock.warning).toHaveBeenLastCalledWith(
+			'Window focus lost. Please submit the quiz.'
+		)
+
+		submitOutcome = 'succeeds'
+		vm.submitQuiz()
+		await runDeferredSubmit()
+		expect(submissionCalls()).toHaveLength(2)
+		expect(submissionCalls()[1][1].violation_count).toBe(3)
+		wrapper.unmount()
+	})
+
+	// Guards the cap staying off for the next attempt after a failed submit.
+	it('submits at the cap again on a fresh attempt', async () => {
+		const wrapper = mountQuiz()
+		await flushPromises()
+		const vm = wrapper.vm as any
+		vm.startQuiz()
+		await flushPromises()
+		vm.submitQuiz()
+		await runDeferredSubmit()
+
+		vm.resetQuiz({ refetch: false })
+		vm.startQuiz()
+		await flushPromises()
+		vm.handleViolation('tab_switch')
+		vm.handleViolation('no_face')
+		vm.handleViolation('focus_loss')
+		await runDeferredSubmit()
+
+		const [, auto] = submissionCalls()[1]
+		expect(auto.submission_reason).toBe('max_violations')
+		wrapper.unmount()
+	})
 })
 
 // Guards the violation count sitting in a row of its own under the header.
@@ -605,6 +659,28 @@ describe('Quiz.vue result', () => {
 		const text = wrapper.text()
 		expect(text).toContain(
 			'Submitted automatically after 3 of 3 violations. If you wish to try again, reach out to the instructor.'
+		)
+		expect(tryAgain(wrapper)).toBeUndefined()
+		wrapper.unmount()
+	})
+
+	// Guards a Try again the server's record contradicts: it stores the cap for
+	// an attempt the learner submitted past it after a failed save.
+	it('sends a learner who submitted past the cap to the instructor too', async () => {
+		const wrapper = await finish()
+		const vm = wrapper.vm as any
+		submitOutcome = 'fails'
+		vm.submitQuiz()
+		await runDeferredSubmit()
+		vm.handleViolation('tab_switch')
+		vm.handleViolation('no_face')
+		vm.handleViolation('focus_loss')
+		submitOutcome = 'succeeds'
+		vm.submitQuiz()
+		await runDeferredSubmit()
+
+		expect(wrapper.text()).toContain(
+			'Submitted after reaching 3 violations. If you wish to try again, reach out to the instructor.'
 		)
 		expect(tryAgain(wrapper)).toBeUndefined()
 		wrapper.unmount()
