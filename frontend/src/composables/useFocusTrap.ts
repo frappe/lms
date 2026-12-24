@@ -1,11 +1,7 @@
-// Tab containment for the two things in the app that claim `aria-modal="true"`:
-// FormShell's mobile page and BottomSheet. aria-modal tells a screen reader the
-// page behind is not there but does not stop Tab reaching it, so without this a
-// keyboard user types into elements hidden behind a backdrop.
-//
-// Shared rather than copied: BottomSheet grew its own FOCUSABLE constant, which
-// then drifted from this one and left it focusing an element that cannot hold
-// focus.
+// Tab containment for FormShell's mobile page, which claims `aria-modal="true"`.
+// aria-modal tells a screen reader the page behind is not there but does not
+// stop Tab reaching it, so without this a keyboard user types into elements
+// hidden behind a backdrop.
 
 const FOCUSABLE =
 	'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])'
@@ -29,7 +25,7 @@ const isFocusable = (el: HTMLElement): boolean => {
 	return style.display !== 'none' && style.visibility !== 'hidden'
 }
 
-export const focusStops = (root: HTMLElement): HTMLElement[] =>
+const focusStops = (root: HTMLElement): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isFocusable)
 
 // reka-ui — which frappe-ui's Combobox, Select, Dropdown and Dialog all build

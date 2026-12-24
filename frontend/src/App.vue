@@ -21,7 +21,6 @@
 				:besideHelp="helpPanelOpen"
 			/>
 			<InstallPrompt v-if="isMobile && !settings.data?.disable_pwa" />
-			<Dialogs />
 		</FrappeUIProvider>
 	</ConfigProvider>
 </template>
@@ -29,7 +28,6 @@
 import { FrappeUIProvider } from 'frappe-ui'
 import { ConfigProvider } from 'reka-ui'
 import { textDirection } from '@/utils/textDirection'
-import { Dialogs } from '@/utils/dialogs'
 import { computed, ref } from 'vue'
 import { useScreenSize } from './utils/composables'
 import { useSettings } from '@/stores/settings'
@@ -56,13 +54,13 @@ const { userResource } = usersStore()
 // who can author a course get it, so a student never pays for the call.
 const canHaveDraft = computed(() => {
 	const user = userResource.data
-	return Boolean(user?.name && (user.is_instructor || user.is_moderator))
+	return Boolean(user?.name && user.can_create_course)
 })
 
 // Connecting an AI provider is for the people who run Learning; lms.lms.ai.api.connect_ai checks the same.
 const canConnectAi = computed(() => {
 	const user = userResource.data
-	return Boolean(user?.is_moderator || user?.is_system_manager)
+	return Boolean(user?.can_manage_learning)
 })
 
 // The example course and batch offer to become the admin's own, in ContinueCoursePanel's corner.

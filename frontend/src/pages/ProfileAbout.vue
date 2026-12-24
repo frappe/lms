@@ -13,7 +13,7 @@
 		</div>
 	</div>
 	<div
-		v-if="badges.loading && !badges.data"
+		v-if="badgesLoading"
 		class="mt-7 mb-10 motion-safe:animate-pulse"
 		aria-hidden="true"
 		data-testid="badges-skeleton"
@@ -27,12 +27,18 @@
 			/>
 		</div>
 	</div>
-	<div class="mt-7 mb-10" v-else-if="badges.data?.length">
+	<div v-else-if="badgesError" class="mt-7 mb-10">
+		<h2 class="mb-3 text-lg-semibold text-ink-gray-9">
+			{{ __('Achievements') }}
+		</h2>
+		<LoadError :error="badgesError" compact @retry="badgesCall.mutate()" />
+	</div>
+	<div class="mt-7 mb-10" v-else-if="badges?.length">
 		<h2 class="mb-3 text-lg-semibold text-ink-gray-9">
 			{{ __('Achievements') }}
 		</h2>
 		<div class="grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-5 gap-4">
-			<div v-for="badge in badges.data" :key="badge.badge">
+			<div v-for="badge in badges" :key="badge.badge">
 				<HoverCard :leave-delay="10">
 					<template #trigger>
 						<div class="relative">
@@ -117,14 +123,16 @@
 	</div>
 </template>
 <script setup>
-import { inject } from 'vue'
-import { createResource, HoverCard, Button } from 'frappe-ui'
+import { computed, inject } from 'vue'
+import { HoverCard, Button } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import { LinkedinIcon, Twitter } from 'lucide-vue-next'
 import { sessionStore } from '@/stores/session'
 import { decodeEntities } from '@/utils'
 import { getLmsRoute } from '@/utils/basePath'
 import { safeUrl } from '@/utils/safeUrl'
 import { openExternal } from '@/utils/openExternal'
+import LoadError from '@/components/LoadError.vue'
 import SkeletonText from '@/components/Skeletons/SkeletonText.vue'
 
 const dayjs = inject('$dayjs')
@@ -138,22 +146,21 @@ const props = defineProps({
 	},
 })
 
-const badges = createResource({
-	url: 'lms.lms.api.get_badges',
-	params: {
-		member: props.profile.data.username,
-	},
-	auto: true,
-	transform(data) {
-		let finalBadges = []
-		let groupedBadges = Object.groupBy(data, ({ badge }) => badge)
-		for (let badge in groupedBadges) {
-			let badgeData = groupedBadges[badge][0]
-			badgeData.count = groupedBadges[badge].length
-			finalBadges.push(badgeData)
-		}
-		return finalBadges
-	},
+const badgesCall = useFrappeGetCall('lms.lms.profile.get_badges', {
+	username: props.profile.data.username,
+})
+const badgesLoading = badgesCall.isLoading
+const badgesError = badgesCall.error
+
+// One row per badge, with how many times it was earned.
+const badges = computed(() => {
+	const data = badgesCall.data.value?.message
+	if (!data) return data
+	const grouped = Object.groupBy(data, ({ badge }) => badge)
+	return Object.values(grouped).map((rows) => ({
+		...rows[0],
+		count: rows.length,
+	}))
 })
 
 const shareOnSocial = (badge, medium) => {

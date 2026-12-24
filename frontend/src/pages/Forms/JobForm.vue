@@ -1,7 +1,7 @@
 <template>
 	<div class="">
 		<h1 class="sr-only">
-			{{ jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title }}
+			{{ jobName == 'new' ? __('New Job') : savedJob?.job_title }}
 		</h1>
 		<PageHeader :breadcrumbs="breadcrumbs">
 			<template #actions>
@@ -126,14 +126,8 @@
 	</div>
 </template>
 <script setup>
-import {
-	Badge,
-	FormControl,
-	createDocumentResource,
-	createResource,
-	usePageMeta,
-	toast,
-} from 'frappe-ui'
+import { Badge, FormControl, usePageMeta, toast } from 'frappe-ui'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
 import { computed, inject, onMounted, reactive, ref, useId, watch } from 'vue'
 import { sessionStore } from '@/stores/session'
 import { useRouter } from 'vue-router'
@@ -150,7 +144,7 @@ import {
 } from '@/composables/useKeyboardShortcuts'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { InputLabel } from 'frappe-ui/experimental'
-import { submitResource } from '@/utils/resource'
+
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 
@@ -175,8 +169,6 @@ onMounted(() => {
 			name: 'Jobs',
 		})
 	}
-
-	if (props.jobName != 'new') jobDetails.reload()
 })
 
 useKeyboardShortcuts({
@@ -198,31 +190,31 @@ const job = reactive({
 	company_logo: '',
 })
 
-const jobDetails = createDocumentResource({
-	doctype: 'Job Opportunity',
-	name: props.jobName != 'new' ? props.jobName : undefined,
-	onError(err) {
-		toast.error(err.messages?.[0] || err)
-		console.error(err)
-	},
-	auto: props.jobName != 'new',
-})
-
-watch(
-	() => jobDetails?.doc,
-	() => {
-		if (!jobDetails.doc) return
-		if (jobDetails.doc.owner != user.data?.name && !user.data?.is_moderator) {
-			router.push({
-				name: 'Jobs',
-			})
-		}
-
-		if (jobDetails.doc) {
-			Object.assign(job, jobDetails.doc)
-			originalJobData.value = JSON.parse(JSON.stringify(jobDetails.doc))
-		}
+// Answers only the job's poster or a Moderator; anyone else goes back to Jobs.
+const jobDetails = useFrappeGetCall(
+	props.jobName != 'new'
+		? 'lms.job.doctype.job_opportunity.job_opportunity.get_job_form'
+		: null,
+	{ job: props.jobName },
+	undefined,
+	{
+		onError(err) {
+			toast.error(err.messages?.[0] || err)
+			router.push({ name: 'Jobs' })
+		},
 	}
+)
+const savedJob = computed(() => jobDetails.data.value?.message)
+
+// The form edits a copy; the fetched job stays as the server sent it.
+watch(
+	savedJob,
+	(data) => {
+		if (!data) return
+		Object.assign(job, data)
+		originalJobData.value = JSON.parse(JSON.stringify(data))
+	},
+	{ immediate: true }
 )
 
 watch(
@@ -235,72 +227,35 @@ watch(
 	{ deep: true }
 )
 
-const isPending = computed(
-	() => jobDetails?.get.loading && !jobDetails.doc && !jobDetails.get.error
-)
+const isPending = jobDetails.isLoading
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => Boolean(jobDetails?.get.loading),
-	() => (jobDetails?.doc ? __('Job loaded') : '')
+	() => jobDetails.isValidating.value,
+	() => (savedJob.value ? __('Job loaded') : '')
 )
 
-const newJob = createResource({ url: 'frappe.client.insert' })
-
-// jobDetails is undefined for a new job: createDocumentResource needs a name.
-const isSaving = computed(
-	() => newJob.loading || Boolean(jobDetails?.setValue.loading)
+const { call: saveJobOpportunity, loading: isSaving } = useFrappePostCall(
+	'lms.job.doctype.job_opportunity.job_opportunity.save_job_opportunity'
 )
+
+const JOB = 'lms.job.doctype.job_opportunity.job_opportunity'
+const saveJobOpportunityMutation = useFrappeMutation({
+	run: saveJobOpportunity,
+	refreshes: [
+		[`${JOB}.get_job_opportunities`],
+		[`${JOB}.get_job_opportunities_count`],
+		[`${JOB}.get_job_details`],
+	],
+})
 
 const saveJob = () => {
 	if (isSaving.value) return
 	validateJobFields()
-	if (jobDetails?.doc) editJobDetails()
-	else createNewJob()
-}
-
-const createNewJob = () => {
-	return submitResource(
-		newJob,
+	return saveJobOpportunityMutation.run(
+		{ job: props.jobName, details: { ...job } },
 		{
-			doc: {
-				doctype: 'Job Opportunity',
-				company_logo: job.company_logo,
-				...job,
-			},
-		},
-		{
-			onSuccess(data) {
-				router.push({
-					name: 'JobDetail',
-					params: {
-						job: data.name,
-					},
-				})
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-				console.error(err)
-			},
-		}
-	)
-}
-
-const editJobDetails = () => {
-	return submitResource(
-		jobDetails.setValue,
-		{
-			company_logo: job.company_logo,
-			...job,
-		},
-		{
-			onSuccess(data) {
-				jobDetails.reload()
-				router.push({
-					name: 'JobDetail',
-					params: {
-						job: props.jobName,
-					},
-				})
+			onSuccess({ message: name }) {
+				router.push({ name: 'JobDetail', params: { job: name } })
 			},
 			onError(err) {
 				toast.error(err.messages?.[0] || err)
@@ -349,7 +304,7 @@ const breadcrumbs = computed(() => {
 			route: { name: 'Jobs' },
 		},
 		{
-			label: props.jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title,
+			label: props.jobName == 'new' ? __('New Job') : savedJob.value?.job_title,
 			route:
 				props.jobName == 'new'
 					? {}
@@ -361,7 +316,7 @@ const breadcrumbs = computed(() => {
 
 usePageMeta(() => {
 	return {
-		title: props.jobName == 'new' ? __('New Job') : jobDetails.doc?.job_title,
+		title: props.jobName == 'new' ? __('New Job') : savedJob.value?.job_title,
 		icon: brand.favicon,
 	}
 })

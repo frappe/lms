@@ -10,7 +10,7 @@
 				v-model="search"
 				type="text"
 				:debounce="300"
-				:placeholder="__('Search by name or email')"
+				:placeholder="__('Search by name or username')"
 				:aria-label="__('Search students')"
 				class="min-w-0 flex-1 sm:max-w-xs"
 			>

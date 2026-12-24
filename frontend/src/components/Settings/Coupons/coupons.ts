@@ -1,5 +1,4 @@
-// @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
-import { createDialog } from '@/utils/dialogs'
+import { dialog } from 'frappe-ui'
 import {
 	deleteRow,
 	setRowField,
@@ -93,7 +92,7 @@ const removeCoupon = deleteRow(
 )
 
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete {0}?').format(row.code),
 		message: __(
 			'This will permanently delete the coupon and the code will no longer be valid.'

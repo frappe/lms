@@ -54,7 +54,7 @@ const COPY = (): Record<
 	},
 	denied: {
 		icon: 'lucide-lock',
-		title: __('You do not have access to this'),
+		title: __('You do not have access to this page.'),
 		description: __('Ask a moderator for access if you need it.'),
 	},
 	missing: {

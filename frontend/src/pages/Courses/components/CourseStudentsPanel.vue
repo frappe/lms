@@ -14,7 +14,7 @@
 		:filter-label="filterLabel"
 		:filter-choices="filterChoices"
 		:filter-value="stage"
-		:empty-description="__('Try a different name, email or stage')"
+		:empty-description="__('Try a different name, username or stage')"
 		@page="showPage"
 		@retry="reload"
 		@clear-filter="stage = null"
@@ -106,7 +106,6 @@ const {
 } = useDashboardStudents<CourseStudentRow, StudentFilter, CourseStudentsParams>(
 	{
 		url: 'lms.lms.dashboard.course.get_course_students',
-		cache: ['courseProgress', props.courseName],
 		doctype: 'LMS Enrollment',
 		stage,
 		filterGroups: FILTER_GROUPS,
@@ -177,7 +176,7 @@ const listOptions = computed<ListViewOptions>(() => ({
 }))
 
 const { sendReminder } = useStudentReminder(
-	'lms.lms.dashboard.course.send_course_reminder'
+	'lms.lms.dashboard.course_student.send_course_reminder'
 )
 
 const rowActions = (student: CourseStudentRow): DropdownOption[] => [

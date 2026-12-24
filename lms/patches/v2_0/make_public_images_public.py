@@ -2,6 +2,7 @@
 # See license.txt
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils import getdate
 
 # Fields whose file is fetched by Guest or by an unauthenticated crawler, so it
@@ -35,7 +36,7 @@ BATCH_SIZE = 100
 REGRESSION_START = "2026-07-13"
 
 
-def execute():
+def execute() -> dict:
 	summary = {"published": 0, "left_alone": 0, "failed": 0}
 
 	for doctype, fieldname in PUBLIC_FILE_FIELDS:
@@ -61,14 +62,14 @@ def execute():
 	return summary
 
 
-def migrate_single(doctype, fieldname, summary):
+def migrate_single(doctype: str, fieldname: str, summary: dict) -> None:
 	public_url = publish(frappe.db.get_single_value(doctype, fieldname), summary)
 	if public_url:
 		frappe.db.set_single_value(doctype, fieldname, public_url)
 		frappe.db.commit()
 
 
-def migrate_rows(doctype, fieldname, summary):
+def migrate_rows(doctype: str, fieldname: str, summary: dict) -> None:
 	rows = frappe.get_all(
 		doctype,
 		filters={fieldname: ["like", f"{PRIVATE_PREFIX}%"]},
@@ -91,7 +92,7 @@ def migrate_rows(doctype, fieldname, summary):
 		frappe.db.commit()
 
 
-def publish(url, summary):
+def publish(url: str, summary: dict) -> str:
 	"""Move the file behind `url` to public/files and return its new URL.
 
 	Returning None means "leave the field alone". Every giving-up path leaves it
@@ -129,6 +130,7 @@ def publish(url, summary):
 	try:
 		file_doc = frappe.get_doc("File", file.name)
 		file_doc.is_private = 0
+		# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 		file_doc.save(ignore_permissions=True)
 	except Exception:
 		# handle_is_private_changed throws when the file is missing from
@@ -141,7 +143,7 @@ def publish(url, summary):
 	return file_doc.file_url
 
 
-def adopt_public_twin(file, public_url, summary):
+def adopt_public_twin(file: Document, public_url: str, summary: dict) -> str:
 	"""Fall back to a public file already holding these exact bytes.
 
 	Both ways the move fails can still leave the bytes correctly in public/files:
@@ -163,11 +165,11 @@ def adopt_public_twin(file, public_url, summary):
 	return public_url
 
 
-def log(message):
+def log(message: str) -> None:
 	frappe.log_error(title="make_public_images_public", message=f"{message}\n\n{frappe.get_traceback()}")
 
 
-def has_private_sibling(file_name, content_hash):
+def has_private_sibling(file_name: str, content_hash: str) -> bool:
 	"""True if the same bytes back a file outside PUBLIC_FILE_FIELDS.
 
 	File.save() rewrites every File row sharing a content_hash

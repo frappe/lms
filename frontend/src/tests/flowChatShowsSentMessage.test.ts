@@ -2,30 +2,34 @@
  * A learner's message shows the moment they send it. The chat used to wait for the server's copy
  * to come back, which takes from a blink to a few seconds, so a sent message seemed lost.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest, MockResponse } from './helpers/frappe'
 
-const server = vi.hoisted(() => ({
+const server = {
 	rows: [] as Record<string, unknown>[],
 	accept: null as null | (() => void),
-	refuse: null as null | ((error: Error) => void),
-}))
+	refuse: null as null | ((error: string) => void),
+	requests: [] as MockRequest[],
+}
 
-vi.mock('frappe-ui', () => ({
-	call: vi.fn((method: string) =>
-		method.endsWith('.run')
-			? new Promise<void>((resolve, reject) => {
-					server.accept = resolve
-					server.refuse = reject
+beforeEach(() => {
+	;({ requests: server.requests } = installFrappe((req) =>
+		methodOf(req).endsWith('.run')
+			? new Promise<MockResponse>((resolve) => {
+					server.accept = () => resolve(message({}))
+					server.refuse = (error) =>
+						resolve({ status: 417, data: { message: error } })
 				})
-			: Promise.resolve({ entries: server.rows, running: false }),
-	),
-}))
+			: message({ entries: server.rows, running: false }),
+	))
+})
 
 import { MOMENT_RESULT, SENDING, useFlowChat } from '@/composables/useFlowChat'
 
-const mountChat = async () => {
+const mountChat = async (options: Parameters<typeof useFlowChat>[1] = {}) => {
 	let chat!: ReturnType<typeof useFlowChat>
 	const handlers: Record<string, (event: unknown) => void> = {}
 	const socket = {
@@ -37,7 +41,7 @@ const mountChat = async () => {
 	mount(
 		defineComponent({
 			setup() {
-				chat = useFlowChat(ref('session-1'))
+				chat = useFlowChat(ref('session-1'), options)
 				return () => h('div')
 			},
 		}),
@@ -78,6 +82,11 @@ describe('a sent message', () => {
 			'user: I am a product engineer',
 		])
 		expect(chat.messages.value.at(-1)?.key).not.toBe(SENDING)
+		expect(server.requests.map((req) => [req.method, methodOf(req)])).toEqual([
+			['POST', 'lms.lms.ai.api.session_entries'],
+			['POST', 'frappe.flow.api.api.run'],
+			['POST', 'lms.lms.ai.api.session_entries'],
+		])
 	})
 
 	it('goes away when the server refuses it', async () => {
@@ -88,12 +97,7 @@ describe('a sent message', () => {
 		await flushPromises()
 		expect(texts(chat)).toEqual(['user: Hello'])
 
-		// The shape frappe-ui's call() rejects with: the reason is in messages, not message.
-		server.refuse?.(
-			Object.assign(new Error('/api/method/lms.lms.ai.api.run ValidationError'), {
-				messages: ['This conversation is closed.'],
-			}),
-		)
+		server.refuse?.('This conversation is closed.')
 		await flushPromises()
 		expect(texts(chat)).toEqual([])
 		expect(chat.error.value).toBe('This conversation is closed.')
@@ -106,5 +110,23 @@ describe('a sent message', () => {
 		void chat.send(MOMENT_RESULT + '{"id":"m1","correct":true}')
 		await flushPromises()
 		expect(texts(chat)).toEqual([])
+	})
+})
+
+describe('a spoken message', () => {
+	const sentParams = (method: string) =>
+		JSON.parse(server.requests.find((req) => methodOf(req) === method)?.data)
+
+	it('is marked as spoken for a lesson reply, never for Flow', async () => {
+		const lesson = 'lms.lms.ai.api.lesson_reply'
+		const { chat } = await mountChat({ runMethod: lesson })
+		await chat.send('In the warehouse', { spoken: true })
+		expect(sentParams(lesson)).toMatchObject({ spoken: 1 })
+
+		server.requests.length = 0
+		const { chat: flow } = await mountChat()
+		void flow.send('In the warehouse', { spoken: true })
+		await flushPromises()
+		expect(sentParams('frappe.flow.api.api.run')).not.toHaveProperty('spoken')
 	})
 })

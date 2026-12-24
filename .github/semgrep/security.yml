@@ -64,3 +64,35 @@ rules:
               if frappe.db.count(...) < $N:
                 ...
                 $DOC.insert(...)
+
+  - id: lms-unsanitized-innerhtml
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      innerHTML from data runs any script in it. Pass it through
+      sanitizeAt(level, value) from utils/sanitize, or set textContent.
+    paths:
+      include: [frontend/src]
+      exclude:
+        - frontend/src/tests
+        # hljs.highlight escapes the source it returns.
+        - frontend/src/utils/code.ts
+        # The one deliberate write: an inert textarea that decodes entities.
+        - frontend/src/utils/inertHtml.ts
+        # A module-constant icon.
+        - frontend/src/utils/inline/ToolButton.ts
+    patterns:
+      - pattern: $EL.innerHTML = $VALUE
+      - pattern-not: $EL.innerHTML = sanitizeAt(...)
+      - pattern-not: $EL.innerHTML = "..."
+
+  - id: lms-bare-window-open
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      window.open on a stored URL can run a javascript: link and hands the new
+      tab a reference to this one. Use openExternal from utils/openExternal.
+    paths:
+      include: [frontend/src]
+      exclude: [frontend/src/tests, frontend/src/utils/openExternal.ts]
+    pattern: window.open(...)

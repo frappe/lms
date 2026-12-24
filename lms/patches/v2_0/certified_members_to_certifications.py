@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	show_certifications = frappe.db.get_single_value("LMS Settings", "certified_members")
 
 	if show_certifications:

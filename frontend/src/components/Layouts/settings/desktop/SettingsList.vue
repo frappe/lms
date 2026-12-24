@@ -9,7 +9,7 @@
 		<template #header-actions>
 			<slot name="header-actions" />
 			<Button
-				v-if="showNew && !isEmptyContentShown"
+				v-if="showNew && !isEmptyContentShown && !hasFailed"
 				variant="solid"
 				:disabled="disabled"
 				@click="emit('new')"
@@ -57,6 +57,8 @@
 			>
 				<LoadingIndicator class="size-5 text-ink-gray-5" />
 			</div>
+
+			<LoadError v-else-if="hasFailed" :error="error" @retry="emit('retry')" />
 
 			<template v-else-if="rows.length">
 				<SettingsTable
@@ -108,6 +110,7 @@
 import { computed, type Component } from 'vue'
 import { Button, FormControl, LoadingIndicator } from 'frappe-ui'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
+import LoadError from '@/components/LoadError.vue'
 import SettingsLayout from '@/components/Layouts/settings/desktop/SettingsLayout.vue'
 import SettingsTable from '@/components/Layouts/settings/desktop/SettingsTable.vue'
 import type { SettingsListColumn, SettingsListRow } from '@/types'
@@ -122,6 +125,8 @@ const props = withDefaults(
 		/** Passed to SettingsTable: rows to draw as not live. */
 		rowStatus?: (row: SettingsListRow) => string | null
 		loading?: boolean
+		/** The failure of the first fetch, shown instead of an empty list. */
+		error?: unknown
 		hasNextPage?: boolean
 		searchable?: boolean
 		/**
@@ -150,6 +155,7 @@ const props = withDefaults(
 		rowKey: 'name',
 		rowStatus: undefined,
 		loading: false,
+		error: undefined,
 		hasNextPage: false,
 		searchable: false,
 		filtered: false,
@@ -170,6 +176,7 @@ const emit = defineEmits<{
 	new: [hint?: string]
 	back: []
 	loadMore: []
+	retry: []
 	rowClick: [row: SettingsListRow]
 }>()
 
@@ -196,6 +203,8 @@ const isEmptyContentShown = computed(
  * size keeps the header pinned and the panel from shifting on Load More.
  */
 const VISIBLE_ROWS = 12
+
+const hasFailed = computed(() => Boolean(props.error) && !props.rows.length)
 
 const searchPlaceholder = computed(() => __('Search'))
 </script>

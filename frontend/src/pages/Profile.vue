@@ -18,7 +18,7 @@
 			:cover-image="profile.data.cover_image"
 			:is-session-user="isSessionUser()"
 			:read-only="readOnlyMode"
-			@select="(imageUrl) => coverImage.submit({ url: imageUrl })"
+			@select="setCoverImage"
 		/>
 		<div class="mx-auto -mt-10 max-w-4xl px-5">
 			<!-- Only the avatar overlaps the cover: the name starts below it. -->
@@ -104,14 +104,22 @@
 	</div>
 </template>
 <script setup>
+import { Button, TabButtons, toast, usePageMeta } from 'frappe-ui'
 import {
-	Button,
-	createResource,
-	TabButtons,
-	toast,
-	usePageMeta,
-} from 'frappe-ui'
-import { computed, inject, watch, ref, onMounted, watchEffect } from 'vue'
+	computed,
+	inject,
+	watch,
+	reactive,
+	ref,
+	onMounted,
+	watchEffect,
+} from 'vue'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
 import { sessionStore } from '@/stores/session'
@@ -128,7 +136,6 @@ import ChangePasswordDialog from '@/components/Profile/ChangePasswordDialog.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { openFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const { user, brand } = sessionStore()
 const $user = inject('$user')
@@ -146,37 +153,40 @@ const props = defineProps({
 	},
 })
 
-onMounted(() => {
-	if ($user.data) profile.reload()
-	setActiveTab()
-})
+onMounted(() => setActiveTab())
 
-const profile = createResource({
-	url: 'lms.lms.api.get_profile_details',
-	makeParams() {
-		return {
-			username: props.username,
-		}
-	},
-})
+const { call } = useFrappe()
+
+// A guest is shown NoPermission and never asks.
+const profileCall = useFrappeGetCall(
+	() => ($user.data ? 'lms.lms.profile.get_profile_details' : null),
+	() => ({ username: props.username })
+)
 
 // get_profile_details sends another user's email to no one. The moderator-only
 // tabs (Roles, Slots, Schedule) act on it, so a moderator reads it from User
 // under their own DocPerms, and the tabs wait for it.
 const resolvedEmail = ref(null)
 
-const applyResolvedEmail = () => {
-	const data = profile.data
+const withResolvedEmail = (data) => {
 	if (data && !data.name && resolvedEmail.value?.username === data.username)
-		data.name = resolvedEmail.value.name
+		return { ...data, name: resolvedEmail.value.name }
+	return data
 }
+
+// The tabs, ProfileRoles among them, read this as `{ data, reload }`.
+const profile = reactive({
+	data: computed(() => withResolvedEmail(profileCall.data.value?.message)),
+	fetched: computed(() => profileCall.data.value !== undefined),
+	error: profileCall.error,
+	reload: () => profileCall.mutate(),
+})
 
 // A lookup can outlive a navigation to another profile, so each response is
 // bound to the username it asked about and dropped once that profile is gone.
 const settleEmail = (username, name) => {
 	if (username !== profile.data?.username) return
 	resolvedEmail.value = { username, name }
-	applyResolvedEmail()
 }
 
 const loadingAnnouncement = useLoadingAnnouncement(
@@ -184,11 +194,9 @@ const loadingAnnouncement = useLoadingAnnouncement(
 	() => (profile.data ? __('Profile loaded') : '')
 )
 
-const profileEmail = createResource({ url: 'frappe.client.get_value' })
-
 const awaitingEmail = computed(
 	() =>
-		Boolean($user.data?.is_moderator) &&
+		Boolean($user.data?.can_manage_members) &&
 		Boolean(profile.data) &&
 		!profile.data.name &&
 		resolvedEmail.value?.username !== profile.data.username
@@ -198,33 +206,32 @@ watch(
 	() => awaitingEmail.value && profile.data?.username,
 	(username) => {
 		if (!username) return
-		profileEmail.submit(
-			{ doctype: 'User', filters: { username }, fieldname: 'name' },
-			{
-				onSuccess: (data) => settleEmail(username, data?.name || null),
-				onError: () => settleEmail(username, null),
-			}
-		)
+		call
+			.post('frappe.client.get_value', {
+				doctype: 'User',
+				filters: { username },
+				fieldname: 'name',
+			})
+			.then(({ message }) => settleEmail(username, message?.name || null))
+			.catch(() => settleEmail(username, null))
 	},
 	{ immediate: true }
 )
 
-watch(() => profile.data, applyResolvedEmail)
+const { call: setValue } = useFrappePostCall('frappe.client.set_value')
 
-const coverImage = createResource({
-	url: 'frappe.client.set_value',
-	makeParams(values) {
-		return {
+const setValueMutation = useFrappeMutation({ run: setValue })
+
+const setCoverImage = (url) =>
+	setValueMutation.run(
+		{
 			doctype: 'User',
 			name: profile.data?.name,
 			fieldname: 'cover_image',
-			value: values.url,
-		}
-	},
-	onSuccess() {
-		profile.reload()
-	},
-})
+			value: url,
+		},
+		{ onSuccess: () => profile.reload() }
+	)
 
 const setActiveTab = () => {
 	let fragments = route.path.split('/')
@@ -261,13 +268,6 @@ watchEffect(() => {
 	else router.push(target)
 })
 
-watch(
-	() => props.username,
-	() => {
-		profile.reload()
-	}
-)
-
 const editProfile = () => {
 	openFormRoute(router, {
 		name: 'ProfileEditForm',
@@ -285,14 +285,14 @@ const isSessionUser = () => {
 // Another evaluator's slots and schedule are keyed on their email, which only a
 // moderator is sent; the endpoints refuse anyone else anyway.
 const canSeeEvaluatorTabs = () => {
-	if ($user.data?.is_moderator) return true
-	return $user.data?.is_evaluator && isSessionUser()
+	if ($user.data?.can_manage_members) return true
+	return $user.data?.can_set_availability && isSessionUser()
 }
 
-// Only a Batch Evaluator can be picked as a course or batch evaluator, so only
+// Only an LMS Evaluator can be picked as a course or batch evaluator, so only
 // their profile has availability. Moderator alone lets you edit it, not have it.
 const profileCanEvaluate = () => {
-	return Boolean(profile.data?.roles?.includes('Batch Evaluator'))
+	return Boolean(profile.data?.roles?.includes('LMS Evaluator'))
 }
 
 const showEvaluatorTabs = () => canSeeEvaluatorTabs() && profileCanEvaluate()
@@ -302,7 +302,7 @@ const getTabButtons = () => {
 		{ label: __('About'), value: 'About' },
 		{ label: __('Certificates'), value: 'Certificates' },
 	]
-	if ($user.data?.is_moderator) {
+	if ($user.data?.can_manage_members) {
 		buttons.push({ label: __('Roles'), value: 'Roles' })
 	}
 
@@ -329,10 +329,12 @@ watch(onBlockedTab, (blocked) => {
 	if (blocked) activeTab.value = 'About'
 })
 
-const clearSession = createResource({ url: 'frappe.sessions.clear' })
+const { call: clearSession, loading: clearingSession } = useFrappePostCall(
+	'frappe.sessions.clear'
+)
 
 const isRefreshingSession = computed(
-	() => clearSession.loading || $user.loading
+	() => clearingSession.value || $user.isLoading
 )
 
 const reportRefreshFailure = (err) => {
@@ -340,24 +342,22 @@ const reportRefreshFailure = (err) => {
 	console.error(err)
 }
 
+const clearSessionMutation = useFrappeMutation({ run: clearSession })
+
 const reloadUser = () => {
 	if (isRefreshingSession.value) return
-	submitResource(
-		clearSession,
-		{},
-		{
-			onSuccess() {
-				return $user
-					.reload()
-					.then(() => {
-						profile.reload()
-						toast.success(__('Session refreshed successfully'))
-					})
-					.catch(reportRefreshFailure)
-			},
-			onError: reportRefreshFailure,
-		}
-	)
+	clearSessionMutation.run(undefined, {
+		onSuccess() {
+			return $user
+				.mutate()
+				.then(() => {
+					profile.reload()
+					toast.success(__('Session refreshed successfully'))
+				})
+				.catch(reportRefreshFailure)
+		},
+		onError: reportRefreshFailure,
+	})
 }
 
 const breadcrumbs = computed(() => {

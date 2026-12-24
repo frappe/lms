@@ -14,7 +14,8 @@
   "problem_statement",
   "starter_code",
   "section_break_ftkh",
-  "test_cases"
+  "test_cases",
+  "general_access"
  ],
  "fields": [
   {
@@ -68,6 +69,14 @@
    "fieldtype": "Table MultiSelect",
    "label": "Authors",
    "options": "LMS Content Author"
+  },
+  {
+   "default": "Restricted",
+   "description": "Restricted: its authors, the people it is shared with, and the staff of the courses and batches it is placed in. All staff: every LMS Instructor, LMS Evaluator and Moderator.",
+   "fieldname": "general_access",
+   "fieldtype": "Select",
+   "label": "General Access",
+   "options": "Restricted\nAll staff"
   }
  ],
  "grid_page_length": 50,
@@ -78,7 +87,7 @@
    "link_fieldname": "exercise"
   }
  ],
- "modified": "2026-09-08 02:30:00.000000",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Programming Exercise",
@@ -100,7 +109,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -113,37 +121,20 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
   {
    "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "import": 1,
-   "print": 1,
    "read": 1,
-   "report": 1,
-   "role": "Batch Evaluator",
-   "share": 1,
+   "role": "LMS Evaluator",
    "write": 1
-  },
-  {
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "share": 1
   },
   {
    "permlevel": 1,
@@ -160,13 +151,13 @@
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "write": 1
   },
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "write": 1
   }
  ],

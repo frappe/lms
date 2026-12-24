@@ -8,7 +8,11 @@
 			<span class="text-3xl-semibold text-ink-gray-9">
 				{{ average ? formatRating(average) : '0' }}
 			</span>
-			<ReviewStars :rating="average" />
+			<Rating
+				:model-value="average ? starBucket(average) : 0"
+				disabled
+				aria-hidden="true"
+			/>
 			<span class="text-p-sm text-ink-gray-6">
 				{{
 					ratings.length === 1
@@ -67,7 +71,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import ReviewStars from '@/components/ReviewStars.vue'
+import { Rating } from 'frappe-ui'
 import { formatRating } from '@/utils'
 import { starBucket } from '@/utils/reviews'
 

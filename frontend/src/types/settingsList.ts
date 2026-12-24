@@ -34,7 +34,7 @@ interface ColumnBase {
 	 * grid containers sharing one template, so a content-sized track (`auto`,
 	 * `max-content`, `min-content`) is resolved independently in each: the
 	 * header sizes it to its label, a row sizes it to its cell, and the two
-	 * drift apart by the difference. `settingsList.test.ts` pins this.
+	 * drift apart by the difference.
 	 */
 	width?: string
 }

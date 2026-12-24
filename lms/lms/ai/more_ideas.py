@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import cstr
 
 from lms.lms.ai import course_builder, learner, material, outcome, owner, setup
+from lms.lms.ai.course_plan import material_for
 from lms.lms.ai.tools import MAX_KEY_IDEAS
 
 SUGGESTED = "lms_more_key_ideas:{session}"
@@ -14,7 +15,6 @@ SUGGESTED = "lms_more_key_ideas:{session}"
 def suggest(lesson: str, points: list[dict]) -> str:
 	"""Ask the key idea writer for ideas the lesson does not have yet. `points` are the key ideas as
 	the dialog holds them, saved or not. Returns the Flow Session it works in."""
-	from lms.lms.ai.course_plan import material_for
 
 	if learner.lesson_kind(lesson) != "lumi":
 		frappe.throw(_("Only a lesson with Lumi has key ideas."), title=_("Not a Lesson with Lumi"))

@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import frappe
 
-from lms.lms.test_helpers import BaseTestUtils
 from lms.lms.trial_feedback import SUPPORT_EMAIL, can_email_support, email_support, is_local_site
+from lms.tests.test_helpers import BaseTestUtils
 
 MODULE = "lms.lms.trial_feedback"
 SELF_HOSTED = {"fc_communication_secret": None, "pilot_endpoint": None, "pilot_auth_token": None}

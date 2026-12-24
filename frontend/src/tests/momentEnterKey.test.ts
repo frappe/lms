@@ -4,6 +4,8 @@ import { mount } from '@vue/test-utils'
 
 import ChooseMoment from '@/components/AI/moments/ChooseMoment.vue'
 import SpotMoment from '@/components/AI/moments/SpotMoment.vue'
+import FillMoment from '@/components/AI/moments/FillMoment.vue'
+import ReplyMoment from '@/components/AI/moments/ReplyMoment.vue'
 
 const moment = {
 	kind: 'choose',
@@ -92,5 +94,66 @@ describe('Enter on Spot it', () => {
 		expect(pressEnter(line.element).defaultPrevented).toBe(true)
 		expect(wrapper.emitted('answer')).toHaveLength(1)
 		wrapper.unmount()
+	})
+})
+
+const mountWith = (component: any, moment: Record<string, unknown>) =>
+	mount(component, {
+		props: { moment, id: 'm1' },
+		global: {
+			stubs: { CharacterAvatar: { template: '<span />' } },
+			mocks: { __: (globalThis as any).__ },
+		},
+	})
+
+const buttons = (wrapper: any, text: string) =>
+	wrapper.findAll('button').filter((b: any) => b.text() === text)
+
+const answer = (wrapper: any) => wrapper.emitted('answer')?.[0]?.[0] as any
+
+describe('answering a fill or reply exercise', () => {
+	const fill = {
+		kind: 'fill',
+		idea: 2,
+		prompt: 'Complete the rule',
+		text: 'A complaint goes to the IC within ___ of the incident, in ___.',
+		answers: ['three months', 'writing'],
+		extra_pieces: ['one month'],
+	}
+
+	it('replaces the last piece placed once every blank is full', async () => {
+		const wrapper = mountWith(FillMoment, {
+			...fill,
+			text: 'A complaint should be made within ___ of the incident.',
+			answers: ['three months'],
+			extra_pieces: ['six months', 'one month'],
+		})
+		await buttons(wrapper, 'six months').at(-1).trigger('click')
+		await buttons(wrapper, 'three months').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+		expect(answer(wrapper).filled).toEqual(['three months'])
+	})
+
+	it('leaves full blanks alone when there are several', async () => {
+		const wrapper = mountWith(FillMoment, fill)
+		await buttons(wrapper, 'one month').at(-1).trigger('click')
+		await buttons(wrapper, 'writing').at(-1).trigger('click')
+		await buttons(wrapper, 'three months').at(-1).trigger('click')
+		await buttons(wrapper, 'Check')[0].trigger('click')
+		expect(answer(wrapper).filled).toEqual(['one month', 'writing'])
+	})
+
+	it('sends a short reply of a word or two', async () => {
+		const wrapper = mountWith(ReplyMoment, {
+			kind: 'reply',
+			idea: 0,
+			prompt: 'Quilla asks you this in the corridor. What do you say?',
+			message: 'Who complained about Tavish? Everyone is talking.',
+			cast: 'quilla',
+			criteria: ['Keeps the names private'],
+		})
+		await wrapper.find('textarea').setValue('Ask the IC')
+		await buttons(wrapper, 'Send')[0].trigger('click')
+		expect(answer(wrapper).their_words).toBe('Ask the IC')
 	})
 })

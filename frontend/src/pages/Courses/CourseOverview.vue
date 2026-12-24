@@ -31,7 +31,7 @@
 					/>
 					<div v-else class="border rounded-5 p-2">
 						<ListSkeleton
-							v-if="outline.loading && !outline.data"
+							v-if="outlineCall.isValidating && !outline"
 							icon
 							:rows="10"
 							class="p-3"
@@ -104,14 +104,10 @@
 <script setup lang="ts">
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { chaptersToCreate } from '@/composables/useCourseDraft'
-import { computed, inject, watch } from 'vue'
-import { createResource } from 'frappe-ui'
-import type {
-	CourseDetails,
-	OutlineChapter,
-	Resource,
-	SessionUser,
-} from '@/types'
+import { computed, inject, reactive } from 'vue'
+import { useFrappeQuery } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
+import type { CourseRecord, OutlineChapter, SessionUser } from '@/types'
 import CourseCardOverlay from '@/components/CourseCardOverlay.vue'
 import CourseOutline from '@/components/CourseOutline.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
@@ -128,7 +124,7 @@ import { useCourseFlowChanges } from '@/composables/useFlowChanges'
 
 /** The course page. Instructors edit it in place; learners and previews read it. */
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
 
@@ -147,7 +143,7 @@ const membership = computed(() => props.course.data?.membership || null)
 
 const isCourseAdmin = computed<boolean>(
 	() =>
-		Boolean(user?.data?.is_moderator) ||
+		Boolean(user?.data?.can_publish) ||
 		isInstructorOf(props.course.data?.instructors, user?.data?.username)
 )
 
@@ -157,27 +153,24 @@ function setDescription(value: string): void {
 	form.markDirty()
 }
 
-const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
-	makeParams() {
-		return { course: props.course.data?.name, progress: false }
-	},
-	auto: false,
-}) as Resource<OutlineChapter[]>
-
-watch(
-	() => props.course.data?.name,
-	(name) => {
-		if (name) outline.fetch()
-	},
-	{ immediate: true }
+// The outline the page's CourseOutline shows, so both read one entry.
+const outlineCall = reactive(
+	useFrappeQuery(
+		courseOutlineQuery(() => props.course.data?.name, {
+			progress: () => Boolean(membership.value),
+			studentView: () => props.preview,
+		})
+	)
+)
+const outline = computed(
+	() => outlineCall.data?.message as OutlineChapter[] | undefined
 )
 
 // A new course counts the rows it will create, not blank placeholders; a saved
 // one, its own outline.
 const outlineCounts = computed<{ chapters: number; lessons: number }>(() => {
 	const draft = form?.draftChapters?.value
-	const chapters = draft ? chaptersToCreate(draft) : outline.data ?? []
+	const chapters = draft ? chaptersToCreate(draft) : outline.value ?? []
 	const lessons = chapters.reduce(
 		(acc: number, chapter: { lessons?: unknown[] }) =>
 			acc + (chapter.lessons?.length || 0),
@@ -204,11 +197,12 @@ const outlineStats = computed(() => {
 
 // The outline opens with its first chapter expanded.
 const outlineRows = computed<number>(
-	() => (outline.data?.length || 0) + (outline.data?.[0]?.lessons?.length || 0)
+	() =>
+		(outline.value?.length || 0) + (outline.value?.[0]?.lessons?.length || 0)
 )
 
 const hasCourseContent = computed(() => {
-	const chapters = outline.data || []
+	const chapters = outline.value || []
 	const lessonCount = chapters.reduce(
 		(acc, c) => acc + (c.lessons?.length || 0),
 		0

@@ -213,7 +213,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Button, call, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { Button, FormControl, LoadingIndicator, toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import CharacterAvatar from '@/components/AI/CharacterAvatar.vue'
 import KeyIdeasEditor, {
 	type KeyIdea,
@@ -228,6 +229,8 @@ import {
 import { avatarOf, iconOf, subtitleOf } from '@/utils/planLesson'
 import type { PlanLesson } from '@/utils/planLesson'
 import { resourceErrorMessage } from '@/utils/resource'
+
+const { call } = useFrappe()
 
 /**
  * A lesson the plan made, opened on the Content tab and changed there, in the plan's own fields:
@@ -331,22 +334,28 @@ const save = async () => {
 	}
 	saving.value = true
 	try {
-		const course: Record<string, any> = isQuiz.value
-			? await call('lms.lms.ai.api.save_ai_check', {
-					lesson: lesson.value.name,
-					title: lesson.value.title,
-					questions: Number(questions.value),
-			  })
-			: await call('lms.lms.ai.api.save_ai_lesson', {
-					lesson: lesson.value.name,
-					title: title.value.trim(),
-					data: {
-						...data.value,
-						...(lesson.value.kind === 'lumi'
-							? { points: points.value.filter((p) => p.heading.trim()) }
-							: {}),
-					},
-			  })
+		const { message: course } = isQuiz.value
+			? await call.post<{ message: Record<string, any> }>(
+					'lms.lms.ai.api.save_ai_check',
+					{
+						lesson: lesson.value.name,
+						title: lesson.value.title,
+						questions: Number(questions.value),
+					}
+			  )
+			: await call.post<{ message: Record<string, any> }>(
+					'lms.lms.ai.api.save_ai_lesson',
+					{
+						lesson: lesson.value.name,
+						title: title.value.trim(),
+						data: {
+							...data.value,
+							...(lesson.value.kind === 'lumi'
+								? { points: points.value.filter((p) => p.heading.trim()) }
+								: {}),
+						},
+					}
+			  )
 		saved = now
 		savedQuestions.value = Number(questions.value)
 		lessons.value = course?.lessons || lessons.value
@@ -384,12 +393,9 @@ const quizRevision = ref(0)
 const onRewritten = async (event: Event) => {
 	if ((event as CustomEvent).detail?.lesson !== props.lessonName) return
 	try {
-		const course: Record<string, any> = await call(
-			'lms.lms.ai.api.get_ai_course',
-			{
-				course: props.courseName,
-			}
-		)
+		const { message: course } = await call.post<{
+			message: Record<string, any>
+		}>('lms.lms.ai.api.get_ai_course', { course: props.courseName })
 		lessons.value = course?.lessons || lessons.value
 	} catch {
 		// The questions are written all the same; the quiz below still remounts on them.
@@ -411,12 +417,9 @@ const rewrite = () => {
 
 const load = async () => {
 	try {
-		const course: Record<string, any> = await call(
-			'lms.lms.ai.api.get_ai_course',
-			{
-				course: props.courseName,
-			}
-		)
+		const { message: course } = await call.post<{
+			message: Record<string, any>
+		}>('lms.lms.ai.api.get_ai_course', { course: props.courseName })
 		lessons.value = course?.lessons || []
 		// The outline guesses a plan lesson from its icon; the plan itself has the last word,
 		// and a lesson it didn't make goes back to the normal editor.

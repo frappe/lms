@@ -17,7 +17,7 @@
 		<!-- Dots only from @xl: on a phone the facts wrap and a dot would lead a line. -->
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-ink-gray-7">
 			<CategoryField
-				v-if="doc"
+				v-if="doc && can('LMS Category', 'read')"
 				class="-mx-2"
 				v-model="doc.category"
 				:missing="isMissing?.('category')"
@@ -119,6 +119,7 @@
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { Badge } from 'frappe-ui'
 import { computed, useTemplateRef } from 'vue'
+import { can } from '@/data/can'
 import { formatAmount, formatRating } from '@/utils/'
 import CourseInstructors from '@/components/CourseInstructors.vue'
 import CourseTagsField from '@/components/Courses/CourseTagsField.vue'

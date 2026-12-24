@@ -31,8 +31,7 @@ export interface CourseFunnel {
 }
 
 // One reading per week, oldest first, aligned with `weeks` (each a Monday).
-// Counts are per week; completion rate and review backlog are as of the week's
-// end; rating is that week's average, carried over weeks without reviews.
+// Counts are per week; completion rate is as of the week's end.
 export interface CourseWeeklyTrends {
 	weeks: string[]
 	enrollments: number[]
@@ -40,17 +39,13 @@ export interface CourseWeeklyTrends {
 	certificates: number[]
 	active: number[]
 	completion_rate: (number | null)[]
-	awaiting_review: number[]
-	rating: (number | null)[]
 }
 
 export interface CourseDeltas {
 	enrollments: PeriodCounts
 	active: PeriodCounts
 	certificates: PeriodCounts
-	awaiting_review: PeriodCounts
 	completion_rate: PeriodCounts
-	rating: PeriodCounts
 }
 
 export interface CourseDashboardStats {
@@ -58,15 +53,10 @@ export interface CourseDashboardStats {
 	average_score?: number | null
 	passed?: number
 	enrolled: number
-	started: number
 	completed: number
 	certified: number
-	completed_not_certified: number
-	inactive: number
 	active_7d: number
-	awaiting_review: number
 	total_lessons: number
-	chapters: number
 	feedback: CourseFeedbackSummary
 	stages: Record<StudentStage, number>
 	funnel: CourseFunnel
@@ -76,30 +66,6 @@ export interface CourseDashboardStats {
 	weekly: CourseWeeklyTrends
 }
 
-export interface QuizStats {
-	name: string
-	title: string
-	attempts: number
-	students: number
-	passed: number
-	pass_rate: number | null
-	average_score: number | null
-}
-
-export interface AssignmentStats {
-	name: string
-	title: string
-	submitted: number
-	passed: number
-	failed: number
-	not_graded: number
-}
-
-export interface CourseAssessmentStats {
-	quizzes: QuizStats[]
-	assignments: AssignmentStats[]
-}
-
 // A type alias, not an interface, so it satisfies ResponsiveListView's
 // index-signature ListRow.
 export type CourseStudentRow = {
@@ -107,10 +73,11 @@ export type CourseStudentRow = {
 	score?: number | null
 	passed_on?: string | null
 	enrollment: string
-	member: string
+	username: string
 	member_name: string
 	member_image: string | null
-	email: string
+	// Only Moderators get the email.
+	email: string | null
 	progress: number
 	lessons_completed: number
 	stage: StudentStage

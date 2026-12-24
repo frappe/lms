@@ -24,16 +24,17 @@
 				data-testid="announcement-save"
 				:label="__('Send')"
 				variant="solid"
-				:loading="announcementResource.loading"
+				:loading="sending"
 				@click="makeAnnouncement()"
 			/>
 		</template>
 	</FormShell>
 </template>
 <script setup>
-import { createResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
 import { FormLayout, CommitKey, NO_COMMIT } from '@framework/ui/FormLayout'
-import { computed, inject, provide, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FormShell from '@/components/FormShell.vue'
 import FormLoadState from '@/components/FormLoadState.vue'
@@ -44,7 +45,6 @@ import {
 	useBatchDetails,
 } from '@/composables/useBatchForms'
 import { useFormRoute } from '@/composables/useFormRoute'
-import { submitResource } from '@/utils/resource'
 
 const props = defineProps({
 	batchName: {
@@ -57,7 +57,6 @@ const props = defineProps({
 // reads `doc` and submits it whole, so there is no per-field script to run.
 provide(CommitKey, NO_COMMIT)
 
-const user = inject('$user')
 const route = useRoute()
 const readOnlyMode = window.read_only_mode
 
@@ -69,10 +68,9 @@ const { close } = useFormRoute(
 )
 
 // Parent context a URL cannot carry: the student list, used both as the BCC
-// recipients and as the form's own precondition. Its own fetch, NOT the page's
-// instance — see useBatchForms.ts for why sharing one is not available here.
+// recipients and as the form's own precondition.
 //
-// Nor is there a shared LIST cache key, unlike the create forms elsewhere in
+// There is no list key to revalidate, unlike the create forms elsewhere in
 // this cycle: this sends a Communication through frappe.core...email.make
 // rather than inserting a row, so there is no list row for a shared instance
 // to make appear. The Announcements tab reads its own resource and, exactly as
@@ -82,11 +80,7 @@ const batch = useBatchDetails(() => props.batchName)
 const loadingBatch = computed(() => !batch.data && batch.loading)
 const failedBatch = computed(() => !batch.data && Boolean(batch.error))
 
-const isAdmin = computed(() =>
-	Boolean(
-		user.data?.is_moderator || user.data?.is_evaluator || batch.data?.can_manage
-	)
-)
+const isAdmin = computed(() => Boolean(batch.data?.can_change_instructors))
 
 // Lifted off BatchDetail.vue's "Make Announcement" button, which renders only
 // for an admin outside read-only mode and disables itself with no students.
@@ -104,7 +98,6 @@ const refusal = computed(() => {
 
 const doc = ref({
 	subject: '',
-	replyTo: '',
 	announcement: '',
 })
 
@@ -119,12 +112,6 @@ const layout = [
 								fieldname: 'subject',
 								fieldtype: 'Data',
 								label: __('Subject'),
-								reqd: true,
-							},
-							{
-								fieldname: 'replyTo',
-								fieldtype: 'Data',
-								label: __('Reply To'),
 								reqd: true,
 							},
 							{
@@ -149,38 +136,34 @@ const layout = [
 ]
 
 // The students are BCC'd on the server; this form never holds their addresses.
-const announcementResource = createResource({
-	url: 'lms.lms.api.send_batch_announcement',
-	makeParams() {
-		return {
-			batch: props.batchName,
-			subject: doc.value.subject,
-			content: doc.value.announcement,
-			reply_to: doc.value.replyTo,
+const { call: sendAnnouncement, loading: sending } = useFrappePostCall(
+	'lms.lms.batches.announcements.send_batch_announcement'
+)
+
+const sendAnnouncementMutation = useFrappeMutation({
+	run: sendAnnouncement,
+	validate() {
+		if (!batch.data?.student_count) {
+			return __('No students in this batch')
+		}
+		if (!doc.value.subject) {
+			return __('Subject is required')
+		}
+		if (!doc.value.announcement) {
+			return __('Announcement is required')
 		}
 	},
 })
 
 const makeAnnouncement = () => {
 	if (refusal.value) return
-	submitResource(
-		announcementResource,
-		{},
+	sendAnnouncementMutation.run(
 		{
-			validate() {
-				if (!batch.data?.student_count) {
-					return __('No students in this batch')
-				}
-				if (!doc.value.subject) {
-					return __('Subject is required')
-				}
-				if (!doc.value.announcement) {
-					return __('Announcement is required')
-				}
-				if (!doc.value.replyTo) {
-					return __('Reply To is required')
-				}
-			},
+			batch: props.batchName,
+			subject: doc.value.subject,
+			content: doc.value.announcement,
+		},
+		{
 			onSuccess() {
 				close()
 				toast.success(

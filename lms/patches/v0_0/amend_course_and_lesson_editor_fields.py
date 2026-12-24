@@ -2,12 +2,12 @@ import frappe
 from frappe.utils import to_markdown
 
 
-def execute():
+def execute() -> None:
 	amend_lesson_content()
 	amend_course_description()
 
 
-def amend_lesson_content():
+def amend_lesson_content() -> None:
 	lesson_content_field = frappe.db.get_value(
 		"DocField", {"parent": "Course Lesson", "fieldname": "body"}, "fieldtype"
 	)
@@ -21,7 +21,7 @@ def amend_lesson_content():
 		frappe.reload_doc("lms", "doctype", "course_lesson")
 
 
-def amend_course_description():
+def amend_course_description() -> None:
 	course_description_field = frappe.db.get_value(
 		"DocField", {"parent": "LMS Course", "fieldname": "description"}, "fieldtype"
 	)

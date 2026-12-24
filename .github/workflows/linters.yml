@@ -45,6 +45,15 @@ jobs:
       - name: Install and Run Pre-commit
         uses: pre-commit/action@v3.0.1
 
+      - name: Quality gate (complexity, file length, API rules)
+        # Known violations live in .github/quality-baseline.json, which may only shrink.
+        run: |
+          pip install ruff
+          python .github/helper/quality_gate.py
+
+      - name: Method types match the server
+        run: python .github/helper/generate_method_types.py --check
+
       - name: Test the changed-test classifier
         run: .github/helper/test-changed-tests.sh
 

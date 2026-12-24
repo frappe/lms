@@ -1,21 +1,25 @@
 <template>
-	<PageHeader :breadcrumbs="breadcrumbs" />
-	<div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col p-5">
-		<DataImportWizard
-			:dataImport="dataImport"
-			:onOpenList="canOpenList ? openList : undefined"
-			@open-record="openRecord"
-			@open-imports="openImports"
-			@new-import="newImport"
-		/>
-	</div>
+	<NotFound v-if="isMissing" />
+	<template v-else>
+		<PageHeader :breadcrumbs="breadcrumbs" />
+		<div class="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col p-5">
+			<DataImportWizard
+				:dataImport="dataImport"
+				:onOpenList="canOpenList ? openList : undefined"
+				@open-record="openRecord"
+				@open-imports="openImports"
+				@new-import="newImport"
+			/>
+		</div>
+	</template>
 </template>
 <script setup lang="ts">
-import { usePageMeta } from 'frappe-ui'
+import { toast, usePageMeta } from 'frappe-ui'
 import {
 	DataImportWizard,
 	useDataImport,
 } from '@framework/ui/components/DataImport/index'
+import NotFound from '@/pages/NotFound.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
 import type { Breadcrumb } from '@/types'
 import { sessionStore } from '../stores/session'
@@ -48,6 +52,22 @@ onMounted(() => {
 const name = ref<string | null>(param('importName') ?? null)
 // With no doctype in the route, the wizard's first step asks for one.
 const dataImport = useDataImport(name, { doctype: () => param('doctype') })
+
+// The wizard swallows a refused save and a failed load; show both.
+const save = dataImport.save
+dataImport.save = () =>
+	save().catch((error) => {
+		toast.error(
+			error?.messages?.[0] || error?.message || __('Could not save the import')
+		)
+		throw error
+	})
+const isMissing = computed(
+	() =>
+		Boolean(param('importName')) &&
+		!dataImport.loading.value &&
+		!dataImport.doc.value.name
+)
 
 // The first save names a new import; keep the URL on it so a reload reopens it.
 watch(name, (importName) => {

@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import frappe
 from frappe.query_builder.functions import Count
 from frappe.utils import ceil, cint, flt
@@ -5,7 +7,7 @@ from frappe.utils import ceil, cint, flt
 BATCH_SIZE = 5000
 
 
-def execute():
+def execute() -> None:
 	"""Recompute LMS Enrollment.progress from the recorded lesson completions.
 
 	Deliberately does not call get_course_progress() per enrollment: that is two
@@ -17,7 +19,7 @@ def execute():
 	backfill_program_progress()
 
 
-def backfill_enrollment_progress():
+def backfill_enrollment_progress() -> None:
 	precision = cint(frappe.db.get_default("float_precision")) or 3
 	lesson_counts = get_lesson_count_by_course()
 
@@ -27,7 +29,7 @@ def backfill_enrollment_progress():
 		backfill_course(course, lesson_counts.get(course) or 0, precision)
 
 
-def backfill_program_progress():
+def backfill_program_progress() -> None:
 	"""Roll the corrected enrollments up into LMS Program Member.progress.
 
 	Normally LMSEnrollment.on_update does this, but no write in this patch fires
@@ -50,7 +52,7 @@ def backfill_program_progress():
 			write_progress("LMS Program Member", names, average)
 
 
-def backfill_course(course: str, lesson_count: int, precision: int):
+def backfill_course(course: str, lesson_count: int, precision: int) -> None:
 	completions = get_completion_count_by_member(course)
 	stale = {}
 
@@ -70,7 +72,7 @@ def backfill_course(course: str, lesson_count: int, precision: int):
 		write_progress("LMS Enrollment", names, progress)
 
 
-def write_progress(doctype: str, names: list[str], progress: float):
+def write_progress(doctype: str, names: list[str], progress: float) -> None:
 	table = frappe.qb.DocType(doctype)
 
 	for start in range(0, len(names), BATCH_SIZE):
@@ -137,7 +139,7 @@ def get_program_courses() -> dict[str, list[str]]:
 	return courses
 
 
-def get_program_members(program: str):
+def get_program_members(program: str) -> list[frappe._dict]:
 	return frappe.get_all(
 		"LMS Program Member", filters={"parent": program}, fields=["name", "member", "progress"]
 	)
@@ -148,7 +150,7 @@ def get_progress_by_member(course: str) -> dict[str, float]:
 	return {row.member: row.progress for row in enrollments}
 
 
-def get_enrollments(course: str):
+def get_enrollments(course: str) -> Iterator[None]:
 	"""Page through one course's enrollments by name, so no page is ever re-read."""
 	last = ""
 

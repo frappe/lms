@@ -78,6 +78,8 @@ const form = recordForm({
 					description: __('The user receiving the badge.'),
 					type: 'link',
 					doctype: 'User',
+					query: 'lms.lms.users.search.search_user_ids',
+					titleOnly: true,
 					reqd: true,
 				},
 				{

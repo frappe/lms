@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 import frappe
 
@@ -15,7 +16,7 @@ LEGACY_STUDENT_TYPES = {
 }
 
 
-def execute():
+def execute() -> None:
 	"""Rewrite stored Raven conditions that still name the vocabulary before Student/Staff.
 
 	LMS v2.61-v2.62 offered "All Enrolled Students", "Students of Courses",
@@ -59,7 +60,7 @@ def execute():
 		)
 
 
-def migrate_tree(node) -> bool:
+def migrate_tree(node: Any) -> bool:
 	"""Convert every convertible LMS condition below `node`, in place. True if any changed."""
 	if _is_group(node):
 		changed = False
@@ -72,7 +73,7 @@ def migrate_tree(node) -> bool:
 	return isinstance(node, dict) and _migrate_leaf(node)
 
 
-def _is_group(node) -> bool:
+def _is_group(node: Any) -> bool:
 	"""Same structural test raven_integration's engine applies: a group carries both lists."""
 	return isinstance(node, dict) and "conditions" in node and "conjunctions" in node
 
@@ -134,7 +135,7 @@ def _assigned_scope(config: dict) -> str:
 	return "Any"
 
 
-def _parse_config(config) -> "dict | None":
+def _parse_config(config: Any) -> "dict | None":
 	"""A leaf's config as a dict, or None when it cannot be read."""
 	if config is None:
 		return {}
@@ -148,7 +149,7 @@ def _parse_config(config) -> "dict | None":
 	return config if isinstance(config, dict) else None
 
 
-def _parse(stored) -> "dict | None":
+def _parse(stored: Any) -> "dict | None":
 	if isinstance(stored, str):
 		try:
 			stored = json.loads(stored) if stored.strip() else None

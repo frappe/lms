@@ -1,4 +1,5 @@
 import frappe
+from frappe.model.document import Document
 
 from lms.lms.ai import setup
 
@@ -27,7 +28,7 @@ def in_learner_conversation() -> bool:
 	)
 
 
-def publish_flow_change(doc, method=None):
+def publish_flow_change(doc: Document, method: str | None = None) -> None:
 	"""Tells the LMS pages of the user Flow acts for which record it changed, so they refresh or open it."""
 	if doc.meta.istable or not is_flow_request() or frappe.get_doctype_app(doc.doctype) != "lms":
 		return

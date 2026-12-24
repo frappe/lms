@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import { call } from 'frappe-ui'
 import { getSidebarLinks } from '@/utils'
 import { useSettings } from '@/stores/settings'
 import { isLinkEnabled, type NavLink } from '@/utils/mobileNav'
@@ -14,9 +13,8 @@ import { isLinkEnabled, type NavLink } from '@/utils/mobileNav'
 
 export interface MobileNavViewer {
 	isSignedIn: boolean
-	isModerator: boolean
-	isInstructor: boolean
-	isEvaluator: boolean
+	canCreateProgram: boolean
+	canReviewAssessments: boolean
 	/**
 	 * Whether `get_user_info` has answered yet. `getSidebarLinks` gates Home and
 	 * Certifications on that payload, so a viewer the cookie says is signed in
@@ -26,11 +24,6 @@ export interface MobileNavViewer {
 	hasUserInfo?: boolean
 }
 
-// Restates `utils/index.js`'s private `isAdmin()` rather than calling it: that
-// helper reads `usersStore()`, and this module is told who the viewer is so it
-// stays testable without a session. Keep the two on the same three roles.
-const canAssess = (viewer: MobileNavViewer): boolean =>
-	viewer.isModerator || viewer.isInstructor || viewer.isEvaluator
 
 export const sidebarLinks = ref<NavLink[]>([])
 export const otherLinks = ref<NavLink[]>([])
@@ -62,8 +55,8 @@ const addPrograms = async (
 ): Promise<void> => {
 	if (sidebarLinks.value.some((link) => link.label === 'Programs')) return
 	if (!viewer.isSignedIn) return
-	if (!viewer.isModerator && !viewer.isInstructor) {
-		const programs = await call('lms.lms.utils.get_programs')
+	if (!viewer.canCreateProgram) {
+		const programs = await useSettings().loadPrograms()
 		if (!isCurrent()) return
 		if (!programs.enrolled.length && !programs.published.length) return
 	}
@@ -118,7 +111,7 @@ export async function loadMobileNavLinks(
 	// half-built group and a previous viewer's rows cannot survive into this run.
 	const others: NavLink[] = []
 
-	if (canAssess(viewer)) {
+	if (viewer.canReviewAssessments) {
 		addLink(others, 'Quizzes', 'CircleHelp', 'Quizzes')
 		addLink(others, 'Assignments', 'Pencil', 'Assignments')
 		addLink(others, 'Programming Exercises', 'Code', 'ProgrammingExercises')
@@ -146,9 +139,8 @@ export async function loadMobileNavLinks(
 const viewerKey = (viewer: MobileNavViewer): string =>
 	[
 		viewer.isSignedIn,
-		viewer.isModerator,
-		viewer.isInstructor,
-		viewer.isEvaluator,
+		viewer.canCreateProgram,
+		viewer.canReviewAssessments,
 		viewer.hasUserInfo,
 	]
 		.map((flag) => (flag ? 1 : 0))

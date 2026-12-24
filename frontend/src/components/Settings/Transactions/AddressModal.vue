@@ -74,9 +74,9 @@
 	</Dialog>
 </template>
 <script setup lang="ts">
-import { call, Dialog, FormControl, Select, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Dialog, FormControl, Select, toast } from 'frappe-ui'
 import { reactive, watch } from 'vue'
+import { useFrappe, type FrappeError } from '@/data'
 import Link from '@/components/Controls/Link.vue'
 
 interface Address {
@@ -93,6 +93,7 @@ interface Address {
 }
 
 const show = defineModel<boolean>('show')
+const { call } = useFrappe()
 
 const emit = defineEmits<{
 	(e: 'created', name: string): void
@@ -136,18 +137,19 @@ const createAddress = (close: () => void) => {
 		)
 		return
 	}
-	return call('frappe.client.insert', {
-		doc: {
-			doctype: 'Address',
-			...address,
-		},
-	})
-		.then((doc: { name: string }) => {
+	return call
+		.post<{ message: { name: string } }>('frappe.client.insert', {
+			doc: {
+				doctype: 'Address',
+				...address,
+			},
+		})
+		.then(({ message: doc }) => {
 			emit('created', doc.name)
 			close()
 			toast.success(__('Address created successfully'))
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			toast.error(err.messages?.[0] || __('Error creating Address'))
 			console.error(err)
 		})

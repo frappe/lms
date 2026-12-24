@@ -6,15 +6,15 @@ needs a Flow Model, and a site has none until an admin adds a provider key.
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.permissions import add_permission, update_permission_property
 
-LEARNER_ROLE = "LMS Student"
+from lms.lms.ai import prompts, tools
+from lms.lms.roles import MODERATOR_ROLES, Member, Role
+
+LEARNER_ROLE = Role.STUDENT
 # Anyone who builds courses drafts them with AI; Learning checks each course is theirs.
-BUILDER_ROLE = "Course Creator"
-from lms.lms.permissions import (
-	LEARNING_ADMIN_ROLES as ADMIN_ROLES,  # noqa: E402 - one definition of who runs Learning
-)
-from lms.lms.permissions import is_learning_admin  # noqa: E402
+BUILDER_ROLE = Role.INSTRUCTOR
 
 # Flow names an app's agents `<app>/<title>`; sessions open them by that name.
 # Learners and authors never share an agent: Flow grants tools per agent, so a learner's agent
@@ -61,7 +61,7 @@ def chat_model() -> str:
 
 def _not_connected() -> str:
 	"""Names a place in Learning: Flow's own screens are in the desk, which few people here open."""
-	if is_learning_admin():
+	if Member().is_moderator:
 		return _("AI is not connected yet. Open Home and connect an AI provider.")
 	return _("AI is not connected yet. Ask your admin to connect an AI provider.")
 
@@ -80,8 +80,6 @@ def refresh_agents() -> None:
 def ensure_agents() -> None:
 	"""Create or refresh Learning's Flow agents, then limit each to the roles that may use it."""
 	from frappe.flow.lib.agent import Agent
-
-	from lms.lms.ai import prompts, tools
 
 	# A new agent starts on the tutor's model, which an admin picked for tool use, when there is one.
 	model = frappe.db.get_value("Flow Agent", TUTOR, "model") or chat_model()
@@ -105,7 +103,7 @@ def ensure_agents() -> None:
 				max_iterations=12,
 				auto_approve=True,
 			),
-			(LEARNER_ROLE, *ADMIN_ROLES),
+			(LEARNER_ROLE, *MODERATOR_ROLES),
 		),
 		(
 			Agent(
@@ -117,7 +115,7 @@ def ensure_agents() -> None:
 				max_iterations=4,
 				auto_approve=True,
 			),
-			(LEARNER_ROLE, *ADMIN_ROLES),
+			(LEARNER_ROLE, *MODERATOR_ROLES),
 		),
 		(
 			Agent(
@@ -149,7 +147,7 @@ def ensure_agents() -> None:
 				max_iterations=30,
 				auto_approve=True,
 			),
-			(BUILDER_ROLE, *ADMIN_ROLES),
+			(BUILDER_ROLE, *MODERATOR_ROLES),
 		),
 	]
 	for agent, roles in definitions:
@@ -162,7 +160,7 @@ def ensure_agents() -> None:
 		doc.save(ignore_permissions=True)
 
 
-def _allow_web_search(doc) -> None:
+def _allow_web_search(doc: Document) -> None:
 	"""Flow's own web search runs on the Flow server, so it is attached by name, not as an app tool.
 	The agent's sync resets its tools, so this runs after every sync."""
 	from frappe.flow.tools.builtins import builtin_name
@@ -182,7 +180,7 @@ LEARNER_REVOKED = {
 	"Flow Model": ("read",),
 }
 # Authors draft and revise courses in sessions of their own.
-AUTHOR_ROLES = (BUILDER_ROLE, "Moderator")
+AUTHOR_ROLES = (BUILDER_ROLE, Role.MODERATOR)
 AUTHOR_RIGHTS = {
 	"Flow Session": ("read", "write", "create"),
 	"Flow Run": ("read",),

@@ -26,7 +26,7 @@ import { getLmsBasePath } from '@/utils/basePath'
 defineProps({
 	canGoBack: { type: Boolean, default: false },
 	/** The first row's role: who the owner most likely needs first, from their goal. */
-	firstRole: { type: String, default: 'Course Creator' },
+	firstRole: { type: String, default: 'LMS Instructor' },
 })
 const emit = defineEmits(['done', 'skip', 'back', 'invitees', 'typing'])
 
@@ -48,8 +48,8 @@ onBeforeUnmount(() => {
 
 const roles = [
 	{ label: __('Student'), value: 'LMS Student' },
-	{ label: __('Course Creator'), value: 'Course Creator' },
-	{ label: __('Batch Evaluator'), value: 'Batch Evaluator' },
+	{ label: __('Instructor'), value: 'LMS Instructor' },
+	{ label: __('Evaluator'), value: 'LMS Evaluator' },
 	{ label: __('Moderator'), value: 'Moderator' },
 ]
 

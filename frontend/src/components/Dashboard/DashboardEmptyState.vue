@@ -6,6 +6,7 @@
 		:description="description"
 	>
 		<Button
+			v-if="canEnroll"
 			variant="subtle"
 			:label="__('Enroll students')"
 			@click="emit('enroll')"
@@ -20,9 +21,13 @@
 import { Button } from 'frappe-ui'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 
-defineProps<{
-	description: string
-}>()
+withDefaults(
+	defineProps<{
+		description: string
+		canEnroll?: boolean
+	}>(),
+	{ canEnroll: true }
+)
 
 const emit = defineEmits<{
 	enroll: []

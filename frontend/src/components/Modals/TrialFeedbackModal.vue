@@ -151,9 +151,7 @@
 <script setup lang="ts">
 import {
 	Button,
-	call,
 	Checkbox,
-	createResource,
 	Dialog,
 	KeyboardShortcut,
 	Textarea,
@@ -161,8 +159,9 @@ import {
 } from 'frappe-ui'
 import { useEventListener } from '@vueuse/core'
 import { CircleCheck } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useTelemetry } from '@framework/ui/telemetry/index'
+import { useFrappe, useFrappeGetCall } from '@/data'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import { resourceErrorMessage } from '@/utils/resource'
 import type { TrialFeedbackContent } from '@/utils/trialFeedback'
@@ -179,10 +178,12 @@ const sending = ref(false)
 const step = ref<'reasons' | 'issue' | 'sent'>('reasons')
 const issueEmailed = ref(false)
 
-const support = createResource({
-	url: 'lms.lms.trial_feedback.can_email_support',
-	method: 'GET',
-	auto: true,
+const { call } = useFrappe()
+const supportCall = useFrappeGetCall<{ message: boolean }>(
+	'lms.lms.trial_feedback.can_email_support'
+)
+const support = reactive({
+	data: computed(() => supportCall.data.value?.message),
 })
 
 const reportsIssue = computed(() =>
@@ -250,7 +251,9 @@ async function submit() {
 	sending.value = true
 	if (emailsIssue.value) {
 		try {
-			await call('lms.lms.trial_feedback.email_support', { issue: issue.value })
+			await call.post('lms.lms.trial_feedback.email_support', {
+				issue: issue.value,
+			})
 		} catch (error) {
 			toast.error(
 				resourceErrorMessage(
@@ -263,10 +266,12 @@ async function submit() {
 		}
 		issueEmailed.value = true
 	}
-	await call(
-		'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
-		{ ...feedback, app: 'lms' }
-	).catch(() => {})
+	await call
+		.post(
+			'frappe.integrations.frappe_providers.trial_feedback.submit_trial_feedback',
+			{ ...feedback, app: 'lms' }
+		)
+		.catch(() => {})
 	capture('trial_feedback', feedback)
 	sending.value = false
 	step.value = 'sent'

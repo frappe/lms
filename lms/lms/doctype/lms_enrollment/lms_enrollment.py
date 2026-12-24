@@ -1,34 +1,78 @@
 # Copyright (c) 2021, FOSS United and contributors
 # For license information, please see license.txt
 
+from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import frappe
 from frappe import _
 from frappe.database.database import savepoint
 from frappe.model.document import Document
-from frappe.utils import ceil
+from frappe.query_builder import Bracket
+from frappe.utils.telemetry import capture
 
+from lms.lms.access.batch import authored_batch_condition, is_batch_staff
+from lms.lms.access.course import (
+	can_edit_course,
+	course_record_has_permission,
+	course_record_query_conditions,
+	render_condition,
+)
 from lms.lms.locking import locked_count
-
-IDENTITY_FIELDS = ("course", "member", "enrollment_from_batch")
+from lms.lms.program_progress import queue_progress_recount
+from lms.lms.utils import is_demo_course
 
 
 class LMSEnrollment(Document):
-	def on_trash(self):
+	# begin: auto-generated types
+	# This code is auto-generated. Do not modify anything in this block.
+
+	from typing import TYPE_CHECKING
+
+	if TYPE_CHECKING:
+		from frappe.types import DF
+
+		acknowledged_on: DF.Datetime | None
+		certificate: DF.Link | None
+		course: DF.Link
+		current_lesson: DF.Link | None
+		due_date: DF.Date | None
+		enrollment_from_batch: DF.Link | None
+		learner_about: DF.SmallText | None
+		learner_about_on: DF.Datetime | None
+		learner_situations: DF.JSON | None
+		learner_situations_on: DF.Datetime | None
+		member: DF.Link
+		member_image: DF.AttachImage | None
+		member_name: DF.Data | None
+		member_type: DF.Literal["", "Student", "Mentor", "Staff"]
+		member_username: DF.Data | None
+		passed_on: DF.Datetime | None
+		payment: DF.Link | None
+		progress: DF.Float
+		purchased_certificate: DF.Check
+		role: DF.Literal["", "Member", "Admin"]
+		score: DF.Percent
+		signed_off_by: DF.Link | None
+		started_on: DF.Datetime | None
+		tutor_persona: DF.Data | None
+	# end: auto-generated types
+
+	def on_trash(self) -> None:
 		# A learner's results in a course built with AI link the enrollment, so they go with it, and
 		# so does their progress: left behind, it counted as a learner who had started the course.
 		frappe.db.delete("LMS Lesson Evidence", {"enrollment": self.name})
 		if self.course and frappe.db.get_value("LMS Course", self.course, "built_with_ai"):
 			frappe.db.delete("LMS Course Progress", {"course": self.course, "member": self.member})
 
-	def before_insert(self):
+	def before_insert(self) -> None:
 		self.enforce_member_ownership()
 		self.validate_duplicate_enrollment()
 		self.validate_course_enrollment_eligibility()
 		self.validate_owner()
 
-	def enforce_member_ownership(self):
+	def enforce_member_ownership(self) -> None:
 		"""The member is the caller, unless the caller manages the course or the
 		row comes with a batch enrolment or a verified payment, which authorised its
 		member already."""
@@ -38,50 +82,42 @@ class LMSEnrollment(Document):
 			frappe.throw(_("You cannot enroll another user."), frappe.PermissionError)
 		self.member = frappe.session.user
 
-	def validate(self):
-		validate_identity_unchanged(self, IDENTITY_FIELDS)
-		self.enforce_server_managed_fields()
-
-	def enforce_server_managed_fields(self):
-		"""Revert progress / purchased_certificate to their server-set values for
-		anyone who does not manage this enrolment."""
-		if self.managed_by_caller():
-			return
-
-		previous = None if self.is_new() else self.get_doc_before_save()
-		# Staff rows are the authors' own student view, which counts as no learner anywhere.
-		defaults = {"progress": 0, "purchased_certificate": 0, "member_type": "Student", **AI_COURSE_DEFAULTS}
-		for field, default in defaults.items():
-			setattr(self, field, previous.get(field) if previous else default)
-
 	def managed_by_caller(self) -> bool:
 		"""A Moderator, a site administrator or an author of this course. A site-wide
-		role alone (Course Creator, Batch Evaluator) does not make someone staff of
+		role alone (LMS Instructor, LMS Evaluator) does not make someone staff of
 		every course, and neither does naming a batch: anyone may create one."""
-		from lms.lms.permissions import can_author_course
-
 		if self.flags.managed_by_caller is None:
-			self.flags.managed_by_caller = can_author_course(self.course, user=frappe.session.user)
+			self.flags.managed_by_caller = can_edit_course(self.course, user=frappe.session.user)
 		return self.flags.managed_by_caller
 
-	def validate_owner(self):
+	def validate_owner(self) -> None:
 		"""Makes the member as the owner of the document so that users can update their progress"""
 		if self.owner != self.member:
 			self.owner = self.member
 
-	def on_update(self):
-		update_program_progress(self.member)
+	def on_update(self) -> None:
+		queue_progress_recount(self.member)
+		self.recount_if_member_type_changed()
 
-	def after_insert(self):
+	def recount_if_member_type_changed(self) -> None:
+		before = self.get_doc_before_save()
+		if (
+			before
+			and before.member_type != self.member_type
+			and "Student" in (before.member_type, self.member_type)
+		):
+			_update_course_enrollments(self.course, increment=self.member_type == "Student")
+
+	def after_insert(self) -> None:
 		self.validate_against_committed_rows()
 		if self.member_type == "Student":
 			_update_course_enrollments(self.course, increment=True)
 
-	def after_delete(self):
+	def after_delete(self) -> None:
 		if self.member_type == "Student":
 			_update_course_enrollments(self.course, increment=False)
 
-	def validate_duplicate_enrollment(self):
+	def validate_duplicate_enrollment(self) -> None:
 		# Lock the course row first: see the note in
 		# lms_batch_enrollment.validate_duplicate_members.
 		frappe.db.get_value("LMS Course", self.course, "name", for_update=True)
@@ -89,26 +125,19 @@ class LMSEnrollment(Document):
 		if frappe.db.exists("LMS Enrollment", {**self.duplicate_filters(), "name": ["!=", self.name]}):
 			self.throw_duplicate()
 
-	def validate_against_committed_rows(self):
+	def validate_against_committed_rows(self) -> None:
 		"""The duplicate check above reads a snapshot that misses a row committed while
 		this request waited on the course lock. Recount with a read that sees it."""
 		if locked_count("LMS Enrollment", self.duplicate_filters()) > 1:
 			self.throw_duplicate()
 
-	def duplicate_filters(self):
+	def duplicate_filters(self) -> dict[str, str]:
 		return {"course": self.course, "member": self.member}
 
-	def throw_duplicate(self):
+	def throw_duplicate(self) -> None:
 		frappe.throw(_("Student is already enrolled in this course."), AlreadyEnrolledError)
 
-	def validate_course_enrollment_eligibility(self):
-		course_details = frappe.db.get_value(
-			"LMS Course",
-			self.course,
-			["published", "disable_self_learning", "paid_course", "paid_certificate"],
-			as_dict=True,
-		)
-
+	def validate_course_enrollment_eligibility(self) -> None:
 		# A batch's learners take its courses through the batch, so its own checks
 		# (seats, payment) stand in for these, self-learning included.
 		if self.enrollment_from_batch:
@@ -123,53 +152,116 @@ class LMSEnrollment(Document):
 			):
 				return
 
-		managed = self.managed_by_caller()
-		if course_details.disable_self_learning and not managed:
-			frappe.throw(
-				_(
-					"You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
+		if not self.managed_by_caller():
+			self.validate_open_to_learners()
+
+	def validate_open_to_learners(self) -> None:
+		course = frappe.db.get_value(
+			"LMS Course",
+			self.course,
+			["published", "upcoming", "disable_self_learning", "paid_course"],
+			as_dict=True,
+		)
+		# A paid enrollment is let in, whatever changed since: the learner has paid by now.
+		if not self.flags.via_payment:
+			if course.disable_self_learning:
+				frappe.throw(
+					_(
+						"You cannot enroll in this course as self-learning is disabled. Please contact the Administrator."
+					)
 				)
+			if not course.published:
+				frappe.throw(_("You cannot enroll in an unpublished course."))
+			if course.upcoming:
+				frappe.throw(_("This course is not open for enrollment yet."))
+
+		if course.paid_course and not frappe.db.exists(
+			"LMS Payment",
+			{
+				"payment_for_document_type": "LMS Course",
+				"payment_for_document": self.course,
+				"member": self.member,
+				"payment_received": True,
+				"payment_for_certificate": 0,
+			},
+		):
+			frappe.throw(_("You need to complete the payment for this course before enrolling."))
+
+		if not self.flags.via_payment:
+			from lms.lms.doctype.lms_program.lms_program import check_course_order
+
+			check_course_order(self.course, self.member)
+
+	def complete_lesson(self, lesson: str) -> float:
+		"""Complete `lesson` once its quizzes, assignments, exercises and enforced video are
+		done. Returns the course progress. Acts for the session user, who is the member."""
+		from lms.lms.lessons.completion import can_complete_lesson, is_scorm_lesson
+
+		self.check_lesson_open(lesson)
+		has_progress = frappe.db.exists("LMS Course Progress", {"lesson": lesson, "member": self.member})
+		# A SCORM lesson completes from what its package reports: lms.lms.scorm.tracking.
+		completed = (
+			not has_progress and not is_scorm_lesson(lesson) and can_complete_lesson(lesson, self.member)
+		)
+		if completed:
+			self.add_progress(lesson, "Complete")
+		return self.update_progress(lesson, completed)
+
+	def check_lesson_open(self, lesson: str) -> None:
+		"""A sequential course's gate is unlocked by these writes, so a locked lesson is refused
+		here; the lesson a learner is on is the first incomplete one, never locked."""
+		from lms.lms.access.lesson import get_locked_lessons
+
+		if lesson in get_locked_lessons(self.course):
+			frappe.throw(
+				_("Complete the previous lesson before marking this one as done."),
+				frappe.PermissionError,
 			)
 
-		if not course_details.published and not managed:
-			frappe.throw(_("You cannot enroll in an unpublished course."))
+	def add_progress(self, lesson: str, status: str, **fields: Any) -> bool:
+		"""Record the lesson's first progress; False when a concurrent request recorded it."""
+		progress = frappe.get_doc(
+			{
+				**fields,
+				"doctype": "LMS Course Progress",
+				"lesson": lesson,
+				"member": self.member,
+				"status": status,
+			}
+		)
+		progress.flags.recount_by_caller = True
+		try:
+			# nosemgrep: lms-unjustified-ignore-permissions - the member's own progress, after the lock, gate and requirement checks
+			progress.insert(ignore_permissions=True)
+		except frappe.UniqueValidationError:
+			return False
+		return True
 
-		if course_details.paid_course and not managed:
-			payment = frappe.db.exists(
-				"LMS Payment",
-				{
-					"payment_for_document_type": "LMS Course",
-					"payment_for_document": self.course,
-					"member": self.member,
-					"payment_received": True,
-				},
-			)
+	def update_progress(self, lesson: str, completed: bool) -> float:
+		"""Recount the progress and point current_lesson at the next lesson once this one is
+		completed, otherwise at this one."""
+		from lms.lms.lessons.completion import get_next_lesson
+		from lms.lms.lessons.progress import get_course_progress
 
-			if not payment:
-				frappe.throw(_("You need to complete the payment for this course before enrolling."))
-
-
-# What an AI course records about a learner: written by the server as they learn, never by them.
-AI_COURSE_DEFAULTS = {
-	"due_date": None,
-	"score": 0,
-	"started_on": None,
-	"passed_on": None,
-	"acknowledged_on": None,
-	"signed_off_by": None,
-	"tutor_persona": None,
-	"learner_situations": None,
-	"learner_situations_on": None,
-	"learner_about": None,
-	"learner_about_on": None,
-}
+		next_lesson = get_next_lesson(self.course, lesson) if completed else None
+		progress = get_course_progress(self.course, self.member, for_update=True)
+		if not is_demo_course(self.course):
+			capture("course_progress", "lms")
+		update_enrollment(self.name, {"current_lesson": next_lesson or lesson, "progress": progress})
+		frappe.publish_realtime(
+			event="update_lesson_progress",
+			user=self.member,
+			message={"course": self.course, "lesson": lesson, "progress": progress},
+			after_commit=True,
+		)
+		return progress
 
 
 class AlreadyEnrolledError(frappe.ValidationError):
 	"""The member already has this enrolment."""
 
 
-def save_unless_enrolled(doc: Document, **kwargs) -> bool:
+def save_unless_enrolled(doc: Document, **kwargs: Any) -> bool:
 	"""Save a new course or batch enrolment, or do nothing if the member already has it.
 
 	validate's duplicate check reads this request's snapshot, so an enrolment another
@@ -185,58 +277,17 @@ def save_unless_enrolled(doc: Document, **kwargs) -> bool:
 	return False
 
 
-def validate_identity_unchanged(doc: Document, fields: tuple[str, ...]):
-	"""Eligibility and payment are checked on insert, so the fields they checked stay fixed."""
-	if doc.is_new():
-		return
-
-	stored = frappe.db.get_value(doc.doctype, doc.name, fields, as_dict=True)
-	for field in fields:
-		stored_value = stored.get(field)
-		attempted_value = doc.get(field)
-		if (attempted_value or None) != (stored_value or None):
-			_throw_identity_field_locked(
-				doc.name, _(doc.meta.get_label(field)), stored_value, attempted_value
-			)
-
-
-def _throw_identity_field_locked(row: str, field_label: str, stored_value, attempted_value):
-	frappe.throw(
-		_("{0}: {1} cannot be changed from {2} to {3} after enrollment.").format(
-			row, field_label, stored_value, attempted_value
-		),
-		frappe.CannotChangeConstantError,
-	)
-
-
-def update_program_progress(member):
-	programs = frappe.get_all("LMS Program Member", {"member": member}, ["parent", "name"])
-
-	for program in programs:
-		total_progress = 0
-		courses = frappe.get_all("LMS Program Course", {"parent": program.parent}, pluck="course")
-		if not courses:
-			continue
-
-		for course in courses:
-			progress = frappe.db.get_value("LMS Enrollment", {"course": course, "member": member}, "progress")
-			progress = progress or 0
-			total_progress += progress
-
-		average_progress = ceil(total_progress / len(courses))
-		frappe.db.set_value("LMS Program Member", program.name, "progress", average_progress)
-
-
-def _update_course_enrollments(course, increment=True):
+def _update_course_enrollments(course: str, increment: bool = True) -> None:
 	LMSCourse = frappe.qb.DocType("LMS Course")
 	value = 1 if increment else -1
 	frappe.qb.update(LMSCourse).set(LMSCourse.enrollments, LMSCourse.enrollments + value).where(
 		LMSCourse.name == course
 	).run()
+	# The document cache is left warm: no cached read of LMS Course takes `enrollments`.
 
 
 @contextmanager
-def batched_enrollment_updates():
+def batched_enrollment_updates() -> Iterator[None]:
 	"""Coalesce every enrollment write in this block into one write and one dispatch."""
 	# A lesson completion writes the enrollment twice: LMS Course Progress.on_update
 	# recalculates progress, then save_progress advances current_lesson. Dispatched
@@ -266,7 +317,7 @@ def batched_enrollment_updates():
 		frappe.throw(_("Could not update enrollments: {0}").format(", ".join(failed)))
 
 
-def update_enrollment(name: str, values: dict):
+def update_enrollment(name: str, values: dict) -> None:
 	"""Write enrollment fields, firing the save doc events a raw set_value would skip."""
 	batch = getattr(frappe.local, "lms_enrollment_batch", None)
 	if batch is not None:
@@ -276,7 +327,7 @@ def update_enrollment(name: str, values: dict):
 	_write_enrollment(name, values)
 
 
-def _write_enrollment(name: str, values: dict):
+def _write_enrollment(name: str, values: dict) -> None:
 	# Do not turn this back into enrollment.save(). Two near-simultaneous requests
 	# (video-ended fires markProgress + trackVideoWatchDuration, which also writes
 	# progress) raced there: both .save()s ran check_if_latest() and the second threw
@@ -285,16 +336,16 @@ def _write_enrollment(name: str, values: dict):
 	# silently broke On Update webhooks / DocType Event scripts. So: write raw, then
 	# dispatch on_update and on_change by hand, in the order .save() would.
 	enrollment = frappe.get_doc("LMS Enrollment", name)
+	# A raw write skips Document.validate_set_only_once, so hold the same line here.
+	set_only_once = {df.fieldname for df in enrollment.meta.get_set_only_once_fields()}
 	for field in values:
 		if not enrollment.meta.get_field(field):
 			frappe.throw(_("{0} is not a field on LMS Enrollment").format(field))
-		if field in IDENTITY_FIELDS:
-			stored_value = enrollment.get(field)
-			attempted_value = values[field]
-			if (attempted_value or None) != (stored_value or None):
-				_throw_identity_field_locked(
-					enrollment.name, _(enrollment.meta.get_label(field)), stored_value, attempted_value
-				)
+		if field in set_only_once and (values[field] or None) != (enrollment.get(field) or None):
+			frappe.throw(
+				_("Value cannot be changed for {0}").format(frappe.bold(enrollment.meta.get_label(field))),
+				frappe.CannotChangeConstantError,
+			)
 
 	changed = {field: value for field, value in values.items() if enrollment.get(field) != value}
 	if not changed:
@@ -310,3 +361,26 @@ def _write_enrollment(name: str, values: dict):
 	enrollment.update(changed)
 	enrollment.run_method("on_update")
 	enrollment.run_method("on_change")
+
+
+def has_permission(doc: Document, ptype: str | None = "read", user: str | None = None) -> bool:
+	"""An enrolment belongs to its learner, to the authors of its course, and to
+	the tagged instructors of the batch it came from: adding a learner to a batch
+	enrols them in its courses as whoever added them."""
+	user = user or frappe.session.user
+	# enrollment_from_batch is set_only_once, so a save cannot repoint it.
+	batch = doc.get("enrollment_from_batch")
+	if batch and is_batch_staff(batch, user=user):
+		return True
+	return course_record_has_permission(doc, ptype, user)
+
+
+def get_permission_query_conditions(user: str | None = None) -> str:
+	"""List-read counterpart of :func:`has_permission`, as SQL."""
+	user = user or frappe.session.user
+	course_scope = course_record_query_conditions(user, "LMS Enrollment")
+	if not course_scope:
+		return ""
+	enrollment = frappe.qb.DocType("LMS Enrollment")
+	batch_scope = render_condition(Bracket(authored_batch_condition(enrollment.enrollment_from_batch, user)))
+	return f"({course_scope} or {batch_scope})"

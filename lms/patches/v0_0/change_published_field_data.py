@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	frappe.reload_doc("lms", "doctype", "lms_course")
 	courses = frappe.get_all("LMS Course", fields=["name", "is_published"])
 	for course in courses:

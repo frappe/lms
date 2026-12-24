@@ -1,6 +1,7 @@
 <template>
+	<LoadError v-if="loadError" :error="loadError" @retry="retryLoad" />
 	<CourseStudentView
-		v-if="studentView"
+		v-else-if="studentView"
 		v-model="studentView"
 		:course="course"
 		:breadcrumbs="breadcrumbs"
@@ -32,7 +33,7 @@
 			<!-- First, so an AI course's Publish stays at the end. -->
 			<template v-if="tab?.key === 'editor' && editorSelected">
 				<Tooltip
-					v-if="isMobile && courseEditorRef?.lessonHasVideo"
+					v-if="isMobile && courseEditorRef?.hasVideoStatistics"
 					:text="__('Video Statistics')"
 				>
 					<Button
@@ -78,7 +79,7 @@
 					@click="openStudentView"
 				/>
 				<Button
-					v-if="!course.data?.published"
+					v-if="!course.data?.published && user?.data?.can_publish"
 					variant="solid"
 					:loading="publishing"
 					@click="publishAI"
@@ -94,7 +95,7 @@
 				<CourseHeaderActions
 					:course="course"
 					:actions="actions"
-					:canPublish="Boolean(user.data?.is_moderator)"
+					:canPublish="Boolean(user?.data?.can_publish)"
 					@studentView="openStudentView"
 				/>
 				<FormSaveButton v-if="isMobile" :form="form" />
@@ -184,7 +185,7 @@
 				class="flex items-center gap-1"
 			>
 				<Tooltip
-					v-if="courseEditorRef?.lessonHasVideo"
+					v-if="courseEditorRef?.hasVideoStatistics"
 					:text="__('Video Statistics')"
 				>
 					<Button
@@ -252,21 +253,18 @@ import {
 	markRaw,
 	onBeforeUnmount,
 	provide,
+	reactive,
 	ref,
 	watch,
 } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'
-import {
-	Badge,
-	Button,
-	call,
-	createResource,
-	toast,
-	Tooltip,
-	usePageMeta,
-} from 'frappe-ui'
+import { Badge, Button, toast, Tooltip, usePageMeta } from 'frappe-ui'
+import { can, useFrappe, useFrappeQuery } from '@/data'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
+import { courseDetailsQuery } from '@/data/queries/courses'
 import { sessionStore } from '@/stores/session'
 import {
 	COURSE_BUSY,
@@ -313,8 +311,7 @@ import {
 	saveShortcut,
 	useKeyboardShortcuts,
 } from '@/composables/useKeyboardShortcuts'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
-import { isInstructorOf } from '@/utils/instructors'
+import type { CourseDetails, CourseRecord, SessionUser } from '@/types'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { resourceErrorMessage } from '@/utils/resource'
 
@@ -356,7 +353,7 @@ const studentViewRoute = computed(() =>
 type CourseEditorApi = {
 	saveSelectedLesson: () => void
 	isDirty: ComputedRef<boolean>
-	lessonHasVideo: ComputedRef<boolean>
+	hasVideoStatistics: ComputedRef<boolean>
 	openVideoStats: () => void
 	outlineVisible: ComputedRef<boolean>
 	lessonIndex: ComputedRef<number>
@@ -398,17 +395,21 @@ const props = defineProps<{
 	courseName: string
 }>()
 
-// No `cache` key: one course's data would show while the next one loads.
-const course = createResource({
-	url: 'lms.lms.utils.get_course_details',
-	makeParams() {
-		return {
-			course: props.courseName,
-			student_view: studentViewMode(route.query.studentView),
-		}
-	},
-	auto: true,
-}) as Resource<CourseDetails | null>
+const courseCall = useFrappeQuery(
+	courseDetailsQuery(
+		() => props.courseName,
+		() => studentViewMode(route.query.studentView)
+	)
+)
+// What the course's tabs and forms read; one owner, the call above.
+const course: CourseRecord = reactive({
+	data: computed(
+		() => (courseCall.data.value?.message as CourseDetails | undefined) ?? null
+	),
+	error: courseCall.error,
+	loading: courseCall.isValidating,
+	reload: () => courseCall.mutate(),
+})
 
 // A course built with AI: its plan, its dashboard and its settings, as the AI drafted them. Also
 // while the page checks whether a course that came back empty was renamed, so its AI tabs, and
@@ -450,11 +451,12 @@ const aiTabs = (): DetailTab[] => [
 	},
 ]
 
+const { call } = useFrappe()
 const publishing = ref(false)
 async function publishAI(): Promise<void> {
 	publishing.value = true
 	try {
-		await call('lms.lms.ai.api.publish_ai_course', {
+		await call.post('lms.lms.ai.api.publish_ai_course', {
 			course: props.courseName,
 		})
 		toast.success(__('Published'))
@@ -506,7 +508,7 @@ const tabs = computed<DetailTab[]>(() =>
 		  ]
 )
 
-watch(course, async () => {
+watch([() => course.data, () => course.error], async () => {
 	// An AI course seen here that comes back empty may have been renamed: the page follows it
 	// there. Otherwise, such as for an editor who removed themselves, it leaves as before.
 	if (
@@ -515,9 +517,7 @@ watch(course, async () => {
 		!isAICourse.value
 	) {
 		checkingRename.value = true
-		const now = await call('lms.lms.ai.api.current_course_name', {
-			course: props.courseName,
-		}).catch(() => null)
+		const now = await currentCourseName().catch(() => null)
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
 		checkingRename.value = false
@@ -534,12 +534,7 @@ watch(course, async () => {
 	}
 })
 
-const isInstructor = (): boolean =>
-	isInstructorOf(course.data?.instructors, user.data?.username)
-
-const isAdmin = computed<boolean>(() => {
-	return Boolean(user.data?.is_moderator) || isInstructor()
-})
+const isAdmin = computed<boolean>(() => Boolean(course.data?.can_edit))
 
 const form = useCourseForm(props.courseName, course, () => isAdmin.value)
 
@@ -548,6 +543,13 @@ const form = useCourseForm(props.courseName, course, () => isAdmin.value)
 // only while the plan drafts or material is read, the only times a rename comes; the Plan tab
 // says when it starts one.
 let renameTimer: ReturnType<typeof setTimeout> | null = null
+const currentCourseName = async () =>
+	(
+		await call.get<{ message: { name: string; busy: boolean } }>(
+			'lms.lms.ai.api.current_course_name',
+			{ course: props.courseName }
+		)
+	).message
 // Once seen as an AI course: a reload by the old name after the rename finds nothing, and the page
 // must still follow the course rather than fall back to a plain one.
 const wasBuiltWithAI = ref(false)
@@ -557,13 +559,13 @@ const watchForRename = (delay = 5000) => {
 	if (!wasBuiltWithAI.value || !UNTITLED_COURSE.test(props.courseName)) return
 	renameTimer = setTimeout(async () => {
 		let refused = false
-		const now = await call('lms.lms.ai.api.current_course_name', {
-			course: props.courseName,
-		}).catch((err: { exc_type?: string }) => {
-			// The server answered no, such as to someone no longer on the course: no use asking again.
-			refused = Boolean(err?.exc_type)
-			return null
-		})
+		const now = await currentCourseName().catch(
+			(err: { exc_type?: string }) => {
+				// The server answered no, such as to someone no longer on the course: no use asking again.
+				refused = Boolean(err?.exc_type)
+				return null
+			}
+		)
 		if (now?.name && now.name !== props.courseName)
 			return moveToRenamedCourse(props.courseName, now.name, form)
 		if (!refused && (!now || now.busy)) watchForRename()
@@ -608,11 +610,19 @@ async function openStudentView(): Promise<void> {
 	if (proceed) studentView.value = 'not-enrolled'
 }
 
-// The server answers student view as a learner in that state, so a mode switch refetches.
-watch(studentView, () => course.reload())
+const loadError = computed(
+	() =>
+		firstLoadError(course) ??
+		firstLoadError({ doc: form.resource.doc, error: form.resource.error })
+)
+const retryLoad = (): void => {
+	course.reload()
+	form.resource.reload?.()
+}
 
 const isFormTab = (key?: string): boolean =>
 	isAdmin.value &&
+	can('LMS Course', 'write', props.courseName) &&
 	(key === 'overview' || key === 'settings') &&
 	!(builtWithAI.value && key === 'overview')
 

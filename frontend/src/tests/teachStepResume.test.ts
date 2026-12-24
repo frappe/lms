@@ -14,7 +14,6 @@ const api = vi.hoisted(() => ({
 }))
 
 vi.mock('@/utils/lessonApi', () => ({ lessonApi: api }))
-vi.mock('@/utils/dialogs', () => ({ createDialog: api.dialog }))
 vi.mock('@/composables/useVoice', () => ({
 	preferredMode: () => 'type',
 	rememberMode: vi.fn(),
@@ -27,6 +26,7 @@ vi.mock('frappe-ui', () => ({
 		emits: ['click'],
 		template: '<button @click="$emit(\'click\')"><slot name="prefix" />{{ label }}<slot /></button>',
 	},
+	dialog: { confirm: api.dialog },
 	toast: { error: vi.fn() },
 }))
 vi.mock('@/components/InfoTip.vue', () => ({

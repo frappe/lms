@@ -92,15 +92,7 @@ const icon = computed(() =>
 		: props.link.icon
 )
 
-// A URL can carry an `@` in its path, and an External row's target is
-// whatever an admin typed, so the mailto guess only applies without a scheme.
-const isContactLink = computed(() =>
-	Boolean(
-		props.link.to?.includes('@') &&
-			!props.link.to.startsWith('http') &&
-			!router.hasRoute(props.link.to)
-	)
-)
+const isContactLink = computed(() => props.link.action === 'contactForm')
 
 const target = computed<Target>(() => {
 	const { action, panel, to, open_in_new_window } = props.link
@@ -109,10 +101,10 @@ const target = computed<Target>(() => {
 	// The panel Frappe's Flow launcher adds to the page
 	if (action === 'flow') return { onClick: () => window.flow?.toggle() }
 	if (panel === 'notifications') return { onClick: toggleNotifications }
-	if (!to) return {}
-	if (router.hasRoute(to)) return { route: { name: to } }
 	if (isContactLink.value)
 		return { onClick: () => (showContactForm.value = true) }
+	if (!to) return {}
+	if (router.hasRoute(to)) return { route: { name: to } }
 	if (to.startsWith('http')) {
 		if (open_in_new_window === 0) return { href: to }
 		return { onClick: () => openExternal(to) }

@@ -24,6 +24,8 @@
 		:rows="list.rows"
 		:row-key="page.resource.rowKey"
 		:loading="list.loading"
+		:error="list.error"
+		@retry="list.reload()"
 		:has-next-page="list.hasNextPage"
 		:searchable="page.searchable"
 		:show-new="Boolean(page.create)"
@@ -94,9 +96,11 @@ export interface ListPanelPage extends ListPage {
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Alert, createResource, Select } from 'frappe-ui'
+import { Alert, Select } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import SettingsFieldsPanel from '@/components/Layouts/settings/desktop/SettingsFieldsPanel.vue'
 import SettingsList from '@/components/Layouts/settings/desktop/SettingsList.vue'
+import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import { useSettingsSource } from '@/composables/useSettingsSource'
 import {
 	useSettingsListResource,
@@ -151,21 +155,25 @@ const filterParams = (): Record<string, unknown> =>
 // guarantees whoever reaches this component holds permission on it.
 const dependsOnGoogleApi =
 	props.page.requiresGoogleApi || props.page.requiresGoogleCalendar
-const googleApiSource = dependsOnGoogleApi
-	? useSettingsSource({ doctype: 'Google Settings', name: 'Google Settings' })
-	: null
+// Only a System Manager reads it; for anyone else the server says what is missing on save.
+const googleApiSource =
+	dependsOnGoogleApi && canManageGoogleIntegrations()
+		? useSettingsSource({ doctype: 'Google Settings', name: 'Google Settings' })
+		: null
 const googleApiEnabled = computed(() => Boolean(googleApiSource?.doc?.enable))
 
 // A narrow existence check, not a list the page ever shows. One row is
 // enough to know a Google Calendar exists.
-const calendarCheck = props.page.requiresGoogleCalendar
-	? createResource<{ name: string }[]>({
-			url: 'frappe.client.get_list',
-			params: { doctype: 'Google Calendar', fields: ['name'], limit: 1 },
-			auto: true,
-	  })
-	: null
-const hasGoogleCalendar = computed(() => Boolean(calendarCheck?.data?.length))
+const calendarCheck = useFrappeGetCall<{ message: { name: string }[] }>(
+	props.page.requiresGoogleCalendar ? 'frappe.client.get_list' : null,
+	{ doctype: 'Google Calendar', fields: ['name'], limit: 1 },
+	undefined,
+	undefined,
+	'POST'
+)
+const hasGoogleCalendar = computed(() =>
+	Boolean(calendarCheck.data.value?.message?.length)
+)
 
 // True from the first render, not just once a fetch resolves "not enabled".
 // Otherwise a click before that arrives opens a form for a dependency that
@@ -173,10 +181,10 @@ const hasGoogleCalendar = computed(() => Boolean(calendarCheck?.data?.length))
 const dependencyUnmet = computed(
 	() =>
 		dependsOnGoogleApi &&
-		(Boolean(googleApiSource?.loading) ||
-			!googleApiEnabled.value ||
+		((googleApiSource &&
+			(Boolean(googleApiSource.loading) || !googleApiEnabled.value)) ||
 			(Boolean(props.page.requiresGoogleCalendar) &&
-				(Boolean(calendarCheck?.loading) || !hasGoogleCalendar.value)))
+				(calendarCheck.isValidating.value || !hasGoogleCalendar.value)))
 )
 
 // The banner's text waits for the real answer, unlike the disabled state
@@ -192,7 +200,7 @@ const dependencyBanner = computed((): string => {
 			: __('Enable Google API in Services to use this.')
 	}
 	if (props.page.requiresGoogleCalendar) {
-		if (calendarCheck?.loading) return ''
+		if (calendarCheck.isValidating.value) return ''
 		if (!hasGoogleCalendar.value)
 			return __('Set up a Google Calendar to use this.')
 	}

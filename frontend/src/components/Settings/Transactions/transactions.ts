@@ -1,11 +1,8 @@
-import { call, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { dialog, toast } from 'frappe-ui'
 import { markRaw } from 'vue'
 import router from '@/router'
-// @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
-import { createDialog } from '@/utils/dialogs'
 import Transactions from '@/components/Settings/Transactions/Transactions.vue'
-import { canOnDocument } from '@/composables/usePermissions'
+import { can, useFrappe, type FrappeError } from '@/data'
 import {
 	reloadSettingsLists,
 	type SettingsListFilters,
@@ -62,7 +59,8 @@ export const REQUIRED_FIELDS = [
 	'address',
 ]
 
-export const FIELD_META_METHOD = 'lms.lms.api.get_payment_field_meta'
+export const FIELD_META_METHOD =
+	'lms.lms.payments.gateways.get_payment_field_meta'
 
 /**
  * The fields on LMS Payment the record page reads rather than offers.
@@ -89,7 +87,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 /** The row's money, drawn identically in the list cell and on the record page. */
 export const formatAmount = (
 	amount: unknown,
-	currency: string | undefined,
+	currency: string | undefined
 ): string => {
 	if (amount === null || amount === undefined || amount === '') return ''
 	const symbol = currency ? CURRENCY_SYMBOLS[currency] || currency : ''
@@ -160,23 +158,15 @@ const OPENERS: Record<
 	},
 }
 
-/**
- * Whether the server says this user may delete this payment: the doctype's own
- * permission, not a role guess, so a site that has changed it is answered
- * correctly. It reads false until the answer arrives, so the option appears
- * rather than disappears; a page of rows costs one batched round trip.
- */
-const canDelete = (name: string): boolean =>
-	canOnDocument(DOCTYPE, name, 'delete')
-
 const removeTransaction = (name: string, close: () => void) => {
-	call('frappe.client.delete', { doctype: DOCTYPE, name })
+	useFrappe()
+		.call.post('frappe.client.delete', { doctype: DOCTYPE, name })
 		.then(() => {
 			toast.success(__('Transaction deleted successfully'))
 			if (typeof close === 'function') close()
 			return reloadSettingsLists(DOCTYPE)
 		})
-		.catch((error: FrappeResourceError) => {
+		.catch((error: FrappeError) => {
 			toast.error(error?.messages?.[0] || __('Unable to delete transaction'))
 			console.error(error)
 		})
@@ -184,10 +174,10 @@ const removeTransaction = (name: string, close: () => void) => {
 
 // Same confirmation pattern the other settings lists put a delete behind.
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete this transaction?'),
 		message: __(
-			'This will permanently delete this payment record, including its billing details. This cannot be undone.',
+			'This will permanently delete this payment record, including its billing details. This cannot be undone.'
 		),
 		actions: [
 			{
@@ -215,7 +205,8 @@ const rowOptions = (row: SettingsListRow): DropdownOption[] => {
 			onClick: () => router.push(opener.route(row.payment_for_document)),
 		})
 
-	if (canDelete(row.name))
+	// DocPerm alone decides a payment's delete, so the doctype answer is the row's.
+	if (can(DOCTYPE, 'delete'))
 		options.push({
 			label: __('Delete'),
 			icon: 'lucide-trash-2',
@@ -260,7 +251,7 @@ export const columns: SettingsListColumn[] = [
 			badges.push(
 				row.payment_received
 					? { label: __('Paid'), theme: 'green' as const }
-					: { label: __('Unpaid'), theme: 'amber' as const },
+					: { label: __('Unpaid'), theme: 'amber' as const }
 			)
 			if (row.payment_for_certificate)
 				badges.push({ label: __('Certificate'), theme: 'blue' as const })

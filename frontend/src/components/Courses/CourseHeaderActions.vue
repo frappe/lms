@@ -26,15 +26,16 @@
 
 <script setup lang="ts">
 import { Button, Dropdown } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { can } from '@/data/can'
 import HeaderButton from '@/components/HeaderButton.vue'
 import type { CourseActions } from '@/composables/useCourseActions'
 import { useScreenSize } from '@/utils/composables'
-import type { CourseDetails, Resource } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 
 /** Course menu, Publish and Student view, on the Overview and Settings tabs. */
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	actions: CourseActions
 	canPublish: boolean
 }>()
@@ -42,6 +43,7 @@ const props = defineProps<{
 const emit = defineEmits<{ studentView: [] }>()
 
 const { isMobile } = useScreenSize()
+const user = inject<SessionUser>('$user')
 
 interface MenuItem {
 	label: string
@@ -63,16 +65,24 @@ const publishItem = computed<MenuItem | null>(() => {
 
 const menu = computed<MenuItem[]>(() => [
 	...(publishItem.value ? [publishItem.value] : []),
-	{
-		label: __('Export'),
-		icon: 'lucide-download',
-		onClick: () => props.actions.exportCourse(),
-	},
-	{
-		label: __('Delete'),
-		icon: 'lucide-trash-2',
-		theme: 'red',
-		onClick: () => props.actions.deleteCourse(),
-	},
+	...(user?.data?.can_manage_settings
+		? [
+				{
+					label: __('Export'),
+					icon: 'lucide-download',
+					onClick: () => props.actions.exportCourse(),
+				},
+		  ]
+		: []),
+	...(can('LMS Course', 'delete', props.course.data?.name)
+		? [
+				{
+					label: __('Delete'),
+					icon: 'lucide-trash-2',
+					theme: 'red',
+					onClick: () => props.actions.deleteCourse(),
+				},
+		  ]
+		: []),
 ])
 </script>

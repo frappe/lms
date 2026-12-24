@@ -47,7 +47,7 @@
 						class="w-64 max-w-full"
 						variant="outline"
 						:aria-label="__('Calendar name')"
-						:disabled="renameCalendar.loading"
+						:disabled="renameLoading"
 						@keydown.enter.stop.prevent="saveName"
 						@keydown.esc.stop.prevent="cancelRename"
 						@blur="saveName"
@@ -56,7 +56,7 @@
 						v-if="renaming"
 						variant="ghost"
 						:aria-label="__('Save name')"
-						:disabled="renameCalendar.loading"
+						:disabled="renameLoading"
 						@mousedown.prevent
 						@click="saveName"
 					>
@@ -91,17 +91,14 @@
 					</template>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button
-						:loading="updateCalendar.loading"
-						@click="setEnabled(disabled)"
-					>
+					<Button :loading="updateLoading" @click="setEnabled(disabled)">
 						<span class="text-p-base">
 							{{ disabled ? __('Enable') : __('Disable') }}
 						</span>
 					</Button>
 					<Button
 						variant="outline"
-						:loading="disconnectCalendar.loading"
+						:loading="disconnectLoading"
 						@click="confirmDisconnect"
 					>
 						<span class="text-p-base">{{ __('Disconnect') }}</span>
@@ -133,8 +130,8 @@
 						<Button
 							variant="subtle"
 							:disabled="dirty"
-							:loading="authorizeCalendar.loading"
-							@click="authorizeCalendar.submit()"
+							:loading="authorizeLoading"
+							@click="authorizeCalendar()"
 						>
 							<span class="text-p-base">{{ __('Connect') }}</span>
 						</Button>
@@ -163,19 +160,18 @@ import {
 	Alert,
 	Badge,
 	Button,
-	createDocumentResource,
-	createResource,
+	dialog,
 	TextInput,
 	toast,
 	Tooltip,
 } from 'frappe-ui'
 import type { TextInputExposed } from 'frappe-ui'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import type { EvaluatorDetails, Resource } from '@/types/api'
+import { computed, nextTick, ref, watch } from 'vue'
+import type { EvaluatorDetails } from '@/types/api'
+import { useFrappeGetDoc, useFrappePostCall, useFrappeMutation } from '@/data'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 // @ts-expect-error utils/index.js has no type declarations yet
 import { openSettings } from '@/utils'
-import { createDialog } from '@/utils/dialogs'
 import { resourceErrorMessage } from '@/utils/resource'
 import { safeUrl } from '@/utils/safeUrl'
 
@@ -205,22 +201,21 @@ const statusLabel = computed(() => {
 // An admin can flip the setting from the Settings dialog over this page. Reading
 // it from the same cached document the dialog edits shows the change at once,
 // where reloading the details would also throw away unsaved hours.
-const lmsSettings = shallowRef<{ doc?: Record<string, unknown> } | null>(null)
+const wantsSettings = ref(false)
 watch(
 	() => props.details?.can_configure_invites,
 	(canConfigure) => {
-		if (!canConfigure || lmsSettings.value) return
-		lmsSettings.value = createDocumentResource({
-			doctype: 'LMS Settings',
-			name: 'LMS Settings',
-			auto: true,
-		})
+		if (canConfigure) wantsSettings.value = true
 	},
 	{ immediate: true }
 )
+const lmsSettings = useFrappeGetDoc<Record<string, unknown>>(
+	() => (wantsSettings.value ? 'LMS Settings' : null),
+	'LMS Settings'
+)
 
 const invitesOn = computed(() => {
-	const doc = lmsSettings.value?.doc
+	const doc = lmsSettings.data.value
 	if (doc) return Boolean(doc.send_calendar_invite_for_evaluations)
 	return Boolean(props.details?.evaluation_invites)
 })
@@ -292,44 +287,52 @@ const openInvitesSetting = () =>
 	openSettings('general', null, 'send_calendar_invite_for_evaluations')
 
 // Sign-in happens in this tab: Google returns to this page when it is done.
-const authorizeCalendar = createResource({
-	url: 'lms.lms.api.authorize_evaluator_calendar',
-	onSuccess(data: { url?: string } | null) {
-		const href = safeUrl(data?.url)
-		if (href) window.location.href = href
-	},
-	onError(err: unknown) {
-		toast.error(resourceErrorMessage(err))
-	},
-}) as Resource<{ url?: string } | null>
+const { call: authorize, loading: authorizeLoading } = useFrappePostCall<{
+	message: { url?: string } | null
+}>('lms.lms.evaluations.google_sign_in.authorize_evaluator_calendar')
 
-const disconnectCalendar = createResource({
-	url: 'lms.lms.api.disconnect_evaluator_calendar',
-	onSuccess(calendar: Calendar) {
-		emit('changed', calendar)
-		toast.success(__('Google Calendar disconnected'))
-	},
-	onError(err: unknown) {
-		toast.error(resourceErrorMessage(err))
-	},
-}) as Resource<Calendar>
+const authorizeMutation = useFrappeMutation({ run: authorize })
 
-const updateCalendar = createResource({
-	url: 'lms.lms.api.update_evaluator_calendar',
-}) as Resource<Calendar>
+const authorizeCalendar = () =>
+	authorizeMutation.run(undefined, {
+		onSuccess({ message }) {
+			const href = safeUrl(message?.url)
+			if (href) window.location.href = href
+		},
+	})
+
+const { call: disconnect, loading: disconnectLoading } = useFrappePostCall<{
+	message: Calendar
+}>('lms.lms.evaluations.google_calendar.disconnect_evaluator_calendar')
+
+const disconnectMutation = useFrappeMutation({ run: disconnect })
+
+const disconnectCalendar = () =>
+	disconnectMutation.run(undefined, {
+		onSuccess({ message: calendar }) {
+			emit('changed', calendar)
+			toast.success(__('Google Calendar disconnected'))
+		},
+	})
+
+const UPDATE_CALENDAR =
+	'lms.lms.evaluations.google_calendar.update_evaluator_calendar'
+const { call: updateCalendar, loading: updateLoading } = useFrappePostCall<{
+	message: Calendar
+}>(UPDATE_CALENDAR)
 
 const setEnabled = async (on: boolean) => {
-	if (updateCalendar.loading) return
+	if (updateLoading.value) return
 	try {
-		let calendar = await updateCalendar.submit({
+		let { message: calendar } = await updateCalendar({
 			fieldname: 'enable',
 			value: on ? 1 : 0,
 		})
 		if (on && !props.details?.calendar?.push_to_google_calendar) {
-			calendar = await updateCalendar.submit({
+			;({ message: calendar } = await updateCalendar({
 				fieldname: 'push_to_google_calendar',
 				value: 1,
-			})
+			}))
 		}
 		emit('changed', calendar)
 		toast.success(
@@ -340,9 +343,9 @@ const setEnabled = async (on: boolean) => {
 	}
 }
 
-const renameCalendar = createResource({
-	url: 'lms.lms.api.update_evaluator_calendar',
-}) as Resource<Calendar>
+const { call: renameCalendar, loading: renameLoading } = useFrappePostCall<{
+	message: Calendar
+}>(UPDATE_CALENDAR)
 
 const renaming = ref(false)
 const newName = ref('')
@@ -366,14 +369,14 @@ const cancelRename = () => {
 
 // Enter and the blur it can cause both land here; a failed save stays open.
 const saveName = async () => {
-	if (!renaming.value || renameCalendar.loading) return
+	if (!renaming.value || renameLoading.value) return
 	const name = newName.value.trim()
 	if (!name || name === props.details?.calendar?.calendar_name) {
 		renaming.value = false
 		return
 	}
 	try {
-		const calendar = await renameCalendar.submit({
+		const { message: calendar } = await renameCalendar({
 			fieldname: 'calendar_name',
 			value: name,
 		})
@@ -387,7 +390,7 @@ const saveName = async () => {
 }
 
 const confirmDisconnect = () => {
-	createDialog({
+	dialog.confirm({
 		title: __('Disconnect Google Calendar?'),
 		message: __(
 			'New evaluations will be booked without a calendar event or Google Meet link. Events already on your calendar stay there.'
@@ -400,7 +403,7 @@ const confirmDisconnect = () => {
 				variant: 'solid',
 				onClick({ close }: { close: () => void }) {
 					close()
-					disconnectCalendar.submit()
+					disconnectCalendar()
 				},
 			},
 		],

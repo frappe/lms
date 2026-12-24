@@ -9,6 +9,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
+import { installFrappe, message, methodOf } from './helpers/frappe'
+import type { MockRequest } from './helpers/frappe'
+import { FrappeVue, type FrappeConfig } from '@/data'
 
 const capture = vi.hoisted(() => vi.fn())
 const state = vi.hoisted(() => ({
@@ -17,16 +20,12 @@ const state = vi.hoisted(() => ({
 	trial: { state: 'Active', days_left: 5 } as Record<string, unknown> | null,
 }))
 
+/** `call` is every write the modal sends, by method and body. */
 const support = vi.hoisted(() => ({
 	canEmail: true,
-	call: vi.fn(async (..._args: unknown[]) => undefined),
+	call: vi.fn(async (..._args: unknown[]): Promise<unknown> => undefined),
 }))
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-	...(await importOriginal<typeof import('frappe-ui')>()),
-	call: support.call,
-	createResource: () => ({ data: support.canEmail }),
-}))
 // The real editor is Tiptap; a textarea stands in for what it emits
 vi.mock('@/components/RichTextEditor.vue', () => ({
 	default: {
@@ -115,19 +114,34 @@ describe('TrialFeedbackModal', () => {
 		await nextTick()
 	}
 
+	let requests: MockRequest[]
+	let frappe: FrappeConfig
+	beforeEach(() => {
+		;({ requests, frappe } = installFrappe(async (req) =>
+			methodOf(req) === 'lms.lms.trial_feedback.can_email_support'
+				? message(support.canEmail)
+				: message(await support.call(methodOf(req), JSON.parse(req.data)))
+		))
+	})
+
 	async function mountModal() {
-		return mount(TrialFeedbackModal, {
+		const wrapper = mount(TrialFeedbackModal, {
 			props: { content, modelValue: true },
 			global: {
+				// Its own SWR cache, so one test's answer is not the next one's.
+				plugins: [[FrappeVue, frappe]],
 				mocks: { __: (s: string) => s },
 				stubs: { Dialog: { template: '<div><slot /></div>' } },
 			},
 			attachTo: document.body,
 		})
+		await flushPromises()
+		return wrapper
 	}
 
 	it('renders the content it is fed', async () => {
 		const wrapper = await mountModal()
+		expect(requests[0].method).toBe('GET')
 		expect(wrapper.text()).toContain('Title')
 		expect(wrapper.text()).toContain('First reason')
 		expect(wrapper.text()).toContain('Second reason')

@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	jobs_link = frappe.db.exists(
 		"Top Bar Item",
 		{

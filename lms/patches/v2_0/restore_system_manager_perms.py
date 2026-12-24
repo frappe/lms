@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""
 	Restore system manager perms on doctypes
 	"""
@@ -70,8 +70,10 @@ def execute():
 					is_dirty = True
 
 			if not custom_perm_name:
+				# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 				custom_perm.insert(ignore_permissions=True)
 			elif is_dirty:
+				# nosemgrep: lms-unjustified-ignore-permissions - patch, runs as Administrator
 				custom_perm.save(ignore_permissions=True)
 
 	frappe.clear_cache()

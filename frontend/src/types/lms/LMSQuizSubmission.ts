@@ -21,6 +21,8 @@ export interface LMSQuizSubmission {
 	member?: string
 	/**	Member Name : Data	*/
 	member_name?: string
+	/**	Member Image : Attach Image	*/
+	member_image?: string
 	/**	Course : Link - LMS Course	*/
 	course?: string
 	/**	Score Out Of : Int	*/

@@ -13,6 +13,8 @@ dependencies = [
     "beautifulsoup4>=4.12,<4.16",
     "cairocffi==1.5.1",
     "fuzzywuzzy~=0.18.0",
+    # SCORM manifests are parsed with entities and external references refused.
+    "defusedxml~=0.7.1",
     # Learning v3: video lessons become material for Lumi through their captions.
     "youtube-transcript-api~=1.2.5",
 ]
@@ -42,6 +44,8 @@ line-length = 110
 target-version = "py310"
 
 [tool.ruff.lint]
+# DF.Literal["Open", "Closed"] holds values, not forward references.
+typing-modules = ["frappe.types.DF"]
 select = [
     "F",
     "E",
@@ -49,8 +53,10 @@ select = [
     "I",
     "UP",
     "B",
+    "ANN", # every function says the types it takes and returns
 ]
 ignore = [
+    "ANN401", # Any, for values that really can be anything
     "B017", # assertRaises(Exception) - should be more specific
     "B018", # useless expression, not assigned to anything
     "B023", # function doesn't bind loop variable - will have last iteration's value
@@ -59,13 +65,16 @@ ignore = [
     "E402", # module level import not at top of file
     "E501", # line too long
     "E741", # ambiguous variable name
-    "F401", # "unused" imports
     "F403", # can't detect undefined names from * import
     "F405", # can't detect undefined names from * import
-    "F722", # syntax error in forward type annotation
-    "F821", # undefined name
     "W191", # indentation contains tabs
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["ANN"]
+"**/test_*.py" = ["ANN"]
+".github/**" = ["ANN"]
+"scripts/**" = ["ANN"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -87,3 +96,16 @@ Homepage = "https://frappe.io/learning"
 Repository = "https://github.com/frappe/lms.git"
 "Bug Reports" = "https://github.com/frappe/lms/issues"
 
+
+[tool.basedpyright]
+include = ["lms"]
+exclude = ["lms/tests", "**/test_*.py", "lms/patches", "**/node_modules", "lms/public"]
+pythonVersion = "3.14"
+typeCheckingMode = "standard"
+# Every parameter must be typed. Legacy code is covered by .basedpyright/baseline.json,
+# which may only shrink: fixing a baselined error removes it from the file.
+reportMissingParameterType = "error"
+reportUnknownParameterType = "error"
+reportMissingModuleSource = false
+# Frappe ships no stubs; its untyped calls are typed at our boundary instead.
+reportMissingTypeStubs = false

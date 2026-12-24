@@ -54,7 +54,8 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Published"
+   "label": "Published",
+   "search_index": 1
   },
   {
    "default": "0",
@@ -100,7 +101,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-22 15:23:42.430380",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "sayali@frappe.io",
  "module": "LMS",
  "name": "LMS Program",
@@ -122,7 +123,6 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -135,19 +135,14 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
-  },
-  {
-   "read": 1,
-   "role": "LMS Student"
   },
   {
    "permlevel": 1,
@@ -164,8 +159,24 @@
   {
    "permlevel": 1,
    "read": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "LMS Evaluator"
   }
  ],
  "row_format": "Dynamic",

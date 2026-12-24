@@ -65,7 +65,7 @@
 			icon="lucide-sliders-horizontal"
 		>
 			<SettingAction
-				v-if="course.data?.published && user.data?.is_moderator"
+				v-if="course.data?.published && user?.data?.can_publish"
 				:label="__('Unpublish course')"
 				:summary="
 					__(
@@ -77,6 +77,7 @@
 				@click="actions.togglePublish()"
 			/>
 			<SettingAction
+				v-if="user.data?.can_manage_settings"
 				:label="__('Export course')"
 				:summary="
 					__('Download a zip you can import on another Frappe Learning site.')
@@ -85,6 +86,7 @@
 				@click="actions.exportCourse()"
 			/>
 			<SettingAction
+				v-if="canDelete"
 				:label="__('Delete course')"
 				:summary="
 					__(
@@ -100,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { can } from '@/data/can'
 import { injectCourseForm } from '@/composables/useRecordForm'
 import { computed, inject } from 'vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
@@ -114,16 +117,20 @@ import SettingsGroup from '@/components/InlineEdit/SettingsGroup.vue'
 import CoursePublishSettings from '@/pages/Courses/CoursePublishSettings.vue'
 import { COURSE_ACTIONS } from '@/composables/useCourseActions'
 import { useCourseFlowChanges } from '@/composables/useFlowChanges'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
+import type { CourseRecord, SessionUser } from '@/types'
 import type { LMSCourse } from '@/types/lms/LMSCourse'
 
 /** The Settings tab: settings that have no place on the course page itself. */
-const props = defineProps<{ course: Resource<CourseDetails | null> }>()
+const props = defineProps<{ course: CourseRecord }>()
 
 const form = injectCourseForm()!
 useCourseFlowChanges(props.course)
 const actions = inject(COURSE_ACTIONS, null)
 const user = inject<SessionUser>('$user')!
+
+const canDelete = computed(() =>
+	can('LMS Course', 'delete', form.resource.doc?.name ?? undefined)
+)
 
 // The address learners share, without the scheme, as search results print it.
 const courseUrl = computed<string>(

@@ -177,9 +177,7 @@ export function getListRoute(doctype: string): RouteLocationNamedRaw | null {
 
 /** Mirrors Programs.vue: its cards open the edit form for these users only. */
 export function canEditPrograms(
-	user: { is_moderator?: unknown; is_instructor?: unknown } | null | undefined
+	user: { can_create_program?: unknown } | null | undefined
 ): boolean {
-	return (
-		!window.read_only_mode && Boolean(user?.is_moderator || user?.is_instructor)
-	)
+	return !window.read_only_mode && Boolean(user?.can_create_program)
 }

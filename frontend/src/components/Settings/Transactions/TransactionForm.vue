@@ -104,6 +104,8 @@
 					v-model="doc.member"
 					class="w-56"
 					doctype="User"
+					query="lms.lms.users.search.search_user_ids"
+					title-only
 					:aria-label="__('Member')"
 					:required="required('member')"
 				/>
@@ -157,7 +159,7 @@
 					v-model="doc.currency"
 					class="w-56"
 					doctype="Currency"
-					query="lms.lms.api.search_currencies"
+					query="lms.lms.payments.gateways.search_currencies"
 					:aria-label="__('Currency')"
 					:required="required('currency')"
 				/>
@@ -323,9 +325,9 @@ import {
 	ErrorMessage,
 	FormControl,
 	LoadingIndicator,
-	createResource,
 } from 'frappe-ui'
 import { computed, ref, useId } from 'vue'
+import { useFrappeGetCall } from '@/data'
 import AddressModal from '@/components/Settings/Transactions/AddressModal.vue'
 import { InputLabel } from 'frappe-ui/experimental'
 import Link from '@/components/Controls/Link.vue'
@@ -400,13 +402,12 @@ const title = computed(() => {
  * The doctype's mandatory fields, as the server reports them. A site is free
  * to relax or tighten `reqd` on any of them.
  */
-const fieldMeta = createResource({
-	url: FIELD_META_METHOD,
-	auto: false,
-}) as unknown as { data: FieldMeta | null; fetch: () => Promise<unknown> }
+const fieldMeta = useFrappeGetCall<{ message: FieldMeta | null }>(
+	FIELD_META_METHOD
+)
 
 const required = (field: string): boolean => {
-	const reported = fieldMeta.data?.[field]?.reqd
+	const reported = fieldMeta.data.value?.message?.[field]?.reqd
 	if (reported === undefined) return REQUIRED_FIELDS.includes(field)
 	return Boolean(reported)
 }
@@ -475,7 +476,4 @@ const submit = () => {
 			__('Error saving transaction'),
 	})
 }
-
-// Fetched when a record page opens, which is now this component mounting.
-if (!fieldMeta.data) fieldMeta.fetch()
 </script>

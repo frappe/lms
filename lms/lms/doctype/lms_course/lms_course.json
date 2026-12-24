@@ -19,7 +19,6 @@
   "people_section",
   "people",
   "instructors",
-  "evaluator",
   "status",
   "section_break_7",
   "published",
@@ -166,7 +165,8 @@
    "label": "Instructors",
    "max_height": "50px",
    "options": "Course Instructor",
-   "hidden": 1
+   "hidden": 1,
+   "permlevel": 2
   },
   {
    "fieldname": "section_break_7",
@@ -324,14 +324,6 @@
    "label": "Paid Certificate"
   },
   {
-   "depends_on": "evaluation",
-   "fieldname": "evaluator",
-   "fieldtype": "Link",
-   "label": "Evaluator",
-   "options": "Course Evaluator",
-   "hidden": 1
-  },
-  {
    "fieldname": "card_gradient",
    "fieldtype": "Select",
    "label": "Color",
@@ -362,7 +354,8 @@
    "depends_on": "evaluation",
    "fieldname": "timezone",
    "fieldtype": "Data",
-   "label": "Timezone"
+   "label": "Timezone",
+   "mandatory_depends_on": "evaluation"
   },
   {
    "default": "0",
@@ -562,6 +555,7 @@
    "delete": 1,
    "email": 1,
    "export": 1,
+   "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
@@ -572,20 +566,18 @@
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
    "write": 1
   },
   {
    "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "import": 1,
    "print": 1,
@@ -594,6 +586,40 @@
    "role": "Moderator",
    "share": 1,
    "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Instructor",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "LMS Evaluator"
   }
  ],
  "row_format": "Dynamic",

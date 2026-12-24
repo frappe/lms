@@ -1,14 +1,15 @@
 import hashlib
-from mimetypes import guess_type
 from pathlib import Path
 
 import frappe
 from frappe import _
 from frappe.core.doctype.file.exceptions import MaxFileSizeReachedError
-from frappe.handler import ALLOWED_MIMETYPES, check_write_permission
+from frappe.handler import check_write_permission
+from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint
 from frappe.utils.file_manager import get_max_file_size
+from werkzeug.datastructures import FileStorage
 
 # The last chunk reads the whole file into the worker's memory, so it is capped
 # below max_file_size.
@@ -23,7 +24,7 @@ def frappe_takes_upload_chunks() -> bool:
 @frappe.whitelist(methods=["POST"])
 # About 5 GB an hour in 25 MB chunks.
 @rate_limit(limit=200, seconds=60 * 60, user_based=True)
-def upload_file():
+def upload_file() -> Document | None:
 	"""Frappe's upload_file in chunks, for Frappe versions before 17. Takes the same
 	`doctype`, `docname`, `fieldname`, `folder` and `is_private`, and the chunk fields
 	of `get_upload_content`."""
@@ -35,12 +36,6 @@ def upload_file():
 	upload = frappe.request.files.get("file")
 	if not upload:
 		frappe.throw(_("Please choose a file to upload."))
-	# LMS roles have no desk access yet, so they get upload_file's list of types.
-	# Drop this with the desk access that frappe/lms#3557 gives them.
-	if not frappe.get_cached_doc("User", frappe.session.user).has_desk_access():
-		if guess_type(upload.filename or "")[0] not in ALLOWED_MIMETYPES:
-			frappe.throw(_("You can only upload JPG, PNG, GIF, PDF, TXT, CSV or Microsoft documents."))
-
 	content = get_upload_content(upload)
 	if content is None:
 		return None
@@ -59,7 +54,7 @@ def upload_file():
 	).insert()
 
 
-def get_upload_content(upload) -> bytes | None:
+def get_upload_content(upload: FileStorage) -> bytes | None:
 	"""The whole uploaded file, or None while chunks are still to come.
 
 	A large file comes in chunks (`chunk_index`, `total_chunk_count`,
@@ -72,7 +67,7 @@ def get_upload_content(upload) -> bytes | None:
 	return append_chunk(upload)
 
 
-def append_chunk(upload) -> bytes | None:
+def append_chunk(upload: FileStorage) -> bytes | None:
 	"""Append one chunk to the caller's buffer. Returns the whole file after the last chunk.
 
 	A chunk is written at its own offset, so a retried chunk replaces itself."""
@@ -104,7 +99,7 @@ def append_chunk(upload) -> bytes | None:
 	return content
 
 
-def check_upload_size(size: int):
+def check_upload_size(size: int) -> None:
 	limit = min(get_max_file_size(), UPLOAD_MAX_SIZE)
 	if size > limit:
 		frappe.throw(

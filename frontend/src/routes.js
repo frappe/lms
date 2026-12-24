@@ -63,6 +63,7 @@ export const routes = [
 		name: 'CourseCertification',
 		component: () => import('@/pages/Courses/CourseCertification.vue'),
 		props: true,
+		meta: { requiresLogin: true },
 	},
 	{
 		path: '/courses/:courseName/learn/:chapterName',
@@ -324,6 +325,7 @@ export const routes = [
 		path: '/assignments',
 		name: 'Assignments',
 		component: () => import('@/pages/Assignments.vue'),
+		meta: { requiresLogin: true },
 		children: [
 			{
 				// An assignment has no docname until it is written, so the
@@ -348,6 +350,7 @@ export const routes = [
 		path: '/assignments/submissions',
 		name: 'AssignmentSubmissions',
 		component: () => import('@/pages/AssignmentSubmissions.vue'),
+		meta: { requiresLogin: true },
 	},
 	{
 		// Keeps :assignmentID because :submissionName is `new` on a first
@@ -395,6 +398,7 @@ export const routes = [
 		name: 'ProgrammingExercises',
 		component: () =>
 			import('@/pages/ProgrammingExercises/ProgrammingExercises.vue'),
+		meta: { requiresLogin: true },
 	},
 	{
 		// A page rather than a child of the list: the form is not drawn over
@@ -402,6 +406,7 @@ export const routes = [
 		path: '/programming-exercises/new',
 		name: 'NewProgrammingExercise',
 		component: () => import('@/pages/Forms/ProgrammingExerciseForm.vue'),
+		meta: { requiresLogin: true },
 	},
 	{
 		// See the assignment form above: an exercise is named from its title
@@ -410,6 +415,7 @@ export const routes = [
 		name: 'ProgrammingExerciseForm',
 		component: () => import('@/pages/Forms/ProgrammingExerciseForm.vue'),
 		props: true,
+		meta: { requiresLogin: true },
 	},
 	{
 		path: '/programming-exercises/submissions',
@@ -419,6 +425,7 @@ export const routes = [
 				'@/pages/ProgrammingExercises/ProgrammingExerciseSubmissions.vue'
 			),
 		props: true,
+		meta: { requiresLogin: true },
 	},
 	{
 		// Outside the plural namespace for the same reason its assignment
@@ -430,6 +437,7 @@ export const routes = [
 				'@/pages/ProgrammingExercises/ProgrammingExerciseSubmission.vue'
 			),
 		props: true,
+		meta: { requiresLogin: true },
 	},
 	{
 		path: '/programming-exercises/:exerciseID/submission/:submissionID',

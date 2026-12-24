@@ -3,7 +3,7 @@ import frappe
 from lms.lms.md import markdown_to_html
 
 
-def execute():
+def execute() -> None:
 	courses = frappe.get_all("LMS Course", fields=["name", "description"])
 
 	for course in courses:

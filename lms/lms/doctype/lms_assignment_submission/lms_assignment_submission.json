@@ -26,7 +26,8 @@
   "section_break_rqal",
   "course",
   "column_break_esgd",
-  "lesson"
+  "lesson",
+  "batch"
  ],
  "fields": [
   {
@@ -44,7 +45,9 @@
    "fieldtype": "Link",
    "label": "Assignment",
    "options": "LMS Assignment",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fieldname": "member",
@@ -54,7 +57,8 @@
    "label": "Member",
    "options": "User",
    "reqd": 1,
-   "search_index": 1
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "fetch_from": "member.full_name",
@@ -66,7 +70,6 @@
    "read_only": 1
   },
   {
-   "fetch_from": "lesson.course",
    "fieldname": "course",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -74,25 +77,29 @@
    "label": "Course",
    "options": "LMS Course",
    "read_only": 1,
-   "search_index": 1
+   "search_index": 1,
+   "set_only_once": 1
   },
   {
    "default": "Not Graded",
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Pass\nFail\nNot Graded\nNot Applicable"
+   "options": "Pass\nFail\nNot Graded\nNot Applicable",
+   "permlevel": 1
   },
   {
    "fieldname": "comments",
    "fieldtype": "Text Editor",
-   "label": "Comments"
+   "label": "Comments",
+   "permlevel": 1
   },
   {
    "fieldname": "evaluator",
    "fieldtype": "Link",
    "label": "Evaluator",
-   "options": "User"
+   "options": "User",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:!([\"URL\", \"Text\"]).includes(doc.type);",
@@ -152,6 +159,15 @@
   {
    "fieldname": "column_break_tbnv",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "label": "Batch",
+   "options": "LMS Batch",
+   "read_only": 1,
+   "search_index": 1,
+   "set_only_once": 1
   }
  ],
  "grid_page_length": 50,
@@ -179,20 +195,7 @@
   },
   {
    "create": 1,
-   "email": 1,
-   "export": 1,
-   "if_owner": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "LMS Student",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
    "delete": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
@@ -203,24 +206,46 @@
   },
   {
    "create": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Batch Evaluator",
+   "role": "LMS Evaluator",
    "share": 1,
    "write": 1
   },
   {
    "create": 1,
-   "email": 1,
    "export": 1,
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Course Creator",
+   "role": "LMS Instructor",
    "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Moderator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Evaluator",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "LMS Instructor",
    "write": 1
   }
  ],

@@ -58,6 +58,7 @@ const setupPlyrForVideo = (video, players) => {
 		controls: controls,
 		settings: ['speed'],
 		speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] },
+		i18n: playerLabels(),
 	})
 
 	const showPlayer = () => {
@@ -72,6 +73,33 @@ const setupPlyrForVideo = (video, players) => {
 	video.plyrInstance = player
 	players.push(player)
 }
+
+// Plyr's labels for the controls above; Plyr keeps its English for the rest.
+const playerLabels = () => ({
+	play: __('Play'),
+	pause: __('Pause'),
+	seek: __('Seek'),
+	seekLabel: __('{currentTime} of {duration}'),
+	played: __('Played'),
+	buffered: __('Buffered'),
+	currentTime: __('Current time'),
+	duration: __('Duration'),
+	volume: __('Volume'),
+	mute: __('Mute'),
+	unmute: __('Unmute'),
+	enableCaptions: __('Enable captions'),
+	disableCaptions: __('Disable captions'),
+	enterFullscreen: __('Enter fullscreen'),
+	exitFullscreen: __('Exit fullscreen'),
+	frameTitle: __('Player for {title}'),
+	captions: __('Captions'),
+	settings: __('Settings'),
+	menuBack: __('Go back to previous menu'),
+	speed: __('Speed'),
+	normal: __('Normal'),
+	disabled: __('Disabled'),
+	enabled: __('Enabled'),
+})
 
 // Plyr's Space/K shortcuts only fire while focus is inside the player, but a
 // click on the video (or on a control, in Safari) leaves focus on <body>.

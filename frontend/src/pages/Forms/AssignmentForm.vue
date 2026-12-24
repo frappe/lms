@@ -3,6 +3,11 @@
 		<template #default>
 			<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
 			<FormSkeleton v-if="isAssignmentPending" :switches="1" box="h-56" />
+			<LoadError
+				v-else-if="loadError"
+				:error="loadError"
+				@retry="assignmentDoc.mutate()"
+			/>
 			<fieldset
 				v-else
 				:disabled="!canEdit"
@@ -92,13 +97,19 @@
 		</template>
 		<template #actions>
 			<HeaderButton
-				v-if="assignmentID !== 'new'"
+				v-if="assignmentID !== 'new' && !loadError"
 				:route="{
 					name: 'AssignmentSubmissions',
 					query: { assignment: assignmentID },
 				}"
 				:label="__('Check Submissions')"
 				icon="lucide-clipboard-list"
+			/>
+			<AssessmentShare
+				v-if="assignmentID !== 'new' && !loadError"
+				doctype="LMS Assignment"
+				:name="assignmentID"
+				:title="assignment.title"
 			/>
 			<HeaderButton
 				v-if="canEdit"
@@ -112,27 +123,26 @@
 	</FormShell>
 </template>
 <script setup lang="ts">
-import {
-	FormControl,
-	createDocumentResource,
-	createResource,
-	toast,
-} from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { FormControl, toast } from 'frappe-ui'
 import { computed, inject, reactive, useId, watch } from 'vue'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import FormShell from '@/components/FormShell.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import { useFormRoute } from '@/composables/useFormRoute'
 import Link from '@/components/Controls/Link.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import FormSkeleton from '@/components/Skeletons/FormSkeleton.vue'
+import LoadError from '@/components/LoadError.vue'
+import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import { InputLabel } from 'frappe-ui/experimental'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
 import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { useCan } from '@/data/can'
+import { useFrappeGetDoc, useFrappePostCall, useFrappeMutation } from '@/data'
+import type { FrappeError } from '@/data'
 
 const questionLabelId = useId()
 
@@ -141,8 +151,7 @@ const props = withDefaults(defineProps<{ assignmentID?: string }>(), {
 })
 
 // The list page owns the count and the filtered query, so it — not this form —
-// decides how to refetch after a create. See the comment on `newAssignment` for
-// why this is a signal rather than a shared list resource.
+// decides how to refetch after a create.
 const emit = defineEmits<{ created: [] }>()
 
 const user = inject<any>('$user')
@@ -151,7 +160,7 @@ const { close, saveAndReplace } = useFormRoute({ name: 'Assignments' })
 const isNew = computed(() => props.assignmentID === 'new')
 
 // Placing an assignment grants use only, so a non-author opens it read-only.
-const canWrite = useCanWrite('LMS Assignment', () =>
+const { data: canWrite } = useCan('LMS Assignment', 'write', () =>
 	isNew.value ? undefined : props.assignmentID
 )
 const canEdit = computed(() => canWrite.value === true)
@@ -169,7 +178,7 @@ const canManageAssignments = computed<boolean>(() => {
 	// Cast because Window carries no read_only_mode declaration.
 	if ((window as Window & { read_only_mode?: boolean }).read_only_mode)
 		return false
-	return Boolean(user.data?.is_moderator || user.data?.is_instructor)
+	return Boolean(user.data?.can_author_assessments)
 })
 
 const refusal = computed(() =>
@@ -201,40 +210,39 @@ const assignment = reactive<AssignmentFields>({
 // C4: edit mode used to copy its values out of the parent list's in-memory
 // array, which is empty when someone lands here by link or reload — the form
 // then rendered blank and a Save would have written those blanks back. Fetch
-// the record ourselves instead, the same way JobForm.vue:182-190 does.
-// createDocumentResource returns undefined when `name` is falsy
-// (documentResource.js:15), so in create mode there is simply no resource.
-const editingName =
-	props.assignmentID !== 'new' ? props.assignmentID : undefined
-const assignmentDoc = createDocumentResource({
-	doctype: 'LMS Assignment',
-	// frappe-ui types `name` as required even though documentResource.js:15
-	// returns undefined for a falsy one — which is the create-mode contract
-	// JobForm.vue:184 already relies on. Cast rather than invent a name.
-	name: editingName as string,
-	auto: Boolean(editingName),
-	onError(err: FrappeResourceError) {
-		toast.error(resourceErrorMessage(err, __('Error')))
-		console.error(err)
-	},
-})
+// the record ourselves instead. In create mode there is no record to fetch.
+const editingName = props.assignmentID !== 'new' ? props.assignmentID : null
+const reportError = (err: FrappeError | string) => {
+	toast.error(resourceErrorMessage(err, __('Error')))
+	console.error(err)
+}
+const assignmentDoc = useFrappeGetDoc<AssignmentFields>(
+	'LMS Assignment',
+	editingName,
+	undefined,
+	{ onError: reportError }
+)
 
-const isAssignmentPending = computed(() =>
-	Boolean(assignmentDoc?.get.loading && !assignmentDoc.doc)
+const isAssignmentPending = computed(
+	() => assignmentDoc.isValidating.value && !assignmentDoc.data.value
+)
+
+const loadError = computed(() =>
+	firstLoadError({
+		data: assignmentDoc.data.value,
+		error: assignmentDoc.error.value,
+	})
 )
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isAssignmentPending.value,
-	() => (assignmentDoc?.doc ? __('Assignment loaded') : '')
+	() => (assignmentDoc.data.value ? __('Assignment loaded') : '')
 )
 
-// C3: the watch this replaces had no `immediate`, so a directly mounted route
-// never ran its load at all. It is still needed here alongside `auto`, because
-// documentResource hands back a cached instance for a record already visited
-// this session, whose `doc` is populated before this watcher is registered.
+// Immediate, because a record visited this session is already cached.
 watch(
-	() => assignmentDoc?.doc,
-	(doc: any) => {
+	assignmentDoc.data,
+	(doc) => {
 		if (!doc) return
 		assignment.title = doc.title
 		assignment.type = doc.type
@@ -247,35 +255,35 @@ watch(
 	{ immediate: true }
 )
 
-// Deliberately NOT the parent list's cache key.
-// Assignments.vue:148-162 configures its list through CONSTRUCTOR options
-// (fields, orderBy, transform) and createListResource discards the second
-// caller's options for an identical key (listResource.js:15-22) — so on a cold
-// deep link this form would create the instance first and strip the list of its
-// field list and its date formatting. Design C4b says to check that per page
-// and to signal the parent explicitly where sharing is unsafe; this is that
-// case, hence the `created` emit below.
-const newAssignment = createResource({
-	url: 'frappe.client.insert',
-	makeParams: () => ({
-		doc: { doctype: 'LMS Assignment', ...assignment },
-	}),
-	onSuccess() {
-		toast.success(__('Assignment created successfully'))
-		emit('created')
-		// replace, not push: the form entry is consumed so Back reaches the list
-		// rather than a stale, already-saved form.
-		saveAndReplace({ name: 'Assignments' })
-	},
-	onError(err: FrappeResourceError) {
-		toast.error(resourceErrorMessage(err, __('Error')))
-		console.error(err)
-	},
+const { call: insertAssignment, loading: inserting } = useFrappePostCall(
+	'frappe.client.insert'
+)
+const { call: setAssignment, loading: updating } = useFrappePostCall(
+	'frappe.client.set_value'
+)
+const insertAssignmentMutation = useFrappeMutation({
+	run: insertAssignment,
+	refreshes: [['list', 'LMS Assignment']],
 })
 
-const saving = computed<boolean>(() =>
-	Boolean(newAssignment.loading || assignmentDoc?.setValue?.loading)
-)
+const createAssignment = (): void => {
+	const doc = { doctype: 'LMS Assignment', ...assignment }
+	insertAssignmentMutation.run(
+		{ doc },
+		{
+			onSuccess() {
+				toast.success(__('Assignment created successfully'))
+				emit('created')
+				// replace, not push: the form entry is consumed so Back reaches the list
+				// rather than a stale, already-saved form.
+				saveAndReplace({ name: 'Assignments' })
+			},
+			onError: reportError,
+		}
+	)
+}
+
+const saving = computed<boolean>(() => inserting.value || updating.value)
 
 // An image-only question has no text but is not empty.
 const hasContent = (html: string): boolean =>
@@ -321,25 +329,30 @@ const validateFields = (): boolean => {
 	return validateSchedule()
 }
 
+// The list stays mounted under this form, so its rows and this doc refetch.
+const setAssignmentMutation = useFrappeMutation({
+	run: setAssignment,
+	refreshes: [
+		['list', 'LMS Assignment'],
+		['doc', 'LMS Assignment'],
+	],
+})
+
 const updateAssignment = (): void => {
-	// setValue's beforeSubmit merges into `doc`, so it cannot run before the
-	// fetch lands — documentResource.js:46-51 would Object.assign onto null.
-	if (!assignmentDoc?.doc) return
-	submitResource(
-		assignmentDoc.setValue,
-		{ ...assignment },
+	if (!editingName || !assignmentDoc.data.value) return
+	const fieldname = { ...assignment }
+	setAssignmentMutation.run(
+		{
+			doctype: 'LMS Assignment',
+			name: editingName,
+			fieldname,
+		},
 		{
 			onSuccess() {
 				toast.success(__('Assignment updated successfully'))
-				// The edited row reaches the list on its own: setValue patches it
-				// in every registered list resource for the doctype
-				// (documentResource.js:50). Only a create needs the signal above.
 				saveAndReplace({ name: 'Assignments' })
 			},
-			onError(err: FrappeResourceError) {
-				toast.error(resourceErrorMessage(err, __('Error')))
-				console.error(err)
-			},
+			onError: reportError,
 		}
 	)
 }
@@ -348,7 +361,7 @@ const saveAssignment = (): void => {
 	if (saving.value) return
 	if (!canManageAssignments.value || !canEdit.value) return
 	if (!validateFields()) return
-	if (isNew.value) newAssignment.submit()
+	if (isNew.value) createAssignment()
 	else updateAssignment()
 }
 

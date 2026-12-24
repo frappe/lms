@@ -29,6 +29,11 @@
 						:label="__('Submissions')"
 						@click="goToSubmissions"
 					/>
+					<AssessmentShare
+						doctype="LMS Quiz"
+						:name="doc.name"
+						:title="doc.title"
+					/>
 					<HeaderButton
 						v-if="!locked"
 						variant="subtle"
@@ -51,7 +56,7 @@
 	>
 		<div class="flex min-h-0 flex-col overflow-y-auto px-5 py-5">
 			<div v-if="previewing" data-testid="quiz-preview" class="w-full">
-				<Quiz :quizName="quizDetails.doc.name" preview />
+				<Quiz :quizName="quizDetails.doc!.name" preview />
 			</div>
 			<template v-else>
 				<p
@@ -80,6 +85,7 @@
 					</FormControl>
 					<div class="flex shrink-0 items-center gap-2">
 						<Button
+							v-if="can('LMS Question', 'create')"
 							variant="subtle"
 							:disabled="isNew || bankOpen"
 							@click="addBlankQuestion"
@@ -88,6 +94,7 @@
 							{{ __('New question') }}
 						</Button>
 						<Button
+							v-if="can('LMS Question', 'read')"
 							variant="subtle"
 							:disabled="isNew || (bankOpen && !bankSelectionCount)"
 							@click="bankOpen ? addSelectedFromBank() : openBank()"
@@ -138,7 +145,7 @@
 							class="font-medium text-ink-gray-8 underline underline-offset-2"
 							:to="{
 								name: 'QuizSubmissions',
-								query: { quiz: quizDetails.doc.name },
+								query: { quiz: quizDetails.doc!.name },
 							}"
 						>
 							{{ __('Grade submissions') }}
@@ -146,68 +153,29 @@
 					</template>
 				</Alert>
 
-				<EmptyStateLayout
-					v-if="!isNew && !questions.length && !draft"
-					name="Questions"
-					icon="lucide-circle-dot"
-					:title="__('No questions yet')"
-					:description="
-						__(
-							'Add your first question and edit it right here. Choices, correct answers and explanations all in one card.'
-						)
-					"
-				>
-					<Button v-if="!locked" variant="subtle" @click="addBlankQuestion">
-						<template #prefix><span class="lucide-plus size-4" /></template>
-						{{ __('New question') }}
-					</Button>
-				</EmptyStateLayout>
-
-				<template v-else-if="!isNew">
-					<Draggable
-						:list="quizDetails.doc.questions"
-						item-key="name"
-						handle=".drag-handle"
-						class="space-y-3"
-						:disabled="reorderDisabled"
-					>
-						<template #item="{ element, index }">
-							<div v-show="matchesSearch(element)">
-								<QuestionCard
-									:row="element"
-									:index="index"
-									:quizName="quizDetails.doc.name"
-									:editing="editingNames.has(element.name)"
-									:reorderDisabled="reorderDisabled"
-									:usageCount="questionMeta[element.question]?.quizzes || 1"
-									:meta="questionMeta[element.question] || null"
-									:readOnly="locked"
-									:allowedUiTypes="allowedUiTypesFor(typeRows, element.name)"
-									@edit="openCard(element)"
-									@done="closeCard(element.name)"
-									@dirty-change="setCardDirty(element, $event)"
-									@changed="applyQuestionChange(element, $event)"
-									@deleted="removeQuestion(element)"
-									@duplicated="duplicateQuestion(element, $event)"
-								/>
-							</div>
-						</template>
-					</Draggable>
-
-					<div v-if="draft" class="mt-3" data-testid="draft-card">
-						<QuestionCard
-							:row="draft"
-							:index="questions.length"
-							:quizName="quizDetails.doc.name"
-							:draft="true"
-							:allowedUiTypes="allowedUiTypesFor(typeRows, draft.name)"
-							:persisting="persisting"
-							@request-persist="persistDraft"
-							@draft-discarded="discardDraft"
-							@type-changed="onDraftTypeChanged"
-						/>
-					</div>
-				</template>
+				<QuizQuestionList
+					v-if="!isNew"
+					:quizName="quizDetails.doc!.name"
+					:rows="quizDetails.doc!.questions"
+					:draft="draft"
+					:typeRows="typeRows"
+					:questionMeta="questionMeta"
+					:editingNames="editingNames"
+					:searchQuery="searchQuery"
+					:locked="locked"
+					:reorderDisabled="reorderDisabled"
+					:persisting="persisting"
+					@addBlank="addBlankQuestion"
+					@edit="openCard"
+					@done="closeCard"
+					@dirtyChange="setCardDirty"
+					@changed="applyQuestionChange"
+					@deleted="removeQuestion"
+					@duplicated="duplicateQuestion"
+					@persistDraft="persistDraft"
+					@discardDraft="discardDraft"
+					@draftTypeChanged="onDraftTypeChanged"
+				/>
 			</template>
 		</div>
 
@@ -218,7 +186,7 @@
 			<QuestionBankPanel
 				v-if="rightPanel === 'bank' && doc?.name"
 				ref="bankPanel"
-				:quizName="quizDetails.doc.name"
+				:quizName="quizDetails.doc!.name"
 				:initialType="hasOpenEnded ? 'Open Ended' : ''"
 				:inQuizQuestionNames="questions.map((r) => r.question)"
 				:allowedTypes="allowedQuestionTypesFor(typeRows)"
@@ -226,209 +194,56 @@
 				@selection-change="bankSelectionCount = $event"
 				@close="closeBank"
 			/>
-			<fieldset
+			<QuizSettingsPanel
 				v-else
-				:disabled="locked"
-				data-testid="quiz-details-fields"
-				class="m-0 min-w-0 space-y-8 border-0 p-5"
-			>
-				<div class="space-y-5">
-					<h2 class="text-lg font-semibold text-ink-gray-9">
-						{{ __('Details') }}
-					</h2>
-					<FormControl
-						v-model="doc.title"
-						:label="__('Title')"
-						variant="outline"
-						:required="true"
-						autofocus
-						@blur="createIfNamed"
-						@keydown.enter.prevent="createIfNamed"
-					/>
-					<FormControl
-						type="number"
-						v-model="doc.max_attempts"
-						:label="__('Maximum Attempts')"
-						variant="outline"
-					/>
-					<FormControl
-						type="number"
-						v-model="doc.duration"
-						:label="__('Duration (in minutes)')"
-						variant="outline"
-					/>
-					<FormControl
-						v-model="doc.passing_percentage"
-						:label="__('Passing Percentage')"
-						variant="outline"
-						:required="true"
-					/>
-					<FormControl
-						:model-value="questions.length"
-						:label="__('Total Questions')"
-						variant="outline"
-						disabled
-					/>
-					<FormControl
-						v-model="doc.total_marks"
-						:label="__('Total Marks')"
-						variant="outline"
-						disabled
-					/>
-				</div>
-				<div class="space-y-5">
-					<h2 class="text-lg font-semibold text-ink-gray-9">
-						{{ __('Settings') }}
-					</h2>
-					<BooleanSwitch
-						v-model="doc.show_answers"
-						size="sm"
-						:label="__('Show Answers')"
-						:description="
-							__('Display correct answers after each question is attempted.')
-						"
-					/>
-					<BooleanSwitch
-						v-model="doc.show_submission_history"
-						size="sm"
-						:label="__('Show Submission History')"
-						:description="__('Allow users to view their past quiz attempts.')"
-					/>
-					<BooleanSwitch
-						v-model="doc.shuffle_questions"
-						size="sm"
-						:label="__('Shuffle Questions')"
-						:description="
-							__('Randomize the order of questions for each attempt.')
-						"
-					/>
-					<FormControl
-						v-if="doc.shuffle_questions"
-						v-model="doc.limit_questions_to"
-						:label="__('Limit Questions To')"
-						variant="outline"
-					/>
-					<BooleanSwitch
-						v-model="doc.enable_negative_marking"
-						size="sm"
-						:label="__('Enable Negative Marking')"
-						:description="__('Deduct marks for incorrect answers.')"
-					/>
-					<FormControl
-						v-if="doc.enable_negative_marking"
-						v-model="doc.marks_to_cut"
-						:label="__('Marks to Deduct')"
-						variant="outline"
-					/>
-					<BooleanSwitch
-						v-model="doc.enforce_fullscreen"
-						size="sm"
-						:label="__('Enforce Full Screen')"
-						:description="
-							__(
-								'Require full screen on the quiz page, not inside lessons or videos.'
-							)
-						"
-					/>
-					<BooleanSwitch
-						v-model="doc.enable_proctoring"
-						size="sm"
-						:label="__('Enable Proctoring')"
-						:description="
-							__(
-								'Require camera access and monitor for violations during the quiz.'
-							)
-						"
-					/>
-					<FormControl
-						v-if="doc.enable_proctoring"
-						type="number"
-						v-model="doc.max_violations"
-						:label="__('Max Violations')"
-						:description="
-							__('Quiz auto-submits when this many violations are recorded.')
-						"
-						variant="outline"
-						:required="true"
-					/>
-					<BooleanSwitch
-						v-model="doc.enable_scheduling"
-						size="sm"
-						:label="__('Enable Scheduling')"
-						:description="
-							__('Restrict when learners can start and submit this quiz.')
-						"
-					/>
-					<FormControl
-						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_start)"
-						@update:model-value="
-							(val) => (doc.schedule_start = fromDatetimeLocal(val))
-						"
-						:label="__('Schedule Start')"
-						variant="outline"
-						:required="true"
-					/>
-					<FormControl
-						v-if="doc.enable_scheduling"
-						type="datetime-local"
-						:model-value="toDatetimeLocal(doc.schedule_end)"
-						@update:model-value="
-							(val) => (doc.schedule_end = fromDatetimeLocal(val))
-						"
-						:label="__('Schedule End')"
-						:description="
-							__('Optional. Leave empty to keep the quiz open after it starts.')
-						"
-						variant="outline"
-					/>
-				</div>
-			</fieldset>
+				:doc="doc"
+				:questionCount="questions.length"
+				:locked="locked"
+				@named="createIfNamed"
+			/>
 		</div>
 	</div>
 </template>
-<script setup>
+<script setup lang="ts">
 import {
 	Alert,
-	createResource,
+	dialog,
 	FormControl,
 	Button,
 	usePageMeta,
 	toast,
-	createDocumentResource,
 	Badge,
 } from 'frappe-ui'
-import BooleanSwitch from '@/components/Controls/BooleanSwitch.vue'
 import HeaderButton from '@/components/HeaderButton.vue'
+import AssessmentShare from '@/components/Assessment/AssessmentShare.vue'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
-import { toDatetimeLocal, fromDatetimeLocal } from '@/utils/schedule'
-import Draggable from 'vuedraggable'
-import QuestionCard from '@/components/Quiz/QuestionCard.vue'
 import QuestionBankPanel from '@/components/Quiz/QuestionBankPanel.vue'
+import QuizQuestionList from '@/components/Quiz/QuizQuestionList.vue'
+import type { QuestionMeta } from '@/components/Quiz/QuizQuestionList.vue'
+import QuizSettingsPanel from '@/components/Quiz/QuizSettingsPanel.vue'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
 import LoadError from '@/components/LoadError.vue'
 import { firstLoadError } from '@/utils/loadError'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 import Quiz from '@/components/Quiz.vue'
 import {
-	allowedUiTypesFor,
 	allowedQuestionTypesFor,
 	nextQuestionUiType,
 	toBackendType,
 	toUiType,
 } from '@/utils/quizQuestion'
+import type { QuestionFields } from '@/utils/quizQuestion'
+import type { FrappeError } from '@/data'
+import type { QuizFormDoc, QuizFormRow, SessionUser } from '@/types'
 import {
 	computed,
 	reactive,
 	ref,
-	shallowRef,
 	onMounted,
 	onUnmounted,
 	inject,
 	watch,
-	getCurrentInstance,
 } from 'vue'
 import {
 	useKeyboardShortcuts,
@@ -438,17 +253,20 @@ import { sessionStore } from '@/stores/session'
 import { useDebounceFn } from '@vueuse/core'
 
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 import { sanitizeOnWrite } from '@/utils/sanitizeOnWrite'
 import { getLmsRoute } from '@/utils/basePath'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
-import { useCanWrite } from '@/composables/useCanWrite'
+import { resourceErrorMessage } from '@/utils/resource'
+import { can, useCan } from '@/data/can'
+import { useFrappe, useFrappeGetDoc, useFrappeMutation } from '@/data'
 
 const { brand } = sessionStore()
-const rightPanel = ref('settings') // 'settings' | 'bank'
+const { call } = useFrappe()
+const rightPanel = ref<'settings' | 'bank'>('settings')
 const bankOpen = computed(() => rightPanel.value === 'bank')
 
 // The toolbar drives the panel through its exposed method. `close` is the single way out.
-const bankPanel = ref(null)
+const bankPanel = ref<InstanceType<typeof QuestionBankPanel> | null>(null)
 // The panel is v-if'd, so the count has to be dropped with it, or Add questions
 // comes back live over an empty selection.
 const bankSelectionCount = ref(0)
@@ -465,35 +283,34 @@ const closeBank = () => {
 
 const addSelectedFromBank = () => bankPanel.value?.addSelected()
 
-// The draft lives here, never in doc.questions, which reload and setValue replace wholesale.
-const draft = ref(null)
+// The draft lives here, never in doc.questions, which a load and a save replace wholesale.
+const draft = ref<QuizFormRow | null>(null)
 
 // Not a sentinel. QuestionCard derives its DOM ids from row.name, so a draft needs one.
 const DRAFT_ROW_NAME = 'new-question'
 
 // Real rows only, and a Set, because closing card B must not close card A.
-const editingNames = reactive(new Set())
+const editingNames = reactive(new Set<string>())
 
 // An open card's edits live in its own object, so the badge and leave guard read them here.
-const dirtyCardNames = reactive(new Set())
+const dirtyCardNames = reactive(new Set<string>())
 
 // Opens asked for mid-save wait for the response, which would unmount the new
 // editor. Keyed by row name: a locally added row's synthetic name is replaced
 // by the save before the flush.
-const pendingCardOpens = new Map()
+const pendingCardOpens = new Map<string, string | null>()
 // Local rows get frappe's unsaved-child name for keying only. savedQuestions() strips it.
 let newRowCount = 0
 const newRowName = () => `new-lms-quiz-question-${++newRowCount}`
 
 const searchQuery = ref('')
-const questionMeta = ref({})
-const user = inject('$user')
+const questionMeta = ref<Record<string, QuestionMeta>>({})
+const user = inject<SessionUser>('$user')!
 const router = useRouter()
 const readOnlyMode = window.read_only_mode
-const { $dialog } = getCurrentInstance().appContext.config.globalProperties
 
 const deleteQuiz = () => {
-	$dialog({
+	dialog.confirm({
 		title: __('Delete this quiz?'),
 		message: __(
 			'Deleting this quiz permanently removes it and its submissions. This action cannot be undone. Are you sure you want to continue?'
@@ -504,13 +321,17 @@ const deleteQuiz = () => {
 				theme: 'red',
 				variant: 'solid',
 				onClick({ close }) {
-					return quizDetails.value.delete
-						.submit()
+					return call
+						.post('frappe.client.delete', {
+							doctype: 'LMS Quiz',
+							name: quizDetails.doc!.name,
+						})
 						.then(() => {
+							quizDetails.doc = null
 							toast.success(__('Quiz deleted successfully'))
 							router.push({ name: 'Quizzes' })
 						})
-						.catch((err) => {
+						.catch((err: FrappeError) => {
 							toast.error(err.messages?.[0] || __('Could not delete the quiz'))
 						})
 						.finally(close)
@@ -520,42 +341,55 @@ const deleteQuiz = () => {
 	})
 }
 
-const props = defineProps({
-	quizID: {
-		type: String,
-		default: '',
-	},
-})
+const props = withDefaults(defineProps<{ quizID?: string }>(), { quizID: '' })
 
 // A quiz takes its docname from its title, so nothing is written until the author
 // has given it one. Until then the fields edit this object and no doc exists.
 const isNew = computed(() => !props.quizID)
 
 // Placing a quiz in a lesson grants use only, so a non-author opens it read-only.
-const canWrite = useCanWrite('LMS Quiz', () => props.quizID)
+const { data: canWrite } = useCan('LMS Quiz', 'write', () => props.quizID)
 const locked = computed(() => readOnlyMode || canWrite.value !== true)
+const { data: canCreate } = useCan('LMS Quiz', 'create')
+watch(
+	canCreate,
+	(allowed) => {
+		if (!isNew.value || allowed !== false) return
+		toast.warning(__('You do not have permission to create quizzes.'))
+		router.push({ name: 'Quizzes' })
+	},
+	{ immediate: true }
+)
 const notAuthor = computed(() => !readOnlyMode && canWrite.value === false)
-const newQuiz = reactive({ title: '', passing_percentage: 100 })
-const doc = computed(() => (isNew.value ? newQuiz : quizDetails.value.doc))
+const newQuiz = reactive<QuizFormDoc>({ title: '', passing_percentage: 100 })
+// What the insert sent. Until the server copy loads, typing still lands in newQuiz,
+// and the fields changed since then are carried onto that copy.
+const sentOnCreate = ref<QuizFormDoc | null>(null)
+const doc = computed(() =>
+	isNew.value || (sentOnCreate.value && !quizDetails.doc)
+		? newQuiz
+		: quizDetails.doc
+)
 
-const questions = computed(() => {
-	return quizDetails.value.doc?.questions || []
-})
+const questions = computed(() => quizDetails.doc?.questions || [])
 
 // idx is renumbered by position, because append() keeps whatever idx it is handed.
 // An invented name is stripped, or _init_child updates a child row that does not exist.
 const savedQuestions = () =>
 	questions.value.map(({ name, ...rest }, position) => {
-		const row = { ...rest, idx: position + 1 }
+		const row: Partial<QuizFormRow> & { idx: number } = {
+			...rest,
+			idx: position + 1,
+		}
 		if (name && !name.startsWith('new-')) row.name = name
 		return row
 	})
 
-// setValue replaces doc wholesale and unmounts every open editor, so a save waits for them.
+// A save replaces doc wholesale and unmounts every open editor, so a save waits for them.
 const canSave = computed(
 	() =>
 		!locked.value &&
-		quizDetails.value.isDirty &&
+		quizDetails.isDirty &&
 		!draft.value &&
 		editingNames.size === 0
 )
@@ -564,23 +398,23 @@ const canSave = computed(
 // The draft counts on its own, because it lives outside the doc and may not have dirtied it.
 const hasUnsavedWork = computed(
 	() =>
-		!!quizDetails.value.doc &&
-		(quizDetails.value.isDirty || !!draft.value || dirtyCardNames.size > 0)
+		!!quizDetails.doc &&
+		(quizDetails.isDirty || !!draft.value || dirtyCardNames.size > 0)
 )
 
-const openCard = (row) => {
+const openCard = (row: QuizFormRow) => {
 	if (saveInFlight) pendingCardOpens.set(row.name, row.question)
 	else editingNames.add(row.name)
 }
 
 // One place for the per-card lifecycle, so a row is never in one set and not the others.
-const closeCard = (name) => {
+const closeCard = (name: string) => {
 	editingNames.delete(name)
 	pendingCardOpens.delete(name)
 	dirtyCardNames.delete(name)
 }
 
-const setCardDirty = (row, isDirty) => {
+const setCardDirty = (row: QuizFormRow, isDirty: boolean) => {
 	if (isDirty) dirtyCardNames.add(row.name)
 	else dirtyCardNames.delete(row.name)
 }
@@ -619,7 +453,7 @@ const noticeDismissalKey = computed(
 	() => `lms:quiz:${props.quizID}:open-ended-notice-dismissed`
 )
 
-const readNoticeDismissal = (key) => {
+const readNoticeDismissal = (key: string): boolean => {
 	try {
 		return sessionStorage.getItem(key) === 'true'
 	} catch {
@@ -690,7 +524,7 @@ const togglePreview = async () => {
 // The learner-facing page, the link an author shares.
 const copyQuizLink = async () => {
 	const link = `${window.location.origin}${getLmsRoute(
-		`quiz/${encodeURIComponent(quizDetails.value.doc.name)}`
+		`quiz/${encodeURIComponent(quizDetails.doc!.name)}`
 	)}`
 	try {
 		await copyText(link)
@@ -702,7 +536,7 @@ const copyQuizLink = async () => {
 
 // navigator.clipboard exists only on HTTPS or localhost, so a site served over
 // plain http (a bench on a LAN hostname) falls back to the older copy command.
-const copyText = async (text) => {
+const copyText = async (text: string) => {
 	if (navigator.clipboard?.writeText) {
 		await navigator.clipboard.writeText(text)
 		return
@@ -724,32 +558,28 @@ const copyText = async (text) => {
 const goToSubmissions = () =>
 	router.push({
 		name: 'QuizSubmissions',
-		query: { quiz: quizDetails.value.doc.name },
+		query: { quiz: quizDetails.doc!.name },
 	})
 
-const matchesSearch = (row) => {
-	if (!searchQuery.value) return true
-	const q = searchQuery.value.toLowerCase()
-	return (row.question_detail || '').toLowerCase().includes(q)
-}
-
-const questionMetaResource = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_question_meta',
-	auto: false,
-	onSuccess(data) {
-		questionMeta.value = data || {}
-	},
-})
-
 const refreshQuestionMeta = () => {
-	const names = (quizDetails.value.doc?.questions || []).map((q) => q.question)
+	const names = (quizDetails.doc?.questions || []).map((q) => q.question)
 	if (names.length)
-		questionMetaResource.submit({ questions: JSON.stringify(names) })
+		call
+			.post('lms.lms.quizzes.questions.get_question_meta', {
+				questions: JSON.stringify(names),
+			})
+			.then(({ message }) => (questionMeta.value = message || {}))
 	else questionMeta.value = {}
 }
 
 // Edited in place and local until Save. A reload would drop rows the server has not seen.
-const localRow = ({ question, marks, type, multiple, question_detail }) => ({
+const localRow = ({
+	question,
+	marks,
+	type,
+	multiple,
+	question_detail,
+}: Omit<QuizFormRow, 'name'>): QuizFormRow => ({
 	name: newRowName(),
 	question,
 	marks: marks ?? 1,
@@ -758,39 +588,46 @@ const localRow = ({ question, marks, type, multiple, question_detail }) => ({
 	question_detail,
 })
 
-const removeQuestion = (row) => {
+const removeQuestion = (row: QuizFormRow) => {
 	const position = questions.value.indexOf(row)
 	if (position === -1) return
-	quizDetails.value.doc.questions.splice(position, 1)
+	quizDetails.doc!.questions.splice(position, 1)
 	// Or the deleted row's name sits in the sets forever and locks reorder and Save.
 	closeCard(row.name)
 	refreshQuestionMeta()
 }
 
 // Directly after its source. A copy eight rows down reads as a different question.
-const duplicateQuestion = (row, payload) => {
+const duplicateQuestion = (
+	row: QuizFormRow,
+	payload: Omit<QuizFormRow, 'name'>
+) => {
 	const position = questions.value.indexOf(row)
 	if (position === -1) return
-	quizDetails.value.doc.questions.splice(position + 1, 0, localRow(payload))
+	quizDetails.doc!.questions.splice(position + 1, 0, localRow(payload))
 	refreshQuestionMeta()
 }
 
 // Written in place so the row reads true with no refetch. Undefined is skipped, never assigned.
-const applyQuestionChange = (row, changes = {}) => {
-	for (const field of ['marks', 'question_detail', 'type', 'multiple'])
-		if (changes[field] !== undefined) row[field] = changes[field]
+const applyQuestionChange = (
+	row: QuizFormRow,
+	changes: Partial<QuizFormRow> = {}
+) => {
+	for (const field of ['marks', 'question_detail', 'type', 'multiple'] as const)
+		if (changes[field] !== undefined)
+			Object.assign(row, { [field]: changes[field] })
 	refreshQuestionMeta()
 }
 
-const addQuestionsFromBank = (added = []) => {
+const addQuestionsFromBank = (added: Omit<QuizFormRow, 'name'>[] = []) => {
 	for (const payload of added)
-		quizDetails.value.doc.questions.push(localRow(payload))
+		quizDetails.doc!.questions.push(localRow(payload))
 	refreshQuestionMeta()
 }
 
 // Writes nothing. The draft is local until the card asks to be persisted.
 const addBlankQuestion = () => {
-	if (!quizDetails.value.doc) return
+	if (!quizDetails.doc) return
 	if (draft.value) return
 	draft.value = {
 		name: DRAFT_ROW_NAME,
@@ -802,35 +639,44 @@ const addBlankQuestion = () => {
 }
 
 // The card owns the type while open, and this mirror keeps hasOpenEnded right meanwhile.
-const onDraftTypeChanged = ({ type, multiple }) => {
+const onDraftTypeChanged = ({
+	type,
+	multiple,
+}: Pick<QuizFormRow, 'type' | 'multiple'>) => {
 	if (!draft.value) return
 	draft.value.type = type
 	draft.value.multiple = multiple
 }
 
 // Writes the bank record only. The quiz's own row stays local until the next save.
-const persistDraft = async ({ question_doc, marks }) => {
+const persistDraft = async ({
+	question_doc,
+	marks,
+}: {
+	question_doc: QuestionFields
+	marks: number
+}) => {
 	if (persisting.value) return
 	persisting.value = true
 	try {
-		const created = await createResource({
-			url: 'frappe.client.insert',
-			auto: false,
-		}).submit({ doc: { doctype: 'LMS Question', ...question_doc } })
-		quizDetails.value.doc.questions.push(
+		const { message: created } = await call.post<{ message: { name: string } }>(
+			'frappe.client.insert',
+			{ doc: { doctype: 'LMS Question', ...question_doc } }
+		)
+		quizDetails.doc!.questions.push(
 			localRow({
 				question: created.name,
 				marks,
 				type: draft.value?.type,
 				multiple: draft.value?.multiple,
-				question_detail: question_doc.question,
+				question_detail: question_doc.question ?? undefined,
 			})
 		)
 		// Cleared only once the insert lands, so a failure leaves the typing on screen.
 		draft.value = null
 		refreshQuestionMeta()
 	} catch (err) {
-		toast.error(err.messages?.[0] || err)
+		toast.error((err as FrappeError).messages?.[0] || String(err))
 	} finally {
 		persisting.value = false
 	}
@@ -846,8 +692,8 @@ let leavingWithoutSaving = false
 onBeforeRouteLeave((to) => {
 	if (leavingWithoutSaving || !hasUnsavedWork.value) return true
 
-	// Cancel first, then re-issue from the button: createDialog reports no dismissal.
-	$dialog({
+	// Cancel first, then re-issue from the button.
+	dialog.confirm({
 		title: __('Leave without saving?'),
 		message: __(
 			'The questions you have added, removed or reordered are not saved yet. Leaving this page discards them.'
@@ -877,7 +723,7 @@ onBeforeRouteLeave((to) => {
 })
 
 // The browser writes the text. Both calls are needed for the prompt to appear at all.
-const warnOnUnload = (event) => {
+const warnOnUnload = (event: BeforeUnloadEvent) => {
 	if (!hasUnsavedWork.value) return
 	event.preventDefault()
 	event.returnValue = ''
@@ -885,12 +731,11 @@ const warnOnUnload = (event) => {
 
 onMounted(() => {
 	window.addEventListener('beforeunload', warnOnUnload)
-	if (!user.data?.is_moderator && !user.data?.is_instructor) {
+	if (!user.data?.can_author_assessments) {
 		router.push({ name: 'Courses' })
 		return
 	}
-	if (isNew.value) return
-	loadQuiz()
+	canOpen.value = true
 })
 
 // Removed by identity, or the warning follows the author onto every later page.
@@ -916,10 +761,11 @@ const createIfNamed = async () => {
 	if (!newQuiz.title) return
 	creating.value = true
 	try {
-		const created = await createResource({
-			url: 'frappe.client.insert',
-			auto: false,
-		}).submit({ doc: { doctype: 'LMS Quiz', ...newQuiz } })
+		const sent = { ...newQuiz }
+		const { message: created } = await call.post('frappe.client.insert', {
+			doc: { doctype: 'LMS Quiz', ...sent },
+		})
+		sentOnCreate.value = sent
 		// The page is not remounted by this: the quizID watch above picks the quiz up.
 		router.replace({ name: 'QuizForm', params: { quizID: created.name } })
 	} catch (error) {
@@ -928,55 +774,97 @@ const createIfNamed = async () => {
 	}
 }
 
-// documentResource.js:15 returns undefined without BOTH a doctype and a name,
-// and a quiz has no name until its title is left. The stand-in carries only the
-// three fields read before then.
-const standInQuiz = reactive({ doc: null, loading: false, isDirty: false })
-const openQuiz = (quizID) =>
-	quizID
-		? createDocumentResource({ doctype: 'LMS Quiz', name: quizID, auto: false })
-		: null
-const quizResource = shallowRef(openQuiz(props.quizID))
-const quizDetails = computed(() => quizResource.value ?? standInQuiz)
-const loadQuiz = () =>
-	quizDetails.value.reload().then(() => refreshQuestionMeta())
+const carryTypingSinceCreate = () => {
+	const sent = sentOnCreate.value
+	if (!sent || !quizDetails.doc) return
+	sentOnCreate.value = null
+	for (const [key, value] of Object.entries(newQuiz))
+		if (value !== sent[key as keyof QuizFormDoc])
+			Object.assign(quizDetails.doc, { [key]: value })
+}
 
-// A document resource reports its fetch on `get`; it has no `loading` of its own.
-const isQuizPending = computed(() =>
-	Boolean(quizResource.value?.get.loading && !quizResource.value.doc)
+// A working copy the form edits in place; the SDK's cached doc stays as the server sent it.
+const quizDetails: {
+	doc: (QuizFormDoc & { name: string; questions: QuizFormRow[] }) | null
+	originalDoc: QuizFormDoc | null
+	isDirty: boolean
+} = reactive({
+	doc: null,
+	originalDoc: null,
+	isDirty: computed(
+		(): boolean =>
+			JSON.stringify(quizDetails.doc) !==
+			JSON.stringify(quizDetails.originalDoc)
+	),
+})
+const setQuizDoc = (data: unknown) => {
+	quizDetails.doc = JSON.parse(JSON.stringify(data))
+	quizDetails.originalDoc = JSON.parse(JSON.stringify(data))
+}
+
+// Opened once the page has checked the user may edit quizzes. /quizzes/new and
+// /quizzes/:quizID patch this page rather than remount it, so the key follows the param.
+const canOpen = ref(false)
+const quizRead = useFrappeGetDoc('LMS Quiz', () =>
+	canOpen.value && props.quizID ? props.quizID : null
+)
+watch(
+	quizRead.data,
+	(data) => {
+		if (!data) return
+		setQuizDoc(data)
+		carryTypingSinceCreate()
+		refreshQuestionMeta()
+	},
+	{ immediate: true }
+)
+const loadQuiz = () => quizRead.mutate()
+
+const isQuizPending = computed(
+	() => quizRead.isValidating.value && !quizDetails.doc && !sentOnCreate.value
 )
 
-const loadError = computed(() => firstLoadError(quizResource.value))
+const loadError = computed(() =>
+	firstLoadError({ doc: quizDetails.doc, error: quizRead.error.value })
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
 	() => isQuizPending.value,
-	() => (quizDetails.value.doc ? __('Quiz loaded') : '')
+	() => (quizDetails.doc ? __('Quiz loaded') : '')
 )
 
-// /quizzes/new and /quizzes/:quizID resolve to the same component and
-// <router-view> has no key, so vue patches this page instead of remounting.
-// setup() does not rerun, so the resource follows the param.
-watch(
-	() => props.quizID,
-	(quizID) => {
-		if (!quizID || quizResource.value?.name === quizID) return
-		quizResource.value = openQuiz(quizID)
-		loadQuiz()
-	}
-)
+// Restores the doc when the server refuses it, as the old document resource did.
+const saveQuiz = (values: object) => {
+	const previous = JSON.stringify(quizDetails.doc)
+	Object.assign(quizDetails.doc!, values)
+	return call
+		.post('frappe.client.set_value', {
+			doctype: 'LMS Quiz',
+			name: quizDetails.doc!.name,
+			fieldname: values,
+		})
+		.then(
+			(body) => {
+				setQuizDoc(body.message)
+				return body
+			},
+			(error) => {
+				quizDetails.doc = JSON.parse(previous)
+				throw error
+			}
+		)
+}
 
 const validateTitle = () => {
-	quizDetails.value.doc.title = sanitizeOnWrite(
-		quizDetails.value.doc.title.trim()
-	)
+	quizDetails.doc!.title = sanitizeOnWrite(quizDetails.doc!.title.trim())
 }
 
 // total_marks is stored but decided by the questions, so it is recomputed here.
 watch(
-	() => quizDetails.value.doc?.questions,
+	() => quizDetails.doc?.questions,
 	() => {
-		if (!quizDetails.value.doc) return
-		quizDetails.value.doc.total_marks = calculateTotalMarks()
+		if (!quizDetails.doc) return
+		quizDetails.doc.total_marks = calculateTotalMarks()
 	},
 	{ deep: true }
 )
@@ -987,38 +875,41 @@ watch(hasOpenEnded, (present) => {
 })
 
 watch(
-	() => quizDetails.value.doc?.enable_proctoring,
+	() => quizDetails.doc?.enable_proctoring,
 	(enabled) => {
 		if (enabled) {
-			if (!quizDetails.value.doc.max_violations) {
-				quizDetails.value.doc.max_violations = 3
+			if (!quizDetails.doc!.max_violations) {
+				quizDetails.doc!.max_violations = 3
 			}
 		}
 	}
 )
 
 // Resolves to whether the quiz reached the server, which is what lets autosave re-arm.
-let saveInFlight = null
+let saveInFlight: Promise<boolean> | null = null
 
 // One id for every save failure, so a quiz the server keeps rejecting says so once
 // rather than stacking a toast per attempt. A save that lands clears it.
 const SAVE_FAILED_TOAST = 'quiz-save-failed'
 
-const submitQuiz = ({ notify = true } = {}) => {
+const saveQuizMutation = useFrappeMutation({ run: saveQuiz })
+
+const submitQuiz = ({ notify = true } = {}): Promise<boolean> => {
 	// Nothing to save once the quiz is deleted, and no side effect may re-insert it.
-	if (!quizDetails.value.doc) return Promise.resolve(false)
+	if (!quizDetails.doc) return Promise.resolve(false)
 	if (saveInFlight) return saveInFlight
 	if (!canSave.value) return Promise.resolve(false)
 	validateTitle()
 	let saved = false
-	saveInFlight = submitResource(
-		quizDetails.value.setValue,
-		{
-			...quizDetails.value.doc,
-			questions: savedQuestions(),
-			total_marks: calculateTotalMarks(),
-		},
-		{
+	const values = {
+		...quizDetails.doc,
+		questions: savedQuestions(),
+		total_marks: calculateTotalMarks(),
+	}
+	// The Share dialog owns general access; the cached copy may be stale.
+	delete values.general_access
+	saveInFlight = saveQuizMutation
+		.run(values, {
 			onSuccess() {
 				saved = true
 				rejectedSnapshot = null
@@ -1027,9 +918,9 @@ const submitQuiz = ({ notify = true } = {}) => {
 				if (notify) toast.success(__('Quiz updated successfully'))
 			},
 			onError(err) {
-				// documentResource has already restored the doc by now, so this is the
+				// saveQuiz has already restored the doc by now, so this is the
 				// content the retry guard measures a later edit against.
-				rejectedSnapshot = JSON.stringify(quizDetails.value.doc)
+				rejectedSnapshot = JSON.stringify(quizDetails.doc)
 				// The server message is the actionable half, so the warning wraps around it.
 				// It stays up until dismissed, because nobody is watching an autosave fail.
 				toast.error(
@@ -1039,8 +930,7 @@ const submitQuiz = ({ notify = true } = {}) => {
 					{ id: SAVE_FAILED_TOAST, duration: Infinity }
 				)
 			},
-		}
-	)
+		})
 		.then(() => saved)
 		.finally(() => {
 			saveInFlight = null
@@ -1057,12 +947,11 @@ const AUTOSAVE_DELAY = 1200
 let autosaveGeneration = 0
 let autosaveStopped = false
 
-// The doc as the server last rejected it. setValue.onError REPLACES the doc
-// object (documentResource.js:58), tripping the same deep watcher an edit does,
-// so the save re-fires every 1.2s.
-let rejectedSnapshot = null
+// The doc as the server last rejected it. saveQuiz REPLACES the doc object on a
+// failure, tripping the same deep watcher an edit does, so the save re-fires every 1.2s.
+let rejectedSnapshot: string | null = null
 
-const autosave = useDebounceFn((generation) => {
+const autosave = useDebounceFn((generation: number) => {
 	if (autosaveStopped) return
 	if (generation !== autosaveGeneration) return
 	// Two responses in flight would race to replace doc, and the loser would win.
@@ -1078,14 +967,14 @@ const armAutosave = () => {
 	if (autosaveStopped || !canSave.value) return
 	if (
 		rejectedSnapshot !== null &&
-		JSON.stringify(quizDetails.value.doc) === rejectedSnapshot
+		JSON.stringify(quizDetails.doc) === rejectedSnapshot
 	)
 		return
 	autosave(autosaveGeneration)
 }
 
 // canSave is a source, not just a read, so opening a card disarms an armed tick.
-watch([() => quizDetails.value.doc, canSave], () => armAutosave(), {
+watch([() => quizDetails.doc, canSave], () => armAutosave(), {
 	deep: true,
 })
 
@@ -1094,8 +983,8 @@ watch([() => quizDetails.value.doc, canSave], () => armAutosave(), {
 // rather than multiplying the first row's marks.
 const calculateTotalMarks = () => {
 	const rows = savedQuestions()
-	const limit = quizDetails.value.doc?.shuffle_questions
-		? Number(quizDetails.value.doc?.limit_questions_to) || 0
+	const limit = quizDetails.doc?.shuffle_questions
+		? Number(quizDetails.doc?.limit_questions_to) || 0
 		: 0
 	const counted = limit ? rows.slice(0, limit) : rows
 	return counted.reduce((total, row) => total + (Number(row.marks) || 0), 0)
@@ -1107,7 +996,7 @@ const pageTitle = computed(() =>
 )
 
 const breadcrumbs = computed(() => {
-	const crumbs = [
+	const crumbs: { label: string; route?: RouteLocationRaw }[] = [
 		{
 			label: __('Quizzes'),
 			route: {

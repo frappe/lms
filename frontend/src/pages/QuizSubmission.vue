@@ -43,7 +43,7 @@
 					{{ ownSubmissionNotice }}
 				</span>
 			</template>
-			<template v-else-if="submissionDetails.doc">
+			<template v-else-if="submissionDetails.doc && canGrade">
 				<Badge
 					v-if="submissionDetails.isDirty"
 					:label="__('Not Saved')"
@@ -55,7 +55,7 @@
 						:label="__('Save')"
 						icon="lucide-check"
 						variant="solid"
-						:loading="submissionDetails.save.loading"
+						:loading="grading"
 						@click="saveSubmission()"
 					/>
 				</ShortcutTooltip>
@@ -65,14 +65,11 @@
 
 	<PageBody>
 		<span class="sr-only" role="status">{{ loadingAnnouncement }}</span>
-		<SkeletonLoader
-			v-if="submissionDetails.get.loading && !submissionDetails.doc"
-			variant="form"
-		/>
+		<SkeletonLoader v-if="isSubmissionPending" variant="form" />
 		<LoadError
 			v-else-if="loadError"
 			:error="loadError"
-			@retry="submissionDetails.reload()"
+			@retry="submissionRead.mutate()"
 		/>
 		<!-- Questions read as the page; the sidebar is a margin note about who sat
 		     it and how it went, so it stacks under them once there is no room for
@@ -163,7 +160,7 @@
 								{{ __('Marks:') }}
 							</span>
 							<FormControl
-								v-if="isOpenEnded"
+								v-if="isOpenEnded && canGrade && !isOwnSubmission"
 								v-model="row.marks"
 								type="number"
 								:aria-label="__('Marks for question {0}').format(index + 1)"
@@ -196,7 +193,7 @@
 			>
 				<div class="flex items-center gap-3 px-5 py-5">
 					<Avatar
-						:image="memberImage"
+						:image="submissionDetails.doc.member_image"
 						:label="submissionDetails.doc.member_name"
 						size="2xl"
 					/>
@@ -263,11 +260,8 @@
 						<h2 class="text-sm font-semibold text-ink-gray-7">
 							{{ __('Proctoring Log') }}
 						</h2>
-						<span
-							v-if="violationLog.data?.length"
-							class="text-sm text-ink-gray-4"
-						>
-							({{ violationLog.data.length }})
+						<span v-if="violationRows?.length" class="text-sm text-ink-gray-4">
+							({{ violationRows.length }})
 						</span>
 						<span
 							class="lucide-chevron-down ms-auto size-4 shrink-0 text-ink-gray-5 transition-transform group-open:rotate-180 lg:hidden"
@@ -277,16 +271,13 @@
 					<div class="mt-4">
 						<!-- The rule runs behind the markers rather than between them,
 						     so the events read as one run of time. -->
-						<ListSkeleton
-							v-if="violationLog.loading && !violationLog.data"
-							:rows="2"
-						/>
+						<ListSkeleton v-if="violationLog.isLoading" :rows="2" />
 						<ol
-							v-else-if="violationLog.data?.length"
+							v-else-if="violationRows?.length"
 							class="border-s border-outline-gray-2 ps-4"
 						>
 							<li
-								v-for="entry in violationLog.data"
+								v-for="entry in violationRows"
 								:key="`${entry.event_type}-${entry.timestamp}`"
 								class="relative pb-4 last:pb-0"
 							>
@@ -368,8 +359,6 @@
 
 <script setup>
 import {
-	createDocumentResource,
-	createResource,
 	FormControl,
 	Badge,
 	Avatar,
@@ -377,7 +366,15 @@ import {
 	usePageMeta,
 	toast,
 } from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import {
+	useCan,
+	useFrappeGetCall,
+	useFrappeGetDoc,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
+
 import { useDebounceFn, useMediaQuery } from '@vueuse/core'
 import { safeUrl } from '@/utils/safeUrl'
 import { violationLabel } from '@/utils/proctoring'
@@ -402,13 +399,9 @@ const { brand } = sessionStore()
 const router = useRouter()
 const user = inject('$user')
 
-onMounted(() => {
-	if (
-		!user.data?.is_instructor &&
-		!user.data?.is_moderator &&
-		!user.data?.is_evaluator
-	)
-		router.push({ name: 'Courses' })
+const mayRead = useCan('LMS Quiz Submission', 'read')
+watch(mayRead.data, (allowed) => {
+	if (allowed === false) router.push({ name: 'Courses' })
 })
 
 useKeyboardShortcuts({
@@ -428,67 +421,78 @@ const props = defineProps({
 	},
 })
 
-const submissionDetails = createDocumentResource({
-	doctype: 'LMS Quiz Submission',
-	name: props.submission,
-	auto: true,
+// A working copy the grader edits in place; the SDK's cached doc stays as the server sent it.
+const submissionDetails = reactive({
+	doc: null,
+	originalDoc: null,
+	isDirty: computed(
+		() =>
+			JSON.stringify(submissionDetails.doc) !==
+			JSON.stringify(submissionDetails.originalDoc)
+	),
 })
+const setSubmissionDoc = (doc) => {
+	submissionDetails.doc = doc
+	submissionDetails.originalDoc = JSON.parse(JSON.stringify(doc))
+}
+const submissionRead = useFrappeGetDoc(
+	'LMS Quiz Submission',
+	() => props.submission
+)
+watch(
+	submissionRead.data,
+	(doc) => doc && setSubmissionDoc(JSON.parse(JSON.stringify(doc))),
+	{ immediate: true }
+)
+const isSubmissionPending = computed(
+	() => submissionRead.isValidating.value && !submissionDetails.doc
+)
 
-const loadError = computed(() => firstLoadError(submissionDetails))
+const loadError = computed(() =>
+	firstLoadError({
+		doc: submissionDetails.doc,
+		error: submissionRead.error.value,
+	})
+)
 
 const loadingAnnouncement = useLoadingAnnouncement(
-	() => submissionDetails.get.loading && !submissionDetails.doc,
+	() => isSubmissionPending.value,
 	() => (submissionDetails.doc ? __('Submission loaded') : '')
 )
 
-const violationLog = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_violation_logs',
-	makeParams() {
-		return { submission: props.submission }
-	},
-	auto: true,
-})
+const violationLog = reactive(
+	useFrappeGetCall(
+		'lms.lms.quizzes.violations.get_quiz_violation_logs',
+		() => ({
+			submission: props.submission,
+		})
+	)
+)
+const violationRows = computed(() => violationLog.data?.message)
 
-const openEndedCheck = createResource({
-	url: 'lms.lms.doctype.lms_quiz.lms_quiz.is_open_ended_submission',
-	makeParams() {
-		return { submission: props.submission }
-	},
-	auto: true,
-})
+// A quiz is open ended as a whole, so any row tells.
+const isOpenEnded = computed(() =>
+	(submissionDetails.doc?.result ?? []).some(
+		(row) => row.question_type === 'Open Ended'
+	)
+)
 
-const isOpenEnded = computed(() => !!openEndedCheck.data)
+// Reviewers grade through the server's grading verb, never a raw save.
+const { call: sendGrade, loading: grading } = useFrappePostCall(
+	'lms.lms.doctype.lms_quiz_submission.lms_quiz_submission.grade_quiz_submission'
+)
+const gradeParams = () => ({
+	submission: props.submission,
+	marks: Object.fromEntries(
+		submissionDetails.doc.result
+			.filter((row) => row.question_type === 'Open Ended')
+			.map((row) => [row.name, Number(row.marks) || 0])
+	),
+})
 
 // Said in two places — the header spells it out, the popover carries it on a
 // phone — so it is written once.
 const ownSubmissionNotice = __('You cannot grade your own submission.')
-
-// The submission carries the member's id but not their picture, and the doc
-// lands after this page mounts, so the avatar is fetched once it does. Course
-// Creators and Batch Evaluators cannot read User, so it comes from the
-// role-gated user search rather than frappe.client.get_value.
-const memberImageResource = createResource({
-	url: 'lms.lms.api.search_users_by_role',
-	makeParams() {
-		return {
-			roles: ['LMS Student', 'Course Creator', 'Batch Evaluator', 'Moderator'],
-			names: [submissionDetails.doc?.member],
-		}
-	},
-	auto: false,
-})
-
-watch(
-	() => submissionDetails.doc?.member,
-	(member) => {
-		if (member) memberImageResource.fetch()
-	},
-	{ immediate: true }
-)
-
-const memberImage = computed(
-	() => memberImageResource.data?.[0]?.user_image || ''
-)
 
 // The page language, not the browser's, so dates follow the site language;
 // Latin digits like the rest of the UI.
@@ -552,25 +556,43 @@ const breadcrumbs = computed(() => {
 
 const isOwnSubmission = computed(
 	() =>
-		user.data?.is_instructor &&
+		user.data?.can_review_assessments &&
+		!user.data?.can_grade_assignments &&
 		submissionDetails.doc?.member === user.data?.name
 )
 
-const saveSubmission = (opts = {}) => {
-	if (isOwnSubmission.value || !submissionDetails.doc) return
-	// Silent autosaves still run so the unmount flush is never dropped.
-	if (!opts.silent && submissionDetails.save.loading) return
-	submissionDetails.save.submit(
-		{},
-		{
-			onSuccess() {
-				if (!opts.silent) toast.success(__('Saved'))
-			},
-			onError(err) {
-				toast.error(err.messages?.[0] || err)
-			},
-		}
+// The server takes a grade from evaluators and Moderators alone.
+const canGrade = computed(() => Boolean(user.data?.can_grade_assignments))
+
+const marksByRow = () =>
+	Object.fromEntries(
+		submissionDetails.doc.result.map((row) => [row.name, row.marks])
 	)
+
+const sendGradeMutation = useFrappeMutation({ run: sendGrade })
+
+const saveSubmission = (opts = {}) => {
+	if (isOwnSubmission.value || !canGrade.value || !submissionDetails.doc) return
+	// Silent autosaves still run so the unmount flush is never dropped.
+	if (!opts.silent && grading.value) return
+	const sent = marksByRow()
+	const params = gradeParams()
+	sendGradeMutation.run(params, {
+		onSuccess({ message: doc }) {
+			const typed = marksByRow()
+			setSubmissionDoc(doc)
+			// A mark typed while this was saving is kept, and saved next.
+			const pending = submissionDetails.doc.result.filter(
+				(row) => row.name in sent && typed[row.name] !== sent[row.name]
+			)
+			pending.forEach((row) => (row.marks = typed[row.name]))
+			if (pending.length) autoSave()
+			if (!opts.silent) toast.success(__('Saved'))
+		},
+		onError(err) {
+			toast.error(err.messages?.[0] || err)
+		},
+	})
 }
 
 // Marks are typed one field at a time, so the grade is committed as it is

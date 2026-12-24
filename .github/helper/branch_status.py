@@ -52,7 +52,7 @@ SUITES = {
 SERVER_BLIND = (".md", ".vue", ".ts", ".js", ".css")
 SERVER_READS = ("frontend/src/utils/lessonForm.ts", "frontend/src/directives/safeHtmlLevels.ts")
 # Files outside frontend/ that the frontend suite reads, as in frontend-tests.yml's paths.
-FRONTEND_READS = ("package.json", "lms/raven_provider.py", "lms/www/new-sign-up.html")
+FRONTEND_READS = ("package.json", "lms/raven_provider.py")
 
 
 API = "https://api.github.com"

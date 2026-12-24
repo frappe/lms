@@ -11,7 +11,7 @@ PARENTTYPE = "LMS Program"
 TABLE_FIELD = "program_members"
 
 
-def execute():
+def execute() -> None:
 	stray = get_stray_rows(limit=MAX_ROWS + 1)
 	if len(stray) > MAX_ROWS:
 		frappe.throw(
@@ -22,11 +22,11 @@ def execute():
 	repair(stray)
 
 
-def repair_all():
+def repair_all() -> None:
 	repair(get_stray_rows())
 
 
-def get_stray_rows(limit: int | None = None):
+def get_stray_rows(limit: int | None = None) -> list[frappe._dict]:
 	return frappe.get_all(
 		"LMS Program Member",
 		filters={"creation": [">=", CUTOFF]},
@@ -36,7 +36,7 @@ def get_stray_rows(limit: int | None = None):
 	)
 
 
-def repair(stray):
+def repair(stray: list[frappe._dict]) -> None:
 	if not stray:
 		return
 
@@ -50,7 +50,7 @@ def repair(stray):
 		repair_program(program)
 
 
-def repair_program(program: str):
+def repair_program(program: str) -> None:
 	rows = frappe.get_all(
 		"LMS Program Member",
 		filters={"parent": program},
@@ -78,5 +78,5 @@ def repair_program(program: str):
 		frappe.db.set_value(PARENTTYPE, program, "member_count", len(members), update_modified=False)
 
 
-def is_stray(row) -> bool:
+def is_stray(row: frappe._dict) -> bool:
 	return (row.parenttype, row.parentfield) != (PARENTTYPE, TABLE_FIELD)

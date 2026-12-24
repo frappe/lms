@@ -1,8 +1,6 @@
-import { call, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { dialog, toast } from 'frappe-ui'
+import { useFrappe, type FrappeError } from '@/data'
 import { markRaw } from 'vue'
-// @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
-import { createDialog } from '@/utils/dialogs'
 import Members from '@/components/Settings/Members/Members.vue'
 import PendingInvites from '@/components/Settings/Members/PendingInvites.vue'
 import { cleanError } from '@/utils'
@@ -18,7 +16,7 @@ import type { SettingsListColumn, SettingsListRow } from '@/types'
  * `__()` call at module scope would throw.
  */
 
-export const MEMBERS_METHOD = 'lms.lms.api.get_members'
+export const MEMBERS_METHOD = 'lms.lms.users.members.get_members'
 
 // Users, as far as list invalidation is concerned: get_members returns them
 // and delete_member removes them.
@@ -29,9 +27,9 @@ export const MEMBERS_DOCTYPE = 'User'
 // this map is not one of them.
 const ROLE_LABELS: Record<string, () => string> = {
 	'LMS Student': () => __('Student'),
-	'Course Creator': () => __('Instructor'),
+	'LMS Instructor': () => __('Instructor'),
 	Moderator: () => __('Moderator'),
-	'Batch Evaluator': () => __('Evaluator'),
+	'LMS Evaluator': () => __('Evaluator'),
 }
 
 export const roleOptions = (): SelectOption[] => [
@@ -44,8 +42,7 @@ export const roleOptions = (): SelectOption[] => [
 
 /**
  * The four roles the form grants, in order. `role` is the server's name
- * (`lms.lms.api.save_role` takes it); `label` is what the row reads. Course
- * Creator keeps its own name here, not the badge's "Instructor".
+ * (`lms.lms.users.members.set_member_roles` takes it); `label` is what the row reads.
  */
 export const ROLE_ROWS = [
 	{
@@ -56,15 +53,15 @@ export const ROLE_ROWS = [
 	},
 	{
 		key: 'course_creator',
-		role: 'Course Creator',
-		label: () => __('Course Creator'),
-		description: () => __('Build and manage courses, chapters, and lessons'),
+		role: 'LMS Instructor',
+		label: () => __('Instructor'),
+		description: () => __('Build courses and run batches'),
 	},
 	{
 		key: 'batch_evaluator',
-		role: 'Batch Evaluator',
+		role: 'LMS Evaluator',
 		label: () => __('Evaluator'),
-		description: () => __('Manage batches, review and grade submissions'),
+		description: () => __('Grade submissions and run evaluations'),
 	},
 	{
 		key: 'moderator',
@@ -92,6 +89,23 @@ export const rolesFrom = (granted: string[] | undefined): MemberRoles => {
 	for (const row of ROLE_ROWS) roles[row.key] = held.includes(row.role)
 	return roles
 }
+
+/**
+ * Makes `member`'s LMS roles exactly the switches that are on. The server
+ * takes away any role left out, so this always sends the full set.
+ */
+export const setMemberRoles = (member: string, roles: MemberRoles) =>
+	useFrappe().call.post('lms.lms.users.members.set_member_roles', {
+		member,
+		roles: ROLE_ROWS.filter((row) => roles[row.key]).map((row) => row.role),
+	})
+
+/**
+ * Roles for a member just added: add_member already made them a Student, and
+ * an unticked switch on a new form is not a request to take that away.
+ */
+export const setNewMemberRoles = (member: string, roles: MemberRoles) =>
+	setMemberRoles(member, { ...roles, lms_student: true })
 
 export interface MemberRowActions {
 	/** The member's own page, which is not a settings page. */
@@ -139,7 +153,7 @@ export const memberColumns = (
 ]
 
 export const memberError = (
-	error: FrappeResourceError,
+	error: Pick<FrappeError, 'message' | 'messages'> | null | undefined,
 	fallback: string
 ): string => {
 	const message = error?.messages?.[0] || error?.message
@@ -151,13 +165,14 @@ const removeMember = (
 	close: (() => void) | undefined,
 	onDeleted: () => void
 ) =>
-	call('lms.lms.api.delete_member', { user: row.name })
+	useFrappe()
+		.call.post('lms.lms.users.members.delete_member', { user: row.name })
 		.then(() => {
 			if (typeof close === 'function') close()
 			toast.success(__('User deleted'))
 			onDeleted()
 		})
-		.catch((error: FrappeResourceError) => {
+		.catch((error: FrappeError) => {
 			toast.error(memberError(error, __('Unable to delete user')))
 			console.error(error)
 		})
@@ -169,7 +184,7 @@ export const confirmMemberDeletion = (
 	row: SettingsListRow,
 	onDeleted: () => void
 ) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete {0}?').format(row.full_name),
 		message: __(
 			'This permanently deletes the user account and cannot be undone.'

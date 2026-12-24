@@ -1,31 +1,19 @@
-import { createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
-import { getCurrentInstance, inject } from 'vue'
+import { dialog, toast } from 'frappe-ui'
+import { inject, reactive } from 'vue'
 import type { InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry/index'
 import { exportCourseAsZip } from '@/utils/exportCourse'
 import { resourceErrorMessage } from '@/utils/resource'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
-
-interface DialogAction {
-	label: string
-	theme?: string
-	variant?: string
-	onClick: (context: { close: () => void }) => void | Promise<unknown>
-}
-type DialogFn = (options: {
-	title: string
-	message: string
-	actions: DialogAction[]
-}) => void
+import { useFrappePostCall, useFrappeMutation } from '@/data'
+import type { CourseRecord, SessionUser } from '@/types'
 
 type PublishResponse = {
-	__onload?: { quizzes_without_questions?: string[] }
+	message: { __onload?: { quizzes_without_questions?: string[] } }
 }
 
 export interface CourseActions {
-	publish: Resource<unknown>
+	publish: { readonly loading: boolean }
 	togglePublish: () => void
 	exportCourse: () => void
 	deleteCourse: () => void
@@ -35,53 +23,69 @@ export const COURSE_ACTIONS: InjectionKey<CourseActions> =
 	Symbol('courseActions')
 
 /** Publish, export and delete: shared by the header menu and the Options tab. */
-export function useCourseActions(
-	course: Resource<CourseDetails | null>
-): CourseActions {
+export function useCourseActions(course: CourseRecord): CourseActions {
 	const router = useRouter()
 	const { capture } = useTelemetry()
 	const user = inject<SessionUser>('$user')!
-	const { $dialog } = getCurrentInstance()!.appContext.config
-		.globalProperties as { $dialog: DialogFn }
 
-	const publish = createResource({
-		url: 'frappe.client.set_value',
-		makeParams: () => ({
-			doctype: 'LMS Course',
-			name: course.data?.name,
-			fieldname: 'published',
-			value: course.data?.published ? 0 : 1,
-		}),
-		onSuccess(data: PublishResponse) {
-			const published = !course.data?.published
-			capture(published ? 'course_published' : 'course_unpublished', {
-				course: course.data?.name,
-			})
-			toast.success(
-				published ? __('Course published') : __('Course unpublished')
-			)
-			warnEmptyQuizzes(data?.__onload?.quizzes_without_questions)
-			course.reload()
-		},
-		onError(error: FrappeResourceError) {
-			toast.error(error.messages?.[0] ?? __('Could not update publish status'))
-		},
-	}) as Resource<unknown>
+	const { call: setValue, loading: publishing } =
+		useFrappePostCall<PublishResponse>('frappe.client.set_value')
+	const { call: removeCourse } = useFrappePostCall(
+		'lms.lms.catalog.course.delete_course'
+	)
 
-	const remove = createResource({
-		url: 'lms.lms.api.delete_course',
-		makeParams: () => ({ course: course.data?.name }),
-		onSuccess() {
-			toast.success(__('Course deleted successfully'))
-			router.push({ name: 'Courses', query: { tab: 'created' } })
-		},
-		onError(error: FrappeResourceError) {
-			toast.error(resourceErrorMessage(error, __('Error')))
-		},
-	}) as Resource<unknown>
+	const setValueMutation = useFrappeMutation({ run: setValue })
+
+	async function togglePublish(): Promise<void> {
+		await setValueMutation.run(
+			{
+				doctype: 'LMS Course',
+				name: course.data?.name,
+				fieldname: 'published',
+				value: course.data?.published ? 0 : 1,
+			},
+			{
+				onSuccess({ message }) {
+					const published = !course.data?.published
+					capture(published ? 'course_published' : 'course_unpublished', {
+						course: course.data?.name,
+					})
+					toast.success(
+						published ? __('Course published') : __('Course unpublished')
+					)
+					warnEmptyQuizzes(message?.__onload?.quizzes_without_questions)
+					course.reload()
+				},
+				onError(error) {
+					toast.error(
+						error.messages?.[0] ?? __('Could not update publish status')
+					)
+				},
+			}
+		)
+	}
+
+	const removeCourseMutation = useFrappeMutation({ run: removeCourse })
+
+	async function remove(): Promise<void> {
+		const name = course.data?.name
+		if (!name) return
+		await removeCourseMutation.run(
+			{ course: name },
+			{
+				onSuccess() {
+					toast.success(__('Course deleted successfully'))
+					router.push({ name: 'Courses', query: { tab: 'created' } })
+				},
+				onError(error) {
+					toast.error(resourceErrorMessage(error, __('Error')))
+				},
+			}
+		)
+	}
 
 	function deleteCourse(): void {
-		$dialog({
+		dialog.confirm({
 			title: __('Delete course'),
 			message: __(
 				'Deleting the course also deletes its chapters, lessons and learner progress. This cannot be undone.'
@@ -92,7 +96,7 @@ export function useCourseActions(
 					theme: 'red',
 					variant: 'solid',
 					onClick({ close }) {
-						return remove.submit().finally(close)
+						return remove().finally(close)
 					},
 				},
 			],
@@ -100,9 +104,9 @@ export function useCourseActions(
 	}
 
 	return {
-		publish,
+		publish: reactive({ loading: publishing }),
 		togglePublish: () => {
-			if (!publish.loading) publish.submit()
+			if (!publishing.value) togglePublish()
 		},
 		exportCourse: () => exportCourseAsZip(course.data?.name),
 		deleteCourse,

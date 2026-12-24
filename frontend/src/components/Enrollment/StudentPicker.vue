@@ -11,7 +11,7 @@
 			variant="outline"
 			class="w-full"
 			:label="__('Students')"
-			:placeholder="__('Search by name or email, or paste emails')"
+			:placeholder="__('Search by name or username, or paste emails')"
 			:emptyText="__('No users found')"
 			:error="capMessage"
 			@update:open="(isOpen) => onOpen(isOpen as boolean)"
@@ -72,7 +72,7 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { Avatar, MultiSelect, createResource } from 'frappe-ui'
+import { Avatar, MultiSelect } from 'frappe-ui'
 import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { computed, nextTick, reactive, ref, useId, watch } from 'vue'
 import {
@@ -81,7 +81,8 @@ import {
 	parseEmailList,
 } from '@/components/Enrollment/enrollment'
 import EmptyStateLayout from '@/components/Layouts/EmptyStateLayout.vue'
-import type { EnrollTargetDoctype, Resource, StudentOption } from '@/types'
+import type { EnrollTargetDoctype, StudentOption } from '@/types'
+import { useFrappe } from '@/data'
 
 const props = defineProps<{
 	enrollDoctype: EnrollTargetDoctype
@@ -103,15 +104,14 @@ const known = reactive(new Map<string, StudentOption>())
 const selectRef = ref<{ focus: () => void } | null>(null)
 const pickerId = useId()
 
-const search = createResource({
-	url: 'lms.lms.api.search_users_to_enroll',
-	method: 'POST',
-}) as unknown as Resource<StudentOption[]>
-
-const lookup = createResource({
-	url: 'lms.lms.api.search_users_to_enroll',
-	method: 'POST',
-}) as unknown as Resource<StudentOption[]>
+const { call } = useFrappe()
+const searchUsers = (params: Record<string, unknown>) =>
+	call
+		.post<{ message: StudentOption[] | null }>(
+			'lms.lms.bulk_enrollment.preview.search_users_to_enroll',
+			params
+		)
+		.then(({ message }) => message)
 
 const targetParams = () => ({
 	enroll_doctype: props.enrollDoctype,
@@ -121,9 +121,13 @@ const targetParams = () => ({
 
 const keyOf = (member: string): string => member.toLowerCase()
 
+const looksLikeEmail = (value: string): boolean =>
+	/^[^\s@]+@[^\s@]+$/.test(value)
+
 const remember = (rows: readonly StudentOption[]) => {
 	for (const row of rows) {
 		known.set(keyOf(row.value), row)
+		// Moderators get emails, so a pasted email becomes its user's username.
 		if (row.email) known.set(keyOf(row.email), row)
 	}
 }
@@ -136,7 +140,7 @@ const fetchStudents = async (txt: string) => {
 	loaded = true
 	loading.value = true
 	try {
-		const rows = await search.submit({
+		const rows = await searchUsers({
 			txt,
 			...targetParams(),
 			page_length: PAGE_LENGTH,
@@ -157,7 +161,7 @@ const eligibleAmong = async (
 	const unknown = emails.filter((email) => !known.has(keyOf(email)))
 	if (unknown.length) {
 		try {
-			const rows = await lookup.submit({
+			const rows = await searchUsers({
 				...targetParams(),
 				names: JSON.stringify(unknown),
 				page_length: unknown.length,
@@ -167,7 +171,12 @@ const eligibleAmong = async (
 			return null
 		}
 	}
-	return emails.flatMap((email) => known.get(keyOf(email))?.value ?? [])
+	// An email the lookup did not match stays as typed: the server answers it
+	// the same way whether or not it has an account.
+	return emails.flatMap(
+		(email) =>
+			known.get(keyOf(email))?.value ?? (looksLikeEmail(email) ? email : [])
+	)
 }
 
 const runSearch = useDebounceFn(fetchStudents, 250)
@@ -239,9 +248,6 @@ const pickerModel = computed<string[]>({
 		members.value = capped
 	},
 })
-
-const looksLikeEmail = (value: string): boolean =>
-	/^[^\s@]+@[^\s@]+$/.test(value)
 
 const addEmails = (text: string): boolean => {
 	const emails = parseEmailList(text).filter(looksLikeEmail)

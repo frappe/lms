@@ -49,6 +49,20 @@
 						class="w-full"
 					/>
 				</div>
+				<Alert
+					v-else-if="course.data?.upcoming && actsAsLearner"
+					class="mb-4"
+					:icon="false"
+					:description="__('This course is not open for enrollment yet')"
+				/>
+				<Alert
+					v-else-if="course.data?.disable_self_learning && actsAsLearner"
+					class="mb-4"
+					:icon="false"
+					:description="
+						__('Contact the Administrator to enroll for this course')
+					"
+				/>
 				<Button
 					v-else-if="course.data?.paid_course && actsAsLearner"
 					variant="solid"
@@ -67,14 +81,6 @@
 						{{ __('Buy this course') }}
 					</span>
 				</Button>
-				<Alert
-					v-else-if="course.data?.disable_self_learning && actsAsLearner"
-					class="mb-4"
-					:icon="false"
-					:description="
-						__('Contact the Administrator to enroll for this course')
-					"
-				/>
 				<Button
 					v-else-if="actsAsLearner"
 					:loading="enrolling"
@@ -92,7 +98,7 @@
 				</Button>
 				<Button
 					v-if="canGetCertificate && !preview"
-					:loading="certificate.loading"
+					:loading="certificateLoading"
 					@click="fetchCertificate()"
 					variant="subtle"
 					class="w-full mt-2"
@@ -121,10 +127,17 @@
 	</div>
 </template>
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { openFirstLesson } from '@/utils/firstLesson'
-import { Alert, Button, call, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { Alert, Button, toast } from 'frappe-ui'
+import {
+	useFrappe,
+	useFrappeQuery,
+	useFrappePostCall,
+	useFrappeMutation,
+} from '@/data'
+import type { FrappeError } from '@/data'
+import { courseOutlineQuery } from '@/data/queries/courses'
 import { resourceErrorMessage } from '@/utils/resource'
 import { useRouter } from 'vue-router'
 import CertificationLinks from '@/components/CertificationLinks.vue'
@@ -134,8 +147,7 @@ import CourseIncludes from '@/components/Courses/CourseIncludes.vue'
 import { redirectToLogin } from '@/utils/login'
 import { openExternal } from '@/utils/openExternal'
 import { studentViewQuery } from '@/composables/useStudentView'
-import type { CourseDetails, Resource, SessionUser } from '@/types'
-import { isInstructorOf } from '@/utils/instructors'
+import type { CourseRecord, SessionUser } from '@/types'
 import { certificateOffer } from '@/utils/courseForm'
 
 const router = useRouter()
@@ -144,7 +156,7 @@ const readOnlyMode = (window as Window & { read_only_mode?: boolean })
 	.read_only_mode
 
 const props = defineProps<{
-	course: Resource<CourseDetails | null>
+	course: CourseRecord
 	/** Student view: shows the card as a learner in that state would. */
 	preview?: 'not-enrolled' | 'enrolled' | null
 }>()
@@ -164,6 +176,7 @@ const membership = computed(() => {
 	return props.course.data?.membership ?? null
 })
 
+const { call } = useFrappe()
 const enrolling = ref(false)
 // Leaving the page while the enrollment is still on its way: the lesson must not open after.
 let left = false
@@ -188,13 +201,10 @@ function enrollStudent() {
 	const courseName = props.course.data?.name
 	if (!courseName) return
 	enrolling.value = true
-	call('frappe.client.insert', {
-		doc: {
-			doctype: 'LMS Enrollment',
+	call
+		.post('lms.lms.enrollments.courses.enroll_in_course', {
 			course: courseName,
-			member: user.data.name,
-		},
-	})
+		})
 		.then(() => {
 			if (left) return
 			// Nothing to open: the card shows the course as enrolled instead.
@@ -203,7 +213,7 @@ function enrollStudent() {
 				props.course.reload()
 			}
 		})
-		.catch((err: FrappeResourceError) => {
+		.catch((err: FrappeError) => {
 			// Reset only on failure: success opens the first lesson.
 			enrolling.value = false
 			const msg = resourceErrorMessage(err, 'Error')
@@ -211,9 +221,6 @@ function enrollStudent() {
 			console.error(err)
 		})
 }
-
-const is_instructor = (): boolean =>
-	isInstructorOf(props.course.data?.instructors, user.data?.username)
 
 const priceLabel = computed<string>(() => {
 	if (props.course.data?.paid_course) return props.course.data?.price || ''
@@ -225,33 +232,17 @@ const certificateKind = computed(() => certificateOffer(props.course.data))
 const progress = computed<number>(() => membership.value?.progress ?? 0)
 
 // The stored progress lags lesson edits, so count the outline's completed flags.
-const outline = createResource({
-	url: 'lms.lms.utils.get_course_outline',
-	cache: [
-		'course_outline_student',
-		props.course.data?.name,
-		'progress',
-		props.preview ?? null,
-	],
-	makeParams() {
-		return {
-			course: props.course.data?.name,
-			progress: true,
-			student_view: props.preview ?? null,
-		}
-	},
-}) as Resource<{ lessons?: { is_complete?: boolean }[] }[] | null>
-
-watch(
-	() => props.course.data?.membership && props.course.data.name,
-	(name) => {
-		if (name) outline.reload()
-	},
-	{ immediate: true }
+const outline = useFrappeQuery(
+	courseOutlineQuery(
+		() => (props.course.data?.membership ? props.course.data.name : null),
+		{ progress: true, studentView: () => props.preview }
+	)
 )
 
 const lessonCounts = computed(() => {
-	const lessons = (outline.data || []).flatMap((c) => c.lessons || [])
+	const lessons = (outline.data.value?.message || []).flatMap(
+		(c) => c.lessons || []
+	)
 	return {
 		total: lessons.length,
 		completed: lessons.filter((l) => l.is_complete).length,
@@ -277,33 +268,29 @@ const canGetCertificate = computed<boolean>(() => {
 	)
 })
 
-const certificate = createResource({
-	url: 'lms.lms.doctype.lms_certificate.lms_certificate.create_certificate',
-	makeParams(values: { course?: string }) {
-		return {
-			course: values.course,
-		}
-	},
-	onSuccess(data: { name: string; template: string }) {
+const { call: createCertificate, loading: certificateLoading } =
+	useFrappePostCall<{ message: { name: string; template: string } }>(
+		'lms.lms.certificates.issuing.create_certificate'
+	)
+
+const certificateCreate = useFrappeMutation({
+	run: () => createCertificate({ course: props.course.data?.name }),
+	onSuccess({ message }) {
 		openExternal(
 			`/api/method/frappe.utils.print_format.download_pdf?doctype=LMS+Certificate&name=${
-				data.name
-			}&format=${encodeURIComponent(data.template)}&no_letterhead=1`
+				message.name
+			}&format=${encodeURIComponent(message.template)}&no_letterhead=1`
 		)
 	},
-}) as Resource<{ name: string; template: string } | null>
+})
 
 const fetchCertificate = () => {
-	if (certificate.loading) return
-	certificate.submit({
-		course: props.course.data?.name,
-		member: user.data?.name,
-	})
+	if (certificateLoading.value) return
+	certificateCreate.run()
 }
 
-const isAdmin = computed<boolean>(() => {
-	return Boolean(user.data?.is_moderator) || is_instructor()
-})
+// The server's author rule: the owner, an Editor or a Moderator.
+const isAdmin = computed<boolean>(() => Boolean(props.course.data?.can_edit))
 
 const actsAsLearner = computed<boolean>(
 	() => Boolean(props.preview) || !isAdmin.value

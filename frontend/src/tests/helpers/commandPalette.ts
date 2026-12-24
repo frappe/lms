@@ -4,7 +4,7 @@
  * here reads the document, not the wrapper. jsdom has no layout, hence the
  * scrollIntoView stub.
  */
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import dayjs from '@/utils/dayjs'
@@ -15,8 +15,12 @@ if (!Element.prototype.scrollIntoView) {
 
 let current: VueWrapper<any> | null = null
 
-/** Reka defers mounting its teleported content by a few ticks of its own. */
+/**
+ * Reka defers mounting its teleported content by a few ticks of its own, and a
+ * search answers through the SDK's request chain.
+ */
 export async function flush() {
+	await flushPromises()
 	await nextTick()
 	await nextTick()
 	await nextTick()

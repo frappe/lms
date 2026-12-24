@@ -1,5 +1,5 @@
 import { toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import type { FrappeError } from '@/data'
 import { computed, ref } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRequiredRings } from '@/composables/useRecordForm'
@@ -34,7 +34,7 @@ export function useDraftRecord(options: {
 			return true
 		} catch (error) {
 			toast.error(
-				cleanError((error as FrappeResourceError).messages?.[0]) ||
+				cleanError((error as FrappeError).messages?.[0]) ||
 					options.failureMessage
 			)
 			return false

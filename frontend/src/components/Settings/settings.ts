@@ -1,11 +1,10 @@
-import { defineAsyncComponent, h, markRaw } from 'vue'
+import { h, markRaw } from 'vue'
 import type { SettingsGroup } from '@/types/settingsSchema'
 import Categories from '@/components/Settings/Categories.vue'
 import {
 	invitesSettingsPage,
 	membersSettingsPage,
 } from '@/components/Settings/Members/members'
-import { emailAccountsPage } from '@/components/Settings/EmailAccount/emailAccounts'
 import { emailTemplateSettingsPage } from '@/components/Settings/EmailTemplate/emailTemplate'
 import { sidebarSettingsPage } from '@/components/Settings/Sidebar/sidebar'
 // BrandSettings.vue is still `<script setup>` with no `lang="ts"`, so a TS
@@ -23,6 +22,7 @@ import {
 	canManageGoogleMeet,
 	googleMeetSettingsPage,
 } from '@/components/Settings/GoogleMeet/googleMeet'
+import { canManagePaymentGateways } from '@/components/Settings/PaymentGateways/paymentGateways'
 import { canManageGoogleIntegrations } from '@/components/Settings/GoogleApi/googleApi'
 import Services from '@/components/Settings/Services/Services.vue'
 import LessonEmbeds from '@/components/Settings/LessonEmbeds/LessonEmbeds.vue'
@@ -30,19 +30,29 @@ import { canManageLessonEmbeds } from '@/components/Settings/LessonEmbeds/lesson
 import { googleCalendarSettingsPage } from '@/components/Settings/GoogleCalendar/googleCalendar'
 import RavenSettings from '@/components/Settings/Raven/RavenSettings.vue'
 import Preferences from '@/components/Settings/Preferences.vue'
+import EmailAccounts from '@/components/Settings/EmailAccounts.vue'
 import CloudPanel from '@/components/Settings/CloudPanel.vue'
 import { hasCloudSettings } from '@/composables/cloudSettings'
 import { usersStore } from '@/stores/user'
+import { can, useCan } from '@/data/can'
+import type { Action } from '@/data/can'
 import type { CloudSettingsPanel } from '@frappe/cloud-sdk'
 
-// Loaded on demand, same as the Email Accounts form below it in the tree:
-// Communication > General renders every time Settings opens, and this reads
-// a second list nothing else on the page needs.
-const emailAccountDefaults = markRaw(
-	defineAsyncComponent(
-		() => import('@/components/Settings/EmailAccount/EmailAccountDefaults.vue')
-	)
-)
+const gates: [string, Action][] = []
+// A tab shown only while the user holds this DocPerm; recorded so a deep link waits for it.
+const requires = (doctype: string, action: Action = 'read') => {
+	gates.push([doctype, action])
+	return () => can(doctype, action)
+}
+
+/** True until every DocPerm a tab depends on is answered; `can()` is false till then. */
+export const isPermissionPending = (): boolean =>
+	gates.some(([doctype, action]) => useCan(doctype, action).isLoading.value)
+
+const canReadLmsSettings = requires('LMS Settings')
+
+const isSystemManager = (): boolean =>
+	Boolean(usersStore().userResource.data?.can_manage_settings)
 
 const cloudPanel = (panel: CloudSettingsPanel) =>
 	markRaw(() => h(CloudPanel, { panel }))
@@ -61,12 +71,14 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('General'),
 				slug: 'general',
+				condition: canReadLmsSettings,
 				icon: 'lucide-settings-2',
 				page: { kind: 'custom', component: markRaw(Preferences) },
 			},
 			{
 				label: __('Signup'),
 				slug: 'signup',
+				condition: canReadLmsSettings,
 				icon: 'lucide-log-in',
 				page: {
 					kind: 'fields',
@@ -115,6 +127,7 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('Progress'),
 				slug: 'course-progress',
+				condition: canReadLmsSettings,
 				icon: 'lucide-activity',
 				page: {
 					kind: 'fields',
@@ -144,8 +157,9 @@ export const settingsTree: SettingsGroup[] = [
 										{
 											label: __('Videos'),
 											name: 'enforce_video_completion',
+											requires: 'track_video_watch_time',
 											caution: __(
-												'A video that fails to load, or comes from Cloudflare Stream, Google Drive, Aparat or another embedded link, cannot be tracked, so its lesson completes on the completion time instead.'
+												'A video from Cloudflare Stream, Google Drive, Aparat or another embedded link cannot be tracked, so its lesson completes on the completion time instead. A video that fails to load keeps its lesson open until it plays.'
 											),
 										},
 										{
@@ -211,6 +225,28 @@ export const settingsTree: SettingsGroup[] = [
 								},
 							],
 						},
+						{
+							label: __('Background Jobs'),
+							fields: [
+								{
+									label: __('Track'),
+									name: 'background_jobs',
+									type: 'checkboxGroup',
+									description: __(
+										'Turn off what you do not need to save server work.'
+									),
+									options: [
+										{
+											label: __('Video watch time'),
+											name: 'track_video_watch_time',
+											caution: __(
+												'Video statistics, resuming a video and enforcing video completion need this.'
+											),
+										},
+									],
+								},
+							],
+						},
 					],
 				},
 			},
@@ -218,6 +254,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Badges'),
 				slug: 'badges',
 				icon: 'lucide-award',
+				condition: requires('LMS Badge'),
 				records: true,
 				page: badgesSettingsPage,
 			},
@@ -225,6 +262,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Badge Assignments'),
 				slug: 'badge-assignments',
 				icon: 'lucide-badge-check',
+				condition: requires('LMS Badge Assignment'),
 				records: true,
 				page: badgeAssignmentsSettingsPage,
 			},
@@ -232,6 +270,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Categories'),
 				slug: 'categories',
 				icon: 'lucide-network',
+				condition: requires('LMS Category'),
 				page: { kind: 'custom', component: markRaw(Categories) },
 			},
 		],
@@ -242,6 +281,7 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('General'),
 				slug: 'communication-general',
+				condition: canReadLmsSettings,
 				icon: 'lucide-settings-2',
 				// Moved back here from Preferences.vue, since both are about how
 				// the site communicates. Both write LMS Settings, which
@@ -299,12 +339,12 @@ export const settingsTree: SettingsGroup[] = [
 							],
 						},
 					],
-					extra: { component: emailAccountDefaults },
 				},
 			},
 			{
 				label: __('Email Template'),
 				slug: 'email-template',
+				condition: requires('Email Template', 'write'),
 				icon: 'lucide-mail-plus',
 				records: true,
 				page: emailTemplateSettingsPage,
@@ -313,8 +353,8 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Email Accounts'),
 				slug: 'email-accounts',
 				icon: 'lucide-mail',
-				records: true,
-				page: emailAccountsPage,
+				condition: isSystemManager,
+				page: { kind: 'custom', component: markRaw(EmailAccounts) },
 			},
 		],
 	},
@@ -342,6 +382,7 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('Configuration'),
 				slug: 'payments',
+				condition: canReadLmsSettings,
 				icon: 'lucide-credit-card',
 				page: {
 					kind: 'fields',
@@ -356,7 +397,7 @@ export const settingsTree: SettingsGroup[] = [
 									name: 'default_currency',
 									type: 'link',
 									doctype: 'Currency',
-									query: 'lms.lms.api.search_currencies',
+									query: 'lms.lms.payments.gateways.search_currencies',
 									description: __('New courses and batches are priced in it.'),
 									// Shown, never written by being shown: the server reads a
 									// blank one as USD too (get_primary_currency).
@@ -409,6 +450,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Gateways'),
 				slug: 'payment-gateways',
 				icon: 'lucide-dollar-sign',
+				condition: canManagePaymentGateways,
 				records: true,
 				page: { kind: 'custom', component: markRaw(PaymentGateways) },
 			},
@@ -416,6 +458,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Transactions'),
 				slug: 'transactions',
 				icon: 'lucide-landmark',
+				condition: requires('LMS Payment'),
 				records: true,
 				page: transactionsPage,
 			},
@@ -423,6 +466,7 @@ export const settingsTree: SettingsGroup[] = [
 				label: __('Coupons'),
 				slug: 'coupons',
 				icon: 'lucide-ticket',
+				condition: requires('LMS Coupon'),
 				records: true,
 				page: { kind: 'custom', component: markRaw(Coupons) },
 			},
@@ -467,6 +511,7 @@ export const settingsTree: SettingsGroup[] = [
 				slug: 'zoom',
 				icon: 'lucide-video',
 				records: true,
+				condition: requires('LMS Zoom Settings'),
 				page: zoomSettingsPage,
 			},
 			{
@@ -483,6 +528,7 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('Branding'),
 				slug: 'branding',
+				condition: requires('Website Settings', 'write'),
 				icon: 'lucide-palette',
 				page: { kind: 'custom', component: markRaw(BrandSettings) },
 			},
@@ -490,6 +536,7 @@ export const settingsTree: SettingsGroup[] = [
 			{
 				label: __('SEO'),
 				slug: 'seo',
+				condition: canReadLmsSettings,
 				icon: 'lucide-search',
 				page: {
 					kind: 'fields',
@@ -568,8 +615,6 @@ export const settingsTree: SettingsGroup[] = [
 ]
 
 export const isGroupVisible = (group: SettingsGroup): boolean =>
-	group.audience
-		? group.audience()
-		: Boolean(usersStore().userResource.data?.is_moderator)
+	group.audience ? group.audience() : canReadLmsSettings()
 
 export const canOpenSettings = (): boolean => settingsTree.some(isGroupVisible)

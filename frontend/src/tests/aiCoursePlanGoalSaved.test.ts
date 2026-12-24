@@ -9,11 +9,11 @@ import { reactive } from 'vue'
 const calls = vi.hoisted(() => [] as [string, any][])
 const course = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
 
+// Rebuild always asks first; here the author says yes.
 vi.mock('frappe-ui', () => ({
-	call: vi.fn(async (method: string, args: any) => {
-		calls.push([method, args])
-		return { ...course.data, ...(args?.values || {}) }
-	}),
+	dialog: {
+		confirm: (options: any) => options.actions[0].onClick({ close: () => {} }),
+	},
 	toast: { error: vi.fn() },
 	Button: { template: '<button><slot /></button>' },
 	FormControl: {
@@ -26,13 +26,9 @@ vi.mock('frappe-ui', () => ({
 	Tooltip: { template: '<span><slot /></span>' },
 }))
 
-// Rebuild always asks first; here the author says yes.
-vi.mock('@/utils/dialogs', () => ({
-	createDialog: (options: any) => options.actions[0].onClick({ close: () => {} }),
-}))
-
 import AICoursePlan from '@/components/Courses/AICoursePlan.vue'
 import { COURSE_FORM } from '@/composables/useRecordForm'
+import { installFrappe, message, methodOf } from './helpers/frappe'
 
 const mountPlan = async () => {
 	course.data = {
@@ -47,6 +43,11 @@ const mountPlan = async () => {
 		files: {},
 	}
 	calls.length = 0
+	installFrappe((req) => {
+		const args = JSON.parse(req.data || '{}')
+		calls.push([methodOf(req), args])
+		return message({ ...course.data, ...(args.values || {}) })
+	})
 	const wrapper = mount(AICoursePlan, {
 		props: { course: reactive({ data: { name: 'pdp' }, reload: vi.fn() }) as any },
 		global: {

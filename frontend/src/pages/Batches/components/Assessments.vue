@@ -12,16 +12,16 @@
 			</Button>
 		</div>
 		<ListSkeleton
-			v-if="!assessments.data && assessments.loading"
+			v-if="!assessmentRows && assessments.isValidating"
 			:rows="expected || 1"
 			:columns="3"
 			bordered
 		/>
-		<div v-else-if="assessments.data?.length" class="text-sm">
+		<div v-else-if="assessmentRows?.length" class="text-sm">
 			<ResponsiveListView
 				docked-banner
 				:columns="assessmentColumns"
-				:rows="assessments.data"
+				:rows="assessmentRows"
 				row-key="name"
 				class="sm:border sm:rounded-6"
 				:options="listOptions"
@@ -42,7 +42,7 @@
 					<Button
 						variant="ghost"
 						:label="__('Delete')"
-						:loading="deleteAssessments.loading"
+						:loading="removing"
 						@click="removeAssessments(selections, unselectAll)"
 					>
 						<template #icon>
@@ -65,8 +65,10 @@
 </template>
 <script setup>
 import SectionEmptyState from '@/components/SectionEmptyState.vue'
-import { call, createResource, Button, Badge } from 'frappe-ui'
-import { computed, inject } from 'vue'
+import { Button, Badge } from 'frappe-ui'
+import { computed, inject, reactive } from 'vue'
+import { useFrappeGetCall, useFrappePostCall, useFrappeMutation } from '@/data'
+
 import { useRoute, useRouter } from 'vue-router'
 import { openBatchForm } from '@/composables/useBatchForms'
 import ResponsiveListView from '@/components/ResponsiveListView.vue'
@@ -80,8 +82,7 @@ const props = defineProps({
 		type: String,
 		required: true,
 	},
-	// Per-batch: a Course Creator only manages a batch they author, unlike the
-	// session-wide user.data.is_instructor.
+	// Per-batch: an Editor or Grader of this batch, unlike the session-wide roles.
 	canManage: {
 		type: Boolean,
 		default: false,
@@ -107,16 +108,16 @@ const props = defineProps({
 	},
 })
 
-const assessments = createResource({
-	url: 'lms.lms.utils.get_assessments',
-	params: {
-		batch: props.batch,
-	},
-	auto: true,
-	// Named so AssessmentForm can reload it through getCachedResource after
-	// inserting. Keyed by batch, because BatchDetail is per-batch.
-	cache: ['batchAssessments', props.batch],
-})
+// AssessmentForm revalidates this key after inserting.
+const assessments = reactive(
+	useFrappeGetCall(
+		'lms.lms.batches.assessments.get_assessments',
+		() => ({ batch: props.batch }),
+		undefined,
+		{ persist: true }
+	)
+)
+const assessmentRows = computed(() => assessments.data?.message)
 
 const route = useRoute()
 const router = useRouter()
@@ -125,22 +126,22 @@ const openAssessmentForm = () => {
 	openBatchForm(router, 'NewAssessment', props.batch, route.hash)
 }
 
-// Batch rows: removing one needs write on the batch, as adding it does. One at
-// a time, since each removal saves the same batch.
-const deleteAssessments = createResource({
-	async resourceFetcher({ params }) {
-		for (const name of params.assessments)
-			await call('frappe.client.delete', { doctype: 'LMS Assessment', name })
-	},
-})
+const { call: deleteAssessments, loading: removing } = useFrappePostCall(
+	'lms.lms.batches.assessments.remove_batch_assessments'
+)
+
+const deleteAssessmentsMutation = useFrappeMutation({ run: deleteAssessments })
 
 const removeAssessments = (selections, unselectAll) => {
-	if (deleteAssessments.loading) return
-	deleteAssessments.submit(
-		{ assessments: Array.from(selections) },
+	if (removing.value) return
+	deleteAssessmentsMutation.run(
 		{
-			onSuccess(data) {
-				assessments.reload()
+			batch: props.batch,
+			assessments: Array.from(selections),
+		},
+		{
+			onSuccess() {
+				assessments.mutate()
 				unselectAll()
 			},
 		}
@@ -196,7 +197,7 @@ const getRowRoute = (row) => {
 
 const canAddAssessments = () => {
 	if (readOnlyMode) return false
-	return user.data?.is_moderator || user.data?.is_evaluator || props.canManage
+	return props.canManage
 }
 
 const assessmentColumns = computed(() => {
@@ -212,7 +213,7 @@ const assessmentColumns = computed(() => {
 		},
 	]
 
-	if (!user.data?.is_moderator) {
+	if (!user.data?.can_manage_all_records) {
 		columns.push({
 			label: __('Status/Percentage'),
 			key: 'status',
@@ -226,7 +227,7 @@ const assessmentColumns = computed(() => {
 const listOptions = computed(() => ({
 	showTooltip: false,
 	getRowRoute: (row) => getRowRoute(row),
-	selectable: user.data?.is_student ? false : true,
+	selectable: canAddAssessments(),
 }))
 
 const getStatusTheme = (status) => {

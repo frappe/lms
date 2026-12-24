@@ -1,8 +1,9 @@
-import { createResource, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
 import type { DialogAction } from 'frappe-ui'
+import { useFrappeGetCall } from '@/data'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
-import { bulkDeleteDocs } from '@/utils/bulkDelete'
+import { useBulkDeleteDocs } from '@/utils/bulkDelete'
 import { groupOf } from '@/utils/dashboard/filters'
 import type { LoadFailure } from '@/utils/loadError'
 import { resourceErrorMessage } from '@/utils/resource'
@@ -25,7 +26,6 @@ interface DashboardStudentsOptions<
 	Params extends StudentsPaging
 > {
 	url: string
-	cache: [string, string]
 	doctype: string
 	stage: Ref<Filter | null>
 	filterGroups: Filter[][]
@@ -49,22 +49,35 @@ export function useDashboardStudents<
 	const start = ref<number>(0)
 	const pageLength = ref<number>(20)
 
-	// The cache key is also how the enroll form reaches this list to reload it.
-	// Params go in per fetch, never through makeParams: a cached resource keeps
-	// the first mount's closure, which would read a dead instance.
-	const students = createResource<StudentsPage<Row>>({
-		url: options.url,
-		cache: options.cache,
-	})
+	// The params last asked for. Forms that enroll students revalidate every
+	// key of `url`, which refetches these.
+	const requested = shallowRef<Params | null>(null)
+	const students = useFrappeGetCall<{ message: StudentsPage<Row> }>(
+		() => (requested.value ? options.url : null),
+		() => requested.value ?? {},
+		undefined,
+		{ keepPreviousData: false }
+	)
 
-	// The page on screen and the params it answers, never the resource's own
-	// data: that is whichever reply landed last, or the previous visit's page.
+	// The page on screen and the params it answers. It stays while the next
+	// params load, so the list does not blink between pages.
 	const shown = shallowRef<{ params: Params; page: StudentsPage<Row> } | null>(
 		null
 	)
-	let latest: Params | null = null
-	let loads = 0
-	let submitting = false
+
+	watch(students.data, (data) => {
+		if (data && requested.value)
+			shown.value = { params: requested.value, page: data.message }
+	})
+
+	watch(students.error, (error) => {
+		if (!error || !requested.value) return
+		// A failed refresh keeps its page; any other page on screen answers
+		// params the user has left, so the list itself says it failed.
+		if (shown.value && sameParams(shown.value.params, requested.value))
+			toast.error(resourceErrorMessage(error, __('Could not load students')))
+		else shown.value = null
+	})
 
 	const load = (): void => {
 		const params = options.params({
@@ -72,45 +85,10 @@ export function useDashboardStudents<
 			start: start.value,
 			page_length: pageLength.value,
 		})
-		const current = ++loads
-		latest = params
-		submitting = true
-		const reply = students.submit(params)
-		submitting = false
-		reply.then(
-			(page: StudentsPage<Row> | null) => {
-				if (current === loads && page) shown.value = { params, page }
-			},
-			(error: unknown) => {
-				if (current !== loads) return
-				// A failed refresh keeps its page; any other page on screen answers
-				// params the user has left, so the list itself says it failed.
-				if (shown.value && sameParams(shown.value.params, params))
-					toast.error(
-						resourceErrorMessage(error, __('Could not load students'))
-					)
-				else shown.value = null
-			}
-		)
+		if (requested.value && sameParams(requested.value, params))
+			students.mutate()
+		else requested.value = params
 	}
-
-	// A reload from outside, through the cache key, refetches the latest params;
-	// its page shows unless an own load started since. Own pages land in load().
-	watch(
-		() => students.promise,
-		(promise) => {
-			if (!promise || submitting) return
-			const after = loads
-			promise.then(
-				(page) => {
-					if (after === loads && page && latest)
-						shown.value = { params: latest, page }
-				},
-				() => undefined
-			)
-		},
-		{ flush: 'sync' }
-	)
 
 	const showPage = (offset: number): void => {
 		start.value = Math.max(0, offset)
@@ -126,11 +104,13 @@ export function useDashboardStudents<
 	const rows = computed<Row[]>(() => shown.value?.page.rows ?? [])
 	const total = computed<number>(() => shown.value?.page.total ?? 0)
 	const shownStart = computed<number>(() => shown.value?.params.start ?? 0)
-	const loading = computed<boolean>(() => !shown.value && students.loading)
+	const loading = computed<boolean>(
+		() => !shown.value && students.isValidating.value
+	)
 	const error = computed<LoadFailure | null>(() =>
-		shown.value || students.loading
+		shown.value || students.isValidating.value
 			? null
-			: (students.error as LoadFailure | null)
+			: ((students.error.value ?? null) as LoadFailure | null)
 	)
 
 	const listKey = computed<string>(
@@ -146,6 +126,7 @@ export function useDashboardStudents<
 			: []
 	})
 
+	const bulkDeleteDocs = useBulkDeleteDocs(options.doctype)
 	const pending = shallowRef<Row[]>([])
 	const showRemoveDialog = ref<boolean>(false)
 	let clearSelection: (() => void) | null = null
@@ -173,13 +154,9 @@ export function useDashboardStudents<
 	const removeStudents = async (close: () => void): Promise<void> => {
 		const selected = pending.value
 		const { failed, firstError } = await bulkDeleteDocs(
-			options.doctype,
 			new Set(selected.map((row) => row.enrollment))
 		)
-		if (failed.length)
-			toast.error(
-				resourceErrorMessage(firstError, __('Could not remove student'))
-			)
+		if (failed.length) toast.error(firstError || __('Could not remove student'))
 		const done = selected.filter((row) => !failed.includes(row.enrollment))
 		if (!done.length) return
 		close()

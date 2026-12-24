@@ -4,6 +4,7 @@
 			<Link
 				v-model="model"
 				:doctype="doctype"
+				:query="query"
 				:placeholder="placeholder"
 				:aria-label="label"
 				:onCreate="onCreate"
@@ -23,6 +24,8 @@ import SettingRow from '@/components/InlineEdit/SettingRow.vue'
 defineProps<{
 	label: string
 	doctype: string
+	/** A whitelisted search_link `query`, for doctypes the user cannot read. */
+	query?: string
 	summary?: string
 	placeholder?: string
 	onCreate?: (value: string | null, close?: () => void) => void

@@ -3,16 +3,19 @@
 		:breadcrumbs="breadcrumbs"
 		layout="list"
 		:columns="columns"
-		:rows="imports.data || []"
+		v-model:page-length="pageLength"
+		:rows="rows"
 		:list-options="listOptions"
 		:list-resource="imports"
-		:loading="imports.list.loading"
-		:has-next-page="imports.hasNextPage"
+		:loading="imports.loading"
+		:error="importsCall.error.value"
+		@retry="importsCall.mutate()"
+		:has-next-page="hasNextPage"
 		:empty-name="__('Imports')"
 		empty-icon="lucide-arrow-down-to-line"
 		:empty-title="emptyState?.title"
 		:empty-description="emptyState?.description"
-		@load-more="imports.next()"
+		@load-more="pages++"
 	>
 		<template #name="{ totalCount }">
 			{{
@@ -71,13 +74,8 @@
 	</ListPage>
 </template>
 <script setup lang="ts">
-import {
-	Badge,
-	Button,
-	createListResource,
-	Select,
-	usePageMeta,
-} from 'frappe-ui'
+import { Badge, Button, Select, usePageMeta } from 'frappe-ui'
+import { useFrappeGetDocList } from '@/data'
 import ListPage from '@/components/Layouts/pages/ListPage.vue'
 import EmptyStateActions from '@/components/EmptyStateActions.vue'
 import { sessionStore } from '@/stores/session'
@@ -86,7 +84,7 @@ import {
 	importTitle,
 	LMS_IMPORT_DOCTYPES,
 } from '@/utils/dataImport'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const { brand } = sessionStore()
@@ -112,27 +110,47 @@ const filters = computed(() => ({
 	...(status.value && { status: status.value }),
 }))
 
-const imports = createListResource({
+const pageLength = ref(24)
+// Load More widens the limit by a page. Reset before the list sees new params,
+// so a filter change fetches one first page, not the old range.
+const pages = ref(1)
+watch([filters, pageLength], () => (pages.value = 1))
+
+const importsCall = useFrappeGetDocList<Record<string, any>>(
+	'Data Import',
+	() => ({
+		fields: [
+			'name',
+			'reference_doctype',
+			'import_type',
+			'status',
+			'payload_count',
+			'creation',
+		],
+		filters: filters.value as any,
+		orderBy: { field: 'creation', order: 'desc' },
+		limit: pageLength.value * pages.value,
+	})
+)
+
+const rows = computed(() =>
+	(importsCall.data.value ?? []).map((row) => ({
+		...row,
+		reference_doctype: importTitle(row.reference_doctype),
+		import_type: __(row.import_type),
+		creation: dayjs(row.creation).format('DD MMM YYYY, hh:mm a'),
+	}))
+)
+
+const hasNextPage = computed(
+	() => (importsCall.data.value?.length ?? 0) >= pageLength.value * pages.value
+)
+
+const imports = reactive({
 	doctype: 'Data Import',
-	fields: [
-		'name',
-		'reference_doctype',
-		'import_type',
-		'status',
-		'payload_count',
-		'creation',
-	],
-	filters: filters.value,
-	orderBy: 'creation desc',
-	pageLength: 24,
-	auto: true,
-	transform: (rows: Record<string, any>[]) =>
-		rows.map((row) => ({
-			...row,
-			reference_doctype: importTitle(row.reference_doctype),
-			import_type: __(row.import_type),
-			creation: dayjs(row.creation).format('DD MMM YYYY, hh:mm a'),
-		})),
+	filters,
+	loading: importsCall.isValidating,
+	start: computed(() => pageLength.value * (pages.value - 1)),
 })
 
 // Follows the URL too, so opening Import from the menu clears the filters.
@@ -144,15 +162,13 @@ watch(
 	}
 )
 
-watch(filters, (next) => {
+watch(filters, () => {
 	router.replace({
 		query: {
 			...(doctype.value && { doctype: doctype.value }),
 			...(status.value && { status: status.value }),
 		},
 	})
-	imports.update({ filters: next })
-	imports.reload()
 })
 
 const doctypeOptions = computed(() => [

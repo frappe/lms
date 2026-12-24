@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	if frappe.db.exists("Role", "Course Instructor"):
 		frappe.rename_doc("Role", "Course Instructor", "Instructor")
 

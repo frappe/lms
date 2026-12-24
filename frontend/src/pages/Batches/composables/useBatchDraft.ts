@@ -1,10 +1,10 @@
-import { call } from 'frappe-ui'
 import { computed, provide, reactive, ref, toRaw } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
 import { updateMetaInfo } from '@/utils'
 import { missingBatchFields } from '@/utils/batchForm'
 import { sanitizeStringFields } from '@/utils/sanitizeOnWrite'
 import { useDraftRecord } from '@/composables/useDraftRecord'
+import { useFrappe } from '@/data'
 import {
 	BATCH_FORM,
 	type BatchForm,
@@ -42,7 +42,7 @@ function blankBatch(currency?: string): Partial<LMSBatch> {
 }
 
 /** The insert payload: the batch with its instructors, courses and assessments. */
-export function batchInsertDoc(
+function batchInsertDoc(
 	doc: Partial<LMSBatch>,
 	instructors: string[],
 	courses: string[],
@@ -53,7 +53,7 @@ export function batchInsertDoc(
 	return {
 		...fields,
 		doctype: 'LMS Batch',
-		instructors: instructors.map((instructor) => ({ instructor })),
+		people: instructors.map((member) => ({ member, role: 'Editor' })),
 		courses: courses.map((course) => ({ course })),
 		assessment: assessments.map((row) => ({
 			assessment_type: row.assessment_type,
@@ -76,16 +76,20 @@ export function useBatchDraft(
 	const meta = reactive<BatchMeta>({ description: '', keywords: '' })
 	const courses = ref<string[]>([])
 	const assessments = ref<BatchAssessment[]>([])
+	const { call } = useFrappe()
 
 	async function create(): Promise<string> {
-		const batch = await call('frappe.client.insert', {
-			doc: batchInsertDoc(
-				doc,
-				instructors.value,
-				courses.value,
-				assessments.value
-			),
-		})
+		const { message: batch } = await call.post<{ message: LMSBatch }>(
+			'frappe.client.insert',
+			{
+				doc: batchInsertDoc(
+					doc,
+					instructors.value,
+					courses.value,
+					assessments.value
+				),
+			}
+		)
 		if (meta.description || meta.keywords) {
 			updateMetaInfo('batches', batch.name, meta)
 		}

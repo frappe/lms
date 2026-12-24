@@ -1,6 +1,6 @@
-import type { EvaluatorSchedule } from '@/types/lms/EvaluatorSchedule'
+import type { EvaluatorSlot } from '@/types/lms/EvaluatorSlot'
 
-export type Weekday = EvaluatorSchedule['day']
+export type Weekday = EvaluatorSlot['day']
 
 export const WEEKDAYS: Weekday[] = [
 	'Monday',
@@ -35,7 +35,7 @@ export const newRange = (start: string, end: string): TimeRange => ({
 })
 
 // The server sends Time as "9:00:00"; the picker and comparisons want "09:00".
-export const toHHMM = (time: string | null | undefined): string => {
+const toHHMM = (time: string | null | undefined): string => {
 	if (!time) return ''
 	const [hour = '', minute = ''] = time.split(':')
 	return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`

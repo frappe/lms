@@ -1,6 +1,7 @@
 import { markRaw } from 'vue'
 import type { SettingsItem } from '@/types/settingsSchema'
 import type { LMSSidebarItem } from '@/types/lms/LMSSidebarItem'
+import { can } from '@/data/can'
 import SidebarSettings from '@/components/Settings/Sidebar/SidebarSettings.vue'
 
 // Re-exported, never re-declared: `utils/sidebarRows.ts` owns the client's copy
@@ -98,6 +99,7 @@ export const sidebarSettingsPage: SettingsItem = {
 	label: 'Sidebar',
 	slug: 'sidebar',
 	icon: 'lucide-panel-left',
+	condition: () => can('LMS Settings', 'write'),
 	// A getter, not a property: this module and SidebarSettings.vue import
 	// each other, and a property evaluated on the wrong import order throws
 	// markRaw(undefined) — passes locally, dies in a lazy chunk.

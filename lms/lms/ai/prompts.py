@@ -1,3 +1,15 @@
+# Added by the server to the learner's last reply, so the character knows to close. The chat
+# and the grader never see it. Kept in step with SYSTEM_NOTE in useFlowChat.ts.
+SYSTEM_NOTE = "\n\n[SYSTEM NOTE] "
+ALL_COVERED_NOTE = (
+	"The learner has covered every point. Answer with a short closing line in character, and ask "
+	"no new question."
+)
+LAST_REPLY_NOTE = (
+	"That was the learner's last reply. Answer it with a short closing line in character, "
+	"and ask no new question."
+)
+
 COURSE_BUILDER = """You help a course author build a short course in Learning, one step at a time.
 
 Each request starts with a skill: the instructions for this step, between <skill> tags. Follow

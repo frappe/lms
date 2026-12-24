@@ -5,6 +5,7 @@ own lesson as a quiz block."""
 
 import json
 import re
+from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
@@ -12,7 +13,14 @@ from frappe.utils import cint, now_datetime
 
 from lms.lms import telemetry
 from lms.lms.ai import characters, course_builder, learner, material, owner, setup
-from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS
+from lms.lms.ai.tools import MAX_KEY_IDEAS, MIN_KEY_IDEAS, _search
+from lms.lms.lessons.content import get_editorjs_blocks
+from lms.lms.student_view import STAFF_MEMBER_TYPE
+from lms.lms.utils import generate_slug
+
+if TYPE_CHECKING:
+	from lms.lms.doctype.lms_course.lms_course import LMSCourse
+
 
 UNTITLED = "Untitled course"
 # The name a course made without a title gets: untitled-course, untitled-course-2, and so on.
@@ -33,6 +41,8 @@ DEFAULT_PASSING_SCORE = 80
 def create(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course built with AI, owned by the person creating it. Its knowledge base is made
 	when material is first read into it, so a site with no embedding model can still build one."""
+	if title is not None and not title.strip():
+		frappe.throw(_("A course title cannot be blank."))
 	title = (title or "").strip() or UNTITLED
 	# Both are required; the plan rewrites them from the goal once it is drafted.
 	placeholder = (goal or "").strip() or title
@@ -110,7 +120,7 @@ def draft(course_name: str, reset_progress: bool = False) -> str:
 	return session.name
 
 
-def require_built_with_ai(course) -> None:
+def require_built_with_ai(course: "LMSCourse") -> None:
 	"""A plan replaces the lessons it made, so only a course built with AI is drafted. A course
 	written by hand keeps its chapters, whoever asks."""
 	if not course.built_with_ai:
@@ -152,7 +162,7 @@ def material_lines(sources: str) -> list[str]:
 	return ["Material:", sources] if sources else [f"Material: {NO_MATERIAL}"]
 
 
-def cites_sources(course) -> bool:
+def cites_sources(course: "LMSCourse") -> bool:
 	"""A compliance course asks people to follow a written policy, so Lumi names the source of
 	each rule. Anywhere else a citation is noise: the learner knows Lumi, not the documents."""
 	return bool(course.require_acknowledgement or course.require_sign_off or course.recurrence == "Yearly")
@@ -188,12 +198,10 @@ def request_part_lines(goal: str | None) -> list[str]:
 	]
 
 
-def goal_passages(course, sample: str) -> list[str]:
+def goal_passages(course: "LMSCourse", sample: str) -> list[str]:
 	"""The material's best passages for each part of the admin's request, as request lines. Taken a
 	round at a time, the best passage of every part before the second of any, so the last part
 	still gets one when the limit is reached."""
-	from lms.lms.ai.tools import _search
-
 	parts = request_parts(course.ai_goal)
 	if not parts or not course.knowledge_base:
 		return []
@@ -225,7 +233,7 @@ def goal_passages(course, sample: str) -> list[str]:
 	return ["", "What the material says on each part of the admin's request:", "\n\n".join(passages)]
 
 
-def material_for(course, limit: int = MATERIAL_LIMIT) -> str:
+def material_for(course: "LMSCourse", limit: int = MATERIAL_LIMIT) -> str:
 	"""A fair share of every source, in reading order, so long material is covered end to end."""
 	sources = frappe.get_all(
 		"Flow Knowledge Source",
@@ -258,8 +266,6 @@ def name_after_title(course_name: str) -> str:
 	points at the new one for a day, and the course page open on it moves there with its unsaved
 	edits. A title with no Latin letters makes no name, and the course keeps its own."""
 	from frappe.model.rename_doc import rename_doc
-
-	from lms.lms.utils import generate_slug
 
 	if not UNTITLED_NAME.match(course_name):
 		return course_name
@@ -302,7 +308,7 @@ def _move_meta_tags(old: str, new: str) -> None:
 
 	if frappe.db.exists("Website Route Meta", f"courses/{old}"):
 		# A deleted course leaves its route meta behind, and the rename would refuse to land on it.
-		# nosemgrep: lms-unjustified-ignore-permissions - meta left behind by a course that no longer has this name
+		# nosemgrep: lms-unjustified-ignore-permissions - route meta is not the caller's to write; the caller builds the course renamed onto it
 		frappe.delete_doc(
 			"Website Route Meta", f"courses/{new}", ignore_permissions=True, ignore_missing=True
 		)
@@ -402,8 +408,6 @@ def started_learners(course: str) -> list[str]:
 	"""The learners enrolled in the course now who have done anything in it. The authors' own
 	student view runs do not count: they rebuild while trying it out. Nor do people no longer
 	enrolled: what they left behind would lock the plan with no one in the list to show for it."""
-	from lms.lms.student_view import STAFF_MEMBER_TYPE
-
 	enrolled = frappe.get_all(
 		"LMS Enrollment", {"course": course}, ["member", "member_type", "signed_off_by"]
 	)
@@ -458,7 +462,7 @@ def clear_outline(course: str) -> None:
 		delete_quiz(quiz)
 
 
-def plan_kind(outline, lesson: str) -> str | None:
+def plan_kind(outline: learner.Outline, lesson: str) -> str | None:
 	"""The kind of a lesson the plan made: its AI block's, or quiz for a check drafted for the
 	course. None for a lesson the author added, which a rebuild keeps."""
 	if kind := outline.kind(lesson) or outline.block(lesson, "finish")[0]:
@@ -562,8 +566,6 @@ def uncovered_parts(goal: str | None, covered: list[dict]) -> list[str]:
 def drafted_quizzes(course: str) -> list[str]:
 	"""Quizzes placed in this course's lessons that were drafted for it, that nobody has taken and
 	that nothing else uses: a batch's assessments or another course's lesson keep theirs."""
-	from lms.lms.utils import get_editorjs_blocks
-
 	names = []
 	for content in frappe.get_all("Course Lesson", filters={"course": course}, pluck="content"):
 		for block in get_editorjs_blocks(content):
@@ -602,7 +604,7 @@ def delete_quiz(quiz: str) -> None:
 			frappe.delete_doc("LMS Question", question, ignore_permissions=True, force=True)
 
 
-def _add_chapter(course) -> str:
+def _add_chapter(course: "LMSCourse") -> str:
 	chapter = frappe.get_doc({"doctype": "Course Chapter", "title": course.title, "course": course.name})
 	# nosemgrep: lms-unjustified-ignore-permissions - written by the Flow worker for the admin's draft
 	chapter.insert(ignore_permissions=True)
@@ -613,7 +615,7 @@ def _add_chapter(course) -> str:
 	return chapter.name
 
 
-def _add_lesson(course, chapter: str, index: int, activity: dict) -> tuple[str, str]:
+def _add_lesson(course: "LMSCourse", chapter: str, index: int, activity: dict) -> tuple[str, str]:
 	"""Add the plan activity as a lesson at the end of the chapter: its name and its kind."""
 	block = _block_for(course, activity)
 	lesson = frappe.get_doc(
@@ -644,7 +646,7 @@ def _add_lesson(course, chapter: str, index: int, activity: dict) -> tuple[str, 
 	return lesson.name, block["type"]
 
 
-def _block_for(course, activity: dict) -> dict:
+def _block_for(course: "LMSCourse", activity: dict) -> dict:
 	block_id = frappe.generate_hash(length=10)
 	if activity["activity_type"] == "Check":
 		return {"id": block_id, "type": "quiz", "data": {"quiz": _make_quiz(course, activity)}}
@@ -659,7 +661,7 @@ def _block_for(course, activity: dict) -> dict:
 	}
 
 
-def _make_quiz(course, activity: dict) -> str:
+def _make_quiz(course: "LMSCourse", activity: dict) -> str:
 	"""The check as a quiz: the whole question bank, of which each learner gets `check_questions`."""
 	questions = activity.get("questions") or []
 	quiz = frappe.get_doc(

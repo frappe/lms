@@ -1,7 +1,7 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	"""Backfill Course Progress defaults on existing LMS Settings singletons.
 
 	These fields were added to the `LMS Settings` Single with docfield defaults

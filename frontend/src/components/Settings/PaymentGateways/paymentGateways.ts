@@ -1,5 +1,6 @@
-// @ts-expect-error utils/dialogs.js is still plain JS, so it has no declarations
-import { createDialog } from '@/utils/dialogs'
+import { dialog } from 'frappe-ui'
+import { can } from '@/data/can'
+import { usersStore } from '@/stores/user'
 import { deleteRow } from '@/components/Settings/rowActions'
 import type { SettingsListColumn, SettingsListRow } from '@/types'
 
@@ -53,7 +54,7 @@ const removeGateway = deleteRow(
 // what is left behind too: deleting the gateway unlists it, but the credentials
 // live in their own doctype and stay where they are.
 const confirmDeletion = (row: SettingsListRow) => {
-	createDialog({
+	dialog.confirm({
 		title: __('Delete {0}?').format(row.name),
 		message: __(
 			'This stops {0} being offered at checkout. Its credentials remain in {1}.'
@@ -96,3 +97,8 @@ export const columns: SettingsListColumn[] = [
 		],
 	},
 ]
+
+// The payments app lets only System Managers read gateways.
+export const canManagePaymentGateways = (): boolean =>
+	Boolean(usersStore().userResource?.data?.can_manage_settings) &&
+	can(DOCTYPE, 'read')

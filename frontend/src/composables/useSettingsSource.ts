@@ -1,6 +1,6 @@
 import { computed, reactive, ref, shallowRef, watch, type Ref } from 'vue'
-import { call, createDocumentResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe, type FrappeError } from '@/data'
 import type { SettingsSource } from '@/types/settingsSchema'
 import type { SettingsListRow } from '@/types/settingsList'
 
@@ -9,14 +9,11 @@ export const NEW_RECORD = 'new'
 
 const LMS_SETTINGS = 'LMS Settings'
 
-export const reportSaveFailure = (error: FrappeResourceError) => {
+export const reportSaveFailure = (error: FrappeError) => {
 	toast.error(error?.messages?.[0] || error?.message || __('Save failed'))
 }
 
-/**
- * frappe-ui ships `DocumentResource` only as an internal .d.ts and does not
- * export it, so this is a hand-declared slice of what these pages use.
- */
+/** One document a settings page reads and edits in place, saved as a diff. */
 export interface SettingsDocumentResource {
 	/**
 	 * The name the resource addresses, which every one of its requests is built
@@ -28,12 +25,13 @@ export interface SettingsDocumentResource {
 	 * The document as the resource last heard it from the server. It is the
 	 * other half of `isDirty`, and the half a rename moves without it noticing.
 	 */
-	originalDoc?: SettingsListRow | null
-	isDirty?: boolean
-	get?: { loading: boolean }
+	originalDoc: SettingsListRow | null
+	readonly isDirty: boolean
+	get: { loading: boolean; error: unknown }
 	save: {
-		submit: (values?: object, options?: object) => Promise<unknown>
-		loading?: boolean
+		/** Sends the changed fields; resolves without a request when none changed. */
+		submit: () => Promise<unknown>
+		loading: boolean
 	}
 	reload: () => Promise<unknown>
 }
@@ -65,6 +63,8 @@ export interface UseSettingsSourceOptions {
 export interface SettingsSourceHandle {
 	/** Null while the document loads, and on a source with no record yet. */
 	doc: SettingsListRow | null
+	/** Why the document failed to load, e.g. a refused read. */
+	error: unknown
 	/**
 	 * The name the record currently answers to; after a rename this differs
 	 * from the URL and the source. Lets the page rehash before a refresh
@@ -79,34 +79,111 @@ export interface SettingsSourceHandle {
 	loading: boolean
 }
 
-const documentResource = (
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
+
+// The fields that differ from the server copy, minus the identity fields the
+// server refuses to set.
+const changedFields = (document: SettingsDocumentResource) => {
+	const original = document.originalDoc ?? {}
+	const values: SettingsListRow = {}
+	for (const [key, value] of Object.entries(clone(document.doc ?? {})))
+		if (JSON.stringify(value) !== JSON.stringify(original[key]))
+			values[key] = value
+	delete values.doctype
+	delete values.name
+	return values
+}
+
+// One instance per document, as createDocumentResource kept: every panel over
+// LMS Settings edits the same copy.
+const documents = new Map<string, SettingsDocumentResource>()
+
+/**
+ * The shared, editable copy of one document. A second ask for the same one
+ * refetches it and returns the same instance. `onError` hears a failed load.
+ */
+export function settingsDocument(
 	doctype: string,
-	name: string
-): SettingsDocumentResource => {
-	return createDocumentResource({
-		doctype,
+	name: string,
+	onError?: (error: FrappeError) => void
+): SettingsDocumentResource {
+	const key = JSON.stringify([doctype, name])
+	const cached = documents.get(key)
+	if (cached) {
+		cached.reload().catch(() => {})
+		return cached
+	}
+	const document: SettingsDocumentResource = reactive({
 		name,
-		auto: true,
-	}) as unknown as SettingsDocumentResource
+		doc: null,
+		originalDoc: null,
+		isDirty: computed(
+			() =>
+				JSON.stringify(document.doc) !== JSON.stringify(document.originalDoc)
+		),
+		get: { loading: false, error: null },
+		save: { submit: () => save(), loading: false },
+		reload,
+	})
+
+	const settle = (doc: SettingsListRow | null) => {
+		document.doc = doc
+		document.originalDoc = doc && clone(doc)
+	}
+
+	async function reload() {
+		document.get.loading = true
+		document.get.error = null
+		try {
+			const { message } = await useFrappe().call.get('frappe.client.get', {
+				doctype,
+				name: document.name,
+			})
+			settle(message)
+			return message
+		} catch (error) {
+			settle(null)
+			document.get.error = error
+			onError?.(error as FrappeError)
+			throw error
+		} finally {
+			document.get.loading = false
+		}
+	}
+
+	async function save() {
+		const values = changedFields(document)
+		if (!Object.keys(values).length) return document.doc
+		document.save.loading = true
+		try {
+			const { message } = await useFrappe().call.post(
+				'frappe.client.set_value',
+				{ doctype, name: document.name, fieldname: values }
+			)
+			settle(message)
+			return message
+		} finally {
+			document.save.loading = false
+		}
+	}
+
+	documents.set(key, document)
+	reload().catch(() => {})
+	return document
 }
 
 /**
  * Records a confirmed rename in the two copies the resource compares, since
- * nothing downstream will. getChangedFields() drops `name` from every payload,
+ * nothing downstream will. changedFields() drops `name` from every payload,
  * so without this, a save with nothing else to send resolves with no request,
- * and a page renaming through `name` reads unsaved forever. isDirty is settled
- * here because the resource only recomputes it when `doc` mutates, and on this
- * path `doc` mutated before the save, not after.
+ * and a page renaming through `name` reads unsaved forever.
  */
 const settleRenamedName = (
 	resource: SettingsDocumentResource,
 	renamed: string
 ) => {
 	if (resource.doc) resource.doc.name = renamed
-	if (!resource.originalDoc) return
-	resource.originalDoc.name = renamed
-	resource.isDirty =
-		JSON.stringify(resource.doc) !== JSON.stringify(resource.originalDoc)
+	if (resource.originalDoc) resource.originalDoc.name = renamed
 }
 
 // A draft is dirty once it holds anything worth writing. It has no originalDoc
@@ -161,7 +238,7 @@ export function useSettingsSource(
 		pristine.value = JSON.stringify(draft.value)
 	})
 
-	// In a watcher rather than a computed: createDocumentResource registers in a
+	// In a watcher rather than a computed: settingsDocument registers in a
 	// module-level cache and fires a request, which is not what a computed's
 	// getter is allowed to do.
 	const resource = shallowRef<SettingsDocumentResource | null>(null)
@@ -177,7 +254,7 @@ export function useSettingsSource(
 			// refetch and discard the copy the save just settled.
 			if (resource.value?.name === name) return
 			resource.value =
-				!name || name === NEW_RECORD ? null : documentResource(doctype, name)
+				!name || name === NEW_RECORD ? null : settingsDocument(doctype, name)
 		},
 		{ immediate: true }
 	)
@@ -196,9 +273,10 @@ export function useSettingsSource(
 
 	const save = async (): Promise<unknown> => {
 		if (isNew.value) {
-			const inserted = await call('frappe.client.insert', {
-				doc: { doctype, ...draft.value },
-			})
+			const { message: inserted } = await useFrappe().call.post(
+				'frappe.client.insert',
+				{ doc: { doctype, ...draft.value } }
+			)
 			// The draft has been written, so it is no longer something to discard.
 			// Without this a create form navigates away still registered dirty and
 			// the guard prompts on top of its own success toast.
@@ -214,7 +292,7 @@ export function useSettingsSource(
 			// Awaited, and first: a doctype named from a field ignores set_value on
 			// that field, so the rename is the only thing that moves the name. A
 			// rejected rename must not be followed by the field write.
-			await call('frappe.client.rename_doc', {
+			await useFrappe().call.post('frappe.client.rename_doc', {
 				doctype,
 				old_name: target.value,
 				new_name: renamed,
@@ -245,6 +323,7 @@ export function useSettingsSource(
 				? JSON.stringify(draft.value) !== pristine.value
 				: draftIsDirty(draft.value)
 		}),
+		error: computed(() => resource.value?.get?.error ?? null),
 		save,
 		reload,
 		isNew,

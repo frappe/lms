@@ -1,6 +1,7 @@
 import type { Router } from 'vue-router'
 import type { SessionUser } from '@/types'
 import { pushSettingsHash } from '@/composables/useSettingsHash'
+import { can } from '@/data/can'
 
 /**
  * Where an imported record of each LMS doctype lives in the app. The Data
@@ -47,6 +48,9 @@ export const importTitle = (doctype?: string | null) => {
 	return target ? __(target.title) : doctype ?? ''
 }
 
-/** Frappe's Data Import allows System Managers only. */
-export const canImportData = (user: SessionUser | undefined): boolean =>
-	Boolean(user?.data?.is_system_manager)
+/** Frappe's Data Import allows System Managers only, and only into a doctype whose DocPerm grants them import. */
+export const canImportData = (
+	user: SessionUser | undefined,
+	doctype?: string
+): boolean =>
+	Boolean(user?.data?.can_manage_settings) && (!doctype || can(doctype, 'import'))

@@ -6,8 +6,6 @@ import UploadPlugin from '@/components/UploadPlugin.vue'
 import { h, createApp } from 'vue'
 import type { App } from 'vue'
 import { Upload as UploadIcon } from 'lucide-vue-next'
-// @ts-expect-error utils/dialogs.js has no type declarations yet
-import { createDialog } from '@/utils/dialogs'
 import { usesWebkitPdfViewer } from '@/utils/pdfViewer'
 import { embedFrame } from '@/utils/blockDom'
 import { safeUrl } from '@/utils/safeUrl'
@@ -132,7 +130,6 @@ export class Upload {
 			// mountBlock() provides it; without this they get undefined and Check
 			// and Submit throw before they ever reach the server.
 			app.provide('$user', usersStore().userResource)
-			app.config.globalProperties.$dialog = createDialog
 			app.mount(this.wrapper)
 			this.app = app
 			return
@@ -160,7 +157,7 @@ export class Upload {
 						class: 'block',
 						type: 'application/pdf',
 					},
-					__('PDF document'),
+					__('PDF document')
 				)
 				this.wrapper.replaceChildren(...(frame ? [embedCard(frame)] : []))
 				return

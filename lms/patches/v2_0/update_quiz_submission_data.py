@@ -1,12 +1,12 @@
 import frappe
 
 
-def execute():
+def execute() -> None:
 	set_question_data()
 	set_submission_data()
 
 
-def set_question_data():
+def set_question_data() -> None:
 	questions = frappe.get_all("LMS Quiz Question", fields=["name", "question"])
 
 	for question in questions:
@@ -18,7 +18,7 @@ def set_question_data():
 		)
 
 
-def set_submission_data():
+def set_submission_data() -> None:
 	submissions = frappe.get_all("LMS Quiz Submission", fields=["name", "quiz"])
 
 	for submission in submissions:

@@ -1,4 +1,4 @@
-/** What `lms.lms.utils.get_quiz_with_questions` returns, as the quiz card reads it. */
+/** What `lms.lms.doctype.lms_quiz.lms_quiz.get_quiz_with_questions` returns, as the quiz card reads it. */
 
 export type QuizQuestionType = 'Choices' | 'User Input' | 'Open Ended'
 
@@ -53,6 +53,29 @@ export interface QuizWithQuestions {
 	questions_by_name?: Record<string, QuizQuestionDetails>
 }
 
+/** What `lms_quiz_attempt.start_quiz_attempt` returns: the questions drawn, in order. */
+export interface QuizAttemptStart {
+	questions: string[]
+	questions_by_name: Record<string, QuizQuestionDetails>
+	/** null when the quiz has no time limit. */
+	seconds_left: number | null
+	checked: string[]
+	/** The learner left this attempt open earlier. */
+	resumed: boolean
+}
+
+/** What `start_quiz_attempt` returns when the open attempt's time was up: it is
+ * submitted, and no new attempt starts. */
+export interface ExpiredQuizAttempt {
+	expired_result: QuizSubmissionResult
+}
+
+/** What `lms_quiz_attempt.check_answer` returns. */
+export interface AnswerCheck {
+	result: AnswerVerdict[] | AnswerVerdict
+	explanations: Record<string, string>
+}
+
 /** A past attempt, as the history list shows it. A type, not an interface, so it
  * passes as a ResponsiveListView row. */
 export type QuizAttempt = {
@@ -71,7 +94,7 @@ export interface QuizSubmissionResult {
 	percentage: number
 	score: number
 	score_out_of: number
-	pass?: boolean
+	pass: boolean
 	correct?: number
 	wrong?: number
 	unanswered?: number
@@ -111,4 +134,38 @@ export interface StoredViolationRow {
 	severity: ViolationSeverity
 	timestamp: string
 	frame: string | null
+}
+
+/** One row of the quiz form's question table; `name` is invented for a row not yet saved. */
+export interface QuizFormRow {
+	name: string
+	question: string | null
+	marks?: number
+	type?: QuizQuestionType
+	multiple?: number | boolean | null
+	question_detail?: string
+}
+
+/** The LMS Quiz fields the quiz form edits. */
+export interface QuizFormDoc {
+	name?: string
+	title: string
+	questions?: QuizFormRow[]
+	max_attempts?: number
+	duration?: number | string
+	passing_percentage?: number | string
+	total_marks?: number
+	show_answers?: 0 | 1
+	show_submission_history?: 0 | 1
+	shuffle_questions?: 0 | 1
+	limit_questions_to?: number | string
+	enable_negative_marking?: 0 | 1
+	marks_to_cut?: number | string
+	enforce_fullscreen?: 0 | 1
+	enable_proctoring?: 0 | 1
+	max_violations?: number
+	enable_scheduling?: 0 | 1
+	schedule_start?: string | null
+	schedule_end?: string | null
+	general_access?: string
 }

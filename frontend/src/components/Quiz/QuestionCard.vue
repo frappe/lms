@@ -126,7 +126,7 @@
 	</div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { Button, Badge, Dropdown, toast } from 'frappe-ui'
 import {
 	ref,
@@ -151,34 +151,50 @@ import {
 	createQuestion,
 } from '@/composables/useQuestionDoc'
 import { htmlToText } from '@/utils/inertHtml'
+import type { FrappeError } from '@/data'
+import type { QuestionMeta } from '@/components/Quiz/QuizQuestionList.vue'
+import type { QuestionFields, UiType } from '@/utils/quizQuestion'
+import type { QuizFormRow } from '@/types'
 
-const props = defineProps({
-	row: { type: Object, required: true },
-	index: { type: Number, required: true },
-	quizName: { type: String, required: true },
-	editing: { type: Boolean, default: false },
-	usageCount: { type: Number, default: 1 },
-	// {quizzes, type, multiple} from get_question_meta, or null until it lands.
-	meta: { type: Object, default: null },
-	readOnly: { type: Boolean, default: false },
-	draft: { type: Boolean, default: false },
-	reorderDisabled: { type: Boolean, default: false },
-	// Which ui types this card may offer. Empty, or the full list, means no restriction.
-	allowedUiTypes: { type: Array, default: () => [] },
-	// True while the parent writes this draft to the bank. Only it knows when that ends.
-	persisting: { type: Boolean, default: false },
-})
-const emit = defineEmits([
-	'edit',
-	'done',
-	'deleted',
-	'duplicated',
-	'changed',
-	'request-persist',
-	'draft-discarded',
-	'type-changed',
-	'dirty-change',
-])
+const props = withDefaults(
+	defineProps<{
+		row: QuizFormRow
+		index: number
+		quizName: string
+		editing?: boolean
+		usageCount?: number
+		// From get_question_meta, or null until it lands.
+		meta?: QuestionMeta | null
+		readOnly?: boolean
+		draft?: boolean
+		reorderDisabled?: boolean
+		// Which ui types this card may offer. Empty, or the full list, means no restriction.
+		allowedUiTypes?: UiType[]
+		// True while the parent writes this draft to the bank. Only it knows when that ends.
+		persisting?: boolean
+	}>(),
+	{
+		editing: false,
+		usageCount: 1,
+		meta: null,
+		readOnly: false,
+		draft: false,
+		reorderDisabled: false,
+		allowedUiTypes: () => [],
+		persisting: false,
+	}
+)
+const emit = defineEmits<{
+	edit: []
+	done: []
+	deleted: []
+	duplicated: [payload: Omit<QuizFormRow, 'name'>]
+	changed: [changes: Partial<QuizFormRow>]
+	'request-persist': [payload: { question_doc: QuestionFields; marks: number }]
+	'draft-discarded': []
+	'type-changed': [change: ReturnType<typeof toBackendType>]
+	'dirty-change': [isDirty: boolean]
+}>()
 
 // The parent holds a draft outside the questions array, so `editing` has no say over it.
 const isEditing = computed(() => (props.draft ? true : props.editing))
@@ -198,7 +214,7 @@ watch(
 const strippedQuestionDetail = computed(() =>
 	htmlToText(props.row.question_detail).trim()
 )
-const editorRef = ref(null)
+const editorRef = ref<InstanceType<typeof QuestionEditor> | null>(null)
 const saving = ref(false)
 const persistRequested = ref(false)
 const persistInFlight = computed(
@@ -221,7 +237,7 @@ const revealErrors = computed(() => !props.draft)
 // Loads the full question on first edit. Marks stay the quiz row's, not the
 // bank record's, because this quiz may score the question its own way.
 const loadQuestion = () =>
-	getQuestion(props.row.question).then((doc) => {
+	getQuestion(props.row.question!).then((doc) => {
 		applyDoc(doc, { marks: props.row.marks ?? 1 })
 		rememberStored()
 	})
@@ -229,7 +245,9 @@ const loadQuestion = () =>
 // Both views are v-if branches of one instance, so closing never unmounts and edits survive.
 // A wholesale snapshot, not a refetch, so a field added later cannot leak past the rollback.
 // shallowRef because the dirty computed reads it and the snapshot is replaced, never mutated.
-const stored = shallowRef(null)
+const stored = shallowRef<{ fields: QuestionFields; uiType: UiType } | null>(
+	null
+)
 const rememberStored = () => {
 	stored.value = { fields: { ...working }, uiType: uiType.value }
 	editorRef.value?.resetTouched()
@@ -253,7 +271,9 @@ const dirty = computed(() => {
 	if (!snap) return false
 	// An abandoned type switch is an unsaved edit even with the text untouched.
 	if (uiType.value !== snap.uiType) return true
-	return Object.keys(working).some((key) => working[key] !== snap.fields[key])
+	return Object.entries(working).some(
+		([key, value]) => value !== snap.fields[key as keyof QuestionFields]
+	)
 })
 
 // Watching the computed, so a run of keystrokes inside one dirty state emits nothing.
@@ -271,7 +291,7 @@ watch(
 	() => props.editing,
 	(on) => {
 		if (on && !loaded.value && props.row.question)
-			loadQuestion().catch((err) => {
+			loadQuestion().catch((err: FrappeError) => {
 				toast.error(err?.messages?.[0] || __('Could not load the question'))
 			})
 	},
@@ -329,18 +349,18 @@ const save = async () => {
 		// marks go with it: they are the question's own field and the dialog writes
 		// them, so stripping them left the two authoring paths disagreeing. The
 		// quiz's row keeps what it carries.
-		await updateQuestion(props.row.question, fields())
+		await updateQuestion(props.row.question!, fields())
 		// What was just written is the stored state, so a later Close rolls back to this.
 		rememberStored()
 		emit('changed', {
 			marks: working.marks,
-			question_detail: working.question,
-			type: working.type,
+			question_detail: working.question ?? undefined,
+			type: working.type ?? undefined,
 			multiple: working.multiple,
 		})
 		return true
 	} catch (err) {
-		toast.error(err.messages?.[0] || err)
+		toast.error((err as FrappeError).messages?.[0] || String(err))
 		return false
 	} finally {
 		saving.value = false
@@ -355,7 +375,7 @@ const handleSave = async () => {
 		persistRequested.value = true
 		emit('request-persist', {
 			question_doc: fields(),
-			marks: working.marks,
+			marks: working.marks ?? 1,
 		})
 		await nextTick()
 		if (!props.persisting) persistRequested.value = false
@@ -379,12 +399,12 @@ const duplicate = async () => {
 		emit('duplicated', {
 			question: fresh.name,
 			marks: working.marks,
-			type: working.type,
+			type: working.type ?? undefined,
 			multiple: working.multiple,
-			question_detail: working.question,
+			question_detail: working.question ?? undefined,
 		})
 	} catch (err) {
-		toast.error(err.messages?.[0] || err)
+		toast.error((err as FrappeError).messages?.[0] || String(err))
 	}
 }
 

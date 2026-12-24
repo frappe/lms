@@ -54,7 +54,7 @@ function offsetOn(timezone: string, at?: string | Date): string {
 /**
  * "Asia/Kolkata" -> "Asia/Kolkata (GMT+5:30)".
  *
- * Mirrors `lms.lms.utils.format_timezone`. `at` is the instant to read the
+ * Mirrors `lms.lms.schedule_utils.format_timezone`. `at` is the instant to read the
  * offset at, defaulting to now.
  *
  * Values Intl does not recognise as a zone are legacy free text and are echoed

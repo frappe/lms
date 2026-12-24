@@ -16,7 +16,7 @@ const IFRAME_CODE = /<iframe/i
 const LITERAL_TOOLS = new Set(['codeBox', 'code', 'embed'])
 
 /** The block data the Embed plugin builds for a built-in provider link. */
-export function getBuiltinEmbedData(
+function getBuiltinEmbedData(
 	service: string,
 	source: string,
 ): EmbedData {

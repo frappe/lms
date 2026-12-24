@@ -1,10 +1,15 @@
 // Shared list behaviour for the workspace and channel mapping tables, whose
 // endpoints differ only by entity name.
-import { createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { toast } from 'frappe-ui'
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import {
+	useFrappe,
+	useFrappeGetCall,
+	useFrappePostCall,
+	type FrappeError,
+	useFrappeMutation,
+} from '@/data'
 import type { RavenChannel, RavenWorkspace } from '@/types'
-import { submitResource } from '@/utils/resource'
 
 export type MappingEntity = 'workspace' | 'channel'
 export type MappingRecord = RavenWorkspace | RavenChannel
@@ -91,7 +96,7 @@ function toRow(record: MappingRecord): MappingRow {
 		paused: 'enabled' in record ? !record.enabled : false,
 		stale: !!record.stale,
 		channelCount:
-			'channel_count' in record ? record.channel_count ?? null : null,
+			'channel_count' in record ? (record.channel_count ?? null) : null,
 		record,
 	}
 }
@@ -111,7 +116,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 				recreate: __('Recreate workspace'),
 				recreated: __('Raven workspace recreated'),
 				recreateFailed: __('Could not recreate the Raven workspace'),
-		  }
+			}
 		: {
 				update: __('Could not update channel'),
 				remove: __('Error deleting channel mapping'),
@@ -120,43 +125,42 @@ export function useMappingList(options: MappingListOptions): MappingList {
 				recreate: __('Recreate channel'),
 				recreated: __('Raven channel recreated'),
 				recreateFailed: __('Could not recreate the Raven channel'),
-		  }
+			}
 
 	const onError =
 		(fallback: string) =>
-		(err: FrappeResourceError): void => {
+		(err: FrappeError): void => {
 			toast.error(err?.messages?.[0] ?? fallback)
 		}
 
-	const records = createResource<MappingRecord[]>({
-		url: `raven_integration.api.list_${entity}s`,
-		params: isWorkspace ? undefined : { workspace: options.workspace },
-		auto: true,
-	})
+	const records = useFrappeGetCall<{ message: MappingRecord[] }>(
+		`raven_integration.api.list_${entity}s`,
+		isWorkspace ? undefined : { workspace: options.workspace },
+		undefined,
+		undefined,
+		'POST'
+	)
+	const recordList = computed(() => records.data.value?.message ?? [])
 
-	const rows = computed<MappingRow[]>(() => (records.data ?? []).map(toRow))
-	const loading = computed<boolean>(() => records.loading)
+	const rows = computed<MappingRow[]>(() => recordList.value.map(toRow))
+	const loading = computed<boolean>(() => records.isValidating.value)
+	const reloadRecords = () => records.mutate()
 
 	// An unmapped row is a raw Raven record; its first edit adopts it: create the
 	// mapping, flip the row in place, return the docname for the caller's edit.
 	function isDuplicate(err: unknown): boolean {
-		const e = err as FrappeResourceError | null
+		const e = err as FrappeError | null
 		if (!e) return false
 		if (e.exc_type === 'DuplicateEntryError') return true
 		return (e.messages ?? []).some((m) => /already managed|duplicate/i.test(m))
 	}
 
-	const linkRecord = createResource({
-		url: `raven_integration.api.link_${entity}`,
-		onError(err: FrappeResourceError) {
-			// A duplicate is a benign adopt race; ensureMapped recovers silently.
-			if (isDuplicate(err)) return
-			toast.error(err?.messages?.[0] ?? copy.link)
-		},
-	})
+	const { call: linkRecord } = useFrappePostCall<{ message?: string | null }>(
+		`raven_integration.api.link_${entity}`
+	)
 
 	function flipMapped(row: MappingRow, name: string): void {
-		// Mutate the resource record so `rows` re-derives as mapped without a
+		// Mutate the fetched record so `rows` re-derives as mapped without a
 		// reload. The rule-adopt path reloads only the detail, not this list.
 		const rec = row.record as MappingRecord & { name: string; mapped: boolean }
 		rec.name = name
@@ -164,7 +168,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 	}
 
 	function resolveName(ravenId: string): string | null {
-		const rec = (records.data ?? []).find(
+		const rec = recordList.value.find(
 			(r) => ravenIdOf(r) === ravenId && !!r.name
 		)
 		return rec?.name ?? null
@@ -175,32 +179,32 @@ export function useMappingList(options: MappingListOptions): MappingList {
 		const params = isWorkspace
 			? { raven_workspace: row.ravenId }
 			: { workspace: options.workspace, raven_channel: row.ravenId }
-		// submit() resolves with the endpoint's data and never rejects, but on a
-		// failure that data is the LAST SUCCESSFUL call's: frappe-ui's handleError
-		// restores `previousData` onto the resource and `fetch` returns it
-		// (resources.js). So a link that fails after any link succeeded resolves
-		// with the earlier row's docname, and trusting it flips THIS row to
-		// someone else's mapping, which runMapped then writes the label, type and
-		// enabled edits to. `error` is the reliable signal; it is nulled per call.
-		const name = (await linkRecord.submit(params)) as string | null | undefined
-		if (!linkRecord.error && name) {
-			flipMapped(row, name)
-			return name
+		let error: unknown = null
+		try {
+			const { message: name } = await linkRecord(params)
+			if (name) {
+				flipMapped(row, name)
+				return name
+			}
+		} catch (err) {
+			error = err
 		}
-		if (isDuplicate(linkRecord.error)) {
+		if (isDuplicate(error)) {
 			// Another edit adopted this row first; re-read and use the existing one.
-			await records.reload()
+			await reloadRecords()
 			const resolved = resolveName(row.ravenId)
 			if (resolved) {
 				flipMapped(row, resolved)
 				return resolved
 			}
+		} else if (error) {
+			toast.error((error as FrappeError)?.messages?.[0] ?? copy.link)
 		}
-		throw linkRecord.error ?? new Error('link failed')
+		throw error ?? new Error('link failed')
 	}
 
 	// Run a mutating action against a row's mapping name, adopting first if the
-	// row is still unmapped. Errors are already surfaced by linkRecord.onError.
+	// row is still unmapped. Errors are already surfaced by ensureMapped.
 	async function runMapped(
 		row: MappingRow,
 		apply: (name: string) => void
@@ -208,7 +212,7 @@ export function useMappingList(options: MappingListOptions): MappingList {
 		try {
 			apply(await ensureMapped(row))
 		} catch {
-			/* adopt failed; the toast fired in linkRecord.onError */
+			/* adopt failed; ensureMapped toasted */
 		}
 	}
 
@@ -220,55 +224,54 @@ export function useMappingList(options: MappingListOptions): MappingList {
 		linkingKey.value = row.key
 		try {
 			await ensureMapped(row)
-			await records.reload()
+			await reloadRecords()
 		} catch {
-			/* toast fired in linkRecord.onError */
+			/* ensureMapped toasted */
 		} finally {
 			linkingKey.value = null
 		}
 	}
 
+	const { call } = useFrappe()
+
 	// Every row edit posts to `set_<entity>_<field>` and reloads the list; only
 	// the failure message differs.
-	const setField = (field: string, fallback: string = copy.update) =>
-		createResource({
-			url: `raven_integration.api.set_${entity}_${field}`,
-			onSuccess() {
-				records.reload()
-			},
-			onError: onError(fallback),
-		})
+	const setField =
+		(field: string, fallback: string = copy.update) =>
+		(params: Record<string, unknown>) =>
+			call
+				.post(`raven_integration.api.set_${entity}_${field}`, params)
+				.then(reloadRecords, onError(fallback))
 
 	// Channels only. `set_workspace_enabled` does not exist, a workspace mapping
-	// has no `enabled`, so the resource is built for the channel list alone
+	// has no `enabled`, so the writer is built for the channel list alone
 	// rather than left pointing at an endpoint the server would 404. Nothing
 	// renders a workspace switch to call it, and this is what keeps that true.
 	const setEnabled = isWorkspace ? null : setField('enabled')
 	function toggleEnabled(row: MappingRow, enabled: boolean): void {
 		if (!setEnabled) return
-		runMapped(row, (name) => setEnabled.submit({ name, enabled }))
+		runMapped(row, (name) => setEnabled({ name, enabled }))
 	}
 
 	// Rebuilds the vanished Raven doc from the stored label and clears `stale`. It
 	// refuses when a parent is stale, so pass that message through untouched.
-	const recreateRecord = createResource({
-		url: `raven_integration.api.recreate_${entity}`,
-		onSuccess() {
-			toast.success(copy.recreated)
-			records.reload()
-		},
-		onError: onError(copy.recreateFailed),
-	})
+	const recreateRecord = useFrappePostCall(
+		`raven_integration.api.recreate_${entity}`
+	)
 	function recreate(row: MappingRow): void {
-		if (recreateRecord.loading) return
-		recreateRecord.submit({ name: row.name })
+		if (recreateRecord.loading.value) return
+		recreateRecord.call({ name: row.name }).then(() => {
+			toast.success(copy.recreated)
+			reloadRecords()
+		}, onError(copy.recreateFailed))
 	}
 
 	const deleteOpen = ref(false)
 	const toDelete = ref<MappingRow | null>(null)
-	const deleteRecord = createResource({
-		url: `raven_integration.api.delete_${entity}`,
-	})
+	const deleteRecord = useFrappePostCall(
+		`raven_integration.api.delete_${entity}`
+	)
+	const deleteMutation = useFrappeMutation({ run: deleteRecord.call })
 	function askDelete(row: MappingRow): void {
 		toDelete.value = row
 		deleteOpen.value = true
@@ -276,16 +279,16 @@ export function useMappingList(options: MappingListOptions): MappingList {
 	function confirmDelete(): Promise<unknown> | void {
 		// A second confirm while the first is in flight (double-click) must no-op,
 		// not race the first for the same row's delete lock. Mirrors linkRow.
-		if (deleteRecord.loading) return
-		if (!toDelete.value?.name) return
-		return submitResource(
-			deleteRecord,
-			{ name: toDelete.value.name },
+		if (deleteRecord.loading.value) return
+		const name = toDelete.value?.name
+		if (!name) return
+		return deleteMutation.run(
+			{ name },
 			{
 				onSuccess() {
 					deleteOpen.value = false
 					toast.success(copy.removed)
-					records.reload()
+					reloadRecords()
 				},
 				onError: onError(copy.remove),
 			}

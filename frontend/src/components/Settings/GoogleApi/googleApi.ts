@@ -7,5 +7,5 @@ import { usersStore } from '@/stores/user'
  */
 export const canManageGoogleIntegrations = (): boolean => {
 	const { userResource } = usersStore()
-	return Boolean(userResource?.data?.is_system_manager)
+	return Boolean(userResource?.data?.can_manage_settings)
 }

@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
-import { call, toast } from 'frappe-ui'
+import { toast } from 'frappe-ui'
+import { useFrappe } from '@/data'
 import { resourceErrorMessage } from '@/utils/resource'
 
 /**
@@ -28,9 +29,11 @@ export async function rewriteCheck(lesson: {
 	running.add(lesson.name)
 	let session: string
 	try {
-		session = await call('lms.lms.ai.api.rewrite_check_questions', {
-			lesson: lesson.name,
-		})
+		const { message } = await useFrappe().call.post<{ message: string }>(
+			'lms.lms.ai.api.rewrite_check_questions',
+			{ lesson: lesson.name }
+		)
+		session = message
 	} catch (err) {
 		running.delete(lesson.name)
 		toast.error(resourceErrorMessage(err))
@@ -50,9 +53,9 @@ function follow(
 ): void {
 	setTimeout(async () => {
 		try {
-			const state = (await call('lms.lms.ai.api.check_questions_state', {
-				session,
-			})) as { running: boolean; error: string | null }
+			const { message: state } = await useFrappe().call.post<{
+				message: { running: boolean; error: string | null }
+			}>('lms.lms.ai.api.check_questions_state', { session })
 			if (state.running && Date.now() < gaveUpAt)
 				return follow(lesson, session, gaveUpAt)
 			running.delete(lesson.name)

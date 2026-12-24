@@ -232,7 +232,7 @@ function createProviders(): EmbedProvider[] {
 export const BUILTIN_PROVIDERS = createProviders()
 
 // Where a built-in's stored embed may point; mirrors lms/lms/embeds.py.
-export const BUILTIN_EMBED_PREFIXES: Record<string, string[]> = {
+const BUILTIN_EMBED_PREFIXES: Record<string, string[]> = {
 	youtube: [
 		'https://www.youtube.com/',
 		'https://youtube.com/',

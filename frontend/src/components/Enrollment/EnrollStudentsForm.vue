@@ -152,8 +152,7 @@
 </template>
 <script setup lang="ts">
 import { createReusableTemplate } from '@vueuse/core'
-import { ErrorMessage, Tooltip, createResource, toast } from 'frappe-ui'
-import type { FrappeResourceError } from 'frappe-ui'
+import { ErrorMessage, Tooltip, toast } from 'frappe-ui'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import FormShell from '@/components/FormShell.vue'
 import FormLoadState from '@/components/FormLoadState.vue'
@@ -191,12 +190,13 @@ import type {
 	PaymentChoice,
 	PaymentDefaults,
 	PaymentOverride,
-	Resource,
 	StudentOption,
 	StudentRow,
 } from '@/types'
 import { useScreenSize } from '@/utils/composables'
-import { resourceErrorMessage, submitResource } from '@/utils/resource'
+import { resourceErrorMessage } from '@/utils/resource'
+import { useFrappePostCall, useFrappeMutation } from '@/data'
+import type { FrappeError } from '@/data'
 
 type RawResult = Parameters<typeof normalizeResult>[0]
 
@@ -283,20 +283,20 @@ const submitMembers = computed<string[]>(() =>
 		: members.value
 )
 
-const preview = createResource({
-	url: 'lms.lms.api.get_bulk_enrollment_preview',
-}) as unknown as Resource<EnrollPreview | null>
+const { call: fetchPreview } = useFrappePostCall<{
+	message: EnrollPreview | null
+}>('lms.lms.bulk_enrollment.preview.get_bulk_enrollment_preview')
 
-const courseSubmit = createResource({
-	url: 'lms.lms.api.enroll_students_in_course',
-}) as unknown as Resource<RawResult>
+const courseSubmit = useFrappePostCall<{ message: RawResult }>(
+	'lms.lms.bulk_enrollment.course.enroll_students_in_course'
+)
 
-const batchSubmit = createResource({
-	url: 'lms.lms.api.add_students_to_batch',
-}) as unknown as Resource<RawResult>
+const batchSubmit = useFrappePostCall<{ message: RawResult }>(
+	'lms.lms.bulk_enrollment.batch.add_students_to_batch'
+)
 
 const submitting = computed<boolean>(
-	() => courseSubmit.loading || batchSubmit.loading
+	() => courseSubmit.loading.value || batchSubmit.loading.value
 )
 
 const busy = computed<boolean>(
@@ -368,6 +368,7 @@ const tableRows = (students: StudentOption[]): StudentRow[] => {
 				member,
 				email: student.email,
 				name: row?.full_name || student.label,
+				username: student.description,
 				image: row?.user_image ?? student.image,
 				payment: listPaymentLabel(choice, payment) || NONE,
 				billing: linking ? NONE : addressSummary(payment.address) || NONE,
@@ -611,13 +612,14 @@ const seedPayments = (data: EnrollPreview) => {
 
 let previewId = 0
 
+const fetchPreviewMutation = useFrappeMutation({ run: fetchPreview })
+
 const loadPreview = async () => {
 	const target = props.target
 	if (!target || !paid.value || !members.value.length) return
 	const id = ++previewId
 	previewLoading.value = true
-	await submitResource(
-		preview,
+	await fetchPreviewMutation.run(
 		{
 			doctype: target.doctype,
 			docname: target.name,
@@ -625,13 +627,13 @@ const loadPreview = async () => {
 			purchased_certificate: target.paidKind === 'certificate',
 		},
 		{
-			onSuccess(data) {
+			onSuccess({ message: data }) {
 				if (id !== previewId || !data) return
 				rows.value = data.rows
 				seatsLeft.value = data.seats_left
 				seedPayments(data)
 			},
-			onError(err: FrappeResourceError) {
+			onError(err: FrappeError) {
 				if (id !== previewId) return
 				toast.error(resourceErrorMessage(err, __('Could not load students')))
 			},
@@ -690,26 +692,29 @@ const afterEnroll = (data: RawResult) => {
 	members.value = members.value.filter((member) => failed.has(keyOf(member)))
 }
 
+const enrollMutation = useFrappeMutation({
+	run: (params: Record<string, unknown>) =>
+		(props.target?.doctype === 'LMS Course' ? courseSubmit : batchSubmit).call(
+			params
+		),
+})
+
 const enroll = () => {
 	const target = props.target
 	if (!target || submitting.value || !canEnroll.value) return
-	const resource = target.doctype === 'LMS Course' ? courseSubmit : batchSubmit
-	submitResource(
-		resource,
-		buildSubmitParams(
-			target,
-			submitMembers.value,
-			paid.value,
-			defaults.value,
-			choices.value,
-			overrides.value
-		),
-		{
-			onSuccess: afterEnroll,
-			onError(err: FrappeResourceError) {
-				toast.error(resourceErrorMessage(err, __('Could not enroll students')))
-			},
-		}
+	const params = buildSubmitParams(
+		target,
+		submitMembers.value,
+		paid.value,
+		defaults.value,
+		choices.value,
+		overrides.value
 	)
+	enrollMutation.run(params, {
+		onSuccess: ({ message }) => afterEnroll(message),
+		onError(err: FrappeError) {
+			toast.error(resourceErrorMessage(err, __('Could not enroll students')))
+		},
+	})
 }
 </script>
