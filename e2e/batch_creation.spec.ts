@@ -181,10 +181,10 @@ test.describe("Batch Creation", () => {
 			name: "Start",
 			exact: true,
 		});
-		await startTime.fill("10:00 am");
+		await startTime.fill("10:00");
 		await startTime.press("Enter");
 		const endTime = main.getByRole("combobox", { name: "End", exact: true });
-		await endTime.fill("11:00 am");
+		await endTime.fill("11:00");
 		await endTime.press("Enter");
 
 		const timezone = main.getByRole("combobox", { name: "Timezone" });
@@ -238,7 +238,13 @@ test.describe("Batch Creation", () => {
 		await expect(
 			batchCard.getByText("01 Oct 2030 - 31 Oct 2030")
 		).toBeVisible();
-		await expect(batchCard.getByText("10:00 AM – 11:00 AM")).toBeVisible();
+		const expectedTimings =
+			(await page.evaluate(
+				() => (window as { time_format?: string }).time_format
+			)) === "HH:mm"
+				? "10:00 – 11:00"
+				: "10:00:00 – 11:00:00";
+		await expect(batchCard.getByText(expectedTimings)).toBeVisible();
 		await expect(batchCard.getByText("Asia/Kolkata")).toBeVisible();
 		// The instructors show as one avatar group named after them.
 		await expect(

@@ -110,6 +110,19 @@ vi.mock('frappe-ui', async () => {
 			template: `<input :id="id" :data-type="type" :data-label="label" :data-variant="variant"
 				:value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />`,
 		},
+		TimePicker: {
+			props: [
+				'modelValue',
+				'id',
+				'format',
+				'interval',
+				'variant',
+				'placeholder',
+			],
+			emits: ['update:modelValue'],
+			template: `<input :id="id" data-type="time" :data-format="format" :data-variant="variant"
+				:value="modelValue" @input="$emit('update:modelValue', $event.target.value)" />`,
+		},
 	}
 })
 

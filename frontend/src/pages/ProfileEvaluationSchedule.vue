@@ -89,7 +89,11 @@ import ListSkeleton from '@/components/Skeletons/ListSkeleton.vue'
 import { useLoadingAnnouncement } from '@/utils/a11y'
 
 // #header hides the view switcher, so m/w/d would leave Week with no way back.
-const calendarConfig = { defaultMode: 'Week', enableShortcuts: false }
+const calendarConfig = {
+	defaultMode: 'Week',
+	enableShortcuts: false,
+	timeFormat: '24h',
+}
 
 const user = inject('$user')
 const currentEvent = ref(null)

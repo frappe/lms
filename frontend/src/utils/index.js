@@ -49,13 +49,7 @@ export {
 	escapeHTML,
 	formatTimestamp,
 } from '@/utils/format'
-
-export function formatTime(timeString) {
-	if (!timeString) return ''
-	const [hour, minute] = timeString.split(':').map(Number)
-	const dummyDate = new Date(0, 0, 0, hour, minute)
-	return dayjs(dummyDate).format('h:mm A')
-}
+export { formatTime } from '@/utils/timeFormat'
 
 export function formatNumber(number) {
 	return number.toLocaleString('en-IN', {

@@ -45,10 +45,10 @@
 
 					<div class="grid grid-cols-3 gap-20 text-end">
 						<div>
-							{{ dayjs(participant.joined_at).format('HH:mm a') }}
+							{{ formatTime(participant.joined_at) }}
 						</div>
 						<div>
-							{{ dayjs(participant.left_at).format('HH:mm a') }}
+							{{ formatTime(participant.left_at) }}
 						</div>
 						<div>{{ __('{0} minutes').format(participant.duration) }}</div>
 					</div>
@@ -60,11 +60,10 @@
 <script setup lang="ts">
 import ModalLoading from '@/components/ModalLoading.vue'
 import { Avatar, createListResource, Dialog } from 'frappe-ui'
-import { inject } from 'vue'
 import { profileRoute } from '@/utils/routes'
+import { formatTime } from '@/utils/timeFormat'
 
 const show = defineModel()
-const dayjs = inject('$dayjs')
 
 interface LiveClass {
 	name: String

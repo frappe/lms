@@ -4920,11 +4920,13 @@ def get_system_preferences():
 		"language": frappe.db.get_single_value("System Settings", "language"),
 		"time_zone": frappe.db.get_single_value("System Settings", "time_zone"),
 		"timezones": get_timezones().get("timezones", []),
+		"time_format": frappe.db.get_single_value("System Settings", "time_format"),
+		"time_formats": frappe.get_meta("System Settings").get_options("time_format").split("\n"),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def set_system_preferences(language: str = None, time_zone: str = None):
+def set_system_preferences(language: str = None, time_zone: str = None, time_format: str = None):
 	from frappe.core.doctype.user.user import get_timezones
 
 	frappe.only_for("System Manager")
@@ -4938,5 +4940,12 @@ def set_system_preferences(language: str = None, time_zone: str = None):
 		if time_zone not in get_timezones().get("timezones", []):
 			frappe.throw(_("{0} is not a valid timezone").format(time_zone))
 		frappe.db.set_single_value("System Settings", "time_zone", time_zone)
+
+	if time_format:
+		if time_format not in frappe.get_meta("System Settings").get_options("time_format").split("\n"):
+			frappe.throw(_("{0} is not a valid time format").format(time_format))
+		frappe.db.set_single_value("System Settings", "time_format", time_format)
+		# format_time reads the default, which only System Settings' on_update writes.
+		frappe.db.set_default("time_format", time_format)
 
 	frappe.clear_cache()

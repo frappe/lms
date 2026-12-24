@@ -64,7 +64,7 @@
 				v-else-if="column.key === 'creation'"
 				class="text-sm text-ink-gray-6"
 			>
-				{{ value }}
+				{{ formatDateTime(value, 'DD MMM YYYY') }}
 			</div>
 			<div v-else>{{ value }}</div>
 		</template>
@@ -86,12 +86,12 @@ import {
 	importTitle,
 	LMS_IMPORT_DOCTYPES,
 } from '@/utils/dataImport'
+import { formatDateTime } from '@/utils/timeFormat'
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const { brand } = sessionStore()
 const user = inject<any>('$user')
-const dayjs = inject<any>('$dayjs')
 const route = useRoute()
 const router = useRouter()
 
@@ -131,7 +131,6 @@ const imports = createListResource({
 			...row,
 			reference_doctype: importTitle(row.reference_doctype),
 			import_type: __(row.import_type),
-			creation: dayjs(row.creation).format('DD MMM YYYY, hh:mm a'),
 		})),
 })
 

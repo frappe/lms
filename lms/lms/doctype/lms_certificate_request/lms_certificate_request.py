@@ -242,7 +242,7 @@ class LMSCertificateRequest(Document):
 				frappe.throw(
 					_("You already have an evaluation on {0} at {1} for the course {2}.").format(
 						format_date(req.date, "medium"),
-						format_time(req.start_time, "short"),
+						format_time(req.start_time),
 						course_title,
 					)
 				)
@@ -291,7 +291,7 @@ class LMSCertificateRequest(Document):
 				"timezone": format_timezone(timezone, datetime.combine(date, start_time)),
 				"date": format_date(date, "medium"),
 				"member_name": self.member_name,
-				"start_time": format_time(start_time, "short"),
+				"start_time": format_time(start_time),
 				"evaluator": self.evaluator_name,
 			}
 

@@ -145,7 +145,7 @@ describe('evaluation slot picker', () => {
 		const wrapper = await mountPicker()
 		const labels = wrapper.findAll('.grid button').map((b) => b.text())
 
-		expect(labels).toEqual(['10:30 - 11:00', '20:30 - 21:30'])
+		expect(labels).toEqual(['10:30 – 11:00', '20:30 – 21:30'])
 		expect(wrapper.text()).not.toContain('09:00')
 		expect(wrapper.text()).not.toContain('23:00')
 	})
@@ -220,7 +220,7 @@ describe('evaluation slot picker', () => {
 		const buttons = wrapper.findAll('.grid button')
 
 		expect(buttons.every((b) => !b.find('sup').exists())).toBe(true)
-		expect(buttons[0].attributes('aria-label')).toBe('10:30 - 11:00')
+		expect(buttons[0].attributes('aria-label')).toBe('10:30 – 11:00')
 	})
 
 	it('repeats the zone on days whose offset differs from the header', async () => {

@@ -8,9 +8,8 @@
 		</div>
 		<div class="flex items-center gap-x-2">
 			<span class="lucide-clock size-4" />
-			<span>
-				{{ formatTime(cls.time) }} -
-				{{ dayjs(getClassEnd(cls)).format('h:mm A') }}
+			<span dir="auto">
+				{{ formatTimeRange(cls.time, getClassEnd(cls)) }}
 			</span>
 		</div>
 		<div
@@ -54,7 +53,7 @@
 import { inject } from 'vue'
 import { inlineEndSide } from '@/utils/textDirection'
 import { Tooltip } from 'frappe-ui'
-import { formatTime } from '@/utils'
+import { formatTimeRange } from '@/utils/timeFormat'
 import { safeUrl } from '@/utils/safeUrl'
 
 type LiveClassTiming = { date: string; time: string; duration: number }

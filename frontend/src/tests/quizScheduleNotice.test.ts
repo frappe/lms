@@ -47,7 +47,7 @@ describe('quizScheduleNotice', () => {
 			NOW
 		)
 		expect(notice?.state).toBe('not_started')
-		expect(notice?.title).toBe('Opens on Tuesday, 17 November at 10:32 AM')
+		expect(notice?.title).toBe('Opens on Tuesday, 17 November at 10:32')
 		expect(notice?.description).toBe(
 			"That's in 12 days. Come back then to start it."
 		)
@@ -58,7 +58,7 @@ describe('quizScheduleNotice', () => {
 			scheduled('2026-11-05T18:00:00Z', null),
 			NOW
 		)
-		expect(notice?.title).toBe('Opens today at 6:00 PM')
+		expect(notice?.title).toBe('Opens today at 18:00')
 		expect(notice?.description).toBe(
 			"That's in 3 hours. Come back then to start it."
 		)
@@ -69,7 +69,7 @@ describe('quizScheduleNotice', () => {
 			scheduled('2027-01-04T09:00:00Z', null),
 			NOW
 		)
-		expect(notice?.title).toBe('Opens on Monday, 4 January 2027 at 9:00 AM')
+		expect(notice?.title).toBe('Opens on Monday, 4 January 2027 at 09:00')
 	})
 
 	it('says when an open quiz closes and how long is left', () => {
@@ -79,7 +79,7 @@ describe('quizScheduleNotice', () => {
 		)
 		expect(notice?.state).toBe('open')
 		expect(notice?.theme).toBe('blue')
-		expect(notice?.title).toBe('Open until Monday, 9 November at 6:00 PM')
+		expect(notice?.title).toBe('Open until Monday, 9 November at 18:00')
 		expect(notice?.description).toBe(
 			'You have 4 days. Finish your attempt before it closes.'
 		)
@@ -92,7 +92,7 @@ describe('quizScheduleNotice', () => {
 		)
 		expect(today?.state).toBe('closing_soon')
 		expect(today?.theme).toBe('amber')
-		expect(today?.title).toBe('Closes today at 6:00 PM')
+		expect(today?.title).toBe('Closes today at 18:00')
 		expect(today?.description).toBe(
 			"That's in 3 hours. Start soon so you have time to finish."
 		)
@@ -101,7 +101,7 @@ describe('quizScheduleNotice', () => {
 			scheduled(null, '2026-11-06T09:00:00Z'),
 			NOW
 		)
-		expect(tomorrow?.title).toBe('Closes tomorrow at 9:00 AM')
+		expect(tomorrow?.title).toBe('Closes tomorrow at 09:00')
 	})
 
 	it('says when a closed quiz closed', () => {
@@ -110,7 +110,7 @@ describe('quizScheduleNotice', () => {
 			NOW
 		)
 		expect(notice?.state).toBe('ended')
-		expect(notice?.title).toBe('This quiz closed on Tuesday, 3 November at 6:00 PM')
+		expect(notice?.title).toBe('This quiz closed on Tuesday, 3 November at 18:00')
 		expect(notice?.description).toBe(
 			'Reach out to your instructor if you still need to take it.'
 		)

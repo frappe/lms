@@ -213,7 +213,7 @@ describe('Scheduled quiz start screen', () => {
 		const notice = wrapper.find('[data-testid="quiz-schedule-notice"]')
 		expect(notice.attributes('data-state')).toBe('not_started')
 		// 18:00 at +05:30 is 12:30 in the learner's UTC browser, not 6:00 PM.
-		expect(notice.text()).toContain('Opens on Thursday, 31 December 2099 at 12:30 PM')
+		expect(notice.text()).toContain('Opens on Thursday, 31 December 2099 at 12:30')
 		expect(wrapper.find('[data-testid="quiz-stats"]').exists()).toBe(false)
 		expect(wrapper.text()).not.toContain('attempts left')
 		expect(wrapper.text()).not.toContain('Before you start')
@@ -228,7 +228,7 @@ describe('Scheduled quiz start screen', () => {
 		const notice = wrapper.find('[data-testid="quiz-schedule-notice"]')
 		expect(notice.attributes('data-state')).toBe('open')
 		expect(notice.text()).toContain(
-			'Open until Thursday, 31 December 2099 at 12:30 PM'
+			'Open until Thursday, 31 December 2099 at 12:30'
 		)
 		expect(wrapper.find('[data-testid="quiz-stats"]').exists()).toBe(true)
 		expect(wrapper.text()).toContain('Before you start')
@@ -331,7 +331,7 @@ describe('Scheduled quiz start screen', () => {
 		const notice = wrapper.find('[data-testid="quiz-schedule-notice"]')
 		expect(notice.attributes('data-state')).toBe('ended')
 		expect(notice.text()).toContain(
-			'This quiz closed on Wednesday, 15 January 2020 at 6:30 AM'
+			'This quiz closed on Wednesday, 15 January 2020 at 06:30'
 		)
 		expect(wrapper.find('[data-testid="quiz-stats"]').exists()).toBe(false)
 		expect(startButton(wrapper)).toBeUndefined()

@@ -67,8 +67,14 @@
 											evaluation.start_time == slot.start_time,
 									}"
 								>
-									{{ formatTime(slot.display_start_time) }} -
-									{{ formatTime(slot.display_end_time) }}
+									<span dir="auto">
+										{{
+											formatTimeRange(
+												slot.display_start_time,
+												slot.display_end_time
+											)
+										}}
+									</span>
 									<sup
 										v-if="endsOnAnotherDay(slot, row)"
 										class="text-ink-gray-6 ms-0.5"
@@ -96,6 +102,7 @@ import ModalLoading from '@/components/ModalLoading.vue'
 import { call, createResource, Dialog, FormControl, toast } from 'frappe-ui'
 import { computed, ref, watch, inject } from 'vue'
 import { formatTime } from '@/utils'
+import { formatTimeRange } from '@/utils/timeFormat'
 
 const dayjs = inject('$dayjs')
 const user = inject('$user')
@@ -200,13 +207,12 @@ const endsOnAnotherDay = (slot, row) =>
 	Boolean(slot.display_end_date) && slot.display_end_date !== row.display_date
 
 const slotLabel = (slot, row) => {
-	const start = formatTime(slot.display_start_time)
-	const end = formatTime(slot.display_end_time)
-	if (!endsOnAnotherDay(slot, row)) return `${start} - ${end}`
+	if (!endsOnAnotherDay(slot, row))
+		return formatTimeRange(slot.display_start_time, slot.display_end_time)
 
 	return __('{0} until {1} on {2}').format(
-		start,
-		end,
+		formatTime(slot.display_start_time),
+		formatTime(slot.display_end_time),
 		dayjs(slot.display_end_date).format('DD MMMM YYYY')
 	)
 }
