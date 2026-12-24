@@ -1129,7 +1129,7 @@ def get_chart_details(
 @guest_access_required(list)
 def get_course_completion_data():
 	all_membership = frappe.db.count("LMS Enrollment")
-	completed = frappe.db.count("LMS Enrollment", {"progress": ["like", "%100%"]})
+	completed = frappe.db.count("LMS Enrollment", {"progress": [">=", 100]})
 
 	return [
 		{"label": "Completed", "value": completed},
