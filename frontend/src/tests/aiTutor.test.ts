@@ -253,7 +253,7 @@ describe('the steps after the last lesson', () => {
 			status: 403,
 			data: {
 				_server_messages: JSON.stringify([
-					JSON.stringify({ message: 'Not enrolled' }),
+					JSON.stringify({ message: 'Not enrolled', raise_exception: 1 }),
 				]),
 			},
 		}

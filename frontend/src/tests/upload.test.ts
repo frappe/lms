@@ -73,7 +73,12 @@ describe('useBulkDeleteDocs', () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {})
 		installFrappe(() => ({
 			status: 403,
-			data: { exc_type: 'PermissionError', _error_message: 'Not allowed' },
+			data: {
+				exc_type: 'PermissionError',
+				_server_messages: JSON.stringify([
+					JSON.stringify({ message: 'Not allowed', raise_exception: 1 }),
+				]),
+			},
 		}))
 		const result = await useBulkDeleteDocs('LMS Quiz')(names(1))
 		expect(result).toEqual({
