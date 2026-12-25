@@ -374,6 +374,30 @@
 					}}</Button>
 				</div>
 			</div>
+			<div
+				v-else-if="evidence?.grading_stalled"
+				class="flex flex-wrap items-center justify-between gap-3"
+				role="status"
+			>
+				<div class="min-w-0">
+					<div class="text-lg-semibold text-ink-gray-9">
+						{{ __('Your result is taking too long') }}
+					</div>
+					<p class="mt-0.5 text-p-sm text-ink-gray-6">
+						{{
+							__(
+								'Your conversation is saved. Send it again to get your result.'
+							)
+						}}
+					</p>
+				</div>
+				<Button
+					variant="solid"
+					:loading="finishing"
+					:label="__('Send again')"
+					@click="finish"
+				/>
+			</div>
 			<div v-else class="flex flex-col gap-5" role="status" aria-live="polite">
 				<div class="flex items-center gap-4">
 					<CharacterAvatar

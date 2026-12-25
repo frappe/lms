@@ -51,6 +51,8 @@ PAIR_EXEMPT = {
 	"LMS Programming Exercise",
 	"LMS Assignment",
 	"LMS Question",
+	# Its hook only refuses writes, so list reads need no twin.
+	"Flow Session",
 	*HIDDEN_FROM_LEARNERS,
 }
 

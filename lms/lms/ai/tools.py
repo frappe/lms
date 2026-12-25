@@ -1012,6 +1012,7 @@ def _answered_moments(session: str) -> list[dict]:
 	if not frappe.db.exists("Flow Session", session):
 		return []
 	sync_with_retry(frappe.get_doc("Flow Session", session))
+	shown = _shown_moments(session)
 	answers = []
 	for content in frappe.get_all(
 		"Flow Session Message",
@@ -1024,9 +1025,19 @@ def _answered_moments(session: str) -> list[dict]:
 			answer = json.loads((content or "")[len(MOMENT_RESULT) :].split("\n", 1)[0])
 		except ValueError:
 			continue
-		if isinstance(answer, dict):
-			answers.append(answer)
+		if isinstance(answer, dict) and (moment := _answered_as_shown(answer, shown)):
+			answers.append(moment)
 	return answers
+
+
+def _answered_as_shown(answer: dict, shown: dict[str, dict]) -> dict | None:
+	"""A learner's answer to an exercise the tutor showed, with that exercise's own idea and kind:
+	the learner types the result, so only what it answers is taken from them."""
+	call = answer.get("id")
+	moment = shown.get(call) if isinstance(call, str) else None
+	if not isinstance(moment, dict):
+		return None
+	return {**answer, "idea": moment.get("idea"), "kind": moment.get("kind")}
 
 
 def _moment_result(session: str, moment: str) -> dict | None:
@@ -1046,7 +1057,7 @@ def _moment_result(session: str, moment: str) -> dict | None:
 		except ValueError:
 			continue
 		if isinstance(result, dict) and result.get("id") == moment:
-			return result
+			return _answered_as_shown(result, _shown_moments(session))
 	return None
 
 
@@ -1072,21 +1083,38 @@ def _exercises_agreed(session: str) -> bool:
 	before this was asked, counts as agreed."""
 	if frappe.cache.get_value(_agreed_key(session)):
 		return True
-	shown = [
-		call.get("id")
-		for row in frappe.get_all(
-			"Flow Session Message",
-			filters={"parent": session, "role": "assistant", "tool_calls": ("like", "%show_moment%")},
-			pluck="tool_calls",
-		)
-		for call in json.loads(row or "[]")
-		if "show_moment" in (call.get("name") or call.get("function", {}).get("name") or "")
-	]
-	if not shown:
-		return False
+	return bool(_shown_moments(session))
+
+
+def _shown_moments(session: str) -> dict[str, dict]:
+	"""The exercises put on screen in this session, by tool call id: the id a MOMENT_RESULT carries."""
+	calls = {}
+	for row in frappe.get_all(
+		"Flow Session Message",
+		filters={"parent": session, "role": "assistant", "tool_calls": ("like", "%show_moment%")},
+		pluck="tool_calls",
+	):
+		for call in json.loads(row or "[]"):
+			function = call.get("function") or {}
+			if "show_moment" in (call.get("name") or function.get("name") or ""):
+				calls[call.get("id")] = _moment_arguments(call.get("arguments") or function.get("arguments"))
+	if not calls:
+		return {}
 	results = frappe.get_all(
 		"Flow Session Message",
-		filters={"parent": session, "role": "tool", "tool_call_id": ("in", shown)},
-		pluck="content",
+		filters={"parent": session, "role": "tool", "tool_call_id": ("in", list(calls))},
+		fields=["tool_call_id", "content"],
 	)
-	return any(exercise_shown(content) for content in results)
+	return {row.tool_call_id: calls[row.tool_call_id] for row in results if exercise_shown(row.content)}
+
+
+def _moment_arguments(arguments: str | dict | None) -> dict:
+	"""show_moment's `moment` argument. Flow stores a call's arguments as a JSON string."""
+	if isinstance(arguments, str):
+		try:
+			arguments = json.loads(arguments)
+		except ValueError:
+			return {}
+	if not isinstance(arguments, dict):
+		return {}
+	return arguments.get("moment") or arguments

@@ -48,6 +48,8 @@ DEFAULT_PASS_MARK = 70
 PASSING_RULES = ["require_passing_score", "passing_score", "require_acknowledgement", "require_sign_off"]
 # The grader's session is named for the one role-play result it may grade.
 GRADER_TITLE = "Grade {0}"
+# A grader that has not answered by then has failed, so finishing again sends a new one.
+GRADING_FOR = 10 * 60
 
 
 # Enrollment
@@ -191,6 +193,7 @@ def _evidence_view(evidence: "LMSLessonEvidence") -> dict:
 		"criteria": json.loads(evidence.criteria or "[]"),
 		"response": json.loads(evidence.response or "{}"),
 		"flow_session": evidence.flow_session,
+		"grading_stalled": _grading_stalled(evidence),
 	}
 
 
@@ -294,8 +297,9 @@ def start_roleplay(lesson: str, mode: str | None = None) -> str:
 	telemetry.ai_lesson_started(
 		enrollment, "roleplay", mode=mode, again=bool(evidence and evidence.status == "Graded")
 	)
-	if evidence and evidence.status == "Graded":
-		_save_evidence(enrollment, lesson, kind, flow_session=session)
+	if evidence and _holds_grade(evidence):
+		# Not "Grading", which a grader that died leaves behind: nothing grades the new attempt yet.
+		_save_evidence(enrollment, lesson, kind, status="Graded", flow_session=session)
 	else:
 		_save_evidence(enrollment, lesson, kind, status="Recorded", flow_session=session, passed=0)
 	return session
@@ -350,8 +354,12 @@ def _practice_tests(course: str) -> dict:
 def _quiz_questions(quiz: str) -> list[dict]:
 	"""A quiz's choice questions in the plan's own shape: question, options, answer_index."""
 	rows = []
-	for name in frappe.get_all("LMS Quiz Question", filters={"parent": quiz}, pluck="question"):
-		question = frappe.get_doc("LMS Question", name)
+	names = frappe.get_all("LMS Quiz Question", filters={"parent": quiz}, pluck="question", order_by="idx")
+	fields = ["name", "question"] + [f"{key}_{i}" for i in range(1, 11) for key in ("option", "is_correct")]
+	found = {
+		q.name: q for q in frappe.get_all("LMS Question", filters={"name": ("in", names)}, fields=fields)
+	}
+	for question in (found[name] for name in names if name in found):
 		options = [question.get(f"option_{i}") for i in range(1, 11) if question.get(f"option_{i}")]
 		answer = next((i - 1 for i in range(1, 11) if question.get(f"is_correct_{i}")), -1)
 		rows.append(
@@ -389,6 +397,10 @@ def finish_roleplay(lesson: str) -> None:
 		frappe.throw(
 			_("Reply to the character at least once, then finish."), title=_("Nothing to Review Yet")
 		)
+	# Locked, so of two finishes at once the second sees that the first sent it.
+	evidence = frappe.get_doc(EVIDENCE, evidence.name, for_update=True)
+	if evidence.status == "Grading" and not _grading_stalled(evidence):
+		frappe.throw(_("This role-play is being graded. Wait for the result."), title=_("Being Graded"))
 	graded = json.loads(evidence.response or "{}").get("transcript")
 	if evidence.status == "Graded" and graded == transcript:
 		frappe.throw(_("This role-play is graded. Start it again to try again."), title=_("Already Graded"))
@@ -525,14 +537,7 @@ def refresh_enrollment(enrollment_name: str) -> dict:
 
 def _scores(enrollment: "LMSEnrollment") -> list[float]:
 	"""Every graded scenario and role-play, and each of the course's quizzes at its best attempt."""
-	scores = [
-		flt(score)
-		for score in frappe.get_all(
-			EVIDENCE,
-			filters={"enrollment": enrollment.name, "kind": ("in", SCORED_KINDS), "status": "Graded"},
-			pluck="score",
-		)
-	]
+	scores = [flt(score) for score in _graded({"enrollment": enrollment.name}, "score")]
 	for quiz in _course_quizzes(enrollment.course):
 		attempts = frappe.get_all(
 			"LMS Quiz Submission", filters={"quiz": quiz, "member": enrollment.member}, pluck="percentage"
@@ -545,14 +550,7 @@ def _scores(enrollment: "LMSEnrollment") -> list[float]:
 def scored_members(course: str) -> set[str]:
 	"""Who has something scored in the course: a graded scenario or role-play, or a quiz attempt.
 	A learner who only talked with Lumi has a score of 0 that is no score at all."""
-	members = set(
-		frappe.get_all(
-			EVIDENCE,
-			filters={"course": course, "kind": ("in", SCORED_KINDS), "status": "Graded"},
-			pluck="member",
-			distinct=True,
-		)
-	)
+	members = set(_graded({"course": course}, "member"))
 	if quizzes := _course_quizzes(course):
 		members.update(
 			frappe.get_all(
@@ -560,6 +558,30 @@ def scored_members(course: str) -> set[str]:
 			)
 		)
 	return members
+
+
+def _graded(filters: dict, field: str) -> list:
+	"""`field` of each scenario and role-play result that holds a grade."""
+	rows = frappe.get_all(
+		EVIDENCE,
+		filters={**filters, "kind": ("in", SCORED_KINDS), "status": ("in", ("Graded", "Grading"))},
+		fields=[field, "status", "criteria"],
+	)
+	return [row[field] for row in rows if _holds_grade(row)]
+
+
+def _grading_stalled(evidence: "LMSLessonEvidence") -> bool:
+	"""The grader has not answered in time, so the learner may send the role-play again."""
+	return (
+		evidence.status == "Grading"
+		and time_diff_in_seconds(now_datetime(), evidence.modified) >= GRADING_FOR
+	)
+
+
+def _holds_grade(evidence: "LMSLessonEvidence | frappe._dict") -> bool:
+	"""Graded, or a graded role-play taken again and being graded: it keeps its last grade (the
+	criteria record_grade wrote) until the new one is recorded."""
+	return evidence.status == "Graded" or (evidence.status == "Grading" and bool(evidence.criteria))
 
 
 def _course_quizzes(course: str) -> list[str]:
