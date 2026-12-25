@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
+import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import { installFrappe, message, methodOf } from './helpers/frappe'
 import type { MockRequest, Respond } from './helpers/frappe'
 import { FrappeVue } from '@/data'
+import { openFormRoute } from '@/composables/useFormRoute'
 import type { FrappeConfig } from '@/data'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
 import Programs from '@/pages/Programs/Programs.vue'
@@ -16,7 +17,8 @@ import ProgramEnrollment from '@/pages/Programs/ProgramEnrollment.vue'
 // @ts-expect-error tsc reads no .vue files (there is no vue-tsc)
 import StudentPrograms from '@/pages/Programs/StudentPrograms.vue'
 
-const { toast, push, saveAndReplace } = vi.hoisted(() => ({
+const { toast, push, saveAndReplace, access } = vi.hoisted(() => ({
+	access: { data: true as boolean | undefined, error: undefined as unknown },
 	toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 	push: vi.fn(),
 	saveAndReplace: vi.fn(),
@@ -34,7 +36,9 @@ vi.mock('@/composables/useFormRoute', () => ({
 	useFormRoute: () => ({ close: vi.fn(), saveAndReplace }),
 	openFormRoute: vi.fn(),
 }))
-vi.mock('@/data/can', () => ({ useCan: () => ({ data: ref(true) }) }))
+vi.mock('@/data/can', () => ({
+	useCan: () => ({ data: ref(access.data), error: ref(access.error) }),
+}))
 vi.mock('@/stores/session', () => ({ sessionStore: () => ({ brand: {} }) }))
 
 let requests: MockRequest[]
@@ -51,17 +55,19 @@ const called = () => requests.map((req) => `${req.method} ${pathOf(req)}`)
 const sent = (req: MockRequest) =>
 	req.method === 'GET' ? Object.fromEntries(req.params) : JSON.parse(req.data)
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+	vi.clearAllMocks()
+	Object.assign(access, { data: true, error: undefined })
+})
 
 describe('Programs', () => {
 	const rows = (count: number) =>
-		Array.from({ length: count }, (_, i) => ({ name: `P-${i}` }))
+		Array.from({ length: count }, (_, i) => ({ name: `P-${i}`, can_edit: i > 0 }))
 
 	it('lists published programs with a count, and loads more by growing the limit', async () => {
-		serve((req) => {
-			if (req.url.includes('/count')) return { data: { data: 30 } }
-			return { data: { data: rows(Math.min(30, Number(req.params.limit))) } }
-		})
+		serve((req) =>
+			message({ programs: rows(Math.min(30, Number(req.params.limit))), total: 30 })
+		)
 		const wrapper = mount(Programs, {
 			global: {
 				plugins,
@@ -71,13 +77,10 @@ describe('Programs', () => {
 			},
 		})
 		await flushPromises()
-		expect(called().sort()).toEqual([
-			'GET resource/LMS Program',
-			'GET v2/doctype/LMS Program/count',
+		expect(called()).toEqual([
+			'GET method/lms.lms.doctype.lms_program.lms_program.get_program_list',
 		])
-		const list = requests.find((req) => req.url.includes('resource'))!
-		expect(JSON.parse(list.params.filters)).toEqual({ published: 1 })
-		expect(Number(list.params.limit)).toBe(24)
+		expect(sent(requests[0])).toEqual({ published: '1', limit: '24' })
 		const page = () => wrapper.findComponent({ name: 'ListPage' })
 		expect(page().props('rows')).toHaveLength(24)
 		expect(page().props('totalCount')).toBe(30)
@@ -88,6 +91,29 @@ describe('Programs', () => {
 		expect(Number(requests.at(-1)!.params.limit)).toBe(48)
 		expect(page().props('rows')).toHaveLength(30)
 		expect(page().props('hasNextPage')).toBe(false)
+	})
+
+	it("opens the form of the author's own program, and enrollment for a colleague's", async () => {
+		serve(() => message({ programs: rows(2), total: 2 }))
+		const ListPage = defineComponent({
+			props: { rows: { type: Array, required: true } },
+			setup: (props, { slots }) => () =>
+				h('div', props.rows.map((row) => slots.card?.({ row }))),
+		})
+		const wrapper = mount(Programs, {
+			global: {
+				plugins,
+				provide: { $user: { data: { can_create_program: true } } },
+				stubs: { ListPage, RouterView: true },
+				mocks: { $route: { params: {} } },
+			},
+		})
+		await flushPromises()
+		for (const card of wrapper.findAll('button')) await card.trigger('click')
+		expect(vi.mocked(openFormRoute).mock.calls.map(([, to]) => to)).toEqual([
+			{ name: 'ProgramEnrollment', params: { programName: 'P-0' } },
+			{ name: 'ProgramForm', params: { programName: 'P-1' } },
+		])
 	})
 })
 
@@ -149,6 +175,23 @@ describe('ProgramForm', () => {
 		])
 		expect(toast.success).toHaveBeenCalledWith('Program updated successfully')
 		expect(wrapper.emitted('saved')).toHaveLength(1)
+	})
+
+	it('says why it cannot open when the permission check fails', async () => {
+		Object.assign(access, { data: undefined, error: { messages: ['Server is busy'] } })
+		serve(() => message(null))
+		const wrapper = shallowMount(ProgramForm, {
+			props: { programName: 'Path' },
+			global: {
+				plugins,
+				provide: { $user: { data: { can_create_program: true } } },
+			},
+		})
+		await flushPromises()
+		expect(wrapper.findComponent({ name: 'FormShell' }).props()).toMatchObject({
+			loading: false,
+			message: 'Server is busy',
+		})
 	})
 })
 

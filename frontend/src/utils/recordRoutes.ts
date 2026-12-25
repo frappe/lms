@@ -175,7 +175,7 @@ export function getListRoute(doctype: string): RouteLocationNamedRaw | null {
 	return list ? { name: list } : null
 }
 
-/** Mirrors Programs.vue: its cards open the edit form for these users only. */
+/** Who authors programs. Programs.vue also asks whether they may edit each one. */
 export function canEditPrograms(
 	user: { can_create_program?: unknown } | null | undefined
 ): boolean {

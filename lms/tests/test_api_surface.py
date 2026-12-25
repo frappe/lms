@@ -132,6 +132,7 @@ READ_ONLY_ENDPOINTS = (
 	"lms.lms.doctype.lms_payment.lms_payment.get_order_summary",
 	"lms.lms.doctype.lms_lesson_note.lms_lesson_note.get_notes",
 	"lms.lms.doctype.lms_program.lms_program.get_program_details",
+	"lms.lms.doctype.lms_program.lms_program.get_program_list",
 	"lms.lms.doctype.lms_program.lms_program.get_programs",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_own_submission",
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.get_submission",

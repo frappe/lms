@@ -190,6 +190,10 @@ def get_permitted_names(rows: list) -> dict[str, set]:
 			)
 		except frappe.PermissionError:
 			permitted[doctype] = set()
+	# Staff read only the programs they author, but the page of a published one is open to them.
+	if (programs := wanted.get("LMS Program")) and Member().is_staff:
+		filters = {"name": ("in", list(programs)), "published": 1}
+		permitted["LMS Program"].update(frappe.get_all("LMS Program", filters, pluck="name"))
 	return permitted
 
 
