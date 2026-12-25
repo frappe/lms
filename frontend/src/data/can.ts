@@ -4,6 +4,7 @@ import { useFrappe, useFrappeGetCall } from './sdk'
 import type { FrappeConfig, SWRResponse } from './sdk'
 import { useUserRoles } from '@framework/ui/composables/useUserRoles'
 import { getDoctypeMeta, resetDoctypeMeta } from './useDoctypeMeta'
+import { getCookieUser } from '@/stores/user'
 
 export type Action =
 	| 'read'
@@ -86,7 +87,15 @@ function heldRoles() {
 	return roles
 }
 
+// A guest holds no DocPerm in Learning, and the role and meta endpoints refuse them.
+const GUEST_ANSWER: Answer = {
+	data: false,
+	error: undefined,
+	refetch: () => Promise.resolve(),
+}
+
 function answer(doctype: string, action: Action, name?: string): Answer {
+	if (!getCookieUser()) return GUEST_ANSWER
 	heldRoles()
 	return name
 		? answerOnDoc(doctype, action, name)

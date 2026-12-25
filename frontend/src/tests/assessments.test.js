@@ -31,6 +31,8 @@ const { held } = vi.hoisted(() => ({ held: { value: null } }))
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
 	useUserRoles: () => ({ roles: held }),
 }))
+// Signed in: a guest is refused without asking.
+document.cookie = 'user_id=a%40b.c'
 vi.mock('@/composables/useFormRoute', () => ({
 	useFormRoute: () => ({ close: vi.fn(), saveAndReplace: vi.fn() }),
 }))
