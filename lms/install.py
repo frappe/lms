@@ -20,6 +20,7 @@ def after_install() -> None:
 	give_discussion_permission()
 	give_user_list_permission()
 	give_event_permission()
+	give_invitation_permission()
 	ensure_batch_enrollment_index()
 	ensure_enrollment_unique_constraints()
 	ensure_course_progress_unique_constraint()
@@ -197,6 +198,14 @@ def give_event_permission() -> None:
 		permlevel = 0
 		create_role(doctype, role, permlevel, 1, 1)
 	create_role(doctype, "System Manager", 0, 1, 1)
+
+
+def give_invitation_permission() -> None:
+	"""Moderators invite through the framework's User Invitation (hooks.user_invitation), whose
+	settings page lists it. The doctype's own hooks keep them to Learning's invites."""
+	# Absent on older Frappe.
+	if frappe.db.exists("DocType", "User Invitation"):
+		create_role("User Invitation", Role.MODERATOR, 0)
 
 
 def create_role(

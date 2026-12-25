@@ -6,7 +6,7 @@ import frappe.client
 from frappe.core.doctype.user.user import change_password
 from frappe.utils import getdate, set_request
 
-from lms.install import give_user_list_permission
+from lms.install import give_invitation_permission, give_user_list_permission
 from lms.lms.doctype.lms_badge.lms_badge import assign_badge
 from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.profile import calculate_current_streak, get_profile_details
@@ -488,3 +488,14 @@ class TestPeopleSearchEmails(BaseTestUtils):
 		for name in ("search_people", "get_members", "get_member"):
 			with self.subTest(search=name):
 				self.assertIn(self.email, found[name])
+
+
+class TestModeratorReadsInvites(BaseTestUtils):
+	def test_a_moderator_lists_invites_and_a_learner_does_not(self):
+		give_invitation_permission()
+		self.addCleanup(frappe.clear_cache, doctype="User Invitation")
+		frappe.set_user(self._user("Invites Mod", "Moderator"))
+		self.assertEqual(frappe.get_list("User Invitation", filters={"app_name": "no-such-app"}), [])
+		frappe.set_user(self._user("Invites Learner"))
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list("User Invitation")

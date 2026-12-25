@@ -179,3 +179,4 @@ lms.patches.v2_0.delete_portal_web_templates
 lms.patches.v2_0.delete_lms_home_page
 lms.patches.v2_0.delete_zoom_settings_doctype
 lms.patches.v2_0.disable_course_author_agents
+lms.patches.v2_0.give_invitation_permission
