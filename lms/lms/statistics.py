@@ -6,6 +6,7 @@ import json
 import frappe
 from frappe import _
 from frappe.desk.doctype.dashboard_chart.dashboard_chart import get_result
+from frappe.query_builder.functions import Count, Date, Sum
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, add_months, date_diff, get_datetime, getdate
 from frappe.utils.dateutils import get_period_ending
@@ -19,6 +20,7 @@ CHART_TIMEGRAINS = ("Daily", "Weekly", "Monthly", "Quarterly", "Yearly")
 
 
 MAX_CHART_PERIODS = 366
+MAX_CHART_DAYS = 3660
 
 
 # nosemgrep: security.guest-whitelisted-method - site-wide counts of published courses, served to guests only when guest access is on.
@@ -83,7 +85,7 @@ def get_chart_date_range(
 	if days < 0:
 		frappe.throw(_("Choose an end date on or after the start date."))
 	# Each period in the range becomes a row, so a wide range means a slow, large response.
-	if count_chart_periods(from_date, to_date, timegrain) > MAX_CHART_PERIODS:
+	if days > MAX_CHART_DAYS or count_chart_periods(from_date, to_date, timegrain) > MAX_CHART_PERIODS:
 		frappe.throw(_("Choose a shorter date range, or show the chart by a longer period."))
 
 	return from_date, to_date
@@ -113,14 +115,16 @@ def get_chart_filters(doctype: str, chart: object, datefield: str, from_date: st
 def get_chart_rows(
 	doctype: str, datefield: str, value_field: str, chart: object, from_date: str, to_date: str
 ) -> list[tuple]:
-	return frappe.db.get_all(
+	"""One row per day, so a wide range does not send every record to Python."""
+	table = frappe.qb.DocType(doctype)
+	day = Date(table[datefield])
+	value = table[value_field] if value_field != "1" else 1
+	query = frappe.qb.get_query(
 		doctype,
-		fields=[datefield, {"SUM": value_field}, {"COUNT": "*"}],
+		fields=[day, Sum(value), Count("*")],
 		filters=get_chart_filters(doctype, chart, datefield, from_date, to_date),
-		group_by=datefield,
-		order_by=datefield,
-		as_list=True,
 	)
+	return query.groupby(day).orderby(day).run(as_list=True)
 
 
 # nosemgrep: security.guest-whitelisted-method - site-wide counts of published courses, served to guests only when guest access is on.

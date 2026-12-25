@@ -309,6 +309,11 @@ class TestHome(BaseTestUtils):
 		frappe.set_user(self.instructor)
 		self.assertNotIn("Home Test Course", [item["title"] for item in home.my_learning_home()])
 
+	def test_popular_courses_follow_the_enrollment_counter(self):
+		frappe.db.set_value("LMS Course", self.course, {"published": 1, "upcoming": 0, "enrollments": 10**6})
+		frappe.set_user(self.newcomer)
+		self.assertEqual(home.discover_home()["courses"][0]["name"], self.course)
+
 	def test_the_example_course_is_shown_to_those_who_may_read_it(self):
 		stranger = self._create_user("home-stranger@example.com", "Home", "Stranger", ["LMS Instructor"]).name
 		frappe.db.set_value("LMS Course", self.course, "published", 0)
