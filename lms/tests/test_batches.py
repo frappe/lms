@@ -15,7 +15,7 @@ from lms.lms.dashboard.batch import get_batch_students
 from lms.lms.doctype.lms_batch_enrollment.lms_batch_enrollment import enroll_in_batch
 from lms.lms.doctype.lms_batch_feedback.lms_batch_feedback import submit_feedback
 from lms.lms.payments.checkout import Checkout
-from lms.lms.people import EDITOR, GRADER
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR
 from lms.lms.roles import Role
 from lms.tests.test_helpers import BaseTestUtils
 
@@ -245,10 +245,33 @@ class TestBatchEnrollment(BatchTestCase):
 		)
 		enrollment = {"doctype": "LMS Batch Enrollment", "batch": batch, "member": self.student}
 		frappe.set_user(self.evaluator)
-		with self.assertRaisesRegex(frappe.ValidationError, "instructor of this batch"):
+		with self.assertRaises(frappe.PermissionError):
 			frappe.get_doc(enrollment).insert()
 		frappe.set_user(self.instructor)
 		frappe.get_doc(enrollment).insert()
+
+	def test_a_batchs_conductor_reads_its_enrollments_but_only_an_editor_removes_them(self):
+		conductor = self._user("Conductor", Role.INSTRUCTOR)
+		batch = self.batch(people=[{"member": conductor, "role": LIVE_CLASS_CONDUCTOR}])
+		self.enroll(self.student, batch)
+		rows = [
+			(
+				"LMS Enrollment",
+				frappe.db.get_value("LMS Enrollment", {"course": self.course, "member": self.student}),
+			),
+			(
+				"LMS Batch Enrollment",
+				frappe.db.get_value("LMS Batch Enrollment", {"batch": batch, "member": self.student}),
+			),
+		]
+		frappe.set_user(conductor)
+		for doctype, name in rows:
+			self.assertTrue(frappe.has_permission(doctype, "read", name))
+			self.assertRaises(frappe.PermissionError, frappe.delete_doc, doctype, name)
+		frappe.set_user(self.instructor)
+		for doctype, name in rows:
+			frappe.delete_doc(doctype, name)
+			self.assertFalse(frappe.db.exists(doctype, name))
 
 	def test_joining_a_batch_enrolls_in_its_closed_courses(self):
 		batch = self.batch()
