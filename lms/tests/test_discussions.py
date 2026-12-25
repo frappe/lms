@@ -2,12 +2,13 @@
 # See license.txt
 
 from html import escape
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 import frappe
 from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.realtime import get_website_room
+from frappe.website.doctype.discussion_topic.discussion_topic import submit_discussion
 
 from lms.lms.discussions import images, notify
 from lms.lms.discussions import threads as discussion
@@ -132,6 +133,24 @@ class TestDiscussionParticipants(BaseTestUtils):
 			"A question",
 			"<p>Why?</p>",
 		)
+
+	def test_the_hourly_limit_holds_whichever_endpoint_posts(self):
+		for name in ("topic", "reply", "edit"):
+			key = f"lms:rate:count_discussion_{name}:{self.learner}"
+			self.addCleanup(frappe.cache.delete, frappe.cache.make_key(key))
+		post = ("Course Lesson", self.lesson, "<p>Spam</p>", "Spam")
+		with patch.object(frappe.local, "request", MagicMock(), create=True):
+			self.as_user(self.learner, discussion.open_thread, "Course Lesson", self.lesson)
+			for _ in range(20):
+				topic = self.as_user(self.learner, submit_discussion, *post)
+			with self.assertRaises(frappe.TooManyRequestsError):
+				self.as_user(self.learner, submit_discussion, *post)
+			with self.assertRaises(frappe.TooManyRequestsError):
+				self.ask(self.learner)
+			for _ in range(100):
+				self.as_user(self.learner, discussion.post_reply, topic, "<p>Spam</p>")
+			with self.assertRaises(frappe.TooManyRequestsError):
+				self.as_user(self.learner, submit_discussion, *post, topic)
 
 	def test_a_learner_holds_no_docperm_but_reads_and_posts(self):
 		for doctype in ("Discussion Topic", "Discussion Reply"):
