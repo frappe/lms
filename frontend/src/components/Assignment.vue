@@ -167,7 +167,11 @@
 						<div v-else-if="!scheduleBlocked || answer">
 							<InputLabel
 								:id="answerLabelId"
-								:label="__('Write your answer here')"
+								:label="
+									canModifyAssignment
+										? __('Write your answer here')
+										: __('Answer')
+								"
 								class="mb-1.5"
 							/>
 							<RichTextEditor
@@ -175,7 +179,7 @@
 								:content="answer"
 								@change="(val) => (answer = val)"
 								:editable="canModifyAssignment"
-								:fixedMenu="true"
+								:fixedMenu="canModifyAssignment"
 								:uploadArgs="{
 									private: true,
 								}"

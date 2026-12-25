@@ -11,7 +11,7 @@
 		</template>
 	</PageHeader>
 	<div
-		v-if="falconError"
+		v-if="falconError && !loadFailure"
 		class="flex items-center justify-between p-3 text-sm bg-surface-amber-1 text-ink-amber-2"
 	>
 		<span>
@@ -29,7 +29,13 @@
 	</div>
 	<div ref="root" class="flex flex-col" :class="rootClass">
 		<div class="min-h-0 flex-1">
-			<ExerciseWorkspaceSkeleton v-if="loading" />
+			<LoadError
+				v-if="loadFailure"
+				:error="loadFailure"
+				:compact="embedded"
+				@retry="retryLoad"
+			/>
+			<ExerciseWorkspaceSkeleton v-else-if="loading" />
 			<ExerciseWorkspace
 				v-else
 				:framed="embedded || preview"
@@ -42,6 +48,7 @@
 				:running="running"
 				:canRun="canRun"
 				:saved="saved"
+				:readonly="!ownsSubmission"
 				:submissionStatus="submissionDoc?.status"
 				@run="submitCode"
 				@reset="resetCode"
@@ -65,6 +72,7 @@ import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useFrappe, type FrappeError } from '@/data'
 import { useDebounceFn } from '@vueuse/core'
 import PageHeader from '@/components/Layouts/pages/PageHeader.vue'
+import LoadError from '@/components/LoadError.vue'
 import AssessmentAuthors from '@/components/Assessment/AssessmentAuthors.vue'
 import ExerciseCodeEditor from '@/components/ProgrammingExercises/ExerciseCodeEditor.vue'
 import ExerciseWorkspace from '@/components/ProgrammingExercises/ExerciseWorkspace.vue'
@@ -156,6 +164,8 @@ const falconURL = ref<string>('https://falcon.frappe.io')
 const falconError = ref<string | undefined>(undefined)
 const running = ref<boolean>(false)
 const exerciseLoading = ref<boolean>(true)
+// A refused or failed read shows in place of the workspace, not as an empty editor.
+const loadFailure = ref<unknown>(null)
 const falconReady = ref<boolean>(false)
 
 const userName = computed<string>(() => String(user.data?.name ?? ''))
@@ -237,7 +247,7 @@ const loadExercise = async () => {
 		restoreResults()
 	} catch (failure: unknown) {
 		if (requested !== props.exerciseID) return
-		toast.error(messageOf(failure))
+		loadFailure.value = failure
 	}
 	if (requested === props.exerciseID) exerciseLoading.value = false
 }
@@ -249,8 +259,15 @@ watch(exerciseID, () => {
 	results.value = []
 	consoleLines.value = []
 	duration.value = null
+	loadFailure.value = null
 	loadExercise()
 })
+
+const retryLoad = () => {
+	loadFailure.value = null
+	loadExercise()
+	fetchSubmission()
+}
 
 // Only the first load shows the skeleton: the resource reloads after every
 // submit, and swapping the workspace out then would reset its editor.
@@ -270,7 +287,7 @@ const onSubmissionError = (error: FrappeError) => {
 			params: { exerciseID: props.exerciseID, submissionID: 'new' },
 		})
 	} else {
-		toast.error(__(error.messages?.[0] || error.message))
+		loadFailure.value = error
 	}
 }
 
@@ -512,6 +529,8 @@ const runCode = async () => {
 }
 
 const resetCode = () => {
+	// Reset clears the draft, and a reviewer's draft is not this submission's.
+	if (!ownsSubmission.value) return
 	if (code.value === startingCode.value) {
 		applyReset()
 		return
@@ -627,7 +646,7 @@ const breadcrumbs = computed(() => {
 			label: __('Submissions'),
 			route: { name: 'ProgrammingExerciseSubmissions' },
 		},
-		{ label: exercise.value?.title ?? '' },
+		...(exercise.value ? [{ label: exercise.value.title }] : []),
 	]
 })
 

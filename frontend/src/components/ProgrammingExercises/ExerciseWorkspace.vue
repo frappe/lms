@@ -17,6 +17,7 @@
 				{{ __(submissionStatus) }}
 			</Badge>
 			<Button
+				v-if="!readonly"
 				variant="ghost"
 				size="sm"
 				data-testid="reset-code"
@@ -25,7 +26,7 @@
 			>
 				{{ __('Reset') }}
 			</Button>
-			<Tooltip>
+			<Tooltip v-if="!readonly">
 				<Button
 					variant="solid"
 					size="sm"
@@ -121,6 +122,8 @@ withDefaults(
 		running: boolean
 		canRun: boolean
 		saved: boolean
+		// Someone else's submission: read, not reset or run.
+		readonly?: boolean
 		submissionStatus?: string
 		// Boxed where it sits among other content, as in a lesson. On a page of
 		// its own it fills the page instead: a box there only adds a frame.

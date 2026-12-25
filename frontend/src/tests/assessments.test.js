@@ -636,6 +636,25 @@ describe('programming exercises', () => {
 		expect(wrapper.vm.submissionDoc.code).toBe('print(1)')
 	})
 
+	it('shows the refusal in place of the workspace when the reads are refused', async () => {
+		install(() => ({
+			status: 403,
+			data: { exc_type: 'PermissionError', _server_messages: '[]' },
+		}))
+		const wrapper = mountSdk(ProgrammingExerciseSubmission, {
+			props: { exerciseID: 'PE-1', submissionID: 'PS-1', embedded: true },
+			shallow: true,
+			global: {
+				provide: { $user: { data: { name: 'ann', username: 'ann' } } },
+			},
+		})
+		await flushPromises()
+		expect(wrapper.findComponent({ name: 'LoadError' }).exists()).toBe(true)
+		expect(
+			wrapper.findComponent({ name: 'ExerciseWorkspace' }).exists()
+		).toBe(false)
+	})
+
 	it('reads the message off a failed request', () => {
 		expect(
 			messageOf({ message: 'Exercise not found', httpStatus: 404 })
