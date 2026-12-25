@@ -17,13 +17,6 @@
 		</template>
 		<template #default>
 			<div data-testid="program-fields" class="text-base">
-				<p
-					v-if="canWrite === false"
-					data-testid="program-read-only-note"
-					class="mb-4 text-ink-gray-6"
-				>
-					{{ __('Only the authors of this program can edit it.') }}
-				</p>
 				<fieldset :disabled="!canEdit" class="space-y-5 pb-5">
 					<FormControl
 						v-model="program.name"
@@ -336,17 +329,22 @@ const canManageProgram = computed(() => {
 	return Boolean(user.data?.can_create_program)
 })
 
-// Non-authors can read a program but the server refuses their writes.
-const { data: canWrite } = useCan('LMS Program', 'write', () =>
-	isNew.value ? undefined : programId.value
+// The server lets only a program's authors read its document, members included.
+const { data: canWrite, error: accessError } = useCan(
+	'LMS Program',
+	'write',
+	() => (isNew.value ? undefined : programId.value)
 )
 const canEdit = computed(() => canWrite.value === true)
 
-const refusal = computed(() =>
-	canManageProgram.value
-		? null
-		: __('You are not permitted to manage programs.')
-)
+const refusal = computed(() => {
+	if (!canManageProgram.value)
+		return __('You are not permitted to manage programs.')
+	if (!isNew.value && canWrite.value === false)
+		return __('Only the authors of this program can edit it.')
+	if (accessError.value) return resourceErrorMessage(accessError.value)
+	return null
+})
 
 const program = ref<Program>({
 	name: '',
@@ -369,7 +367,7 @@ const { deleteDoc } = useFrappeDeleteDoc()
 // back over the real record. Fetch our own document instead.
 const programDoc = useFrappeGetDoc<Program>(
 	'LMS Program',
-	() => (isNew.value ? null : programId.value),
+	() => (isNew.value || !canEdit.value ? null : programId.value),
 	undefined,
 	{
 		onError(err: FrappeError) {
@@ -380,7 +378,7 @@ const programDoc = useFrappeGetDoc<Program>(
 
 // A child doctype is listed through get_list with its parent, as before (POST).
 const programCourses = useFrappeGetCall<{ message: ProgramCourse[] }>(
-	() => (isNew.value ? null : 'frappe.client.get_list'),
+	() => (isNew.value || !canEdit.value ? null : 'frappe.client.get_list'),
 	() => ({
 		doctype: 'LMS Program Course',
 		parent: 'LMS Program',
