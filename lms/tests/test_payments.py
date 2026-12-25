@@ -10,6 +10,7 @@ from lms.lms.payments.callbacks import PAYMENT_RECHECKS, recheck_payment, update
 from lms.lms.payments.checkout import Checkout
 from lms.lms.payments.coupons import apply_coupon
 from lms.lms.payments.enrollment import complete_enrollment
+from lms.lms.pricing import get_country_code
 from lms.lms.roles import Role
 from lms.tests.fixtures.gateway import record_gateway_request
 from lms.tests.fixtures.razorpay import mock_razorpay
@@ -532,6 +533,39 @@ class TestCoupons(PaymentTestCase):
 					)
 		frappe.set_user(self.moderator)
 		self.assertEqual(frappe.client.get("LMS Coupon", coupon.name)["name"], coupon.name)
+
+
+class TestVisitorCountry(BaseTestUtils):
+	def country_of(self, ip):
+		with patch.object(frappe.local, "request_ip", ip, create=True):
+			return get_country_code.__wrapped__()
+
+	def test_only_a_valid_public_ip_is_looked_up(self):
+		with patch("lms.lms.pricing.requests.get") as get:
+			for ip in ("10.0.0.1", "127.0.0.1", "8.8.8.8/../../x", ""):
+				with self.subTest(ip=ip):
+					self.assertIsNone(self.country_of(ip))
+		get.assert_not_called()
+
+	def test_each_ip_is_looked_up_once_an_hour(self):
+		ip = f"8.8.{int(frappe.generate_hash(length=2), 16)}.{int(frappe.generate_hash(length=2), 16)}"
+		frappe.cache.delete_value(f"lms:country_of_ip:{ip}")
+		self.addCleanup(frappe.cache.delete_value, f"lms:country_of_ip:{ip}")
+		with patch("lms.lms.pricing.requests.get") as get:
+			get.return_value.json.return_value = {"status": "success", "countryCode": "IN"}
+			self.assertEqual([self.country_of(ip), self.country_of(ip)], ["India", "India"])
+		get.assert_called_once()
+
+	def test_a_failed_lookup_is_remembered_for_a_minute_only(self):
+		key = "lms:country_of_ip:8.8.4.4"
+		frappe.cache.delete_value(key)
+		self.addCleanup(frappe.cache.delete_value, key)
+		with (
+			patch("lms.lms.pricing.requests.get", side_effect=TimeoutError),
+			patch("lms.lms.pricing.frappe.log_error"),
+		):
+			self.assertIsNone(self.country_of("8.8.4.4"))
+		self.assertLessEqual(frappe.cache.ttl(frappe.cache.make_key(key)), 60)
 
 
 class TestSourceSearch(BaseTestUtils):
