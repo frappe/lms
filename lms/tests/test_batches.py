@@ -381,6 +381,7 @@ class TestBatchReads(BatchTestCase):
 			send_notification_for_published_batch(batch)
 			send_notification_for_published_batch(batch)
 		make_logs.assert_called_once()
+		self.assertFalse(set(frappe.STANDARD_USERS) & set(make_logs.call_args.args[1]))
 
 	def test_the_student_list_is_for_the_batchs_staff(self):
 		for user in (self.student, self.outsider, self.other_instructor):
