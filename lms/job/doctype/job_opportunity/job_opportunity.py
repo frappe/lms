@@ -232,6 +232,12 @@ def get_job_form(job: str) -> dict:
 	return frappe.db.get_value("Job Opportunity", job, FORM_FIELDS, as_dict=True)
 
 
+# Each new post emails every System Manager.
+@rate_limit(limit=10, seconds=60 * 60, user_based=True)
+def count_job_post() -> None:
+	"""Refuse a user's 11th job post in an hour."""
+
+
 # email-ids: learners may post through frappe.client again once they hold DocPerms on Job Opportunity.
 @allow_learners
 @frappe.whitelist(methods=["POST"])
@@ -242,6 +248,7 @@ def save_job_opportunity(job: str, details: dict) -> str:
 		frappe.throw(_("Job must be a string and details an object."))
 	if job == "new":
 		frappe.only_for([*STAFF_ROLES, Role.STUDENT], message=True)
+		count_job_post()
 		doc = frappe.new_doc("Job Opportunity")
 	elif posted_job(job):
 		doc = frappe.get_doc("Job Opportunity", job)
