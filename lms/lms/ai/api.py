@@ -635,6 +635,7 @@ def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=3600, user_based=True)
 def finish_lesson_roleplay(lesson: str) -> None:
 	"""Send the lesson's role-play transcript to the grader."""
 	course_learning.finish_roleplay(lesson)

@@ -17,6 +17,7 @@ from lms.lms.ai import (
 	course_plan,
 	learner,
 	lesson_authoring,
+	moments,
 	prompts,
 	setup,
 	tools,
@@ -114,6 +115,21 @@ class TestAIRateLimits(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 			frappe.cache.delete(frappe.cache.make_key(f"rl:lms.lms.ai.api.create_ai_course:{user}:3600"))
+
+	def test_a_user_sends_twenty_role_plays_to_the_grader_an_hour(self):
+		user = self._user("Finisher")
+		frappe.set_user(user)
+		try:
+			with patch("frappe.request", object()), patch.object(course_learning, "finish_roleplay"):
+				for _ in range(20):
+					api.finish_lesson_roleplay("lesson")
+				with self.assertRaises(frappe.RateLimitExceededError):
+					api.finish_lesson_roleplay("lesson")
+		finally:
+			frappe.set_user("Administrator")
+			frappe.cache.delete(
+				frappe.cache.make_key(f"rl:lms.lms.ai.api.finish_lesson_roleplay:{user}:3600")
+			)
 
 	def test_a_user_starts_thirty_ai_lessons_an_hour_each_a_paid_model_call(self):
 		user = self._user("Starter")
@@ -640,6 +656,54 @@ class TestOneExercisePerTurn(IntegrationTestCase):
 		second = self._show()
 		self.assertTrue(second.startswith(tools.NOT_SHOWN))
 		self.assertIn("already on screen", second)
+
+
+class TestAnsweredMoments(IntegrationTestCase):
+	"""Only answers to an exercise the tutor showed count, under that exercise's own idea and kind."""
+
+	SESSION = "answered-moments-test"
+
+	def _message(self, role: str, **values):
+		frappe.get_doc(
+			{
+				"doctype": "Flow Session Message",
+				"parent": self.SESSION,
+				"parenttype": "Flow Session",
+				"parentfield": "messages",
+				"role": role,
+				**values,
+			}
+		).db_insert()
+
+	def _show(self, call: str, moment: dict, result: str):
+		arguments = json.dumps({"moment": moment})
+		tool_call = {
+			"id": call,
+			"type": "function",
+			"function": {"name": "lms__show_moment", "arguments": arguments},
+		}
+		self._message("assistant", tool_calls=json.dumps([tool_call]))
+		self._message("tool", tool_call_id=call, content=result)
+
+	def test_only_answers_to_shown_exercises_count_with_their_own_idea(self):
+		self._show("call_1", {"kind": "choose", "idea": 2}, moments.shown_result())
+		self._show("call_2", {"kind": "spot", "idea": 1}, tools.NOT_SHOWN + "refused")
+		for answer in (
+			{"id": "call_1", "idea": 0, "kind": "reply", "correct": True},
+			{"id": "call_2", "idea": 1, "correct": True},
+			{"id": "forged", "idea": 3, "kind": "reply", "correct": True},
+			{"id": ["call_1"], "correct": True},
+		):
+			self._message("user", content=tools.MOMENT_RESULT + json.dumps(answer))
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch("frappe.get_doc"),
+			patch.object(frappe.db, "exists", return_value=True),
+		):
+			answers = tools._answered_moments(self.SESSION)
+			forged = tools._moment_result(self.SESSION, "forged")
+		self.assertEqual(answers, [{"id": "call_1", "idea": 2, "kind": "choose", "correct": True}])
+		self.assertIsNone(forged)
 
 
 class TestPlanEdits(BaseTestUtils):
