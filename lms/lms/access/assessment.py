@@ -237,9 +237,16 @@ def get_assessment_authors(doctype: str, name: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_deletable_assessments(doctype: str, names: list[str]) -> list[str]:
+def get_deletable_assessments(doctype: str, names: str | list[str]) -> list[str]:
 	"""The assessments among `names` that the caller may delete, so a list offers only those."""
 	_check_assessment_doctype(doctype)
+	# A GET carries the list as a JSON string.
+	try:
+		names = frappe.parse_json(names)
+	except ValueError:
+		names = None
+	if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+		frappe.throw(_("Names must be a list of assessment names."), frappe.ValidationError)
 	return [name for name in names[:500] if frappe.has_permission(doctype, "delete", doc=name)]
 
 
