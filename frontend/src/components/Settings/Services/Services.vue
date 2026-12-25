@@ -9,7 +9,7 @@
 		@save="save"
 	>
 		<div class="divide-y divide-outline-elevation-2">
-			<div class="pb-3">
+			<div v-if="isSystemManager" class="pb-3">
 				<div class="text-p-base-medium text-ink-gray-7 mb-2">
 					{{ __('Livecode URL') }}
 				</div>
@@ -109,7 +109,8 @@
 
 <script setup lang="ts">
 // One page, two documents: `Google Settings` (System Manager-gated) and
-// `LMS Settings` (Livecode/Unsplash, open to any Moderator). `client_secret`
+// `LMS Settings` (Unsplash, open to any Moderator; the Livecode URL is a
+// script source, so the server takes it from a System Manager only). `client_secret`
 // loads as Frappe's dummy mask or empty, so `secretInput` lives outside
 // `googleSource.doc` and the write only carries it when actually typed into.
 import { computed, ref } from 'vue'
@@ -130,7 +131,8 @@ const GOOGLE_NAME = 'Google Settings'
 // A Moderator without System Manager holds no permission on Google Settings,
 // and creating the resource below would throw the instant it fetches. Not
 // calling useSettingsSource here is what keeps the page usable for one.
-const googleSource = canManageGoogleIntegrations()
+const isSystemManager = canManageGoogleIntegrations()
+const googleSource = isSystemManager
 	? useSettingsSource({ doctype: GOOGLE_DOCTYPE, name: GOOGLE_NAME })
 	: null
 
