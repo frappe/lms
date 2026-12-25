@@ -188,6 +188,13 @@ AUTHOR_RIGHTS = {
 	"Flow Model": ("read",),
 }
 OWNED = ("Flow Session", "Flow Run")
+# Their sessions are owned by the learner, but Learning alone steers them, as the system.
+LEARNER_AGENTS = (TUTOR, ROLE_PLAY, GRADER)
+
+
+def flow_session_has_permission(doc: Document, ptype: str | None = None, user: str | None = None) -> bool:
+	"""A learner's lesson or role-play is read-only to its owner, whatever roles they also hold."""
+	return doc.get("agent") not in LEARNER_AGENTS or ptype in (None, "read", "select", "print")
 
 
 def ensure_learner_access() -> None:

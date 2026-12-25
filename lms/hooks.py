@@ -113,6 +113,7 @@ has_permission = {
 	"Notification Log": "lms.lms.learner_access.has_hidden_permission",
 	"Tag": "lms.lms.learner_access.has_hidden_permission",
 	"Event": "lms.lms.learner_access.has_hidden_permission",
+	"Flow Session": "lms.lms.ai.setup.flow_session_has_permission",
 	"Discussion Topic": "lms.lms.discussions.access.has_permission",
 	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",

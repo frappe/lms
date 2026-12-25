@@ -706,6 +706,18 @@ class TestAnsweredMoments(IntegrationTestCase):
 		self.assertIsNone(forged)
 
 
+class TestLearnerFlowSessions(IntegrationTestCase):
+	def test_a_learners_session_is_read_only_whatever_roles_its_owner_holds(self):
+		self.assertIn(
+			"lms.lms.ai.setup.flow_session_has_permission", frappe.get_hooks("has_permission")["Flow Session"]
+		)
+		for agent in setup.LEARNER_AGENTS:
+			session = frappe._dict(agent=agent)
+			self.assertTrue(setup.flow_session_has_permission(session, "read"))
+			self.assertFalse(setup.flow_session_has_permission(session, "write"))
+		self.assertTrue(setup.flow_session_has_permission(frappe._dict(agent=setup.COURSE_BUILDER), "write"))
+
+
 class TestPlanEdits(BaseTestUtils):
 	"""Lessons come out of a plan, and a check's size is set, from the Plan tab."""
 
