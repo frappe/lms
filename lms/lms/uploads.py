@@ -1,4 +1,6 @@
 import hashlib
+import time
+from contextlib import suppress
 from pathlib import Path
 
 import frappe
@@ -14,6 +16,7 @@ from werkzeug.datastructures import FileStorage
 # The last chunk reads the whole file into the worker's memory, so it is capped
 # below max_file_size.
 UPLOAD_MAX_SIZE = 1024 * 1024 * 1024
+ABANDONED_AFTER_SECONDS = 60 * 60
 
 
 def frappe_takes_upload_chunks() -> bool:
@@ -74,7 +77,7 @@ def append_chunk(upload: FileStorage) -> bytes | None:
 	form = frappe.form_dict
 	chunk_index, offset = cint(form.chunk_index), cint(form.chunk_byte_offset)
 	key = hashlib.sha256(f"{frappe.session.user}:{upload.filename}".encode()).hexdigest()[:32]
-	buffer = Path(frappe.get_site_path("private", "files", f".upload-{key}"))
+	buffer = upload_buffers_folder() / f".upload-{key}"
 
 	if chunk_index == 0:
 		buffer.write_bytes(b"")
@@ -106,3 +109,17 @@ def check_upload_size(size: int) -> None:
 			_("File size exceeded the maximum allowed size of {0} MB").format(limit // 1048576),
 			MaxFileSizeReachedError,
 		)
+
+
+def upload_buffers_folder() -> Path:
+	return Path(frappe.get_site_path("private", "files"))
+
+
+def remove_abandoned_upload_buffers() -> None:
+	"""Delete chunk buffers whose upload has had no new chunk for an hour."""
+	cutoff = time.time() - ABANDONED_AFTER_SECONDS
+	for buffer in upload_buffers_folder().glob(".upload-*"):
+		# The last chunk may unlink it meanwhile.
+		with suppress(FileNotFoundError):
+			if buffer.stat().st_mtime < cutoff:
+				buffer.unlink()

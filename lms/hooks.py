@@ -264,6 +264,7 @@ scheduler_events = {
 		"lms.lms.live_classes.attendance.update_attendance",
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
+		"lms.lms.uploads.remove_abandoned_upload_buffers",
 	],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",
