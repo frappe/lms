@@ -10,7 +10,6 @@ dynamic = ["version"]
 dependencies = [
     # core dependencies
     "beautifulsoup4>=4.12,<4.16",
-    "fuzzywuzzy~=0.18.0",
     # Learning v3: video lessons become material for Lumi through their captions.
     "youtube-transcript-api~=1.2.5",
 ]
