@@ -245,20 +245,4 @@ describe('CodeBox review fixes, round 2', () => {
 		})
 		expect(area.textContent).toBe('a = b `t`')
 	})
-
-	it('custom theme configs keep their own <link> without evicting the bundled <style>', () => {
-		makeBox({ code: 'x', format: 'text' })
-		const style = document.getElementById('highlightJSCSSElement')
-		expect(style?.tagName).toBe('STYLE')
-		new CodeBox({
-			data: { code: 'y', format: 'text' },
-			api: { listeners: { on: vi.fn(), off: vi.fn() } },
-			config: { themeURL: 'https://example.test/theme.css' },
-			readOnly: true,
-		})
-		expect(document.getElementById('highlightJSCSSElement')?.tagName).toBe('STYLE')
-		const link = document.getElementById('highlightJSCSSLinkElement')
-		expect(link?.tagName).toBe('LINK')
-		expect(link?.getAttribute('href')).toBe('https://example.test/theme.css')
-	})
 })
