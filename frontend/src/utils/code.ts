@@ -266,13 +266,12 @@ const COMMON_LANGUAGES = {
 
 export class CodeBox {
 	api: any
-	config: { themeName: any; themeURL: any; useDefaultTheme: any }
+	config: { useDefaultTheme: any }
 	readOnly: boolean
 	data: { code: string; format: 'text'; language: string; theme: string }
 	highlighted = false
 	highlightScriptID: string
 	highlightCSSID: string
-	highlightCSSLinkID: string
 	codeArea: HTMLDivElement
 	selectInput: HTMLInputElement
 	selectDropIcon: HTMLElement
@@ -281,14 +280,6 @@ export class CodeBox {
 		this.api = api
 		this.readOnly = readOnly
 		this.config = {
-			themeName:
-				config.themeName && typeof config.themeName === 'string'
-					? config.themeName
-					: '',
-			themeURL:
-				config.themeURL && typeof config.themeURL === 'string'
-					? config.themeURL
-					: '',
 			useDefaultTheme:
 				config.useDefaultTheme &&
 				typeof config.useDefaultTheme === 'string' &&
@@ -307,14 +298,10 @@ export class CodeBox {
 				data.language && typeof data.language === 'string'
 					? data.language
 					: 'plaintext',
-			theme:
-				data.theme && typeof data.theme === 'string'
-					? data.theme
-					: this._getThemeURLFromConfig(),
+			theme: data.theme && typeof data.theme === 'string' ? data.theme : '',
 		}
 		this.highlightScriptID = 'highlightJSScriptElement'
 		this.highlightCSSID = 'highlightJSCSSElement'
-		this.highlightCSSLinkID = 'highlightJSCSSLinkElement'
 		this.codeArea = document.createElement('div')
 		this.selectInput = document.createElement('input')
 		this.selectDropIcon = document.createElement('i')
@@ -415,7 +402,7 @@ export class CodeBox {
 		// Canonical plain source, entity-escaped for storage, never the highlighted DOM.
 		return Object.assign({}, this.data, {
 			code: escapeForStorage(this.data.code),
-			theme: this._getThemeURLFromConfig(),
+			theme: this.data.theme,
 		})
 	}
 
@@ -641,42 +628,11 @@ export class CodeBox {
 	}
 
 	_injectHighlightJSCSSElement() {
-		const head = document.querySelector('head')
-
-		// Default theme is a bundled <style>; custom themes get a separate <link> id
-		// so instances with different configs don't evict each other.
-		if (!this.config.themeName && !this.config.themeURL) {
-			const existing = document.querySelector(`#${this.highlightCSSID}`)
-			if (existing?.tagName === 'STYLE') return
-			existing?.remove() // stale <link> from the old CDN theme
-			const style = document.createElement('style')
-			style.setAttribute('id', this.highlightCSSID)
-			style.textContent = CODEBOX_THEME_CSS
-			if (head) head.appendChild(style)
-			return
-		}
-
-		const highlightJSCSSURL = this._getThemeURLFromConfig()
-		const existingLink = document.querySelector(`#${this.highlightCSSLinkID}`)
-		if (existingLink?.tagName === 'LINK') {
-			existingLink.setAttribute('href', highlightJSCSSURL)
-			return
-		}
-		const link = document.createElement('link')
-		link.setAttribute('rel', 'stylesheet')
-		link.setAttribute('href', highlightJSCSSURL)
-		link.setAttribute('id', this.highlightCSSLinkID)
-		if (head) head.appendChild(link)
-	}
-
-	_getThemeURLFromConfig() {
-		let themeURL = `https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@9.18.1/build/styles/atom-one-${this.config.useDefaultTheme}.min.css`
-
-		if (this.config.themeName)
-			themeURL = `https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@9.18.1/build/styles/${this.config.themeName}.min.css`
-		if (this.config.themeURL) themeURL = this.config.themeURL
-
-		return themeURL
+		if (document.querySelector(`#${this.highlightCSSID}`)) return
+		const style = document.createElement('style')
+		style.setAttribute('id', this.highlightCSSID)
+		style.textContent = CODEBOX_THEME_CSS
+		document.querySelector('head')?.appendChild(style)
 	}
 }
 
