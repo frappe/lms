@@ -2,10 +2,10 @@ import json
 from typing import TYPE_CHECKING, Any
 
 import frappe
-from frappe.utils import add_days, getdate, now, now_datetime
+from frappe.utils import add_days, get_user_by_email, getdate, now, now_datetime
 
 from lms.demo import phishing
-from lms.lms.roles import Member, get_user_by_email
+from lms.lms.roles import Member
 from lms.lms.telemetry import (
 	DEMO_BATCH_KEY,
 	DEMO_COURSE_KEY,

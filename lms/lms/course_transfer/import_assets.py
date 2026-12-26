@@ -1,12 +1,12 @@
 """The images and files inside an imported course ZIP."""
 
 import os
-import re
 import zipfile
 from collections.abc import Iterator
 
 import frappe
 from frappe import _
+from frappe.core.doctype.file.utils import get_safe_file_name
 from frappe.utils import escape_html
 
 from lms.lms.course_transfer.archive import (
@@ -24,10 +24,7 @@ from lms.lms.lessons.content import get_editorjs_blocks
 
 def asset_file_url(asset_name: str, is_private: int) -> str:
 	"""Where frappe will serve this asset, which is the URL the content cites."""
-	# frappe applies the same rewrite in save_file_on_filesystem. Not imported from
-	# there, because get_safe_file_name only exists on develop and this backports.
-	safe_name = re.sub(r"[/\\%?#]", "_", asset_name)
-	return ("/private/files/" if is_private else "/files/") + safe_name
+	return ("/private/files/" if is_private else "/files/") + get_safe_file_name(asset_name)
 
 
 def existing_asset_urls(file_urls: set[str]) -> set:
