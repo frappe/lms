@@ -14,7 +14,6 @@
  "complexity:lms/lms/sidebar.py:seed_sidebar_items": 1,
  "length:lms/lms/ai/api.py": 1,
  "length:lms/lms/ai/course_learning.py": 1,
- "length:lms/lms/ai/course_plan.py": 1,
  "length:lms/lms/ai/tools.py": 1,
  "types:lms/activation.py:reportUnknownParameterType": 4,
  "types:lms/command_palette.py:reportArgumentType": 4,

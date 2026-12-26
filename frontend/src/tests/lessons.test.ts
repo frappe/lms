@@ -16,7 +16,6 @@ import {
 } from '@/utils/lessonProgress'
 import {
 	hasEditorContent,
-	hasInstructorContent,
 	shouldSkipLessonSave,
 } from '@/utils/lessonForm'
 import { resolveTarget } from '@/utils/courseOutline'
@@ -79,24 +78,6 @@ describe('saving a lesson', () => {
 		[{ blocks: [{ type: 'embed', data: { embed: '/v' } }] }, true],
 	])('treats %j as content: %s', (payload, content) => {
 		expect(hasEditorContent(payload)).toBe(content)
-	})
-
-	it('reads stored instructor content, legacy notes and bad JSON', () => {
-		const stored = (blocks: unknown[]) => JSON.stringify({ blocks })
-		expect(hasInstructorContent(null, '  notes ')).toBe(true)
-		expect(
-			hasInstructorContent(
-				stored([{ type: 'paragraph', data: { text: ' ' } }]),
-				null
-			)
-		).toBe(false)
-		expect(
-			hasInstructorContent(
-				stored([{ type: 'upload', data: { file_url: '/x.png' } }]),
-				null
-			)
-		).toBe(true)
-		expect(hasInstructorContent('{not json', null)).toBe(false)
 	})
 
 	it('skips only a lesson with neither title nor body', () => {

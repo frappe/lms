@@ -168,7 +168,8 @@ def course_read_condition(user: str | None = None) -> Criterion | None:
 
 class EscapedValues:
 	"""Inlines each value through frappe.db.escape: pypika's own quoting leaves a backslash live.
-	Frappe's `render_criterion` does this too, but version-15-hotfix has no such function."""
+	Frappe's `render_criterion` does this too, but leaves a `%` bare, and a User ID holding one then
+	fails when the query is run."""
 
 	def get_sql(self, param_value: str, **kwargs: object) -> str:
 		return frappe.db.escape(param_value)

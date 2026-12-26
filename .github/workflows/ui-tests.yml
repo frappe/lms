@@ -125,7 +125,7 @@ jobs:
           pilot frappe --site lms.test execute frappe.utils.install.complete_setup_wizard
           pilot frappe --site lms.test execute frappe.tests.ui_test_helpers.create_test_user
           pilot frappe --site lms.test set-password frappe@example.com admin
-          pilot frappe --site lms.test execute lms.lms.utils.persona_captured
+          pilot frappe --site lms.test execute frappe.db.set_single_value --args '["LMS Settings", "persona_captured", 1]'
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4

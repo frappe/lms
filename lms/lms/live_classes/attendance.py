@@ -4,9 +4,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import frappe
-from frappe.utils import add_days, cint, get_datetime, get_system_timezone, nowdate
+from frappe.utils import add_days, cint, get_datetime, get_system_timezone, get_user_by_email, nowdate
 
-from lms.lms.roles import get_user_by_email
 from lms.lms.services.conferencing import ZoomService
 
 

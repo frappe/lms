@@ -1,6 +1,6 @@
 import frappe
 from frappe.model.document import Document
-from frappe.search.sqlite_search import SQLiteSearch, SQLiteSearchIndexMissingError
+from frappe.search.sqlite_search import SQLiteSearch
 from frappe.utils import get_datetime, getdate, nowdate
 
 
@@ -178,7 +178,3 @@ class LearningSearch(SQLiteSearch):
 			elif row["published"]:
 				return 1.2
 		return 1.0
-
-
-class LearningSearchIndexMissingError(SQLiteSearchIndexMissingError):
-	pass

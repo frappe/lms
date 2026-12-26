@@ -2,10 +2,10 @@ import hashlib
 
 import frappe
 from frappe import _
+from frappe.utils import get_email_addresses
 
 from lms.lms.access.batch import is_batch_staff
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
-from lms.lms.roles import get_email_addresses
 from lms.lms.users.public import hide_user_emails
 
 

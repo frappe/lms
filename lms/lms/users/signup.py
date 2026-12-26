@@ -6,12 +6,12 @@ from frappe.core.doctype.user.user import User
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, escape_html, random_string, validate_email_address
+from frappe.utils import cint, escape_html, get_user_by_email, random_string, validate_email_address
 from frappe.website.doctype.website_settings.website_settings import get_signup_roles
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
 from lms.lms.pricing import get_country_code
-from lms.lms.roles import Role, get_user_by_email
+from lms.lms.roles import Role
 from lms.lms.utils import get_lms_route
 
 try:
@@ -129,7 +129,7 @@ def set_country_from_ip(login_manager: object = None, user: str | None = None) -
 
 
 def on_login(login_manager: frappe._dict) -> None:
-	# Frappe v15/v16's email-link login keeps the email as typed (frappe/frappe#46538).
+	# Before v16.68, Frappe's email-link login keeps the email as typed (frappe/frappe#46538).
 	login_manager.user = (
 		frappe.db.get_value("User", login_manager.user, "name")
 		or get_user_by_email(login_manager.user)

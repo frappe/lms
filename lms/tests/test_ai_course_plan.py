@@ -8,7 +8,7 @@ from lms.lms.ai.lesson_authoring import plan_lessons
 from lms.lms.ai.tools import _as_goal, _generic_title, _unfit_goal
 from lms.lms.lessons.editing import create_lesson, upsert_chapter
 from lms.tests.test_ai import _plan
-from lms.tests.test_helpers import BaseTestUtils
+from lms.tests.test_helpers import BaseTestUtils, clear_outline
 
 real_exists = frappe.db.exists
 
@@ -26,7 +26,7 @@ class TestDraftedChecks(BaseTestUtils):
 		frappe.set_user("Administrator")
 		course = course_plan.current_name(self.course)
 		if frappe.db.exists("LMS Course", course):
-			course_plan.clear_outline(course)
+			clear_outline(course)
 			frappe.delete_doc("LMS Course", course, force=True)
 
 	# Guards deleting a course AI built: its drafted check linked back to it, and the delete was refused.
@@ -155,7 +155,7 @@ class TestCourseNamedAfterTitle(BaseTestUtils):
 		for name in self.made:
 			name = course_plan.current_name(name)
 			if frappe.db.exists("LMS Course", name):
-				course_plan.clear_outline(name)
+				clear_outline(name)
 				frappe.delete_doc("LMS Course", name, force=True)
 		super().tearDown()
 
@@ -327,7 +327,7 @@ class TestCourseRebuild(BaseTestUtils):
 	def _remove_course(self):
 		frappe.set_user("Administrator")
 		frappe.db.delete("LMS Course Progress", {"course": self.course})
-		course_plan.clear_outline(self.course)
+		clear_outline(self.course)
 		frappe.delete_doc("LMS Course", self.course, force=True)
 
 	def _chapter(self) -> str:

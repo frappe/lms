@@ -4,6 +4,7 @@ from typing import TypedDict
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 
 from lms.lms.access.course import can_edit_course
 from lms.lms.access.lesson import get_lesson_gate, resolve_lesson_access, resolve_lesson_course
@@ -12,7 +13,6 @@ from lms.lms.enrollments.memberships import get_membership
 from lms.lms.lessons.outline import gate_redirect, get_lesson_icon, get_lesson_index
 from lms.lms.lessons.progress import get_neighbour_lesson, get_progress, get_video_details
 from lms.lms.private_media import rewrite_private_media
-from lms.lms.rate_limits import rate_limit_per_user
 from lms.lms.users.public import get_public_instructors
 from lms.lms.utils import answers_as_student, can_read_course, guest_access_required
 
@@ -149,7 +149,7 @@ def add_lesson_context(
 
 # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method - guests are served only when guest access is on.
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-@rate_limit_per_user(limit=500, seconds=60 * 60)
+@rate_limit(limit=500, seconds=60 * 60, user_based=True)
 @guest_access_required(dict)
 @answers_as_student("LMS Course")
 def get_lesson(course: str, chapter: int, lesson: int, student_view: str | None = None) -> LessonPayload:

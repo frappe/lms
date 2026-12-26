@@ -3,8 +3,8 @@
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import make_notification_logs
+from frappe.utils import get_email_addresses
 
-from lms.lms.roles import get_email_addresses
 from lms.lms.users.public import get_instructors
 from lms.lms.utils import get_lms_route
 

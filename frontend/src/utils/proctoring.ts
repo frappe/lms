@@ -16,14 +16,6 @@ export function violationLabel(eventType: string): string {
 // How long the learner has to re-enter full-screen before a violation is logged
 export const FULLSCREEN_EXIT_GRACE_MS = 2500
 
-// Fullscreen API vendor-prefixed cross-browser change events
-export const FULLSCREEN_CHANGE_EVENTS = [
-	'fullscreenchange',
-	'webkitfullscreenchange',
-	'mozfullscreenchange',
-	'MSFullscreenChange',
-] as const
-
 /**
  * Returns true if full-screen mode is supported by the user agent / browser.
  */

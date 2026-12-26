@@ -30,7 +30,6 @@ from lms.lms.ai import (
 	transcripts,
 	tts,
 )
-from lms.lms.rate_limits import rate_limit_per_user
 from lms.lms.roles import Member, require_learning_admin
 from lms.lms.telemetry import demo_batch, demo_course
 
@@ -132,7 +131,7 @@ def add_source(
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=30, seconds=3600)
+@rate_limit(limit=30, seconds=3600, user_based=True)
 def add_url(course: str, url: str) -> list[dict]:
 	"""Teach the course from a web page, such as a page of the product docs."""
 	course = _require_builder(course)
@@ -207,7 +206,7 @@ def remove_source(course: str, document: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=20, seconds=3600)
+@rate_limit(limit=20, seconds=3600, user_based=True)
 def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 	"""Draft the course's lessons. Returns the Flow Session the drafter works in. A course learners
 	have started is rebuilt only with `reset_progress`, which undoes their progress."""
@@ -219,7 +218,7 @@ def draft_plan(course: str, reset_progress: bool | int = False) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=200, seconds=3600)
+@rate_limit(limit=200, seconds=3600, user_based=True)
 def lesson_reply(session: str, message: str, spoken: bool | int = False) -> dict:
 	"""Send the learner's reply in a lesson conversation. `spoken`: they said it aloud, whichever
 	engine wrote the words down."""
@@ -380,7 +379,7 @@ def speech(text: str, character: str = "lumi", provider: str | None = None) -> N
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=200, seconds=3600)
+@rate_limit(limit=200, seconds=3600, user_based=True)
 def roleplay_reply(session: str, message: str, spoken: bool | int = False) -> dict:
 	"""Send the learner's reply to a role-play. `spoken`: they said it aloud."""
 	try:
@@ -397,7 +396,7 @@ def roleplay_reply(session: str, message: str, spoken: bool | int = False) -> di
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=10, seconds=3600)
+@rate_limit(limit=10, seconds=3600, user_based=True)
 def create_ai_course(title: str | None = None, goal: str | None = None) -> str:
 	"""A draft course the AI builds from material and a goal."""
 	_require_course_creator()
@@ -602,7 +601,7 @@ def prepare_lesson_conversation(lesson: str, poll: int = 0) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=30, seconds=3600)
+@rate_limit(limit=30, seconds=3600, user_based=True)
 def start_lesson_teaching(lesson: str, mode: str | None = None) -> str:
 	"""Open the lesson with Lumi. Returns the session. `mode` is how the learner chose to answer:
 	speak, type, or unavailable without a microphone."""
@@ -610,7 +609,7 @@ def start_lesson_teaching(lesson: str, mode: str | None = None) -> str:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=30, seconds=3600)
+@rate_limit(limit=30, seconds=3600, user_based=True)
 def start_lesson_roleplay(lesson: str, mode: str | None = None) -> str:
 	"""Open the lesson's role-play. Returns the session."""
 	return course_learning.start_roleplay(lesson, mode=mode)
@@ -664,7 +663,7 @@ def save_ai_lesson(lesson: str, data: dict | str, title: str | None = None) -> d
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit_per_user(limit=20, seconds=3600)
+@rate_limit(limit=20, seconds=3600, user_based=True)
 def suggest_key_ideas(lesson: str, points: list | str) -> str:
 	"""Draft key ideas a lesson with Lumi does not have yet, from the course's material. `points` are
 	the key ideas the Change dialog holds, saved or not. Returns the session to follow."""
