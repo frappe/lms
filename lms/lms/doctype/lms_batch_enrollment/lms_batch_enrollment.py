@@ -323,7 +323,9 @@ def has_permission(doc: LMSBatchEnrollment, ptype: str = "read", user: str | Non
 	if doc.get("member") == user and (doc.is_new() or ptype in ("read", "select", "print")):
 		return True
 	# batch and member are set_only_once, so a save cannot move the row.
-	return is_batch_staff(doc.get("batch"), user=user)
+	if ptype in ("read", "select", "print"):
+		return is_batch_staff(doc.get("batch"), user=user)
+	return can_edit_batch(doc.get("batch"), user=user)
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:

@@ -298,8 +298,8 @@ describe('errors and same-origin requests', () => {
 
 	it('falls back to the error message, then to a generic one', async () => {
 		const bodies = [
-			{ status: 403, data: { _error_message: 'Not permitted' } },
-			{ status: 403, data: {} },
+			{ status: 417, data: { _error_message: 'Not valid' } },
+			{ status: 403, data: { _error_message: 'No permission for LMS Quiz' } },
 			{ status: 500, data: {} },
 		]
 		const { result } = setup(
@@ -307,7 +307,7 @@ describe('errors and same-origin requests', () => {
 			() => bodies.shift()!,
 		)
 		await expect(result.call({})).rejects.toMatchObject({
-			messages: ['Not permitted'],
+			messages: ['Not valid'],
 		})
 		await expect(result.call({})).rejects.toMatchObject({
 			messages: ['You do not have permission to do this.'],
@@ -315,6 +315,38 @@ describe('errors and same-origin requests', () => {
 		await expect(result.call({})).rejects.toMatchObject({
 			messages: ['Internal Server Error'],
 		})
+	})
+
+	it('shows a refusal the app raised, never the permission engine\'s own text', async () => {
+		const refusal = (...messages: object[]) => ({
+			status: 403,
+			data: {
+				exc_type: 'PermissionError',
+				_server_messages: JSON.stringify(messages.map((m) => JSON.stringify(m))),
+			},
+		})
+		const bodies = [
+			refusal({ message: 'Only the poster can edit it.', raise_exception: 1 }),
+			refusal({
+				message: 'User <strong>a@b.c</strong> does not have doctype access',
+			}),
+			refusal({
+				message: '<p>Login to access</p><div>Function <strong>m.save</strong> is not whitelisted.</div>',
+				raise_exception: 1,
+			}),
+		]
+		const { result } = setup(
+			() => useFrappePostCall('m.save'),
+			() => bodies.shift()!,
+		)
+		await expect(result.call({})).rejects.toMatchObject({
+			messages: ['Only the poster can edit it.'],
+		})
+		for (let i = 0; i < 2; i++) {
+			await expect(result.call({})).rejects.toMatchObject({
+				messages: ['You do not have permission to do this.'],
+			})
+		}
 	})
 
 	it('sends the CSRF token and cookies on the same origin', async () => {

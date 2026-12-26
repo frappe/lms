@@ -4,6 +4,8 @@
 // tests able to assert against the REAL route table via `createRouter` with a
 // memory history, rather than a copy that could drift from what router.js
 // actually registers.
+import { MOBILE_BREAKPOINT } from './utils/composables'
+
 export const routes = [
 	{
 		path: '/',
@@ -481,14 +483,20 @@ export const routes = [
 	// no route of its own — an LMS is not configured with a thumb, so there are
 	// no phone settings pages for this to sit beside any more.
 	//
-	// The path is kept because it reads correctly and Members.vue opens the form
-	// by NAME, not by path, so nothing depends on the prefix resolving;
-	// '/settings' and '/settings/:item' now fall through to NotFound.
+	// The path is kept because it reads correctly; '/settings' and
+	// '/settings/:item' now fall through to NotFound.
 	{
 		path: '/settings/users/:memberID',
 		name: 'MemberForm',
 		component: () => import('@/pages/Forms/MemberForm.vue'),
 		props: true,
+		// The desktop has this form inside the dialog, over a page; alone it
+		// floats over a blank one.
+		beforeEnter: (to) =>
+			window.innerWidth < MOBILE_BREAKPOINT || {
+				name: 'Home',
+				hash: `#settings/members/${to.params.memberID}`,
+			},
 	},
 	{
 		path: '/:pathMatch(.*)*',

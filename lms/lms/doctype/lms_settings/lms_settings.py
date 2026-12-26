@@ -125,6 +125,7 @@ class LMSSettings(Document):
 		self.validate_google_settings()
 		self.validate_signup()
 		self.validate_contact_us_details()
+		self.validate_livecode_url()
 		self.validate_lesson_dwell_time()
 		self.validate_passing_needs_completion()
 		self.validate_video_completion_needs_tracking()
@@ -146,6 +147,15 @@ class LMSSettings(Document):
 			if key in seen:
 				frappe.throw(_("Row {0}: {1} is already listed").format(row.idx, row.url_pattern))
 			seen.add(key)
+
+	def validate_livecode_url(self) -> None:
+		before = self.get_doc_before_save()
+		if (self.livecode_url or "") == ((before and before.livecode_url) or ""):
+			return
+		# Every viewer of a programming exercise loads a script from this address.
+		frappe.only_for("System Manager")
+		if self.livecode_url and not validate_url(self.livecode_url, True, ["http", "https"]):
+			frappe.throw(_("Please enter a valid Livecode URL."))
 
 	def validate_lesson_dwell_time(self) -> None:
 		if cint(self.lesson_dwell_time) < 1:

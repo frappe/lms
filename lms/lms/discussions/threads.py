@@ -28,6 +28,7 @@ from lms.lms.discussions.notify import notify_participants
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
 from lms.lms.private_media import restore_private_media_links, rewrite_private_media_links
+from lms.lms.rate_limits import rate_limit_per_user
 from lms.lms.roles import STAFF_ROLES, Member
 
 # Sent to the topic's DISCUSSION_ROOM with the topic name only; clients refetch through get_replies.
@@ -59,7 +60,28 @@ class Reply(TypedDict):
 	user: Author | None
 
 
+# Counted when a post is saved, not per endpoint: Frappe's own submit_discussion posts too.
+@rate_limit_per_user(limit=20, seconds=60 * 60)
+def count_discussion_topic() -> None:
+	"""Refuse a user's 21st topic in an hour."""
+
+
+@rate_limit_per_user(limit=120, seconds=60 * 60)
+def count_discussion_reply() -> None:
+	"""Refuse a user's 121st reply in an hour."""
+
+
+@rate_limit_per_user(limit=60, seconds=60 * 60)
+def count_discussion_edit() -> None:
+	"""Refuse a user's 61st change to a reply in an hour."""
+
+
 class LMSDiscussionTopic(DiscussionTopic):
+	def before_insert(self) -> None:
+		# Opening a lesson starts its single thread; the learner posted nothing.
+		if not self.flags.single_thread:
+			count_discussion_topic()
+
 	def validate(self) -> None:
 		if not self.is_new() and (
 			self.has_value_changed("reference_doctype") or self.has_value_changed("reference_docname")
@@ -71,7 +93,12 @@ class LMSDiscussionTopic(DiscussionTopic):
 
 
 class LMSDiscussionReply(DiscussionReply):
+	def before_insert(self) -> None:
+		count_discussion_reply()
+
 	def validate(self) -> None:
+		if not self.is_new():
+			count_discussion_edit()
 		# Released frappe skips JSON-shaped HTML, and replies are mailed out as written.
 		self.reply = sanitize_rich_text(restore_private_media_links(self.reply, images.ENDPOINT))
 		# Released frappe's DiscussionReply has no validate.
@@ -157,6 +184,7 @@ def open_thread(doctype: str, docname: str) -> dict[str, str]:
 		topic = frappe.db.get_value("Discussion Topic", filters, order_by="creation asc", for_update=True)
 	if not topic:
 		doc = frappe.get_doc({"doctype": "Discussion Topic", "title": docname, **filters})
+		doc.flags.single_thread = True
 		# nosemgrep: lms-unjustified-ignore-permissions - check_can_participate above and in validate; learners hold no DocPerm on discussions
 		topic = doc.insert(ignore_permissions=True).name
 	return {"name": topic}

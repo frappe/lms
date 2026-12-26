@@ -19,6 +19,11 @@ import { dropUnsetGetParams, resourceErrorMessage } from '@/utils/resource'
 // Runs a composable in a scope that lives until the test ends.
 const inScope = <T>(fn: () => T): T => effectScope().run(fn)!
 
+const signIn = () => (document.cookie = 'user_id=a%40b.c')
+const signOut = () =>
+	(document.cookie = 'user_id=; expires=Thu, 01 Jan 1970 00:00:00 GMT')
+beforeEach(signIn)
+
 describe('useCan', () => {
 	const meta = {
 		name: 'LMS Question',
@@ -58,6 +63,14 @@ describe('useCan', () => {
 		expect(can('LMS Question', 'create')).toBe(true)
 		expect(can('LMS Question', 'delete')).toBe(false)
 		expect(requests[0].url).toBe('/api/v2/doctype/LMS%20Question/meta')
+	})
+
+	it('answers false for a guest without asking the server', async () => {
+		signOut()
+		expect(useCan('LMS Question', 'create').data.value).toBe(false)
+		expect(can('LMS Quiz', 'write', 'QZ-0')).toBe(false)
+		await flushPromises()
+		expect(requests).toHaveLength(0)
 	})
 
 	it('ignores rows of higher permlevels', async () => {

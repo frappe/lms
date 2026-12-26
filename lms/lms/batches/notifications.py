@@ -66,7 +66,7 @@ def send_email_notification_for_published_batch(batch: "LMSBatch") -> None:
 
 
 def send_system_notification_for_published_batch(batch: "LMSBatch") -> None:
-	students = frappe.get_all("User", {"enabled": 1}, pluck="name")
+	students = frappe.get_all("User", {"enabled": 1, "name": ("not in", frappe.STANDARD_USERS)}, pluck="name")
 	instructors = frappe.get_all(
 		"Course Instructor", {"parent": batch.name, "parenttype": "LMS Batch"}, pluck="instructor"
 	)

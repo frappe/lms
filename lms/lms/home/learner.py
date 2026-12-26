@@ -230,20 +230,12 @@ def discover_home() -> dict:
 
 def _popular_courses(limit: int = 3) -> list[dict]:
 	"""Published courses with the most learners, in the same shape the course list cards use."""
-	Course = frappe.qb.DocType("LMS Course")
-	Enrollment = frappe.qb.DocType("LMS Enrollment")
-	names = (
-		frappe.qb.from_(Course)
-		.left_join(Enrollment)
-		.on(Enrollment.course == Course.name)
-		.select(Course.name)
-		.where(Course.published == 1)
-		.where(Course.upcoming == 0)
-		.groupby(Course.name)
-		.orderby(frappe.query_builder.functions.Count(Enrollment.name), order=frappe.qb.desc)
-		.orderby(Course.name)
-		.limit(limit)
-		.run(pluck=True)
+	names = frappe.get_all(
+		"LMS Course",
+		filters={"published": 1, "upcoming": 0},
+		order_by="enrollments desc, name asc",
+		limit=limit,
+		pluck="name",
 	)
 	return build_course_cards(names)
 

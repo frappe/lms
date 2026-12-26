@@ -171,6 +171,15 @@ describe('the route table', () => {
 		expect(current.name).toBe(name)
 		expect(current.query).toEqual(query)
 	})
+
+	it.each([
+		[1440, '/#settings/members/a@b.c'],
+		[390, '/settings/users/a@b.c'],
+	])('at %ipx opens a member at %s', async (width, fullPath) => {
+		vi.stubGlobal('innerWidth', width)
+		expect((await resolve('/settings/users/a@b.c')).fullPath).toBe(fullPath)
+		vi.unstubAllGlobals()
+	})
 })
 
 describe('a form route', () => {

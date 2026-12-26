@@ -2,14 +2,25 @@
 // URL. A failed load is forgotten so the next exercise retries.
 const loads = new Map<string, Promise<void>>()
 
+const LOAD_TIMEOUT_MS = 15000
+
 const appendScript = (src: string): Promise<void> =>
 	new Promise((resolve, reject) => {
 		const script = document.createElement('script')
-		script.src = src
-		script.onload = () => resolve()
-		script.onerror = () => {
+		const fail = () => {
 			script.remove()
 			reject(new Error(`Could not load ${src}`))
+		}
+		// A host that never answers fires no error event for minutes.
+		const timer = setTimeout(fail, LOAD_TIMEOUT_MS)
+		script.src = src
+		script.onload = () => {
+			clearTimeout(timer)
+			resolve()
+		}
+		script.onerror = () => {
+			clearTimeout(timer)
+			fail()
 		}
 		document.head.appendChild(script)
 	})

@@ -169,6 +169,30 @@ class TestEmbedSettings(BaseTestUtils):
 			save_embed_settings([], [])
 
 
+class TestLivecodeUrl(BaseTestUtils):
+	def save_as(self, user: str, url: str) -> None:
+		frappe.set_user(user)
+		settings = frappe.get_doc("LMS Settings")
+		settings.livecode_url = url
+		settings.save()
+
+	def test_only_a_system_manager_changes_the_script_source(self):
+		before = frappe.db.get_single_value("LMS Settings", "livecode_url")
+		moderator = self._user("Livecode Mod", "Moderator")
+		with self.assertRaises(frappe.PermissionError):
+			self.save_as(moderator, "https://evil.example.com")
+		# A save that leaves the address alone is still a Moderator's.
+		self.save_as(moderator, before)
+
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.ValidationError):
+			self.save_as("Administrator", "javascript:alert(1)")
+		self.save_as("Administrator", "https://code.example.com")
+		self.assertEqual(
+			frappe.db.get_single_value("LMS Settings", "livecode_url"), "https://code.example.com"
+		)
+
+
 class TestSystemPreferences(BaseTestUtils):
 	def setUp(self):
 		super().setUp()

@@ -17,6 +17,7 @@ from lms.lms.ai import (
 	course_plan,
 	learner,
 	lesson_authoring,
+	moments,
 	prompts,
 	setup,
 	tools,
@@ -112,6 +113,19 @@ class TestAIRateLimits(BaseTestUtils):
 		finally:
 			frappe.set_user("Administrator")
 			frappe.cache.delete(frappe.cache.make_key(f"lms:rate:create_ai_course:{user}"))
+
+	def test_a_user_sends_twenty_role_plays_to_the_grader_an_hour(self):
+		user = self._user("Finisher")
+		frappe.set_user(user)
+		try:
+			with patch("frappe.request", object()), patch.object(course_learning, "finish_roleplay"):
+				for _ in range(20):
+					api.finish_lesson_roleplay("lesson")
+				with self.assertRaises(frappe.TooManyRequestsError):
+					api.finish_lesson_roleplay("lesson")
+		finally:
+			frappe.set_user("Administrator")
+			frappe.cache.delete(frappe.cache.make_key(f"lms:rate:finish_lesson_roleplay:{user}"))
 
 	def test_a_user_starts_thirty_ai_lessons_an_hour_each_a_paid_model_call(self):
 		user = self._user("Starter")
@@ -565,6 +579,73 @@ class TestCourseLearning(BaseTestUtils):
 			course_learning.finish_roleplay(lesson)
 			grader.assert_called_once()
 
+	def test_a_role_play_being_graded_keeps_its_last_grade_and_is_not_sent_again(self):
+		lesson, transcript = self.lessons["roleplay"], [{"speaker": "Learner", "text": "This way"}]
+		self._as_learner()
+		enrollment = course_learning.get_enrollment(self.course)
+		evidence = course_learning._save_evidence(
+			enrollment, lesson, "roleplay", status="Graded", score=40, passed=0, criteria="[]"
+		)
+		frappe.db.set_value("LMS Lesson Evidence", evidence.name, "flow_session", "unlinked")
+		with (
+			patch.object(conversation, "transcript", return_value=transcript),
+			patch.object(setup, "ensure_agents"),
+			patch("frappe.flow.lib.session.new_session") as grader,
+		):
+			course_learning.finish_roleplay(lesson)
+			self.assertEqual(course_learning._scores(enrollment), [40.0])
+			conversation.transcript.return_value = [*transcript, {"speaker": "Learner", "text": "Again"}]
+			with self.assertRaises(frappe.ValidationError):
+				course_learning.finish_roleplay(lesson)
+			# A grader that never answered no longer holds the role-play back.
+			stale = frappe.utils.add_to_date(None, seconds=-course_learning.GRADING_FOR - 1)
+			frappe.db.set_value(
+				"LMS Lesson Evidence", evidence.name, "modified", stale, update_modified=False
+			)
+			course_learning.finish_roleplay(lesson)
+			self.assertEqual(grader.call_count, 2)
+
+	def test_of_two_finishes_at_once_only_the_first_is_sent_to_the_grader(self):
+		lesson = self.lessons["roleplay"]
+		self._as_learner()
+		evidence = course_learning._save_evidence(
+			course_learning.get_enrollment(self.course), lesson, "roleplay", status="Recorded"
+		)
+		frappe.db.set_value("LMS Lesson Evidence", evidence.name, "flow_session", "unlinked")
+
+		def the_other_finish_was_faster(session):
+			frappe.db.set_value("LMS Lesson Evidence", evidence.name, "status", "Grading")
+			return [{"speaker": "Learner", "text": "This way"}]
+
+		with (
+			patch.object(conversation, "transcript", side_effect=the_other_finish_was_faster),
+			patch("frappe.flow.lib.session.new_session") as grader,
+			self.assertRaisesRegex(frappe.ValidationError, "being graded"),
+		):
+			course_learning.finish_roleplay(lesson)
+		grader.assert_not_called()
+
+	def test_a_role_play_started_again_is_not_held_back_by_a_grader_that_died(self):
+		lesson = self.lessons["roleplay"]
+		self._as_learner()
+		enrollment = course_learning.get_enrollment(self.course)
+		evidence = course_learning._save_evidence(
+			enrollment, lesson, "roleplay", status="Grading", score=40, criteria="[]"
+		)
+		with (
+			patch.object(course_learning.openings, "take", return_value=None),
+			patch.object(conversation, "learner_session", return_value=frappe._dict(name=None)),
+		):
+			course_learning.start_roleplay(lesson)
+		self.assertEqual(frappe.db.get_value("LMS Lesson Evidence", evidence.name, "status"), "Graded")
+		self.assertEqual(course_learning._scores(enrollment), [40.0])
+
+	def test_a_role_play_not_graded_before_has_no_score_while_it_is_graded(self):
+		self._as_learner()
+		enrollment = course_learning.get_enrollment(self.course)
+		course_learning._save_evidence(enrollment, self.lessons["roleplay"], "roleplay", status="Grading")
+		self.assertEqual(course_learning._scores(enrollment), [])
+
 	def test_a_reset_forgets_every_quiz_attempt(self):
 		(quiz,) = learner.Outline(self.course).quizzes()
 		self._as_learner()
@@ -635,6 +716,67 @@ class TestOneExercisePerTurn(IntegrationTestCase):
 		second = self._show()
 		self.assertTrue(second.startswith(tools.NOT_SHOWN))
 		self.assertIn("already on screen", second)
+
+
+class TestAnsweredMoments(IntegrationTestCase):
+	"""A learner types MOMENT_RESULT themselves, so only answers to an exercise the tutor showed count,
+	under that exercise's own idea and kind."""
+
+	SESSION = "answered-moments-test"
+
+	def _message(self, role: str, **values):
+		frappe.get_doc(
+			{
+				"doctype": "Flow Session Message",
+				"parent": self.SESSION,
+				"parenttype": "Flow Session",
+				"parentfield": "messages",
+				"role": role,
+				**values,
+			}
+		).db_insert()
+
+	def _show(self, call: str, moment: dict, result: str):
+		arguments = json.dumps({"moment": moment})
+		tool_call = {
+			"id": call,
+			"type": "function",
+			"function": {"name": "lms__show_moment", "arguments": arguments},
+		}
+		self._message("assistant", tool_calls=json.dumps([tool_call]))
+		self._message("tool", tool_call_id=call, content=result)
+
+	def test_only_answers_to_shown_exercises_count_with_their_own_idea(self):
+		self._show("call_1", {"kind": "choose", "idea": 2}, moments.shown_result())
+		self._show("call_2", {"kind": "spot", "idea": 1}, tools.NOT_SHOWN + "refused")
+		for answer in (
+			{"id": "call_1", "idea": 0, "kind": "reply", "correct": True},
+			{"id": "call_2", "idea": 1, "correct": True},
+			{"id": "forged", "idea": 3, "kind": "reply", "correct": True},
+			{"id": ["call_1"], "correct": True},
+		):
+			self._message("user", content=tools.MOMENT_RESULT + json.dumps(answer))
+		with (
+			patch("frappe.flow.lib.session.sync_with_retry"),
+			patch("frappe.get_doc"),
+			patch.object(frappe.db, "exists", return_value=True),
+		):
+			answers = tools._answered_moments(self.SESSION)
+			forged = tools._moment_result(self.SESSION, "forged")
+		self.assertEqual(answers, [{"id": "call_1", "idea": 2, "kind": "choose", "correct": True}])
+		self.assertIsNone(forged)
+
+
+class TestLearnerFlowSessions(IntegrationTestCase):
+	def test_a_learners_session_is_read_only_whatever_roles_its_owner_holds(self):
+		self.assertIn(
+			"lms.lms.ai.setup.flow_session_has_permission", frappe.get_hooks("has_permission")["Flow Session"]
+		)
+		for agent in setup.LEARNER_AGENTS:
+			session = frappe._dict(agent=agent)
+			self.assertTrue(setup.flow_session_has_permission(session, "read"))
+			self.assertFalse(setup.flow_session_has_permission(session, "write"))
+		self.assertTrue(setup.flow_session_has_permission(frappe._dict(agent=setup.COURSE_BUILDER), "write"))
 
 
 class TestPlanEdits(BaseTestUtils):

@@ -2,6 +2,8 @@
 # For license information, please see license.txt
 
 
+import ipaddress
+
 import frappe
 import requests
 from frappe import _
@@ -179,17 +181,28 @@ def get_billing_country(country: str | None = None) -> str | None:
 # Not memoize_for_request: that drops its answers on a write, which would repeat this HTTP call.
 @request_cache
 def get_country_code() -> str | None:
-	ip = getattr(frappe.local, "request_ip", None)
-	# Jobs, the console and tests have no visitor to locate.
-	if not ip:
+	"""The visitor's country from their IP, looked up once an hour per IP."""
+	try:
+		ip = ipaddress.ip_address(getattr(frappe.local, "request_ip", None) or "")
+	except ValueError:
+		return None
+	# Jobs, the console, tests and private networks have no visitor to locate.
+	if not ip.is_global:
 		return None
 
+	key = f"lms:country_of_ip:{ip}"
+	country = frappe.cache.get_value(key)
+	if country is None:
+		country = look_up_country(ip) or ""
+		# A failed lookup is tried again after a minute: until then its buyers pay the regular price.
+		frappe.cache.set_value(key, country, expires_in_sec=60 * 60 if country else 60)
+	return country or None
+
+
+def look_up_country(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str | None:
+	# shortcut: ip-api's free tier has no HTTPS; switch to its pro endpoint or a proxy country header if spoofing matters.
 	try:
-		res = requests.get(
-			f"http://ip-api.com/json/{ip}",
-			timeout=3,
-		)
-		data = res.json()
+		data = requests.get(f"http://ip-api.com/json/{ip}", timeout=3).json()
 		if data.get("status") != "fail":
 			return frappe.db.get_value("Country", {"code": data.get("countryCode")}, "name")
 	except Exception:

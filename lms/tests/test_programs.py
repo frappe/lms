@@ -193,3 +193,18 @@ class TestProgramGuards(BaseTestUtils):
 					self.assertEqual(
 						frappe.has_permission("LMS Program", ptype, doc=program, user=user), allowed
 					)
+
+	def test_staff_read_the_members_only_of_programs_they_author(self):
+		program = self.new_program(program_members=[{"member": self.learner}]).name
+		self._set_authors("LMS Program", program, [self.instructor])
+		other_author = self._user("Other Author", "LMS Instructor")
+		evaluator = self._user("Evaluator", "LMS Evaluator")
+		for user, allowed in ((self.instructor, True), (other_author, False), (evaluator, False)):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertEqual(frappe.has_permission("LMS Program", "read", doc=program), allowed)
+				members = frappe.get_list("LMS Program", {"name": program}, ["program_members.progress"])
+				self.assertEqual(bool(members), allowed)
+				# The page, which names no member, stays open to them.
+				self.assertEqual(get_program_details(program)["name"], program)
+				self.assertIn(program, [row["name"] for row in get_programs()["published"]])

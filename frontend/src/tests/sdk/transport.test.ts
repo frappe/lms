@@ -70,7 +70,11 @@ describe('errors', () => {
 
 	it('reads the server message of a 403', async () => {
 		expect(
-			await failWith(403, { _error_message: 'Not permitted' }),
+			await failWith(403, {
+				_server_messages: JSON.stringify([
+					JSON.stringify({ message: 'Not permitted', raise_exception: 1 }),
+				]),
+			}),
 		).toMatchObject({
 			httpStatus: 403,
 			status: 403,

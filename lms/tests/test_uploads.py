@@ -1,4 +1,6 @@
 import io
+import os
+import time
 import zipfile
 from unittest.mock import patch
 
@@ -9,7 +11,12 @@ from werkzeug.wrappers import Request
 
 from lms.lms.course_transfer.upload import upload_zip
 from lms.lms.roles import Role
-from lms.lms.uploads import frappe_takes_upload_chunks, upload_file
+from lms.lms.uploads import (
+	frappe_takes_upload_chunks,
+	remove_abandoned_upload_buffers,
+	upload_buffers_folder,
+	upload_file,
+)
 from lms.tests.test_helpers import BaseTestUtils
 
 
@@ -181,6 +188,25 @@ class TestUploadZip(UploadRequests):
 				self.upload_in_chunks(self.instructor, content)
 			with self.subTest(upload="in one request"), self.assertRaises(MaxFileSizeReachedError):
 				self.upload_as(self.instructor, content)
+
+	def test_abandoned_chunk_buffers_are_removed_and_active_ones_kept(self):
+		def first_chunk(filename):
+			self.upload_as(
+				self.instructor, b"PK", filename, chunk_index=0, total_chunk_count=2, chunk_byte_offset=0
+			)
+			return set(upload_buffers_folder().glob(".upload-*"))
+
+		before = set(upload_buffers_folder().glob(".upload-*"))
+		(abandoned,) = first_chunk("abandoned.zip") - before
+		(active,) = first_chunk("active.zip") - before - {abandoned}
+		hour_and_a_bit_ago = time.time() - 61 * 60
+		os.utime(abandoned, (hour_and_a_bit_ago, hour_and_a_bit_ago))
+
+		remove_abandoned_upload_buffers()
+
+		self.assertFalse(abandoned.exists())
+		self.assertTrue(active.exists())
+		active.unlink()
 
 	def test_uploads_are_rate_limited_per_user(self):
 		for _ in range(200):

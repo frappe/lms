@@ -129,7 +129,13 @@ class LMSBatch(Document):
 
 	def on_update(self) -> None:
 		if self.has_value_changed("published") and self.published:
-			frappe.enqueue(send_notification_for_published_batch, batch=self.name, enqueue_after_commit=True)
+			# One Notification Log per site user, so it needs more than the default queue's timeout.
+			frappe.enqueue(
+				send_notification_for_published_batch,
+				queue="long",
+				batch=self.name,
+				enqueue_after_commit=True,
+			)
 
 	def on_trash(self) -> None:
 		"""Child tables (instructors, courses, timetable, legends) go with the batch itself."""

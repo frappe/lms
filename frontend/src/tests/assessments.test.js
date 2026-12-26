@@ -31,6 +31,8 @@ const { held } = vi.hoisted(() => ({ held: { value: null } }))
 vi.mock('@framework/ui/composables/useUserRoles', () => ({
 	useUserRoles: () => ({ roles: held }),
 }))
+// Signed in: a guest is refused without asking.
+document.cookie = 'user_id=a%40b.c'
 vi.mock('@/composables/useFormRoute', () => ({
 	useFormRoute: () => ({ close: vi.fn(), saveAndReplace: vi.fn() }),
 }))
@@ -632,6 +634,25 @@ describe('programming exercises', () => {
 			['GET', `${EXERCISE_API}.get_exercise`],
 		])
 		expect(wrapper.vm.submissionDoc.code).toBe('print(1)')
+	})
+
+	it('shows the refusal in place of the workspace when the reads are refused', async () => {
+		install(() => ({
+			status: 403,
+			data: { exc_type: 'PermissionError', _server_messages: '[]' },
+		}))
+		const wrapper = mountSdk(ProgrammingExerciseSubmission, {
+			props: { exerciseID: 'PE-1', submissionID: 'PS-1', embedded: true },
+			shallow: true,
+			global: {
+				provide: { $user: { data: { name: 'ann', username: 'ann' } } },
+			},
+		})
+		await flushPromises()
+		expect(wrapper.findComponent({ name: 'LoadError' }).exists()).toBe(true)
+		expect(
+			wrapper.findComponent({ name: 'ExerciseWorkspace' }).exists()
+		).toBe(false)
 	})
 
 	it('reads the message off a failed request', () => {

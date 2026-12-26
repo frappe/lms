@@ -10,34 +10,48 @@ interface ErrorBody {
 	status?: number
 }
 
-function readMessage(raw: unknown): unknown {
-	if (typeof raw !== 'string') return raw
+interface ServerMessage {
+	message?: unknown
+	raise_exception?: unknown
+}
+
+function readMessage(raw: unknown): ServerMessage {
+	if (typeof raw !== 'string') return { message: raw }
 	try {
-		return JSON.parse(raw).message ?? raw
+		const parsed = JSON.parse(raw)
+		return parsed.message == null ? { message: raw } : parsed
 	} catch {
-		return raw
+		return { message: raw }
 	}
 }
 
+// The permission engine's own messages name the function, the doctype and the
+// user, in markup. Only a refusal the app raised in plain words is fit to show.
+const isAppRefusal = ({ message, raise_exception }: ServerMessage) =>
+	Boolean(raise_exception) && !/<[a-z]/i.test(String(message))
+
 /** The user-facing messages of a failed response, read as frappe-ui's frappeRequest reads them. */
 export function getErrorMessages(body: ErrorBody, status?: number): string[] {
-	let raw: unknown[] = []
+	const denied = status === 403 || body.exc_type === 'PermissionError'
+	let raw: ServerMessage[] = []
 	try {
-		raw = body._server_messages ? JSON.parse(body._server_messages) : []
+		raw = body._server_messages
+			? JSON.parse(body._server_messages).map(readMessage)
+			: []
 	} catch {
 		raw = []
 	}
-	if (body.message !== undefined) raw = raw.concat(body.message)
+	if (denied) raw = raw.filter(isAppRefusal)
+	if (body.message !== undefined) raw = raw.concat(readMessage(body.message))
 	const messages = raw
-		.map(readMessage)
+		.map((read) => read.message)
 		.filter(
 			(message): message is string =>
 				typeof message === 'string' && message !== '',
 		)
 	if (messages.length) return messages
+	if (denied) return [__('You do not have permission to do this.')]
 	if (body._error_message) return [body._error_message]
-	// A bare PermissionError carries no message, which the server reports as a crash.
-	if (status === 403) return [__('You do not have permission to do this.')]
 	return ['Internal Server Error']
 }
 

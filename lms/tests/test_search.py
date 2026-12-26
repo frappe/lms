@@ -357,10 +357,18 @@ class TestChartDataAccess(BaseTestUtils):
 
 	def test_a_range_over_a_year_is_refused(self):
 		self._as("Guest")
-		for from_date, to_date in (("1000-01-01", nowdate()), (nowdate(), "3000-01-01")):
-			with self.subTest(from_date=from_date, to_date=to_date):
+		ranges = (
+			("Daily", "1000-01-01", nowdate()),
+			("Daily", nowdate(), "3000-01-01"),
+			# Under 366 periods, but centuries of rows.
+			("Yearly", "1700-01-01", nowdate()),
+		)
+		for timegrain, from_date, to_date in ranges:
+			with self.subTest(timegrain=timegrain, from_date=from_date, to_date=to_date):
 				with self.assertRaises(frappe.ValidationError):
-					get_chart_data(chart_name="New Signups", from_date=from_date, to_date=to_date)
+					get_chart_data(
+						chart_name="New Signups", timegrain=timegrain, from_date=from_date, to_date=to_date
+					)
 
 	def test_a_date_that_is_not_a_date_is_refused(self):
 		self._as("Guest")

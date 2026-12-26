@@ -31,6 +31,22 @@ class LMSBadge(Document):
 		user_field: DF.Literal[None]
 	# end: auto-generated types
 
+	def validate(self) -> None:
+		# A badge reads its reference rows for whoever triggers it, so its author must read them too.
+		if not frappe.has_permission(self.reference_doctype, "read"):
+			frappe.throw(
+				_("You cannot read {0}, so a badge cannot be awarded for it.").format(
+					_(self.reference_doctype)
+				),
+				frappe.PermissionError,
+			)
+		field = frappe.get_meta(self.reference_doctype).get_field(self.user_field)
+		is_user_link = field and field.fieldtype == "Link" and field.options == "User"
+		if self.user_field not in ("owner", "modified_by") and not is_user_link:
+			frappe.throw(
+				_("{0} is not a User field on {1}.").format(self.user_field, _(self.reference_doctype))
+			)
+
 	def on_update(self) -> None:
 		if self.event == "Manual Assignment" and self.condition:
 			try:
@@ -121,10 +137,13 @@ def assign_badge(badge_name: str) -> str | None:
 	if badge.event != "Manual Assignment":
 		return None
 
-	docs = frappe.get_all(
+	docs = frappe.get_list(
 		badge.reference_doctype, filters=json.loads(badge.condition), fields=["name", badge.user_field]
 	)
-	assignments = [award(badge, doc.get(badge.user_field)) for doc in docs]
+	members = [member for doc in docs if (member := doc.get(badge.user_field))]
+	# Only real users, so a stray column value never reaches an error message.
+	users = set(frappe.get_all("User", {"name": ["in", members]}, pluck="name")) if members else set()
+	assignments = [award(badge, member) for member in members if member in users]
 	return "success" if any(assignments) else "failed"
 
 

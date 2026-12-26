@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import frappe
@@ -5,7 +6,8 @@ import frappe.client
 from frappe.core.doctype.user.user import change_password
 from frappe.utils import getdate, set_request
 
-from lms.install import give_user_list_permission
+from lms.install import give_invitation_permission, give_user_list_permission
+from lms.lms.doctype.lms_badge.lms_badge import assign_badge
 from lms.lms.learner_access import get_names_for_mentions
 from lms.lms.profile import calculate_current_streak, get_profile_details
 from lms.lms.roles import Member, Role
@@ -279,6 +281,36 @@ class TestLMSBadge(BaseTestUtils):
 	def _assignments(self, badge):
 		return frappe.db.count("LMS Badge Assignment", {"badge": badge.name, "member": self.student.name})
 
+	def test_a_badge_given_by_hand_goes_out_per_record_unless_granted_only_once(self):
+		description = f"Badge {self.hash}"
+		for _ in range(2):
+			self._save_todo_as_student(description=description)
+		condition = json.dumps({"description": description})
+		for once, awards in ((0, 2), (1, 1)):
+			badge = self._create_badge("By Hand", "Manual Assignment", condition, grant_only_once=once)
+			self.assertEqual(assign_badge(badge.name), "success")
+			self.assertEqual(self._assignments(badge), awards)
+
+	def test_a_badge_reads_only_user_fields_of_records_its_author_can_read(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "not a User field"):
+			self._create_badge("Leaky", "Manual Assignment", "{}", user_field="description")
+		moderator = self._user("Badge Moderator", Role.MODERATOR)
+		frappe.set_user(moderator)
+		badge = frappe.get_doc(
+			{
+				"doctype": "LMS Badge",
+				"title": f"Token {self.hash}",
+				"event": "Manual Assignment",
+				"reference_doctype": "OAuth Bearer Token",
+				"user_field": "user",
+				"condition": "{}",
+				"image": "/assets/lms/images/badge.png",
+				"description": "Reads tokens",
+			}
+		)
+		with self.assertRaisesRegex(frappe.PermissionError, "cannot read"):
+			badge.insert()
+
 	def test_failing_badge_condition_does_not_fail_the_save(self):
 		badge = self._create_badge("Broken", "New", "doc.description.missing_attribute.upper()")
 
@@ -456,3 +488,14 @@ class TestPeopleSearchEmails(BaseTestUtils):
 		for name in ("search_people", "get_members", "get_member"):
 			with self.subTest(search=name):
 				self.assertIn(self.email, found[name])
+
+
+class TestModeratorReadsInvites(BaseTestUtils):
+	def test_a_moderator_lists_invites_and_a_learner_does_not(self):
+		give_invitation_permission()
+		self.addCleanup(frappe.clear_cache, doctype="User Invitation")
+		frappe.set_user(self._user("Invites Mod", "Moderator"))
+		self.assertEqual(frappe.get_list("User Invitation", filters={"app_name": "no-such-app"}), [])
+		frappe.set_user(self._user("Invites Learner"))
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list("User Invitation")

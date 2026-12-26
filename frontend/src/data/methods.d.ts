@@ -15,7 +15,7 @@ declare module './sdk/types' {
 		'lms.job.doctype.lms_job_application.lms_job_application.email_applicant': { params: { application: string; subject: string; message: string }; result: string }
 		'lms.job.doctype.lms_job_application.lms_job_application.download_resume': { params: { application: string }; result: null }
 		'lms.lms.access.assessment.get_assessment_authors': { params: { doctype: string; name: string }; result: Record<string, any> }
-		'lms.lms.access.assessment.get_deletable_assessments': { params: { doctype: string; names: Array<string> }; result: Array<string> }
+		'lms.lms.access.assessment.get_deletable_assessments': { params: { doctype: string; names: string | Array<string> }; result: Array<string> }
 		'lms.lms.access.assessment.get_assessment_access': { params: { doctype: string; name: string }; result: { general_access: string; people: Array<{ username: string; full_name: string; user_image: string | null; access: 'read' | 'write' }>; can_share: boolean | 0 | 1 } }
 		'lms.lms.access.assessment.set_assessment_access': { params: { doctype: string; name: string; general_access: string; people: any[] }; result: { general_access: string; people: Array<{ username: string; full_name: string; user_image: string | null; access: 'read' | 'write' }>; can_share: boolean | 0 | 1 } }
 		'lms.lms.ai.api.ai_status': { params: {}; result: Record<string, any> }

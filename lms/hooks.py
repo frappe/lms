@@ -122,6 +122,7 @@ has_permission = {
 	"*": "lms.lms.learner_access.has_permission",
 	# can_read runs a doctype's own hooks only, so the learner rule is named here too.
 	"Event": ["lms.lms.live_classes.invites.event_has_permission", "lms.lms.learner_access.has_permission"],
+	"Flow Session": "lms.lms.ai.setup.flow_session_has_permission",
 	"Discussion Topic": "lms.lms.discussions.access.has_permission",
 	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
@@ -263,6 +264,7 @@ scheduler_events = {
 		"lms.lms.live_classes.attendance.update_attendance",
 		"lms.lms.day1_email.send_day1_email",
 		"lms.lms.ai.voice.keep_pass_fresh",
+		"lms.lms.uploads.remove_abandoned_upload_buffers",
 	],
 	"daily": [
 		"lms.lms.scorm.package.remove_superseded",

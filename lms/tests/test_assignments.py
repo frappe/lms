@@ -126,6 +126,12 @@ class TestAssignmentSubmission(AssessmentTestCase):
 		self.assertEqual(
 			get_deletable_assessments("LMS Assignment", [own, self.assignment]), [own, self.assignment]
 		)
+		# The list page reads it with a GET, which carries the names as a JSON string.
+		self.assertEqual(get_deletable_assessments("LMS Assignment", frappe.as_json([own])), [own])
+		with self.assertRaises(frappe.ValidationError):
+			get_deletable_assessments("LMS Assignment", frappe.as_json({"name": ["!=", ""]}))
+		with self.assertRaisesRegex(frappe.ValidationError, "must be a list"):
+			get_deletable_assessments("LMS Assignment", "[not json")
 
 	def test_an_assignment_without_a_title_is_a_validation_error(self):
 		doc = frappe.new_doc("LMS Assignment", type="Text", question="Q")
