@@ -3,8 +3,8 @@ import { installFrappe, message, methodOf } from './helpers/frappe'
 import type { MockResponse } from './helpers/frappe'
 
 import {
+	afterTheAsk,
 	oneAsk,
-	shownTurn,
 	streamingShown,
 	withoutNarration,
 } from '@/utils/oneQuestion'
@@ -40,11 +40,11 @@ describe('one question per turn', () => {
 
 	it('drops a later message in the turn that asks again', () => {
 		expect(
-			shownTurn([
-				'Good. Where did you log it?',
-				'Noted. And who checked your fix?',
-			])
-		).toEqual(['Good. Where did you log it?', ''])
+			afterTheAsk('Noted. And who checked your fix?')
+		).toBe('')
+		expect(afterTheAsk('Noted. That is in the log.')).toBe(
+			'Noted. That is in the log.'
+		)
 	})
 
 	it('lets the first question out while the reply still streams', () => {
@@ -141,7 +141,6 @@ describe('one question per turn', () => {
 		const quoted =
 			'Brannoc messages you: "Great work today, and how about dinner tonight, just us." What do you do?'
 		expect(oneAsk(quoted)).toBe(quoted)
-		expect(shownTurn([quoted])).toEqual([quoted])
 	})
 })
 

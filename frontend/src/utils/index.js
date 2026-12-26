@@ -58,12 +58,6 @@ export function formatTime(timeString) {
 	return dayjs(dummyDate).format('LT')
 }
 
-export function formatNumber(number) {
-	return number.toLocaleString('en-IN', {
-		maximumFractionDigits: 0,
-	})
-}
-
 export function formatNumberIntoCurrency(number, currency) {
 	if (number) {
 		return number.toLocaleString('en-IN', {
@@ -111,17 +105,6 @@ export function getFileSize(file_size) {
 		return (value / 1024).toFixed(2) + 'K'
 	}
 	return value
-}
-
-export function getImgDimensions(imgSrc) {
-	return new Promise((resolve) => {
-		let img = new Image()
-		img.onload = function () {
-			let { width, height } = img
-			resolve({ width, height, ratio: width / height })
-		}
-		img.src = imgSrc
-	})
 }
 
 const INLINE_TOOLBAR_ORDER = [
@@ -612,22 +595,6 @@ export function getFormattedDateRange(
 	return `${dayjs(startDate).format(format)} - ${dayjs(endDate).format(
 		format
 	)}`
-}
-
-export function getLineStartPosition(string, position) {
-	const charLength = 1
-	let char = ''
-
-	while (char !== '\n' && position > 0) {
-		position = position - charLength
-		char = string.substr(position, charLength)
-	}
-
-	if (char === '\n') {
-		position += 1
-	}
-
-	return position
 }
 
 export function singularize(word) {

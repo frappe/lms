@@ -126,17 +126,6 @@ export function afterTheAsk(text: string): string {
 	return asks(text) ? '' : text
 }
 
-/** What the learner sees of a turn's replies, in order. */
-export function shownTurn(replies: string[]): string[] {
-	let asked = false
-	return replies.map((reply) => {
-		const text = withoutNarration(reply)
-		const shown = asked ? afterTheAsk(text) : oneAsk(text)
-		asked = asked || asks(shown)
-		return shown
-	})
-}
-
 /**
  * What of a reply still streaming in is final. Before the turn has asked, everything up to its
  * first question is (its words after the question wait for the rest of the reply); once the turn

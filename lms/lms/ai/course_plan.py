@@ -452,16 +452,6 @@ def refuse_if_started(course: str) -> None:
 		)
 
 
-def clear_outline(course: str) -> None:
-	"""Remove the drafted chapters, their lessons, and the quizzes the plan made for them."""
-	quizzes = drafted_quizzes(course)
-	for chapter in frappe.get_all("Course Chapter", filters={"course": course}, pluck="name"):
-		# nosemgrep: lms-unjustified-ignore-permissions - replacing the AI's own draft for the admin who asked
-		frappe.delete_doc("Course Chapter", chapter, ignore_permissions=True, force=True)
-	for quiz in quizzes:
-		delete_quiz(quiz)
-
-
 def plan_kind(outline: learner.Outline, lesson: str) -> str | None:
 	"""The kind of a lesson the plan made: its AI block's, or quiz for a check drafted for the
 	course. None for a lesson the author added, which a rebuild keeps."""

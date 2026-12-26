@@ -62,17 +62,6 @@ export const REQUIRED_FIELDS = [
 export const FIELD_META_METHOD =
 	'lms.lms.payments.gateways.get_payment_field_meta'
 
-/**
- * The fields on LMS Payment the record page reads rather than offers.
- *
- * `coupon_code` is the only `read_only` field: `fetch_from: coupon.code` is
- * re-read from the linked LMS Coupon on every save, so a typed-over value
- * would be discarded. `billing_name` looks fetched but isn't; its `fetch_from`
- * names a link field LMS Payment doesn't have, so nothing is ever fetched
- * into it and what a moderator types there is saved as-is.
- */
-export const READ_ONLY_FIELDS = ['coupon_code']
-
 const CURRENCY_SYMBOLS: Record<string, string> = {
 	USD: '$',
 	EUR: '€',

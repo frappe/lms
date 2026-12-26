@@ -48,12 +48,6 @@ export const loadErrorKind = (
 export const canRetry = (kind: LoadErrorKind): boolean =>
 	kind !== 'denied' && kind !== 'missing'
 
-// A server refusal carries a message; a dropped connection or a crash has none.
-export const isRetryableFailure = (error: unknown): boolean =>
-	Boolean(error) &&
-	!(error as LoadFailure).messages?.length &&
-	canRetry(loadErrorKind(error))
-
 // The failure to show in place of the content: once something has loaded, a
 // later failure keeps it on screen. Reads a plain, list or document resource.
 export const firstLoadError = (

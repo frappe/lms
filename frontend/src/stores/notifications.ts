@@ -10,10 +10,6 @@ export function toggleNotifications() {
 	panelVisible.value = !panelVisible.value
 }
 
-export function openNotifications() {
-	panelVisible.value = true
-}
-
 export function closeNotifications() {
 	panelVisible.value = false
 }

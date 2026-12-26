@@ -27,7 +27,7 @@ from lms.lms.ai.tools import MIN_QUESTION_BANK
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.lessons.editing import delete_lesson
 from lms.lms.telemetry import demo_course
-from lms.tests.test_helpers import BaseTestUtils, submit_quiz_attempt
+from lms.tests.test_helpers import BaseTestUtils, clear_outline, submit_quiz_attempt
 
 
 def _plan(title: str = "Fire exits") -> dict:
@@ -161,7 +161,7 @@ class TestAICourseAccess(BaseTestUtils):
 		frappe.db.delete("LMS Quiz Submission", {"course": course})
 		for name in frappe.get_all("LMS Enrollment", {"course": course}, pluck="name"):
 			frappe.delete_doc("LMS Enrollment", name, force=True)
-		course_plan.clear_outline(course)
+		clear_outline(course)
 		frappe.delete_doc("LMS Course", course, force=True)
 
 	def test_a_course_creator_builds_their_own_course_with_ai(self):
@@ -441,7 +441,7 @@ class TestCheckQuestions(BaseTestUtils):
 	def _remove_course(self):
 		frappe.set_user("Administrator")
 		frappe.db.delete("LMS Quiz Submission", {"quiz": self.quiz})
-		course_plan.clear_outline(self.course)
+		clear_outline(self.course)
 		frappe.delete_doc("LMS Course", self.course, force=True)
 
 	def _bank(self) -> list[str]:
@@ -514,7 +514,7 @@ class TestCourseLearning(BaseTestUtils):
 		frappe.db.delete("LMS Course Progress", {"course": self.course})
 		frappe.db.delete("LMS Quiz Submission", {"course": self.course})
 		frappe.delete_doc("LMS Enrollment", self.enrollment, force=True)
-		course_plan.clear_outline(self.course)
+		clear_outline(self.course)
 		frappe.delete_doc("LMS Course", self.course, force=True)
 
 	def _as_learner(self):
@@ -651,7 +651,7 @@ class TestPlanEdits(BaseTestUtils):
 
 	def _remove_course(self):
 		frappe.set_user("Administrator")
-		course_plan.clear_outline(self.course)
+		clear_outline(self.course)
 		frappe.delete_doc("LMS Course", self.course, force=True)
 
 	def test_only_the_courses_authors_can_change_its_plan(self):

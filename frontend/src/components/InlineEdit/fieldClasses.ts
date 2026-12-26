@@ -6,9 +6,6 @@ export const GHOST_FIELD =
 export const PLAIN_FIELD =
 	'border-0 bg-transparent px-0 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0'
 
-/** The same, as classes for controls frappe-ui offers no ghost variant for. */
-export const ghostFieldClasses = GHOST_FIELD
-
 /**
  * Pulls a ghost field out by its padding and border so its text lines up with
  * the headings around it; the hover fill spills into the margin instead.

@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, nowdate
 from frappe.utils.html_utils import sanitize_html
 
+from lms.lms.ai.course_plan import delete_quiz, drafted_quizzes
 from lms.lms.certificates.issuing import get_default_certificate_template
 from lms.lms.course_transfer.archive import get_assessment_map
 from lms.lms.doctype.lms_quiz.lms_quiz import submit_quiz
@@ -25,6 +26,15 @@ ASSESSMENT_BLOCK_TYPES = {
 	doctype: (block_type, ASSESSMENT_BLOCK_KEYS[block_type])
 	for block_type, doctype in get_assessment_map().items()
 }
+
+
+def clear_outline(course: str) -> None:
+	"""Remove the drafted chapters, their lessons, and the quizzes the plan made for them."""
+	quizzes = drafted_quizzes(course)
+	for chapter in frappe.get_all("Course Chapter", filters={"course": course}, pluck="name"):
+		frappe.delete_doc("Course Chapter", chapter, force=True)
+	for quiz in quizzes:
+		delete_quiz(quiz)
 
 
 def submit_quiz_attempt(quiz: str, results: str | None = None, **kwargs):
