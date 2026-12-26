@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-assets:
     name: Build assets and upload to release
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     env:
       # Vite/esbuild builds of large SPAs can exceed Node's default heap and
       # abort with "JavaScript heap out of memory" (exit 134) even when the

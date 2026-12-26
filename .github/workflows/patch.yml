@@ -31,7 +31,7 @@ jobs:
   seed-apt-cache:
     name: Seed apt cache
     if: github.event_name == 'push'
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -42,7 +42,7 @@ jobs:
   test:
     name: Patch Test
     if: github.event_name != 'push'
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     timeout-minutes: 60
 
     services:

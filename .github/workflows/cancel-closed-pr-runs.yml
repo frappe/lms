@@ -10,7 +10,7 @@ permissions:
 jobs:
   cancel:
     name: Cancel runs of the closed pull request
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Install gh

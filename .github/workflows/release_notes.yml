@@ -22,7 +22,7 @@ permissions:
 jobs:
   regen-notes:
     name: 'Regenerate release notes'
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
 
     steps:
     - name: Install gh
