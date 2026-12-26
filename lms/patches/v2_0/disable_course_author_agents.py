@@ -11,7 +11,7 @@ AGENTS = (
 )
 
 
-def execute():
+def execute() -> None:
 	"""Switch the old author agents off. Not deleted: deleting an agent deletes its sessions.
 	One still working on a step is left on, so the step finishes; nothing opens a new one."""
 	for name in AGENTS:

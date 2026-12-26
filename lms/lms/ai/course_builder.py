@@ -7,11 +7,15 @@ the instructions it needs and no other step's.
 
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import frappe
 
 from lms.lms.ai import setup
 from lms.lms.ai.characters import cast_guide
+
+if TYPE_CHECKING:
+	from frappe.flow.doctype.flow_session.flow_session import FlowSession
 
 SKILLS = Path(__file__).parent / "skills"
 DRAFT_PLAN = "draft-plan"
@@ -31,14 +35,14 @@ CALLS_KEY = "lms:builder-calls:{session}"
 STEP_SECONDS = 6 * 60 * 60
 
 
-def open_session(title: str):
+def open_session(title: str) -> "FlowSession":
 	"""A new session with the Course Builder, for one step. Each step starts clean."""
 	from frappe.flow.lib.session import new_session
 
 	return new_session(setup.COURSE_BUILDER, title=title, approval_mode="Auto-approve")
 
 
-def send(session, skill_name: str, request: str) -> None:
+def send(session: "FlowSession", skill_name: str, request: str) -> None:
 	"""Start the step: its skill first, then what this course gives it. The step's tool saves what
 	it makes. A skill tag inside the request, such as one written into uploaded material, is
 	escaped, so only the skill at the top is one."""
