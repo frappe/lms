@@ -2,8 +2,8 @@
 
 import os
 import re
-import warnings
 from binascii import Error as BinasciiError
+from difflib import SequenceMatcher
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -34,13 +34,6 @@ ANSWER_KEY_FIELDS = [
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import LMSQuizSubmission
-
-
-# fuzzywuzzy warns on import unless python-Levenshtein is installed. That
-# package scores differently from difflib and would change which answers pass.
-with warnings.catch_warnings():
-	warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher")
-	from fuzzywuzzy import fuzz
 
 
 def process_results(results: list, quiz_details: dict) -> dict[str, Any]:
@@ -283,9 +276,23 @@ def check_input_answers(question: str, answer: str) -> int:
 	return matches_a_possibility(question_details, answer)
 
 
+def answer_similarity(expected: str, answer: str) -> int:
+	"""How alike two answers are, from 0 to 100, ignoring case, punctuation and word order."""
+	expected, answer = _sorted_words(expected), _sorted_words(answer)
+	if expected == answer:
+		return 100
+	return round(100 * SequenceMatcher(None, expected, answer).ratio())
+
+
+def _sorted_words(text: str) -> str:
+	# Accented Latin letters are dropped, as fuzzywuzzy did, so the same answers keep passing.
+	text = re.sub("[\x80-\xff]", "", text)
+	return " ".join(sorted(re.sub(r"\W", " ", text).lower().split()))
+
+
 def matches_a_possibility(question_details: dict, answer: str) -> int:
 	for field in QUESTION_POSSIBILITY_FIELDS:
 		possibility = question_details[field]
-		if possibility and fuzz.token_sort_ratio(possibility, answer) > 85:
+		if possibility and answer_similarity(possibility, answer) > 85:
 			return 1
 	return 0

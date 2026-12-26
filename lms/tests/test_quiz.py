@@ -22,7 +22,7 @@ from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import (
 	MaximumAttemptsExceededError,
 	grade_quiz_submission,
 )
-from lms.lms.quizzes.grading import check_input_answers
+from lms.lms.quizzes.grading import answer_similarity, check_input_answers
 from lms.lms.quizzes.proctoring import MAX_VIOLATION_EVENTS
 from lms.lms.quizzes.questions import get_question_bank
 from lms.lms.quizzes.violations import get_quiz_violation_logs
@@ -322,9 +322,19 @@ class TestTypedAnswers(BaseTestUtils):
 		question = frappe.get_doc(
 			doctype="LMS Question", question="Capital of France?", type="User Input", possibility_1="Paris"
 		).insert()
-		for answer, correct in (("paris", 1), ("London", 0)):
+		for answer, correct in (("paris", 1), ("Paris!", 1), ("Pariss", 1), ("", 0), ("London", 0)):
 			with self.subTest(answer=answer):
 				self.assertEqual(check_input_answers(question.name, answer), correct)
+
+	def test_similarity_ignores_case_punctuation_and_word_order(self):
+		for expected, answer, similarity in (
+			("Sales Invoice", "invoice, SALES", 100),
+			("Photosynthesis", "photosynthesys", 93),
+			("Delivery Note", "Sales Order", 33),
+			("नमस्ते", "गलत", 25),
+		):
+			with self.subTest(answer=answer):
+				self.assertEqual(answer_similarity(expected, answer), similarity)
 
 
 class TestOpenEndedGrading(QuizTestCase):
