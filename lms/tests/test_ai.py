@@ -107,11 +107,11 @@ class TestAIRateLimits(BaseTestUtils):
 			with patch("frappe.request", object()), patch.object(course_plan, "create", return_value="x"):
 				for _ in range(10):
 					self.assertEqual(api.create_ai_course(), "x")
-				with self.assertRaises(frappe.TooManyRequestsError):
+				with self.assertRaises(frappe.RateLimitExceededError):
 					api.create_ai_course()
 		finally:
 			frappe.set_user("Administrator")
-			frappe.cache.delete(frappe.cache.make_key(f"lms:rate:create_ai_course:{user}"))
+			frappe.cache.delete(frappe.cache.make_key(f"rl:lms.lms.ai.api.create_ai_course:{user}:3600"))
 
 	def test_a_user_starts_thirty_ai_lessons_an_hour_each_a_paid_model_call(self):
 		user = self._user("Starter")
@@ -127,12 +127,12 @@ class TestAIRateLimits(BaseTestUtils):
 				):
 					for _ in range(30):
 						self.assertEqual(start("lesson"), "s")
-					with self.assertRaises(frappe.TooManyRequestsError):
+					with self.assertRaises(frappe.RateLimitExceededError):
 						start("lesson")
 		finally:
 			frappe.set_user("Administrator")
 			for name in ("start_lesson_teaching", "start_lesson_roleplay"):
-				frappe.cache.delete(frappe.cache.make_key(f"lms:rate:{name}:{user}"))
+				frappe.cache.delete(frappe.cache.make_key(f"rl:lms.lms.ai.api.{name}:{user}:3600"))
 
 
 class TestAICourseAccess(BaseTestUtils):

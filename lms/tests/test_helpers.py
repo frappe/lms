@@ -89,7 +89,7 @@ class BaseTestUtils(IntegrationTestCase):
 
 	def set_request_ip(self, ip: str) -> None:
 		"""A request's IP, removed after the test: a leftover one makes later tests look up a country online."""
-		patcher = patch.object(frappe.local, "request_ip", ip, create=True)
+		patcher = patch.object(frappe.local, "request_ip", ip)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
