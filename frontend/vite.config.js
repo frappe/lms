@@ -144,6 +144,17 @@ export default defineConfig(async ({ mode }) => {
 			preserveSymlinks: true,
 			alias: {
 				'@': path.resolve(import.meta.dirname, 'src'),
+				// Its Phone component imports two files of the frappe app by relative
+				// path, which preserveSymlinks would look for in node_modules/@framework.
+				'../../../../frappe': path.join(
+					fs.realpathSync(
+						path.join(
+							import.meta.dirname,
+							'node_modules/@framework/ui'
+						)
+					),
+					'../frappe'
+				),
 			},
 			// Force one copy of prosemirror; duplicate copies break tiptap's
 			// instanceof checks and crash the list buttons.

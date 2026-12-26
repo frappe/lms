@@ -14,6 +14,7 @@ A server of one's own may keep a shared secret instead, `lms_voice_token`.
 """
 
 import time
+from typing import Any
 
 import frappe
 import requests
@@ -49,7 +50,7 @@ def server_url() -> str | None:
 	return DEFAULT_SERVER if frappe.local.site.endswith(SITE_ENDINGS) else None
 
 
-def post(path: str, *, timeout: float, headers: dict | None = None, **kwargs) -> requests.Response:
+def post(path: str, *, timeout: float, headers: dict | None = None, **kwargs: Any) -> requests.Response:
 	"""POST to the voice server as this site. A refused pass is renewed, and the call made once more
 	when this is a background job."""
 	url = f"{server_url()}{path}"

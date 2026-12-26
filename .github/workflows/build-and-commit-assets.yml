@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-assets:
     name: Build assets and upload to release
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     env:
       # Vite/esbuild builds of large SPAs can exceed Node's default heap and
       # abort with "JavaScript heap out of memory" (exit 134) even when the
@@ -30,14 +30,17 @@ jobs:
           path: apps/lms
 
       # frontend/package.json links `@framework/ui` to ../../frappe/ui, so the
-      # SPA does not build without the package beside it. Only that directory is
-      # needed, and only from `develop`: ConditionBuilder is on no v16 tag.
+      # SPA does not build without the package beside it, or without the frappe files
+      # its Phone component imports. Only from `develop`: ConditionBuilder is on no v16 tag.
       - uses: actions/checkout@v4
         with:
           repository: frappe/frappe
           ref: develop
           path: apps/frappe
-          sparse-checkout: ui
+          sparse-checkout: |
+            ui
+            frappe/geo
+            frappe/public/js/frappe/utils
 
       - name: Create bench structure
         run: |

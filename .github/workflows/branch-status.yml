@@ -38,7 +38,7 @@ jobs:
       ${{ contains(fromJSON('["schedule", "push", "workflow_dispatch"]'), github.event_name)
       || (github.event.action == 'closed' && github.event.pull_request.merged
       && contains(github.event.pull_request.labels.*.name, 'fixes-develop')) }}
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     # Two checks at once could both start the suites on the same commit.
     concurrency:
       group: branch-suites-start
@@ -104,7 +104,7 @@ jobs:
       ${{ github.event.action != 'closed'
       && (!contains(fromJSON('["labeled", "unlabeled"]'), github.event.action)
       || contains(fromJSON('["fixes-develop", "Run Server Tests", "Run UI Tests", "Run Frontend Tests"]'), github.event.label.name)) }}
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     concurrency:
       group: branch-status-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || 'all' }}
       cancel-in-progress: true
