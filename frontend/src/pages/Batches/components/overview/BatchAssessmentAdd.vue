@@ -21,6 +21,7 @@
 import { computed, ref } from 'vue'
 import { Button, call, createResource, toast } from 'frappe-ui'
 import PickerDialog from '@/components/InlineEdit/PickerDialog.vue'
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import type { PickerItem } from '@/components/InlineEdit/PickerDialog.vue'
 import {
 	assessmentKey,
@@ -42,7 +43,10 @@ const props = defineProps<{
 const emit = defineEmits<{ added: []; picked: [rows: BatchAssessment[]] }>()
 
 const types = assessmentTypes()
-const doctypes = Object.keys(types) as AssessmentDoctype[]
+// A paused exercise cannot be added. The list of a batch still shows the ones it has.
+const doctypes = (Object.keys(types) as AssessmentDoctype[]).filter(
+	(doctype) => !(RUNS_PAUSED && doctype === 'LMS Programming Exercise')
+)
 const typeLabels = doctypes.map((doctype) => types[doctype].label)
 const open = ref<boolean>(false)
 
