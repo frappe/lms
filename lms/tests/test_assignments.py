@@ -19,6 +19,7 @@ from lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercis
 	get_exercise,
 	get_own_submissions,
 	get_submission,
+	score_outputs,
 	submit_exercise,
 )
 from lms.lms.roles import Role
@@ -354,6 +355,8 @@ class TestProgrammingExercise(AssessmentTestCase):
 			):
 				with self.assertRaises(frappe.ValidationError):
 					submit_exercise(self.exercise, "print(1)")
+				with self.assertRaises(frappe.ValidationError):
+					score_outputs(self.exercise, ["5", "0"])
 				post.assert_not_called()
 		frappe.set_user("Administrator")
 		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))

@@ -495,6 +495,7 @@ const submitCode = async () => {
 }
 
 const runCode = async () => {
+	if (RUNS_PAUSED) return
 	// The endpoint wants one output per case in idx order, so the run and the
 	// merge below both walk this one ordered list.
 	const cases: ExerciseTestCase[] = orderCasesForRun(
@@ -591,7 +592,7 @@ useKeyboardShortcuts({
 const createSubmission = async () => {
 	// Guarded here, not on the button, because Mod+Enter reaches it too. A
 	// preview would otherwise write a real submission under the author's name.
-	if (props.preview) return
+	if (props.preview || RUNS_PAUSED) return
 	if (!results.value.length) return
 	// markLessonProgress reads the URL, which may be another lesson by the time
 	// the save lands.
