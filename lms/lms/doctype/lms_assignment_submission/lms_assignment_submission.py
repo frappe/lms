@@ -20,6 +20,7 @@ from lms.lms.access.submission import (
 from lms.lms.files import get_attachable_files, has_message, validate_attachable_file
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import complete_lessons_after_grading
 from lms.lms.schedule_utils import assert_within_schedule
 from lms.lms.utils import get_lms_route
@@ -263,6 +264,7 @@ class LMSAssignmentSubmission(Document):
 
 
 # email-ids: learners may read and file submissions through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:
@@ -292,6 +294,7 @@ def get_submission(name: str) -> dict:
 	return submission
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_submission(assignment: str) -> str | None:
@@ -301,6 +304,7 @@ def get_own_submission(assignment: str) -> str | None:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_own_submission(
 	assignment: str, answer: str | None = None, assignment_attachment: str | None = None

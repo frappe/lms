@@ -191,8 +191,8 @@ OWNED = ("Flow Session", "Flow Run")
 
 
 def ensure_learner_access() -> None:
-	"""Without desk access, let authors hold Flow sessions of their own, and learners read the
-	sessions Learning opens for them."""
+	"""Let authors hold Flow sessions of their own, and learners, who have no desk access, read
+	the sessions Learning opens for them."""
 	if not frappe.db.exists("DocType", "Flow Session"):
 		return  # a framework without Flow has nothing to open up; Learning still installs
 	_grant(LEARNER_ROLE, LEARNER_RIGHTS)

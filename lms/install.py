@@ -83,11 +83,12 @@ def create_lms_student_role() -> None:
 
 
 def create_lms_role(role: Role) -> None:
-	"""With desk access: LMS users are System Users, so roles and DocPerms decide what they reach."""
+	"""Staff work in Desk too. Learners, which is anyone who signs up, are Website Users."""
+	desk_access = int(role != Role.STUDENT)
 	if frappe.db.exists("Role", role):
-		frappe.db.set_value("Role", role, "desk_access", 1)
+		frappe.db.set_value("Role", role, "desk_access", desk_access)
 	else:
-		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert()
+		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": desk_access}).insert()
 
 
 def set_default_certificate_print_format() -> None:

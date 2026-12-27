@@ -4,9 +4,12 @@ import json
 import pkgutil
 import re
 from pathlib import Path
+from unittest import skipUnless
 from unittest.mock import patch
 
 import frappe
+import frappe.share
+from frappe.desk.form.utils import add_comment
 from frappe.handler import execute_cmd, is_valid_http_method
 from frappe.utils import add_days, nowdate, set_request
 
@@ -258,6 +261,9 @@ class TestCrossSiteGetChangesNothing(HttpMethodTestCase):
 GUEST_BASELINE = Path(__file__).parent / "guest_endpoints.txt"
 
 
+LEARNER_BASELINE = Path(__file__).parent / "learner_endpoints.txt"
+
+
 DOCPERM_BASELINE = Path(__file__).parent / "docperms.json"
 
 
@@ -279,6 +285,10 @@ def guest_endpoints() -> dict:
 		for fn in frappe.guest_methods
 		if getattr(fn, "__module__", "").startswith("lms.")
 	}
+
+
+def read_baseline(path: Path) -> set[str]:
+	return {line for line in path.read_text().splitlines() if line and not line.startswith("#")}
 
 
 def docperm_snapshot() -> dict:
@@ -306,15 +316,29 @@ class TestApiSurface(BaseTestUtils):
 		self.assertIn(
 			"lms.lms.users.signup.sign_up", found, "discovery found nothing; the check below proves nothing"
 		)
-		baseline = {
-			line.strip()
-			for line in GUEST_BASELINE.read_text().splitlines()
-			if line.strip() and not line.startswith("#")
-		}
+		baseline = read_baseline(GUEST_BASELINE)
 		self.assertEqual((sorted(set(found) - baseline), sorted(baseline - set(found))), ([], []))
 		for path, fn in found.items():
 			with self.subTest(endpoint=path):
 				self.assertIn("rate_limit", inspect.getsource(inspect.unwrap(fn)).split("def ", 1)[0])
+
+	@skipUnless(hasattr(frappe, "website_user_methods"), "Frappe v16 lets learners call every method")
+	def test_learners_reach_only_the_reviewed_methods(self):
+		"""A new @allow_learners method must land in learner_endpoints.txt in the same commit."""
+		frappe.set_user(self._user("Surface Learner"))
+		reachable = set()
+		for path, fn in lms_whitelisted_methods().items():
+			try:
+				frappe.is_whitelisted(fn)
+				reachable.add(path)
+			except frappe.PermissionError:
+				pass
+		baseline = read_baseline(LEARNER_BASELINE)
+		found = reachable - set(guest_endpoints())
+		self.assertEqual((sorted(found - baseline), sorted(baseline - found)), ([], []))
+		for fn in (frappe.share.add, add_comment):
+			with self.subTest(method=fn.__name__), self.assertRaises(frappe.PermissionError):
+				frappe.is_whitelisted(fn)
 
 	def test_low_privilege_docperms_match_the_reviewed_snapshot(self):
 		self.assertEqual(set(frappe.get_module_list("lms")), {"LMS", "Job"})

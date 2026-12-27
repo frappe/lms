@@ -113,9 +113,9 @@ EVALUATOR_CALENDAR_FIELDS = {"enable", "calendar_name", "push_to_google_calendar
 
 @frappe.whitelist(methods=["POST"])
 def update_evaluator_calendar(fieldname: str, value: str | int | None = None) -> frappe._dict | None:
-	"""Save one setting of the caller's own Google Calendar. Evaluators are
-	portal users with no write permission on Google Calendar, so this is their
-	only way to change it, and it never reaches anyone else's."""
+	"""Save one setting of the caller's own Google Calendar. Frappe lets an evaluator
+	change only a calendar they created, and an admin may have created theirs. This
+	never reaches anyone else's."""
 	if fieldname not in EVALUATOR_CALENDAR_FIELDS:
 		frappe.throw(_("{0} cannot be changed.").format(fieldname))
 
@@ -124,7 +124,7 @@ def update_evaluator_calendar(fieldname: str, value: str | int | None = None) ->
 		rename_own_calendar(calendar.name, value)
 	else:
 		calendar.set(fieldname, 1 if cint(value) else 0)
-		# nosemgrep: lms-unjustified-ignore-permissions - own calendar only (get_own_calendar_doc); portal evaluators have no Google Calendar write permission
+		# nosemgrep: lms-unjustified-ignore-permissions - own calendar only (get_own_calendar_doc); an admin may have created it, and Desk Users may write only the ones they created
 		calendar.save(ignore_permissions=True)
 	return get_evaluator_calendar(frappe.session.user)
 
@@ -155,7 +155,7 @@ def rename_own_calendar(current: str, value: object) -> None:
 
 	from frappe.model.rename_doc import rename_doc
 
-	# nosemgrep: lms-unjustified-ignore-permissions - own calendar only (get_own_calendar_doc); portal evaluators have no Google Calendar write permission
+	# nosemgrep: lms-unjustified-ignore-permissions - own calendar only (get_own_calendar_doc); an admin may have created it, and Desk Users may write only the ones they created
 	rename_doc("Google Calendar", current, value, ignore_permissions=True, show_alert=False)
 
 	if signing_in:
@@ -256,10 +256,8 @@ def revoke_google_token(token: str) -> None:
 def ensure_evaluator_calendar() -> str:
 	"""Create the caller's own Google Calendar record, on demand.
 
-	LMS Evaluators are portal users without create permission on Google
-	Calendar (only System Manager / Desk User have it), so it is provisioned on
-	their behalf, but only for themselves, and only when they ask for it by
-	starting the authorisation flow.
+	Only for themselves, and only when they ask for it by starting the
+	authorisation flow.
 	"""
 	frappe.only_for(Role.EVALUATOR)
 	user = frappe.session.user
@@ -272,7 +270,7 @@ def ensure_evaluator_calendar() -> str:
 	calendar.update({"user": user, "calendar_name": get_email_address(user)})
 	frappe.db.savepoint("create_calendar")
 	try:
-		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own calendar (user is the session user); Desk User's create is not held by every evaluator
+		# nosemgrep: lms-unjustified-ignore-permissions - the caller's own calendar (user is the session user), and the role is checked above
 		calendar.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		frappe.db.rollback(save_point="create_calendar")

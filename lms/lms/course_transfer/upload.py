@@ -48,9 +48,8 @@ def get_uploaded_zip_path(file_url: str) -> str:
 def upload_zip() -> dict | None:
 	"""Save a course archive (System Manager) or a SCORM package (course builders) as a private File.
 
-	upload_file refuses a ZIP from anyone without desk access, which is every LMS
-	role, so the people who build courses could not upload either. Once
-	frappe/lms#3557 gives LMS roles desk access, upload_file takes a ZIP and this can go.
+	v16: Frappe's upload_file takes no chunks before 17. Staff, who open Desk, may send it a
+	ZIP, so this can go with v16 support.
 
 	Takes chunks like lms.lms.uploads.upload_file. Every chunk but the last returns None."""
 	frappe.only_for([*MODERATOR_ROLES, Role.INSTRUCTOR])

@@ -9,6 +9,7 @@ from lms.lms.access.assessment import assessment_has_permission, can_access_asse
 from lms.lms.access.assessment_lists import assessment_query_conditions
 from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.assessments import RenamableAssessment
 from lms.lms.schedule_utils import enrich_schedule_payload, validate_schedule_fields
 from lms.lms.users.public import without_user_ids
@@ -60,6 +61,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	return assessment_query_conditions("LMS Assignment", user)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_assignment(name: str) -> dict:

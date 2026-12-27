@@ -7,7 +7,7 @@
 			:label="label ? __(label) : undefined"
 			:required="required"
 		/>
-		<FileUploader
+		<ChunkedFileUploader
 			:fileTypes="[fileType]"
 			:private="false"
 			:validateFile="(file: File) => validateFile(file, false, type)"
@@ -83,7 +83,7 @@
 					</div>
 				</div>
 			</template>
-		</FileUploader>
+		</ChunkedFileUploader>
 		<InputDescription
 			v-if="size !== 'sm' && showDescription"
 			:id="descriptionId"
@@ -95,7 +95,8 @@
 
 <script setup lang="ts">
 import { validateFile } from '@/utils'
-import { Button, FileUploader, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import {
 	InputDescription,
 	InputError,

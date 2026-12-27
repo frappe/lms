@@ -48,7 +48,6 @@ class PermissionMatrixCase(BaseTestUtils):
 				{
 					"email": f"pmu{frappe.generate_hash(length=10)}@example.com",
 					"first_name": actor.title(),
-					"user_type": "System User",
 					"send_welcome_email": 0,
 				}
 			)

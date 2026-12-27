@@ -16,6 +16,7 @@ describe('uploadErrorMessage', () => {
 			'File too large',
 		],
 		[new UploadError('Network down', { kind: 'network' }), 'Network down'],
+		[new Error('File too large'), 'File too large'],
 		[{}, 'Error Uploading File'],
 	])('shows %o as %s', (error, message) => {
 		expect(uploadErrorMessage(error)).toBe(message)

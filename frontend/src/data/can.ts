@@ -2,7 +2,7 @@ import { computed, effectScope, toValue, watch } from 'vue'
 import type { ComputedRef, EffectScope, MaybeRefOrGetter } from 'vue'
 import { useFrappe, useFrappeGetCall } from './sdk'
 import type { FrappeConfig, SWRResponse } from './sdk'
-import { useUserRoles } from '@framework/ui/composables/useUserRoles'
+import { usersStore } from '@/stores/user'
 import { getDoctypeMeta, resetDoctypeMeta } from './useDoctypeMeta'
 
 export type Action =
@@ -70,10 +70,11 @@ export function can(doctype: string, action: Action, name?: string): boolean {
 	return answer(doctype, action, name).data === true
 }
 
-// Held roles are read once per session; a change makes every answer stale.
+// From get_user_info: Frappe refuses learners get_current_user_roles. A change makes every answer stale.
 function heldRoles() {
 	if (!roles) {
-		const held = useUserRoles().roles
+		const { userResource } = usersStore()
+		const held = computed(() => userResource.data?.roles ?? null)
 		roles = held
 		stopWatchingRoles = watch(
 			() => held.value,

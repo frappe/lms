@@ -6,9 +6,11 @@ from frappe.utils import get_email_addresses
 
 from lms.lms.access.batch import is_batch_staff
 from lms.lms.doctype.lms_batch.lms_batch import get_batch_members
+from lms.lms.learner_methods import allow_learners
 from lms.lms.users.public import hide_user_emails
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_announcements(batch: str) -> list[dict]:

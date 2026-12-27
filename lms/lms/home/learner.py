@@ -9,9 +9,11 @@ from frappe.utils import cint, date_diff, flt, formatdate, getdate, nowdate
 
 from lms.lms.batches.details import BATCH_CARD_FIELDS, get_batch_card_details
 from lms.lms.course_details import build_course_cards
+from lms.lms.learner_methods import allow_learners
 from lms.lms.student_view import STAFF_MEMBER_TYPE
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def my_learning_home() -> list[dict]:
 	"""The caller's own courses and batches, most recently touched first."""
@@ -219,6 +221,7 @@ def _item(
 	}
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def discover_home() -> dict:
 	"""What someone with nothing to learn yet can start: popular courses and public batches that

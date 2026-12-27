@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import getdate
 
 from lms.lms.learner_access import get_readable_list
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import LMS_ROLES, Member
 from lms.lms.student_view import STAFF_MEMBER_TYPE
 from lms.lms.users.public import hide_user_emails
@@ -33,6 +34,7 @@ ACTIVITY_DOCTYPES = (
 )
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_profile_details(username: str) -> dict:
 	"""A user's public profile by username, with their roles: every role for yourself
@@ -62,6 +64,7 @@ def get_profile_details(username: str) -> dict:
 	return details
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_badges(username: str) -> list[dict]:
 	"""Badges awarded to the user with `username`. Callers need an LMS role."""
@@ -81,6 +84,7 @@ def get_badges(username: str) -> list[dict]:
 	return hide_user_emails(badges, "member")
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_user_certificates(username: str) -> list[dict]:
 	"""The certificates of the user with `username` that the caller may read; callers need an
@@ -104,6 +108,7 @@ def get_user_certificates(username: str) -> list[dict]:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_streak_info() -> dict[str, int]:
 	"""Your current and longest streak of weekdays with learning activity."""

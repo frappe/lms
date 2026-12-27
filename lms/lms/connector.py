@@ -3,10 +3,13 @@ from urllib.parse import urlencode, urlsplit
 import frappe
 from frappe import _
 
+from lms.lms.learner_methods import allow_learners
+
 GATEWAY_URL = "https://mcp.bom.frappe.cloud"
 CLIENT_ID = "mcp-gateway"
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def return_to_connector(return_to: str) -> None:
 	"""Send a user who signed in from an AI app back to the gateway, with this site's address."""

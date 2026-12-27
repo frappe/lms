@@ -11,6 +11,7 @@ from frappe.utils import cint, get_email_address
 from lms.job.doctype.job_opportunity.job_opportunity import posted_job
 from lms.lms.access.course import validate_filed_for_self
 from lms.lms.files import get_attachable_file, read_file_bytes, validate_attachable_file
+from lms.lms.learner_methods import allow_learners
 from lms.lms.locking import locked_count
 
 MAX_APPLICATIONS_PAGE = 100
@@ -109,6 +110,7 @@ class LMSJobApplication(Document):
 
 
 # email-ids: applicants and posters may use REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def apply(job: str, resume: str) -> str:
 	"""Apply to `job` as the caller. validate checks duplicates and the resume file."""
@@ -120,12 +122,14 @@ def apply(job: str, resume: str) -> str:
 	return doc.name
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def has_applied(job: str) -> bool:
 	"""Whether the caller applied to `job`."""
 	return bool(frappe.db.exists("LMS Job Application", {"job": job, "user": frappe.session.user}))
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_applications(job: str, search: str | None = None, page_length: int = 24) -> dict:
 	"""The first `page_length` applications to a job the caller posted, newest first,
@@ -161,6 +165,7 @@ def get_applications(job: str, search: str | None = None, page_length: int = 24)
 	return {"applications": rows, "total": total}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def email_applicant(application: str, subject: str, message: str) -> str:
@@ -185,6 +190,7 @@ def email_applicant(application: str, subject: str, message: str) -> str:
 	)["name"]
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def download_resume(application: str) -> None:
 	"""Send the job's poster an applicant's resume, a file only the applicant may read."""

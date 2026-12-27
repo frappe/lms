@@ -3,8 +3,14 @@ import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const roles = ref<string[] | null>(null)
-vi.mock('@framework/ui/composables/useUserRoles', () => ({
-	useUserRoles: () => ({ roles }),
+vi.mock('@/stores/user', () => ({
+	usersStore: () => ({
+		userResource: {
+			get data() {
+				return roles.value && { roles: roles.value }
+			},
+		},
+	}),
 }))
 
 import { can, resetPermissions, useCan } from '@/data/can'

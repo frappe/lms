@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.core.doctype.user.user import User
 from frappe.permissions import AUTOMATIC_ROLES
+from frappe.utils.user import is_website_user
 from pypika.terms import Criterion, ExistsCriterion, Field
 
 
@@ -77,10 +78,9 @@ class Member:
 
 	@property
 	def is_learner_only(self) -> bool:
-		"""Holds no role that opens Desk but LMS Student, so anyone who signs up looks like this.
+		"""A Website User: holds no role that opens Desk, so anyone who signs up looks like this.
 		A portal role, such as Customer, opens nothing in Desk, so it lifts no limit either."""
-		other_roles = self.roles - {*AUTOMATIC_ROLES, Role.STUDENT}
-		return not any(frappe.get_cached_value("Role", role, "desk_access") for role in other_roles)
+		return bool(is_website_user(self.user))
 
 	@property
 	def has_only_lms_roles(self) -> bool:
@@ -137,7 +137,7 @@ def moderators_among(users: Iterable[str | None] | None) -> set[str]:
 
 
 def holds_only(user: Field, roles: Iterable[str]) -> Criterion:
-	"""Query condition: `user` holds no role outside `roles`, as `has_only_lms_roles` and `is_learner_only` ask."""
+	"""Query condition: `user` holds no role outside `roles`, as `has_only_lms_roles` asks."""
 	HasRole = frappe.qb.DocType("Has Role")
 	other_roles = (
 		frappe.qb.from_(HasRole)

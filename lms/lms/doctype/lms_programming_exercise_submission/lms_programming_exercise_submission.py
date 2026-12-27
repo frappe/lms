@@ -17,6 +17,7 @@ from lms.lms.access.submission import (
 )
 from lms.lms.code_runner import code_to_store, refuse_paused_runs, run_test_cases
 from lms.lms.learner_access import can_read
+from lms.lms.learner_methods import allow_learners
 
 LIST_FIELDS = ("name", "exercise", "exercise_title", "member_name", "member_image", "status", "modified")
 
@@ -108,6 +109,7 @@ def redact_expected(case: Document, staff: bool) -> str | None:
 	return None if case.hidden and not staff else case.expected_output
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_exercise(exercise: str) -> ExercisePayload:
@@ -133,6 +135,7 @@ def get_exercise(exercise: str) -> ExercisePayload:
 	}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @frappe.read_only()
 @rate_limit(limit=300, seconds=60 * 60)
@@ -160,6 +163,7 @@ def get_scored_cases(doc: Document, outputs: list) -> list[ScoredCase]:
 	]
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def submit_exercise(exercise: str, code: str) -> str:
@@ -191,6 +195,7 @@ def submit_exercise(exercise: str, code: str) -> str:
 
 
 # email-ids: learners may read their submissions through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_submission(name: str) -> dict:
@@ -215,6 +220,7 @@ def get_submission(name: str) -> dict:
 	}
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_own_submission(exercise: str) -> str | None:
 	"""The name of the caller's submission to `exercise`."""
@@ -223,6 +229,7 @@ def get_own_submission(exercise: str) -> str | None:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def get_own_submissions(
 	filters: dict | None = None, limit_start: int = 0, limit_page_length: int = 24
@@ -238,6 +245,7 @@ def get_own_submissions(
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def get_own_submission_count(filters: dict | None = None) -> int:
 	"""The count get_own_submissions pages through."""

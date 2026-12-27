@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 import frappe.client
 import frappe.share
-from frappe.core.doctype.communication.email import _make, make
+from frappe.core.doctype.communication.email import make
 from frappe.database.query import Engine
 from frappe.desk import search
 from frappe.desk.form import assign_to
@@ -44,8 +44,6 @@ GATED_PARENTS = ("LMS Quiz", "LMS Programming Exercise", "LMS Assignment", "LMS 
 # Assessments are gated by placement, not by a has_permission/query-condition pair.
 PAIR_EXEMPT = {
 	"File",
-	"*",
-	"User",
 	"LMS Quiz",
 	"LMS Programming Exercise",
 	"LMS Assignment",
@@ -150,15 +148,21 @@ class TestRoles(BaseTestUtils):
 		self.assertFalse(frappe.db.exists("User", evaluator))
 		self.assertFalse(frappe.db.exists("Evaluator Schedule", evaluator))
 
-	def test_every_new_user_is_a_learner_who_lands_in_lms(self):
-		learner = frappe.get_doc("User", self.learner)
-		self.assertIn(Role.STUDENT, frappe.get_roles(learner.name))
-		self.assertEqual((learner.user_type, learner.default_app), ("System User", "lms"))
-		self.assertIn(Role.STUDENT, frappe.get_roles(self.moderator))
+	def test_every_new_user_is_a_learner_and_only_staff_open_desk(self):
+		for user, user_type in ((self.learner, "Website User"), (self.moderator, "System User")):
+			with self.subTest(user=user):
+				self.assertIn(Role.STUDENT, frappe.get_roles(user))
+				self.assertEqual(frappe.db.get_value("User", user, "user_type"), user_type)
+		frappe.set_user(self.moderator)
+		for role in (Role.INSTRUCTOR, Role.EVALUATOR):
+			set_member_roles(self.learner, [Role.STUDENT, role])
+			self.assertEqual(frappe.db.get_value("User", self.learner, "user_type"), "System User")
+		set_member_roles(self.learner, [Role.STUDENT])
+		self.assertEqual(frappe.db.get_value("User", self.learner, "user_type"), "Website User")
 
 
-class TestLearnerDeskAccess(BaseTestUtils):
-	"""Learners are System Users holding Desk User, whose grants suit staff, not anyone who signs up."""
+class TestLearnerAccess(BaseTestUtils):
+	"""What a learner, a Website User, reaches of Frappe itself."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -169,7 +173,7 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		cls.colleague = cls._create_user_with_other_email("Quill", [Role.INSTRUCTOR])
 
 	def test_a_learner_cannot_mail_post_events_or_share(self):
-		"""A-3, A-19: a System User mails anyone from a record they hold `email` on."""
+		"""A-3, A-19."""
 		note = frappe.get_doc({"doctype": "Note", "title": "shared"}).insert()
 		frappe.share.add("Note", note.name, self.learner, read=1, notify=0)
 		frappe.set_user(self.learner)
@@ -184,20 +188,6 @@ class TestLearnerDeskAccess(BaseTestUtils):
 			with self.subTest(doctype=doctype):
 				self.assertFalse(frappe.has_permission(doctype, "share"))
 				self.assertFalse(frappe.has_permission(doctype, "email"))
-
-	def test_a_learner_mails_nothing_from_a_shared_document_by_any_path_to_make(self):
-		"""A direct call skips every override, so only the Communication guard stops it."""
-		note = frappe.get_doc({"doctype": "Note", "title": "shared"}).insert()
-		frappe.share.add("Note", note.name, self.learner, read=1, notify=0)
-		frappe.set_user(self.learner)
-		self.assertTrue(frappe.has_permission("Note", "email", doc=note.name))
-		mail = {"doctype": "Note", "name": note.name, "recipients": "someone@example.org", "content": "x"}
-		for communication_type in (None, "Automated Message"):
-			with self.subTest(type=communication_type), self.assertRaises(frappe.PermissionError):
-				make(**mail, communication_type=communication_type, send_email=1)
-		# A Notification on the learner's own action records its mail through _make.
-		self.assertTrue(_make(**mail, communication_type="Automated Message"))
-		self.assertTrue(_make(**mail))
 
 	def test_a_learner_assigns_nothing_to_others_and_lists_only_their_own_files(self):
 		"""An assignment notifies its user with the assigner's own HTML; a File row names its owner."""
@@ -283,21 +273,16 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		).insert()
 		frappe.get_doc({"doctype": "Tag", "name": "team-tag"}).insert()
 		frappe.set_user(self.learner)
-		for doctype, name in (("Event", event.name), ("Tag", "team-tag"), ("Report", "Todo")):
+		for doctype, name in (("Event", event.name), ("Tag", "team-tag")):
 			with self.subTest(doctype=doctype):
 				self.assertEqual(frappe.get_list(doctype, pluck="name"), [])
 				self.assertFalse(frappe.has_permission(doctype, "read", name))
 		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list("Report")
+		with self.assertRaises(frappe.PermissionError):
 			frappe.get_doc({"doctype": "Tag", "name": "learner-tag"}).insert()
 		self.assertEqual(search.get_link_title("User", self.moderator), self.moderator)
 		self.assertNotEqual(search.get_link_title("User", self.learner), self.learner)
-
-	def test_a_learner_cannot_rewrite_the_desktop_layout_of_a_user(self):
-		layout = frappe.get_doc({"doctype": "Desktop Layout", "user": self.moderator}).insert()
-		frappe.set_user(self.learner)
-		layout.layout = "[]"
-		with self.assertRaises(frappe.PermissionError):
-			layout.save()
 
 	def test_site_conditions_use_engine_methods(self):
 		"""get_site_conditions drives frappe's query Engine, which has no public counterpart."""
@@ -327,9 +312,9 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		"""A-4: a doctype room's list_update names whoever saved each row."""
 		frappe.set_user(self.learner)
 		self.assertEqual(frappe.get_list("User", pluck="name"), [self.learner])
-		self.assertEqual(frappe.get_list("User Group", pluck="name"), [])
-		with self.assertRaises(frappe.PermissionError):
-			can_join_room("Event", "")
+		for refused in (lambda: frappe.get_list("User Group"), lambda: can_join_room("Event", "")):
+			with self.assertRaises(frappe.PermissionError):
+				refused()
 		frappe.set_user(self.moderator)
 		self.assertTrue(can_join_room("Event", ""))
 		self.assertIn(self.learner, frappe.get_list("User", pluck="name", limit=0))
@@ -347,13 +332,8 @@ class TestLearnerDeskAccess(BaseTestUtils):
 				self.assertTrue(Member(user).is_learner_only)
 				self.assertEqual(frappe.get_list("User", pluck="name"), [user])
 				self.assertFalse(frappe.has_permission("Note", "read", note.name))
-				self.assertEqual(frappe.get_list("Email Template"), [])
-
-	def test_a_learner_who_joins_the_team_lands_in_desk(self):
-		user = frappe.get_doc("User", self._user("Desk Joiner"))
-		self.assertEqual(user.default_app, "lms")
-		user.add_roles("Website Manager")
-		self.assertFalse(frappe.db.get_value("User", user.name, "default_app"))
+				with self.assertRaises(frappe.PermissionError):
+					frappe.get_list("Email Template")
 
 	def test_staff_find_people_by_name_never_by_id_or_email(self):
 		email = frappe.db.get_value("User", self.colleague.name, "email")

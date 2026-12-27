@@ -10,6 +10,7 @@ from lms.lms.doctype.lms_enrollment.lms_enrollment import (
 	update_enrollment,
 )
 from lms.lms.embeds import get_embed_config, is_tracked_video_block
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.content import get_editorjs_blocks
 from lms.lms.lessons.progress import compute_locked_lessons, get_course_progress, get_ordered_lesson_rows
 from lms.lms.lessons.results import (
@@ -68,6 +69,7 @@ def lesson_requirements_met(lesson: str, member: str, rules: dict) -> bool:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_progress(lesson: str, course: str | None = None) -> float:
 	"""Complete `lesson` for the caller once its quizzes, assignments, exercises and enforced
@@ -78,6 +80,7 @@ def save_progress(lesson: str, course: str | None = None) -> float:
 		return enrollment.complete_lesson(lesson) if enrollment else 0
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def save_scorm_progress(
 	lesson: str,
@@ -293,6 +296,7 @@ def get_next_lesson(course: str, lesson: str) -> str | None:
 	return frappe.db.get_value("Lesson Reference", {"parent": next_chapter, "idx": 1}, "lesson")
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def mark_lesson_progress(course: str, chapter_number: int, lesson_number: int) -> bool:
 	"""Complete lesson `chapter_number`-`lesson_number` for the caller; True once it is complete."""

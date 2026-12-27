@@ -11,12 +11,14 @@ from werkzeug.wrappers import Response
 
 from lms.lms.discussions.access import can_participate
 from lms.lms.doctype.course_lesson import course_lesson
+from lms.lms.learner_methods import allow_learners
 
 ENDPOINT = "/api/method/lms.lms.discussions.images.serve_image?file_url="
 
 
 # Same ceiling as the lesson and quiz media endpoints: one hit per image, often behind a
 # shared NAT, and a 429 shows only as a broken image.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
 def serve_image(file_url: str) -> Response:

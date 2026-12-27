@@ -18,6 +18,7 @@ from lms.lms.access.course import (
 from lms.lms.access.lesson import can_access_lesson, enforces_lesson_completion, get_locked_lessons
 from lms.lms.doctype.course_lesson.course_lesson import LESSON_RECORDS, enqueue_progress_recalculation
 from lms.lms.learner_access import can_read
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.outline import (
 	OutlineChapter,
 	build_outline,
@@ -119,6 +120,7 @@ def get_scorm_lesson(chapter: str) -> str | None:
 	return frappe.db.get_value("Lesson Reference", {"parent": chapter}, "lesson", order_by="idx asc")
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_scorm_playback(chapter: str) -> dict:
 	"""What the SCORM player may render for this chapter, resolved server side: the package's

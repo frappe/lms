@@ -26,7 +26,9 @@ from lms.lms.ai.owner import as_system
 from lms.lms.ai.tools import MIN_QUESTION_BANK
 from lms.lms.doctype.lms_quiz_attempt.lms_quiz_attempt import start_quiz_attempt
 from lms.lms.lessons.editing import delete_lesson
+from lms.lms.roles import Role
 from lms.lms.telemetry import demo_course
+from lms.lms.users.session import can_use_flow
 from lms.tests.test_helpers import BaseTestUtils, clear_outline, submit_quiz_attempt
 
 
@@ -400,6 +402,9 @@ class TestAISearchSetup(BaseTestUtils):
 		frappe.set_user(learner.name)
 		self.assertFalse(frappe.has_permission("Flow Session", "create"))
 		self.assertFalse(frappe.has_permission("Flow Agent", "read"))
+		self.assertFalse(can_use_flow())
+		frappe.set_user(self._user("Flow Instructor", Role.INSTRUCTOR))
+		self.assertTrue(can_use_flow())
 
 	def test_someone_elses_conversation_cannot_be_answered(self):
 		learner = self._create_user("ai.other@example.com", "AI", "Other", ["LMS Student"])

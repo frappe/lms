@@ -27,6 +27,7 @@ from lms.lms.discussions.access import (
 from lms.lms.discussions.notify import notify_participants
 from lms.lms.html_sanitizer import sanitize_rich_text
 from lms.lms.learner_access import can_read, get_readable_list
+from lms.lms.learner_methods import allow_learners
 from lms.lms.private_media import restore_private_media_links, rewrite_private_media_links
 from lms.lms.roles import STAFF_ROLES, Member
 
@@ -104,6 +105,7 @@ class LMSDiscussionReply(DiscussionReply):
 		)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_topics(doctype: str, docname: str) -> list[Topic]:
@@ -145,6 +147,7 @@ def get_reply_counts(topics: list[str]) -> dict[str, int]:
 	return dict(rows)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def open_thread(doctype: str, docname: str) -> dict[str, str]:
 	"""The one discussion of a lesson or batch shown as a single thread, started on first open."""
@@ -162,6 +165,7 @@ def open_thread(doctype: str, docname: str) -> dict[str, str]:
 	return {"name": topic}
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def create_topic(doctype: str, docname: str, title: str, reply: str) -> str:
 	"""Ask a question under a lesson or batch: a titled topic and its first reply. For its participants."""
@@ -179,6 +183,7 @@ def create_topic(doctype: str, docname: str, title: str, reply: str) -> str:
 	return doc.name
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def post_reply(topic: str, reply: str) -> str:
 	"""Reply in a discussion. For its participants."""
@@ -187,6 +192,7 @@ def post_reply(topic: str, reply: str) -> str:
 	return doc.insert(ignore_permissions=True).name
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def edit_reply(name: str, reply: str) -> None:
 	"""Change the text of your own reply; Moderators change any."""
@@ -196,6 +202,7 @@ def edit_reply(name: str, reply: str) -> None:
 	doc.save(ignore_permissions=True)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def delete_reply(name: str) -> None:
 	"""Delete your own reply; Moderators delete any."""
@@ -211,6 +218,7 @@ def get_own_reply(name: str) -> LMSDiscussionReply:
 	return doc
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_replies(topic: str) -> list[Reply]:
@@ -302,6 +310,7 @@ def get_people(doctype: str, name: str) -> set[str]:
 
 
 # Not allow_guest like Frappe's: no guest-facing LMS page joins a document's room.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def can_join_room(doctype: str, name: str | None = None, ptype: str = "read") -> bool:
 	"""frappe.realtime.has_permission, which also lets a topic's participants, who hold no

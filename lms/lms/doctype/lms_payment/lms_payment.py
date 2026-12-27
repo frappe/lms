@@ -12,6 +12,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, cint, get_email_address, get_email_addresses, nowdate
 from pypika import functions as fn
 
+from lms.lms.learner_methods import allow_learners
 from lms.lms.payments.checkout import Checkout, Kind, OrderSummary, get_billing_address, has_payment_gateway
 from lms.lms.payments.gateways import get_field_meta
 from lms.lms.student_view import batch_learners
@@ -96,6 +97,7 @@ class BillingDetails(TypedDict):
 	billing_field_meta: dict
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_billing_details(kind: Kind, name: str) -> BillingDetails:
@@ -118,6 +120,7 @@ def get_billing_details(kind: Kind, name: str) -> BillingDetails:
 	}
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 @rate_limit(limit=120, seconds=60 * 60)
@@ -130,6 +133,7 @@ def get_order_summary(
 	return checkout.get_summary(coupon, country)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=120, seconds=60 * 60)
 def checkout(

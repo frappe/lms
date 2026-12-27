@@ -100,8 +100,8 @@ def lie_about_size(path, member, declared):
 # add_lms_student_role is registered on User.before_insert and appends it
 # unconditionally. The hash suffix is what keeps _create_user from reusing a stale User.
 ACTOR_ROLES = {
-	"outsider": {"All", "Desk User", "Guest", "LMS Student"},
-	"learner": {"All", "Desk User", "Guest", "LMS Student"},
+	"outsider": {"All", "Guest", "LMS Student"},
+	"learner": {"All", "Guest", "LMS Student"},
 	"creator": {"All", "Desk User", "LMS Instructor", "Guest", "LMS Student"},
 	"moderator": {"All", "Desk User", "Guest", "LMS Student", "Moderator"},
 }

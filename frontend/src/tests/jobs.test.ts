@@ -127,7 +127,7 @@ describe('JobApplicationModal', () => {
 				plugins,
 				stubs: {
 					Dialog: DialogStub,
-					FileUploader: {
+					ChunkedFileUploader: {
 						emits: ['success'],
 						template: `<button data-testid="upload" @click="$emit('success', { file_url: '/r.pdf', file_name: 'r.pdf' })" />`,
 					},

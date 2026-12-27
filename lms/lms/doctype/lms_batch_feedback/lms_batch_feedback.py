@@ -13,6 +13,7 @@ from pypika.terms import Criterion, LiteralValue, Term
 from lms.lms.access.batch import authored_batch_condition, is_batch_staff
 from lms.lms.access.course import render_condition, validate_filed_for_self
 from lms.lms.feedback import LATEST_COMMENTS, is_low_rating
+from lms.lms.learner_methods import allow_learners
 from lms.lms.locking import locked_count
 from lms.lms.roles import Member
 
@@ -74,6 +75,7 @@ class LMSBatchFeedback(Document):
 
 
 # email-ids: learners may read and give feedback through REST again once no user ID is an email.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
 def get_own_feedback(batch: str) -> dict | None:
@@ -86,6 +88,7 @@ def get_own_feedback(batch: str) -> dict | None:
 	)
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def submit_feedback(
 	batch: str, content: float, instructors: float, value: float, feedback: str | None = None

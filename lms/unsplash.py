@@ -7,6 +7,8 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils.password import get_decrypted_password
 
+from lms.lms.learner_methods import allow_learners
+
 base_url = "https://api.unsplash.com"
 
 # Bounds how long an image search can hold the worker if Unsplash stops responding.
@@ -15,6 +17,7 @@ REQUEST_TIMEOUT_SECONDS = 10
 CACHE_SECONDS = 24 * 60 * 60
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=60, seconds=60 * 60)
 def get_photos(keyword: str | None = None) -> list[dict]:

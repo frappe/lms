@@ -77,18 +77,9 @@ standard_queries = {
 }
 
 permission_query_conditions = {
-	"User": "lms.lms.learner_access.get_user_query_conditions",
-	"File": "lms.lms.learner_access.get_file_query_conditions",
 	"Notification Log": "lms.lms.learner_access.get_hidden_query_conditions",
-	"User Group": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Note": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Email Template": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Tag": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Report": "lms.lms.learner_access.get_hidden_query_conditions",
-	"Event": [
-		"lms.lms.live_classes.invites.get_event_query_conditions",
-		"lms.lms.learner_access.get_hidden_query_conditions",
-	],
+	"Event": "lms.lms.learner_access.get_hidden_query_conditions",
 	"Discussion Topic": "lms.lms.discussions.access.get_topic_query_conditions",
 	"Discussion Reply": "lms.lms.discussions.access.get_reply_query_conditions",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.get_permission_query_conditions",
@@ -119,9 +110,9 @@ permission_query_conditions = {
 }
 
 has_permission = {
-	"*": "lms.lms.learner_access.has_permission",
-	# can_read runs a doctype's own hooks only, so the learner rule is named here too.
-	"Event": ["lms.lms.live_classes.invites.event_has_permission", "lms.lms.learner_access.has_permission"],
+	"Notification Log": "lms.lms.learner_access.has_hidden_permission",
+	"Tag": "lms.lms.learner_access.has_hidden_permission",
+	"Event": "lms.lms.learner_access.has_hidden_permission",
 	"Discussion Topic": "lms.lms.discussions.access.has_permission",
 	"Discussion Reply": "lms.lms.discussions.access.has_permission",
 	"LMS Course": "lms.lms.doctype.lms_course.lms_course.has_permission",
@@ -210,7 +201,6 @@ doc_events = {
 	},
 	"LMS Question": {"validate": CHILD_ROW_MOVE_GATE},
 	"LMS Program": {"validate": CHILD_ROW_MOVE_GATE},
-	"Communication": {"before_insert": "lms.lms.learner_access.refuse_learner_mail"},
 	"File": {"before_validate": "lms.lms.learner_access.refuse_learner_active_content"},
 	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
 	"DocShare": {"validate": "lms.lms.learner_access.refuse_learner_share"},
@@ -218,8 +208,6 @@ doc_events = {
 	"User": {
 		"validate": "lms.lms.users.signup.set_username",
 		"before_insert": "lms.lms.users.signup.add_lms_student_role",
-		"before_save": "lms.lms.learner_access.set_learner_defaults",
-		"after_insert": "lms.lms.learner_access.turn_off_event_digest",
 		"on_update": [
 			"lms.lms.access.sharing.unshare_from_former_staff",
 			"lms.lms.users.signup.update_username_copies",
@@ -277,6 +265,9 @@ scheduler_events = {
 }
 
 
+# Frappe v17 refuses learners, who are Website Users, every method without `@allow_learners`.
+enforce_website_user_check = True
+
 # Overriding Methods
 # ------------------------------
 override_whitelisted_methods = {
@@ -284,7 +275,7 @@ override_whitelisted_methods = {
 	# A read has no document to guard, and an override matches the exact path: the test modules
 	# that import these functions are importable as methods too.
 	"frappe.tests.test_search.get_names_for_mentions": "lms.lms.learner_access.get_names_for_mentions",
-	# Both return any user's email and full name to any System User.
+	# Both return any user's email and full name; Frappe v16 answers learners too.
 	"frappe.desk.form.load.get_user_info_for_viewers": "lms.lms.learner_access.get_user_info_for_viewers",
 	"frappe.email.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",
 	"frappe.contacts.doctype.contact.test_contact.get_recipient_avatars": "lms.lms.learner_access.get_recipient_avatars",

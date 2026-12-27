@@ -19,7 +19,7 @@
 							:debounce="300"
 							class="flex-1"
 						/>
-						<FileUploader
+						<ChunkedFileUploader
 							:fileTypes="['image/*']"
 							:private="false"
 							:validateFile="validateFile"
@@ -38,7 +38,7 @@
 									</Button>
 								</div>
 							</template>
-						</FileUploader>
+						</ChunkedFileUploader>
 					</div>
 					<div
 						v-if="hasImages"
@@ -94,7 +94,8 @@
 	</Popover>
 </template>
 <script setup>
-import { Popover, TextInput, FileUploader, Button } from 'frappe-ui'
+import { Popover, TextInput, Button } from 'frappe-ui'
+import ChunkedFileUploader from '@/components/Controls/ChunkedFileUploader.vue'
 import { computed, reactive, ref } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { useFrappeGetCall } from '@/data'

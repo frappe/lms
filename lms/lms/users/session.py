@@ -6,6 +6,7 @@ import frappe
 from frappe.integrations.frappe_providers.frappecloud_billing import current_site_info, is_fc_site
 from frappe.utils import cint
 
+from lms.lms.learner_methods import allow_learners
 from lms.lms.roles import Member
 
 
@@ -25,7 +26,6 @@ class UserInfo(TypedDict):
 	is_evaluator: bool
 	is_student: bool
 	is_system_manager: bool
-	is_learner_only: bool
 	hide_profile_nudge: int
 	is_fc_site: bool
 	has_lms_role: bool
@@ -49,6 +49,7 @@ class UserInfo(TypedDict):
 	can_list_all_batches: bool
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def hide_profile_nudge() -> None:
 	"""Stop showing the "Complete your profile" card to the caller."""
@@ -57,6 +58,7 @@ def hide_profile_nudge() -> None:
 	frappe.defaults.set_user_default("lms_hide_profile_nudge", 1)
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_user_info() -> UserInfo | None:
 	"""The signed-in user's profile and what LMS lets them do; None for guests."""
@@ -88,7 +90,6 @@ def get_user_info() -> UserInfo | None:
 	user.is_evaluator = member.is_evaluator
 	user.is_student = not (member.is_instructor or member.is_moderator or member.is_evaluator)
 	user.is_system_manager = member.is_site_administrator
-	user.is_learner_only = member.is_learner_only
 	user.hide_profile_nudge = cint(frappe.defaults.get_user_default("lms_hide_profile_nudge"))
 	user.is_fc_site = is_fc_site()
 	# Someone signed in without an LMS role is treated as a guest.
@@ -125,5 +126,7 @@ def get_cloud_settings_context() -> dict:
 
 
 def can_use_flow() -> bool:
-	"""Matches the check Frappe's Flow launcher makes before adding its panel to the page."""
-	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission("Flow Session", "read")
+	"""Whether the caller may start a chat. Learners only read the sessions their lessons open."""
+	return bool(frappe.db.exists("DocType", "Flow Session")) and frappe.has_permission(
+		"Flow Session", "create"
+	)

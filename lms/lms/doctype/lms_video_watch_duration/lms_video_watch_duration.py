@@ -13,6 +13,7 @@ from frappe.utils import cint, flt, now_datetime, time_diff_in_seconds
 
 from lms.lms.access.course import course_record_has_permission, course_record_query_conditions
 from lms.lms.access.lesson import can_access_lesson
+from lms.lms.learner_methods import allow_learners
 from lms.lms.lessons.completion import get_lesson_course
 
 
@@ -46,6 +47,7 @@ MAX_PLAYBACK_RATE = 4
 TICK_SLACK_SECONDS = 10
 
 
+@allow_learners
 @frappe.whitelist(methods=["POST"])
 def track_video_watch_duration(lesson: str, videos: list[dict]) -> None:
 	"""Record how far the caller, enrolled in the lesson's course, has watched each video of

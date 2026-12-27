@@ -5,12 +5,14 @@ from frappe.utils import add_days, cint, getdate
 
 from lms.lms.access.batch import can_run_live_classes
 from lms.lms.course_details import build_course_details
+from lms.lms.learner_methods import allow_learners
 from lms.lms.list_filters import resolve_page_length
 from lms.lms.roles import Member
 from lms.lms.schedule_utils import class_has_ended
 from lms.lms.users.public import hide_user_emails
 
 
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 def get_my_live_classes() -> list[dict]:
 	"""The next two live classes in the caller's batches; the host link and `can_start` only

@@ -19,6 +19,7 @@ from lms.lms.access.sharing import SharedWithStaffOnly
 from lms.lms.doctype.course_lesson import course_lesson
 from lms.lms.doctype.lms_content_author.lms_content_author import AuthoredDocument
 from lms.lms.files import has_message
+from lms.lms.learner_methods import allow_learners
 from lms.lms.quizzes.question_media import (
 	QUESTION_CORRECTNESS_FIELDS,
 	QUESTION_OPTION_FIELDS,
@@ -180,6 +181,7 @@ def _deny_question_resource(file_url: str, reason: str) -> None:
 
 # Same ceiling rationale as lesson serve_resource: charged per asset, shared NAT,
 # broken <img> on 429 with no toast. Enumeration is held off by the visibility gate.
+@allow_learners
 @frappe.whitelist(methods=["GET"])
 @rate_limit(limit=20000, seconds=60 * 60)
 def serve_question_resource(file_url: str) -> Response:
