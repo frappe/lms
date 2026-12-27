@@ -2,11 +2,14 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, getdate
+from frappe.utils import add_to_date, cint, flt, getdate
 
+from lms.lms.locking import locked_get_all
 from lms.lms.pricing import get_country_code
 
 GST_RATE = 0.18
+# How long a started checkout keeps its coupon from other orders.
+HOLD_SECONDS = 60 * 60
 
 
 def get_gst(amount: float, currency: str, country: str | None) -> float:
@@ -55,6 +58,48 @@ def is_coupon_usable(coupon: dict, doctype: str, docname: str, currency: str, re
 		return False
 	item = {"parent": coupon.name, "reference_doctype": doctype, "reference_name": docname}
 	return bool(frappe.db.exists("LMS Coupon Item", item))
+
+
+def hold_coupon(coupon: str, order: dict) -> bool:
+	"""Refuse an order that would discount more purchases than the coupon's usage limit, counting
+	the unpaid orders of the last hour. The caller's unpaid orders for this same item are the
+	ones this order replaces, so they do not count. Returns whether the coupon is now locked:
+	one without a limit is not, so its buyers never wait for each other.
+
+	Called before the order locks a payment row, so the coupon's lock puts its orders in line. A
+	callback locks a payment and then the coupon, so a row it holds is not waited for: that
+	order is being paid, and counts."""
+	if not cint(frappe.db.get_value("LMS Coupon", coupon, "usage_limit")):
+		return False
+	stored = frappe.db.get_value(
+		"LMS Coupon", coupon, ["usage_limit", "redemption_count"], as_dict=True, for_update=True
+	)
+	if not stored or not cint(stored.usage_limit):
+		return True
+	item_fields = ("payment_for_document_type", "payment_for_document", "payment_for_certificate")
+	fields = ["name", "member", "modified", "payment_received", *item_fields]
+	orders = locked_get_all("LMS Payment", {"coupon": coupon}, fields, skip_locked=True)
+	being_paid = frappe.get_all(
+		"LMS Payment",
+		{"coupon": coupon, "payment_received": 0, "name": ("not in", [row.name for row in orders])},
+		pluck="name",
+	)
+	oldest = add_to_date(None, seconds=-HOLD_SECONDS, as_datetime=True)
+	unpaid = [row for row in orders if not row.payment_received and row.modified > oldest]
+	others = [row for row in unpaid if row.member != order["member"]]
+	own = [
+		row
+		for row in unpaid
+		if row.member == order["member"] and any(row[field] != order[field] for field in item_fields)
+	]
+	left = cint(stored.usage_limit) - cint(stored.redemption_count) - len(being_paid + others + own)
+	if left > 0:
+		return True
+	if own:
+		frappe.throw(
+			_("You already used this coupon on another order. Pay for that order, or try again in an hour.")
+		)
+	frappe.throw(_("This coupon is being used in another purchase. Try again in an hour."))
 
 
 def calculate_discount_amount(base_amount: float, coupon: dict) -> float:

@@ -2,13 +2,13 @@ from unittest.mock import patch
 
 import frappe
 import frappe.client
-from frappe.utils import set_request
+from frappe.utils import add_to_date, set_request
 
 from lms.lms.doctype.lms_payment.lms_payment import checkout, get_order_summary
 from lms.lms.payments import checkout as payments_module
 from lms.lms.payments.callbacks import PAYMENT_RECHECKS, recheck_payment, update_payment_record
 from lms.lms.payments.checkout import Checkout
-from lms.lms.payments.coupons import apply_coupon
+from lms.lms.payments.coupons import apply_coupon, hold_coupon
 from lms.lms.payments.enrollment import complete_enrollment
 from lms.lms.roles import Role
 from lms.tests.fixtures.gateway import record_gateway_request
@@ -500,6 +500,61 @@ class TestCoupons(PaymentTestCase):
 		self.assertEqual(log_error.call_args.kwargs["title"], "Coupon redeemed beyond its usage limit")
 		self.assertTrue(self.enrolled())
 		self.assertEqual(self.redemptions(coupon), 2)
+
+	def test_an_open_order_holds_its_coupon_against_the_usage_limit(self):
+		second = self._course_with_lessons(
+			self.instructor, paid_course=1, course_price=PRICE, currency="INR"
+		).name
+		items = [
+			{"reference_doctype": "LMS Course", "reference_name": name} for name in (self.course, second)
+		]
+		coupon = self.coupon(usage_limit=1, applicable_items=items)
+		order = {"address": BILLING, "coupon": coupon.code}
+		frappe.set_user(self.buyer)
+		for _ in range(2):
+			checkout("course", self.course, **order)
+		self.assertEqual(frappe.db.count("LMS Payment", {"coupon": coupon.name}), 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pay for that order"):
+			checkout("course", second, **order)
+		frappe.set_user(self.other)
+		with self.assertRaisesRegex(frappe.ValidationError, "another purchase"):
+			checkout("course", self.course, **order)
+		# A payment callback holds the row, so the locked read passes over it.
+		with (
+			patch("lms.lms.payments.coupons.locked_get_all", return_value=[]),
+			self.assertRaisesRegex(frappe.ValidationError, "another purchase"),
+		):
+			checkout("course", self.course, **order)
+
+		hours_ago = add_to_date(None, hours=-2)
+		frappe.db.set_value(
+			"LMS Payment", {"coupon": coupon.name}, "modified", hours_ago, update_modified=False
+		)
+		frappe.set_user(self.buyer)
+		checkout("course", second, **order)
+
+	def test_a_free_order_does_not_take_the_use_an_open_order_holds(self):
+		cheap = self._course_with_lessons(self.instructor, paid_course=1, course_price=100, currency="INR").name
+		items = [{"reference_doctype": "LMS Course", "reference_name": name} for name in (self.course, cheap)]
+		coupon = self.coupon(
+			usage_limit=1,
+			applicable_items=items,
+			discount_type="Fixed Amount",
+			fixed_amount_discount=100,
+			currency="INR",
+		)
+		frappe.set_user(self.buyer)
+		checkout("course", self.course, address=BILLING, coupon=coupon.code)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pay for that order"):
+			checkout("course", cheap, address=BILLING, coupon=coupon.code)
+
+	def test_a_coupon_without_a_limit_is_never_locked(self):
+		order = {"member": self.buyer}
+		limited, unlimited = self.coupon(usage_limit=1).name, self.coupon().name
+		with patch("lms.lms.payments.coupons.locked_get_all", return_value=[]) as lock:
+			self.assertFalse(hold_coupon(unlimited, order))
+			lock.assert_not_called()
+			self.assertTrue(hold_coupon(limited, order))
 
 	def test_a_quote_in_a_coupon_code_stays_data(self):
 		self.coupon()
