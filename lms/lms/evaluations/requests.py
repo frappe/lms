@@ -4,6 +4,7 @@ from typing import TypedDict
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import getdate
 
 from lms.lms.doctype.lms_certificate.lms_certificate import evaluates_certificate
@@ -45,6 +46,7 @@ def get_upcoming_evaluations(
 
 @allow_learners
 @frappe.whitelist(methods=["POST"])
+@rate_limit(limit=20, seconds=60 * 60, user_based=True)
 def request_evaluation(
 	course: str, date: str, start_time: str, end_time: str, batch: str | None = None
 ) -> str:

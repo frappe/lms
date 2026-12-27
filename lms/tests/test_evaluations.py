@@ -207,6 +207,29 @@ class TestBookingGuards(BaseTestUtils):
 		with self.assertRaisesRegex(frappe.ValidationError, "Only an upcoming"):
 			cancel_evaluation(request)
 
+	def test_a_cancelled_booking_comes_back_only_as_a_new_one(self):
+		frappe.set_user(self.learner)
+		first = self.book()
+		cancel_evaluation(first)
+		frappe.set_user(self.other_learner)
+		second = self.book()
+		frappe.set_user(self.evaluator)
+		with self.assertRaisesRegex(frappe.ValidationError, "already booked"):
+			frappe.client.set_value("LMS Certificate Request", first, "status", "Upcoming")
+		frappe.set_user(self.other_learner)
+		cancel_evaluation(second)
+		frappe.set_user(self.evaluator)
+		frappe.client.set_value("LMS Certificate Request", first, "status", "Upcoming")
+		self.assertEqual(frappe.db.get_value("LMS Certificate Request", first, "status"), "Upcoming")
+
+	def test_a_learner_books_twenty_times_an_hour_at_most(self):
+		key = frappe.cache.make_key(f"rl:lms.lms.evaluations.requests.request_evaluation:{self.learner}:3600")
+		frappe.cache.incrby(key, 20)
+		self.addCleanup(frappe.cache.delete, key)
+		frappe.set_user(self.learner)
+		with patch("frappe.request", object()), self.assertRaises(frappe.RateLimitExceededError):
+			self.book()
+
 	def test_deleting_a_booking_drops_its_event(self):
 		frappe.set_user(self.learner)
 		request = self.book()

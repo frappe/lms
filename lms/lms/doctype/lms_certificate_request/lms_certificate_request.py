@@ -83,7 +83,7 @@ class LMSCertificateRequest(Document):
 		self.enforce_course_membership()
 		self.require_slot_times()
 		self.set_evaluator()
-		if self.is_new() or any(self.has_value_changed(field) for field in SLOT_FIELDS):
+		if self.is_booked_now or any(self.has_value_changed(field) for field in SLOT_FIELDS):
 			self.validate_booking()
 		elif self.status == "Upcoming" and any(
 			self.has_value_changed(field) for field in ("member", "course", "batch_name")
@@ -91,6 +91,12 @@ class LMSCertificateRequest(Document):
 			self.validate_if_existing_requests()
 			self.validate_evaluation_end_date()
 		self.validate_timezone()
+
+	@property
+	def is_booked_now(self) -> bool:
+		"""A new booking, or a cancelled one brought back: its slot may have gone to someone else."""
+		stored = self.get_doc_before_save()
+		return not stored or (stored.status == "Cancelled" and self.status != "Cancelled")
 
 	def keep_calendar_fields(self) -> None:
 		stored = self.get_doc_before_save()
@@ -160,6 +166,9 @@ class LMSCertificateRequest(Document):
 
 	def on_update(self) -> None:
 		"""A moved slot or a new evaluator reaches the open evaluation and the calendar."""
+		if self.get_doc_before_save() and self.is_booked_now:
+			self.validate_slot_against_committed_rows()
+			self.validate_requests_against_committed_rows()
 		if not self.get_doc_before_save() or not any(self.has_value_changed(f) for f in SLOT_FIELDS):
 			return
 		self.validate_slot_against_committed_rows()
@@ -283,7 +292,7 @@ class LMSCertificateRequest(Document):
 
 	def validate_if_existing_requests(self) -> None:
 		"""One evaluation still to come per member and course."""
-		if self.is_new():
+		if self.is_booked_now:
 			# One member's bookings run one after the other from here on, which
 			# validate_requests_against_committed_rows relies on.
 			frappe.db.get_value("User", self.member, "name", for_update=True)
