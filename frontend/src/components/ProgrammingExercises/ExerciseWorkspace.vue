@@ -91,6 +91,7 @@
 					:running="running"
 				/>
 				<ExerciseTestCases
+					v-if="!readOnly || results.length"
 					data-testid="tests-pane"
 					class="max-h-80 shrink-0 overflow-y-auto border-t border-outline-gray-1"
 					:results="results"
