@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import frappe
 import frappe.client
+from frappe.email.doctype.notification.notification import get_context
 from frappe.tests import UnitTestCase
 from frappe.utils import add_days, getdate, nowdate, to_timedelta
 
@@ -221,6 +222,25 @@ class TestBookingGuards(BaseTestUtils):
 		frappe.set_user(self.evaluator)
 		frappe.client.set_value("LMS Certificate Request", first, "status", "Upcoming")
 		self.assertEqual(frappe.db.get_value("LMS Certificate Request", first, "status"), "Upcoming")
+
+	def test_no_mail_shows_a_learner_the_evaluators_address(self):
+		frappe.set_user(self.learner)
+		with patch.dict(frappe.conf, {"mail_login": "x@example.com"}), patch("frappe.sendmail") as sendmail:
+			request = self.book()
+		frappe.set_user("Administrator")
+		learner, evaluator = (
+			frappe.db.get_value("User", user, "email") for user in (self.learner, self.evaluator)
+		)
+		mail = sendmail.call_args.kwargs
+		self.assertEqual((mail["recipients"], mail.get("cc"), mail["bcc"]), (learner, None, evaluator))
+
+		reminder = frappe.get_doc("Notification", "Certificate Request Reminder")
+		request = frappe.get_doc("LMS Certificate Request", request)
+		context = get_context(request)
+		reminder.load_standard_properties(context)
+		recipients, cc, bcc = reminder.get_list_of_recipients(request, context)
+		self.assertEqual((cc, bcc), ([], [evaluator]))
+		self.assertNotIn(evaluator, recipients)
 
 	def test_a_learner_books_twenty_times_an_hour_at_most(self):
 		key = frappe.cache.make_key(f"rl:lms.lms.evaluations.requests.request_evaluation:{self.learner}:3600")

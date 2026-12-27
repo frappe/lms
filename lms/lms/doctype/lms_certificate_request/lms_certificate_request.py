@@ -398,7 +398,8 @@ class LMSCertificateRequest(Document):
 
 			frappe.sendmail(
 				recipients=frappe.utils.get_email_address(self.member),
-				cc=self.evaluator and frappe.utils.get_email_address(self.evaluator),
+				# Bcc: a learner must not see the evaluator's address.
+				bcc=self.evaluator and frappe.utils.get_email_address(self.evaluator),
 				subject=subject,
 				template=template,
 				args=args,
