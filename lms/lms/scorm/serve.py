@@ -10,10 +10,10 @@ from urllib.parse import quote, unquote, urlsplit
 
 import frappe
 import werkzeug.utils
-from frappe.utils.response import x_accel_response
 from werkzeug.exceptions import HTTPException
 from werkzeug.wrappers import Response
 
+from lms.lms.compat import x_accel_response
 from lms.lms.scorm import storage, tracking
 from lms.lms.utils import acting_as
 

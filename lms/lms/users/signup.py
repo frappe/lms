@@ -7,20 +7,12 @@ from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, get_user_by_email, random_string, validate_email_address
-from frappe.website.doctype.website_settings.website_settings import get_signup_roles
 from frappe.website.utils import cleanup_page_name, is_signup_disabled
 
+from lms.lms.compat import get_signup_limit, get_signup_roles
 from lms.lms.pricing import get_country_code
 from lms.lms.roles import Role
 from lms.lms.utils import get_lms_route
-
-try:
-	from frappe.core.doctype.user.user import get_signup_limit
-except ImportError:
-	# Frappe v16 has no per-minute sign-up setting; 500 is its default on develop.
-	def get_signup_limit() -> int:
-		return 500
-
 
 MIN_USERNAME_LENGTH = 4
 

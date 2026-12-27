@@ -10,7 +10,6 @@ from frappe.desk.form import assign_to
 from frappe.desk.form.save import savedocs
 from frappe.desk.form.utils import add_comment
 from frappe.desk.search import search_link
-from frappe.modules.utils import get_module_list
 
 from lms import hooks
 from lms.lms.access.assessment import (
@@ -179,7 +178,9 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		event = {"doctype": "Event", "subject": "x", "starts_on": frappe.utils.now(), "event_type": "Public"}
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_doc(event).insert()
-		for doctype in frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name"):
+		for doctype in frappe.get_all(
+			"DocType", {"module": ("in", frappe.get_module_list("lms"))}, pluck="name"
+		):
 			with self.subTest(doctype=doctype):
 				self.assertFalse(frappe.has_permission(doctype, "share"))
 				self.assertFalse(frappe.has_permission(doctype, "email"))
@@ -317,7 +318,7 @@ class TestLearnerDeskAccess(BaseTestUtils):
 		self.assertIn(self.instructor.name, get_user_info_for_viewers([self.instructor.name]))
 
 	def test_no_lms_role_holds_email_on_an_lms_doctype(self):
-		doctypes = frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name")
+		doctypes = frappe.get_all("DocType", {"module": ("in", frappe.get_module_list("lms"))}, pluck="name")
 		for table in ("DocPerm", "Custom DocPerm"):
 			filters = {"parent": ("in", doctypes), "role": ("in", list(LMS_ROLES)), "email": 1}
 			self.assertEqual(frappe.get_all(table, filters, ["parent", "role"]), [], table)

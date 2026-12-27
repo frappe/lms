@@ -8,7 +8,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.handler import execute_cmd, is_valid_http_method
-from frappe.modules.utils import get_module_list
 from frappe.utils import add_days, nowdate, set_request
 
 from lms.job.doctype.job_opportunity.job_opportunity import get_job_details
@@ -284,7 +283,7 @@ def guest_endpoints() -> dict:
 
 def docperm_snapshot() -> dict:
 	snapshot = {}
-	for name in frappe.get_all("DocType", {"module": ("in", get_module_list("lms"))}, pluck="name"):
+	for name in frappe.get_all("DocType", {"module": ("in", frappe.get_module_list("lms"))}, pluck="name"):
 		roles = {}
 		for perm in frappe.get_meta(name).permissions:
 			granted = [ptype for ptype in PTYPES if perm.get(ptype)]
@@ -318,7 +317,7 @@ class TestApiSurface(BaseTestUtils):
 				self.assertIn("rate_limit", inspect.getsource(inspect.unwrap(fn)).split("def ", 1)[0])
 
 	def test_low_privilege_docperms_match_the_reviewed_snapshot(self):
-		self.assertEqual(set(get_module_list("lms")), {"LMS", "Job"})
+		self.assertEqual(set(frappe.get_module_list("lms")), {"LMS", "Job"})
 		self.assertEqual(docperm_snapshot(), json.loads(DOCPERM_BASELINE.read_text()))
 
 
