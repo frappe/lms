@@ -25,6 +25,10 @@ BOILERPLATE = {
 RUN_TIMEOUT = 30
 MAX_PARALLEL_RUNS = 5
 
+# While this is on, no code is sent to the code runner and no submission is saved.
+# Keep in sync with RUNS_PAUSED in frontend/src/pages/ProgrammingExercises/exerciseRunFlow.ts.
+RUNS_PAUSED = True
+
 
 class RunnerUnavailable(Exception):
 	"""Raised inside a worker thread, where frappe.throw has no request to report to."""
@@ -32,6 +36,8 @@ class RunnerUnavailable(Exception):
 
 def run_test_cases(language: str, code: str, test_cases: list) -> list[str]:
 	"""Return each case's stdout, in the order of `test_cases`."""
+	if RUNS_PAUSED:
+		frappe.throw(_("Programming exercises are read-only for now. Code cannot be run or submitted."))
 	if not test_cases:
 		return []
 

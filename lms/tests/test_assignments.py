@@ -337,9 +337,22 @@ class TestProgrammingExercise(AssessmentTestCase):
 
 	def test_an_unreachable_runner_saves_nothing(self):
 		frappe.set_user(self.student)
-		with patch("lms.lms.code_runner.requests.post", side_effect=requests.ConnectionError):
+		with (
+			patch("lms.lms.code_runner.RUNS_PAUSED", False),
+			patch("lms.lms.code_runner.requests.post", side_effect=requests.ConnectionError),
+		):
 			with self.assertRaises(frappe.ValidationError):
 				submit_exercise(self.exercise, "print(1)")
+		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))
+
+	def test_paused_runs_send_nothing_and_save_nothing(self):
+		for user in (self.student, self.instructor, "Administrator"):
+			frappe.set_user(user)
+			with self.subTest(user=user), patch("lms.lms.code_runner.requests.post") as post:
+				with self.assertRaises(frappe.ValidationError):
+					submit_exercise(self.exercise, "print(1)")
+				post.assert_not_called()
+		frappe.set_user("Administrator")
 		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))
 
 	def test_a_numeric_or_missing_title_is_not_a_server_error(self):

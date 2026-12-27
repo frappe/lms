@@ -1,6 +1,11 @@
 import type { TestCaseResult } from '@/components/ProgrammingExercises/ExerciseTestCases.vue'
 import type { ConsoleLine } from '@/components/ProgrammingExercises/ExerciseConsole.vue'
 
+// While this is on, exercises are read-only: the page does not load the code
+// runner, and nobody can edit, run or submit code.
+// Keep in sync with RUNS_PAUSED in lms/lms/code_runner.py.
+export const RUNS_PAUSED = true
+
 // Keep in sync with BOILERPLATE in lms/lms/code_runner.py, which strips it before storing.
 const BOILERPLATE: Record<string, string> = {
 	python: `with open("stdin", "r") as f:\n    data = f.read()\n\ninputs = data.split() if len(data) else []\n\n# inputs is a list of strings\n# write your code below\n\n`,
