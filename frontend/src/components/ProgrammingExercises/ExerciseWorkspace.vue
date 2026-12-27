@@ -17,6 +17,7 @@
 				{{ __(submissionStatus) }}
 			</Badge>
 			<Button
+				v-if="!readOnly"
 				variant="ghost"
 				size="sm"
 				data-testid="reset-code"
@@ -25,7 +26,7 @@
 			>
 				{{ __('Reset') }}
 			</Button>
-			<Tooltip>
+			<Tooltip v-if="!readOnly">
 				<Button
 					variant="solid"
 					size="sm"
@@ -120,13 +121,15 @@ withDefaults(
 		duration: number | null
 		running: boolean
 		canRun: boolean
+		// No Run and no Reset: the exercise can only be read.
+		readOnly?: boolean
 		saved: boolean
 		submissionStatus?: string
 		// Boxed where it sits among other content, as in a lesson. On a page of
 		// its own it fills the page instead: a box there only adds a frame.
 		framed?: boolean
 	}>(),
-	{ submissionStatus: undefined, framed: true }
+	{ submissionStatus: undefined, framed: true, readOnly: false }
 )
 
 const emit = defineEmits<{

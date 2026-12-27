@@ -11,6 +11,17 @@
 		</template>
 	</PageHeader>
 	<div
+		v-if="RUNS_PAUSED"
+		data-testid="runs-paused"
+		class="p-3 text-sm bg-surface-amber-1 text-ink-amber-2"
+	>
+		{{
+			__(
+				'Programming exercises are read-only for now. Code cannot be run or submitted.'
+			)
+		}}
+	</div>
+	<div
 		v-if="falconError"
 		class="flex items-center justify-between p-3 text-sm bg-surface-amber-1 text-ink-amber-2"
 	>
@@ -38,6 +49,7 @@
 				:duration="duration"
 				:running="running"
 				:canRun="canRun"
+				:readOnly="RUNS_PAUSED"
 				:saved="saved"
 				:submissionStatus="submissionDoc?.status"
 				@run="submitCode"
@@ -48,7 +60,11 @@
 						:modelValue="code"
 						@update:modelValue="editCode"
 						:language="editorLanguage"
+<<<<<<< HEAD
 						:readonly="running"
+=======
+						:readonly="running || !ownsSubmission || RUNS_PAUSED"
+>>>>>>> f18261f (chore: make programming exercises read-only for now)
 						:label="__('Your Code')"
 					/>
 				</template>
@@ -93,6 +109,7 @@ import {
 	useKeyboardShortcuts,
 } from '@/composables/useKeyboardShortcuts'
 import {
+	RUNS_PAUSED,
 	boilerplateFor,
 	collectOutputs,
 	draftWriter,
@@ -177,6 +194,7 @@ onMounted(() => {
 	checkIfInLesson()
 	fetchSubmission()
 	loadExercise()
+	if (RUNS_PAUSED) return
 	// falconError was declared, rendered and used to gate Run, but nothing ever
 	// assigned it: a runtime that failed to load said nothing at all, and the
 	// author found out twenty seconds later as "Execution timed out".
@@ -453,7 +471,16 @@ const loadFalcon = async (): Promise<void> => {
 }
 
 const canRun = computed<boolean>(
+<<<<<<< HEAD
 	() => falconReady.value && !falconError.value && ownsSubmission.value
+=======
+	() =>
+		!RUNS_PAUSED &&
+		Boolean(exercise.value) &&
+		falconReady.value &&
+		!falconError.value &&
+		ownsSubmission.value
+>>>>>>> f18261f (chore: make programming exercises read-only for now)
 )
 
 const submitCode = async () => {
