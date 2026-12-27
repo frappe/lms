@@ -13,7 +13,7 @@
 	<div
 		v-if="RUNS_PAUSED"
 		data-testid="runs-paused"
-		class="p-3 text-sm bg-surface-amber-1 text-ink-amber-2"
+		class="p-3 text-sm bg-surface-amber-1 text-ink-gray-8"
 	>
 		{{
 			__(
