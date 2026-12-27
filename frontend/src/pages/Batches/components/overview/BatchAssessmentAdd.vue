@@ -23,6 +23,7 @@ import { Button, toast } from 'frappe-ui'
 import { useFrappe, useFrappeGetCall } from '@/data'
 import type { SWRResponse } from '@/data'
 import PickerDialog from '@/components/InlineEdit/PickerDialog.vue'
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import type { PickerItem } from '@/components/InlineEdit/PickerDialog.vue'
 import {
 	assessmentKey,
@@ -44,7 +45,10 @@ const props = defineProps<{
 const emit = defineEmits<{ added: []; picked: [rows: BatchAssessment[]] }>()
 
 const types = assessmentTypes()
-const doctypes = Object.keys(types) as AssessmentDoctype[]
+// A paused exercise cannot be added. The list of a batch still shows the ones it has.
+const doctypes = (Object.keys(types) as AssessmentDoctype[]).filter(
+	(doctype) => !(RUNS_PAUSED && doctype === 'LMS Programming Exercise')
+)
 const typeLabels = doctypes.map((doctype) => types[doctype].label)
 const open = ref<boolean>(false)
 // The choices load on the first open and refresh on every open after.
