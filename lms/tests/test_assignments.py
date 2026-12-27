@@ -6,6 +6,7 @@ import requests
 from frappe.utils import add_days, now_datetime
 
 from lms.lms.access.assessment import get_deletable_assessments
+from lms.lms.batches.assessments import add_batch_assessments
 from lms.lms.doctype.lms_assignment.lms_assignment import get_assignment
 from lms.lms.doctype.lms_assignment_submission.lms_assignment_submission import (
 	get_submission as get_assignment_submission,
@@ -18,11 +19,13 @@ from lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercis
 	get_exercise,
 	get_own_submissions,
 	get_submission,
+	score_outputs,
 	submit_exercise,
 )
 from lms.lms.roles import Role
 from lms.tests.test_helpers import BaseTestUtils
 
+PAUSED = "lms.lms.code_runner.RUNS_PAUSED"
 RUNNER = (
 	"lms.lms.doctype.lms_programming_exercise_submission.lms_programming_exercise_submission.run_test_cases"
 )
@@ -341,6 +344,43 @@ class TestProgrammingExercise(AssessmentTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				submit_exercise(self.exercise, "print(1)")
 		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))
+
+	def test_paused_runs_send_nothing_and_save_nothing(self):
+		for user in (self.student, self.instructor, "Administrator"):
+			frappe.set_user(user)
+			with (
+				self.subTest(user=user),
+				patch(PAUSED, True),
+				patch("lms.lms.code_runner.requests.post") as post,
+			):
+				with self.assertRaises(frappe.ValidationError):
+					submit_exercise(self.exercise, "print(1)")
+				with self.assertRaises(frappe.ValidationError):
+					score_outputs(self.exercise, ["5", "0"])
+				post.assert_not_called()
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))
+
+	def test_paused_runs_refuse_a_new_exercise_in_a_lesson_or_a_batch(self):
+		batch = self._create_batch(
+			self.course, self.instructor, f"Paused {frappe.generate_hash(length=6)}", self.evaluator
+		)
+		for user in (self.instructor, "Administrator"):
+			frappe.set_user(user)
+			with self.subTest(user=user), patch(PAUSED, True):
+				with self.assertRaises(frappe.ValidationError):
+					self._place_in_lesson(self.course, "LMS Programming Exercise", self.exercise)
+				with self.assertRaises(frappe.ValidationError):
+					add_batch_assessments(
+						batch.name,
+						[{"assessment_type": "LMS Programming Exercise", "assessment_name": self.exercise}],
+					)
+
+	def test_paused_runs_keep_an_exercise_a_lesson_already_has(self):
+		lesson = self._place_in_lesson(self.course, "LMS Programming Exercise", self.exercise)
+		with patch(PAUSED, True):
+			lesson.save()
+		self.assertEqual([row.assessment_name for row in lesson.assessments], [self.exercise])
 
 	def test_a_numeric_or_missing_title_is_not_a_server_error(self):
 		doc = {"doctype": "LMS Programming Exercise", "language": "Python", "problem_statement": "<p>x</p>"}

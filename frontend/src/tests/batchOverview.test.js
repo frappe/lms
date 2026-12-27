@@ -22,6 +22,7 @@ vi.mock('@/composables/useFormRoute', () => ({
 
 import BatchAssessmentList from '@/pages/Batches/components/overview/BatchAssessmentList.vue'
 import BatchAssessmentAdd from '@/pages/Batches/components/overview/BatchAssessmentAdd.vue'
+import { RUNS_PAUSED } from '@/pages/ProgrammingExercises/exerciseRunFlow'
 import BatchCourseList from '@/pages/Batches/components/overview/BatchCourseList.vue'
 import BatchSchedule from '@/pages/Batches/components/overview/BatchSchedule.vue'
 import BatchFactsEditor from '@/pages/Batches/components/overview/BatchFactsEditor.vue'
@@ -97,7 +98,13 @@ describe('the batch assessments on the overview', () => {
 		wrapper.vm.openPicker()
 		await flushPromises()
 		const lists = sent('frappe.client.get_list')
-		expect(lists).toHaveLength(3)
+		// Quizzes and assignments. Exercises are listed too once runs are back on.
+		expect(lists).toHaveLength(RUNS_PAUSED ? 2 : 3)
+		expect(
+			lists.some(
+				(req) => body(req).doctype === 'LMS Programming Exercise'
+			)
+		).toBe(!RUNS_PAUSED)
 		expect(lists.every((req) => req.method === 'POST')).toBe(true)
 		await wrapper.vm.addAssessments(['LMS Quiz::q1'])
 		const insert = sent('frappe.client.insert')

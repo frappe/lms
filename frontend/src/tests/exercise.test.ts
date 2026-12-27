@@ -11,6 +11,14 @@ import { runLiveCode } from '@/pages/ProgrammingExercises/liveCode'
 import { useExerciseDraft } from '@/composables/useExerciseDraft'
 import type { ConsoleLine } from '@/components/ProgrammingExercises/ExerciseConsole.vue'
 
+// These tests cover a run; exercisePause.test.ts covers the pause.
+vi.mock('@/pages/ProgrammingExercises/exerciseRunFlow', async (original) => ({
+	...(await original<
+		typeof import('@/pages/ProgrammingExercises/exerciseRunFlow')
+	>()),
+	RUNS_PAUSED: false,
+}))
+
 afterEach(() => vi.useRealTimers())
 
 describe('a run', () => {
