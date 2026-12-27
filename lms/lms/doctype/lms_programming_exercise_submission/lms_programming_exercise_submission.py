@@ -15,7 +15,7 @@ from lms.lms.access.submission import (
 	set_submission_scope,
 	submission_query_conditions,
 )
-from lms.lms.code_runner import code_to_store, run_test_cases
+from lms.lms.code_runner import code_to_store, refuse_paused_runs, run_test_cases
 from lms.lms.learner_access import can_read
 
 LIST_FIELDS = ("name", "exercise", "exercise_title", "member_name", "member_image", "status", "modified")
@@ -139,6 +139,7 @@ def get_exercise(exercise: str) -> ExercisePayload:
 def score_outputs(exercise: str, outputs: list) -> list[ScoredCase]:
 	"""Score the outputs of a run made in the browser, one per test case, without storing it.
 	For anyone who may open the exercise; rate limited, as it tells pass or fail per case."""
+	refuse_paused_runs()
 	return get_scored_cases(get_readable_exercise(exercise), outputs)
 
 
@@ -164,6 +165,7 @@ def get_scored_cases(doc: Document, outputs: list) -> list[ScoredCase]:
 def submit_exercise(exercise: str, code: str) -> str:
 	"""Run the caller's code on the code runner against every test case, and store the
 	verdict as their submission to the exercise. Returns the submission's name."""
+	refuse_paused_runs()
 	doc = get_readable_exercise(exercise)
 	scored = get_scored_cases(doc, run_test_cases(doc.language, code, doc.test_cases))
 	rows = [
