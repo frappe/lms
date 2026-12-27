@@ -144,7 +144,7 @@ def _assessment_answer(
 	user = user or frappe.session.user
 	if (
 		Member(user).is_moderator
-		or is_content_author(doctype, name, user)
+		or (Member(user).is_staff and is_content_author(doctype, name, user))
 		or is_open_to_staff(doctype, name, user)
 	):
 		return True

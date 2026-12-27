@@ -209,7 +209,12 @@ doc_events = {
 		]
 	},
 	"ToDo": {"validate": "lms.lms.learner_access.refuse_learner_assignment"},
-	"DocShare": {"validate": "lms.lms.learner_access.refuse_learner_share"},
+	"DocShare": {
+		"validate": [
+			"lms.lms.learner_access.refuse_learner_share",
+			"lms.lms.access.sharing.refuse_share_past_people",
+		]
+	},
 	"Comment": {"validate": "lms.lms.learner_access.refuse_learner_mention"},
 	"User": {
 		"validate": ["lms.lms.users.signup.set_username", "lms.lms.files.publish_profile_images"],

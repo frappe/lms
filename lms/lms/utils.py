@@ -213,19 +213,6 @@ def is_demo_course(course: str) -> bool:
 	return bool(course) and course == demo_course()
 
 
-def _latest_exercise_submissions(exercises: list, member: str) -> dict:
-	"""The member's latest submission of each programming exercise, by exercise."""
-	latest = {}
-	for row in frappe.get_all(
-		"LMS Programming Exercise Submission",
-		filters={"exercise": ["in", [name for name in exercises if name] or [""]], "member": member},
-		fields=["name", "status", "exercise", "exercise_title", "creation"],
-		order_by="creation desc",
-	):
-		latest.setdefault(row.exercise, row)
-	return latest
-
-
 @contextmanager
 def acting_as(user: str) -> Iterator[None]:
 	"""Run a step as `user`, then put this request's own session back as it was: set_user

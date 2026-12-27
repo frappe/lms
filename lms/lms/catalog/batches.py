@@ -153,11 +153,7 @@ def update_batch_filters(filters: dict) -> None:
 		del filters["enrolled"]
 
 	if filters.get("created"):
-		created_batches = frappe.get_all(
-			"Course Instructor",
-			{"instructor": frappe.session.user, "parenttype": "LMS Batch"},
-			pluck="parent",
-		)
+		created_batches = taught_by("LMS Batch", frappe.session.user).run(pluck="name")
 		filters.update({"name": ["in", created_batches or [""]]})
 		del filters["created"]
 

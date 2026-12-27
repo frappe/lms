@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING, TypedDict
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.query_builder import Bracket
 from frappe.utils import cint, get_time, getdate
-from pypika.terms import LiteralValue
 
 from lms.lms.access.assessment_lists import administrable_assessment_names
 from lms.lms.access.authored import owns
@@ -21,7 +19,7 @@ from lms.lms.access.batch import (
 	can_use_conferencing_account,
 	is_batch_staff,
 )
-from lms.lms.access.course import courses_authored_by
+from lms.lms.access.course import courses_authored_by, render_condition
 from lms.lms.batches.notifications import send_notification_for_published_batch
 from lms.lms.code_runner import refuse_added_exercises
 from lms.lms.payments.callbacks import update_payment_record
@@ -32,7 +30,7 @@ from lms.lms.services.conferencing import ConferencingService
 from lms.lms.student_view import batch_learners
 from lms.lms.telemetry import forget_demo_batch
 from lms.lms.users.public import set_instructors_by_username
-from lms.lms.utils import delete_discussions, generate_slug, guest_access_allowed
+from lms.lms.utils import delete_discussions, generate_slug
 
 if TYPE_CHECKING:
 	from lms.lms.doctype.lms_assessment.lms_assessment import LMSAssessment
@@ -443,21 +441,16 @@ def is_enrollment_open(batch: str | dict) -> bool:
 
 
 def has_permission(doc: Document, ptype: str = "read", user: str | None = None) -> bool:
+	"""Moderators and the batch's own staff. Everyone else reads a batch through LMS methods,
+	which leave out its owner, its accounts and its timeline."""
 	user = user or frappe.session.user
-	if user == "Guest" and not guest_access_allowed():
-		return False
-
 	if Member(user).is_moderator:
 		return True
 
 	if ptype not in ("read", "select", "print"):
 		return can_change_batch(doc, ptype, user)
 
-	return bool(
-		is_batch_staff(doc.name, user=user)
-		or frappe.db.exists("LMS Batch Enrollment", {"batch": doc.name, "member": user})
-		or frappe.db.get_value("LMS Batch", doc.name, "published")
-	)
+	return doc.is_new() or is_batch_staff(doc.name, user=user)
 
 
 def can_change_batch(doc: Document, ptype: str, user: str) -> bool:
@@ -471,22 +464,11 @@ def can_change_batch(doc: Document, ptype: str, user: str) -> bool:
 
 
 def get_permission_query_conditions(user: str | None = None) -> str:
-	"""List-read counterpart of has_permission above: published, enrolled, or authored."""
+	"""List-read counterpart of has_permission above."""
 	user = user or frappe.session.user
 	if Member(user).is_moderator:
 		return ""
-
-	if user == "Guest" and not guest_access_allowed():
-		return "1 = 0"
-
-	batch = frappe.qb.DocType("LMS Batch")
-	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
-	member = LiteralValue(frappe.db.escape(user))
-	enrolled = frappe.qb.from_(enrollment).select(enrollment.batch).where(enrollment.member == member)
-	condition = Bracket(
-		(batch.published == 1) | batch.name.isin(enrolled) | authored_batch_condition(batch.name, user)
-	)
-	return condition.get_sql(with_namespace=True, quote_char="`" if frappe.db.db_type == "mariadb" else '"')
+	return render_condition(authored_batch_condition(frappe.qb.DocType("LMS Batch").name, user))
 
 
 def get_batch_members(batch: str) -> list[str]:

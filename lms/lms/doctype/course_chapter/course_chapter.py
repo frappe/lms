@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
-from pypika.terms import LiteralValue
 
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import (
 	COURSE_READ_PTYPES,
 	can_access_course,
@@ -216,14 +216,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	course = frappe.qb.DocType("LMS Course")
 	user = user or frappe.session.user
 	if Member(user).is_instructor:
-		member = LiteralValue(frappe.db.escape(user))
-		instructor = frappe.qb.DocType("Course Instructor")
-		taught = (
-			frappe.qb.from_(instructor)
-			.select(instructor.parent)
-			.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
-		)
-		condition = (course.owner == member) | course.name.isin(taught)
+		condition = course.name.isin(taught_by("LMS Course", user))
 	readable = frappe.qb.from_(course).select(course.name).where(condition)
 	return render_condition(chapter.course.isin(readable))
 

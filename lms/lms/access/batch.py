@@ -10,7 +10,15 @@ from pypika.terms import Criterion, Field, LiteralValue
 
 from lms.lms.access.authored import owns, role_parents
 from lms.lms.access.request_memo import memoize_for_request
-from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR, can_own, has_role, is_grader
+from lms.lms.people import (
+	EDITOR,
+	GRADER,
+	LIVE_CLASS_CONDUCTOR,
+	can_own,
+	has_role,
+	is_eligible,
+	is_grader,
+)
 from lms.lms.roles import Member
 
 
@@ -26,7 +34,9 @@ def is_batch_staff(batch: str | None, *, user: str | None = None) -> bool:
 def can_edit_batch(batch: str | None, *, user: str | None = None) -> bool:
 	"""Who edits the batch: its owner or an Editor (mirrored into Course Instructor)."""
 	user = user or frappe.session.user
-	return owns("LMS Batch", batch, user=user) or _batch_tags(batch, "Course Instructor", "instructor", user)
+	return owns("LMS Batch", batch, user=user) or (
+		is_eligible(user, EDITOR, "LMS Batch") and _is_batch_instructor(batch, user)
+	)
 
 
 def can_change_batch_assessments(batch: str | None, *, user: str | None = None) -> bool:
@@ -71,25 +81,24 @@ def exists_batch(batch: str | None) -> bool:
 
 
 @memoize_for_request
-def _batch_tags(batch: str | None, child_doctype: str, field: str, user: str) -> bool:
+def _is_batch_instructor(batch: str | None, user: str) -> bool:
 	# A deleted batch leaves its Course Instructor rows behind.
 	if not exists_batch(batch):
 		return False
-	return bool(frappe.db.exists(child_doctype, {"parent": batch, "parenttype": "LMS Batch", field: user}))
+	return bool(
+		frappe.db.exists(
+			"Course Instructor", {"parent": batch, "parenttype": "LMS Batch", "instructor": user}
+		)
+	)
 
 
 def authored_batch_condition(field: Field, user: str) -> Criterion:
 	"""qb condition: `field` names a batch `user` owns or is in the People of.
 	IN subqueries rather than a UNION, which MariaDB rejects inside IN."""
-	batch = frappe.qb.DocType("LMS Batch")
-	owned = (
-		frappe.qb.from_(batch).select(batch.name).where(batch.owner == LiteralValue(frappe.db.escape(user)))
-	)
 	return (
 		field.isin(taught_by("LMS Batch", user))
 		| field.isin(role_parents("LMS Batch", GRADER, user))
 		| field.isin(role_parents("LMS Batch", LIVE_CLASS_CONDUCTOR, user))
-		| field.isin(owned)
 	)
 
 
@@ -123,8 +132,8 @@ def can_use_conferencing_account(
 
 
 def taught_by(doctype: str, user: str) -> QueryBuilder:
-	"""Names of the courses or batches (`doctype`) `user` is an Editor of or owns: the SQL
-	counterpart of can_edit_course. A subquery over `doctype`'s table, to narrow by `name`."""
+	"""Names of the courses or batches (`doctype`) `user` is an Editor of or owns, while they keep
+	the site role each needs: the SQL counterpart of can_edit_course. A subquery over `doctype`'s table, to narrow by `name`."""
 	instructor = frappe.qb.DocType("Course Instructor")
 	parent = frappe.qb.DocType(doctype)
 	member = LiteralValue(frappe.db.escape(user))
@@ -133,6 +142,8 @@ def taught_by(doctype: str, user: str) -> QueryBuilder:
 		.select(instructor.parent)
 		.where((instructor.instructor == member) & (instructor.parenttype == doctype))
 	)
+	if not is_eligible(user, EDITOR, doctype):
+		edited = edited.where(LiteralValue("1 = 0"))
 	condition = parent.name.isin(edited)
 	if can_own(doctype, user):
 		condition |= parent.owner == member

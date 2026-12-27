@@ -16,7 +16,7 @@ from lms.lms.access.authored import owns
 from lms.lms.access.batch import authored_batch_condition, certifies_batch, is_batch_staff, taught_by
 from lms.lms.access.request_memo import memoize_for_request
 from lms.lms.enrollments.memberships import get_membership
-from lms.lms.people import can_own, is_grader
+from lms.lms.people import EDITOR, can_own, is_eligible, is_grader
 from lms.lms.roles import Member, moderators_among
 from lms.lms.utils import guest_access_allowed
 
@@ -44,10 +44,14 @@ def can_edit_course(course: str, *, user: str | None = None) -> bool:
 
 @memoize_for_request
 def is_course_editor(course: str | None, user: str) -> bool:
-	"""An Editor of the course, mirrored into Course Instructor."""
-	return isinstance(course, str) and bool(
-		frappe.db.exists(
-			"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
+	"""An Editor of the course, mirrored into Course Instructor, while they keep the site role."""
+	return (
+		isinstance(course, str)
+		and is_eligible(user, EDITOR, "LMS Course")
+		and bool(
+			frappe.db.exists(
+				"Course Instructor", {"parent": course, "parenttype": "LMS Course", "instructor": user}
+			)
 		)
 	)
 
@@ -149,20 +153,11 @@ def course_read_condition(user: str | None = None) -> Criterion | None:
 	course = frappe.qb.DocType("LMS Course")
 	if not guest_access_allowed(user):
 		return course.name.isnull()
-	instructor = frappe.qb.DocType("Course Instructor")
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	member = LiteralValue(frappe.db.escape(user))
-	taught = (
-		frappe.qb.from_(instructor)
-		.select(instructor.parent)
-		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
-	)
 	enrolled = frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
 	return Bracket(
-		(course.published == 1)
-		| (course.owner == member)
-		| course.name.isin(taught)
-		| course.name.isin(enrolled)
+		(course.published == 1) | course.name.isin(taught_by("LMS Course", user)) | course.name.isin(enrolled)
 	)
 
 
@@ -291,6 +286,8 @@ def courses_authored_by_each(users: Iterable[str], courses: Iterable[str]) -> di
 		},
 		fields=["instructor", "parent"],
 	):
+		if not is_eligible(row.instructor, EDITOR, "LMS Course"):
+			continue
 		authored.setdefault(row.instructor, set()).add(row.parent)
 
 	owned = {"owner": ("in", list(rest)), "name": ("in", list(courses))}

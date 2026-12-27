@@ -7,6 +7,7 @@ from lms.lms.access.batch import can_run_live_classes
 from lms.lms.course_details import build_course_details
 from lms.lms.learner_methods import allow_learners
 from lms.lms.list_filters import resolve_page_length
+from lms.lms.people import EDITOR, is_eligible
 from lms.lms.roles import Member
 from lms.lms.schedule_utils import class_has_ended
 from lms.lms.users.public import hide_user_emails
@@ -64,6 +65,8 @@ def get_my_live_classes() -> list[dict]:
 def get_created_courses(start: int = 0, limit_page_length: int | str | None = None) -> list[dict]:
 	"""Courses the user instructs, newest published first. A Moderator who instructs none gets
 	every course. Three at a time unless `limit_page_length` asks for more."""
+	if not is_eligible(frappe.session.user, EDITOR, "LMS Course"):
+		return []
 	created_courses = []
 
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
@@ -101,6 +104,8 @@ def get_created_courses(start: int = 0, limit_page_length: int | str | None = No
 def get_admin_live_classes(start: int = 0, limit_page_length: int | str | None = None) -> list[dict]:
 	"""Upcoming live classes in batches the user instructs, soonest first. Four at a time unless
 	`limit_page_length` asks for more."""
+	if not is_eligible(frappe.session.user, EDITOR, "LMS Batch"):
+		return []
 	CourseInstructor = frappe.qb.DocType("Course Instructor")
 	LMSLiveClass = frappe.qb.DocType("LMS Live Class")
 

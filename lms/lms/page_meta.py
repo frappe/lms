@@ -12,6 +12,7 @@ from frappe.utils.data import escape_html
 from lms.job.doctype.job_opportunity.job_opportunity import can_see_job
 from lms.lms.access.batch import can_edit_batch
 from lms.lms.access.course import can_access_course, can_edit_course
+from lms.lms.batches.details import can_view_batch
 from lms.lms.learner_access import can_read
 from lms.lms.roles import STAFF_ROLES, Member
 from lms.lms.utils import get_lms_route, guest_access_allowed
@@ -170,7 +171,7 @@ def course_meta(app_path: str) -> dict[str, Any] | frappe._dict:
 
 
 def batch_meta(batch_name: str, route: str) -> dict[str, Any] | frappe._dict:
-	if not frappe.db.exists("LMS Batch", batch_name) or not can_read("LMS Batch", batch_name):
+	if not can_view_batch(batch_name):
 		return frappe._dict()
 	batch = frappe.db.get_value(
 		"LMS Batch",

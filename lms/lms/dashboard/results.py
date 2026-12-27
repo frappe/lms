@@ -7,7 +7,7 @@ from frappe.query_builder import Case, Order
 from frappe.utils import cint, flt
 from pypika import functions as fn
 
-from lms.lms.utils import _latest_exercise_submissions
+from lms.lms.access.submission import open_to_caller
 
 ASSESSMENT_KINDS = {
 	"LMS Quiz": "quiz",
@@ -71,7 +71,9 @@ def quiz_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
 	rows = (
 		frappe.qb.from_(Quiz)
 		.left_join(QuizSubmission)
-		.on((QuizSubmission.quiz == Quiz.name) & (QuizSubmission.member == member))
+		.on(
+			(QuizSubmission.quiz == Quiz.name) & open_to_caller(QuizSubmission, "LMS Quiz Submission", member)
+		)
 		.select(
 			Quiz.name,
 			Quiz.title,
@@ -109,7 +111,10 @@ def assignment_results(names: list[str], member: str) -> dict[tuple[str, str], d
 	rows = (
 		frappe.qb.from_(Assignment)
 		.left_join(AssignmentSubmission)
-		.on((AssignmentSubmission.assignment == Assignment.name) & (AssignmentSubmission.member == member))
+		.on(
+			(AssignmentSubmission.assignment == Assignment.name)
+			& open_to_caller(AssignmentSubmission, "LMS Assignment Submission", member)
+		)
 		.select(
 			Assignment.name,
 			Assignment.title,
@@ -136,6 +141,25 @@ def assignment_results(names: list[str], member: str) -> dict[tuple[str, str], d
 	}
 
 
+def latest_exercise_submissions(exercises: list[str], member: str) -> dict[str, frappe._dict]:
+	"""The member's latest submission of each programming exercise, by exercise."""
+	Submission = frappe.qb.DocType("LMS Programming Exercise Submission")
+	rows = (
+		frappe.qb.from_(Submission)
+		.select(Submission.exercise, Submission.status, Submission.creation)
+		.where(
+			Submission.exercise.isin(exercises or [""])
+			& open_to_caller(Submission, "LMS Programming Exercise Submission", member)
+		)
+		.orderby(Submission.creation, order=Order.desc)
+		.run(as_dict=True)
+	)
+	latest = {}
+	for row in rows:
+		latest.setdefault(row.exercise, row)
+	return latest
+
+
 def exercise_results(names: list[str], member: str) -> dict[tuple[str, str], dict]:
 	titles = dict(
 		frappe.get_all(
@@ -145,7 +169,7 @@ def exercise_results(names: list[str], member: str) -> dict[tuple[str, str], dic
 			as_list=True,
 		)
 	)
-	submissions = _latest_exercise_submissions(names, member)
+	submissions = latest_exercise_submissions(names, member)
 	results = {}
 	for name, title in titles.items():
 		row = submissions.get(name)
@@ -210,7 +234,10 @@ def get_quiz_attempts(quizzes: list[dict], member: str) -> list[dict]:
 			QuizSubmission.passing_percentage,
 			QuizSubmission.creation,
 		)
-		.where((QuizSubmission.member == member) & QuizSubmission.quiz.isin(list(titles) or [""]))
+		.where(
+			QuizSubmission.quiz.isin(list(titles) or [""])
+			& open_to_caller(QuizSubmission, "LMS Quiz Submission", member)
+		)
 		.orderby(QuizSubmission.creation)
 		.run(as_dict=True)
 	)

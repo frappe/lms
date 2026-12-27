@@ -20,6 +20,8 @@ from lms.lms.dashboard.course_student import (
 )
 from lms.lms.home import learner as home
 from lms.lms.home.admin import admin_home
+from lms.lms.people import EDITOR, GRADER, LIVE_CLASS_CONDUCTOR
+from lms.lms.roles import Role
 from lms.tests.test_helpers import BaseTestUtils
 
 
@@ -169,6 +171,7 @@ class TestBatchDashboardAPI(BaseTestUtils):
 			name=frappe.generate_hash(length=10),
 			assignment=cls.handed_in,
 			member=cls.student,
+			batch=cls.batch.name,
 			status="Not Graded",
 		).db_insert()
 
@@ -189,6 +192,38 @@ class TestBatchDashboardAPI(BaseTestUtils):
 		)
 		course = detail["courses"][0]
 		self.assertEqual((course["completed"], course["lessons"]), (1, 2))
+
+	def test_all_of_a_batchs_staff_see_what_a_student_finished(self):
+		"""Finished work read "Not attempted" to a conductor, and to an Editor who does not teach the course."""
+		quiz = self._create_quiz(self._create_quiz_questions(), f"Staff Quiz {self.batch.name}").name
+		chapter = frappe.db.get_value("Chapter Reference", {"parent": self.course}, "chapter")
+		self._create_lesson_reference(chapter, self._place_in_lesson(self.course, "LMS Quiz", quiz).name)
+		frappe.get_doc(
+			doctype="LMS Quiz Submission",
+			name=frappe.generate_hash(length=10),
+			quiz=quiz,
+			member=self.student,
+			course=self.course,
+			percentage=90,
+			passing_percentage=50,
+		).db_insert()
+		staff = {
+			EDITOR: self._user("Batch Editor", Role.INSTRUCTOR),
+			LIVE_CLASS_CONDUCTOR: self._user("Batch Conductor", Role.INSTRUCTOR),
+			GRADER: self._user("Batch Grader", Role.EVALUATOR),
+		}
+		batch = frappe.get_doc("LMS Batch", self.batch.name)
+		for role, member in staff.items():
+			batch.append("people", {"member": member, "role": role})
+		batch.save()
+		for role, member in staff.items():
+			with self.subTest(role=role):
+				frappe.set_user(member)
+				detail = get_batch_student_detail(self.batch.name, self.enrollment)
+				own = {row["name"]: row["status"] for row in detail["assessments"]}
+				self.assertEqual(own[self.handed_in], "to_review")
+				lessons = {row["name"]: row["status"] for row in detail["course_assessments"]}
+				self.assertEqual(lessons[quiz], "passed")
 
 	def test_the_students_sheet_has_a_column_per_heading(self):
 		frappe.set_user(self.author)

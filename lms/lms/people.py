@@ -62,7 +62,8 @@ def owner_message(doctype: str) -> str:
 
 @memoize_for_request
 def has_role(doctype: str, name: str | None, role: str, user: str) -> bool:
-	if not isinstance(name, str) or not name or not user:
+	"""The People row, while `user` keeps the site role it needs."""
+	if not isinstance(name, str) or not name or not user or not is_eligible(user, role, doctype):
 		return False
 	return bool(
 		frappe.db.exists(

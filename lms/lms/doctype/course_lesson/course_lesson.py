@@ -18,6 +18,7 @@ from pypika.terms import LiteralValue
 from werkzeug.wrappers import Response
 
 from lms.lms.access.assessment import unplaceable_assessments
+from lms.lms.access.batch import taught_by
 from lms.lms.access.course import can_edit_course, render_condition
 from lms.lms.access.lesson import (
 	can_access_lesson,
@@ -325,23 +326,17 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 
 	lesson = frappe.qb.DocType("Course Lesson")
 	course = frappe.qb.DocType("LMS Course")
-	instructor = frappe.qb.DocType("Course Instructor")
 	enrollment = frappe.qb.DocType("LMS Enrollment")
 	member = LiteralValue(frappe.db.escape(user))
-	taught = (
-		frappe.qb.from_(instructor)
-		.select(instructor.parent)
-		.where((instructor.instructor == member) & (instructor.parenttype == "LMS Course"))
-	)
-	owned = frappe.qb.from_(course).select(course.name).where(course.owner == member)
+	taught = lesson.course.isin(taught_by("LMS Course", user))
 	if Member(user).is_instructor:
-		return render_condition(Bracket(lesson.course.isin(taught) | lesson.course.isin(owned)))
+		return render_condition(taught)
 	enrolled = frappe.qb.from_(enrollment).select(enrollment.course).where(enrollment.member == member)
 	if locked := get_locked_lessons_of(user):
 		enrolled_and_open = lesson.course.isin(enrolled) & lesson.name.notin(list(locked))
 	else:
 		enrolled_and_open = lesson.course.isin(enrolled)
-	condition = lesson.course.isin(taught) | lesson.course.isin(owned) | enrolled_and_open
+	condition = taught | enrolled_and_open
 	if guest_access_allowed(user):
 		published = frappe.qb.from_(course).select(course.name).where(course.published == 1)
 		condition |= (lesson.include_in_preview == 1) & lesson.course.isin(published)

@@ -19,10 +19,21 @@ from lms.lms.access.assessment import (
 	set_assessment_access,
 )
 from lms.lms.access.authored import stored_authors
+from lms.lms.access.batch import can_edit_batch, is_batch_staff, taught_by
+from lms.lms.access.course import can_edit_course, courses_authored_by_each
+from lms.lms.access.site import get_site_conditions
+from lms.lms.access.submission import can_review_submission
+from lms.lms.catalog.batches import get_batches
+from lms.lms.catalog.courses import get_courses
+from lms.lms.course_to_continue import last_edited_draft
+from lms.lms.dashboard.results import get_quiz_attempts, quiz_results
 from lms.lms.discussions.threads import can_join_room
 from lms.lms.doctype.course_lesson.course_lesson import (
 	get_permission_query_conditions as lesson_query_conditions,
 )
+from lms.lms.doctype.lms_quiz_submission.lms_quiz_submission import delete_attempts
+from lms.lms.home.admin import admin_home
+from lms.lms.home.lists import get_admin_live_classes, get_created_courses
 from lms.lms.learner_access import (
 	HIDDEN_FROM_LEARNERS,
 	get_names_for_mentions,
@@ -32,10 +43,12 @@ from lms.lms.learner_access import (
 	get_user_info_for_viewers,
 )
 from lms.lms.lessons.editing import add_lesson
+from lms.lms.page_meta import batch_meta
 from lms.lms.people import EDITOR, GRADER, get_active_graders
 from lms.lms.roles import LMS_ROLES, Member, Role, moderators_among
 from lms.lms.users.members import delete_member, set_member_roles, update_member
 from lms.lms.users.people_search import change_owner
+from lms.patches.v2_0.remove_course_and_batch_shares import execute as remove_course_and_batch_shares
 from lms.tests.test_helpers import BaseTestUtils
 
 GATE = "lms.lms.access.authored.refuse_moved_child_rows"
@@ -284,7 +297,8 @@ class TestLearnerAccess(BaseTestUtils):
 		with self.assertRaises(frappe.PermissionError):
 			frappe.get_doc({"doctype": "Tag", "name": "learner-tag"}).insert()
 		self.assertEqual(search.get_link_title("User", self.moderator), self.moderator)
-		self.assertNotEqual(search.get_link_title("User", self.learner), self.learner)
+		if frappe.get_meta("User").show_title_field_in_link:  # Frappe v16 titles no User link
+			self.assertNotEqual(search.get_link_title("User", self.learner), self.learner)
 
 	def test_site_conditions_use_engine_methods(self):
 		"""get_site_conditions drives frappe's query Engine, which has no public counterpart."""
@@ -657,6 +671,127 @@ class TestCourseOwner(BaseTestUtils):
 		frappe.set_user(owner)
 		self.assertTrue(frappe.has_permission("LMS Enrollment", "read", enrollment))
 		self.assertIn(enrollment, frappe.get_list("LMS Enrollment", pluck="name", limit=0))
+
+
+class TestStaffScope(BaseTestUtils):
+	"""What staff reach ends with their site role, their place in People, and their own course."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.author, cls.other = (
+			cls._user("Scope Author", Role.INSTRUCTOR),
+			cls._user("Other", Role.INSTRUCTOR),
+		)
+		cls.learner = cls._user("Scope Learner", Role.STUDENT)
+		cls.course = cls._course_with_lessons(cls.author, owner=cls.author, published=0)
+		cls.other_course = cls._course_with_lessons(cls.other)
+		cls.batch = cls._create_batch(cls.course.name, cls.author, "Scope Batch", evaluator=None)
+		frappe.db.set_value("LMS Batch", cls.batch.name, {"owner": cls.author, "published": 1})
+		frappe.clear_document_cache("LMS Batch", cls.batch.name)
+		for course in (cls.course, cls.other_course):
+			cls._create_enrollment(cls.learner, course.name)
+
+	def listed(self, doctype):
+		return frappe.get_list(doctype, pluck="name", limit=0)
+
+	def test_a_revoked_instructor_edits_and_lists_nothing_they_ran(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.author).remove_roles(Role.INSTRUCTOR)
+		self.assertFalse(can_edit_course(self.course.name, user=self.author))
+		self.assertFalse(can_edit_batch(self.batch.name, user=self.author))
+		self.assertFalse(is_batch_staff(self.batch.name, user=self.author))
+		self.assertEqual(courses_authored_by_each([self.author], [self.course.name]), {})
+		self.assertEqual(taught_by("LMS Course", self.author).run(), ())
+		frappe.set_user(self.author)
+		self.assertNotIn(self.course.name, get_readable_list("LMS Course", pluck="name", limit=0))
+		self.assertNotIn(self.course.lesson, get_readable_list("Course Lesson", pluck="name", limit=0))
+		self.assertEqual((get_created_courses(), get_admin_live_classes()), ([], []))
+		self.assertEqual((get_courses({"created": 1}), get_batches({"created": 1})), ([], []))
+		self.assertIsNone(last_edited_draft(self.author))
+		self.assertEqual(admin_home()["items"], [])
+
+	def test_a_revoked_author_reads_no_submission_to_their_assignment(self):
+		assignment = self._create_assignment(f"Revoked {self.course.name}").name
+		self._set_authors("LMS Assignment", assignment, [self.author])
+		values = {"assignment": assignment, "member": self.learner}
+		for is_staff in (True, False):
+			with self.subTest(is_staff=is_staff):
+				self.assertEqual(
+					can_review_submission("LMS Assignment Submission", values, user=self.author), is_staff
+				)
+				self.assertEqual(
+					can_administer_assessment("LMS Assignment", assignment, user=self.author), is_staff
+				)
+			frappe.get_doc("User", self.author).remove_roles(Role.INSTRUCTOR)
+
+	def test_a_batch_record_reaches_only_its_staff(self):
+		frappe.set_user(self.author)
+		self.assertIn(self.batch.name, self.listed("LMS Batch"))
+		frappe.set_user(self.other)
+		self.assertNotIn(self.batch.name, self.listed("LMS Batch"))
+		self.assertFalse(frappe.has_permission("LMS Batch", "read", self.batch.name))
+		self.assertEqual(batch_meta(self.batch.name, "batches")["title"], self.batch.title)
+
+	def test_courses_and_batches_are_not_shared_past_people(self):
+		for doctype, name in (
+			("LMS Course", self.course.name),
+			("Course Chapter", self.course.chapter),
+			("Course Lesson", self.course.lesson),
+			("LMS Batch", self.batch.name),
+			("LMS Enrollment", frappe.db.get_value("LMS Enrollment", {"course": self.course.name})),
+		):
+			with self.subTest(doctype=doctype), self.assertRaisesRegex(frappe.PermissionError, "People"):
+				frappe.share.add(doctype, name, self.other)
+		stale = frappe.get_doc(
+			doctype="DocShare",
+			user=self.other,
+			share_doctype="LMS Course",
+			share_name=self.course.name,
+			read=1,
+		)
+		stale.name = frappe.generate_hash(length=10)
+		stale.db_insert()
+		remove_course_and_batch_shares()
+		self.assertFalse(frappe.db.exists("DocShare", stale.name))
+
+	def test_a_shared_quiz_shows_each_course_only_its_own_attempts(self):
+		quiz = self._create_quiz(self._create_quiz_questions(), "Scope Quiz").name
+		self._set_authors("LMS Quiz", quiz, ["Administrator"])
+		filed = self.file_quiz(quiz, self.course.name)
+		for staff, attempts in ((self.author, 1), (self.other, 0), (self.learner, 1)):
+			with self.subTest(staff=staff):
+				frappe.set_user(staff)
+				self.assertEqual(quiz_results([quiz], self.learner)["quiz", quiz]["attempts"], attempts)
+				listed = get_quiz_attempts([{"name": quiz, "title": "Quiz"}], self.learner)
+				self.assertEqual(len(listed), attempts)
+		frappe.set_user("Administrator")
+		delete_attempts([quiz], self.learner, self.other_course.name)
+		self.assertTrue(frappe.db.exists("LMS Quiz Submission", filed))
+		delete_attempts([quiz], self.learner, self.course.name)
+		self.assertFalse(frappe.db.exists("LMS Quiz Submission", filed))
+
+	def file_quiz(self, quiz, course):
+		doc = frappe.get_doc(
+			doctype="LMS Quiz Submission",
+			name=frappe.generate_hash(length=10),
+			quiz=quiz,
+			member=self.learner,
+			course=course,
+			percentage=80,
+			passing_percentage=50,
+		)
+		doc.db_insert()
+		return doc.name
+
+	def test_what_a_learner_told_the_tutor_is_in_no_staff_view(self):
+		enrollment = frappe.db.get_value(
+			"LMS Enrollment", {"course": self.course.name, "member": self.learner}
+		)
+		frappe.db.set_value("LMS Enrollment", enrollment, "learner_about", "A nurse")
+		for user in (self.author, self._user("Scope Moderator", Role.MODERATOR)):
+			frappe.set_user(user)
+			self.assertIsNone(frappe.client.get("LMS Enrollment", enrollment).get("learner_about"))
 
 
 class TestAssessmentSharing(BaseTestUtils):

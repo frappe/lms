@@ -52,6 +52,41 @@ class SharedWithStaffOnly:
 			frappe.throw(_("This can only be shared with staff."), frappe.PermissionError)
 
 
+# People decides who reads and edits these. A share would outlive the person's place in it.
+SHARED_THROUGH_PEOPLE = (
+	"LMS Course",
+	"Course Chapter",
+	"Course Lesson",
+	"LMS Batch",
+	"LMS Live Class",
+	"LMS Live Class Participant",
+	"LMS Enrollment",
+	"LMS Batch Enrollment",
+	"LMS Batch Feedback",
+	"LMS Course Progress",
+	"LMS Course Review",
+	"LMS Video Watch Duration",
+	"LMS Certificate",
+	"LMS Certificate Request",
+	"LMS Certificate Evaluation",
+	"LMS Quiz Submission",
+	"LMS Quiz Violation Log",
+	"LMS Assignment Submission",
+	"LMS Programming Exercise Submission",
+)
+
+
+def refuse_share_past_people(docshare: Document, method: str | None = None) -> None:
+	"""DocShare validate. An unshare clears every right before it deletes the row, so it passes."""
+	if docshare.share_doctype in SHARED_THROUGH_PEOPLE and (
+		docshare.read or docshare.write or docshare.share
+	):
+		frappe.throw(
+			_("Course and batch records are not shared one by one. Add the person in People instead."),
+			frappe.PermissionError,
+		)
+
+
 def unshare_from_former_staff(user: Document, method: str | None = None) -> None:
 	"""User on_update: a share grants read past every hook, so it goes with the staff role."""
 	if {row.role for row in user.roles} & set(STAFF_ROLES):

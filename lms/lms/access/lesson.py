@@ -6,7 +6,7 @@
 import frappe
 from frappe.model.document import Document
 
-from lms.lms.access.authored import owns
+from lms.lms.access.course import courses_authored_by
 from lms.lms.enrollments.memberships import get_membership
 from lms.lms.lessons.progress import (
 	compute_locked_lessons,
@@ -159,22 +159,11 @@ def get_lesson_gates(courses: list[str], memberships: dict) -> dict[str, str]:
 		if course in memberships
 		and frappe.get_cached_value("LMS Course", course, "enforce_lesson_completion")
 	]
-	editable = set(
-		frappe.get_all(
-			"Course Instructor",
-			{"parent": ["in", candidates], "parenttype": "LMS Course", "instructor": frappe.session.user},
-			pluck="parent",
-		)
-		if candidates
-		else []
-	)
+	editable = courses_authored_by(frappe.session.user, set(candidates))
 	gated = [
 		course
 		for course in candidates
-		if not (
-			(course in editable or owns("LMS Course", course))
-			and not is_viewing_as_student("LMS Course", course)
-		)
+		if not (course in editable and not is_viewing_as_student("LMS Course", course))
 	]
 	states = get_lock_states(gated, frappe.session.user)
 	return {

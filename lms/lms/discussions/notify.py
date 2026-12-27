@@ -67,6 +67,9 @@ class ReplyNotifier:
 		)
 		if self.is_lesson:
 			users.add(self.topic.owner)
+		place = (self.topic.reference_doctype, self.topic.reference_docname)
+		users = {user for user in users if can_participate(*place, user)}
+		if self.is_lesson:
 			# Titles are stored as typed; the subject is rendered as HTML.
 			subject = _("New reply on the topic {0} in course {1}").format(
 				escape_html(self.topic.title), escape_html(self.place or "")

@@ -4,6 +4,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, fmt_money
 
+from lms.lms.access.batch import taught_by
 from lms.lms.catalog.filters import (
 	_without_category,
 	category_options,
@@ -200,11 +201,7 @@ def update_course_filters(filters: dict) -> tuple:
 		del filters["enrolled"]
 
 	if filters.get("created"):
-		created_courses = frappe.get_all(
-			"Course Instructor",
-			{"instructor": frappe.session.user, "parenttype": "LMS Course"},
-			pluck="parent",
-		)
+		created_courses = taught_by("LMS Course", frappe.session.user).run(pluck="name")
 		filters.update({"name": ["in", created_courses]})
 		del filters["created"]
 

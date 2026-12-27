@@ -8,13 +8,13 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder import Bracket
 from pypika import Tuple
-from pypika.queries import QueryBuilder
-from pypika.terms import LiteralValue, Term
+from pypika.queries import QueryBuilder, Table
+from pypika.terms import Criterion, LiteralValue, Term
 
 from lms.lms.access.assessment_lists import authored_condition, is_unrestricted
 from lms.lms.access.assessment_placements import course_placements, enrolled_in, running_batches
 from lms.lms.access.authored import role_parents
-from lms.lms.access.batch import taught_by
+from lms.lms.access.batch import authored_batch_condition, taught_by
 from lms.lms.access.course import render_condition
 from lms.lms.people import GRADER, can_grade
 from lms.lms.roles import Member
@@ -119,6 +119,22 @@ def reviewed_submissions(doctype: str, user: str) -> QueryBuilder:
 	return frappe.qb.from_(table).select(table.name).where(_review_condition(doctype, columns, user))
 
 
+def open_to_caller(table: Table, doctype: str, member: str) -> Criterion:
+	"""Which of `member`'s `doctype` submissions the caller sees: their own, those they review, and
+	those of a batch they are staff of, whose dashboard all its staff read.
+	An assessment two courses share does not show one course's staff the other's results."""
+	user = frappe.session.user
+	if user == member or is_unrestricted(user):
+		return table.member == member
+	batch = frappe.qb.DocType("LMS Batch")
+	staffed = frappe.qb.from_(batch).select(batch.name).where(authored_batch_condition(batch.name, user))
+	return (table.member == member) & (
+		table.name.isin(reviewed_submissions(doctype, user))
+		| table.batch.isin(staffed)
+		| Tuple(table.course, table.member).isin(_batch_course_enrollments(staffed))
+	)
+
+
 def _literal(value: str | None) -> LiteralValue:
 	return LiteralValue(frappe.db.escape(value) if value else "NULL")
 
@@ -136,7 +152,7 @@ def _review_condition(doctype: str, columns: tuple[Term, ...], user: str) -> Bra
 			.where(authored_condition(assessment_doctype, authored, user))
 		)
 		| Tuple(course, member).isin(_course_staff_enrollments(user))
-		| Tuple(course, member).isin(_batch_course_evaluator_enrollments(user))
+		| Tuple(course, member).isin(_batch_course_enrollments(role_parents("LMS Batch", GRADER, user)))
 		| Tuple(batch, member).isin(_batch_staff_enrollments(user))
 	)
 
@@ -170,8 +186,8 @@ def _batch_courses(member: Term) -> QueryBuilder:
 	)
 
 
-def _batch_course_evaluator_enrollments(user: str) -> QueryBuilder:
-	"""(course, member) for each batch student and each course of a batch `user` grades."""
+def _batch_course_enrollments(batches: QueryBuilder) -> QueryBuilder:
+	"""(course, member) for each student and each course of `batches`."""
 	batch_course = frappe.qb.DocType("Batch Course")
 	enrollment = frappe.qb.DocType("LMS Batch Enrollment")
 	batch = frappe.qb.DocType("LMS Batch")
@@ -182,10 +198,7 @@ def _batch_course_evaluator_enrollments(user: str) -> QueryBuilder:
 		.join(enrollment)
 		.on(enrollment.batch == batch_course.parent)
 		.select(batch_course.course, enrollment.member)
-		.where(
-			batch_course.parent.isin(role_parents("LMS Batch", GRADER, user))
-			& (batch_course.parenttype == "LMS Batch")
-		)
+		.where(batch_course.parent.isin(batches) & (batch_course.parenttype == "LMS Batch"))
 	)
 
 
