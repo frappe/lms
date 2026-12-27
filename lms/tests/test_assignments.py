@@ -359,7 +359,9 @@ class TestProgrammingExercise(AssessmentTestCase):
 		self.assertFalse(frappe.db.exists("LMS Programming Exercise Submission", {"exercise": self.exercise}))
 
 	def test_paused_runs_refuse_a_new_exercise_in_a_lesson_or_a_batch(self):
-		batch = self._create_batch(self.course, self.instructor, f"Paused {frappe.generate_hash(length=6)}")
+		batch = self._create_batch(
+			self.course, self.instructor, f"Paused {frappe.generate_hash(length=6)}", self.evaluator
+		)
 		for user in (self.instructor, "Administrator"):
 			frappe.set_user(user)
 			with self.subTest(user=user), patch(PAUSED, True):
